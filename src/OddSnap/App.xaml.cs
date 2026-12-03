@@ -19,6 +19,7 @@ public partial class App : Application
     }
 
     private static Mutex? _mutex;
+    private static bool _ownsMutex;
     private HotkeyService? _hotkeyService;
     private SettingsService? _settingsService;
     private HistoryService? _historyService;

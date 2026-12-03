@@ -36,6 +36,7 @@ public partial class App
             acquired = true;
         }
 
+        _ownsMutex = acquired;
         if (!acquired)
         {
             SingleInstanceActivationService.TryActivateExisting(

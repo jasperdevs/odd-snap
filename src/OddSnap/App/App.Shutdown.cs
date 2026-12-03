@@ -27,7 +27,9 @@ public partial class App
         try { _trayIcon?.Dispose(); } catch (Exception ex) { AppDiagnostics.LogError("shutdown.dispose-tray-icon", ex); }
         try { OddSnap.Capture.CaptureOverlayThread.Stop(); } catch (Exception ex) { AppDiagnostics.LogError("shutdown.stop-capture-overlay-thread", ex); }
         try { OddSnap.Capture.DxgiScreenCapture.ResetCache(); } catch (Exception ex) { AppDiagnostics.LogError("shutdown.reset-dxgi-cache", ex); }
-        try { _mutex?.ReleaseMutex(); } catch (Exception ex) { AppDiagnostics.LogWarning("shutdown.release-mutex", ex.Message, ex); }
+        // A second instance that only forwarded activation never owned the mutex.
+        if (_ownsMutex)
+            try { _mutex?.ReleaseMutex(); } catch (Exception ex) { AppDiagnostics.LogWarning("shutdown.release-mutex", ex.Message, ex); }
         try { _mutex?.Dispose(); } catch (Exception ex) { AppDiagnostics.LogError("shutdown.dispose-mutex", ex); }
         base.OnExit(e);
     }
