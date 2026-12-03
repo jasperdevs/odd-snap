@@ -779,7 +779,7 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="More" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                    <TextBlock Text="More" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}" AllowDrop="True" Drop="ToolbarMoreList_Drop" DragOver="ToolbarList_DragOver">
                         <StackPanel>
                             <StackPanel x:Name="ToolbarMoreList"/>
@@ -894,7 +894,7 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="Selection overlay" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                    <TextBlock Text="Selection overlay" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <Grid Style="{StaticResource SettingRow}">
@@ -904,7 +904,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource SettingIconFrame}">
-                                    <TextBlock Text="&#xE7B3;" Style="{StaticResource SettingIconGlyph}"/>
+                                    <TextBlock Text="&#xE8B0;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Show cursor in captures and recordings" Style="{StaticResource SettingTitle}"/>
@@ -1019,7 +1019,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource SettingIconFrame}">
-                                    <TextBlock Text="&#xE790;" Style="{StaticResource SettingIconGlyph}"/>
+                                    <TextBlock Text="&#xE70F;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Annotation stroke and shadow" Style="{StaticResource SettingTitle}"/>
@@ -1033,7 +1033,7 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="Behavior" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                    <TextBlock Text="Behavior" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <Grid Style="{StaticResource SettingRow}">
@@ -1043,7 +1043,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource SettingIconFrame}">
-                                    <TextBlock Text="&#xE7C3;" Style="{StaticResource SettingIconGlyph}"/>
+                                    <TextBlock Text="&#xE737;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Window detection" Style="{StaticResource SettingTitle}"/>
@@ -1203,7 +1203,7 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="Saving" Style="{StaticResource SectionLabel}" Margin="4,18,0,9"/>
+                    <TextBlock Text="Saving" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
 
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
@@ -1256,8 +1256,8 @@
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="File name pattern" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Use tokens to build capture file names." Style="{StaticResource SettingDescription}"/>
-                                    <TextBox x:Name="FileNameTemplateBox" MinWidth="145" MaxWidth="300"
-                                             HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                                    <TextBox x:Name="FileNameTemplateBox" Width="320"
+                                             HorizontalAlignment="Left" Margin="0,8,0,0"
                                              HorizontalScrollBarVisibility="Auto"
                                              ToolTip="Use tokens to build capture file names."
                                              AutomationProperties.Name="File name pattern"
@@ -1314,7 +1314,7 @@
                             </Grid>
                             <Grid x:Name="SaveDirPanel" Style="{StaticResource SettingRow}" Margin="34,6,0,0" Visibility="Collapsed">
                                 <TextBox x:Name="SaveDirBox" IsReadOnly="True"
-                                         MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch"
+                                         Width="360" HorizontalAlignment="Left"
                                          HorizontalScrollBarVisibility="Auto"
                                          ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                          AutomationProperties.Name="Current save folder"
@@ -1354,8 +1354,10 @@
                                                   AutomationProperties.HelpText="Save captures as uncompressed BMP files for maximum compatibility."/>
                                 </ComboBox>
                             </Grid>
+                            <!-- Separator lives inside the panel so hiding the row doesn't leave a double divider. -->
+                            <StackPanel x:Name="JpegQualityPanel" Visibility="Collapsed">
                             <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid x:Name="JpegQualityPanel" Style="{StaticResource SettingRow}" Visibility="Collapsed">
+                            <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1395,6 +1397,7 @@
                                                   AutomationProperties.HelpText="Save JPG captures with heavy compression for tiny files."/>
                                 </ComboBox>
                             </Grid>
+                            </StackPanel>
                             <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
                             <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
@@ -1443,7 +1446,7 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="History" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                    <TextBlock Text="History" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <Grid Style="{StaticResource SettingRow}">
@@ -1654,7 +1657,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource SettingIconFrame}">
-                                    <TextBlock Text="&#xE7B3;" Style="{StaticResource SettingIconGlyph}"/>
+                                    <TextBlock Text="&#xE8B0;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Show cursor in recordings" Style="{StaticResource SettingTitle}"/>
@@ -1672,7 +1675,7 @@
                                Visibility="Collapsed"
                                Margin="4,8,0,0"/>
 
-                    <TextBlock x:Name="AudioSettingsLabel" Text="Audio" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                    <TextBlock x:Name="AudioSettingsLabel" Text="Audio" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border x:Name="VideoOnlySettings" Style="{StaticResource Card}">
                         <StackPanel>
                             <Grid Style="{StaticResource SettingRow}">
@@ -1787,7 +1790,7 @@
                                AutomationProperties.LiveSetting="Polite"
                                Margin="4,8,0,0"/>
 
-                    <TextBlock Text="Translation" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                    <TextBlock Text="Translation" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
 
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
@@ -1881,7 +1884,7 @@
                                AutomationProperties.LiveSetting="Polite"
                                Margin="4,8,0,0"/>
 
-                    <TextBlock Text="Engines" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                    <TextBlock Text="Engines" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <Grid Style="{StaticResource SettingRow}">
@@ -2128,7 +2131,7 @@
                                Visibility="Collapsed"
                                Margin="4,8,0,0"/>
 
-                    <TextBlock Text="Tray" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                    <TextBlock Text="Tray" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
                         <Grid Style="{StaticResource SettingRow}">
                             <Grid.ColumnDefinitions>
@@ -2160,7 +2163,7 @@
                         </Grid>
                     </Border>
 
-                    <TextBlock Text="Search" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                    <TextBlock Text="Search" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border x:Name="GeneralImageSearchSettingsCard" Style="{StaticResource Card}">
                         <StackPanel>
                             <Grid Style="{StaticResource SettingRow}">
@@ -2351,7 +2354,7 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="Behavior" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                    <TextBlock Text="Behavior" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <Grid Style="{StaticResource SettingRow}">
@@ -2450,7 +2453,7 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="Overlay Buttons" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                    <TextBlock Text="Overlay Buttons" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <Grid>
@@ -2892,7 +2895,7 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="Support" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                    <TextBlock Text="Support" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Optional ways to support ongoing work."
@@ -3040,7 +3043,7 @@
 
                     <TextBlock x:Name="VersionText" FontSize="10.5" Opacity="0.28" HorizontalAlignment="Center" Margin="0,18,0,4"/>
 
-                    <TextBlock Text="Links" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                    <TextBlock Text="Links" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Margin="0,0,0,7">
@@ -3833,7 +3836,7 @@
                         </StackPanel>
                     </controls:ProviderSection>
 
-                    <TextBlock x:Name="AutoUploadHeader" Text="Auto-upload" Style="{StaticResource SectionLabel}" Margin="4,18,0,9"/>
+                    <TextBlock x:Name="AutoUploadHeader" Text="Auto-upload" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
 
                     <Border x:Name="AutoUploadCard" Style="{StaticResource Card}">
                         <StackPanel>
@@ -3904,7 +3907,7 @@
                     </Border>
 
                     <!-- Test upload -->
-                    <TextBlock Text="Test" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"
+                    <TextBlock Text="Test" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"
                                Visibility="{Binding Visibility, ElementName=TestUploadCard}"/>
                     <Border Style="{StaticResource Card}" x:Name="TestUploadCard" Visibility="Collapsed">
                         <Grid Style="{StaticResource SettingRow}">
@@ -3967,7 +3970,7 @@
                             </Grid>
                         </Border>
 
-                        <TextBlock Text="Hotkey" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                        <TextBlock Text="Hotkey" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                         <Border Style="{StaticResource Card}">
                             <Grid x:Name="AiRedirectHotkeyPanelRow" Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
@@ -4002,7 +4005,7 @@
                             </Grid>
                         </Border>
 
-                        <TextBlock Text="Test" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"
+                        <TextBlock Text="Test" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"
                                    Visibility="{Binding Visibility, ElementName=AiRedirectTestCard}"/>
                         <Border Style="{StaticResource Card}" x:Name="AiRedirectTestCard" Visibility="Collapsed">
                             <Grid Style="{StaticResource SettingRow}">
@@ -4036,7 +4039,7 @@
                         </Border>
 
                         <StackPanel x:Name="AiRedirectLensUploadHostPanelRow" Visibility="Collapsed">
-                            <TextBlock Text="Hosted Image" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                            <TextBlock Text="Hosted Image" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <Grid Style="{StaticResource SettingRow}">
@@ -4132,7 +4135,7 @@
                                 </StackPanel>
 
                                 <StackPanel x:Name="StickerLocalCpuPanel" Visibility="Collapsed">
-                                    <TextBlock Text="Local Models" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                                    <TextBlock Text="Local Models" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
 
                                     <Border Style="{StaticResource Card}">
                                     <StackPanel>
@@ -4244,7 +4247,7 @@
                                     </StackPanel>
                                     </Border>
 
-                                    <TextBlock Text="Output" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                                    <TextBlock Text="Output" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
 
                                     <Border Style="{StaticResource Card}">
                                     <StackPanel>
@@ -4328,7 +4331,7 @@
                                 </StackPanel>
 
                                 <StackPanel x:Name="UpscaleLocalPanel" Visibility="Collapsed">
-                                    <TextBlock Text="Local Models" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
+                                    <TextBlock Text="Local Models" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
 
                                     <Border Style="{StaticResource Card}">
                                     <StackPanel>
@@ -4433,7 +4436,7 @@
                                     </StackPanel>
                                     </Border>
 
-                                    <TextBlock Text="Result Behavior" Style="{StaticResource SectionLabel}" Margin="4,8,0,9"/>
+                                    <TextBlock Text="Result Behavior" Style="{StaticResource SectionLabel}" Margin="0,8,0,6"/>
 
                                     <Border Style="{StaticResource Card}">
                                     <StackPanel>
