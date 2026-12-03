@@ -1114,7 +1114,7 @@
   "OddSnap could not finish AI Redirect. Check Settings -> Uploads, then retry from the saved file.": "OddSnap は AI リダイレクトを完了できませんでした。「設定 → アップロード」を確認し、保存ファイルから再試行してください。",
   "OddSnap could not finish deleting {0}. Refresh History and try again.": "OddSnap は {0} の削除を完了できませんでした。履歴を更新して再試行してください。",
   "OddSnap could not finish deleting the selected {0}. Refresh History and try again.": "OddSnap は選択した {0} の削除を完了できませんでした。履歴を更新して再試行してください。",
-  "OddSnap could not finish downloading the update after {0} seconds. OddSnap will open the latest setup download so you can install it manually.": "OddSnap は {0} 秒後に更新のダウンロードを完了できませんでした。最新のセットアップダウンロードを開き、手動でインストールできるようにします。",
+  "The update download stopped making progress for {0} seconds. OddSnap will open the latest setup download so you can install it manually.": "更新のダウンロードが {0} 秒間進行しませんでした。最新のセットアップのダウンロードを開くので、手動でインストールしてください。",
   "OddSnap could not finish the capture result. Try again, or choose another save folder in Settings.": "OddSnap はキャプチャ結果を完了できませんでした。再試行するか、設定で別の保存フォルダーを選択してください。",
   "OddSnap could not finish the recording. Try again, or check Settings -> Recording.": "OddSnap は録画を完了できませんでした。再試行するか、「設定 → 録画」を確認してください。",
   "OddSnap could not finish the scrolling capture. Try a smaller scroll area or a visible scrollable window.": "OddSnap はスクロールキャプチャを完了できませんでした。より小さいスクロール領域か、表示されているスクロール可能なウィンドウを試してください。",

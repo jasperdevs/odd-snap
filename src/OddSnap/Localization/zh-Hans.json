@@ -1059,7 +1059,7 @@
   "Current build: {0}": "当前版本：{0}",
   "Current build: {0}. {1}.": "当前版本：{0}。{1}。",
   "Downloading update... {0}%": "正在下载更新… {0}%",
-  "OddSnap could not finish downloading the update after {0} seconds. OddSnap will open the latest setup download so you can install it manually.": "OddSnap 在 {0} 秒后仍未完成更新下载。OddSnap 将打开最新安装包，以便你手动安装。",
+  "The update download stopped making progress for {0} seconds. OddSnap will open the latest setup download so you can install it manually.": "更新下载已有 {0} 秒没有进展。OddSnap 将打开最新安装程序的下载，以便你手动安装。",
   "OddSnap could not finish the update. Try checking again, or open the release manually from Settings -> Updates.": "OddSnap 未能完成更新。请重试，或从“设置 -> 更新”手动打开发布页。",
   "OddSnap could not install the update automatically. OddSnap will try to open the latest setup download.": "OddSnap 无法自动安装更新。OddSnap 将尝试打开最新安装包。",
   "OddSnap could not open the update link. Copy the link from Settings -> Updates and open it manually.": "OddSnap 无法打开更新链接。请从“设置 -> 更新”复制链接后手动打开。",

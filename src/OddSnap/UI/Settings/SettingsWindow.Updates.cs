@@ -10,7 +10,7 @@ namespace OddSnap.UI;
 public partial class SettingsWindow
 {
     private const int VelopackUpdateCheckTimeoutSeconds = 20;
-    private const int VelopackUpdateDownloadTimeoutSeconds = 180;
+    private const int VelopackUpdateStallTimeoutSeconds = 60;
 
     private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
     {
@@ -211,9 +211,14 @@ public partial class SettingsWindow
 
             UpdateStatusText.Text = LocalizationService.Translate("Downloading update...");
             SetLoadingTextShimmer(UpdateStatusText, true, 1.0, 1.0);
-            using var downloadTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(VelopackUpdateDownloadTimeoutSeconds));
+            // Cancel only when the download stalls, not after a fixed total time:
+            // a full package on a slow connection can legitimately take minutes.
+            using var downloadTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(VelopackUpdateStallTimeoutSeconds));
             await manager.DownloadUpdatesAsync(update, progress =>
             {
+                try { downloadTimeout.CancelAfter(TimeSpan.FromSeconds(VelopackUpdateStallTimeoutSeconds)); }
+                catch (ObjectDisposedException) { }
+
                 if (_isClosed)
                     return;
 
@@ -238,7 +243,7 @@ public partial class SettingsWindow
             SetLoadingTextShimmer(UpdateStatusText, false, 1.0, 1.0);
             ToastWindow.ShowError(
                 LocalizationService.Translate("Update timed out"),
-                string.Format(LocalizationService.Translate("OddSnap could not finish downloading the update after {0} seconds. OddSnap will open the latest setup download so you can install it manually."), VelopackUpdateDownloadTimeoutSeconds) + "\n" + ex.Message);
+                string.Format(LocalizationService.Translate("The update download stopped making progress for {0} seconds. OddSnap will open the latest setup download so you can install it manually."), VelopackUpdateStallTimeoutSeconds) + "\n" + ex.Message);
             var opened = OpenExternalUrl(GetUpdateFallbackUrl(latestUpdate));
             UpdateDetailText.Text = opened
                 ? LocalizationService.Translate("Opened the latest setup download so you can install it manually.")

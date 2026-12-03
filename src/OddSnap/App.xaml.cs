@@ -11,7 +11,16 @@ public partial class App : Application
     [STAThread]
     public static void Main()
     {
-        VelopackApp.Build().Run();
+        VelopackApp.Build()
+            // Velopack removes its own files and Apps & features entry; clean up what
+            // OddSnap itself registered so nothing points at the deleted exe afterwards.
+            .OnBeforeUninstallFastCallback(_ =>
+            {
+                try { UninstallService.RemoveStartupEntry(); } catch { }
+                try { UninstallService.RemoveStartMenuShortcut(); } catch { }
+                try { UninstallService.RemoveInstalledAppEntry(); } catch { }
+            })
+            .Run();
 
         var app = new App();
         app.InitializeComponent();

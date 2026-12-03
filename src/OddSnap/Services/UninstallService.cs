@@ -81,6 +81,14 @@ public static class UninstallService
         if (LooksLikeBuildOutputPath(exe))
             return;
 
+        // Velopack installs already have an Apps & features entry (JasperDevs.OddSnap).
+        // A second "OddSnap" entry showed the app twice and its uninstall bypassed Velopack.
+        if (IsVelopackInstall())
+        {
+            RemoveInstalledAppEntry();
+            return;
+        }
+
         var installDir = GetInstallDirectory();
         var v = Assembly.GetEntryAssembly()?.GetName().Version;
         var version = v is null ? "1.0.0" : $"{v.Major}.{v.Minor}.{Math.Max(v.Build, 0)}";
@@ -103,6 +111,20 @@ public static class UninstallService
         key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
         key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"), RegistryValueKind.String);
         TrySetEstimatedSize(key, installDir);
+    }
+
+    private static bool IsVelopackInstall()
+    {
+        try
+        {
+            return Velopack.Locators.VelopackLocator.IsCurrentSet
+                && Velopack.Locators.VelopackLocator.Current is { IsPortable: false, CurrentlyInstalledVersion: not null };
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("uninstall.velopack-detect", ex.Message, ex);
+            return false;
+        }
     }
 
     public static void RemoveInstalledAppEntry()
