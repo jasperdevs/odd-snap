@@ -9,14 +9,13 @@ const CORE = 1920;
 const OX = (W - CORE) / 2;
 const H = 1504;
 const SKY = 544; // the night-sky band above the landscape
-const SEL = { x0: OX + 110, y0: SKY + 186, x1: OX + 1810, y1: SKY + 860 };
-const TITLE_TOP = SKY + 390;
+const SEL = { x0: OX + 300, y0: SKY + 300, x1: OX + 1620, y1: SKY + 800 };
+const TITLE_TOP = SKY + 420;
 const TITLE = "OddSnap!";
-const LINE = { x0: OX + 430, x1: OX + 1490, y: SKY + 712 };
-const STAR = { x: OX + 235, y: SKY + 487 };
-const SMILE = { x: OX + 1635, y: SKY + 485 };
+const LINE = { x0: OX + 560, x1: OX + 1360, y: SKY + 680 };
+const STAR = { x: OX + 420, y: SKY + 505 };
+const SMILE = { x: OX + 1500, y: SKY + 500 };
 const LOOP = 14400;
-const FADE = 640; // long pixel fade below the scene into the page
 
 // Timeline (ms)
 const T = {
@@ -53,7 +52,7 @@ const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.cos(t * Math.PI *
 const OFF: P = { x: OX + 2120, y: 1640 };
 const START: P = { x: SEL.x0, y: SEL.y0 };
 const END: P = { x: SEL.x1, y: SEL.y1 };
-const TOAST_CHIP: P = { x: OX + 1780, y: H - 70 - 77 };
+const TOAST_CHIP: P = { x: OX + 1880 - 40 - 0.8 * 210, y: H - 40 - 0.8 * 62 };
 
 function Icon({ children }: { children: ReactNode }) {
   return (
@@ -79,9 +78,9 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
   const toolbar = useRef<HTMLDivElement>(null);
   const cursor = useRef<HTMLDivElement>(null);
   const arrow = useRef<SVGSVGElement>(null);
-  const fade = useRef<HTMLCanvasElement>(null);
   const ibeam = useRef<SVGSVGElement>(null);
   const toast = useRef<HTMLDivElement>(null);
+  const toastBar = useRef<HTMLDivElement>(null);
 
   // Scale the stage to fit the window like a normal section.
   useEffect(() => {
@@ -92,8 +91,7 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
       const header = document.querySelector("header")?.getBoundingClientRect().height ?? 56;
       const s = Math.min(el.clientWidth / CORE, Math.max(320, window.innerHeight - header) / H);
       st.style.transform = `translateX(${(el.clientWidth - W * s) / 2}px) scale(${s})`;
-      const gif = new URLSearchParams(window.location.search).has("hero-gif");
-      el.style.height = `${(H + (gif ? 0 : FADE)) * s}px`;
+      el.style.height = `${H * s}px`;
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -105,32 +103,8 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
     };
   }, []);
 
-  // Soft pixel fade from the hills into the white page: solid bands of lighter
-  // greens with dithered seams, on the same 8px cells as the art.
-  useEffect(() => {
-    const c = fade.current;
-    const g = c?.getContext("2d");
-    if (!c || !g) return;
-    const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-    const bands = ["#2B6E1E", "#3A8A28", "#4FA533", "#6CBF45", "#8FCF6B", "#B4E09A", "#D4EDC2", "#EAF6E2", "#F7FCF4", "#FFFFFF", "#FFFFFF"];
-    const n = bands.length - 1;
-    g.clearRect(0, 0, c.width, c.height);
-    for (let y = 0; y < c.height; y++) {
-      const u = (y / (c.height - 1)) * n;
-      const i = Math.min(n - 1, Math.floor(u));
-      const mix = Math.max(0, (u - i - 0.45) / 0.55);
-      for (let x = 0; x < c.width; x++) {
-        const col = bands[mix > (B[(y & 3) * 4 + (x & 3)] + 0.5) / 16 ? i + 1 : i];
-        if (!col) continue;
-        g.fillStyle = col;
-        g.fillRect(x, y, 1, 1);
-      }
-    }
-  }, []);
-
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.has("hero-gif") && fade.current) fade.current.style.display = "none";
     const fixedTime = params.has("hero-t") ? Number(params.get("hero-t")) : null;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const lineLen = lineGreen.current?.getTotalLength() ?? 1100;
@@ -224,7 +198,7 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
       }
       if (toolbar.current) {
         toolbar.current.style.opacity = String(overlay);
-        toolbar.current.style.transform = `translate(-50%, ${lerp(-40, 0, overlayIn)}px)`;
+        toolbar.current.style.transform = `translate(-50%, ${lerp(-40, 0, overlayIn)}px) scale(0.8)`;
       }
       if (flash.current) {
         const f = span(t, T.flash);
@@ -235,8 +209,9 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
         const outK = easeInOut(span(t, T.toastOut));
         const shown = t >= T.toastIn[0] && t < T.toastOut[1];
         toast.current.style.opacity = shown ? String(span(t, [T.toastIn[0], T.toastIn[0] + 150]) * (1 - outK)) : "0";
-        toast.current.style.transform = `translate(${outK * 560}px, ${(1 - inK) * 140}px) scale(${0.85 + 0.15 * inK})`;
+        toast.current.style.transform = `translate(${outK * 560}px, ${(1 - inK) * 140}px) scale(${0.8 * (0.85 + 0.15 * inK)})`;
         toast.current.dataset.hover = t >= T.toChip[1] && t < T.leave[0] ? "1" : "0";
+        if (toastBar.current) toastBar.current.style.transform = `scaleX(${1 - span(t, [T.toastIn[1], T.toastOut[0]])})`;
       }
 
       // Cursor: text I-beam while typing, arrow otherwise; presses on clicks and drags.
@@ -298,25 +273,27 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
   }, []);
 
   const base = import.meta.env.BASE_URL + "assets/site/";
-  const scene = base + "hero-scene.png?v=4";
-  const k = 200 / (SEL.x1 - SEL.x0);
+  // The site uses a plain sky; the exported README GIF keeps the hills.
+  const gif = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("hero-gif");
+  const scene = base + (gif ? "hero-scene-hills.png?v=5" : "hero-sky.png?v=5");
+  // Thumbnail scale: cover a 248x140 frame with the captured region.
+  const kt = Math.max(248 / (SEL.x1 - SEL.x0), 140 / (SEL.y1 - SEL.y0));
   const ui = { fontFamily: '"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif' };
-  const linePath = `M${LINE.x0} ${LINE.y} C ${OX + 730} ${LINE.y + 18}, ${OX + 1190} ${LINE.y + 18}, ${LINE.x1} ${LINE.y}`;
+  const linePath = `M${LINE.x0} ${LINE.y} C ${OX + 790} ${LINE.y + 14}, ${OX + 1130} ${LINE.y + 14}, ${LINE.x1} ${LINE.y}`;
   const emojiFont = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
 
   return (
     <div ref={wrap} className="relative w-full overflow-hidden">
       <div ref={stage} className="absolute left-0 top-0 origin-top-left" style={{ width: W, height: H }}>
         <img src={scene} alt="" width={W} height={H} className="absolute inset-0 h-full w-full" fetchPriority="high" />
-        <canvas ref={fade} width={W / 8} height={FADE / 8} aria-hidden="true" className="absolute left-0" style={{ top: H, width: W, height: FADE, imageRendering: "pixelated" }} />
 
         {children}
 
         {/* Annotations, drawn live */}
         <div ref={art} aria-hidden="true" className="pointer-events-none absolute inset-0">
           <svg className="absolute inset-0" width={W} height={H} viewBox={`0 0 ${W} ${H}`} fill="none" strokeLinecap="round">
-            <path ref={lineDark} d={linePath} stroke="#0E3B0E" strokeWidth="24" />
-            <path ref={lineGreen} d={linePath} stroke="#2EC33A" strokeWidth="15" />
+            <path ref={lineDark} d={linePath} stroke="#0E3B0E" strokeWidth="19" />
+            <path ref={lineGreen} d={linePath} stroke="#2EC33A" strokeWidth="11" />
           </svg>
           <div
             className="absolute text-center normal-case"
@@ -324,10 +301,10 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
               left: OX,
               width: CORE,
               top: TITLE_TOP,
-              font: '900 226px/1 "Segoe UI Black","Segoe UI Variable Display","Segoe UI",sans-serif',
+              font: '900 170px/1 "Segoe UI Black","Segoe UI Variable Display","Segoe UI",sans-serif',
               color: "#EF1B1B",
               letterSpacing: "-4px",
-              WebkitTextStroke: "16px #fff",
+              WebkitTextStroke: "12px #fff",
               paintOrder: "stroke fill",
               filter: "drop-shadow(0 8px 0 rgba(20,24,68,.35))",
             }}
@@ -338,8 +315,8 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
               </span>
             ))}
           </div>
-          <span ref={star} className="absolute text-[150px] leading-none opacity-0" style={{ left: STAR.x, top: STAR.y, fontFamily: emojiFont }}>🌟</span>
-          <span ref={smile} className="absolute text-[160px] leading-none opacity-0" style={{ left: SMILE.x, top: SMILE.y, fontFamily: emojiFont }}>😃</span>
+          <span ref={star} className="absolute text-[112px] leading-none opacity-0" style={{ left: STAR.x, top: STAR.y, fontFamily: emojiFont }}>🌟</span>
+          <span ref={smile} className="absolute text-[120px] leading-none opacity-0" style={{ left: SMILE.x, top: SMILE.y, fontFamily: emojiFont }}>😃</span>
         </div>
 
         {/* Capture overlay */}
@@ -347,9 +324,9 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
         <div ref={sel} aria-hidden="true" className="pointer-events-none absolute opacity-0 outline-[5px] outline-dashed outline-white" style={{ outlineOffset: -2 }}>
           <div ref={flash} className="absolute inset-0 bg-white opacity-0" />
         </div>
-        <div ref={size} aria-hidden="true" className="pointer-events-none absolute -translate-x-1/2 normal-case rounded-[16px] bg-[#1c1c1c]/95 px-6 py-2 text-[38px] text-white opacity-0" style={ui} />
+        <div ref={size} aria-hidden="true" className="pointer-events-none absolute -translate-x-1/2 normal-case rounded-[16px] bg-[#1c1c1c]/95 px-6 py-2 text-[30px] text-white opacity-0" style={ui} />
 
-        <div ref={toolbar} aria-hidden="true" className="pointer-events-none absolute left-1/2 flex h-[124px] items-center gap-[6px] rounded-[30px] bg-[#202020] px-[22px] opacity-0 shadow-[0_0_0_1.5px_rgba(255,255,255,.1),0_18px_40px_rgba(0,0,0,.45)]" style={{ top: SKY + 34 }}>
+        <div ref={toolbar} aria-hidden="true" className="pointer-events-none absolute left-1/2 flex h-[124px] items-center gap-[6px] rounded-[30px] bg-[#202020] px-[22px] opacity-0 shadow-[0_0_0_1.5px_rgba(255,255,255,.1),0_18px_40px_rgba(0,0,0,.45)]" style={{ top: SEL.y0 - 128, transformOrigin: "50% 0" }}>
           <span className="grid h-[84px] w-[92px] place-items-center rounded-[18px] bg-[#3a3a3a]"><Icon><path d="M6 2v14a2 2 0 0 0 2 2h14" /><path d="M2 6h14a2 2 0 0 1 2 2v14" /></Icon></span>
           <span className="grid h-[84px] w-[92px] place-items-center"><Icon><rect x="7" y="7" width="10" height="10" rx="2" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></Icon></span>
           <span className="grid h-[84px] w-[92px] place-items-center"><Icon><path d="M12 3c5 0 8.5 3 8.5 7s-3.5 6.5-8.5 6.5S3.5 14 3.5 10 7 3 12 3z" /><path d="M8 16c-1 1.6-.4 3.4 1.4 3.6 1.4.2 2.6-.8 2.6-2.1" /></Icon></span>
@@ -367,26 +344,32 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
         <div
           ref={toast}
           aria-hidden="true"
-          className="group pointer-events-none absolute bottom-[70px] flex items-center whitespace-nowrap normal-case gap-[24px] rounded-[22px] bg-[#202020] p-[22px] text-white opacity-0 shadow-[0_0_0_1.5px_rgba(255,255,255,.1),0_24px_60px_rgba(0,0,0,.5)]"
+          className="group pointer-events-none absolute bottom-[40px] w-[720px] overflow-hidden rounded-[24px] border-[1.5px] border-white/10 bg-[#262626] text-white normal-case opacity-0 shadow-[0_30px_70px_rgba(0,0,0,.45)]"
           style={{ ...ui, right: OX + 40, transformOrigin: "100% 100%" }}
         >
-          <span
-            className="relative h-[110px] w-[200px] shrink-0 overflow-hidden rounded-[12px] bg-no-repeat"
-            style={{
-              backgroundImage: `url(${scene})`,
-              backgroundSize: `${W * k}px ${H * k}px`,
-              backgroundPosition: `${-SEL.x0 * k}px ${-SEL.y0 * k - (110 - (SEL.y1 - SEL.y0) * k) / 2}px`,
-            }}
-          >
-            <span className="absolute inset-0 grid place-items-center text-[30px] font-black text-[#EF1B1B] [-webkit-text-stroke:3px_#fff] [paint-order:stroke_fill]" style={{ fontFamily: '"Segoe UI Black","Segoe UI",sans-serif' }}>
-              OddSnap!
+          <div className="flex items-center gap-[26px] p-[24px]">
+            <span
+              className="relative h-[140px] w-[248px] shrink-0 overflow-hidden rounded-[14px] border-[1.5px] border-white/15 bg-cover bg-no-repeat"
+              style={{ backgroundImage: `url(${scene})`, backgroundSize: `${W * kt}px ${H * kt}px`, backgroundPosition: `${-SEL.x0 * kt - ((SEL.x1 - SEL.x0) * kt - 248) / 2}px ${-SEL.y0 * kt}px` }}
+            >
+              <span className="absolute left-1/2 top-[38%] -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-[34px] text-[#EF1B1B] [-webkit-text-stroke:3px_#fff] [paint-order:stroke_fill]" style={{ font: '900 34px/1 "Segoe UI Black","Segoe UI",sans-serif' }}>
+                OddSnap!
+              </span>
+              <span className="absolute left-[30%] right-[30%] top-[66%] h-[5px] rounded-full bg-[#2EC33A] shadow-[0_0_0_2px_#0E3B0E]" />
             </span>
-          </span>
-          <span className="flex-1">
-            <span className="block text-[32px] font-semibold leading-tight">Screenshot saved</span>
-            <span className="block text-[24px] text-white/60">Copied to clipboard</span>
-          </span>
-          <span className="rounded-[12px] bg-[#2d2d2d] px-[20px] py-[12px] text-[24px] transition-colors group-data-[hover=1]:bg-[#4a4a4a]">Upload</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[34px] font-semibold leading-tight">Screenshot saved</span>
+              <span className="mt-[6px] flex items-center gap-[10px] text-[24px] text-white/65">
+                <svg viewBox="0 0 24 24" className="h-[26px] w-[26px]" fill="none" stroke="#4ADE80" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                Copied to clipboard
+              </span>
+              <span className="mt-[18px] flex gap-[12px]">
+                <span className="rounded-[12px] bg-white/10 px-[22px] py-[10px] text-[24px]">Copy</span>
+                <span className="rounded-[12px] bg-white/10 px-[22px] py-[10px] text-[24px] transition-colors group-data-[hover=1]:bg-white/25">Upload</span>
+              </span>
+            </span>
+          </div>
+          <div ref={toastBar} className="h-[5px] origin-left bg-white/45" />
         </div>
 
         <div ref={cursor} aria-hidden="true" className="pointer-events-none absolute left-0 top-0" style={{ transform: `translate(${OFF.x}px, ${OFF.y}px)`, transformOrigin: "0 0" }}>
