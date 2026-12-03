@@ -1,0 +1,56 @@
+name: Submit to WinGet
+
+# Re-submits an already published release to microsoft/winget-pkgs, using the WinGet
+# manifests attached to that release. Use it when the release workflow's submission failed.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version without the v (for example 0.9.0)'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download release manifests
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = '${{ inputs.version }}'
+          $download = Join-Path $env:RUNNER_TEMP 'release-manifests'
+          $manifestDir = Join-Path $env:RUNNER_TEMP "winget-manifests\$version"
+          New-Item -ItemType Directory -Path $download, $manifestDir -Force | Out-Null
+          gh release download "v$version" --repo '${{ github.repository }}' --pattern 'OddSnap.winget*.yaml' --dir $download
+
+          $names = @{
+            'OddSnap.winget.yaml' = 'JasperDevs.OddSnap.yaml'
+            'OddSnap.winget.installer.yaml' = 'JasperDevs.OddSnap.installer.yaml'
+            'OddSnap.winget.locale.en-US.yaml' = 'JasperDevs.OddSnap.locale.en-US.yaml'
+          }
+          foreach ($entry in $names.GetEnumerator()) {
+            $source = Join-Path $download $entry.Key
+            if (-not (Test-Path -LiteralPath $source)) {
+              throw "Release v$version has no $($entry.Key)."
+            }
+            Copy-Item -LiteralPath $source -Destination (Join-Path $manifestDir $entry.Value) -Force
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "MANIFEST_DIR=$manifestDir" -Encoding utf8
+
+      - name: Submit to WinGet
+        shell: pwsh
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINGET_TOKEN)) {
+            throw "WINGET_TOKEN secret is required to submit OddSnap to microsoft/winget-pkgs."
+          }
+          & scripts/winget/Submit-WingetSubmission.ps1 -ManifestDirectory $env:MANIFEST_DIR -GitHubToken $env:WINGET_TOKEN
