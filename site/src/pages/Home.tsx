@@ -95,7 +95,7 @@ export default function Home() {
 
   return (
     <div>
-      <section className="relative left-1/2 w-screen -translate-x-1/2 border-b-2 border-[#0D0D0D]">
+      <section className="relative left-1/2 w-screen -translate-x-1/2">
         <HeroCapture>
           <div className="absolute inset-x-0 top-[150px] flex flex-col items-center text-center">
             <h1 className="w-[820px]">
@@ -118,14 +118,15 @@ export default function Home() {
               <WindowsIcon size={30} />
               download
             </a>
+            <p className="mt-[28px] text-[26px] text-white [text-shadow:3px_3px_0_#081536]">
+              or <code className="select-all normal-case">winget install JasperDevs.OddSnap</code>
+            </p>
           </div>
         </HeroCapture>
       </section>
 
       <div className="mx-auto max-w-[960px] pt-6">
-        <p className="pb-4 pt-6 text-center text-[14px] text-[#0D0D0D]/70">
-          or install with <code className="select-all break-all">winget install JasperDevs.OddSnap</code>
-        </p>
+
         {shown.map((s, i) => (
           <section key={s.title} className={`grid items-center gap-8 py-12 md:grid-cols-2 md:gap-14 ${i ? "border-t-2 border-[#0D0D0D]" : ""}`}>
             <div className={i % 2 ? "md:order-2" : ""}>
