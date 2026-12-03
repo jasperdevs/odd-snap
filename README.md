@@ -1,24 +1,22 @@
 <p align="center">
   <img src="assets/readme-banner.png" alt="OddSnap, a free screenshot tool for Windows" width="100%" />
 </p>
+
 <p align="center">
-  Free, open-source screenshot tool.
-  <br />
-  Capture, annotate, share, search with OCR, record, scrolling captures, translations, color picker, upscale, and MUCH more
+  Capture, annotate, OCR, record, and share. Free and open source for Windows 10 and 11.
 </p>
 
 <p align="center">
-  <a href="https://jasperdevs.github.io/odd-snap/">
-    <img src="https://img.shields.io/badge/Explore%20the%20website-features%2C%20screenshots%2C%20downloads-000?style=for-the-badge" alt="Explore the OddSnap website" />
-  </a>
+  <a href="https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Setup-x64.exe"><strong>Download for Windows</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://jasperdevs.github.io/odd-snap/">Website</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/jasperdevs/odd-snap/releases">All releases</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/jasperdevs/odd-snap/releases">
     <img src="https://img.shields.io/github/downloads/jasperdevs/odd-snap/total?style=flat&logo=github&label=downloads&color=555" alt="GitHub downloads" />
-  </a>
-  <a href="https://github.com/jasperdevs/odd-snap/releases/latest">
-    <img src="https://img.shields.io/github/downloads/jasperdevs/odd-snap/latest/total?style=flat&logo=github&label=downloads@latest&color=555" alt="GitHub latest release downloads" />
   </a>
   <a href="https://github.com/jasperdevs/odd-snap/stargazers">
     <img src="https://img.shields.io/github/stars/jasperdevs/odd-snap?style=flat&logo=github&label=stars&color=4c71f2" alt="GitHub stars" />
@@ -26,39 +24,35 @@
 </p>
 
 <p align="center">
-  <img src="assets/mainshot.png" alt="oddsnap screenshot" width="780" />
+  <img src="assets/mainshot.png" alt="OddSnap capture overlay with annotations" width="780" />
 </p>
 
 > **Star count:** OddSnap had around 300 stars before I accidentally made the repository private, which reset the count.
 
-<h2 align="center">Download</h2>
+## Install
 
-<p align="center">
-  <a href="https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Setup-x64.exe"><strong>Download latest Windows installer</strong></a>
-  <br />
-  Need ARM64, x86, or portable builds? Open the <a href="https://github.com/jasperdevs/odd-snap/releases/latest">latest release</a>.
-</p>
+Download the [installer](https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Setup-x64.exe), or use winget:
 
-<h2 align="center">Winget</h2>
+```powershell
+winget install --id JasperDevs.OddSnap -e
+```
 
-<p align="center">
-  <code>winget install --id JasperDevs.OddSnap -e</code>
-  <br />
-  <code>winget upgrade --id JasperDevs.OddSnap -e</code>
-</p>
+ARM64, x86, and portable builds are on the [latest release](https://github.com/jasperdevs/odd-snap/releases/latest). OddSnap updates itself from Settings, or with `winget upgrade --id JasperDevs.OddSnap -e`.
 
-<h2 align="center">Features</h2>
+## Features
 
-<p align="center">
-  <a href="https://jasperdevs.github.io/odd-snap/">
-    <img src="https://img.shields.io/badge/Explore%20the%20website-features%2C%20screenshots%2C%20downloads-000?style=for-the-badge" alt="Explore the OddSnap website" />
-  </a>
-  <br />
-  <br />
-  <strong>See every feature, screenshot, and download on the OddSnap website.</strong>
-  <br />
-  <a href="https://jasperdevs.github.io/odd-snap/">jasperdevs.github.io/odd-snap</a>
-</p>
+- **Capture:** region, window, fullscreen, freeform, scrolling, and delayed captures across multiple monitors.
+- **Annotate:** arrows, text, shapes, blur, highlights, step numbers, emoji, and a ruler, with undo.
+- **OCR and translate:** copy text from any capture using Windows' built-in OCR, then translate it offline or online.
+- **Record:** GIF, MP4, WebM, or MKV with microphone and desktop audio.
+- **Search:** find old screenshots by file name, the text in them, or what they show.
+- **Stickers and upscale:** remove backgrounds and upscale images locally.
+- **Color picker and QR scanner.**
+- **Upload:** send captures to 21 services, including Imgur, S3, Dropbox, and GitHub.
+
+No account and no telemetry. Captures stay on your PC unless you choose to upload them.
+
+## Star history
 
 <p align="center">
 <a href="https://star-history.com/#jasperdevs/odd-snap&Date">
@@ -70,8 +64,6 @@
 </a>
 </p>
 
-<h2 align="center">License</h2>
+## License
 
-<p align="center">
-  OddSnap is open source under <a href="LICENSE">GPL-3.0-or-later</a>.
-</p>
+OddSnap is open source under [GPL-3.0-or-later](LICENSE).
