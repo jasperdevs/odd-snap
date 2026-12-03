@@ -485,6 +485,8 @@ public partial class App
                 _settingsService.Settings.ToolbarToolOrderIds,
                 _settingsService.Settings.ToolbarPinnedToolIds);
             overlay.SetShowToolNumberBadges(_settingsService.Settings.ShowToolNumberBadges);
+            overlay.ApplyAnnotationPreferences(_settingsService.Settings.Annotation);
+            overlay.FormClosed += (_, _) => SaveAnnotationPreferences(overlay.GetAnnotationPreferences());
             overlay.Shown += (_, _) =>
                 PerformanceTrace.LogElapsed(
                     "perf.capture.overlay-shown",
@@ -841,4 +843,24 @@ public partial class App
         }
     }
 
+    /// <summary>Remembers the last color, text style, font, saved colors and starred fonts.</summary>
+    private void SaveAnnotationPreferences(Models.AnnotationPreferences prefs)
+    {
+        if (_settingsService is null)
+            return;
+
+        var current = System.Text.Json.JsonSerializer.Serialize(_settingsService.Settings.Annotation);
+        if (current == System.Text.Json.JsonSerializer.Serialize(prefs))
+            return;
+
+        try
+        {
+            _settingsService.Settings.Annotation = prefs;
+            _settingsService.Save();
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("capture.annotation-preferences-save", $"Could not save annotation preferences: {ex.Message}", ex);
+        }
+    }
 }

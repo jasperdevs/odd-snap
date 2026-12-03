@@ -12,6 +12,7 @@ public sealed partial class RegionOverlayForm
         if (DateTime.UtcNow < _suppressOverlayClickUntilUtc)
             return;
 
+        if (e.Button == MouseButtons.Right && HandleColorPickerRightClick(e.Location)) return;
         if (e.Button == MouseButtons.Right) { Cancel(); return; }
         if (e.Button != MouseButtons.Left) return;
 

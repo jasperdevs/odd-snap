@@ -1,0 +1,19 @@
+namespace OddSnap.Models;
+
+/// <summary>
+/// Annotation choices remembered between captures: the last color, text style and font,
+/// plus the user's saved colors and starred fonts.
+/// </summary>
+public sealed class AnnotationPreferences
+{
+    public int? ToolColorArgb { get; set; }
+    public string? TextFontFamily { get; set; }
+    public float? TextFontSize { get; set; }
+    public bool? TextBold { get; set; }
+    public bool? TextItalic { get; set; }
+    public bool? TextStroke { get; set; }
+    public bool? TextShadow { get; set; }
+    public bool? TextBackground { get; set; }
+    public List<int> SavedColors { get; set; } = new();
+    public List<string> FavoriteFonts { get; set; } = new();
+}

@@ -7,7 +7,7 @@ namespace OddSnap.Capture;
 
 /// <summary>
 /// Color popup laid out like the Windows 11 (WinUI) ColorPicker: a saturation/brightness
-/// spectrum, a hue slider, the hex value, and the preset colors as quick picks.
+/// spectrum, a hue slider, the hex value, and the user's saved colors with a "+" to save more.
 /// </summary>
 public sealed partial class RegionOverlayForm
 {
@@ -118,14 +118,32 @@ public sealed partial class RegionOverlayForm
             preview.Right + 10, row.Y + (row.Height - hexSize.Height) / 2f);
         g.TextRenderingHint = TextRenderingHint.SystemDefault;
 
-        // Presets.
-        for (int i = 0; i < ToolColors.Length; i++)
+        // Saved colors, then the "+" button that saves the current color.
+        for (int i = 0; i < _savedColors.Count; i++)
         {
             var swatchRect = GetColorPickerSwatchRect(i);
-            g.FillEllipse(SketchRenderer.GetToolColorBrush(ToolColors[i]), swatchRect);
-            if (ToolColors[i].ToArgb() == _toolColor.ToArgb())
-                g.DrawEllipse(GetSwatchSelectionPen(), swatchRect);
+            using var swatchPath = RRect(swatchRect, 4);
+            g.FillPath(SketchRenderer.GetToolColorBrush(_savedColors[i]), swatchPath);
+            using var outline = new Pen(UiChrome.SurfaceBorderStrong, 1f);
+            g.DrawPath(outline, swatchPath);
+            if (_savedColors[i].ToArgb() == _toolColor.ToArgb())
+            {
+                var ring = RectangleF.Inflate(swatchRect, 2.5f, 2.5f);
+                using var ringPath = RRect(ring, 6);
+                using var accent = new Pen(UiChrome.SystemAccent, 2f);
+                g.DrawPath(accent, ringPath);
+            }
         }
+
+        var saveRect = GetSaveColorButtonRect();
+        using (var savePath = RRect(saveRect, 4))
+        {
+            g.FillPath(SketchRenderer.GetToolColorBrush(UiChrome.SurfaceHover), savePath);
+            using var outline = new Pen(UiChrome.SurfaceBorderStrong, 1f);
+            g.DrawPath(outline, savePath);
+        }
+        using (var glyphFont = new Font("Segoe Fluent Icons", 9f, GraphicsUnit.Point))
+            g.DrawString("", glyphFont, SketchRenderer.GetToolColorBrush(UiChrome.SurfaceTextPrimary), saveRect, _iconFmt);
 
         g.SmoothingMode = SmoothingMode.Default;
     }
@@ -147,9 +165,14 @@ public sealed partial class RegionOverlayForm
         return PositionPopupFromAnchor(colorBtn, size.Width, size.Height);
     }
 
+    private Rectangle GetSaveColorButtonRect() => GetColorSlotRect(_savedColors.Count);
+
     private Rectangle GetColorPickerSwatchRect(int index)
+        => index < 0 || index >= _savedColors.Count ? Rectangle.Empty : GetColorSlotRect(index);
+
+    private Rectangle GetColorSlotRect(int index)
     {
-        if (_colorPickerRect.IsEmpty || index < 0 || index >= ToolColors.Length)
+        if (_colorPickerRect.IsEmpty)
             return Rectangle.Empty;
 
         var row = ColorValueRowRect;
@@ -179,20 +202,48 @@ public sealed partial class RegionOverlayForm
             return true;
         }
 
-        for (int i = 0; i < ToolColors.Length; i++)
+        if (GetSaveColorButtonRect().Contains(p))
+        {
+            SaveCurrentColor();
+            Invalidate(InflateForRepaint(GetColorPickerBounds(), 12));
+            RefreshToolbar();
+            return true;
+        }
+
+        for (int i = 0; i < _savedColors.Count; i++)
         {
             if (!GetColorPickerSwatchRect(i).Contains(p))
                 continue;
 
-            SetToolColor(ToolColors[i]);
+            SetToolColor(_savedColors[i]);
+            SyncColorPickerFromToolColor();
             _activeToolId = _visibleTools.FirstOrDefault(t => t.Mode == _mode)?.Id ?? _activeToolId;
-            _colorPickerOpen = false;
             Invalidate(InflateForRepaint(GetColorPickerBounds(), 12));
             RefreshToolbar();
             return true;
         }
 
         return true; // absorb clicks inside the popup
+    }
+
+    /// <summary>Right-click on a saved color removes it.</summary>
+    private bool HandleColorPickerRightClick(Point p)
+    {
+        if (!_colorPickerOpen || !_colorPickerRect.Contains(p))
+            return false;
+
+        for (int i = 0; i < _savedColors.Count; i++)
+        {
+            if (!GetColorPickerSwatchRect(i).Contains(p))
+                continue;
+
+            _savedColors.RemoveAt(i);
+            Invalidate(InflateForRepaint(GetColorPickerBounds(), 12));
+            RefreshToolbar();
+            break;
+        }
+
+        return true;
     }
 
     /// <summary>Handles spectrum/hue dragging. Returns true while a drag is in progress.</summary>
@@ -238,7 +289,8 @@ public sealed partial class RegionOverlayForm
     {
         if (!_colorPickerRect.Contains(p)) return false;
         if (ColorSpectrumRect.Contains(p) || ColorHueRect.Contains(p)) return true;
-        for (int i = 0; i < ToolColors.Length; i++)
+        if (GetSaveColorButtonRect().Contains(p)) return true;
+        for (int i = 0; i < _savedColors.Count; i++)
             if (GetColorPickerSwatchRect(i).Contains(p))
                 return true;
         return false;

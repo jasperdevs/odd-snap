@@ -209,6 +209,14 @@ public sealed partial class RegionOverlayForm
 
         int idx = _fontPickerScroll + relY / itemH;
 
+        if (relY >= 0 && idx >= 0 && idx < fonts.Length &&
+            GetFontStarRect(listY + (idx - _fontPickerScroll) * itemH, itemH).Contains(p))
+        {
+            ToggleFavoriteFont(fonts[idx]);
+            RefreshToolbar();
+            return true;
+        }
+
         if (relY >= 0 && idx >= 0 && idx < fonts.Length)
         {
             var oldTextRect = Rectangle.Round(GetActiveTextRect());

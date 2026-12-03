@@ -1,0 +1,76 @@
+using System.Drawing;
+using OddSnap.Models;
+
+namespace OddSnap.Capture;
+
+/// <summary>Remembered annotation choices: last color/text style/font, saved colors, starred fonts.</summary>
+public sealed partial class RegionOverlayForm
+{
+    private const int MaxSavedColors = 6;
+    private const float MinTextFontSize = 10f;
+    private const float MaxTextFontSize = 120f;
+
+    private readonly List<Color> _savedColors = new();
+    private readonly HashSet<string> _favoriteFonts = new(StringComparer.OrdinalIgnoreCase);
+
+    public void ApplyAnnotationPreferences(AnnotationPreferences? prefs)
+    {
+        if (prefs is null)
+            return;
+
+        _savedColors.Clear();
+        foreach (var argb in prefs.SavedColors.Take(MaxSavedColors))
+            _savedColors.Add(Color.FromArgb(255, Color.FromArgb(argb)));
+
+        _favoriteFonts.Clear();
+        foreach (var font in prefs.FavoriteFonts)
+            if (!string.IsNullOrWhiteSpace(font))
+                _favoriteFonts.Add(font);
+        _filteredFonts = null;
+
+        if (prefs.ToolColorArgb is int color)
+            SetToolColor(Color.FromArgb(255, Color.FromArgb(color)));
+        if (!string.IsNullOrWhiteSpace(prefs.TextFontFamily) &&
+            GetSystemFonts().Contains(prefs.TextFontFamily, StringComparer.OrdinalIgnoreCase))
+            _textFontFamily = prefs.TextFontFamily;
+        if (prefs.TextFontSize is float size && float.IsFinite(size))
+            _textFontSize = Math.Clamp(size, MinTextFontSize, MaxTextFontSize);
+        _textBold = prefs.TextBold ?? _textBold;
+        _textItalic = prefs.TextItalic ?? _textItalic;
+        _textStroke = prefs.TextStroke ?? _textStroke;
+        _textShadow = prefs.TextShadow ?? _textShadow;
+        _textBackground = prefs.TextBackground ?? _textBackground;
+    }
+
+    public AnnotationPreferences GetAnnotationPreferences() => new()
+    {
+        ToolColorArgb = _toolColor.ToArgb(),
+        TextFontFamily = _textFontFamily,
+        TextFontSize = _textFontSize,
+        TextBold = _textBold,
+        TextItalic = _textItalic,
+        TextStroke = _textStroke,
+        TextShadow = _textShadow,
+        TextBackground = _textBackground,
+        SavedColors = _savedColors.Select(c => c.ToArgb()).ToList(),
+        FavoriteFonts = _favoriteFonts.OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList(),
+    };
+
+    private void SaveCurrentColor()
+    {
+        int argb = _toolColor.ToArgb();
+        _savedColors.RemoveAll(c => c.ToArgb() == argb);
+        _savedColors.Insert(0, _toolColor);
+        if (_savedColors.Count > MaxSavedColors)
+            _savedColors.RemoveRange(MaxSavedColors, _savedColors.Count - MaxSavedColors);
+    }
+
+    private bool IsFavoriteFont(string font) => _favoriteFonts.Contains(font);
+
+    private void ToggleFavoriteFont(string font)
+    {
+        if (!_favoriteFonts.Remove(font))
+            _favoriteFonts.Add(font);
+        _filteredFonts = null;
+    }
+}

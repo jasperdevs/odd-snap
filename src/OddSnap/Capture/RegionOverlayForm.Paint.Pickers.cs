@@ -276,7 +276,19 @@ public sealed partial class RegionOverlayForm
             var brush = SketchRenderer.GetToolColorBrush(UiChrome.SurfaceTextPrimary);
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             var nameSize = g.MeasureString(name, font);
-            g.DrawString(name, font, brush, px + pad + 12, iy + (itemH - nameSize.Height) / 2f);
+            var nameRect = new RectangleF(px + pad + 12, iy + (itemH - nameSize.Height) / 2f, pw - pad * 2 - 12 - FontStarWidth, nameSize.Height);
+            using (var nameFmt = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+                g.DrawString(name, font, brush, nameRect, nameFmt);
+
+            // Star: filled for favorites, outline on hover so the list stays calm.
+            bool favorite = IsFavoriteFont(name);
+            if (favorite || hovered)
+            {
+                using var starFont = new Font("Segoe Fluent Icons", 9f, GraphicsUnit.Point);
+                var starRect = GetFontStarRect(iy, itemH);
+                var starBrush = SketchRenderer.GetToolColorBrush(favorite ? UiChrome.SurfaceTextPrimary : UiChrome.SurfaceTextSecondary);
+                g.DrawString(favorite ? "" : "", starFont, starBrush, starRect, _iconFmt);
+            }
             g.TextRenderingHint = TextRenderingHint.SystemDefault;
         }
 
@@ -298,13 +310,19 @@ public sealed partial class RegionOverlayForm
         g.SmoothingMode = SmoothingMode.Default;
     }
 
+    private const int FontStarWidth = 32;
+
+    // Star button at the right of a font row, left of the scrollbar.
+    private RectangleF GetFontStarRect(int rowY, int itemH)
+        => new(_fontPickerRect.Right - 8 - 8 - FontStarWidth + 4, rowY, FontStarWidth - 8, itemH);
+
     private static Font? _textToolbarFont, _textToolbarFontBold, _textToolbarFontItalic, _textToolbarFontSmall;
 
     private static (Font font, Font bold, Font italic, Font small) GetTextToolbarFonts()
     {
         _textToolbarFont ??= UiChrome.ChromeFont(10.5f);
         // Segoe Fluent glyphs for Bold/Italic, like the Windows formatting toolbars.
-        _textToolbarFontBold ??= new Font("Segoe Fluent Icons", 11f, GraphicsUnit.Point);
+        _textToolbarFontBold ??= new Font("Segoe Fluent Icons", 12f, GraphicsUnit.Point);
         _textToolbarFontItalic ??= _textToolbarFontBold;
         _textToolbarFontSmall ??= UiChrome.ChromeFont(10.5f, FontStyle.Bold);
         return (_textToolbarFont, _textToolbarFontBold, _textToolbarFontItalic, _textToolbarFontSmall);
@@ -316,14 +334,14 @@ public sealed partial class RegionOverlayForm
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         EnsurePickerChrome();
 
-        float btnH = 28, btnPad = 3, pad = 6, sepW = 8;
+        float btnH = 32, btnPad = 4, pad = 6, sepW = 12;
 
         var (uiFont, uiFontBold, uiFontItalic, uiFontSmall) = GetTextToolbarFonts();
 
         string fontLabel = _textFontFamily.Length > 14 ? _textFontFamily[..13] + ".." : _textFontFamily;
         var fontLabelSize = g.MeasureString(fontLabel, uiFont);
 
-        float btnW = 28;
+        float btnW = 32;
         float fontW = fontLabelSize.Width + 40;
         float totalW = btnW * 5 + btnPad * 4 + sepW + fontW + pad * 2;
         float totalH = btnH + pad * 2;
@@ -351,7 +369,7 @@ public sealed partial class RegionOverlayForm
         void DrawLetterA(RectangleF r, bool outline, bool shadow, bool highlight)
         {
             using var path = new GraphicsPath();
-            float em = 14f;
+            float em = 17f;
             path.AddString("A", uiFontSmall.FontFamily, (int)FontStyle.Bold, em, PointF.Empty, StringFormat.GenericTypographic);
             var b = path.GetBounds();
             using var m = new Matrix();
@@ -375,7 +393,7 @@ public sealed partial class RegionOverlayForm
             }
             if (outline)
             {
-                using var pen = new Pen(textColor, 1.2f) { LineJoin = LineJoin.Round };
+                using var pen = new Pen(textColor, 1.5f) { LineJoin = LineJoin.Round };
                 g.DrawPath(pen, path);
             }
             else
@@ -434,14 +452,14 @@ public sealed partial class RegionOverlayForm
         if (textRect.IsEmpty)
             return RectangleF.Empty;
 
-        float btnH = 28, btnPad = 3, pad = 6, sepW = 8;
+        float btnH = 32, btnPad = 4, pad = 6, sepW = 12;
         var (uiFont, _, _, _) = GetTextToolbarFonts();
         string fontLabel = _textFontFamily.Length > 14 ? _textFontFamily[..13] + ".." : _textFontFamily;
         using var tmpBmp = new Bitmap(1, 1);
         using var tmpG = Graphics.FromImage(tmpBmp);
         var fontLabelSize = tmpG.MeasureString(fontLabel, uiFont);
 
-        float btnW = 28;
+        float btnW = 32;
         float fontW = fontLabelSize.Width + 40;
         float totalW = btnW * 5 + btnPad * 4 + sepW + fontW + pad * 2;
         float totalH = btnH + pad * 2;

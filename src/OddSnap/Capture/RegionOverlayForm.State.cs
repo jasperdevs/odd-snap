@@ -117,7 +117,8 @@ public sealed partial class RegionOverlayForm
     private string[] GetFilteredFonts()
     {
         if (_filteredFonts != null) return _filteredFonts;
-        var all = GetSystemFonts();
+        // Starred fonts first, then the rest, both alphabetical.
+        var all = GetSystemFonts().OrderBy(f => IsFavoriteFont(f) ? 0 : 1).ToArray();
         if (string.IsNullOrEmpty(_fontSearch))
         {
             _filteredFonts = all;
