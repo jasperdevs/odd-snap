@@ -42,8 +42,9 @@
 
 <h2 align="center">Star history</h2>
 
-> [!NOTE]
-> OddSnap had around 300 stars before I accidentally made the repository private, which reset the count.
+<p align="center">
+  <sub>OddSnap had around 300 stars before I accidentally made the repository private, which reset the count.</sub>
+</p>
 
 <p align="center">
 <a href="https://star-history.com/#jasperdevs/odd-snap&Date">
