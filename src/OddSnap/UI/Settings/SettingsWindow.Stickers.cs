@@ -213,7 +213,7 @@ public partial class SettingsWindow
             value => ActiveStickerSettings.PhotoroomApiKey = value);
     }
 
-    private void UpdateStickerBooleanSetting(System.Windows.Controls.CheckBox checkBox, string label, string diagnosticSuffix, Func<bool> getValue, Action<bool> setValue)
+    private void UpdateStickerBooleanSetting(System.Windows.Controls.Primitives.ToggleButton checkBox, string label, string diagnosticSuffix, Func<bool> getValue, Action<bool> setValue)
     {
         if (!IsLoaded || _suppressStickerSettingChange) return;
 

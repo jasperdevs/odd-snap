@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:OddSnap.UI.Controls"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:sys="clr-namespace:System;assembly=mscorlib"
         Title="OddSnap"
         Height="720" Width="1080"
@@ -14,6 +15,11 @@
         Icon="pack://application:,,,/Assets/oddsnap.ico">
 
     <Window.Resources>
+      <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <!-- Windows 11 control styles (WPF-UI); brushes come from the app-level ThemesDictionary -->
+            <ui:ControlsDictionary/>
+        </ResourceDictionary.MergedDictionaries>
         <!-- Theme brushes (ThemeTextPrimaryBrush, ThemeCardBrush, …) are published
              into this window's resources by ApplyThemeColors() during construction,
              sourced from the UI.Theme token set. App-level copies exist as parse-time
@@ -72,7 +78,7 @@
         </Style>
 
         <Style x:Key="SectionLabel" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontFamily" Value="Segoe UI Variable Text"/>
             <Setter Property="Opacity" Value="0.96"/>
@@ -179,232 +185,37 @@
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
 
-        <Style TargetType="ComboBox">
-            <Setter Property="MinHeight" Value="{StaticResource SettingsControlHeight}"/>
-            <Setter Property="Padding" Value="{StaticResource SettingsControlPadding}"/>
-            <Setter Property="FontSize" Value="{StaticResource SettingsControlFontSize}"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeInputBackgroundBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeInputBorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
-            <Setter Property="MaxDropDownHeight" Value="280"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ComboBox">
-                        <Grid MinWidth="{TemplateBinding MinWidth}"
-                              SnapsToDevicePixels="True">
-                            <ToggleButton x:Name="ToggleSite"
-                                          MinWidth="{TemplateBinding MinWidth}"
-                                          Background="Transparent"
-                                          BorderThickness="0"
-                                          Focusable="False"
-                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
-                                          ClickMode="Press">
-                                <ToggleButton.Template>
-                                    <ControlTemplate TargetType="ToggleButton">
-                                        <ContentPresenter/>
-                                    </ControlTemplate>
-                                </ToggleButton.Template>
-                                <Border x:Name="Bd"
-                                        MinWidth="{TemplateBinding MinWidth}"
-                                        MinHeight="{TemplateBinding MinHeight}"
-                                        Background="{TemplateBinding Background}"
-                                        BorderBrush="{TemplateBinding BorderBrush}"
-                                        BorderThickness="{TemplateBinding BorderThickness}"
-                                        CornerRadius="3"
-                                        Padding="{TemplateBinding Padding}">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="18"/>
-                                        </Grid.ColumnDefinitions>
-                                        <ContentPresenter x:Name="ContentSite"
-                                                          Content="{TemplateBinding SelectionBoxItem}"
-                                                          ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
-                                                          ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
-                                                          IsHitTestVisible="False"
-                                                          Margin="0,0,6,0"
-                                                          RecognizesAccessKey="True"
-                                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
-                                        <TextBox x:Name="PART_EditableTextBox"
-                                                 Margin="0,0,6,0"
-                                                 Padding="0"
-                                                 Background="Transparent"
-                                                 BorderThickness="0"
-                                                 Foreground="{TemplateBinding Foreground}"
-                                                 CaretBrush="{TemplateBinding Foreground}"
-                                                 VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
-                                                 Visibility="Collapsed"/>
-                                        <Path Grid.Column="1"
-                                              Width="8"
-                                              Height="4"
-                                              HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"
-                                              Data="M 0 0 L 4 4 L 8 0 Z"
-                                              Fill="{DynamicResource ThemeTextSecondaryBrush}"/>
-                                    </Grid>
-                                </Border>
-                            </ToggleButton>
-                            <Popup x:Name="PART_Popup"
-                                   AllowsTransparency="True"
-                                   Focusable="False"
-                                   IsOpen="{TemplateBinding IsDropDownOpen}"
-                                   Placement="Bottom"
-                                   PopupAnimation="Fade">
-                                <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
-                                        MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                                        Margin="0,4,0,0"
-                                        Background="{DynamicResource ThemeCardBrush}"
-                                        BorderBrush="{DynamicResource ThemeInputBorderBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="6"
-                                        SnapsToDevicePixels="True">
-                                    <ScrollViewer Padding="4"
-                                                  CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"
-                                                  HorizontalScrollBarVisibility="Disabled"
-                                                  VerticalScrollBarVisibility="Auto">
-                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
-                                    </ScrollViewer>
-                                </Border>
-                            </Popup>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ThemeTextSecondaryBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
-                            </Trigger>
-                            <Trigger Property="IsEditable" Value="True">
-                                <Setter TargetName="ContentSite" Property="Visibility" Value="Collapsed"/>
-                                <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+        <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="MinWidth" Value="180"/>
         </Style>
 
-        <Style TargetType="ComboBoxItem">
-            <Setter Property="MinHeight" Value="28"/>
-            <Setter Property="Padding" Value="9,5"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ComboBoxItem">
-                        <Border x:Name="Bd"
-                                Background="{TemplateBinding Background}"
-                                CornerRadius="4"
-                                Padding="{TemplateBinding Padding}"
-                                SnapsToDevicePixels="True">
-                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              RecognizesAccessKey="True"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ThemeTabActiveBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ThemeTabHoverBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.4"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style TargetType="TextBox">
-            <Setter Property="MinHeight" Value="{StaticResource SettingsControlHeight}"/>
-            <Setter Property="Padding" Value="{StaticResource SettingsControlPadding}"/>
-            <Setter Property="FontSize" Value="{StaticResource SettingsControlFontSize}"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeInputBackgroundBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeInputBorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CaretBrush" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
-        </Style>
+        
+        
 
-        <Style TargetType="PasswordBox">
-            <Setter Property="MinHeight" Value="{StaticResource SettingsControlHeight}"/>
-            <Setter Property="Padding" Value="{StaticResource SettingsControlPadding}"/>
-            <Setter Property="FontSize" Value="{StaticResource SettingsControlFontSize}"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeInputBackgroundBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeInputBorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CaretBrush" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
+        <Style TargetType="PasswordBox" BasedOn="{StaticResource {x:Type PasswordBox}}">
             <Setter Property="ToolTip" Value="Hidden for safety. Paste a new value to replace it."/>
             <Setter Property="AutomationProperties.HelpText" Value="Hidden for safety. Paste a new value to replace it."/>
         </Style>
 
-        <Style TargetType="CheckBox">
-            <Setter Property="Width" Value="42"/>
-            <Setter Property="Height" Value="20"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="CheckBox">
-                        <Border x:Name="Track"
-                                Width="40"
-                                Height="20"
-                                CornerRadius="10"
-                                Background="#00000000"
-                                BorderBrush="{DynamicResource ThemeTextSecondaryBrush}"
-                                BorderThickness="1"
-                                SnapsToDevicePixels="True">
-                            <Ellipse x:Name="Thumb"
-                                     Width="12"
-                                     Height="12"
-                                     Margin="4,0"
-                                     HorizontalAlignment="Left"
-                                     VerticalAlignment="Center"
-                                     Fill="{DynamicResource ThemeTextSecondaryBrush}"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource ThemeTabHoverBrush}"/>
-                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
-                                <Setter TargetName="Thumb" Property="Fill" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
-                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
-                                <Setter TargetName="Thumb" Property="Fill" Value="{DynamicResource ThemeInputBackgroundBrush}"/>
-                                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Track" Property="Opacity" Value="0.45"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+        
+
+        <!-- Group wrapper: rows inside are individual cards (Windows 11 Settings layout). -->
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
         </Style>
 
-        <Style x:Key="Card" TargetType="Border">
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="14,9"/>
-            <Setter Property="Margin" Value="0,0,0,10"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeCardBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeInputBorderBrush}"/>
+        <!-- One setting = one card, matching Windows 11 Settings (SettingsCard). -->
+        <Style x:Key="SettingCard" TargetType="Border">
+            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="16,8,16,8"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
         </Style>
 
         <Style x:Key="SettingRow" TargetType="Grid">
@@ -413,7 +224,7 @@
         </Style>
 
         <Style x:Key="SettingTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontFamily" Value="Segoe UI Variable Text"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -591,6 +402,7 @@
             </Setter>
         </Style>
 
+          </ResourceDictionary>
     </Window.Resources>
 
     <!--
@@ -762,7 +574,7 @@
             <!-- Tools (unified hotkeys + toolbar) -->
             <ScrollViewer x:Name="HotkeysPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="26,58,26,22">
                 <StackPanel>
-                    <CheckBox x:Name="ShowToolNumberBadgesCheck" Visibility="Collapsed"
+                    <ui:ToggleSwitch x:Name="ShowToolNumberBadgesCheck" Visibility="Collapsed"
                               Checked="ShowToolNumberBadgesCheck_Changed" Unchecked="ShowToolNumberBadgesCheck_Changed"/>
                     <StackPanel x:Name="ToolTogglePanel"/>
                 </StackPanel>
@@ -814,7 +626,8 @@
                     <TextBlock Text="Capture Tool" Style="{StaticResource SectionLabel}"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -827,7 +640,7 @@
                                     <TextBlock Text="Default capture tool" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Choose which selection mode opens first." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="DefaultCaptureModeCombo" Grid.Column="2" MinWidth="150"
+                                <ComboBox x:Name="DefaultCaptureModeCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="Default capture tool"
                                           ToolTip="Choose which selection mode opens first."
@@ -846,8 +659,9 @@
                                                   AutomationProperties.HelpText="Start captures with the freeform selection tool."/>
                                 </ComboBox>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -860,7 +674,7 @@
                                     <TextBlock Text="Center aspect ratio" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Optional ratio lock for center selection." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="CenterAspectRatioCombo" Grid.Column="2" MinWidth="150"
+                                <ComboBox x:Name="CenterAspectRatioCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="Center aspect ratio"
                                           ToolTip="Optional ratio lock for center selection."
@@ -891,13 +705,15 @@
                                                   AutomationProperties.HelpText="Keep center selection in a 9 to 16 portrait ratio."/>
                                 </ComboBox>
                             </Grid>
+                            </Border>
                         </StackPanel>
                     </Border>
 
                     <TextBlock Text="Selection overlay" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -910,13 +726,14 @@
                                     <TextBlock Text="Show cursor in captures and recordings" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Include the pointer in saved media." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="ShowCursorCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="ShowCursorCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           ToolTip="Include the pointer in saved media"
                                           AutomationProperties.Name="Show cursor in captures and recordings"
                                           Checked="ShowCursorCheck_Changed" Unchecked="ShowCursorCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -929,14 +746,15 @@
                                     <TextBlock Text="Show OddSnap UI in screenshots" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Include OddSnap windows, previews, and notifications in screenshots." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
                                 </StackPanel>
-                                <CheckBox x:Name="ShowOddSnapUiInScreenshotsCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="ShowOddSnapUiInScreenshotsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           ToolTip="Include OddSnap windows, previews, and notifications in screenshots"
                                           AutomationProperties.Name="Show OddSnap UI in screenshots"
                                           AutomationProperties.HelpText="Turn this off to keep OddSnap windows, previews, and notifications out of screenshots."
                                           Checked="ShowOddSnapUiInScreenshotsCheck_Changed" Unchecked="ShowOddSnapUiInScreenshotsCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -949,13 +767,14 @@
                                     <TextBlock Text="Show crosshair guides" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Display alignment guides while selecting." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="CrosshairGuidesCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="CrosshairGuidesCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           ToolTip="Show alignment guides while selecting"
                                           AutomationProperties.Name="Show crosshair guides"
                                           Checked="CrosshairGuidesCheck_Changed" Unchecked="CrosshairGuidesCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -968,13 +787,14 @@
                                     <TextBlock Text="Show pixel magnifier while selecting" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Zoom the cursor area during selection." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="ShowCaptureMagnifierCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="ShowCaptureMagnifierCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           ToolTip="Zoom the cursor area during selection"
                                           AutomationProperties.Name="Show pixel magnifier while selecting"
                                           Checked="ShowCaptureMagnifierCheck_Changed" Unchecked="ShowCaptureMagnifierCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -987,13 +807,14 @@
                                     <TextBlock Text="Span selection overlay across all monitors" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Use one overlay over the full virtual desktop." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="OverlayAllMonitorsCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="OverlayAllMonitorsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           ToolTip="Use one overlay across the full virtual desktop"
                                           AutomationProperties.Name="Span selection overlay across all monitors"
                                           Checked="OverlayAllMonitorsCheck_Changed" Unchecked="OverlayAllMonitorsCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1006,13 +827,14 @@
                                     <TextBlock Text="HDR capture compatibility" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Use the Windows color-managed capture path on HDR displays." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="HdrCaptureCompatibleModeCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="HdrCaptureCompatibleModeCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           ToolTip="Use the Windows color-managed capture path on HDR displays"
                                           AutomationProperties.Name="HDR capture compatibility"
                                           Checked="HdrCaptureCompatibleModeCheck_Changed" Unchecked="HdrCaptureCompatibleModeCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1025,18 +847,20 @@
                                     <TextBlock Text="Annotation stroke and shadow" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Keep annotations readable on mixed backgrounds." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="AnnotationStrokeShadowCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="AnnotationStrokeShadowCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           ToolTip="Keep annotations readable on mixed backgrounds"
                                           AutomationProperties.Name="Annotation stroke and shadow"
                                           Checked="AnnotationStrokeShadowCheck_Changed" Unchecked="AnnotationStrokeShadowCheck_Changed"/>
                             </Grid>
+                            </Border>
                         </StackPanel>
                     </Border>
 
                     <TextBlock Text="Behavior" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1049,7 +873,7 @@
                                     <TextBlock Text="Window detection" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Detect windows when hovering before selection." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="WindowDetectionCombo" Grid.Column="2" MinWidth="150"
+                                <ComboBox x:Name="WindowDetectionCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="Window detection"
                                           ToolTip="Detect windows when hovering before selection."
@@ -1064,8 +888,9 @@
                                                   AutomationProperties.HelpText="Highlight detected windows during selection so captures can snap to them."/>
                                 </ComboBox>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1078,7 +903,7 @@
                                     <TextBlock Text="Capture dock" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Position the capture toolbar around the screen." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="CaptureDockSideCombo" Grid.Column="2" MinWidth="150"
+                                <ComboBox x:Name="CaptureDockSideCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="Capture dock"
                                           ToolTip="Position the capture toolbar around the screen."
@@ -1101,8 +926,9 @@
                                                   AutomationProperties.HelpText="Place the capture toolbar on the right side of the screen."/>
                                 </ComboBox>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1115,7 +941,7 @@
                                     <TextBlock Text="Scrolling capture mode" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Choose whether scrolling capture collects frames itself or only when you click capture." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="ScrollingCaptureModeCombo" Grid.Column="2" MinWidth="150"
+                                <ComboBox x:Name="ScrollingCaptureModeCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="Scrolling capture mode"
                                           ToolTip="Choose whether scrolling capture collects frames itself or only when you click capture."
@@ -1130,8 +956,9 @@
                                                   AutomationProperties.HelpText="Only collect a scrolling-capture frame when you press the capture button."/>
                                 </ComboBox>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1144,7 +971,7 @@
                                     <TextBlock Text="After capture" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Choose what OddSnap does after saving the selection." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="AfterCaptureCombo" Grid.Column="2" MinWidth="150"
+                                <ComboBox x:Name="AfterCaptureCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="After capture"
                                           ToolTip="Choose what OddSnap does after saving the selection."
@@ -1163,8 +990,9 @@
                                                   AutomationProperties.HelpText="Open the preview window without copying the saved capture to the clipboard."/>
                                 </ComboBox>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1177,7 +1005,7 @@
                                     <TextBlock Text="Capture delay" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Wait before the capture overlay opens." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="CaptureDelayCombo" Grid.Column="2" MinWidth="150"
+                                <ComboBox x:Name="CaptureDelayCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="Capture delay"
                                           ToolTip="Wait before the capture overlay opens."
@@ -1200,6 +1028,7 @@
                                                   AutomationProperties.HelpText="Wait 10 seconds before opening the capture overlay."/>
                                 </ComboBox>
                             </Grid>
+                            </Border>
                         </StackPanel>
                     </Border>
 
@@ -1207,7 +1036,8 @@
 
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1220,13 +1050,14 @@
                                     <TextBlock Text="Save screenshots to file" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Write captures to your configured folder." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="SaveToFileCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="SaveToFileCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           ToolTip="Write screenshots to the configured save folder"
                                           AutomationProperties.Name="Save screenshots to file"
                                           Checked="SaveToFileCheck_Changed" Unchecked="SaveToFileCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1239,13 +1070,14 @@
                                     <TextBlock Text="Ask for file name every time" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Prompt before writing each saved capture." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="AskFileNameCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="AskFileNameCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           ToolTip="Prompt for a file name before each saved capture"
                                           AutomationProperties.Name="Ask for file name every time"
                                           Checked="AskFileNameCheck_Changed" Unchecked="AskFileNameCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1274,8 +1106,9 @@
                                                Margin="0,6,0,0"/>
                                 </StackPanel>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1288,13 +1121,14 @@
                                     <TextBlock Text="Create monthly subfolders" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Organize captures into year-month folders." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="MonthlyFoldersCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="MonthlyFoldersCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           ToolTip="Organize captures into year-month folders"
                                           AutomationProperties.Name="Create monthly subfolders"
                                           Checked="MonthlyFoldersCheck_Changed" Unchecked="MonthlyFoldersCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1312,6 +1146,7 @@
                                         AutomationProperties.Name="Choose save folder"
                                         Cursor="Hand" Click="BrowseButton_Click"/>
                             </Grid>
+                            </Border>
                             <Grid x:Name="SaveDirPanel" Style="{StaticResource SettingRow}" Margin="34,6,0,0" Visibility="Collapsed">
                                 <TextBox x:Name="SaveDirBox" IsReadOnly="True"
                                          Width="360" HorizontalAlignment="Left"
@@ -1321,8 +1156,8 @@
                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}"
                                          BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1335,7 +1170,7 @@
                                     <TextBlock Text="Default format" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Set the file type for image captures." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="CaptureFormatCombo" Grid.Column="2" MinWidth="125"
+                                <ComboBox x:Name="CaptureFormatCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="Default format"
                                           ToolTip="Set the file type for image captures."
@@ -1354,10 +1189,11 @@
                                                   AutomationProperties.HelpText="Save captures as uncompressed BMP files for maximum compatibility."/>
                                 </ComboBox>
                             </Grid>
+                            </Border>
                             <!-- Separator lives inside the panel so hiding the row doesn't leave a double divider. -->
                             <StackPanel x:Name="JpegQualityPanel" Visibility="Collapsed">
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1370,7 +1206,7 @@
                                     <TextBlock Text="JPG quality" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Balance quality against file size." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="JpegQualityCombo" Grid.Column="2" MinWidth="125"
+                                <ComboBox x:Name="JpegQualityCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="JPG quality"
                                           ToolTip="Balance quality against file size."
@@ -1397,9 +1233,10 @@
                                                   AutomationProperties.HelpText="Save JPG captures with heavy compression for tiny files."/>
                                 </ComboBox>
                             </Grid>
+                            </Border>
                             </StackPanel>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1412,7 +1249,7 @@
                                     <TextBlock Text="Max image size" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Resize oversized captures after saving." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="CaptureSizeCombo" Grid.Column="2" MinWidth="125"
+                                <ComboBox x:Name="CaptureSizeCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="Max image size"
                                           ToolTip="Resize oversized captures after saving."
@@ -1443,13 +1280,15 @@
                                                   AutomationProperties.HelpText="Resize oversized captures so the longest edge is at most 480 pixels."/>
                                 </ComboBox>
                             </Grid>
+                            </Border>
                         </StackPanel>
                     </Border>
 
                     <TextBlock Text="History" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1462,13 +1301,14 @@
                                     <TextBlock Text="Save capture history" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Keep captures available in the History page." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="SaveHistoryCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="SaveHistoryCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           ToolTip="Keep captures available in the History page"
                                           AutomationProperties.Name="Save capture history"
                                           Checked="SaveHistoryCheck_Changed" Unchecked="SaveHistoryCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
@@ -1477,13 +1317,14 @@
                                     <TextBlock Text="Show recent captures after capture" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Open the compact sidebar without taking focus. Requires capture history." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="ShowRecentCapturesCheck" Grid.Column="1"
+                                <ui:ToggleSwitch x:Name="ShowRecentCapturesCheck" Grid.Column="1"
                                           IsEnabled="{Binding IsChecked, ElementName=SaveHistoryCheck}"
                                           AutomationProperties.Name="Show recent captures after capture"
                                           Checked="ShowRecentCapturesCheck_Changed" Unchecked="ShowRecentCapturesCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1496,7 +1337,7 @@
                                     <TextBlock Text="Auto-clear history" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Automatically prune old capture entries." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="HistoryRetentionCombo" Grid.Column="2" MinWidth="125"
+                                <ComboBox x:Name="HistoryRetentionCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="Auto-clear history"
                                           ToolTip="Automatically prune old capture entries."
@@ -1523,6 +1364,7 @@
                                                   AutomationProperties.HelpText="Automatically remove capture history older than 3 months."/>
                                 </ComboBox>
                             </Grid>
+                            </Border>
                             <TextBlock x:Name="HistoryPreferenceStatusText"
                                        Style="{StaticResource SettingsStatusText}"
                                        Visibility="Collapsed"
@@ -1539,7 +1381,8 @@
                     <TextBlock Text="Recording" Style="{StaticResource SectionLabel}"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1552,7 +1395,7 @@
                                     <TextBlock Text="Format" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Choose the video container for recordings." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="RecordingFormatCombo" Grid.Column="2" MinWidth="150"
+                                <ComboBox x:Name="RecordingFormatCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           ToolTip="Choose the video container for recordings"
                                           AutomationProperties.Name="Recording format"
@@ -1575,8 +1418,9 @@
                                                   AutomationProperties.HelpText="Save recordings as MKV video files."/>
                                 </ComboBox>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1589,7 +1433,7 @@
                                     <TextBlock Text="Resolution" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Limit recording size. Original keeps the selected area's pixels." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="RecordingQualityCombo" Grid.Column="2" MinWidth="150"
+                                <ComboBox x:Name="RecordingQualityCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           ToolTip="Limit recording size. Original keeps the sharpest output."
                                           AutomationProperties.Name="Recording resolution"
@@ -1612,8 +1456,9 @@
                                                   AutomationProperties.HelpText="Scale recordings down to 480p when needed."/>
                                 </ComboBox>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1626,7 +1471,7 @@
                                     <TextBlock Text="FPS" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Control how many frames are captured each second." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="RecordingFpsCombo" Grid.Column="2" MinWidth="150"
+                                <ComboBox x:Name="RecordingFpsCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           ToolTip="Choose how many frames are captured each second"
                                           AutomationProperties.Name="Recording FPS"
@@ -1649,8 +1494,9 @@
                                                   AutomationProperties.HelpText="Capture smooth video at 60 frames per second."/>
                                 </ComboBox>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1663,11 +1509,12 @@
                                     <TextBlock Text="Show cursor in recordings" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Include pointer movement in recorded output." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="RecordShowCursorCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="RecordShowCursorCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           AutomationProperties.Name="Show cursor in recordings"
                                           ToolTip="Include pointer movement in recorded output."
                                           Checked="RecordShowCursorCheck_Changed" Unchecked="RecordShowCursorCheck_Changed"/>
                             </Grid>
+                            </Border>
                         </StackPanel>
                     </Border>
                     <TextBlock x:Name="RecordingPreferenceStatusText"
@@ -1678,7 +1525,8 @@
                     <TextBlock x:Name="AudioSettingsLabel" Text="Audio" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border x:Name="VideoOnlySettings" Style="{StaticResource Card}">
                         <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1695,15 +1543,16 @@
                                               AutomationProperties.Name="Microphone input device"
                                               SelectionChanged="MicDeviceCombo_Changed"/>
                                 </StackPanel>
-                                <CheckBox x:Name="RecordMicCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="RecordMicCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           AutomationProperties.Name="Record microphone"
                                           ToolTip="Capture audio from the selected input device."
                                           Checked="RecordMicCheck_Changed" Unchecked="RecordMicCheck_Changed"/>
                             </Grid>
+                            </Border>
 
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
 
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1720,11 +1569,12 @@
                                               AutomationProperties.Name="Desktop audio output device"
                                               SelectionChanged="DesktopAudioDeviceCombo_Changed"/>
                                 </StackPanel>
-                                <CheckBox x:Name="RecordDesktopAudioCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="RecordDesktopAudioCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           AutomationProperties.Name="Record desktop audio"
                                           ToolTip="Capture system audio from the selected output device."
                                           Checked="RecordDesktopAudioCheck_Changed" Unchecked="RecordDesktopAudioCheck_Changed"/>
                             </Grid>
+                            </Border>
                         </StackPanel>
                     </Border>
 
@@ -1737,7 +1587,8 @@
                     <TextBlock Text="Recognition" Style="{StaticResource SectionLabel}"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                        <Grid Style="{StaticResource SettingRow}">
+                        <Border Style="{StaticResource SettingCard}">
+                            <Grid Style="{StaticResource SettingRow}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -1753,7 +1604,7 @@
                                            AutomationProperties.Name="OCR language availability"
                                            AutomationProperties.LiveSetting="Polite"/>
                             </StackPanel>
-                            <ComboBox x:Name="OcrLanguageCombo" Grid.Column="2" MinWidth="145"
+                            <ComboBox x:Name="OcrLanguageCombo" Grid.Column="2"
                                       VerticalAlignment="Center"
                                       AutomationProperties.Name="OCR language"
                                       ToolTip="Choose the language used for text recognition."
@@ -1761,8 +1612,9 @@
                                       PreviewTextInput="OcrCombo_PreviewTextInput" PreviewKeyDown="OcrCombo_PreviewKeyDown"
                                       SelectionChanged="OcrLanguageCombo_SelectionChanged"/>
                         </Grid>
-                        <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                        <Grid Style="{StaticResource SettingRow}">
+                        </Border>
+                        <Border Style="{StaticResource SettingCard}">
+                            <Grid Style="{StaticResource SettingRow}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -1775,11 +1627,12 @@
                                 <TextBlock Text="Auto-copy OCR" Style="{StaticResource SettingTitle}"/>
                                 <TextBlock Text="Copy recognized text without opening the result window." Style="{StaticResource SettingDescription}"/>
                             </StackPanel>
-                            <CheckBox x:Name="OcrAutoCopyCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                            <ui:ToggleSwitch x:Name="OcrAutoCopyCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                       AutomationProperties.Name="Auto-copy OCR text"
                                       ToolTip="Copy recognized text without opening the result window."
                                       Checked="OcrAutoCopyCheck_Changed" Unchecked="OcrAutoCopyCheck_Changed"/>
                         </Grid>
+                        </Border>
                         </StackPanel>
                     </Border>
                     <TextBlock x:Name="OcrPreferenceStatusText"
@@ -1794,7 +1647,8 @@
 
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1807,7 +1661,7 @@
                                     <TextBlock Text="Default source language" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Language to translate from by default." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="TranslateFromCombo" Grid.Column="2" MinWidth="150"
+                                <ComboBox x:Name="TranslateFromCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="Default source language"
                                           ToolTip="Language to translate from by default."
@@ -1815,10 +1669,11 @@
                                           PreviewTextInput="OcrCombo_PreviewTextInput" PreviewKeyDown="OcrCombo_PreviewKeyDown"
                                           SelectionChanged="TranslateFromCombo_Changed"/>
                             </Grid>
+                            </Border>
 
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
 
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1831,7 +1686,7 @@
                                     <TextBlock Text="Default target language" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Language to translate into by default." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="TranslateToCombo" Grid.Column="2" MinWidth="150"
+                                <ComboBox x:Name="TranslateToCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="Default target language"
                                           ToolTip="Language to translate into by default."
@@ -1839,10 +1694,11 @@
                                           PreviewTextInput="OcrCombo_PreviewTextInput" PreviewKeyDown="OcrCombo_PreviewKeyDown"
                                           SelectionChanged="TranslateToCombo_Changed"/>
                             </Grid>
+                            </Border>
 
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
 
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1855,7 +1711,7 @@
                                     <TextBlock Text="Translation engine" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Choose which translator handles OCR text." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="TranslateModelCombo" Grid.Column="2" MinWidth="145"
+                                <ComboBox x:Name="TranslateModelCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="Translation engine"
                                           ToolTip="Choose which translator handles OCR text."
@@ -1874,6 +1730,7 @@
                                                   AutomationProperties.HelpText="Translate OCR text through Google using the configured API key."/>
                                 </ComboBox>
                             </Grid>
+                            </Border>
                         </StackPanel>
                     </Border>
                     <TextBlock x:Name="TranslationPreferenceStatusText"
@@ -1887,7 +1744,8 @@
                     <TextBlock Text="Engines" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1915,10 +1773,11 @@
                                          Cursor="Hand"
                                          Click="OpenSourceLocalInstallBtn_Click"/>
                             </Grid>
+                            </Border>
 
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
 
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1947,10 +1806,11 @@
                                          Cursor="Hand"
                                          Click="ArgosInstallBtn_Click"/>
                             </Grid>
+                            </Border>
 
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
 
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -1971,6 +1831,7 @@
                                          BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
                                          PasswordChanged="GoogleApiKeyBox_Changed"/>
                             </Grid>
+                            </Border>
                         </StackPanel>
                     </Border>
 
@@ -1981,7 +1842,8 @@
                 <StackPanel>
                     <TextBlock Text="Language" Style="{StaticResource SectionLabel}"/>
                     <Border Style="{StaticResource Card}">
-                        <Grid Style="{StaticResource SettingRow}">
+                        <Border Style="{StaticResource SettingCard}">
+                            <Grid Style="{StaticResource SettingRow}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -1994,18 +1856,20 @@
                                 <TextBlock Text="Interface language" Style="{StaticResource SettingTitle}"/>
                                 <TextBlock Text="Choose your preferred language for OddSnap." Style="{StaticResource SettingDescription}"/>
                             </StackPanel>
-                            <ComboBox x:Name="InterfaceLanguageCombo" Grid.Column="2" MinWidth="145"
+                            <ComboBox x:Name="InterfaceLanguageCombo" Grid.Column="2"
                                       VerticalAlignment="Center"
                                       AutomationProperties.Name="Interface language"
                                       ToolTip="Choose your preferred language for OddSnap."
                                       SelectionChanged="InterfaceLanguageCombo_SelectionChanged"/>
                         </Grid>
+                        </Border>
                     </Border>
 
                     <TextBlock Text="Sound &amp; Motion" Style="{StaticResource SectionLabel}"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -2018,13 +1882,14 @@
                                     <TextBlock Text="Mute capture sounds" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Silence the sound played when capturing." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="MuteSoundsCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="MuteSoundsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           AutomationProperties.Name="Mute capture sounds"
                                           ToolTip="Silence the sound played when capturing."
                                           Checked="MuteSoundsCheck_Changed" Unchecked="MuteSoundsCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -2037,13 +1902,14 @@
                                     <TextBlock Text="Disable animations" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Reduce motion effects across the app." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="DisableAnimationsCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="DisableAnimationsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           AutomationProperties.Name="Disable animations"
                                           ToolTip="Reduce motion effects across the app."
                                           Checked="DisableAnimationsCheck_Changed" Unchecked="DisableAnimationsCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -2056,7 +1922,7 @@
                                     <TextBlock Text="UI scale" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Manually scale OddSnap windows, toasts, and capture controls." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="UiScaleCombo" Grid.Column="2" MinWidth="110"
+                                <ComboBox x:Name="UiScaleCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="UI scale"
                                           ToolTip="Manually scale OddSnap windows, toasts, and capture controls."
@@ -2091,8 +1957,9 @@
                                                   AutomationProperties.HelpText="Make OddSnap windows, toasts, and capture controls extra large."/>
                                 </ComboBox>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -2105,7 +1972,7 @@
                                     <TextBlock Text="Sound pack" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Choose the sound pack for notifications." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="SoundPackCombo" Grid.Column="2" MinWidth="145"
+                                <ComboBox x:Name="SoundPackCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="Sound pack"
                                           ToolTip="Choose the sound pack for notifications."
@@ -2124,6 +1991,7 @@
                                                   AutomationProperties.HelpText="Use retro-style notification sounds for captures and previews."/>
                                 </ComboBox>
                             </Grid>
+                            </Border>
                         </StackPanel>
                     </Border>
                     <TextBlock x:Name="GeneralPreferenceStatusText"
@@ -2133,7 +2001,8 @@
 
                     <TextBlock Text="Tray" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
-                        <Grid Style="{StaticResource SettingRow}">
+                        <Border Style="{StaticResource SettingCard}">
+                            <Grid Style="{StaticResource SettingRow}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -2146,7 +2015,7 @@
                                 <TextBlock Text="Tray icon left click" Style="{StaticResource SettingTitle}"/>
                                 <TextBlock Text="Choose what happens when you click the OddSnap tray icon." Style="{StaticResource SettingDescription}"/>
                             </StackPanel>
-                            <ComboBox x:Name="TrayLeftClickActionCombo" Grid.Column="2" MinWidth="170"
+                            <ComboBox x:Name="TrayLeftClickActionCombo" Grid.Column="2"
                                       VerticalAlignment="Center"
                                       AutomationProperties.Name="Tray icon left click action"
                                       ToolTip="Choose what happens when you click the OddSnap tray icon."
@@ -2161,12 +2030,14 @@
                                 <ComboBoxItem Content="Do nothing"/>
                             </ComboBox>
                         </Grid>
+                        </Border>
                     </Border>
 
                     <TextBlock Text="Search" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border x:Name="GeneralImageSearchSettingsCard" Style="{StaticResource Card}">
                         <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -2179,13 +2050,14 @@
                                     <TextBlock Text="Show image search bar" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Display the search bar in the image browser." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="ShowImageSearchBarCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="ShowImageSearchBarCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           AutomationProperties.Name="Show image search bar"
                                           ToolTip="Display the search bar in the image browser."
                                           Checked="ShowImageSearchBarCheck_Changed" Unchecked="ShowImageSearchBarCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -2198,13 +2070,14 @@
                                     <TextBlock Text="Auto-index images" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Automatically index new images for search." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="AutoIndexImagesCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="AutoIndexImagesCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           AutomationProperties.Name="Auto-index images"
                                           ToolTip="Automatically index new images for search."
                                           Checked="AutoIndexImagesCheck_Changed" Unchecked="AutoIndexImagesCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -2217,13 +2090,14 @@
                                     <TextBlock Text="Show search diagnostics" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Show diagnostics and performance info in search." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="ShowImageSearchDiagnosticsCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="ShowImageSearchDiagnosticsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           AutomationProperties.Name="Show search diagnostics"
                                           ToolTip="Show diagnostics and performance info in search."
                                           Checked="ShowImageSearchDiagnosticsCheck_Changed" Unchecked="ShowImageSearchDiagnosticsCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -2249,6 +2123,7 @@
                                         ToolTip="Reset the image search index cache"
                                         Cursor="Hand" Click="ResetImageIndexesBtn_Click"/>
                             </Grid>
+                            </Border>
                         </StackPanel>
                     </Border>
 
@@ -2262,7 +2137,8 @@
                     <TextBlock Text="Placement" Style="{StaticResource SectionLabel}"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -2275,7 +2151,7 @@
                                     <TextBlock Text="Toast position" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Choose where screenshot previews appear." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="ToastPositionCombo" Grid.Column="2" MinWidth="150"
+                                <ComboBox x:Name="ToastPositionCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="Toast position"
                                           ToolTip="Choose where screenshot previews appear."
@@ -2298,8 +2174,9 @@
                                                   AutomationProperties.HelpText="Place screenshot previews in the top-right corner of the screen."/>
                                 </ComboBox>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -2312,7 +2189,7 @@
                                     <TextBlock Text="Toast duration" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Set how long previews stay visible." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="ToastDurationCombo" Grid.Column="2" MinWidth="150"
+                                <ComboBox x:Name="ToastDurationCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="Toast duration"
                                           ToolTip="Set how long previews stay visible."
@@ -2343,6 +2220,7 @@
                                                   AutomationProperties.HelpText="Keep screenshot previews visible for 5 seconds."/>
                                 </ComboBox>
                             </Grid>
+                            </Border>
                             <TextBlock x:Name="ToastPreferenceStatusText"
                                        Style="{StaticResource SettingsStatusText}"
                                        Visibility="Collapsed"
@@ -2357,7 +2235,8 @@
                     <TextBlock Text="Behavior" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -2370,13 +2249,14 @@
                                     <TextBlock Text="Auto-pin screenshot previews" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Keep new previews open until dismissed." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="AutoPinPreviewsCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="AutoPinPreviewsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                       AutomationProperties.Name="Auto-pin screenshot previews"
                                       ToolTip="Keep new previews open until dismissed."
                                       Checked="AutoPinPreviewsCheck_Changed" Unchecked="AutoPinPreviewsCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -2389,13 +2269,15 @@
                                     <TextBlock Text="Fade out instead of sliding away" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Use a quieter preview dismissal animation." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="ToastFadeOutCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="ToastFadeOutCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                       AutomationProperties.Name="Fade out instead of sliding away"
                                       ToolTip="Use a quieter preview dismissal animation."
                                       Checked="ToastFadeOutCheck_Changed" Unchecked="ToastFadeOutCheck_Changed"/>
                             </Grid>
+                            </Border>
                             <Border x:Name="ToastFadeDurationSeparator" Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid x:Name="ToastFadeDurationRow" Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}" Visibility="{Binding Visibility, ElementName=ToastFadeDurationRow}">
+                                <Grid x:Name="ToastFadeDurationRow" Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -2408,7 +2290,7 @@
                                     <TextBlock Text="Fade-out duration" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Control how quickly faded previews disappear." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="ToastFadeDurationCombo" Grid.Column="2" MinWidth="150"
+                                <ComboBox x:Name="ToastFadeDurationCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="Fade-out duration"
                                           ToolTip="Control how quickly faded previews disappear."
@@ -2431,8 +2313,9 @@
                                                   AutomationProperties.HelpText="Dismiss screenshot previews with a 5 second fade-out animation."/>
                                 </ComboBox>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -2445,11 +2328,12 @@
                                     <TextBlock Text="Close preview after copying" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Dismiss the screenshot preview after its Copy button succeeds." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="ClosePreviewAfterCopyCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="ClosePreviewAfterCopyCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                       AutomationProperties.Name="Close preview after copying"
                                       ToolTip="Dismiss the screenshot preview after its Copy button succeeds."
                                       Checked="ClosePreviewAfterCopyCheck_Changed" Unchecked="ClosePreviewAfterCopyCheck_Changed"/>
                             </Grid>
+                            </Border>
                         </StackPanel>
                     </Border>
 
@@ -2838,7 +2722,8 @@
                     <TextBlock Text="Updates" Style="{StaticResource SectionLabel}"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -2851,11 +2736,12 @@
                                     <TextBlock Text="Automatically check for updates" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Notify when a newer OddSnap release is available." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="AutoUpdateCheck" Grid.Column="2" Content="" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="AutoUpdateCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           AutomationProperties.Name="Automatically check for updates"
                                           ToolTip="Notify when a newer OddSnap release is available."
                                           Checked="AutoUpdateCheck_Changed" Unchecked="AutoUpdateCheck_Changed"/>
                             </Grid>
+                            </Border>
                             <TextBlock x:Name="AboutPreferenceStatusText"
                                        Style="{StaticResource SettingsStatusText}"
                                        Visibility="Collapsed"
@@ -2863,8 +2749,8 @@
                                        AutomationProperties.Name="Update preference status"
                                        AutomationProperties.LiveSetting="Polite"
                                        Margin="34,5,0,0"/>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -2892,6 +2778,7 @@
                                         AutomationProperties.Name="Open or install update"
                                         Cursor="Hand" Click="DownloadUpdateButton_Click"/>
                             </Grid>
+                            </Border>
                         </StackPanel>
                     </Border>
 
@@ -2966,7 +2853,8 @@
 
                     <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,8,0,14"/>
 
-                    <Grid Style="{StaticResource SettingRow}">
+                    <Border Style="{StaticResource SettingCard}">
+                        <Grid Style="{StaticResource SettingRow}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
@@ -2985,7 +2873,7 @@
                             <TextBlock Text="Launch on startup" Style="{StaticResource SettingTitle}"/>
                             <TextBlock Text="Start OddSnap automatically when Windows starts." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
-                        <CheckBox x:Name="StartWithWindowsCheck" Grid.Row="0" Grid.Column="2" Content="" FontSize="13"
+                        <ui:ToggleSwitch x:Name="StartWithWindowsCheck" Grid.Row="0" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
                                   AutomationProperties.Name="Launch on startup"
                                   ToolTip="Start OddSnap automatically when Windows starts."
                                   VerticalAlignment="Center"
@@ -2998,7 +2886,7 @@
                             <TextBlock Text="Create Start Menu shortcut" Style="{StaticResource SettingTitle}"/>
                             <TextBlock Text="Keep OddSnap in the current user's Start menu." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
-                        <CheckBox x:Name="CreateStartMenuShortcutCheck" Grid.Row="1" Grid.Column="2" Content="" FontSize="13"
+                        <ui:ToggleSwitch x:Name="CreateStartMenuShortcutCheck" Grid.Row="1" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
                                   AutomationProperties.Name="Create Start Menu shortcut"
                                   ToolTip="Keep OddSnap in the current user's Start menu."
                                   VerticalAlignment="Center" Margin="0,12,0,0"
@@ -3040,6 +2928,7 @@
                             </WrapPanel>
                         </StackPanel>
                     </Grid>
+                    </Border>
 
                     <TextBlock x:Name="VersionText" FontSize="10.5" Opacity="0.28" HorizontalAlignment="Center" Margin="0,18,0,4"/>
 
@@ -3101,8 +2990,7 @@
                                          AutomationProperties.HelpText="Delete selected history items"
                                          Cursor="Hand" Click="DeleteSelectedClick"/>
                             </StackPanel>
-                            <ComboBox x:Name="HistoryCategoryCombo"
-                                      MinWidth="130" Margin="0,0,8,0" VerticalAlignment="Center"
+                            <ComboBox x:Name="HistoryCategoryCombo" Margin="0,0,8,0" VerticalAlignment="Center"
                                       ToolTip="Choose the history category"
                                       AutomationProperties.Name="History category"
                                       SelectionChanged="HistoryCategoryCombo_Changed"
@@ -3132,8 +3020,7 @@
                                               AutomationProperties.Name="Code history"
                                               AutomationProperties.HelpText="Show saved QR and barcode scans."/>
                             </ComboBox>
-                            <ComboBox x:Name="HistoryUploadFilterCombo"
-                                      MinWidth="128" Margin="0,0,8,0" VerticalAlignment="Center"
+                            <ComboBox x:Name="HistoryUploadFilterCombo" Margin="0,0,8,0" VerticalAlignment="Center"
                                       ToolTip="Filter history by upload state"
                                       AutomationProperties.Name="Upload state filter"
                                       SelectionChanged="HistoryUploadFilterCombo_Changed">
@@ -3154,8 +3041,7 @@
                                               AutomationProperties.Name="Failed upload history items"
                                               AutomationProperties.HelpText="Show items with an upload error."/>
                             </ComboBox>
-                            <ComboBox x:Name="HistoryUploadProviderCombo"
-                                      MinWidth="138" Margin="0,0,8,0" VerticalAlignment="Center"
+                            <ComboBox x:Name="HistoryUploadProviderCombo" Margin="0,0,8,0" VerticalAlignment="Center"
                                       ToolTip="Filter history by upload provider"
                                       AutomationProperties.Name="Upload provider filter"
                                       SelectionChanged="HistoryUploadProviderCombo_Changed"/>
@@ -3347,7 +3233,8 @@
                     <StackPanel x:Name="ImageUploadsPanel">
                         <TextBlock Text="Destination" Style="{StaticResource SectionLabel}"/>
                         <Border Style="{StaticResource Card}">
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -3360,7 +3247,7 @@
                                     <TextBlock Text="Upload service" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Choose where screenshots and captures are uploaded." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="UploadDestCombo" Grid.Column="2" MinWidth="145" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="280"
+                                <ComboBox x:Name="UploadDestCombo" Grid.Column="2" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="280"
                                           AutomationProperties.Name="Upload service"
                                           ToolTip="Choose where screenshots and captures are uploaded."
                                           SelectionChanged="UploadDestCombo_Changed">
@@ -3389,6 +3276,7 @@
                                     <ComboBoxItem Content="Custom HTTP" Tag="19"/>
                                 </ComboBox>
                             </Grid>
+                            </Border>
                         </Border>
 
                     <!-- Imgur settings -->
@@ -3840,7 +3728,8 @@
 
                     <Border x:Name="AutoUploadCard" Style="{StaticResource Card}">
                         <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -3853,13 +3742,14 @@
                                     <TextBlock Text="Auto-upload screenshots" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Upload images immediately after capture." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="AutoUploadScreenshotsCheck" Grid.Column="2" Content="" FontSize="13"
+                                <ui:ToggleSwitch x:Name="AutoUploadScreenshotsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
                                           ToolTip="Uploads screenshots after capture"
                                           AutomationProperties.Name="Auto-upload screenshots"
                                           Checked="AutoUploadScreenshotsCheck_Changed" Unchecked="AutoUploadScreenshotsCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -3872,13 +3762,14 @@
                                     <TextBlock Text="Auto-upload GIFs" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Upload animated GIF captures after recording." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="AutoUploadGifsCheck" Grid.Column="2" Content="" FontSize="13"
+                                <ui:ToggleSwitch x:Name="AutoUploadGifsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
                                           ToolTip="Uploads GIF captures after recording"
                                           AutomationProperties.Name="Auto-upload GIFs"
                                           Checked="AutoUploadGifsCheck_Changed" Unchecked="AutoUploadGifsCheck_Changed"/>
                             </Grid>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                            <Grid Style="{StaticResource SettingRow}">
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -3891,11 +3782,12 @@
                                     <TextBlock Text="Auto-upload videos" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Upload video captures when recording completes." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <CheckBox x:Name="AutoUploadVideosCheck" Grid.Column="2" Content="" FontSize="13"
+                                <ui:ToggleSwitch x:Name="AutoUploadVideosCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
                                           ToolTip="Uploads video captures when recording completes"
                                           AutomationProperties.Name="Auto-upload videos"
                                           Checked="AutoUploadVideosCheck_Changed" Unchecked="AutoUploadVideosCheck_Changed"/>
                             </Grid>
+                            </Border>
                             <TextBlock x:Name="AutoUploadStatusText"
                                        Style="{StaticResource SettingsStatusText}"
                                        Visibility="Collapsed"
@@ -3910,7 +3802,8 @@
                     <TextBlock Text="Test" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"
                                Visibility="{Binding Visibility, ElementName=TestUploadCard}"/>
                     <Border Style="{StaticResource Card}" x:Name="TestUploadCard" Visibility="Collapsed">
-                        <Grid Style="{StaticResource SettingRow}">
+                        <Border Style="{StaticResource SettingCard}">
+                            <Grid Style="{StaticResource SettingRow}">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
@@ -3938,13 +3831,15 @@
                                        AutomationProperties.LiveSetting="Polite"
                                        Margin="0,8,0,0"/>
                         </Grid>
+                        </Border>
                     </Border>
                     </StackPanel>
 
                     <StackPanel x:Name="AiRedirectUploadsPanel" Visibility="Collapsed">
                         <TextBlock Text="Destination" Style="{StaticResource SectionLabel}"/>
                         <Border Style="{StaticResource Card}">
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -3957,7 +3852,7 @@
                                     <TextBlock Text="AI tool" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Choose the app OddSnap opens after an AI redirect capture." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="AiRedirectProviderCombo" Grid.Column="2" MinWidth="140" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="240"
+                                <ComboBox x:Name="AiRedirectProviderCombo" Grid.Column="2" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="240"
                                           AutomationProperties.Name="AI tool"
                                           ToolTip="Choose the app OddSnap opens after an AI redirect capture."
                                           SelectionChanged="AiRedirectProviderCombo_Changed">
@@ -3968,11 +3863,13 @@
                                     <ComboBoxItem Content="Google Lens" Tag="4"/>
                                 </ComboBox>
                             </Grid>
+                            </Border>
                         </Border>
 
                         <TextBlock Text="Hotkey" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                         <Border Style="{StaticResource Card}">
-                            <Grid x:Name="AiRedirectHotkeyPanelRow" Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}" Visibility="{Binding Visibility, ElementName=AiRedirectHotkeyPanelRow}">
+                                <Grid x:Name="AiRedirectHotkeyPanelRow" Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -4003,12 +3900,14 @@
                                             Click="AiRedirectPanelHotkeyClearBtn_Click"/>
                                 </StackPanel>
                             </Grid>
+                            </Border>
                         </Border>
 
                         <TextBlock Text="Test" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"
                                    Visibility="{Binding Visibility, ElementName=AiRedirectTestCard}"/>
                         <Border Style="{StaticResource Card}" x:Name="AiRedirectTestCard" Visibility="Collapsed">
-                            <Grid Style="{StaticResource SettingRow}">
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
@@ -4036,13 +3935,15 @@
                                            AutomationProperties.LiveSetting="Polite"
                                            Margin="0,8,0,0"/>
                             </Grid>
+                            </Border>
                         </Border>
 
                         <StackPanel x:Name="AiRedirectLensUploadHostPanelRow" Visibility="Collapsed">
                             <TextBlock Text="Hosted Image" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <Grid Style="{StaticResource SettingRow}">
+                                    <Border Style="{StaticResource SettingCard}">
+                                        <Grid Style="{StaticResource SettingRow}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
@@ -4055,16 +3956,17 @@
                                             <TextBlock Text="Synced with Images uploads" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Use the same image host for Google Lens redirects." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <CheckBox x:Name="AiRedirectLensUploadSyncCheck" Grid.Column="2"
-                                                  Content=""
+                                        <ui:ToggleSwitch x:Name="AiRedirectLensUploadSyncCheck" Grid.Column="2"
+                                                  OffContent="Off" OnContent="On" LabelPosition="Left"
                                                   FontSize="13"
                                                   AutomationProperties.Name="Synced with Images uploads"
                                                   ToolTip="Use the same image host for Google Lens redirects."
                                                   Checked="AiRedirectLensUploadSyncCheck_Changed"
                                                   Unchecked="AiRedirectLensUploadSyncCheck_Changed"/>
                                     </Grid>
-                                    <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                                    <Grid Style="{StaticResource SettingRow}">
+                                    </Border>
+                                    <Border Style="{StaticResource SettingCard}">
+                                        <Grid Style="{StaticResource SettingRow}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
@@ -4077,11 +3979,12 @@
                                             <TextBlock Text="Lens upload service" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Pick the public host used before opening Google Lens." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ComboBox x:Name="AiRedirectLensUploadDestPanelCombo" Grid.Column="2" MinWidth="140" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="280"
+                                        <ComboBox x:Name="AiRedirectLensUploadDestPanelCombo" Grid.Column="2" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="280"
                                                   AutomationProperties.Name="Lens upload service"
                                                   ToolTip="Pick the public host used before opening Google Lens."
                                                   SelectionChanged="AiRedirectLensUploadDestPanelCombo_Changed"/>
                                     </Grid>
+                                    </Border>
                                     <TextBlock x:Name="AiRedirectLensUploadPanelHint" Visibility="Collapsed"
                                                Text="Google Lens needs a public image URL, so OddSnap uploads first and then opens Lens."
                                                Style="{StaticResource SettingsHelperText}" Margin="0,8,0,0"/>
@@ -4093,7 +3996,8 @@
                     <StackPanel x:Name="StickerUploadsPanel" Visibility="Collapsed">
                         <TextBlock Text="Provider" Style="{StaticResource SectionLabel}"/>
                         <Border Style="{StaticResource Card}">
-                                <Grid Style="{StaticResource SettingRow}">
+                                <Border Style="{StaticResource SettingCard}">
+                                    <Grid Style="{StaticResource SettingRow}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
@@ -4106,7 +4010,7 @@
                                         <TextBlock Text="Sticker provider" Style="{StaticResource SettingTitle}"/>
                                         <TextBlock Text="Choose the background removal engine for sticker captures." Style="{StaticResource SettingDescription}"/>
                                     </StackPanel>
-                                    <ComboBox x:Name="StickerProviderCombo" Grid.Column="2" MinWidth="140" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="240"
+                                    <ComboBox x:Name="StickerProviderCombo" Grid.Column="2" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="240"
                                               AutomationProperties.Name="Sticker provider"
                                               ToolTip="Choose the background removal engine for sticker captures."
                                               SelectionChanged="StickerProviderCombo_Changed">
@@ -4116,6 +4020,7 @@
                                         <ComboBoxItem Content="Local (CPU/GPU)"/>
                                     </ComboBox>
                                 </Grid>
+                                </Border>
                         </Border>
 
                                 <StackPanel x:Name="StickerRemoveBgPanel" Visibility="Collapsed">
@@ -4139,7 +4044,8 @@
 
                                     <Border Style="{StaticResource Card}">
                                     <StackPanel>
-                                    <Grid Style="{StaticResource SettingRow}">
+                                    <Border Style="{StaticResource SettingCard}">
+                                        <Grid Style="{StaticResource SettingRow}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
@@ -4152,7 +4058,7 @@
                                             <TextBlock Text="Execution mode" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Choose CPU or CUDA acceleration for local stickers." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ComboBox x:Name="StickerLocalExecutionCombo" Grid.Column="2" MinWidth="140" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="220"
+                                        <ComboBox x:Name="StickerLocalExecutionCombo" Grid.Column="2" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="220"
                                                   AutomationProperties.Name="Sticker execution mode"
                                                   ToolTip="Choose CPU or CUDA acceleration for local stickers."
                                                   SelectionChanged="StickerLocalExecutionCombo_Changed">
@@ -4160,10 +4066,11 @@
                                             <ComboBoxItem Content="GPU (CUDA)"/>
                                         </ComboBox>
                                     </Grid>
+                                    </Border>
 
-                                    <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
 
-                                    <Grid x:Name="StickerLocalCpuEnginePanel" Style="{StaticResource SettingRow}">
+                                    <Border Style="{StaticResource SettingCard}" Visibility="{Binding Visibility, ElementName=StickerLocalCpuEnginePanel}">
+                                        <Grid x:Name="StickerLocalCpuEnginePanel" Style="{StaticResource SettingRow}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
@@ -4176,7 +4083,7 @@
                                             <TextBlock Text="CPU model" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Pick the local model used without GPU acceleration." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ComboBox x:Name="StickerLocalCpuEngineCombo" Grid.Column="2" MinWidth="140" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="240"
+                                        <ComboBox x:Name="StickerLocalCpuEngineCombo" Grid.Column="2" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="240"
                                                       AutomationProperties.Name="Sticker CPU model"
                                                       ToolTip="Pick the local model used without GPU acceleration."
                                                       SelectionChanged="StickerLocalCpuEngineCombo_Changed">
@@ -4186,8 +4093,10 @@
                                             <ComboBoxItem Content="U2Netp (Fastest)" Tag="U2Netp"/>
                                         </ComboBox>
                                     </Grid>
+                                    </Border>
 
-                                    <Grid x:Name="StickerLocalGpuEnginePanel" Style="{StaticResource SettingRow}" Visibility="Collapsed">
+                                    <Border Style="{StaticResource SettingCard}" Visibility="{Binding Visibility, ElementName=StickerLocalGpuEnginePanel}">
+                                        <Grid x:Name="StickerLocalGpuEnginePanel" Style="{StaticResource SettingRow}" Visibility="Collapsed">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
@@ -4200,7 +4109,7 @@
                                             <TextBlock Text="GPU model" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Pick the CUDA model used for local stickers." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ComboBox x:Name="StickerLocalGpuEngineCombo" Grid.Column="2" MinWidth="140" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="240"
+                                        <ComboBox x:Name="StickerLocalGpuEngineCombo" Grid.Column="2" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="240"
                                                       AutomationProperties.Name="Sticker GPU model"
                                                       ToolTip="Pick the CUDA model used for local stickers."
                                                       SelectionChanged="StickerLocalGpuEngineCombo_Changed">
@@ -4210,6 +4119,7 @@
                                             <ComboBoxItem Content="U2Netp (Fastest)" Tag="U2Netp"/>
                                         </ComboBox>
                                     </Grid>
+                                    </Border>
 
                                     <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,10,0,10"/>
 
@@ -4251,7 +4161,8 @@
 
                                     <Border Style="{StaticResource Card}">
                                     <StackPanel>
-                                    <Grid Style="{StaticResource SettingRow}">
+                                    <Border Style="{StaticResource SettingCard}">
+                                        <Grid Style="{StaticResource SettingRow}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
@@ -4264,13 +4175,14 @@
                                             <TextBlock Text="Add drop shadow" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Give generated stickers a subtle shadow." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <CheckBox x:Name="StickerShadowCheck" Grid.Column="2" Content="" FontSize="13"
+                                        <ui:ToggleSwitch x:Name="StickerShadowCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
                                                   AutomationProperties.Name="Add drop shadow"
                                                   ToolTip="Give generated stickers a subtle shadow."
                                                   Checked="StickerShadowCheck_Changed" Unchecked="StickerShadowCheck_Changed"/>
                                     </Grid>
-                                    <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                                    <Grid Style="{StaticResource SettingRow}">
+                                    </Border>
+                                    <Border Style="{StaticResource SettingCard}">
+                                        <Grid Style="{StaticResource SettingRow}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
@@ -4283,11 +4195,12 @@
                                             <TextBlock Text="Add white stroke" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Add a clean border around generated stickers." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <CheckBox x:Name="StickerStrokeCheck" Grid.Column="2" Content="" FontSize="13"
+                                        <ui:ToggleSwitch x:Name="StickerStrokeCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
                                                   AutomationProperties.Name="Add white stroke"
                                                   ToolTip="Add a clean border around generated stickers."
                                                   Checked="StickerStrokeCheck_Changed" Unchecked="StickerStrokeCheck_Changed"/>
                                     </Grid>
+                                    </Border>
                                     </StackPanel>
                                     </Border>
                                 </StackPanel>
@@ -4296,7 +4209,8 @@
                     <StackPanel x:Name="UpscaleUploadsPanel" Visibility="Collapsed">
                         <TextBlock Text="Provider" Style="{StaticResource SectionLabel}"/>
                         <Border Style="{StaticResource Card}">
-                                <Grid Style="{StaticResource SettingRow}">
+                                <Border Style="{StaticResource SettingCard}">
+                                    <Grid Style="{StaticResource SettingRow}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
@@ -4309,7 +4223,7 @@
                                         <TextBlock Text="Upscale provider" Style="{StaticResource SettingTitle}"/>
                                         <TextBlock Text="Choose the engine used for upscale captures." Style="{StaticResource SettingDescription}"/>
                                     </StackPanel>
-                                    <ComboBox x:Name="UpscaleProviderCombo" Grid.Column="2" MinWidth="140" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="240"
+                                    <ComboBox x:Name="UpscaleProviderCombo" Grid.Column="2" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="240"
                                               AutomationProperties.Name="Upscale provider"
                                               ToolTip="Choose the engine used for upscale captures."
                                               SelectionChanged="UpscaleProviderCombo_Changed">
@@ -4319,6 +4233,7 @@
                                         <ComboBoxItem Content="DeepAI Waifu2x"/>
                                     </ComboBox>
                                 </Grid>
+                                </Border>
                         </Border>
 
                                 <StackPanel x:Name="UpscaleDeepAiPanel" Visibility="Collapsed" Margin="0,0,0,10">
@@ -4335,7 +4250,8 @@
 
                                     <Border Style="{StaticResource Card}">
                                     <StackPanel>
-                                    <Grid Style="{StaticResource SettingRow}">
+                                    <Border Style="{StaticResource SettingCard}">
+                                        <Grid Style="{StaticResource SettingRow}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
@@ -4348,7 +4264,7 @@
                                             <TextBlock Text="Execution mode" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Choose CPU or CUDA acceleration for local upscaling." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ComboBox x:Name="UpscaleLocalExecutionCombo" Grid.Column="2" MinWidth="140" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="220"
+                                        <ComboBox x:Name="UpscaleLocalExecutionCombo" Grid.Column="2" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="220"
                                                   AutomationProperties.Name="Upscale execution mode"
                                                   ToolTip="Choose CPU or CUDA acceleration for local upscaling."
                                                   SelectionChanged="UpscaleLocalExecutionCombo_Changed">
@@ -4356,10 +4272,11 @@
                                             <ComboBoxItem Content="GPU (CUDA)"/>
                                         </ComboBox>
                                     </Grid>
+                                    </Border>
 
-                                    <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
 
-                                    <Grid x:Name="UpscaleLocalCpuEnginePanel" Style="{StaticResource SettingRow}">
+                                    <Border Style="{StaticResource SettingCard}" Visibility="{Binding Visibility, ElementName=UpscaleLocalCpuEnginePanel}">
+                                        <Grid x:Name="UpscaleLocalCpuEnginePanel" Style="{StaticResource SettingRow}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
@@ -4372,7 +4289,7 @@
                                             <TextBlock Text="CPU model" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Pick the local model used without GPU acceleration." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ComboBox x:Name="UpscaleLocalCpuEngineCombo" Grid.Column="2" MinWidth="140" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="220"
+                                        <ComboBox x:Name="UpscaleLocalCpuEngineCombo" Grid.Column="2" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="220"
                                                       AutomationProperties.Name="Upscale CPU model"
                                                       ToolTip="Pick the local model used without GPU acceleration."
                                                       SelectionChanged="UpscaleLocalCpuEngineCombo_Changed">
@@ -4380,8 +4297,10 @@
                                             <ComboBoxItem Content="Real-ESRGAN x4plus (Heavier)" Tag="RealEsrganX4Plus"/>
                                         </ComboBox>
                                     </Grid>
+                                    </Border>
 
-                                    <Grid x:Name="UpscaleLocalGpuEnginePanel" Style="{StaticResource SettingRow}" Visibility="Collapsed">
+                                    <Border Style="{StaticResource SettingCard}" Visibility="{Binding Visibility, ElementName=UpscaleLocalGpuEnginePanel}">
+                                        <Grid x:Name="UpscaleLocalGpuEnginePanel" Style="{StaticResource SettingRow}" Visibility="Collapsed">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
@@ -4394,7 +4313,7 @@
                                             <TextBlock Text="GPU model" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Pick the CUDA model used for local upscaling." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ComboBox x:Name="UpscaleLocalGpuEngineCombo" Grid.Column="2" MinWidth="140" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="220"
+                                        <ComboBox x:Name="UpscaleLocalGpuEngineCombo" Grid.Column="2" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="220"
                                                       AutomationProperties.Name="Upscale GPU model"
                                                       ToolTip="Pick the CUDA model used for local upscaling."
                                                       SelectionChanged="UpscaleLocalGpuEngineCombo_Changed">
@@ -4402,6 +4321,7 @@
                                             <ComboBoxItem Content="SwinIR x4 (Faithful / UI)" Tag="SwinIrRealWorld"/>
                                         </ComboBox>
                                     </Grid>
+                                    </Border>
                                     <TextBlock x:Name="UpscaleLocalEngineStatusText" Text="Pick a model. Models download automatically on first use." Style="{StaticResource SettingsStatusText}"
                                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                                AutomationProperties.Name="Upscale local runtime status"
@@ -4440,7 +4360,8 @@
 
                                     <Border Style="{StaticResource Card}">
                                     <StackPanel>
-                                    <Grid Style="{StaticResource SettingRow}">
+                                    <Border Style="{StaticResource SettingCard}">
+                                        <Grid Style="{StaticResource SettingRow}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
@@ -4453,18 +4374,19 @@
                                             <TextBlock Text="Show preview window" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Open the upscale preview after selecting an image." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <CheckBox x:Name="UpscaleShowPreviewWindowCheck"
+                                        <ui:ToggleSwitch x:Name="UpscaleShowPreviewWindowCheck"
                                                   Grid.Column="2"
-                                                  Content=""
+                                                  OffContent="Off" OnContent="On" LabelPosition="Left"
                                                   FontSize="13"
                                                   AutomationProperties.Name="Show preview window"
                                                   ToolTip="Open the upscale preview after selecting an image."
                                                   Checked="UpscaleShowPreviewWindowCheck_Changed"
                                                   Unchecked="UpscaleShowPreviewWindowCheck_Changed"/>
                                     </Grid>
+                                    </Border>
 
-                                    <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
-                                    <Grid Style="{StaticResource SettingRow}">
+                                    <Border Style="{StaticResource SettingCard}">
+                                        <Grid Style="{StaticResource SettingRow}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
@@ -4482,14 +4404,12 @@
                                         </StackPanel>
                                         <ComboBox x:Name="UpscaleDefaultScaleCombo"
                                                   Grid.Column="2"
-                                                 
-                                                 
-                                                  MinWidth="120"
                                                   Margin="10,0,0,0"
                                                   AutomationProperties.Name="Default multiplier"
                                                   ToolTip="Used when preview is off."
                                                   SelectionChanged="UpscaleDefaultScaleCombo_Changed"/>
                                     </Grid>
+                                    </Border>
                                     </StackPanel>
                                     </Border>
 

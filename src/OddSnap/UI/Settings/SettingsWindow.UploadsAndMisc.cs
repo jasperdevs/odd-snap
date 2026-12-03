@@ -201,7 +201,7 @@ public partial class SettingsWindow
             value => _settingsService.Settings.AutoUploadVideos = value);
     }
 
-    private void UpdateAutoUploadSetting(System.Windows.Controls.CheckBox checkBox, string label, string diagnosticSuffix, Func<bool> getValue, Action<bool> setValue)
+    private void UpdateAutoUploadSetting(System.Windows.Controls.Primitives.ToggleButton checkBox, string label, string diagnosticSuffix, Func<bool> getValue, Action<bool> setValue)
     {
         if (!IsLoaded || _suppressAutoUploadChange) return;
 

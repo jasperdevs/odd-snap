@@ -79,6 +79,17 @@ public partial class App
         UiScale.Set(_settingsService.Settings.UiScale);
         Theme.Refresh();
         Theme.ApplyTo(Resources);
+        // Windows 11 control brushes (WPF-UI) for the Settings window, kept in sync with OddSnap's theme.
+        Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ThemesDictionary
+        {
+            Theme = Theme.IsDark ? Wpf.Ui.Appearance.ApplicationTheme.Dark : Wpf.Ui.Appearance.ApplicationTheme.Light
+        });
+        // Shared sizes and icon fonts must be app-level: WPF-UI icons read them when constructed.
+        // (Control styles stay scoped to the Settings window via its own ControlsDictionary.)
+        foreach (var part in new[] { "variables", "fonts" })
+            Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"pack://application:,,,/Wpf.Ui;component/Resources/{part}.xaml") });
+        ApplyFluentControlTheme();
+        Theme.Changed += ApplyFluentControlTheme;
         OddSnapUiCaptureVisibility.SetShowInScreenshots(_settingsService.Settings.ShowOddSnapUiInScreenshots);
         Helpers.UiChrome.DetectRefreshRate();
         ToastWindow.SetPosition(_settingsService.Settings.ToastPosition);
@@ -194,4 +205,12 @@ public partial class App
         });
     }
 
+
+    private static void ApplyFluentControlTheme()
+    {
+        Wpf.Ui.Appearance.ApplicationThemeManager.Apply(
+            Theme.IsDark ? Wpf.Ui.Appearance.ApplicationTheme.Dark : Wpf.Ui.Appearance.ApplicationTheme.Light,
+            Wpf.Ui.Controls.WindowBackdropType.None,
+            updateAccent: true);
+    }
 }
