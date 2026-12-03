@@ -40,6 +40,10 @@ public sealed partial class RegionOverlayForm
         _textStroke = prefs.TextStroke ?? _textStroke;
         _textShadow = prefs.TextShadow ?? _textShadow;
         _textBackground = prefs.TextBackground ?? _textBackground;
+        if (prefs.TextStrokeWidth is float strokeWidth && float.IsFinite(strokeWidth))
+            _textStrokeWidth = Math.Clamp(strokeWidth, TextStyleDefaults.MinStrokeWidth, TextStyleDefaults.MaxStrokeWidth);
+        if (prefs.TextBackgroundStyle is TextBackgroundStyle backgroundStyle && Enum.IsDefined(backgroundStyle))
+            _textBackgroundStyle = backgroundStyle;
     }
 
     public AnnotationPreferences GetAnnotationPreferences() => new()
@@ -52,6 +56,8 @@ public sealed partial class RegionOverlayForm
         TextStroke = _textStroke,
         TextShadow = _textShadow,
         TextBackground = _textBackground,
+        TextStrokeWidth = _textStrokeWidth,
+        TextBackgroundStyle = _textBackgroundStyle,
         SavedColors = _savedColors.Select(c => c.ToArgb()).ToList(),
         FavoriteFonts = _favoriteFonts.OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList(),
     };

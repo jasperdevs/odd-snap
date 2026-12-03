@@ -248,6 +248,13 @@ public sealed partial class RegionOverlayForm
             };
             _textBox.KeyDown += (_, e) =>
             {
+                if (e.Control && e.KeyCode == Keys.A)
+                {
+                    e.SuppressKeyPress = true;
+                    _textBox.SelectAll();
+                    Invalidate(InflateForRepaint(Rectangle.Round(GetActiveTextRect()), 16));
+                    return;
+                }
                 if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; CommitText(); }
                 if (e.KeyCode == Keys.Escape)
                 {
@@ -256,6 +263,9 @@ public sealed partial class RegionOverlayForm
                     Cancel();
                 }
             };
+            // Arrow keys, Home/End and Shift-selection move the caret without changing
+            // text, so repaint the caret/selection on every key release.
+            _textBox.KeyUp += (_, _) => Invalidate(InflateForRepaint(Rectangle.Round(GetActiveTextRect()), 16));
             _textBox.TextChanged += (_, _) =>
             {
                 if (_textBox == null) return;

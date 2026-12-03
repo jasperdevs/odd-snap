@@ -12,7 +12,26 @@ public sealed record CurvedArrowAnnotation(List<Point> Points, Color Color) : An
 public sealed record HighlightAnnotation(Rectangle Rect, Color Color) : Annotation;
 public sealed record StepNumberAnnotation(Point Pos, int Number, Color Color) : Annotation;
 public sealed record EraserFill(Rectangle Rect, Color Color) : Annotation;
-public sealed record TextAnnotation(Point Pos, string Text, float FontSize, Color Color, bool Bold, bool Italic, bool Stroke, bool Shadow, bool Background, string FontFamily) : Annotation;
+public sealed record TextAnnotation(Point Pos, string Text, float FontSize, Color Color, bool Bold, bool Italic, bool Stroke, bool Shadow, bool Background, string FontFamily,
+    float StrokeWidth = TextStyleDefaults.StrokeWidth, TextBackgroundStyle BackgroundStyle = TextBackgroundStyle.Fill) : Annotation;
+
+/// <summary>How a text background is drawn.</summary>
+public enum TextBackgroundStyle
+{
+    /// <summary>Box in the text color with white text.</summary>
+    Fill,
+    /// <summary>Dark translucent box behind the text.</summary>
+    Dark,
+    /// <summary>Light box behind the text.</summary>
+    Light,
+}
+
+public static class TextStyleDefaults
+{
+    public const float StrokeWidth = 2f;
+    public const float MinStrokeWidth = 1f;
+    public const float MaxStrokeWidth = 8f;
+}
 public sealed record MagnifierAnnotation(Point Pos, Rectangle SrcRect) : Annotation;
 public sealed record EmojiAnnotation(Point Pos, string Emoji, float Size) : Annotation;
 public sealed record LineAnnotation(Point From, Point To, Color Color) : Annotation;

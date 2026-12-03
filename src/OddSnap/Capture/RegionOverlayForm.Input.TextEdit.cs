@@ -16,7 +16,8 @@ public sealed partial class RegionOverlayForm
         if (_textBox != null && _textBox.Visible)
             _textBuffer = _textBox.Text;
         if (_isTyping && _textBuffer.Length > 0)
-            AddAnnotation(new TextAnnotation(_textPos, _textBuffer, _textFontSize, _toolColor, _textBold, _textItalic, _textStroke, _textShadow, _textBackground, _textFontFamily));
+            AddAnnotation(new TextAnnotation(_textPos, _textBuffer, _textFontSize, _toolColor, _textBold, _textItalic, _textStroke, _textShadow, _textBackground, _textFontFamily,
+                _textStrokeWidth, _textBackgroundStyle));
         _isTyping = false;
         SetSnapGuides(false, false);
         _textBuffer = "";
@@ -116,6 +117,8 @@ public sealed partial class RegionOverlayForm
         _textShadow = annotation.Shadow;
         _textBackground = annotation.Background;
         _textFontFamily = annotation.FontFamily;
+        _textStrokeWidth = annotation.StrokeWidth;
+        _textBackgroundStyle = annotation.BackgroundStyle;
         InvalidateActiveTextLayout();
         ShowTextBox();
     }
@@ -141,6 +144,31 @@ public sealed partial class RegionOverlayForm
         var size = TextRenderer.MeasureText(text[..length], font, Size.Empty,
             TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
         return size.Width;
+    }
+
+    /// <summary>The band just outside the text being edited; dragging there moves the text.</summary>
+    private bool IsOnActiveTextMoveFrame(Point p)
+    {
+        var rect = GetActiveTextRect();
+        if (rect.IsEmpty || rect.Contains(p))
+            return false;
+        rect.Inflate(10, 10);
+        return rect.Contains(p);
+    }
+
+    private void SelectWordInActiveText(Point p)
+    {
+        if (_textBox == null || string.IsNullOrEmpty(_textBuffer))
+            return;
+
+        int index = Math.Clamp(GetTextCharIndexAt(p), 0, _textBuffer.Length);
+        int start = index, end = index;
+        while (start > 0 && !char.IsWhiteSpace(_textBuffer[start - 1])) start--;
+        while (end < _textBuffer.Length && !char.IsWhiteSpace(_textBuffer[end])) end++;
+        _textBox.Focus();
+        _textBox.Select(start, end - start);
+        _textSelectionAnchor = start;
+        Invalidate(InflateForRepaint(Rectangle.Round(GetActiveTextRect()), 16));
     }
 
     private int GetTextCharIndexAt(Point p)

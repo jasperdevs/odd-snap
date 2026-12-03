@@ -14,6 +14,9 @@ public sealed class AnnotationPreferences
     public bool? TextStroke { get; set; }
     public bool? TextShadow { get; set; }
     public bool? TextBackground { get; set; }
-    public List<int> SavedColors { get; set; } = new();
+    public float? TextStrokeWidth { get; set; }
+    public TextBackgroundStyle? TextBackgroundStyle { get; set; }
+    // Red is the default color, so it starts out saved.
+    public List<int> SavedColors { get; set; } = new() { unchecked((int)0xFFFF0000) };
     public List<string> FavoriteFonts { get; set; } = new();
 }

@@ -155,6 +155,8 @@ public sealed partial class RegionOverlayForm
         _currentCurvedArrow = null;
 
         _textSelecting = false;
+        _textStylePopupOpen = false;
+        _textStyleSliderDrag = false;
         _textDragging = false;
         _textResizing = false;
         _textResizeHandle = -1;

@@ -193,6 +193,8 @@ public sealed partial class RegionOverlayForm : Form
     private bool _textStroke = true; // outline stroke enabled by default
     private bool _textShadow = true; // shadow enabled by default
     private bool _textBackground;
+    private float _textStrokeWidth = TextStyleDefaults.StrokeWidth;
+    private TextBackgroundStyle _textBackgroundStyle = TextBackgroundStyle.Fill;
     private string _textFontFamily = UiChrome.FallbackFamilyName;
     private TextBox? _textBox; // real textbox for native text editing
 

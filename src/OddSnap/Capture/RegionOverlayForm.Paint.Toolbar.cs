@@ -115,6 +115,7 @@ public sealed partial class RegionOverlayForm
         if (_colorPickerOpen) PaintColorPicker(g);
         if (_emojiPickerOpen) PaintEmojiPicker(g);
         if (_fontPickerOpen) PaintFontPicker(g);
+        if (_textStylePopupOpen) PaintTextStylePopup(g);
         g.Restore(state);
     }
 

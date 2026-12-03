@@ -114,7 +114,8 @@ public sealed partial class RegionOverlayForm
             if (_textBuffer.Length > 0)
             {
                 PaintExcalidrawText(g, _textPos, _textBuffer, _textFontSize, _toolColor,
-                    _textBold, _textItalic, _textStroke, _textShadow, _textBackground, _textFontFamily);
+                    _textBold, _textItalic, _textStroke, _textShadow, _textBackground, _textFontFamily,
+                    _textStrokeWidth, _textBackgroundStyle);
             }
             else
             {
@@ -328,7 +329,8 @@ public sealed partial class RegionOverlayForm
 
     /// <summary>Text annotation: uses DrawString for correct kerning. Shadow and stroke via offset draws.</summary>
     private static void PaintExcalidrawText(Graphics g, Point pos, string text, float fontSize, Color color,
-        bool bold = true, bool italic = false, bool stroke = true, bool shadow = true, bool background = false, string fontFamily = UiChrome.DefaultFontFamily)
+        bool bold = true, bool italic = false, bool stroke = true, bool shadow = true, bool background = false, string fontFamily = UiChrome.DefaultFontFamily,
+        float strokeWidth = TextStyleDefaults.StrokeWidth, TextBackgroundStyle backgroundStyle = TextBackgroundStyle.Fill)
     {
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
@@ -346,10 +348,21 @@ public sealed partial class RegionOverlayForm
                     using var shadowPath = SketchRenderer.RoundedRect(new RectangleF(bgRect.X + 2, bgRect.Y + 2, bgRect.Width, bgRect.Height), 8f);
                     g.FillPath(TextBackgroundShadowBrush, shadowPath);
                 }
-                g.FillPath(SketchRenderer.GetToolColorBrush(color), bgPath);
-                if (stroke)
-                    g.DrawPath(TextBackgroundStrokeThickPen, bgPath);
-                color = Color.White;
+                var boxColor = backgroundStyle switch
+                {
+                    TextBackgroundStyle.Dark => Color.FromArgb(200, 20, 20, 20),
+                    TextBackgroundStyle.Light => Color.FromArgb(235, 255, 255, 255),
+                    _ => color
+                };
+                g.FillPath(SketchRenderer.GetToolColorBrush(boxColor), bgPath);
+                if (backgroundStyle == TextBackgroundStyle.Fill)
+                {
+                    if (stroke)
+                        g.DrawPath(TextBackgroundStrokeThickPen, bgPath);
+                    color = Color.White;
+                }
+                // A box already separates the text from the screenshot; skip the outline.
+                stroke = false;
             }
 
             // Shadow: draw text offset in dark color at multiple offsets for soft effect
@@ -359,13 +372,22 @@ public sealed partial class RegionOverlayForm
                 g.DrawString(text, font, TextShadowBrush2, pos.X + 3, pos.Y + 3);
             }
 
-            // Stroke: draw text at small offsets in dark color to simulate outline
+            // Outline: the text drawn in a contrasting color at offsets around a circle of the
+            // chosen thickness (plus an inner ring so thick outlines stay solid).
             if (stroke)
             {
-                for (int ox = -1; ox <= 1; ox++)
-                    for (int oy = -1; oy <= 1; oy++)
-                        if (ox != 0 || oy != 0)
-                            g.DrawString(text, font, TextStrokeBrush, pos.X + ox, pos.Y + oy);
+                float width = Math.Clamp(strokeWidth, TextStyleDefaults.MinStrokeWidth, TextStyleDefaults.MaxStrokeWidth);
+                int luma = (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
+                var outline = SketchRenderer.GetToolColorBrush(luma < 70 ? Color.FromArgb(235, 255, 255, 255) : Color.FromArgb(220, 0, 0, 0));
+                int steps = width <= 1.5f ? 8 : 16;
+                for (float radius = width; radius > 0.5f; radius -= 1.5f)
+                {
+                    for (int i = 0; i < steps; i++)
+                    {
+                        double angle = i * Math.PI * 2 / steps;
+                        g.DrawString(text, font, outline, pos.X + (float)(Math.Cos(angle) * radius), pos.Y + (float)(Math.Sin(angle) * radius));
+                    }
+                }
             }
 
             // Main text

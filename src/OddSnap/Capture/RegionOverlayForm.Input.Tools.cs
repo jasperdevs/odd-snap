@@ -10,6 +10,13 @@ public sealed partial class RegionOverlayForm
     protected override void OnMouseDoubleClick(MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left) return;
+        // Double-click inside the text being edited selects a word.
+        if (_isTyping && GetActiveTextRect().Contains(e.Location))
+        {
+            _textSelecting = false;
+            SelectWordInActiveText(e.Location);
+            return;
+        }
         // Double-click on any committed text to edit it (works in any mode)
         int hitIdx = HitTestText(e.Location);
         if (hitIdx >= 0)
@@ -24,7 +31,7 @@ public sealed partial class RegionOverlayForm
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        if (HandleColorPickerDrag(e.Location))
+        if (HandleColorPickerDrag(e.Location) || HandleTextStyleSliderDrag(e.Location))
             return;
 
         if (_mode == CaptureMode.Freeform && _isSelecting)
@@ -147,28 +154,10 @@ public sealed partial class RegionOverlayForm
         int prevTextBtn = _hoveredTextBtn;
         _hoveredTextBtn = -1;
         if (_isTyping)
-        {
-            if (_textBoldBtnRect.Contains(e.Location)) _hoveredTextBtn = 0;
-            else if (_textItalicBtnRect.Contains(e.Location)) _hoveredTextBtn = 1;
-            else if (_textStrokeBtnRect.Contains(e.Location)) _hoveredTextBtn = 2;
-            else if (_textShadowBtnRect.Contains(e.Location)) _hoveredTextBtn = 3;
-            else if (_textBackgroundBtnRect.Contains(e.Location)) _hoveredTextBtn = 4;
-            else if (_textFontBtnRect.Contains(e.Location)) _hoveredTextBtn = 5;
-            else if (_textColorBtnRect.Contains(e.Location)) _hoveredTextBtn = 6;
-        }
+            _hoveredTextBtn = GetTextToolbarButtonAt(e.Location);
         if (_hoveredTextBtn != prevTextBtn)
         {
-            _textBtnTooltip = _hoveredTextBtn switch
-            {
-                0 => "Bold",
-                1 => "Italic",
-                2 => "Stroke",
-                3 => "Shadow",
-                4 => "Background",
-                5 => _textFontFamily,
-                6 => "Text color",
-                _ => ""
-            };
+            _textBtnTooltip = GetTextToolbarTooltip(_hoveredTextBtn);
             needsRepaint = true;
         }
 
@@ -254,7 +243,8 @@ public sealed partial class RegionOverlayForm
         {
             int h = GetTextHandle(e.Location);
             if (h >= 0) target = h is 0 or 3 ? Cursors.SizeNWSE : Cursors.SizeNESW;
-            else if (GetActiveTextRect().Contains(e.Location)) target = Cursors.SizeAll;
+            else if (GetActiveTextRect().Contains(e.Location)) target = Cursors.IBeam;
+            else if (IsOnActiveTextMoveFrame(e.Location)) target = Cursors.SizeAll;
             else target = Cursors.Default;
         }
         else if (_mode == CaptureMode.Select)
@@ -571,7 +561,7 @@ public sealed partial class RegionOverlayForm
     protected override void OnMouseUp(MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left) return;
-        if (EndColorPickerDrag()) return;
+        if (EndColorPickerDrag() || EndTextStyleSliderDrag()) return;
         if (_isSelecting && IsRegionSelectionDragMode(_mode))
         {
             _pendingSelectionMovePoint = e.Location;

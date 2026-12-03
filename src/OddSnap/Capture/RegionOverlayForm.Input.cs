@@ -54,6 +54,18 @@ public sealed partial class RegionOverlayForm
             Invalidate(InflateForRepaint(GetColorPickerBounds(), 12));
         }
 
+        // Text style popup
+        if (_textStylePopupOpen)
+        {
+            if (HandleTextStylePopupClick(e.Location))
+                return;
+            _textStylePopupOpen = false;
+            Invalidate();
+            RefreshToolbar();
+            if (_textToolbarRect.Contains(e.Location))
+                return;
+        }
+
         // Font picker popup
         if (_fontPickerOpen)
         {
@@ -88,47 +100,39 @@ public sealed partial class RegionOverlayForm
         if (_isTyping)
         {
             // Text formatting toolbar buttons
-            if (_textBoldBtnRect.Contains(e.Location))
+            switch (GetTextToolbarButtonAt(e.Location))
             {
-                _textBold = !_textBold;
-                InvalidateActiveTextLayout();
-                UpdateTextBoxStyle(); SyncTextBoxSize();
-                Invalidate();
-                return;
-            }
-            if (_textItalicBtnRect.Contains(e.Location))
-            {
-                _textItalic = !_textItalic;
-                InvalidateActiveTextLayout();
-                UpdateTextBoxStyle(); SyncTextBoxSize();
-                Invalidate();
-                return;
-            }
-            if (_textStrokeBtnRect.Contains(e.Location))
-            {
-                _textStroke = !_textStroke;
-                Invalidate();
-                return;
-            }
-            if (_textShadowBtnRect.Contains(e.Location))
-            {
-                _textShadow = !_textShadow;
-                Invalidate();
-                return;
-            }
-            if (_textBackgroundBtnRect.Contains(e.Location))
-            {
-                _textBackground = !_textBackground;
-                InvalidateActiveTextLayout();
-                UpdateTextBoxStyle(); SyncTextBoxSize();
-                Invalidate();
-                return;
+                case TextBtnBold:
+                    ApplyTextStyleChange(() => _textBold = !_textBold, relayout: true);
+                    return;
+                case TextBtnItalic:
+                    ApplyTextStyleChange(() => _textItalic = !_textItalic, relayout: true);
+                    return;
+                case TextBtnStroke:
+                    ApplyTextStyleChange(() => _textStroke = !_textStroke, relayout: false);
+                    return;
+                case TextBtnShadow:
+                    ApplyTextStyleChange(() => _textShadow = !_textShadow, relayout: false);
+                    return;
+                case TextBtnBackground:
+                    ApplyTextStyleChange(() => _textBackground = !_textBackground, relayout: true);
+                    return;
+                case TextBtnStyle:
+                    ToggleTextStylePopup();
+                    return;
+                case TextBtnSizeDown:
+                    StepTextSize(-1);
+                    return;
+                case TextBtnSizeUp:
+                    StepTextSize(1);
+                    return;
             }
             if (_textColorBtnRect.Contains(e.Location))
             {
                 _fontPickerOpen = false;
                 HideFontSearchBox();
                 _colorPickerForText = true;
+                _textStylePopupOpen = false;
                 _colorPickerOpen = !_colorPickerOpen;
                 if (_colorPickerOpen)
                     SyncColorPickerFromToolColor();
@@ -139,6 +143,7 @@ public sealed partial class RegionOverlayForm
             if (_textFontBtnRect.Contains(e.Location))
             {
                 _colorPickerOpen = false;
+                _textStylePopupOpen = false;
                 _fontPickerOpen = !_fontPickerOpen;
                 _fontPickerScroll = 0; _fontSearch = ""; _filteredFonts = null;
                 if (_fontPickerOpen) ShowFontSearchBox(); else HideFontSearchBox();
@@ -162,9 +167,22 @@ public sealed partial class RegionOverlayForm
                 Invalidate();
                 return;
             }
-            // Check if clicking inside the text box -- start dragging to move
-            var textBox = GetActiveTextRect();
-            if (textBox.Contains(e.Location))
+            // Inside the text: place the caret / select, like any Windows text box.
+            if (GetActiveTextRect().Contains(e.Location) && _textBox != null)
+            {
+                int index = GetTextCharIndexAt(e.Location);
+                bool extend = (ModifierKeys & Keys.Shift) == Keys.Shift;
+                if (!extend)
+                    _textSelectionAnchor = index;
+                int start = Math.Min(_textSelectionAnchor, index);
+                _textBox.Focus();
+                _textBox.Select(start, Math.Abs(index - _textSelectionAnchor));
+                _textSelecting = true;
+                Invalidate(InflateForRepaint(Rectangle.Round(GetActiveTextRect()), 16));
+                return;
+            }
+            // On the frame around the text: drag to move it.
+            if (IsOnActiveTextMoveFrame(e.Location))
             {
                 _textDragging = true;
                 _lastTextDragLocation = Point.Empty;
