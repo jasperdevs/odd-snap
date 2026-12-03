@@ -173,6 +173,7 @@ body::before {
   letter-spacing: 0.01em;
 }
 
+@layer components {
 /* Chunky pixel button: hard edge, offset shadow, presses down on click. */
 .pixel-btn {
   display: inline-flex;
@@ -189,6 +190,7 @@ body::before {
 .pixel-btn:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 #0D0D0D; }
 .pixel-btn:active { transform: translate(4px, 4px); box-shadow: 0 0 0 #0D0D0D; }
 .pixel-btn:focus-visible { outline: 3px solid #3D5AFE; outline-offset: 3px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .pixel-btn { transition: none; }
