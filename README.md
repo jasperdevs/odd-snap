@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/readme-hero.gif" alt="OddSnap typing OddSnap!, adding stickers and an underline, then taking a screenshot of it" width="100%" />
+  <img src="assets/readme-banner.png" alt="OddSnap, a free screenshot tool for Windows" width="100%" />
 </p>
 
 <p align="center">
@@ -19,6 +19,10 @@
 
 <p align="center">
   <sub><strong>Star count:</strong> OddSnap had around 300 stars before I accidentally made the repository private, which reset the count.</sub>
+</p>
+
+<p align="center">
+  <img src="assets/readme-promo.gif" alt="OddSnap typing OddSnap!, adding stickers and an underline, then taking a screenshot of it" width="100%" />
 </p>
 
 <h2 align="center">Download</h2>
