@@ -17,9 +17,12 @@ namespace OddSnap.UI;
 
 public partial class SettingsWindow
 {
+    private bool? _appliedThemeIsDark;
+
     private void ApplyThemeColors()
     {
         Theme.Refresh();
+        _appliedThemeIsDark = Theme.IsDark;
         Theme.ApplyTo(Application.Current.Resources);
         // All values come from the Theme token set — no inline hex here, so the
         // settings palette cannot drift from the rest of the app.
@@ -483,6 +486,13 @@ public partial class SettingsWindow
 
     private void ApplyMainTabSelection()
     {
+        var switchStarted = PerformanceTrace.Timestamp();
+        try { ApplyMainTabSelectionCore(); }
+        finally { PerformanceTrace.LogIfSlow("perf.settings.page-switch", switchStarted, TimeSpan.FromMilliseconds(30)); }
+    }
+
+    private void ApplyMainTabSelectionCore()
+    {
         SettingsPanel.Visibility = SettingsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         ToastPanel.Visibility = ToastTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         HotkeysPanel.Visibility = HotkeysTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -509,10 +519,19 @@ public partial class SettingsWindow
             LoadOcrTab();
         UpdateHistoryMonitorState();
 
-        // The panel that just became visible may have been built while hidden,
-        // and the page title was assigned in English above. Localize both now.
-        if (_settingsService is not null && IsLoaded)
-            LocalizationService.ApplyTo(this, _settingsService.Settings.InterfaceLanguage);
+        // The panel that just became visible may have been built while hidden.
+        // Localize just that page (the title is translated above); walking the
+        // whole window on every page switch made navigation feel slow.
+        if (_settingsService is not null && IsLoaded && GetSelectedSettingsPanel() is { } panel)
+            LocalizationService.ApplyTo(panel, _settingsService.Settings.InterfaceLanguage);
+    }
+
+    private FrameworkElement? GetSelectedSettingsPanel()
+    {
+        foreach (var panel in new FrameworkElement[] { SettingsPanel, ToastPanel, HotkeysPanel, ToolbarPanel, CapturePanel, RecordingPanel, OcrPanel, HistoryPanel, UploadsPanel, AboutPanel })
+            if (panel.Visibility == Visibility.Visible)
+                return panel;
+        return null;
     }
 
     private string GetSelectedSettingsPageTitle()

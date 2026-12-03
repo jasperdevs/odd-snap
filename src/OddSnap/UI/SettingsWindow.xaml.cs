@@ -151,10 +151,17 @@ public partial class SettingsWindow : Window
         _imageSearchDebounceTimer.Tick += (_, _) => FlushQueuedImageSearchRefresh();
         Activated += (_, _) =>
         {
-            ApplyThemeColors();
-            LoadStaticFluentIcons();
+            var started = PerformanceTrace.Timestamp();
+            // Re-theming restyles the whole window; only do it when light/dark actually changed.
+            Theme.Refresh();
+            if (_appliedThemeIsDark != Theme.IsDark)
+            {
+                ApplyThemeColors();
+                LoadStaticFluentIcons();
+            }
             UpdateLocalEngineUi();
             UpdateUpscaleLocalEngineUi();
+            PerformanceTrace.LogIfSlow("perf.settings.activate", started, TimeSpan.FromMilliseconds(30));
         };
         _historyResizeTimer.Tick += (_, _) =>
         {
