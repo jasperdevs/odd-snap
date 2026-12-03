@@ -115,6 +115,9 @@
                                        Fill="{DynamicResource ThemeAccentBrush}" Opacity="0"/>
                         </Grid>
                         <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Value="Compact">
+                                <Setter TargetName="Tb" Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
                             <Trigger Property="Content" Value="General">
                                 <Setter TargetName="Icon" Property="Text" Value="&#xE9E9;"/>
                             </Trigger>
@@ -427,7 +430,7 @@
         <!-- Sidebar + Content -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="232"/>
+                <ColumnDefinition x:Name="SidebarColumn" Width="232"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
@@ -442,14 +445,22 @@
                     </Grid.RowDefinitions>
 
                     <!-- App identity -->
-                    <Grid Grid.Row="0" Margin="6,4,4,12">
+                    <Grid Grid.Row="0" Margin="0,0,4,12">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Image x:Name="SidebarLogo" Width="30" Height="30" VerticalAlignment="Center"
+                        <!-- Windows-style menu button: collapses the sidebar to icons -->
+                        <ui:Button x:Name="SidebarToggleButton" Appearance="Transparent" Width="40" Height="36" Padding="0"
+                                   BorderThickness="0" VerticalAlignment="Center" Click="SidebarToggleButton_Click"
+                                   ToolTip="Collapse navigation" AutomationProperties.Name="Collapse navigation">
+                            <TextBlock Text="&#xE700;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
+                                       Foreground="{DynamicResource ThemeTextPrimaryBrush}"/>
+                        </ui:Button>
+                        <Image x:Name="SidebarLogo" Grid.Column="1" Width="30" Height="30" Margin="6,0,0,0" VerticalAlignment="Center"
                                RenderOptions.BitmapScalingMode="HighQuality"/>
-                        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <StackPanel x:Name="SidebarIdentityText" Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="OddSnap" FontSize="13.5" FontWeight="SemiBold"
                                        FontFamily="Segoe UI Variable Text"
                                        Foreground="{DynamicResource ThemeTextPrimaryBrush}"/>
@@ -460,7 +471,7 @@
                     </Grid>
 
                     <!-- Settings search -->
-                    <Grid Grid.Row="1" Margin="2,0,2,10">
+                    <Grid x:Name="SidebarSearch" Grid.Row="1" Margin="2,0,2,10">
                         <Border Background="{DynamicResource ThemeInputBackgroundBrush}"
                                 BorderBrush="{DynamicResource ThemeInputBorderBrush}"
                                 BorderThickness="1" CornerRadius="6">
@@ -529,7 +540,7 @@
                     </Grid>
 
                     <!-- Nav items -->
-                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ScrollViewer x:Name="NavScroller" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
                             <RadioButton x:Name="SettingsTab" Content="General" GroupName="Main"
                                          IsChecked="True" Checked="TabChanged" Style="{StaticResource NavItem}"/>

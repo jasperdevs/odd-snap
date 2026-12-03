@@ -135,6 +135,7 @@ public partial class SettingsWindow : Window
         LoadStaticFluentIcons();
         LoadFileNameTokenButtons();
         InitializeSidebarIdentity();
+        ApplySidebarMode(_settingsService.Settings.SettingsSidebarCompact);
         LoadSettings();
         Loaded += (_, _) => EnsureSettingsWindowFitsWorkArea();
         Loaded += (_, _) => ApplyMicaBackdrop();
