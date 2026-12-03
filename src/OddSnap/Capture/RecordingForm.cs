@@ -57,6 +57,7 @@ public sealed partial class RecordingForm : Form
     private readonly string? _micDeviceId;
     private readonly bool _recordDesktop;
     private readonly string? _desktopDeviceId;
+    private readonly Models.WebcamOptions? _webcam;
     private readonly bool _showMagnifier;
     private readonly CaptureMagnifierHelper? _magHelper;
     private LiveSelectionAdornerForm? _selectionAdorner;
@@ -94,8 +95,10 @@ public sealed partial class RecordingForm : Form
                          bool recordMic = false, string? micDeviceId = null,
                          bool recordDesktop = false, string? desktopDeviceId = null,
                          bool showMagnifier = false,
-                         WindowDetectionMode windowDetectionMode = WindowDetectionMode.WindowOnly)
+                         WindowDetectionMode windowDetectionMode = WindowDetectionMode.WindowOnly,
+                         Models.WebcamOptions? webcam = null)
     {
+        _webcam = webcam;
         Theme.Refresh();
         _screenshot = screenshot;
         _virtualBounds = virtualBounds;

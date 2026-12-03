@@ -1559,6 +1559,70 @@
                         </StackPanel>
                     </Border>
 
+                    <TextBlock Text="Camera" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource SettingIconFrame}">
+                                    <TextBlock Text="&#xE714;" Style="{StaticResource SettingIconGlyph}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Show camera in recordings" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock x:Name="WebcamStatusText" Text="Add your webcam to a corner of video recordings." Style="{StaticResource SettingDescription}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <ComboBox x:Name="WebcamDeviceCombo" MinWidth="220" Margin="0,0,16,0" VerticalAlignment="Center"
+                                              ToolTip="Choose the camera"
+                                              AutomationProperties.Name="Camera"
+                                              SelectionChanged="WebcamDeviceCombo_Changed"/>
+                                    <ui:ToggleSwitch x:Name="RecordWebcamCheck" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                          AutomationProperties.Name="Show camera in recordings"
+                                          Checked="RecordWebcamCheck_Changed" Unchecked="RecordWebcamCheck_Changed"/>
+                                </StackPanel>
+                            </Grid>
+                            </Border>
+                            <Border x:Name="WebcamPlacementCard" Style="{StaticResource SettingCard}" Visibility="Collapsed">
+                                <Grid Style="{StaticResource SettingRow}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource SettingIconFrame}">
+                                    <TextBlock Text="&#xE80A;" Style="{StaticResource SettingIconGlyph}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Camera placement" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Text="Choose the corner and size of the camera." Style="{StaticResource SettingDescription}"/>
+                                </StackPanel>
+                                <StackPanel x:Name="WebcamLayoutPanel" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <ComboBox x:Name="WebcamPositionCombo" MinWidth="160" Margin="0,0,8,0" VerticalAlignment="Center"
+                                              AutomationProperties.Name="Camera position"
+                                              SelectionChanged="WebcamPositionCombo_Changed">
+                                        <ComboBoxItem Content="Bottom right" Tag="BottomRight"/>
+                                        <ComboBoxItem Content="Bottom left" Tag="BottomLeft"/>
+                                        <ComboBoxItem Content="Top right" Tag="TopRight"/>
+                                        <ComboBoxItem Content="Top left" Tag="TopLeft"/>
+                                    </ComboBox>
+                                    <ComboBox x:Name="WebcamSizeCombo" MinWidth="120" VerticalAlignment="Center"
+                                              AutomationProperties.Name="Camera size"
+                                              SelectionChanged="WebcamSizeCombo_Changed">
+                                        <ComboBoxItem Content="Small" Tag="Small"/>
+                                        <ComboBoxItem Content="Medium" Tag="Medium"/>
+                                        <ComboBoxItem Content="Large" Tag="Large"/>
+                                    </ComboBox>
+                                </StackPanel>
+                            </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
                 </StackPanel>
             </ScrollViewer>
 

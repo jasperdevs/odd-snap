@@ -272,6 +272,10 @@ public sealed class AppSettings
     public bool RecordDesktopAudio { get; set; } = true;
     public string? MicrophoneDeviceId { get; set; }
     public string? DesktopAudioDeviceId { get; set; }
+    public bool RecordWebcam { get; set; }
+    public string? WebcamDeviceId { get; set; }
+    public WebcamPosition WebcamPosition { get; set; } = WebcamPosition.BottomRight;
+    public WebcamSize WebcamSize { get; set; } = WebcamSize.Medium;
 
     // Toolbar customization: which tools appear in the dock
     // null = all tools enabled (default). List of tool IDs from ToolDef.AllTools.

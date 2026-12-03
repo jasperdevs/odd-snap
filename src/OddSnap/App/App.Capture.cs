@@ -97,7 +97,10 @@ public partial class App
                 bool recDesktop = fmt != RecordingFormat.GIF && s.RecordDesktopAudio;
                 form = new RecordingForm(selectionScreenshot, bounds, fps, savePath, fmt, maxH,
                     showCursor, recMic, s.MicrophoneDeviceId, recDesktop, s.DesktopAudioDeviceId,
-                    s.ShowCaptureMagnifier, s.WindowDetection);
+                    s.ShowCaptureMagnifier, s.WindowDetection,
+                    fmt != RecordingFormat.GIF && s.RecordWebcam
+                        ? new WebcamOptions(s.WebcamDeviceId, s.WebcamPosition, s.WebcamSize)
+                        : null);
                 selectionScreenshot = null;
 
                 form.Shown += (_, _) =>

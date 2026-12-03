@@ -166,6 +166,7 @@ public partial class SettingsWindow
         RecordMicCheck.IsChecked = s.RecordMicrophone;
         RecordDesktopAudioCheck.IsChecked = s.RecordDesktopAudio;
         TryLoadSettingsSection("settings.populate-audio-devices", PopulateAudioDevices);
+        TryLoadSettingsSection("settings.load-webcam", LoadWebcamSettings);
 
         double dur = s.ToastDurationSeconds;
         int durIdx = dur switch { 1.5 => 0, 2.0 => 1, 2.5 => 2, 3.0 => 3, 4.0 => 4, 5.0 => 5, _ => 2 };

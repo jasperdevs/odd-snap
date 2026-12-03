@@ -39,6 +39,8 @@ public sealed class VideoRecorder : IDisposable
     private readonly string? _micDeviceId;
     private readonly bool _recordDesktop;
     private readonly string? _desktopDeviceId;
+    private readonly Models.WebcamOptions? _webcamOptions;
+    private Task<WebcamSource>? _webcamStart;
     private readonly CancellationTokenSource _cts = new();
     private readonly object _previewFrameLock = new();
 
@@ -90,7 +92,8 @@ public sealed class VideoRecorder : IDisposable
                          int maxDurationSeconds = 300, int maxHeight = 0,
                          bool showCursor = false,
                          bool recordMic = false, string? micDeviceId = null,
-                         bool recordDesktop = false, string? desktopDeviceId = null)
+                         bool recordDesktop = false, string? desktopDeviceId = null,
+                         Models.WebcamOptions? webcam = null)
     {
         _region = region;
         _format = format;
@@ -102,6 +105,7 @@ public sealed class VideoRecorder : IDisposable
         _micDeviceId = micDeviceId;
         _recordDesktop = recordDesktop;
         _desktopDeviceId = desktopDeviceId;
+        _webcamOptions = webcam;
     }
 
     public static string? FindFfmpeg()
@@ -217,6 +221,16 @@ public sealed class VideoRecorder : IDisposable
 
         _initialCaptureDelayMs = Math.Max(0, initialCaptureDelayMs);
         _startTime = DateTime.UtcNow;
+
+        // The camera starts in the background; frames show it as soon as it is ready.
+        if (_webcamOptions is not null)
+        {
+            var deviceId = _webcamOptions.DeviceId;
+            _webcamStart = Task.Run(() => WebcamSource.StartAsync(deviceId));
+            _webcamStart.ContinueWith(
+                t => AppDiagnostics.LogWarning("recording.webcam-start", $"Camera could not start: {t.Exception?.GetBaseException().Message}", t.Exception),
+                TaskContinuationOptions.OnlyOnFaulted);
+        }
 
         // Compute output dimensions
         int outW = _region.Width;
@@ -503,6 +517,8 @@ public sealed class VideoRecorder : IDisposable
             {
                 captureBuffer = frameCapturer.CaptureToBuffer(captureBuffer);
                 int byteCount = captureBuffer.Length;
+                if (_webcamOptions is not null && _webcamStart is { IsCompletedSuccessfully: true } webcamStart)
+                    webcamStart.Result.DrawInto(captureBuffer, _region.Width, _region.Height, _webcamOptions);
                 if (lastFrameBuffer == null || lastFrameBuffer.Length != byteCount)
                     lastFrameBuffer = new byte[byteCount];
 
@@ -568,6 +584,7 @@ public sealed class VideoRecorder : IDisposable
 
         // Stop audio capture
         StopAudioCapture();
+        StopWebcam();
 
         // Close stdin to signal EOF to FFmpeg
         try { _ffmpegBufferedStdin?.Flush(); } catch { }
@@ -824,11 +841,26 @@ public sealed class VideoRecorder : IDisposable
         lock (_pauseLock) { _isPaused = false; Monitor.PulseAll(_pauseLock); }
         _captureThread?.Join(3000);
         StopAudioCapture();
+        StopWebcam();
         try { _ffmpegStdin?.Close(); } catch { }
         try { _ffmpeg?.Kill(); } catch { }
         // Clean up temp WAV files
         TryDeleteRecordingTempFile(_micWavPath, "discarded mic audio");
         TryDeleteRecordingTempFile(_desktopWavPath, "discarded desktop audio");
+    }
+
+    private void StopWebcam()
+    {
+        var start = Interlocked.Exchange(ref _webcamStart, null);
+        if (start is null)
+            return;
+
+        // Release the camera once it has finished starting (or failed to).
+        _ = start.ContinueWith(async t =>
+        {
+            if (t.IsCompletedSuccessfully)
+                await t.Result.DisposeAsync();
+        }, TaskScheduler.Default);
     }
 
     public void Dispose()
@@ -840,6 +872,7 @@ public sealed class VideoRecorder : IDisposable
         try { _delayedAudioStartThread?.Join(3_000); } catch { }
         JoinThreadIfNotCurrent(_captureThread, 3_000);
         StopAudioCapture();
+        StopWebcam();
         TryDeleteRecordingTempFile(_micWavPath, "disposed mic audio");
         TryDeleteRecordingTempFile(_desktopWavPath, "disposed desktop audio");
         try { _ffmpegBufferedStdin?.Dispose(); } catch { }
