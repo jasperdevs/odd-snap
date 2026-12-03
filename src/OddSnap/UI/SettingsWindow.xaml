@@ -1109,7 +1109,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource SettingIconFrame}">
-                                    <TextBlock Text="&#xE7F0;" Style="{StaticResource SettingIconGlyph}"/>
+                                    <TextBlock Text="&#xE8CB;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Scrolling capture mode" Style="{StaticResource SettingTitle}"/>
@@ -1282,7 +1282,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource SettingIconFrame}">
-                                    <TextBlock Text="&#xE8B7;" Style="{StaticResource SettingIconGlyph}"/>
+                                    <TextBlock Text="&#xE8F4;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Create monthly subfolders" Style="{StaticResource SettingTitle}"/>
@@ -1741,7 +1741,7 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <Border Style="{StaticResource SettingIconFrame}">
-                                <TextBlock Text="&#xE8B7;" Style="{StaticResource SettingIconGlyph}"/>
+                                <TextBlock Text="&#xF2B7;" Style="{StaticResource SettingIconGlyph}"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="OCR language" Style="{StaticResource SettingTitle}"/>
@@ -2009,7 +2009,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource SettingIconFrame}">
-                                    <TextBlock Text="&#xE7F5;" Style="{StaticResource SettingIconGlyph}"/>
+                                    <TextBlock Text="&#xE74F;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Mute capture sounds" Style="{StaticResource SettingTitle}"/>
@@ -2028,7 +2028,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource SettingIconFrame}">
-                                    <TextBlock Text="&#xE7C1;" Style="{StaticResource SettingIconGlyph}"/>
+                                    <TextBlock Text="&#xE7AD;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Disable animations" Style="{StaticResource SettingTitle}"/>
@@ -2047,7 +2047,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource SettingIconFrame}">
-                                    <TextBlock Text="&#xE71E;" Style="{StaticResource SettingIconGlyph}"/>
+                                    <TextBlock Text="&#xE740;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="UI scale" Style="{StaticResource SettingTitle}"/>
@@ -2189,7 +2189,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource SettingIconFrame}">
-                                    <TextBlock Text="&#xE8B7;" Style="{StaticResource SettingIconGlyph}"/>
+                                    <TextBlock Text="&#xE8B9;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Auto-index images" Style="{StaticResource SettingTitle}"/>
@@ -2266,7 +2266,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource SettingIconFrame}">
-                                    <TextBlock Text="&#xE81D;" Style="{StaticResource SettingIconGlyph}"/>
+                                    <TextBlock Text="&#xE8A0;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Toast position" Style="{StaticResource SettingTitle}"/>
@@ -2380,7 +2380,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource SettingIconFrame}">
-                                    <TextBlock Text="&#xE7C1;" Style="{StaticResource SettingIconGlyph}"/>
+                                    <TextBlock Text="&#xE7AD;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Fade out instead of sliding away" Style="{StaticResource SettingTitle}"/>
@@ -4300,7 +4300,7 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <Border Style="{StaticResource SettingIconFrame}">
-                                        <TextBlock Text="&#xE7B3;" Style="{StaticResource SettingIconGlyph}"/>
+                                        <TextBlock Text="&#xE91B;" Style="{StaticResource SettingIconGlyph}"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                         <TextBlock Text="Upscale provider" Style="{StaticResource SettingTitle}"/>
@@ -4468,7 +4468,7 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <Border Style="{StaticResource SettingIconFrame}">
-                                            <TextBlock Text="&#xE8A7;" Style="{StaticResource SettingIconGlyph}"/>
+                                            <TextBlock Text="&#xE740;" Style="{StaticResource SettingIconGlyph}"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="Default multiplier" Style="{StaticResource SettingTitle}"/>
