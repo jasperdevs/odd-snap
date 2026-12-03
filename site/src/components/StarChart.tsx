@@ -231,11 +231,11 @@ export default function StarChart() {
 
       ctx.beginPath();
       ctx.arc(hx, hy, 4, 0, Math.PI * 2);
-      ctx.fillStyle = "#171512";
+      ctx.fillStyle = "#0D0D0D";
       ctx.fill();
       ctx.beginPath();
       ctx.arc(hx, hy, 2, 0, Math.PI * 2);
-      ctx.fillStyle = "#FFFDF8";
+      ctx.fillStyle = "#FFFFFF";
       ctx.fill();
     }
   }, [data]);
@@ -297,19 +297,19 @@ export default function StarChart() {
         />
         {hover && (
           <div
-            className="absolute pointer-events-none rounded-md border border-[#DDD5C7] bg-[#FFFDF8] px-2.5 py-1.5 text-[12px] shadow-[0_10px_28px_rgba(72,57,34,0.12)]"
+            className="absolute pointer-events-none rounded-md border border-[#0D0D0D] bg-[#FFFFFF] px-2.5 py-1.5 text-[12px] shadow-[4px_4px_0_#0D0D0D]"
             style={{
               left: Math.min(hover.x, (layoutRef.current?.w ?? 600) - 140),
               top: Math.max(hover.y - 40, 4),
             }}
           >
-            <span className="text-[#171512]/60">{tooltipDate}</span>
-            <span className="text-[#171512] ml-2">{hover.stars} stars</span>
+            <span className="text-[#0D0D0D]/60">{tooltipDate}</span>
+            <span className="text-[#0D0D0D] ml-2">{hover.stars} stars</span>
           </div>
         )}
       </div>
-      <p className="text-[13px] text-[#171512]/60 mt-3">
-        <span className="text-[#171512]">{label}</span> github stars
+      <p className="text-[13px] text-[#0D0D0D]/60 mt-3">
+        <span className="text-[#0D0D0D]">{label}</span> github stars
       </p>
     </div>
   );

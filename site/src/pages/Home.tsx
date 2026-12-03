@@ -1,14 +1,6 @@
 import { useEffect, useState } from "react";
-import StarChart from "../components/StarChart";
 import { useReleases } from "../hooks/useReleases";
-import {
-  AccordionGroup,
-  AccordionItem,
-  AccordionTrigger,
-  AccordionContent,
-} from "@/components/ui/accordion";
-import { Tabs, TabsList, TabItem, TabPanel } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
+import PixelSky from "../components/PixelSky";
 
 const features = [
   "region capture",
@@ -35,7 +27,7 @@ const features = [
 ];
 
 const showcase = [
-  { title: "annotate", desc: "arrows, text, shapes, blur, highlights, freehand, step numbers, emoji, and ruler with undo/redo.", img: "annotations.webp", w: 1821, h: 1016 },
+  { title: "annotate", desc: "arrows, text, shapes, blur, highlights, freehand, step numbers, emoji, and ruler with undo/redo.", img: "annotate-oddsnap.jpg", w: 1677, h: 938 },
   { title: "ocr & translate", desc: "extract text using the ocr languages installed in windows. translate locally with argos or online with google.", img: "ocr-screenshot.webp", w: 691, h: 480 },
   { title: "ai redirects", desc: "open chatgpt, claude, gemini, or google lens right after capture. image stays pinned and ready to drop in.", img: "ai-redirects.webp", w: 930, h: 265 },
   { title: "upscale", desc: "upscale any capture locally with swinir x4 or real-esrgan x4plus. compare before and after side by side.", img: "upscale.webp", w: 1177, h: 747 },
@@ -84,111 +76,8 @@ function WindowsIcon() {
   );
 }
 
-const AUTO_MS = 5000;
-const TRANSITION_MS = 600;
-
-function Showcase() {
-  const base = import.meta.env.BASE_URL;
-  const assetBase = base + "assets/site/";
-  const N = showcase.length;
-  const [idx, setIdx] = useState(0); // 0..N (N = clone of 0 for seamless wrap)
-  const [animate, setAnimate] = useState(true);
-  const visible = idx % N;
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setAnimate(true);
-      setIdx((i) => i + 1);
-    }, AUTO_MS);
-    return () => clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
-    if (idx !== N) return;
-    const t = setTimeout(() => {
-      setAnimate(false);
-      setIdx(0);
-    }, TRANSITION_MS + 20);
-    return () => clearTimeout(t);
-  }, [idx, N]);
-
-  useEffect(() => {
-    if (animate) return;
-    const r = requestAnimationFrame(() =>
-      requestAnimationFrame(() => setAnimate(true))
-    );
-    return () => cancelAnimationFrame(r);
-  }, [animate]);
-
-  const clickTab = (i: number) => {
-    setAnimate(true);
-    setIdx(i);
-  };
-
-  const slotPct = 100 / (N + 1);
-
-  return (
-    <div>
-      <div className="mb-4 overflow-x-auto no-scrollbar">
-        <Tabs selectedIndex={visible} onSelect={clickTab}>
-          <TabsList className="bg-[#E7DFD1]/80">
-            {showcase.map((s) => (
-              <TabItem key={s.title} value={s.title} label={s.title} />
-            ))}
-          </TabsList>
-          {showcase.map((s) => (
-            <TabPanel key={s.title} value={s.title} className="sr-only" />
-          ))}
-        </Tabs>
-      </div>
-
-      <div className="overflow-hidden rounded-[1.35rem] border border-[#DDD5C7] bg-[#FFFDF8] shadow-[0_28px_90px_rgba(72,57,34,0.14)]">
-        <div className="aspect-[16/10] w-full overflow-hidden relative">
-          <div className="pointer-events-none absolute inset-0 z-10 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.44),inset_0_-80px_90px_rgba(23,21,18,0.05)]" />
-          <div
-            className="absolute inset-0 flex"
-            style={{
-              width: `${(N + 1) * 100}%`,
-              transform: `translateX(-${idx * slotPct}%)`,
-              transition: animate ? `transform ${TRANSITION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)` : "none",
-            }}
-          >
-            {[...showcase, showcase[0]].map((s, i) => (
-              <div
-                key={`${s.title}-${i}`}
-                className="h-full shrink-0"
-                style={{ width: `${slotPct}%` }}
-              >
-                <img
-                  src={assetBase + s.img}
-                  alt={s.title}
-                  width={s.w}
-                  height={s.h}
-                  className="w-full h-full object-cover object-top"
-                  loading={i <= 1 ? "eager" : "lazy"}
-                  decoding="async"
-                />
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <p className="mt-5 text-[15px] text-[#171512]/68 leading-relaxed max-w-[70ch]">
-        {showcase[visible].desc}
-      </p>
-    </div>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="pt-14 pb-5">
-      <h2 className="mb-5 text-[22px] font-semibold leading-tight tracking-[-0.01em] text-[#171512] text-balance">{title}</h2>
-      {children}
-    </section>
-  );
-}
+// The four features that get a screenshot; the rest are listed in one line.
+const highlights = ["annotate", "ocr & translate", "stickers", "record", "search"];
 
 export default function Home() {
   const base = import.meta.env.BASE_URL;
@@ -198,96 +87,89 @@ export default function Home() {
 
   useEffect(() => {
     if (releases.length === 0) return;
-    const arch = detectArch();
-    const latest = releases[0];
-    setDownloadUrl(pickInstaller(latest, arch));
+    setDownloadUrl(pickInstaller(releases[0], detectArch()));
   }, [releases]);
 
+  const shown = showcase.filter((s) => highlights.includes(s.title));
+  const others = showcase.filter((s) => s.title !== "annotate" && !highlights.includes(s.title));
+
   return (
-    <div className="space-y-2">
-      <section className="relative pt-20 pb-24 sm:pt-24 sm:pb-28">
-        <div className="absolute left-1/2 top-8 -z-10 h-[34rem] w-[min(58rem,100vw)] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,253,248,0.94)_0%,rgba(231,220,200,0.58)_42%,rgba(244,241,234,0)_72%)] blur-sm" />
-        <div className="mx-auto flex max-w-[760px] flex-col items-center text-center">
-          <div className="mb-9 rounded-[2rem] border border-[#DDD5C7] bg-[#FFFDF8]/72 p-4 shadow-[0_24px_70px_rgba(72,57,34,0.13)] backdrop-blur">
-            <img
-              src={assetBase + "oddsnap-square.webp"}
-              alt=""
-              width={1024}
-              height={1024}
-              className="h-28 w-28 sm:h-32 sm:w-32"
-            />
-          </div>
-          <div className="brand-wordmark mb-9 px-3">
+    <div>
+      <section className="relative left-1/2 w-screen -translate-x-1/2">
+        <PixelSky className="absolute inset-0 -z-10 h-full w-full" />
+        <div className="mx-auto flex min-h-[78vh] max-w-[960px] flex-col items-center justify-center px-6 py-24 text-center">
+          <h1 className="brand-wordmark mb-7">
             <img
               src={assetBase + "oddsnap.png"}
               alt="OddSnap"
               width={1250}
               height={232}
               className="w-full"
-              style={{
-                filter: "brightness(0) saturate(100%) invert(8%) sepia(8%) saturate(879%) hue-rotate(353deg) brightness(91%) contrast(94%)",
-              }}
+              style={{ filter: "brightness(0) invert(1) drop-shadow(4px 4px 0 #141844)" }}
             />
-          </div>
-          <p className="mb-10 max-w-[20rem] text-[19px] leading-[1.65] text-[#171512]/68 text-pretty sm:max-w-[54ch] sm:text-[22px]">
-            your new favorite, free, open source screenshot and recording tool for windows.
+          </h1>
+          <p className="font-pixel mb-9 text-[22px] leading-snug text-white [text-shadow:2px_2px_0_#141844] sm:text-[26px]">
+            a free screenshot tool for windows.
           </p>
-        </div>
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          {downloadUrl ? (
-            <Button asChild size="lg" variant="primary" className="h-12 px-8 text-[17px] gap-2 shadow-[0_16px_40px_rgba(23,21,18,0.2)] hover:-translate-y-0.5 active:translate-y-0">
-              <a href={downloadUrl}>
-                <WindowsIcon />
-                download for windows
-              </a>
-            </Button>
-          ) : (
-            <Button size="lg" variant="primary" className="h-12 px-8 text-[17px]" loading>
-              loading
-            </Button>
-          )}
+          <a href={downloadUrl ?? base + "#/downloads"} className="pixel-btn bg-white text-[#0D0D0D]">
+            <WindowsIcon />
+            download
+          </a>
+          <p className="mt-4 text-[14px] text-white [text-shadow:1px_1px_0_#141844]">
+            or <code className="select-all">winget install JasperDevs.OddSnap</code>
+          </p>
         </div>
       </section>
 
-      <Section title="everything in one tool">
-        <Showcase />
-      </Section>
+      <div className="mx-auto max-w-[960px] pt-6">
+        {shown.map((s, i) => (
+          <section key={s.title} className={`grid items-center gap-8 py-12 md:grid-cols-2 md:gap-14 ${i ? "border-t-2 border-[#0D0D0D]" : ""}`}>
+            <div className={i % 2 ? "md:order-2" : ""}>
+              <h2 className="font-pixel text-[30px] leading-tight">{s.title}</h2>
+              <p className="mt-3 max-w-[26rem] text-[16px] leading-relaxed text-[#0D0D0D]/70">{s.desc}</p>
+            </div>
+            <img
+              src={assetBase + s.img}
+              alt=""
+              width={s.w}
+              height={s.h}
+              loading="lazy"
+              decoding="async"
+              className="w-full border-2 border-[#0D0D0D]"
+            />
+          </section>
+        ))}
 
-      <Section title="also included">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-          {features.map((f) => (
-            <span key={f} className="rounded-lg border border-[#DDD5C7] bg-[#FFFDF8]/68 px-3 py-2 text-[14px] leading-snug text-[#171512]/70 shadow-[0_8px_24px_rgba(72,57,34,0.05)]">
-              {f}
-            </span>
-          ))}
-        </div>
-      </Section>
+        <section className="border-t-2 border-[#0D0D0D] py-12">
+          <h2 className="font-pixel text-[30px] leading-tight">and also</h2>
+          <p className="mt-3 max-w-[44rem] text-[16px] leading-relaxed text-[#0D0D0D]/70">
+            {others.map((o) => o.title).join(", ")}, {features.join(", ")}.
+          </p>
+        </section>
 
-      <Section title="built for privacy">
-        <p className="max-w-[68ch] rounded-[1.15rem] border border-[#DDD5C7] bg-[#FFFDF8]/70 p-5 text-[15px] leading-relaxed text-[#171512]/70 shadow-[0_18px_55px_rgba(72,57,34,0.09)]">
-          oddsnap has no account requirement or telemetry, and its core capture and local-processing features run on your machine. content leaves your computer only when you choose an upload, cloud-processing, or third-party redirect feature.
-        </p>
-      </Section>
+        <section className="border-t-2 border-[#0D0D0D] py-12">
+          <h2 className="font-pixel text-[30px] leading-tight">privacy</h2>
+          <p className="mt-3 max-w-[44rem] text-[16px] leading-relaxed text-[#0D0D0D]/70">
+            no account and no telemetry. capture and local processing run on your machine. nothing leaves your computer unless you choose an upload, cloud processing, or a third-party redirect.
+          </p>
+        </section>
 
-      <Section title="faq">
-        <AccordionGroup type="single" collapsible className="w-full max-w-full rounded-[1.15rem] border border-[#DDD5C7] bg-[#FFFDF8]/62 p-2 shadow-[0_18px_55px_rgba(72,57,34,0.08)]">
-          {faq.map((item, i) => (
-            <AccordionItem key={item.q} value={item.q} index={i}>
-              <AccordionTrigger>{item.q}</AccordionTrigger>
-              <AccordionContent>{item.a}</AccordionContent>
-            </AccordionItem>
-          ))}
-        </AccordionGroup>
-      </Section>
-
-      <Section title="open source">
-        <p className="text-[#171512]/68 leading-relaxed mb-5 max-w-[70ch]">
-          free and open source, licensed under gpl-3.0.
-        </p>
-        <div className="rounded-[1.15rem] border border-[#DDD5C7] bg-[#FFFDF8]/68 p-4 shadow-[0_18px_55px_rgba(72,57,34,0.08)]">
-          <StarChart />
-        </div>
-      </Section>
+        <section className="border-t-2 border-[#0D0D0D] py-12">
+          <h2 className="font-pixel text-[30px] leading-tight">questions</h2>
+          <div className="mt-4">
+            {faq.map((item) => (
+              <details key={item.q} className="group border-b border-[#0D0D0D]/20 py-3">
+                <summary className="flex list-none items-center justify-between gap-4 text-[16px] [&::-webkit-details-marker]:hidden">
+                  {item.q}
+                  <span className="font-pixel text-[20px] leading-none group-open:hidden" aria-hidden="true">+</span>
+                  <span className="font-pixel hidden text-[20px] leading-none group-open:inline" aria-hidden="true">-</span>
+                </summary>
+                <p className="mt-2 max-w-[44rem] text-[15px] leading-relaxed text-[#0D0D0D]/70">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

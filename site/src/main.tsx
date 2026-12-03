@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { HashRouter, Routes, Route } from "react-router";
 import "@fontsource-variable/geist/index.css";
+import "@fontsource-variable/pixelify-sans/index.css";
 import "./index.css";
 import Layout from "./components/Layout";
 import ScrollToTop from "./components/ScrollToTop";

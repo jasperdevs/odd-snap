@@ -4,8 +4,8 @@
 @custom-variant dark (&:is(.dark *));
 
 html, body {
-  background: #F4F1EA;
-  color: #171512;
+  background: #FFFFFF;
+  color: #0D0D0D;
   font-family: "Geist Variable", "Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   font-size: 15px;
   text-transform: lowercase;
@@ -65,24 +65,24 @@ code, kbd, samp, pre {
 }
 
 :root {
-  --background: #F4F1EA;
-  --foreground: #171512;
-  --card: #FFFDF8;
-  --card-foreground: #171512;
-  --popover: #FFFDF8;
-  --popover-foreground: #171512;
-  --primary: #171512;
-  --primary-foreground: #FFFDF8;
-  --secondary: #E6E0D3;
-  --secondary-foreground: #171512;
-  --muted: #E9E4D9;
-  --muted-foreground: #5B554B;
-  --accent: #E3DAC9;
-  --accent-foreground: #171512;
+  --background: #FFFFFF;
+  --foreground: #0D0D0D;
+  --card: #FFFFFF;
+  --card-foreground: #0D0D0D;
+  --popover: #FFFFFF;
+  --popover-foreground: #0D0D0D;
+  --primary: #0D0D0D;
+  --primary-foreground: #FFFFFF;
+  --secondary: #E8E8E8;
+  --secondary-foreground: #0D0D0D;
+  --muted: #E8E8E8;
+  --muted-foreground: #555555;
+  --accent: #E8E8E8;
+  --accent-foreground: #0D0D0D;
   --destructive: #7A2C22;
-  --border: #DDD5C7;
-  --input: #DDD5C7;
-  --ring: #171512;
+  --border: #0D0D0D;
+  --input: #0D0D0D;
+  --ring: #0D0D0D;
   --radius: 0.625rem;
 }
 
@@ -100,7 +100,7 @@ code, kbd, samp, pre {
 .no-scrollbar { scrollbar-width: none; }
 
 .brand-wordmark {
-  width: min(31rem, 100%);
+  width: min(40rem, 100%);
 }
 
 @media (max-width: 639px) {
@@ -122,10 +122,10 @@ code, kbd, samp, pre {
   height: calc(4.75rem + env(safe-area-inset-top));
   background: linear-gradient(
     to bottom,
-    rgba(244, 241, 234, 0.94) 0%,
-    rgba(244, 241, 234, 0.76) 42%,
-    rgba(244, 241, 234, 0.28) 78%,
-    rgba(244, 241, 234, 0) 100%
+    rgba(242, 242, 242, 0.94) 0%,
+    rgba(242, 242, 242, 0.76) 42%,
+    rgba(242, 242, 242, 0.28) 78%,
+    rgba(242, 242, 242, 0) 100%
   );
 }
 
@@ -134,9 +134,9 @@ code, kbd, samp, pre {
   height: calc(2.75rem + env(safe-area-inset-bottom));
   background: linear-gradient(
     to top,
-    rgba(244, 241, 234, 0.88) 0%,
-    rgba(244, 241, 234, 0.32) 58%,
-    rgba(244, 241, 234, 0) 100%
+    rgba(242, 242, 242, 0.88) 0%,
+    rgba(242, 242, 242, 0.32) 58%,
+    rgba(242, 242, 242, 0) 100%
   );
 }
 
@@ -151,23 +151,47 @@ code, kbd, samp, pre {
 }
 
 /* Inverted selection — black bg, light text */
-::selection { background: #171512; color: #FFFDF8; }
-::-moz-selection { background: #171512; color: #FFFDF8; }
+::selection { background: #0D0D0D; color: #FFFFFF; }
+::-moz-selection { background: #0D0D0D; color: #FFFFFF; }
 
 html {
   scroll-behavior: smooth;
 }
 
+/* Pixel grid: 2px squares every 16px, echoing the logo's pixel cells. */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background:
-    radial-gradient(circle at 18% 0%, rgba(183, 144, 89, 0.18), transparent 30rem),
-    radial-gradient(circle at 84% 14%, rgba(48, 73, 92, 0.12), transparent 28rem),
-    linear-gradient(135deg, rgba(23, 21, 18, 0.035) 0 1px, transparent 1px 12px);
+  background: conic-gradient(from 90deg at 2px 2px, transparent 90deg, rgba(13, 13, 13, 0.07) 0) 0 0 / 16px 16px;
+}
+
+.font-pixel {
+  font-family: "Pixelify Sans Variable", "Pixelify Sans", ui-monospace, monospace;
+  letter-spacing: 0.01em;
+}
+
+/* Chunky pixel button: hard edge, offset shadow, presses down on click. */
+.pixel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: 3rem;
+  padding: 0 1.4rem;
+  border: 2px solid #0D0D0D;
+  box-shadow: 4px 4px 0 #0D0D0D;
+  font-family: "Pixelify Sans Variable", "Pixelify Sans", ui-monospace, monospace;
+  font-size: 17px;
+  transition: transform 80ms steps(2), box-shadow 80ms steps(2);
+}
+.pixel-btn:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 #0D0D0D; }
+.pixel-btn:active { transform: translate(4px, 4px); box-shadow: 0 0 0 #0D0D0D; }
+.pixel-btn:focus-visible { outline: 3px solid #3D5AFE; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pixel-btn { transition: none; }
 }
 
 /* Interactive elements should have a pointer cursor */
