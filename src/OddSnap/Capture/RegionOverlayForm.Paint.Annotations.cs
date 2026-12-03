@@ -35,6 +35,8 @@ public sealed partial class RegionOverlayForm
             if (pr.Width > 2 && pr.Height > 2)
                 PaintBlurRect(g, pr);
         }
+        if (_mode == CaptureMode.CutOut)
+            PaintCutOutPreview(g, cursorPoint);
         if (_mode == CaptureMode.Highlight && _isHighlighting)
         {
             var pr = NormRect(_highlightStart, cursorPoint);
@@ -215,6 +217,8 @@ public sealed partial class RegionOverlayForm
             r = U(r, NormRect(_blurStart, cursorPoint));
         if (_mode == CaptureMode.Highlight && _isHighlighting)
             r = U(r, NormRect(_highlightStart, cursorPoint));
+        if (_mode == CaptureMode.CutOut && _isCuttingOut)
+            r = U(r, GetCutOutPreviewExtent(cursorPoint));
         if (_mode == CaptureMode.RectShape && _isRectShapeDragging)
             r = U(r, GetShapeRect(cursorPoint));
         if (_mode == CaptureMode.CircleShape && _isCircleShapeDragging)

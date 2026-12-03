@@ -135,6 +135,14 @@ public partial class SettingsWindow
             }
             actionMenu.Items.Add(uploadItem);
         }
+        if (vm.Entry.Kind == HistoryKind.Image && HasHistoryFilePath(vm.Entry.FilePath))
+        {
+            actionMenu.Items.Add(CreateCardActionMenuItem("Edit", () =>
+            {
+                suppressOpenAction = true;
+                (System.Windows.Application.Current as App)?.OpenImageEditor(vm.Entry.FilePath);
+            }, "Mark up this capture with the capture tools, then save it as a new capture."));
+        }
         if (HasHistoryFilePath(vm.Entry.FilePath))
         {
             actionMenu.Items.Add(CreateCardActionMenuItem("Show in folder", () =>

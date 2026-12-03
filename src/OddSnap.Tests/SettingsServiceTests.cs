@@ -384,4 +384,28 @@ public class SettingsServiceTests
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
+
+    [Fact]
+    public void IntroduceNewTools_AddsCutOutOnceToCustomizedToolLists()
+    {
+        var settings = new AppSettings { EnabledTools = new() { "rect", "arrow" } };
+
+        SettingsService.IntroduceNewTools(settings);
+        Assert.Contains("cutout", settings.EnabledTools!);
+        Assert.True(settings.CutOutToolIntroduced);
+
+        // A user who later turns it off keeps it off.
+        settings.EnabledTools!.Remove("cutout");
+        SettingsService.IntroduceNewTools(settings);
+        Assert.DoesNotContain("cutout", settings.EnabledTools);
+    }
+
+    [Fact]
+    public void IntroduceNewTools_LeavesDefaultToolListAlone()
+    {
+        var settings = new AppSettings { EnabledTools = null };
+
+        SettingsService.IntroduceNewTools(settings);
+        Assert.Null(settings.EnabledTools);
+    }
 }

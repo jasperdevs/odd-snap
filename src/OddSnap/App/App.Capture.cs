@@ -452,32 +452,47 @@ public partial class App
         }
     }
 
-    private void RunOverlayCaptureSession(CaptureMode initialMode, bool useAiRedirect, long requestedAt)
+    /// <param name="editorImage">When set, the overlay edits this image instead of the screen (owned and disposed here).</param>
+    private void RunOverlayCaptureSession(CaptureMode initialMode, bool useAiRedirect, long requestedAt, Bitmap? editorImage = null)
     {
         Bitmap? screenshot = null;
+        bool isEditor = editorImage is not null;
+        var editorRect = Rectangle.Empty;
         try
         {
-            var screenshotStarted = PerformanceTrace.Timestamp();
-            bool showCursor = _settingsService!.Settings.ShowCursor;
-            var (bmp, bounds) = _settingsService.Settings.OverlayCaptureAllMonitors
-                ? ScreenCapture.CaptureAllScreensLowLatency(showCursor)
-                : ScreenCapture.CaptureCurrentScreenLowLatency(showCursor);
-            screenshot = bmp;
-            PerformanceTrace.LogIfSlow(
-                "perf.capture.overlay-screenshot",
-                screenshotStarted,
-                TimeSpan.FromMilliseconds(80),
-                $"{bounds.Width}x{bounds.Height} mode={initialMode}");
+            Rectangle bounds;
+            if (editorImage is not null)
+            {
+                (screenshot, bounds, editorRect) = BuildEditorCanvas(editorImage);
+                editorImage.Dispose();
+                editorImage = null;
+            }
+            else
+            {
+                var screenshotStarted = PerformanceTrace.Timestamp();
+                bool showCursor = _settingsService!.Settings.ShowCursor;
+                var (bmp, captureBounds) = _settingsService.Settings.OverlayCaptureAllMonitors
+                    ? ScreenCapture.CaptureAllScreensLowLatency(showCursor)
+                    : ScreenCapture.CaptureCurrentScreenLowLatency(showCursor);
+                screenshot = bmp;
+                bounds = captureBounds;
+                PerformanceTrace.LogIfSlow(
+                    "perf.capture.overlay-screenshot",
+                    screenshotStarted,
+                    TimeSpan.FromMilliseconds(80),
+                    $"{bounds.Width}x{bounds.Height} mode={initialMode}");
+            }
 
             var overlay = new RegionOverlayForm(
                 screenshot,
                 bounds,
                 initialMode,
-                _settingsService!.Settings.WindowDetection,
-                _settingsService.Settings.CenterSelectionAspectRatio)
+                isEditor ? WindowDetectionMode.Off : _settingsService!.Settings.WindowDetection,
+                _settingsService!.Settings.CenterSelectionAspectRatio)
             {
                 ShowCrosshairGuides = _settingsService!.Settings.ShowCrosshairGuides,
-                DetectWindows = _settingsService.Settings.DetectWindows,
+                DetectWindows = !isEditor && _settingsService.Settings.DetectWindows,
+                EditorBounds = editorRect,
                 ShowCaptureMagnifier = _settingsService.Settings.ShowCaptureMagnifier,
                 AnnotationStrokeShadow = _settingsService.Settings.AnnotationStrokeShadow,
                 CaptureDockSide = _settingsService.Settings.CaptureDockSide,
@@ -491,36 +506,54 @@ public partial class App
             overlay.ApplyAnnotationPreferences(_settingsService.Settings.Annotation);
             overlay.FormClosed += (_, _) => SaveAnnotationPreferences(overlay.GetAnnotationPreferences());
             overlay.Shown += (_, _) =>
+            {
                 PerformanceTrace.LogElapsed(
                     "perf.capture.overlay-shown",
                     requestedAt,
                     $"{bounds.Width}x{bounds.Height} mode={initialMode}");
+                if (isEditor)
+                {
+                    _ = TryPostToAppDispatcher(
+                        () => ToastWindow.Show("Editing image", "Press Enter to save, or Esc to cancel."),
+                        DispatcherPriority.Background,
+                        "editor.hint-post");
+                }
+            };
 
             overlay.RegionSelected += sel =>
             {
                 overlay.Hide();
+                if (isEditor)
+                {
+                    // Keep the result inside the image (a crop drawn past its edge stops at the edge).
+                    var inside = Rectangle.Intersect(sel, editorRect);
+                    sel = inside.Width > 1 && inside.Height > 1 ? inside : editorRect;
+                }
                 using var annotated = overlay.RenderAnnotatedBitmap();
                 var cropped = ScreenCapture.CropRegion(annotated, sel);
                 overlay.Close();
-                try
+                if (!isEditor)
                 {
-                    Helpers.LastCaptureRegion.Store(
-                        _settingsService.Settings,
-                        new Rectangle(sel.X + bounds.X, sel.Y + bounds.Y, sel.Width, sel.Height));
-                    _settingsService.Save();
+                    try
+                    {
+                        Helpers.LastCaptureRegion.Store(
+                            _settingsService.Settings,
+                            new Rectangle(sel.X + bounds.X, sel.Y + bounds.Y, sel.Width, sel.Height));
+                        _settingsService.Save();
+                    }
+                    catch (Exception ex)
+                    {
+                        AppDiagnostics.LogWarning("capture.last-region-save", $"Could not persist the last capture region: {ex.Message}", ex);
+                    }
                 }
-                catch (Exception ex)
-                {
-                    AppDiagnostics.LogWarning("capture.last-region-save", $"Could not persist the last capture region: {ex.Message}", ex);
-                }
-                HandleCaptureResult(cropped, useAiRedirect);
+                HandleCaptureOrOpenEditor(cropped, useAiRedirect, isEditor);
             };
 
             overlay.FreeformSelected += fbmp =>
             {
                 overlay.Hide();
                 overlay.Close();
-                HandleCaptureResult(fbmp, useAiRedirect);
+                HandleCaptureOrOpenEditor(fbmp, useAiRedirect, isEditor);
             };
 
             overlay.OcrRegionSelected += sel =>
@@ -728,7 +761,7 @@ public partial class App
                 screenshot = null;
 
                 var mode = overlay.CurrentMode;
-                if (mode is CaptureMode.Rectangle or CaptureMode.Center or CaptureMode.Freeform)
+                if (!isEditor && mode is CaptureMode.Rectangle or CaptureMode.Center or CaptureMode.Freeform)
                 {
                     _ = TryPostToAppDispatcher(() =>
                     {
@@ -747,6 +780,7 @@ public partial class App
         catch (Exception ex)
         {
             screenshot?.Dispose();
+            editorImage?.Dispose();
             if (!TryPostToAppDispatcher(() =>
             {
                 ResetCapturing();
@@ -760,6 +794,23 @@ public partial class App
                 ResetCapturingWithoutUiRestore();
             }
         }
+    }
+
+    /// <summary>
+    /// Saves a capture, or (with "Open editor after capture" on) opens it in the editor first.
+    /// Editor results are always saved directly.
+    /// </summary>
+    private void HandleCaptureOrOpenEditor(Bitmap result, bool useAiRedirect, bool fromEditor)
+    {
+        if (fromEditor || !_settingsService!.Settings.OpenEditorAfterCapture)
+        {
+            HandleCaptureResult(result, useAiRedirect);
+            return;
+        }
+
+        // Runs after the overlay's own close handling has finished on the app thread.
+        if (!TryPostToAppDispatcher(() => OpenImageEditor(result), DispatcherPriority.Background, "capture.open-editor-post"))
+            HandleCaptureResult(result, useAiRedirect);
     }
 
     private void LaunchToolbarActionFromOverlay(string actionId)

@@ -7,8 +7,13 @@
 - Your last color, font, text size and text style carry over to the next capture
 - Text toolbar has size buttons, a text color button, outline thickness and Color, Dark or Light backgrounds
 - Easier text editing: click or drag to select, double-click to select a word, Ctrl+A to select all
+- Edit any capture after it's taken: Edit in History or Recent captures, or turn on Open editor after capture (#17, #33)
+- New Cut Out tool removes a strip from the middle of an image and closes the gap (#63)
+- Show your webcam in a corner of video recordings (#49)
 - Smoother cursor movement in capture mode
 - Update checks reuse the last result and show the real reason when a check fails
+- Fixed fullscreen captures sometimes saving copies of the previous frame (#73)
+- Fixed a crash that could happen while drawing in capture mode (#79)
 - Fixed a duplicate OddSnap entry in Apps & features
 - Fixed update downloads timing out on slow connections
 - Fixed the font list getting cut off in capture mode

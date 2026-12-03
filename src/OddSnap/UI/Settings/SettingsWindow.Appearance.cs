@@ -127,6 +127,7 @@ public partial class SettingsWindow
         AutoUpdateCheck.IsChecked = s.AutoCheckForUpdates;
         SaveHistoryCheck.IsChecked = s.SaveHistory;
         ShowRecentCapturesCheck.IsChecked = s.ShowRecentCapturesAfterCapture;
+        OpenEditorAfterCaptureCheck.IsChecked = s.OpenEditorAfterCapture;
         HistoryRetentionCombo.SelectedIndex = (int)s.HistoryRetention;
         ImageSearchFileNameCheck.IsChecked = (s.ImageSearchSources & ImageSearchSourceOptions.FileName) != 0;
         ImageSearchOcrCheck.IsChecked = (s.ImageSearchSources & ImageSearchSourceOptions.OcrText) != 0;

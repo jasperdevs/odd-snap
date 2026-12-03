@@ -36,6 +36,7 @@ public sealed record ToolDef(string Id, string Label, char Icon, CaptureMode? Mo
         new("circleShape", "Circle",       '\uE07A', CaptureMode.CircleShape, 1),
         new("emoji",       "Emoji",        '\uE167', CaptureMode.Emoji,       1),
         new("eraser",      "Eraser",       '\uE28E', CaptureMode.Eraser,      1),
+        new("cutout",      "Cut Out",      '\uE16B', CaptureMode.CutOut,      1),
     };
 
     /// <summary>Toolbar actions that launch a capture flow instead of selecting an overlay mode.</summary>

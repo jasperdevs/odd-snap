@@ -25,5 +25,6 @@ public enum CaptureMode
     Magnifier = 19,
     Emoji = 20,
     Line = 21,
-    Center = 22
+    Center = 22,
+    CutOut = 23
 }

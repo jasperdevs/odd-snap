@@ -42,6 +42,18 @@ public partial class SettingsWindow
             value => ShowRecentCapturesCheck.IsChecked = value);
     }
 
+    private void OpenEditorAfterCaptureCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _suppressHistoryPreferenceChange) return;
+        UpdateHistoryPreference(
+            "settings.open-editor-after-capture",
+            "Open editor after capture",
+            _settingsService.Settings.OpenEditorAfterCapture,
+            OpenEditorAfterCaptureCheck.IsChecked == true,
+            value => _settingsService.Settings.OpenEditorAfterCapture = value,
+            value => OpenEditorAfterCaptureCheck.IsChecked = value);
+    }
+
     private void HistoryRetentionCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!IsLoaded || _suppressHistoryPreferenceChange) return;

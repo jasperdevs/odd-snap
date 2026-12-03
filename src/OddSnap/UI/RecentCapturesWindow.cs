@@ -22,7 +22,7 @@ using FontFamily = System.Windows.Media.FontFamily;
 
 namespace OddSnap.UI;
 
-internal enum RecentCaptureAction { Open, Copy, CopyPath, Reveal, Delete }
+internal enum RecentCaptureAction { Open, Edit, Copy, CopyPath, Reveal, Delete }
 
 internal sealed class RecentCapturesWindow : Window
 {
@@ -302,6 +302,8 @@ internal sealed class RecentCapturesWindow : Window
                 var more = CreateIconButton("More capture actions", "\uE712");
                 var menu = CreateMenu();
                 AddAction(menu, "Open", entry, RecentCaptureAction.Open);
+                if (entry.Kind is not (HistoryKind.Video or HistoryKind.Gif))
+                    AddAction(menu, "Edit", entry, RecentCaptureAction.Edit);
                 AddAction(menu, "Copy", entry, RecentCaptureAction.Copy);
                 AddAction(menu, "Copy file path", entry, RecentCaptureAction.CopyPath);
                 AddAction(menu, "Show in folder", entry, RecentCaptureAction.Reveal);

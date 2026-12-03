@@ -34,7 +34,15 @@ public partial class App
             var history = await Task.Run(EnsureHistoryService);
             if (Volatile.Read(ref _isShuttingDown) != 0) return;
             var window = new RecentCapturesWindow(() => Task.Run(() => RecentCaptureSelection.Select(history.Entries)));
-            window.RunActionAsync = (entry, action) => RunRecentCaptureAction(history, entry, action);
+            window.RunActionAsync = (entry, action) =>
+            {
+                if (action == RecentCaptureAction.Edit)
+                {
+                    OpenImageEditor(entry.FilePath);
+                    return Task.CompletedTask;
+                }
+                return RunRecentCaptureAction(history, entry, action);
+            };
             window.CommandRequested += RunRecentCaptureCommand;
             void RefreshHistory() => _ = TryPostToAppDispatcher(() =>
             {

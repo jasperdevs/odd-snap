@@ -317,6 +317,10 @@ public sealed partial class RegionOverlayForm
                 RefreshOverlayUiChrome();
                 Invalidate(InflateForRepaint(Rectangle.Round(MeasureTextRect(_textPos, "", _textFontSize, _textFontFamily, _textBold, _textItalic, _textBackground))));
                 break;
+            case CaptureMode.CutOut:
+                HideToolbarForCaptureTool();
+                BeginCutOut(e.Location);
+                break;
             case CaptureMode.Highlight:
                 HideToolbarForCaptureTool();
                 _isHighlighting = true;

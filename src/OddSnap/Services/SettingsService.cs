@@ -109,12 +109,27 @@ public sealed class SettingsService : IDisposable
         {
             var json = File.ReadAllText(_settingsPath);
             Settings = DeserializeSettings(json);
+            IntroduceNewTools(Settings);
             CacheSettings(_settingsPath, Settings);
         }
         catch (Exception ex)
         {
             AppDiagnostics.LogError("settings.load", ex, $"Failed to load settings from {_settingsPath}. Using defaults.");
         }
+    }
+
+    /// <summary>
+    /// Tools added in an update are missing from tool lists customized before they existed;
+    /// turn each one on once so it shows up.
+    /// </summary>
+    internal static void IntroduceNewTools(AppSettings settings)
+    {
+        if (settings.CutOutToolIntroduced)
+            return;
+
+        if (settings.EnabledTools is { } enabled && !enabled.Contains("cutout", StringComparer.OrdinalIgnoreCase))
+            enabled.Add("cutout");
+        settings.CutOutToolIntroduced = true;
     }
 
     public void Save()

@@ -1288,6 +1288,25 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource SettingIconFrame}">
+                                    <TextBlock Text="&#xE70F;" Style="{StaticResource SettingIconGlyph}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Open editor after capture" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Text="Mark up each capture before it is saved. Press Enter to save." Style="{StaticResource SettingDescription}"/>
+                                </StackPanel>
+                                <ui:ToggleSwitch x:Name="OpenEditorAfterCaptureCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
+                                          AutomationProperties.Name="Open editor after capture"
+                                          Checked="OpenEditorAfterCaptureCheck_Changed" Unchecked="OpenEditorAfterCaptureCheck_Changed"/>
+                            </Grid>
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource SettingIconFrame}">
                                     <TextBlock Text="&#xE7C4;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">

@@ -34,6 +34,19 @@ public sealed partial class RegionOverlayForm
             return;
         }
 
+        // Editing an image: Enter saves it (text entry handles its own Enter).
+        if (e.KeyCode == Keys.Enter && !EditorBounds.IsEmpty && !_isTyping)
+        {
+            e.SuppressKeyPress = true;
+            e.Handled = true;
+            RegionSelected?.Invoke(EditorBounds);
+            return;
+        }
+
+        // Undoing past every later annotation undoes the last cut out.
+        if (e.KeyCode == Keys.Z && e.Control && !e.Shift && _undoStack.Count == 0 && TryUndoCutOut())
+            return;
+
         // Undo must work in all states (emoji placing, typing, etc.)
         if (e.KeyCode == Keys.Z && e.Control && _undoStack.Count > 0)
         {

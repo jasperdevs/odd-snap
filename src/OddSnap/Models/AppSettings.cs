@@ -272,6 +272,9 @@ public sealed class AppSettings
     public bool RecordDesktopAudio { get; set; } = true;
     public string? MicrophoneDeviceId { get; set; }
     public string? DesktopAudioDeviceId { get; set; }
+    public bool OpenEditorAfterCapture { get; set; }
+    /// <summary>Set once the Cut Out tool has been added to a customized tool list.</summary>
+    public bool CutOutToolIntroduced { get; set; }
     public bool RecordWebcam { get; set; }
     public string? WebcamDeviceId { get; set; }
     public WebcamPosition WebcamPosition { get; set; } = WebcamPosition.BottomRight;

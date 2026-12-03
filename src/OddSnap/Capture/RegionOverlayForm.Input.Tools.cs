@@ -311,6 +311,9 @@ public sealed partial class RegionOverlayForm
                     QueueAutoDetectRectUpdate(e.Location);
                 }
                 break;
+            case CaptureMode.CutOut when _isCuttingOut:
+                InvalidateLivePreview(GetCutOutBand(_cutOutStart, oldCursor, out _), GetCutOutBand(_cutOutStart, e.Location, out _), 4);
+                break;
             case CaptureMode.Highlight when _isHighlighting:
                 InvalidateLivePreview(NormRect(_highlightStart, oldCursor), NormRect(_highlightStart, e.Location), 18);
                 break;
@@ -579,6 +582,9 @@ public sealed partial class RegionOverlayForm
         if (_textResizing) { _textResizing = false; _textResizeHandle = -1; RefreshOverlayUiChrome(); return; }
         switch (_mode)
         {
+            case CaptureMode.CutOut when _isCuttingOut:
+                FinishCutOut(e.Location);
+                break;
             case CaptureMode.Highlight when _isHighlighting:
                 _isHighlighting = false;
                 var hlRect = NormRect(_highlightStart, e.Location);

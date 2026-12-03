@@ -11,7 +11,7 @@ namespace OddSnap.Capture;
 
 public sealed partial class RegionOverlayForm : Form
 {
-    private readonly Bitmap _screenshot;
+    private Bitmap _screenshot; // replaced by the cut out tool
     private readonly int _bmpW, _bmpH;
     private readonly Rectangle _virtualBounds;
     private readonly WindowDetectionMode _windowDetectionMode;
@@ -208,6 +208,10 @@ public sealed partial class RegionOverlayForm : Form
     private RectangleF _textFontBtnRect;
     private RectangleF _textColorBtnRect;
     private bool _colorPickerForText; // opened from the text toolbar
+
+    /// <summary>When editing an existing image: where the image sits. Enter saves this area.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Rectangle EditorBounds { get; set; }
     private int _hoveredTextBtn = -1; // 0=B, 1=I, 2=S, 3=Sh, 4=Font, -1=none
     private string _textBtnTooltip = "";
     private int _textResizeHandle = -1;
