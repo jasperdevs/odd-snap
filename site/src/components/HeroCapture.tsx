@@ -15,28 +15,27 @@ const TITLE = "OddSnap!";
 const LINE = { x0: OX + 560, x1: OX + 1360, y: SKY + 680 };
 const STAR = { x: OX + 420, y: SKY + 505 };
 const SMILE = { x: OX + 1500, y: SKY + 500 };
-const LOOP = 14400;
+const LOOP = 12200;
 
 // Timeline (ms)
 const T = {
-  enter: [700, 1700],
-  type: [1800, 3400],
-  toStar: [3500, 4100],
-  star: 4100,
-  toSmile: [4200, 4800],
-  smile: 4800,
-  toLine: [4900, 5500],
-  line: [5500, 6300],
-  overlayIn: [6400, 6650],
-  toStart: [6650, 7400],
-  drag: [7500, 8800],
-  flash: [8780, 9050],
-  overlayOut: [8950, 9100],
-  toastIn: [9050, 9700],
-  toChip: [9800, 10800],
-  toastOut: [12600, 13100],
-  leave: [12600, 13600],
-  reset: [13400, 13900],
+  type: [300, 1700],
+  toStar: [1800, 2400],
+  star: 2400,
+  toSmile: [2500, 3100],
+  smile: 3100,
+  toLine: [3200, 3800],
+  line: [3800, 4600],
+  overlayIn: [4700, 4950],
+  toStart: [4950, 5700],
+  drag: [5800, 7100],
+  flash: [7080, 7350],
+  overlayOut: [7250, 7400],
+  toastIn: [7350, 8000],
+  toChip: [8100, 9100],
+  toastOut: [10600, 11100],
+  leave: [10600, 11600],
+  reset: [11400, 11900],
 } as const;
 
 type P = { x: number; y: number };
@@ -123,8 +122,8 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
     const typed = (t: number) => Math.floor(span(t, T.type) * TITLE.length + 1e-6);
 
     const cursorAt = (t: number): P => {
-      if (t < T.enter[0]) return OFF;
-      if (t < T.enter[1]) return move(OFF, textStart(), easeOut(span(t, T.enter)));
+      // Starts at the text, ready to type; the loop ends by gliding back here.
+      if (t < T.type[0]) return textStart();
       if (t < T.type[1]) {
         const n = typed(t);
         return n === 0 ? textStart() : { x: charEdges[Math.min(n, TITLE.length) - 1] + 8, y: textY };
@@ -146,8 +145,8 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
       if (t < T.toChip[0]) return END;
       if (t < T.toChip[1]) return move(END, TOAST_CHIP, easeInOut(span(t, T.toChip)));
       if (t < T.leave[0]) return TOAST_CHIP;
-      if (t < T.leave[1]) return move(TOAST_CHIP, OFF, easeInOut(span(t, T.leave)));
-      return OFF;
+      if (t < T.leave[1]) return move(TOAST_CHIP, textStart(), easeInOut(span(t, T.leave)));
+      return textStart();
     };
 
     const render = (t: number) => {
@@ -215,7 +214,7 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
       }
 
       // Cursor: text I-beam while typing, arrow otherwise; presses on clicks and drags.
-      const typing = t >= T.enter[1] - 150 && t < T.type[1] + 100;
+      const typing = t < T.type[1] + 100 || t >= T.leave[1];
       if (arrow.current) arrow.current.style.display = typing ? "none" : "block";
       if (ibeam.current) ibeam.current.style.display = typing ? "block" : "none";
       if (cursor.current) {
