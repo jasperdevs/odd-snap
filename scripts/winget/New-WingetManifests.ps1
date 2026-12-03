@@ -81,6 +81,7 @@ PackageName: $PackageName
 License: $License
 LicenseUrl: $LicenseUrl
 ShortDescription: $Description
+ReleaseNotesUrl: https://github.com/jasperdevs/odd-snap/releases/tag/v$PackageVersion
 Moniker: $Moniker
 Tags:
 $(Format-YamlList -Items $Tags)
@@ -92,13 +93,22 @@ $installerYaml = @"
 # yaml-language-server: `$schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
 PackageIdentifier: $PackageIdentifier
 PackageVersion: $PackageVersion
-MinimumOSVersion: 10.0.0.0
+MinimumOSVersion: 10.0.18362.0
 InstallerType: exe
 Scope: user
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
 InstallerSwitches:
   Silent: --silent
   SilentWithProgress: --silent
 UpgradeBehavior: install
+ProductCode: $PackageIdentifier
+AppsAndFeaturesEntries:
+  - DisplayName: $PackageName
+    Publisher: jasperdevs
+    ProductCode: $PackageIdentifier
 Installers:
   - Architecture: x64
     InstallerUrl: $X64InstallerUrl
