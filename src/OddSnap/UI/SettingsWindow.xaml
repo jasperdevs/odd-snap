@@ -2350,7 +2350,7 @@
 
                             <Border Style="{StaticResource SettingCard}" Padding="16,24">
                                 <Grid x:Name="ToastLayoutSurfaceRoot">
-                                    <StackPanel x:Name="ToastLayoutStack" Width="300" HorizontalAlignment="Center">
+                                    <StackPanel x:Name="ToastLayoutStack" Orientation="Horizontal" HorizontalAlignment="Center">
                                     <Border Width="300" Height="236" CornerRadius="8"
                                             Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}"
                                             BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}"
@@ -2362,8 +2362,12 @@
                                                 <RowDefinition Height="4"/>
                                             </Grid.RowDefinitions>
 
-                                            <Border Grid.Row="0" Margin="12,12,12,0" CornerRadius="4" Background="#FF5A93E6">
+                                            <Border Grid.Row="0" Margin="12,12,12,0" CornerRadius="4" Background="{DynamicResource ControlFillColorSecondaryBrush}">
                                                 <Grid>
+                                                    <!-- Stand-in for the screenshot, like the monitor tiles in Windows display settings. -->
+                                                    <TextBlock Text="&#xE91B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="32"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
                                                     <Border x:Name="ToastSlotTopLeft"
                                                             Width="30" Height="30" CornerRadius="4"
                                                             HorizontalAlignment="Left" VerticalAlignment="Top"
@@ -2506,7 +2510,7 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Close">
-                                                        <Image x:Name="ToastLayoutCloseIcon" Width="14" Height="14" Stretch="Uniform" Opacity="0.9"
+                                                        <Image x:Name="ToastLayoutCloseIcon" Width="14" Height="14" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
@@ -2523,7 +2527,7 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Pin">
-                                                        <Image x:Name="ToastLayoutPinIcon" Width="14" Height="14" Stretch="Uniform" Opacity="0.9"
+                                                        <Image x:Name="ToastLayoutPinIcon" Width="14" Height="14" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
@@ -2540,7 +2544,7 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Save">
-                                                        <Image x:Name="ToastLayoutSaveIcon" Width="14" Height="14" Stretch="Uniform" Opacity="0.9"
+                                                        <Image x:Name="ToastLayoutSaveIcon" Width="14" Height="14" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
@@ -2557,7 +2561,7 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Copy">
-                                                        <Image x:Name="ToastLayoutCopyIcon" Width="14" Height="14" Stretch="Uniform" Opacity="0.9"
+                                                        <Image x:Name="ToastLayoutCopyIcon" Width="14" Height="14" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
@@ -2574,7 +2578,7 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Office">
-                                                        <Image x:Name="ToastLayoutOfficeIcon" Width="14" Height="14" Stretch="Uniform" Opacity="0.9"
+                                                        <Image x:Name="ToastLayoutOfficeIcon" Width="14" Height="14" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
@@ -2591,7 +2595,7 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="AiRedirect">
-                                                        <Image x:Name="ToastLayoutAiRedirectIcon" Width="14" Height="14" Stretch="Uniform" Opacity="0.9"
+                                                        <Image x:Name="ToastLayoutAiRedirectIcon" Width="14" Height="14" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
@@ -2608,7 +2612,7 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Delete">
-                                                        <Image x:Name="ToastLayoutDeleteIcon" Width="14" Height="14" Stretch="Uniform" Opacity="0.9"
+                                                        <Image x:Name="ToastLayoutDeleteIcon" Width="14" Height="14" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
@@ -2629,7 +2633,7 @@
                                         </Grid>
                                     </Border>
 
-                                    <StackPanel Width="300" Margin="0,24,0,0">
+                                    <StackPanel Width="220" Margin="24,0,0,0" VerticalAlignment="Top">
                                             <TextBlock Text="Shelf" FontSize="14" FontWeight="SemiBold"
                                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                                             <TextBlock Text="Hidden buttons live here. Drag one back out or select it, then click a slot." FontSize="12" TextWrapping="Wrap"

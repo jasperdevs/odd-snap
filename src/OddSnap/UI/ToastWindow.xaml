@@ -14,7 +14,7 @@
         ShowActivated="False">
 
     <Border x:Name="OuterShell"
-            CornerRadius="12"
+            CornerRadius="8"
             Background="Transparent"
             BorderThickness="0"
             Padding="0"
@@ -26,7 +26,7 @@
             </TransformGroup>
         </Border.RenderTransform>
 
-        <Border x:Name="Root" CornerRadius="10" ClipToBounds="True"
+        <Border x:Name="Root" CornerRadius="8" ClipToBounds="True"
                 MaxWidth="360" MinWidth="196"
                 SnapsToDevicePixels="True">
             <Grid>
@@ -42,14 +42,14 @@
                 </Grid.RowDefinitions>
 
                 <Grid x:Name="ImageArea" Grid.Row="0" Visibility="Collapsed" MaxHeight="176" HorizontalAlignment="Center">
-                    <Border x:Name="ImageFrame" CornerRadius="10,10,0,0" ClipToBounds="True">
+                    <Border x:Name="ImageFrame" CornerRadius="8,8,0,0" ClipToBounds="True">
                         <Image x:Name="PreviewImage" Stretch="Uniform"
                                UseLayoutRounding="True"
                                SnapsToDevicePixels="True"
                                RenderOptions.BitmapScalingMode="HighQuality"/>
                     </Border>
 
-                    <Border x:Name="CloseBtn" Width="40" Height="40" CornerRadius="12"
+                    <Border x:Name="CloseBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Close preview"
                             AutomationProperties.Name="Close preview"
@@ -59,11 +59,11 @@
                             KeyDown="CloseBtn_KeyDown"
                             HorizontalAlignment="Right" VerticalAlignment="Top"
                             Margin="0,8,8,0" Opacity="0" Visibility="Collapsed">
-                        <Image x:Name="CloseIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="CloseIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
-                    <Border x:Name="PinBtn" Width="40" Height="40" CornerRadius="12"
+                    <Border x:Name="PinBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Pin preview"
                             AutomationProperties.Name="Pin preview"
@@ -73,11 +73,11 @@
                             KeyDown="PinBtn_KeyDown"
                             HorizontalAlignment="Left" VerticalAlignment="Top"
                             Margin="8,8,0,0" Opacity="0" Visibility="Collapsed">
-                        <Image x:Name="PinIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="PinIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
-                    <Border x:Name="SaveBtn" Width="40" Height="40" CornerRadius="12"
+                    <Border x:Name="SaveBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Save preview"
                             AutomationProperties.Name="Save preview"
@@ -87,11 +87,11 @@
                             KeyDown="SaveBtn_KeyDown"
                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
                             Margin="0,0,8,8" Opacity="0" Visibility="Collapsed">
-                        <Image x:Name="SaveIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="SaveIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
-                    <Border x:Name="CopyBtn" Width="40" Height="40" CornerRadius="12"
+                    <Border x:Name="CopyBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Copy image to clipboard"
                             AutomationProperties.Name="Copy image"
@@ -100,12 +100,12 @@
                             Focusable="True"
                             KeyDown="CopyBtn_KeyDown"
                             HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                            Margin="56,0,0,8" Opacity="0" Visibility="Collapsed">
-                        <Image x:Name="CopyIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
+                            Margin="48,0,0,8" Opacity="0" Visibility="Collapsed">
+                        <Image x:Name="CopyIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
-                    <Border x:Name="OfficeBtn" Width="40" Height="40" CornerRadius="12"
+                    <Border x:Name="OfficeBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Open with or send to Office"
                             AutomationProperties.Name="Open with or send to Office"
@@ -114,12 +114,12 @@
                             Focusable="True"
                             KeyDown="OfficeBtn_KeyDown"
                             HorizontalAlignment="Left" VerticalAlignment="Top"
-                            Margin="56,8,0,0" Opacity="0" Visibility="Collapsed">
-                        <Image x:Name="OfficeIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
+                            Margin="48,8,0,0" Opacity="0" Visibility="Collapsed">
+                        <Image x:Name="OfficeIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
-                    <Border x:Name="AiRedirectBtn" Width="40" Height="40" CornerRadius="12"
+                    <Border x:Name="AiRedirectBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Open in AI"
                             AutomationProperties.Name="Open in AI"
@@ -128,12 +128,12 @@
                             Focusable="True"
                             KeyDown="AiRedirectBtn_KeyDown"
                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                            Margin="0,0,56,8" Opacity="0" Visibility="Collapsed">
-                        <Image x:Name="AiRedirectIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
+                            Margin="0,0,48,8" Opacity="0" Visibility="Collapsed">
+                        <Image x:Name="AiRedirectIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
-                    <Border x:Name="DeleteBtn" Width="40" Height="40" CornerRadius="12"
+                    <Border x:Name="DeleteBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Delete file"
                             AutomationProperties.Name="Delete file"
@@ -143,47 +143,47 @@
                             KeyDown="DeleteBtn_KeyDown"
                             HorizontalAlignment="Left" VerticalAlignment="Bottom"
                             Margin="8,0,0,8" Opacity="0" Visibility="Collapsed">
-                        <Image x:Name="DeleteIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="DeleteIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                 </Grid>
 
-                <Grid x:Name="TextContentPanel" Grid.Row="1" Margin="14,11,14,11">
+                <Grid x:Name="TextContentPanel" Grid.Row="1" Margin="16,12,12,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Border x:Name="ColorSwatch" Grid.Column="0" Width="28" Height="28" CornerRadius="8"
+                    <Border x:Name="ColorSwatch" Grid.Column="0" Width="28" Height="28" CornerRadius="4"
                             Margin="0,0,12,0" Visibility="Collapsed" VerticalAlignment="Center"/>
-                    <Border x:Name="InlinePreviewHost" Grid.Column="1" Width="44" Height="44" CornerRadius="8"
+                    <Border x:Name="InlinePreviewHost" Grid.Column="1" Width="44" Height="44" CornerRadius="4"
                             Margin="0,0,12,0" Visibility="Collapsed" VerticalAlignment="Center"
-                            Background="#12FFFFFF" BorderBrush="Transparent" BorderThickness="0">
+                            Background="Transparent" BorderBrush="Transparent" BorderThickness="0">
                         <Image x:Name="InlinePreviewImage" Stretch="Uniform" Margin="4"
                                RenderOptions.BitmapScalingMode="HighQuality"/>
                     </Border>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                        <TextBlock x:Name="TitleText" FontSize="12.75" FontWeight="SemiBold"
-                                   FontFamily="Segoe UI Variable Text" TextWrapping="Wrap"
-                                   LineHeight="16" LineStackingStrategy="BlockLineHeight"
-                                   MaxHeight="32" ClipToBounds="True" TextTrimming="CharacterEllipsis"
+                        <TextBlock x:Name="TitleText" FontSize="14" FontWeight="SemiBold"
+                                   FontFamily="{DynamicResource UiFontFamily}" TextWrapping="Wrap"
+                                   LineHeight="20" LineStackingStrategy="BlockLineHeight"
+                                   MaxHeight="40" ClipToBounds="True" TextTrimming="CharacterEllipsis"
                                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                    AutomationProperties.Name="Toast title"
                                    AutomationProperties.HelpText="{Binding Text, RelativeSource={RelativeSource Self}}"
                                    AutomationProperties.LiveSetting="Polite"/>
-                        <TextBlock x:Name="BodyText" FontSize="11.5" Opacity="0.72" TextWrapping="Wrap"
-                                   FontFamily="Segoe UI Variable Text"
-                                   MaxWidth="292" LineHeight="15" LineStackingStrategy="BlockLineHeight"
-                                   MaxHeight="90" ClipToBounds="True" TextTrimming="CharacterEllipsis"
+                        <TextBlock x:Name="BodyText" FontSize="14" TextWrapping="Wrap"
+                                   FontFamily="{DynamicResource UiFontFamily}"
+                                   MaxWidth="292" LineHeight="20" LineStackingStrategy="BlockLineHeight"
+                                   MaxHeight="100" ClipToBounds="True" TextTrimming="CharacterEllipsis"
                                    Margin="0,2,0,0"
                                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                    AutomationProperties.Name="Toast message"
                                    AutomationProperties.HelpText="{Binding Text, RelativeSource={RelativeSource Self}}"
                                    AutomationProperties.LiveSetting="Polite"/>
                     </StackPanel>
-                    <Border x:Name="TextCloseBtn" Grid.Column="3" Width="40" Height="40" CornerRadius="10"
+                    <Border x:Name="TextCloseBtn" Grid.Column="3" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Close notification"
                             AutomationProperties.Name="Close notification"
@@ -191,9 +191,9 @@
                             Cursor="Hand"
                             Focusable="True"
                             KeyDown="CloseBtn_KeyDown"
-                            VerticalAlignment="Top" Margin="8,-10,-10,0"
+                            VerticalAlignment="Top" Margin="8,-6,-4,0"
                             Visibility="Collapsed">
-                        <Image x:Name="TextCloseIcon" Width="12" Height="12" Stretch="Uniform" Opacity="0.78"
+                        <Image x:Name="TextCloseIcon" Width="12" Height="12" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
@@ -217,7 +217,7 @@
             <Border x:Name="ShellStroke"
                     Grid.RowSpan="2"
                     Margin="0"
-                    CornerRadius="10"
+                    CornerRadius="8"
                     Background="Transparent"
                     BorderThickness="0"
                     SnapsToDevicePixels="True"

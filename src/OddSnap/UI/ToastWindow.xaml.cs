@@ -214,27 +214,26 @@ public partial class ToastWindow : Window
         }
     }
 
+    // Windows 11 notification surface: flyout fill, 1px flyout stroke, theme text brushes.
+    private const string ToastSurfaceBrush = "SolidBackgroundFillColorQuarternaryBrush";
+
     private void ConfigureShell()
     {
-        Background = Theme.Brush(Theme.ToastBg);
-        OuterShell.Background = Theme.Brush(Theme.ToastBg);
+        SetResourceReference(BackgroundProperty, ToastSurfaceBrush);
+        OuterShell.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, ToastSurfaceBrush);
         ApplyStrokeFreeShell();
         OuterShell.Effect = null;
-        Root.Background = Theme.Brush(Theme.ToastBg);
-        Root.BorderBrush = System.Windows.Media.Brushes.Transparent;
-        Root.BorderThickness = new Thickness(0);
-        TitleText.Foreground = Theme.Brush(Theme.TextPrimary);
-        BodyText.Foreground = Theme.Brush(Theme.TextSecondary);
+        Root.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, ToastSurfaceBrush);
+        Root.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, "SurfaceStrokeColorFlyoutBrush");
+        Root.BorderThickness = new Thickness(1);
+        TitleText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
+        BodyText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         ImageFrame.BorderBrush = System.Windows.Media.Brushes.Transparent;
         ImageFrame.BorderThickness = new Thickness(0);
-        InlinePreviewHost.Background = Theme.Brush(Theme.IsDark
-            ? Color.FromArgb(22, 255, 255, 255)
-            : Color.FromArgb(12, 0, 0, 0));
+        InlinePreviewHost.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
         InlinePreviewHost.BorderBrush = System.Windows.Media.Brushes.Transparent;
         InlinePreviewHost.BorderThickness = new Thickness(0);
-        ProgressBar.Background = Theme.Brush(Theme.IsDark
-            ? Color.FromArgb(100, 255, 255, 255)
-            : Color.FromArgb(60, 0, 0, 0));
+        ProgressBar.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "ControlStrongFillColorDefaultBrush");
     }
 
     internal bool TryUpdateInPlace(ToastSpec spec)
@@ -364,13 +363,10 @@ public partial class ToastWindow : Window
 
         if (spec.IsError)
         {
-            var red = Color.FromRgb(239, 68, 68);
-            Root.Background = Theme.Brush(Theme.IsDark
-                ? Color.FromRgb(60, 28, 28)
-                : Color.FromRgb(255, 240, 240));
+            // Windows 11 critical InfoBar colors.
+            Root.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "SystemFillColorCriticalBackgroundBrush");
             ApplyStrokeFreeShell();
-            ProgressBar.Background = Theme.Brush(Color.FromArgb(180, red.R, red.G, red.B));
-            TitleText.Foreground = Theme.Brush(red);
+            ProgressBar.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "SystemFillColorCriticalBrush");
         }
         else if (spec.PreviewBitmap is not null)
         {
@@ -412,9 +408,9 @@ public partial class ToastWindow : Window
             ImageArea.Height = toastH;
             ImageArea.MaxHeight = toastH;
             System.Windows.Controls.Grid.SetRowSpan(ImageArea, 2);
-            Root.Background = Theme.Brush(Theme.ToastBg);
-            ImageFrame.Background = Theme.Brush(Theme.ToastBg);
-            ImageFrame.CornerRadius = new CornerRadius(10);
+            Root.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, ToastSurfaceBrush);
+            ImageFrame.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, ToastSurfaceBrush);
+            ImageFrame.CornerRadius = new CornerRadius(8);
             ImageFrame.BorderThickness = new Thickness(0);
         }
         else
@@ -429,9 +425,9 @@ public partial class ToastWindow : Window
             ImageArea.Height = double.NaN;
             ImageArea.MaxHeight = toastH;
             System.Windows.Controls.Grid.SetRowSpan(ImageArea, 1);
-            Root.Background = Theme.Brush(Theme.ToastBg);
-            ImageFrame.Background = Theme.Brush(Theme.ToastBg);
-            ImageFrame.CornerRadius = new CornerRadius(10, 10, 0, 0);
+            Root.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, ToastSurfaceBrush);
+            ImageFrame.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, ToastSurfaceBrush);
+            ImageFrame.CornerRadius = new CornerRadius(8, 8, 0, 0);
             ImageFrame.BorderThickness = new Thickness(0);
         }
 
@@ -523,10 +519,11 @@ public partial class ToastWindow : Window
             ? System.Drawing.Color.FromArgb(active ? 255 : 200, 255, 255, 255)
             : System.Drawing.Color.FromArgb(active ? 255 : 180, 24, 24, 24);
         TextCloseIcon.Source = FluentIcons.RenderWpf("close", iconColor, 14);
-        TextCloseIcon.Opacity = active ? 1.0 : 0.78;
-        TextCloseBtn.Background = active
-            ? Theme.Brush(Theme.IsDark ? Color.FromArgb(48, 255, 255, 255) : Color.FromArgb(38, 0, 0, 0))
-            : System.Windows.Media.Brushes.Transparent;
+        TextCloseIcon.Opacity = 1.0;
+        if (active)
+            TextCloseBtn.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
+        else
+            TextCloseBtn.Background = System.Windows.Media.Brushes.Transparent;
     }
 
     private void HookOverlayHover(System.Windows.Controls.Border btn, System.Windows.Controls.Image icon, string iconId)
@@ -545,15 +542,20 @@ public partial class ToastWindow : Window
 
     private static void ApplyToastOverlayButtonVisual(System.Windows.Controls.Border btn, System.Windows.Controls.Image icon, string iconId, bool active)
     {
-        btn.Background = Theme.Brush(active
-            ? (Theme.IsDark ? Color.FromRgb(70, 70, 70) : Color.FromRgb(226, 226, 226))
-            : (Theme.IsDark ? Color.FromRgb(48, 48, 48) : Color.FromRgb(246, 246, 246)));
-        btn.BorderBrush = System.Windows.Media.Brushes.Transparent;
-        btn.BorderThickness = new Thickness(0);
+        ApplyOverlayButtonSurface(btn, active);
         var iconColor = Theme.IsDark
             ? System.Drawing.Color.FromArgb(255, 255, 255, 255)
             : System.Drawing.Color.FromArgb(255, 24, 24, 24);
         icon.Source = FluentIcons.RenderWpf(iconId, iconColor, 22, active);
+    }
+
+    // Windows 11 control over an image: opaque surface, control stroke, lighter on hover.
+    private static void ApplyOverlayButtonSurface(System.Windows.Controls.Border btn, bool active)
+    {
+        btn.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty,
+            active ? "SolidBackgroundFillColorTertiaryBrush" : "SolidBackgroundFillColorQuarternaryBrush");
+        btn.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
+        btn.BorderThickness = new Thickness(1);
     }
 
     private void HookOverlayButtons()
@@ -797,7 +799,7 @@ public partial class ToastWindow : Window
             : ("Copy failed", "Could not copy the image. Try again.", "warning");
         SetToastElementAccessibility(CopyBtn, name, helpText);
         CopyIcon.Source = FluentIcons.RenderWpf(iconId, IconWhite, 22, active: succeeded);
-        CopyBtn.Background = Theme.Brush(Theme.IsDark ? Color.FromRgb(70, 70, 70) : Color.FromRgb(226, 226, 226));
+        ApplyOverlayButtonSurface(CopyBtn, active: true);
         _copyFeedbackTimer.Start();
     }
 
@@ -1449,11 +1451,7 @@ public partial class ToastWindow : Window
 
     private static void ApplyAiRedirectOverlayButtonVisual(System.Windows.Controls.Border btn, System.Windows.Controls.Image icon, bool active)
     {
-        btn.Background = Theme.Brush(active
-            ? (Theme.IsDark ? Color.FromRgb(70, 70, 70) : Color.FromRgb(226, 226, 226))
-            : (Theme.IsDark ? Color.FromRgb(48, 48, 48) : Color.FromRgb(246, 246, 246)));
-        btn.BorderBrush = System.Windows.Media.Brushes.Transparent;
-        btn.BorderThickness = new Thickness(0);
+        ApplyOverlayButtonSurface(btn, active);
         var iconColor = Theme.IsDark
             ? System.Drawing.Color.FromArgb(255, 255, 255, 255)
             : System.Drawing.Color.FromArgb(255, 24, 24, 24);

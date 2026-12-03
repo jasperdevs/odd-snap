@@ -723,6 +723,6 @@ public partial class SettingsWindow
 
     private static System.Drawing.Color GetToastLayoutIconColor(bool active)
         => Theme.IsDark
-            ? System.Drawing.Color.FromArgb(active ? 255 : 220, 255, 255, 255)
-            : System.Drawing.Color.FromArgb(active ? 255 : 210, 24, 24, 24);
+            ? System.Drawing.Color.FromArgb(255, 255, 255, 255)
+            : System.Drawing.Color.FromArgb(255, 24, 24, 24);
 }
