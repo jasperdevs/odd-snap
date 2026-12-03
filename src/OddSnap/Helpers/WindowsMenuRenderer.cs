@@ -8,18 +8,22 @@ namespace OddSnap.Helpers;
 public static class WindowsMenuRenderer
 {
     public const int DefaultWidth = 340;
-    public const int RowHeight = 29;
+    // WinUI MenuFlyoutItem: 14px text in a ~34px row.
+    public const int RowHeight = 34;
     private const int BaseDpi = 96;
 
     public static ContextMenuStrip Create(bool showImages = true, int minWidth = DefaultWidth)
     {
         Theme.Refresh();
-        var bg = UiChrome.SurfaceElevated;
-        var fg = UiChrome.SurfaceTextPrimary;
-        var hover = UiChrome.IsDark ? Color.FromArgb(38, 255, 255, 255) : Color.FromArgb(18, 0, 0, 0);
-        var active = UiChrome.IsDark ? Color.FromArgb(48, 255, 255, 255) : Color.FromArgb(24, 0, 0, 0);
-        var muted = UiChrome.SurfaceTextMuted;
-        var sep = UiChrome.SurfaceBorderSubtle;
+        // Windows 11 flyout palette (same values as the WPF-UI menus elsewhere in the app).
+        bool dark = UiChrome.IsDark;
+        var bg = dark ? Color.FromArgb(0x2C, 0x2C, 0x2C) : Color.FromArgb(0xF9, 0xF9, 0xF9);
+        var fg = dark ? Color.White : Color.FromArgb(0xE4, 0, 0, 0);
+        var hover = dark ? Color.FromArgb(0x0F, 255, 255, 255) : Color.FromArgb(0x09, 0, 0, 0);
+        var active = dark ? Color.FromArgb(0x15, 255, 255, 255) : Color.FromArgb(0x0F, 0, 0, 0);
+        var muted = dark ? Color.FromArgb(0xC5, 255, 255, 255) : Color.FromArgb(0x9E, 0, 0, 0);
+        var sep = dark ? Color.FromArgb(0x15, 255, 255, 255) : Color.FromArgb(0x0F, 0, 0, 0);
+        var stroke = dark ? Color.FromArgb(0x33, 0, 0, 0) : Color.FromArgb(0x0F, 0, 0, 0);
 
         var menu = new ContextMenuStrip
         {
@@ -28,10 +32,10 @@ public static class WindowsMenuRenderer
             ShowImageMargin = showImages,
             ShowCheckMargin = false,
             Padding = new Padding(4, 5, 4, 5),
-            Font = UiChrome.ChromeFont(8.5f),
+            Font = UiChrome.ChromeFont(10.5f),
             DropShadowEnabled = true,
             MinimumSize = new Size(minWidth, 0),
-            Renderer = new Renderer(bg, fg, hover, active, muted, sep, showImages)
+            Renderer = new Renderer(bg, fg, hover, active, muted, sep, stroke, showImages)
         };
 
         ApplyMenuMetricsForCurrentDpi(menu, minWidth);
@@ -62,14 +66,10 @@ public static class WindowsMenuRenderer
         bool active = false,
         bool danger = false)
     {
-        var color = danger
-            ? Color.FromArgb(239, 68, 68)
-            : UiChrome.SurfaceTextPrimary;
-        var imageColor = danger
-            ? color
-            : active
-                ? Color.FromArgb(255, UiChrome.SurfaceTextPrimary.R, UiChrome.SurfaceTextPrimary.G, UiChrome.SurfaceTextPrimary.B)
-                : Color.FromArgb(215, UiChrome.SurfaceTextSecondary.R, UiChrome.SurfaceTextSecondary.G, UiChrome.SurfaceTextSecondary.B);
+        // Windows menus draw destructive items like any other item.
+        _ = danger;
+        var color = UiChrome.SurfaceTextPrimary;
+        var imageColor = Color.FromArgb(255, color.R, color.G, color.B);
 
         return new ToolStripMenuItem(text)
         {
@@ -77,7 +77,7 @@ public static class WindowsMenuRenderer
             Height = RowHeight,
             Width = DefaultWidth - 8,
             ForeColor = color,
-            Image = iconId is null ? null : FluentIcons.RenderBitmap(iconId, imageColor, 20, active),
+            Image = iconId is null ? null : FluentIcons.RenderBitmap(iconId, imageColor, 32, active),
             ImageScaling = ToolStripItemImageScaling.None,
             ShortcutKeyDisplayString = shortcut ?? string.Empty,
             Tag = active
@@ -182,9 +182,10 @@ public static class WindowsMenuRenderer
         private readonly Color _active;
         private readonly Color _muted;
         private readonly Color _sep;
+        private readonly Color _stroke;
         private readonly bool _showImages;
 
-        public Renderer(Color bg, Color fg, Color hover, Color active, Color muted, Color sep, bool showImages)
+        public Renderer(Color bg, Color fg, Color hover, Color active, Color muted, Color sep, Color stroke, bool showImages)
             : base(new ColorTable(bg))
         {
             _bg = bg;
@@ -193,6 +194,7 @@ public static class WindowsMenuRenderer
             _active = active;
             _muted = muted;
             _sep = sep;
+            _stroke = stroke;
             _showImages = showImages;
         }
 
@@ -204,7 +206,7 @@ public static class WindowsMenuRenderer
 
         protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
         {
-            using var pen = new Pen(_sep);
+            using var pen = new Pen(_stroke);
             e.Graphics.DrawRectangle(pen, 0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1);
         }
 
@@ -224,7 +226,7 @@ public static class WindowsMenuRenderer
             int insetY = ScaleForDpi(e.ToolStrip, 2);
             var rect = new Rectangle(insetX, insetY, e.Item.Width - (insetX * 2), e.Item.Height - (insetY * 2));
             using var brush = new SolidBrush(active ? _active : _hover);
-            using var path = RoundedRect(rect, ScaleForDpi(e.ToolStrip, 6));
+            using var path = RoundedRect(rect, ScaleForDpi(e.ToolStrip, 4));
             e.Graphics.FillPath(brush, path);
         }
 

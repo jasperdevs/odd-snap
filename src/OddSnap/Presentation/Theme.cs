@@ -66,17 +66,17 @@ public static class Theme
     // Helpers.UiChrome converts these to System.Drawing colors — add new surface
     // tokens here, not there, so the WPF and GDI palettes cannot drift.
     public static Color SurfaceWindowBackground => IsDark ? C(28, 28, 28) : C(245, 245, 245);
-    public static Color SurfaceBackground => IsDark ? C(32, 32, 32) : C(252, 252, 252);
-    public static Color SurfaceElevated => IsDark ? C(44, 44, 44) : C(255, 255, 255);
+    public static Color SurfaceBackground => IsDark ? C(44, 44, 44) : C(249, 249, 249); // Windows 11 flyout
+    public static Color SurfaceElevated => IsDark ? C(56, 56, 56) : C(255, 255, 255);
     public static Color SurfaceBorder => IsDark ? CA(255, 255, 255, 24) : CA(0, 0, 0, 24);
     public static Color SurfaceBorderStrong => IsDark ? CA(255, 255, 255, 34) : CA(0, 0, 0, 36);
     public static Color SurfaceBorderSubtle => IsDark ? CA(255, 255, 255, 16) : CA(0, 0, 0, 14);
     public static Color SurfaceTextPrimary => IsDark ? C(255, 255, 255) : C(24, 24, 24);
-    public static Color SurfaceTextSecondary => IsDark ? CA(255, 255, 255, 190) : CA(0, 0, 0, 120);
-    public static Color SurfaceTextMuted => IsDark ? CA(255, 255, 255, 120) : CA(0, 0, 0, 90);
-    public static Color SurfaceHover => IsDark ? CA(255, 255, 255, 22) : CA(0, 0, 0, 14);
-    public static Color SurfacePill => IsDark ? C(44, 44, 44) : C(255, 255, 255);
-    public static Color SurfaceTooltip => IsDark ? C(48, 48, 48) : C(255, 255, 255);
+    public static Color SurfaceTextSecondary => IsDark ? CA(255, 255, 255, 197) : CA(0, 0, 0, 158);
+    public static Color SurfaceTextMuted => IsDark ? CA(255, 255, 255, 135) : CA(0, 0, 0, 114);
+    public static Color SurfaceHover => IsDark ? CA(255, 255, 255, 15) : CA(0, 0, 0, 9); // SubtleFillColorSecondary
+    public static Color SurfacePill => IsDark ? C(44, 44, 44) : C(249, 249, 249);
+    public static Color SurfaceTooltip => IsDark ? C(44, 44, 44) : C(249, 249, 249);
     public static Color SurfaceShadow => CA(0, 0, 0, IsDark ? (byte)60 : (byte)34);
     public static Color SurfaceDimOverlay => CA(0, 0, 0, IsDark ? (byte)35 : (byte)18);
     public static Color SurfaceSelectionOverlay => CA(0, 0, 0, IsDark ? (byte)100 : (byte)72);
