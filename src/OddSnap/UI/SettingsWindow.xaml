@@ -720,27 +720,27 @@
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
                             <RadioButton x:Name="SettingsTab" Content="General" GroupName="Main"
-                                         IsChecked="True" Click="TabChanged" Style="{StaticResource NavItem}"/>
+                                         IsChecked="True" Checked="TabChanged" Style="{StaticResource NavItem}"/>
                             <RadioButton x:Name="ToastTab" Content="Toast" GroupName="Main"
-                                         Click="TabChanged" Style="{StaticResource NavItem}"/>
+                                         Checked="TabChanged" Style="{StaticResource NavItem}"/>
                             <RadioButton x:Name="HotkeysTab" Content="Tools" GroupName="Main"
-                                         Click="TabChanged" Style="{StaticResource NavItem}"/>
+                                         Checked="TabChanged" Style="{StaticResource NavItem}"/>
                             <RadioButton x:Name="ToolbarTab" Content="Toolbar" GroupName="Main"
-                                         Click="TabChanged" Style="{StaticResource NavItem}"/>
+                                         Checked="TabChanged" Style="{StaticResource NavItem}"/>
                             <RadioButton x:Name="CaptureTab" Content="Capture" GroupName="Main"
-                                         Click="TabChanged" Style="{StaticResource NavItem}"/>
+                                         Checked="TabChanged" Style="{StaticResource NavItem}"/>
                             <RadioButton x:Name="RecordingTab" Content="Recording" GroupName="Main"
-                                         Click="TabChanged" Style="{StaticResource NavItem}"/>
+                                         Checked="TabChanged" Style="{StaticResource NavItem}"/>
                             <RadioButton x:Name="OcrTab" Content="OCR" GroupName="Main"
-                                         Click="TabChanged" Style="{StaticResource NavItem}"/>
+                                         Checked="TabChanged" Style="{StaticResource NavItem}"/>
                             <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="8,10,8,10"/>
                             <RadioButton x:Name="HistoryTab" Content="History" GroupName="Main"
-                                         Click="TabChanged" Style="{StaticResource NavItem}"/>
+                                         Checked="TabChanged" Style="{StaticResource NavItem}"/>
                             <RadioButton x:Name="UploadsTab" Content="Uploads" GroupName="Main"
-                                         Click="TabChanged" Style="{StaticResource NavItem}"/>
+                                         Checked="TabChanged" Style="{StaticResource NavItem}"/>
                             <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="8,10,8,10"/>
                             <RadioButton x:Name="AboutTab" Content="About" GroupName="Main"
-                                         Click="TabChanged" Style="{StaticResource NavItem}"/>
+                                         Checked="TabChanged" Style="{StaticResource NavItem}"/>
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
@@ -3331,13 +3331,13 @@
                     <Border Padding="0,0,0,10">
                         <WrapPanel>
                             <RadioButton x:Name="UploadImagesSubTab" Content="Images" GroupName="UploadSub"
-                                         IsChecked="True" Click="UploadSubTabChanged" Style="{StaticResource SubTab}"/>
+                                         IsChecked="True" Checked="UploadSubTabChanged" Style="{StaticResource SubTab}"/>
                             <RadioButton x:Name="UploadAiRedirectsSubTab" Content="AI Redirects" GroupName="UploadSub"
-                                         Click="UploadSubTabChanged" Margin="2,0,0,0" Style="{StaticResource SubTab}"/>
+                                         Checked="UploadSubTabChanged" Margin="2,0,0,0" Style="{StaticResource SubTab}"/>
                             <RadioButton x:Name="UploadStickersSubTab" Content="Stickers" GroupName="UploadSub"
-                                         Click="UploadSubTabChanged" Margin="2,0,0,0" Style="{StaticResource SubTab}"/>
+                                         Checked="UploadSubTabChanged" Margin="2,0,0,0" Style="{StaticResource SubTab}"/>
                             <RadioButton x:Name="UploadUpscaleSubTab" Content="Upscale" GroupName="UploadSub"
-                                         Click="UploadSubTabChanged" Margin="2,0,0,0" Style="{StaticResource SubTab}"/>
+                                         Checked="UploadSubTabChanged" Margin="2,0,0,0" Style="{StaticResource SubTab}"/>
                         </WrapPanel>
                     </Border>
 

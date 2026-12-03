@@ -476,9 +476,23 @@ public partial class SettingsWindow
         SelectComboByTag(UiScaleCombo, "1.0");
     }
 
+    // Bound to Checked (not Click) so keyboard, UI Automation, and code-driven
+    // selection all switch pages. Checked also fires during InitializeComponent.
     private void TabChanged(object sender, RoutedEventArgs e)
     {
+        if (!IsLoaded) return;
         ApplyMainTabSelection();
+    }
+
+    private void SelectMainTab(System.Windows.Controls.RadioButton tab)
+    {
+        if (tab.IsChecked == true)
+        {
+            if (IsLoaded) ApplyMainTabSelection();
+            return;
+        }
+
+        tab.IsChecked = true; // TabChanged applies the selection.
     }
 
     private void ApplyMainTabSelection()
@@ -551,6 +565,7 @@ public partial class SettingsWindow
 
     private void UploadSubTabChanged(object sender, RoutedEventArgs e)
     {
+        if (!IsLoaded) return;
         UpdateUploadTabVisibility();
     }
 

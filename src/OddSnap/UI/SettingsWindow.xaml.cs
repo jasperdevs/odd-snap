@@ -368,9 +368,7 @@ public partial class SettingsWindow : Window
         }
 
         _pendingTrayHistoryOpen = true;
-        HistoryTab.IsChecked = true;
-        if (IsLoaded)
-            ApplyMainTabSelection();
+        SelectMainTab(HistoryTab);
         TryProcessPendingTrayHistoryOpen();
     }
 
@@ -395,8 +393,7 @@ public partial class SettingsWindow : Window
                 return;
 
             _pendingTrayHistoryOpen = false;
-            HistoryTab.IsChecked = true;
-            ApplyMainTabSelection();
+            SelectMainTab(HistoryTab);
             if (WindowState == WindowState.Minimized)
                 WindowState = WindowState.Normal;
             Activate();

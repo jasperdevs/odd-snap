@@ -332,8 +332,7 @@ public partial class SettingsWindow
         SettingsSearchPopup.IsOpen = false;
         SettingsSearchBox.Text = "";
 
-        entry.Tab.IsChecked = true;
-        ApplyMainTabSelection();
+        SelectMainTab(entry.Tab);
 
         // Let the newly visible panel lay out before scrolling to the target.
         Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () =>
