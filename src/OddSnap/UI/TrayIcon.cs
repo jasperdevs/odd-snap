@@ -18,8 +18,6 @@ public sealed class TrayIcon : IDisposable
     private AppSettings? _settings;
     private Icon? _defaultIcon;
     private Icon? _recordingIcon;
-    private ContextMenuStrip? _menu;
-    private ToolStripMenuItem? _recordItem;
     private readonly UserPreferenceChangedEventHandler _themePreferenceHandler;
     private bool _isShowingRecording;
     private bool _disposed;
@@ -49,9 +47,6 @@ public sealed class TrayIcon : IDisposable
         };
 
         _notifyIcon.MouseClick += (_, e) => HandleMouseClick(e.Button);
-
-        _menu = CreateThemedMenu();
-        _menu.Closed += (_, _) => _notifyIcon.ContextMenuStrip = null;
 
         _themePreferenceHandler = (_, e) =>
         {
@@ -96,48 +91,34 @@ public sealed class TrayIcon : IDisposable
             ? T("OddSnap recording - click to stop, right-click for menu")
             : GetIdleToolTip();
 
-        var oldMenu = _menu;
-        _menu = CreateThemedMenu();
-        _menu.Closed += (_, _) => _notifyIcon.ContextMenuStrip = null;
-        _notifyIcon.ContextMenuStrip = null;
-        oldMenu?.Dispose();
     }
 
-    private ContextMenuStrip CreateThemedMenu()
+    // Built fresh each time so the record item, hotkey hints, and language are always current.
+    private NativePopupMenu BuildMenu()
     {
         Theme.Refresh();
-        var menu = WindowsMenuRenderer.Create(showImages: true, minWidth: WindowsMenuRenderer.DefaultWidth);
+        var menu = new NativePopupMenu();
         bool isRec = Capture.RecordingForm.Current != null;
+        int iconSize;
+        using (var g = Graphics.FromHwnd(IntPtr.Zero))
+            iconSize = (int)Math.Round(16 * g.DpiX / 96f);
+        var iconColor = Theme.IsDark ? Color.FromArgb(235, 255, 255, 255) : Color.FromArgb(230, 0, 0, 0);
+        Bitmap? Icon(string id) => FluentIcons.RenderBitmap(id, iconColor, iconSize, false);
 
-        _recordItem = null;
         foreach (var tool in Helpers.ToolbarLayout.GetOrderedCaptureActions(_settings ?? new AppSettings()))
         {
-            var item = tool.Id == "_record" && isRec
-                ? WindowsMenuRenderer.Item(T("Stop recording"), null, "record", active: true, danger: true)
-                : WindowsMenuRenderer.Item(T(tool.Label), HotkeyHint(tool.Id), Helpers.ToolbarLayout.GetActionIcon(tool.Id));
-            if (tool.Id == "_record") _recordItem = item;
-            item.Click += (_, _) => RequestTool(tool.Id);
-            menu.Items.Add(item);
+            var id = tool.Id;
+            if (id == "_record" && isRec)
+                menu.Add(T("Stop recording"), null, Icon("record"), () => RequestTool(id));
+            else
+                menu.Add(T(tool.Label), HotkeyHint(id), Icon(Helpers.ToolbarLayout.GetActionIcon(id)), () => RequestTool(id));
         }
-        var settingsItem = WindowsMenuRenderer.Item(T("Settings"), iconId: "gear");
-        var historyItem = WindowsMenuRenderer.Item(T("History"), iconId: "folder");
-        var recentItem = WindowsMenuRenderer.Item(T("Recent captures"), iconId: "folder");
-        var quitItem = WindowsMenuRenderer.Item(T("Quit"), iconId: "close", danger: true);
-
-        settingsItem.Click += (_, _) => OnSettings?.Invoke();
-        historyItem.Click += (_, _) => OnHistory?.Invoke();
-        recentItem.Click += (_, _) => OnRecentCaptures?.Invoke();
-        quitItem.Click += (_, _) => OnQuit?.Invoke();
-
-        menu.Items.AddRange(new ToolStripItem[]
-        {
-            new ToolStripSeparator(),
-            settingsItem, recentItem, historyItem,
-            new ToolStripSeparator(),
-            quitItem,
-        });
-
-        WindowsMenuRenderer.NormalizeItemWidths(menu);
+        menu.AddSeparator();
+        menu.Add(T("Settings"), null, Icon("gear"), () => OnSettings?.Invoke());
+        menu.Add(T("Recent captures"), null, Icon("folder"), () => OnRecentCaptures?.Invoke());
+        menu.Add(T("History"), null, Icon("folder"), () => OnHistory?.Invoke());
+        menu.AddSeparator();
+        menu.Add(T("Quit"), null, Icon("close"), () => OnQuit?.Invoke());
         return menu;
     }
 
@@ -260,28 +241,10 @@ public sealed class TrayIcon : IDisposable
 
     private void ShowMenu()
     {
-        if (_menu is null)
+        if (_disposed)
             return;
-
-        UpdateRecordingMenuItem();
-        WindowsMenuRenderer.NormalizeItemWidths(_menu);
-        _notifyIcon.ContextMenuStrip = _menu;
-
-        var showMethod = typeof(NotifyIcon).GetMethod("ShowContextMenu",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        showMethod?.Invoke(_notifyIcon, null);
-    }
-
-    private void UpdateRecordingMenuItem()
-    {
-        if (_recordItem is null)
-            return;
-
-        bool isRec = Capture.RecordingForm.Current != null;
-        _recordItem.Text = isRec ? T("Stop recording") : T("Record");
-        _recordItem.ShortcutKeyDisplayString = isRec ? string.Empty : HotkeyHint("_record") ?? string.Empty;
-        _recordItem.Tag = isRec;
-        _recordItem.ForeColor = isRec ? Color.FromArgb(239, 68, 68) : UiChrome.SurfaceTextPrimary;
+        using var menu = BuildMenu();
+        menu.ShowAtCursor(Theme.IsDark);
     }
 
     private static string T(string text) => LocalizationService.Translate(text);
@@ -522,8 +485,6 @@ public sealed class TrayIcon : IDisposable
         _disposed = true;
         SystemEvents.UserPreferenceChanged -= _themePreferenceHandler;
         _notifyIcon.Visible = false;
-        _notifyIcon.ContextMenuStrip = null;
-        _menu?.Dispose();
         _notifyIcon.Dispose();
         _defaultIcon?.Dispose();
         _recordingIcon?.Dispose();

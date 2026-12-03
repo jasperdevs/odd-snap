@@ -61,24 +61,10 @@ public partial class SettingsWindow
         {
             var child = VisualTreeHelper.GetChild(root, i);
 
+            // Text boxes, dropdowns and buttons are themed by the Windows 11 (WPF-UI) styles;
+            // overriding their brushes here broke those templates.
             switch (child)
             {
-                case System.Windows.Controls.TextBox textBox:
-                    textBox.Background = (MediaBrush)Resources["ThemeInputBackgroundBrush"];
-                    textBox.Foreground = (MediaBrush)Resources["ThemeTextPrimaryBrush"];
-                    textBox.BorderBrush = (MediaBrush)Resources["ThemeInputBorderBrush"];
-                    textBox.CaretBrush = (MediaBrush)Resources["ThemeTextPrimaryBrush"];
-                    break;
-                case System.Windows.Controls.ComboBox comboBox:
-                    comboBox.Background = (MediaBrush)Resources["ThemeInputBackgroundBrush"];
-                    comboBox.Foreground = (MediaBrush)Resources["ThemeTextPrimaryBrush"];
-                    comboBox.BorderBrush = (MediaBrush)Resources["ThemeInputBorderBrush"];
-                    break;
-                case Button button when button.Style == null:
-                    button.Background = Theme.Brush(Theme.AccentSubtle);
-                    button.Foreground = (MediaBrush)Resources["ThemeTextPrimaryBrush"];
-                    button.BorderBrush = (MediaBrush)Resources["ThemeInputBorderBrush"];
-                    break;
                 case CheckBox checkBox:
                     checkBox.Foreground = (MediaBrush)Resources["ThemeTextPrimaryBrush"];
                     break;
