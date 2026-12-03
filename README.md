@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/readme-banner.png" alt="OddSnap, a free screenshot tool for Windows" width="100%" />
+  <img src="assets/readme-hero.png" alt="OddSnap, a free screenshot tool for Windows, with its capture toolbar over an annotated selection" width="100%" />
 </p>
 
 <p align="center">
@@ -15,10 +15,6 @@
   <a href="https://github.com/jasperdevs/odd-snap/stargazers">
     <img src="https://img.shields.io/github/stars/jasperdevs/odd-snap?style=flat&logo=github&label=stars&color=4c71f2" alt="GitHub stars" />
   </a>
-</p>
-
-<p align="center">
-  <img src="assets/promo.png" alt="OddSnap's capture toolbar over a selection with annotations" width="100%" />
 </p>
 
 <p align="center">
