@@ -13,10 +13,11 @@
         MouseLeave="OnMouseLeave">
 
     <Border x:Name="ImageBorder" MinWidth="120" MinHeight="80"
-            CornerRadius="18" Background="#12000000"
-            BorderBrush="#D8FFFFFF" BorderThickness="2">
+            CornerRadius="8"
+            Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}"
+            BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1">
         <Border.Effect>
-            <DropShadowEffect BlurRadius="32" ShadowDepth="6" Opacity="0.4" Color="Black"/>
+            <DropShadowEffect BlurRadius="32" ShadowDepth="8" Direction="270" Opacity="0.35" Color="Black"/>
         </Border.Effect>
         <Border.RenderTransform>
             <TransformGroup>
@@ -32,10 +33,10 @@
             </Grid.RowDefinitions>
 
             <Border x:Name="PreviewFrame" Grid.Row="0"
-                    Margin="4,4,4,0"
-                    CornerRadius="14" Background="#1B1B1A" ClipToBounds="True">
+                    Margin="0"
+                    CornerRadius="7" ClipToBounds="True">
                 <Border.Clip>
-                    <RectangleGeometry x:Name="ImageClip" RadiusX="14" RadiusY="14"/>
+                    <RectangleGeometry x:Name="ImageClip" RadiusX="7" RadiusY="7"/>
                 </Border.Clip>
                 <Grid>
                     <Image x:Name="ThumbnailImage" Stretch="Uniform"
@@ -44,7 +45,7 @@
                            AutomationProperties.HelpText="Screenshot preview."
                            RenderOptions.BitmapScalingMode="HighQuality"/>
 
-                    <Border x:Name="CloseBtn" Width="40" Height="40" CornerRadius="12"
+                    <Border x:Name="CloseBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Cursor="Hand"
                             Focusable="True"
                             MouseLeftButtonDown="CloseClick"
@@ -54,12 +55,12 @@
                             ToolTip="Close preview"
                             AutomationProperties.Name="Close preview"
                             AutomationProperties.HelpText="Close this preview.">
-                        <Image x:Name="CloseIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="CloseIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
 
-                    <Border x:Name="PinBtn" Width="40" Height="40" CornerRadius="12"
+                    <Border x:Name="PinBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Cursor="Hand"
                             Focusable="True"
                             MouseLeftButtonDown="PinClick"
@@ -69,12 +70,12 @@
                             ToolTip="Pin preview"
                             AutomationProperties.Name="Pin preview"
                             AutomationProperties.HelpText="Keep this preview open.">
-                        <Image x:Name="PinIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="PinIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
 
-                    <Border x:Name="SaveBtn" Width="40" Height="40" CornerRadius="12"
+                    <Border x:Name="SaveBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Cursor="Hand"
                             Focusable="True"
                             MouseLeftButtonDown="SaveClick"
@@ -84,7 +85,7 @@
                             ToolTip="Save preview"
                             AutomationProperties.Name="Save preview"
                             AutomationProperties.HelpText="Save this preview image.">
-                        <Image x:Name="SaveIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="SaveIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
@@ -92,8 +93,8 @@
             </Border>
 
             <Border x:Name="ProgressBar" Grid.Row="1" Height="2"
-                    Margin="4,0,4,4"
-                    Background="#55FFFFFF" CornerRadius="0,0,14,14"
+                    Margin="0"
+                    Background="{DynamicResource ControlStrongFillColorDefaultBrush}" CornerRadius="0,0,7,7"
                     HorizontalAlignment="Stretch"
                     RenderTransformOrigin="0,0.5">
                 <Border.RenderTransform>

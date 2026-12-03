@@ -19,7 +19,7 @@ namespace OddSnap.UI;
 
 public partial class PreviewWindow : Window
 {
-    private const double PreviewCornerRadius = 12;
+    private const double PreviewCornerRadius = 7;
     private const int PreviewTargetOpenCooldownMs = 900;
     private const int PreviewThumbnailMaxLongEdge = 640;
     private const long MaxInlineDragPngPixels = 4_000_000;
@@ -216,8 +216,6 @@ public partial class PreviewWindow : Window
     private void ApplyTheme()
     {
         Theme.Refresh();
-        ImageBorder.BorderBrush = Theme.Brush(System.Windows.Media.Color.FromArgb(188, 255, 255, 255));
-        PreviewFrame.Background = Theme.Brush(Theme.BgElevated);
         ApplyOverlayButtonVisual(CloseBtn, CloseIcon, "close", active: false);
         ApplyOverlayButtonVisual(PinBtn, PinIcon, "pin", active: _isPinned);
         ApplyOverlayButtonVisual(SaveBtn, SaveIcon, "download", active: false);
@@ -292,11 +290,11 @@ public partial class PreviewWindow : Window
 
     private static void ApplyOverlayButtonVisual(System.Windows.Controls.Border button, System.Windows.Controls.Image icon, string iconId, bool active)
     {
-        button.Background = Theme.Brush(active
-            ? (Theme.IsDark ? System.Windows.Media.Color.FromRgb(70, 70, 70) : System.Windows.Media.Color.FromRgb(226, 226, 226))
-            : (Theme.IsDark ? System.Windows.Media.Color.FromRgb(48, 48, 48) : System.Windows.Media.Color.FromRgb(246, 246, 246)));
-        button.BorderBrush = System.Windows.Media.Brushes.Transparent;
-        button.BorderThickness = new Thickness(0);
+        // Windows 11 control over an image, same as the toast buttons.
+        button.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty,
+            active ? "SolidBackgroundFillColorTertiaryBrush" : "SolidBackgroundFillColorQuarternaryBrush");
+        button.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
+        button.BorderThickness = new Thickness(1);
         var iconColor = Theme.IsDark
             ? System.Drawing.Color.FromArgb(255, 255, 255, 255)
             : System.Drawing.Color.FromArgb(255, 24, 24, 24);
