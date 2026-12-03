@@ -226,21 +226,20 @@ public sealed partial class RegionOverlayForm
         if (!IsSelectionCaptureMode() || _isSelecting || _hasSelection)
             return;
 
-        if (oldDetect.IsEmpty != newDetect.IsEmpty)
+        // Invalidate the two highlights separately: their union can span the whole
+        // screen when the cursor moves between distant windows.
+        var oldDirty = InflateForRepaint(oldDetect);
+        var newDirty = InflateForRepaint(newDetect);
+        if (oldDirty == newDirty)
         {
-            Invalidate();
+            if (!newDirty.IsEmpty)
+                Invalidate(newDirty);
             return;
         }
 
-        var oldDirty = InflateForRepaint(oldDetect);
-        var newDirty = InflateForRepaint(newDetect);
-        if (!oldDirty.IsEmpty && !newDirty.IsEmpty)
-        {
-            Invalidate(Rectangle.Union(oldDirty, newDirty));
-        }
-        else if (!oldDirty.IsEmpty)
+        if (!oldDirty.IsEmpty)
             Invalidate(oldDirty);
-        else if (!newDirty.IsEmpty)
+        if (!newDirty.IsEmpty)
             Invalidate(newDirty);
     }
 

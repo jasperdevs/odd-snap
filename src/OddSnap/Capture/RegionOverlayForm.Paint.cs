@@ -41,12 +41,13 @@ public sealed partial class RegionOverlayForm
         g.CompositingMode = CompositingMode.SourceCopy;
         if (ShouldCacheCommittedAnnotationsBitmap())
         {
-            var committed = GetCommittedAnnotationsBitmap();
-            g.DrawImage(committed, clip, clip, GraphicsUnit.Pixel);
+            // Plain GDI copy: several times cheaper than DrawImage on every hover frame.
+            _backgroundBlit.Blit(g, GetCommittedAnnotationsBitmap(), clip);
         }
         else
         {
             DisposeCommittedAnnotationsBitmap();
+            _backgroundBlit.Dispose();
             g.DrawImage(_screenshot, clip, clip, GraphicsUnit.Pixel);
             if (_undoStack.Count > 0 || _renderSkipIndex >= 0)
             {

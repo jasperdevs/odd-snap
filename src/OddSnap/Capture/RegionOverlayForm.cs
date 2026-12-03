@@ -110,6 +110,7 @@ public sealed partial class RegionOverlayForm : Form
     private readonly List<Annotation> _undoStack = new();
     private readonly List<Annotation> _redoStack = new();
     private Bitmap? _committedAnnotationsBitmap;
+    private readonly GdiBlitSource _backgroundBlit = new();
     private bool _committedAnnotationsDirty = true;
 
     // Draw / Blur / Arrow state
