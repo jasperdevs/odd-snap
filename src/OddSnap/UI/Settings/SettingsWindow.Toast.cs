@@ -689,8 +689,8 @@ public partial class SettingsWindow
         var img = new System.Windows.Controls.Image
         {
             Source = Helpers.FluentIcons.RenderWpf(id, iconColor, 20),
-            Width = 16,
-            Height = 16,
+            Width = 18,
+            Height = 18,
             Stretch = Stretch.Uniform,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
             VerticalAlignment = System.Windows.VerticalAlignment.Center
@@ -710,8 +710,8 @@ public partial class SettingsWindow
         var img = new System.Windows.Controls.Image
         {
             Source = Helpers.ToolIcons.RenderAiRedirectWpf(iconColor, 20),
-            Width = 16,
-            Height = 16,
+            Width = 18,
+            Height = 18,
             Stretch = Stretch.Uniform,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
             VerticalAlignment = System.Windows.VerticalAlignment.Center

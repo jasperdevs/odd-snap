@@ -1116,7 +1116,10 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Save folder" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Choose where image captures are stored." Style="{StaticResource SettingDescription}"/>
+                                    <TextBlock x:Name="SaveDirBox" Style="{StaticResource SettingDescription}"
+                                               TextTrimming="CharacterEllipsis" Margin="0,0,12,0"
+                                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                               AutomationProperties.Name="Current save folder"/>
                                 </StackPanel>
                                 <Button x:Name="BrowseSaveDirBtn" Content="Browse" Grid.Column="2" MinWidth="90"
                                         VerticalAlignment="Center" ToolTip="Choose save folder"
@@ -1124,15 +1127,8 @@
                                         Cursor="Hand" Click="BrowseButton_Click"/>
                             </Grid>
                             </Border>
-                            <Grid x:Name="SaveDirPanel" Margin="0,0,0,4" Visibility="Collapsed">
-                                <TextBox x:Name="SaveDirBox" IsReadOnly="True"
-                                         Height="32" FontSize="14" HorizontalAlignment="Stretch"
-                                         HorizontalScrollBarVisibility="Auto"
-                                         ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
-                                         AutomationProperties.Name="Current save folder"
-                                         Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}"
-                                         BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
-                            </Grid>
+                            <!-- The folder path is shown in the Save folder card above. -->
+                            <Grid x:Name="SaveDirPanel" Visibility="Collapsed"/>
                             <Border Style="{StaticResource SettingCard}">
                                 <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
@@ -1287,14 +1283,18 @@
                             <Border Style="{StaticResource SettingCard}">
                                 <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" Margin="44,0,10,0">
+                                <Border Style="{StaticResource SettingIconFrame}">
+                                    <TextBlock Text="&#xE7C4;" Style="{StaticResource SettingIconGlyph}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Show recent captures after capture" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Open the compact sidebar without taking focus. Requires capture history." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="ShowRecentCapturesCheck" Grid.Column="1"
+                                <ui:ToggleSwitch x:Name="ShowRecentCapturesCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                           IsEnabled="{Binding IsChecked, ElementName=SaveHistoryCheck}"
                                           AutomationProperties.Name="Show recent captures after capture"
                                           Checked="ShowRecentCapturesCheck_Changed" Unchecked="ShowRecentCapturesCheck_Changed"/>
@@ -2333,8 +2333,8 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                                     <TextBlock Text="Button layout" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Drag buttons to move them. You can also select one, then click a slot or another button." Style="{StaticResource SettingDescription}"/>
-                                    <TextBlock x:Name="ToastLayoutSelectionText" Text="Selected: Close" Style="{StaticResource SettingDescription}"
+                                    <TextBlock Text="Drag buttons to rearrange them." Style="{StaticResource SettingDescription}"/>
+                                    <TextBlock x:Name="ToastLayoutSelectionText" Text="Selected: Close" Style="{StaticResource SettingDescription}" Visibility="Collapsed"
                                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                                AutomationProperties.Name="Toast layout selection"
                                                AutomationProperties.HelpText="{Binding Text, RelativeSource={RelativeSource Self}}"
@@ -2351,7 +2351,7 @@
                             <Border Style="{StaticResource SettingCard}" Padding="16,24">
                                 <Grid x:Name="ToastLayoutSurfaceRoot">
                                     <StackPanel x:Name="ToastLayoutStack" Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <Border Width="300" Height="236" CornerRadius="8"
+                                    <Border Width="300" Height="200" CornerRadius="8"
                                             Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}"
                                             BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}"
                                             BorderThickness="1">
@@ -2362,7 +2362,7 @@
                                                 <RowDefinition Height="4"/>
                                             </Grid.RowDefinitions>
 
-                                            <Border Grid.Row="0" Margin="12,12,12,0" CornerRadius="4" Background="{DynamicResource ControlFillColorSecondaryBrush}">
+                                            <Border Grid.Row="0" Margin="12" CornerRadius="4" Background="{DynamicResource ControlFillColorSecondaryBrush}">
                                                 <Grid>
                                                     <!-- Stand-in for the screenshot, like the monitor tiles in Windows display settings. -->
                                                     <TextBlock Text="&#xE91B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="32"
@@ -2510,7 +2510,7 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Close">
-                                                        <Image x:Name="ToastLayoutCloseIcon" Width="14" Height="14" Stretch="Uniform" Opacity="1"
+                                                        <Image x:Name="ToastLayoutCloseIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
@@ -2527,7 +2527,7 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Pin">
-                                                        <Image x:Name="ToastLayoutPinIcon" Width="14" Height="14" Stretch="Uniform" Opacity="1"
+                                                        <Image x:Name="ToastLayoutPinIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
@@ -2544,7 +2544,7 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Save">
-                                                        <Image x:Name="ToastLayoutSaveIcon" Width="14" Height="14" Stretch="Uniform" Opacity="1"
+                                                        <Image x:Name="ToastLayoutSaveIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
@@ -2561,7 +2561,7 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Copy">
-                                                        <Image x:Name="ToastLayoutCopyIcon" Width="14" Height="14" Stretch="Uniform" Opacity="1"
+                                                        <Image x:Name="ToastLayoutCopyIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
@@ -2578,7 +2578,7 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Office">
-                                                        <Image x:Name="ToastLayoutOfficeIcon" Width="14" Height="14" Stretch="Uniform" Opacity="1"
+                                                        <Image x:Name="ToastLayoutOfficeIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
@@ -2595,7 +2595,7 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="AiRedirect">
-                                                        <Image x:Name="ToastLayoutAiRedirectIcon" Width="14" Height="14" Stretch="Uniform" Opacity="1"
+                                                        <Image x:Name="ToastLayoutAiRedirectIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
@@ -2612,32 +2612,21 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Delete">
-                                                        <Image x:Name="ToastLayoutDeleteIcon" Width="14" Height="14" Stretch="Uniform" Opacity="1"
+                                                        <Image x:Name="ToastLayoutDeleteIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                 </Grid>
                                             </Border>
 
-                                            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="14,10,14,8">
-                                                <Border Width="30" Height="30" CornerRadius="4" Background="{DynamicResource SubtleFillColorSecondaryBrush}" Margin="0,0,12,0"/>
-                                                <StackPanel>
-                                                    <TextBlock Text="Screenshot saved" FontSize="14" FontWeight="SemiBold"
-                                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-                                                    <TextBlock Text="Preview toast with overlay buttons." FontSize="12"
-                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                </StackPanel>
-                                            </StackPanel>
-
-                                            <Border Grid.Row="2" Margin="12,0,12,12" CornerRadius="2" Background="{DynamicResource ControlStrongFillColorDefaultBrush}"/>
+                                            <!-- Image-only preview: just the screenshot and its buttons. -->
                                         </Grid>
                                     </Border>
 
                                     <StackPanel Width="220" Margin="24,0,0,0" VerticalAlignment="Top">
                                             <TextBlock Text="Shelf" FontSize="14" FontWeight="SemiBold"
                                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-                                            <TextBlock Text="Hidden buttons live here. Drag one back out or select it, then click a slot." FontSize="12" TextWrapping="Wrap"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,8"/>
+                                            <Border Height="8"/>
 
                                             <Border x:Name="ToastHiddenShelf"
                                                     CornerRadius="4"
@@ -2664,7 +2653,7 @@
                                                                    VerticalAlignment="Center"/>
                                                     </Border>
                                                     <TextBlock x:Name="ToastHiddenShelfEmpty"
-                                                               Text="No hidden buttons. Drag one here to store it."
+                                                               Text="Drag a button here to hide it."
                                                                FontSize="12"
                                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                Margin="0,0,8,8"

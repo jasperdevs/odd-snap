@@ -20,7 +20,7 @@ public static class ToolbarLayout
     public static string GetActionIcon(string id) => id switch
     {
         "_fullscreen" => "fullscreen",
-        "_activeWindow" => "window",
+        "_activeWindow" => "activeWindow",
         "_scrollCapture" => "scrollCapture",
         "_record" => "record",
         _ => id
