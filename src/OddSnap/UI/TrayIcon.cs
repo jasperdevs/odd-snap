@@ -94,16 +94,13 @@ public sealed class TrayIcon : IDisposable
     }
 
     // Built fresh each time so the record item, hotkey hints, and language are always current.
-    private NativePopupMenu BuildMenu()
+    private TrayMenu BuildMenu()
     {
         Theme.Refresh();
-        var menu = new NativePopupMenu();
+        var menu = new TrayMenu();
         bool isRec = Capture.RecordingForm.Current != null;
-        int iconSize;
-        using (var g = Graphics.FromHwnd(IntPtr.Zero))
-            iconSize = (int)Math.Round(16 * g.DpiX / 96f);
         var iconColor = Theme.IsDark ? Color.FromArgb(235, 255, 255, 255) : Color.FromArgb(230, 0, 0, 0);
-        Bitmap? Icon(string id) => FluentIcons.RenderBitmap(id, iconColor, iconSize, false);
+        System.Windows.Media.Imaging.BitmapSource? Icon(string id) => FluentIcons.RenderWpf(id, iconColor, 32);
 
         foreach (var tool in Helpers.ToolbarLayout.GetOrderedCaptureActions(_settings ?? new AppSettings()))
         {
@@ -243,8 +240,7 @@ public sealed class TrayIcon : IDisposable
     {
         if (_disposed)
             return;
-        using var menu = BuildMenu();
-        menu.ShowAtCursor(Theme.IsDark);
+        BuildMenu().ShowAtCursor();
     }
 
     private static string T(string text) => LocalizationService.Translate(text);

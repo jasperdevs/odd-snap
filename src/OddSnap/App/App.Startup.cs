@@ -84,10 +84,8 @@ public partial class App
         {
             Theme = Theme.IsDark ? Wpf.Ui.Appearance.ApplicationTheme.Dark : Wpf.Ui.Appearance.ApplicationTheme.Light
         });
-        // Shared sizes and icon fonts must be app-level: WPF-UI icons read them when constructed.
-        // (Control styles stay scoped to the Settings window via its own ControlsDictionary.)
-        foreach (var part in new[] { "variables", "fonts" })
-            Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"pack://application:,,,/Wpf.Ui;component/Resources/{part}.xaml") });
+        // Windows 11 control styles for every window (dropdowns, buttons, text boxes, menus...).
+        Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ControlsDictionary());
         ApplyFluentControlTheme();
         Theme.Changed += ApplyFluentControlTheme;
         OddSnapUiCaptureVisibility.SetShowInScreenshots(_settingsService.Settings.ShowOddSnapUiInScreenshots);

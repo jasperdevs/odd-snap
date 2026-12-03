@@ -16,10 +16,6 @@
 
     <Window.Resources>
       <ResourceDictionary>
-        <ResourceDictionary.MergedDictionaries>
-            <!-- Windows 11 control styles (WPF-UI); brushes come from the app-level ThemesDictionary -->
-            <ui:ControlsDictionary/>
-        </ResourceDictionary.MergedDictionaries>
         <!-- Theme brushes (ThemeTextPrimaryBrush, ThemeCardBrush, …) are published
              into this window's resources by ApplyThemeColors() during construction,
              sourced from the UI.Theme token set. App-level copies exist as parse-time
