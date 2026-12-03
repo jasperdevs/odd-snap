@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Take a screenshot, mark it up, and share it in seconds.
+  Your new favorite, free, and open source screenshot tool.
   <br />
   30+ features, everything you need, in an app that stays minimal and never feels overwhelming.
 </p>
