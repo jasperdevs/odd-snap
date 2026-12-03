@@ -5,7 +5,7 @@
 <p align="center">
   Take a screenshot, mark it up, and share it in seconds.
   <br />
-  OddSnap also reads text out of images, records your screen, and finds any capture you've ever taken.
+  30+ features, everything you need, in an app that stays minimal and never feels overwhelming.
 </p>
 
 <p align="center">
