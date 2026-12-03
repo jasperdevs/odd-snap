@@ -1,14 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/oddsnap-square-dark.png" />
-    <img src="assets/oddsnap-square.png" alt="OddSnap" width="96" />
-  </picture>
-</p>
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/oddsnap.png" />
-    <img src="assets/oddsnap-readme.png" alt="OddSnap" width="420" />
-  </picture>
+  <img src="assets/readme-banner.png" alt="OddSnap, a free screenshot tool for Windows" width="100%" />
 </p>
 <p align="center">
   Free, open-source screenshot tool.
