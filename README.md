@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/readme-hero.png" alt="OddSnap, a free screenshot tool for Windows, with its capture toolbar over an annotated selection" width="100%" />
+  <img src="assets/readme-hero.gif" alt="OddSnap typing OddSnap!, adding stickers and an underline, then taking a screenshot of it" width="100%" />
 </p>
 
 <p align="center">
