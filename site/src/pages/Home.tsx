@@ -27,7 +27,7 @@ const features = [
 ];
 
 const showcase = [
-  { title: "annotate", desc: "arrows, text, shapes, blur, highlights, freehand, step numbers, emoji, and ruler with undo/redo.", img: "annotate-oddsnap.jpg", w: 1677, h: 938 },
+  { title: "annotate", desc: "arrows, text, shapes, blur, highlights, freehand, step numbers, emoji, and ruler with undo/redo.", img: "promo.png", w: 1920, h: 1080 },
   { title: "ocr & translate", desc: "extract text using the ocr languages installed in windows. translate locally with argos or online with google.", img: "ocr-screenshot.webp", w: 691, h: 480 },
   { title: "ai redirects", desc: "open chatgpt, claude, gemini, or google lens right after capture. image stays pinned and ready to drop in.", img: "ai-redirects.webp", w: 930, h: 265 },
   { title: "upscale", desc: "upscale any capture locally with swinir x4 or real-esrgan x4plus. compare before and after side by side.", img: "upscale.webp", w: 1177, h: 747 },
@@ -105,17 +105,17 @@ export default function Home() {
               width={1250}
               height={232}
               className="w-full"
-              style={{ filter: "brightness(0) invert(1) drop-shadow(4px 4px 0 #141844)" }}
+              style={{ filter: "brightness(0) invert(1) drop-shadow(4px 4px 0 #0F2C6E)" }}
             />
           </h1>
-          <p className="font-pixel mb-9 text-[22px] leading-snug text-white [text-shadow:2px_2px_0_#141844] sm:text-[26px]">
+          <p className="font-pixel mb-9 text-[22px] leading-snug text-white [text-shadow:2px_2px_0_#0F2C6E] sm:text-[26px]">
             a free screenshot tool for windows.
           </p>
           <a href={downloadUrl ?? base + "#/downloads"} className="pixel-btn bg-white text-[#0D0D0D]">
             <WindowsIcon />
             download
           </a>
-          <p className="mt-4 text-[14px] text-white [text-shadow:1px_1px_0_#141844]">
+          <p className="mt-4 text-[14px] text-white [text-shadow:1px_1px_0_#0F2C6E]">
             or <code className="select-all">winget install JasperDevs.OddSnap</code>
           </p>
         </div>
