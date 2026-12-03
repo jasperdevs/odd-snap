@@ -28,9 +28,9 @@
 <h2 align="center">Download</h2>
 
 <p align="center">
-  <a href="https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Setup-x64.exe"><strong>Download the Windows installer</strong></a>
+  <a href="https://github.com/jasperdevs/odd-snap/releases/latest"><strong>Download the latest release</strong></a>
   <br />
-  ARM64, x86, and portable builds are on the <a href="https://github.com/jasperdevs/odd-snap/releases/latest">latest release</a>.
+  Installers and portable builds for x64, ARM64, and x86.
   <br />
   <br />
   Or with winget: <code>winget install --id JasperDevs.OddSnap -e</code>
