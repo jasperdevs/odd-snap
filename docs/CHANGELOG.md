@@ -14,7 +14,7 @@
 - Update checks reuse the last result and show the real reason when a check fails
 - Fixed fullscreen captures sometimes saving copies of the previous frame (#73)
 - Fixed a crash that could happen while drawing in capture mode (#79)
-- Fixed a duplicate OddSnap entry in Apps & features
+- Fixed a duplicate OddSnap entry in Installed apps
 - Fixed update downloads timing out on slow connections
 - Fixed the font list getting cut off in capture mode
 - Fixed the Active window icon missing from the tray menu
