@@ -68,13 +68,21 @@ public partial class SettingsWindow
 
         img.Loaded += (_, _) => RefreshCardThumbnail(vm);
 
+        // Windows 11 "More" button: opaque control surface so it reads over any thumbnail.
+        var moreGlyph = new TextBlock
+        {
+            Text = "\uE712",
+            FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+            FontSize = 16,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        moreGlyph.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
         var actionMenuBtn = new Border
         {
-            Width = 40,
-            Height = 40,
-            CornerRadius = new CornerRadius(8),
-            Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(180, 0, 0, 0)),
-            BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(210, 255, 255, 255)),
+            Width = 32,
+            Height = 32,
+            CornerRadius = new CornerRadius(4),
             BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
@@ -84,16 +92,13 @@ public partial class SettingsWindow
             IsHitTestVisible = true,
             Focusable = true,
             ToolTip = "Open history item actions",
-            Child = new TextBlock
-            {
-                Text = "⋯",
-                Foreground = Brushes.White,
-                FontSize = 20,
-                FontWeight = FontWeights.SemiBold,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            }
+            FocusVisualStyle = null,
+            Child = moreGlyph
         };
+        actionMenuBtn.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");
+        actionMenuBtn.SetResourceReference(Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
+        actionMenuBtn.MouseEnter += (_, _) => actionMenuBtn.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorTertiaryBrush");
+        actionMenuBtn.MouseLeave += (_, _) => actionMenuBtn.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");
         AutomationProperties.SetName(actionMenuBtn, $"{kindLabel} actions");
         AutomationProperties.SetHelpText(actionMenuBtn, "Press Enter or Space to open this history item's actions.");
 
@@ -194,7 +199,6 @@ public partial class SettingsWindow
         Grid.SetRow(info, 1);
         root.Children.Add(info);
 
-        var cardFocusBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(150, 255, 255, 255));
         var card = new Border
         {
             Width = HistoryCardPreferredWidth,
@@ -202,14 +206,18 @@ public partial class SettingsWindow
             MaxWidth = HistoryCardMaxWidth,
             Margin = new Thickness(HistoryCardMargin),
             CornerRadius = new CornerRadius(8),
-            Background = Theme.Brush(Theme.BgCard),
-            BorderBrush = Brushes.Transparent,
             BorderThickness = new Thickness(1),
             Cursor = Cursors.Hand,
+            FocusVisualStyle = null,
             Focusable = true,
             Child = root,
             Tag = vm,
         };
+        // Windows 11 card: default fill, secondary fill on hover/focus.
+        card.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+        void SetCardHot(bool hot) => card.SetResourceReference(Border.BackgroundProperty,
+            hot ? "CardBackgroundFillColorSecondaryBrush" : "CardBackgroundFillColorDefaultBrush");
         LocalizationService.SetLocalizedToolTip(card, new LocalizedTextSegment("Open this {0} history item", kindLabel));
         LocalizationService.SetLocalizedAutomationName(card, new LocalizedTextSegment("{0} history item", kindLabel));
         AutomationProperties.SetHelpText(card, "Press Enter or Space to open this history item. Press Ctrl+C to copy it or its upload link. In select mode, press Enter or Space to select it.");
@@ -235,14 +243,14 @@ public partial class SettingsWindow
 
         card.MouseEnter += (s, _) =>
         {
-            card.BorderBrush = cardFocusBrush;
+            SetCardHot(true);
             actionMenuBtn.BeginAnimation(OpacityProperty,
                 Motion.To(1, 150, Motion.SmoothOut));
         };
         card.MouseLeave += (s, _) =>
         {
             if (!card.IsKeyboardFocusWithin)
-                card.BorderBrush = Brushes.Transparent;
+                SetCardHot(false);
 
             if (!card.IsKeyboardFocusWithin && !actionMenu.IsOpen)
             {
@@ -252,7 +260,7 @@ public partial class SettingsWindow
         };
         card.GotKeyboardFocus += (_, _) =>
         {
-            card.BorderBrush = cardFocusBrush;
+            SetCardHot(true);
             actionMenuBtn.BeginAnimation(OpacityProperty, Motion.To(1, 100, Motion.SmoothOut));
         };
         card.LostKeyboardFocus += (_, _) =>
@@ -260,7 +268,7 @@ public partial class SettingsWindow
             if (card.IsKeyboardFocusWithin || actionMenu.IsOpen)
                 return;
 
-            card.BorderBrush = Brushes.Transparent;
+            SetCardHot(false);
             if (!card.IsMouseOver)
                 actionMenuBtn.BeginAnimation(OpacityProperty, Motion.To(0, 120, Motion.SmoothOut));
         };
@@ -525,40 +533,63 @@ public partial class SettingsWindow
         return item;
     }
 
+    /// <summary>Windows 11 corner checkbox shown on each card in select mode.</summary>
     private static Border CreateSelectionBadge(bool isSelected)
     {
-        var checkPath = new System.Windows.Shapes.Path
+        var check = new TextBlock
         {
-            Data = System.Windows.Media.Geometry.Parse("M6,14 L11,19 L22,8"),
-            Stroke = Brushes.White,
-            StrokeThickness = 2.6,
-            StrokeStartLineCap = System.Windows.Media.PenLineCap.Round,
-            StrokeEndLineCap = System.Windows.Media.PenLineCap.Round,
-            Stretch = Stretch.Uniform,
-            Margin = new Thickness(8),
+            Text = "\uE73E",
+            FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+            FontSize = 12,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
             Visibility = isSelected ? Visibility.Visible : Visibility.Hidden
         };
+        check.SetResourceReference(TextBlock.ForegroundProperty, "TextOnAccentFillColorPrimaryBrush");
 
         var badge = new Border
         {
-            Width = 36,
-            Height = 36,
-            CornerRadius = new CornerRadius(18),
-            Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(190, 20, 20, 20)),
-            BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(160, 255, 255, 255)),
+            Width = 20,
+            Height = 20,
+            CornerRadius = new CornerRadius(4),
             BorderThickness = new Thickness(1),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(8, 8, 0, 0),
             IsHitTestVisible = false,
             Visibility = isSelected ? Visibility.Visible : Visibility.Collapsed,
-            Opacity = isSelected ? 1 : 0.45,
-            Child = checkPath,
-            Tag = checkPath
+            Child = check,
+            Tag = check
         };
+        ApplySelectionBadgeState(badge, isSelected);
         UpdateSelectionBadgeAccessibility(badge, isSelected);
-        Grid.SetRowSpan(badge, 2);
         System.Windows.Controls.Panel.SetZIndex(badge, 20);
         return badge;
+    }
+
+    private static readonly SolidColorBrush UncheckedBadgeFill = CreateFrozenBrush(System.Windows.Media.Color.FromArgb(0x99, 0x1C, 0x1C, 0x1C));
+    private static readonly SolidColorBrush UncheckedBadgeStroke = CreateFrozenBrush(System.Windows.Media.Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
+
+    private static SolidColorBrush CreateFrozenBrush(System.Windows.Media.Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static void ApplySelectionBadgeState(Border badge, bool isSelected)
+    {
+        if (isSelected)
+        {
+            badge.SetResourceReference(Border.BackgroundProperty, "AccentFillColorDefaultBrush");
+            badge.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush");
+        }
+        else
+        {
+            // Over a thumbnail, like the Photos app: dark translucent box, light outline.
+            badge.Background = UncheckedBadgeFill;
+            badge.BorderBrush = UncheckedBadgeStroke;
+        }
     }
 
     private static void UpdateSelectionBadgeAccessibility(FrameworkElement badge, bool isSelected)

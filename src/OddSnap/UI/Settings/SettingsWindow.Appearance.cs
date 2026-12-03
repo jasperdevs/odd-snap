@@ -24,24 +24,13 @@ public partial class SettingsWindow
         Theme.Refresh();
         _appliedThemeIsDark = Theme.IsDark;
         Theme.ApplyTo(Application.Current.Resources);
-        // All values come from the Theme token set — no inline hex here, so the
-        // settings palette cannot drift from the rest of the app.
-        Resources["ThemeTextPrimaryBrush"] = Theme.Brush(Theme.TextPrimary);
-        Resources["ThemeTextSecondaryBrush"] = Theme.Brush(Theme.TextSecondary);
-        Resources["ThemeMutedBrush"] = Theme.Brush(Theme.TextMuted);
-        Resources["ThemeCardBrush"] = Theme.Brush(Theme.SettingsCardBg);
-        Resources["ThemeTabActiveBrush"] = Theme.Brush(Theme.SettingsTabActive);
-        Resources["ThemeTabHoverBrush"] = Theme.Brush(Theme.SettingsTabHover);
-        Resources["ThemeInputBackgroundBrush"] = Theme.Brush(Theme.SettingsInputBg);
-        Resources["ThemeInputBorderBrush"] = Theme.Brush(Theme.SettingsInputBorder);
-        Resources["ThemeWindowBorderBrush"] = Theme.Brush(Theme.SettingsWindowBorder);
-        Resources["ThemeAccentBrush"] = Theme.Brush(Theme.Accent);
-        Resources["ThemeSeparatorBrush"] = Theme.Brush(Theme.SettingsSeparator);
-        OuterBorder.Background = Theme.Brush(Theme.BgPrimary);
-        OuterBorder.BorderBrush = Theme.Brush(Theme.WindowBorder);
+        // Surfaces use the app-wide brushes, which follow the Windows 11 theme
+        // (see Theme.ApplyTo), so this window matches the controls inside it.
+        OuterBorder.SetResourceReference(Border.BackgroundProperty, "ThemeWindowBackgroundBrush");
+        OuterBorder.SetResourceReference(Border.BorderBrushProperty, "ThemeWindowBorderBrush");
         Icon = ThemedLogo.Square(32);
         SidebarLogo.Source = ThemedLogo.Square(30);
-        Foreground = Theme.Brush(Theme.TextPrimary);
+        SetResourceReference(ForegroundProperty, "ThemeTextPrimaryBrush");
         UiScale.ApplyToWindow(this, OuterBorder, scaleWindowBounds: true);
 
         ApplyThemeToVisualTree(OuterBorder);
@@ -69,7 +58,7 @@ public partial class SettingsWindow
             switch (child)
             {
                 case CheckBox checkBox:
-                    checkBox.Foreground = (MediaBrush)Resources["ThemeTextPrimaryBrush"];
+                    checkBox.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "ThemeTextPrimaryBrush");
                     break;
             }
 
@@ -489,6 +478,10 @@ public partial class SettingsWindow
         var switchStarted = PerformanceTrace.Timestamp();
         try { ApplyMainTabSelectionCore(); }
         finally { PerformanceTrace.LogIfSlow("perf.settings.page-switch", switchStarted, TimeSpan.FromMilliseconds(30)); }
+        // Time until the new page has laid out and rendered (what the user feels as delay).
+        var page = GetSelectedSettingsPageTitle();
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, () =>
+            PerformanceTrace.LogIfSlow("perf.settings.page-ready", switchStarted, TimeSpan.FromMilliseconds(50), page));
     }
 
     private void ApplyMainTabSelectionCore()

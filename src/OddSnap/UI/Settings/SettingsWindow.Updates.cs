@@ -93,7 +93,8 @@ public partial class SettingsWindow
 
             _latestUpdate = null;
             UpdateStatusText.Text = LocalizationService.Translate("Update check failed");
-            UpdateDetailText.Text = LocalizationService.Translate("Check your connection and try again from Settings -> Updates.");
+            // Show the actual reason (offline, GitHub rate limit, timeout...).
+            UpdateDetailText.Text = ex.Message;
             SetLoadingTextShimmer(UpdateStatusText, false, 1.0, 1.0);
             if (isManualCheck)
             {

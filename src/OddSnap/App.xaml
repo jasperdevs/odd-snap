@@ -2,8 +2,17 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sys="clr-namespace:System;assembly=mscorlib"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
+      <ResourceDictionary>
+        <!-- Windows 11 control styles (WPF-UI) for every window. The theme is switched
+             to match OddSnap's light/dark mode at startup (App.ApplyFluentControlTheme). -->
+        <ResourceDictionary.MergedDictionaries>
+            <ui:ThemesDictionary Theme="Dark"/>
+            <ui:ControlsDictionary/>
+        </ResourceDictionary.MergedDictionaries>
+
         <!-- Global UI font stack.
              "Segoe UI Variable Text/Display" is the Windows 11 UI face and has NO
              CJK coverage, so Chinese/Japanese/Korean glyphs depend on WPF's built-in
@@ -17,82 +26,24 @@
         <FontFamily x:Key="UiFontFamily">Segoe UI Variable Text, Microsoft YaHei UI, Malgun Gothic, Yu Gothic UI, Segoe UI</FontFamily>
         <FontFamily x:Key="UiDisplayFontFamily">Segoe UI Variable Display, Microsoft YaHei UI, Malgun Gothic, Yu Gothic UI, Segoe UI</FontFamily>
 
-        <!-- Keyboard focus ring (shown only during keyboard navigation, like the Windows 11 focus rect) -->
-        <Style x:Key="OddSnapFocusVisual">
-            <Setter Property="Control.Template">
-                <Setter.Value>
-                    <ControlTemplate>
-                        <Rectangle Margin="-3"
-                                   RadiusX="7" RadiusY="7"
-                                   Stroke="{DynamicResource ThemeAccentBrush}"
-                                   StrokeThickness="2"
-                                   SnapsToDevicePixels="True"/>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+        <!-- Keyboard focus ring: the Windows 11 one from WPF-UI. -->
+        <Style x:Key="OddSnapFocusVisual" BasedOn="{StaticResource DefaultControlFocusVisualStyle}"/>
 
-        <!-- Shared button chrome used by app-wide and page-specific styles -->
-        <Style x:Key="ChromeButtonBase" TargetType="Button">
-            <Setter Property="FocusVisualStyle" Value="{StaticResource OddSnapFocusVisual}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
-            <Setter Property="FontSize" Value="12"/>
+        <!-- Shared button style: the Windows 11 button at standard metrics. -->
+        <Style x:Key="ChromeButtonBase" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="FontSize" Value="14"/>
             <Setter Property="MinHeight" Value="32"/>
-            <Setter Property="MinWidth" Value="40"/>
-            <Setter Property="Padding" Value="12,6"/>
-            <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="4" Padding="{TemplateBinding Padding}"
-                                SnapsToDevicePixels="True">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ChromeButtonHoverBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ChromeButtonPressedBrush}"/>
-                                <Setter Property="RenderTransform">
-                                    <Setter.Value>
-                                        <ScaleTransform ScaleX="0.96" ScaleY="0.96"/>
-                                    </Setter.Value>
-                                </Setter>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="MinWidth" Value="32"/>
+            <Setter Property="Padding" Value="11,5,11,6"/>
         </Style>
 
-        <!-- Global Button style -->
-        <Style TargetType="Button" BasedOn="{StaticResource ChromeButtonBase}">
-            <Setter Property="Background" Value="{DynamicResource ChromeButtonBackground}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ChromeButtonForeground}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ChromeButtonBorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-        </Style>
+        <!-- Windows 11 uses the standard button for destructive actions too. -->
+        <Style x:Key="OddSnapDangerButton" TargetType="Button" BasedOn="{StaticResource ChromeButtonBase}"/>
 
-        <Style x:Key="OddSnapDangerButton" TargetType="Button" BasedOn="{StaticResource ChromeButtonBase}">
-            <Setter Property="Background" Value="{DynamicResource ChromeDangerButtonBackground}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ChromeButtonForeground}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ChromeDangerButtonBorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-        </Style>
-
+        <!-- Caption buttons: Windows 11 metrics (46 wide) and Segoe Fluent Icons glyphs. -->
         <Style x:Key="OddSnapTitleButton" TargetType="Border">
-            <Setter Property="Width" Value="48"/>
+            <Setter Property="Width" Value="46"/>
             <Setter Property="Height" Value="40"/>
-            <Setter Property="CornerRadius" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="SnapsToDevicePixels" Value="True"/>
         </Style>
@@ -101,145 +52,53 @@
             <Setter Property="CornerRadius" Value="0,7,0,0"/>
         </Style>
 
-        <Style x:Key="OddSnapTitleButtonIcon" TargetType="Image">
-            <Setter Property="Width" Value="16"/>
-            <Setter Property="Height" Value="16"/>
+        <Style x:Key="OddSnapTitleButtonIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="10"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Stretch" Value="Uniform"/>
-            <Setter Property="Opacity" Value="0.95"/>
-            <Setter Property="RenderOptions.BitmapScalingMode" Value="HighQuality"/>
-            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
         </Style>
 
-        <Style x:Key="HotkeyBox" TargetType="TextBox">
+        <!-- Read-only shortcut field: a Windows 11 text box that records key presses. -->
+        <Style x:Key="HotkeyBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="IsReadOnly" Value="True"/>
-            <Setter Property="Width" Value="154"/>
-            <Setter Property="Height" Value="40"/>
-            <Setter Property="MinWidth" Value="154"/>
-            <Setter Property="MinHeight" Value="40"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
-            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="IsReadOnlyCaretVisible" Value="False"/>
+            <Setter Property="Width" Value="160"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="FontSize" Value="14"/>
             <Setter Property="TextAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeInputBackgroundBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeInputBorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CaretBrush" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="TextBox">
-                        <Border x:Name="Bd"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8"
-                                Padding="{TemplateBinding Padding}"
-                                SnapsToDevicePixels="True">
-                            <ScrollViewer x:Name="PART_ContentHost"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ThemeTabActiveBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ThemeTabHoverBrush}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
         </Style>
 
+        <!-- Clear-shortcut button: a subtle Windows 11 icon button. -->
         <Style x:Key="ClearBtn" TargetType="Button" BasedOn="{StaticResource ChromeButtonBase}">
-            <Setter Property="Width" Value="40"/>
-            <Setter Property="Height" Value="40"/>
-            <Setter Property="MinWidth" Value="40"/>
-            <Setter Property="MinHeight" Value="40"/>
-            <Setter Property="Margin" Value="8,0,0,0"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSecondaryBrush}"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeInputBackgroundBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeInputBorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
             <Setter Property="Padding" Value="0"/>
-        </Style>
-
-        <Style x:Key="HistoryActionsMenuStyle" TargetType="ContextMenu">
-            <Setter Property="OverridesDefaultStyle" Value="True"/>
-            <Setter Property="SnapsToDevicePixels" Value="True"/>
-            <Setter Property="MinWidth" Value="156"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeCardBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeInputBorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="4"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ContextMenu">
-                        <Border Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="6"
-                                Padding="{TemplateBinding Padding}"
-                                SnapsToDevicePixels="True">
-                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="HistoryActionsMenuItem" TargetType="MenuItem">
-            <Setter Property="OverridesDefaultStyle" Value="True"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
-            <Setter Property="FontFamily" Value="Segoe UI Variable Text"/>
+            <Setter Property="Margin" Value="4,0,0,0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="MinWidth" Value="148"/>
-            <Setter Property="MinHeight" Value="36"/>
-            <Setter Property="Padding" Value="12,0"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="SnapsToDevicePixels" Value="True"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="MenuItem">
-                        <Border x:Name="Bd"
-                                MinHeight="{TemplateBinding MinHeight}"
-                                CornerRadius="4"
-                                Background="Transparent"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter ContentSource="Header"
-                                              RecognizesAccessKey="True"
-                                              HorizontalAlignment="Left"
-                                              VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ThemeTabHoverBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.45"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="Content" Value="&#xE711;"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
         </Style>
 
-        <sys:Double x:Key="SettingsControlHeight">30</sys:Double>
+        <!-- Kept as keys for existing callers; both are the Windows 11 menu styles. -->
+        <Style x:Key="HistoryActionsMenuStyle" TargetType="ContextMenu" BasedOn="{StaticResource {x:Type ContextMenu}}"/>
+        <Style x:Key="HistoryActionsMenuItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}"/>
 
-        <Thickness x:Key="SettingsControlPadding">10,5</Thickness>
+        <sys:Double x:Key="SettingsControlHeight">32</sys:Double>
 
-        <sys:Double x:Key="SettingsControlFontSize">12</sys:Double>
+        <Thickness x:Key="SettingsControlPadding">11,5,11,6</Thickness>
+
+        <sys:Double x:Key="SettingsControlFontSize">14</sys:Double>
 
         <sys:Double x:Key="SettingsControlMinWidth">88</sys:Double>
 
+      </ResourceDictionary>
     </Application.Resources>
 </Application>

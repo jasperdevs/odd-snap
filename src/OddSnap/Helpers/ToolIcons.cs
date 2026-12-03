@@ -20,6 +20,21 @@ public static class ToolIcons
         ["_record"] = "record",
     };
 
+    /// <summary>
+    /// Vector tool icon that follows the theme text brush: same family, ink size and color as
+    /// the Segoe Fluent glyphs used on the other settings rows.
+    /// </summary>
+    public static System.Windows.FrameworkElement CreateToolIconElement(string toolId, double size)
+    {
+        var iconId = ToolToStreamlineId.TryGetValue(toolId, out var mapped) ? mapped : toolId;
+        var geometry = StreamlineIcons.GetGeometry(iconId) ?? StreamlineIcons.GetGeometry("warning");
+        var path = new System.Windows.Shapes.Path { Data = geometry };
+        path.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "ThemeTextPrimaryBrush");
+        var canvas = new System.Windows.Controls.Canvas { Width = 20, Height = 20 };
+        canvas.Children.Add(path);
+        return new System.Windows.Controls.Viewbox { Width = size, Height = size, Child = canvas };
+    }
+
     public static BitmapSource RenderToolIconWpf(string toolId, char glyph, Color color, int size, bool active = false)
     {
         var iconId = ToolToStreamlineId.TryGetValue(toolId, out var mapped) ? mapped : toolId;

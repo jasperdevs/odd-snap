@@ -119,6 +119,40 @@ public static class Theme
         resources["ThemeWindowBorderBrush"] = Brush(WindowBorder);
         resources["ThemeSeparatorBrush"] = Brush(Separator);
         resources["ThemeAccentBrush"] = Brush(Accent);
+        AliasFluentBrushes(resources);
+    }
+
+    // OddSnap's own brush keys, pointed at the Windows 11 (WPF-UI) theme brushes so any
+    // surface still using them matches the Windows controls exactly. Only applies once the
+    // WPF-UI theme dictionary is merged into the app resources.
+    private static readonly (string Key, string Fluent)[] FluentBrushAliases =
+    {
+        ("ThemeTextPrimaryBrush", "TextFillColorPrimaryBrush"),
+        ("ThemeTextSecondaryBrush", "TextFillColorSecondaryBrush"),
+        ("ThemeMutedBrush", "TextFillColorTertiaryBrush"),
+        ("ThemeCardBrush", "CardBackgroundFillColorDefaultBrush"),
+        ("ThemeWindowBackgroundBrush", "SolidBackgroundFillColorBaseBrush"),
+        ("ThemeInputBackgroundBrush", "ControlFillColorDefaultBrush"),
+        ("ThemeInputBorderBrush", "ControlStrokeColorDefaultBrush"),
+        ("ThemeTabHoverBrush", "SubtleFillColorTertiaryBrush"),
+        ("ThemeTabActiveBrush", "SubtleFillColorSecondaryBrush"),
+        ("ThemeWindowBorderBrush", "SurfaceStrokeColorDefaultBrush"),
+        ("ThemeSeparatorBrush", "DividerStrokeColorDefaultBrush"),
+        ("ThemeAccentBrush", "AccentFillColorDefaultBrush"),
+        ("ChromeButtonBackground", "ControlFillColorDefaultBrush"),
+        ("ChromeButtonForeground", "TextFillColorPrimaryBrush"),
+        ("ChromeButtonBorderBrush", "ControlStrokeColorDefaultBrush"),
+        ("ChromeButtonHoverBrush", "ControlFillColorSecondaryBrush"),
+        ("ChromeButtonPressedBrush", "ControlFillColorTertiaryBrush"),
+    };
+
+    private static void AliasFluentBrushes(System.Windows.ResourceDictionary resources)
+    {
+        foreach (var (key, fluent) in FluentBrushAliases)
+        {
+            if (resources[fluent] is System.Windows.Media.Brush brush)
+                resources[key] = brush;
+        }
     }
 
     public static void Refresh()

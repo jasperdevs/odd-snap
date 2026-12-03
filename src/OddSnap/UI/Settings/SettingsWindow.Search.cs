@@ -211,8 +211,6 @@ public partial class SettingsWindow
     private void SettingsSearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         var query = SettingsSearchBox.Text?.Trim() ?? "";
-        SettingsSearchHint.Visibility = string.IsNullOrEmpty(SettingsSearchBox.Text)
-            ? Visibility.Visible : Visibility.Collapsed;
 
         if (query.Length < 2)
         {

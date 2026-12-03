@@ -96,11 +96,11 @@ public partial class SettingsWindow
         border.Margin = placement.margin;
 
         bool selected = button == _selectedToastButton;
-        border.Background = selected
-            ? Theme.Brush(Theme.IsDark ? Color.FromRgb(70, 70, 70) : Color.FromRgb(226, 226, 226))
-            : Theme.Brush(Theme.IsDark ? Color.FromRgb(48, 48, 48) : Color.FromRgb(246, 246, 246));
-        border.BorderBrush = System.Windows.Media.Brushes.Transparent;
-        border.BorderThickness = new Thickness(0);
+        // Windows 11 control: standard fill and stroke; the selected one gets the accent ring.
+        border.CornerRadius = new CornerRadius(4);
+        border.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");
+        border.SetResourceReference(Border.BorderBrushProperty, selected ? "AccentFillColorDefaultBrush" : "ControlStrokeColorDefaultBrush");
+        border.BorderThickness = new Thickness(selected ? 2 : 1);
         border.Opacity = ToastButtonLayout.IsVisible(ToastButtons, button)
             ? (_toastButtonDragActive && button == _toastDragButton ? 0.18 : 1)
             : 0.45;
@@ -149,14 +149,14 @@ public partial class SettingsWindow
         bool selectedTarget = _dragHoverSlot == slot || ToastButtonLayout.GetSlot(ToastButtons, _selectedToastButton) == slot;
 
         slotBorder.Visibility = Visibility.Visible;
-        slotBorder.Background = selectedTarget
-            ? Theme.Brush(Theme.IsDark ? Color.FromArgb(82, 255, 255, 255) : Color.FromArgb(38, 0, 0, 0))
-            : System.Windows.Media.Brushes.Transparent;
-        slotBorder.BorderBrush = selectedTarget
-            ? Theme.Brush(Theme.IsDark ? Color.FromArgb(230, 255, 255, 255) : Color.FromArgb(155, 0, 0, 0))
-            : Theme.Brush(Theme.IsDark ? Color.FromArgb(72, 255, 255, 255) : Color.FromArgb(46, 0, 0, 0));
+        slotBorder.CornerRadius = new CornerRadius(4);
+        if (selectedTarget)
+            slotBorder.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
+        else
+            slotBorder.Background = System.Windows.Media.Brushes.Transparent;
+        slotBorder.SetResourceReference(Border.BorderBrushProperty, selectedTarget ? "AccentFillColorDefaultBrush" : "ControlStrokeColorDefaultBrush");
         slotBorder.BorderThickness = selectedTarget ? new Thickness(2) : new Thickness(1);
-        slotBorder.Opacity = _toastButtonDragActive ? 1 : (selectedTarget ? 0.95 : 0.55);
+        slotBorder.Opacity = 1;
     }
 
     private void ToastLayoutButton_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -308,7 +308,7 @@ public partial class SettingsWindow
         if (!e.Data.GetDataPresent(System.Windows.DataFormats.Text))
             return;
 
-        ToastHiddenShelf.BorderBrush = Theme.Brush(GetToastLayoutAccentBorder());
+        ToastHiddenShelf.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush");
         e.Effects = System.Windows.DragDropEffects.Move;
     }
 
@@ -317,14 +317,14 @@ public partial class SettingsWindow
         if (!e.Data.GetDataPresent(System.Windows.DataFormats.Text))
             return;
 
-        ToastHiddenShelf.BorderBrush = Theme.Brush(GetToastLayoutAccentBorder());
+        ToastHiddenShelf.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush");
         e.Effects = System.Windows.DragDropEffects.Move;
         e.Handled = true;
     }
 
     private void ToastShelf_DragLeave(object sender, System.Windows.DragEventArgs e)
     {
-        ToastHiddenShelf.BorderBrush = Theme.Brush(Theme.BorderSubtle);
+        ToastHiddenShelf.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
     }
 
     private void ToastShelf_Drop(object sender, System.Windows.DragEventArgs e)
@@ -334,7 +334,7 @@ public partial class SettingsWindow
 
         _selectedToastButton = button;
         HideSelectedButton();
-        ToastHiddenShelf.BorderBrush = Theme.Brush(Theme.BorderSubtle);
+        ToastHiddenShelf.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
         _toastButtonDragActive = false;
         _dragHoverSlot = null;
         RefreshToastButtonLayoutDesigner();
@@ -405,7 +405,7 @@ public partial class SettingsWindow
         ToastHiddenShelf.KeyDown -= ToastHiddenShelf_KeyDown;
         ToastHiddenShelf.KeyDown += ToastHiddenShelf_KeyDown;
 
-        ToastHiddenShelf.BorderBrush = Theme.Brush(Theme.BorderSubtle);
+        ToastHiddenShelf.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
         ToastHiddenShelfDropCue.Visibility = Visibility.Collapsed;
         ToastHiddenButtonsPanel.Children.Clear();
 
@@ -428,12 +428,10 @@ public partial class SettingsWindow
         var translatedLabel = LocalizationService.Translate(label);
         var chip = new Border
         {
-            Width = 44,
-            Height = 44,
-            CornerRadius = new CornerRadius(12),
+            Width = 32,
+            Height = 32,
+            CornerRadius = new CornerRadius(4),
             Margin = new Thickness(0, 0, 8, 8),
-            Background = Theme.Brush(Theme.IsDark ? Color.FromArgb(122, 11, 13, 16) : Color.FromArgb(255, 246, 246, 246)),
-            BorderBrush = Theme.Brush(Theme.BorderSubtle),
             BorderThickness = new Thickness(1),
             Cursor = System.Windows.Input.Cursors.Hand,
             Focusable = true,
@@ -441,6 +439,8 @@ public partial class SettingsWindow
             Tag = button.ToString()
         };
 
+        chip.SetResourceReference(Border.BackgroundProperty, "ControlFillColorDefaultBrush");
+        chip.SetResourceReference(Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
         AutomationProperties.SetName(chip, string.Format(LocalizationService.Translate("Hidden {0} toast button"), translatedLabel));
         AutomationProperties.SetHelpText(chip, LocalizationService.Translate("Press Enter or Space to select this hidden button, then choose a slot."));
 
@@ -566,9 +566,7 @@ public partial class SettingsWindow
 
     private void UpdateShelfHover(bool hovered)
     {
-        ToastHiddenShelf.BorderBrush = hovered
-            ? Theme.Brush(GetToastLayoutAccentBorder())
-            : Theme.Brush(Theme.BorderSubtle);
+        ToastHiddenShelf.SetResourceReference(Border.BorderBrushProperty, hovered ? "AccentFillColorDefaultBrush" : "CardStrokeColorDefaultBrush");
         ToastHiddenShelfDropCue.Visibility = hovered ? Visibility.Visible : Visibility.Collapsed;
         ToastHiddenShelfEmpty.Visibility = hovered || ToastHiddenButtonsPanel.Children.Count > 0
             ? Visibility.Collapsed
@@ -691,8 +689,8 @@ public partial class SettingsWindow
         var img = new System.Windows.Controls.Image
         {
             Source = Helpers.FluentIcons.RenderWpf(id, iconColor, 20),
-            Width = 14,
-            Height = 14,
+            Width = 16,
+            Height = 16,
             Stretch = Stretch.Uniform,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
             VerticalAlignment = System.Windows.VerticalAlignment.Center
@@ -712,8 +710,8 @@ public partial class SettingsWindow
         var img = new System.Windows.Controls.Image
         {
             Source = Helpers.ToolIcons.RenderAiRedirectWpf(iconColor, 20),
-            Width = 14,
-            Height = 14,
+            Width = 16,
+            Height = 16,
             Stretch = Stretch.Uniform,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
             VerticalAlignment = System.Windows.VerticalAlignment.Center
@@ -727,9 +725,4 @@ public partial class SettingsWindow
         => Theme.IsDark
             ? System.Drawing.Color.FromArgb(active ? 255 : 220, 255, 255, 255)
             : System.Drawing.Color.FromArgb(active ? 255 : 210, 24, 24, 24);
-
-    private static Color GetToastLayoutAccentBorder()
-        => Theme.IsDark
-            ? Color.FromArgb(130, 255, 255, 255)
-            : Color.FromArgb(115, 0, 0, 0);
 }

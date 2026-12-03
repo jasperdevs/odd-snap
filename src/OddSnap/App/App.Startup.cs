@@ -78,14 +78,6 @@ public partial class App
         UI.Motion.Disabled = _settingsService.Settings.DisableAnimations;
         UiScale.Set(_settingsService.Settings.UiScale);
         Theme.Refresh();
-        Theme.ApplyTo(Resources);
-        // Windows 11 control brushes (WPF-UI) for the Settings window, kept in sync with OddSnap's theme.
-        Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ThemesDictionary
-        {
-            Theme = Theme.IsDark ? Wpf.Ui.Appearance.ApplicationTheme.Dark : Wpf.Ui.Appearance.ApplicationTheme.Light
-        });
-        // Windows 11 control styles for every window (dropdowns, buttons, text boxes, menus...).
-        Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ControlsDictionary());
         ApplyFluentControlTheme();
         Theme.Changed += ApplyFluentControlTheme;
         OddSnapUiCaptureVisibility.SetShowInScreenshots(_settingsService.Settings.ShowOddSnapUiInScreenshots);
@@ -210,5 +202,15 @@ public partial class App
             Theme.IsDark ? Wpf.Ui.Appearance.ApplicationTheme.Dark : Wpf.Ui.Appearance.ApplicationTheme.Light,
             Wpf.Ui.Controls.WindowBackdropType.None,
             updateAccent: true);
+        // Re-publish OddSnap's brush keys now that the Windows 11 brushes are current.
+        if (Current is not null)
+            Theme.ApplyTo(Current.Resources);
+        // WPF-UI's TextBox template reads this key but its theme doesn't define it,
+        // so placeholders rendered as full-strength text. Use Windows' secondary text.
+        if (Current?.TryFindResource("TextFillColorSecondaryBrush") is System.Windows.Media.Brush placeholder)
+        {
+            Current.Resources["TextControlPlaceholderForeground"] = placeholder;
+            Current.Resources["TextPlaceholderColorBrush"] = placeholder;
+        }
     }
 }

@@ -10,6 +10,7 @@ internal static class AppStoragePaths
 
     public static string SettingsPath => Path.Combine(GetStorageDirectory(), "settings.json");
     public static string LogDirectory => Path.Combine(GetStorageDirectory(), "logs");
+    public static string UpdateCheckCachePath => Path.Combine(GetStorageDirectory(), "update-check.json");
 
     public static string ResolveSettingsPath(string? explicitSettingsPath)
     {

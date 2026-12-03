@@ -897,10 +897,14 @@ public partial class SettingsWindow
         if (vm.Card is null)
             return;
 
+        vm.Card.SetResourceReference(Border.BorderBrushProperty,
+            vm.IsSelected ? "AccentFillColorDefaultBrush" : "CardStrokeColorDefaultBrush");
+
         if (vm.SelectionBadge != null)
         {
             vm.SelectionBadge.Visibility = _selectMode || vm.IsSelected ? Visibility.Visible : Visibility.Collapsed;
-            vm.SelectionBadge.Opacity = vm.IsSelected ? 1 : 0.45;
+            if (vm.SelectionBadge is Border badge)
+                ApplySelectionBadgeState(badge, vm.IsSelected);
             UpdateSelectionBadgeAccessibility(vm.SelectionBadge, vm.IsSelected);
             if (vm.SelectionBadge is FrameworkElement { Tag: UIElement check })
                 check.Visibility = vm.IsSelected ? Visibility.Visible : Visibility.Hidden;
@@ -939,6 +943,8 @@ public partial class SettingsWindow
 
         SelectBtn.IsEnabled = !historyUnavailable && (visibleCount > 0 || _selectMode);
         DeleteAllBtn.IsEnabled = !historyUnavailable && totalCount > 0;
+        // Like File Explorer: while selecting, the bar offers "Delete selected" instead of "Clear all".
+        DeleteAllBtn.Visibility = _selectMode ? Visibility.Collapsed : Visibility.Visible;
         DeleteSelectedBtn.Visibility = _selectMode ? Visibility.Visible : Visibility.Collapsed;
         DeleteSelectedBtn.IsEnabled = !historyUnavailable && _selectMode && selectedCount > 0;
         DeleteSelectedBtn.Content = selectedCount > 0

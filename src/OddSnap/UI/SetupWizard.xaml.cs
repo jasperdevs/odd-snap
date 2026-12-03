@@ -34,7 +34,7 @@ public partial class SetupWizard : Window
         _settingsService = settingsService;
         Theme.Refresh();
         InitializeComponent();
-        OddSnapWindowChrome.ApplyRoundedCorners(this, 12);
+        OddSnapWindowChrome.ApplyRoundedCorners(this, 8);
         UiScale.Set(settingsService.Settings.UiScale);
         UiScale.ApplyToWindow(this, WizardBorder, scaleWindowBounds: true);
         ApplyTheme();
@@ -50,9 +50,6 @@ public partial class SetupWizard : Window
     private void BuildHotkeyRows()
     {
         var segoe = UiChrome.UiFontFamily;
-        var iconColor = Theme.IsDark
-            ? System.Drawing.Color.FromArgb(160, 255, 255, 255)
-            : System.Drawing.Color.FromArgb(170, 0, 0, 0);
         var s = _settingsService.Settings;
 
         foreach (var (id, label, icon) in CaptureHotkeys)
@@ -66,33 +63,20 @@ public partial class SetupWizard : Window
 
             var left = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             if (icon != '\0')
-            {
-                var img = new System.Windows.Controls.Image
-                {
-                    Source = ToolIcons.RenderToolIconWpf(id, icon, iconColor, 20),
-                    Width = 18,
-                    Height = 18,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(0, 0, 10, 0),
-                };
-                System.Windows.Media.RenderOptions.SetBitmapScalingMode(img, System.Windows.Media.BitmapScalingMode.HighQuality);
-                left.Children.Add(img);
-            }
-            left.Children.Add(new TextBlock
+                left.Children.Add(ToolListBuilder.CreateRowIcon(id, icon));
+            var labelText = new TextBlock
             {
                 Text = label,
-                FontSize = 13,
+                FontSize = 14,
                 FontFamily = segoe,
-                Foreground = (System.Windows.Media.Brush)FindResource("WizFg"),
                 VerticalAlignment = VerticalAlignment.Center,
-            });
+            };
+            labelText.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
+            left.Children.Add(labelText);
             Grid.SetColumn(left, 0);
             grid.Children.Add(left);
 
-            var hkBox = new TextBox
-            {
-                MinWidth = 154,
-            };
+            var hkBox = new TextBox();
             hkBox.SetResourceReference(TextBox.StyleProperty, "HotkeyBox");
             var (mod, key) = s.GetToolHotkey(id);
             hkBox.Text = HotkeyFormatter.Format(mod, key);
@@ -319,7 +303,7 @@ public partial class SetupWizard : Window
                 _pages[i].Visibility = Visibility.Collapsed;
 
             _dots[i].BeginAnimation(OpacityProperty,
-                Motion.To(i == page - 1 ? 0.7 : 0.2, 220, Motion.SmoothOut));
+                Motion.To(i == page - 1 ? 1 : 0.35, 220, Motion.SmoothOut));
         }
         BackBtn.Visibility = page > 1 ? Visibility.Visible : Visibility.Collapsed;
         SkipBtn.Visibility = page == TotalPages ? Visibility.Collapsed : Visibility.Visible;
@@ -419,23 +403,6 @@ public partial class SetupWizard : Window
     private void ApplyTheme()
     {
         Theme.Refresh();
-        Resources["WizBg"] = Theme.Brush(Theme.BgPrimary);
-        Resources["WizCardBg"] = Theme.Brush(Theme.BgCard);
-        Resources["WizFg"] = Theme.Brush(Theme.TextPrimary);
-        Resources["WizFgMuted"] = Theme.Brush(Theme.TextSecondary);
-        Resources["WizBorder"] = Theme.Brush(Theme.WindowBorder);
-        Resources["WizInputBg"] = Theme.Brush(Theme.BgSecondary);
-        Resources["WizBtnPrimaryBg"] = Theme.Brush(Theme.IsDark
-            ? System.Windows.Media.Color.FromRgb(240, 240, 240) : System.Windows.Media.Color.FromRgb(30, 30, 30));
-        Resources["WizBtnPrimaryFg"] = Theme.Brush(Theme.IsDark
-            ? System.Windows.Media.Color.FromRgb(26, 26, 26) : System.Windows.Media.Color.FromRgb(240, 240, 240));
-        Resources["WizBtnPrimaryBorder"] = Theme.Brush(Theme.BorderSubtle);
-        Resources["WizBtnSecondaryBg"] = Theme.Brush(Theme.AccentSubtle);
-        Resources["WizBtnSecondaryFg"] = Theme.Brush(Theme.TextPrimary);
-        Resources["WizShadowColor"] = Theme.IsDark
-            ? System.Windows.Media.Color.FromArgb(128, 0, 0, 0)
-            : System.Windows.Media.Color.FromArgb(72, 0, 0, 0);
-        Foreground = Theme.Brush(Theme.TextPrimary);
         Icon = ThemedLogo.Square(32);
     }
 

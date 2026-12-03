@@ -67,18 +67,19 @@ public partial class SettingsWindow
     {
         var card = new Border
         {
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(14, 10, 12, 10),
-            Margin = new Thickness(0, 0, 0, 8),
-            MinHeight = 56,
+            Padding = new Thickness(16, 8, 16, 8),
+            Margin = new Thickness(0, 0, 0, 4),
+            MinHeight = 68,
             BorderThickness = new Thickness(1),
-            Cursor = WpfCursors.Hand,
+            SnapsToDevicePixels = true,
+            Cursor = WpfCursors.SizeAll,
             Focusable = true,
             Tag = tool.Id,
             AllowDrop = true,
         };
-        card.SetResourceReference(Border.BackgroundProperty, "ThemeCardBrush");
-        card.SetResourceReference(Border.BorderBrushProperty, "ThemeWindowBorderBrush");
+        card.SetResourceReference(Border.CornerRadiusProperty, "ControlCornerRadius");
+        card.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
         // Compose the tooltip from a template plus the tool name, and register
         // the pieces so a language change regenerates the sentence. Writing a
         // pre-formatted string here would leave the previous language behind,
@@ -94,39 +95,14 @@ public partial class SettingsWindow
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var iconFrame = new Border
-        {
-            Width = 32,
-            Height = 32,
-            CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(1),
-            Margin = new Thickness(0, 0, 12, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        iconFrame.SetResourceReference(Border.BackgroundProperty, "ThemeTabActiveBrush");
-        iconFrame.SetResourceReference(Border.BorderBrushProperty, "ThemeInputBorderBrush");
-
-        var iconColor = Theme.IsDark
-            ? System.Drawing.Color.FromArgb(225, 255, 255, 255)
-            : System.Drawing.Color.FromArgb(210, 0, 0, 0);
-        var icon = new Image
-        {
-            Source = ToolIcons.RenderToolIconWpf(tool.Id, tool.Icon, iconColor, 16),
-            Width = 16,
-            Height = 16,
-            Stretch = Stretch.Uniform,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
-        iconFrame.Child = icon;
+        var iconFrame = ToolListBuilder.CreateRowIcon(tool.Id, tool.Icon);
         Grid.SetColumn(iconFrame, 0);
         grid.Children.Add(iconFrame);
 
         var label = new TextBlock
         {
             Text = tool.Label,
-            FontSize = 12.5,
+            FontSize = 14,
             FontFamily = UiChrome.UiFontFamily,
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
@@ -148,8 +124,8 @@ public partial class SettingsWindow
         var pinButton = new Button
         {
             Content = pinned ? "More" : "Pin",
-            MinWidth = 58,
-            Margin = new Thickness(6, 0, 0, 0),
+            MinWidth = 96,
+            Margin = new Thickness(8, 0, 0, 0),
             Tag = tool.Id,
             Cursor = WpfCursors.Hand
         };
@@ -195,8 +171,8 @@ public partial class SettingsWindow
         var button = new Button
         {
             Content = label,
-            MinWidth = 54,
-            Margin = new Thickness(6, 0, 0, 0),
+            MinWidth = 72,
+            Margin = new Thickness(8, 0, 0, 0),
             IsEnabled = !disabled,
             Cursor = WpfCursors.Hand,
             ToolTip = $"{label} in {(pinned ? "Pinned" : "More")}",

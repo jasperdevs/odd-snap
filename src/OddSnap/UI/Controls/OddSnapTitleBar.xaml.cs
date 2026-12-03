@@ -76,11 +76,9 @@ public partial class OddSnapTitleBar : UserControl
             SetValue(TitleProperty, localized);
     }
 
+    /// <summary>Glyphs follow the theme brushes; kept for callers that refresh on theme change.</summary>
     public void RefreshIcons()
     {
-        var titleIcon = System.Drawing.Color.FromArgb(210, Theme.TextSecondary.R, Theme.TextSecondary.G, Theme.TextSecondary.B);
-        MinimizeIcon.Source = Helpers.FluentIcons.RenderWpf("minimize", titleIcon, 18);
-        CloseIcon.Source = Helpers.FluentIcons.RenderWpf("close", titleIcon, 18);
     }
 
     private Window? OwnerWindow => Window.GetWindow(this);
@@ -111,17 +109,39 @@ public partial class OddSnapTitleBar : UserControl
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }
 
+    // Windows 11 caption hover: subtle fill, or the red close button with a white glyph.
+    private static readonly SolidColorBrush CloseHoverBrush = CreateFrozen(System.Windows.Media.Color.FromRgb(0xC4, 0x2B, 0x1C));
+
+    private static SolidColorBrush CreateFrozen(System.Windows.Media.Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
     private void TitleBtn_MouseEnter(object sender, MouseEventArgs e)
     {
         if (sender is not Border border)
             return;
 
-        border.Background = Theme.Brush(ReferenceEquals(border, CloseBtn) ? Theme.DangerHover : Theme.AccentHover);
+        if (ReferenceEquals(border, CloseBtn))
+        {
+            border.Background = CloseHoverBrush;
+            CloseIcon.Foreground = System.Windows.Media.Brushes.White;
+        }
+        else
+        {
+            border.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
+        }
     }
 
     private void TitleBtn_MouseLeave(object sender, MouseEventArgs e)
     {
-        if (sender is Border border)
-            border.Background = System.Windows.Media.Brushes.Transparent;
+        if (sender is not Border border)
+            return;
+
+        border.Background = System.Windows.Media.Brushes.Transparent;
+        if (ReferenceEquals(border, CloseBtn))
+            CloseIcon.ClearValue(TextBlock.ForegroundProperty);
     }
 }

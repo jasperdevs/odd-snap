@@ -115,7 +115,9 @@ public partial class App
 
     private void ShowSettingsWindow(HistoryService historyService, ImageSearchIndexService imageSearchIndexService, bool openHistory = false)
     {
+        var constructStarted = PerformanceTrace.Timestamp();
         var win = new SettingsWindow(_settingsService!, historyService, imageSearchIndexService);
+        PerformanceTrace.LogElapsed("perf.settings.construct", constructStarted);
         Action hotkeyHandler = ApplyRuntimeSettings;
         Action uninstallHandler = BeginUninstall;
         Action localizationHandler = () => _trayIcon?.RefreshLocalization();

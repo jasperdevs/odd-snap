@@ -501,6 +501,11 @@ public static class LocalizationService
 
     private static void NoteMiss(string origin, string languageCode, string text)
     {
+        // English is the source language: an "untranslated" English string is not a gap,
+        // and logging thousands of them slowed every Settings open.
+        if (string.Equals(languageCode, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase))
+            return;
+
         // A string with no Latin letters is already translated (or is data), so
         // reporting it would bury the real gaps in noise.
         var hasLatinLetter = false;

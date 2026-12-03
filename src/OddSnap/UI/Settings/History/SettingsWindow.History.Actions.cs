@@ -119,7 +119,7 @@ public partial class SettingsWindow
                 : "Search screenshots by file name or indexed OCR text.";
         }
 
-        ImageSearchPlaceholder.Text = LocalizationService.Translate(placeholder);
+        ImageSearchBox.PlaceholderText = LocalizationService.Translate(placeholder);
         ImageSearchBox.ToolTip = LocalizationService.Translate(helpText);
         AutomationProperties.SetName(ImageSearchBox, LocalizationService.Translate(automationName));
         AutomationProperties.SetHelpText(ImageSearchBox, LocalizationService.Translate(helpText));
@@ -264,16 +264,10 @@ public partial class SettingsWindow
 
             SetImageSearchRowAutoHidden(false);
             var text = ImageSearchBox.Text ?? "";
-            ImageSearchPlaceholder.Visibility = string.IsNullOrWhiteSpace(text) && !ImageSearchBox.IsKeyboardFocused
-                ? Visibility.Visible
-                : Visibility.Collapsed;
 
             if (HistoryCategoryCombo.SelectedIndex == 0)
             {
                 _imageSearchQuery = text;
-                ImageSearchPlaceholder.Visibility = string.IsNullOrWhiteSpace(_imageSearchQuery) && !ImageSearchBox.IsKeyboardFocused
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
                 if (string.IsNullOrWhiteSpace(_imageSearchQuery))
                 {
                     CancelImageSearchWork();
@@ -287,9 +281,6 @@ public partial class SettingsWindow
             else if (HistoryCategoryCombo.SelectedIndex == 1)
             {
                 _ocrSearchQuery = text;
-                ImageSearchPlaceholder.Visibility = string.IsNullOrWhiteSpace(_ocrSearchQuery) && !ImageSearchBox.IsKeyboardFocused
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
                 _ocrSearchDebounceTimer.Stop();
                 _ocrSearchDebounceTimer.Tick -= FlushOcrSearchDebounce;
                 _ocrSearchDebounceTimer.Tick += FlushOcrSearchDebounce;
@@ -298,9 +289,6 @@ public partial class SettingsWindow
             else if (HistoryCategoryCombo.SelectedIndex == 3)
             {
                 _colorSearchQuery = text;
-                ImageSearchPlaceholder.Visibility = string.IsNullOrWhiteSpace(_colorSearchQuery) && !ImageSearchBox.IsKeyboardFocused
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
                 _colorSearchDebounceTimer.Stop();
                 _colorSearchDebounceTimer.Tick -= FlushColorSearchDebounce;
                 _colorSearchDebounceTimer.Tick += FlushColorSearchDebounce;
@@ -309,9 +297,6 @@ public partial class SettingsWindow
             else if (HistoryCategoryCombo.SelectedIndex == 5)
             {
                 _codeSearchQuery = text;
-                ImageSearchPlaceholder.Visibility = string.IsNullOrWhiteSpace(_codeSearchQuery) && !ImageSearchBox.IsKeyboardFocused
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
                 _codeSearchDebounceTimer.Stop();
                 _codeSearchDebounceTimer.Tick -= FlushCodeSearchDebounce;
                 _codeSearchDebounceTimer.Tick += FlushCodeSearchDebounce;
@@ -333,9 +318,6 @@ public partial class SettingsWindow
         if (ImageSearchBox.IsKeyboardFocused)
             SetImageSearchRowAutoHidden(false);
 
-        ImageSearchPlaceholder.Visibility = string.IsNullOrWhiteSpace(ImageSearchBox.Text) && !ImageSearchBox.IsKeyboardFocused
-            ? Visibility.Visible
-            : Visibility.Collapsed;
     }
 
     private void ImageSearchBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)

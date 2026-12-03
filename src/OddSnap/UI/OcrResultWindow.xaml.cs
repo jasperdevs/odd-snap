@@ -96,22 +96,8 @@ public partial class OcrResultWindow : Window
 
     private void ApplyTheme()
     {
-        RootBorder.Background = Theme.Brush(Theme.BgPrimary);
-        RootBorder.BorderBrush = Theme.Brush(Theme.WindowBorder);
-        RootBorder.BorderThickness = new Thickness(1);
-
-        Resources["ThemeTextPrimaryBrush"] = Theme.Brush(Theme.TextPrimary);
-        Resources["ThemeTextSecondaryBrush"] = Theme.Brush(Theme.TextSecondary);
-        Resources["ThemeMutedBrush"] = Theme.Brush(Theme.TextMuted);
-        Resources["ThemeCardBrush"] = Theme.Brush(Theme.BgCard);
-        Resources["ThemeInputBackgroundBrush"] = Theme.Brush(Theme.BgSecondary);
-        Resources["ThemeInputBorderBrush"] = Theme.Brush(Theme.BorderSubtle);
-        Resources["ThemeWindowBorderBrush"] = Theme.Brush(Theme.WindowBorder);
-        Resources["ThemeAccentBrush"] = Theme.Brush(Theme.Accent);
-        Resources["ThemeSeparatorBrush"] = Theme.Brush(Theme.Separator);
+        // Surfaces and controls follow the app-wide Windows 11 theme brushes.
         Resources["TranslationShimmerBrush"] = Theme.Brush(Theme.Shimmer);
-        Resources["ThemeScrollThumbBrush"] = Theme.Brush(Theme.ScrollThumb);
-        Resources["ThemeScrollThumbHoverBrush"] = Theme.Brush(Theme.ScrollThumbHover);
         Icon = ThemedLogo.Square(32);
     }
 

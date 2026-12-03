@@ -385,7 +385,6 @@ public partial class SettingsWindow : Window
         var color = Theme.IsDark
             ? System.Drawing.Color.FromArgb(210, 255, 255, 255)
             : System.Drawing.Color.FromArgb(170, 0, 0, 0);
-        ImageSearchIcon.Source = Helpers.FluentIcons.RenderWpf("search", color, 18);
     }
 
     private void TryProcessPendingTrayHistoryOpen()
@@ -1054,9 +1053,11 @@ public partial class SettingsWindow : Window
             {
                 Content = token,
                 ToolTip = $"Insert {label} token",
-                FontSize = 11,
-                MinHeight = 28,
-                Padding = new Thickness(9, 4, 9, 4),
+                // Compact Windows 11 buttons sized to their token.
+                FontSize = 12,
+                Height = 28,
+                MinWidth = 0,
+                Padding = new Thickness(10, 0, 10, 0),
                 Margin = new Thickness(0, 0, 6, 6),
                 Tag = token,
                 Cursor = System.Windows.Input.Cursors.Hand

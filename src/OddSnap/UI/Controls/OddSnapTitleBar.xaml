@@ -20,9 +20,8 @@
                        Visibility="Collapsed"/>
                 <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                            FontSize="12"
-                           FontWeight="SemiBold"
                            FontFamily="{DynamicResource UiFontFamily}"
-                           Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                            VerticalAlignment="Center"/>
             </StackPanel>
 
@@ -34,14 +33,14 @@
                         MouseLeftButtonDown="MinimizeBtn_MouseLeftButtonDown"
                         MouseEnter="TitleBtn_MouseEnter"
                         MouseLeave="TitleBtn_MouseLeave">
-                    <Image x:Name="MinimizeIcon" Style="{StaticResource OddSnapTitleButtonIcon}"/>
+                    <TextBlock x:Name="MinimizeIcon" Text="&#xE921;" Style="{StaticResource OddSnapTitleButtonIcon}"/>
                 </Border>
                 <Border x:Name="CloseBtn"
                         Style="{StaticResource OddSnapTitleCloseButton}"
                         MouseLeftButtonDown="CloseBtn_MouseLeftButtonDown"
                         MouseEnter="TitleBtn_MouseEnter"
                         MouseLeave="TitleBtn_MouseLeave">
-                    <Image x:Name="CloseIcon" Style="{StaticResource OddSnapTitleButtonIcon}"/>
+                    <TextBlock x:Name="CloseIcon" Text="&#xE8BB;" Style="{StaticResource OddSnapTitleButtonIcon}"/>
                 </Border>
             </StackPanel>
         </Grid>

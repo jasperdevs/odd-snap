@@ -485,36 +485,15 @@ public partial class SettingsWindow
         e.Handled = true;
     }
 
-    private void KoFiSupport_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private void AboutLink_Click(object sender, RoutedEventArgs e)
     {
-        OpenSupportUrl("https://ko-fi.com/T6T71X9ZAM");
-        e.Handled = true;
+        if (sender is FrameworkElement { Tag: string url })
+            OpenSupportUrl(url);
     }
 
-    private void KoFiSupport_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-    {
-        OpenSupportUrlFromKeyboard("https://ko-fi.com/T6T71X9ZAM", e);
-    }
+    private void KoFiSupport_Click(object sender, RoutedEventArgs e) => OpenSupportUrl("https://ko-fi.com/T6T71X9ZAM");
 
-    private void PayPalSupport_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        OpenSupportUrl("https://www.paypal.com/paypalme/9KGFX");
-        e.Handled = true;
-    }
-
-    private void PayPalSupport_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-    {
-        OpenSupportUrlFromKeyboard("https://www.paypal.com/paypalme/9KGFX", e);
-    }
-
-    private static void OpenSupportUrlFromKeyboard(string url, System.Windows.Input.KeyEventArgs e)
-    {
-        if (e.Key is not (System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space))
-            return;
-
-        OpenSupportUrl(url);
-        e.Handled = true;
-    }
+    private void PayPalSupport_Click(object sender, RoutedEventArgs e) => OpenSupportUrl("https://www.paypal.com/paypalme/9KGFX");
 
     private static bool OpenSupportUrl(string url)
     {

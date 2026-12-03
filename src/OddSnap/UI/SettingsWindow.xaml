@@ -48,24 +48,30 @@
             </Setter>
         </Style>
 
+        <!-- Windows 11 SelectorBar-style tabs -->
         <Style x:Key="SubTab" TargetType="RadioButton">
-            <Setter Property="FocusVisualStyle" Value="{StaticResource OddSnapFocusVisual}"/>
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bd" Padding="10,4" CornerRadius="5" Cursor="Hand" Background="Transparent">
-                            <TextBlock x:Name="Tb" Text="{TemplateBinding Content}" FontSize="11"
-                                       FontFamily="Segoe UI Variable Text"
-                                       Foreground="{DynamicResource ThemeTextPrimaryBrush}" Opacity="0.5"/>
-                        </Border>
+                        <Grid Background="Transparent">
+                            <Border x:Name="Bd" CornerRadius="4" Padding="12,6,12,10" Background="Transparent">
+                                <TextBlock x:Name="Tb" Text="{TemplateBinding Content}" FontSize="14"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            </Border>
+                            <Border x:Name="Pill" Height="3" Width="16" CornerRadius="1.5" VerticalAlignment="Bottom"
+                                    Margin="0,0,0,2" Background="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Collapsed"/>
+                        </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ThemeTabHoverBrush}"/>
-                                <Setter TargetName="Tb" Property="Opacity" Value="0.92"/>
-                                <Setter TargetName="Tb" Property="FontWeight" Value="Medium"/>
-                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Tb" Property="Opacity" Value="0.75"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                <Setter TargetName="Tb" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Tb" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                <Setter TargetName="Tb" Property="FontWeight" Value="SemiBold"/>
+                                <Setter TargetName="Pill" Property="Visibility" Value="Visible"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -84,7 +90,7 @@
         </Style>
 
         <Style x:Key="NavItem" TargetType="RadioButton">
-            <Setter Property="FocusVisualStyle" Value="{StaticResource OddSnapFocusVisual}"/>
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
@@ -171,21 +177,24 @@
             <Setter Property="Margin" Value="0,2,0,0"/>
         </Style>
 
-        <Style TargetType="Button" BasedOn="{StaticResource ChromeButtonBase}">
-            <Setter Property="Height" Value="{StaticResource SettingsControlHeight}"/>
-            <Setter Property="MinHeight" Value="{StaticResource SettingsControlHeight}"/>
-            <Setter Property="MinWidth" Value="{StaticResource SettingsControlMinWidth}"/>
-            <Setter Property="Padding" Value="{StaticResource SettingsControlPadding}"/>
-            <Setter Property="FontSize" Value="{StaticResource SettingsControlFontSize}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeInputBackgroundBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeInputBorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Cursor" Value="Hand"/>
+        <!-- Windows 11 button (WPF-UI) at standard metrics -->
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="MinWidth" Value="96"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="FontSize" Value="14"/>
         </Style>
 
         <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
             <Setter Property="MinWidth" Value="180"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="FontSize" Value="14"/>
+            <!-- Windows 11 ComboBox content padding, so text fits the standard 32px height -->
+            <Setter Property="Padding" Value="11,0,0,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
 
         
@@ -273,30 +282,17 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
-        <Style x:Key="AboutActionLink" TargetType="Hyperlink">
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
-            <Setter Property="TextDecorations" Value="{x:Null}"/>
+        <!-- Page scrollers take focus on click; Windows Settings never outlines the content area. -->
+        <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         </Style>
 
-        <Style x:Key="AboutActionRow" TargetType="Border">
-            <Setter Property="CornerRadius" Value="7"/>
-            <Setter Property="Padding" Value="12,10"/>
-            <Setter Property="Margin" Value="0,0,0,8"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeInputBackgroundBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeInputBorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Cursor" Value="Hand"/>
-        </Style>
-
-        <Style x:Key="AboutIconFrame" TargetType="Border">
-            <Setter Property="Width" Value="30"/>
-            <Setter Property="Height" Value="30"/>
-            <Setter Property="CornerRadius" Value="7"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeTabActiveBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeInputBorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Margin" Value="0,0,10,0"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
+        <Style x:Key="SupportCardAction" TargetType="ui:CardAction" BasedOn="{StaticResource {x:Type ui:CardAction}}">
+            <Setter Property="Padding" Value="16,8,16,8"/>
+            <Setter Property="MinHeight" Value="68"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         </Style>
 
         <Style x:Key="InlineTagChip" TargetType="Border">
@@ -310,24 +306,17 @@
             <Setter Property="Background" Value="#30EF4444"/>
         </Style>
 
-        <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource OddSnapDangerButton}">
-            <Setter Property="Height" Value="{StaticResource SettingsControlHeight}"/>
-            <Setter Property="MinHeight" Value="{StaticResource SettingsControlHeight}"/>
-            <Setter Property="MinWidth" Value="108"/>
-            <Setter Property="Padding" Value="{StaticResource SettingsControlPadding}"/>
-            <Setter Property="FontSize" Value="{StaticResource SettingsControlFontSize}"/>
+        <!-- Destructive actions: Windows 11 button with critical (red) text -->
+        <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="MinWidth" Value="96"/>
         </Style>
 
-        <Style x:Key="HistoryActionButton" TargetType="Button" BasedOn="{StaticResource ChromeButtonBase}">
-            <Setter Property="Height" Value="{StaticResource SettingsControlHeight}"/>
-            <Setter Property="MinHeight" Value="{StaticResource SettingsControlHeight}"/>
-            <Setter Property="MinWidth" Value="{StaticResource SettingsControlMinWidth}"/>
-            <Setter Property="Padding" Value="{StaticResource SettingsControlPadding}"/>
-            <Setter Property="FontSize" Value="{StaticResource SettingsControlFontSize}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeInputBackgroundBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeInputBorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
+        <Style x:Key="HistoryActionButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="MinWidth" Value="96"/>
         </Style>
 
         <Style x:Key="HistoryDangerButton" TargetType="Button" BasedOn="{StaticResource DangerButton}">
@@ -410,7 +399,7 @@
         at each rounded corner. The radius matches
         OddSnapWindowChrome.DefaultCornerRadius.
     -->
-    <Border x:Name="OuterBorder" CornerRadius="7" ClipToBounds="True"
+    <Border x:Name="OuterBorder" CornerRadius="8" ClipToBounds="True"
             BorderThickness="1">
     <Grid>
         <Grid.RowDefinitions>
@@ -468,34 +457,15 @@
 
                     <!-- Settings search -->
                     <Grid x:Name="SidebarSearch" Grid.Row="1" Margin="2,0,2,10">
-                        <Border Background="{DynamicResource ThemeInputBackgroundBrush}"
-                                BorderBrush="{DynamicResource ThemeInputBorderBrush}"
-                                BorderThickness="1" CornerRadius="6">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                           FontSize="12" Margin="9,0,0,0" VerticalAlignment="Center"
-                                           Foreground="{DynamicResource ThemeTextSecondaryBrush}"
-                                           IsHitTestVisible="False"/>
-                                <TextBox x:Name="SettingsSearchBox" Grid.Column="1"
-                                         Background="Transparent" BorderThickness="0"
-                                         Foreground="{DynamicResource ThemeTextPrimaryBrush}"
-                                         CaretBrush="{DynamicResource ThemeTextPrimaryBrush}"
-                                         FontSize="12" FontFamily="Segoe UI Variable Text"
-                                         Padding="6,7" VerticalContentAlignment="Center"
-                                         AutomationProperties.Name="Search settings"
-                                         TextChanged="SettingsSearchBox_TextChanged"
-                                         PreviewKeyDown="SettingsSearchBox_PreviewKeyDown"/>
-                                <TextBlock x:Name="SettingsSearchHint" Grid.Column="1" Text="Find a setting"
-                                           FontSize="12" FontFamily="Segoe UI Variable Text"
-                                           Margin="10,0,0,0" VerticalAlignment="Center"
-                                           Foreground="{DynamicResource ThemeMutedBrush}"
-                                           IsHitTestVisible="False"/>
-                            </Grid>
-                        </Border>
+                        <ui:TextBox x:Name="SettingsSearchBox" PlaceholderText="Find a setting" Height="32" FontSize="14"
+                                    ClearButtonEnabled="False"
+                                    AutomationProperties.Name="Search settings"
+                                    TextChanged="SettingsSearchBox_TextChanged"
+                                    PreviewKeyDown="SettingsSearchBox_PreviewKeyDown">
+                            <ui:TextBox.Icon>
+                                <ui:SymbolIcon Symbol="Search24"/>
+                            </ui:TextBox.Icon>
+                        </ui:TextBox>
                         <Popup x:Name="SettingsSearchPopup" PlacementTarget="{Binding ElementName=SettingsSearchBox}"
                                Placement="Bottom" VerticalOffset="6" HorizontalOffset="-24"
                                StaysOpen="True" AllowsTransparency="True">
@@ -1154,9 +1124,9 @@
                                         Cursor="Hand" Click="BrowseButton_Click"/>
                             </Grid>
                             </Border>
-                            <Grid x:Name="SaveDirPanel" Style="{StaticResource SettingRow}" Margin="34,6,0,0" Visibility="Collapsed">
+                            <Grid x:Name="SaveDirPanel" Margin="0,0,0,4" Visibility="Collapsed">
                                 <TextBox x:Name="SaveDirBox" IsReadOnly="True"
-                                         Width="360" HorizontalAlignment="Left"
+                                         Height="32" FontSize="14" HorizontalAlignment="Stretch"
                                          HorizontalScrollBarVisibility="Auto"
                                          ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                          AutomationProperties.Name="Current save folder"
@@ -1545,15 +1515,17 @@
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Record microphone" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Capture audio from the selected input device." Style="{StaticResource SettingDescription}"/>
-                                    <ComboBox x:Name="MicDeviceCombo" Margin="0,8,0,0"
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <ComboBox x:Name="MicDeviceCombo" MinWidth="220" Margin="0,0,16,0" VerticalAlignment="Center"
                                               ToolTip="Choose the microphone input device"
                                               AutomationProperties.Name="Microphone input device"
                                               SelectionChanged="MicDeviceCombo_Changed"/>
-                                </StackPanel>
-                                <ui:ToggleSwitch x:Name="RecordMicCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                    <ui:ToggleSwitch x:Name="RecordMicCheck" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           AutomationProperties.Name="Record microphone"
                                           ToolTip="Capture audio from the selected input device."
                                           Checked="RecordMicCheck_Changed" Unchecked="RecordMicCheck_Changed"/>
+                                </StackPanel>
                             </Grid>
                             </Border>
 
@@ -1571,15 +1543,17 @@
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Record desktop audio" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Capture system audio from the selected output device." Style="{StaticResource SettingDescription}"/>
-                                    <ComboBox x:Name="DesktopAudioDeviceCombo" Margin="0,8,0,0"
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <ComboBox x:Name="DesktopAudioDeviceCombo" MinWidth="220" Margin="0,0,16,0" VerticalAlignment="Center"
                                               ToolTip="Choose the desktop audio output device"
                                               AutomationProperties.Name="Desktop audio output device"
                                               SelectionChanged="DesktopAudioDeviceCombo_Changed"/>
-                                </StackPanel>
-                                <ui:ToggleSwitch x:Name="RecordDesktopAudioCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                    <ui:ToggleSwitch x:Name="RecordDesktopAudioCheck" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                           AutomationProperties.Name="Record desktop audio"
                                           ToolTip="Capture system audio from the selected output device."
                                           Checked="RecordDesktopAudioCheck_Changed" Unchecked="RecordDesktopAudioCheck_Changed"/>
+                                </StackPanel>
                             </Grid>
                             </Border>
                         </StackPanel>
@@ -2347,37 +2321,39 @@
                     <TextBlock Text="Overlay Buttons" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <Grid>
+                            <Border Style="{StaticResource SettingCard}">
+                            <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel>
-                                    <TextBlock Text="Drag buttons to move them. You can also select one, then click a slot or another button." FontSize="13" TextWrapping="Wrap"/>
-                                    <TextBlock x:Name="ToastLayoutSelectionText" Text="Selected: Close" Style="{StaticResource InfoText}" Margin="0,4,0,0"
+                                <Border Style="{StaticResource SettingIconFrame}">
+                                    <TextBlock Text="&#xE8A1;" Style="{StaticResource SettingIconGlyph}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="Button layout" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Text="Drag buttons to move them. You can also select one, then click a slot or another button." Style="{StaticResource SettingDescription}"/>
+                                    <TextBlock x:Name="ToastLayoutSelectionText" Text="Selected: Close" Style="{StaticResource SettingDescription}"
                                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                                AutomationProperties.Name="Toast layout selection"
                                                AutomationProperties.HelpText="{Binding Text, RelativeSource={RelativeSource Self}}"
                                                AutomationProperties.LiveSetting="Polite"/>
                                 </StackPanel>
-                                <Button x:Name="ResetToastButtonsBtn" Grid.Column="1" Content="Reset Layout"
-                                        Margin="8,0,0,0"
+                                <Button x:Name="ResetToastButtonsBtn" Grid.Column="2" Content="Reset Layout"
+                                        VerticalAlignment="Center"
                                         AutomationProperties.Name="Reset toast button layout"
                                         ToolTip="Restore the default toast button layout"
-                                        Cursor="Hand" Click="ResetToastButtonsBtn_Click"/>
+                                        Click="ResetToastButtonsBtn_Click"/>
                             </Grid>
+                            </Border>
 
-                            <Border Margin="0,14,0,0"
-                                    CornerRadius="12"
-                                    BorderBrush="{DynamicResource ThemeInputBorderBrush}"
-                                    BorderThickness="1"
-                                    Background="{DynamicResource ThemeInputBackgroundBrush}"
-                                    Padding="16">
+                            <Border Style="{StaticResource SettingCard}" Padding="16,24">
                                 <Grid x:Name="ToastLayoutSurfaceRoot">
                                     <StackPanel x:Name="ToastLayoutStack" Width="300" HorizontalAlignment="Center">
-                                    <Border Width="300" Height="236" CornerRadius="18"
-                                            Background="#12000000"
-                                            BorderBrush="{DynamicResource ThemeWindowBorderBrush}"
+                                    <Border Width="300" Height="236" CornerRadius="8"
+                                            Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}"
+                                            BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}"
                                             BorderThickness="1">
                                         <Grid x:Name="ToastLayoutPreviewSurface">
                                             <Grid.RowDefinitions>
@@ -2386,13 +2362,13 @@
                                                 <RowDefinition Height="4"/>
                                             </Grid.RowDefinitions>
 
-                                            <Border Grid.Row="0" Margin="12,12,12,0" CornerRadius="14,14,10,10" Background="#D35A93E6">
+                                            <Border Grid.Row="0" Margin="12,12,12,0" CornerRadius="4" Background="#FF5A93E6">
                                                 <Grid>
                                                     <Border x:Name="ToastSlotTopLeft"
-                                                            Width="30" Height="30" CornerRadius="9"
+                                                            Width="30" Height="30" CornerRadius="4"
                                                             HorizontalAlignment="Left" VerticalAlignment="Top"
                                                             Margin="8,8,0,0"
-                                                            Background="Transparent" BorderBrush="#2DFFFFFF" BorderThickness="1"
+                                                            Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
                                                             Cursor="Hand"
                                                             ToolTip="Move selected toast button to top-left"
                                                             AutomationProperties.Name="top-left toast slot"
@@ -2405,10 +2381,10 @@
                                                             Drop="ToastLayoutSlot_Drop"
                                                             Tag="TopLeft"/>
                                                     <Border x:Name="ToastSlotTopInnerLeft"
-                                                            Width="30" Height="30" CornerRadius="9"
+                                                            Width="30" Height="30" CornerRadius="4"
                                                             HorizontalAlignment="Left" VerticalAlignment="Top"
                                                             Margin="40,6,0,0"
-                                                            Background="Transparent" BorderBrush="#2DFFFFFF" BorderThickness="1"
+                                                            Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
                                                             Cursor="Hand"
                                                             ToolTip="Move selected toast button to top inner-left"
                                                             AutomationProperties.Name="top inner-left toast slot"
@@ -2421,10 +2397,10 @@
                                                             Drop="ToastLayoutSlot_Drop"
                                                             Tag="TopInnerLeft"/>
                                                     <Border x:Name="ToastSlotTopInnerRight"
-                                                            Width="30" Height="30" CornerRadius="9"
+                                                            Width="30" Height="30" CornerRadius="4"
                                                             HorizontalAlignment="Right" VerticalAlignment="Top"
                                                             Margin="0,8,48,0"
-                                                            Background="Transparent" BorderBrush="#2DFFFFFF" BorderThickness="1"
+                                                            Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
                                                             Cursor="Hand"
                                                             ToolTip="Move selected toast button to top inner-right"
                                                             AutomationProperties.Name="top inner-right toast slot"
@@ -2437,10 +2413,10 @@
                                                             Drop="ToastLayoutSlot_Drop"
                                                             Tag="TopInnerRight"/>
                                                     <Border x:Name="ToastSlotTopRight"
-                                                            Width="30" Height="30" CornerRadius="9"
+                                                            Width="30" Height="30" CornerRadius="4"
                                                             HorizontalAlignment="Right" VerticalAlignment="Top"
                                                             Margin="0,8,8,0"
-                                                            Background="Transparent" BorderBrush="#2DFFFFFF" BorderThickness="1"
+                                                            Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
                                                             Cursor="Hand"
                                                             ToolTip="Move selected toast button to top-right"
                                                             AutomationProperties.Name="top-right toast slot"
@@ -2453,10 +2429,10 @@
                                                             Drop="ToastLayoutSlot_Drop"
                                                             Tag="TopRight"/>
                                                     <Border x:Name="ToastSlotBottomLeft"
-                                                            Width="30" Height="30" CornerRadius="9"
+                                                            Width="30" Height="30" CornerRadius="4"
                                                             HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                                             Margin="8,0,0,8"
-                                                            Background="Transparent" BorderBrush="#2DFFFFFF" BorderThickness="1"
+                                                            Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
                                                             Cursor="Hand"
                                                             ToolTip="Move selected toast button to bottom-left"
                                                             AutomationProperties.Name="bottom-left toast slot"
@@ -2469,10 +2445,10 @@
                                                             Drop="ToastLayoutSlot_Drop"
                                                             Tag="BottomLeft"/>
                                                     <Border x:Name="ToastSlotBottomInnerLeft"
-                                                            Width="30" Height="30" CornerRadius="9"
+                                                            Width="30" Height="30" CornerRadius="4"
                                                             HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                                             Margin="40,0,0,6"
-                                                            Background="Transparent" BorderBrush="#2DFFFFFF" BorderThickness="1"
+                                                            Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
                                                             Cursor="Hand"
                                                             ToolTip="Move selected toast button to bottom inner-left"
                                                             AutomationProperties.Name="bottom inner-left toast slot"
@@ -2485,10 +2461,10 @@
                                                             Drop="ToastLayoutSlot_Drop"
                                                             Tag="BottomInnerLeft"/>
                                                     <Border x:Name="ToastSlotBottomInnerRight"
-                                                            Width="30" Height="30" CornerRadius="9"
+                                                            Width="30" Height="30" CornerRadius="4"
                                                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                                             Margin="0,0,48,8"
-                                                            Background="Transparent" BorderBrush="#2DFFFFFF" BorderThickness="1"
+                                                            Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
                                                             Cursor="Hand"
                                                             ToolTip="Move selected toast button to bottom inner-right"
                                                             AutomationProperties.Name="bottom inner-right toast slot"
@@ -2501,10 +2477,10 @@
                                                             Drop="ToastLayoutSlot_Drop"
                                                             Tag="BottomInnerRight"/>
                                                     <Border x:Name="ToastSlotBottomRight"
-                                                            Width="30" Height="30" CornerRadius="9"
+                                                            Width="30" Height="30" CornerRadius="4"
                                                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                                             Margin="0,0,8,8"
-                                                            Background="Transparent" BorderBrush="#2DFFFFFF" BorderThickness="1"
+                                                            Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
                                                             Cursor="Hand"
                                                             ToolTip="Move selected toast button to bottom-right"
                                                             AutomationProperties.Name="bottom-right toast slot"
@@ -2518,7 +2494,7 @@
                                                             Tag="BottomRight"/>
 
                                                     <Border x:Name="ToastLayoutCloseBtn"
-                                                            Width="30" Height="30" CornerRadius="9"
+                                                            Width="30" Height="30" CornerRadius="4"
                                                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                                                             Cursor="Hand"
                                                             ToolTip="Move the close toast button"
@@ -2535,7 +2511,7 @@
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <Border x:Name="ToastLayoutPinBtn"
-                                                            Width="30" Height="30" CornerRadius="9"
+                                                            Width="30" Height="30" CornerRadius="4"
                                                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                                                             Cursor="Hand"
                                                             ToolTip="Move the pin toast button"
@@ -2552,7 +2528,7 @@
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <Border x:Name="ToastLayoutSaveBtn"
-                                                            Width="30" Height="30" CornerRadius="9"
+                                                            Width="30" Height="30" CornerRadius="4"
                                                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                                                             Cursor="Hand"
                                                             ToolTip="Move the save toast button"
@@ -2569,7 +2545,7 @@
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <Border x:Name="ToastLayoutCopyBtn"
-                                                            Width="30" Height="30" CornerRadius="9"
+                                                            Width="30" Height="30" CornerRadius="4"
                                                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                                                             Cursor="Hand"
                                                             ToolTip="Move the copy toast button"
@@ -2586,7 +2562,7 @@
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <Border x:Name="ToastLayoutOfficeBtn"
-                                                            Width="30" Height="30" CornerRadius="9"
+                                                            Width="30" Height="30" CornerRadius="4"
                                                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                                                             Cursor="Hand"
                                                             ToolTip="Move the office export toast button"
@@ -2603,7 +2579,7 @@
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <Border x:Name="ToastLayoutAiRedirectBtn"
-                                                            Width="30" Height="30" CornerRadius="9"
+                                                            Width="30" Height="30" CornerRadius="4"
                                                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                                                             Cursor="Hand"
                                                             ToolTip="Move the AI redirect toast button"
@@ -2620,7 +2596,7 @@
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <Border x:Name="ToastLayoutDeleteBtn"
-                                                            Width="30" Height="30" CornerRadius="9"
+                                                            Width="30" Height="30" CornerRadius="4"
                                                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                                                             Cursor="Hand"
                                                             ToolTip="Move the delete toast button"
@@ -2640,37 +2616,32 @@
                                             </Border>
 
                                             <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="14,10,14,8">
-                                                <Border Width="30" Height="30" CornerRadius="9" Background="#12FFFFFF" Margin="0,0,12,0"/>
+                                                <Border Width="30" Height="30" CornerRadius="4" Background="{DynamicResource SubtleFillColorSecondaryBrush}" Margin="0,0,12,0"/>
                                                 <StackPanel>
-                                                    <TextBlock Text="Screenshot saved" FontSize="12.5" FontWeight="SemiBold"
-                                                               Foreground="{DynamicResource ThemeTextPrimaryBrush}"/>
-                                                    <TextBlock Text="Preview toast with overlay buttons." FontSize="11.5" Opacity="0.62"
-                                                               Foreground="{DynamicResource ThemeTextPrimaryBrush}"/>
+                                                    <TextBlock Text="Screenshot saved" FontSize="14" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                                    <TextBlock Text="Preview toast with overlay buttons." FontSize="12"
+                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                                 </StackPanel>
                                             </StackPanel>
 
-                                            <Border Grid.Row="2" Margin="12,0,12,12" CornerRadius="2" Background="#65FFFFFF"/>
+                                            <Border Grid.Row="2" Margin="12,0,12,12" CornerRadius="2" Background="{DynamicResource ControlStrongFillColorDefaultBrush}"/>
                                         </Grid>
                                     </Border>
 
-                                    <Border Width="300" Margin="0,10,0,0"
-                                            CornerRadius="14"
-                                            Background="#10000000"
-                                            BorderBrush="{DynamicResource ThemeWindowBorderBrush}"
-                                            BorderThickness="1"
-                                            Padding="12">
-                                        <StackPanel>
-                                            <TextBlock Text="Shelf" FontSize="12.5" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource ThemeTextPrimaryBrush}"/>
-                                            <TextBlock Text="Hidden buttons live here. Drag one back out or select it, then click a slot." Style="{StaticResource InfoText}" Margin="0,4,0,10"/>
+                                    <StackPanel Width="300" Margin="0,24,0,0">
+                                            <TextBlock Text="Shelf" FontSize="14" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                            <TextBlock Text="Hidden buttons live here. Drag one back out or select it, then click a slot." FontSize="12" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,8"/>
 
                                             <Border x:Name="ToastHiddenShelf"
-                                                    CornerRadius="12"
-                                                    Background="#12000000"
-                                                    BorderBrush="{DynamicResource ThemeInputBorderBrush}"
+                                                    CornerRadius="4"
+                                                    Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                                                     BorderThickness="1"
-                                                    Padding="10"
-                                                    MinHeight="68"
+                                                    Padding="8,8,0,0"
+                                                    MinHeight="56"
                                                     AllowDrop="True"
                                                     DragEnter="ToastShelf_DragEnter"
                                                     DragOver="ToastShelf_DragOver"
@@ -2678,37 +2649,35 @@
                                                     Drop="ToastShelf_Drop">
                                                 <Grid>
                                                     <Border x:Name="ToastHiddenShelfDropCue"
-                                                            CornerRadius="10"
-                                                            Background="#34FFFFFF"
-                                                            BorderBrush="#C8FFFFFF"
-                                                            BorderThickness="1.8"
+                                                            CornerRadius="4"
+                                                            Background="{DynamicResource SubtleFillColorTertiaryBrush}"
                                                             Visibility="Collapsed"
-                                                            Margin="-2">
+                                                            Margin="-8,-8,0,0">
                                                         <TextBlock Text="Drop Here To Store"
-                                                                   FontSize="11.5"
-                                                                   FontWeight="SemiBold"
-                                                                   Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                                                                   FontSize="12"
+                                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                                                    HorizontalAlignment="Center"
                                                                    VerticalAlignment="Center"/>
                                                     </Border>
                                                     <TextBlock x:Name="ToastHiddenShelfEmpty"
                                                                Text="No hidden buttons. Drag one here to store it."
-                                                               Style="{StaticResource InfoText}"
+                                                               FontSize="12"
+                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                               Margin="0,0,8,8"
                                                                HorizontalAlignment="Center"
                                                                VerticalAlignment="Center"/>
                                                     <WrapPanel x:Name="ToastHiddenButtonsPanel"/>
                                                 </Grid>
                                             </Border>
-                                        </StackPanel>
-                                    </Border>
+                                    </StackPanel>
                                     </StackPanel>
 
                                     <Canvas x:Name="ToastDragLayer" IsHitTestVisible="False" Panel.ZIndex="50">
                                         <Border x:Name="ToastDragGhost"
-                                                Width="30" Height="30" CornerRadius="9"
-                                                Background="#D0202020"
-                                                BorderBrush="#C0FFFFFF"
-                                                BorderThickness="1.6"
+                                                Width="30" Height="30" CornerRadius="4"
+                                                Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}"
+                                                BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                                BorderThickness="2"
                                                 Visibility="Collapsed"
                                                 Opacity="0.92">
                                             <Viewbox Width="14" Height="14" Stretch="Uniform">
@@ -2790,179 +2759,255 @@
                     </Border>
 
                     <TextBlock Text="Support" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="Optional ways to support ongoing work."
-                                       FontSize="11.5" Foreground="{DynamicResource ThemeTextSecondaryBrush}"
-                                       TextWrapping="Wrap" Margin="0,0,0,14"/>
-
-                            <Border x:Name="KoFiSupportAction" Style="{StaticResource AboutActionRow}"
-                                    Focusable="True"
-                                    AutomationProperties.Name="Open Ko-fi support link"
-                                    MouseLeftButtonUp="KoFiSupport_Click"
-                                    KeyDown="KoFiSupport_KeyDown">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource AboutIconFrame}">
-                                        <Image Source="pack://application:,,,/Assets/kofi_logo.png"
-                                               Width="20" Height="20" Stretch="Uniform"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <TextBlock Text="Ko-fi" FontSize="12.5" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource ThemeTextPrimaryBrush}"/>
-                                        <TextBlock Text="Support development with Ko-fi" FontSize="11"
-                                                   Foreground="{DynamicResource ThemeTextSecondaryBrush}" Margin="0,1,8,0"
-                                                   TextTrimming="CharacterEllipsis"/>
-                                    </StackPanel>
-                                    <TextBlock Grid.Column="2" Text="Open" FontSize="11" Opacity="0.45"
-                                               Foreground="{DynamicResource ThemeTextPrimaryBrush}" VerticalAlignment="Center"/>
-                                </Grid>
+                    <ui:CardAction x:Name="KoFiSupportAction" Style="{StaticResource SupportCardAction}"
+                                   AutomationProperties.Name="Open Ko-fi support link"
+                                   ToolTip="https://ko-fi.com/T6T71X9ZAM"
+                                   Click="KoFiSupport_Click">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource SettingIconFrame}">
+                                <Image Source="pack://application:,,,/Assets/kofi_logo.png"
+                                       Width="20" Height="20" Stretch="Uniform"/>
                             </Border>
-
-                            <Border x:Name="PayPalSupportAction" Style="{StaticResource AboutActionRow}" Margin="0"
-                                    Focusable="True"
-                                    AutomationProperties.Name="Open PayPal support link"
-                                    MouseLeftButtonUp="PayPalSupport_Click"
-                                    KeyDown="PayPalSupport_KeyDown">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource AboutIconFrame}">
-                                        <Viewbox Width="20" Height="20" Stretch="Uniform">
-                                            <Canvas Width="52" Height="52">
-                                                <Path Fill="#002991" Data="M38.914 13.35c0 5.574-5.144 12.15-12.927 12.15H18.49l-.368 2.322L16.373 39H7.056l5.605-36h15.095c5.083 0 9.082 2.833 10.555 6.77a9.687 9.687 0 0 1 .603 3.58z"/>
-                                                <Path Fill="#60CDFF" Data="M44.284 23.7A12.894 12.894 0 0 1 31.53 34.5h-5.206L24.157 48H14.89l1.483-9 1.75-11.178.367-2.322h7.497c7.773 0 12.927-6.576 12.927-12.15 3.825 1.974 6.055 5.963 5.37 10.35z"/>
-                                                <Path Fill="#008CFF" Data="M38.914 13.35C37.31 12.511 35.365 12 33.248 12h-12.64L18.49 25.5h7.497c7.773 0 12.927-6.576 12.927-12.15z"/>
-                                            </Canvas>
-                                        </Viewbox>
-                                    </Border>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <TextBlock Text="PayPal" FontSize="12.5" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource ThemeTextPrimaryBrush}"/>
-                                        <TextBlock Text="Send a one-time donation" FontSize="11"
-                                                   Foreground="{DynamicResource ThemeTextSecondaryBrush}" Margin="0,1,8,0"
-                                                   TextTrimming="CharacterEllipsis"/>
-                                    </StackPanel>
-                                    <TextBlock Grid.Column="2" Text="Open" FontSize="11" Opacity="0.45"
-                                               Foreground="{DynamicResource ThemeTextPrimaryBrush}" VerticalAlignment="Center"/>
-                                </Grid>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Ko-fi" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="Support development with Ko-fi" Style="{StaticResource SettingDescription}"/>
+                            </StackPanel>
+                        </Grid>
+                    </ui:CardAction>
+                    <ui:CardAction x:Name="PayPalSupportAction" Style="{StaticResource SupportCardAction}"
+                                   AutomationProperties.Name="Open PayPal support link"
+                                   ToolTip="https://www.paypal.com/paypalme/9KGFX"
+                                   Click="PayPalSupport_Click">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource SettingIconFrame}">
+                                <Viewbox Width="20" Height="20" Stretch="Uniform">
+                                    <Canvas Width="52" Height="52">
+                                        <Path Fill="#002991" Data="M38.914 13.35c0 5.574-5.144 12.15-12.927 12.15H18.49l-.368 2.322L16.373 39H7.056l5.605-36h15.095c5.083 0 9.082 2.833 10.555 6.77a9.687 9.687 0 0 1 .603 3.58z"/>
+                                        <Path Fill="#60CDFF" Data="M44.284 23.7A12.894 12.894 0 0 1 31.53 34.5h-5.206L24.157 48H14.89l1.483-9 1.75-11.178.367-2.322h7.497c7.773 0 12.927-6.576 12.927-12.15 3.825 1.974 6.055 5.963 5.37 10.35z"/>
+                                        <Path Fill="#008CFF" Data="M38.914 13.35C37.31 12.511 35.365 12 33.248 12h-12.64L18.49 25.5h7.497c7.773 0 12.927-6.576 12.927-12.15z"/>
+                                    </Canvas>
+                                </Viewbox>
                             </Border>
-                        </StackPanel>
-                    </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="PayPal" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="Send a one-time donation" Style="{StaticResource SettingDescription}"/>
+                            </StackPanel>
+                        </Grid>
+                    </ui:CardAction>
 
-                    <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,8,0,14"/>
-
+                    <TextBlock Text="App" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource SettingCard}">
                         <Grid Style="{StaticResource SettingRow}">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-
-                        <Border Grid.Row="0" Style="{StaticResource SettingIconFrame}">
-                            <TextBlock Text="&#xE7E8;" Style="{StaticResource SettingIconGlyph}"/>
-                        </Border>
-                        <StackPanel Grid.Row="0" Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Text="Launch on startup" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Start OddSnap automatically when Windows starts." Style="{StaticResource SettingDescription}"/>
-                        </StackPanel>
-                        <ui:ToggleSwitch x:Name="StartWithWindowsCheck" Grid.Row="0" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
-                                  AutomationProperties.Name="Launch on startup"
-                                  ToolTip="Start OddSnap automatically when Windows starts."
-                                  VerticalAlignment="Center"
-                                  Checked="StartWithWindowsCheck_Changed" Unchecked="StartWithWindowsCheck_Changed"/>
-
-                        <Border Grid.Row="1" Style="{StaticResource SettingIconFrame}" Margin="0,12,0,0">
-                            <TextBlock Text="&#xE8A5;" Style="{StaticResource SettingIconGlyph}"/>
-                        </Border>
-                        <StackPanel Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" Margin="0,12,0,0">
-                            <TextBlock Text="Create Start Menu shortcut" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Keep OddSnap in the current user's Start menu." Style="{StaticResource SettingDescription}"/>
-                        </StackPanel>
-                        <ui:ToggleSwitch x:Name="CreateStartMenuShortcutCheck" Grid.Row="1" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
-                                  AutomationProperties.Name="Create Start Menu shortcut"
-                                  ToolTip="Keep OddSnap in the current user's Start menu."
-                                  VerticalAlignment="Center" Margin="0,12,0,0"
-                                  Checked="CreateStartMenuShortcutCheck_Changed" Unchecked="CreateStartMenuShortcutCheck_Changed"/>
-
-                        <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Margin="0,14,0,0">
-                            <TextBlock x:Name="StartupPreferenceStatusText" Style="{StaticResource SettingsStatusText}"
-                                       Visibility="Collapsed"
-                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
-                                       AutomationProperties.Name="Startup preference status"
-                                       AutomationProperties.LiveSetting="Polite"
-                                       Margin="34,0,0,8"/>
-                            <WrapPanel Orientation="Horizontal">
-                                <Button x:Name="ExportSettingsBtn" Content="Export settings" MinWidth="96"
-                                        Margin="0,0,10,8" ToolTip="Export redacted settings to a JSON file"
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource SettingIconFrame}">
+                                <TextBlock Text="&#xE7E8;" Style="{StaticResource SettingIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Launch on startup" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="Start OddSnap automatically when Windows starts." Style="{StaticResource SettingDescription}"/>
+                            </StackPanel>
+                            <ui:ToggleSwitch x:Name="StartWithWindowsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
+                                      AutomationProperties.Name="Launch on startup"
+                                      ToolTip="Start OddSnap automatically when Windows starts."
+                                      VerticalAlignment="Center"
+                                      Checked="StartWithWindowsCheck_Changed" Unchecked="StartWithWindowsCheck_Changed"/>
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource SettingCard}">
+                        <Grid Style="{StaticResource SettingRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource SettingIconFrame}">
+                                <TextBlock Text="&#xE8A5;" Style="{StaticResource SettingIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Create Start Menu shortcut" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="Keep OddSnap in the current user's Start menu." Style="{StaticResource SettingDescription}"/>
+                            </StackPanel>
+                            <ui:ToggleSwitch x:Name="CreateStartMenuShortcutCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
+                                      AutomationProperties.Name="Create Start Menu shortcut"
+                                      ToolTip="Keep OddSnap in the current user's Start menu."
+                                      VerticalAlignment="Center"
+                                      Checked="CreateStartMenuShortcutCheck_Changed" Unchecked="CreateStartMenuShortcutCheck_Changed"/>
+                        </Grid>
+                    </Border>
+                    <TextBlock x:Name="StartupPreferenceStatusText" Style="{StaticResource SettingsStatusText}"
+                               Visibility="Collapsed"
+                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                               AutomationProperties.Name="Startup preference status"
+                               AutomationProperties.LiveSetting="Polite"
+                               Margin="16,0,0,8"/>
+                    <Border Style="{StaticResource SettingCard}">
+                        <Grid Style="{StaticResource SettingRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource SettingIconFrame}">
+                                <TextBlock Text="&#xE8C8;" Style="{StaticResource SettingIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Back up settings" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="Export your settings to a file, or import them on another PC." Style="{StaticResource SettingDescription}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="ExportSettingsBtn" Content="Export settings"
+                                        Margin="8,0,0,0" ToolTip="Export redacted settings to a JSON file"
                                         AutomationProperties.Name="Export settings"
-                                        Cursor="Hand" Click="ExportSettingsButton_Click"/>
-                                <Button x:Name="ImportSettingsBtn" Content="Import settings" MinWidth="96"
-                                        Margin="0,0,10,8" ToolTip="Import settings from a JSON file"
+                                        Click="ExportSettingsButton_Click"/>
+                                <Button x:Name="ImportSettingsBtn" Content="Import settings"
+                                        Margin="8,0,0,0" ToolTip="Import settings from a JSON file"
                                         AutomationProperties.Name="Import settings"
-                                        Cursor="Hand" Click="ImportSettingsButton_Click"/>
-                            </WrapPanel>
-                            <TextBlock x:Name="SettingsImportExportStatusText" Style="{StaticResource SettingsHelperText}"
-                                       Visibility="Collapsed"
-                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
-                                       AutomationProperties.Name="Settings import and export status"
-                                       AutomationProperties.LiveSetting="Polite"
-                                       Margin="0,0,0,10"/>
-                            <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,4,0,12"/>
-                            <WrapPanel Orientation="Horizontal">
-                                <Button x:Name="ResetSettingsBtn" Content="Reset Settings" Style="{StaticResource DangerButton}"
-                                        ToolTip="Reset all settings to defaults"
-                                        AutomationProperties.Name="Reset settings"
-                                        Cursor="Hand" Click="ResetSettingsButton_Click" Margin="0,0,10,8"/>
-                                <Button x:Name="UninstallOddSnapBtn" Content="Uninstall OddSnap" Style="{StaticResource DangerButton}"
-                                        ToolTip="Start the OddSnap uninstall flow"
-                                        AutomationProperties.Name="Uninstall OddSnap"
-                                        Cursor="Hand" Click="UninstallButton_Click" Margin="0,0,10,8"/>
-                            </WrapPanel>
-                        </StackPanel>
-                    </Grid>
+                                        Click="ImportSettingsButton_Click"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <TextBlock x:Name="SettingsImportExportStatusText" Style="{StaticResource SettingsHelperText}"
+                               Visibility="Collapsed"
+                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                               AutomationProperties.Name="Settings import and export status"
+                               AutomationProperties.LiveSetting="Polite"
+                               Margin="16,0,0,8"/>
+                    <Border Style="{StaticResource SettingCard}">
+                        <Grid Style="{StaticResource SettingRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource SettingIconFrame}">
+                                <TextBlock Text="&#xE777;" Style="{StaticResource SettingIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Reset settings" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="Restore every setting to its default value." Style="{StaticResource SettingDescription}"/>
+                            </StackPanel>
+                            <Button x:Name="ResetSettingsBtn" Grid.Column="2" Content="Reset" Style="{StaticResource DangerButton}"
+                                    VerticalAlignment="Center"
+                                    ToolTip="Reset all settings to defaults"
+                                    AutomationProperties.Name="Reset settings"
+                                    Click="ResetSettingsButton_Click"/>
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource SettingCard}">
+                        <Grid Style="{StaticResource SettingRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource SettingIconFrame}">
+                                <TextBlock Text="&#xE74D;" Style="{StaticResource SettingIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Uninstall OddSnap" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="Remove OddSnap and its data from this PC." Style="{StaticResource SettingDescription}"/>
+                            </StackPanel>
+                            <Button x:Name="UninstallOddSnapBtn" Grid.Column="2" Content="Uninstall" Style="{StaticResource DangerButton}"
+                                    VerticalAlignment="Center"
+                                    ToolTip="Start the OddSnap uninstall flow"
+                                    AutomationProperties.Name="Uninstall OddSnap"
+                                    Click="UninstallButton_Click"/>
+                        </Grid>
                     </Border>
 
-                    <TextBlock x:Name="VersionText" FontSize="10.5" Opacity="0.28" HorizontalAlignment="Center" Margin="0,18,0,4"/>
-
                     <TextBlock Text="Links" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Margin="0,0,0,7">
-                                <Hyperlink NavigateUri="https://github.com/jasperdevs/odd-snap" RequestNavigate="Hyperlink_Navigate"
-                                           Style="{StaticResource AboutActionLink}" FontSize="12">Source Code</Hyperlink>
-                                <Run Text=" — GitHub repository" FontSize="11" Foreground="{DynamicResource ThemeTextSecondaryBrush}"/>
-                            </TextBlock>
-                            <TextBlock Margin="0,0,0,7">
-                                <Hyperlink NavigateUri="https://github.com/jasperdevs/odd-snap/releases/latest" RequestNavigate="Hyperlink_Navigate"
-                                           Style="{StaticResource AboutActionLink}" FontSize="12">Releases</Hyperlink>
-                                <Run Text=" — Download the latest version" FontSize="11" Foreground="{DynamicResource ThemeTextSecondaryBrush}"/>
-                            </TextBlock>
-                            <TextBlock Margin="0,0,0,7">
-                                <Hyperlink NavigateUri="https://github.com/jasperdevs/odd-snap/issues" RequestNavigate="Hyperlink_Navigate"
-                                           Style="{StaticResource AboutActionLink}" FontSize="12">Issues</Hyperlink>
-                                <Run Text=" — Report bugs or request features" FontSize="11" Foreground="{DynamicResource ThemeTextSecondaryBrush}"/>
-                            </TextBlock>
-                            <TextBlock>
-                                <Hyperlink NavigateUri="https://github.com/jasperdevs/odd-snap/blob/main/LICENSE" RequestNavigate="Hyperlink_Navigate"
-                                           Style="{StaticResource AboutActionLink}" FontSize="12">License</Hyperlink>
-                                <Run Text=" — GPL-3.0" FontSize="11" Foreground="{DynamicResource ThemeTextSecondaryBrush}"/>
-                            </TextBlock>
-                        </StackPanel>
+                    <ui:CardAction Style="{StaticResource SupportCardAction}" Tag="https://github.com/jasperdevs/odd-snap" ToolTip="https://github.com/jasperdevs/odd-snap"
+                                   AutomationProperties.Name="Source code" Click="AboutLink_Click">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource SettingIconFrame}">
+                                <TextBlock Text="&#xE943;" Style="{StaticResource SettingIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Source code" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="GitHub repository" Style="{StaticResource SettingDescription}"/>
+                            </StackPanel>
+                        </Grid>
+                    </ui:CardAction>
+                    <ui:CardAction Style="{StaticResource SupportCardAction}" Tag="https://github.com/jasperdevs/odd-snap/releases/latest" ToolTip="https://github.com/jasperdevs/odd-snap/releases/latest"
+                                   AutomationProperties.Name="Releases" Click="AboutLink_Click">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource SettingIconFrame}">
+                                <TextBlock Text="&#xE896;" Style="{StaticResource SettingIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Releases" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="Download the latest version" Style="{StaticResource SettingDescription}"/>
+                            </StackPanel>
+                        </Grid>
+                    </ui:CardAction>
+                    <ui:CardAction Style="{StaticResource SupportCardAction}" Tag="https://github.com/jasperdevs/odd-snap/issues" ToolTip="https://github.com/jasperdevs/odd-snap/issues"
+                                   AutomationProperties.Name="Issues" Click="AboutLink_Click">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource SettingIconFrame}">
+                                <TextBlock Text="&#xEBE8;" Style="{StaticResource SettingIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Issues" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="Report bugs or request features" Style="{StaticResource SettingDescription}"/>
+                            </StackPanel>
+                        </Grid>
+                    </ui:CardAction>
+                    <ui:CardAction Style="{StaticResource SupportCardAction}" Tag="https://github.com/jasperdevs/odd-snap/blob/main/LICENSE" ToolTip="https://github.com/jasperdevs/odd-snap/blob/main/LICENSE"
+                                   AutomationProperties.Name="License" Click="AboutLink_Click">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource SettingIconFrame}">
+                                <TextBlock Text="&#xE8A5;" Style="{StaticResource SettingIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="License" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="GPL-3.0" Style="{StaticResource SettingDescription}"/>
+                            </StackPanel>
+                        </Grid>
+                    </ui:CardAction>
+
+                    <!-- Version, like the "About" card in Windows Settings. -->
+                    <Border Style="{StaticResource SettingCard}" Margin="0,18,0,4">
+                        <Grid Style="{StaticResource SettingRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource SettingIconFrame}">
+                                <TextBlock Text="&#xE946;" Style="{StaticResource SettingIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock x:Name="VersionText" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="Free and open source screenshot tool" Style="{StaticResource SettingDescription}"/>
+                            </StackPanel>
+                        </Grid>
                     </Border>
                 </StackPanel>
             </ScrollViewer>
@@ -2985,13 +3030,13 @@
                                          AutomationProperties.Name="Select history items"
                                          AutomationProperties.HelpText="Select history items"
                                          Cursor="Hand" Click="ToggleSelectMode"/>
-                                <Button x:Name="DeleteAllBtn" Content="Clear all" Style="{StaticResource HistoryDangerButton}"
+                                <Button x:Name="DeleteAllBtn" Content="Clear all" Style="{StaticResource DangerButton}"
                                         ToolTip="Delete all items in the current history tab"
                                         AutomationProperties.Name="Clear current history tab"
                                         AutomationProperties.HelpText="Delete all items in the current history tab"
                                         Cursor="Hand" Click="DeleteAllClick"/>
-                                <Button x:Name="DeleteSelectedBtn" Content="Delete selected" Style="{StaticResource HistoryDangerButton}"
-                                         Margin="6,0,0,0" Visibility="Collapsed"
+                                <Button x:Name="DeleteSelectedBtn" Content="Delete selected" Style="{StaticResource DangerButton}"
+                                         Margin="0" Visibility="Collapsed"
                                          ToolTip="Delete selected history items"
                                          AutomationProperties.Name="Delete selected history items"
                                          AutomationProperties.HelpText="Delete selected history items"
@@ -3060,9 +3105,7 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                            <Border Background="{DynamicResource ThemeInputBackgroundBrush}"
-                                    BorderBrush="{DynamicResource ThemeInputBorderBrush}"
-                                    BorderThickness="1" CornerRadius="7" Padding="10,6">
+                            <Border>
                                 <StackPanel>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -3070,21 +3113,18 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <Image x:Name="ImageSearchIcon" Width="14" Height="14" Stretch="Uniform"
-                                               VerticalAlignment="Center" Opacity="0.35"/>
-                                        <Grid Grid.Column="1" Margin="8,0,0,0">
-                                            <TextBox x:Name="ImageSearchBox" BorderThickness="0" Background="Transparent"
-                                                     Padding="0" MinHeight="0" Height="20" VerticalContentAlignment="Center"
-                                                     ToolTip="Search the current history category"
-                                                     AutomationProperties.Name="History search"
-                                                     TextChanged="ImageSearchBox_TextChanged"
-                                                     PreviewKeyDown="ImageSearchBox_PreviewKeyDown"
-                                                     GotKeyboardFocus="ImageSearchBox_FocusChanged"
-                                                     LostKeyboardFocus="ImageSearchBox_FocusChanged"/>
-                                            <TextBlock x:Name="ImageSearchPlaceholder" Text="Search screenshots, OCR text, or filenames..."
-                                                       FontSize="12" Opacity="0.28" VerticalAlignment="Center"
-                                                       IsHitTestVisible="False" Margin="0,0,0,0"/>
-                                        </Grid>
+                                        <ui:TextBox x:Name="ImageSearchBox" Grid.ColumnSpan="2" Height="32" FontSize="14"
+                                                    PlaceholderText="Search screenshots, OCR text, or filenames..."
+                                                    ToolTip="Search the current history category"
+                                                    AutomationProperties.Name="History search"
+                                                    TextChanged="ImageSearchBox_TextChanged"
+                                                    PreviewKeyDown="ImageSearchBox_PreviewKeyDown"
+                                                    GotKeyboardFocus="ImageSearchBox_FocusChanged"
+                                                    LostKeyboardFocus="ImageSearchBox_FocusChanged">
+                                            <ui:TextBox.Icon>
+                                                <ui:SymbolIcon Symbol="Search24"/>
+                                            </ui:TextBox.Icon>
+                                        </ui:TextBox>
                                     </Grid>
 
                                     <TextBlock x:Name="ImageSearchFiltersSummaryText" Visibility="Collapsed"/>
@@ -3899,7 +3939,6 @@
                                              PreviewKeyDown="AiRedirectPanelHotkeyBox_PreviewKeyDown"
                                              PreviewKeyUp="AiRedirectPanelHotkeyBox_PreviewKeyUp"/>
                                     <Button x:Name="AiRedirectPanelHotkeyClearBtn"
-                                            Content="×"
                                             Style="{StaticResource ClearBtn}"
                                             ToolTip="Clear AI Redirect hotkey"
                                             AutomationProperties.Name="Clear AI Redirect hotkey"

@@ -31,8 +31,11 @@ public static class UpdateService
 
     private static readonly HttpClient Http = CreateHttpClient();
     private static readonly SemaphoreSlim CheckGate = new(1, 1);
-    private static UpdateCheckResult? _cachedResult;
+    // The last GitHub response is kept on disk so app restarts reuse it instead of
+    // spending GitHub's 60-requests-per-hour anonymous limit.
+    private static byte[]? _cachedPayload;
     private static DateTimeOffset _cachedAt;
+    private static bool _diskCacheLoaded;
 
     public static Version GetCurrentVersion()
     {
@@ -59,64 +62,103 @@ public static class UpdateService
 
     public static async Task<UpdateCheckResult> CheckForUpdatesAsync(bool forceRefresh = false, CancellationToken cancellationToken = default)
     {
-        if (!forceRefresh)
-        {
-            var cached = _cachedResult;
-            if (cached is not null && DateTimeOffset.UtcNow - _cachedAt < CacheDuration)
-                return cached;
-        }
-
         await CheckGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (!forceRefresh)
-            {
-                var cached = _cachedResult;
-                if (cached is not null && DateTimeOffset.UtcNow - _cachedAt < CacheDuration)
-                    return cached;
-            }
-
-            var currentVersion = GetCurrentVersion();
+            LoadDiskCacheOnce();
+            if (!forceRefresh && _cachedPayload is { } fresh && DateTimeOffset.UtcNow - _cachedAt < CacheDuration)
+                return BuildResult(ReadLatestRelease(fresh));
 
             using var request = new HttpRequestMessage(HttpMethod.Get, LatestReleaseApiUrl);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
 
-            using var response = await SendLatestReleaseRequestAsync(request, cancellationToken).ConfigureAwait(false);
+            byte[] payload;
+            try
+            {
+                using var response = await SendLatestReleaseRequestAsync(request, cancellationToken).ConfigureAwait(false);
+                payload = await HttpContentReader.ReadLimitedBytesAsync(
+                    response.Content,
+                    MaxLatestReleaseResponseBytes,
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (UpdateRateLimitedException) when (_cachedPayload is not null)
+            {
+                // GitHub is throttling us; the last known release is still the right answer.
+                return BuildResult(ReadLatestRelease(_cachedPayload));
+            }
 
-            var payload = await HttpContentReader.ReadLimitedBytesAsync(
-                response.Content,
-                MaxLatestReleaseResponseBytes,
-                cancellationToken).ConfigureAwait(false);
-            var release = ReadLatestRelease(payload);
-
-            var latestVersion = ParseVersion(release.TagName);
-            var latestLabel = string.IsNullOrWhiteSpace(release.TagName) ? $"v{latestVersion}" : release.TagName.Trim();
-            var releaseUrl = string.IsNullOrWhiteSpace(release.HtmlUrl) ? ReleasesPageUrl : release.HtmlUrl;
-            var asset = PickBestUpdateAsset(release.Assets);
-            var isUpdateAvailable = latestVersion > currentVersion;
-            var status = isUpdateAvailable
-                ? $"Update available: {latestLabel} (current {GetCurrentVersionLabel()})"
-                : $"You're up to date on {GetCurrentVersionLabel()}";
-
-            var result = new UpdateCheckResult(
-                currentVersion,
-                latestVersion,
-                latestLabel,
-                releaseUrl,
-                asset?.BrowserDownloadUrl,
-                asset?.Name,
-                TryExtractSha256Hex(asset?.Digest),
-                release.PublishedAt,
-                isUpdateAvailable,
-                status);
-
-            _cachedResult = result;
+            var result = BuildResult(ReadLatestRelease(payload));
+            _cachedPayload = payload;
             _cachedAt = DateTimeOffset.UtcNow;
+            SaveDiskCache(payload);
             return result;
         }
         finally
         {
             CheckGate.Release();
+        }
+    }
+
+    private static UpdateCheckResult BuildResult(GitHubRelease release)
+    {
+        var currentVersion = GetCurrentVersion();
+        var latestVersion = ParseVersion(release.TagName);
+        var latestLabel = string.IsNullOrWhiteSpace(release.TagName) ? $"v{latestVersion}" : release.TagName.Trim();
+        var releaseUrl = string.IsNullOrWhiteSpace(release.HtmlUrl) ? ReleasesPageUrl : release.HtmlUrl;
+        var asset = PickBestUpdateAsset(release.Assets);
+        var isUpdateAvailable = latestVersion > currentVersion;
+        var status = isUpdateAvailable
+            ? $"Update available: {latestLabel} (current {GetCurrentVersionLabel()})"
+            : $"You're up to date on {GetCurrentVersionLabel()}";
+
+        return new UpdateCheckResult(
+            currentVersion,
+            latestVersion,
+            latestLabel,
+            releaseUrl,
+            asset?.BrowserDownloadUrl,
+            asset?.Name,
+            TryExtractSha256Hex(asset?.Digest),
+            release.PublishedAt,
+            isUpdateAvailable,
+            status);
+    }
+
+    private static void LoadDiskCacheOnce()
+    {
+        if (_diskCacheLoaded)
+            return;
+        _diskCacheLoaded = true;
+
+        try
+        {
+            var path = AppStoragePaths.UpdateCheckCachePath;
+            var file = new FileInfo(path);
+            if (!file.Exists || file.Length > MaxLatestReleaseResponseBytes)
+                return;
+
+            var payload = File.ReadAllBytes(path);
+            ReadLatestRelease(payload); // ignore a corrupt cache
+            _cachedPayload = payload;
+            _cachedAt = new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero);
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("updates.cache-load", "Could not read the cached update check.", ex);
+        }
+    }
+
+    private static void SaveDiskCache(byte[] payload)
+    {
+        try
+        {
+            var path = AppStoragePaths.UpdateCheckCachePath;
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, payload);
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("updates.cache-save", "Could not save the update check.", ex);
         }
     }
 
@@ -160,14 +202,17 @@ public static class UpdateService
             var statusCode = (int)response.StatusCode;
             string detail = response.StatusCode switch
             {
-                System.Net.HttpStatusCode.Forbidden => "GitHub refused the update check, likely because of a temporary rate limit.",
+                System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests => "GitHub is rate-limiting update checks right now.",
                 System.Net.HttpStatusCode.NotFound => "GitHub did not return a latest OddSnap release.",
                 System.Net.HttpStatusCode.ServiceUnavailable => "GitHub Releases is temporarily unavailable.",
                 System.Net.HttpStatusCode.GatewayTimeout => "GitHub Releases timed out.",
                 _ => $"GitHub returned HTTP {statusCode}."
             };
             response.Dispose();
-            throw new InvalidOperationException($"{detail} Try again later or open GitHub Releases manually.");
+            var message = $"{detail} Try again later or open GitHub Releases manually.";
+            if (response.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests)
+                throw new UpdateRateLimitedException(message);
+            throw new InvalidOperationException(message);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -238,6 +283,8 @@ public static class UpdateService
                ?? assets.FirstOrDefault(asset => IsInstaller(asset.Name))
                ?? assets.FirstOrDefault(asset => IsZip(asset.Name));
     }
+
+    private sealed class UpdateRateLimitedException(string message) : InvalidOperationException(message);
 
     private sealed class GitHubRelease
     {

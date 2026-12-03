@@ -170,6 +170,15 @@ public static class StreamlineIcons
         return bitmap;
     }
 
+    /// <summary>The icon's vector outline in a 20x20 box (regular weight), for crisp WPF display at any size.</summary>
+    public static Geometry? GetGeometry(string id)
+    {
+        if (!FluentIconData.Icons.TryGetValue(id, out var icon) || string.IsNullOrWhiteSpace(icon.Regular))
+            return null;
+
+        return GeometryCache.GetOrAdd($"{id}|False", _ => ParseGeometry(icon.Regular));
+    }
+
     private static Geometry? ParseGeometry(string pathData)
     {
         try

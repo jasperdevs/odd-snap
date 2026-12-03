@@ -24,40 +24,59 @@ public static class ToolListBuilder
 
     private static readonly HashSet<StackPanel> RestoringEnabledToolPanels = new();
 
+    /// <summary>
+    /// Row icon for a tool, sized and colored like the Segoe Fluent glyphs on every other
+    /// settings row (18px, primary text color) so all rows read the same.
+    /// </summary>
+    public static FrameworkElement CreateRowIcon(string toolId, char glyph)
+    {
+        _ = glyph;
+        var icon = ToolIcons.CreateToolIconElement(toolId, 20);
+        icon.Opacity = 0.92;
+        icon.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        return new Border
+        {
+            Width = 28,
+            Height = 28,
+            Margin = new Thickness(0, 0, 10, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = icon,
+        };
+    }
+
     public static void Build(StackPanel panel, SettingsService settingsService, FrameworkElement owner, Action? hotkeyChanged = null)
     {
         panel.Children.Clear();
         var s = settingsService.Settings;
         var enabled = s.EnabledTools ?? ToolDef.DefaultEnabledIds();
         // Icon color for rendering Fluent glyphs to bitmaps
-        var iconColor = Theme.IsDark ? System.Drawing.Color.FromArgb(225, 255, 255, 255) : System.Drawing.Color.FromArgb(210, 0, 0, 0);
         var segoe = UiChrome.UiFontFamily;
 
         void AddHeader(string text)
         {
-            panel.Children.Add(new TextBlock
-            {
-                Text = text,
-                FontSize = 13.5,
-                FontWeight = FontWeights.SemiBold,
-                FontFamily = segoe,
-                Opacity = 0.92,
-                Margin = new Thickness(2, 14, 0, 7),
-            });
+            // Same section header style as the XAML pages.
+            var header = new TextBlock { Text = text };
+            header.SetResourceReference(FrameworkElement.StyleProperty, "SectionLabel");
+            if (panel.Children.Count > 0)
+                header.Margin = new Thickness(0, 18, 0, 6);
+            panel.Children.Add(header);
         }
 
         void AddToolRow(string toolId, string label, char icon, bool hasToolbarToggle, bool showHotkey)
         {
+            // Same card as every other Settings row (Windows 11 settings card).
             var card = new Border
             {
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(16, 12, 16, 12),
-                Margin = new Thickness(0, 0, 0, 8),
-                MinHeight = 64,
+                Padding = new Thickness(16, 8, 16, 8),
+                Margin = new Thickness(0, 0, 0, 4),
+                MinHeight = 68,
                 BorderThickness = new Thickness(1),
+                SnapsToDevicePixels = true,
             };
-            card.SetResourceReference(Border.BackgroundProperty, "ThemeCardBrush");
-            card.SetResourceReference(Border.BorderBrushProperty, "ThemeWindowBorderBrush");
+            card.SetResourceReference(Border.CornerRadiusProperty, "ControlCornerRadius");
+            card.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
+            card.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
 
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -67,51 +86,13 @@ public static class ToolListBuilder
 
             if (icon != '\0')
             {
-                var iconFrame = new Border
-                {
-                    Width = 32,
-                    Height = 32,
-                    CornerRadius = new CornerRadius(8),
-                    BorderThickness = new Thickness(1),
-                    Margin = new Thickness(0, 0, 12, 0),
-                    VerticalAlignment = VerticalAlignment.Center,
-                };
-                iconFrame.SetResourceReference(Border.BackgroundProperty, "ThemeTabActiveBrush");
-                iconFrame.SetResourceReference(Border.BorderBrushProperty, "ThemeInputBorderBrush");
-
-                var img = new System.Windows.Controls.Image
-                {
-                    Source = ToolIcons.RenderToolIconWpf(toolId, icon, iconColor, 16),
-                    Width = 16,
-                    Height = 16,
-                    Opacity = 1,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-                };
-                System.Windows.Media.RenderOptions.SetBitmapScalingMode(img, System.Windows.Media.BitmapScalingMode.HighQuality);
-                iconFrame.Child = img;
-                left.Children.Add(iconFrame);
-            }
-
-            if (hasToolbarToggle)
-            {
-                var cb = new CheckBox
-                {
-                    IsChecked = enabled.Contains(toolId),
-                    Tag = toolId,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(0, 0, 7, 0),
-                    Cursor = Cursors.Hand,
-                };
-                cb.Checked += (_, _) => SaveEnabledTools(panel, settingsService);
-                cb.Unchecked += (_, _) => SaveEnabledTools(panel, settingsService);
-                left.Children.Add(cb);
+                left.Children.Add(CreateRowIcon(toolId, icon));
             }
 
             var labelBlock = new TextBlock
             {
                 Text = label,
-                FontSize = 12.5,
+                FontSize = 14,
                 FontFamily = segoe,
                 VerticalAlignment = VerticalAlignment.Center,
             };
@@ -121,6 +102,26 @@ public static class ToolListBuilder
             Grid.SetColumn(left, 0);
             grid.Children.Add(left);
 
+            Wpf.Ui.Controls.ToggleSwitch CreateToolbarToggle(string id)
+            {
+                // "Show in toolbar", on the right like every other settings toggle.
+                var toggle = new Wpf.Ui.Controls.ToggleSwitch
+                {
+                    IsChecked = enabled.Contains(id),
+                    Tag = id,
+                    OffContent = LocalizationService.Translate("Off"),
+                    OnContent = LocalizationService.Translate("On"),
+                    LabelPosition = Wpf.Ui.Controls.ElementPlacement.Left,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(16, 0, 0, 0),
+                    ToolTip = LocalizationService.Translate("Show in toolbar"),
+                };
+                System.Windows.Automation.AutomationProperties.SetName(toggle, $"{LocalizationService.Translate("Show in toolbar")}: {label}");
+                toggle.Checked += (_, _) => SaveEnabledTools(panel, settingsService);
+                toggle.Unchecked += (_, _) => SaveEnabledTools(panel, settingsService);
+                return toggle;
+            }
+
             if (showHotkey)
             {
                 var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -129,7 +130,11 @@ public static class ToolListBuilder
                 hkBox.SetResourceReference(TextBox.StyleProperty, "HotkeyBox");
                 WireHotkeyBox(hkBox, toolId, settingsService, owner, hotkeyChanged);
 
-                var clearBtn = new Button { Content = "×" };
+                var clearBtn = new Button
+                {
+                    ToolTip = LocalizationService.Translate("Clear shortcut"),
+                };
+                System.Windows.Automation.AutomationProperties.SetName(clearBtn, LocalizationService.Translate("Clear shortcut"));
                 clearBtn.SetResourceReference(Button.StyleProperty, "ClearBtn");
                 var capturedBox = hkBox;
                 var capturedId = toolId;
@@ -163,6 +168,8 @@ public static class ToolListBuilder
 
                 right.Children.Add(hkBox);
                 right.Children.Add(clearBtn);
+                if (hasToolbarToggle)
+                    right.Children.Add(CreateToolbarToggle(toolId));
 
                 Grid.SetColumn(right, 1);
                 grid.Children.Add(right);
@@ -198,7 +205,7 @@ public static class ToolListBuilder
         {
             if (card.Child is not Grid g) continue;
             foreach (var sp in g.Children.OfType<StackPanel>())
-                foreach (var cb in sp.Children.OfType<CheckBox>())
+                foreach (var cb in sp.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>())
                 {
                     if (cb.Tag is string id && cb.IsChecked == true)
                         enabledIds.Add(id);
@@ -250,7 +257,7 @@ public static class ToolListBuilder
             {
                 if (card.Child is not Grid g) continue;
                 foreach (var sp in g.Children.OfType<StackPanel>())
-                    foreach (var cb in sp.Children.OfType<CheckBox>())
+                    foreach (var cb in sp.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>())
                     {
                         if (cb.Tag is string id)
                             cb.IsChecked = enabledIds.Contains(id);

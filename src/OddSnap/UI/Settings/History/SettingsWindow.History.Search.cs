@@ -472,16 +472,12 @@ public partial class SettingsWindow
             }
 
             UpdateImageSearchPlaceholderText();
-            ImageSearchPlaceholder.Visibility = string.IsNullOrWhiteSpace(ImageSearchBox.Text) && !ImageSearchBox.IsKeyboardFocused
-                ? Visibility.Visible
-                : Visibility.Collapsed;
         }
         else
         {
             if (isImages)
                 CancelImageSearchWork();
             HistorySearchStatusText.Text = "";
-            ImageSearchPlaceholder.Visibility = Visibility.Collapsed;
         }
 
         UpdateImageSearchActionButtons();

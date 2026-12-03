@@ -3,21 +3,26 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using OddSnap.Helpers;
-using Button = System.Windows.Controls.Button;
 using WpfBrushes = System.Windows.Media.Brushes;
-using WpfColor = System.Windows.Media.Color;
-using WpfCursors = System.Windows.Input.Cursors;
-using WpfFontFamily = System.Windows.Media.FontFamily;
 using WpfHorizontalAlignment = System.Windows.HorizontalAlignment;
-using WpfOrientation = System.Windows.Controls.Orientation;
+using UiButton = Wpf.Ui.Controls.Button;
+using UiControlAppearance = Wpf.Ui.Controls.ControlAppearance;
 
 namespace OddSnap.UI;
 
+/// <summary>
+/// Yes/no confirmation laid out like a Windows 11 ContentDialog: title, body text and a
+/// footer with equal-width buttons, the primary one in the accent color. Uses WPF-UI
+/// controls and theme brushes so it matches the rest of the app.
+/// </summary>
 internal sealed class ThemedConfirmDialog : Window
 {
+    // Room around the card for its drop shadow (the window itself is transparent).
+    private const double ShadowMargin = 24;
+
     private bool _confirmed;
 
-    private ThemedConfirmDialog(string title, string message, string primaryText, string secondaryText, bool danger)
+    private ThemedConfirmDialog(string title, string message, string primaryText, string secondaryText)
     {
         Theme.Refresh();
         title = Services.LocalizationService.Translate(title);
@@ -26,10 +31,8 @@ internal sealed class ThemedConfirmDialog : Window
         secondaryText = Services.LocalizationService.Translate(secondaryText);
 
         Title = title;
-        Width = 380;
+        Width = 448 + ShadowMargin * 2;
         SizeToContent = SizeToContent.Height;
-        MinWidth = 320;
-        MaxWidth = 440;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
@@ -37,9 +40,9 @@ internal sealed class ThemedConfirmDialog : Window
         Background = WpfBrushes.Transparent;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         FontFamily = UiChrome.UiFontFamily;
-        Foreground = Theme.Brush(Theme.TextPrimary);
+        SetResourceReference(ForegroundProperty, "TextFillColorPrimaryBrush");
 
-        var content = BuildContent(title, message, primaryText, secondaryText, danger);
+        var content = BuildContent(title, message, primaryText, secondaryText);
         Content = content;
         OddSnapUiCaptureVisibility.Track(this);
         UiScale.ApplyToWindow(this, content, scaleWindowBounds: false);
@@ -72,6 +75,7 @@ internal sealed class ThemedConfirmDialog : Window
         return string.Join("\n\n", parts);
     }
 
+    /// <param name="danger">Kept for callers; Windows 11 dialogs always use the accent primary button.</param>
     public static bool Confirm(
         Window? owner,
         string title,
@@ -80,233 +84,120 @@ internal sealed class ThemedConfirmDialog : Window
         string secondaryText = "No",
         bool danger = true)
     {
-        var dialog = new ThemedConfirmDialog(title, message, primaryText, secondaryText, danger);
+        _ = danger;
+        var dialog = new ThemedConfirmDialog(title, message, primaryText, secondaryText);
         if (owner is { IsVisible: true })
             dialog.Owner = owner;
 
         return dialog.ShowDialog() == true && dialog._confirmed;
     }
 
-    private FrameworkElement BuildContent(string title, string message, string primaryText, string secondaryText, bool danger)
+    private FrameworkElement BuildContent(string title, string message, string primaryText, string secondaryText)
     {
-        var shell = new Border
+        var card = new Border
         {
-            CornerRadius = new CornerRadius(10),
-            Background = Theme.Brush(SettingsWindowBackground),
-            BorderBrush = Theme.Brush(SettingsWindowBorder),
+            CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(0),
+            Margin = new Thickness(ShadowMargin),
             Effect = new System.Windows.Media.Effects.DropShadowEffect
             {
                 Color = Colors.Black,
-                BlurRadius = 28,
+                BlurRadius = 32,
                 ShadowDepth = 8,
-                Opacity = Theme.IsDark ? 0.42 : 0.18
+                Direction = 270,
+                Opacity = Theme.IsDark ? 0.5 : 0.22
             }
         };
+        card.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "SurfaceStrokeColorFlyoutBrush");
 
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        root.Children.Add(BuildHeader(title));
-
-        var body = new Grid { Margin = new Thickness(18, 18, 18, 16) };
-        body.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var icon = BuildWarningIcon(danger);
-        Grid.SetColumn(icon, 0);
-        body.Children.Add(icon);
-
-        var text = new TextBlock
+        // Body: slightly lighter layer than the footer, like WinUI's ContentDialog top overlay.
+        var body = new Border
         {
-            Text = message,
-            FontSize = 13,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = Theme.Brush(Theme.TextPrimary),
-            TextWrapping = TextWrapping.Wrap,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(14, 0, 0, 0),
-            LineHeight = 18
+            CornerRadius = new CornerRadius(8, 8, 0, 0),
+            Padding = new Thickness(24, 24, 24, 24),
+            Cursor = System.Windows.Input.Cursors.Arrow
         };
-        Grid.SetColumn(text, 1);
-        body.Children.Add(text);
-        Grid.SetRow(body, 1);
-        root.Children.Add(body);
-
-        var buttons = new StackPanel
-        {
-            Orientation = WpfOrientation.Horizontal,
-            HorizontalAlignment = WpfHorizontalAlignment.Right,
-            Margin = new Thickness(18, 0, 18, 18)
-        };
-
-        buttons.Children.Add(BuildButton(secondaryText, isPrimary: false, danger, () => Close()));
-        buttons.Children.Add(BuildButton(primaryText, isPrimary: true, danger, () =>
-        {
-            _confirmed = true;
-            DialogResult = true;
-            Close();
-        }));
-
-        Grid.SetRow(buttons, 2);
-        root.Children.Add(buttons);
-
-        shell.Child = root;
-        return shell;
-    }
-
-    private FrameworkElement BuildHeader(string title)
-    {
-        var header = new Border
-        {
-            Background = Theme.Brush(SettingsWindowBackground),
-            CornerRadius = new CornerRadius(10, 10, 0, 0),
-            Padding = new Thickness(14, 0, 0, 0),
-            MinHeight = 40
-        };
-
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        grid.Children.Add(new TextBlock
-        {
-            Text = title,
-            FontSize = 12,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = Theme.Brush(Theme.TextPrimary),
-            Opacity = 0.86,
-            VerticalAlignment = VerticalAlignment.Center
-        });
-
-        var close = new Border
-        {
-            Width = 46,
-            Height = 40,
-            CornerRadius = new CornerRadius(0, 10, 0, 0),
-            Background = WpfBrushes.Transparent,
-            Cursor = WpfCursors.Hand,
-            Child = new System.Windows.Controls.Image
-            {
-                Source = FluentIcons.RenderWpf("close", ToDrawingColor(Theme.TextSecondary, 220), 16),
-                Width = 16,
-                Height = 16,
-                Stretch = Stretch.Uniform,
-                HorizontalAlignment = WpfHorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
-        };
-        close.MouseEnter += (_, _) => close.Background = Theme.Brush(Theme.TabHoverBg);
-        close.MouseLeave += (_, _) => close.Background = WpfBrushes.Transparent;
-        close.MouseLeftButtonUp += (_, e) =>
-        {
-            e.Handled = true;
-            Close();
-        };
-        Grid.SetColumn(close, 1);
-        grid.Children.Add(close);
-
-        header.Child = grid;
-        header.MouseLeftButtonDown += (_, e) =>
+        body.SetResourceReference(Border.BackgroundProperty, "LayerFillColorAltBrush");
+        body.MouseLeftButtonDown += (_, e) =>
         {
             if (e.ChangedButton == MouseButton.Left)
                 DragMove();
         };
-        return header;
-    }
 
-    private static FrameworkElement BuildWarningIcon(bool danger)
-    {
-        var accent = danger
-            ? WpfColor.FromRgb(245, 158, 11)
-            : Theme.TextSecondary;
-
-        return new Border
+        var bodyStack = new StackPanel();
+        var titleText = new TextBlock
         {
-            Width = 34,
-            Height = 34,
-            CornerRadius = new CornerRadius(8),
-            Background = Theme.Brush(WpfColor.FromArgb(28, accent.R, accent.G, accent.B)),
-            BorderBrush = Theme.Brush(WpfColor.FromArgb(42, accent.R, accent.G, accent.B)),
-            BorderThickness = new Thickness(1),
-            Child = new System.Windows.Controls.Image
-            {
-                Source = FluentIcons.RenderWpf("warning", ToDrawingColor(accent, 230), 22),
-                Width = 18,
-                Height = 18,
-                Stretch = Stretch.Uniform,
-                HorizontalAlignment = WpfHorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
+            Text = title,
+            FontSize = 20,
+            FontWeight = FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 12)
         };
-    }
+        titleText.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
+        bodyStack.Children.Add(titleText);
 
-    private static System.Drawing.Color ToDrawingColor(WpfColor color, byte alpha) =>
-        System.Drawing.Color.FromArgb(alpha, color.R, color.G, color.B);
-
-    private Button BuildButton(string text, bool isPrimary, bool danger, Action click)
-    {
-        var button = new Button
+        var messageText = new TextBlock
         {
-            Content = text,
-            MinWidth = 86,
-            Height = 32,
-            Margin = new Thickness(isPrimary ? 8 : 0, 0, 0, 0),
-            Padding = new Thickness(12, 0, 12, 0),
-            FontSize = 12,
-            FontWeight = isPrimary ? FontWeights.SemiBold : FontWeights.Normal,
-            Cursor = WpfCursors.Hand,
-            IsDefault = isPrimary,
-            IsCancel = !isPrimary
+            Text = message,
+            FontSize = 14,
+            TextWrapping = TextWrapping.Wrap,
+            LineHeight = 20
         };
+        messageText.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
+        bodyStack.Children.Add(messageText);
+        body.Child = bodyStack;
+        root.Children.Add(body);
 
-        var primaryBg = danger
-            ? new SolidColorBrush(WpfColor.FromRgb(196, 43, 28))
-            : Theme.Brush(Theme.Accent);
-        primaryBg.Freeze();
+        // Footer: equal-width buttons, primary first, separated by a top stroke.
+        var footer = new Border
+        {
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            CornerRadius = new CornerRadius(0, 0, 8, 8),
+            Padding = new Thickness(24)
+        };
+        footer.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
 
-        button.Background = isPrimary ? primaryBg : Theme.Brush(SettingsInputBackground);
-        button.Foreground = isPrimary
-            ? (Theme.IsDark ? WpfBrushes.Black : WpfBrushes.White)
-            : Theme.Brush(Theme.TextPrimary);
-        button.BorderBrush = isPrimary
-            ? WpfBrushes.Transparent
-            : Theme.Brush(SettingsInputBorder);
-        button.BorderThickness = new Thickness(1);
+        var buttons = new Grid();
+        buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+        buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        button.Template = BuildButtonTemplate();
-        button.Click += (_, _) => click();
-        return button;
+        var primary = BuildButton(primaryText, UiControlAppearance.Primary, isDefault: true);
+        primary.Click += (_, _) =>
+        {
+            _confirmed = true;
+            DialogResult = true;
+            Close();
+        };
+        buttons.Children.Add(primary);
+
+        var secondary = BuildButton(secondaryText, UiControlAppearance.Secondary, isDefault: false);
+        secondary.Click += (_, _) => Close();
+        Grid.SetColumn(secondary, 2);
+        buttons.Children.Add(secondary);
+
+        footer.Child = buttons;
+        Grid.SetRow(footer, 1);
+        root.Children.Add(footer);
+
+        card.Child = root;
+        Loaded += (_, _) => primary.Focus();
+        return card;
     }
 
-    private static ControlTemplate BuildButtonTemplate()
+    private static UiButton BuildButton(string text, UiControlAppearance appearance, bool isDefault) => new()
     {
-        var border = new FrameworkElementFactory(typeof(Border));
-        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
-        border.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding(nameof(Button.Background)) { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
-        border.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding(nameof(Button.BorderBrush)) { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
-        border.SetBinding(Border.BorderThicknessProperty, new System.Windows.Data.Binding(nameof(Button.BorderThickness)) { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
-
-        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
-        presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, WpfHorizontalAlignment.Center);
-        presenter.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
-        border.AppendChild(presenter);
-
-        return new ControlTemplate(typeof(Button)) { VisualTree = border };
-    }
-
-    private static WpfColor SettingsWindowBackground =>
-        Theme.IsDark ? WpfColor.FromRgb(31, 31, 31) : WpfColor.FromRgb(243, 243, 243);
-
-    private static WpfColor SettingsInputBackground =>
-        Theme.IsDark ? WpfColor.FromRgb(36, 36, 36) : WpfColor.FromRgb(249, 249, 249);
-
-    private static WpfColor SettingsInputBorder =>
-        Theme.IsDark ? WpfColor.FromArgb(28, 255, 255, 255) : WpfColor.FromArgb(22, 0, 0, 0);
-
-    private static WpfColor SettingsWindowBorder =>
-        Theme.IsDark ? WpfColor.FromArgb(30, 255, 255, 255) : WpfColor.FromArgb(22, 0, 0, 0);
+        Content = text,
+        Appearance = appearance,
+        HorizontalAlignment = WpfHorizontalAlignment.Stretch,
+        Height = 32,
+        FontSize = 14,
+        IsDefault = isDefault,
+        IsCancel = !isDefault
+    };
 }
