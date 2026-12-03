@@ -154,6 +154,7 @@ public sealed partial class RegionOverlayForm
             else if (_textShadowBtnRect.Contains(e.Location)) _hoveredTextBtn = 3;
             else if (_textBackgroundBtnRect.Contains(e.Location)) _hoveredTextBtn = 4;
             else if (_textFontBtnRect.Contains(e.Location)) _hoveredTextBtn = 5;
+            else if (_textColorBtnRect.Contains(e.Location)) _hoveredTextBtn = 6;
         }
         if (_hoveredTextBtn != prevTextBtn)
         {
@@ -165,6 +166,7 @@ public sealed partial class RegionOverlayForm
                 3 => "Shadow",
                 4 => "Background",
                 5 => _textFontFamily,
+                6 => "Text color",
                 _ => ""
             };
             needsRepaint = true;
@@ -380,7 +382,7 @@ public sealed partial class RegionOverlayForm
         // Font picker hover
         if (_fontPickerOpen)
         {
-            int itemH = 30, pad = 8, searchBarH = 32;
+            int itemH = FontPickerItemHeight, pad = FontPickerPad, searchBarH = FontPickerSearchHeight;
             int listY = _fontPickerRect.Y + pad + searchBarH + pad;
             int relY = e.Location.Y - listY;
             int idx = _fontPickerScroll + relY / itemH;
@@ -795,7 +797,7 @@ public sealed partial class RegionOverlayForm
     {
         if (_fontPickerOpen)
         {
-            int visibleCount = 8;
+            int visibleCount = FontPickerVisibleCount;
             int maxScroll = Math.Max(0, GetFilteredFonts().Length - visibleCount);
             _fontPickerScroll = Math.Clamp(_fontPickerScroll + (e.Delta > 0 ? -1 : 1), 0, maxScroll);
             RefreshToolbar();

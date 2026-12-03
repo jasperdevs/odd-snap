@@ -124,8 +124,21 @@ public sealed partial class RegionOverlayForm
                 Invalidate();
                 return;
             }
+            if (_textColorBtnRect.Contains(e.Location))
+            {
+                _fontPickerOpen = false;
+                HideFontSearchBox();
+                _colorPickerForText = true;
+                _colorPickerOpen = !_colorPickerOpen;
+                if (_colorPickerOpen)
+                    SyncColorPickerFromToolColor();
+                Invalidate();
+                RefreshToolbar();
+                return;
+            }
             if (_textFontBtnRect.Contains(e.Location))
             {
+                _colorPickerOpen = false;
                 _fontPickerOpen = !_fontPickerOpen;
                 _fontPickerScroll = 0; _fontSearch = ""; _filteredFonts = null;
                 if (_fontPickerOpen) ShowFontSearchBox(); else HideFontSearchBox();

@@ -175,6 +175,7 @@ public sealed partial class RegionOverlayForm
         HideEmojiSearchBox();
         HideFontSearchBox();
         _isPlacingEmoji = false;
+        _colorPickerForText = false;
         _colorPickerOpen = !_colorPickerOpen;
         if (_colorPickerOpen)
             SyncColorPickerFromToolColor();
@@ -186,11 +187,11 @@ public sealed partial class RegionOverlayForm
     {
         if (!_fontPickerRect.Contains(p)) return false;
 
-        int itemH = 30, pad = 8, searchBarH = 32;
+        int itemH = FontPickerItemHeight, pad = FontPickerPad, searchBarH = FontPickerSearchHeight;
         int listY = _fontPickerRect.Y + pad + searchBarH + pad;
         int relY = p.Y - listY;
         var fonts = GetFilteredFonts();
-        int visibleCount = 8;
+        int visibleCount = FontPickerVisibleCount;
         int maxScroll = Math.Max(0, fonts.Length - visibleCount);
         int trackH = visibleCount * itemH - 8;
         int trackX = _fontPickerRect.Right - pad - 4;
@@ -242,7 +243,7 @@ public sealed partial class RegionOverlayForm
     private bool IsPointInFontPickerSearch(Point p)
     {
         if (!_fontPickerRect.Contains(p)) return false;
-        int searchBarH = 32, pad = 8;
+        int searchBarH = FontPickerSearchHeight, pad = FontPickerPad;
         int searchBottom = _fontPickerRect.Y + pad + searchBarH;
         return p.Y < searchBottom;
     }
@@ -251,10 +252,10 @@ public sealed partial class RegionOverlayForm
     {
         if (!_fontPickerRect.Contains(p)) return false;
         var fonts = GetFilteredFonts();
-        int visibleCount = 8;
+        int visibleCount = FontPickerVisibleCount;
         if (fonts.Length <= visibleCount) return false;
 
-        int itemH = 30, pad = 8, searchBarH = 32;
+        int itemH = FontPickerItemHeight, pad = FontPickerPad, searchBarH = FontPickerSearchHeight;
         int listY = _fontPickerRect.Y + pad + searchBarH + pad;
         int trackH = visibleCount * itemH - 8;
         int trackX = _fontPickerRect.Right - pad - 4;
@@ -266,7 +267,7 @@ public sealed partial class RegionOverlayForm
     private bool IsPointInFontPickerList(Point p)
     {
         if (!_fontPickerRect.Contains(p)) return false;
-        int itemH = 30, pad = 8, searchBarH = 32;
+        int itemH = FontPickerItemHeight, pad = FontPickerPad, searchBarH = FontPickerSearchHeight;
         int listY = _fontPickerRect.Y + pad + searchBarH + pad;
         int relY = p.Y - listY;
         int idx = _fontPickerScroll + relY / itemH;

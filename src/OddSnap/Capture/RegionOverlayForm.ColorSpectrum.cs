@@ -161,6 +161,18 @@ public sealed partial class RegionOverlayForm
     private Rectangle GetColorPickerBounds()
     {
         var size = ColorPopupSize;
+        if (_colorPickerForText && _isTyping && _textColorBtnRect.Width > 0)
+        {
+            // Drop down from the text toolbar's color button.
+            var anchor = Rectangle.Round(_textColorBtnRect);
+            var client = new Rectangle(0, 0, ClientSize.Width, ClientSize.Height);
+            int x = Math.Clamp(anchor.X, client.Left + 4, Math.Max(client.Left + 4, client.Right - size.Width - 4));
+            int y = anchor.Bottom + 6;
+            if (y + size.Height > client.Bottom - 4)
+                y = Math.Max(client.Top + 4, anchor.Y - size.Height - 6);
+            return new Rectangle(x, y, size.Width, size.Height);
+        }
+
         var colorBtn = _toolbarButtons.Length > ColorButtonIndex ? _toolbarButtons[ColorButtonIndex] : Rectangle.Empty;
         return PositionPopupFromAnchor(colorBtn, size.Width, size.Height);
     }
@@ -217,9 +229,9 @@ public sealed partial class RegionOverlayForm
 
             SetToolColor(_savedColors[i]);
             SyncColorPickerFromToolColor();
-            _activeToolId = _visibleTools.FirstOrDefault(t => t.Mode == _mode)?.Id ?? _activeToolId;
-            Invalidate(InflateForRepaint(GetColorPickerBounds(), 12));
-            RefreshToolbar();
+            if (!_isTyping)
+                _activeToolId = _visibleTools.FirstOrDefault(t => t.Mode == _mode)?.Id ?? _activeToolId;
+            OnPickerColorChanged();
             return true;
         }
 
@@ -281,6 +293,18 @@ public sealed partial class RegionOverlayForm
         }
 
         SetToolColor(HsvToColor(_pickerHue, _pickerSat, _pickerVal));
+        OnPickerColorChanged();
+    }
+
+    /// <summary>Repaints the picker and, while typing, recolors the text being edited.</summary>
+    private void OnPickerColorChanged()
+    {
+        if (_isTyping)
+        {
+            UpdateTextBoxStyle();
+            Invalidate(InflateForRepaint(Rectangle.Round(GetActiveTextRect()), 16));
+        }
+
         Invalidate(InflateForRepaint(GetColorPickerBounds(), 12));
         RefreshToolbar();
     }

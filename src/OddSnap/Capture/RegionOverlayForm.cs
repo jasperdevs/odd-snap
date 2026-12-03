@@ -204,6 +204,8 @@ public sealed partial class RegionOverlayForm : Form
     private RectangleF _textShadowBtnRect;
     private RectangleF _textBackgroundBtnRect;
     private RectangleF _textFontBtnRect;
+    private RectangleF _textColorBtnRect;
+    private bool _colorPickerForText; // opened from the text toolbar
     private int _hoveredTextBtn = -1; // 0=B, 1=I, 2=S, 3=Sh, 4=Font, -1=none
     private string _textBtnTooltip = "";
     private int _textResizeHandle = -1;

@@ -194,26 +194,10 @@ public sealed partial class RegionOverlayForm
     private void PaintFontPicker(Graphics g)
     {
         var fonts = GetFilteredFonts();
-        int itemH = 30, pad = 8, visibleCount = 8;
-        int searchBarH = 32;
-        int bottomPad = pad + 4; // extra space so last item doesn't clip against rounded corners
-        int pw = 240, ph = searchBarH + pad + visibleCount * itemH + pad + bottomPad;
-
-        // Position near the text input area
-        int px, py;
-        if (_isTyping)
-        {
-            px = _textPos.X;
-            py = _textPos.Y - ph - 10;
-            if (py < 10) py = _textPos.Y + 40;
-        }
-        else
-        {
-            var popupRect = PositionPopupFromAnchor(_toolbarRect, pw, ph);
-            px = popupRect.X;
-            py = popupRect.Y;
-        }
-        _fontPickerRect = new Rectangle(px, py, pw, ph);
+        int itemH = FontPickerItemHeight, pad = FontPickerPad, visibleCount = FontPickerVisibleCount;
+        int searchBarH = FontPickerSearchHeight;
+        _fontPickerRect = GetFontPickerBounds();
+        int px = _fontPickerRect.X, py = _fontPickerRect.Y, pw = _fontPickerRect.Width;
 
         g.SmoothingMode = SmoothingMode.AntiAlias;
         WindowsDockRenderer.PaintSurface(g, _fontPickerRect);
@@ -343,7 +327,7 @@ public sealed partial class RegionOverlayForm
 
         float btnW = 32;
         float fontW = fontLabelSize.Width + 40;
-        float totalW = btnW * 5 + btnPad * 4 + sepW + fontW + pad * 2;
+        float totalW = btnW * 6 + btnPad * 5 + sepW + fontW + pad * 2;
         float totalH = btnH + pad * 2;
         _textToolbarRect = GetTextToolbarBounds(textRect, totalW, totalH);
         float tx = _textToolbarRect.X;
@@ -414,6 +398,16 @@ public sealed partial class RegionOverlayForm
         DrawToggleBtn(ref _textShadowBtnRect, cx, _textShadow, r => DrawLetterA(r, outline: false, shadow: true, highlight: false));
         cx += btnW + btnPad;
         DrawToggleBtn(ref _textBackgroundBtnRect, cx, _textBackground, r => DrawLetterA(r, outline: false, shadow: false, highlight: true));
+        cx += btnW + btnPad;
+        // Text color: swatch of the current color; opens the same color picker as the main toolbar.
+        btnIdx = 6; // hover index 5 belongs to the font button
+        DrawToggleBtn(ref _textColorBtnRect, cx, _colorPickerOpen && _colorPickerForText, r =>
+        {
+            var swatch = new RectangleF(r.X + (r.Width - 16) / 2f, r.Y + (r.Height - 16) / 2f, 16, 16);
+            g.FillEllipse(SketchRenderer.GetToolColorBrush(_toolColor), swatch);
+            using var ring = new Pen(UiChrome.SurfaceBorderStrong, 1f);
+            g.DrawEllipse(ring, swatch);
+        });
         cx += btnW;
 
         // Separator between toggle buttons and font selector
@@ -461,7 +455,7 @@ public sealed partial class RegionOverlayForm
 
         float btnW = 32;
         float fontW = fontLabelSize.Width + 40;
-        float totalW = btnW * 5 + btnPad * 4 + sepW + fontW + pad * 2;
+        float totalW = btnW * 6 + btnPad * 5 + sepW + fontW + pad * 2;
         float totalH = btnH + pad * 2;
         return GetTextToolbarBounds(textRect, totalW, totalH);
     }

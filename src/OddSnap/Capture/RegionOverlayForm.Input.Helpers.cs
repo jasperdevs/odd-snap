@@ -389,23 +389,32 @@ public sealed partial class RegionOverlayForm
         return PositionPopupFromAnchor(_toolbarRect, pw, ph);
     }
 
+    // One source of truth for the font list's size and position: paint, hit-testing and
+    // repaint bounds all use it, so nothing is drawn outside the tracked area.
+    private const int FontPickerPad = 8;
+    private const int FontPickerItemHeight = 32;
+    private const int FontPickerSearchHeight = 32;
+    private const int FontPickerVisibleCount = 8;
+    private const int FontPickerWidth = 260;
+
     private Rectangle GetFontPickerBounds()
     {
-        int pad = 6, visibleCount = 8, itemH = 28, searchBarH = 28;
-        int pw = 240, ph = searchBarH + pad + visibleCount * itemH + pad * 2;
-        int px, py;
-        if (_isTyping)
+        int pw = FontPickerWidth;
+        int ph = FontPickerPad + FontPickerSearchHeight + FontPickerPad + FontPickerVisibleCount * FontPickerItemHeight + FontPickerPad;
+        var client = new Rectangle(0, 0, ClientSize.Width, ClientSize.Height);
+
+        // While typing, drop down from the text toolbar's font button, like a combo box.
+        if (_isTyping && _textFontBtnRect.Width > 0)
         {
-            px = _textPos.X;
-            py = _textPos.Y - ph - 10;
-            if (py < 10) py = _textPos.Y + 40;
+            var anchor = Rectangle.Round(_textFontBtnRect);
+            int gap = 6;
+            int x = Math.Clamp(anchor.X, client.Left + 4, Math.Max(client.Left + 4, client.Right - pw - 4));
+            int y = anchor.Bottom + gap;
+            if (y + ph > client.Bottom - 4)
+                y = Math.Max(client.Top + 4, anchor.Y - ph - gap);
+            return new Rectangle(x, y, pw, ph);
         }
-        else
-        {
-            var popupRect = PositionPopupFromAnchor(_toolbarRect, pw, ph);
-            px = popupRect.X;
-            py = popupRect.Y;
-        }
-        return new Rectangle(px, py, pw, ph);
+
+        return PositionPopupFromAnchor(_toolbarRect, pw, ph);
     }
 }
