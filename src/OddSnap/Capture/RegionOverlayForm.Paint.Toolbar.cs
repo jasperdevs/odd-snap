@@ -118,29 +118,6 @@ public sealed partial class RegionOverlayForm
         g.Restore(state);
     }
 
-    private void PaintColorPicker(Graphics g)
-    {
-        // Small popup grid of color swatches
-        int pw = ColorPickerColumns * (ColorPickerSwatchSize + ColorPickerPadding) + ColorPickerPadding;
-        int ph = ColorPickerRows * (ColorPickerSwatchSize + ColorPickerPadding) + ColorPickerPadding;
-
-        // Position below the color button
-        var colorBtn = _toolbarButtons[ColorButtonIndex];
-        _colorPickerRect = PositionPopupFromAnchor(colorBtn, pw, ph);
-
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        WindowsDockRenderer.PaintSurface(g, _colorPickerRect);
-
-        for (int i = 0; i < ToolColors.Length && i < ColorPickerColumns * ColorPickerRows; i++)
-        {
-            var swatchRect = GetColorPickerSwatchRect(i);
-            g.FillEllipse(SketchRenderer.GetToolColorBrush(ToolColors[i]), swatchRect);
-            if (ToolColors[i] == _toolColor)
-                g.DrawEllipse(GetSwatchSelectionPen(), swatchRect);
-        }
-        g.SmoothingMode = SmoothingMode.Default;
-    }
-
     private static readonly StringFormat _iconFmt = new(StringFormat.GenericTypographic)
     {
         Alignment = StringAlignment.Center,

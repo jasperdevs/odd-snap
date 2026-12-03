@@ -24,6 +24,9 @@ public sealed partial class RegionOverlayForm
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
+        if (HandleColorPickerDrag(e.Location))
+            return;
+
         if (_mode == CaptureMode.Freeform && _isSelecting)
         {
             _selectionEnd = e.Location;
@@ -566,6 +569,7 @@ public sealed partial class RegionOverlayForm
     protected override void OnMouseUp(MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left) return;
+        if (EndColorPickerDrag()) return;
         if (_isSelecting && IsRegionSelectionDragMode(_mode))
         {
             _pendingSelectionMovePoint = e.Location;

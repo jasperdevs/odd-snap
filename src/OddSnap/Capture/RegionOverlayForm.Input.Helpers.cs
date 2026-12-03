@@ -379,26 +379,6 @@ public sealed partial class RegionOverlayForm
         return SnapPointToGlobalCenter(snappedBounds, desiredTextPos);
     }
 
-    private Rectangle GetColorPickerBounds()
-    {
-        int pw = ColorPickerColumns * (ColorPickerSwatchSize + ColorPickerPadding) + ColorPickerPadding;
-        int ph = ColorPickerRows * (ColorPickerSwatchSize + ColorPickerPadding) + ColorPickerPadding;
-        var colorBtn = _toolbarButtons.Length > ColorButtonIndex ? _toolbarButtons[ColorButtonIndex] : Rectangle.Empty;
-        return PositionPopupFromAnchor(colorBtn, pw, ph);
-    }
-
-    private Rectangle GetColorPickerSwatchRect(int index)
-    {
-        if (_colorPickerRect.IsEmpty || index < 0 || index >= ToolColors.Length)
-            return Rectangle.Empty;
-
-        int col = index % ColorPickerColumns;
-        int row = index / ColorPickerColumns;
-        int x = _colorPickerRect.X + ColorPickerPadding + col * (ColorPickerSwatchSize + ColorPickerPadding);
-        int y = _colorPickerRect.Y + ColorPickerPadding + row * (ColorPickerSwatchSize + ColorPickerPadding);
-        return new Rectangle(x, y, ColorPickerSwatchSize, ColorPickerSwatchSize);
-    }
-
     private Rectangle GetEmojiPickerBounds()
     {
         int cols = EmojiPickerColumns, emojiSize = EmojiPickerIconSize, pad = EmojiPickerPadding;

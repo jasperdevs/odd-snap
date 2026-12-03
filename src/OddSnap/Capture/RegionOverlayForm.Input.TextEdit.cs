@@ -176,28 +176,10 @@ public sealed partial class RegionOverlayForm
         HideFontSearchBox();
         _isPlacingEmoji = false;
         _colorPickerOpen = !_colorPickerOpen;
+        if (_colorPickerOpen)
+            SyncColorPickerFromToolColor();
         Invalidate(InflateForRepaint(GetColorPickerBounds(), 12));
         RefreshToolbar();
-    }
-
-    private bool HandleColorPickerClick(Point p)
-    {
-        if (!_colorPickerRect.Contains(p)) return false;
-
-        for (int i = 0; i < ToolColors.Length; i++)
-        {
-            if (!GetColorPickerSwatchRect(i).Contains(p))
-                continue;
-
-            SetToolColor(ToolColors[i]);
-            _activeToolId = _visibleTools.FirstOrDefault(t => t.Mode == _mode)?.Id ?? _activeToolId;
-            _colorPickerOpen = false;
-            Invalidate(InflateForRepaint(GetColorPickerBounds(), 12));
-            RefreshToolbar();
-            return true;
-        }
-
-        return true; // absorb clicks inside the popup even between swatches
     }
 
     private bool HandleFontPickerClick(Point p)
@@ -305,15 +287,6 @@ public sealed partial class RegionOverlayForm
         int row = relY / (emojiSize + pad);
         int idx = (_emojiScrollOffset + row) * cols + col;
         return col >= 0 && col < cols && row >= 0 && idx >= 0 && idx < filtered.Length;
-    }
-
-    private bool IsPointInColorPickerSwatch(Point p)
-    {
-        if (!_colorPickerRect.Contains(p)) return false;
-        for (int i = 0; i < ToolColors.Length; i++)
-            if (GetColorPickerSwatchRect(i).Contains(p))
-                return true;
-        return false;
     }
 
     private bool HandleEmojiPickerClick(Point p)

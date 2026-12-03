@@ -353,10 +353,6 @@ public sealed partial class RegionOverlayForm : Form
         Color.FromArgb(0, 200, 0), Color.FromArgb(0, 136, 255), Color.White
     };
     private int _toolColorIndex = 0;
-    private const int ColorPickerColumns = 6;
-    private const int ColorPickerRows = 1;
-    private const int ColorPickerSwatchSize = 28;
-    private const int ColorPickerPadding = 4;
     private const int GlobalCenterSnapThreshold = 8;
 
     // Blank cursor for color picker (we draw our own crosshair)

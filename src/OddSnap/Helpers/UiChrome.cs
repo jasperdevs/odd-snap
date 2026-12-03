@@ -117,6 +117,26 @@ public static class UiChrome
     public static System.Drawing.Color SurfaceTextSecondary => Gdi(Theme.SurfaceTextSecondary);
     public static System.Drawing.Color SurfaceTextMuted => Gdi(Theme.SurfaceTextMuted);
     public static System.Drawing.Color SurfaceHover => Gdi(Theme.SurfaceHover);
+
+    /// <summary>The Windows accent color (Settings > Personalization > Colors), for GDI-drawn chrome.</summary>
+    public static System.Drawing.Color SystemAccent
+    {
+        get
+        {
+            try
+            {
+                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\DWM");
+                if (key?.GetValue("AccentColor") is int abgr)
+                    return System.Drawing.Color.FromArgb(255, abgr & 0xFF, (abgr >> 8) & 0xFF, (abgr >> 16) & 0xFF);
+            }
+            catch (Exception)
+            {
+                // Fall through to the default Windows blue.
+            }
+
+            return System.Drawing.Color.FromArgb(0, 120, 212);
+        }
+    }
     public static System.Drawing.Color SurfacePill => Gdi(Theme.SurfacePill);
     public static System.Drawing.Color SurfaceTooltip => Gdi(Theme.SurfaceTooltip);
     public static System.Drawing.Color SurfaceShadow => Gdi(Theme.SurfaceShadow);

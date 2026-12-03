@@ -51,7 +51,19 @@ public sealed partial class RegionOverlayForm
         _pickerChromeKey = key;
     }
 
-    private static Font GetPickerSearchFont() => _pickerSearchFont ??= UiChrome.ChromeFont(10f);
+    /// <summary>Windows 11 text box: control fill, subtle stroke, accent underline while focused.</summary>
+    private static void PaintPickerSearchBox(Graphics g, Rectangle rect)
+    {
+        using (var path = RRect(rect, 4))
+        {
+            g.FillPath(_pickerSearchBg!, path);
+            g.DrawPath(_pickerActiveBorder!, path);
+        }
+        using var accent = new SolidBrush(UiChrome.SystemAccent);
+        g.FillRectangle(accent, rect.X + 1, rect.Bottom - 2, rect.Width - 2, 2);
+    }
+
+    private static Font GetPickerSearchFont() => _pickerSearchFont ??= UiChrome.ChromeFont(10.5f);
     private static Font GetPickerSearchHintFont() => _pickerSearchHintFont ??= UiChrome.ChromeFont(8f);
 
     private static void DisposePickerChromeResources()
@@ -107,11 +119,7 @@ public sealed partial class RegionOverlayForm
 
         // Search bar
         var searchRect = new Rectangle(px + pad, py + pad, pw - pad * 2, searchBarH);
-        using (var searchPath = RRect(searchRect, 6))
-        {
-            g.FillPath(_pickerSearchBg!, searchPath);
-            g.DrawPath(_pickerFocusBorder!, searchPath);
-        }
+        PaintPickerSearchBox(g, searchRect);
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         var searchFont = GetPickerSearchFont();
         string searchDisplay = _emojiSearch.Length > 0 ? _emojiSearch : "Search emoji...";
@@ -127,10 +135,6 @@ public sealed partial class RegionOverlayForm
             g.DrawLine(_pickerCursorPen!, cursorX, searchRect.Y + 8, cursorX, searchRect.Bottom - 8);
         }
 
-        // Hint text (right aligned)
-        var searchHintFont = GetPickerSearchHintFont();
-        var hintSize = g.MeasureString("Type to search", searchHintFont);
-        g.DrawString("Type to search", searchHintFont, _pickerSearchHintBrush!, searchRect.Right - hintSize.Width - 6, searchRect.Y + 9);
         g.TextRenderingHint = TextRenderingHint.SystemDefault;
 
         // Emoji grid
@@ -217,11 +221,7 @@ public sealed partial class RegionOverlayForm
 
         // Search bar
         var searchRect = new Rectangle(px + pad, py + pad, pw - pad * 2, searchBarH);
-        using (var searchPath = RRect(searchRect, 6))
-        {
-            g.FillPath(_pickerSearchBg!, searchPath);
-            g.DrawPath(_pickerFocusBorder!, searchPath);
-        }
+        PaintPickerSearchBox(g, searchRect);
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         string searchDisplay = _fontSearch.Length > 0 ? _fontSearch : "Search fonts...";
         var searchBrush = SketchRenderer.GetToolColorBrush(_fontSearch.Length > 0
@@ -252,30 +252,31 @@ public sealed partial class RegionOverlayForm
             bool active = name == _textFontFamily;
             bool hovered = idx == _fontPickerHovered;
 
+            // Windows 11 list item: subtle fill on hover/selection, accent pill on the selection.
             if (active || hovered)
             {
-                var itemRect = new Rectangle(px + pad, iy, pw - pad * 2, itemH);
-                using var itemPath = RRect(itemRect, 5);
-                int alpha = active ? 40 : 20;
-                var itemBg = SketchRenderer.GetToolColorBrush(Color.FromArgb(alpha, UiChrome.SurfaceHover.R, UiChrome.SurfaceHover.G, UiChrome.SurfaceHover.B));
-                g.FillPath(itemBg, itemPath);
+                var itemRect = new Rectangle(px + pad, iy + 1, pw - pad * 2, itemH - 2);
+                using var itemPath = RRect(itemRect, 4);
+                g.FillPath(_pickerSearchBg!, itemPath);
                 if (active)
                 {
-                    g.DrawPath(_pickerActiveBorder!, itemPath);
+                    using var pill = RRect(new RectangleF(itemRect.X, iy + (itemH - 16) / 2f, 3, 16), 1.5f);
+                    using var accent = new SolidBrush(UiChrome.SystemAccent);
+                    g.FillPath(accent, pill);
                 }
             }
 
             // Cache font objects for perf
             if (!_fontCache.TryGetValue(name, out var font))
             {
-                try { font = new Font(name, 11f); }
-                catch { font = UiChrome.ChromeFont(11f); }
+                try { font = new Font(name, 10.5f); }
+                catch { font = UiChrome.ChromeFont(10.5f); }
                 _fontCache[name] = font;
             }
-            int textAlpha = active ? 255 : hovered ? 220 : 160;
-            var brush = SketchRenderer.GetToolColorBrush(Color.FromArgb(textAlpha, UiChrome.SurfaceTextPrimary.R, UiChrome.SurfaceTextPrimary.G, UiChrome.SurfaceTextPrimary.B));
+            var brush = SketchRenderer.GetToolColorBrush(UiChrome.SurfaceTextPrimary);
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            g.DrawString(name, font, brush, px + pad + 8, iy + 6);
+            var nameSize = g.MeasureString(name, font);
+            g.DrawString(name, font, brush, px + pad + 12, iy + (itemH - nameSize.Height) / 2f);
             g.TextRenderingHint = TextRenderingHint.SystemDefault;
         }
 
@@ -301,10 +302,11 @@ public sealed partial class RegionOverlayForm
 
     private static (Font font, Font bold, Font italic, Font small) GetTextToolbarFonts()
     {
-        _textToolbarFont ??= UiChrome.ChromeFont(9.5f);
-        _textToolbarFontBold ??= UiChrome.ChromeFont(10f, FontStyle.Bold);
-        _textToolbarFontItalic ??= UiChrome.ChromeFont(10f, FontStyle.Italic);
-        _textToolbarFontSmall ??= UiChrome.ChromeFont(8f);
+        _textToolbarFont ??= UiChrome.ChromeFont(10.5f);
+        // Segoe Fluent glyphs for Bold/Italic, like the Windows formatting toolbars.
+        _textToolbarFontBold ??= new Font("Segoe Fluent Icons", 11f, GraphicsUnit.Point);
+        _textToolbarFontItalic ??= _textToolbarFontBold;
+        _textToolbarFontSmall ??= UiChrome.ChromeFont(10.5f, FontStyle.Bold);
         return (_textToolbarFont, _textToolbarFontBold, _textToolbarFontItalic, _textToolbarFontSmall);
     }
 
@@ -322,7 +324,7 @@ public sealed partial class RegionOverlayForm
         var fontLabelSize = g.MeasureString(fontLabel, uiFont);
 
         float btnW = 28;
-        float fontW = fontLabelSize.Width + 20;
+        float fontW = fontLabelSize.Width + 40;
         float totalW = btnW * 5 + btnPad * 4 + sepW + fontW + pad * 2;
         float totalH = btnH + pad * 2;
         _textToolbarRect = GetTextToolbarBounds(textRect, totalW, totalH);
@@ -335,27 +337,65 @@ public sealed partial class RegionOverlayForm
         float cy = ty + pad;
 
         int btnIdx = 0;
-        void DrawToggleBtn(ref RectangleF rect, float x, string label, Font f, bool active)
+        var textColor = UiChrome.SurfaceTextPrimary;
+        void DrawToggleBtn(ref RectangleF rect, float x, bool active, Action<RectangleF> drawGlyph)
         {
             rect = new RectangleF(x, cy, btnW, btnH);
             bool hovered = _hoveredTextBtn == btnIdx;
             WindowsDockRenderer.PaintButton(g, rect, active, hovered);
-            int textAlpha = active ? 255 : hovered ? 210 : 130;
-            var brush = SketchRenderer.GetToolColorBrush(Color.FromArgb(textAlpha, UiChrome.SurfaceTextPrimary.R, UiChrome.SurfaceTextPrimary.G, UiChrome.SurfaceTextPrimary.B));
-            g.DrawString(label, f, brush, rect, _iconFmt);
+            drawGlyph(rect);
             btnIdx++;
         }
 
-        // B, I, S(troke), Sh(adow), Bg
-        DrawToggleBtn(ref _textBoldBtnRect, cx, "B", uiFontBold, _textBold);
+        // Office-style "A" glyph variants for outline, shadow and highlight.
+        void DrawLetterA(RectangleF r, bool outline, bool shadow, bool highlight)
+        {
+            using var path = new GraphicsPath();
+            float em = 14f;
+            path.AddString("A", uiFontSmall.FontFamily, (int)FontStyle.Bold, em, PointF.Empty, StringFormat.GenericTypographic);
+            var b = path.GetBounds();
+            using var m = new Matrix();
+            m.Translate(r.X + (r.Width - b.Width) / 2f - b.X, r.Y + (r.Height - b.Height) / 2f - b.Y);
+            path.Transform(m);
+            if (highlight)
+            {
+                var box = RectangleF.Inflate(path.GetBounds(), 3f, 2f);
+                using var boxPath = RRect(box, 2f);
+                g.FillPath(SketchRenderer.GetToolColorBrush(textColor), boxPath);
+                g.FillPath(SketchRenderer.GetToolColorBrush(UiChrome.SurfaceBackground), path);
+                return;
+            }
+            if (shadow)
+            {
+                using var shadowPath = (GraphicsPath)path.Clone();
+                using var offset = new Matrix();
+                offset.Translate(1.5f, 1.5f);
+                shadowPath.Transform(offset);
+                g.FillPath(SketchRenderer.GetToolColorBrush(Color.FromArgb(110, textColor)), shadowPath);
+            }
+            if (outline)
+            {
+                using var pen = new Pen(textColor, 1.2f) { LineJoin = LineJoin.Round };
+                g.DrawPath(pen, path);
+            }
+            else
+            {
+                g.FillPath(SketchRenderer.GetToolColorBrush(textColor), path);
+            }
+        }
+
+        void DrawGlyph(RectangleF r, string glyph)
+            => g.DrawString(glyph, uiFontBold, SketchRenderer.GetToolColorBrush(textColor), r, _iconFmt);
+
+        DrawToggleBtn(ref _textBoldBtnRect, cx, _textBold, r => DrawGlyph(r, "\uE8DD"));
         cx += btnW + btnPad;
-        DrawToggleBtn(ref _textItalicBtnRect, cx, "I", uiFontItalic, _textItalic);
+        DrawToggleBtn(ref _textItalicBtnRect, cx, _textItalic, r => DrawGlyph(r, "\uE8DB"));
         cx += btnW + btnPad;
-        DrawToggleBtn(ref _textStrokeBtnRect, cx, "S", uiFontSmall, _textStroke);
+        DrawToggleBtn(ref _textStrokeBtnRect, cx, _textStroke, r => DrawLetterA(r, outline: true, shadow: false, highlight: false));
         cx += btnW + btnPad;
-        DrawToggleBtn(ref _textShadowBtnRect, cx, "Sh", uiFontSmall, _textShadow);
+        DrawToggleBtn(ref _textShadowBtnRect, cx, _textShadow, r => DrawLetterA(r, outline: false, shadow: true, highlight: false));
         cx += btnW + btnPad;
-        DrawToggleBtn(ref _textBackgroundBtnRect, cx, "Bg", uiFontSmall, _textBackground);
+        DrawToggleBtn(ref _textBackgroundBtnRect, cx, _textBackground, r => DrawLetterA(r, outline: false, shadow: false, highlight: true));
         cx += btnW;
 
         // Separator between toggle buttons and font selector
@@ -371,9 +411,16 @@ public sealed partial class RegionOverlayForm
             bool fontHovered = _hoveredTextBtn == 5;
             WindowsDockRenderer.PaintButton(g, _textFontBtnRect, _fontPickerOpen, fontHovered);
         }
-        int fontTextAlpha = _hoveredTextBtn == 5 || _fontPickerOpen ? 255 : 190;
-        var fontBrush = SketchRenderer.GetToolColorBrush(Color.FromArgb(fontTextAlpha, UiChrome.SurfaceTextPrimary.R, UiChrome.SurfaceTextPrimary.G, UiChrome.SurfaceTextPrimary.B));
-        g.DrawString(fontLabel, uiFont, fontBrush, _textFontBtnRect, _iconFmt);
+        // Font dropdown: name on the left, chevron on the right, like a Windows combo box.
+        var fontBrush = SketchRenderer.GetToolColorBrush(UiChrome.SurfaceTextPrimary);
+        var labelRect = new RectangleF(_textFontBtnRect.X + 8, _textFontBtnRect.Y, _textFontBtnRect.Width - 28, _textFontBtnRect.Height);
+        using (var leftFmt = new StringFormat(_iconFmt) { Alignment = StringAlignment.Near })
+            g.DrawString(fontLabel, uiFont, fontBrush, labelRect, leftFmt);
+        using (var chevronFont = new Font("Segoe Fluent Icons", 7.5f, GraphicsUnit.Point))
+        {
+            var chevronRect = new RectangleF(_textFontBtnRect.Right - 22, _textFontBtnRect.Y, 16, _textFontBtnRect.Height);
+            g.DrawString("\uE70D", chevronFont, SketchRenderer.GetToolColorBrush(UiChrome.SurfaceTextSecondary), chevronRect, _iconFmt);
+        }
 
         g.TextRenderingHint = TextRenderingHint.SystemDefault;
         g.SmoothingMode = SmoothingMode.Default;
@@ -395,7 +442,7 @@ public sealed partial class RegionOverlayForm
         var fontLabelSize = tmpG.MeasureString(fontLabel, uiFont);
 
         float btnW = 28;
-        float fontW = fontLabelSize.Width + 20;
+        float fontW = fontLabelSize.Width + 40;
         float totalW = btnW * 5 + btnPad * 4 + sepW + fontW + pad * 2;
         float totalH = btnH + pad * 2;
         return GetTextToolbarBounds(textRect, totalW, totalH);
