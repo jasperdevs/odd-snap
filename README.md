@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/promo.png" alt="OddSnap's capture toolbar over a selection with annotations" width="780" />
+  <img src="assets/promo.png" alt="OddSnap's capture toolbar over a selection with annotations" width="100%" />
 </p>
 
 <p align="center">
