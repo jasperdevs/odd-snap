@@ -70,6 +70,10 @@ public static class ScreenCapture
             capture.Bitmap.Dispose();
             DxgiScreenCapture.ResetCache();
         }
+        catch (DxgiScreenCapture.StaleFrameException)
+        {
+            // No new desktop image (e.g. a fullscreen game): read the screen directly below.
+        }
         catch
         {
             DxgiScreenCapture.ResetCache();
@@ -122,6 +126,10 @@ public static class ScreenCapture
 
             capture.Dispose();
             DxgiScreenCapture.ResetCache();
+        }
+        catch (DxgiScreenCapture.StaleFrameException)
+        {
+            // No new desktop image (e.g. a fullscreen game): read the screen directly below.
         }
         catch
         {

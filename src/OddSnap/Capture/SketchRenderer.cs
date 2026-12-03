@@ -31,6 +31,10 @@ public static partial class SketchRenderer
         (1, -1),  (1, 0),  (1, 1)
     };
 
+    // Shared by the capture overlay thread and other UI threads, so every access is locked.
+    // Evicted entries are not disposed: a caller may still be drawing with one, and drawing
+    // with a disposed GDI+ object crashes. The GC frees them once nothing references them.
+    private static readonly object CacheLock = new();
     private static readonly Dictionary<long, Pen> _roundCapPens = new();
     private static readonly Dictionary<long, Pen> _roundJoinPens = new();
     private static readonly Dictionary<long, Pen> _flatEndCapPens = new();
@@ -41,44 +45,53 @@ public static partial class SketchRenderer
     /// <summary>Round-cap, round-join cached pen for stroke drawing. Do not dispose.</summary>
     internal static Pen GetRoundCapPen(Color color, float width)
     {
-        long key = PenKey(color.ToArgb(), width);
-        if (_roundCapPens.TryGetValue(key, out var pen)) return pen;
-        TrimCacheIfNeeded(_roundCapPens, MaxDynamicGdiCacheEntries);
-        pen = new Pen(color, width)
+        lock (CacheLock)
         {
-            StartCap = LineCap.Round,
-            EndCap = LineCap.Round,
-            LineJoin = LineJoin.Round
-        };
-        _roundCapPens[key] = pen;
-        return pen;
+            long key = PenKey(color.ToArgb(), width);
+            if (_roundCapPens.TryGetValue(key, out var pen)) return pen;
+            TrimCacheIfNeeded(_roundCapPens, MaxDynamicGdiCacheEntries);
+            pen = new Pen(color, width)
+            {
+                StartCap = LineCap.Round,
+                EndCap = LineCap.Round,
+                LineJoin = LineJoin.Round
+            };
+            _roundCapPens[key] = pen;
+            return pen;
+        }
     }
 
     /// <summary>Round-join cached pen for shape outlines (rect/circle). Do not dispose.</summary>
     internal static Pen GetRoundJoinPen(Color color, float width)
     {
-        long key = PenKey(color.ToArgb(), width);
-        if (_roundJoinPens.TryGetValue(key, out var pen)) return pen;
-        TrimCacheIfNeeded(_roundJoinPens, MaxDynamicGdiCacheEntries);
-        pen = new Pen(color, width) { LineJoin = LineJoin.Round };
-        _roundJoinPens[key] = pen;
-        return pen;
+        lock (CacheLock)
+        {
+            long key = PenKey(color.ToArgb(), width);
+            if (_roundJoinPens.TryGetValue(key, out var pen)) return pen;
+            TrimCacheIfNeeded(_roundJoinPens, MaxDynamicGdiCacheEntries);
+            pen = new Pen(color, width) { LineJoin = LineJoin.Round };
+            _roundJoinPens[key] = pen;
+            return pen;
+        }
     }
 
     /// <summary>Round-start, flat-end pen for curved-arrow shaft. Do not dispose.</summary>
     internal static Pen GetFlatEndCapPen(Color color, float width)
     {
-        long key = PenKey(color.ToArgb(), width);
-        if (_flatEndCapPens.TryGetValue(key, out var pen)) return pen;
-        TrimCacheIfNeeded(_flatEndCapPens, MaxDynamicGdiCacheEntries);
-        pen = new Pen(color, width)
+        lock (CacheLock)
         {
-            StartCap = LineCap.Round,
-            EndCap = LineCap.Flat,
-            LineJoin = LineJoin.Round
-        };
-        _flatEndCapPens[key] = pen;
-        return pen;
+            long key = PenKey(color.ToArgb(), width);
+            if (_flatEndCapPens.TryGetValue(key, out var pen)) return pen;
+            TrimCacheIfNeeded(_flatEndCapPens, MaxDynamicGdiCacheEntries);
+            pen = new Pen(color, width)
+            {
+                StartCap = LineCap.Round,
+                EndCap = LineCap.Flat,
+                LineJoin = LineJoin.Round
+            };
+            _flatEndCapPens[key] = pen;
+            return pen;
+        }
     }
 
     private static readonly Dictionary<int, SolidBrush> _toolColorBrushes = new();
@@ -86,12 +99,15 @@ public static partial class SketchRenderer
     /// <summary>Cached SolidBrush for arbitrary colors. Do not dispose.</summary>
     internal static SolidBrush GetToolColorBrush(Color color)
     {
-        int argb = color.ToArgb();
-        if (_toolColorBrushes.TryGetValue(argb, out var brush)) return brush;
-        TrimCacheIfNeeded(_toolColorBrushes, MaxDynamicGdiCacheEntries);
-        brush = new SolidBrush(color);
-        _toolColorBrushes[argb] = brush;
-        return brush;
+        lock (CacheLock)
+        {
+            int argb = color.ToArgb();
+            if (_toolColorBrushes.TryGetValue(argb, out var brush)) return brush;
+            TrimCacheIfNeeded(_toolColorBrushes, MaxDynamicGdiCacheEntries);
+            brush = new SolidBrush(color);
+            _toolColorBrushes[argb] = brush;
+            return brush;
+        }
     }
 
     private static void TrimCacheIfNeeded<TKey, TValue>(Dictionary<TKey, TValue> cache, int maxEntries)
@@ -102,10 +118,7 @@ public static partial class SketchRenderer
             return;
 
         foreach (var key in cache.Keys.Take(Math.Max(1, maxEntries / 4)).ToArray())
-        {
-            cache[key].Dispose();
             cache.Remove(key);
-        }
     }
 
     /// <summary>Draw a straight line (no arrowhead).</summary>

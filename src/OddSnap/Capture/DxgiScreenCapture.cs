@@ -61,6 +61,11 @@ internal static class DxgiScreenCapture
 
                     var duplication = output.GetOrCreateDuplication(deviceBundle.Device);
                     using var frame = AcquireFrame(duplication, timeoutMs: CaptureFrameTimeoutMs);
+                    // A frame with no present time only carries a pointer update; its image is the
+                    // last desktop composition, which is stale when a fullscreen game presents
+                    // directly to the display. Let the caller read the screen another way.
+                    if (frame.LastPresentTime == 0)
+                        throw new StaleFrameException();
                     using var desktopTexture = frame.Resource.QueryInterface<ID3D11Texture2D>();
                     var staging = deviceBundle.GetOrCreateStagingTexture(overlap.Width, overlap.Height);
 
@@ -81,6 +86,11 @@ internal static class DxgiScreenCapture
 
                 return result;
             }
+        }
+        catch (StaleFrameException)
+        {
+            result?.Dispose();
+            throw;
         }
         catch
         {
@@ -213,8 +223,8 @@ internal static class DxgiScreenCapture
 
     private static FrameBundle AcquireFrame(IDXGIOutputDuplication duplication, int timeoutMs)
     {
-        duplication.AcquireNextFrame((uint)timeoutMs, out _, out IDXGIResource resource).CheckError();
-        return new FrameBundle(duplication, resource);
+        duplication.AcquireNextFrame((uint)timeoutMs, out var frameInfo, out IDXGIResource resource).CheckError();
+        return new FrameBundle(duplication, resource, frameInfo.LastPresentTime);
     }
 
     private static ID3D11Texture2D CreateStagingTexture(ID3D11Device device, int width, int height)
@@ -424,7 +434,10 @@ internal static class DxgiScreenCapture
         }
     }
 
-    private sealed record FrameBundle(IDXGIOutputDuplication Duplication, IDXGIResource Resource) : IDisposable
+    /// <summary>The duplication had no new desktop image (only a pointer update).</summary>
+    internal sealed class StaleFrameException() : InvalidOperationException("The desktop duplication frame has no new image.");
+
+    private sealed record FrameBundle(IDXGIOutputDuplication Duplication, IDXGIResource Resource, long LastPresentTime) : IDisposable
     {
         public void Dispose()
         {
