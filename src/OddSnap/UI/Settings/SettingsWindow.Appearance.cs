@@ -159,8 +159,8 @@ public partial class SettingsWindow
         CaptureDelayCombo.SelectedIndex = s.CaptureDelaySeconds switch { 3 => 1, 5 => 2, 10 => 3, _ => 0 };
         AutoPinPreviewsCheck.IsChecked = s.AutoPinPreviews;
         ClosePreviewAfterCopyCheck.IsChecked = s.ClosePreviewAfterCopy;
-        SoundPackCombo.SelectedIndex = (int)s.SoundPack;
-        UpdateCustomCaptureSoundUi();
+        SelectSoundPackInCombo(s.SoundPack);
+        UpdateSoundPackUi();
         RecordingFormatCombo.SelectedIndex = (int)s.RecordingFormat;
         RecordingQualityCombo.SelectedIndex = (int)s.RecordingQuality;
         SelectRecordingFps(s.RecordingFormat == RecordingFormat.GIF ? s.GifFps : s.RecordingFps);

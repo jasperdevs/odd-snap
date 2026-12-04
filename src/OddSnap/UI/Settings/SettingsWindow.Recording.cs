@@ -163,20 +163,31 @@ public partial class SettingsWindow
     private void SoundPackCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!IsLoaded || _suppressGeneralPreferenceChange) return;
+        if (SoundPackCombo.SelectedItem is not ComboBoxItem { Tag: string tag } ||
+            !Enum.TryParse<SoundPack>(tag, out var selected)) return;
 
-        var previous = _settingsService.Settings.SoundPack;
-        var selected = (SoundPack)Math.Clamp(SoundPackCombo.SelectedIndex, 0, Enum.GetValues<SoundPack>().Length - 1);
+        // Custom needs a file; ask for one (cancelling keeps the current pack).
+        if (selected == SoundPack.Custom && string.IsNullOrWhiteSpace(_settingsService.Settings.CustomCaptureSoundPath))
+        {
+            if (!TryChooseCustomCaptureSound())
+            {
+                SelectSoundPackInCombo(_settingsService.Settings.SoundPack);
+                return;
+            }
+        }
+
         UpdateGeneralPreference(
             "settings.sound-pack",
             "Sound pack",
-            previous,
+            _settingsService.Settings.SoundPack,
             selected,
             value => _settingsService.Settings.SoundPack = value,
-            value => SoundPackCombo.SelectedIndex = (int)value,
+            SelectSoundPackInCombo,
             value =>
             {
                 SoundService.SetPack(value);
-                SoundService.PlayCaptureSound();
+                UpdateSoundPackUi();
+                PlaySelectedCaptureSound();
             });
     }
 

@@ -37,7 +37,7 @@ public static class SoundService
     public static readonly TimeSpan MaxCustomSoundLength = TimeSpan.FromSeconds(5);
     private static byte[]? _customCaptureWav;
 
-    /// <summary>Uses an audio file for the capture sound (null restores the pack's sound).</summary>
+    /// <summary>Loads the audio file the Custom pack plays for captures.</summary>
     public static void SetCustomCaptureSound(string? path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -110,7 +110,8 @@ public static class SoundService
     public static void PlayCaptureSound()
     {
         if (IsPlaybackSuppressed) return;
-        PlayAsync(Volatile.Read(ref _customCaptureWav) ?? (_captureWav ??= GenerateCaptureWav()));
+        var custom = _currentPack == SoundPack.Custom ? Volatile.Read(ref _customCaptureWav) : null;
+        PlayAsync(custom ?? (_captureWav ??= GenerateCaptureWav()));
     }
 
     /// <summary>Plays a sound file once (settings preview). Returns false when it cannot be read.</summary>

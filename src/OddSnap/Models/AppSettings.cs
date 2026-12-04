@@ -36,7 +36,9 @@ public enum SoundPack
     Chime,
     Pop,
     Click,
-    Arcade
+    Arcade,
+    /// <summary>The user's own audio file for captures (CustomCaptureSoundPath); other events use the default tones.</summary>
+    Custom
 }
 
 public enum RecordingFormat
@@ -278,7 +280,7 @@ public sealed class AppSettings
     public string? MicrophoneDeviceId { get; set; }
     public string? DesktopAudioDeviceId { get; set; }
     public bool OpenEditorAfterCapture { get; set; }
-    /// <summary>Audio file played instead of the sound pack's capture sound (null = use the pack).</summary>
+    /// <summary>Audio file for the Custom sound pack's capture sound.</summary>
     public string? CustomCaptureSoundPath { get; set; }
     /// <summary>Set once the Cut Out tool has been added to a customized tool list.</summary>
     public bool CutOutToolIntroduced { get; set; }

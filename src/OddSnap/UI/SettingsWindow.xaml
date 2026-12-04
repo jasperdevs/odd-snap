@@ -2034,74 +2034,57 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Sound pack" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Choose the sound pack for notifications." Style="{StaticResource SettingDescription}"/>
-                                </StackPanel>
-                                <ComboBox x:Name="SoundPackCombo" Grid.Column="2"
-                                          VerticalAlignment="Center"
-                                          AutomationProperties.Name="Sound pack"
-                                          ToolTip="Choose the sound pack for notifications."
-                                          SelectionChanged="SoundPackCombo_SelectionChanged">
-                                    <ComboBoxItem Content="Default"
-                                                  ToolTip="Use the default notification sounds."
-                                                  AutomationProperties.Name="Default sound pack"
-                                                  AutomationProperties.HelpText="Use OddSnap's standard notification sounds."/>
-                                    <ComboBoxItem Content="Soft"
-                                                  ToolTip="Use quieter notification sounds."
-                                                  AutomationProperties.Name="Soft sound pack"
-                                                  AutomationProperties.HelpText="Use softer notification sounds for captures and previews."/>
-                                    <ComboBoxItem Content="Retro"
-                                                  ToolTip="Use retro notification sounds."
-                                                  AutomationProperties.Name="Retro sound pack"
-                                                  AutomationProperties.HelpText="Use retro-style notification sounds for captures and previews."/>
-                                    <ComboBoxItem Content="Shutter"
-                                                  ToolTip="Capture with a camera shutter click."
-                                                  AutomationProperties.Name="Shutter sound pack"/>
-                                    <ComboBoxItem Content="Chime"
-                                                  ToolTip="Capture with a soft bell chime."
-                                                  AutomationProperties.Name="Chime sound pack"/>
-                                    <ComboBoxItem Content="Pop"
-                                                  ToolTip="Capture with a bubble pop."
-                                                  AutomationProperties.Name="Pop sound pack"/>
-                                    <ComboBoxItem Content="Click"
-                                                  ToolTip="Capture with a tiny click."
-                                                  AutomationProperties.Name="Click sound pack"/>
-                                    <ComboBoxItem Content="Arcade"
-                                                  ToolTip="Capture with 8-bit arcade sounds."
-                                                  AutomationProperties.Name="Arcade sound pack"/>
-                                </ComboBox>
-                            </Grid>
-                            </Border>
-                            <Border Style="{StaticResource SettingCard}">
-                                <Grid Style="{StaticResource SettingRow}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <Border Style="{StaticResource SettingIconFrame}">
-                                    <TextBlock Text="&#xE8D6;" Style="{StaticResource SettingIconGlyph}"/>
-                                </Border>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                    <TextBlock Text="Capture sound" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock x:Name="CustomCaptureSoundText" Text="Uses the sound pack." Style="{StaticResource SettingDescription}"
+                                    <TextBlock x:Name="SoundPackDescription" Text="Choose the sounds OddSnap plays." Style="{StaticResource SettingDescription}"
                                                TextTrimming="CharacterEllipsis"
                                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <ui:Button x:Name="PreviewCaptureSoundButton" Appearance="Transparent" Width="32" Height="32" MinWidth="0" Padding="0"
-                                               Margin="0,0,8,0" ToolTip="Play the capture sound"
-                                               AutomationProperties.Name="Play the capture sound"
-                                               Click="PreviewCaptureSoundButton_Click">
-                                        <ui:SymbolIcon Symbol="Play24" FontSize="16"/>
-                                    </ui:Button>
-                                    <Button x:Name="ResetCaptureSoundButton" Content="Reset" Margin="0,0,8,0"
-                                            ToolTip="Go back to the sound pack's capture sound"
-                                            AutomationProperties.Name="Reset capture sound"
-                                            Click="ResetCaptureSoundButton_Click"/>
-                                    <Button x:Name="ChooseCaptureSoundButton" Content="Choose file"
-                                            ToolTip="Use your own audio file (WAV, MP3, M4A, WMA, FLAC) as the capture sound"
-                                            AutomationProperties.Name="Choose capture sound file"
-                                            Click="ChooseCaptureSoundButton_Click"/>
+                                <ui:Button x:Name="PreviewCaptureSoundButton" Appearance="Transparent" Width="32" Height="32" MinWidth="0" Padding="0"
+                                           Margin="0,0,8,0" ToolTip="Play the capture sound"
+                                           AutomationProperties.Name="Play the capture sound"
+                                           Click="PreviewCaptureSoundButton_Click">
+                                    <ui:SymbolIcon Symbol="Play24" FontSize="16"/>
+                                </ui:Button>
+                                <Button x:Name="ChooseCaptureSoundButton" Content="Change file" Margin="0,0,8,0" Visibility="Collapsed"
+                                        ToolTip="Choose the audio file (WAV, MP3, M4A, WMA, FLAC) played when you capture"
+                                        AutomationProperties.Name="Choose custom capture sound file"
+                                        Click="ChooseCaptureSoundButton_Click"/>
+                                <ComboBox x:Name="SoundPackCombo"
+                                          VerticalAlignment="Center"
+                                          AutomationProperties.Name="Sound pack"
+                                          ToolTip="Choose the sound pack for notifications."
+                                          SelectionChanged="SoundPackCombo_SelectionChanged">
+                                    <ComboBoxItem Content="Default" Tag="Default"
+                                                  ToolTip="Use the default notification sounds."
+                                                  AutomationProperties.Name="Default sound pack"
+                                                  AutomationProperties.HelpText="Use OddSnap's standard notification sounds."/>
+                                    <ComboBoxItem Content="Custom" Tag="Custom"
+                                                  ToolTip="Play your own audio file when you capture."
+                                                  AutomationProperties.Name="Custom sound"/>
+                                    <ComboBoxItem Content="Soft" Tag="Soft"
+                                                  ToolTip="Use quieter notification sounds."
+                                                  AutomationProperties.Name="Soft sound pack"
+                                                  AutomationProperties.HelpText="Use softer notification sounds for captures and previews."/>
+                                    <ComboBoxItem Content="Retro" Tag="Retro"
+                                                  ToolTip="Use retro notification sounds."
+                                                  AutomationProperties.Name="Retro sound pack"
+                                                  AutomationProperties.HelpText="Use retro-style notification sounds for captures and previews."/>
+                                    <ComboBoxItem Content="Shutter" Tag="Shutter"
+                                                  ToolTip="Capture with a camera shutter click."
+                                                  AutomationProperties.Name="Shutter sound pack"/>
+                                    <ComboBoxItem Content="Chime" Tag="Chime"
+                                                  ToolTip="Capture with a soft bell chime."
+                                                  AutomationProperties.Name="Chime sound pack"/>
+                                    <ComboBoxItem Content="Pop" Tag="Pop"
+                                                  ToolTip="Capture with a bubble pop."
+                                                  AutomationProperties.Name="Pop sound pack"/>
+                                    <ComboBoxItem Content="Click" Tag="Click"
+                                                  ToolTip="Capture with a tiny click."
+                                                  AutomationProperties.Name="Click sound pack"/>
+                                    <ComboBoxItem Content="Arcade" Tag="Arcade"
+                                                  ToolTip="Capture with 8-bit arcade sounds."
+                                                  AutomationProperties.Name="Arcade sound pack"/>
+                                </ComboBox>
                                 </StackPanel>
                             </Grid>
                             </Border>
