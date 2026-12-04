@@ -11,6 +11,18 @@ public partial class SettingsWindow
     private const string AudioFileFilter =
         "Audio files (*.wav;*.mp3;*.m4a;*.wma;*.flac;*.aac)|*.wav;*.mp3;*.m4a;*.wma;*.flac;*.aac|All files (*.*)|*.*";
 
+    private void FastCaptureCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _suppressGeneralPreferenceChange) return;
+        UpdateGeneralPreference(
+            "settings.fast-capture",
+            "Fast capture",
+            _settingsService.Settings.FastCapture,
+            FastCaptureCheck.IsChecked == true,
+            value => _settingsService.Settings.FastCapture = value,
+            value => FastCaptureCheck.IsChecked = value);
+    }
+
     private void WriteDiagnosticLogsCheck_Changed(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded || _suppressGeneralPreferenceChange) return;

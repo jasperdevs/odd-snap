@@ -106,10 +106,14 @@ public partial class App
         ConfigureTrayIcon();
         RegisterHotkeys();
         CaptureOverlayThread.Start();
-        CaptureOverlayThread.Post(CaptureOverlayHotPathWarmup.Warm);
-        WarmLowLatencyCapture();
-        WarmDxgiCapture();
-        Helpers.FluentIcons.Preload();
+        // Fast capture prepares everything up front; otherwise it is set up on first use.
+        if (_settingsService.Settings.FastCapture)
+        {
+            CaptureOverlayThread.Post(CaptureOverlayHotPathWarmup.Warm);
+            WarmLowLatencyCapture();
+            WarmDxgiCapture();
+            Helpers.FluentIcons.Preload();
+        }
 
         if (_settingsService.Settings.AutoCheckForUpdates)
             _ = CheckForUpdatesOnStartupAsync();
@@ -152,7 +156,8 @@ public partial class App
     private void StartBackgroundPreloads()
     {
         // With history off, nothing is created on disk (no history folder, no thumbnails).
-        if (_settingsService?.Settings.SaveHistory != true)
+        // Without fast capture, history thumbnails load when History is opened instead.
+        if (_settingsService?.Settings is not { SaveHistory: true, FastCapture: true })
             return;
 
         _ = Task.Run(() =>

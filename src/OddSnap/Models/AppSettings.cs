@@ -280,6 +280,11 @@ public sealed class AppSettings
     public string? MicrophoneDeviceId { get; set; }
     public string? DesktopAudioDeviceId { get; set; }
     public bool OpenEditorAfterCapture { get; set; }
+    /// <summary>
+    /// Keep capture ready in memory (warmed at startup, never released while idle) so the
+    /// overlay opens instantly. Uses noticeably more memory, so it is off by default.
+    /// </summary>
+    public bool FastCapture { get; set; }
     /// <summary>Keep a log file for troubleshooting (off = no logs folder at all).</summary>
     public bool WriteDiagnosticLogs { get; set; } = true;
     /// <summary>Audio file for the Custom sound pack's capture sound.</summary>

@@ -434,15 +434,20 @@ public partial class App
             {
                 var now = DateTime.UtcNow;
                 if (now - _lastIdleTrimUtc < MinimumIdleTrimInterval)
+                {
+                    // Too soon after the last trim: try again later rather than staying large.
+                    _ = TryPostToAppDispatcher(ScheduleIdleMemoryTrim, DispatcherPriority.Background, "lifecycle.trim-idle-memory.retry");
                     return;
+                }
 
                 using var process = System.Diagnostics.Process.GetCurrentProcess();
                 var privateBytes = process.PrivateMemorySize64;
                 SettingsWindow.TrimThumbCache(privateBytes >= IdleTrimPrivateBytesThreshold ? 48 : 72);
 
-                // Heavier caches (search index, OCR engines, capture device) are only dropped
-                // when memory is high, since rebuilding them makes the next action slower.
-                if (privateBytes >= IdleTrimPrivateBytesThreshold)
+                // Heavier caches (search index, OCR engines, capture device) are released when
+                // idle unless Fast capture keeps them ready; then only when memory is high.
+                bool keepCaptureReady = _settingsService?.Settings.FastCapture == true;
+                if (!keepCaptureReady || privateBytes >= IdleTrimPrivateBytesThreshold)
                 {
                     try { _imageSearchIndexService?.TrimMemory(); } catch (Exception ex) { AppDiagnostics.LogError("lifecycle.trim-idle-memory.image-search", ex); }
                     try { OcrService.TrimMemory(); } catch (Exception ex) { AppDiagnostics.LogError("lifecycle.trim-idle-memory.ocr", ex); }
@@ -454,7 +459,9 @@ public partial class App
 
                 GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
                 GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized, blocking: false, compacting: true);
-                ProcessMemory.TrimCurrentProcessWorkingSet();
+                // Fast capture keeps everything resident so the overlay opens instantly.
+                if (!keepCaptureReady)
+                    ProcessMemory.TrimCurrentProcessWorkingSet();
                 _lastIdleTrimUtc = now;
             }
             catch (Exception ex)
