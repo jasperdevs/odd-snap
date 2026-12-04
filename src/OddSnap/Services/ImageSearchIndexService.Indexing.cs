@@ -682,14 +682,12 @@ public sealed partial class ImageSearchIndexService
 
     private static void CleanupLegacySearchArtifacts_NoLock()
     {
-        foreach (var path in new[]
-                 {
-                     LegacyDbPath,
-                     $"{LegacyDbPath}-shm",
-                     $"{LegacyDbPath}-wal",
-                     LegacyAppDataIndexPath,
-                     LegacyHistoryIndexPath
-                 })
+        // The AppData files belong to an installed copy; a portable copy leaves them alone.
+        string[] paths = AppStoragePaths.IsPortable
+            ? [LegacyHistoryIndexPath]
+            : [LegacyDbPath, $"{LegacyDbPath}-shm", $"{LegacyDbPath}-wal", LegacyAppDataIndexPath, LegacyHistoryIndexPath];
+
+        foreach (var path in paths)
         {
             try
             {

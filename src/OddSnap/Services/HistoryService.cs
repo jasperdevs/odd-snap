@@ -65,6 +65,16 @@ public sealed partial class HistoryService : IDisposable
     private static readonly string LegacyYoinkPicturesHistoryDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Yoink History");
 
+    // A portable copy only reads its own folder; legacy folders belong to an installed copy.
+    private static LegacyHistorySource[] LegacyHistorySources() => AppStoragePaths.IsPortable
+        ? [new LegacyHistorySource(HistoryDir, RelocateMedia: false, ReadDatabase: false)]
+        : [
+            new LegacyHistorySource(HistoryDir, RelocateMedia: false, ReadDatabase: false),
+            new LegacyHistorySource(LegacyOddSnapHistoryDir, RelocateMedia: true),
+            new LegacyHistorySource(LegacyYoinkAppDataHistoryDir, RelocateMedia: true),
+            new LegacyHistorySource(LegacyYoinkPicturesHistoryDir, RelocateMedia: true)
+        ];
+
     private List<HistoryEntry> _entries = new();
     private Dictionary<string, HistoryEntry> _entriesByPath = new(StringComparer.OrdinalIgnoreCase);
     private List<OcrHistoryEntry> _ocrEntries = new();
@@ -199,12 +209,7 @@ public sealed partial class HistoryService : IDisposable
                     _codeEntries,
                     HistoryDir,
                     StickerDir,
-                    [
-                        new LegacyHistorySource(HistoryDir, RelocateMedia: false, ReadDatabase: false),
-                        new LegacyHistorySource(LegacyOddSnapHistoryDir, RelocateMedia: true),
-                        new LegacyHistorySource(LegacyYoinkAppDataHistoryDir, RelocateMedia: true),
-                        new LegacyHistorySource(LegacyYoinkPicturesHistoryDir, RelocateMedia: true)
-                    ]);
+                    LegacyHistorySources());
             }
             catch (Exception ex)
             {

@@ -64,9 +64,52 @@ public static class UninstallService
             return;
         }
 
+        // The shortcut may belong to another copy (an installed app next to a portable one).
         var shortcutPath = GetStartMenuShortcutPath();
-        if (File.Exists(shortcutPath))
+        if (File.Exists(shortcutPath) && BelongsToThisCopyOrIsStale(ReadShortcutTarget(shortcutPath)))
             File.Delete(shortcutPath);
+    }
+
+    private static string? ReadShortcutTarget(string shortcutPath)
+    {
+        var shellType = Type.GetTypeFromProgID("WScript.Shell");
+        if (shellType is null)
+            return null;
+
+        dynamic shell = Activator.CreateInstance(shellType)!;
+        try
+        {
+            return (string?)shell.CreateShortcut(shortcutPath).TargetPath;
+        }
+        finally
+        {
+            try { System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell); } catch { }
+        }
+    }
+
+    /// <summary>
+    /// True when a registered path (startup entry, shortcut) points at this exe or at one that no
+    /// longer exists, so this copy may remove it without breaking another copy.
+    /// </summary>
+    internal static bool BelongsToThisCopyOrIsStale(string? registeredExe, string? runningExe = null)
+    {
+        runningExe ??= Environment.ProcessPath;
+        var target = registeredExe?.Trim().Trim('"');
+        if (string.IsNullOrWhiteSpace(target))
+            return true;
+
+        try
+        {
+            if (!File.Exists(target))
+                return true;
+
+            return !string.IsNullOrWhiteSpace(runningExe) &&
+                string.Equals(Path.GetFullPath(target), Path.GetFullPath(runningExe), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private static string GetStartMenuShortcutPath() => Path.Combine(
@@ -208,7 +251,9 @@ public static class UninstallService
             if (existingKey is null)
                 throw new InvalidOperationException("Windows startup registry key could not be opened.");
 
-            existingKey.DeleteValue("OddSnap", throwOnMissingValue: false);
+            // The entry may belong to another copy (an installed app next to a portable one).
+            if (BelongsToThisCopyOrIsStale(existingKey.GetValue("OddSnap") as string))
+                existingKey.DeleteValue("OddSnap", throwOnMissingValue: false);
             return;
         }
 

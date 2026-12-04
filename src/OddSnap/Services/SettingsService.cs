@@ -300,6 +300,11 @@ public sealed class SettingsService : IDisposable
 
     private static void TryMigrateLegacyPortableSettings(string settingsPath)
     {
+        // A portable copy starts fresh: copying an installed copy's settings would make it take
+        // over that copy's startup entry, shortcut and save folder.
+        if (AppStoragePaths.IsPortable)
+            return;
+
         foreach (var sourcePath in new[] { RoamingOddSnapSettingsPath, LegacyYoinkSettingsPath })
         {
             if (TryMigrateSettingsFile(sourcePath, settingsPath))

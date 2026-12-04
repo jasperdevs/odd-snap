@@ -84,6 +84,23 @@ public sealed class LegacyCompatibilityTests : IDisposable
         Assert.Equal("legacy settings", File.ReadAllText(destinationPath));
     }
 
+    [Fact]
+    public void StartupEntryAndShortcut_AreOnlyRemovedWhenOwnedOrStale()
+    {
+        var installedExe = Path.Combine(_tempDirectory, "installed", "OddSnap.exe");
+        var portableExe = Path.Combine(_tempDirectory, "portable", "OddSnap.exe");
+        foreach (var exe in new[] { installedExe, portableExe })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+            File.WriteAllText(exe, "");
+        }
+
+        Assert.False(UninstallService.BelongsToThisCopyOrIsStale($"\"{installedExe}\"", portableExe));
+        Assert.True(UninstallService.BelongsToThisCopyOrIsStale($"\"{portableExe}\"", portableExe));
+        Assert.True(UninstallService.BelongsToThisCopyOrIsStale(Path.Combine(_tempDirectory, "gone", "OddSnap.exe"), portableExe));
+        Assert.True(UninstallService.BelongsToThisCopyOrIsStale(null, portableExe));
+    }
+
     public void Dispose()
     {
         try
