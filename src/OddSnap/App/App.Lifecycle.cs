@@ -165,6 +165,7 @@ public partial class App
         var settings = _settingsService!.Settings;
         SoundService.Muted = settings.MuteSounds;
         SoundService.SetPack(settings.SoundPack);
+        SoundService.SetCustomCaptureSound(settings.CustomCaptureSoundPath);
         UI.Motion.Disabled = settings.DisableAnimations;
         UiScale.Set(settings.UiScale);
         LocalizationService.ApplyCurrentCulture(settings.InterfaceLanguage);

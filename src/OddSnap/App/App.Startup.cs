@@ -75,6 +75,7 @@ public partial class App
         System.Windows.Forms.Application.EnableVisualStyles();
         SoundService.Muted = _settingsService.Settings.MuteSounds;
         SoundService.SetPack(_settingsService.Settings.SoundPack);
+        SoundService.SetCustomCaptureSound(_settingsService.Settings.CustomCaptureSoundPath);
         UI.Motion.Disabled = _settingsService.Settings.DisableAnimations;
         UiScale.Set(_settingsService.Settings.UiScale);
         Theme.Refresh();

@@ -165,7 +165,7 @@ public partial class SettingsWindow
         if (!IsLoaded || _suppressGeneralPreferenceChange) return;
 
         var previous = _settingsService.Settings.SoundPack;
-        var selected = (SoundPack)Math.Clamp(SoundPackCombo.SelectedIndex, 0, 2);
+        var selected = (SoundPack)Math.Clamp(SoundPackCombo.SelectedIndex, 0, Enum.GetValues<SoundPack>().Length - 1);
         UpdateGeneralPreference(
             "settings.sound-pack",
             "Sound pack",

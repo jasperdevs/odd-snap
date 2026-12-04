@@ -160,6 +160,7 @@ public partial class SettingsWindow
         AutoPinPreviewsCheck.IsChecked = s.AutoPinPreviews;
         ClosePreviewAfterCopyCheck.IsChecked = s.ClosePreviewAfterCopy;
         SoundPackCombo.SelectedIndex = (int)s.SoundPack;
+        UpdateCustomCaptureSoundUi();
         RecordingFormatCombo.SelectedIndex = (int)s.RecordingFormat;
         RecordingQualityCombo.SelectedIndex = (int)s.RecordingQuality;
         SelectRecordingFps(s.RecordingFormat == RecordingFormat.GIF ? s.GifFps : s.RecordingFps);
