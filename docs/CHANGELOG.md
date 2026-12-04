@@ -10,6 +10,8 @@
 - Edit any capture after it's taken: Edit in History or Recent captures, or turn on Open editor after capture (#17, #33)
 - New Cut Out tool removes a strip from the middle of an image and closes the gap (#63)
 - Show your webcam in a corner of video recordings (#49)
+- Use your own capture sound: pick Custom in Sound pack and choose a WAV, MP3, M4A, WMA or FLAC file
+- Five new sound packs: Shutter, Chime, Pop, Click and Arcade
 - Smoother cursor movement in capture mode
 - Update checks reuse the last result and show the real reason when a check fails
 - Fixed fullscreen captures sometimes saving copies of the previous frame (#73)
