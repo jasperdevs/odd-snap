@@ -164,6 +164,12 @@ public static class UninstallService
 
     public static void SetStartupEntry(bool enabled)
     {
+        // A copy run from a build folder (development or testing) must not take over, or remove,
+        // the startup entry that belongs to the installed app.
+        var running = Environment.ProcessPath;
+        if (!string.IsNullOrWhiteSpace(running) && LooksLikeBuildOutputPath(running))
+            return;
+
         const string rk = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
         if (!enabled)
         {
