@@ -19,10 +19,7 @@ public static class TranslationService
     private const long MaxGoogleTranslateResponseBytes = 1L * 1024 * 1024;
     private static readonly TimeSpan ArgosProbeCacheTtl = TimeSpan.FromMinutes(10);
     private static readonly HttpClient GoogleHttp = CreateGoogleHttpClient();
-    private static readonly string ArgosStateDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "OddSnap",
-        "argos");
+    private static readonly string ArgosStateDir = AppStoragePaths.RuntimeDirectory("argos");
     private static readonly string ArgosMarkerPath = Path.Combine(ArgosStateDir, "runtime.marker");
     private static readonly object ArgosProbeGate = new();
     private static bool? _cachedArgosReady;

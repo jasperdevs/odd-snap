@@ -81,6 +81,13 @@ public static class UninstallService
         if (LooksLikeBuildOutputPath(exe))
             return;
 
+        // A portable copy must not register itself in Installed apps.
+        if (AppStoragePaths.IsPortable)
+        {
+            RemoveInstalledAppEntryIfOwnedBy(exe);
+            return;
+        }
+
         // Velopack installs already have an Apps & features entry (JasperDevs.OddSnap).
         // A second "OddSnap" entry showed the app twice and its uninstall bypassed Velopack.
         if (IsVelopackInstall())
@@ -139,6 +146,30 @@ public static class UninstallService
         }
 
         key.DeleteSubKeyTree("OddSnap", throwOnMissingSubKey: false);
+    }
+
+    /// <summary>Removes the "OddSnap" Installed apps entry only if it points at this copy's folder.</summary>
+    private static void RemoveInstalledAppEntryIfOwnedBy(string exe)
+    {
+        try
+        {
+            var ownDirectory = Path.GetDirectoryName(exe);
+            var registered = InstallService.GetInstalledLocation();
+            if (ownDirectory is null || registered is null)
+                return;
+
+            if (string.Equals(
+                    Path.GetFullPath(registered).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                    Path.GetFullPath(ownDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                RemoveInstalledAppEntry();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("uninstall.portable-entry-cleanup", "Could not check the Installed apps entry.", ex);
+        }
     }
 
     public static string GetInstallDirectory()

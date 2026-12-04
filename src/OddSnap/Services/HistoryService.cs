@@ -49,8 +49,7 @@ public sealed class CodeHistoryEntry
 
 public sealed partial class HistoryService : IDisposable
 {
-    public static readonly string HistoryDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "OddSnap History");
+    public static readonly string HistoryDir = AppStoragePaths.HistoryDirectory;
 
     public static readonly string StickerDir = Path.Combine(HistoryDir, "stickers");
     public static readonly string ThumbnailDir = Path.Combine(HistoryDir, "cache", "video-thumbs");

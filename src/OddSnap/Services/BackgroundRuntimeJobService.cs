@@ -50,10 +50,7 @@ public static class BackgroundRuntimeJobService
     private static readonly object Gate = new();
     private static readonly Dictionary<string, JobState> Jobs = new(StringComparer.Ordinal);
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-    private static readonly string PersistPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "OddSnap",
-        "runtime-jobs.json");
+    private static readonly string PersistPath = Path.Combine(AppStoragePaths.DataDirectory, "runtime-jobs.json");
     private static bool _initialized;
     private static bool _persistFailureToastShown;
 

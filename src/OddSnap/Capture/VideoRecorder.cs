@@ -155,7 +155,7 @@ public sealed class VideoRecorder : IDisposable
     private static IEnumerable<string> GetFfmpegCandidates()
     {
         yield return Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe");
-        yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OddSnap", "ffmpeg.exe");
+        yield return Path.Combine(Services.AppStoragePaths.DataDirectory, "ffmpeg.exe");
 
         foreach (var pathEntry in GetPathEntries())
             yield return Path.Combine(pathEntry, "ffmpeg.exe");

@@ -208,11 +208,11 @@ public sealed class AppSettings
     public bool AddScreenshotShadow { get; set; }
     public bool AddScreenshotStroke { get; set; }
     public int CaptureMaxLongEdge { get; set; }
-    public string SaveDirectory { get; set; } = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "OddSnap");
+    public string SaveDirectory { get; set; } = Services.AppStoragePaths.DefaultSaveDirectory;
     public bool SaveInMonthlyFolders { get; set; } = true;
-    public bool StartWithWindows { get; set; } = true;
-    public bool CreateStartMenuShortcut { get; set; } = true;
+    // A portable copy leaves the registry and Start menu alone unless the user turns these on.
+    public bool StartWithWindows { get; set; } = !Services.AppStoragePaths.IsPortable;
+    public bool CreateStartMenuShortcut { get; set; } = !Services.AppStoragePaths.IsPortable;
     public TrayIconAction TrayLeftClickAction { get; set; } = TrayIconAction.AreaCapture;
     public bool AutoCheckForUpdates { get; set; } = true;
     public CaptureMode LastCaptureMode { get; set; } = CaptureMode.Rectangle;
@@ -280,6 +280,8 @@ public sealed class AppSettings
     public string? MicrophoneDeviceId { get; set; }
     public string? DesktopAudioDeviceId { get; set; }
     public bool OpenEditorAfterCapture { get; set; }
+    /// <summary>Keep a log file for troubleshooting (off = no logs folder at all).</summary>
+    public bool WriteDiagnosticLogs { get; set; } = true;
     /// <summary>Audio file for the Custom sound pack's capture sound.</summary>
     public string? CustomCaptureSoundPath { get; set; }
     /// <summary>Set once the Cut Out tool has been added to a customized tool list.</summary>

@@ -2,15 +2,42 @@ using System.IO;
 
 namespace OddSnap.Services;
 
+/// <summary>
+/// Where OddSnap keeps its files. An installed copy uses the usual Windows places (AppData,
+/// Pictures). A portable copy keeps everything next to itself and leaves no trace elsewhere.
+/// </summary>
 internal static class AppStoragePaths
 {
+    private const string DataFolderName = "OddSnap";
+
     private static readonly string RoamingOddSnapDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "OddSnap");
+        DataFolderName);
 
-    public static string SettingsPath => Path.Combine(GetStorageDirectory(), "settings.json");
-    public static string LogDirectory => Path.Combine(GetStorageDirectory(), "logs");
-    public static string UpdateCheckCachePath => Path.Combine(GetStorageDirectory(), "update-check.json");
+    private static readonly Lazy<StorageLayout> Layout = new(ResolveLayout);
+
+    /// <summary>True for the portable zip (or any copy that is not installed).</summary>
+    public static bool IsPortable => Layout.Value.Portable;
+
+    /// <summary>Settings, logs, caches and optional runtimes.</summary>
+    public static string DataDirectory => Layout.Value.DataDirectory;
+
+    public static string SettingsPath => Path.Combine(DataDirectory, "settings.json");
+    public static string LogDirectory => Path.Combine(DataDirectory, "logs");
+    public static string UpdateCheckCachePath => Path.Combine(DataDirectory, "update-check.json");
+
+    /// <summary>Capture history (database, stickers, thumbnails).</summary>
+    public static string HistoryDirectory => IsPortable
+        ? Path.Combine(DataDirectory, "History")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "OddSnap History");
+
+    /// <summary>Default folder for saved captures.</summary>
+    public static string DefaultSaveDirectory => IsPortable
+        ? Path.Combine(Layout.Value.PortableRoot, "Screenshots")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "OddSnap");
+
+    /// <summary>Folder for an optional, downloaded runtime (rembg, upscaling, translation...).</summary>
+    public static string RuntimeDirectory(string name) => Path.Combine(DataDirectory, name);
 
     public static string ResolveSettingsPath(string? explicitSettingsPath)
     {
@@ -25,9 +52,58 @@ internal static class AppStoragePaths
         if (isInstalled || string.IsNullOrWhiteSpace(runningDirectory))
             return RoamingOddSnapDirectory;
 
-        return Path.Combine(Path.GetFullPath(runningDirectory), "OddSnap");
+        return Path.Combine(Path.GetFullPath(runningDirectory), DataFolderName);
     }
 
-    private static string GetStorageDirectory() =>
-        ResolveStorageDirectory(InstallService.GetRunningAppDirectory(), InstallService.IsInstalled());
+    private sealed record StorageLayout(bool Portable, string DataDirectory, string PortableRoot);
+
+    private static StorageLayout ResolveLayout()
+    {
+        var runningDirectory = InstallService.GetRunningAppDirectory();
+
+        // Velopack knows whether this is the installed app or the portable zip.
+        try
+        {
+            if (Velopack.Locators.VelopackLocator.IsCurrentSet &&
+                Velopack.Locators.VelopackLocator.Current is { CurrentlyInstalledVersion: not null } locator)
+            {
+                if (!locator.IsPortable)
+                    return new StorageLayout(false, RoamingOddSnapDirectory, runningDirectory);
+
+                // The portable app runs from <folder>\current, which updates replace, so keep
+                // data in <folder> itself.
+                var root = locator.RootAppDir ?? runningDirectory;
+                var data = Path.Combine(root, DataFolderName);
+                MoveDataOutOfUpdateFolder(Path.Combine(runningDirectory, DataFolderName), data);
+                return new StorageLayout(true, data, root);
+            }
+        }
+        catch (Exception)
+        {
+            // Not started through Velopack (tests, development builds): decide below.
+        }
+
+        bool installed = InstallService.IsInstalled();
+        return new StorageLayout(
+            !installed,
+            ResolveStorageDirectory(runningDirectory, installed),
+            runningDirectory);
+    }
+
+    /// <summary>Older portable builds kept data inside the update folder; move it out once.</summary>
+    private static void MoveDataOutOfUpdateFolder(string oldDirectory, string newDirectory)
+    {
+        try
+        {
+            if (Directory.Exists(oldDirectory) && !Directory.Exists(newDirectory) &&
+                !string.Equals(Path.GetFullPath(oldDirectory), Path.GetFullPath(newDirectory), StringComparison.OrdinalIgnoreCase))
+            {
+                Directory.Move(oldDirectory, newDirectory);
+            }
+        }
+        catch (Exception)
+        {
+            // Keep going with the new location; the old data stays where it was.
+        }
+    }
 }

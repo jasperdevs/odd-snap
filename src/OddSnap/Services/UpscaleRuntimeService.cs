@@ -15,8 +15,7 @@ public static class UpscaleRuntimeService
         DefaultRequestHeaders = { { "User-Agent", "OddSnap/1.0" } }
     };
 
-    private static readonly string RootDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OddSnap", "upscale");
+    private static readonly string RootDir = AppStoragePaths.RuntimeDirectory("upscale");
 
     private static readonly string ModelCacheDir = Path.Combine(RootDir, "models");
     private static readonly string RuntimeDir = Path.Combine(RootDir, "runtime");

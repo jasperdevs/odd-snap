@@ -11,6 +11,19 @@ public partial class SettingsWindow
     private const string AudioFileFilter =
         "Audio files (*.wav;*.mp3;*.m4a;*.wma;*.flac;*.aac)|*.wav;*.mp3;*.m4a;*.wma;*.flac;*.aac|All files (*.*)|*.*";
 
+    private void WriteDiagnosticLogsCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _suppressGeneralPreferenceChange) return;
+        UpdateGeneralPreference(
+            "settings.diagnostic-logs",
+            "Diagnostic logs",
+            _settingsService.Settings.WriteDiagnosticLogs,
+            WriteDiagnosticLogsCheck.IsChecked == true,
+            value => _settingsService.Settings.WriteDiagnosticLogs = value,
+            value => WriteDiagnosticLogsCheck.IsChecked = value,
+            value => AppDiagnostics.Enabled = value);
+    }
+
     private void SelectSoundPackInCombo(SoundPack pack)
     {
         var previous = _suppressGeneralPreferenceChange;

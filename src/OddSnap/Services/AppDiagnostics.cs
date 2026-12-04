@@ -26,6 +26,9 @@ public static class AppDiagnostics
     private const int MaxLogFilesToKeep = 30;
     private const long MaxLogFileSizeBytes = 5 * 1024 * 1024;
 
+    /// <summary>When false nothing is written and no logs folder is created.</summary>
+    public static bool Enabled { get; set; } = true;
+
     public static string CurrentLogPath => Path.Combine(AppStoragePaths.LogDirectory, $"oddsnap-{DateTime.Now:yyyyMMdd}.log");
 
     public static void LogInfo(string context, string message)
@@ -51,6 +54,9 @@ public static class AppDiagnostics
 
     private static void Write(string level, string context, string message, Exception? exception)
     {
+        if (!Enabled)
+            return;
+
         try
         {
             lock (Gate)

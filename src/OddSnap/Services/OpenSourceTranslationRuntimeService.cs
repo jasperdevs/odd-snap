@@ -19,8 +19,7 @@ public static class OpenSourceTranslationRuntimeService
     internal static IReadOnlyList<string> RequiredRuntimePackages => RuntimePackages;
 
     private static readonly TimeSpan ProbeCacheTtl = TimeSpan.FromMinutes(10);
-    private static readonly string RootDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OddSnap", "translate-local");
+    private static readonly string RootDir = AppStoragePaths.RuntimeDirectory("translate-local");
     private static readonly string ModelDir = Path.Combine(RootDir, "m2m100_ct2");
     private static readonly string TokenizerDir = Path.Combine(RootDir, "tokenizer");
     private static readonly string RuntimeVersionPath = Path.Combine(RootDir, "runtime.version");

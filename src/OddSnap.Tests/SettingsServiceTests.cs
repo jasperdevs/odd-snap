@@ -30,7 +30,7 @@ public class SettingsServiceTests
         Assert.Equal(FileNameTemplate.DefaultTemplate, s.FileNameTemplate);
         Assert.True(s.SaveToFile);
         Assert.True(s.ShowOddSnapUiInScreenshots);
-        Assert.True(s.CreateStartMenuShortcut);
+        Assert.Equal(!AppStoragePaths.IsPortable, s.CreateStartMenuShortcut);
         Assert.Equal(TrayIconAction.AreaCapture, s.TrayLeftClickAction);
         Assert.NotNull(s.ImageUploadSettings);
         Assert.NotNull(s.ToastButtons);

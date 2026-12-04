@@ -166,6 +166,7 @@ public partial class App
         SoundService.Muted = settings.MuteSounds;
         SoundService.SetPack(settings.SoundPack);
         SoundService.SetCustomCaptureSound(settings.CustomCaptureSoundPath);
+        AppDiagnostics.Enabled = settings.WriteDiagnosticLogs;
         UI.Motion.Disabled = settings.DisableAnimations;
         UiScale.Set(settings.UiScale);
         LocalizationService.ApplyCurrentCulture(settings.InterfaceLanguage);
@@ -439,15 +440,17 @@ public partial class App
                 var privateBytes = process.PrivateMemorySize64;
                 SettingsWindow.TrimThumbCache(privateBytes >= IdleTrimPrivateBytesThreshold ? 48 : 72);
 
-                if (privateBytes < IdleTrimPrivateBytesThreshold)
+                // Heavier caches (search index, OCR engines, capture device) are only dropped
+                // when memory is high, since rebuilding them makes the next action slower.
+                if (privateBytes >= IdleTrimPrivateBytesThreshold)
                 {
-                    _lastIdleTrimUtc = now;
-                    return;
+                    try { _imageSearchIndexService?.TrimMemory(); } catch (Exception ex) { AppDiagnostics.LogError("lifecycle.trim-idle-memory.image-search", ex); }
+                    try { OcrService.TrimMemory(); } catch (Exception ex) { AppDiagnostics.LogError("lifecycle.trim-idle-memory.ocr", ex); }
+                    try { DxgiScreenCapture.ResetCache(); } catch (Exception ex) { AppDiagnostics.LogError("lifecycle.trim-idle-memory.dxgi", ex); }
                 }
 
-                try { _imageSearchIndexService?.TrimMemory(); } catch (Exception ex) { AppDiagnostics.LogError("lifecycle.trim-idle-memory.image-search", ex); }
-                try { OcrService.TrimMemory(); } catch (Exception ex) { AppDiagnostics.LogError("lifecycle.trim-idle-memory.ocr", ex); }
-                try { DxgiScreenCapture.ResetCache(); } catch (Exception ex) { AppDiagnostics.LogError("lifecycle.trim-idle-memory.dxgi", ex); }
+                // Always: compact the managed heap and hand unused pages back to Windows, so an
+                // idle tray app does not sit on memory left over from startup or the last capture.
 
                 GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
                 GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized, blocking: false, compacting: true);

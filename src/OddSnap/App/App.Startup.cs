@@ -54,6 +54,7 @@ public partial class App
 
         _settingsService = new SettingsService();
         _settingsService.Load();
+        AppDiagnostics.Enabled = _settingsService.Settings.WriteDiagnosticLogs;
         try { UninstallService.SetStartMenuShortcut(_settingsService.Settings.CreateStartMenuShortcut); } catch (Exception ex) { AppDiagnostics.LogError("startup.sync-start-menu-shortcut", ex); }
         SingleInstanceActivationService.Start(HandleSingleInstanceActivation);
         _settingsService.SaveFailed += message =>
@@ -150,6 +151,10 @@ public partial class App
 
     private void StartBackgroundPreloads()
     {
+        // With history off, nothing is created on disk (no history folder, no thumbnails).
+        if (_settingsService?.Settings.SaveHistory != true)
+            return;
+
         _ = Task.Run(() =>
         {
             try

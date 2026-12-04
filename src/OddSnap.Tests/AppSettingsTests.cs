@@ -26,9 +26,12 @@ public class AppSettingsTests
     }
 
     [Fact]
-    public void Defaults_StartMenuShortcutRemainsEnabledForCompatibility()
+    public void Defaults_StartMenuShortcutAndStartupAreOnOnlyForInstalledCopies()
     {
-        Assert.True(new AppSettings().CreateStartMenuShortcut);
+        // A portable copy must not add a Start menu shortcut or a startup entry by default.
+        var settings = new AppSettings();
+        Assert.Equal(!OddSnap.Services.AppStoragePaths.IsPortable, settings.CreateStartMenuShortcut);
+        Assert.Equal(!OddSnap.Services.AppStoragePaths.IsPortable, settings.StartWithWindows);
     }
 
     [Theory]

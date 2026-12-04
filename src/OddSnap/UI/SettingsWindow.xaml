@@ -2954,6 +2954,26 @@
                                       Checked="CreateStartMenuShortcutCheck_Changed" Unchecked="CreateStartMenuShortcutCheck_Changed"/>
                         </Grid>
                     </Border>
+                    <Border Style="{StaticResource SettingCard}">
+                        <Grid Style="{StaticResource SettingRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource SettingIconFrame}">
+                                <TextBlock Text="&#xE9F9;" Style="{StaticResource SettingIconGlyph}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Diagnostic logs" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="Keep a log file to help troubleshoot problems." Style="{StaticResource SettingDescription}"/>
+                            </StackPanel>
+                            <ui:ToggleSwitch x:Name="WriteDiagnosticLogsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left"
+                                      AutomationProperties.Name="Diagnostic logs"
+                                      VerticalAlignment="Center"
+                                      Checked="WriteDiagnosticLogsCheck_Changed" Unchecked="WriteDiagnosticLogsCheck_Changed"/>
+                        </Grid>
+                    </Border>
                     <TextBlock x:Name="StartupPreferenceStatusText" Style="{StaticResource SettingsStatusText}"
                                Visibility="Collapsed"
                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
