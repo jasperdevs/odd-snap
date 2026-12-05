@@ -1,23 +1,5 @@
-- New Windows 11 look across the app: Settings, dialogs, tray menu, notifications, setup, OCR, Upscale and Recent captures
-- Settings sidebar can collapse to icons only
-- Settings opens and switches pages faster
-- New color picker in capture mode with a color square, hue slider and hex value
-- Save your own colors (red is saved by default)
-- Star fonts to keep them at the top of the font list
-- Your last color, font, text size and text style carry over to the next capture
-- Text toolbar has size buttons, a text color button, outline thickness and Color, Dark or Light backgrounds
-- Easier text editing: click or drag to select, double-click to select a word, Ctrl+A to select all
-- Edit any capture after it's taken: Edit in History or Recent captures, or turn on Open editor after capture (#17, #33)
-- New Cut Out tool removes a strip from the middle of an image and closes the gap (#63)
-- Show your webcam in a corner of video recordings (#49)
-- Use your own capture sound: pick Custom in Sound pack and choose a WAV, MP3, M4A, WMA or FLAC file
-- Five new sound packs: Shutter, Chime, Pop, Click and Arcade
-- Smoother cursor movement in capture mode
-- Update checks reuse the last result and show the real reason when a check fails
-- Fixed fullscreen captures sometimes saving copies of the previous frame (#73)
-- Fixed a crash that could happen while drawing in capture mode (#79)
-- Fixed a duplicate OddSnap entry in Installed apps
-- Fixed update downloads timing out on slow connections
-- Fixed the font list getting cut off in capture mode
-- Fixed the Active window icon missing from the tray menu
-- Cleaner logo, new website and README
+- HDR screenshots use the monitor's Windows SDR brightness setting to correct washed-out captures in apps such as Discord (#93).
+- Portable copies keep settings, screenshots and history alongside the app and preserve an installed copy's startup entry and shortcut.
+- Enable Fast capture in Capture settings to keep the overlay ready between screenshots. The default releases capture resources while idle.
+- Turn off diagnostic logs in About to stop writing logs. Disabling capture history also skips creating history folders at startup.
+- Choose from five new capture sound packs or select a custom WAV, MP3, M4A, WMA or FLAC file.
