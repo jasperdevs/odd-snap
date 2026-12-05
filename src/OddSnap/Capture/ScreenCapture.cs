@@ -48,7 +48,7 @@ public static class ScreenCapture
             bounds.Top,
             Math.Min(32, bounds.Width),
             Math.Min(32, bounds.Height));
-        using var _ = CaptureRegionGdi(warmRegion, includeCursor: false);
+        using var _ = CaptureRegionGdi(warmRegion, includeCursor: false, DefaultBitBltRasterOperation, convertHdr: false);
     }
 
     private static (Bitmap Bitmap, Rectangle Bounds) CaptureAllScreensCore(bool includeCursor, Rectangle bounds)
@@ -147,7 +147,7 @@ public static class ScreenCapture
     /// recreates device/duplication resources per call, which is too expensive for recording.
     /// </summary>
     public static Bitmap CaptureRegionForRecording(Rectangle region, bool includeCursor = false)
-        => CaptureRegionGdi(region, includeCursor, RecordingBitBltRasterOperation);
+        => CaptureRegionGdi(region, includeCursor, RecordingBitBltRasterOperation, convertHdr: false);
 
     internal static RecordingFrameCapturer CreateRecordingFrameCapturer(Rectangle region, bool includeCursor = false)
         => new(region, includeCursor);
@@ -179,6 +179,8 @@ public static class ScreenCapture
                 User32.ReleaseDC(IntPtr.Zero, hdcScreen);
             }
 
+            if (!HdrCaptureCompatibleMode)
+                DxgiScreenCapture.CopyHdrOutputs(bitmap, bounds);
             if (includeCursor)
                 DrawCursor(bitmap, bounds);
 
@@ -193,9 +195,9 @@ public static class ScreenCapture
 
     /// <summary>Captures a specific screen region directly via BitBlt. Used by GIF recorder.</summary>
     private static Bitmap CaptureRegionGdi(Rectangle region, bool includeCursor)
-        => CaptureRegionGdi(region, includeCursor, DefaultBitBltRasterOperation);
+        => CaptureRegionGdi(region, includeCursor, DefaultBitBltRasterOperation, convertHdr: !HdrCaptureCompatibleMode);
 
-    private static Bitmap CaptureRegionGdi(Rectangle region, bool includeCursor, int rasterOperation)
+    private static Bitmap CaptureRegionGdi(Rectangle region, bool includeCursor, int rasterOperation, bool convertHdr)
     {
         var bmp = new Bitmap(region.Width, region.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
         try
@@ -217,6 +219,8 @@ public static class ScreenCapture
                 User32.ReleaseDC(IntPtr.Zero, hdcScreen);
             }
 
+            if (convertHdr)
+                DxgiScreenCapture.CopyHdrOutputs(bmp, region);
             if (includeCursor)
                 DrawCursor(bmp, region);
 

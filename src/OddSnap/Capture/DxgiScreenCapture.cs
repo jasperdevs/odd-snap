@@ -10,7 +10,7 @@ using static Vortice.Direct3D11.D3D11;
 
 namespace OddSnap.Capture;
 
-internal static class DxgiScreenCapture
+internal static partial class DxgiScreenCapture
 {
     private const int CaptureFrameTimeoutMs = 60;
     private const int WarmupFrameTimeoutMs = 40;
@@ -119,7 +119,7 @@ internal static class DxgiScreenCapture
                 try
                 {
                     var outputBounds = ToRectangle(output.Description.DesktopCoordinates);
-                    if (outputBounds.Width <= 0 || outputBounds.Height <= 0)
+                    if (outputBounds.Width <= 0 || outputBounds.Height <= 0 || output.UsesAdvancedColor())
                         continue;
 
                     var duplication = output.GetOrCreateDuplication(deviceBundle.Device);
@@ -227,7 +227,7 @@ internal static class DxgiScreenCapture
         return new FrameBundle(duplication, resource, frameInfo.LastPresentTime);
     }
 
-    private static ID3D11Texture2D CreateStagingTexture(ID3D11Device device, int width, int height)
+    private static ID3D11Texture2D CreateStagingTexture(ID3D11Device device, int width, int height, Format format = Format.B8G8R8A8_UNorm)
     {
         var description = new Texture2DDescription
         {
@@ -235,7 +235,7 @@ internal static class DxgiScreenCapture
             Height = (uint)height,
             MipLevels = 1,
             ArraySize = 1,
-            Format = Format.B8G8R8A8_UNorm,
+            Format = format,
             SampleDescription = new SampleDescription(1, 0),
             Usage = ResourceUsage.Staging,
             BindFlags = BindFlags.None,
@@ -426,10 +426,15 @@ internal static class DxgiScreenCapture
             }
         }
 
-        public void Dispose()
+        public void ReleaseDuplication()
         {
             _duplication?.Dispose();
             _duplication = null;
+        }
+
+        public void Dispose()
+        {
+            ReleaseDuplication();
             Output.Dispose();
         }
     }
