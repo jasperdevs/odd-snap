@@ -82,12 +82,12 @@ public sealed partial class RecordingForm : Form
     private readonly Font _hintFont = UiChrome.ChromeFont(UiChrome.ChromeHintSize);
     private readonly SolidBrush _hintBrush = new(UiChrome.SurfaceTextMuted);
     private readonly SolidBrush _dotBrush = new(Color.FromArgb(240, 239, 68, 68));
-    private readonly Pen _ringPen = new(Color.FromArgb(80, 239, 68, 68), 1.5f);
-    private readonly Font _timeFont = UiChrome.ChromeFont(UiChrome.ChromeTitleSize, FontStyle.Bold);
+    private readonly Font _timeFont = UiChrome.ChromeFont(UiChrome.ChromeBodyBoldSize, FontStyle.Bold);
+    private readonly Font _actionFont = UiChrome.ChromeFont(UiChrome.ChromeBodySize, FontStyle.Bold);
     private readonly SolidBrush _timeBrush = new(UiChrome.SurfaceTextPrimary);
     private readonly Font _encFont = UiChrome.ChromeFont(10f, FontStyle.Bold);
     private readonly SolidBrush _encTextBrush = new(UiChrome.SurfaceTextSecondary);
-    private readonly SolidBrush _spinBrush = new(Color.FromArgb(200, 239, 68, 68));
+
 
     public RecordingForm(Bitmap? screenshot, Rectangle virtualBounds, int fps, string savePath,
                          Models.RecordingFormat format = Models.RecordingFormat.GIF, int maxHeight = 0,
@@ -448,19 +448,16 @@ public sealed partial class RecordingForm : Form
         g.InterpolationMode = InterpolationMode.NearestNeighbor;
         g.PixelOffsetMode = PixelOffsetMode.None;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
 
         if (_state == State.Encoding)
         {
             WindowsDockRenderer.PaintSurface(g, _toolbarRect);
 
-            float spinX = _toolbarRect.X + 14;
-            float spinY = _toolbarRect.Y + _toolbarRect.Height / 2f - 4;
-            g.FillEllipse(_spinBrush, spinX, spinY, 8, 8);
-
-            string encLabel = _format == Models.RecordingFormat.GIF ? "Encoding GIF..." : "Saving...";
-            var encRect = new RectangleF(spinX + 16, _toolbarRect.Y, _toolbarRect.Width - 30, _toolbarRect.Height);
-            using var encFormat = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
+            string encLabel = LocalizationService.Translate(_format == Models.RecordingFormat.GIF ? "Encoding GIF..." : "Saving recording...");
+            int padding = UiChrome.ScaleInt(14);
+            var encRect = new RectangleF(_toolbarRect.X + padding, _toolbarRect.Y,
+                Math.Max(0, _toolbarRect.Width - padding * 2), _toolbarRect.Height);
+            using var encFormat = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
             g.DrawString(encLabel, _encFont, _encTextBrush, encRect, encFormat);
         }
     }
@@ -478,50 +475,72 @@ public sealed partial class RecordingForm : Form
 
         var elapsed = _recorder?.Elapsed ?? _videoRecorder?.Elapsed ?? TimeSpan.Zero;
 
-        float dotX = bounds.X + 16;
-        float dotY = bounds.Y + bounds.Height / 2f - 5;
-        bool dotVisible = (int)(elapsed.TotalMilliseconds / 500) % 2 == 0;
-        if (dotVisible)
-            g.FillEllipse(_dotBrush, dotX, dotY, 10, 10);
-        g.DrawEllipse(_ringPen, dotX, dotY, 10, 10);
-
-        string time = $"{(int)elapsed.TotalMinutes:D2}:{elapsed.Seconds:D2}";
         var stopButton = GetRecordingToolbarStopButton(bounds);
         var discardButton = GetRecordingToolbarDiscardButton(bounds);
-        var timeRect = new RectangleF(dotX + 18, bounds.Y, stopButton.X - (dotX + 24), bounds.Height);
-        using (var timeFormat = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
-            g.DrawString(time, _timeFont, _timeBrush, timeRect, timeFormat);
+        PaintRecordingAction(g, stopButton, "stopSquare", LocalizationService.Translate("Stop"), hoveredButton == 0, primary: true);
+        PaintRecordingAction(g, discardButton, "close", LocalizationService.Translate("Discard"), hoveredButton == 1, primary: false);
 
-        DrawIconBtn(g, stopButton, "stopSquare", hoveredButton == 0,
-            UiChrome.SurfaceTextPrimary, active: false);
-        DrawIconBtn(g, discardButton, "close", hoveredButton == 1,
-            UiChrome.SurfaceTextPrimary, active: false);
+        int dotSize = UiChrome.ScaleInt(8);
+        int dotX = bounds.X + UiChrome.ScaleInt(14);
+        int timeX = dotX + dotSize + UiChrome.ScaleInt(8);
+        if (stopButton.X <= timeX + 2)
+            return;
+
+        g.FillEllipse(_dotBrush, dotX, bounds.Y + (bounds.Height - dotSize) / 2f, dotSize, dotSize);
+        string time = $"{(int)elapsed.TotalMinutes:D2}:{elapsed.Seconds:D2}";
+        var timeRect = new RectangleF(timeX, bounds.Y, stopButton.X - timeX - 2, bounds.Height);
+        using var timeFormat = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
+        string status = $"{LocalizationService.Translate("Recording")}  {time}";
+        if (g.MeasureString(status, _timeFont).Width > timeRect.Width)
+            status = time;
+        g.DrawString(status, _timeFont, _timeBrush, timeRect, timeFormat);
     }
 
     internal static Rectangle GetRecordingToolbarDiscardButton(Rectangle toolbarBounds)
     {
-        int btnY = toolbarBounds.Y + (toolbarBounds.Height - WindowsDockRenderer.IconButtonSize) / 2;
-        return new Rectangle(toolbarBounds.Right - WindowsDockRenderer.SurfacePadding - WindowsDockRenderer.IconButtonSize,
-            btnY, WindowsDockRenderer.IconButtonSize, WindowsDockRenderer.IconButtonSize);
+        int padding = UiChrome.ScaleInt(4);
+        int height = Math.Clamp(toolbarBounds.Height - padding * 2, 0, UiChrome.ScaleInt(40));
+        int width = HasRecordingButtonLabels(toolbarBounds) ? UiChrome.ScaleInt(94) : Math.Min(height, Math.Max(0, (toolbarBounds.Width - padding * 3) / 2));
+        return new Rectangle(toolbarBounds.Right - padding - width,
+            toolbarBounds.Y + (toolbarBounds.Height - height) / 2, width, height);
     }
 
     internal static Rectangle GetRecordingToolbarStopButton(Rectangle toolbarBounds)
     {
         var discardButton = GetRecordingToolbarDiscardButton(toolbarBounds);
-        return new Rectangle(discardButton.X - WindowsDockRenderer.ButtonSpacing - WindowsDockRenderer.IconButtonSize,
-            discardButton.Y, WindowsDockRenderer.IconButtonSize, WindowsDockRenderer.IconButtonSize);
+        int width = HasRecordingButtonLabels(toolbarBounds) ? UiChrome.ScaleInt(76) : discardButton.Width;
+        return new Rectangle(discardButton.X - UiChrome.ScaleInt(4) - width,
+            discardButton.Y, width, discardButton.Height);
     }
+
+    private static bool HasRecordingButtonLabels(Rectangle toolbarBounds) =>
+        toolbarBounds.Width >= UiChrome.ScaleInt(270);
 
     internal void RequestToolbarStop() => StopRecording();
 
     internal void RequestToolbarDiscard() => DiscardRecording();
 
-    private void DrawIconBtn(Graphics g, Rectangle rect, string iconId, bool hovered,
-        Color iconColor, bool active)
+    private void PaintRecordingAction(Graphics g, Rectangle bounds, string icon, string label, bool hovered, bool primary)
     {
-        WindowsDockRenderer.PaintButton(g, rect, active, hovered);
-        int alpha = active ? 255 : hovered ? 240 : 200;
-        WindowsDockRenderer.PaintIcon(g, iconId, rect, Color.FromArgb(alpha, iconColor.R, iconColor.G, iconColor.B), active);
+        if (bounds.Width <= 0 || bounds.Height <= 0)
+            return;
+
+        WindowsDockRenderer.PaintButton(g, bounds, primary, hovered);
+        bool showLabel = bounds.Width > UiChrome.ScaleInt(44);
+        if (!showLabel)
+        {
+            WindowsDockRenderer.PaintIcon(g, icon, bounds, UiChrome.SurfaceTextPrimary, primary);
+            return;
+        }
+
+        int iconSize = UiChrome.ScaleInt(30);
+        var iconBounds = new Rectangle(bounds.X + UiChrome.ScaleInt(3),
+            bounds.Y + (bounds.Height - iconSize) / 2, iconSize, iconSize);
+        WindowsDockRenderer.PaintIcon(g, icon, iconBounds, UiChrome.SurfaceTextPrimary, primary);
+        var textBounds = new RectangleF(iconBounds.Right, bounds.Y,
+            bounds.Right - iconBounds.Right - UiChrome.ScaleInt(4), bounds.Height);
+        using var format = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
+        g.DrawString(label, _actionFont, _timeBrush, textBounds, format);
     }
 
     private static Rectangle NormRect(Point a, Point b)
@@ -625,9 +644,9 @@ public sealed partial class RecordingForm : Form
             _screenshot = null;
             _readoutFont.Dispose();
             _hintFont.Dispose(); _hintBrush.Dispose();
-            _dotBrush.Dispose(); _ringPen.Dispose(); _timeFont.Dispose();
+            _dotBrush.Dispose(); _timeFont.Dispose(); _actionFont.Dispose();
             _timeBrush.Dispose(); _encFont.Dispose();
-            _encTextBrush.Dispose(); _spinBrush.Dispose();
+            _encTextBrush.Dispose();
             _windowSnapshotCts.Dispose();
         }
         base.Dispose(disposing);

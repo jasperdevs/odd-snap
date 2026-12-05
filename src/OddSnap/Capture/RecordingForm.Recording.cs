@@ -177,7 +177,7 @@ public sealed partial class RecordingForm
 
     private void CalcToolbarLayout()
     {
-        int tw = UiChrome.ScaleInt(320), th = WindowsDockRenderer.SurfaceHeight;
+        int tw = UiChrome.ScaleInt(360), th = WindowsDockRenderer.SurfaceHeight;
         _toolbarRect = GetSmartRecordingToolbarRect(
             _recordRegion,
             new Rectangle(0, 0, Width, Height),

@@ -111,7 +111,7 @@ public static class WindowsDockRenderer
             return;
 
         int alpha = active
-            ? (UiChrome.IsDark ? 28 : 20)
+            ? (UiChrome.IsDark ? 28 : 20) + (hovered ? 10 : 0)
             : (UiChrome.IsDark ? 18 : 14);
         if (radius < 0)
             radius = UiChrome.ScaleFloat(5f);
@@ -119,7 +119,7 @@ public static class WindowsDockRenderer
         var buttonBrush = GetBrush(
             ref _buttonBrush,
             ref _buttonKey,
-            Color.FromArgb(alpha, 255, 255, 255));
+            UiChrome.IsDark ? Color.FromArgb(alpha, 255, 255, 255) : Color.FromArgb(alpha, 0, 0, 0));
         g.FillPath(buttonBrush, path);
     }
 

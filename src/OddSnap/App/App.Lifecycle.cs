@@ -168,7 +168,7 @@ public partial class App
     private static void RestoreAndActivateSettingsWindow(SettingsWindow window)
     {
         if (window.WindowState == WindowState.Minimized)
-            window.WindowState = WindowState.Normal;
+            SystemCommands.RestoreWindow(window);
 
         if (!window.IsVisible)
             window.Show();

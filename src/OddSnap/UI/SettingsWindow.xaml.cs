@@ -122,8 +122,8 @@ public partial class SettingsWindow : Window
         _historyService = historyService;
         _imageSearchIndexService = imageSearchIndexService;
         InitializeComponent();
-        OddSnapWindowChrome.Apply(this);
-        StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) Hide(); };
+        OddSnapUiCaptureVisibility.Track(this);
+        SourceInitialized += (_, _) => ApplyNativeSettingsFrame();
         Theme.Refresh();
         Theme.ApplyTo(Application.Current.Resources);
         ApplyThemeColors();
@@ -134,7 +134,6 @@ public partial class SettingsWindow : Window
         ApplySidebarMode(_settingsService.Settings.SettingsSidebarCompact);
         LoadSettings();
         Loaded += (_, _) => EnsureSettingsWindowFitsWorkArea();
-        Loaded += (_, _) => ApplyMicaBackdrop();
         Loaded += async (_, _) => await RefreshUpdateStatusAsync(false);
         ContentRendered += (_, _) => TryProcessPendingTrayHistoryOpen();
         _historyService.Changed += HistoryService_Changed;
@@ -760,21 +759,14 @@ public partial class SettingsWindow : Window
         _settingsCooldownTimers.Clear();
     }
 
-    private void TitleBar_CloseRequested(object? sender, EventArgs e) => Close();
-    private void TitleBar_MinimizeRequested(object? sender, EventArgs e) => Hide();
-
-    private void ApplyMicaBackdrop()
+    private void ApplyNativeSettingsFrame()
     {
-        try
-        {
-            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
-            Native.Dwm.DisableBackdrop(hwnd);
-        }
-        catch (Exception ex)
-        {
-            AppDiagnostics.LogWarning("settings.apply-backdrop", ex.Message, ex);
-        }
-        ApplyThemeColors();
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero)
+            return;
+
+        Native.Dwm.TrySetWindowCornerPreference(hwnd, Native.Dwm.DWMWCP_ROUND);
+        Native.Dwm.TrySetImmersiveDarkMode(hwnd, Theme.IsDark);
     }
 
     private void AfterCaptureCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)

@@ -27,7 +27,7 @@ public partial class SettingsWindow
         // Surfaces use the app-wide brushes, which follow the Windows 11 theme
         // (see Theme.ApplyTo), so this window matches the controls inside it.
         OuterBorder.SetResourceReference(Border.BackgroundProperty, "ThemeWindowBackgroundBrush");
-        OuterBorder.SetResourceReference(Border.BorderBrushProperty, "ThemeWindowBorderBrush");
+        ApplyNativeSettingsFrame();
         Icon = ThemedLogo.Square(32);
         SidebarLogo.Source = ThemedLogo.Square(30);
         SetResourceReference(ForegroundProperty, "ThemeTextPrimaryBrush");

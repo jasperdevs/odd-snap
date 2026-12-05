@@ -4,14 +4,13 @@
         xmlns:controls="clr-namespace:OddSnap.UI.Controls"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:sys="clr-namespace:System;assembly=mscorlib"
-        Title="OddSnap"
+        Title="OddSnap Settings"
         Height="720" Width="1080"
         MinHeight="560" MinWidth="900"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
-        Background="Transparent"
-        WindowStyle="None"
-        AllowsTransparency="True"
+        Background="{DynamicResource ThemeWindowBackgroundBrush}"
+        WindowStyle="SingleBorderWindow"
         Icon="pack://application:,,,/Assets/oddsnap.ico">
 
     <Window.Resources>
@@ -393,35 +392,17 @@
           </ResourceDictionary>
     </Window.Resources>
 
-    <!--
-        The border must reach the window edge. The old wrapper had Margin="1",
-        which inset the content by 1px and left a crescent of desktop visible
-        at each rounded corner. The radius matches
-        OddSnapWindowChrome.DefaultCornerRadius.
-    -->
-    <Border x:Name="OuterBorder" CornerRadius="8" ClipToBounds="True"
-            BorderThickness="1">
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-
-        <controls:OddSnapTitleBar Grid.Row="0"
-                                  Title="Settings"
-                                  MinimizeRequested="TitleBar_MinimizeRequested"
-                                  CloseRequested="TitleBar_CloseRequested"/>
-
+    <Border x:Name="OuterBorder">
         <!-- Sidebar + Content -->
-        <Grid Grid.Row="1">
+        <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="SidebarColumn" Width="232"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
             <!-- Sidebar navigation -->
-            <Border Grid.Column="0" BorderBrush="{DynamicResource ThemeSeparatorBrush}" BorderThickness="0,0,1,0"
-                    Padding="12,10,10,14">
+            <Border Grid.Column="0" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    Padding="12,14,10,14">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -4437,7 +4418,6 @@
                 </StackPanel>
             </ScrollViewer>
         </Grid>
-    </Grid>
     </Grid>
     </Border>
 </Window>
