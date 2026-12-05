@@ -241,7 +241,7 @@ public partial class SettingsWindow
             return;
 
         pinned.Add(toolId);
-        PersistToolbarLayout(pinned, more, "Toolbar layout saved.");
+        PersistToolbarLayout(pinned, more);
     }
 
     private void UnpinToolbarItem(string toolId)
@@ -251,7 +251,7 @@ public partial class SettingsWindow
             return;
 
         more.Add(toolId);
-        PersistToolbarLayout(pinned, more, "Toolbar layout saved.");
+        PersistToolbarLayout(pinned, more);
     }
 
     private void MoveToolbarItem(string toolId, bool pinnedSection, int index, int delta)
@@ -267,7 +267,7 @@ public partial class SettingsWindow
             return;
 
         (list[currentIndex], list[nextIndex]) = (list[nextIndex], list[currentIndex]);
-        PersistToolbarLayout(pinned, more, "Toolbar layout saved.");
+        PersistToolbarLayout(pinned, more);
     }
 
     private void DropToolbarItem(string targetId, bool targetPinned, DragEventArgs e)
@@ -288,7 +288,7 @@ public partial class SettingsWindow
             insertIndex = targetList.Count;
         targetList.Insert(insertIndex, sourceId);
 
-        PersistToolbarLayout(pinned, more, "Toolbar layout saved.");
+        PersistToolbarLayout(pinned, more);
         e.Handled = true;
     }
 
@@ -301,7 +301,7 @@ public partial class SettingsWindow
         pinned.Remove(sourceId);
         more.Remove(sourceId);
         pinned.Add(sourceId);
-        PersistToolbarLayout(pinned, more, "Toolbar layout saved.");
+        PersistToolbarLayout(pinned, more);
         e.Handled = true;
     }
 
@@ -314,7 +314,7 @@ public partial class SettingsWindow
         pinned.Remove(sourceId);
         more.Remove(sourceId);
         more.Add(sourceId);
-        PersistToolbarLayout(pinned, more, "Toolbar layout saved.");
+        PersistToolbarLayout(pinned, more);
         e.Handled = true;
     }
 
@@ -363,7 +363,7 @@ public partial class SettingsWindow
         _toolbarDragItemId = null;
     }
 
-    private void PersistToolbarLayout(List<string> pinnedIds, List<string> moreIds, string status)
+    private void PersistToolbarLayout(List<string> pinnedIds, List<string> moreIds)
     {
         var previousPinned = _settingsService.Settings.ToolbarPinnedToolIds?.ToList();
         var previousOrder = _settingsService.Settings.ToolbarToolOrderIds?.ToList();
@@ -373,7 +373,7 @@ public partial class SettingsWindow
             _settingsService.Settings.ToolbarPinnedToolIds = pinnedIds.ToList();
             _settingsService.Settings.ToolbarToolOrderIds = pinnedIds.Concat(moreIds).ToList();
             _settingsService.Save();
-            SetToolbarLayoutStatus(status);
+            SetToolbarLayoutStatus(string.Empty);
             RefreshToolbarLayoutDesigner();
         }
         catch (Exception ex)
@@ -408,7 +408,7 @@ public partial class SettingsWindow
             _settingsService.Settings.ToolbarPinnedToolIds = null;
             _settingsService.Settings.ToolbarToolOrderIds = null;
             _settingsService.Save();
-            SetToolbarLayoutStatus("Toolbar layout reset.");
+            SetToolbarLayoutStatus(string.Empty);
             RefreshToolbarLayoutDesigner();
         }
         catch (Exception ex)

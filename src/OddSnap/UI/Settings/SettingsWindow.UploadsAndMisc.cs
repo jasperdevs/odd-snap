@@ -212,7 +212,7 @@ public partial class SettingsWindow
         {
             setValue(enabled);
             _settingsService.Save();
-            SetAutoUploadStatus($"Auto-upload {label} {(enabled ? "enabled" : "disabled")}.");
+            SetAutoUploadStatus(string.Empty);
         }
         catch (Exception ex)
         {
@@ -655,7 +655,7 @@ public partial class SettingsWindow
             _settingsService.Settings.AiRedirectHotkeyKey = 0;
             _settingsService.Save();
             AiRedirectPanelHotkeyBox.Text = HotkeyFormatter.Format(0, 0);
-            SetAiRedirectTestStatus("AI redirect hotkey cleared.");
+            SetAiRedirectTestStatus(string.Empty);
             HotkeyChanged?.Invoke();
         }
         catch (Exception ex)
@@ -729,7 +729,7 @@ public partial class SettingsWindow
             _settingsService.Settings.AiRedirectHotkeyKey = vk;
             _settingsService.Save();
             AiRedirectPanelHotkeyBox.Text = HotkeyFormatter.Format(modifiers, vk);
-            SetAiRedirectTestStatus("AI redirect hotkey saved.");
+            SetAiRedirectTestStatus(string.Empty);
             Keyboard.ClearFocus();
             HotkeyChanged?.Invoke();
         }

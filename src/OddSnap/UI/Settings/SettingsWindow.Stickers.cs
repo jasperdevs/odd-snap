@@ -103,7 +103,6 @@ public partial class SettingsWindow
                     "Cancel",
                     danger: true))
             {
-                SetStickerRuntimeCancellationStatus("Sticker runtime uninstall canceled. Runtime was left installed.");
                 return;
             }
 
@@ -314,14 +313,13 @@ public partial class SettingsWindow
                     "Remove",
                     "Cancel"))
             {
-                SetStickerRemovalStatus($"Sticker model removal canceled. Kept {engineLabel}.");
                 return;
             }
 
             RunStickerModelRemoval(() =>
             {
                 bool removed = LocalStickerEngineService.RemoveDownloadedModel(engine);
-                SetStickerRemovalStatus(removed ? "Model removed." : "Sticker model was not removed. Check Settings -> Stickers and try again.");
+                SetStickerRemovalStatus(removed ? string.Empty : "Sticker model was not removed. Check Settings -> Stickers and try again.");
                 if (removed)
                     ToastWindow.Show("Sticker engine", "Removed the local sticker model.");
                 else
@@ -435,14 +433,13 @@ public partial class SettingsWindow
                 "Remove",
                 "Cancel"))
         {
-            SetStickerRemovalStatus("Sticker model removal canceled. Downloaded models were left in place.");
             return;
         }
 
         RunStickerModelRemoval(() =>
         {
             bool removed = RembgRuntimeService.RemoveAllCachedModels();
-            SetStickerRemovalStatus(removed ? "All models removed." : "Sticker models were not removed. Check Settings -> Stickers and try again.");
+            SetStickerRemovalStatus(removed ? string.Empty : "Sticker models were not removed. Check Settings -> Stickers and try again.");
             if (removed)
                 ToastWindow.Show("Sticker engine", "Removed all downloaded local sticker models.");
             else
@@ -483,19 +480,13 @@ public partial class SettingsWindow
         StickerLocalEngineProgress.Visibility = Visibility.Collapsed;
         StickerLocalEngineProgress.IsIndeterminate = false;
         StickerLocalEngineProgress.Value = 0;
-        StickerLocalEngineProgressText.Visibility = Visibility.Visible;
+        StickerLocalEngineProgressText.Visibility = string.IsNullOrWhiteSpace(message) ? Visibility.Collapsed : Visibility.Visible;
         StickerLocalEngineProgressText.Text = message;
     }
 
     private void SetStickerRuntimeRemovalStatus(string message)
     {
         StickerLocalEngineStatusText.Text = LocalizationService.Translate("Runtime uninstall failed");
-        SetStickerRemovalStatus(message);
-    }
-
-    private void SetStickerRuntimeCancellationStatus(string message)
-    {
-        StickerLocalEngineStatusText.Text = LocalizationService.Translate("Runtime uninstall canceled");
         SetStickerRemovalStatus(message);
     }
 

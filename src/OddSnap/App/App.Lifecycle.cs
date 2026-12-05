@@ -238,8 +238,6 @@ public partial class App
                     "Uninstall",
                     "Cancel"))
             {
-                _settingsWindow?.ShowUninstallCanceledStatus();
-                ToastWindow.Show("Uninstall canceled", "OddSnap was left installed.");
                 return;
             }
 

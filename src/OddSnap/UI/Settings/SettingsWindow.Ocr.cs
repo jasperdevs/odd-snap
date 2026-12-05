@@ -325,7 +325,6 @@ public partial class SettingsWindow
                 LocalizationService.Translate("Cancel"),
                 danger: true))
         {
-            OpenSourceLocalStatusText.Text = LocalizationService.Translate("Open-source local uninstall canceled. Runtime was left installed.");
             OpenSourceLocalProgressBar.Visibility = Visibility.Collapsed;
             OpenSourceLocalInstallBtn.Content = LocalizationService.Translate("Uninstall");
             OpenSourceLocalInstallBtn.IsEnabled = true;
@@ -399,7 +398,6 @@ public partial class SettingsWindow
                 LocalizationService.Translate("Cancel"),
                 danger: true))
         {
-            ArgosStatusText.Text = LocalizationService.Translate("Argos uninstall canceled. Runtime was left installed.");
             ArgosProgressBar.Visibility = Visibility.Collapsed;
             ArgosInstallBtn.Content = LocalizationService.Translate("Uninstall");
             ArgosInstallBtn.IsEnabled = true;

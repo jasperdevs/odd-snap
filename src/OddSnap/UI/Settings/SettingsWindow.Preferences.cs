@@ -32,7 +32,7 @@ public partial class SettingsWindow
             if (_isClosed)
                 return;
 
-            SetSettingsImportExportStatus($"Settings exported to {Path.GetFileName(dlg.FileName)}.");
+            SetSettingsImportExportStatus(string.Empty);
             ToastWindow.Show("Settings exported", dlg.FileName);
         }
         catch (Exception ex)
@@ -89,7 +89,7 @@ public partial class SettingsWindow
             applyImportedSettings?.Invoke();
             if (_isClosed) return;
             LoadSettings();
-            SetSettingsImportExportStatus("Settings imported and applied.");
+            SetSettingsImportExportStatus(string.Empty);
             ToastWindow.Show("Settings imported", "Settings have been applied.");
         }
         catch (Exception ex)
@@ -149,11 +149,6 @@ public partial class SettingsWindow
             : Visibility.Visible;
     }
 
-    public void ShowUninstallCanceledStatus()
-    {
-        SetSettingsImportExportStatus("Uninstall canceled. OddSnap was left installed.");
-    }
-
     private void ResetSettingsButton_Click(object sender, RoutedEventArgs e)
     {
         if (!ThemedConfirmDialog.Confirm(
@@ -163,7 +158,6 @@ public partial class SettingsWindow
                 "Reset",
                 "Cancel"))
         {
-            SetSettingsImportExportStatus("Reset canceled. Existing settings kept.");
             return;
         }
         if (!ThemedConfirmDialog.Confirm(
@@ -173,7 +167,6 @@ public partial class SettingsWindow
                 "Reset",
                 "Cancel"))
         {
-            SetSettingsImportExportStatus("Reset canceled. Existing settings kept.");
             return;
         }
         if (!ThemedConfirmDialog.Confirm(
@@ -183,7 +176,6 @@ public partial class SettingsWindow
                 "Reset",
                 "Cancel"))
         {
-            SetSettingsImportExportStatus("Reset canceled. Existing settings kept.");
             return;
         }
 
@@ -195,7 +187,7 @@ public partial class SettingsWindow
             HotkeyChanged?.Invoke();
             LoadSettings();
             PopulateToolToggles();
-            SetSettingsImportExportStatus("Settings reset to defaults.");
+            SetSettingsImportExportStatus(string.Empty);
             ToastWindow.Show("Settings reset", "Defaults have been applied.");
         }
         catch (Exception ex)
@@ -227,7 +219,7 @@ public partial class SettingsWindow
 
         try
         {
-            SetSettingsImportExportStatus("Starting uninstall...");
+            SetSettingsImportExportStatus(string.Empty);
             uninstall.Invoke();
         }
         catch (Exception ex)
@@ -776,9 +768,7 @@ public partial class SettingsWindow
             if (enabled)
                 _imageSearchIndexService.RequestSync(_historyService.ImageEntries, _settingsService.Settings.OcrLanguageTag);
 
-            SetImageIndexMaintenanceStatus(enabled
-                ? "Automatic image indexing enabled."
-                : "Automatic image indexing disabled.");
+            SetImageIndexMaintenanceStatus(string.Empty);
         }
         catch (Exception ex)
         {
@@ -840,7 +830,6 @@ public partial class SettingsWindow
                 "Reset",
                 "Cancel"))
         {
-            SetImageIndexMaintenanceStatus("Image index reset canceled. Existing search data was left in place.");
             return;
         }
 
@@ -853,7 +842,7 @@ public partial class SettingsWindow
             try
             {
                 _imageSearchIndexService.ReindexAll(_historyService.ImageEntries, _settingsService.Settings.OcrLanguageTag);
-                SetImageIndexMaintenanceStatus("Image search index reset requested.");
+                SetImageIndexMaintenanceStatus(string.Empty);
                 ToastWindow.Show("Image indexes reset", "Screenshot search will rebuild in the background.");
             }
             catch (Exception ex)

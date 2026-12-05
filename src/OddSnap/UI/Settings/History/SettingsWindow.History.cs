@@ -1141,10 +1141,10 @@ public partial class SettingsWindow
             _selectMode = false;
             UpdateSelectModeControls();
 
+            SetHistoryDeleteStatus(string.Empty);
             LoadCurrentHistoryTab();
             UpdateImageSearchActionButtons();
             UpdateHistoryActionButtons();
-            SetHistoryDeleteStatus(string.Format(LocalizationService.Translate("Deleted all {0}."), tab));
         }
         catch (Exception ex)
         {
@@ -1212,10 +1212,10 @@ public partial class SettingsWindow
                 _historyService.DeleteCodeEntries(toDelete);
             }
 
+            SetHistoryDeleteStatus(string.Empty);
             LoadCurrentHistoryTab();
             UpdateImageSearchActionButtons();
             UpdateHistoryActionButtons();
-            SetHistoryDeleteStatus(string.Format(LocalizationService.Translate("Deleted {0} selected {1}."), selectedCount, selectedLabel));
         }
         catch (Exception ex)
         {
@@ -1237,7 +1237,6 @@ public partial class SettingsWindow
         if (ThemedConfirmDialog.Confirm(this, BuildDeleteAllConfirmationTitle(step, totalCount, categoryLabel), BuildDeleteAllConfirmationMessage(step, totalCount, categoryLabel), "Delete", "Cancel"))
             return true;
 
-        SetHistoryDeleteStatus(string.Format(LocalizationService.Translate("Delete canceled. Kept {0} {1}."), totalCount, categoryLabel));
         UpdateHistoryActionButtons();
         return false;
     }
@@ -1252,7 +1251,6 @@ public partial class SettingsWindow
                 LocalizationService.Translate("Cancel")))
             return true;
 
-        SetHistoryDeleteStatus(string.Format(LocalizationService.Translate("Delete canceled. Kept {0} selected {1}."), selectedCount, categoryLabel));
         UpdateHistoryActionButtons();
         return false;
     }
