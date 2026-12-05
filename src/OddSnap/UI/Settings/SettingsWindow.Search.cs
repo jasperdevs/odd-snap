@@ -145,6 +145,12 @@ public partial class SettingsWindow
                     index.Add(CreateSearchEntry(tab, page, card, pendingTitle, ""));
             }
 
+            if (ReferenceEquals(tab, HotkeysTab))
+            {
+                index.Add(CreateSearchEntry(tab, page, ToolsToolbarView, "Toolbar layout", "Pin and reorder tools"));
+                index.Add(CreateSearchEntry(tab, page, ToolsShortcutsView, "Keyboard shortcuts", "Enable tools and change hotkeys"));
+            }
+
             // Section headers are useful hits too ("Sound & Motion", "Search"…).
             foreach (var tb in EnumerateLogicalDescendants(panel).OfType<TextBlock>())
             {
@@ -330,6 +336,19 @@ public partial class SettingsWindow
         SettingsSearchBox.Text = "";
 
         SelectMainTab(entry.Tab);
+        if (ReferenceEquals(entry.Tab, HotkeysTab))
+        {
+            var shortcuts = ReferenceEquals(entry.Target, ToolsShortcutsView) ||
+                EnumerateLogicalDescendants(ToolsShortcutsView).Contains(entry.Target);
+            if (shortcuts)
+                ToolsShortcutsSubTab.IsChecked = true;
+            else
+            {
+                ToolsToolbarSubTab.IsChecked = true;
+                if (EnumerateLogicalDescendants(ToolbarMoreExpander).Contains(entry.Target))
+                    ToolbarMoreExpander.IsExpanded = true;
+            }
+        }
 
         // Let the newly visible panel lay out before scrolling to the target.
         Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () =>

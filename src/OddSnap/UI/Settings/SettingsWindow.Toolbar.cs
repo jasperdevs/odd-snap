@@ -67,9 +67,9 @@ public partial class SettingsWindow
     {
         var card = new Border
         {
-            Padding = new Thickness(16, 8, 16, 8),
+            Padding = new Thickness(12, 3, 12, 3),
             Margin = new Thickness(0, 0, 0, 4),
-            MinHeight = 68,
+            MinHeight = 42,
             BorderThickness = new Thickness(1),
             SnapsToDevicePixels = true,
             Cursor = WpfCursors.SizeAll,
@@ -124,7 +124,7 @@ public partial class SettingsWindow
         var pinButton = new Button
         {
             Content = pinned ? "Unpin" : "Pin",
-            MinWidth = 96,
+            MinWidth = 76,
             Margin = new Thickness(8, 0, 0, 0),
             Tag = tool.Id,
             Cursor = WpfCursors.Hand
@@ -169,8 +169,8 @@ public partial class SettingsWindow
     internal void OpenToolShortcuts()
     {
         HotkeysTab.IsChecked = true;
-        Dispatcher.InvokeAsync(() => ToolTogglePanel.BringIntoView(new Rect(0, 0, ToolTogglePanel.ActualWidth, 1)),
-            System.Windows.Threading.DispatcherPriority.Loaded);
+        ToolsShortcutsSubTab.IsChecked = true;
+        ToolsShortcutsView.ScrollToTop();
     }
 
     private Button CreateToolbarMoveButton(string label, string toolId, bool pinned, int index, int delta, bool disabled)
@@ -303,6 +303,12 @@ public partial class SettingsWindow
         pinned.Add(sourceId);
         PersistToolbarLayout(pinned, more);
         e.Handled = true;
+    }
+
+    private void ToolbarMoreExpander_DragEnter(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(ToolbarDragFormat))
+            ToolbarMoreExpander.IsExpanded = true;
     }
 
     private void ToolbarMoreList_Drop(object sender, DragEventArgs e)

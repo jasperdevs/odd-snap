@@ -68,9 +68,9 @@ public static class ToolListBuilder
             // Same card as every other Settings row (Windows 11 settings card).
             var card = new Border
             {
-                Padding = new Thickness(16, 8, 16, 8),
+                Padding = new Thickness(12, 4, 12, 4),
                 Margin = new Thickness(0, 0, 0, 4),
-                MinHeight = 68,
+                MinHeight = 44,
                 BorderThickness = new Thickness(1),
                 SnapsToDevicePixels = true,
             };
@@ -114,9 +114,9 @@ public static class ToolListBuilder
                     LabelPosition = Wpf.Ui.Controls.ElementPlacement.Left,
                     VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(16, 0, 0, 0),
-                    ToolTip = LocalizationService.Translate("Show in toolbar"),
+                    ToolTip = LocalizationService.Translate("Enable tool"),
                 };
-                System.Windows.Automation.AutomationProperties.SetName(toggle, $"{LocalizationService.Translate("Show in toolbar")}: {label}");
+                System.Windows.Automation.AutomationProperties.SetName(toggle, $"{LocalizationService.Translate("Enable tool")}: {label}");
                 toggle.Checked += (_, _) => SaveEnabledTools(panel, settingsService);
                 toggle.Unchecked += (_, _) => SaveEnabledTools(panel, settingsService);
                 return toggle;

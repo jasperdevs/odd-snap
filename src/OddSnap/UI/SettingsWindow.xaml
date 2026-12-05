@@ -547,50 +547,87 @@
 
 
             <!-- Tools -->
-            <ScrollViewer x:Name="HotkeysPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,58,26,22">
-                <StackPanel>
-                    <TextBlock Text="Toolbar layout" Style="{StaticResource SectionLabel}"/>
-                    <TextBlock Text="Drag tools to reorder them or move them between the toolbar and its More menu." Style="{StaticResource InfoText}" Margin="0,0,0,12"/>
-                    <TextBlock Text="Pinned" Style="{StaticResource SectionLabel}"/>
-                    <Border Style="{StaticResource Card}" AllowDrop="True" Drop="ToolbarPinnedList_Drop" DragOver="ToolbarList_DragOver">
-                        <StackPanel>
-                            <StackPanel x:Name="ToolbarPinnedList"/>
-                            <TextBlock x:Name="ToolbarPinnedEmptyText" Text="Drop toolbar items here to pin them." Style="{StaticResource InfoText}" Visibility="Collapsed"/>
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock Text="More" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
-                    <Border Style="{StaticResource Card}" AllowDrop="True" Drop="ToolbarMoreList_Drop" DragOver="ToolbarList_DragOver">
-                        <StackPanel>
-                            <StackPanel x:Name="ToolbarMoreList"/>
-                            <TextBlock x:Name="ToolbarMoreEmptyText" Text="Unpinned items appear in the toolbar's More menu." Style="{StaticResource InfoText}" Visibility="Collapsed"/>
-                        </StackPanel>
-                    </Border>
-
-                    <DockPanel Margin="0,12,0,0">
-                        <TextBlock x:Name="ToolbarLayoutStatusText"
-                                   DockPanel.Dock="Left"
-                                   Style="{StaticResource SettingsStatusText}"
-                                   Visibility="Collapsed"
-                                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
-                                   AutomationProperties.Name="Toolbar layout status"
-                                   AutomationProperties.LiveSetting="Polite"
-                                   VerticalAlignment="Center"/>
-                        <Button x:Name="ResetToolbarLayoutBtn"
-                                DockPanel.Dock="Right"
-                                Content="Reset"
-                                MinWidth="82"
-                                HorizontalAlignment="Right"
-                                AutomationProperties.Name="Reset toolbar layout"
-                                ToolTip="Restore the default toolbar layout."
-                                Click="ResetToolbarLayoutBtn_Click"/>
-                    </DockPanel>
-                    <TextBlock Text="Keyboard shortcuts" Style="{StaticResource SectionLabel}" Margin="0,24,0,8"/>
-                    <ui:ToggleSwitch x:Name="ShowToolNumberBadgesCheck" Visibility="Collapsed"
-                              Checked="ShowToolNumberBadgesCheck_Changed" Unchecked="ShowToolNumberBadgesCheck_Changed"/>
-                    <StackPanel x:Name="ToolTogglePanel"/>
+            <Grid x:Name="HotkeysPanel" Visibility="Collapsed" Margin="0,58,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <StackPanel Orientation="Horizontal" Margin="26,0,26,4">
+                    <RadioButton x:Name="ToolsToolbarSubTab" Content="Toolbar" IsChecked="True"
+                                 GroupName="ToolsSubTabs" Style="{StaticResource SubTab}"/>
+                    <RadioButton x:Name="ToolsShortcutsSubTab" Content="Keyboard shortcuts"
+                                 GroupName="ToolsSubTabs" Style="{StaticResource SubTab}"/>
                 </StackPanel>
-            </ScrollViewer>
+                <ScrollViewer Grid.Row="1" x:Name="ToolsToolbarView" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,10,26,22">
+                    <ScrollViewer.Style>
+                        <Style TargetType="ScrollViewer">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsChecked, ElementName=ToolsToolbarSubTab}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ScrollViewer.Style>
+                    <StackPanel>
+                        <TextBlock Text="Drag to reorder. Unpin moves a tool to the More menu." Style="{StaticResource InfoText}" Margin="0,0,0,12"/>
+                        <TextBlock Text="Pinned" Style="{StaticResource SectionLabel}"/>
+                        <Border Style="{StaticResource Card}" AllowDrop="True" Drop="ToolbarPinnedList_Drop" DragOver="ToolbarList_DragOver">
+                            <StackPanel>
+                                <StackPanel x:Name="ToolbarPinnedList"/>
+                                <TextBlock x:Name="ToolbarPinnedEmptyText" Text="Drop toolbar items here to pin them." Style="{StaticResource InfoText}" Visibility="Collapsed"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Expander x:Name="ToolbarMoreExpander" Header="More menu tools" Margin="0,12,0,0"
+                                  AllowDrop="True" DragEnter="ToolbarMoreExpander_DragEnter">
+                            <Border Style="{StaticResource Card}" AllowDrop="True" Drop="ToolbarMoreList_Drop" DragOver="ToolbarList_DragOver">
+                                <StackPanel>
+                                    <StackPanel x:Name="ToolbarMoreList"/>
+                                    <TextBlock x:Name="ToolbarMoreEmptyText" Text="Unpinned items appear in the toolbar's More menu." Style="{StaticResource InfoText}" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </Border>
+                        </Expander>
+
+                        <DockPanel Margin="0,12,0,0">
+                            <TextBlock x:Name="ToolbarLayoutStatusText"
+                                       DockPanel.Dock="Left"
+                                       Style="{StaticResource SettingsStatusText}"
+                                       Visibility="Collapsed"
+                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                       AutomationProperties.Name="Toolbar layout status"
+                                       AutomationProperties.LiveSetting="Polite"
+                                       VerticalAlignment="Center"/>
+                            <Button x:Name="ResetToolbarLayoutBtn"
+                                    DockPanel.Dock="Right"
+                                    Content="Reset"
+                                    MinWidth="82"
+                                    HorizontalAlignment="Right"
+                                    AutomationProperties.Name="Reset toolbar layout"
+                                    ToolTip="Restore the default toolbar layout."
+                                    Click="ResetToolbarLayoutBtn_Click"/>
+                        </DockPanel>
+                    </StackPanel>
+                </ScrollViewer>
+                <ScrollViewer Grid.Row="1" x:Name="ToolsShortcutsView" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,10,26,22">
+                    <ScrollViewer.Style>
+                        <Style TargetType="ScrollViewer">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsChecked, ElementName=ToolsShortcutsSubTab}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ScrollViewer.Style>
+                    <StackPanel>
+                        <TextBlock Text="Set shortcuts and choose which tools are available during capture." Style="{StaticResource InfoText}" Margin="0,0,0,12"/>
+                        <ui:ToggleSwitch x:Name="ShowToolNumberBadgesCheck" Visibility="Collapsed"
+                                  Checked="ShowToolNumberBadgesCheck_Changed" Unchecked="ShowToolNumberBadgesCheck_Changed"/>
+                        <StackPanel x:Name="ToolTogglePanel"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
 
             <!-- Capture + Saving -->
             <ScrollViewer x:Name="CapturePanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,58,26,22">
