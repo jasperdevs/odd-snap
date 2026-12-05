@@ -126,7 +126,7 @@ public static class SettingsSchemaCatalog
             ]),
         new(
             "uploads",
-            "Uploads, Stickers & Upscale",
+            "Uploads & Stickers",
             "Cloud providers and local runtime-backed media workflows.",
             [
                 new SettingsSectionDefinition(
@@ -142,12 +142,10 @@ public static class SettingsSchemaCatalog
                 new SettingsSectionDefinition(
                     "local_runtimes",
                     "Local runtimes",
-                    "Model-backed sticker and upscale capabilities.",
+                    "Model-backed sticker creation.",
                     [
                         new SettingDefinition("sticker_provider", "Sticker provider", SettingsValueKind.Choice, "Selected background-removal runtime.", "StickerUploadSettings.Provider"),
                         new SettingDefinition("sticker_execution", "Sticker execution mode", SettingsValueKind.Choice, "CPU or GPU runtime for local sticker processing.", "StickerUploadSettings.LocalExecutionProvider"),
-                        new SettingDefinition("upscale_provider", "Upscale provider", SettingsValueKind.Choice, "Selected upscale runtime.", "UpscaleUploadSettings.Provider"),
-                        new SettingDefinition("upscale_execution", "Upscale execution mode", SettingsValueKind.Choice, "CPU or GPU runtime for local upscale processing.", "UpscaleUploadSettings.LocalExecutionProvider"),
                     ]),
             ]),
         new(

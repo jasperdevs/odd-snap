@@ -44,7 +44,6 @@
     <Resource Include="Assets\azure_sq.png" />
     <Resource Include="Assets\chatgpt_sq.png" />
     <Resource Include="Assets\claude_sq.png" />
-    <Resource Include="Assets\deepai_sq.png" />
     <Resource Include="Assets\catbox_sq.png" />
     <Resource Include="Assets\dropbox_sq.png" />
     <Resource Include="Assets\fileio_sq.png" />

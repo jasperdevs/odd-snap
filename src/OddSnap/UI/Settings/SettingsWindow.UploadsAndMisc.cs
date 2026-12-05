@@ -1539,17 +1539,9 @@ public partial class SettingsWindow
             "2" => "photoroom_sq.png",
             _ => null
         });
-        ApplyComboIcons(UpscaleProviderCombo, raw => raw switch
-        {
-            "2" or "3" => "deepai_sq.png",
-            _ => null
-        });
         ApplyTextComboIcons(StickerLocalExecutionCombo, text => text.StartsWith("CPU", StringComparison.OrdinalIgnoreCase) ? "cpu" : "gpu");
-        ApplyTextComboIcons(UpscaleLocalExecutionCombo, text => text.StartsWith("CPU", StringComparison.OrdinalIgnoreCase) ? "cpu" : "gpu");
         ApplyTextComboIcons(StickerLocalCpuEngineCombo, _ => "sticker");
         ApplyTextComboIcons(StickerLocalGpuEngineCombo, _ => "sticker");
-        ApplyTextComboIcons(UpscaleLocalCpuEngineCombo, _ => "upscale");
-        ApplyTextComboIcons(UpscaleLocalGpuEngineCombo, _ => "upscale");
     }
 
     private void ApplyComboIcons(System.Windows.Controls.ComboBox combo, Func<string, string?> assetSelector)
@@ -1618,13 +1610,8 @@ public partial class SettingsWindow
             "StickerProviderCombo" => string.Equals(text, "None", StringComparison.OrdinalIgnoreCase)
                 ? "No sticker provider"
                 : $"{text} sticker provider",
-            "UpscaleProviderCombo" => string.Equals(text, "None", StringComparison.OrdinalIgnoreCase)
-                ? "No upscale provider"
-                : $"{text} upscale provider",
             "StickerLocalExecutionCombo" => $"{text} sticker execution mode",
-            "UpscaleLocalExecutionCombo" => $"{text} upscale execution mode",
             "StickerLocalCpuEngineCombo" or "StickerLocalGpuEngineCombo" => $"{text} sticker model",
-            "UpscaleLocalCpuEngineCombo" or "UpscaleLocalGpuEngineCombo" => $"{text} upscale model",
             "TranslateFrom" => string.Format(LocalizationService.Translate("{0} source language"), LocalizationService.Translate(text)),
             "TranslateTo" => string.Format(LocalizationService.Translate("{0} target language"), LocalizationService.Translate(text)),
             "MicrophoneDevice" => string.Format(LocalizationService.Translate("Microphone device {0}"), text),
@@ -1644,16 +1631,8 @@ public partial class SettingsWindow
                 "Local (CPU/GPU)" => LocalizationService.Translate("Use the local sticker runtime configured below."),
                 _ => string.Format(LocalizationService.Translate("Use {0} for cloud background removal."), text)
             },
-            "UpscaleProviderCombo" => text switch
-            {
-                "None" => LocalizationService.Translate("Do not upscale captures."),
-                "Local (CPU/GPU)" => LocalizationService.Translate("Use the local upscale runtime configured below."),
-                _ => string.Format(LocalizationService.Translate("Use {0} for cloud upscaling."), text)
-            },
             "StickerLocalExecutionCombo" => string.Format(LocalizationService.Translate("Run local sticker processing on {0}."), LocalizationService.Translate(text)),
-            "UpscaleLocalExecutionCombo" => string.Format(LocalizationService.Translate("Run local upscaling on {0}."), LocalizationService.Translate(text)),
             "StickerLocalCpuEngineCombo" or "StickerLocalGpuEngineCombo" => string.Format(LocalizationService.Translate("Use {0} for local sticker background removal."), text),
-            "UpscaleLocalCpuEngineCombo" or "UpscaleLocalGpuEngineCombo" => string.Format(LocalizationService.Translate("Use {0} for local upscaling."), text),
             "TranslateFrom" => string.Format(LocalizationService.Translate("Use {0} as the default translation source."), LocalizationService.Translate(text)),
             "TranslateTo" => string.Format(LocalizationService.Translate("Use {0} as the default translation target."), LocalizationService.Translate(text)),
             "MicrophoneDevice" => string.Format(LocalizationService.Translate("Use {0} for microphone recording."), text),

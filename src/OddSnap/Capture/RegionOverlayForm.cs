@@ -372,7 +372,6 @@ public sealed partial class RegionOverlayForm : Form
     public event Action<string>? ColorPicked;
     public event Action<Rectangle>? ScanRegionSelected;
     public event Action<Rectangle>? StickerRegionSelected;
-    public event Action<Rectangle>? UpscaleRegionSelected;
     public event Action<string>? ToolbarActionRequested;
     public event Action? SelectionCancelled;
 

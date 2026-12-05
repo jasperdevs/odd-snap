@@ -60,7 +60,7 @@ public sealed partial class RegionOverlayForm
 
         bool isOcr = _mode == CaptureMode.Ocr;
         bool isScan = _mode == CaptureMode.Scan;
-        bool isSelectionMode = _mode is CaptureMode.Rectangle or CaptureMode.Center or CaptureMode.Ocr or CaptureMode.Scan or CaptureMode.Sticker or CaptureMode.Upscale;
+        bool isSelectionMode = _mode is CaptureMode.Rectangle or CaptureMode.Center or CaptureMode.Ocr or CaptureMode.Scan or CaptureMode.Sticker;
 
         g.SmoothingMode = SmoothingMode.AntiAlias;
 
@@ -114,13 +114,11 @@ public sealed partial class RegionOverlayForm
             case CaptureMode.Ocr when _isSelecting && _hasSelection:
             case CaptureMode.Scan when _isSelecting && _hasSelection:
             case CaptureMode.Sticker when _isSelecting && _hasSelection:
-            case CaptureMode.Upscale when _isSelecting && _hasSelection:
             case CaptureMode.Rectangle when _hasSelection && !_isSelecting:
             case CaptureMode.Center when _hasSelection && !_isSelecting:
             case CaptureMode.Ocr when _hasSelection && !_isSelecting:
             case CaptureMode.Scan when _hasSelection && !_isSelecting:
             case CaptureMode.Sticker when _hasSelection && !_isSelecting:
-            case CaptureMode.Upscale when _hasSelection && !_isSelecting:
                 SelectionFrameRenderer.DrawRectangle(g, _selectionRect);
                 var rectangleCursor = GetReadoutCursorPoint();
                 SelectionSizeReadout.Draw(
@@ -353,10 +351,7 @@ public sealed partial class RegionOverlayForm
 
         int cx = lensRect.X + lensRect.Width / 2;
         int cy = lensRect.Y + lensRect.Height / 2;
-        using var dotFill = new SolidBrush(UiChrome.SurfaceTextPrimary);
-        using var dotBorder = new Pen(UiChrome.SurfaceBorderStrong, 1f);
-        g.FillRectangle(dotFill, cx - 2, cy - 2, 4, 4);
-        g.DrawRectangle(dotBorder, cx - 2, cy - 2, 4, 4);
+        PickerMagnifierForm.DrawMagnifierCrosshair(g, cx, cy);
     }
 
     private static void PaintShadow(Graphics g, RectangleF rect, float radius, int alpha = 52, float yOffset = 1f)

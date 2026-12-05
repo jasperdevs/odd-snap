@@ -42,8 +42,6 @@ public sealed class PickerMagnifierForm : Form
     private readonly Pen _outerRingPen = new(UiChrome.SurfaceBorderSubtle, 1f);
     private readonly SolidBrush _pillBg = new(UiChrome.SurfacePill);
     private readonly Pen _pillBorder = new(UiChrome.SurfaceBorderSubtle, 1f);
-    private readonly SolidBrush _dotFill = new(UiChrome.SurfaceTextPrimary);
-    private readonly Pen _dotBorder = new(UiChrome.SurfaceBorderStrong, 1f);
 
     // Lens shadow passes are constant — cache the brushes once.
     private static readonly (int dx, int dy, SolidBrush brush)[] LensShadowPasses =
@@ -52,6 +50,20 @@ public sealed class PickerMagnifierForm : Form
         (1, 2, new SolidBrush(Color.FromArgb(30, 0, 0, 0))),
         (0, 1, new SolidBrush(Color.FromArgb(44, 0, 0, 0))),
     };
+
+    internal static void DrawMagnifierCrosshair(Graphics graphics, float x, float y)
+    {
+        Draw(SketchRenderer.GetRoundCapPen(Color.Black, 3));
+        Draw(SketchRenderer.GetRoundCapPen(Color.White, 1));
+
+        void Draw(Pen pen)
+        {
+            graphics.DrawLine(pen, x - 10, y, x - 3, y);
+            graphics.DrawLine(pen, x + 3, y, x + 10, y);
+            graphics.DrawLine(pen, x, y - 10, x, y - 3);
+            graphics.DrawLine(pen, x, y + 3, x, y + 10);
+        }
+    }
 
     public PickerMagnifierForm()
     {
@@ -212,9 +224,7 @@ public sealed class PickerMagnifierForm : Form
         using (var innerPath = RoundedRect(innerRing, LensRadius - 1))
             g.DrawPath(_ringPen, innerPath);
 
-        int dotSize = 4;
-        g.FillRectangle(_dotFill, cx - dotSize / 2, cy - dotSize / 2, dotSize, dotSize);
-        g.DrawRectangle(_dotBorder, cx - dotSize / 2, cy - dotSize / 2, dotSize, dotSize);
+        DrawMagnifierCrosshair(g, cx, cy);
 
         if (_showInfo)
         {
@@ -279,8 +289,6 @@ public sealed class PickerMagnifierForm : Form
             _outerRingPen.Dispose();
             _pillBg.Dispose();
             _pillBorder.Dispose();
-            _dotFill.Dispose();
-            _dotBorder.Dispose();
         }
         base.Dispose(disposing);
     }

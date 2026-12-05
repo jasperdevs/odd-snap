@@ -27,7 +27,6 @@ public sealed class SettingsImportExportTests : IDisposable
         source.ImageUploadSettings.DropboxAccessToken = "test-export-dropbox-secret";
         source.ImageUploadSettings.CustomHeaders = "Authorization: Bearer test-export-header-secret";
         source.StickerUploadSettings.RemoveBgApiKey = "test-export-sticker-secret";
-        source.UpscaleUploadSettings.DeepAiApiKey = "test-export-upscale-secret";
         var path = Path.Combine(_directory, "settings.json");
         await SettingsService.ExportToFileAsync(source, path);
         var json = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
@@ -38,7 +37,6 @@ public sealed class SettingsImportExportTests : IDisposable
         current.ImageUploadSettings.DropboxAccessToken = "test-current-dropbox";
         current.ImageUploadSettings.CustomHeaders = "test-current-headers";
         current.StickerUploadSettings.RemoveBgApiKey = "test-current-sticker";
-        current.UpscaleUploadSettings.DeepAiApiKey = "test-current-upscale";
         Assert.True(SettingsService.TryDeserializeImport(json, current, out var imported));
         Assert.Equal(1.25, imported.UiScale);
         Assert.True(imported.MuteSounds);
@@ -52,7 +50,6 @@ public sealed class SettingsImportExportTests : IDisposable
         Assert.Equal("test-current-dropbox", imported.ImageUploadSettings.DropboxAccessToken);
         Assert.Equal("test-current-headers", imported.ImageUploadSettings.CustomHeaders);
         Assert.Equal("test-current-sticker", imported.StickerUploadSettings.RemoveBgApiKey);
-        Assert.Equal("test-current-upscale", imported.UpscaleUploadSettings.DeepAiApiKey);
         Assert.Equal("test-export-dropbox-secret", source.ImageUploadSettings.DropboxAccessToken);
 
         var savedPath = Path.Combine(_directory, "restored.json");

@@ -36,7 +36,7 @@ internal static class AppStoragePaths
         ? Path.Combine(Layout.Value.PortableRoot, "Screenshots")
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "OddSnap");
 
-    /// <summary>Folder for an optional, downloaded runtime (rembg, upscaling, translation...).</summary>
+    /// <summary>Folder for an optional, downloaded runtime (rembg, translation...).</summary>
     public static string RuntimeDirectory(string name) => Path.Combine(DataDirectory, name);
 
     public static string ResolveSettingsPath(string? explicitSettingsPath)

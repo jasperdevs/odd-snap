@@ -492,16 +492,22 @@ public sealed partial class RegionOverlayForm
 
             using var clipPath = new GraphicsPath();
             clipPath.AddEllipse(dstRect);
-            g.SetClip(clipPath);
+            g.SetClip(clipPath, CombineMode.Intersect);
             g.InterpolationMode = InterpolationMode.NearestNeighbor;
             g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
-            g.DrawImage(_screenshot, dstRect, srcRect, GraphicsUnit.Pixel);
+            var visibleSource = Rectangle.Intersect(srcRect, new Rectangle(0, 0, _bmpW, _bmpH));
+            if (visibleSource.Width > 0 && visibleSource.Height > 0)
+            {
+                var visibleDestination = new Rectangle(
+                    px + (visibleSource.X - srcRect.X) * zoom,
+                    py + (visibleSource.Y - srcRect.Y) * zoom,
+                    visibleSource.Width * zoom, visibleSource.Height * zoom);
+                g.DrawImage(_screenshot, visibleDestination, visibleSource, GraphicsUnit.Pixel);
+            }
 
-            int ccx = px + dstSize / 2, ccy = py + dstSize / 2;
-            var crossPen = SketchRenderer.GetRoundCapPen(Color.FromArgb((int)(180 * opacity), UiChrome.SurfaceTextPrimary.R, UiChrome.SurfaceTextPrimary.G, UiChrome.SurfaceTextPrimary.B), 1f);
-            g.DrawLine(crossPen, ccx - 8, ccy, ccx + 8, ccy);
-            g.DrawLine(crossPen, ccx, ccy - 8, ccx, ccy + 8);
-
+            PickerMagnifierForm.DrawMagnifierCrosshair(g, px + dstSize / 2f, py + dstSize / 2f);
+            g.Restore(state);
+            state = g.Save();
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var borderPen = SketchRenderer.GetRoundCapPen(Color.FromArgb((int)(70 * opacity), UiChrome.SurfaceBorderStrong.R, UiChrome.SurfaceBorderStrong.G, UiChrome.SurfaceBorderStrong.B), 1f);
             g.DrawPath(borderPen, clipPath);

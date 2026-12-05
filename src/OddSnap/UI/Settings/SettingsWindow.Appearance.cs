@@ -191,7 +191,6 @@ public partial class SettingsWindow
         AutoUploadVideosCheck.IsChecked = s.AutoUploadVideos;
         TryLoadSettingsSection("settings.load-upload-settings", () => LoadUploadSettingsIntoUi(s.ImageUploadSettings));
         TryLoadSettingsSection("settings.load-sticker-settings", () => LoadStickerSettingsIntoUi(s.StickerUploadSettings));
-        TryLoadSettingsSection("settings.load-upscale-settings", () => LoadUpscaleSettingsIntoUi(s.UpscaleUploadSettings));
         UpdateUploadSettingsVisibility();
         UpdateUploadTabVisibility();
         VersionText.Text = $"OddSnap {UpdateService.GetCurrentVersionLabel()}";
@@ -494,7 +493,6 @@ public partial class SettingsWindow
         SettingsPanel.Visibility = SettingsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         ToastPanel.Visibility = ToastTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         HotkeysPanel.Visibility = HotkeysTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        ToolbarPanel.Visibility = ToolbarTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         CapturePanel.Visibility = CaptureTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         RecordingPanel.Visibility = RecordingTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         OcrPanel.Visibility = OcrTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -526,7 +524,7 @@ public partial class SettingsWindow
 
     private FrameworkElement? GetSelectedSettingsPanel()
     {
-        foreach (var panel in new FrameworkElement[] { SettingsPanel, ToastPanel, HotkeysPanel, ToolbarPanel, CapturePanel, RecordingPanel, OcrPanel, HistoryPanel, UploadsPanel, AboutPanel })
+        foreach (var panel in new FrameworkElement[] { SettingsPanel, ToastPanel, HotkeysPanel, CapturePanel, RecordingPanel, OcrPanel, HistoryPanel, UploadsPanel, AboutPanel })
             if (panel.Visibility == Visibility.Visible)
                 return panel;
         return null;
@@ -536,7 +534,6 @@ public partial class SettingsWindow
     {
         if (ToastTab.IsChecked == true) return "Toast";
         if (HotkeysTab.IsChecked == true) return "Tools";
-        if (ToolbarTab.IsChecked == true) return "Toolbar";
         if (CaptureTab.IsChecked == true) return "Capture";
         if (RecordingTab.IsChecked == true) return "Recording";
         if (OcrTab.IsChecked == true) return "OCR";

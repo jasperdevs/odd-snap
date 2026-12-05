@@ -22,6 +22,8 @@ internal sealed record ToastSpec
     public bool PlayCaptureSound { get; init; }
     public bool PlayErrorSound { get; init; }
     public bool SuppressSound { get; init; }
+    public Action? Action { get; init; }
+    public bool IsWarning { get; init; }
     public bool IsError { get; init; }
     public bool AutoPin { get; init; }
     public bool TransparentShell { get; init; }

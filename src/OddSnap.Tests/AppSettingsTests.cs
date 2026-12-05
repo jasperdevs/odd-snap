@@ -47,7 +47,6 @@ public class AppSettingsTests
     [Theory]
     [InlineData("scan")]
     [InlineData("sticker")]
-    [InlineData("upscale")]
     [InlineData("center")]
     [InlineData("_fullscreen")]
     [InlineData("_activeWindow")]
@@ -68,6 +67,23 @@ public class AppSettingsTests
     public void GetToolHotkey_AnnotationTools_HaveBareKeyDefaults(string toolId, uint expectedKey)
     {
         Assert.Equal((0u, expectedKey), new AppSettings().GetToolHotkey(toolId));
+    }
+
+    [Fact]
+    public void ImportLegacyUpscaleSettings_RemovesRetiredToolFromToolbar()
+    {
+        const string json = """
+            {
+                "UpscaleHotkeyKey": 65,
+                "UpscaleUploadSettings": { "DeepAiApiKey": "legacy-key" },
+                "ToolbarPinnedToolIds": ["rect", "upscale", "sticker"],
+                "ToolbarToolOrderIds": ["rect", "upscale", "sticker"]
+            }
+            """;
+
+        Assert.True(OddSnap.Services.SettingsService.TryDeserialize(json, out var settings));
+        Assert.Equal(new[] { "rect", "sticker" }, settings.ToolbarPinnedToolIds);
+        Assert.DoesNotContain("upscale", settings.ToolbarToolOrderIds!);
     }
 
     [Fact]

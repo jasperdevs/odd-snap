@@ -59,7 +59,7 @@ public static class Theme
     public static Color ToastBg => IsDark ? C(48, 48, 48) : C(252, 252, 252);
     public static Color ToastBorder => IsDark ? CA(255, 255, 255, 30) : CA(0, 0, 0, 18);
 
-    // Loading shimmer overlay (OCR translation, upscale preview)
+    // Loading shimmer overlay (OCR translation)
     public static Color Shimmer => IsDark ? CA(255, 255, 255, 20) : CA(0, 0, 0, 18);
 
     // Floating capture chrome (rendered via GDI on the WinForms capture surfaces).

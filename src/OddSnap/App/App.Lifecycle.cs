@@ -21,7 +21,9 @@ public partial class App
         UninstallService.SetStartupEntry(enabled);
     }
 
-    private void ShowSettings(bool openHistory = false)
+    private Action<SettingsWindow>? _navigateWhenSettingsReady;
+
+    private void ShowSettings(bool openHistory = false, Action<SettingsWindow>? navigate = null)
     {
         if (Volatile.Read(ref _isShuttingDown) != 0)
             return;
@@ -31,8 +33,12 @@ public partial class App
             RestoreAndActivateSettingsWindow(existing);
             if (openHistory)
                 existing.OpenHistoryFromTray();
+            navigate?.Invoke(existing);
             return;
         }
+
+        if (navigate is not null)
+            _navigateWhenSettingsReady = navigate;
 
         if (openHistory)
             Interlocked.Exchange(ref _openHistoryWhenSettingsReady, 1);
@@ -62,11 +68,18 @@ public partial class App
                         if (_settingsWindow is { IsVisible: true })
                         {
                             RestoreAndActivateSettingsWindow(_settingsWindow);
+                            var pending = _navigateWhenSettingsReady;
+                            _navigateWhenSettingsReady = null;
+                            pending?.Invoke(_settingsWindow);
                             return;
                         }
 
                         var shouldOpenHistory = Interlocked.Exchange(ref _openHistoryWhenSettingsReady, 0) != 0;
+                        var navigateWhenReady = _navigateWhenSettingsReady;
+                        _navigateWhenSettingsReady = null;
                         ShowSettingsWindow(historyService, imageSearchIndexService, shouldOpenHistory);
+                        if (_settingsWindow is { } window)
+                            navigateWhenReady?.Invoke(window);
                     }
                     catch (Exception ex)
                     {
@@ -142,6 +155,10 @@ public partial class App
             win.OpenHistoryFromTray();
         win.Show();
     }
+
+    private void ShowStickerSettingsToast(string title, string message, bool warning) =>
+        ToastWindow.ShowActionable(title, message, "Open Sticker Settings",
+            () => ShowSettings(navigate: window => window.OpenUploads(stickers: true)), warning);
 
     private void ShowHistory()
     {

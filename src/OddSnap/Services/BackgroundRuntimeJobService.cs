@@ -19,7 +19,8 @@ public sealed record BackgroundRuntimeJobOptions(
 public sealed record BackgroundRuntimeJobNotification(
     string Title,
     string Body,
-    bool IsError);
+    bool IsError,
+    string? JobKey = null);
 
 public static class BackgroundRuntimeJobService
 {
@@ -242,7 +243,7 @@ public static class BackgroundRuntimeJobService
             : new BackgroundRuntimeJobNotification(
                 options.FailureTitle,
                 BuildRuntimeJobFailureToastBody(options, errorMessage),
-                IsError: true);
+                IsError: true, JobKey: options.Key);
         _ = TryDispatchNotification(notification, "runtime-jobs.notification");
     }
 

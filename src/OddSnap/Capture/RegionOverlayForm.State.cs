@@ -222,7 +222,7 @@ public sealed partial class RegionOverlayForm
         => _selectionEnd != Point.Empty ? _selectionEnd : _lastCursorPos;
 
     private bool IsSelectionCaptureMode()
-        => _mode is CaptureMode.Rectangle or CaptureMode.Center or CaptureMode.Ocr or CaptureMode.Scan or CaptureMode.Sticker or CaptureMode.Upscale;
+        => _mode is CaptureMode.Rectangle or CaptureMode.Center or CaptureMode.Ocr or CaptureMode.Scan or CaptureMode.Sticker;
 
     private void InvalidateAutoDetectChrome(Rectangle oldDetect, Rectangle newDetect)
     {

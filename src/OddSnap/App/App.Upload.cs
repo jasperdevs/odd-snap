@@ -90,7 +90,8 @@ public partial class App
                 var saved = filePath != null ? Path.GetFileName(filePath) : null;
                 var body = saved != null ? $"Saved to {saved}\n{configurationError}" : configurationError;
                 SaveUploadFailure(filePath, historyEntry, UploadService.GetName(dest), configurationError);
-                ToastWindow.ShowError("Upload not configured", body, filePath);
+                ToastWindow.ShowActionable("Upload setup needed", body, "Open Upload Settings",
+                    () => ShowSettings(navigate: window => window.OpenUploads(stickers: false)), warning: true, filePath);
                 return;
             }
 

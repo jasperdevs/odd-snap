@@ -420,7 +420,6 @@ public sealed class SettingsService : IDisposable
         var settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
         settings.ImageUploadSettings ??= new UploadSettings();
         settings.StickerUploadSettings ??= new StickerSettings();
-        settings.UpscaleUploadSettings ??= new UpscaleSettings();
         settings.ToastButtons ??= new AppSettings.ToastButtonLayoutSettings();
         settings.OpenWithApps = NormalizeOpenWithApps(settings.OpenWithApps);
         settings.EnabledTools = NormalizeEnabledTools(settings.EnabledTools);
@@ -511,11 +510,6 @@ public sealed class SettingsService : IDisposable
         settings.StickerUploadSettings.LocalGpuEngine = NormalizeEnum(settings.StickerUploadSettings.LocalGpuEngine, LocalStickerEngine.BiRefNetLite);
         settings.StickerUploadSettings.LocalExecutionProvider = NormalizeEnum(settings.StickerUploadSettings.LocalExecutionProvider, StickerExecutionProvider.Cpu);
 
-        settings.UpscaleUploadSettings.Provider = NormalizeEnum(settings.UpscaleUploadSettings.Provider, UpscaleProvider.Local);
-        settings.UpscaleUploadSettings.LocalEngine = NormalizeEnum(settings.UpscaleUploadSettings.LocalEngine, LocalUpscaleEngine.SwinIrRealWorld);
-        settings.UpscaleUploadSettings.LocalCpuEngine = NormalizeEnum(settings.UpscaleUploadSettings.LocalCpuEngine, LocalUpscaleEngine.SwinIrRealWorld);
-        settings.UpscaleUploadSettings.LocalGpuEngine = NormalizeEnum(settings.UpscaleUploadSettings.LocalGpuEngine, LocalUpscaleEngine.RealEsrganX4Plus);
-        settings.UpscaleUploadSettings.LocalExecutionProvider = NormalizeEnum(settings.UpscaleUploadSettings.LocalExecutionProvider, UpscaleExecutionProvider.Cpu);
     }
 
     private static void NormalizeCaptureRuntimeSettings(AppSettings settings)
@@ -574,8 +568,6 @@ public sealed class SettingsService : IDisposable
             settings.ScanHotkeyKey = 0;
         if (HotkeyFormatter.IsUnsafeModifierlessGlobalHotkey(settings.StickerHotkeyModifiers, settings.StickerHotkeyKey))
             settings.StickerHotkeyKey = 0;
-        if (HotkeyFormatter.IsUnsafeModifierlessGlobalHotkey(settings.UpscaleHotkeyModifiers, settings.UpscaleHotkeyKey))
-            settings.UpscaleHotkeyKey = 0;
         if (HotkeyFormatter.IsUnsafeModifierlessGlobalHotkey(settings.CenterHotkeyModifiers, settings.CenterHotkeyKey))
             settings.CenterHotkeyKey = 0;
         if (HotkeyFormatter.IsUnsafeModifierlessGlobalHotkey(settings.FullscreenHotkeyModifiers, settings.FullscreenHotkeyKey))

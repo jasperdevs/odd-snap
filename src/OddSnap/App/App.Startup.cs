@@ -127,7 +127,9 @@ public partial class App
         _ = TryPostToAppDispatcher(
             () =>
             {
-                if (notification.IsError)
+                if (notification.IsError && notification.JobKey?.StartsWith("runtime:sticker-", StringComparison.Ordinal) == true)
+                    ShowStickerSettingsToast(notification.Title, "Open Sticker Settings to retry or copy the setup details.", warning: false);
+                else if (notification.IsError)
                     ToastWindow.ShowError(notification.Title, notification.Body);
                 else
                     ToastWindow.Show(notification.Title, notification.Body);

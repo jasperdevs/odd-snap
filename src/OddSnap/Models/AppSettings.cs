@@ -178,8 +178,6 @@ public sealed class AppSettings
     public uint ScanHotkeyKey { get; set; }
     public uint StickerHotkeyModifiers { get; set; }
     public uint StickerHotkeyKey { get; set; }
-    public uint UpscaleHotkeyModifiers { get; set; }
-    public uint UpscaleHotkeyKey { get; set; }
     public uint CenterHotkeyModifiers { get; set; }
     public uint CenterHotkeyKey { get; set; }
     public uint FullscreenHotkeyModifiers { get; set; }
@@ -260,7 +258,6 @@ public sealed class AppSettings
     public uint AiRedirectHotkeyKey { get; set; }
     public Services.UploadSettings ImageUploadSettings { get; set; } = new();
     public Services.StickerSettings StickerUploadSettings { get; set; } = new();
-    public Services.UpscaleSettings UpscaleUploadSettings { get; set; } = new();
 
     public double ToastDurationSeconds { get; set; } = 2.5;
     public bool ToastFadeOutEnabled { get; set; }
@@ -337,7 +334,6 @@ public sealed class AppSettings
         "picker" => (PickerHotkeyModifiers, PickerHotkeyKey),
         "scan" => (ScanHotkeyModifiers, ScanHotkeyKey),
         "sticker" => (StickerHotkeyModifiers, StickerHotkeyKey),
-        "upscale" => (UpscaleHotkeyModifiers, UpscaleHotkeyKey),
         "center" => (CenterHotkeyModifiers, CenterHotkeyKey),
         "_fullscreen" => (FullscreenHotkeyModifiers, FullscreenHotkeyKey),
         "_activeWindow" => (ActiveWindowHotkeyModifiers, ActiveWindowHotkeyKey),
@@ -372,7 +368,6 @@ public sealed class AppSettings
             case "picker": PickerHotkeyModifiers = mod; PickerHotkeyKey = key; break;
             case "scan": ScanHotkeyModifiers = mod; ScanHotkeyKey = key; break;
             case "sticker": StickerHotkeyModifiers = mod; StickerHotkeyKey = key; break;
-            case "upscale": UpscaleHotkeyModifiers = mod; UpscaleHotkeyKey = key; break;
             case "center": CenterHotkeyModifiers = mod; CenterHotkeyKey = key; break;
             // ruler handled by generic path (annotation tool with default key 9)
             case "_fullscreen": FullscreenHotkeyModifiers = mod; FullscreenHotkeyKey = key; break;

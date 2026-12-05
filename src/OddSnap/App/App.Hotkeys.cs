@@ -19,7 +19,6 @@ public partial class App
         _hotkeyService.PickerHotkeyPressed += OnPickerHotkeyPressed;
         _hotkeyService.ScanHotkeyPressed += () => OnToolHotkeyPressed(CaptureMode.Scan);
         _hotkeyService.StickerHotkeyPressed += () => OnToolHotkeyPressed(CaptureMode.Sticker);
-        _hotkeyService.UpscaleHotkeyPressed += () => OnToolHotkeyPressed(CaptureMode.Upscale);
         _hotkeyService.CenterHotkeyPressed += () => OnToolHotkeyPressed(CaptureMode.Center);
         _hotkeyService.RulerHotkeyPressed += () => OnToolHotkeyPressed(CaptureMode.Ruler);
         _hotkeyService.GifHotkeyPressed += OnGifHotkeyPressed;
@@ -43,7 +42,6 @@ public partial class App
         TryRegister(_hotkeyService.RegisterPicker(s.PickerHotkeyModifiers, s.PickerHotkeyKey), "Color Picker", s.PickerHotkeyModifiers, s.PickerHotkeyKey);
         TryRegister(_hotkeyService.RegisterScan(s.ScanHotkeyModifiers, s.ScanHotkeyKey), "Scanner", s.ScanHotkeyModifiers, s.ScanHotkeyKey);
         TryRegister(_hotkeyService.RegisterSticker(s.StickerHotkeyModifiers, s.StickerHotkeyKey), "Sticker", s.StickerHotkeyModifiers, s.StickerHotkeyKey);
-        TryRegister(_hotkeyService.RegisterUpscale(s.UpscaleHotkeyModifiers, s.UpscaleHotkeyKey), "Upscale", s.UpscaleHotkeyModifiers, s.UpscaleHotkeyKey);
         TryRegister(_hotkeyService.RegisterCenter(s.CenterHotkeyModifiers, s.CenterHotkeyKey), "Center Select", s.CenterHotkeyModifiers, s.CenterHotkeyKey);
         TryRegister(_hotkeyService.RegisterRuler(s.RulerHotkeyModifiers, s.RulerHotkeyKey), "Ruler", s.RulerHotkeyModifiers, s.RulerHotkeyKey);
         TryRegister(_hotkeyService.RegisterGif(s.GifHotkeyModifiers, s.GifHotkeyKey), "GIF", s.GifHotkeyModifiers, s.GifHotkeyKey);
@@ -57,9 +55,10 @@ public partial class App
         TryRegister(_hotkeyService.RegisterToolbar(toolbarModifiers, toolbarKey), "Show/hide toolbar", toolbarModifiers, toolbarKey);
 
         if (failed.Count > 0)
-            ToastWindow.ShowError(
+            ToastWindow.ShowActionable(
                 "Hotkey conflict",
-                string.Format(LocalizationService.Translate("{0} - already in use by another app"), string.Join(", ", failed)));
+                string.Format(LocalizationService.Translate("{0} - already in use by another app"), string.Join(", ", failed)),
+                "Open Keyboard Shortcuts", () => ShowSettings(navigate: window => window.OpenToolShortcuts()), warning: true);
         else if (!_readyToastShown)
         {
             _readyToastShown = true;

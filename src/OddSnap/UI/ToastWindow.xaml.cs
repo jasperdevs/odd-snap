@@ -49,6 +49,7 @@ public partial class ToastWindow : Window
     private static bool _isReflowingStack;
     private static OddSnap.Models.ToastPosition _position = OddSnap.Models.ToastPosition.Right;
     private static double _durationSeconds = 2.5;
+    private double ToastDuration => _spec.Action is null ? _durationSeconds : Math.Max(10, _durationSeconds);
     private static bool _fadeOutEnabled;
     private static double _fadeOutSeconds = 1.0;
     private static bool _closePreviewAfterCopy;
@@ -183,7 +184,7 @@ public partial class ToastWindow : Window
                 DismissAnimated();
                 return;
             }
-            RestartVisibleTimer(Math.Max(0.1, ProgressScale.ScaleX * _durationSeconds));
+            RestartVisibleTimer(Math.Max(0.1, ProgressScale.ScaleX * ToastDuration));
         };
         MouseLeftButtonDown += OnMouseLeftButtonDown;
         MouseMove += OnMouseMove;
@@ -263,7 +264,7 @@ public partial class ToastWindow : Window
             AnimateOverlayButtons(1, _isPinned ? 1 : 1);
 
         if (!_isPinned && !_isHovered)
-            RestartVisibleTimer(_durationSeconds);
+            RestartVisibleTimer(ToastDuration);
 
         return true;
     }
@@ -273,6 +274,7 @@ public partial class ToastWindow : Window
         return IsTextOnlyToast(current)
             && IsTextOnlyToast(next)
             && current.IsError == next.IsError
+            && current.IsWarning == next.IsWarning
             && current.TransparentShell == next.TransparentShell
             && current.ShowOverlayButtons == next.ShowOverlayButtons;
     }
@@ -361,7 +363,15 @@ public partial class ToastWindow : Window
 
         QueueToastDragTempWarmup();
 
-        if (spec.IsError)
+        ToastActionButton.Content = LocalizationService.Translate(spec.ClickActionLabel ?? "");
+        ToastActionButton.Visibility = spec.Action is null ? Visibility.Collapsed : Visibility.Visible;
+        if (spec.IsWarning)
+        {
+            Root.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "SystemFillColorCautionBackgroundBrush");
+            ApplyStrokeFreeShell();
+            ProgressBar.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "SystemFillColorCautionBrush");
+        }
+        else if (spec.IsError)
         {
             // Windows 11 critical InfoBar colors.
             Root.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "SystemFillColorCriticalBackgroundBrush");
@@ -687,6 +697,13 @@ public partial class ToastWindow : Window
         AutomationProperties.SetHelpText(element, helpText);
     }
 
+    private void ToastActionButton_Click(object sender, RoutedEventArgs e)
+    {
+        var action = _spec.Action;
+        Close();
+        action?.Invoke();
+    }
+
     private void CloseBtn_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (!CanActivateMouseControl(sender))
@@ -895,7 +912,7 @@ public partial class ToastWindow : Window
     {
         _timer.Stop();
         var progress = Math.Clamp(ProgressScale.ScaleX, 0, 1);
-        var remaining = GetToastAutoDismissRemainingSeconds(progress, _durationSeconds);
+        var remaining = GetToastAutoDismissRemainingSeconds(progress, ToastDuration);
         ProgressScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
         ProgressScale.ScaleX = progress;
         return remaining;
@@ -1553,8 +1570,8 @@ public partial class ToastWindow : Window
         }
 
         ProgressScale.BeginAnimation(ScaleTransform.ScaleXProperty,
-            new DoubleAnimation { To = 0, Duration = Motion.Sec(_durationSeconds) });
-        _timer.Interval = TimeSpan.FromSeconds(_durationSeconds);
+            new DoubleAnimation { To = 0, Duration = Motion.Sec(ToastDuration) });
+        _timer.Interval = TimeSpan.FromSeconds(ToastDuration);
         _timer.Start();
         ApplyToastOverlayButtonVisual(PinBtn, PinIcon, "pin", active: false);
         RefreshOverlayButtonAccessibility(PinBtn, Helpers.ToastButtonKind.Pin);
@@ -2024,7 +2041,7 @@ public partial class ToastWindow : Window
                 ApplyPlacement(animateEntry: true, subtleEntry: false);
 
                 if (!_isPinned)
-                    RestartVisibleTimer(_durationSeconds);
+                    RestartVisibleTimer(ToastDuration);
             }, DispatcherPriority.Render, "toast.entry-frame-post");
         };
         _entryRenderingHandler = rendered;
@@ -2202,7 +2219,7 @@ public partial class ToastWindow : Window
         _timer.Stop();
         _timer.Interval = TimeSpan.FromSeconds(seconds);
         ProgressBar.Visibility = Visibility.Visible;
-        ProgressScale.ScaleX = Math.Clamp(seconds / _durationSeconds, 0, 1);
+        ProgressScale.ScaleX = Math.Clamp(seconds / ToastDuration, 0, 1);
         ProgressScale.BeginAnimation(ScaleTransform.ScaleXProperty,
             new DoubleAnimation { To = 0, Duration = Motion.Sec(seconds) });
         _timer.Start();

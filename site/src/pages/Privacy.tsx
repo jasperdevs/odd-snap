@@ -5,8 +5,8 @@ const thirdPartyServices = [
   "Imgur, ImgBB, Catbox, Litterbox, Gyazo, file.io, Uguu, tmpfiles.org, Gofile, ImgPile, Dropbox, Google Drive, OneDrive, Azure Blob, Immich, FTP, SFTP, WebDAV, S3-compatible storage, and custom HTTP endpoints when you choose one of those upload destinations.",
   "ChatGPT, Claude, Gemini, and Google Lens when you use AI redirect features.",
   "Google Translate when you choose Google translation and provide an API key.",
-  "Remove.bg, Photoroom, and DeepAI when you choose those cloud providers for sticker or upscale processing.",
-  "Hugging Face and Python package repositories when you install optional local translation, sticker, or upscale models.",
+  "Remove.bg and Photoroom when you choose those cloud providers for sticker processing.",
+  "Hugging Face and Python package repositories when you install optional local translation or sticker models.",
 ];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -90,14 +90,14 @@ export default function Privacy() {
         </p>
       </Section>
 
-      <Section title="ocr, translation, stickers, and upscaling">
+      <Section title="ocr, translation, and stickers">
         <p>
-          OCR uses the Windows OCR engine locally. Local translation, local
-          sticker removal, and local upscaling run on your device after their
+          OCR uses the Windows OCR engine locally. Local translation and
+          sticker background removal run on your device after their
           optional runtimes or models are installed.
         </p>
         <p>
-          If you choose Google Translate, Remove.bg, Photoroom, or DeepAI,
+          If you choose Google Translate, Remove.bg, or Photoroom,
           OddSnap sends the text or image needed for that operation to the
           selected service. If you install optional local models or runtimes,
           OddSnap may download model files or Python packages from their

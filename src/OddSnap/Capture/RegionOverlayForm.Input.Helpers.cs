@@ -305,12 +305,10 @@ public sealed partial class RegionOverlayForm
         return NormRect(_shapeStart, new Point(x2, y2));
     }
 
-    private Rectangle GetMagnifierPreviewRect(Point cursor)
+    internal static Rectangle GetMagnifierSource(Point cursor)
     {
-        if (cursor == Point.Empty)
-            return Rectangle.Empty;
-        const int srcSize = 40;
-        return GetMagnifierPaintBounds(cursor, new Rectangle(cursor.X - srcSize / 2, cursor.Y - srcSize / 2, srcSize, srcSize), ClientSize);
+        const int size = 41;
+        return new Rectangle(cursor.X - size / 2, cursor.Y - size / 2, size, size);
     }
 
     private Rectangle GetEmojiPreviewRect(Point cursor)

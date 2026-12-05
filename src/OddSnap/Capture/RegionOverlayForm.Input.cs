@@ -271,7 +271,6 @@ public sealed partial class RegionOverlayForm
             case CaptureMode.Ocr:
             case CaptureMode.Scan:
             case CaptureMode.Sticker:
-            case CaptureMode.Upscale:
                 HideToolbarForCaptureTool();
                 var previousSelectionRect = _selectionRect;
                 var previousAutoDetectRect = _autoDetectRect;
@@ -345,11 +344,9 @@ public sealed partial class RegionOverlayForm
             case CaptureMode.Magnifier:
                 HideToolbarForCaptureTool();
                 // Place a persistent magnifier at click point
-                int srcSz = 40;
-                int sx2 = Math.Clamp(e.Location.X - srcSz / 2, 0, _bmpW - srcSz);
-                int sy2 = Math.Clamp(e.Location.Y - srcSz / 2, 0, _bmpH - srcSz);
-                AddAnnotation(new MagnifierAnnotation(e.Location, new Rectangle(sx2, sy2, srcSz, srcSz)));
-                Invalidate(InflateForRepaint(GetMagnifierPreviewRect(e.Location)));
+                var source = GetMagnifierSource(e.Location);
+                AddAnnotation(new MagnifierAnnotation(e.Location, source));
+                Invalidate(InflateForRepaint(GetMagnifierPaintBounds(e.Location, source, ClientSize)));
                 break;
             case CaptureMode.Draw:
                 HideToolbarForCaptureTool();

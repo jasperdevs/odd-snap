@@ -8,7 +8,6 @@ public enum CaptureMode
     Ocr = 3,
     Scan = 4,
     Sticker = 5,
-    Upscale = 6,
 
     Select = 7,
     Ruler = 8,

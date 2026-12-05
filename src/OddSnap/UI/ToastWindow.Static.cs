@@ -145,6 +145,12 @@ public partial class ToastWindow
     public static void ShowError(string title, string body = "", string? filePath = null)
         => Show(ToastSpec.Error(title, body, filePath));
 
+    internal static void ShowActionable(string title, string body, string label, Action action, bool warning, string? filePath = null)
+    {
+        var spec = warning ? ToastSpec.Standard(title, body, filePath) : ToastSpec.Error(title, body, filePath);
+        Show(spec with { Action = action, ClickActionLabel = label, IsWarning = warning, SuppressSound = warning });
+    }
+
     public static void ShowImagePreview(Bitmap screenshot, string? filePath, bool autoPin)
     {
         ShowImagePreview(screenshot, DefaultImagePreviewTitle, "", filePath, autoPin);

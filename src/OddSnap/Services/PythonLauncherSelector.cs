@@ -68,8 +68,8 @@ internal static partial class PythonLauncherSelector
             .ToList();
 
         return discovered.Count == 0
-            ? "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker and upscale runtimes."
-            : $"OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 to set up the local sticker and upscale runtimes. Found: {string.Join(", ", discovered)}.";
+            ? "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime."
+            : $"OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 to set up the local sticker runtime. Found: {string.Join(", ", discovered)}.";
     }
 
     private static bool IsSupportedVersionFormat(string version)

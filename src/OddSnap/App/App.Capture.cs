@@ -408,7 +408,8 @@ public partial class App
             if (region.Width <= 1 || region.Height <= 1)
             {
                 ResetCapturing();
-                ToastWindow.ShowError("No previous region", "Take a region screenshot first, then use this hotkey again.");
+                ToastWindow.ShowActionable("No previous region", "Take a region screenshot first, then use this hotkey again.",
+                    "Start Region Capture", OnHotkeyPressed, warning: true);
                 return;
             }
 
@@ -635,26 +636,42 @@ public partial class App
                 {
                     try
                     {
+                        var settings = _settingsService!.Settings.StickerUploadSettings;
+                        string? setupMessage = settings.Provider switch
+                        {
+                            StickerProvider.LocalCpu when !LocalStickerEngineService.IsModelDownloaded(settings.GetActiveLocalEngine()) =>
+                                "Go to Settings > Uploads > Stickers and select Download model.",
+                            StickerProvider.LocalCpu when !await RembgRuntimeService.IsRuntimeReadyAsync(settings.LocalExecutionProvider) =>
+                                "Go to Settings > Uploads > Stickers and select Set up model.",
+                            StickerProvider.RemoveBg when string.IsNullOrWhiteSpace(settings.RemoveBgApiKey) =>
+                                "Add your Remove.bg API key in Settings > Uploads > Stickers.",
+                            StickerProvider.Photoroom when string.IsNullOrWhiteSpace(settings.PhotoroomApiKey) =>
+                                "Add your Photoroom API key in Settings > Uploads > Stickers.",
+                            StickerProvider.None => "Choose a sticker provider in Settings > Uploads > Stickers.",
+                            _ => null
+                        };
+                        if (setupMessage is not null)
+                        {
+                            ShowStickerSettingsToast("Sticker setup needed", setupMessage, warning: true);
+                            return;
+                        }
+
                         ToastWindow.Show("Sticker", "Processing, please wait...");
-                        var processed = await StickerService.ProcessAsync(sticker, _settingsService!.Settings.StickerUploadSettings);
+                        var processed = await StickerService.ProcessAsync(sticker, settings);
                         if (processed.Success && processed.Image is not null)
                         {
                             HandleStickerResult(processed.Image, processed.ProviderName);
                         }
                         else
                         {
-                            ShowCaptureProcessingFailed(
-                                "Sticker failed",
-                                "OddSnap could not create the sticker. Check Settings -> Stickers and try again.",
-                                processed.Error ?? "No sticker model configured");
+                            AppDiagnostics.LogWarning("capture.sticker", processed.Error);
+                            ShowStickerSettingsToast("Sticker failed", "Check your model or provider in Settings > Uploads > Stickers and try again.", warning: false);
                         }
                     }
                     catch (Exception ex)
                     {
-                        ShowCaptureProcessingFailed(
-                            "Sticker failed",
-                            "OddSnap could not create the sticker. Check Settings -> Stickers and try again.",
-                            ex.Message);
+                        AppDiagnostics.LogError("capture.sticker", ex);
+                        ShowStickerSettingsToast("Sticker failed", "Check your model or provider in Settings > Uploads > Stickers and try again.", warning: false);
                     }
                     finally
                     {
@@ -664,62 +681,6 @@ public partial class App
                 }, DispatcherPriority.Normal, "capture.sticker-post"))
                 {
                     sticker.Dispose();
-                }
-            };
-
-            overlay.UpscaleRegionSelected += sel =>
-            {
-                overlay.Hide();
-                using var annotated = overlay.RenderAnnotatedBitmap();
-                var upscaled = ScreenCapture.CropRegion(annotated, sel);
-                overlay.Close();
-
-                if (!TryPostToAppDispatcherAsync(async () =>
-                {
-                    try
-                    {
-                        var upscaleSettings = _settingsService!.Settings.UpscaleUploadSettings ?? new UpscaleSettings();
-                        if (upscaleSettings.ShowPreviewWindow)
-                        {
-                            var previewWindow = new UpscaleResultWindow(upscaled, _settingsService!, (result, providerName) =>
-                            {
-                                HandleUpscaleResult(result, providerName);
-                            });
-                            previewWindow.Show();
-                        }
-                        else
-                        {
-                            ToastWindow.Show("Upscale", "Processing, please wait...");
-                            var processed = await UpscaleService.ProcessAsync(upscaled, upscaleSettings);
-                            if (processed.Success && processed.Image is not null)
-                            {
-                                HandleUpscaleResult(processed.Image, processed.ProviderName);
-                            }
-                            else
-                            {
-                                ShowCaptureProcessingFailed(
-                                    "Upscale failed",
-                                    "OddSnap could not upscale this capture. Check Settings -> Upscale and try again.",
-                                    processed.Error ?? "No upscale model configured");
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        AppDiagnostics.LogError("capture.upscale", ex);
-                        ShowCaptureProcessingFailed(
-                            "Upscale failed",
-                            "OddSnap could not upscale this capture. Check Settings -> Upscale and try again.",
-                            ex.Message);
-                    }
-                    finally
-                    {
-                        upscaled.Dispose();
-                        ScheduleIdleMemoryTrim();
-                    }
-                }, DispatcherPriority.Normal, "capture.upscale-post"))
-                {
-                    upscaled.Dispose();
                 }
             };
 

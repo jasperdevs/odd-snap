@@ -514,8 +514,6 @@
                                          Checked="TabChanged" Style="{StaticResource NavItem}"/>
                             <RadioButton x:Name="HotkeysTab" Content="Tools" GroupName="Main"
                                          Checked="TabChanged" Style="{StaticResource NavItem}"/>
-                            <RadioButton x:Name="ToolbarTab" Content="Toolbar" GroupName="Main"
-                                         Checked="TabChanged" Style="{StaticResource NavItem}"/>
                             <RadioButton x:Name="CaptureTab" Content="Capture" GroupName="Main"
                                          Checked="TabChanged" Style="{StaticResource NavItem}"/>
                             <RadioButton x:Name="RecordingTab" Content="Recording" GroupName="Main"
@@ -548,18 +546,11 @@
                            IsHitTestVisible="False"/>
 
 
-            <!-- Tools (unified hotkeys + toolbar) -->
-            <ScrollViewer x:Name="HotkeysPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="26,58,26,22">
+            <!-- Tools -->
+            <ScrollViewer x:Name="HotkeysPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,58,26,22">
                 <StackPanel>
-                    <ui:ToggleSwitch x:Name="ShowToolNumberBadgesCheck" Visibility="Collapsed"
-                              Checked="ShowToolNumberBadgesCheck_Changed" Unchecked="ShowToolNumberBadgesCheck_Changed"/>
-                    <StackPanel x:Name="ToolTogglePanel"/>
-                </StackPanel>
-            </ScrollViewer>
-
-            <!-- Toolbar layout -->
-            <ScrollViewer x:Name="ToolbarPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,58,26,22">
-                <StackPanel>
+                    <TextBlock Text="Toolbar layout" Style="{StaticResource SectionLabel}"/>
+                    <TextBlock Text="Drag tools to reorder them or move them between the toolbar and its More menu." Style="{StaticResource InfoText}" Margin="0,0,0,12"/>
                     <TextBlock Text="Pinned" Style="{StaticResource SectionLabel}"/>
                     <Border Style="{StaticResource Card}" AllowDrop="True" Drop="ToolbarPinnedList_Drop" DragOver="ToolbarList_DragOver">
                         <StackPanel>
@@ -594,6 +585,10 @@
                                 ToolTip="Restore the default toolbar layout."
                                 Click="ResetToolbarLayoutBtn_Click"/>
                     </DockPanel>
+                    <TextBlock Text="Keyboard shortcuts" Style="{StaticResource SectionLabel}" Margin="0,24,0,8"/>
+                    <ui:ToggleSwitch x:Name="ShowToolNumberBadgesCheck" Visibility="Collapsed"
+                              Checked="ShowToolNumberBadgesCheck_Changed" Unchecked="ShowToolNumberBadgesCheck_Changed"/>
+                    <StackPanel x:Name="ToolTogglePanel"/>
                 </StackPanel>
             </ScrollViewer>
 
@@ -3420,8 +3415,6 @@
                                          Checked="UploadSubTabChanged" Margin="2,0,0,0" Style="{StaticResource SubTab}"/>
                             <RadioButton x:Name="UploadStickersSubTab" Content="Stickers" GroupName="UploadSub"
                                          Checked="UploadSubTabChanged" Margin="2,0,0,0" Style="{StaticResource SubTab}"/>
-                            <RadioButton x:Name="UploadUpscaleSubTab" Content="Upscale" GroupName="UploadSub"
-                                         Checked="UploadSubTabChanged" Margin="2,0,0,0" Style="{StaticResource SubTab}"/>
                         </WrapPanel>
                     </Border>
 
@@ -4317,7 +4310,7 @@
 
                                     <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,10,0,10"/>
 
-                                    <TextBlock x:Name="StickerLocalEngineStatusText" Text="Pick a model. Models download automatically on first use." Style="{StaticResource SettingsStatusText}"
+                                    <TextBlock x:Name="StickerLocalEngineStatusText" Text="Download a model to create stickers. OddSnap also installs the required runtime." Style="{StaticResource SettingsStatusText}"
                                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                                AutomationProperties.Name="Sticker local runtime status"
                                                AutomationProperties.LiveSetting="Polite"/>
@@ -4327,27 +4320,31 @@
                                                AutomationProperties.Name="Sticker local runtime progress"
                                                AutomationProperties.LiveSetting="Polite"/>
                                     <WrapPanel Margin="0,10,0,-8">
-                                        <Button x:Name="StickerInstallDriversBtn" Content="Install runtime" Margin="0,0,8,8"
-                                                ToolTip="Install or remove the local sticker runtime"
-                                                AutomationProperties.Name="Install sticker runtime"
-                                                Click="StickerInstallDriversBtn_Click" Cursor="Hand"/>
                                         <Button x:Name="StickerDownloadRembgBtn" Content="Download model"
                                                 Margin="0,0,8,8" ToolTip="Download the selected local sticker model"
                                                 AutomationProperties.Name="Download sticker model"
                                                 Click="StickerDownloadRembgBtn_Click" Cursor="Hand"/>
-                                        <Button x:Name="StickerOpenLocalEngineRepoBtn" Content="Open engine project" Margin="0,0,8,8"
-                                                ToolTip="Open the selected sticker engine project"
-                                                AutomationProperties.Name="Open sticker engine project"
-                                                Click="StickerOpenLocalEngineRepoBtn_Click" Cursor="Hand"/>
-                                        <Button x:Name="StickerRemoveAllModelsBtn" Content="Remove all models" Margin="0,0,8,8"
-                                                ToolTip="Remove all downloaded sticker models"
-                                                AutomationProperties.Name="Remove sticker models"
-                                                Click="StickerRemoveAllModelsBtn_Click" Cursor="Hand" Visibility="Collapsed"/>
                                         <Button x:Name="StickerCopyErrorBtn" Content="Copy details" Margin="0,0,8,8"
                                                 ToolTip="Copy sticker setup error details"
                                                 AutomationProperties.Name="Copy sticker setup details"
                                                 Click="StickerCopyErrorBtn_Click" Cursor="Hand" Visibility="Collapsed"/>
                                     </WrapPanel>
+                                    <Expander Header="Advanced model actions" Margin="0,12,0,0">
+                                        <WrapPanel>
+                                            <Button x:Name="StickerOpenLocalEngineRepoBtn" Content="Open engine project" Margin="0,0,8,8"
+                                                    ToolTip="Open the selected sticker engine project"
+                                                    AutomationProperties.Name="Open sticker engine project"
+                                                    Click="StickerOpenLocalEngineRepoBtn_Click" Cursor="Hand"/>
+                                            <Button x:Name="StickerRemoveAllModelsBtn" Content="Remove all models" Margin="0,0,8,8"
+                                                    ToolTip="Remove all downloaded sticker models"
+                                                    AutomationProperties.Name="Remove sticker models"
+                                                    Click="StickerRemoveAllModelsBtn_Click" Cursor="Hand" Visibility="Collapsed"/>
+                                            <Button x:Name="StickerInstallDriversBtn" Content="Uninstall rembg" Visibility="Collapsed" Margin="0,0,8,8"
+                                                    ToolTip="Remove the local sticker runtime"
+                                                    AutomationProperties.Name="Uninstall sticker runtime"
+                                                    Click="StickerInstallDriversBtn_Click" Cursor="Hand"/>
+                                        </WrapPanel>
+                                    </Expander>
                                     </StackPanel>
                                     </Border>
 
@@ -4400,215 +4397,6 @@
                                 </StackPanel>
                     </StackPanel>
 
-                    <StackPanel x:Name="UpscaleUploadsPanel" Visibility="Collapsed">
-                        <TextBlock Text="Provider" Style="{StaticResource SectionLabel}"/>
-                        <Border Style="{StaticResource Card}">
-                                <Border Style="{StaticResource SettingCard}">
-                                    <Grid Style="{StaticResource SettingRow}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource SettingIconFrame}">
-                                        <TextBlock Text="&#xE91B;" Style="{StaticResource SettingIconGlyph}"/>
-                                    </Border>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <TextBlock Text="Upscale provider" Style="{StaticResource SettingTitle}"/>
-                                        <TextBlock Text="Choose the engine used for upscale captures." Style="{StaticResource SettingDescription}"/>
-                                    </StackPanel>
-                                    <ComboBox x:Name="UpscaleProviderCombo" Grid.Column="2" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="240"
-                                              AutomationProperties.Name="Upscale provider"
-                                              ToolTip="Choose the engine used for upscale captures."
-                                              SelectionChanged="UpscaleProviderCombo_Changed">
-                                        <ComboBoxItem Content="None"/>
-                                        <ComboBoxItem Content="Local (CPU/GPU)"/>
-                                        <ComboBoxItem Content="DeepAI Super Resolution"/>
-                                        <ComboBoxItem Content="DeepAI Waifu2x"/>
-                                    </ComboBox>
-                                </Grid>
-                                </Border>
-                        </Border>
-
-                                <StackPanel x:Name="UpscaleDeepAiPanel" Visibility="Collapsed" Margin="0,0,0,10">
-                                    <TextBlock Text="DeepAI API key" FontSize="12" Opacity="0.6" Margin="0,0,0,4"/>
-                                    <PasswordBox x:Name="UpscaleDeepAiApiKeyBox"
-                                             AutomationProperties.Name="DeepAI API key"
-                                             Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
-                                             PasswordChanged="UpscaleDeepAiApiKeyBox_Changed"/>
-                                    <TextBlock Text="Optional cloud providers. Local remains the default." Style="{StaticResource SettingsHelperText}" Margin="0,8,0,0"/>
-                                </StackPanel>
-
-                                <StackPanel x:Name="UpscaleLocalPanel" Visibility="Collapsed">
-                                    <TextBlock Text="Local Models" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
-
-                                    <Border Style="{StaticResource Card}">
-                                    <StackPanel>
-                                    <Border Style="{StaticResource SettingCard}">
-                                        <Grid Style="{StaticResource SettingRow}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Border Style="{StaticResource SettingIconFrame}">
-                                            <TextBlock Text="&#xE950;" Style="{StaticResource SettingIconGlyph}"/>
-                                        </Border>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="Execution mode" Style="{StaticResource SettingTitle}"/>
-                                            <TextBlock Text="Choose CPU or CUDA acceleration for local upscaling." Style="{StaticResource SettingDescription}"/>
-                                        </StackPanel>
-                                        <ComboBox x:Name="UpscaleLocalExecutionCombo" Grid.Column="2" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="220"
-                                                  AutomationProperties.Name="Upscale execution mode"
-                                                  ToolTip="Choose CPU or CUDA acceleration for local upscaling."
-                                                  SelectionChanged="UpscaleLocalExecutionCombo_Changed">
-                                            <ComboBoxItem Content="CPU"/>
-                                            <ComboBoxItem Content="GPU (CUDA)"/>
-                                        </ComboBox>
-                                    </Grid>
-                                    </Border>
-
-
-                                    <Border Style="{StaticResource SettingCard}" Visibility="{Binding Visibility, ElementName=UpscaleLocalCpuEnginePanel}">
-                                        <Grid x:Name="UpscaleLocalCpuEnginePanel" Style="{StaticResource SettingRow}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Border Style="{StaticResource SettingIconFrame}">
-                                            <TextBlock Text="&#xE964;" Style="{StaticResource SettingIconGlyph}"/>
-                                        </Border>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="CPU model" Style="{StaticResource SettingTitle}"/>
-                                            <TextBlock Text="Pick the local model used without GPU acceleration." Style="{StaticResource SettingDescription}"/>
-                                        </StackPanel>
-                                        <ComboBox x:Name="UpscaleLocalCpuEngineCombo" Grid.Column="2" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="220"
-                                                      AutomationProperties.Name="Upscale CPU model"
-                                                      ToolTip="Pick the local model used without GPU acceleration."
-                                                      SelectionChanged="UpscaleLocalCpuEngineCombo_Changed">
-                                            <ComboBoxItem Content="SwinIR x4 (Faithful / UI)" Tag="SwinIrRealWorld"/>
-                                            <ComboBoxItem Content="Real-ESRGAN x4plus (Heavier)" Tag="RealEsrganX4Plus"/>
-                                        </ComboBox>
-                                    </Grid>
-                                    </Border>
-
-                                    <Border Style="{StaticResource SettingCard}" Visibility="{Binding Visibility, ElementName=UpscaleLocalGpuEnginePanel}">
-                                        <Grid x:Name="UpscaleLocalGpuEnginePanel" Style="{StaticResource SettingRow}" Visibility="Collapsed">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Border Style="{StaticResource SettingIconFrame}">
-                                            <TextBlock Text="&#xE950;" Style="{StaticResource SettingIconGlyph}"/>
-                                        </Border>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="GPU model" Style="{StaticResource SettingTitle}"/>
-                                            <TextBlock Text="Pick the CUDA model used for local upscaling." Style="{StaticResource SettingDescription}"/>
-                                        </StackPanel>
-                                        <ComboBox x:Name="UpscaleLocalGpuEngineCombo" Grid.Column="2" MaxWidth="240" HorizontalAlignment="Stretch" MaxDropDownHeight="220"
-                                                      AutomationProperties.Name="Upscale GPU model"
-                                                      ToolTip="Pick the CUDA model used for local upscaling."
-                                                      SelectionChanged="UpscaleLocalGpuEngineCombo_Changed">
-                                            <ComboBoxItem Content="Real-ESRGAN x4plus (Best quality)" Tag="RealEsrganX4Plus"/>
-                                            <ComboBoxItem Content="SwinIR x4 (Faithful / UI)" Tag="SwinIrRealWorld"/>
-                                        </ComboBox>
-                                    </Grid>
-                                    </Border>
-                                    <TextBlock x:Name="UpscaleLocalEngineStatusText" Text="Pick a model. Models download automatically on first use." Style="{StaticResource SettingsStatusText}"
-                                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
-                                               AutomationProperties.Name="Upscale local runtime status"
-                                               AutomationProperties.LiveSetting="Polite"/>
-                                    <ProgressBar x:Name="UpscaleLocalEngineProgress" Height="6" Margin="0,8,0,0" Minimum="0" Maximum="100" Visibility="Collapsed"/>
-                                    <TextBlock x:Name="UpscaleLocalEngineProgressText" Style="{StaticResource SettingsProgressText}" Visibility="Collapsed"
-                                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
-                                               AutomationProperties.Name="Upscale local runtime progress"
-                                               AutomationProperties.LiveSetting="Polite"/>
-                                    <WrapPanel Margin="0,10,0,-8">
-                                        <Button x:Name="UpscaleInstallDriversBtn" Content="Install runtime" Margin="0,0,8,8"
-                                                ToolTip="Install or remove the local upscale runtime"
-                                                AutomationProperties.Name="Install upscale runtime"
-                                                Click="UpscaleInstallDriversBtn_Click" Cursor="Hand"/>
-                                        <Button x:Name="UpscaleDownloadModelBtn" Content="Download model"
-                                                Margin="0,0,8,8" ToolTip="Download the selected local upscale model"
-                                                AutomationProperties.Name="Download upscale model"
-                                                Click="UpscaleDownloadModelBtn_Click" Cursor="Hand"/>
-                                        <Button x:Name="UpscaleOpenLocalEngineRepoBtn" Content="Open engine project" Margin="0,0,8,8"
-                                                ToolTip="Open the selected upscale engine project"
-                                                AutomationProperties.Name="Open upscale engine project"
-                                                Click="UpscaleOpenLocalEngineRepoBtn_Click" Cursor="Hand"/>
-                                        <Button x:Name="UpscaleRemoveAllModelsBtn" Content="Remove all models" Margin="0,0,8,8"
-                                                ToolTip="Remove all downloaded upscale models"
-                                                AutomationProperties.Name="Remove upscale models"
-                                                Click="UpscaleRemoveAllModelsBtn_Click" Cursor="Hand" Visibility="Collapsed"/>
-                                        <Button x:Name="UpscaleCopyErrorBtn" Content="Copy details" Margin="0,0,8,8"
-                                                ToolTip="Copy upscale setup error details"
-                                                AutomationProperties.Name="Copy upscale setup details"
-                                                Click="UpscaleCopyErrorBtn_Click" Cursor="Hand" Visibility="Collapsed"/>
-                                    </WrapPanel>
-                                    </StackPanel>
-                                    </Border>
-
-                                    <TextBlock Text="Result Behavior" Style="{StaticResource SectionLabel}" Margin="0,8,0,6"/>
-
-                                    <Border Style="{StaticResource Card}">
-                                    <StackPanel>
-                                    <Border Style="{StaticResource SettingCard}">
-                                        <Grid Style="{StaticResource SettingRow}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Border Style="{StaticResource SettingIconFrame}">
-                                            <TextBlock Text="&#xE8A7;" Style="{StaticResource SettingIconGlyph}"/>
-                                        </Border>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="Show preview window" Style="{StaticResource SettingTitle}"/>
-                                            <TextBlock Text="Open the upscale preview after selecting an image." Style="{StaticResource SettingDescription}"/>
-                                        </StackPanel>
-                                        <ui:ToggleSwitch x:Name="UpscaleShowPreviewWindowCheck"
-                                                  Grid.Column="2"
-                                                  OffContent="Off" OnContent="On" LabelPosition="Left"
-                                                  FontSize="13"
-                                                  AutomationProperties.Name="Show preview window"
-                                                  ToolTip="Open the upscale preview after selecting an image."
-                                                  Checked="UpscaleShowPreviewWindowCheck_Changed"
-                                                  Unchecked="UpscaleShowPreviewWindowCheck_Changed"/>
-                                    </Grid>
-                                    </Border>
-
-                                    <Border Style="{StaticResource SettingCard}">
-                                        <Grid Style="{StaticResource SettingRow}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Border Style="{StaticResource SettingIconFrame}">
-                                            <TextBlock Text="&#xE740;" Style="{StaticResource SettingIconGlyph}"/>
-                                        </Border>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="Default multiplier" Style="{StaticResource SettingTitle}"/>
-                                            <TextBlock x:Name="UpscaleDefaultScaleHelpText"
-                                                       Text="Used when preview is off."
-                                                       Style="{StaticResource SettingDescription}"
-                                                       TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                        <ComboBox x:Name="UpscaleDefaultScaleCombo"
-                                                  Grid.Column="2"
-                                                  Margin="10,0,0,0"
-                                                  AutomationProperties.Name="Default multiplier"
-                                                  ToolTip="Used when preview is off."
-                                                  SelectionChanged="UpscaleDefaultScaleCombo_Changed"/>
-                                    </Grid>
-                                    </Border>
-                                    </StackPanel>
-                                    </Border>
-
-                                </StackPanel>
-                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

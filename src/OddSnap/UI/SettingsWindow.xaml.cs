@@ -102,13 +102,9 @@ public partial class SettingsWindow : Window
     private bool _updateActionInProgress;
     private bool ImageIndexResetInProgress { get; set; }
     private bool _stickerProjectOpenInProgress;
-    private bool _upscaleProjectOpenInProgress;
     private bool _stickerModelRemovalInProgress;
-    private bool _upscaleModelRemovalInProgress;
     private bool _stickerRuntimeMutationInProgress;
-    private bool _upscaleRuntimeMutationInProgress;
     private bool _suppressStickerSettingChange;
-    private bool _suppressUpscaleSettingChange;
     private bool _openSourceTranslationRuntimeActionInProgress;
     private bool _argosTranslationRuntimeActionInProgress;
     private bool _suppressStartWithWindowsChange;
@@ -160,7 +156,6 @@ public partial class SettingsWindow : Window
                 LoadStaticFluentIcons();
             }
             UpdateLocalEngineUi();
-            UpdateUpscaleLocalEngineUi();
             PerformanceTrace.LogIfSlow("perf.settings.activate", started, TimeSpan.FromMilliseconds(30));
         };
         _historyResizeTimer.Tick += (_, _) =>
@@ -304,22 +299,6 @@ public partial class SettingsWindow : Window
             AppDiagnostics.LogError("settings.background-runtime-sticker-changed", ex);
             SetStickerRuntimeStatusRefreshFailed(ex.Message);
         }
-
-        try
-        {
-            if (_isClosed)
-                return;
-
-            UpdateUpscaleLocalEngineUi();
-        }
-        catch (Exception ex)
-        {
-            if (_isClosed)
-                return;
-
-            AppDiagnostics.LogError("settings.background-runtime-upscale-changed", ex);
-            SetUpscaleRuntimeStatusRefreshFailed(ex.Message);
-        }
     }
 
     private void SetStickerRuntimeStatusRefreshFailed(string message)
@@ -334,18 +313,6 @@ public partial class SettingsWindow : Window
         SetLoadingTextShimmer(StickerLocalEngineProgressText, false, 0.9, 0.25);
     }
 
-    private void SetUpscaleRuntimeStatusRefreshFailed(string message)
-    {
-        UpscaleLocalEngineStatusText.Text = LocalizationService.Translate("Runtime status refresh failed");
-        UpscaleLocalEngineProgress.Visibility = Visibility.Collapsed;
-        UpscaleLocalEngineProgress.IsIndeterminate = false;
-        UpscaleLocalEngineProgress.Value = 0;
-        UpscaleLocalEngineProgressText.Visibility = Visibility.Visible;
-        UpscaleLocalEngineProgressText.Text = BuildRuntimeRefreshFailureDetail("Settings -> Upscale", message);
-        SetLoadingTextShimmer(UpscaleLocalEngineStatusText, false, 1.0, 0.35);
-        SetLoadingTextShimmer(UpscaleLocalEngineProgressText, false, 0.9, 0.25);
-    }
-
     private static string BuildRuntimeRefreshFailureDetail(string settingsPanel, string message)
     {
         var recovery = "Check " + settingsPanel + " and try again.";
@@ -357,12 +324,6 @@ public partial class SettingsWindow : Window
 
     private static string GetStickerModelJobKey(LocalStickerEngine engine)
         => $"runtime:sticker-model:{engine}";
-
-    private static string GetUpscaleRuntimeJobKey(UpscaleExecutionProvider provider)
-        => $"runtime:upscale-onnx:{provider}";
-
-    private static string GetUpscaleModelJobKey(LocalUpscaleEngine engine)
-        => $"runtime:upscale-model:{engine}";
 
     public void OpenHistoryFromTray()
     {

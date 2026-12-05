@@ -123,7 +123,7 @@ public partial class SettingsWindow
 
         var pinButton = new Button
         {
-            Content = pinned ? "More" : "Pin",
+            Content = pinned ? "Unpin" : "Pin",
             MinWidth = 96,
             Margin = new Thickness(8, 0, 0, 0),
             Tag = tool.Id,
@@ -153,7 +153,7 @@ public partial class SettingsWindow
         card.Drop += (_, e) => DropToolbarItem(tool.Id, pinned, e);
         card.KeyDown += (_, e) =>
         {
-            if (e.Key is Key.Enter or Key.Space)
+            if (ReferenceEquals(e.OriginalSource, card) && e.Key is (Key.Enter or Key.Space))
             {
                 e.Handled = true;
                 if (pinned)
@@ -166,12 +166,19 @@ public partial class SettingsWindow
         return card;
     }
 
+    internal void OpenToolShortcuts()
+    {
+        HotkeysTab.IsChecked = true;
+        Dispatcher.InvokeAsync(() => ToolTogglePanel.BringIntoView(new Rect(0, 0, ToolTogglePanel.ActualWidth, 1)),
+            System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
     private Button CreateToolbarMoveButton(string label, string toolId, bool pinned, int index, int delta, bool disabled)
     {
         var button = new Button
         {
-            Content = label,
-            MinWidth = 72,
+            Content = delta < 0 ? "↑" : "↓",
+            MinWidth = 36,
             Margin = new Thickness(8, 0, 0, 0),
             IsEnabled = !disabled,
             Cursor = WpfCursors.Hand,

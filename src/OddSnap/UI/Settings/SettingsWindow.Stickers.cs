@@ -303,7 +303,8 @@ public partial class SettingsWindow
         var executionProvider = (StickerExecutionProvider)StickerLocalExecutionCombo.SelectedIndex;
         var engine = GetSelectedLocalStickerEngine();
 
-        if (LocalStickerEngineService.IsModelDownloaded(engine))
+        if (LocalStickerEngineService.IsModelDownloaded(engine) &&
+            RembgRuntimeService.TryGetCachedStatus(executionProvider, out var runtimeReady, out _) && runtimeReady)
         {
             var engineLabel = LocalStickerEngineService.GetEngineLabel(engine);
             if (!ThemedConfirmDialog.Confirm(
@@ -336,11 +337,10 @@ public partial class SettingsWindow
                 $"Preparing {LocalStickerEngineService.GetEngineLabel(engine)}...",
                 "Sticker model ready",
                 $"Downloaded {LocalStickerEngineService.GetEngineLabel(engine)}.",
-                "Sticker model download failed"),
+                "Sticker model setup failed"),
             async (progress, cancellationToken) =>
             {
-                var modelProgress = new Progress<RuntimeModelDownloadProgress>(p => progress.Report(p.StatusMessage));
-                var result = await LocalStickerEngineService.DownloadModelAsync(engine, executionProvider, modelProgress, cancellationToken);
+                var result = await LocalStickerEngineService.DownloadModelAsync(engine, executionProvider, progress, cancellationToken);
                 if (!result.Success || string.IsNullOrWhiteSpace(result.ModelPath))
                     throw new InvalidOperationException(result.Message);
             });
@@ -431,7 +431,7 @@ public partial class SettingsWindow
         if (!ThemedConfirmDialog.Confirm(
                 this,
                 "Remove Models",
-                "Remove all downloaded local sticker models?\n\nThey will be downloaded again the next time you use them.",
+                "Remove all downloaded local sticker models?\n\nDownload a model again before making more stickers.",
                 "Remove",
                 "Cancel"))
         {

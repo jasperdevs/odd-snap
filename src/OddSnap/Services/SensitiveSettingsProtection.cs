@@ -37,7 +37,6 @@ internal static class SensitiveSettingsProtection
         string Collect(string value) { secrets.Enqueue(value); return value; }
         Transform(previous.ImageUploadSettings, Collect);
         Transform(previous.StickerUploadSettings, Collect);
-        Transform(previous.UpscaleUploadSettings, Collect);
         string Restore(string value)
         {
             var existing = secrets.Dequeue();
@@ -45,7 +44,6 @@ internal static class SensitiveSettingsProtection
         }
         Transform(imported.ImageUploadSettings, Restore);
         Transform(imported.StickerUploadSettings, Restore);
-        Transform(imported.UpscaleUploadSettings, Restore);
     }
 
     internal static string Redact(string value)
@@ -62,7 +60,6 @@ internal static class SensitiveSettingsProtection
         settings.GoogleTranslateApiKey = TransformNullable(settings.GoogleTranslateApiKey, transform);
         Transform(settings.ImageUploadSettings, transform);
         Transform(settings.StickerUploadSettings, transform);
-        Transform(settings.UpscaleUploadSettings, transform);
     }
 
     private static void Transform(UploadSettings settings, Func<string, string> transform)
@@ -91,9 +88,6 @@ internal static class SensitiveSettingsProtection
         settings.RemoveBgApiKey = transform(settings.RemoveBgApiKey);
         settings.PhotoroomApiKey = transform(settings.PhotoroomApiKey);
     }
-
-    private static void Transform(UpscaleSettings settings, Func<string, string> transform)
-        => settings.DeepAiApiKey = transform(settings.DeepAiApiKey);
 
     private static string? TransformNullable(string? value, Func<string, string> transform)
         => value is null ? null : transform(value);

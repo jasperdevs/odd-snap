@@ -18,7 +18,6 @@ public sealed record ToolDef(string Id, string Label, char Icon, CaptureMode? Mo
         new("free",        "Freeform Select",  '\uE1CE', CaptureMode.Freeform,  0),
         new("ocr",         "OCR",          '\uE53C', CaptureMode.Ocr,         0),
         new("sticker",     "Sticker",      ToolGlyphs.StickerGlyph, CaptureMode.Sticker,     0),
-        new("upscale",     "Upscale",      ToolGlyphs.UpscaleGlyph, CaptureMode.Upscale,     0),
         new("picker",      "Color Picker", '\uE13E', CaptureMode.ColorPicker, 0),
         new("scan",        "QR/Barcode",   '\uE1DE', CaptureMode.Scan,        0),
         new("select",      "Select",       '\uE1E3', CaptureMode.Select,      1),

@@ -25,7 +25,7 @@ OddSnap.sln
 - **Services (`Services/`):** settings persistence (`SettingsService`,
   debounced atomic JSON writes + legacy migration + DPAPI protection of
   secrets), history (`HistoryService` + SQLite `HistoryStore`), search index,
-  uploads (24 destinations), OCR/translation/sticker/upscale local runtimes,
+  uploads (24 destinations), OCR/translation/sticker local runtimes,
   hotkeys, sounds, install/update. Services are where business logic belongs —
   views must not grow capture/OCR/upload logic.
 - **Capture engines (`Capture/`):** GDI + DXGI screen capture,
@@ -34,7 +34,7 @@ OddSnap.sln
   intentionally conservative: **do not rewrite them as part of UI work.**
   Overlays run on a dedicated STA thread (`CaptureOverlayThread`); results
   marshal back via `App.TryPostToAppDispatcher`.
-- **UI (`UI/`):** WPF windows (Settings, Toast, Preview, OCR/Upscale results,
+- **UI (`UI/`):** WPF windows (Settings, Toast, Preview, OCR results,
   SetupWizard) + WinForms capture surfaces. No MVVM layer today; settings
   logic lives in `UI/Settings/*` partials.
 
