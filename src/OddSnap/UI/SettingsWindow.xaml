@@ -692,7 +692,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                             <TextBlock Text="Fast capture" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Keeps capture ready so it opens faster. Uses about 55 MB more memory. Takes effect after restarting OddSnap."
+                            <TextBlock Text="Keeps capture ready so it opens faster. Uses more memory. Takes effect after restarting OddSnap."
                                        Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
                         </StackPanel>
                         <ui:ToggleSwitch x:Name="FastCaptureCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"

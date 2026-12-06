@@ -640,14 +640,14 @@ public partial class App
                         string? setupMessage = settings.Provider switch
                         {
                             StickerProvider.LocalCpu when !LocalStickerEngineService.IsModelDownloaded(settings.GetActiveLocalEngine()) =>
-                                "Go to Settings > Uploads > Stickers and select Download model.",
+                                "Go to Settings > Stickers and select Download model.",
                             StickerProvider.LocalCpu when !await RembgRuntimeService.IsRuntimeReadyAsync(settings.LocalExecutionProvider) =>
-                                "Go to Settings > Uploads > Stickers and select Set up model.",
+                                "Go to Settings > Stickers and select Set up model.",
                             StickerProvider.RemoveBg when string.IsNullOrWhiteSpace(settings.RemoveBgApiKey) =>
-                                "Add your Remove.bg API key in Settings > Uploads > Stickers.",
+                                "Add your Remove.bg API key in Settings > Stickers.",
                             StickerProvider.Photoroom when string.IsNullOrWhiteSpace(settings.PhotoroomApiKey) =>
-                                "Add your Photoroom API key in Settings > Uploads > Stickers.",
-                            StickerProvider.None => "Choose a sticker provider in Settings > Uploads > Stickers.",
+                                "Add your Photoroom API key in Settings > Stickers.",
+                            StickerProvider.None => "Choose a sticker provider in Settings > Stickers.",
                             _ => null
                         };
                         if (setupMessage is not null)
@@ -665,13 +665,13 @@ public partial class App
                         else
                         {
                             AppDiagnostics.LogWarning("capture.sticker", processed.Error);
-                            ShowStickerSettingsToast("Sticker failed", "Check your model or provider in Settings > Uploads > Stickers and try again.", warning: false);
+                            ShowStickerSettingsToast("Sticker failed", "Check your model or provider in Settings > Stickers and try again.", warning: false);
                         }
                     }
                     catch (Exception ex)
                     {
                         AppDiagnostics.LogError("capture.sticker", ex);
-                        ShowStickerSettingsToast("Sticker failed", "Check your model or provider in Settings > Uploads > Stickers and try again.", warning: false);
+                        ShowStickerSettingsToast("Sticker failed", "Check your model or provider in Settings > Stickers and try again.", warning: false);
                     }
                     finally
                     {

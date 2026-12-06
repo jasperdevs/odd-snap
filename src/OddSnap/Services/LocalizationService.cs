@@ -577,9 +577,28 @@ public static class LocalizationService
         if (root is FrameworkElement element)
             element.Loaded -= OnElementLoaded;
         if (root is FrameworkElement loadedRoot)
+        {
             loadedRoot.Loaded += OnElementLoaded;
+            loadedRoot.Loaded -= OnRootLoaded;
+            if (!loadedRoot.IsLoaded)
+                loadedRoot.Loaded += OnRootLoaded;
+        }
 
         LocalizeTree(root, languageCode);
+    }
+
+    /// <summary>
+    /// Cards, text boxes and lists only create their contents once they are shown, so a window that was
+    /// localized before that needs a second pass. English text is already right.
+    /// </summary>
+    private static void OnRootLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement root)
+            return;
+
+        root.Loaded -= OnRootLoaded;
+        if (!string.Equals(CurrentLanguageCode, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase))
+            LocalizeTree(root, CurrentLanguageCode);
     }
 
     private static void OnElementLoaded(object sender, RoutedEventArgs e)
