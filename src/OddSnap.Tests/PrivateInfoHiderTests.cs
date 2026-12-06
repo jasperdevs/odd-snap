@@ -31,11 +31,11 @@ public sealed class PrivateInfoHiderTests
     [Fact]
     public void CoversEveryPieceOfASplitWord()
     {
-        PrivateInfoHider.Word[] line = [new("sk-9fK2", new(0, 0, 60, 14)), new("LpZ", new(62, 0, 24, 14)), new("used", new(94, 0, 30, 14))];
+        PrivateInfoHider.Word[] line = [new("sk-demo-9fK2mQx71", new(336, 0, 277.5f, 26)), new("LpZ", new(620.5f, 0, 46.5f, 29)), new("used", new(677, 0, 60, 22))];
 
         var cover = Assert.Single(PrivateInfoHider.FindCovers([line], ["sk-*"]));
 
-        Assert.InRange(cover.Right, 86, 93);
+        Assert.InRange(cover.Right, 667, 676);
     }
 
     [Theory]

@@ -719,7 +719,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Hide private info" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Blacks out your words in screenshots before they are copied, saved or uploaded. It can miss text that is hard to read, so check before you share."
+                            <TextBlock Text="Blacks out your words in screenshots before they are copied, saved or uploaded. It can miss very small text, so check before you share."
                                        Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
                         </StackPanel>
                         <ui:ToggleSwitch x:Name="HidePrivateInfoCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
