@@ -4,10 +4,8 @@ import HeroCapture from "../components/HeroCapture";
 
 const features = [
   "region capture",
-  "scrolling capture",
   "active window capture",
   "delay timer",
-  "annotation tools",
   "step numbers",
   "emoji & ruler",
   "blur & highlight",
@@ -26,15 +24,19 @@ const features = [
   "gpl-3.0 licensed",
 ];
 
+// Every image except promo.png is 1200x800 or the same 3:2 shape.
 const showcase = [
-  { title: "annotate", desc: "arrows, text, shapes, blur, highlights, freehand, step numbers, emoji, and ruler with undo/redo.", img: "promo.png", w: 1920, h: 1080 },
-  { title: "ocr & translate", desc: "extract text using the ocr languages installed in windows. translate locally with argos or online with google.", img: "ocr-screenshot.webp", w: 691, h: 480 },
-  { title: "ai redirects", desc: "open chatgpt, claude, gemini, or google lens right after capture. image stays pinned and ready to drop in.", img: "ai-redirects.webp", w: 930, h: 265 },
-  { title: "stickers", desc: "remove backgrounds locally with 5 ai models. add stroke and shadow finishing, save as transparent png.", img: "sticker-showcase.webp", w: 1248, h: 506 },
-  { title: "record", desc: "save as gif, mp4, webm, or mkv. microphone and desktop audio at 15/24/30/60 fps.", img: "recording.webp", w: 672, h: 474 },
-  { title: "search", desc: "find past screenshots by filename, ocr text, or ai-powered semantic similarity.", img: "search-screenshot.webp", w: 576, h: 555 },
-  { title: "color picker", desc: "pick any color on screen with a magnified preview. hex and rgb to clipboard.", img: "color-picker.webp", w: 589, h: 312 },
-  { title: "uploads", desc: "21 destinations: imgur, s3/r2/b2, dropbox, github, onedrive, immich, webdav, and more.", img: "uploads.webp", w: 829, h: 628 },
+  { title: "annotate", desc: "arrows, text, shapes, blur, highlights, freehand, step numbers, emoji, and ruler with undo/redo.", img: "promo.png", alt: "Drawing on the screen with the capture toolbar open", w: 1920, h: 1080 },
+  { title: "text & colors", desc: "any installed font, with outline, shadow, and background. pick any color and save the ones you like.", img: "text.webp", alt: "Text on the screen with its formatting bar and color picker", w: 1050, h: 700 },
+  { title: "ocr & translate", desc: "extract text using the ocr languages installed in windows. translate locally with argos or online with google.", img: "ocr.webp", alt: "The text capture window with recognized text and its French translation", w: 1200, h: 800 },
+  { title: "stickers", desc: "remove backgrounds locally with 4 ai models. add stroke and shadow finishing, save as transparent png.", img: "stickers.webp", alt: "A photo of a dog next to the same dog cut out as a sticker", w: 1200, h: 800 },
+  { title: "record", desc: "save as gif, mp4, webm, or mkv. microphone and desktop audio at 15/24/30/60 fps.", img: "recording.webp", alt: "A red outline around the recorded area with stop and discard buttons", w: 1200, h: 800 },
+  { title: "scrolling capture", desc: "select an area and scroll. the frames are joined into one tall screenshot.", img: "scrolling.webp", alt: "A long page being captured while it scrolls", w: 1200, h: 800 },
+  { title: "color picker", desc: "pick any color on screen with a magnified preview. the hex value goes to your clipboard.", img: "color-picker.webp", alt: "A magnifier showing the color under the pointer", w: 1200, h: 800 },
+  { title: "search", desc: "find past screenshots by filename or by the text inside them.", img: "search.webp", alt: "Capture history filtered by a search", w: 1200, h: 800 },
+  { title: "recent captures", desc: "a small window with your latest captures, ready to copy again.", img: "recent.webp", alt: "The recent captures window", w: 1200, h: 800 },
+  { title: "uploads", desc: "21 destinations: imgur, s3/r2/b2, dropbox, github, onedrive, immich, webdav, and more.", img: "uploads.webp", alt: "The list of upload services", w: 1200, h: 800 },
+  { title: "ai redirects", desc: "open chatgpt, claude, gemini, or google lens right after capture. image stays pinned and ready to drop in.", img: "ai-redirects.webp", alt: "The list of AI tools", w: 1200, h: 800 },
 ];
 
 const faq = [
@@ -47,7 +49,7 @@ const faq = [
   { q: "where are screenshots saved?", a: "by default in your pictures/oddsnap folder. you can change this in settings along with the file format and naming pattern." },
   { q: "what recording formats are supported?", a: "gif, mp4, webm, and mkv. you can record with microphone audio, desktop audio, or both. frame rate and quality are configurable." },
   { q: "what translation services are supported?", a: "oddsnap supports argos translate and an open-source local model after their optional runtimes are installed, plus google translate for online translation. available language pairs depend on the selected provider and installed models." },
-  { q: "how is oddsnap different from sharex?", a: "oddsnap has a modern, clean interface with built-in sticker creation, ai redirects, and semantic image search. it focuses on being simple to use while still being powerful." },
+  { q: "how is oddsnap different from sharex?", a: "oddsnap has a modern, clean interface with built-in sticker creation, ai redirects, and a searchable history that reads the text in your screenshots. it focuses on being simple to use while still being powerful." },
   { q: "can i customize hotkeys?", a: "yes. capture and utility actions have configurable global hotkeys. you can set hotkeys for screenshots, ocr, the color picker, recording, stickers, and more in settings." },
   { q: "does oddsnap have a portable version?", a: "yes. the downloads page includes both a windows installer (recommended) and a portable zip." },
   { q: "how do i update oddsnap?", a: "installed builds can update through the app. you can also download the latest installer or portable build directly from the downloads page." },
@@ -75,9 +77,6 @@ function WindowsIcon({ size = 14 }: { size?: number }) {
   );
 }
 
-// The four features that get a screenshot; the rest are listed in one line.
-const highlights = ["annotate", "ocr & translate", "stickers", "record", "search"];
-
 export default function Home() {
   const base = import.meta.env.BASE_URL;
   const assetBase = base + "assets/site/";
@@ -88,9 +87,6 @@ export default function Home() {
     if (releases.length === 0) return;
     setDownloadUrl(pickInstaller(releases[0], detectArch()));
   }, [releases]);
-
-  const shown = showcase.filter((s) => highlights.includes(s.title));
-  const others = showcase.filter((s) => s.title !== "annotate" && !highlights.includes(s.title));
 
   return (
     <div>
@@ -126,7 +122,7 @@ export default function Home() {
 
       <div className="mx-auto max-w-[960px] pt-6">
 
-        {shown.map((s, i) => (
+        {showcase.map((s, i) => (
           <section key={s.title} className={`grid items-center gap-8 py-12 md:grid-cols-2 md:gap-14 ${i ? "border-t-2 border-[#0D0D0D]" : ""}`}>
             <div className={i % 2 ? "md:order-2" : ""}>
               <h2 className="font-pixel text-[30px] leading-tight">{s.title}</h2>
@@ -134,7 +130,7 @@ export default function Home() {
             </div>
             <img
               src={assetBase + s.img}
-              alt=""
+              alt={s.alt}
               width={s.w}
               height={s.h}
               loading="lazy"
@@ -147,7 +143,7 @@ export default function Home() {
         <section className="border-t-2 border-[#0D0D0D] py-12">
           <h2 className="font-pixel text-[30px] leading-tight">and also</h2>
           <p className="mt-3 max-w-[44rem] text-[16px] leading-relaxed text-[#0D0D0D]/70">
-            {others.map((o) => o.title).join(", ")}, {features.join(", ")}.
+            {features.join(", ")}.
           </p>
         </section>
 
