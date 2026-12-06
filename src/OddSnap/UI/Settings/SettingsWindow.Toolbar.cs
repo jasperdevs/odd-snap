@@ -40,11 +40,11 @@ public partial class SettingsWindow
         OtherShortcutsList.Children.Clear();
         InvalidateSearchIndex(); // it points at the rows being replaced
         foreach (var id in pinnedIds)
-            ToolbarPinnedList.Children.Add(CreateToolRow(known[id], pinned: true));
+            ToolbarPinnedList.Children.Add(CreateToolRow(known[id], pinned: true, first: ToolbarPinnedList.Children.Count == 0));
         foreach (var id in moreIds)
-            ToolbarMoreList.Children.Add(CreateToolRow(known[id], pinned: false));
+            ToolbarMoreList.Children.Add(CreateToolRow(known[id], pinned: false, first: ToolbarMoreList.Children.Count == 0));
         foreach (var tool in ToolDef.HotkeyOnlyActions)
-            OtherShortcutsList.Children.Add(CreateToolRow(tool, pinned: null));
+            OtherShortcutsList.Children.Add(CreateToolRow(tool, pinned: null, first: OtherShortcutsList.Children.Count == 0));
 
         // Rows are rebuilt after a change; keep keyboard users on the row they moved.
         if (focusToolId is not null)
@@ -57,30 +57,28 @@ public partial class SettingsWindow
     }
 
     /// <summary>
-    /// One tool: name, shortcut, on/off and a menu with everything else. Every row has the same columns
-    /// so the controls line up down the whole page.
+    /// One tool: name, shortcut, on/off and a menu with everything else. The rows of a section share one
+    /// card. The drag handle and "Add shortcut" only show on the row being pointed at or tabbed to.
     /// </summary>
     /// <param name="pinned">On the toolbar, in the More menu, or null for a shortcut without a button.</param>
-    private Border CreateToolRow(ToolDef tool, bool? pinned)
+    private Border CreateToolRow(ToolDef tool, bool? pinned, bool first)
     {
         var name = tool.DisplayLabel;
         var card = new Border
         {
-            Padding = new Thickness(8, 5, 8, 5),
-            Margin = new Thickness(0, 0, 0, 4),
+            Padding = new Thickness(4, 4, 8, 4),
             MinHeight = 44,
-            BorderThickness = new Thickness(1),
+            BorderThickness = new Thickness(0, first ? 0 : 1, 0, 0),
             SnapsToDevicePixels = true,
+            Background = System.Windows.Media.Brushes.Transparent,
             Tag = tool.Id,
             AllowDrop = pinned is not null,
         };
-        card.SetResourceReference(Border.CornerRadiusProperty, "ControlCornerRadius");
-        card.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
-        card.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "DividerStrokeColorDefaultBrush");
         AutomationProperties.SetName(card, name);
 
         var grid = new Grid();
-        foreach (var width in (GridLength[])[new(20), GridLength.Auto, new(1, GridUnitType.Star), GridLength.Auto, new(60), new(36)])
+        foreach (var width in (GridLength[])[new(22), GridLength.Auto, new(1, GridUnitType.Star), GridLength.Auto, new(60), new(36)])
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         void Place(UIElement element, int column)
         {
@@ -92,14 +90,19 @@ public partial class SettingsWindow
         {
             var grip = new TextBlock
             {
-                Text = "\uE784",
+                Text = "\uE76F", // GripperBarHorizontal
                 FontFamily = new WpfFontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
                 FontSize = 12,
+                Opacity = 0,
+                Cursor = WpfCursors.SizeNS,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 ToolTip = LocalizationService.Translate("Drag to reorder")
             };
             grip.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorTertiaryBrush");
             Place(grip, 0);
+            card.MouseEnter += (_, _) => grip.Opacity = 1;
+            card.MouseLeave += (_, _) => grip.Opacity = 0;
         }
 
         Place(ToolListBuilder.CreateRowIcon(tool.Id, tool.Icon), 1);
@@ -113,12 +116,13 @@ public partial class SettingsWindow
         };
         Place(label, 2);
 
-        Place(ToolListBuilder.CreateShortcutBox(tool.Id, name, _settingsService, this, () =>
+        var shortcut = ToolListBuilder.CreateShortcutBox(tool.Id, name, _settingsService, this, () =>
         {
             HotkeyChanged?.Invoke();
             // Taking a shortcut from another tool changes that tool's row too.
             Dispatcher.BeginInvoke(() => RefreshToolbarLayoutDesigner());
-        }), 3);
+        });
+        Place(shortcut, 3);
 
         bool enabled = true;
         if (tool.Mode is not null)
@@ -161,7 +165,7 @@ public partial class SettingsWindow
         AutomationProperties.SetName(more, $"{LocalizationService.Translate("More options")}: {name}");
         more.Click += (_, _) =>
         {
-            var menu = CreateToolMenu(tool, pinned);
+            var menu = CreateToolMenu(tool, pinned, shortcut);
             menu.PlacementTarget = more;
             menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
             menu.IsOpen = true;
@@ -172,13 +176,13 @@ public partial class SettingsWindow
         if (pinned is not { } isPinned)
             return card;
 
-        card.ContextMenuOpening += (_, _) => card.ContextMenu = CreateToolMenu(tool, pinned);
+        card.ContextMenuOpening += (_, _) => card.ContextMenu = CreateToolMenu(tool, pinned, shortcut);
         card.ContextMenu = new ContextMenu();
         card.PreviewMouseLeftButtonDown += ToolbarItemCard_PreviewMouseLeftButtonDown;
         card.MouseMove += ToolbarItemCard_MouseMove;
         card.DragOver += ToolbarList_DragOver;
-        card.DragEnter += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush");
-        card.DragLeave += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+        card.DragEnter += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
+        card.DragLeave += (_, _) => card.Background = System.Windows.Media.Brushes.Transparent;
         card.Drop += (_, e) => DropToolbarItem(tool.Id, isPinned, e);
         card.PreviewKeyDown += (_, e) =>
         {
@@ -191,7 +195,7 @@ public partial class SettingsWindow
         return card;
     }
 
-    private ContextMenu CreateToolMenu(ToolDef tool, bool? pinned)
+    private ContextMenu CreateToolMenu(ToolDef tool, bool? pinned, System.Windows.Controls.TextBox shortcut)
     {
         var menu = new ContextMenu();
         void Add(string text, bool isEnabled, Action action, string? gesture = null)
@@ -215,7 +219,10 @@ public partial class SettingsWindow
             menu.Items.Add(new Separator());
         }
 
-        Add("Clear shortcut", _settingsService.Settings.GetToolHotkey(tool.Id).key != 0, () =>
+        bool hasShortcut = _settingsService.Settings.GetToolHotkey(tool.Id).key != 0;
+        Add(hasShortcut ? "Change shortcut" : "Add shortcut", true, () =>
+            Dispatcher.BeginInvoke(() => shortcut.Focus(), System.Windows.Threading.DispatcherPriority.Input));
+        Add("Clear shortcut", hasShortcut, () =>
         {
             if (ToolListBuilder.TryClearShortcut(tool.Id, _settingsService))
                 HotkeyChanged?.Invoke();

@@ -17,12 +17,14 @@ public partial class SettingsWindow
 {
     private ToastButtonKind _selectedToastButton = ToastButtonKind.Close;
     private bool _toastButtonDragActive;
+    private static readonly SolidColorBrush FreeSlotFill = Theme.Brush(System.Windows.Media.Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF));
+    // A click picks a button up (its free spots appear); clicking a spot puts it there.
+    private bool _toastButtonPicked;
     private ToastButtonSlot? _dragHoverSlot;
     private Border? _toastDragSource;
     private ToastButtonKind _toastDragButton;
     private System.Windows.Point _toastDragStart;
     private ToastButtonKind _selectedBeforePress;
-    private bool _pressedButtonWasHidden;
 
     private AppSettings.ToastButtonLayoutSettings ToastButtons
     {
@@ -84,7 +86,7 @@ public partial class SettingsWindow
         border.Focusable = true;
         border.ToolTip = string.Format(LocalizationService.Translate("Move the {0} toast button"), translatedLabel);
         AutomationProperties.SetName(border, string.Format(LocalizationService.Translate("{0} toast button"), translatedLabel));
-        AutomationProperties.SetHelpText(border, LocalizationService.Translate("Press Enter or Space to move the selected button here."));
+        AutomationProperties.SetHelpText(border, LocalizationService.Translate("Press Enter or Space, then choose a spot."));
         border.KeyDown -= ToastLayoutButton_KeyDown;
         border.KeyDown += ToastLayoutButton_KeyDown;
 
@@ -95,8 +97,8 @@ public partial class SettingsWindow
         border.VerticalAlignment = placement.vertical;
         border.Margin = placement.margin;
 
-        bool selected = button == _selectedToastButton;
-        // Windows 11 control: standard fill and stroke; the selected one gets the accent ring.
+        bool selected = _toastButtonPicked && button == _selectedToastButton;
+        // Same look as on the real preview; the one being moved gets the accent ring.
         border.CornerRadius = new CornerRadius(4);
         border.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");
         border.SetResourceReference(Border.BorderBrushProperty, selected ? "AccentFillColorDefaultBrush" : "ControlStrokeColorDefaultBrush");
@@ -146,15 +148,23 @@ public partial class SettingsWindow
         slotBorder.KeyDown -= ToastLayoutSlot_KeyDown;
         slotBorder.KeyDown += ToastLayoutSlot_KeyDown;
 
-        bool selectedTarget = _dragHoverSlot == slot || ToastButtonLayout.GetSlot(ToastButtons, _selectedToastButton) == slot;
+        bool selectedTarget = _dragHoverSlot == slot;
+        var placement = ToastButtonLayout.ToPlacement(slot);
+        slotBorder.HorizontalAlignment = placement.horizontal;
+        slotBorder.VerticalAlignment = placement.vertical;
+        slotBorder.Margin = placement.margin;
 
-        slotBorder.Visibility = Visibility.Visible;
+        // Free spots only matter while a button is being moved. Hidden, not collapsed: dragging hit-tests them.
+        slotBorder.Visibility = _toastButtonPicked || _toastButtonDragActive ? Visibility.Visible : Visibility.Collapsed;
         slotBorder.CornerRadius = new CornerRadius(4);
         if (selectedTarget)
             slotBorder.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
         else
-            slotBorder.Background = System.Windows.Media.Brushes.Transparent;
-        slotBorder.SetResourceReference(Border.BorderBrushProperty, selectedTarget ? "AccentFillColorDefaultBrush" : "ControlStrokeColorDefaultBrush");
+            slotBorder.Background = FreeSlotFill;
+        if (selectedTarget)
+            slotBorder.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush");
+        else
+            slotBorder.BorderBrush = System.Windows.Media.Brushes.White;
         slotBorder.BorderThickness = selectedTarget ? new Thickness(2) : new Thickness(1);
         slotBorder.Opacity = 1;
     }
@@ -171,7 +181,6 @@ public partial class SettingsWindow
         _toastDragSource = border;
         _toastDragButton = clickedButton;
         _toastDragStart = e.GetPosition(this);
-        _pressedButtonWasHidden = false;
         border.CaptureMouse();
         RefreshToastButtonLayoutDesigner();
     }
@@ -199,11 +208,9 @@ public partial class SettingsWindow
                 return;
             }
         }
-        else if (!_pressedButtonWasHidden && _toastDragButton != _selectedBeforePress)
+        else
         {
-            _selectedToastButton = _selectedBeforePress;
-            MoveSelectedButtonToButton(_toastDragButton);
-            _selectedToastButton = _toastDragButton;
+            _toastButtonPicked = !_toastButtonPicked || _toastDragButton != _selectedBeforePress;
         }
 
         ClearToastPointerState();
@@ -266,12 +273,9 @@ public partial class SettingsWindow
             return;
 
         e.Handled = true;
-        var targetButton = ParseToastButton(raw);
-        if (targetButton != _selectedToastButton)
-        {
-            MoveSelectedButtonToButton(targetButton);
-            _selectedToastButton = targetButton;
-        }
+        var button = ParseToastButton(raw);
+        _toastButtonPicked = !_toastButtonPicked || button != _selectedToastButton;
+        _selectedToastButton = button;
 
         RefreshToastButtonLayoutDesigner();
     }
@@ -468,6 +472,7 @@ public partial class SettingsWindow
 
         e.Handled = true;
         _selectedToastButton = ParseToastButton(raw);
+        _toastButtonPicked = true;
         RefreshToastButtonLayoutDesigner();
     }
 
@@ -482,7 +487,6 @@ public partial class SettingsWindow
         _toastDragSource = border;
         _toastDragButton = _selectedToastButton;
         _toastDragStart = e.GetPosition(this);
-        _pressedButtonWasHidden = true;
         border.CaptureMouse();
         RefreshToastButtonLayoutDesigner();
     }
@@ -498,7 +502,6 @@ public partial class SettingsWindow
         _toastButtonDragActive = false;
         _dragHoverSlot = null;
         _toastDragSource = null;
-        _pressedButtonWasHidden = false;
         UpdateShelfHover(false);
         ToastDragGhost.Visibility = Visibility.Collapsed;
     }
@@ -649,6 +652,7 @@ public partial class SettingsWindow
 
     private void PersistToastButtonLayout()
     {
+        _toastButtonPicked = false;
         _settingsService.Save();
         ToastWindow.SetButtonLayout(ToastButtons);
         RefreshToastButtonLayoutDesigner();

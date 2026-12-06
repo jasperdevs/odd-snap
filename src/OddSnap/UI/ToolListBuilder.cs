@@ -39,7 +39,7 @@ public static class ToolListBuilder
     public static TextBox CreateShortcutBox(string toolId, string label, SettingsService settingsService, FrameworkElement owner, Action? hotkeyChanged)
     {
         var box = new TextBox();
-        box.SetResourceReference(FrameworkElement.StyleProperty, "HotkeyBox");
+        box.SetResourceReference(FrameworkElement.StyleProperty, "ShortcutPill");
         System.Windows.Automation.AutomationProperties.SetName(box, $"{LocalizationService.Translate("Keyboard shortcuts")}: {label}");
         WireHotkeyBox(box, toolId, settingsService, owner, hotkeyChanged);
         return box;
@@ -126,8 +126,16 @@ public static class ToolListBuilder
     private static void WireHotkeyBox(TextBox box, string toolId, SettingsService svc, FrameworkElement owner, Action? hotkeyChanged)
     {
         var (mod0, key0) = svc.Settings.GetToolHotkey(toolId);
-        box.Text = HotkeyFormatter.Format(mod0, key0);
         bool isRecording = false;
+
+        // The style hides an empty shortcut until its row is pointed at.
+        void ShowShortcut(uint mod, uint key)
+        {
+            box.Tag = key == 0 ? "Empty" : null;
+            box.Text = key == 0 ? LocalizationService.Translate("Add shortcut") : HotkeyFormatter.Format(mod, key);
+        }
+
+        ShowShortcut(mod0, key0);
 
         void StartRecording()
         {
@@ -138,7 +146,7 @@ public static class ToolListBuilder
         void RestoreHotkeyText()
         {
             var (m, k) = svc.Settings.GetToolHotkey(toolId);
-            box.Text = HotkeyFormatter.Format(m, k);
+            ShowShortcut(m, k);
         }
 
         void StopRecording()
@@ -225,7 +233,7 @@ public static class ToolListBuilder
             {
                 svc.Settings.SetToolHotkey(toolId, mod, vk);
                 svc.Save();
-                box.Text = HotkeyFormatter.Format(mod, vk);
+                ShowShortcut(mod, vk);
                 StopRecording();
                 hotkeyChanged?.Invoke();
             }

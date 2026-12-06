@@ -15,7 +15,7 @@ namespace OddSnap.UI.Controls;
 internal sealed class SlidingIndicator
 {
     private const double Length = 16;
-    private static readonly TimeSpan Stretched = TimeSpan.FromMilliseconds(130), Settled = TimeSpan.FromMilliseconds(420);
+    private static readonly TimeSpan Stretched = TimeSpan.FromMilliseconds(70), Settled = TimeSpan.FromMilliseconds(220);
 
     private readonly FrameworkElement _pill;
     private readonly System.Windows.Controls.Panel _items;
@@ -76,6 +76,7 @@ internal sealed class SlidingIndicator
         animation.KeyFrames.Add(new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.Zero)));
         animation.KeyFrames.Add(new EasingDoubleKeyFrame(stretched, KeyTime.FromTimeSpan(Stretched), new QuadraticEase { EasingMode = EasingMode.EaseIn }));
         animation.KeyFrames.Add(new SplineDoubleKeyFrame(to, KeyTime.FromTimeSpan(Settled), PageTransition.FastOutSlowIn));
+        PageTransition.UseScreenRefreshRate(animation);
         return animation;
     }
 }

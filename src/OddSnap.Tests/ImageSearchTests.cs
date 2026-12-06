@@ -1,0 +1,40 @@
+using OddSnap.Models;
+using OddSnap.Services;
+using Xunit;
+
+namespace OddSnap.Tests;
+
+public sealed class ImageSearchTests
+{
+    private static readonly string[] Words = ["receipt", "recipe", "password", "error", "invoice", "2026"];
+
+    [Theory]
+    [InlineData("recipt", "receipt", 1)]
+    [InlineData("pasword", "password", 1)]
+    [InlineData("reciept", "receipt", 1)] // swapped letters are one typo
+    [InlineData("invoice", "invoice", 0)]
+    [InlineData("cat", "horse", 3)]
+    public void CountsTypos(string typed, string meant, int expected)
+        => Assert.Equal(expected, ImageSearchIndexService.TypoDistance(typed, meant, 2));
+
+    [Fact]
+    public void MisspelledWordAlsoSearchesTheClosestKnownWords()
+    {
+        var query = ImageSearchIndexService.BuildFtsQuery("pasword invoice", ImageSearchSourceOptions.All, exactMatch: false, Words);
+
+        Assert.Contains("\"password\"*", query);
+        Assert.DoesNotContain("OR \"invoice\"", query);
+        Assert.Contains(" AND ", query);
+    }
+
+    [Theory]
+    [InlineData("invo")] // the start of a known word
+    [InlineData("2025")] // numbers are never guessed
+    [InlineData("eror", true)]
+    public void OnlyGuessesWhenNothingMatches(string typed, bool exact = false)
+        => Assert.DoesNotContain(" OR ", ImageSearchIndexService.BuildFtsQuery(typed, ImageSearchSourceOptions.All, exact, Words));
+
+    [Fact]
+    public void OnlySearchesTheChosenSources()
+        => Assert.StartsWith("{fileName} :", ImageSearchIndexService.BuildFtsQuery("invoice", ImageSearchSourceOptions.FileName, exactMatch: false, Words));
+}

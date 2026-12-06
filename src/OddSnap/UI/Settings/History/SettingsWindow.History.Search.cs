@@ -52,8 +52,7 @@ public partial class SettingsWindow
             return;
         }
 
-        // Show a lightweight local result set immediately, then refine with the indexed search.
-        ApplyImmediateImageFilter(query, sources, exactMatch);
+        // The index answers within a few frames. Keep the current list until then instead of drawing twice.
         SetImageSearchLoading(true, forceIndexed: true);
         _searchFilterCts = new CancellationTokenSource();
         _ = ApplyIndexedImageSearchAsync(++_searchFilterVersion, query, sources, _searchFilterCts.Token);
@@ -61,8 +60,7 @@ public partial class SettingsWindow
 
     private void ApplyImmediateImageFilter(string query, ImageSearchSourceOptions sources, bool exactMatch)
     {
-        var rankedItems = ApplyHistoryUploadFilter(RankLocalImageItems(query, sources, exactMatch)).ToList();
-        var filteredItems = FilterSearchResultsForLoadedThumbnails(rankedItems, query);
+        var filteredItems = ApplyHistoryUploadFilter(RankLocalImageItems(query, sources, exactMatch)).ToList();
         var shouldVirtualize = ShouldUseVirtualizedImageHistory(filteredItems);
         var renderModeChanged = _useVirtualizedImageHistory != shouldVirtualize;
         var resultSetChanged = !HasSameHistorySequence(_filteredHistoryItems, filteredItems);
@@ -80,17 +78,9 @@ public partial class SettingsWindow
         var searchEnabled = sources != ImageSearchSourceOptions.None;
         var usingSearch = searchEnabled && !string.IsNullOrWhiteSpace(query);
         var usingSearchAndUploadFilter = usingSearch && uploadFilterActive;
-        var pendingThumbnailMatches = usingSearch && rankedItems.Count > 0 && filteredItems.Count == 0;
-        var pendingThumbnailMatchCount = usingSearch
-            ? Math.Max(0, rankedItems.Count - filteredItems.Count)
-            : 0;
         var sizeStr = FormatStorageSize(visibleBytes);
         var totalCount = _allImageHistoryEntries.Count;
-        if (usingSearch && pendingThumbnailMatchCount > 0)
-        {
-            HistoryCountText.Text = FormatImageSearchVisibleCountText(_filteredHistoryItems.Count, rankedItems.Count, sizeStr);
-        }
-        else if (usingSearch)
+        if (usingSearch)
         {
             HistoryCountText.Text = FormatImageSearchMatchCountText(_filteredHistoryItems.Count, sizeStr);
         }
@@ -111,8 +101,6 @@ public partial class SettingsWindow
         {
             if (!searchEnabled && !string.IsNullOrWhiteSpace(query))
                 ShowHistoryEmptyState("Search sources are off", "Enable file name or OCR search to use this query.");
-            else if (pendingThumbnailMatches)
-                ShowHistoryEmptyState("Loading matching screenshots", "Thumbnail previews are loading. Results will appear shortly.");
             else if (usingSearchAndUploadFilter)
                 ShowHistoryEmptyState("No screenshots match this search and filter", "Search and upload filters matched 0 saved screenshots.");
             else if (usingSearch)
@@ -235,10 +223,7 @@ public partial class SettingsWindow
             if (_isClosed || !IsLoaded || version != _searchFilterVersion || cancellationToken.IsCancellationRequested)
                 return;
 
-            var uploadFilteredItems = ApplyHistoryUploadFilter(filtered).ToList();
-            var filteredItems = FilterSearchResultsForLoadedThumbnails(uploadFilteredItems, query);
-            var pendingThumbnailMatches = uploadFilteredItems.Count > 0 && filteredItems.Count == 0;
-            var pendingThumbnailMatchCount = Math.Max(0, uploadFilteredItems.Count - filteredItems.Count);
+            var filteredItems = ApplyHistoryUploadFilter(filtered).ToList();
             var uploadFilterActive = IsHistoryUploadFilterActive();
             long visibleBytes = 0;
             foreach (var item in filteredItems)
@@ -251,13 +236,9 @@ public partial class SettingsWindow
             _historyRenderCount = Math.Min(HistoryAppendPageSize, _filteredHistoryItems.Count);
 
             var sizeStr = FormatStorageSize(visibleBytes);
-            HistoryCountText.Text = pendingThumbnailMatchCount > 0
-                ? FormatImageSearchVisibleCountText(_filteredHistoryItems.Count, uploadFilteredItems.Count, sizeStr)
-                : FormatImageSearchMatchCountText(_filteredHistoryItems.Count, sizeStr);
+            HistoryCountText.Text = FormatImageSearchMatchCountText(_filteredHistoryItems.Count, sizeStr);
 
-            if (_filteredHistoryItems.Count == 0 && pendingThumbnailMatches)
-                ShowHistoryEmptyState("Loading matching screenshots", "Thumbnail previews are loading. Results will appear shortly.");
-            else if (_filteredHistoryItems.Count == 0 && uploadFilterActive)
+            if (_filteredHistoryItems.Count == 0 && uploadFilterActive)
                 ShowHistoryEmptyState("No screenshots match this search and filter", "Search and upload filters matched 0 saved screenshots.");
             else if (_filteredHistoryItems.Count == 0)
                 ShowHistoryEmptyState("No screenshots match your search", "Search matched 0 saved screenshots.");
@@ -291,12 +272,6 @@ public partial class SettingsWindow
         }
     }
 
-    private static string FormatImageSearchVisibleCountText(int visibleCount, int matchedCount, string sizeText)
-    {
-        return string.Format(LocalizationService.Translate("{0} visible of {1} match"), visibleCount, matchedCount)
-            + " · " + sizeText;
-    }
-
     private static string FormatImageSearchMatchCountText(int matchedCount, string sizeText)
         => string.Format(LocalizationService.Translate("{0} captures"), matchedCount) + " · " + sizeText;
 
@@ -304,43 +279,6 @@ public partial class SettingsWindow
     {
         return string.Format(LocalizationService.Translate("{0} of {1} captures shown by filter"), filteredCount, totalCount)
             + " · " + sizeText;
-    }
-
-    private List<HistoryItemVM> FilterSearchResultsForLoadedThumbnails(List<HistoryItemVM> rankedItems, string query)
-    {
-        if (string.IsNullOrWhiteSpace(query))
-            return rankedItems;
-
-        var visible = new List<HistoryItemVM>(rankedItems.Count);
-        int queued = 0;
-        foreach (var item in rankedItems)
-        {
-            if (item.ThumbnailLoaded && item.ThumbnailSource != null)
-            {
-                visible.Add(item);
-                continue;
-            }
-
-            if (queued < 48)
-            {
-                queued++;
-                PrimeThumbLoad(item, () =>
-                {
-                    _ = TryPostToSettingsDispatcher(() =>
-                    {
-                        if (_isClosed || !IsLoaded || HistoryTab.IsChecked != true || HistoryCategoryCombo.SelectedIndex != 0)
-                            return;
-
-                        if (string.IsNullOrWhiteSpace(_imageSearchQuery))
-                            return;
-
-                        QueueImageSearchRefresh();
-                    }, System.Windows.Threading.DispatcherPriority.Background, "settings.image-search-thumb-post");
-                });
-            }
-        }
-
-        return visible;
     }
 
     private static bool HasSameHistorySequence(IReadOnlyList<HistoryItemVM> left, IReadOnlyList<HistoryItemVM> right)

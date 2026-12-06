@@ -31,8 +31,14 @@ internal sealed class TutorialWindow : Window
         Content = root;
         OddSnapUiCaptureVisibility.Track(this);
         UiScale.ApplyToWindow(this, root, scaleWindowBounds: false);
-        SourceInitialized += (_, _) => Native.Dwm.TrySetImmersiveDarkMode(
-            new System.Windows.Interop.WindowInteropHelper(this).Handle, Theme.IsDark);
+        SourceInitialized += (_, _) =>
+        {
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            Native.Dwm.TrySetImmersiveDarkMode(hwnd, Theme.IsDark);
+            Native.Dwm.TryBlendTitleBar(hwnd, Theme.Contrast is null && TryFindResource("SolidBackgroundFillColorBaseBrush") is System.Windows.Media.SolidColorBrush background
+                ? background.Color
+                : null);
+        };
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape)

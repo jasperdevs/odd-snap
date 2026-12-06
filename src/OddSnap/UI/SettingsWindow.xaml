@@ -328,7 +328,7 @@
 
             <!-- Sidebar navigation -->
             <Border x:Name="SidebarPane" Grid.Column="0" Width="208" ClipToBounds="True"
-                    Padding="12,14,10,14">
+                    Padding="12,2,10,0">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -450,7 +450,7 @@
             <Grid x:Name="PageHost" Grid.Column="1" ClipToBounds="True">
                 <TextBlock x:Name="PageTitleText"
                            Text="General"
-                           Margin="26,12,26,0"
+                           Margin="26,0,26,0"
                            FontSize="28"
                            FontWeight="SemiBold"
                            FontFamily="{DynamicResource UiDisplayFontFamily}"
@@ -460,16 +460,22 @@
 
 
             <!-- Tools -->
-            <ScrollViewer x:Name="HotkeysPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,58,26,22">
+            <ScrollViewer x:Name="HotkeysPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
                 <StackPanel>
                     <TextBlock Text="Toolbar" Style="{StaticResource SectionLabel}"/>
-                    <StackPanel x:Name="ToolbarPinnedList" Background="Transparent" MinHeight="44" AllowDrop="True" Drop="ToolbarPinnedList_Drop" DragOver="ToolbarList_DragOver"/>
+                    <Border Style="{StaticResource SettingCard}" Padding="0" Margin="0">
+                        <StackPanel x:Name="ToolbarPinnedList" Background="Transparent" MinHeight="44" AllowDrop="True" Drop="ToolbarPinnedList_Drop" DragOver="ToolbarList_DragOver"/>
+                    </Border>
 
                     <TextBlock Text="More menu" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
-                    <StackPanel x:Name="ToolbarMoreList" Background="Transparent" MinHeight="44" AllowDrop="True" Drop="ToolbarMoreList_Drop" DragOver="ToolbarList_DragOver"/>
+                    <Border Style="{StaticResource SettingCard}" Padding="0" Margin="0">
+                        <StackPanel x:Name="ToolbarMoreList" Background="Transparent" MinHeight="44" AllowDrop="True" Drop="ToolbarMoreList_Drop" DragOver="ToolbarList_DragOver"/>
+                    </Border>
 
                     <TextBlock Text="Other shortcuts" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
-                    <StackPanel x:Name="OtherShortcutsList"/>
+                    <Border Style="{StaticResource SettingCard}" Padding="0" Margin="0">
+                        <StackPanel x:Name="OtherShortcutsList"/>
+                    </Border>
 
                     <Border Style="{StaticResource SettingCard}" Margin="0,18,0,0">
                         <Grid Style="{StaticResource SettingRow}">
@@ -499,7 +505,7 @@
             </ScrollViewer>
 
             <!-- Capture + Saving -->
-            <ScrollViewer x:Name="CapturePanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,58,26,22">
+            <ScrollViewer x:Name="CapturePanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
                 <StackPanel>
                     <TextBlock Text="Capture tool" Style="{StaticResource SectionLabel}"/>
                     <Border Style="{StaticResource SettingCard}">
@@ -1199,7 +1205,7 @@
             </ScrollViewer>
 
             <!-- Recording -->
-            <ScrollViewer x:Name="RecordingPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,58,26,22">
+            <ScrollViewer x:Name="RecordingPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
                 <StackPanel>
                     <TextBlock Text="Recording" Style="{StaticResource SectionLabel}"/>
                     <Border Style="{StaticResource Card}">
@@ -1453,7 +1459,7 @@
             </ScrollViewer>
 
             <!-- OCR & Translation -->
-            <ScrollViewer x:Name="OcrPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,58,26,22">
+            <ScrollViewer x:Name="OcrPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
                 <StackPanel>
                     <TextBlock Text="Recognition" Style="{StaticResource SectionLabel}"/>
                     <Border Style="{StaticResource Card}">
@@ -1707,7 +1713,7 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <ScrollViewer x:Name="SettingsPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,58,26,22">
+            <ScrollViewer x:Name="SettingsPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
                 <StackPanel>
                     <TextBlock Text="Startup" Style="{StaticResource SectionLabel}"/>
                     <Border Style="{StaticResource SettingCard}">
@@ -2028,7 +2034,7 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <ScrollViewer x:Name="ToastPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,58,26,22"
+            <ScrollViewer x:Name="ToastPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22"
                           PreviewMouseMove="ToastPanel_PreviewMouseMove"
                           PreviewMouseLeftButtonUp="ToastPanel_PreviewMouseLeftButtonUp">
                 <StackPanel>
@@ -2268,25 +2274,23 @@
                             <Border Style="{StaticResource SettingCard}" Padding="16,24">
                                 <Grid x:Name="ToastLayoutSurfaceRoot">
                                     <StackPanel x:Name="ToastLayoutStack" Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <Border Width="300" Height="200" CornerRadius="8"
-                                            Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}"
-                                            BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}"
-                                            BorderThickness="1">
+                                    <!-- The preview as it looks on screen: a screenshot with its buttons on top. -->
+                                    <Border Width="300" Height="188" CornerRadius="8"
+                                            BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Offset="0" Color="#FF2F6FCB"/>
+                                                <GradientStop Offset="1" Color="#FF8FC0F2"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
                                         <Grid x:Name="ToastLayoutPreviewSurface">
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="*"/>
-                                                <RowDefinition Height="Auto"/>
-                                                <RowDefinition Height="4"/>
-                                            </Grid.RowDefinitions>
-
-                                            <Border Grid.Row="0" Margin="12" CornerRadius="4" Background="{DynamicResource ControlFillColorSecondaryBrush}">
-                                                <Grid>
-                                                    <!-- Stand-in for the screenshot, like the monitor tiles in Windows display settings. -->
-                                                    <TextBlock Text="&#xE91B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="32"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
-                                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                                            <Path Data="M0,188 L0,138 L58,104 L112,138 L178,84 L246,130 L298,108 L298,188 Z" Fill="#FF4AA564" IsHitTestVisible="False">
+                                                <Path.Clip>
+                                                    <RectangleGeometry Rect="0,0,298,186" RadiusX="7" RadiusY="7"/>
+                                                </Path.Clip>
+                                            </Path>
                                                     <Border x:Name="ToastSlotTopLeft"
-                                                            Width="30" Height="30" CornerRadius="4"
+                                                            Width="32" Height="32" CornerRadius="4"
                                                             HorizontalAlignment="Left" VerticalAlignment="Top"
                                                             Margin="8,8,0,0"
                                                             Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
@@ -2301,7 +2305,7 @@
                                                             Drop="ToastLayoutSlot_Drop"
                                                             Tag="TopLeft"/>
                                                     <Border x:Name="ToastSlotTopInnerLeft"
-                                                            Width="30" Height="30" CornerRadius="4"
+                                                            Width="32" Height="32" CornerRadius="4"
                                                             HorizontalAlignment="Left" VerticalAlignment="Top"
                                                             Margin="40,6,0,0"
                                                             Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
@@ -2316,7 +2320,7 @@
                                                             Drop="ToastLayoutSlot_Drop"
                                                             Tag="TopInnerLeft"/>
                                                     <Border x:Name="ToastSlotTopInnerRight"
-                                                            Width="30" Height="30" CornerRadius="4"
+                                                            Width="32" Height="32" CornerRadius="4"
                                                             HorizontalAlignment="Right" VerticalAlignment="Top"
                                                             Margin="0,8,48,0"
                                                             Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
@@ -2331,7 +2335,7 @@
                                                             Drop="ToastLayoutSlot_Drop"
                                                             Tag="TopInnerRight"/>
                                                     <Border x:Name="ToastSlotTopRight"
-                                                            Width="30" Height="30" CornerRadius="4"
+                                                            Width="32" Height="32" CornerRadius="4"
                                                             HorizontalAlignment="Right" VerticalAlignment="Top"
                                                             Margin="0,8,8,0"
                                                             Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
@@ -2346,7 +2350,7 @@
                                                             Drop="ToastLayoutSlot_Drop"
                                                             Tag="TopRight"/>
                                                     <Border x:Name="ToastSlotBottomLeft"
-                                                            Width="30" Height="30" CornerRadius="4"
+                                                            Width="32" Height="32" CornerRadius="4"
                                                             HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                                             Margin="8,0,0,8"
                                                             Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
@@ -2361,7 +2365,7 @@
                                                             Drop="ToastLayoutSlot_Drop"
                                                             Tag="BottomLeft"/>
                                                     <Border x:Name="ToastSlotBottomInnerLeft"
-                                                            Width="30" Height="30" CornerRadius="4"
+                                                            Width="32" Height="32" CornerRadius="4"
                                                             HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                                             Margin="40,0,0,6"
                                                             Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
@@ -2376,7 +2380,7 @@
                                                             Drop="ToastLayoutSlot_Drop"
                                                             Tag="BottomInnerLeft"/>
                                                     <Border x:Name="ToastSlotBottomInnerRight"
-                                                            Width="30" Height="30" CornerRadius="4"
+                                                            Width="32" Height="32" CornerRadius="4"
                                                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                                             Margin="0,0,48,8"
                                                             Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
@@ -2391,7 +2395,7 @@
                                                             Drop="ToastLayoutSlot_Drop"
                                                             Tag="BottomInnerRight"/>
                                                     <Border x:Name="ToastSlotBottomRight"
-                                                            Width="30" Height="30" CornerRadius="4"
+                                                            Width="32" Height="32" CornerRadius="4"
                                                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                                             Margin="0,0,8,8"
                                                             Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
@@ -2407,7 +2411,7 @@
                                                             Tag="BottomRight"/>
 
                                                     <Border x:Name="ToastLayoutCloseBtn"
-                                                            Width="30" Height="30" CornerRadius="4"
+                                                            Width="32" Height="32" CornerRadius="4"
                                                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                                                             ToolTip="Move the close toast button"
                                                             AutomationProperties.Name="Close toast button"
@@ -2418,12 +2422,12 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Close">
-                                                        <Image x:Name="ToastLayoutCloseIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
+                                                        <Image x:Name="ToastLayoutCloseIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <Border x:Name="ToastLayoutPinBtn"
-                                                            Width="30" Height="30" CornerRadius="4"
+                                                            Width="32" Height="32" CornerRadius="4"
                                                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                                                             ToolTip="Move the pin toast button"
                                                             AutomationProperties.Name="Pin toast button"
@@ -2434,12 +2438,12 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Pin">
-                                                        <Image x:Name="ToastLayoutPinIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
+                                                        <Image x:Name="ToastLayoutPinIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <Border x:Name="ToastLayoutSaveBtn"
-                                                            Width="30" Height="30" CornerRadius="4"
+                                                            Width="32" Height="32" CornerRadius="4"
                                                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                                                             ToolTip="Move the save toast button"
                                                             AutomationProperties.Name="Save toast button"
@@ -2450,12 +2454,12 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Save">
-                                                        <Image x:Name="ToastLayoutSaveIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
+                                                        <Image x:Name="ToastLayoutSaveIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <Border x:Name="ToastLayoutCopyBtn"
-                                                            Width="30" Height="30" CornerRadius="4"
+                                                            Width="32" Height="32" CornerRadius="4"
                                                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                                                             ToolTip="Move the copy toast button"
                                                             AutomationProperties.Name="Copy toast button"
@@ -2466,12 +2470,12 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Copy">
-                                                        <Image x:Name="ToastLayoutCopyIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
+                                                        <Image x:Name="ToastLayoutCopyIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <Border x:Name="ToastLayoutOfficeBtn"
-                                                            Width="30" Height="30" CornerRadius="4"
+                                                            Width="32" Height="32" CornerRadius="4"
                                                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                                                             ToolTip="Move the office export toast button"
                                                             AutomationProperties.Name="Office export toast button"
@@ -2482,12 +2486,12 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Office">
-                                                        <Image x:Name="ToastLayoutOfficeIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
+                                                        <Image x:Name="ToastLayoutOfficeIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <Border x:Name="ToastLayoutAiRedirectBtn"
-                                                            Width="30" Height="30" CornerRadius="4"
+                                                            Width="32" Height="32" CornerRadius="4"
                                                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                                                             ToolTip="Move the AI redirect toast button"
                                                             AutomationProperties.Name="AI redirect toast button"
@@ -2498,12 +2502,12 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="AiRedirect">
-                                                        <Image x:Name="ToastLayoutAiRedirectIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
+                                                        <Image x:Name="ToastLayoutAiRedirectIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <Border x:Name="ToastLayoutDeleteBtn"
-                                                            Width="30" Height="30" CornerRadius="4"
+                                                            Width="32" Height="32" CornerRadius="4"
                                                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                                                             ToolTip="Move the delete toast button"
                                                             AutomationProperties.Name="Delete toast button"
@@ -2514,19 +2518,15 @@
                                                             DragEnter="ToastLayoutButton_DragEnter"
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Delete">
-                                                        <Image x:Name="ToastLayoutDeleteIcon" Width="18" Height="18" Stretch="Uniform" Opacity="1"
+                                                        <Image x:Name="ToastLayoutDeleteIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
-                                                </Grid>
-                                            </Border>
-
-                                            <!-- Image-only preview: just the screenshot and its buttons. -->
                                         </Grid>
                                     </Border>
 
                                     <StackPanel Width="220" Margin="24,0,0,0" VerticalAlignment="Top">
-                                            <TextBlock Text="Shelf" FontSize="14" FontWeight="SemiBold"
+                                            <TextBlock Text="Hidden buttons" FontSize="14" FontWeight="SemiBold"
                                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                                             <Border Height="8"/>
 
@@ -2548,7 +2548,7 @@
                                                             Background="{DynamicResource SubtleFillColorTertiaryBrush}"
                                                             Visibility="Collapsed"
                                                             Margin="-8,-8,0,0">
-                                                        <TextBlock Text="Drop Here To Store"
+                                                        <TextBlock Text="Drop to hide"
                                                                    FontSize="12"
                                                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                                                    HorizontalAlignment="Center"
@@ -2588,7 +2588,7 @@
             </ScrollViewer>
 
             <!-- About -->
-            <ScrollViewer x:Name="AboutPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,58,26,22">
+            <ScrollViewer x:Name="AboutPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
                 <StackPanel>
                     <TextBlock Text="Updates" Style="{StaticResource SectionLabel}"/>
                     <Border Style="{StaticResource SettingCard}">
@@ -3268,7 +3268,7 @@
             </Grid>
 
             <!-- Stickers -->
-            <ScrollViewer x:Name="StickerSettingsPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,58,26,22">
+            <ScrollViewer x:Name="StickerSettingsPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
                 <StackPanel>
                         <TextBlock Text="Provider" Style="{StaticResource SectionLabel}"/>
                         <Border Style="{StaticResource Card}">
@@ -3521,7 +3521,7 @@
             </ScrollViewer>
 
             <!-- Uploads -->
-            <ScrollViewer x:Name="UploadsPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,58,26,22">
+            <ScrollViewer x:Name="UploadsPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
                 <StackPanel>
                     <Border Padding="0,0,0,10">
                         <Grid>

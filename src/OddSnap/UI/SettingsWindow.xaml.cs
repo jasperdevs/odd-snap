@@ -55,7 +55,7 @@ public partial class SettingsWindow : Window
     };
     private readonly System.Windows.Threading.DispatcherTimer _imageSearchDebounceTimer = new()
     {
-        Interval = TimeSpan.FromMilliseconds(180)
+        Interval = TimeSpan.FromMilliseconds(90)
     };
     private readonly List<System.Windows.Threading.DispatcherTimer> _settingsCooldownTimers = new();
     private readonly SettingsService _settingsService;
@@ -771,6 +771,10 @@ public partial class SettingsWindow : Window
 
         Native.Dwm.TrySetWindowCornerPreference(hwnd, Native.Dwm.DWMWCP_ROUND);
         Native.Dwm.TrySetImmersiveDarkMode(hwnd, Theme.IsDark);
+        // A contrast theme keeps its own title bar colors.
+        Native.Dwm.TryBlendTitleBar(hwnd, Theme.Contrast is null && TryFindResource("ThemeWindowBackgroundBrush") is System.Windows.Media.SolidColorBrush background
+            ? background.Color
+            : null);
     }
 
     private void AfterCaptureCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)

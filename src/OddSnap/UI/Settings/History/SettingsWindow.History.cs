@@ -392,7 +392,8 @@ public partial class SettingsWindow
     /// </summary>
     private void LocalizeHistoryContent()
     {
-        if (_settingsService is null || !IsLoaded)
+        // Cards are built in the current language; only text from styles and templates needs the walk.
+        if (_settingsService is null || !IsLoaded || LocalizationService.CurrentLanguageCode == LocalizationService.DefaultLanguageCode)
             return;
 
         LocalizationService.ApplyTo(
@@ -525,9 +526,19 @@ public partial class SettingsWindow
         var visibleItems = _filteredHistoryItems.GetRange(startIndex, visibleCount);
         ReleaseHistoryCards(previousVisibleItems, visibleItems);
         _historyItems = visibleItems;
-        _historyVirtualizedPanel.Children.Clear();
+
+        // Cards that left were detached above. Keep the rest where they are and only add what scrolled in.
+        var children = _historyVirtualizedPanel.Children;
         for (int i = 0; i < visibleItems.Count; i++)
-            _historyVirtualizedPanel.Children.Add(GetOrCreateHistoryCard(visibleItems[i]));
+        {
+            if (i < children.Count && visibleItems[i].Card is { } card && ReferenceEquals(children[i], card))
+                continue;
+
+            children.Insert(Math.Min(i, children.Count), GetOrCreateHistoryCard(visibleItems[i]));
+        }
+
+        if (children.Count > visibleItems.Count)
+            children.RemoveRange(visibleItems.Count, children.Count - visibleItems.Count);
 
         var prefetchAfter = Math.Min(columns * HistoryPrefetchRowBuffer, _filteredHistoryItems.Count - endIndex);
         PrimeHistoryThumbnailLoads(visibleItems, _filteredHistoryItems, endIndex, Math.Max(0, prefetchAfter));

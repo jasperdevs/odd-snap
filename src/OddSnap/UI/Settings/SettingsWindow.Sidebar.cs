@@ -12,6 +12,7 @@ public partial class SettingsWindow
     // Windows Settings does the same: icons only when narrow, and cards that stop growing at 1000.
     private const double CompactBelowWidth = 760;
     private const double MaxPageWidth = 1000;
+    private const double PageBottomSpace = 24;
     private bool? _appliedCompact;
 
     /// <summary>A small window by default; smaller still on low-resolution screens.</summary>
@@ -28,8 +29,12 @@ public partial class SettingsWindow
             if (page.Content is not FrameworkElement content)
                 continue;
 
+            // Scroll under the window edge; the space below the last card belongs to the content.
+            if (page.Padding.Bottom > 0)
+                page.Padding = new Thickness(page.Padding.Left, page.Padding.Top, page.Padding.Right, 0);
+
             double available = PageHost.ActualWidth - page.Padding.Left - page.Padding.Right;
-            content.Margin = new Thickness(0, 0, Math.Max(0, available - MaxPageWidth), 0);
+            content.Margin = new Thickness(0, 0, Math.Max(0, available - MaxPageWidth), PageBottomSpace);
         }
     }
 

@@ -526,13 +526,16 @@ public partial class SettingsWindow
                 panel.UpdateLayout();
                 LocalizationService.ApplyTo(panel, _settingsService.Settings.InterfaceLanguage);
             }
+            int tabIndex = NavItems.Children.OfType<System.Windows.Controls.RadioButton>().ToList().FindIndex(item => item.IsChecked == true);
             if (!ReferenceEquals(panel, _shownSettingsPanel))
-                PageTransition.EnterPage(PageTitleText, panel);
+                PageTransition.EnterPage(panel, forward: tabIndex > _shownSettingsTabIndex);
             _shownSettingsPanel = panel;
+            _shownSettingsTabIndex = tabIndex;
         }
     }
 
     private FrameworkElement? _shownSettingsPanel;
+    private int _shownSettingsTabIndex;
     private readonly HashSet<FrameworkElement> _localizedSettingsPanels = [];
 
     private FrameworkElement? GetSelectedSettingsPanel()

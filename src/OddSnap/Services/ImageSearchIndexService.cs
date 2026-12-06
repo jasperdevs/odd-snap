@@ -418,6 +418,12 @@ public sealed partial class ImageSearchIndexService : IDisposable
         if (_disposed)
             return;
 
+        // Checking thousands of files would freeze the window that asked.
+        _ = Task.Run(() => QueueSync(entries, ocrLanguageTag));
+    }
+
+    private void QueueSync(IReadOnlyList<HistoryEntry> entries, string? ocrLanguageTag)
+    {
         var pendingEntries = entries
             .Where(e => e.Kind == HistoryKind.Image && File.Exists(e.FilePath))
             .OrderByDescending(e => e.CapturedAt)
@@ -426,6 +432,9 @@ public sealed partial class ImageSearchIndexService : IDisposable
 
         lock (_gate)
         {
+            if (_disposed)
+                return;
+
             _pendingEntries = pendingEntries;
             _pendingOcrLanguageTag = ocrLanguageTag;
             _syncRequested = true;
@@ -457,7 +466,7 @@ public sealed partial class ImageSearchIndexService : IDisposable
         }
 
         var textScores = (sources.HasFlag(ImageSearchSourceOptions.FileName) || sources.HasFlag(ImageSearchSourceOptions.Ocr))
-            ? await SearchTextIndexAsync(entryMap.Keys, normalizedQuery, exactMatch, cancellationToken).ConfigureAwait(false)
+            ? await SearchTextIndexAsync(entryMap.Keys, normalizedQuery, sources, exactMatch, cancellationToken).ConfigureAwait(false)
             : new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         var entriesSnapshot = entries as HistoryEntry[] ?? entries.ToArray();
@@ -541,6 +550,7 @@ public sealed partial class ImageSearchIndexService : IDisposable
     {
         lock (_gate)
         {
+            _vocabulary = null;
             InvalidateSearchCaches_NoLock();
         }
     }

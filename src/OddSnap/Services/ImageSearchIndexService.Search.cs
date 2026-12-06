@@ -7,9 +7,9 @@ namespace OddSnap.Services;
 
 public sealed partial class ImageSearchIndexService
 {
-    private async Task<Dictionary<string, int>> SearchTextIndexAsync(IEnumerable<string> allowedPaths, string normalizedQuery, bool exactMatch, CancellationToken cancellationToken)
+    private async Task<Dictionary<string, int>> SearchTextIndexAsync(IEnumerable<string> allowedPaths, string normalizedQuery, ImageSearchSourceOptions sources, bool exactMatch, CancellationToken cancellationToken)
     {
-        var textCacheKey = BuildTextScoreCacheKey(allowedPaths, normalizedQuery, exactMatch);
+        var textCacheKey = BuildTextScoreCacheKey(allowedPaths, normalizedQuery, sources, exactMatch);
         lock (_gate)
         {
             if (_textScoreCache.TryGetValue(textCacheKey, out var cached))
@@ -27,11 +27,12 @@ public sealed partial class ImageSearchIndexService
                 FROM image_search_fts
                 WHERE image_search_fts MATCH $query
                 ORDER BY rank
-                LIMIT 800;
+                LIMIT 5000;
                 """;
-            command.Parameters.AddWithValue("$query", BuildFtsQuery(normalizedQuery, exactMatch));
+            command.Parameters.AddWithValue("$query", BuildFtsQuery(normalizedQuery, sources, exactMatch, GetVocabulary(connection)));
 
             using var reader = command.ExecuteReader();
+            bool useFileName = sources.HasFlag(ImageSearchSourceOptions.FileName), useText = sources.HasFlag(ImageSearchSourceOptions.Ocr);
             while (reader.Read())
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -42,10 +43,13 @@ public sealed partial class ImageSearchIndexService
                 var fileName = reader.IsDBNull(1) ? "" : reader.GetString(1);
                 var ocrText = reader.IsDBNull(2) ? "" : reader.GetString(2);
                 var ftsRank = reader.IsDBNull(3) ? 0d : reader.GetDouble(3);
-                var matcherScore = ImageSearchQueryMatcher.ScoreNormalized(normalizedQuery, ocrText, fileName, exactMatch);
-                var score = matcherScore + ConvertFtsRankToScore(ftsRank, exactMatch);
-                if (score > 0)
-                    results[filePath] = score;
+                // The index has matched and ranked it. Put matching names first, then the words next to each other.
+                var score = 1 + ConvertFtsRankToScore(ftsRank, exactMatch);
+                if (useFileName)
+                    score += ImageSearchQueryMatcher.ScoreNormalized(normalizedQuery, "", fileName, exactMatch);
+                if (useText && ocrText.Contains(normalizedQuery, StringComparison.OrdinalIgnoreCase))
+                    score += 650;
+                results[filePath] = score;
             }
 
             lock (_gate)
@@ -55,19 +59,109 @@ public sealed partial class ImageSearchIndexService
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    private static string BuildFtsQuery(string normalizedQuery, bool exactMatch)
+    /// <summary>
+    /// Every word has to match, in any order, and the last letters may still be missing. A word that appears
+    /// nowhere is probably misspelled, so the closest words that do appear are searched as well.
+    /// </summary>
+    internal static string BuildFtsQuery(string normalizedQuery, ImageSearchSourceOptions sources, bool exactMatch, IReadOnlyList<string> vocabulary)
     {
-        var escaped = normalizedQuery.Replace("\"", "\"\"");
+        var columns = string.Join(' ', new[]
+        {
+            sources.HasFlag(ImageSearchSourceOptions.FileName) ? "fileName" : "",
+            sources.HasFlag(ImageSearchSourceOptions.Ocr) ? "ocrText" : ""
+        }.Where(column => column.Length > 0));
+
         if (exactMatch)
-            return $"\"{escaped}\"";
+            return $"{{{columns}}} : \"{normalizedQuery}\"";
 
-        var tokens = normalizedQuery
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(token => token.Length > 0)
-            .Select(token => exactMatch ? token.Replace("\"", "\"\"") : $"{token.Replace("\"", "\"\"")}*")
-            .ToArray();
+        var words = normalizedQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word =>
+        {
+            var similar = vocabulary.Any(known => known.StartsWith(word, StringComparison.Ordinal))
+                ? []
+                : FindSimilarWords(word, vocabulary);
+            return similar.Count == 0
+                ? $"\"{word}\"*"
+                : $"({string.Join(" OR ", similar.Prepend(word).Select(value => $"\"{value}\"*"))})";
+        });
+        return $"{{{columns}}} : ({string.Join(" AND ", words)})";
+    }
 
-        return tokens.Length == 0 ? escaped : string.Join(" AND ", tokens);
+    /// <summary>One typo is forgiven from four letters, two from eight. Numbers have to be right.</summary>
+    private static List<string> FindSimilarWords(string word, IReadOnlyList<string> vocabulary)
+    {
+        if (word.Length < 4 || word.Any(char.IsDigit))
+            return [];
+
+        int allowed = word.Length >= 8 ? 2 : 1;
+        return vocabulary
+            .Where(known => Math.Abs(known.Length - word.Length) <= allowed)
+            .Select(known => (Word: known, Distance: TypoDistance(word, known, allowed)))
+            .Where(candidate => candidate.Distance <= allowed)
+            .OrderBy(candidate => candidate.Distance)
+            .Take(8)
+            .Select(candidate => candidate.Word)
+            .ToList();
+    }
+
+    /// <summary>Letters added, left out, replaced or swapped with their neighbor. Stops counting past the limit.</summary>
+    internal static int TypoDistance(string a, string b, int limit)
+    {
+        var beforePrevious = new int[b.Length + 1];
+        var previous = new int[b.Length + 1];
+        var current = new int[b.Length + 1];
+        for (int j = 0; j <= b.Length; j++)
+            previous[j] = j;
+
+        for (int i = 1; i <= a.Length; i++)
+        {
+            current[0] = i;
+            int best = i;
+            for (int j = 1; j <= b.Length; j++)
+            {
+                int cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                int value = Math.Min(Math.Min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost);
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1])
+                    value = Math.Min(value, beforePrevious[j - 2] + 1);
+                current[j] = value;
+                best = Math.Min(best, value);
+            }
+
+            if (best > limit)
+                return limit + 1;
+            (beforePrevious, previous, current) = (previous, current, beforePrevious);
+        }
+
+        return previous[b.Length];
+    }
+
+    private (int Version, IReadOnlyList<string> Words)? _vocabulary;
+
+    /// <summary>Every word in the index, reread only after it changed.</summary>
+    private IReadOnlyList<string> GetVocabulary(SqliteConnection connection)
+    {
+        int version;
+        lock (_gate)
+        {
+            version = _version;
+            if (_vocabulary is { } cached && cached.Version == version)
+                return cached.Words;
+        }
+
+        var words = new List<string>();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            CREATE VIRTUAL TABLE IF NOT EXISTS temp.image_search_words USING fts5vocab('main', 'image_search_fts', 'row');
+            SELECT term FROM temp.image_search_words WHERE length(term) < 32;
+            """;
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+                words.Add(reader.GetString(0));
+        }
+
+        lock (_gate)
+            _vocabulary = (version, words);
+        return words;
     }
 
     private static int ConvertFtsRankToScore(double ftsRank, bool exactMatch)
@@ -86,11 +180,11 @@ public sealed partial class ImageSearchIndexService
             return $"{_version}|{(int)sources}|{(exactMatch ? 1 : 0)}|{scopeKey}|{normalizedQuery}";
     }
 
-    private string BuildTextScoreCacheKey(IEnumerable<string> allowedPaths, string normalizedQuery, bool exactMatch)
+    private string BuildTextScoreCacheKey(IEnumerable<string> allowedPaths, string normalizedQuery, ImageSearchSourceOptions sources, bool exactMatch)
     {
         var scopeKey = BuildAllowedPathsKey(allowedPaths);
         lock (_gate)
-            return $"{_version}|text|{(exactMatch ? 1 : 0)}|{scopeKey}|{normalizedQuery}";
+            return $"{_version}|text|{(int)sources}|{(exactMatch ? 1 : 0)}|{scopeKey}|{normalizedQuery}";
     }
 
     private static string BuildAllowedPathsKey(IEnumerable<string> allowedPaths)
