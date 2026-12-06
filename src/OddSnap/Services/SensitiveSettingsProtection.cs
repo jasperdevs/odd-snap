@@ -31,6 +31,8 @@ internal static class SensitiveSettingsProtection
     {
         if (string.IsNullOrWhiteSpace(imported.GoogleTranslateApiKey))
             imported.GoogleTranslateApiKey = current.GoogleTranslateApiKey;
+        if (string.IsNullOrWhiteSpace(imported.PrivateInfoKeywords))
+            imported.PrivateInfoKeywords = current.PrivateInfoKeywords;
 
         var previous = Clone(current, options);
         var secrets = new Queue<string>();
@@ -58,6 +60,7 @@ internal static class SensitiveSettingsProtection
     private static void Transform(AppSettings settings, Func<string, string> transform)
     {
         settings.GoogleTranslateApiKey = TransformNullable(settings.GoogleTranslateApiKey, transform);
+        settings.PrivateInfoKeywords = TransformNullable(settings.PrivateInfoKeywords, transform);
         Transform(settings.ImageUploadSettings, transform);
         Transform(settings.StickerUploadSettings, transform);
     }

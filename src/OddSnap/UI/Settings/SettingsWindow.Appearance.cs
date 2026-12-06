@@ -130,6 +130,7 @@ public partial class SettingsWindow
         OpenEditorAfterCaptureCheck.IsChecked = s.OpenEditorAfterCapture;
         WriteDiagnosticLogsCheck.IsChecked = s.WriteDiagnosticLogs;
         FastCaptureCheck.IsChecked = s.FastCapture;
+        LoadPrivateInfoSettings();
         HistoryRetentionCombo.SelectedIndex = (int)s.HistoryRetention;
         ImageSearchFileNameCheck.IsChecked = (s.ImageSearchSources & ImageSearchSourceOptions.FileName) != 0;
         ImageSearchOcrCheck.IsChecked = (s.ImageSearchSources & ImageSearchSourceOptions.OcrText) != 0;

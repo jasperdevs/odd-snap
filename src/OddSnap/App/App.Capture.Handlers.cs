@@ -60,8 +60,15 @@ public partial class App
                         TryCopyCaptureOutputToClipboard(persisted.Output, persisted.FilePath, clipboardPayload, clipboardPrepareError);
                     ResetCapturing();
 
-                    bool willAiRedirect = useAiRedirect && persisted.FilePath != null;
-                    bool willUpload = !willAiRedirect && UploadService.ShouldUploadScreenshot(
+                    if (persisted.PrivateInfoCheckFailed)
+                    {
+                        ToastWindow.ShowError(
+                            "Private info was not hidden",
+                            "OddSnap could not read the text in this screenshot, so it was not uploaded. Check it before you share it.");
+                    }
+
+                    bool willAiRedirect = useAiRedirect && persisted.FilePath != null && !persisted.PrivateInfoCheckFailed;
+                    bool willUpload = !willAiRedirect && !persisted.PrivateInfoCheckFailed && UploadService.ShouldUploadScreenshot(
                         settings,
                         hasFilePath: persisted.FilePath != null,
                         useAiRedirect: useAiRedirect);
@@ -241,13 +248,30 @@ public partial class App
         int maxLongEdge = settings.CaptureMaxLongEdge;
         var captureFormat = settings.CaptureImageFormat;
         int jpegQuality = settings.JpegQuality;
+        var privateKeywords = settings.HidePrivateInfo && !isSticker ? settings.PrivateInfoKeywords : null;
+        var ocrLanguageTag = settings.OcrLanguageTag;
 
-        return Task.Run(() =>
+        return Task.Run(async () =>
         {
             Bitmap? ownedSource = source;
             Bitmap? output = null;
+            bool privateInfoCheckFailed = false;
             try
             {
+                // First, before the image reaches a file, the history, the clipboard or an upload.
+                if (!string.IsNullOrWhiteSpace(privateKeywords))
+                {
+                    try
+                    {
+                        await PrivateInfoHider.HideAsync(ownedSource, privateKeywords, ocrLanguageTag).ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        privateInfoCheckFailed = true;
+                        AppDiagnostics.LogError("capture.hide-private-info", ex);
+                    }
+                }
+
                 if (maxLongEdge > 0 && Math.Max(ownedSource.Width, ownedSource.Height) > maxLongEdge)
                 {
                     output = CaptureOutputService.PrepareBitmap(ownedSource, maxLongEdge);
@@ -312,6 +336,7 @@ public partial class App
                 var result = new PersistedCaptureResult
                 {
                     Output = output,
+                    PrivateInfoCheckFailed = privateInfoCheckFailed,
                     FilePath = filePath,
                     HistoryEntry = historyEntry
                 };

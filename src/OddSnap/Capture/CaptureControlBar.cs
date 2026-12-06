@@ -19,10 +19,10 @@ internal sealed record CaptureBarButton(string Icon, string Label, string? Short
 /// </summary>
 internal sealed class CaptureControlBar : Form
 {
-    private readonly IReadOnlyList<CaptureBarButton> _buttons;
+    private readonly CaptureBarButton[] _buttons;
     private readonly Rectangle _captureRegion;
     private readonly Rectangle _screenArea;
-    private readonly Color? _indicator;
+    private Color? _indicator;
     private readonly bool _activates;
     private readonly Font _statusFont = UiChrome.ChromeFont(10.5f, FontStyle.Bold);
     private readonly Font _labelFont = UiChrome.ChromeFont(10.5f);
@@ -55,7 +55,7 @@ internal sealed class CaptureControlBar : Form
     {
         _captureRegion = captureRegion;
         _screenArea = Screen.FromRectangle(captureRegion).Bounds;
-        _buttons = buttons;
+        _buttons = [.. buttons];
         _buttonRects = new Rectangle[buttons.Count];
         _indicator = indicator;
         _activates = activates;
@@ -121,6 +121,19 @@ internal sealed class CaptureControlBar : Form
         UpdateSurface();
     }
 
+    /// <summary>Swaps a button for another, such as Pause for Resume, and recolors the status dot.</summary>
+    public void SetButton(int index, CaptureBarButton button, Color indicator)
+    {
+        if (IsDisposed || Disposing)
+            return;
+
+        _toolTip.Hide();
+        _buttons[index] = button;
+        _indicator = indicator;
+        LayoutBar();
+        UpdateSurface();
+    }
+
     private static int MeasureText(string text, Font font)
         => TextRenderer.MeasureText(text, font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width + 6;
 
@@ -157,13 +170,13 @@ internal sealed class CaptureControlBar : Form
         _statusRect = new Rectangle(x, origin, statusWidth, height);
         x = _statusRect.Right + UiChrome.ScaleInt(16);
 
-        for (int i = 0; i < _buttons.Count; i++)
+        for (int i = 0; i < _buttons.Length; i++)
         {
             int buttonWidth = labels
                 ? UiChrome.ScaleInt(11 + 16 + 8 + 11) + MeasureText(LocalizationService.Translate(_buttons[i].Label), _labelFont)
                 : buttonHeight;
             _buttonRects[i] = new Rectangle(x, origin + (height - buttonHeight) / 2, buttonWidth, buttonHeight);
-            x += buttonWidth + UiChrome.ScaleInt(i == _buttons.Count - 1 ? 8 : 4);
+            x += buttonWidth + UiChrome.ScaleInt(i == _buttons.Length - 1 ? 8 : 4);
         }
 
         _barRect = new Rectangle(origin, origin, x - origin, height);
@@ -247,7 +260,7 @@ internal sealed class CaptureControlBar : Form
 
         g.DrawString(_status, _statusFont, SketchRenderer.GetToolColorBrush(UiChrome.SurfaceTextPrimary), _statusRect, TextFormat);
 
-        for (int i = 0; i < _buttons.Count; i++)
+        for (int i = 0; i < _buttons.Length; i++)
         {
             var button = _buttons[i];
             var rect = _buttonRects[i];
@@ -354,8 +367,8 @@ internal sealed class CaptureControlBar : Form
         if (step != 0)
         {
             _focused = _focused < 0
-                ? (step > 0 ? 0 : _buttons.Count - 1)
-                : (_focused + step + _buttons.Count) % _buttons.Count;
+                ? (step > 0 ? 0 : _buttons.Length - 1)
+                : (_focused + step + _buttons.Length) % _buttons.Length;
             UpdateSurface();
             return true;
         }

@@ -3,6 +3,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text;
 using Windows.Globalization;
 using Windows.Graphics.Imaging;
@@ -129,6 +130,67 @@ public static class OcrService
                 started,
                 TimeSpan.FromMilliseconds(250),
                 $"{bitmap.Width}x{bitmap.Height} workload={workload}");
+        }
+    }
+
+    /// <summary>
+    /// Every line with the position of each word, in the bitmap's own pixels. Reads the image enlarged and in
+    /// strips, so small print is found and a long scrolling capture is not shrunk first.
+    /// </summary>
+    internal static async Task<IReadOnlyList<IReadOnlyList<PrivateInfoHider.Word>>> RecognizeWordsAsync(Bitmap bitmap, string? languageTag)
+    {
+        const int stripHeight = 900, overlap = 80;
+        var started = PerformanceTrace.Timestamp();
+        await RecognizeGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            var engine = CreateEngine(languageTag) ?? throw new InvalidOperationException("Windows has no text recognition language installed.");
+            float scale = Math.Min(2f, (float)OcrEngine.MaxImageDimension / bitmap.Width);
+            var lines = new List<IReadOnlyList<PrivateInfoHider.Word>>();
+            for (int top = 0; top < bitmap.Height; top += stripHeight)
+            {
+                int height = Math.Min(stripHeight + overlap, bitmap.Height - top);
+                using var strip = new Bitmap(Math.Max(1, (int)(bitmap.Width * scale)), Math.Max(1, (int)(height * scale)), PixelFormat.Format32bppPArgb);
+                using (var graphics = Graphics.FromImage(strip))
+                {
+                    graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    graphics.DrawImage(bitmap, new Rectangle(0, 0, strip.Width, strip.Height), new Rectangle(0, top, bitmap.Width, height), GraphicsUnit.Pixel);
+                }
+
+                using var input = ToSoftwareBitmap(strip);
+                var result = await engine.RecognizeAsync(input);
+                foreach (var line in result.Lines)
+                {
+                    lines.Add(line.Words.Select(word => new PrivateInfoHider.Word(word.Text, new RectangleF(
+                        (float)word.BoundingRect.X / scale,
+                        (float)word.BoundingRect.Y / scale + top,
+                        (float)word.BoundingRect.Width / scale,
+                        (float)word.BoundingRect.Height / scale))).ToArray());
+                }
+            }
+
+            return lines;
+        }
+        finally
+        {
+            RecognizeGate.Release();
+            PerformanceTrace.LogIfSlow("perf.ocr.words", started, TimeSpan.FromMilliseconds(250), $"{bitmap.Width}x{bitmap.Height}");
+        }
+    }
+
+    private static SoftwareBitmap ToSoftwareBitmap(Bitmap bitmap)
+    {
+        var data = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+        try
+        {
+            var pixels = new byte[data.Stride * data.Height];
+            Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
+            return SoftwareBitmap.CreateCopyFromBuffer(pixels.AsBuffer(), BitmapPixelFormat.Bgra8, bitmap.Width, bitmap.Height, BitmapAlphaMode.Premultiplied);
+        }
+        finally
+        {
+            bitmap.UnlockBits(data);
         }
     }
 

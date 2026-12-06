@@ -302,7 +302,24 @@ public partial class SettingsWindow
         }
 
         _ = PopulateWebcamDevicesAsync();
+        _ = RefreshFfmpegCardAsync();
     }
+
+    private void FfmpegInstaller_Changed()
+        => _ = TryPostToSettingsDispatcher(() => _ = RefreshFfmpegCardAsync(), System.Windows.Threading.DispatcherPriority.Background, "settings.ffmpeg-post");
+
+    private async Task RefreshFfmpegCardAsync()
+    {
+        bool found = await Task.Run(() => Capture.VideoRecorder.FindFfmpeg() is not null);
+        if (_isClosed)
+            return;
+
+        FfmpegCard.Visibility = found ? Visibility.Collapsed : Visibility.Visible;
+        InstallFfmpegButton.IsEnabled = !FfmpegInstaller.IsInstalling;
+        InstallFfmpegButton.Content = LocalizationService.Translate(FfmpegInstaller.IsInstalling ? "Installing..." : "Install");
+    }
+
+    private void InstallFfmpegButton_Click(object sender, RoutedEventArgs e) => _ = FfmpegInstaller.InstallAsync();
 
     private void PopulateAudioDevices()
     {

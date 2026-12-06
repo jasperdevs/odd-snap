@@ -30,13 +30,18 @@ public sealed class GifRecorder : IDisposable
     private Thread? _writerThread;
     private int _frameCount;
     private int _writtenFrameCount;
-    private DateTime _startTime;
+    private readonly RecordingPause _pause = new();
+    private readonly long _createdTicks = Stopwatch.GetTimestamp();
     private bool _disposed;
     private int _initialCaptureDelayMs = DefaultInitialCaptureDelayMs;
     private TimeSpan _capturedDuration;
 
     public int FrameCount => _frameCount;
-    public TimeSpan Elapsed => DateTime.UtcNow - _startTime;
+    public TimeSpan Elapsed => _pause.GetActiveTime(_createdTicks);
+    public bool IsPaused => _pause.IsPaused;
+
+    /// <summary>Stops taking frames until resumed. The result has no gap.</summary>
+    public void SetPaused(bool paused) => _pause.Set(paused);
     public bool IsRecording => _captureThread?.IsAlive == true;
 
     public GifRecorder(Rectangle region, int fps = 15, int maxDurationSeconds = 30, bool showCursor = false)
@@ -54,7 +59,6 @@ public sealed class GifRecorder : IDisposable
     public void Start(int initialCaptureDelayMs = DefaultInitialCaptureDelayMs)
     {
         _initialCaptureDelayMs = Math.Max(0, initialCaptureDelayMs);
-        _startTime = DateTime.UtcNow;
 
         // Producer: capture frames
         _captureThread = new Thread(CaptureLoop) { IsBackground = true, Name = "GifCapture" };
@@ -81,11 +85,15 @@ public sealed class GifRecorder : IDisposable
                 catch (ThreadInterruptedException) { return; }
             }
 
-            firstFrameTicks = Stopwatch.GetTimestamp();
+            firstFrameTicks = Stopwatch.GetTimestamp() - _pause.TotalTicks;
             for (long slot = 1; !ct.IsCancellationRequested; slot++)
             {
+                _pause.WaitWhilePaused(ct);
+                if (ct.IsCancellationRequested)
+                    break;
+
                 // Auto-stop at max duration
-                if ((DateTime.UtcNow - _startTime).TotalMilliseconds >= _maxDurationMs)
+                if (Elapsed.TotalMilliseconds >= _maxDurationMs)
                     break;
 
                 try
@@ -103,7 +111,7 @@ public sealed class GifRecorder : IDisposable
                 catch { /* skip frame on capture error */ }
 
                 // Wait for the next slot on a fixed clock, so short oversleeps don't add up. Skip missed slots.
-                double elapsedMs = Stopwatch.GetElapsedTime(firstFrameTicks).TotalMilliseconds;
+                double elapsedMs = _pause.GetActiveTime(firstFrameTicks).TotalMilliseconds;
                 slot = Math.Max(slot, (long)(elapsedMs * _fps / 1000d));
                 int sleep = (int)Math.Ceiling(slot * 1000d / _fps - elapsedMs);
                 if (sleep > 0)
@@ -113,7 +121,7 @@ public sealed class GifRecorder : IDisposable
         finally
         {
             if (firstFrameTicks != 0)
-                _capturedDuration = Stopwatch.GetElapsedTime(firstFrameTicks);
+                _capturedDuration = _pause.GetActiveTime(firstFrameTicks);
             try { _frameQueue.CompleteAdding(); } catch { }
         }
     }

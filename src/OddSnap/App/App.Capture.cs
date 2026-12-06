@@ -58,6 +58,7 @@ public partial class App
 
     private sealed class PersistedCaptureResult
     {
+        public bool PrivateInfoCheckFailed { get; init; }
         public required Bitmap Output { get; init; }
         public string? FilePath { get; init; }
         public Services.HistoryEntry? HistoryEntry { get; init; }
@@ -65,6 +66,19 @@ public partial class App
 
     private void LaunchGifRecording()
     {
+        if (_settingsService!.Settings.RecordingFormat != RecordingFormat.GIF && VideoRecorder.FindFfmpeg() is null)
+        {
+            ResetCapturing();
+            _ = TryPostToAppDispatcher(() =>
+            {
+                if (FfmpegInstaller.IsInstalling)
+                    ToastWindow.Show("Installing FFmpeg", "Try again when it is ready.");
+                else
+                    ToastWindow.ShowActionable("Video recording needs FFmpeg", "It is free and only has to be installed once. GIF works without it.", "Install FFmpeg", () => _ = FfmpegInstaller.InstallAsync(), warning: true);
+            }, DispatcherPriority.Normal, "capture.recording-ffmpeg-missing");
+            return;
+        }
+
         var thread = new Thread(() =>
         {
             Bitmap? selectionScreenshot = null;

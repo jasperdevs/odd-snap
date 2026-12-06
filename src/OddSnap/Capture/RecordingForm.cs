@@ -427,7 +427,7 @@ public sealed partial class RecordingForm : Form
     private string GetRecordingStatus()
     {
         var elapsed = _recorder?.Elapsed ?? _videoRecorder?.Elapsed ?? TimeSpan.Zero;
-        return $"{LocalizationService.Translate("Recording")}  {(int)elapsed.TotalMinutes:D2}:{elapsed.Seconds:D2}";
+        return $"{LocalizationService.Translate(IsPaused ? "Paused" : "Recording")}  {(int)elapsed.TotalMinutes:D2}:{elapsed.Seconds:D2}";
     }
 
     private static Rectangle NormRect(Point a, Point b)

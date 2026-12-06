@@ -212,11 +212,36 @@ public sealed partial class RecordingForm
             GetRecordingStatus(),
             [
                 new CaptureBarButton("stopSquare", "Stop", null, Primary: true, StopRecording),
+                PauseButton,
                 new CaptureBarButton("trash", "Discard", "Esc", Primary: false, DiscardRecording)
             ],
             indicator: UiChrome.RecordingRed);
         if (!_controlBar.Visible)
             _controlBar.Show(this);
+    }
+
+    private CaptureBarButton PauseButton => new("pause", "Pause", null, Primary: false, TogglePause);
+    private CaptureBarButton ResumeButton => new("play", "Resume", null, Primary: false, TogglePause);
+
+    public bool IsPaused => _recorder?.IsPaused ?? _videoRecorder?.IsPaused ?? false;
+
+    private void TogglePause()
+    {
+        if (_state != State.Recording)
+            return;
+
+        bool pause = !IsPaused;
+        _recorder?.SetPaused(pause);
+        _videoRecorder?.SetPaused(pause);
+        _controlBar?.SetButton(1, pause ? ResumeButton : PauseButton, pause ? UiChrome.SurfaceTextMuted : UiChrome.RecordingRed);
+        _controlBar?.SetStatus(GetRecordingStatus());
+    }
+
+    /// <summary>External pause or resume (called from tray menu).</summary>
+    public void RequestTogglePause()
+    {
+        if (_state == State.Recording)
+            BeginInvoke(new Action(TogglePause));
     }
 
     /// <summary>External stop (called from tray menu).</summary>

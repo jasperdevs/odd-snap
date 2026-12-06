@@ -282,6 +282,10 @@ public sealed class AppSettings
     /// overlay opens instantly. Uses noticeably more memory, so it is off by default.
     /// </summary>
     public bool FastCapture { get; set; }
+    /// <summary>Paint over <see cref="PrivateInfoKeywords"/> in screenshots.</summary>
+    public bool HidePrivateInfo { get; set; }
+    /// <summary>Comma-separated. Encrypted on disk and left out of exports.</summary>
+    public string? PrivateInfoKeywords { get; set; }
     /// <summary>Keep a log file for troubleshooting (off = no logs folder at all).</summary>
     public bool WriteDiagnosticLogs { get; set; } = true;
     /// <summary>Audio file for the Custom sound pack's capture sound.</summary>

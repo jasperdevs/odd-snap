@@ -53,11 +53,10 @@ public sealed class VideoRecorder : IDisposable
     private int _capturedFrameCount;
     private int _duplicatedFrameCount;
     private int _droppedFrameCount;
-    private DateTime _startTime;
     private TimeSpan _recordedDuration = TimeSpan.Zero;
-    private bool _isPaused;
+    private readonly RecordingPause _pause = new();
+    private readonly long _createdTicks = Stopwatch.GetTimestamp();
     private bool _disposed;
-    private readonly object _pauseLock = new();
     private int _initialCaptureDelayMs = DefaultInitialCaptureDelayMs;
     private Thread? _delayedAudioStartThread;
 
@@ -80,9 +79,9 @@ public sealed class VideoRecorder : IDisposable
     public int CapturedFrameCount => _capturedFrameCount;
     public int DuplicatedFrameCount => _duplicatedFrameCount;
     public int DroppedFrameCount => _droppedFrameCount;
-    public TimeSpan Elapsed => DateTime.UtcNow - _startTime;
+    public TimeSpan Elapsed => _pause.GetActiveTime(_createdTicks);
     public bool IsRecording => _captureThread?.IsAlive == true;
-    public bool IsPaused => _isPaused;
+    public bool IsPaused => _pause.IsPaused;
 
     public Bitmap? GetFirstFrame()
     {
@@ -223,7 +222,6 @@ public sealed class VideoRecorder : IDisposable
 
         _initialCaptureDelayMs = Math.Max(0, initialCaptureDelayMs);
         _outputPath = outputPath;
-        _startTime = DateTime.UtcNow;
 
         // The camera starts in the background; frames show it as soon as it is ready.
         if (_webcamOptions is not null)
@@ -342,6 +340,9 @@ public sealed class VideoRecorder : IDisposable
             writer = new WaveFileWriter(wavPath, capture.WaveFormat);
             dataAvailableHandler = (_, e) =>
             {
+                if (_pause.IsPaused)
+                    return;
+
                 try
                 {
                     writer?.Write(e.Buffer, 0, e.BytesRecorded);
@@ -405,6 +406,9 @@ public sealed class VideoRecorder : IDisposable
             writer = new WaveFileWriter(wavPath, capture.WaveFormat);
             dataAvailableHandler = (_, e) =>
             {
+                if (_pause.IsPaused)
+                    return;
+
                 try
                 {
                     writer?.Write(e.Buffer, 0, e.BytesRecorded);
@@ -467,19 +471,8 @@ public sealed class VideoRecorder : IDisposable
             AppDiagnostics.LogWarning("recording.audio-write", message, exception);
     }
 
-    public void Pause()
-    {
-        lock (_pauseLock) _isPaused = true;
-    }
-
-    public void Resume()
-    {
-        lock (_pauseLock)
-        {
-            _isPaused = false;
-            Monitor.PulseAll(_pauseLock);
-        }
-    }
+    /// <summary>Stops taking frames and sound until resumed. The result has no gap.</summary>
+    public void SetPaused(bool paused) => _pause.Set(paused);
 
     private void CaptureLoop()
     {
@@ -496,22 +489,18 @@ public sealed class VideoRecorder : IDisposable
             catch (ThreadInterruptedException) { return; }
         }
 
-        long activeStartTicks = Stopwatch.GetTimestamp();
+        // A pause during the short warm-up is already over on this clock.
+        long activeStartTicks = Stopwatch.GetTimestamp() - _pause.TotalTicks;
         while (!ct.IsCancellationRequested)
         {
-            var activeElapsed = Stopwatch.GetElapsedTime(activeStartTicks);
+            var activeElapsed = _pause.GetActiveTime(activeStartTicks);
             if (activeElapsed.TotalMilliseconds >= _maxDurationMs)
                 break;
 
-            // Pause support
-            lock (_pauseLock)
-            {
-                while (_isPaused && !ct.IsCancellationRequested)
-                    Monitor.Wait(_pauseLock, 100);
-            }
+            _pause.WaitWhilePaused(ct);
             if (ct.IsCancellationRequested) break;
 
-            WaitForNextFrameSlot(activeStartTicks, frameIntervalTicks, ct);
+            WaitForNextFrameSlot(activeStartTicks + _pause.TotalTicks, frameIntervalTicks, ct);
             if (ct.IsCancellationRequested)
                 break;
 
@@ -542,11 +531,11 @@ public sealed class VideoRecorder : IDisposable
             if (!capturedFrame && lastFrameBuffer == null)
                 continue;
 
-            int targetFrameCount = GetExpectedFrameCount(Stopwatch.GetElapsedTime(activeStartTicks), _fps);
+            int targetFrameCount = GetExpectedFrameCount(_pause.GetActiveTime(activeStartTicks), _fps);
             DuplicateLastFrameUntil(lastFrameBuffer, lastFrameByteCount, targetFrameCount);
         }
 
-        _recordedDuration = Stopwatch.GetElapsedTime(activeStartTicks);
+        _recordedDuration = _pause.GetActiveTime(activeStartTicks);
         if (lastFrameBuffer != null && lastFrameByteCount > 0)
         {
             int targetFrameCount = GetExpectedFrameCount(_recordedDuration, _fps);
@@ -581,8 +570,6 @@ public sealed class VideoRecorder : IDisposable
     {
         _cts.Cancel();
         try { _delayedAudioStartThread?.Join(5_000); } catch { }
-        // Unpause if paused so capture thread can exit
-        lock (_pauseLock) { _isPaused = false; Monitor.PulseAll(_pauseLock); }
         _captureThread?.Join(10_000);
 
         // Stop audio capture
@@ -841,7 +828,6 @@ public sealed class VideoRecorder : IDisposable
     {
         _cts.Cancel();
         try { _delayedAudioStartThread?.Join(3_000); } catch { }
-        lock (_pauseLock) { _isPaused = false; Monitor.PulseAll(_pauseLock); }
         _captureThread?.Join(3000);
         StopAudioCapture();
         StopWebcam();
@@ -873,7 +859,6 @@ public sealed class VideoRecorder : IDisposable
         if (_disposed) return;
         _disposed = true;
         _cts.Cancel();
-        lock (_pauseLock) { _isPaused = false; Monitor.PulseAll(_pauseLock); }
         try { _delayedAudioStartThread?.Join(3_000); } catch { }
         JoinThreadIfNotCurrent(_captureThread, 3_000);
         StopAudioCapture();

@@ -106,7 +106,11 @@ public sealed class TrayIcon : IDisposable
         {
             var id = tool.Id;
             if (id == "_record" && isRec)
-                menu.Add(T("Stop recording"), null, Icon("record"), () => RequestTool(id));
+            {
+                menu.Add(T("Stop recording"), null, Icon("stopSquare"), () => RequestTool(id));
+                bool paused = Capture.RecordingForm.Current?.IsPaused == true;
+                menu.Add(T(paused ? "Resume" : "Pause"), null, Icon(paused ? "play" : "pause"), () => Capture.RecordingForm.Current?.RequestTogglePause());
+            }
             else
                 menu.Add(T(tool.Label), HotkeyHint(id), Icon(Helpers.ToolbarLayout.GetActionIcon(id)), () => RequestTool(id));
         }
