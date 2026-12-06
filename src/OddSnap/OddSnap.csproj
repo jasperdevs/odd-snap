@@ -27,7 +27,9 @@
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- Not compressed: Windows can then load code straight from the file. Compressed, all of it is unpacked
+         into memory at every start, which tripled idle memory. The download is zipped either way. -->
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
@@ -87,6 +89,18 @@
     <PackageReference Include="ZXing.Net.Bindings.Windows.Compatibility" Version="0.16.10" />
   </ItemGroup>
 
+
+  <!-- Parts of the .NET runtime that only designers, debuggers or Visual Basic apps use, and their
+       translated messages. (The Ribbon assembly has to stay: WPF loads it while reading XAML.) -->
+  <Target Name="RemoveUnusedRuntimeFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <PropertyGroup>
+      <UnusedRuntimeFiles>^(System\.Windows\.Forms\.Design|Microsoft\.VisualBasic(\.Core|\.Forms)?|Microsoft\.DiaSymReader\.Native\..+|mscordaccore.*|mscordbi|createdump)(\.resources)?$</UnusedRuntimeFiles>
+    </PropertyGroup>
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '$(UnusedRuntimeFiles)'))" />
+    </ItemGroup>
+  </Target>
 
   <Target Name="RemovePublishImportLibraries" AfterTargets="Publish">
     <ItemGroup>

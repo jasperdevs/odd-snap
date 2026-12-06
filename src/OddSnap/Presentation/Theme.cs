@@ -114,27 +114,40 @@ public static class Theme
 
     public static void ApplyTo(System.Windows.ResourceDictionary resources)
     {
-        resources["ChromeButtonBackground"] = Brush(BgSecondary);
-        resources["ChromeButtonForeground"] = Brush(TextPrimary);
-        resources["ChromeButtonBorderBrush"] = Brush(BorderSubtle);
-        resources["ChromeButtonHoverBrush"] = Brush(BgHover);
-        resources["ChromeButtonPressedBrush"] = Brush(SelectionBg);
-        resources["ChromeDangerButtonBackground"] = Brush(IsDark ? CA(196, 43, 28, 42) : CA(196, 43, 28, 24));
-        resources["ChromeDangerButtonBorderBrush"] = Brush(IsDark ? CA(196, 43, 28, 92) : CA(196, 43, 28, 72));
-        resources["ThemeTextPrimaryBrush"] = Brush(TextPrimary);
-        resources["ThemeTextSecondaryBrush"] = Brush(TextSecondary);
-        resources["ThemeMutedBrush"] = Brush(TextMuted);
-        resources["ThemeCardBrush"] = Brush(BgCard);
-        resources["ThemeWindowBackgroundBrush"] = Brush(BgPrimary);
-        resources["ThemeInputBackgroundBrush"] = Brush(BgSecondary);
-        resources["ThemeInputBorderBrush"] = Brush(BorderSubtle);
-        resources["ThemeTabHoverBrush"] = Brush(TabHoverBg);
-        resources["ThemeTabActiveBrush"] = Brush(TabActiveBg);
-        resources["ThemeWindowBorderBrush"] = Brush(WindowBorder);
-        resources["ThemeSeparatorBrush"] = Brush(Separator);
-        resources["ThemeAccentBrush"] = Brush(Accent);
-        AliasFluentBrushes(resources);
+        // Every write to the app resources restyles all open windows, so collect the final values first
+        // and only write the ones that changed.
+        var brushes = new Dictionary<string, System.Windows.Media.Brush>();
+        brushes["ChromeButtonBackground"] = Brush(BgSecondary);
+        brushes["ChromeButtonForeground"] = Brush(TextPrimary);
+        brushes["ChromeButtonBorderBrush"] = Brush(BorderSubtle);
+        brushes["ChromeButtonHoverBrush"] = Brush(BgHover);
+        brushes["ChromeButtonPressedBrush"] = Brush(SelectionBg);
+        brushes["ChromeDangerButtonBackground"] = Brush(IsDark ? CA(196, 43, 28, 42) : CA(196, 43, 28, 24));
+        brushes["ChromeDangerButtonBorderBrush"] = Brush(IsDark ? CA(196, 43, 28, 92) : CA(196, 43, 28, 72));
+        brushes["ThemeTextPrimaryBrush"] = Brush(TextPrimary);
+        brushes["ThemeTextSecondaryBrush"] = Brush(TextSecondary);
+        brushes["ThemeMutedBrush"] = Brush(TextMuted);
+        brushes["ThemeCardBrush"] = Brush(BgCard);
+        brushes["ThemeWindowBackgroundBrush"] = Brush(BgPrimary);
+        brushes["ThemeInputBackgroundBrush"] = Brush(BgSecondary);
+        brushes["ThemeInputBorderBrush"] = Brush(BorderSubtle);
+        brushes["ThemeTabHoverBrush"] = Brush(TabHoverBg);
+        brushes["ThemeTabActiveBrush"] = Brush(TabActiveBg);
+        brushes["ThemeWindowBorderBrush"] = Brush(WindowBorder);
+        brushes["ThemeSeparatorBrush"] = Brush(Separator);
+        brushes["ThemeAccentBrush"] = Brush(Accent);
+        AliasFluentBrushes(resources, brushes);
+
+        foreach (var (key, brush) in brushes)
+        {
+            if (!IsSameBrush(resources[key], brush))
+                resources[key] = brush;
+        }
     }
+
+    private static bool IsSameBrush(object? current, System.Windows.Media.Brush brush)
+        => ReferenceEquals(current, brush) ||
+           (current is SolidColorBrush a && brush is SolidColorBrush b && a.Color == b.Color && a.Opacity == b.Opacity);
 
     // OddSnap's own brush keys, pointed at the Windows 11 (WPF-UI) theme brushes so any
     // surface still using them matches the Windows controls exactly. Only applies once the
@@ -160,12 +173,14 @@ public static class Theme
         ("ChromeButtonPressedBrush", "ControlFillColorTertiaryBrush"),
     };
 
-    private static void AliasFluentBrushes(System.Windows.ResourceDictionary resources)
+    private static void AliasFluentBrushes(
+        System.Windows.ResourceDictionary resources,
+        Dictionary<string, System.Windows.Media.Brush> brushes)
     {
         foreach (var (key, fluent) in FluentBrushAliases)
         {
             if (resources[fluent] is System.Windows.Media.Brush brush)
-                resources[key] = brush;
+                brushes[key] = brush;
         }
 
         if (resources["AccentFillColorDefaultBrush"] is SolidColorBrush accent)

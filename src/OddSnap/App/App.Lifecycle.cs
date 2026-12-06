@@ -14,7 +14,7 @@ namespace OddSnap;
 public partial class App
 {
     private const long IdleTrimPrivateBytesThreshold = 384L * 1024 * 1024;
-    private static readonly TimeSpan MinimumIdleTrimInterval = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan MinimumIdleTrimInterval = TimeSpan.FromSeconds(20);
 
     private static void SyncStartupRegistry(bool enabled)
     {
@@ -431,7 +431,9 @@ public partial class App
         if (Volatile.Read(ref _isShuttingDown) != 0)
             return;
 
-        if (_isCapturing != 0 || Volatile.Read(ref _activeUploadCount) > 0)
+        // Compacting pauses the app for a moment, so wait until nothing is being used or recorded.
+        if (_isCapturing != 0 || Volatile.Read(ref _activeUploadCount) > 0 ||
+            RecordingForm.Current is not null || Windows.Cast<Window>().Any(window => window.IsActive))
         {
             ScheduleIdleMemoryTrim();
             return;
@@ -473,7 +475,10 @@ public partial class App
                 // idle tray app does not sit on memory left over from startup or the last capture.
 
                 GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
-                GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized, blocking: false, compacting: true);
+                // The finalizers of closed windows free bitmaps and handles, and what they held goes in the second pass.
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
                 // Fast capture keeps everything resident so the overlay opens instantly.
                 if (!keepCaptureReady)
                     ProcessMemory.TrimCurrentProcessWorkingSet();

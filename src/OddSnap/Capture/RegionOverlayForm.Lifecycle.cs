@@ -613,11 +613,13 @@ public sealed partial class RegionOverlayForm
             if (_currentOverlay == this)
                 _currentOverlay = null;
             if (IsHandleCreated)
+            {
                 CaptureWindowExclusion.Unregister(Handle);
+                WindowDetector.UnregisterIgnoredWindow(Handle);
+            }
             _escapeHook?.Dispose();
             _escapeHook = null;
             ClearCrosshairGuides();
-            WindowDetector.UnregisterIgnoredWindow(Handle);
             WindowDetector.ClearSnapshot();
             if (_toolbarForm != null)
                 WindowDetector.UnregisterIgnoredWindow(_toolbarForm.Handle);

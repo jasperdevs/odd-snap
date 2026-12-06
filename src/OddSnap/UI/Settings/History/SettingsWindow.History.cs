@@ -270,6 +270,7 @@ public partial class SettingsWindow
         _imageHistoryLoadFailed = false;
         _deferHistoryMonitor = true;
         HistoryStack.Children.Clear();
+        _filteredHistoryItems = new List<HistoryItemVM>(); // otherwise an unchanged list is not drawn again
         HideHistoryEmptyState();
         HistoryCountText.Text = LocalizationService.Translate("Loading captures...");
         _imageSearchRowAutoHidden = false;

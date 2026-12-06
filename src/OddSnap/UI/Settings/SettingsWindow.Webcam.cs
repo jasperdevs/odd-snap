@@ -18,7 +18,6 @@ public partial class SettingsWindow
         WebcamPlacementCard.Visibility = s.RecordWebcam ? Visibility.Visible : Visibility.Collapsed;
         SelectComboByTag(WebcamPositionCombo, s.WebcamPosition.ToString());
         SelectComboByTag(WebcamSizeCombo, s.WebcamSize.ToString());
-        _ = PopulateWebcamDevicesAsync();
     }
 
     private async Task PopulateWebcamDevicesAsync()

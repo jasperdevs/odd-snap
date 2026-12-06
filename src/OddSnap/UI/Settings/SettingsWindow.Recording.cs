@@ -281,6 +281,29 @@ public partial class SettingsWindow
         };
     }
 
+    private bool _recordingDevicesListed;
+
+    /// <summary>Asking Windows for microphones, speakers and cameras is slow, so only do it for this page.</summary>
+    private void ListRecordingDevices()
+    {
+        if (_recordingDevicesListed || _settingsService is null)
+            return;
+
+        _recordingDevicesListed = true;
+        var wasSuppressed = _suppressRecordingPreferenceChange;
+        _suppressRecordingPreferenceChange = true;
+        try
+        {
+            TryLoadSettingsSection("settings.populate-audio-devices", PopulateAudioDevices);
+        }
+        finally
+        {
+            _suppressRecordingPreferenceChange = wasSuppressed;
+        }
+
+        _ = PopulateWebcamDevicesAsync();
+    }
+
     private void PopulateAudioDevices()
     {
         MicDeviceCombo.Items.Clear();

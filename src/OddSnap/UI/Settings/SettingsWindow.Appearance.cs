@@ -168,7 +168,7 @@ public partial class SettingsWindow
         SelectRecordingFps(s.RecordingFormat == RecordingFormat.GIF ? s.GifFps : s.RecordingFps);
         RecordMicCheck.IsChecked = s.RecordMicrophone;
         RecordDesktopAudioCheck.IsChecked = s.RecordDesktopAudio;
-        TryLoadSettingsSection("settings.populate-audio-devices", PopulateAudioDevices);
+        _recordingDevicesListed = false; // listed when the Recording page is shown
         TryLoadSettingsSection("settings.load-webcam", LoadWebcamSettings);
 
         double dur = s.ToastDurationSeconds;
@@ -375,6 +375,7 @@ public partial class SettingsWindow
     {
         InvalidateHistoryCategoryCaches();
         ResetMaterializedImageHistory();
+        _historyImageCacheReady = false; // or History would show the emptied list
     }
 
     /// <summary>
@@ -509,6 +510,8 @@ public partial class SettingsWindow
             UpdateUploadTabVisibility();
         if (OcrTab.IsChecked == true)
             LoadOcrTab();
+        if (RecordingTab.IsChecked == true)
+            ListRecordingDevices();
         UpdateHistoryMonitorState();
 
         // The panel that just became visible may have been built while hidden.
