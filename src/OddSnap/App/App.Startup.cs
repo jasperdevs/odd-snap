@@ -226,8 +226,17 @@ public partial class App
             Shade(dark ? global::Windows.UI.ViewManagement.UIColorType.AccentLight3 : global::Windows.UI.ViewManagement.UIColorType.AccentDark2));
     }
 
+    private static System.Windows.ResourceDictionary? _contrastBrushes;
+
     private static void ApplyFluentControlTheme()
     {
+        if (Current is not null && _contrastBrushes is not null)
+        {
+            foreach (var key in _contrastBrushes.Keys)
+                Current.Resources.Remove(key);
+            _contrastBrushes = null;
+        }
+
         Wpf.Ui.Appearance.ApplicationThemeManager.Apply(
             Theme.IsDark ? Wpf.Ui.Appearance.ApplicationTheme.Dark : Wpf.Ui.Appearance.ApplicationTheme.Light,
             Wpf.Ui.Controls.WindowBackdropType.None,
@@ -245,6 +254,14 @@ public partial class App
                 minimum: 4.5));
             link.Freeze();
             Current.Resources["AccentTextFillColorPrimaryBrush"] = link;
+        }
+
+        // A contrast theme replaces the accent and every control color.
+        if (Current is not null && Theme.Contrast is { } contrast)
+        {
+            _contrastBrushes = contrast.CreateControlBrushes();
+            foreach (var key in _contrastBrushes.Keys)
+                Current.Resources[key] = _contrastBrushes[key];
         }
 
         // Re-publish OddSnap's brush keys now that the Windows 11 brushes are current.

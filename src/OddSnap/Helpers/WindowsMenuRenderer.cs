@@ -238,6 +238,13 @@ public static class WindowsMenuRenderer
             using var brush = new SolidBrush(active ? _active : _hover);
             using var path = RoundedRect(rect, ScaleForDpi(e.ToolStrip, 4));
             e.Graphics.FillPath(brush, path);
+            if (Theme.Contrast is not null && e.Item.Selected)
+            {
+                // Contrast themes have no subtle fills, so outline the item instead.
+                using var outline = new Pen(UiChrome.SystemAccent, 2f);
+                e.Graphics.DrawPath(outline, path);
+            }
+
             if (!active)
                 return;
 

@@ -50,7 +50,7 @@ public sealed class TrayIcon : IDisposable
 
         _themePreferenceHandler = (_, e) =>
         {
-            if (e.Category is UserPreferenceCategory.Color or UserPreferenceCategory.General or UserPreferenceCategory.VisualStyle)
+            if (e.Category is UserPreferenceCategory.Color or UserPreferenceCategory.General or UserPreferenceCategory.VisualStyle or UserPreferenceCategory.Accessibility)
                 RefreshTrayIconThemeOnUiThread();
         };
         SystemEvents.UserPreferenceChanged += _themePreferenceHandler;

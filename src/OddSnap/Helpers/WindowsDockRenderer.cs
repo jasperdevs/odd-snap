@@ -63,6 +63,14 @@ public static class WindowsDockRenderer
 
         var color = active ? UiChrome.SurfaceSelected : pressed ? UiChrome.SurfacePressed : UiChrome.SurfaceHover;
         using var path = RoundedRect(rect, UiChrome.ScaleFloat(4f));
+        if (Theme.Contrast is not null)
+        {
+            // Contrast themes have no subtle fills, so outline the button instead.
+            using var outline = new Pen(active ? UiChrome.SurfaceTextPrimary : UiChrome.SystemAccent, hovered || pressed ? 2f : 1f);
+            g.DrawPath(outline, path);
+            return;
+        }
+
         using var brush = new SolidBrush(color);
         g.FillPath(brush, path);
         if (active && hovered)
