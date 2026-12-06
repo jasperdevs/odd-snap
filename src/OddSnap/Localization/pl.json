@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "Wklej gdziekolwiek",
   "Scroll down slowly": "Przewijaj powoli w dół",
   "Scroll, then capture a frame": "Przewiń, a następnie przechwyć klatkę",
-  "On": "Wł."
+  "On": "Wł.",
+  "Add shortcut": "Dodaj skrót",
+  "Change shortcut": "Zmień skrót",
+  "Pause": "Wstrzymaj",
+  "Resume": "Wznów",
+  "Paused": "Wstrzymano",
+  "Open in": "Otwórz w",
+  "Private info": "Prywatne informacje",
+  "Hide private info": "Ukryj prywatne informacje",
+  "Words to hide": "Słowa do ukrycia",
+  "Hidden buttons": "Ukryte przyciski",
+  "Show more services": "Pokaż więcej usług",
+  "AI tools": "Narzędzia AI"
 }

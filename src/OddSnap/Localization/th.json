@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "วางที่ใดก็ได้",
   "Scroll down slowly": "เลื่อนลงช้าๆ",
   "Scroll, then capture a frame": "เลื่อน แล้วจับเฟรม",
-  "On": "เปิด"
+  "On": "เปิด",
+  "Add shortcut": "เพิ่มทางลัด",
+  "Change shortcut": "เปลี่ยนทางลัด",
+  "Pause": "หยุดชั่วคราว",
+  "Resume": "ทำต่อ",
+  "Paused": "หยุดชั่วคราวอยู่",
+  "Open in": "เปิดใน",
+  "Private info": "ข้อมูลส่วนตัว",
+  "Hide private info": "ซ่อนข้อมูลส่วนตัว",
+  "Words to hide": "คำที่จะซ่อน",
+  "Hidden buttons": "ปุ่มที่ซ่อนอยู่",
+  "Show more services": "แสดงบริการเพิ่มเติม",
+  "AI tools": "เครื่องมือ AI"
 }

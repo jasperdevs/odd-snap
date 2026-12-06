@@ -3573,19 +3573,6 @@
             <!-- Uploads -->
             <ScrollViewer x:Name="UploadsPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
                 <StackPanel>
-                    <Border Padding="0,0,0,10">
-                        <Grid>
-                            <WrapPanel x:Name="UploadTabs">
-                                <RadioButton x:Name="UploadImagesSubTab" Content="Images" GroupName="UploadSub"
-                                             IsChecked="True" Checked="UploadSubTabChanged" Style="{StaticResource SubTab}"/>
-                                <RadioButton x:Name="UploadAiRedirectsSubTab" Content="AI redirects" GroupName="UploadSub"
-                                             Checked="UploadSubTabChanged" Margin="2,0,0,0" Style="{StaticResource SubTab}"/>
-                            </WrapPanel>
-                            <Rectangle x:Name="UploadTabIndicator" Width="16" Height="3" RadiusX="1.5" RadiusY="1.5" IsHitTestVisible="False"
-                                       HorizontalAlignment="Left" VerticalAlignment="Top" Fill="{DynamicResource ThemeAccentBrush}"/>
-                        </Grid>
-                    </Border>
-
                     <StackPanel x:Name="ImageUploadsPanel">
                         <TextBlock Text="Destination" Style="{StaticResource SectionLabel}"/>
                         <Border Style="{StaticResource Card}">
@@ -3630,6 +3617,7 @@
                                     <ComboBoxItem Content="WebDAV" Tag="17"/>
                                     <ComboBoxItem Content="S3 / R2 / B2" Tag="18"/>
                                     <ComboBoxItem Content="Custom HTTP" Tag="19"/>
+                                    <ComboBoxItem Content="Show more services" Tag="more"/>
                                 </ComboBox>
                             </Grid>
                             </Border>
@@ -3660,7 +3648,7 @@
                             <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,10,0,10"/>
 
                             <TextBlock Text="Access token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                            <PasswordBox x:Name="ImgurTokenBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch"
+                            <PasswordBox x:Name="ImgurTokenBox" MinWidth="145" HorizontalAlignment="Stretch"
                                      ToolTip="Optional — for uploading to your Imgur account"
                                      AutomationProperties.Name="Imgur access token"
                                      AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
@@ -3685,7 +3673,7 @@
                                 <TextBlock Text="  32MB max · Free" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                             </StackPanel>
                             <TextBlock Text="API key" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                            <PasswordBox x:Name="ImgBBKeyBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch"
+                            <PasswordBox x:Name="ImgBBKeyBox" MinWidth="145" HorizontalAlignment="Stretch"
                                      ToolTip="Get a free API key at api.imgbb.com"
                                      AutomationProperties.Name="ImgBB API key"
                                      AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
@@ -3706,7 +3694,7 @@
                                 <TextBlock Text="  100MB max · Direct CDN URL" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                             </StackPanel>
                             <TextBlock Text="API token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                            <PasswordBox x:Name="ImgPileTokenBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch"
+                            <PasswordBox x:Name="ImgPileTokenBox" MinWidth="145" HorizontalAlignment="Stretch"
                                      AutomationProperties.Name="imgpile API token"
                                      AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                      Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
@@ -3759,7 +3747,7 @@
                                 <TextBlock Text="  25MB max · Free tier + Pro $4/mo" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                             </StackPanel>
                             <TextBlock Text="Access token" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                            <PasswordBox x:Name="GyazoTokenBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch"
+                            <PasswordBox x:Name="GyazoTokenBox" MinWidth="145" HorizontalAlignment="Stretch"
                                      AutomationProperties.Name="Gyazo access token"
                                      AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                      Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
@@ -3840,7 +3828,7 @@
                                 </StackPanel>
 
                                 <TextBlock Text="Endpoint URL" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="S3EndpointBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
+                                <TextBox x:Name="S3EndpointBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
                                          ToolTip="e.g. https://s3.us-east-1.amazonaws.com or https://your-id.r2.cloudflarestorage.com"
                                          AutomationProperties.Name="S3 endpoint URL"
                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
@@ -3875,14 +3863,14 @@
                                 <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,10,0,10"/>
 
                                 <TextBlock Text="Access Key" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="S3AccessKeyBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
+                                <TextBox x:Name="S3AccessKeyBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
                                          ToolTip="Access key ID for the selected S3-compatible service"
                                          AutomationProperties.Name="S3 access key"
                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
                                          TextChanged="S3AccessKeyBox_Changed"/>
 
                                 <TextBlock Text="Secret Key" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <PasswordBox x:Name="S3SecretKeyBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch"
+                                <PasswordBox x:Name="S3SecretKeyBox" MinWidth="145" HorizontalAlignment="Stretch"
                                          AutomationProperties.Name="S3 secret key"
                                          AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
@@ -3891,7 +3879,7 @@
                                 <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,10,0,10"/>
 
                                 <TextBlock Text="Public URL (optional)" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="S3PublicUrlBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
+                                <TextBox x:Name="S3PublicUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
                                          ToolTip="Custom domain for public links, e.g. https://cdn.example.com"
                                          AutomationProperties.Name="S3 public URL"
                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
@@ -3902,12 +3890,12 @@
                     <controls:ProviderSection x:Name="DropboxSettings" Header="DROPBOX" IconSource="pack://application:,,,/Assets/dropbox_sq.png" Visibility="Collapsed">
                         <StackPanel>
                                 <TextBlock Text="Access token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <PasswordBox x:Name="DropboxTokenBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" PasswordChanged="DropboxTokenBox_Changed"
+                                <PasswordBox x:Name="DropboxTokenBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="DropboxTokenBox_Changed"
                                          AutomationProperties.Name="Dropbox access token"
                                          AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="Folder / path prefix" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="DropboxPathBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="DropboxPathBox_Changed"
+                                <TextBox x:Name="DropboxPathBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="DropboxPathBox_Changed"
                                          ToolTip="Dropbox folder or path prefix for uploads"
                                          AutomationProperties.Name="Dropbox path prefix"
                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
@@ -3917,12 +3905,12 @@
                     <controls:ProviderSection x:Name="GoogleDriveSettings" Header="GOOGLE DRIVE" IconSource="pack://application:,,,/Assets/gdrive_sq.png" Visibility="Collapsed">
                         <StackPanel>
                                 <TextBlock Text="Access token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <PasswordBox x:Name="GoogleDriveTokenBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" PasswordChanged="GoogleDriveTokenBox_Changed"
+                                <PasswordBox x:Name="GoogleDriveTokenBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="GoogleDriveTokenBox_Changed"
                                          AutomationProperties.Name="Google Drive access token"
                                          AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="Folder ID (optional)" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="GoogleDriveFolderBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="GoogleDriveFolderBox_Changed"
+                                <TextBox x:Name="GoogleDriveFolderBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="GoogleDriveFolderBox_Changed"
                                          ToolTip="Optional Google Drive folder ID for uploads"
                                          AutomationProperties.Name="Google Drive folder ID"
                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
@@ -3932,12 +3920,12 @@
                     <controls:ProviderSection x:Name="OneDriveSettings" Header="ONEDRIVE" IconSource="pack://application:,,,/Assets/onedrive_sq.png" Visibility="Collapsed">
                         <StackPanel>
                                 <TextBlock Text="Access token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <PasswordBox x:Name="OneDriveTokenBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" PasswordChanged="OneDriveTokenBox_Changed"
+                                <PasswordBox x:Name="OneDriveTokenBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="OneDriveTokenBox_Changed"
                                          AutomationProperties.Name="OneDrive access token"
                                          AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="Folder" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="OneDriveFolderBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="OneDriveFolderBox_Changed"
+                                <TextBox x:Name="OneDriveFolderBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="OneDriveFolderBox_Changed"
                                          ToolTip="OneDrive folder for uploads"
                                          AutomationProperties.Name="OneDrive folder"
                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
@@ -3947,7 +3935,7 @@
                     <controls:ProviderSection x:Name="AzureSettings" Header="AZURE BLOB" IconSource="pack://application:,,,/Assets/azure_sq.png" Visibility="Collapsed">
                         <StackPanel>
                                 <TextBlock Text="Container SAS URL" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <PasswordBox x:Name="AzureBlobSasBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" PasswordChanged="AzureBlobSasBox_Changed"
+                                <PasswordBox x:Name="AzureBlobSasBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="AzureBlobSasBox_Changed"
                                          AutomationProperties.Name="Azure Blob SAS URL"
                                          AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
@@ -3957,17 +3945,17 @@
                     <controls:ProviderSection x:Name="GitHubSettings" Header="GITHUB" IconSource="pack://application:,,,/Assets/github_sq.png" Visibility="Collapsed">
                         <StackPanel>
                                 <TextBlock Text="Token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <PasswordBox x:Name="GitHubTokenBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" PasswordChanged="GitHubTokenBox_Changed"
+                                <PasswordBox x:Name="GitHubTokenBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="GitHubTokenBox_Changed"
                                          AutomationProperties.Name="GitHub token"
                                          AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="Repo (owner/name)" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="GitHubRepoBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="GitHubRepoBox_Changed"
+                                <TextBox x:Name="GitHubRepoBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="GitHubRepoBox_Changed"
                                          ToolTip="GitHub repository in owner/name format"
                                          AutomationProperties.Name="GitHub repository"
                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="Branch" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="GitHubBranchBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="GitHubBranchBox_Changed"
+                                <TextBox x:Name="GitHubBranchBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="GitHubBranchBox_Changed"
                                          ToolTip="GitHub branch used for uploads"
                                          AutomationProperties.Name="GitHub branch"
                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
@@ -3977,12 +3965,12 @@
                     <controls:ProviderSection x:Name="ImmichSettings" Header="IMMICH" IconSource="pack://application:,,,/Assets/immich_sq.png" Visibility="Collapsed">
                         <StackPanel>
                                 <TextBlock Text="Base URL" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="ImmichUrlBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="ImmichUrlBox_Changed"
+                                <TextBox x:Name="ImmichUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="ImmichUrlBox_Changed"
                                          ToolTip="Immich server base URL"
                                          AutomationProperties.Name="Immich base URL"
                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="API key" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <PasswordBox x:Name="ImmichApiKeyBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" PasswordChanged="ImmichApiKeyBox_Changed"
+                                <PasswordBox x:Name="ImmichApiKeyBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="ImmichApiKeyBox_Changed"
                                          AutomationProperties.Name="Immich API key"
                                          AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
@@ -3992,45 +3980,45 @@
                     <controls:ProviderSection x:Name="FtpSettings" Header="FTP" Visibility="Collapsed">
                         <StackPanel>
                                 <TextBlock Text="FTP URL" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="FtpUrlBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="FtpUrlBox_Changed" ToolTip="FTP upload URL" AutomationProperties.Name="FTP URL" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                <TextBox x:Name="FtpUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="FtpUrlBox_Changed" ToolTip="FTP upload URL" AutomationProperties.Name="FTP URL" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="Username" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="FtpUsernameBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="FtpUsernameBox_Changed" ToolTip="Username for FTP uploads" AutomationProperties.Name="FTP username" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                <TextBox x:Name="FtpUsernameBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="FtpUsernameBox_Changed" ToolTip="Username for FTP uploads" AutomationProperties.Name="FTP username" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="Password" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <PasswordBox x:Name="FtpPasswordBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" PasswordChanged="FtpPasswordBox_Changed" AutomationProperties.Name="FTP password" AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it." Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                <PasswordBox x:Name="FtpPasswordBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="FtpPasswordBox_Changed" AutomationProperties.Name="FTP password" AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it." Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="Public URL base (optional)" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="FtpPublicUrlBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="FtpPublicUrlBox_Changed" ToolTip="Public base URL for FTP uploads" AutomationProperties.Name="FTP public URL base" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                <TextBox x:Name="FtpPublicUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="FtpPublicUrlBox_Changed" ToolTip="Public base URL for FTP uploads" AutomationProperties.Name="FTP public URL base" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                         </StackPanel>
                     </controls:ProviderSection>
 
                     <controls:ProviderSection x:Name="SftpSettings" Header="SFTP" Visibility="Collapsed">
                         <StackPanel>
                                 <TextBlock Text="Host" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="SftpHostBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpHostBox_Changed" ToolTip="SFTP host name or IP address" AutomationProperties.Name="SFTP host" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                <TextBox x:Name="SftpHostBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpHostBox_Changed" ToolTip="SFTP host name or IP address" AutomationProperties.Name="SFTP host" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="Port" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="SftpPortBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpPortBox_Changed" ToolTip="SFTP port number" AutomationProperties.Name="SFTP port" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                <TextBox x:Name="SftpPortBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpPortBox_Changed" ToolTip="SFTP port number" AutomationProperties.Name="SFTP port" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="Username" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="SftpUsernameBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpUsernameBox_Changed" ToolTip="Username for SFTP uploads" AutomationProperties.Name="SFTP username" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                <TextBox x:Name="SftpUsernameBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpUsernameBox_Changed" ToolTip="Username for SFTP uploads" AutomationProperties.Name="SFTP username" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="Password" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <PasswordBox x:Name="SftpPasswordBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" PasswordChanged="SftpPasswordBox_Changed" AutomationProperties.Name="SFTP password" AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it." Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                <PasswordBox x:Name="SftpPasswordBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="SftpPasswordBox_Changed" AutomationProperties.Name="SFTP password" AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it." Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="Remote path" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="SftpRemotePathBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpRemotePathBox_Changed" ToolTip="Remote folder path for SFTP uploads" AutomationProperties.Name="SFTP remote path" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                <TextBox x:Name="SftpRemotePathBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpRemotePathBox_Changed" ToolTip="Remote folder path for SFTP uploads" AutomationProperties.Name="SFTP remote path" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="Public URL base (optional)" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="SftpPublicUrlBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpPublicUrlBox_Changed" ToolTip="Public base URL for SFTP uploads" AutomationProperties.Name="SFTP public URL base" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                <TextBox x:Name="SftpPublicUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpPublicUrlBox_Changed" ToolTip="Public base URL for SFTP uploads" AutomationProperties.Name="SFTP public URL base" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="Server fingerprint (SHA256 hex)" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="SftpHostKeyFingerprintBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpHostKeyFingerprintBox_Changed" ToolTip="Expected SFTP server SHA256 fingerprint" AutomationProperties.Name="SFTP host key fingerprint" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                <TextBox x:Name="SftpHostKeyFingerprintBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpHostKeyFingerprintBox_Changed" ToolTip="Expected SFTP server SHA256 fingerprint" AutomationProperties.Name="SFTP host key fingerprint" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                         </StackPanel>
                     </controls:ProviderSection>
 
                     <controls:ProviderSection x:Name="WebDavSettings" Header="WEBDAV" Visibility="Collapsed">
                         <StackPanel>
                                 <TextBlock Text="WebDAV URL" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="WebDavUrlBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="WebDavUrlBox_Changed" ToolTip="WebDAV upload URL" AutomationProperties.Name="WebDAV URL" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                <TextBox x:Name="WebDavUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="WebDavUrlBox_Changed" ToolTip="WebDAV upload URL" AutomationProperties.Name="WebDAV URL" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="Username" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="WebDavUsernameBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="WebDavUsernameBox_Changed" ToolTip="Username for WebDAV uploads" AutomationProperties.Name="WebDAV username" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                <TextBox x:Name="WebDavUsernameBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="WebDavUsernameBox_Changed" ToolTip="Username for WebDAV uploads" AutomationProperties.Name="WebDAV username" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="Password" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <PasswordBox x:Name="WebDavPasswordBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" PasswordChanged="WebDavPasswordBox_Changed" AutomationProperties.Name="WebDAV password" AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it." Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                <PasswordBox x:Name="WebDavPasswordBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="WebDavPasswordBox_Changed" AutomationProperties.Name="WebDAV password" AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it." Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 <TextBlock Text="Public URL base (optional)" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBox x:Name="WebDavPublicUrlBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="WebDavPublicUrlBox_Changed" ToolTip="Public base URL for WebDAV uploads" AutomationProperties.Name="WebDAV public URL base" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                <TextBox x:Name="WebDavPublicUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="WebDavPublicUrlBox_Changed" ToolTip="Public base URL for WebDAV uploads" AutomationProperties.Name="WebDAV public URL base" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                         </StackPanel>
                     </controls:ProviderSection>
 
@@ -4044,7 +4032,7 @@
                         </controls:ProviderSection.HeaderExtras>
                         <StackPanel>
                             <TextBlock Text="Upload URL" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                            <TextBox x:Name="CustomUrlBox" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
+                            <TextBox x:Name="CustomUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
                                      ToolTip="Custom HTTP endpoint for uploads"
                                      AutomationProperties.Name="Custom upload URL"
                                      Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
@@ -4053,7 +4041,7 @@
                             <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,10,0,10"/>
 
                             <TextBlock Text="File form field name" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                            <TextBox x:Name="CustomFieldBox" Text="file" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
+                            <TextBox x:Name="CustomFieldBox" Text="file" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
                                      ToolTip="Multipart form field name for the uploaded file"
                                      AutomationProperties.Name="Custom file form field"
                                      Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
@@ -4062,7 +4050,7 @@
                             <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,10,0,10"/>
 
                             <TextBlock Text="Response JSON path to URL" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                            <TextBox x:Name="CustomJsonPathBox" Text="url" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
+                            <TextBox x:Name="CustomJsonPathBox" Text="url" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
                                      ToolTip="Dot-separated path, e.g. data.url or just url"
                                      AutomationProperties.Name="Custom response URL JSON path"
                                      Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
@@ -4071,7 +4059,7 @@
                             <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,10,0,10"/>
 
                             <TextBlock Text="Custom headers" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                            <TextBox x:Name="CustomHeadersBox" AcceptsReturn="True" MinWidth="145" MaxWidth="360" HorizontalAlignment="Stretch"
+                            <TextBox x:Name="CustomHeadersBox" AcceptsReturn="True" MinWidth="145" HorizontalAlignment="Stretch"
                                      ToolTip="One per line, format: Name: Value"
                                      AutomationProperties.Name="Custom upload headers"
                                      Height="70" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
@@ -4191,8 +4179,11 @@
                     </Border>
                     </StackPanel>
 
-                    <StackPanel x:Name="AiRedirectUploadsPanel" Visibility="Collapsed">
-                        <TextBlock Text="Destination" Style="{StaticResource SectionLabel}"/>
+                    <TextBlock Text="AI tools" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                    <Expander x:Name="AiRedirectUploadsPanel" Header="Capture straight into an AI tool with a shortcut">
+                    <StackPanel>
+                        <TextBlock Text="You don't need this to open a capture in ChatGPT, Claude, Gemini or Google Lens. Use Open in, in the capture's menu."
+                                   Style="{StaticResource SettingDescription}" TextWrapping="Wrap" Margin="0,0,0,12"/>
                         <Border Style="{StaticResource Card}">
                             <Border Style="{StaticResource SettingCard}">
                                 <Grid Style="{StaticResource SettingRow}">
@@ -4346,7 +4337,7 @@
                             </Border>
                         </StackPanel>
                     </StackPanel>
-
+                    </Expander>
 
                 </StackPanel>
             </ScrollViewer>

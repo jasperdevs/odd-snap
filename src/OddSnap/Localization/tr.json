@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "İstediğiniz yere yapıştırın",
   "Scroll down slowly": "Yavaşça aşağı kaydırın",
   "Scroll, then capture a frame": "Kaydırın, ardından bir kare yakalayın",
-  "On": "Açık"
+  "On": "Açık",
+  "Add shortcut": "Kısayol ekle",
+  "Change shortcut": "Kısayolu değiştir",
+  "Pause": "Duraklat",
+  "Resume": "Devam et",
+  "Paused": "Duraklatıldı",
+  "Open in": "Şurada aç",
+  "Private info": "Özel bilgiler",
+  "Hide private info": "Özel bilgileri gizle",
+  "Words to hide": "Gizlenecek kelimeler",
+  "Hidden buttons": "Gizli düğmeler",
+  "Show more services": "Daha fazla hizmet göster",
+  "AI tools": "Yapay zekâ araçları"
 }

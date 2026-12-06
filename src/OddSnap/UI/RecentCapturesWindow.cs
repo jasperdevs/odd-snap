@@ -307,6 +307,8 @@ internal sealed class RecentCapturesWindow : Window
                 AddAction(menu, "Copy", entry, RecentCaptureAction.Copy);
                 AddAction(menu, "Copy file path", entry, RecentCaptureAction.CopyPath);
                 AddAction(menu, "Show in folder", entry, RecentCaptureAction.Reveal);
+                if (entry.Kind is not (HistoryKind.Video or HistoryKind.Gif))
+                    menu.Items.Add(OpenInAiMenu.Create(entry));
                 menu.Items.Add(new Separator());
                 AddAction(menu, "Delete", entry, RecentCaptureAction.Delete);
                 more.ContextMenu = menu;

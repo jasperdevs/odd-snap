@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "Vložte kamkoli",
   "Scroll down slowly": "Posouvejte pomalu dolů",
   "Scroll, then capture a frame": "Posuňte a pak zachyťte snímek",
-  "On": "Zapnuto"
+  "On": "Zapnuto",
+  "Add shortcut": "Přidat zkratku",
+  "Change shortcut": "Změnit zkratku",
+  "Pause": "Pozastavit",
+  "Resume": "Pokračovat",
+  "Paused": "Pozastaveno",
+  "Open in": "Otevřít v",
+  "Private info": "Soukromé údaje",
+  "Hide private info": "Skrýt soukromé údaje",
+  "Words to hide": "Slova ke skrytí",
+  "Hidden buttons": "Skrytá tlačítka",
+  "Show more services": "Zobrazit další služby",
+  "AI tools": "Nástroje AI"
 }

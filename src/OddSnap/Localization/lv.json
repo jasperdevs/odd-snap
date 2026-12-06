@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "Ielīmējiet jebkur",
   "Scroll down slowly": "Lēnām ritiniet uz leju",
   "Scroll, then capture a frame": "Ritiniet, pēc tam tveriet kadru",
-  "On": "Ieslēgts"
+  "On": "Ieslēgts",
+  "Add shortcut": "Pievienot īsinājumtaustiņu",
+  "Change shortcut": "Mainīt īsinājumtaustiņu",
+  "Pause": "Pauzēt",
+  "Resume": "Turpināt",
+  "Paused": "Pauzēts",
+  "Open in": "Atvērt ar",
+  "Private info": "Privāta informācija",
+  "Hide private info": "Slēpt privātu informāciju",
+  "Words to hide": "Slēpjamie vārdi",
+  "Hidden buttons": "Paslēptās pogas",
+  "Show more services": "Rādīt vairāk pakalpojumu",
+  "AI tools": "MI rīki"
 }

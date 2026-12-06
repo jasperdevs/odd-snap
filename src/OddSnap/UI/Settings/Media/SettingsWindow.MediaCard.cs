@@ -136,6 +136,7 @@ public partial class SettingsWindow
         }
         if (vm.Entry.Kind == HistoryKind.Image && HasHistoryFilePath(vm.Entry.FilePath))
         {
+            actionMenu.Items.Add(OpenInAiMenu.Create(vm.Entry));
             actionMenu.Items.Add(CreateCardActionMenuItem("Edit", () =>
             {
                 suppressOpenAction = true;

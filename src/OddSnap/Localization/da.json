@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "Indsæt det hvor som helst",
   "Scroll down slowly": "Rul langsomt ned",
   "Scroll, then capture a frame": "Rul, og tag derefter et billede",
-  "On": "Til"
+  "On": "Til",
+  "Add shortcut": "Tilføj genvej",
+  "Change shortcut": "Skift genvej",
+  "Pause": "Pause",
+  "Resume": "Fortsæt",
+  "Paused": "På pause",
+  "Open in": "Åbn i",
+  "Private info": "Private oplysninger",
+  "Hide private info": "Skjul private oplysninger",
+  "Words to hide": "Ord, der skal skjules",
+  "Hidden buttons": "Skjulte knapper",
+  "Show more services": "Vis flere tjenester",
+  "AI tools": "AI-værktøjer"
 }

@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "Plak het waar je wilt",
   "Scroll down slowly": "Scrol langzaam omlaag",
   "Scroll, then capture a frame": "Scrol en leg dan een frame vast",
-  "On": "Aan"
+  "On": "Aan",
+  "Add shortcut": "Sneltoets toevoegen",
+  "Change shortcut": "Sneltoets wijzigen",
+  "Pause": "Pauzeren",
+  "Resume": "Hervatten",
+  "Paused": "Gepauzeerd",
+  "Open in": "Openen in",
+  "Private info": "Privégegevens",
+  "Hide private info": "Privégegevens verbergen",
+  "Words to hide": "Woorden om te verbergen",
+  "Hidden buttons": "Verborgen knoppen",
+  "Show more services": "Meer diensten tonen",
+  "AI tools": "AI-tools"
 }

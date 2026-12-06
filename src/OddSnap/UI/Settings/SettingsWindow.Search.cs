@@ -321,10 +321,6 @@ public partial class SettingsWindow
         {
             if (ReferenceEquals(current, HistorySettingsView))
                 HistorySettingsSubTab.IsChecked = true;
-            else if (ReferenceEquals(current, AiRedirectUploadsPanel))
-                UploadAiRedirectsSubTab.IsChecked = true;
-            else if (ReferenceEquals(current, ImageUploadsPanel))
-                UploadImagesSubTab.IsChecked = true;
             else if (current is Expander expander)
                 expander.IsExpanded = true;
         }
@@ -338,7 +334,7 @@ public partial class SettingsWindow
     {
         for (DependencyObject? current = entry.Target; current is not null; current = LogicalTreeHelper.GetParent(current))
         {
-            if (current is ScrollViewer || ReferenceEquals(current, AiRedirectUploadsPanel) || ReferenceEquals(current, ImageUploadsPanel))
+            if (current is ScrollViewer)
                 return false;
             if (current is UIElement { Visibility: not Visibility.Visible })
                 return true;

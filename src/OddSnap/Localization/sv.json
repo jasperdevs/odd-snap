@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "Klistra in var som helst",
   "Scroll down slowly": "Rulla långsamt nedåt",
   "Scroll, then capture a frame": "Rulla och ta sedan en bildruta",
-  "On": "På"
+  "On": "På",
+  "Add shortcut": "Lägg till kortkommando",
+  "Change shortcut": "Ändra kortkommando",
+  "Pause": "Pausa",
+  "Resume": "Fortsätt",
+  "Paused": "Pausad",
+  "Open in": "Öppna i",
+  "Private info": "Privat information",
+  "Hide private info": "Dölj privat information",
+  "Words to hide": "Ord att dölja",
+  "Hidden buttons": "Dolda knappar",
+  "Show more services": "Visa fler tjänster",
+  "AI tools": "AI-verktyg"
 }

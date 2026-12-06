@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "Вставте будь-де",
   "Scroll down slowly": "Повільно прокручуйте вниз",
   "Scroll, then capture a frame": "Прокрутіть, потім зробіть кадр",
-  "On": "Увімк."
+  "On": "Увімк.",
+  "Add shortcut": "Додати сполучення клавіш",
+  "Change shortcut": "Змінити сполучення клавіш",
+  "Pause": "Пауза",
+  "Resume": "Продовжити",
+  "Paused": "На паузі",
+  "Open in": "Відкрити в",
+  "Private info": "Приватна інформація",
+  "Hide private info": "Приховувати приватну інформацію",
+  "Words to hide": "Слова для приховування",
+  "Hidden buttons": "Приховані кнопки",
+  "Show more services": "Показати інші сервіси",
+  "AI tools": "Інструменти ШІ"
 }

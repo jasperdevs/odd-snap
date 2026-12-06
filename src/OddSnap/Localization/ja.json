@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "どこにでも貼り付け",
   "Scroll down slowly": "ゆっくり下にスクロール",
   "Scroll, then capture a frame": "スクロールしてからフレームをキャプチャ",
-  "On": "オン"
+  "On": "オン",
+  "Add shortcut": "ショートカットを追加",
+  "Change shortcut": "ショートカットを変更",
+  "Pause": "一時停止",
+  "Resume": "再開",
+  "Paused": "一時停止中",
+  "Open in": "次で開く",
+  "Private info": "個人情報",
+  "Hide private info": "個人情報を隠す",
+  "Words to hide": "隠す単語",
+  "Hidden buttons": "非表示のボタン",
+  "Show more services": "その他のサービスを表示",
+  "AI tools": "AI ツール"
 }

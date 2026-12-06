@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "Prilepite kamor koli",
   "Scroll down slowly": "Počasi se pomikajte navzdol",
   "Scroll, then capture a frame": "Pomaknite se, nato zajemite sličico",
-  "On": "Vklopljeno"
+  "On": "Vklopljeno",
+  "Add shortcut": "Dodaj bližnjico",
+  "Change shortcut": "Spremeni bližnjico",
+  "Pause": "Premor",
+  "Resume": "Nadaljuj",
+  "Paused": "Zaustavljeno",
+  "Open in": "Odpri v",
+  "Private info": "Zasebni podatki",
+  "Hide private info": "Skrij zasebne podatke",
+  "Words to hide": "Besede za skrivanje",
+  "Hidden buttons": "Skriti gumbi",
+  "Show more services": "Pokaži več storitev",
+  "AI tools": "Orodja UI"
 }

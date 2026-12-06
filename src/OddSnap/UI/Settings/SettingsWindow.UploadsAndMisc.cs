@@ -60,6 +60,12 @@ public partial class SettingsWindow
     {
         if (!IsLoaded || _suppressUploadDestChange) return;
 
+        if (UploadDestCombo.SelectedItem is ComboBoxItem { Tag: "more" })
+        {
+            ShowAllUploadDestinations();
+            return;
+        }
+
         var previousDestination = _settingsService.Settings.ImageUploadDestination;
         var previousAiChatUploadDestination = ActiveUploadSettings.AiChatUploadDestination;
         var selectedDestination = GetSelectedUploadDest();
@@ -1768,7 +1774,7 @@ public partial class SettingsWindow
         iconFrame.SetValue(Border.ClipToBoundsProperty, true);
         iconFrame.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
         iconFrame.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 8, 0));
-        iconFrame.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding(nameof(SettingsComboOption.IconBackground)));
+        iconFrame.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding(nameof(SettingsComboOption.IconBackground)) { Mode = System.Windows.Data.BindingMode.OneTime });
 
         var icon = new FrameworkElementFactory(typeof(System.Windows.Controls.Image));
         icon.SetValue(FrameworkElement.WidthProperty, 14.0);
@@ -1777,7 +1783,7 @@ public partial class SettingsWindow
         icon.SetValue(FrameworkElement.ClipToBoundsProperty, true);
         icon.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
         icon.SetValue(FrameworkElement.HorizontalAlignmentProperty, System.Windows.HorizontalAlignment.Center);
-        icon.SetBinding(System.Windows.Controls.Image.SourceProperty, new System.Windows.Data.Binding(nameof(SettingsComboOption.Icon)));
+        icon.SetBinding(System.Windows.Controls.Image.SourceProperty, new System.Windows.Data.Binding(nameof(SettingsComboOption.Icon)) { Mode = System.Windows.Data.BindingMode.OneTime });
         iconFrame.AppendChild(icon);
         root.AppendChild(iconFrame);
 
@@ -1785,7 +1791,7 @@ public partial class SettingsWindow
         label.SetValue(FrameworkElement.WidthProperty, SettingsComboTextWidth);
         label.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
         label.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-        label.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(SettingsComboOption.Text)));
+        label.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(SettingsComboOption.Text)) { Mode = System.Windows.Data.BindingMode.OneTime });
         root.AppendChild(label);
 
         s_settingsComboItemTemplate = new DataTemplate

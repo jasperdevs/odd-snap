@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "어디에나 붙여넣으세요",
   "Scroll down slowly": "천천히 아래로 스크롤하세요",
   "Scroll, then capture a frame": "스크롤한 다음 프레임을 캡처하세요",
-  "On": "켬"
+  "On": "켬",
+  "Add shortcut": "단축키 추가",
+  "Change shortcut": "단축키 변경",
+  "Pause": "일시 중지",
+  "Resume": "계속",
+  "Paused": "일시 중지됨",
+  "Open in": "다음에서 열기",
+  "Private info": "개인 정보",
+  "Hide private info": "개인 정보 숨기기",
+  "Words to hide": "숨길 단어",
+  "Hidden buttons": "숨겨진 버튼",
+  "Show more services": "서비스 더 보기",
+  "AI tools": "AI 도구"
 }

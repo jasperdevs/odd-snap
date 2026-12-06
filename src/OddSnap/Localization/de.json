@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "Füge es überall ein",
   "Scroll down slowly": "Langsam nach unten scrollen",
   "Scroll, then capture a frame": "Scrollen, dann ein Bild aufnehmen",
-  "On": "Ein"
+  "On": "Ein",
+  "Add shortcut": "Tastenkürzel hinzufügen",
+  "Change shortcut": "Tastenkürzel ändern",
+  "Pause": "Pause",
+  "Resume": "Fortsetzen",
+  "Paused": "Pausiert",
+  "Open in": "Öffnen in",
+  "Private info": "Private Daten",
+  "Hide private info": "Private Daten verbergen",
+  "Words to hide": "Zu verbergende Wörter",
+  "Hidden buttons": "Ausgeblendete Schaltflächen",
+  "Show more services": "Weitere Dienste anzeigen",
+  "AI tools": "KI-Tools"
 }

@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "الصقها في أي مكان",
   "Scroll down slowly": "مرّر لأسفل ببطء",
   "Scroll, then capture a frame": "مرّر، ثم التقط إطارًا",
-  "On": "تشغيل"
+  "On": "تشغيل",
+  "Add shortcut": "إضافة اختصار",
+  "Change shortcut": "تغيير الاختصار",
+  "Pause": "إيقاف مؤقت",
+  "Resume": "استئناف",
+  "Paused": "متوقف مؤقتًا",
+  "Open in": "فتح في",
+  "Private info": "المعلومات الخاصة",
+  "Hide private info": "إخفاء المعلومات الخاصة",
+  "Words to hide": "الكلمات المراد إخفاؤها",
+  "Hidden buttons": "الأزرار المخفية",
+  "Show more services": "عرض المزيد من الخدمات",
+  "AI tools": "أدوات الذكاء الاصطناعي"
 }

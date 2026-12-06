@@ -129,7 +129,6 @@ public partial class SettingsWindow : Window
         LoadStaticFluentIcons();
         LoadFileNameTokenButtons();
         _ = new Controls.SlidingIndicator(NavIndicator, NavItems, System.Windows.Controls.Orientation.Vertical);
-        _ = new Controls.SlidingIndicator(UploadTabIndicator, UploadTabs, System.Windows.Controls.Orientation.Horizontal);
         _ = new Controls.SlidingIndicator(HistoryTabIndicator, HistoryTabs, System.Windows.Controls.Orientation.Horizontal);
         InitializeSidebarIdentity();
         ApplySidebarMode(_settingsService.Settings.SettingsSidebarCompact);

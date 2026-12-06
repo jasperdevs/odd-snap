@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "कहीं भी पेस्ट करें",
   "Scroll down slowly": "धीरे-धीरे नीचे स्क्रॉल करें",
   "Scroll, then capture a frame": "स्क्रॉल करें, फिर फ़्रेम कैप्चर करें",
-  "On": "चालू"
+  "On": "चालू",
+  "Add shortcut": "शॉर्टकट जोड़ें",
+  "Change shortcut": "शॉर्टकट बदलें",
+  "Pause": "रोकें",
+  "Resume": "फिर शुरू करें",
+  "Paused": "रुका हुआ",
+  "Open in": "इसमें खोलें",
+  "Private info": "निजी जानकारी",
+  "Hide private info": "निजी जानकारी छिपाएँ",
+  "Words to hide": "छिपाने वाले शब्द",
+  "Hidden buttons": "छिपे हुए बटन",
+  "Show more services": "और सेवाएँ दिखाएँ",
+  "AI tools": "AI टूल"
 }

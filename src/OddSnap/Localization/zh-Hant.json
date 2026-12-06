@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "貼到任何地方",
   "Scroll down slowly": "慢慢向下捲動",
   "Scroll, then capture a frame": "捲動，然後擷取一個畫面",
-  "On": "開啟"
+  "On": "開啟",
+  "Add shortcut": "新增快速鍵",
+  "Change shortcut": "變更快速鍵",
+  "Pause": "暫停",
+  "Resume": "繼續",
+  "Paused": "已暫停",
+  "Open in": "開啟於",
+  "Private info": "私人資訊",
+  "Hide private info": "隱藏私人資訊",
+  "Words to hide": "要隱藏的字詞",
+  "Hidden buttons": "隱藏的按鈕",
+  "Show more services": "顯示更多服務",
+  "AI tools": "AI 工具"
 }

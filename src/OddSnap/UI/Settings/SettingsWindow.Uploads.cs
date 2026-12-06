@@ -89,21 +89,46 @@ public partial class SettingsWindow
         }
 
         UploadsTab.IsChecked = true;
-        UploadImagesSubTab.IsChecked = true;
         UploadsPanel.ScrollToTop();
     }
 
-    private int _shownUploadTab;
+    // Most people want one of these; the rest is behind "Show more services".
+    private static readonly HashSet<UploadDestination> CommonUploadDestinations =
+    [
+        UploadDestination.None, UploadDestination.TempHosts, UploadDestination.Imgur, UploadDestination.ImgBB,
+        UploadDestination.Dropbox, UploadDestination.GoogleDrive, UploadDestination.OneDrive
+    ];
 
-    private void UpdateUploadTabVisibility()
+    private bool _showAllUploadDestinations;
+
+    private void UpdateUploadDestinationList()
     {
-        ImageUploadsPanel.Visibility = UploadImagesSubTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        AiRedirectUploadsPanel.Visibility = UploadAiRedirectsSubTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        bool showAll = _showAllUploadDestinations || !CommonUploadDestinations.Contains(_settingsService.Settings.ImageUploadDestination);
+        foreach (var item in UploadDestCombo.Items.OfType<ComboBoxItem>())
+        {
+            bool visible = int.TryParse(item.Tag as string, out var value)
+                ? showAll || CommonUploadDestinations.Contains((UploadDestination)value)
+                : !showAll;
+            item.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
 
-        int tab = UploadAiRedirectsSubTab.IsChecked == true ? 1 : 0;
-        if (IsLoaded && tab != _shownUploadTab)
-            PageTransition.EnterTab(tab == 1 ? AiRedirectUploadsPanel : ImageUploadsPanel, forward: tab > _shownUploadTab);
-        _shownUploadTab = tab;
+    /// <summary>"Show more services" was chosen: list everything and keep the current service.</summary>
+    private void ShowAllUploadDestinations()
+    {
+        _showAllUploadDestinations = true;
+        UpdateUploadDestinationList();
+        _suppressUploadDestChange = true;
+        try
+        {
+            SelectUploadDestByTag((int)_settingsService.Settings.ImageUploadDestination);
+        }
+        finally
+        {
+            _suppressUploadDestChange = false;
+        }
+
+        Dispatcher.BeginInvoke(() => UploadDestCombo.IsDropDownOpen = true, System.Windows.Threading.DispatcherPriority.Input);
     }
 
     private void UpdateStickerProviderVisibility()

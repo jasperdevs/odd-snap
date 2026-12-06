@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "Pégalo donde quieras",
   "Scroll down slowly": "Desplázate hacia abajo despacio",
   "Scroll, then capture a frame": "Desplázate y captura un fotograma",
-  "On": "Activado"
+  "On": "Activado",
+  "Add shortcut": "Añadir atajo",
+  "Change shortcut": "Cambiar atajo",
+  "Pause": "Pausar",
+  "Resume": "Reanudar",
+  "Paused": "En pausa",
+  "Open in": "Abrir en",
+  "Private info": "Información privada",
+  "Hide private info": "Ocultar información privada",
+  "Words to hide": "Palabras que ocultar",
+  "Hidden buttons": "Botones ocultos",
+  "Show more services": "Mostrar más servicios",
+  "AI tools": "Herramientas de IA"
 }

@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "Lim det inn hvor som helst",
   "Scroll down slowly": "Rull sakte nedover",
   "Scroll, then capture a frame": "Rull, og ta deretter et bilde",
-  "On": "På"
+  "On": "På",
+  "Add shortcut": "Legg til snarvei",
+  "Change shortcut": "Endre snarvei",
+  "Pause": "Pause",
+  "Resume": "Fortsett",
+  "Paused": "Satt på pause",
+  "Open in": "Åpne i",
+  "Private info": "Privat informasjon",
+  "Hide private info": "Skjul privat informasjon",
+  "Words to hide": "Ord som skal skjules",
+  "Hidden buttons": "Skjulte knapper",
+  "Show more services": "Vis flere tjenester",
+  "AI tools": "KI-verktøy"
 }

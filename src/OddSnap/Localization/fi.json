@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "Liitä minne tahansa",
   "Scroll down slowly": "Vieritä hitaasti alaspäin",
   "Scroll, then capture a frame": "Vieritä ja kaappaa sitten kuva",
-  "On": "Päällä"
+  "On": "Päällä",
+  "Add shortcut": "Lisää pikanäppäin",
+  "Change shortcut": "Vaihda pikanäppäin",
+  "Pause": "Tauko",
+  "Resume": "Jatka",
+  "Paused": "Tauolla",
+  "Open in": "Avaa palvelussa",
+  "Private info": "Yksityiset tiedot",
+  "Hide private info": "Piilota yksityiset tiedot",
+  "Words to hide": "Piilotettavat sanat",
+  "Hidden buttons": "Piilotetut painikkeet",
+  "Show more services": "Näytä lisää palveluja",
+  "AI tools": "Tekoälytyökalut"
 }

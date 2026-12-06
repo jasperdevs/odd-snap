@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "Kleebi ükskõik kuhu",
   "Scroll down slowly": "Keri aeglaselt alla",
   "Scroll, then capture a frame": "Keri ja seejärel jäädvusta kaader",
-  "On": "Sees"
+  "On": "Sees",
+  "Add shortcut": "Lisa otsetee",
+  "Change shortcut": "Muuda otseteed",
+  "Pause": "Paus",
+  "Resume": "Jätka",
+  "Paused": "Peatatud",
+  "Open in": "Ava rakenduses",
+  "Private info": "Privaatne teave",
+  "Hide private info": "Peida privaatne teave",
+  "Words to hide": "Peidetavad sõnad",
+  "Hidden buttons": "Peidetud nupud",
+  "Show more services": "Kuva rohkem teenuseid",
+  "AI tools": "Tehisintellekti tööriistad"
 }

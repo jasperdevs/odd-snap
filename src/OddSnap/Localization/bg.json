@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "Поставете където искате",
   "Scroll down slowly": "Превъртайте надолу бавно",
   "Scroll, then capture a frame": "Превъртете, след което заснемете кадър",
-  "On": "Вкл."
+  "On": "Вкл.",
+  "Add shortcut": "Добавяне на клавишна комбинация",
+  "Change shortcut": "Промяна на клавишната комбинация",
+  "Pause": "Пауза",
+  "Resume": "Продължаване",
+  "Paused": "На пауза",
+  "Open in": "Отваряне в",
+  "Private info": "Лична информация",
+  "Hide private info": "Скриване на лична информация",
+  "Words to hide": "Думи за скриване",
+  "Hidden buttons": "Скрити бутони",
+  "Show more services": "Показване на още услуги",
+  "AI tools": "ИИ инструменти"
 }

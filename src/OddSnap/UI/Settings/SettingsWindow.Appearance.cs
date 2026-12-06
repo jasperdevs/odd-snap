@@ -192,7 +192,7 @@ public partial class SettingsWindow
         TryLoadSettingsSection("settings.load-upload-settings", () => LoadUploadSettingsIntoUi(s.ImageUploadSettings));
         TryLoadSettingsSection("settings.load-sticker-settings", () => LoadStickerSettingsIntoUi(s.StickerUploadSettings));
         UpdateUploadSettingsVisibility();
-        UpdateUploadTabVisibility();
+        UpdateUploadDestinationList();
         VersionText.Text = $"OddSnap {UpdateService.GetCurrentVersionLabel()}";
         TryLoadSettingsSection("settings.update-capture-format-controls", UpdateCaptureFormatControls);
         TryLoadSettingsSection("settings.update-recording-format-visibility", UpdateRecordingFormatVisibility);
@@ -507,8 +507,6 @@ public partial class SettingsWindow
 
         if (HistoryTab.IsChecked == true)
             ScheduleHistoryTabLoad(preserveTransientState: true);
-        if (UploadsTab.IsChecked == true)
-            UpdateUploadTabVisibility();
         if (OcrTab.IsChecked == true)
             LoadOcrTab();
         if (RecordingTab.IsChecked == true)
@@ -592,12 +590,6 @@ public partial class SettingsWindow
 
         comboBox.IsDropDownOpen = true;
         e.Handled = true;
-    }
-
-    private void UploadSubTabChanged(object sender, RoutedEventArgs e)
-    {
-        if (!IsLoaded) return;
-        UpdateUploadTabVisibility();
     }
 
     private void LoadCurrentHistoryTab(bool preserveTransientState = false)

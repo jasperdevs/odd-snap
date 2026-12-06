@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "Lipește oriunde",
   "Scroll down slowly": "Derulează încet în jos",
   "Scroll, then capture a frame": "Derulează, apoi capturează un cadru",
-  "On": "Activat"
+  "On": "Activat",
+  "Add shortcut": "Adaugă comandă rapidă",
+  "Change shortcut": "Schimbă comanda rapidă",
+  "Pause": "Pauză",
+  "Resume": "Reia",
+  "Paused": "În pauză",
+  "Open in": "Deschide în",
+  "Private info": "Informații private",
+  "Hide private info": "Ascunde informațiile private",
+  "Words to hide": "Cuvinte de ascuns",
+  "Hidden buttons": "Butoane ascunse",
+  "Show more services": "Afișează mai multe servicii",
+  "AI tools": "Instrumente AI"
 }

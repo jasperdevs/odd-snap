@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "Illessze be bárhová",
   "Scroll down slowly": "Görgessen lassan lefelé",
   "Scroll, then capture a frame": "Görgessen, majd rögzítsen egy képkockát",
-  "On": "Be"
+  "On": "Be",
+  "Add shortcut": "Gyorsbillentyű hozzáadása",
+  "Change shortcut": "Gyorsbillentyű módosítása",
+  "Pause": "Szünet",
+  "Resume": "Folytatás",
+  "Paused": "Szüneteltetve",
+  "Open in": "Megnyitás itt",
+  "Private info": "Személyes adatok",
+  "Hide private info": "Személyes adatok elrejtése",
+  "Words to hide": "Elrejtendő szavak",
+  "Hidden buttons": "Rejtett gombok",
+  "Show more services": "További szolgáltatások",
+  "AI tools": "MI-eszközök"
 }

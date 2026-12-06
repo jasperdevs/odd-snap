@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "粘贴到任意位置",
   "Scroll down slowly": "缓慢向下滚动",
   "Scroll, then capture a frame": "滚动，然后捕获一帧",
-  "On": "开"
+  "On": "开",
+  "Add shortcut": "添加快捷键",
+  "Change shortcut": "更改快捷键",
+  "Pause": "暂停",
+  "Resume": "继续",
+  "Paused": "已暂停",
+  "Open in": "打开方式",
+  "Private info": "隐私信息",
+  "Hide private info": "隐藏隐私信息",
+  "Words to hide": "要隐藏的词",
+  "Hidden buttons": "隐藏的按钮",
+  "Show more services": "显示更多服务",
+  "AI tools": "AI 工具"
 }

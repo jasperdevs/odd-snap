@@ -2102,5 +2102,17 @@
   "Paste it anywhere": "Вставьте куда угодно",
   "Scroll down slowly": "Медленно прокручивайте вниз",
   "Scroll, then capture a frame": "Прокрутите, затем сделайте кадр",
-  "On": "Вкл."
+  "On": "Вкл.",
+  "Add shortcut": "Добавить сочетание клавиш",
+  "Change shortcut": "Изменить сочетание клавиш",
+  "Pause": "Пауза",
+  "Resume": "Продолжить",
+  "Paused": "На паузе",
+  "Open in": "Открыть в",
+  "Private info": "Личные данные",
+  "Hide private info": "Скрывать личные данные",
+  "Words to hide": "Слова для скрытия",
+  "Hidden buttons": "Скрытые кнопки",
+  "Show more services": "Показать другие сервисы",
+  "AI tools": "Инструменты ИИ"
 }
