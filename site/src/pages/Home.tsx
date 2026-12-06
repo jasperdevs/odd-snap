@@ -24,26 +24,25 @@ const features = [
   "gpl-3.0 licensed",
 ];
 
-// Every image except promo.png is 1200x800 or the same 3:2 shape.
 const showcase = [
   { title: "annotate", desc: "arrows, text, shapes, blur, highlights, freehand, step numbers, emoji, and ruler with undo/redo.", img: "promo.png", alt: "Drawing on the screen with the capture toolbar open", w: 1920, h: 1080 },
-  { title: "text & colors", desc: "any installed font, with outline, shadow, and background. pick any color and save the ones you like.", img: "text.webp", alt: "Text on the screen with its formatting bar and color picker", w: 1050, h: 700 },
-  { title: "ocr & translate", desc: "extract text using the ocr languages installed in windows. translate locally with argos or online with google.", img: "ocr.webp", alt: "The text capture window with recognized text and its French translation", w: 1200, h: 800 },
-  { title: "stickers", desc: "remove backgrounds locally with 4 ai models. add stroke and shadow finishing, save as transparent png.", img: "stickers.webp", alt: "A photo of a dog next to the same dog cut out as a sticker", w: 1200, h: 800 },
-  { title: "record", desc: "save as gif, mp4, webm, or mkv. microphone and desktop audio at 15/24/30/60 fps.", img: "recording.webp", alt: "A red outline around the recorded area with stop and discard buttons", w: 1200, h: 800 },
-  { title: "scrolling capture", desc: "select an area and scroll. the frames are joined into one tall screenshot.", img: "scrolling.webp", alt: "A long page being captured while it scrolls", w: 1200, h: 800 },
+  { title: "text & colors", desc: "any installed font, with outline, shadow, and background. pick any color and save the ones you like.", img: "text.webp", alt: "Text on the screen with its formatting bar and color picker", w: 1200, h: 800 },
+  { title: "ocr & translate", desc: "extract text using the ocr languages installed in windows. translate locally with argos or online with google.", img: "ocr.webp", alt: "The text capture window with recognized text and its French translation", w: 1200, h: 862 },
+  { title: "stickers", desc: "remove backgrounds locally with 4 ai models. add stroke and shadow finishing, save as transparent png.", img: "stickers.webp", alt: "A photo of a dog, and a preview of the same dog cut out as a sticker", w: 1200, h: 800 },
+  { title: "record", desc: "save as gif, mp4, webm, or mkv. microphone and desktop audio at 15/24/30/60 fps. gif works right away, the video formats need ffmpeg.", img: "recording.webp", alt: "A red outline around the recorded area with stop and discard buttons", w: 960, h: 640 },
+  { title: "scrolling capture", desc: "select an area and scroll. the frames are joined into one tall screenshot.", img: "scrolling.webp", alt: "A long page being captured while it scrolls", w: 1080, h: 720 },
   { title: "color picker", desc: "pick any color on screen with a magnified preview. the hex value goes to your clipboard.", img: "color-picker.webp", alt: "A magnifier showing the color under the pointer", w: 1200, h: 800 },
-  { title: "search", desc: "find past screenshots by filename or by the text inside them.", img: "search.webp", alt: "Capture history filtered by a search", w: 1200, h: 800 },
-  { title: "recent captures", desc: "a small window with your latest captures, ready to copy again.", img: "recent.webp", alt: "The recent captures window", w: 1200, h: 800 },
-  { title: "uploads", desc: "21 destinations: imgur, s3/r2/b2, dropbox, github, onedrive, immich, webdav, and more.", img: "uploads.webp", alt: "The list of upload services", w: 1200, h: 800 },
-  { title: "ai redirects", desc: "open chatgpt, claude, gemini, or google lens right after capture. image stays pinned and ready to drop in.", img: "ai-redirects.webp", alt: "The list of AI tools", w: 1200, h: 800 },
+  { title: "search", desc: "find past screenshots by filename or by the text inside them.", img: "search.webp", alt: "Capture history filtered by a search", w: 1200, h: 871 },
+  { title: "recent captures", desc: "a small window with your latest captures, ready to copy again.", img: "recent.webp", alt: "The recent captures window", w: 1200, h: 825 },
+  { title: "uploads", desc: "21 destinations: imgur, s3/r2/b2, dropbox, github, onedrive, immich, webdav, and more.", img: "uploads.webp", alt: "The list of upload services", w: 1200, h: 871 },
+  { title: "ai redirects", desc: "open chatgpt, claude, gemini, or google lens right after capture. image stays pinned and ready to drop in.", img: "ai-redirects.webp", alt: "The list of AI tools", w: 1200, h: 871 },
 ];
 
 const faq = [
   { q: "what is oddsnap?", a: "oddsnap is a free, open-source screenshot and screen recording tool for windows. it replaces tools like sharex with a clean, modern interface." },
   { q: "is oddsnap free?", a: "yes, completely free and open source under the gpl-3.0 license. no ads, no tracking, no premium tiers." },
   { q: "does oddsnap work offline?", a: "core capture, annotation, windows ocr, color picking, and gif recording work offline. video recording needs ffmpeg installed locally. uploads, cloud processing, google translate, ai redirects, updates, and optional model installation use the internet." },
-  { q: "what windows versions are supported?", a: "windows 10 (version 1903+) and windows 11. both x64 and arm64 are supported." },
+  { q: "what windows versions are supported?", a: "windows 10 (version 2004 or newer) and windows 11, on x64, arm64, and x86." },
   { q: "how does ocr work?", a: "oddsnap uses the windows built-in ocr engine. no downloads or setup needed. it supports all languages installed in your windows language settings." },
   { q: "can i upload screenshots automatically?", a: "yes. oddsnap supports auto-upload to 21 destinations: imgur, imgbb, catbox, litterbox, gyazo, file.io, uguu, tmpfiles, gofile, imgpile, dropbox, google drive, onedrive, azure blob, github, immich, ftp, sftp, webdav, s3-compatible storage (aws, cloudflare r2, backblaze b2), and custom http endpoints." },
   { q: "where are screenshots saved?", a: "by default in your pictures/oddsnap folder. you can change this in settings along with the file format and naming pattern." },
@@ -150,7 +149,7 @@ export default function Home() {
         <section className="border-t-2 border-[#0D0D0D] py-12">
           <h2 className="font-pixel text-[30px] leading-tight">privacy</h2>
           <p className="mt-3 max-w-[44rem] text-[16px] leading-relaxed text-[#0D0D0D]/70">
-            no account and no telemetry. capture and local processing run on your machine. nothing leaves your computer unless you choose an upload, cloud processing, or a third-party redirect.
+            no account and no telemetry. capture and local processing run on your machine. your captures stay on your computer unless you choose an upload, cloud processing, or a third-party redirect. oddsnap checks github for updates, which you can turn off.
           </p>
         </section>
 
