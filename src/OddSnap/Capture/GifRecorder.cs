@@ -33,6 +33,7 @@ public sealed class GifRecorder : IDisposable
     private DateTime _startTime;
     private bool _disposed;
     private int _initialCaptureDelayMs = DefaultInitialCaptureDelayMs;
+    private TimeSpan _capturedDuration;
 
     public int FrameCount => _frameCount;
     public TimeSpan Elapsed => DateTime.UtcNow - _startTime;
@@ -66,9 +67,9 @@ public sealed class GifRecorder : IDisposable
 
     private void CaptureLoop()
     {
-        int delayMs = 1000 / _fps;
         var ct = _cts.Token;
         int index = 0;
+        long firstFrameTicks = 0;
 
         try
         {
@@ -80,13 +81,13 @@ public sealed class GifRecorder : IDisposable
                 catch (ThreadInterruptedException) { return; }
             }
 
-            while (!ct.IsCancellationRequested)
+            firstFrameTicks = Stopwatch.GetTimestamp();
+            for (long slot = 1; !ct.IsCancellationRequested; slot++)
             {
                 // Auto-stop at max duration
                 if ((DateTime.UtcNow - _startTime).TotalMilliseconds >= _maxDurationMs)
                     break;
 
-                var sw = Stopwatch.StartNew();
                 try
                 {
                     Bitmap? frame = frameCapturer.CaptureBitmap();
@@ -101,18 +102,32 @@ public sealed class GifRecorder : IDisposable
                 catch (OperationCanceledException) { break; }
                 catch { /* skip frame on capture error */ }
 
-                int sleep = delayMs - (int)sw.ElapsedMilliseconds;
+                // Wait for the next slot on a fixed clock, so short oversleeps don't add up. Skip missed slots.
+                double elapsedMs = Stopwatch.GetElapsedTime(firstFrameTicks).TotalMilliseconds;
+                slot = Math.Max(slot, (long)(elapsedMs * _fps / 1000d));
+                int sleep = (int)Math.Ceiling(slot * 1000d / _fps - elapsedMs);
                 if (sleep > 0)
-                {
-                    try { Thread.Sleep(sleep); }
-                    catch (ThreadInterruptedException) { break; }
-                }
+                    ct.WaitHandle.WaitOne(sleep);
             }
         }
         finally
         {
+            if (firstFrameTicks != 0)
+                _capturedDuration = Stopwatch.GetElapsedTime(firstFrameTicks);
             try { _frameQueue.CompleteAdding(); } catch { }
         }
+    }
+
+    /// <summary>
+    /// The rate frames really arrived at. A busy PC captures fewer than requested, and playing those at the
+    /// requested rate would speed the recording up.
+    /// </summary>
+    internal static double GetPlaybackFps(int frameCount, TimeSpan duration, int requestedFps)
+    {
+        if (frameCount < 2 || duration <= TimeSpan.Zero)
+            return requestedFps;
+
+        return Math.Clamp(frameCount / duration.TotalSeconds, 0.1, requestedFps);
     }
 
     private void WriteLoop()
@@ -177,6 +192,8 @@ public sealed class GifRecorder : IDisposable
             if (writtenFrameCount == 0)
                 throw new InvalidOperationException("No frames captured.");
 
+            double playbackFps = GetPlaybackFps(writtenFrameCount, _capturedDuration, _fps);
+
             // Try FFmpeg first for palette-optimized encoding.
             // If FFmpeg fails for any reason, fall back to in-process encoding.
             Exception? ffmpegError = null;
@@ -186,9 +203,9 @@ public sealed class GifRecorder : IDisposable
                 try
                 {
                     if (_rawFramePath is { } rawFramePath && File.Exists(rawFramePath))
-                        EncodeFfmpegGifFromRaw(ffmpeg, rawFramePath, outputPath, writtenFrameCount);
+                        EncodeFfmpegGifFromRaw(ffmpeg, rawFramePath, outputPath, writtenFrameCount, playbackFps);
                     else
-                        EncodeFfmpegGifFromBmpSequence(ffmpeg, outputPath);
+                        EncodeFfmpegGifFromBmpSequence(ffmpeg, outputPath, playbackFps);
                 }
                 catch (Exception ex)
                 {
@@ -207,7 +224,7 @@ public sealed class GifRecorder : IDisposable
 
                 try
                 {
-                    EncodeAnimatedGif(outputPath, frameFiles);
+                    EncodeAnimatedGif(outputPath, frameFiles, playbackFps);
                 }
                 catch (Exception ex)
                 {
@@ -230,10 +247,10 @@ public sealed class GifRecorder : IDisposable
         }
     }
 
-    private void EncodeFfmpegGifFromRaw(string ffmpegPath, string rawInput, string outputPath, int frameCount)
+    private void EncodeFfmpegGifFromRaw(string ffmpegPath, string rawInput, string outputPath, int frameCount, double fps)
     {
         string paletteFile = Path.Combine(_tempDir, "palette.png");
-        string inputArgs = $"-f rawvideo -pix_fmt bgra -s {_region.Width}x{_region.Height} -framerate {_fps} -i \"{rawInput}\"";
+        string inputArgs = $"-f rawvideo -pix_fmt bgra -s {_region.Width}x{_region.Height} -framerate {FormatFps(fps)} -i \"{rawInput}\"";
 
         RunFfmpegChecked(ffmpegPath,
             $"-y {inputArgs} -vf \"palettegen=stats_mode=diff\" \"{paletteFile}\"",
@@ -250,7 +267,7 @@ public sealed class GifRecorder : IDisposable
             throw new InvalidOperationException("FFmpeg GIF encoding failed — no output file produced.");
     }
 
-    private void EncodeFfmpegGifFromBmpSequence(string ffmpegPath, string outputPath)
+    private void EncodeFfmpegGifFromBmpSequence(string ffmpegPath, string outputPath, double fps)
     {
         // FFmpeg two-pass: generate palette then encode with it for best quality
         string paletteFile = Path.Combine(_tempDir, "palette.png");
@@ -258,7 +275,7 @@ public sealed class GifRecorder : IDisposable
 
         // Pass 1: generate palette
         RunFfmpegChecked(ffmpegPath,
-            $"-y -framerate {_fps} -i \"{inputPattern}\" -vf \"palettegen=stats_mode=diff\" \"{paletteFile}\"",
+            $"-y -framerate {FormatFps(fps)} -i \"{inputPattern}\" -vf \"palettegen=stats_mode=diff\" \"{paletteFile}\"",
             timeoutMs: 120_000);
 
         if (!File.Exists(paletteFile) || new FileInfo(paletteFile).Length == 0)
@@ -266,12 +283,15 @@ public sealed class GifRecorder : IDisposable
 
         // Pass 2: encode using palette
         RunFfmpegChecked(ffmpegPath,
-            $"-y -framerate {_fps} -i \"{inputPattern}\" -i \"{paletteFile}\" -lavfi \"paletteuse=dither=sierra2_4a:diff_mode=rectangle\" \"{outputPath}\"",
+            $"-y -framerate {FormatFps(fps)} -i \"{inputPattern}\" -i \"{paletteFile}\" -lavfi \"paletteuse=dither=sierra2_4a:diff_mode=rectangle\" \"{outputPath}\"",
             timeoutMs: 120_000);
 
         if (!IsValidOutputFile(outputPath))
             throw new InvalidOperationException("FFmpeg GIF encoding failed — no output file produced.");
     }
+
+    private static string FormatFps(double fps)
+        => fps.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
 
     private static void RunFfmpegChecked(string path, string args, int timeoutMs)
     {
@@ -310,15 +330,21 @@ public sealed class GifRecorder : IDisposable
             throw new InvalidOperationException($"FFmpeg failed (exit code {proc.ExitCode}). {stderr}");
     }
 
-    private void EncodeAnimatedGif(string outputPath, string[] frameFiles)
+    private static void EncodeAnimatedGif(string outputPath, string[] frameFiles, double fps)
     {
-        int delayMs = 1000 / _fps;
-        using var gif = AnimatedGif.AnimatedGif.Create(outputPath, delayMs);
-        foreach (var file in frameFiles)
+        using var gif = AnimatedGif.AnimatedGif.Create(outputPath, (int)Math.Round(1000 / fps));
+        for (int i = 0; i < frameFiles.Length; i++)
         {
-            using var img = Image.FromFile(file);
-            gif.AddFrame(img, delay: -1, quality: GifQuality.Bit8);
+            using var img = Image.FromFile(frameFiles[i]);
+            gif.AddFrame(img, delay: GetFrameDelayMs(i, fps), quality: GifQuality.Bit8);
         }
+    }
+
+    /// <summary>GIF delays are whole hundredths of a second, so spread the rounding over the frames.</summary>
+    internal static int GetFrameDelayMs(int index, double fps)
+    {
+        static int Hundredths(int frame, double fps) => (int)Math.Round(frame * 100 / fps);
+        return (Hundredths(index + 1, fps) - Hundredths(index, fps)) * 10;
     }
 
     /// <summary>Gets the first frame as a Bitmap for preview. Caller must dispose.</summary>

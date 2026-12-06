@@ -74,6 +74,8 @@ public sealed class VideoRecorder : IDisposable
     private int _desktopWriteFailureLogged;
     private Bitmap? _firstFramePreview;
 
+    private string? _outputPath;
+
     public int FrameCount => _frameCount;
     public int CapturedFrameCount => _capturedFrameCount;
     public int DuplicatedFrameCount => _duplicatedFrameCount;
@@ -220,6 +222,7 @@ public sealed class VideoRecorder : IDisposable
             throw new FileNotFoundException("FFmpeg not found. Place ffmpeg.exe in the app folder or install it to PATH.");
 
         _initialCaptureDelayMs = Math.Max(0, initialCaptureDelayMs);
+        _outputPath = outputPath;
         _startTime = DateTime.UtcNow;
 
         // The camera starts in the background; frames show it as soon as it is ready.
@@ -844,7 +847,9 @@ public sealed class VideoRecorder : IDisposable
         StopWebcam();
         try { _ffmpegStdin?.Close(); } catch { }
         try { _ffmpeg?.Kill(); } catch { }
-        // Clean up temp WAV files
+        // FFmpeg keeps the unfinished video open until it has exited.
+        try { _ffmpeg?.WaitForExit(2_000); } catch { }
+        TryDeleteRecordingTempFile(_outputPath, "discarded video");
         TryDeleteRecordingTempFile(_micWavPath, "discarded mic audio");
         TryDeleteRecordingTempFile(_desktopWavPath, "discarded desktop audio");
     }

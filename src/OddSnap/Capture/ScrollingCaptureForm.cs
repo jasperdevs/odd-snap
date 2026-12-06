@@ -359,10 +359,11 @@ public sealed partial class ScrollingCaptureForm : Form
 
     private FrameCaptureResult ProcessAutomaticFrame(Bitmap frame)
     {
+        // A few pixels of scrolling look like a duplicate, so keep the latest frame either way:
+        // it may hold the last line of the page. See TryAcceptPendingAutoFrame.
         if (_previousCapturedFrame is not null && AreFramesDuplicate(_previousCapturedFrame, frame))
         {
-            ClearPendingAutoFrame();
-            frame.Dispose();
+            ReplacePendingAutoFrame(frame);
             return FrameCaptureResult.Duplicate;
         }
 
@@ -372,9 +373,14 @@ public sealed partial class ScrollingCaptureForm : Form
             return TryAcceptFrame(frame, forceAccept: false);
         }
 
+        ReplacePendingAutoFrame(frame);
+        return FrameCaptureResult.Pending;
+    }
+
+    private void ReplacePendingAutoFrame(Bitmap frame)
+    {
         _pendingAutoFrame?.Dispose();
         _pendingAutoFrame = frame;
-        return FrameCaptureResult.Pending;
     }
 
     private FrameCaptureResult TryAcceptFrame(Bitmap frame, bool forceAccept)
@@ -415,12 +421,17 @@ public sealed partial class ScrollingCaptureForm : Form
             _bestIgnoreBottomOffset = match.IgnoreBottomOffset;
         }
 
-        _stitchedResult.Dispose();
+        AppendMatchedFrame(frame, match);
+        return FrameCaptureResult.Accepted;
+    }
+
+    private void AppendMatchedFrame(Bitmap frame, ScrollAppendMatch match)
+    {
+        _stitchedResult?.Dispose();
         _stitchedResult = match.Image;
         ReplacePreviousCapturedFrame(frame);
         _frameCount++;
         _controlBar?.SetStatus(FormatCaptureStatus(_captureMode, _frameCount));
-        return FrameCaptureResult.Accepted;
     }
 
     private void AcceptFirstFrame(Bitmap frame)
@@ -685,14 +696,26 @@ public sealed partial class ScrollingCaptureForm : Form
         _pendingAutoFrame = null;
     }
 
+    /// <summary>
+    /// Adds the end of the page when the last scroll was too small to be kept on its own. The frame must
+    /// overlap what is already there by a good margin, so a blinking caret can't add anything.
+    /// </summary>
     private void TryAcceptPendingAutoFrame()
     {
-        if (_pendingAutoFrame is null)
+        if (_pendingAutoFrame is null || _stitchedResult is null)
             return;
 
         var frame = _pendingAutoFrame;
         _pendingAutoFrame = null;
-        TryAcceptFrame(frame, forceAccept: false);
+        var match = TryAppendScrollingFrame(_stitchedResult, frame, 0, 0, _bestIgnoreBottomOffset, _captureCts.Token);
+        if (match.Success && match.MatchCount >= frame.Height / 4)
+        {
+            AppendMatchedFrame(frame, match);
+            return;
+        }
+
+        match.Image?.Dispose();
+        frame.Dispose();
     }
 
     private void ReleaseSelectionPreview()
