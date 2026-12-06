@@ -75,31 +75,12 @@ public static class SoundService
         return output.ToArray();
     }
 
-    // Pack parameters: (pitch multiplier, character, volume, square)
-    // character: 0 = warm/round, 0.5 = balanced, 1 = bright/crisp
-    // square: 0 = pure sine tones, 1 = 8-bit square-ish tones
-    private static (double pitch, double character, double vol, double square) PackParams => _currentPack switch
-    {
-        SoundPack.Soft => (0.82, 0.15, 0.20, 0),
-        SoundPack.Retro => (1.15, 0.85, 0.35, 0.3),
-        SoundPack.Shutter => (1.0, 0.6, 0.28, 0),
-        SoundPack.Chime => (1.3, 0.2, 0.24, 0),
-        SoundPack.Pop => (1.1, 0.3, 0.28, 0),
-        SoundPack.Click => (1.45, 0.7, 0.20, 0),
-        SoundPack.Arcade => (1.2, 0.9, 0.20, 1),
-        _ => (1.0, 0.45, 0.28, 0),
-    };
+    // The default tones: volume, and how much of the brighter overtones is heard.
+    private const double ToneVolume = 0.28, ToneBrightness = 0.45;
 
-    /// <summary>Tone oscillator: a sine, blended toward a soft square wave for 8-bit packs.</summary>
-    private static double Osc(double phase)
-    {
-        double sine = Math.Sin(phase);
-        double square = PackParams.square;
-        if (square <= 0)
-            return sine;
-        double squared = Math.Tanh(sine * 6) / Math.Tanh(6);
-        return sine + (squared - sine) * square;
-    }
+    /// <summary>Default and Custom use the tones below; every other pack has its own instrument.</summary>
+    private static byte[] Generate(SoundEvent sound, Func<byte[]> defaultTone)
+        => _currentPack is SoundPack.Default or SoundPack.Custom ? defaultTone() : SoundPackSynth.Render(_currentPack, sound);
 
     private static void ClearCache()
     {
@@ -111,7 +92,7 @@ public static class SoundService
     {
         if (IsPlaybackSuppressed) return;
         var custom = _currentPack == SoundPack.Custom ? Volatile.Read(ref _customCaptureWav) : null;
-        PlayAsync(custom ?? (_captureWav ??= GenerateCaptureWav()));
+        PlayAsync(custom ?? (_captureWav ??= Generate(SoundEvent.Capture, GenerateTapCaptureWav)));
     }
 
     /// <summary>Plays a sound file once (settings preview). Returns false when it cannot be read.</summary>
@@ -128,21 +109,21 @@ public static class SoundService
             return false;
         }
     }
-    public static void PlayColorSound() { if (!IsPlaybackSuppressed) PlayAsync(_colorWav ??= GenerateColorWav()); }
-    public static void PlayTextSound() { if (!IsPlaybackSuppressed) PlayAsync(_textWav ??= GenerateTextWav()); }
-    public static void PlayScanSound() { if (!IsPlaybackSuppressed) PlayAsync(_scanWav ??= GenerateScanWav()); }
-    public static void PlayRecordStartSound() { if (!IsPlaybackSuppressed) PlayAsync(_recordStartWav ??= GenerateRecordStartWav()); }
-    public static void PlayRecordStopSound() { if (!IsPlaybackSuppressed) PlayAsync(_recordStopWav ??= GenerateRecordStopWav()); }
-    public static void PlayUploadStartSound() { if (!IsPlaybackSuppressed) PlayAsync(_uploadStartWav ??= GenerateUploadStartWav()); }
-    public static void PlayUploadDoneSound() { if (!IsPlaybackSuppressed) PlayAsync(_uploadDoneWav ??= GenerateUploadDoneWav()); }
-    public static void PlayErrorSound() { if (!IsPlaybackSuppressed) PlayAsync(_errorWav ??= GenerateErrorWav()); }
+    public static void PlayColorSound() { if (!IsPlaybackSuppressed) PlayAsync(_colorWav ??= Generate(SoundEvent.Color, GenerateColorWav)); }
+    public static void PlayTextSound() { if (!IsPlaybackSuppressed) PlayAsync(_textWav ??= Generate(SoundEvent.Text, GenerateTextWav)); }
+    public static void PlayScanSound() { if (!IsPlaybackSuppressed) PlayAsync(_scanWav ??= Generate(SoundEvent.Scan, GenerateScanWav)); }
+    public static void PlayRecordStartSound() { if (!IsPlaybackSuppressed) PlayAsync(_recordStartWav ??= Generate(SoundEvent.RecordStart, GenerateRecordStartWav)); }
+    public static void PlayRecordStopSound() { if (!IsPlaybackSuppressed) PlayAsync(_recordStopWav ??= Generate(SoundEvent.RecordStop, GenerateRecordStopWav)); }
+    public static void PlayUploadStartSound() { if (!IsPlaybackSuppressed) PlayAsync(_uploadStartWav ??= Generate(SoundEvent.UploadStart, GenerateUploadStartWav)); }
+    public static void PlayUploadDoneSound() { if (!IsPlaybackSuppressed) PlayAsync(_uploadDoneWav ??= Generate(SoundEvent.UploadDone, GenerateUploadDoneWav)); }
+    public static void PlayErrorSound() { if (!IsPlaybackSuppressed) PlayAsync(_errorWav ??= Generate(SoundEvent.Error, GenerateErrorWav)); }
 
     /// <summary>Every event sound for the current pack (used by tests).</summary>
     internal static IReadOnlyList<byte[]> GenerateAllEventSounds() =>
     [
-        GenerateCaptureWav(), GenerateColorWav(), GenerateTextWav(), GenerateScanWav(),
-        GenerateRecordStartWav(), GenerateRecordStopWav(), GenerateUploadStartWav(),
-        GenerateUploadDoneWav(), GenerateErrorWav(),
+        Generate(SoundEvent.Capture, GenerateTapCaptureWav), Generate(SoundEvent.Color, GenerateColorWav), Generate(SoundEvent.Text, GenerateTextWav), Generate(SoundEvent.Scan, GenerateScanWav),
+        Generate(SoundEvent.RecordStart, GenerateRecordStartWav), Generate(SoundEvent.RecordStop, GenerateRecordStopWav), Generate(SoundEvent.UploadStart, GenerateUploadStartWav),
+        Generate(SoundEvent.UploadDone, GenerateUploadDoneWav), Generate(SoundEvent.Error, GenerateErrorWav),
     ];
 
     public static IDisposable SuppressPlayback()
@@ -232,21 +213,9 @@ public static class SoundService
         return atk * Math.Exp(-t * decayRate);
     }
 
-    // ── Capture: each pack has its own signature sound ──────────────────
-    private static byte[] GenerateCaptureWav() => _currentPack switch
-    {
-        SoundPack.Shutter => GenerateShutterCaptureWav(),
-        SoundPack.Chime => GenerateChimeCaptureWav(),
-        SoundPack.Pop => GenerateBubbleCaptureWav(),
-        SoundPack.Click => GenerateClickCaptureWav(),
-        SoundPack.Arcade => GenerateArcadeCaptureWav(),
-        _ => GenerateTapCaptureWav(),
-    };
-
-    // Default / Soft / Retro: soft, warm tap
+    // ── Capture: soft, warm tap ──────────────────────────────────────────
     private static byte[] GenerateTapCaptureWav()
     {
-        var (p, c, v, _) = PackParams;
         const int durationMs = 90;
         int n = SampleRate * durationMs / 1000;
 
@@ -263,16 +232,16 @@ public static class SoundService
             double noise = (rng.NextDouble() * 2 - 1) * Math.Exp(-t * 400) * 0.06;
 
             // Warm fundamental with slow chirp settling
-            double f0 = (720 + 20 * Math.Exp(-t * 80)) * p;
-            double fund = Osc(2 * Math.PI * f0 * t) * Env(t, 4, 32) * 0.30;
+            double f0 = (720 + 20 * Math.Exp(-t * 80));
+            double fund = Math.Sin(2 * Math.PI * f0 * t) * Env(t, 4, 32) * 0.30;
 
             // Soft harmonic
-            double h2 = Osc(2 * Math.PI * f0 * 2 * t) * Env(t, 4, 55) * (0.08 + c * 0.06);
+            double h2 = Math.Sin(2 * Math.PI * f0 * 2 * t) * Env(t, 4, 55) * (0.08 + ToneBrightness * 0.06);
 
             // Sub body
-            double sub = Osc(2 * Math.PI * 260 * p * t) * Env(t, 6, 25) * 0.12;
+            double sub = Math.Sin(2 * Math.PI * 260 * t) * Env(t, 6, 25) * 0.12;
 
-            double sample = SoftClip(noise + fund + h2 + sub) * v;
+            double sample = SoftClip(noise + fund + h2 + sub) * ToneVolume;
             bw.Write((short)(Math.Clamp(sample, -1.0, 1.0) * short.MaxValue));
         }
         return ms.ToArray();
@@ -281,7 +250,6 @@ public static class SoundService
     // ── Color pick: gentle bell dyad ─────────────────────────────────────
     private static byte[] GenerateColorWav()
     {
-        var (p, c, v, _) = PackParams;
         const int durationMs = 120;
         int n = SampleRate * durationMs / 1000;
 
@@ -294,15 +262,15 @@ public static class SoundService
             double t = (double)i / SampleRate;
 
             // Perfect fifth: gentle, pure
-            double f1 = 1050 * p;
+            double f1 = 1050;
             double f2 = f1 * 1.5;
 
-            double tone1 = Osc(2 * Math.PI * f1 * t) * Env(t, 3, 28) * 0.30;
-            double tone2 = Osc(2 * Math.PI * f2 * t) * Env(t, 3, 35) * (0.16 + c * 0.04);
+            double tone1 = Math.Sin(2 * Math.PI * f1 * t) * Env(t, 3, 28) * 0.30;
+            double tone2 = Math.Sin(2 * Math.PI * f2 * t) * Env(t, 3, 35) * (0.16 + ToneBrightness * 0.04);
             // Faint bell overtone
-            double bell = Osc(2 * Math.PI * f1 * 3 * t) * Env(t, 2, 65) * 0.04;
+            double bell = Math.Sin(2 * Math.PI * f1 * 3 * t) * Env(t, 2, 65) * 0.04;
 
-            double sample = SoftClip(tone1 + tone2 + bell) * v;
+            double sample = SoftClip(tone1 + tone2 + bell) * ToneVolume;
             bw.Write((short)(Math.Clamp(sample, -1.0, 1.0) * short.MaxValue));
         }
         return ms.ToArray();
@@ -311,7 +279,6 @@ public static class SoundService
     // ── Text/OCR copy: quick soft chord ──────────────────────────────────
     private static byte[] GenerateTextWav()
     {
-        var (p, c, v, _) = PackParams;
         const int durationMs = 90;
         int n = SampleRate * durationMs / 1000;
 
@@ -323,13 +290,13 @@ public static class SoundService
         {
             double t = (double)i / SampleRate;
 
-            double f1 = 680 * p;
-            double f2 = 880 * p;
+            double f1 = 680;
+            double f2 = 880;
 
-            double tone1 = Osc(2 * Math.PI * f1 * t) * Env(t, 3, 34) * 0.28;
-            double tone2 = Osc(2 * Math.PI * f2 * t) * Env(t, 3, 38) * (0.14 + c * 0.04);
+            double tone1 = Math.Sin(2 * Math.PI * f1 * t) * Env(t, 3, 34) * 0.28;
+            double tone2 = Math.Sin(2 * Math.PI * f2 * t) * Env(t, 3, 38) * (0.14 + ToneBrightness * 0.04);
 
-            double sample = SoftClip(tone1 + tone2) * v;
+            double sample = SoftClip(tone1 + tone2) * ToneVolume;
             bw.Write((short)(Math.Clamp(sample, -1.0, 1.0) * short.MaxValue));
         }
         return ms.ToArray();
@@ -338,7 +305,6 @@ public static class SoundService
     // ── QR/Barcode scan: gentle ascending triple pip ─────────────────────
     private static byte[] GenerateScanWav()
     {
-        var (p, c, v, _) = PackParams;
         const int durationMs = 170;
         int n = SampleRate * durationMs / 1000;
 
@@ -358,14 +324,14 @@ public static class SoundService
                 double local = t - start;
                 if (local >= 0 && local < pipLen)
                 {
-                    double freq = (820 + b * 110) * p;
+                    double freq = (820 + b * 110);
                     double env = Math.Sin(Math.PI * local / pipLen);
-                    double tone = Osc(2 * Math.PI * freq * local) * 0.30;
-                    double h = Osc(2 * Math.PI * freq * 2 * local) * (0.04 + c * 0.03);
+                    double tone = Math.Sin(2 * Math.PI * freq * local) * 0.30;
+                    double h = Math.Sin(2 * Math.PI * freq * 2 * local) * (0.04 + ToneBrightness * 0.03);
                     sample += (tone + h) * env;
                 }
             }
-            sample = SoftClip(sample) * v;
+            sample = SoftClip(sample) * ToneVolume;
             bw.Write((short)(Math.Clamp(sample, -1.0, 1.0) * short.MaxValue));
         }
         return ms.ToArray();
@@ -379,7 +345,6 @@ public static class SoundService
 
     internal static byte[] GenerateRecordCueWav(bool starting)
     {
-        var (p, c, v, _) = PackParams;
         const int durationMs = 160;
         int n = SampleRate * durationMs / 1000;
 
@@ -390,8 +355,8 @@ public static class SoundService
         double dur = durationMs / 1000.0;
         double pipLen = dur / 3.0;
         double[] freqs = starting
-            ? [480 * p, 600 * p]
-            : [600 * p, 480 * p];
+            ? [480, 600]
+            : [600, 480];
         for (int i = 0; i < n; i++)
         {
             double t = (double)i / SampleRate;
@@ -403,12 +368,12 @@ public static class SoundService
                 if (local >= 0 && local < pipLen)
                 {
                     double env = Math.Sin(Math.PI * local / pipLen);
-                    double tone = Osc(2 * Math.PI * freqs[b] * local) * 0.28;
-                    double h = Osc(2 * Math.PI * freqs[b] * 2 * local) * (0.06 + c * 0.03);
+                    double tone = Math.Sin(2 * Math.PI * freqs[b] * local) * 0.28;
+                    double h = Math.Sin(2 * Math.PI * freqs[b] * 2 * local) * (0.06 + ToneBrightness * 0.03);
                     sample += (tone + h) * env;
                 }
             }
-            sample = SoftClip(sample) * v;
+            sample = SoftClip(sample) * ToneVolume;
             bw.Write((short)(Math.Clamp(sample, -1.0, 1.0) * short.MaxValue));
         }
         return ms.ToArray();
@@ -417,7 +382,6 @@ public static class SoundService
     // ── Upload start: soft anticipatory tone ─────────────────────────────
     private static byte[] GenerateUploadStartWav()
     {
-        var (p, c, v, _) = PackParams;
         const int durationMs = 80;
         int n = SampleRate * durationMs / 1000;
 
@@ -428,11 +392,11 @@ public static class SoundService
         for (int i = 0; i < n; i++)
         {
             double t = (double)i / SampleRate;
-            double f = (680 + 100 * Math.Exp(-t * 60)) * p; // gentle upward chirp
-            double tone = Osc(2 * Math.PI * f * t) * Env(t, 3, 28) * 0.28;
-            double h = Osc(2 * Math.PI * f * 1.5 * t) * Env(t, 3, 40) * (0.08 + c * 0.04);
+            double f = (680 + 100 * Math.Exp(-t * 60)); // gentle upward chirp
+            double tone = Math.Sin(2 * Math.PI * f * t) * Env(t, 3, 28) * 0.28;
+            double h = Math.Sin(2 * Math.PI * f * 1.5 * t) * Env(t, 3, 40) * (0.08 + ToneBrightness * 0.04);
 
-            double sample = SoftClip(tone + h) * v;
+            double sample = SoftClip(tone + h) * ToneVolume;
             bw.Write((short)(Math.Clamp(sample, -1.0, 1.0) * short.MaxValue));
         }
         return ms.ToArray();
@@ -441,7 +405,6 @@ public static class SoundService
     // ── Upload done: resolved two-note chord ─────────────────────────────
     private static byte[] GenerateUploadDoneWav()
     {
-        var (p, c, v, _) = PackParams;
         const int durationMs = 140;
         int n = SampleRate * durationMs / 1000;
 
@@ -451,7 +414,7 @@ public static class SoundService
 
         double dur = durationMs / 1000.0;
         double pipLen = dur / 2.5;
-        double[] freqs = [680 * p, 900 * p]; // ascending
+        double[] freqs = [680, 900]; // ascending
         for (int i = 0; i < n; i++)
         {
             double t = (double)i / SampleRate;
@@ -463,12 +426,12 @@ public static class SoundService
                 if (local >= 0 && local < pipLen)
                 {
                     double env = Math.Sin(Math.PI * local / pipLen);
-                    double tone = Osc(2 * Math.PI * freqs[b] * local) * 0.26;
-                    double h = Osc(2 * Math.PI * freqs[b] * 2 * local) * (0.05 + c * 0.03);
+                    double tone = Math.Sin(2 * Math.PI * freqs[b] * local) * 0.26;
+                    double h = Math.Sin(2 * Math.PI * freqs[b] * 2 * local) * (0.05 + ToneBrightness * 0.03);
                     sample += (tone + h) * env;
                 }
             }
-            sample = SoftClip(sample) * v;
+            sample = SoftClip(sample) * ToneVolume;
             bw.Write((short)(Math.Clamp(sample, -1.0, 1.0) * short.MaxValue));
         }
         return ms.ToArray();
@@ -477,7 +440,6 @@ public static class SoundService
     // ── Error: gentle descending minor interval ──────────────────────────
     private static byte[] GenerateErrorWav()
     {
-        var (p, c, v, _) = PackParams;
         const int durationMs = 180;
         int n = SampleRate * durationMs / 1000;
 
@@ -487,7 +449,7 @@ public static class SoundService
 
         double dur = durationMs / 1000.0;
         double pipLen = dur / 2.6;
-        double[] freqs = [560 * p, 420 * p]; // descending minor third
+        double[] freqs = [560, 420]; // descending minor third
         for (int i = 0; i < n; i++)
         {
             double t = (double)i / SampleRate;
@@ -499,100 +461,15 @@ public static class SoundService
                 if (local >= 0 && local < pipLen)
                 {
                     double env = Math.Sin(Math.PI * local / pipLen) * Math.Exp(-local * 10);
-                    double tone = Osc(2 * Math.PI * freqs[b] * local) * 0.30;
-                    double h = Osc(2 * Math.PI * freqs[b] * 1.5 * local) * Env(local, 3, 30) * 0.06;
+                    double tone = Math.Sin(2 * Math.PI * freqs[b] * local) * 0.30;
+                    double h = Math.Sin(2 * Math.PI * freqs[b] * 1.5 * local) * Env(local, 3, 30) * 0.06;
                     sample += (tone + h) * env;
                 }
             }
-            sample = SoftClip(sample) * v;
+            sample = SoftClip(sample) * ToneVolume;
             bw.Write((short)(Math.Clamp(sample, -1.0, 1.0) * short.MaxValue));
         }
         return ms.ToArray();
-    }
-
-    private static byte[] Render(int durationMs, Func<double, double> sampleAt)
-    {
-        int n = SampleRate * durationMs / 1000;
-        using var ms = new MemoryStream();
-        using var bw = new BinaryWriter(ms);
-        WriteWavHeader(bw, n, SampleRate);
-        for (int i = 0; i < n; i++)
-        {
-            double sample = sampleAt((double)i / SampleRate);
-            bw.Write((short)(Math.Clamp(sample, -1.0, 1.0) * short.MaxValue));
-        }
-        return ms.ToArray();
-    }
-
-    // Shutter: two mechanical clicks (open, close) of filtered noise with a low thump
-    private static byte[] GenerateShutterCaptureWav()
-    {
-        var (_, _, v, _) = PackParams;
-        var rng = new Random(7);
-        double lowpass = 0;
-        return Render(150, t =>
-        {
-            double first = t < 0.03 ? Math.Exp(-t * 180) : 0;
-            double second = t >= 0.07 && t < 0.11 ? Math.Exp(-(t - 0.07) * 150) * 0.85 : 0;
-            double noise = rng.NextDouble() * 2 - 1;
-            lowpass += (noise - lowpass) * 0.35; // takes the hiss out
-            double click = lowpass * (first + second) * 0.9;
-            double thump = Math.Sin(2 * Math.PI * 140 * t) * Math.Exp(-t * 60) * 0.25;
-            return SoftClip(click + thump) * v * 1.4;
-        });
-    }
-
-    // Chime: bell with inharmonic partials and a long, gentle ring
-    private static byte[] GenerateChimeCaptureWav()
-    {
-        var (p, _, v, _) = PackParams;
-        double f = 880 * p;
-        return Render(420, t =>
-        {
-            double bell = Math.Sin(2 * Math.PI * f * t) * Env(t, 2, 9) * 0.32
-                        + Math.Sin(2 * Math.PI * f * 2.76 * t) * Env(t, 2, 16) * 0.14
-                        + Math.Sin(2 * Math.PI * f * 5.40 * t) * Env(t, 1, 30) * 0.06;
-            return SoftClip(bell) * v;
-        });
-    }
-
-    // Pop: a bubble, a sine whose pitch sweeps quickly upward
-    private static byte[] GenerateBubbleCaptureWav()
-    {
-        var (p, _, v, _) = PackParams;
-        double phase = 0;
-        return Render(70, t =>
-        {
-            double freq = (320 + 1100 * (1 - Math.Exp(-t * 60))) * p;
-            phase += 2 * Math.PI * freq / SampleRate;
-            return SoftClip(Math.Sin(phase) * Env(t, 2, 45) * 0.55) * v * 1.3;
-        });
-    }
-
-    // Click: a tiny, crisp UI tick
-    private static byte[] GenerateClickCaptureWav()
-    {
-        var (p, _, v, _) = PackParams;
-        var rng = new Random(11);
-        return Render(30, t =>
-        {
-            double tick = Math.Sin(2 * Math.PI * 2200 * p * t) * Math.Exp(-t * 320) * 0.45;
-            double grit = (rng.NextDouble() * 2 - 1) * Math.Exp(-t * 900) * 0.18;
-            return SoftClip(tick + grit) * v * 1.5;
-        });
-    }
-
-    // Arcade: an 8-bit two-note "coin" blip
-    private static byte[] GenerateArcadeCaptureWav()
-    {
-        var (p, _, v, _) = PackParams;
-        return Render(140, t =>
-        {
-            double freq = (t < 0.045 ? 988 : 1319) * p; // B5 then E6
-            double tone = Osc(2 * Math.PI * freq * t);
-            double env = t < 0.045 ? 1 : Math.Exp(-(t - 0.045) * 18);
-            return tone * env * 0.30 * v * 2.2;
-        });
     }
 
     private static void WriteWavHeader(BinaryWriter bw, int numSamples, int sampleRate)
