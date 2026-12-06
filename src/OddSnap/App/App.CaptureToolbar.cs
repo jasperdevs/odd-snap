@@ -38,7 +38,7 @@ public partial class App
             case "_scrollCapture": OnScrollCaptureHotkeyPressed(); break;
             case "_record":
                 if (RecordingForm.Current is { } recording) recording.RequestStop();
-                else OnGifHotkeyPressed();
+                else OnRecordHotkeyPressed();
                 break;
             default:
                 var tool = ToolDef.AllTools.FirstOrDefault(tool => tool.Id.Equals(id, StringComparison.OrdinalIgnoreCase));

@@ -183,7 +183,7 @@ public partial class App
         _trayIcon.OnFullScreenCapture += OnFullscreenHotkeyPressed;
         _trayIcon.OnOcr += OnOcrHotkeyPressed;
         _trayIcon.OnColorPicker += OnPickerHotkeyPressed;
-        _trayIcon.OnGifRecord += OnGifHotkeyPressed;
+        _trayIcon.OnGifRecord += OnRecordHotkeyPressed;
         _trayIcon.OnScrollCapture += OnScrollCaptureHotkeyPressed;
         _trayIcon.OnSettings += () => ShowSettings();
         _trayIcon.OnHistory += ShowHistory;

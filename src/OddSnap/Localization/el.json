@@ -2114,5 +2114,9 @@
   "Words to hide": "Λέξεις για απόκρυψη",
   "Hidden buttons": "Κρυφά κουμπιά",
   "Show more services": "Εμφάνιση περισσότερων υπηρεσιών",
-  "AI tools": "Εργαλεία AI"
+  "AI tools": "Εργαλεία AI",
+  "Record GIF": "Εγγραφή GIF",
+  "1 language available from Windows": "1 γλώσσα διαθέσιμη από τα Windows",
+  "Only for translating. Reading text is built into Windows.": "Μόνο για μετάφραση. Η ανάγνωση κειμένου είναι ενσωματωμένη στα Windows.",
+  "That didn't work. Please try again.": "Δεν πέτυχε. Δοκιμάστε ξανά."
 }

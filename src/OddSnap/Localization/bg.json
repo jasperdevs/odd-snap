@@ -2114,5 +2114,9 @@
   "Words to hide": "Думи за скриване",
   "Hidden buttons": "Скрити бутони",
   "Show more services": "Показване на още услуги",
-  "AI tools": "ИИ инструменти"
+  "AI tools": "ИИ инструменти",
+  "Record GIF": "Запис на GIF",
+  "1 language available from Windows": "1 език е наличен от Windows",
+  "Only for translating. Reading text is built into Windows.": "Само за превод. Разпознаването на текст е вградено в Windows.",
+  "That didn't work. Please try again.": "Не се получи. Опитайте отново."
 }

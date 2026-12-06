@@ -2114,5 +2114,9 @@
   "Words to hide": "Zu verbergende Wörter",
   "Hidden buttons": "Ausgeblendete Schaltflächen",
   "Show more services": "Weitere Dienste anzeigen",
-  "AI tools": "KI-Tools"
+  "AI tools": "KI-Tools",
+  "Record GIF": "GIF aufnehmen",
+  "1 language available from Windows": "1 Sprache von Windows verfügbar",
+  "Only for translating. Reading text is built into Windows.": "Nur zum Übersetzen. Das Erkennen von Text ist in Windows integriert.",
+  "That didn't work. Please try again.": "Das hat nicht geklappt. Versuche es erneut."
 }

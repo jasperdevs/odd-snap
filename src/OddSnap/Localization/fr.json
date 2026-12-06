@@ -2114,5 +2114,9 @@
   "Words to hide": "Mots à masquer",
   "Hidden buttons": "Boutons masqués",
   "Show more services": "Afficher plus de services",
-  "AI tools": "Outils d'IA"
+  "AI tools": "Outils d'IA",
+  "Record GIF": "Enregistrer un GIF",
+  "1 language available from Windows": "1 langue disponible dans Windows",
+  "Only for translating. Reading text is built into Windows.": "Uniquement pour traduire. La lecture du texte est intégrée à Windows.",
+  "That didn't work. Please try again.": "Cela n'a pas fonctionné. Veuillez réessayer."
 }

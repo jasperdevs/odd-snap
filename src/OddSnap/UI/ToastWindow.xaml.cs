@@ -189,6 +189,7 @@ public partial class ToastWindow : Window
         MouseLeftButtonDown += OnMouseLeftButtonDown;
         MouseMove += OnMouseMove;
         MouseLeftButtonUp += OnMouseLeftButtonUp;
+        Cursor = System.Windows.Input.Cursors.Hand;
         SourceInitialized += (_, _) => PopupWindowHelper.ApplyNoActivateChrome(this);
         SizeChanged += (_, _) => UpdateRootClip();
         Loaded += OnLoaded;
@@ -858,10 +859,20 @@ public partial class ToastWindow : Window
             ApplyPinnedState(true);
             RegionOverlayForm.CloseTransientUi();
 
+            // A recording is copied as it is: its preview is only a picture of the first frame.
+            var recordingPath = IsRecordingFile(_savedFilePath) ? _savedFilePath : null;
+            if (recordingPath is not null && !File.Exists(recordingPath))
+            {
+                ShowSavedFileMissingError(recordingPath);
+                return;
+            }
+
+            var (filter, filterIndex) = GetSaveDialogFilter(_savedFilePath);
             var dlg = new Microsoft.Win32.SaveFileDialog
             {
                 FileName = _savedFilePath != null ? Path.GetFileName(_savedFilePath) : "screenshot.png",
-                Filter = "PNG|*.png|JPEG|*.jpg|BMP|*.bmp"
+                Filter = filter,
+                FilterIndex = filterIndex
             };
             if (dlg.ShowDialog(this) != true)
             {
@@ -870,18 +881,25 @@ public partial class ToastWindow : Window
                 return;
             }
 
-            var format = dlg.FilterIndex switch
-            {
-                2 => Models.CaptureImageFormat.Jpeg,
-                3 => Models.CaptureImageFormat.Bmp,
-                _ => Models.CaptureImageFormat.Png
-            };
-
             try
             {
                 var outputPath = dlg.FileName;
-                using var previewToSave = new Bitmap(_previewBitmap);
-                await Task.Run(() => CaptureOutputService.SaveBitmap(previewToSave, outputPath, format, jpegQuality: 92));
+                if (recordingPath is not null)
+                {
+                    if (!string.Equals(Path.GetFullPath(recordingPath), Path.GetFullPath(outputPath), StringComparison.OrdinalIgnoreCase))
+                        await Task.Run(() => File.Copy(recordingPath, outputPath, overwrite: true));
+                }
+                else
+                {
+                    var format = dlg.FilterIndex switch
+                    {
+                        2 => Models.CaptureImageFormat.Jpeg,
+                        3 => Models.CaptureImageFormat.Bmp,
+                        _ => Models.CaptureImageFormat.Png
+                    };
+                    using var previewToSave = new Bitmap(_previewBitmap);
+                    await Task.Run(() => CaptureOutputService.SaveBitmap(previewToSave, outputPath, format, jpegQuality: 92));
+                }
                 if (_isClosed)
                     return;
 
@@ -907,6 +925,19 @@ public partial class ToastWindow : Window
                 RefreshOverlayButtonAccessibility(SaveBtn, Helpers.ToastButtonKind.Save);
             }
         }
+    }
+
+    internal static bool IsRecordingFile(string? path)
+        => Path.GetExtension(path)?.ToLowerInvariant() is ".mp4" or ".webm" or ".mkv" or ".gif";
+
+    /// <summary>The file types offered when saving, starting on the type the capture already has.</summary>
+    internal static (string Filter, int FilterIndex) GetSaveDialogFilter(string? path)
+    {
+        var extension = Path.GetExtension(path)?.ToLowerInvariant();
+        if (IsRecordingFile(path))
+            return ($"{extension![1..].ToUpperInvariant()}|*{extension}", 1);
+
+        return ("PNG|*.png|JPEG|*.jpg;*.jpeg|BMP|*.bmp", extension switch { ".jpg" or ".jpeg" => 2, ".bmp" => 3, _ => 1 });
     }
 
     private double PauseToastAutoDismiss()

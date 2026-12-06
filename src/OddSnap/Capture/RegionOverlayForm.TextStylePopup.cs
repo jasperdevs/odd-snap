@@ -122,6 +122,10 @@ public sealed partial class RegionOverlayForm
         RefreshToolbar();
     }
 
+    private bool IsOnTextStyleControl(Point p)
+        => Rectangle.Inflate(StyleSliderRect, 0, 6).Contains(p)
+            || Enumerable.Range(0, BackgroundStyleOptions.Length).Any(i => GetBackgroundSegmentRect(i).Contains(p));
+
     private bool HandleTextStylePopupClick(Point p)
     {
         if (!_textStylePopupOpen || !_textStylePopupRect.Contains(p))

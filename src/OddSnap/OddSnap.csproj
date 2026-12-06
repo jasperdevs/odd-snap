@@ -42,6 +42,8 @@
     <Resource Include="Assets\oddsnap.ico" />
     <Resource Include="Assets\oddsnap_square.png" />
     <Resource Include="Assets\oddsnap_wordmark.png" />
+    <Resource Include="Assets\pixel_hills.png" />
+    <Resource Include="Assets\pixel_sun.png" />
     <Resource Include="Assets\aws_sq.png" />
     <Resource Include="Assets\azure_sq.png" />
     <Resource Include="Assets\chatgpt_sq.png" />

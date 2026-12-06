@@ -161,7 +161,9 @@ public partial class SettingsWindow
             ?? OcrLanguageCombo.Items.OfType<ComboBoxItem>().First();
 
         OcrLanguageCombo.SelectedItem = selectedItem;
-        OcrLanguageStatusText.Text = string.Format(LocalizationService.Translate("{0} languages available from Windows"), languages.Count);
+        OcrLanguageStatusText.Text = languages.Count == 1
+            ? LocalizationService.Translate("1 language available from Windows")
+            : string.Format(LocalizationService.Translate("{0} languages available from Windows"), languages.Count);
     }
 
     private void OcrLanguageCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -595,10 +597,9 @@ public partial class SettingsWindow
 
     private static void SetRuntimeActionFailedStatus(TextBlock target, string? message, string runtimeName)
     {
-        // "{0} action failed…" is formatted with the runtime name, and may be
-        // followed by a second sentence. Store both pieces so the sentence is
+        // May be followed by a second sentence. Store both pieces so the text is
         // rebuilt in the new language instead of being left in the old one.
-        var recovery = new LocalizedTextSegment("{0} action failed. Check Settings -> OCR and try again.", runtimeName);
+        var recovery = new LocalizedTextSegment("That didn't work. Please try again.");
         if (string.IsNullOrWhiteSpace(message))
             LocalizationService.SetLocalizedText(target, recovery);
         else

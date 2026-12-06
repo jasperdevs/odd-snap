@@ -2114,5 +2114,9 @@
   "Words to hide": "숨길 단어",
   "Hidden buttons": "숨겨진 버튼",
   "Show more services": "서비스 더 보기",
-  "AI tools": "AI 도구"
+  "AI tools": "AI 도구",
+  "Record GIF": "GIF 녹화",
+  "1 language available from Windows": "Windows에서 사용 가능한 언어 1개",
+  "Only for translating. Reading text is built into Windows.": "번역에만 사용됩니다. 텍스트 인식은 Windows에 내장되어 있습니다.",
+  "That didn't work. Please try again.": "실패했습니다. 다시 시도해 주세요."
 }

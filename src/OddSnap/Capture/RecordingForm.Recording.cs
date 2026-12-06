@@ -58,6 +58,8 @@ public sealed partial class RecordingForm
         _desktopAudioSoundSuppression = _recordDesktop ? SoundService.SuppressPlayback() : null;
         try
         {
+            if (Path.GetDirectoryName(_savePath) is { Length: > 0 } saveDirectory)
+                Directory.CreateDirectory(saveDirectory);
             SoundService.PlayRecordStartSound();
             _recorder?.Start(RecordingWarmupDelayMs);
             _videoRecorder?.Start(_savePath, RecordingWarmupDelayMs);

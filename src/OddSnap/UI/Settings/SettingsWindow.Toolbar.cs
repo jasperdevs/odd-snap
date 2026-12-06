@@ -21,13 +21,19 @@ namespace OddSnap.UI;
 
 public partial class SettingsWindow
 {
-    private const string ToolbarDragFormat = "OddSnap.ToolbarItem";
-    private string? _toolbarDragItemId;
-    private Point _toolbarDragStart;
+    private ToolRowDrag? _toolRowDrag;
 
     private void LoadToolbarLayoutDesigner()
     {
+        _toolRowDrag ??= new ToolRowDrag(
+            HotkeysPanel,
+            [ToolbarPinnedList, ToolbarMoreList],
+            _ => PersistToolbarLayout(GetRowIds(ToolbarPinnedList), GetRowIds(ToolbarMoreList)),
+            () => RefreshToolbarLayoutDesigner());
         RefreshToolbarLayoutDesigner();
+
+        static List<string> GetRowIds(System.Windows.Controls.Panel list)
+            => list.Children.OfType<Border>().Select(row => (string)row.Tag).ToList();
     }
 
     private void RefreshToolbarLayoutDesigner(string? focusToolId = null)
@@ -72,7 +78,6 @@ public partial class SettingsWindow
             SnapsToDevicePixels = true,
             Background = System.Windows.Media.Brushes.Transparent,
             Tag = tool.Id,
-            AllowDrop = pinned is not null,
         };
         card.SetResourceReference(Border.BorderBrushProperty, "DividerStrokeColorDefaultBrush");
         AutomationProperties.SetName(card, name);
@@ -94,7 +99,7 @@ public partial class SettingsWindow
                 FontFamily = new WpfFontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
                 FontSize = 12,
                 Opacity = 0,
-                Cursor = WpfCursors.SizeNS,
+                Cursor = WpfCursors.SizeAll,
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 ToolTip = LocalizationService.Translate("Drag to reorder")
@@ -178,12 +183,6 @@ public partial class SettingsWindow
 
         card.ContextMenuOpening += (_, _) => card.ContextMenu = CreateToolMenu(tool, pinned, shortcut);
         card.ContextMenu = new ContextMenu();
-        card.PreviewMouseLeftButtonDown += ToolbarItemCard_PreviewMouseLeftButtonDown;
-        card.MouseMove += ToolbarItemCard_MouseMove;
-        card.DragOver += ToolbarList_DragOver;
-        card.DragEnter += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
-        card.DragLeave += (_, _) => card.Background = System.Windows.Media.Brushes.Transparent;
-        card.Drop += (_, e) => DropToolbarItem(tool.Id, isPinned, e);
         card.PreviewKeyDown += (_, e) =>
         {
             if ((Keyboard.Modifiers & ModifierKeys.Alt) == 0 || e.SystemKey is not (Key.Up or Key.Down) || e.OriginalSource is System.Windows.Controls.TextBox)
@@ -313,99 +312,6 @@ public partial class SettingsWindow
 
         (list[index], list[next]) = (list[next], list[index]);
         PersistToolbarLayout(pinned, more, toolId);
-    }
-
-    private void DropToolbarItem(string targetId, bool targetPinned, DragEventArgs e)
-    {
-        if (!TryGetDraggedToolbarItem(e, out var sourceId) ||
-            string.Equals(sourceId, targetId, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        var (pinned, more) = GetToolbarSectionIds();
-        pinned.Remove(sourceId);
-        more.Remove(sourceId);
-
-        var targetList = targetPinned ? pinned : more;
-        int insertIndex = targetList.FindIndex(id => string.Equals(id, targetId, StringComparison.OrdinalIgnoreCase));
-        if (insertIndex < 0)
-            insertIndex = targetList.Count;
-        targetList.Insert(insertIndex, sourceId);
-
-        PersistToolbarLayout(pinned, more);
-        e.Handled = true;
-    }
-
-    private void ToolbarPinnedList_Drop(object sender, DragEventArgs e)
-    {
-        if (!TryGetDraggedToolbarItem(e, out var sourceId))
-            return;
-
-        var (pinned, more) = GetToolbarSectionIds();
-        pinned.Remove(sourceId);
-        more.Remove(sourceId);
-        pinned.Add(sourceId);
-        PersistToolbarLayout(pinned, more);
-        e.Handled = true;
-    }
-
-    private void ToolbarMoreList_Drop(object sender, DragEventArgs e)
-    {
-        if (!TryGetDraggedToolbarItem(e, out var sourceId))
-            return;
-
-        var (pinned, more) = GetToolbarSectionIds();
-        pinned.Remove(sourceId);
-        more.Remove(sourceId);
-        more.Add(sourceId);
-        PersistToolbarLayout(pinned, more);
-        e.Handled = true;
-    }
-
-    private void ToolbarList_DragOver(object sender, DragEventArgs e)
-    {
-        if (e.Data.GetDataPresent(ToolbarDragFormat))
-        {
-            e.Effects = DragDropEffects.Move;
-            e.Handled = true;
-        }
-    }
-
-    private static bool TryGetDraggedToolbarItem(DragEventArgs e, out string toolId)
-    {
-        toolId = e.Data.GetData(ToolbarDragFormat) as string ?? string.Empty;
-        return !string.IsNullOrWhiteSpace(toolId);
-    }
-
-    private void ToolbarItemCard_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is not Border { Tag: string toolId })
-            return;
-
-        _toolbarDragItemId = toolId;
-        _toolbarDragStart = e.GetPosition(this);
-    }
-
-    private void ToolbarItemCard_MouseMove(object sender, MouseEventArgs e)
-    {
-        if (e.LeftButton != MouseButtonState.Pressed ||
-            sender is not Border card ||
-            string.IsNullOrWhiteSpace(_toolbarDragItemId))
-        {
-            return;
-        }
-
-        var pos = e.GetPosition(this);
-        if (Math.Abs(pos.X - _toolbarDragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
-            Math.Abs(pos.Y - _toolbarDragStart.Y) < SystemParameters.MinimumVerticalDragDistance)
-        {
-            return;
-        }
-
-        var data = new DataObject(ToolbarDragFormat, _toolbarDragItemId);
-        DragDrop.DoDragDrop(card, data, DragDropEffects.Move);
-        _toolbarDragItemId = null;
     }
 
     private void PersistToolbarLayout(List<string> pinnedIds, List<string> moreIds, string? focusToolId = null)

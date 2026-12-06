@@ -464,12 +464,12 @@
                 <StackPanel>
                     <TextBlock Text="Toolbar" Style="{StaticResource SectionLabel}"/>
                     <Border Style="{StaticResource SettingCard}" Padding="0" Margin="0">
-                        <StackPanel x:Name="ToolbarPinnedList" Background="Transparent" MinHeight="44" AllowDrop="True" Drop="ToolbarPinnedList_Drop" DragOver="ToolbarList_DragOver"/>
+                        <StackPanel x:Name="ToolbarPinnedList" Background="Transparent" MinHeight="44"/>
                     </Border>
 
                     <TextBlock Text="More menu" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource SettingCard}" Padding="0" Margin="0">
-                        <StackPanel x:Name="ToolbarMoreList" Background="Transparent" MinHeight="44" AllowDrop="True" Drop="ToolbarMoreList_Drop" DragOver="ToolbarList_DragOver"/>
+                        <StackPanel x:Name="ToolbarMoreList" Background="Transparent" MinHeight="44"/>
                     </Border>
 
                     <TextBlock Text="Other shortcuts" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
@@ -1668,7 +1668,8 @@
                                AutomationProperties.LiveSetting="Polite"
                                Margin="4,8,0,0"/>
 
-                    <TextBlock Text="Engines" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                    <TextBlock Text="Engines" Style="{StaticResource SectionLabel}" Margin="0,18,0,2"/>
+                    <TextBlock Text="Only for translating. Reading text is built into Windows." Style="{StaticResource SettingDescription}" Margin="0,0,0,8"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <Border Style="{StaticResource SettingCard}">
@@ -2325,20 +2326,12 @@
                                 <Grid x:Name="ToastLayoutSurfaceRoot">
                                     <StackPanel x:Name="ToastLayoutStack" Orientation="Horizontal" HorizontalAlignment="Center">
                                     <!-- The preview as it looks on screen: a screenshot with its buttons on top. -->
-                                    <Border Width="300" Height="188" CornerRadius="8"
+                                    <Border Width="300" Height="188" CornerRadius="8" RenderOptions.BitmapScalingMode="NearestNeighbor"
                                             BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1">
                                         <Border.Background>
-                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                <GradientStop Offset="0" Color="#FF2F6FCB"/>
-                                                <GradientStop Offset="1" Color="#FF8FC0F2"/>
-                                            </LinearGradientBrush>
+                                            <ImageBrush ImageSource="pack://application:,,,/Assets/pixel_hills.png" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
                                         </Border.Background>
                                         <Grid x:Name="ToastLayoutPreviewSurface">
-                                            <Path Data="M0,188 L0,138 L58,104 L112,138 L178,84 L246,130 L298,108 L298,188 Z" Fill="#FF4AA564" IsHitTestVisible="False">
-                                                <Path.Clip>
-                                                    <RectangleGeometry Rect="0,0,298,186" RadiusX="7" RadiusY="7"/>
-                                                </Path.Clip>
-                                            </Path>
                                                     <Border x:Name="ToastSlotTopLeft"
                                                             Width="32" Height="32" CornerRadius="4"
                                                             HorizontalAlignment="Left" VerticalAlignment="Top"

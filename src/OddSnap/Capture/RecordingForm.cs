@@ -10,6 +10,10 @@ using OddSnap.Services;
 
 namespace OddSnap.Capture;
 
+/// <summary>Where and how one recording is made in a given format.</summary>
+public sealed record RecordingTarget(
+    RecordingFormat Format, int Fps, string SavePath, bool RecordMicrophone, bool RecordDesktopAudio, WebcamOptions? Webcam);
+
 /// <summary>
 /// Two-phase form: first shows fullscreen overlay for region selection,
 /// then stays fullscreen but transparent during recording while a separate
@@ -48,23 +52,27 @@ public sealed partial class RecordingForm : Form
     private GifRecorder? _recorder;
     private VideoRecorder? _videoRecorder;
     private int _recordingStopRequested;
-    private readonly int _fps;
+    private int _fps;
     private readonly int _maxDuration;
-    private readonly Models.RecordingFormat _format;
+    private Models.RecordingFormat _format;
     private readonly int _maxHeight;
     private readonly bool _showCursor;
-    private readonly bool _recordMic;
+    private bool _recordMic;
     private readonly string? _micDeviceId;
-    private readonly bool _recordDesktop;
+    private bool _recordDesktop;
     private readonly string? _desktopDeviceId;
-    private readonly Models.WebcamOptions? _webcam;
+    private Models.WebcamOptions? _webcam;
     private readonly bool _showMagnifier;
     private readonly CaptureMagnifierHelper? _magHelper;
     private LiveSelectionAdornerForm? _selectionAdorner;
     private CaptureEscapeKeyHook? _escapeHook;
     private readonly CancellationTokenSource _windowSnapshotCts = new();
     private System.Windows.Forms.Timer? _tickTimer;
-    private readonly string _savePath;
+    private string _savePath;
+
+    /// <summary>Set when the format can still be changed while choosing the area.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Func<RecordingFormat, RecordingTarget>? TargetForFormat { get; init; }
 
     // Screen-relative selection (stays valid after phase change)
     private Rectangle _recordRegion; // in form coords, persisted
@@ -78,6 +86,7 @@ public sealed partial class RecordingForm : Form
     // Cached GDI objects for paint
     private readonly Font _readoutFont = UiChrome.ChromeFont(9f, FontStyle.Bold);
     private readonly Font _hintFont = CaptureHint.CreateFont();
+    private RecordingFormatBar? _formatBar;
 
     public RecordingForm(Bitmap? screenshot, Rectangle virtualBounds, int fps, string savePath,
                          Models.RecordingFormat format = Models.RecordingFormat.GIF, int maxHeight = 0,
@@ -142,6 +151,11 @@ public sealed partial class RecordingForm : Form
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
+        if (TargetForFormat is not null)
+        {
+            _formatBar = new RecordingFormatBar(SelectionHint, _hintFont, _virtualBounds);
+            Invalidate();
+        }
         // Do not apply WDA_EXCLUDEFROMCAPTURE to this full-screen surface.
         // On some Windows 10 hybrid/HDR systems it blanks the whole recording region.
         User32.SetWindowPos(Handle, User32.HWND_TOPMOST, 0, 0, 0, 0,
@@ -164,7 +178,40 @@ public sealed partial class RecordingForm : Form
             CancelFromEscape();
             return true;
         }
+        if (_state == State.Selecting && TargetForFormat is not null && keyData is Keys.Tab or (Keys.Tab | Keys.Shift))
+        {
+            int count = RecordingFormatBar.Formats.Length;
+            int current = Array.FindIndex(RecordingFormatBar.Formats, choice => choice.Format == _format);
+            SwitchFormat(RecordingFormatBar.Formats[(current + (keyData == Keys.Tab ? 1 : count - 1)) % count].Format);
+            return true;
+        }
         return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    /// <summary>Changes the format of this recording only; the one in Settings stays.</summary>
+    private void SwitchFormat(RecordingFormat format)
+    {
+        if (TargetForFormat is null || format == _format)
+            return;
+
+        (_format, _fps, _savePath, _recordMic, _recordDesktop, _webcam) = TargetForFormat(format);
+        Invalidate();
+    }
+
+    private bool IsOnFormatBar(Point location) => _formatBar is not null && !_isDragging && _formatBar.Bounds.Contains(location);
+
+    private void UpdateFormatBarHover(Point location)
+    {
+        if (_formatBar is null)
+            return;
+
+        var hovered = IsOnFormatBar(location) ? _formatBar.FormatAt(location) : null;
+        Cursor = !IsOnFormatBar(location) ? Cursors.Cross : hovered is null ? Cursors.Default : Cursors.Hand;
+        if (hovered == _formatBar.Hovered)
+            return;
+
+        _formatBar.Hovered = hovered;
+        Invalidate(_formatBar.Bounds);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -197,6 +244,13 @@ public sealed partial class RecordingForm : Form
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
+        if (_state == State.Selecting && IsOnFormatBar(e.Location))
+        {
+            if (e.Button == MouseButtons.Left && _formatBar!.FormatAt(e.Location) is { } format)
+                SwitchFormat(format);
+            return;
+        }
+
         if (_state == State.Selecting && e.Button == MouseButtons.Left)
         {
             _clickAutoDetectRect = _autoDetectRect.Contains(e.Location)
@@ -209,6 +263,8 @@ public sealed partial class RecordingForm : Form
             _dragStart = e.Location;
             _selectionCursor = e.Location;
             _selection = Rectangle.Empty;
+            if (_formatBar is not null) // out of the way while dragging
+                Invalidate(InflateForRepaint(_formatBar.Bounds, WindowsDockRenderer.ShadowExtent * 2));
             UpdateLiveSelectionAdorner();
             if (!oldAutoDetectRect.IsEmpty)
                 Invalidate(InflateForRepaint(oldAutoDetectRect, 16));
@@ -224,6 +280,14 @@ public sealed partial class RecordingForm : Form
     {
         if (_state == State.Selecting)
         {
+            UpdateFormatBarHover(e.Location);
+            if (IsOnFormatBar(e.Location))
+            {
+                ClearAutoDetectRect();
+                _magHelper?.Close();
+                return;
+            }
+
             if (_isDragging)
             {
                 var oldSelection = _selection;
@@ -327,11 +391,13 @@ public sealed partial class RecordingForm : Form
                 ClientRectangle,
                 GetRecordingReadoutDetails());
         }
-        else
+        else if (_formatBar is null)
         {
             CaptureHint.Draw(g, SelectionHint, _hintFont, CaptureHint.GetBounds(SelectionHint, _hintFont, _virtualBounds));
         }
 
+        if (!_isDragging)
+            _formatBar?.Paint(g, _format);
     }
 
     private string SelectionHint => _windowDetectionMode == WindowDetectionMode.Off
@@ -371,9 +437,12 @@ public sealed partial class RecordingForm : Form
         });
     }
 
-    private void UpdateAutoDetectRect(Point location)
+    private void ClearAutoDetectRect() => SetAutoDetectRect(Rectangle.Empty);
+
+    private void UpdateAutoDetectRect(Point location) => SetAutoDetectRect(ResolveWindowRect(location));
+
+    private void SetAutoDetectRect(Rectangle detected)
     {
-        var detected = ResolveWindowRect(location);
         if (detected == _autoDetectRect)
             return;
 
@@ -445,13 +514,8 @@ public sealed partial class RecordingForm : Form
         return rect;
     }
 
-    private string GetRecordingFormatLabel() => _format switch
-    {
-        Models.RecordingFormat.MP4 => "MP4",
-        Models.RecordingFormat.WebM => "WebM",
-        Models.RecordingFormat.MKV => "MKV",
-        _ => "GIF"
-    };
+    private string GetRecordingFormatLabel()
+        => Array.Find(RecordingFormatBar.Formats, choice => choice.Format == _format).Label;
 
     private string[] GetRecordingReadoutDetails()
         => [$"{GetRecordingFormatLabel()}  {_fps} FPS"];

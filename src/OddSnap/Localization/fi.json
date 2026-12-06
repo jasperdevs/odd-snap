@@ -2114,5 +2114,9 @@
   "Words to hide": "Piilotettavat sanat",
   "Hidden buttons": "Piilotetut painikkeet",
   "Show more services": "Näytä lisää palveluja",
-  "AI tools": "Tekoälytyökalut"
+  "AI tools": "Tekoälytyökalut",
+  "Record GIF": "Tallenna GIF",
+  "1 language available from Windows": "1 kieli saatavilla Windowsista",
+  "Only for translating. Reading text is built into Windows.": "Vain kääntämiseen. Tekstin lukeminen sisältyy Windowsiin.",
+  "That didn't work. Please try again.": "Se ei onnistunut. Yritä uudelleen."
 }

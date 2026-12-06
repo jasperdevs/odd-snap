@@ -2114,5 +2114,9 @@
   "Words to hide": "Gizlenecek kelimeler",
   "Hidden buttons": "Gizli düğmeler",
   "Show more services": "Daha fazla hizmet göster",
-  "AI tools": "Yapay zekâ araçları"
+  "AI tools": "Yapay zekâ araçları",
+  "Record GIF": "GIF kaydet",
+  "1 language available from Windows": "Windows'ta 1 dil kullanılabilir",
+  "Only for translating. Reading text is built into Windows.": "Yalnızca çeviri için. Metin okuma Windows'ta yerleşiktir.",
+  "That didn't work. Please try again.": "Bu işe yaramadı. Lütfen yeniden deneyin."
 }

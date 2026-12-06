@@ -307,6 +307,7 @@ internal sealed class CaptureControlBar : Form
             return;
 
         _hovered = index;
+        Cursor = index >= 0 ? Cursors.Hand : Cursors.Default;
         UpdateSurface();
         if (index < 0)
         {

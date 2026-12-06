@@ -2114,5 +2114,9 @@
   "Words to hide": "छिपाने वाले शब्द",
   "Hidden buttons": "छिपे हुए बटन",
   "Show more services": "और सेवाएँ दिखाएँ",
-  "AI tools": "AI टूल"
+  "AI tools": "AI टूल",
+  "Record GIF": "GIF रिकॉर्ड करें",
+  "1 language available from Windows": "Windows से 1 भाषा उपलब्ध",
+  "Only for translating. Reading text is built into Windows.": "केवल अनुवाद के लिए। टेक्स्ट पढ़ना Windows में पहले से मौजूद है।",
+  "That didn't work. Please try again.": "यह काम नहीं किया। कृपया फिर से कोशिश करें।"
 }

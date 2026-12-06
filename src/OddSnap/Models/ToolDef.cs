@@ -50,6 +50,7 @@ public sealed record ToolDef(string Id, string Label, char Icon, CaptureMode? Mo
     /// <summary>Capture actions exposed in hotkey settings without adding toolbar chrome.</summary>
     public static readonly ToolDef[] HotkeyOnlyActions =
     {
+        new("_recordGif", "Record GIF", ToolGlyphs.RecordGlyph, null, 2),
         new("_lastRegion", "Last captured region", '\uE257', null, 2),
         new("_toolbar", "Show/hide toolbar", '\uE713', null, 2),
     };

@@ -215,20 +215,24 @@ public sealed partial class RegionOverlayForm
         System.Windows.Forms.Cursor target;
         if (_fontPickerOpen && _fontPickerRect.Contains(e.Location))
         {
-            target = IsPointInFontPickerSearch(e.Location) ? Cursors.IBeam : Cursors.Default;
+            target = IsPointInFontPickerSearch(e.Location) ? Cursors.IBeam
+                : IsPointInFontPickerList(e.Location) ? Cursors.Hand
+                : Cursors.Default;
         }
         else if (_emojiPickerOpen && _emojiPickerRect.Contains(e.Location))
         {
-            target = IsPointInEmojiPickerSearch(e.Location) ? Cursors.IBeam : Cursors.Default;
+            target = IsPointInEmojiPickerSearch(e.Location) ? Cursors.IBeam
+                : IsPointInEmojiPickerItem(e.Location) ? Cursors.Hand
+                : Cursors.Default;
         }
         else if (_colorPickerOpen && _colorPickerRect.Contains(e.Location))
-            target = Cursors.Default;
+            target = IsPointInColorPickerSwatch(e.Location) ? Cursors.Hand : Cursors.Default;
         else if (_toolbarRect.Contains(e.Location))
-            target = Cursors.Default;
+            target = btn >= 0 ? Cursors.Hand : Cursors.Default;
         else if (_textStylePopupOpen && _textStylePopupRect.Contains(e.Location))
-            target = Cursors.Default;
+            target = IsOnTextStyleControl(e.Location) ? Cursors.Hand : Cursors.Default;
         else if (_isTyping && _textToolbarRect.Contains(e.Location))
-            target = Cursors.Default;
+            target = _hoveredTextBtn >= 0 ? Cursors.Hand : Cursors.Default;
         else if (_isTyping)
         {
             int h = GetTextHandle(e.Location);

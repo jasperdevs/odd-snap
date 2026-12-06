@@ -104,6 +104,7 @@ internal sealed class CaptureToolbarWindow : Window
             Height = 36,
             Padding = new Thickness(11, 0, 11, 0),
             Margin = new Thickness(2),
+            Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = key == 0 ? label : $"{label} ({HotkeyFormatter.Format(modifiers, key)})"
         };
         AutomationProperties.SetName(button, label);

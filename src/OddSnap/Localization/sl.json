@@ -2114,5 +2114,9 @@
   "Words to hide": "Besede za skrivanje",
   "Hidden buttons": "Skriti gumbi",
   "Show more services": "Pokaži več storitev",
-  "AI tools": "Orodja UI"
+  "AI tools": "Orodja UI",
+  "Record GIF": "Posnemi GIF",
+  "1 language available from Windows": "1 jezik je na voljo v sistemu Windows",
+  "Only for translating. Reading text is built into Windows.": "Samo za prevajanje. Branje besedila je vgrajeno v Windows.",
+  "That didn't work. Please try again.": "Ni uspelo. Poskusite znova."
 }

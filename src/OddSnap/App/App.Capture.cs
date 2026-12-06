@@ -64,9 +64,27 @@ public partial class App
         public Services.HistoryEntry? HistoryEntry { get; init; }
     }
 
-    private void LaunchGifRecording()
+    /// <summary>What a recording in one format uses: its file, frame rate, sound and camera.</summary>
+    private RecordingTarget CreateRecordingTarget(AppSettings s, RecordingFormat format)
     {
-        if (_settingsService!.Settings.RecordingFormat != RecordingFormat.GIF && VideoRecorder.FindFfmpeg() is null)
+        bool video = format != RecordingFormat.GIF;
+        string extension = format switch { RecordingFormat.MP4 => ".mp4", RecordingFormat.WebM => ".webm", RecordingFormat.MKV => ".mkv", _ => ".gif" };
+        string saveRoot = video ? Path.Combine(s.SaveDirectory, "Videos") : s.SaveDirectory;
+        string saveDir = s.SaveInMonthlyFolders ? Helpers.CaptureSavePath.GetMonthDirectory(saveRoot) : saveRoot;
+        string fileName = $"{Helpers.FileNameTemplate.Format(s.FileNameTemplate, 0, 0, _captureForegroundProcessName)}{extension}";
+        return new RecordingTarget(
+            format,
+            video ? s.RecordingFps : s.GifFps,
+            Helpers.CaptureSavePath.GetAvailablePath(Path.Combine(saveDir, fileName)),
+            video && s.RecordMicrophone,
+            video && s.RecordDesktopAudio,
+            video && s.RecordWebcam ? new WebcamOptions(s.WebcamDeviceId, s.WebcamPosition, s.WebcamSize) : null);
+    }
+
+    private void LaunchRecording(RecordingFormat format)
+    {
+        bool hasFfmpeg = VideoRecorder.FindFfmpeg() is not null;
+        if (format != RecordingFormat.GIF && !hasFfmpeg)
         {
             ResetCapturing();
             _ = TryPostToAppDispatcher(() =>
@@ -93,28 +111,15 @@ public partial class App
                 selectionScreenshot = capture.Bitmap;
                 var bounds = capture.Bounds;
                 var s = settings;
-                var fmt = s.RecordingFormat;
-
-                string baseDir = s.SaveDirectory;
-                string ext = fmt switch { RecordingFormat.MP4 => ".mp4", RecordingFormat.WebM => ".webm", RecordingFormat.MKV => ".mkv", _ => ".gif" };
-                string saveRoot = fmt == RecordingFormat.GIF ? baseDir : Path.Combine(baseDir, "Videos");
-                string saveDir = s.SaveInMonthlyFolders
-                    ? Helpers.CaptureSavePath.GetMonthDirectory(saveRoot)
-                    : saveRoot;
-                Directory.CreateDirectory(saveDir);
-                string fileName = $"{Helpers.FileNameTemplate.Format(s.FileNameTemplate, 0, 0, _captureForegroundProcessName)}{ext}";
-                string savePath = Helpers.CaptureSavePath.GetAvailablePath(Path.Combine(saveDir, fileName));
+                var target = CreateRecordingTarget(s, format);
                 int maxH = s.RecordingQuality switch { RecordingQuality.P1080 => 1080, RecordingQuality.P720 => 720, RecordingQuality.P480 => 480, _ => 0 };
-                int fps = fmt == RecordingFormat.GIF ? s.GifFps : s.RecordingFps;
-
-                bool recMic = fmt != RecordingFormat.GIF && s.RecordMicrophone;
-                bool recDesktop = fmt != RecordingFormat.GIF && s.RecordDesktopAudio;
-                form = new RecordingForm(selectionScreenshot, bounds, fps, savePath, fmt, maxH,
-                    showCursor, recMic, s.MicrophoneDeviceId, recDesktop, s.DesktopAudioDeviceId,
-                    s.ShowCaptureMagnifier, s.WindowDetection,
-                    fmt != RecordingFormat.GIF && s.RecordWebcam
-                        ? new WebcamOptions(s.WebcamDeviceId, s.WebcamPosition, s.WebcamSize)
-                        : null);
+                form = new RecordingForm(selectionScreenshot, bounds, target.Fps, target.SavePath, target.Format, maxH,
+                    showCursor, target.RecordMicrophone, s.MicrophoneDeviceId, target.RecordDesktopAudio, s.DesktopAudioDeviceId,
+                    s.ShowCaptureMagnifier, s.WindowDetection, target.Webcam)
+                {
+                    // Every other format needs FFmpeg, so without it there is nothing to switch to.
+                    TargetForFormat = hasFfmpeg ? choice => CreateRecordingTarget(s, choice) : null
+                };
                 selectionScreenshot = null;
 
                 form.Shown += (_, _) =>
@@ -811,7 +816,7 @@ public partial class App
                 }
                 else
                 {
-                    LaunchGifRecording();
+                    LaunchRecording(_settingsService!.Settings.RecordingFormat);
                 }
                 break;
             default:

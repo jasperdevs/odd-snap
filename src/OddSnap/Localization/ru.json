@@ -2114,5 +2114,9 @@
   "Words to hide": "Слова для скрытия",
   "Hidden buttons": "Скрытые кнопки",
   "Show more services": "Показать другие сервисы",
-  "AI tools": "Инструменты ИИ"
+  "AI tools": "Инструменты ИИ",
+  "Record GIF": "Записать GIF",
+  "1 language available from Windows": "Доступен 1 язык из Windows",
+  "Only for translating. Reading text is built into Windows.": "Только для перевода. Распознавание текста встроено в Windows.",
+  "That didn't work. Please try again.": "Не получилось. Попробуйте ещё раз."
 }

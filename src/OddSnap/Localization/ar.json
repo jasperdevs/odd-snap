@@ -2114,5 +2114,9 @@
   "Words to hide": "الكلمات المراد إخفاؤها",
   "Hidden buttons": "الأزرار المخفية",
   "Show more services": "عرض المزيد من الخدمات",
-  "AI tools": "أدوات الذكاء الاصطناعي"
+  "AI tools": "أدوات الذكاء الاصطناعي",
+  "Record GIF": "تسجيل GIF",
+  "1 language available from Windows": "لغة واحدة متاحة من Windows",
+  "Only for translating. Reading text is built into Windows.": "للترجمة فقط. قراءة النص مضمّنة في Windows.",
+  "That didn't work. Please try again.": "لم ينجح ذلك. يُرجى المحاولة مرة أخرى."
 }

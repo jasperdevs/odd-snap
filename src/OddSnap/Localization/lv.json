@@ -2114,5 +2114,9 @@
   "Words to hide": "Slēpjamie vārdi",
   "Hidden buttons": "Paslēptās pogas",
   "Show more services": "Rādīt vairāk pakalpojumu",
-  "AI tools": "MI rīki"
+  "AI tools": "MI rīki",
+  "Record GIF": "Ierakstīt GIF",
+  "1 language available from Windows": "No Windows pieejama 1 valoda",
+  "Only for translating. Reading text is built into Windows.": "Tikai tulkošanai. Teksta nolasīšana ir iebūvēta Windows.",
+  "That didn't work. Please try again.": "Neizdevās. Mēģiniet vēlreiz."
 }

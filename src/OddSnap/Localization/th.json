@@ -2114,5 +2114,9 @@
   "Words to hide": "คำที่จะซ่อน",
   "Hidden buttons": "ปุ่มที่ซ่อนอยู่",
   "Show more services": "แสดงบริการเพิ่มเติม",
-  "AI tools": "เครื่องมือ AI"
+  "AI tools": "เครื่องมือ AI",
+  "Record GIF": "บันทึก GIF",
+  "1 language available from Windows": "มี 1 ภาษาจาก Windows",
+  "Only for translating. Reading text is built into Windows.": "ใช้สำหรับแปลเท่านั้น การอ่านข้อความมีอยู่ใน Windows แล้ว",
+  "That didn't work. Please try again.": "ไม่สำเร็จ โปรดลองอีกครั้ง"
 }

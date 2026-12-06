@@ -2114,5 +2114,9 @@
   "Words to hide": "Elrejtendő szavak",
   "Hidden buttons": "Rejtett gombok",
   "Show more services": "További szolgáltatások",
-  "AI tools": "MI-eszközök"
+  "AI tools": "MI-eszközök",
+  "Record GIF": "GIF felvétele",
+  "1 language available from Windows": "1 nyelv érhető el a Windowsból",
+  "Only for translating. Reading text is built into Windows.": "Csak fordításhoz. A szövegfelismerés a Windows része.",
+  "That didn't work. Please try again.": "Ez nem sikerült. Próbálja újra."
 }

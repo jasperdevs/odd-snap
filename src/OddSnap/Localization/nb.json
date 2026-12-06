@@ -2114,5 +2114,9 @@
   "Words to hide": "Ord som skal skjules",
   "Hidden buttons": "Skjulte knapper",
   "Show more services": "Vis flere tjenester",
-  "AI tools": "KI-verktøy"
+  "AI tools": "KI-verktøy",
+  "Record GIF": "Ta opp GIF",
+  "1 language available from Windows": "1 språk tilgjengelig fra Windows",
+  "Only for translating. Reading text is built into Windows.": "Bare for oversettelse. Tekstlesing er innebygd i Windows.",
+  "That didn't work. Please try again.": "Det virket ikke. Prøv igjen."
 }

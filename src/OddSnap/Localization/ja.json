@@ -2114,5 +2114,9 @@
   "Words to hide": "隠す単語",
   "Hidden buttons": "非表示のボタン",
   "Show more services": "その他のサービスを表示",
-  "AI tools": "AI ツール"
+  "AI tools": "AI ツール",
+  "Record GIF": "GIF を録画",
+  "1 language available from Windows": "Windows で利用できる言語: 1",
+  "Only for translating. Reading text is built into Windows.": "翻訳専用です。文字の読み取りは Windows に組み込まれています。",
+  "That didn't work. Please try again.": "うまくいきませんでした。もう一度お試しください。"
 }

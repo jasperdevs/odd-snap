@@ -2114,5 +2114,9 @@
   "Words to hide": "Peidetavad sõnad",
   "Hidden buttons": "Peidetud nupud",
   "Show more services": "Kuva rohkem teenuseid",
-  "AI tools": "Tehisintellekti tööriistad"
+  "AI tools": "Tehisintellekti tööriistad",
+  "Record GIF": "Salvesta GIF",
+  "1 language available from Windows": "Windowsist on saadaval 1 keel",
+  "Only for translating. Reading text is built into Windows.": "Ainult tõlkimiseks. Teksti lugemine on Windowsi sisse ehitatud.",
+  "That didn't work. Please try again.": "See ei õnnestunud. Proovi uuesti."
 }

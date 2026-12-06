@@ -124,7 +124,7 @@ public sealed partial class RegionOverlayForm
         if (button >= 0 && button != _moreButtonIndex)
         {
             _hoveredButton = button;
-            Cursor = Cursors.Default;
+            Cursor = Cursors.Hand;
             _moreToolsPointerLeftUiUtc = null;
             CloseMoreToolsDropdown();
             RefreshToolbar();

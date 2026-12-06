@@ -2114,5 +2114,9 @@
   "Words to hide": "要隐藏的词",
   "Hidden buttons": "隐藏的按钮",
   "Show more services": "显示更多服务",
-  "AI tools": "AI 工具"
+  "AI tools": "AI 工具",
+  "Record GIF": "录制 GIF",
+  "1 language available from Windows": "Windows 提供 1 种语言",
+  "Only for translating. Reading text is built into Windows.": "仅用于翻译。文字识别已内置于 Windows。",
+  "That didn't work. Please try again.": "未成功，请重试。"
 }

@@ -29,6 +29,7 @@ internal sealed class CaptureDemo : FrameworkElement
 
     private static readonly Rect Toolbar = new(150, 12, 220, 38);
     private static readonly Rect Menu = new(236, 58, 118, 104);
+    private static readonly Lazy<ImageSource> HillsArt = new(() => LoadArt("pixel_hills.png")), SunArt = new(() => LoadArt("pixel_sun.png"));
     private static readonly Rect Picture = new(196, 110, 150, 104);
     private static readonly Rect Selection = new(158, 84, 226, 152);
     private static readonly string[] ToolbarIcons = ["rect", "ocr", "picker", "more", "color", "close"];
@@ -67,6 +68,15 @@ internal sealed class CaptureDemo : FrameworkElement
         2 => DragEnd - 0.05,
         _ => 11.5
     };
+
+    public CaptureDemo() => RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.NearestNeighbor);
+
+    private static ImageSource LoadArt(string name)
+    {
+        var art = new System.Windows.Media.Imaging.BitmapImage(new Uri($"pack://application:,,,/OddSnap;component/Assets/{name}"));
+        art.Freeze();
+        return art;
+    }
 
     protected override System.Windows.Size MeasureOverride(System.Windows.Size available)
     {
@@ -116,8 +126,9 @@ internal sealed class CaptureDemo : FrameworkElement
 
     private static void DrawDesktop(DrawingContext dc, Rect scene)
     {
-        var sky = new LinearGradientBrush(Color.FromRgb(0x2B, 0x6C, 0xC4), Color.FromRgb(0x7D, 0xB6, 0xEE), 90);
-        dc.DrawRectangle(sky, null, scene);
+        // The same size of pixels both ways; the scene's own edge cuts off what is left over.
+        double hillsHeight = scene.Width * HillsArt.Value.Height / HillsArt.Value.Width;
+        dc.DrawImage(HillsArt.Value, new Rect(0, scene.Height - hillsHeight, scene.Width, hillsHeight));
 
         // A document with a picture worth pointing at.
         var page = new Rect(112, 62, 300, 200);
@@ -130,11 +141,7 @@ internal sealed class CaptureDemo : FrameworkElement
         dc.DrawRoundedRectangle(line, null, new Rect(132, 238, 200, 5), 2, 2);
 
         dc.PushClip(new RectangleGeometry(Picture, 4, 4));
-        dc.DrawRectangle(Theme.Brush(Color.FromRgb(0xCF, 0xE6, 0xFB)), null, Picture);
-        dc.DrawEllipse(Theme.Brush(Color.FromRgb(0xFF, 0xC8, 0x3D)), null, new Point(306, 140), 13, 13);
-        var hills = Geometry.Parse("M196,214 L196,186 L232,152 L262,184 L284,164 L346,206 L346,214 Z");
-        hills.Freeze();
-        dc.DrawGeometry(Theme.Brush(Color.FromRgb(0x4C, 0xA3, 0x6A)), null, hills);
+        dc.DrawImage(SunArt.Value, new Rect(Picture.X, Picture.Y, Picture.Width, Picture.Width * SunArt.Value.Height / SunArt.Value.Width));
         dc.Pop();
     }
 
