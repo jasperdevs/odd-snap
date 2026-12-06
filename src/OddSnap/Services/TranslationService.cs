@@ -20,7 +20,10 @@ public static class TranslationService
     private static readonly TimeSpan ArgosProbeCacheTtl = TimeSpan.FromMinutes(10);
     private static readonly HttpClient GoogleHttp = CreateGoogleHttpClient();
     private static readonly string ArgosStateDir = AppStoragePaths.RuntimeDirectory("argos");
+    internal static string ArgosDirectory => ArgosStateDir;
     private static readonly string ArgosMarkerPath = Path.Combine(ArgosStateDir, "runtime.marker");
+    private static readonly string[] ArgosPackages = [ArgosTranslatePackage];
+    private static readonly PrivatePythonEnvironment ArgosPython = new(Path.Combine(ArgosStateDir, "env"), "translation.python.start");
     private static readonly object ArgosProbeGate = new();
     private static bool? _cachedArgosReady;
     private static string _cachedArgosStatus = "Checking install state...";
@@ -137,17 +140,7 @@ public static class TranslationService
             return;
 
         progress?.Report("Installing Argos Translate...");
-        var result = await RunPythonAsync(new[]
-        {
-            PythonRuntimeEnvironment.DefaultLauncherArgument, "-m", "pip", "install", "--user", "--disable-pip-version-check", ArgosTranslatePackage
-        }, cancellationToken).ConfigureAwait(false);
-
-        if (result.ExitCode != 0)
-        {
-            var message = !string.IsNullOrWhiteSpace(result.StdErr) ? result.StdErr.Trim() : result.StdOut.Trim();
-            throw new InvalidOperationException(string.IsNullOrWhiteSpace(message) ? "Couldn't install Argos Translate." : message);
-        }
-
+        await ArgosPython.InstallAsync(ArgosPackages, cancellationToken).ConfigureAwait(false);
         TryWriteArgosMarker();
         UpdateArgosProbeCache(true, "Installed");
     }
@@ -155,10 +148,23 @@ public static class TranslationService
     public static async Task UninstallAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
         progress?.Report("Uninstalling Argos Translate...");
-        var result = await RunPythonAsync(new[]
+        if (ArgosPython.IsInstalled(ArgosPackages))
         {
-            PythonRuntimeEnvironment.DefaultLauncherArgument, "-m", "pip", "uninstall", "-y", "argostranslate"
-        }, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                Directory.Delete(ArgosStateDir, recursive: true);
+            }
+            catch (Exception ex)
+            {
+                AppDiagnostics.LogError("translation.argos.uninstall", ex);
+                throw new InvalidOperationException($"Couldn't uninstall Argos Translate. {ex.Message}", ex);
+            }
+
+            UpdateArgosProbeCache(false, "Not installed");
+            return;
+        }
+
+        var result = await RunPythonAsync(["-m", "pip", "uninstall", "-y", "argostranslate"], cancellationToken).ConfigureAwait(false);
 
         if (result.ExitCode != 0)
         {
@@ -192,7 +198,7 @@ public static class TranslationService
 
         var result = await RunPythonAsync(new[]
         {
-            PythonRuntimeEnvironment.DefaultLauncherArgument, "-c",
+            "-c",
             $"import argostranslate, importlib.metadata as m; raise SystemExit(0 if m.version('argostranslate') == '{ArgosTranslateVersion}' else 1)"
         }, cancellationToken).ConfigureAwait(false);
 
@@ -268,7 +274,7 @@ public static class TranslationService
         // Argos Translate
         var result = await RunPythonAsync(new[]
         {
-            PythonRuntimeEnvironment.DefaultLauncherArgument, "-c", BuildArgosTranslateScript(), fromCode, toCode
+            "-c", BuildArgosTranslateScript(), fromCode, toCode
         }, cancellationToken, standardInput: text).ConfigureAwait(false);
 
         if (result.ExitCode != 0)
@@ -377,16 +383,19 @@ public static class TranslationService
 
     private static async Task<bool> IsPythonLauncherAvailableAsync(CancellationToken cancellationToken)
     {
-        var result = await RunPythonAsync([PythonRuntimeEnvironment.DefaultLauncherArgument, "--version"], cancellationToken).ConfigureAwait(false);
+        var result = await RunPythonAsync(["--version"], cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0;
     }
 
     private static Task<ProcessRunResult> RunPythonAsync(IEnumerable<string> arguments, CancellationToken cancellationToken, string? standardInput = null)
-        => PythonRuntimeEnvironment.RunUtf8LauncherAsync(
-            arguments,
-            cancellationToken,
-            "translation.python.start",
-            standardInput);
+        => ArgosPython.IsInstalled(ArgosPackages)
+            ? ArgosPython.RunAsync(arguments, cancellationToken, standardInput)
+            // Installed by an older version, which put the package in the user's own Python.
+            : PythonRuntimeEnvironment.RunUtf8LauncherAsync(
+                arguments.Prepend(PythonRuntimeEnvironment.DefaultLauncherArgument),
+                cancellationToken,
+                "translation.python.start",
+                standardInput);
 
     private static HttpClient CreateGoogleHttpClient()
     {

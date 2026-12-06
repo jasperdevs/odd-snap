@@ -1,0 +1,85 @@
+using System.IO;
+
+namespace OddSnap.Services;
+
+/// <summary>
+/// A Python environment that belongs to one OddSnap feature. Packages never go into the user's own
+/// Python, where changing a version can break their other programs.
+/// </summary>
+internal sealed class PrivatePythonEnvironment(string directory, string diagnosticCategory)
+{
+    // Newest first, except 3.14: some packages were slower to support it.
+    private static readonly string[] PreferredVersions = ["3.13", "3.12", "3.11", "3.14"];
+
+    private string PythonPath => Path.Combine(directory, "Scripts", "python.exe");
+    private string MarkerPath => Path.Combine(directory, ".oddsnap-packages");
+
+    /// <summary>True once an install with exactly these packages has finished.</summary>
+    public bool IsInstalled(IReadOnlyList<string> packages)
+    {
+        try
+        {
+            return File.Exists(PythonPath) && File.Exists(MarkerPath) && File.ReadAllText(MarkerPath) == string.Join('\n', packages);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppDiagnostics.LogWarning(diagnosticCategory, ex.Message, ex);
+            return false;
+        }
+    }
+
+    public async Task InstallAsync(IReadOnlyList<string> packages, CancellationToken cancellationToken)
+    {
+        if (IsInstalled(packages))
+            return;
+
+        // Start clean: a half-finished install is not worth repairing.
+        if (Directory.Exists(directory))
+            Directory.Delete(directory, recursive: true);
+
+        var create = await PythonRuntimeEnvironment.RunLauncherAsync(
+            [await FindLauncherArgumentAsync(cancellationToken).ConfigureAwait(false), "-m", "venv", directory],
+            cancellationToken).ConfigureAwait(false);
+        if (create.ExitCode != 0)
+            throw new InvalidOperationException(ProcessRunner.GetFailureMessage(create, "Couldn't create the isolated Python environment."));
+
+        var install = await RunAsync(
+            ["-m", "pip", "install", "--disable-pip-version-check", .. packages],
+            cancellationToken).ConfigureAwait(false);
+        if (install.ExitCode != 0)
+            throw new InvalidOperationException(ProcessRunner.GetFailureMessage(install, "Couldn't install the local translation runtime."));
+
+        File.WriteAllText(MarkerPath, string.Join('\n', packages));
+    }
+
+    public Task<ProcessRunResult> RunAsync(IEnumerable<string> arguments, CancellationToken cancellationToken, string? standardInput = null)
+        => ProcessRunner.RunAsync(
+            PythonPath,
+            arguments,
+            cancellationToken,
+            standardInput,
+            configure: psi =>
+            {
+                psi.EnvironmentVariables["PYTHONUTF8"] = "1";
+                // Keep packages from the user's own Python out of this environment.
+                psi.EnvironmentVariables["PYTHONNOUSERSITE"] = "1";
+                psi.EnvironmentVariables.Remove("PYTHONPATH");
+                psi.EnvironmentVariables.Remove("PYTHONHOME");
+                psi.StandardOutputEncoding = System.Text.Encoding.UTF8;
+                psi.StandardErrorEncoding = System.Text.Encoding.UTF8;
+            },
+            startFailureMessage: "Could not start Python.",
+            onStartFailure: message => AppDiagnostics.LogWarning(diagnosticCategory, message));
+
+    private static async Task<string> FindLauncherArgumentAsync(CancellationToken cancellationToken)
+    {
+        var installed = await PythonRuntimeEnvironment.ListAvailableLaunchersAsync(cancellationToken).ConfigureAwait(false);
+        return SelectLauncherArgument(installed)
+            ?? throw new InvalidOperationException("Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.");
+    }
+
+    internal static string? SelectLauncherArgument(IReadOnlyList<PythonLauncherSelector.LauncherEntry> installed)
+        => PreferredVersions
+            .Select(version => installed.FirstOrDefault(entry => entry.Version == version)?.LauncherArgument)
+            .FirstOrDefault(argument => argument is not null);
+}

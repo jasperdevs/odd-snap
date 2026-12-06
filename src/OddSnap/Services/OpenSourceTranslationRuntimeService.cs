@@ -24,6 +24,8 @@ public static class OpenSourceTranslationRuntimeService
     private static readonly string TokenizerDir = Path.Combine(RootDir, "tokenizer");
     private static readonly string RuntimeVersionPath = Path.Combine(RootDir, "runtime.version");
 
+    private static readonly PrivatePythonEnvironment Python = new(Path.Combine(RootDir, "env"), "translation.local.python-start");
+
     private static readonly object ProbeGate = new();
     private static bool? _cachedReady;
     private static string _cachedStatus = "Checking install state...";
@@ -37,16 +39,7 @@ public static class OpenSourceTranslationRuntimeService
             return;
 
         progress?.Report("Installing local translation dependencies...");
-        var install = await RunPythonAsync(
-            new[] { PythonRuntimeEnvironment.DefaultLauncherArgument, "-m", "pip", "install", "--user", "--disable-pip-version-check" }
-                .Concat(RuntimePackages),
-            cancellationToken).ConfigureAwait(false);
-
-        if (install.ExitCode != 0)
-        {
-            var message = !string.IsNullOrWhiteSpace(install.StdErr) ? install.StdErr.Trim() : install.StdOut.Trim();
-            throw new InvalidOperationException(string.IsNullOrWhiteSpace(message) ? "Couldn't install the local translation runtime." : message);
-        }
+        await Python.InstallAsync(RuntimePackages, cancellationToken).ConfigureAwait(false);
 
         progress?.Report("Preparing local translation model...");
         await PrepareRuntimeAsync(progress, cancellationToken).ConfigureAwait(false);
@@ -84,7 +77,6 @@ public static class OpenSourceTranslationRuntimeService
 
         var result = await RunPythonAsync(new[]
         {
-            PythonRuntimeEnvironment.DefaultLauncherArgument,
             "-c",
             "import ctranslate2, transformers, sentencepiece, langid; print('ok')"
         }, cancellationToken).ConfigureAwait(false);
@@ -125,7 +117,6 @@ public static class OpenSourceTranslationRuntimeService
 
         var result = await RunPythonAsync(new[]
         {
-            PythonRuntimeEnvironment.DefaultLauncherArgument,
             "-c",
             BuildTranslateScript(),
             fromCode,
@@ -144,11 +135,14 @@ public static class OpenSourceTranslationRuntimeService
     }
 
     private static Task<ProcessRunResult> RunPythonAsync(IEnumerable<string> arguments, CancellationToken cancellationToken, string? standardInput = null)
-        => PythonRuntimeEnvironment.RunUtf8LauncherAsync(
-            arguments,
-            cancellationToken,
-            "translation.local.python-start",
-            standardInput);
+        => Python.IsInstalled(RuntimePackages)
+            ? Python.RunAsync(arguments, cancellationToken, standardInput)
+            // Installed by an older version, which put the packages in the user's own Python.
+            : PythonRuntimeEnvironment.RunUtf8LauncherAsync(
+                arguments.Prepend(PythonRuntimeEnvironment.DefaultLauncherArgument),
+                cancellationToken,
+                "translation.local.python-start",
+                standardInput);
 
     private static string GetPythonFailureMessage(ProcessRunResult result, string fallback)
     {
@@ -214,7 +208,6 @@ public static class OpenSourceTranslationRuntimeService
     {
         return await RunPythonAsync(new[]
         {
-            PythonRuntimeEnvironment.DefaultLauncherArgument,
             "-c",
             BuildInstallScript(),
             ModelDir,
