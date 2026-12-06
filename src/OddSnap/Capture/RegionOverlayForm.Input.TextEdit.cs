@@ -155,18 +155,30 @@ public sealed partial class RegionOverlayForm
         return -1;
     }
 
-    private float MeasureTextPrefixWidth(string text, int length, Font font)
+    /// <summary>
+    /// Distance from the text position to the edge after <paramref name="length"/> characters, laid out
+    /// like the DrawString calls that paint the text. The caret, the selection and clicks all use it.
+    /// </summary>
+    internal static float MeasureTextPrefixWidth(string text, int length, Font font)
     {
-        if (length <= 0 || string.IsNullOrEmpty(text))
+        length = Math.Clamp(length, 0, text.Length);
+        if (text.Length == 0)
             return 0f;
 
-        length = Math.Min(length, text.Length);
-        var size = TextRenderer.MeasureText(text[..length], font, Size.Empty,
-            TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-        return size.Width;
+        using var format = new StringFormat
+        {
+            FormatFlags = StringFormatFlags.NoClip | StringFormatFlags.NoWrap | StringFormatFlags.MeasureTrailingSpaces
+        };
+        format.SetMeasurableCharacterRanges([new CharacterRange(0, Math.Max(1, length))]);
+        lock (TextMeasureGraphics)
+        {
+            var regions = TextMeasureGraphics.MeasureCharacterRanges(text, font, new RectangleF(0, 0, 100_000, 10_000), format);
+            using var region = regions[0];
+            var bounds = region.GetBounds(TextMeasureGraphics);
+            return length == 0 ? bounds.Left : bounds.Right;
+        }
     }
 
-    /// <summary>The band just outside the text being edited; dragging there moves the text.</summary>
     private bool IsOnActiveTextMoveFrame(Point p)
     {
         var rect = GetActiveTextRect();
