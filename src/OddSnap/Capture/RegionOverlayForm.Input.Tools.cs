@@ -157,7 +157,7 @@ public sealed partial class RegionOverlayForm
             _hoveredTextBtn = GetTextToolbarButtonAt(e.Location);
         if (_hoveredTextBtn != prevTextBtn)
         {
-            _textBtnTooltip = GetTextToolbarTooltip(_hoveredTextBtn);
+            UpdateTextToolbarTooltip();
             needsRepaint = true;
         }
 
@@ -215,28 +215,18 @@ public sealed partial class RegionOverlayForm
         System.Windows.Forms.Cursor target;
         if (_fontPickerOpen && _fontPickerRect.Contains(e.Location))
         {
-            if (IsPointInFontPickerSearch(e.Location))
-                target = Cursors.IBeam;
-            else if (IsPointInFontPickerScrollbar(e.Location) || IsPointInFontPickerList(e.Location))
-                target = Cursors.Hand;
-            else
-                target = Cursors.Default;
+            target = IsPointInFontPickerSearch(e.Location) ? Cursors.IBeam : Cursors.Default;
         }
         else if (_emojiPickerOpen && _emojiPickerRect.Contains(e.Location))
         {
-            if (IsPointInEmojiPickerSearch(e.Location))
-                target = Cursors.IBeam;
-            else if (IsPointInEmojiPickerItem(e.Location))
-                target = Cursors.Hand;
-            else
-                target = Cursors.Default;
+            target = IsPointInEmojiPickerSearch(e.Location) ? Cursors.IBeam : Cursors.Default;
         }
         else if (_colorPickerOpen && _colorPickerRect.Contains(e.Location))
-            target = IsPointInColorPickerSwatch(e.Location) ? Cursors.Hand : Cursors.Default;
+            target = Cursors.Default;
         else if (_toolbarRect.Contains(e.Location))
-            target = btn >= 0 ? Cursors.Hand : Cursors.Default;
-        else if (_isTyping && _hoveredTextBtn >= 0)
-            target = Cursors.Hand;
+            target = Cursors.Default;
+        else if (_textStylePopupOpen && _textStylePopupRect.Contains(e.Location))
+            target = Cursors.Default;
         else if (_isTyping && _textToolbarRect.Contains(e.Location))
             target = Cursors.Default;
         else if (_isTyping)

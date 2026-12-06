@@ -6,6 +6,25 @@ namespace OddSnap.Capture;
 
 public sealed partial class RegionOverlayForm
 {
+    private void InvokeToolbarButton(int btn)
+    {
+        HideToolbarTooltip();
+        CloseCaptureMagnifier();
+        if (btn == BtnCount - 1)
+            Cancel();
+        else if (btn == ColorButtonIndex)
+            ToggleColorPicker();
+        else if (_moreButtonIndex >= 0 && btn == _moreButtonIndex)
+        {
+            if (_flyoutOpen)
+                CloseMoreToolsDropdown();
+            else
+                ShowMoreToolsDropdown();
+        }
+        else if (btn < _mainBarTools.Length)
+            ActivateToolbarItem(_mainBarTools[btn]);
+    }
+
     protected override void OnMouseDown(MouseEventArgs e)
     {
         Focus();
@@ -19,19 +38,7 @@ public sealed partial class RegionOverlayForm
         int btn = GetToolbarButtonAt(e.Location);
         if (btn >= 0)
         {
-            CloseCaptureMagnifier();
-            if (btn == BtnCount - 1) { Cancel(); return; }     // close
-            if (btn == ColorButtonIndex) { ToggleColorPicker(); return; } // color dot
-            if (_moreButtonIndex >= 0 && btn == _moreButtonIndex)
-            {
-                if (_flyoutOpen)
-                    CloseMoreToolsDropdown();
-                else
-                    ShowMoreToolsDropdown();
-                return;
-            }
-            if (btn < _mainBarTools.Length)
-                ActivateToolbarItem(_mainBarTools[btn]);
+            InvokeToolbarButton(btn);
             return;
         }
 
@@ -50,8 +57,14 @@ public sealed partial class RegionOverlayForm
         {
             if (HandleColorPickerClick(e.Location))
                 return;
-            _colorPickerOpen = false;
             Invalidate(InflateForRepaint(GetColorPickerBounds(), 12));
+            _colorPickerOpen = false;
+            // The button that opened the popup only closes it.
+            if (_isTyping && _textColorBtnRect.Contains(e.Location))
+            {
+                RefreshToolbar();
+                return;
+            }
         }
 
         // Text style popup
@@ -74,6 +87,11 @@ public sealed partial class RegionOverlayForm
             _fontPickerOpen = false;
             HideFontSearchBox();
             Invalidate(InflateForRepaint(GetFontPickerBounds(), 12));
+            if (_isTyping && _textFontBtnRect.Contains(e.Location))
+            {
+                RefreshToolbar();
+                return;
+            }
         }
 
         // Emoji picker popup: check if clicked an emoji
@@ -100,57 +118,8 @@ public sealed partial class RegionOverlayForm
         if (_isTyping)
         {
             // Text formatting toolbar buttons
-            switch (GetTextToolbarButtonAt(e.Location))
-            {
-                case TextBtnBold:
-                    ApplyTextStyleChange(() => _textBold = !_textBold, relayout: true);
-                    return;
-                case TextBtnItalic:
-                    ApplyTextStyleChange(() => _textItalic = !_textItalic, relayout: true);
-                    return;
-                case TextBtnStroke:
-                    ApplyTextStyleChange(() => _textStroke = !_textStroke, relayout: false);
-                    return;
-                case TextBtnShadow:
-                    ApplyTextStyleChange(() => _textShadow = !_textShadow, relayout: false);
-                    return;
-                case TextBtnBackground:
-                    ApplyTextStyleChange(() => _textBackground = !_textBackground, relayout: true);
-                    return;
-                case TextBtnStyle:
-                    ToggleTextStylePopup();
-                    return;
-                case TextBtnSizeDown:
-                    StepTextSize(-1);
-                    return;
-                case TextBtnSizeUp:
-                    StepTextSize(1);
-                    return;
-            }
-            if (_textColorBtnRect.Contains(e.Location))
-            {
-                _fontPickerOpen = false;
-                HideFontSearchBox();
-                _colorPickerForText = true;
-                _textStylePopupOpen = false;
-                _colorPickerOpen = !_colorPickerOpen;
-                if (_colorPickerOpen)
-                    SyncColorPickerFromToolColor();
-                Invalidate();
-                RefreshToolbar();
+            if (InvokeTextToolbarButton(GetTextToolbarButtonAt(e.Location)))
                 return;
-            }
-            if (_textFontBtnRect.Contains(e.Location))
-            {
-                _colorPickerOpen = false;
-                _textStylePopupOpen = false;
-                _fontPickerOpen = !_fontPickerOpen;
-                _fontPickerScroll = 0; _fontSearch = ""; _filteredFonts = null;
-                if (_fontPickerOpen) ShowFontSearchBox(); else HideFontSearchBox();
-                Invalidate();
-                RefreshToolbar();
-                return;
-            }
             // Absorb click on the toolbar background
             if (_textToolbarRect.Contains(e.Location))
                 return;

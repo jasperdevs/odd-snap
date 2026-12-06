@@ -89,11 +89,18 @@ public partial class SettingsWindow
         UploadsPanel.ScrollToTop();
     }
 
+    private int _shownUploadTab;
+
     private void UpdateUploadTabVisibility()
     {
         ImageUploadsPanel.Visibility = UploadImagesSubTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         AiRedirectUploadsPanel.Visibility = UploadAiRedirectsSubTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         StickerUploadsPanel.Visibility = UploadStickersSubTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+
+        int tab = UploadStickersSubTab.IsChecked == true ? 2 : UploadAiRedirectsSubTab.IsChecked == true ? 1 : 0;
+        if (IsLoaded && tab != _shownUploadTab)
+            PageTransition.EnterTab(tab switch { 2 => StickerUploadsPanel, 1 => AiRedirectUploadsPanel, _ => ImageUploadsPanel }, forward: tab > _shownUploadTab);
+        _shownUploadTab = tab;
     }
 
     private void UpdateStickerProviderVisibility()
@@ -120,8 +127,8 @@ public partial class SettingsWindow
             StickerLocalEngineStatusText.Text = runtimeJob.Status;
             StickerLocalEngineProgress.IsIndeterminate = true;
             SetStickerDownloadUi(true, null, runtimeJob.Status);
-            SetLoadingTextShimmer(StickerLocalEngineStatusText, true, 1.0, 0.35);
-            SetLoadingTextShimmer(StickerLocalEngineProgressText, true, 0.9, 0.25);
+            SetLoadingTextShimmer(StickerLocalEngineStatusText, true);
+            SetLoadingTextShimmer(StickerLocalEngineProgressText, true);
             return;
         }
 
@@ -132,8 +139,8 @@ public partial class SettingsWindow
             StickerLocalEngineStatusText.Text = modelJob.Status;
             StickerLocalEngineProgress.IsIndeterminate = true;
             SetStickerDownloadUi(true, null, modelJob.Status);
-            SetLoadingTextShimmer(StickerLocalEngineStatusText, true, 1.0, 0.35);
-            SetLoadingTextShimmer(StickerLocalEngineProgressText, true, 0.9, 0.25);
+            SetLoadingTextShimmer(StickerLocalEngineStatusText, true);
+            SetLoadingTextShimmer(StickerLocalEngineProgressText, true);
             return;
         }
 
@@ -168,8 +175,8 @@ public partial class SettingsWindow
         StickerCopyErrorBtn.Visibility = string.IsNullOrWhiteSpace(stickerFailure) ? Visibility.Collapsed : Visibility.Visible;
         StickerInstallDriversBtn.IsEnabled = true;
         SetStickerDownloadUi(false, null, null);
-        SetLoadingTextShimmer(StickerLocalEngineStatusText, false, 1.0, 0.35);
-        SetLoadingTextShimmer(StickerLocalEngineProgressText, false, 0.9, 0.25);
+        SetLoadingTextShimmer(StickerLocalEngineStatusText, false);
+        SetLoadingTextShimmer(StickerLocalEngineProgressText, false);
 
         if (!IsLoaded || _suppressStickerSettingChange)
             return;

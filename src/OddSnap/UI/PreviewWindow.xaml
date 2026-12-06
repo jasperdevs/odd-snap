@@ -1,6 +1,7 @@
 <Window x:Class="OddSnap.UI.PreviewWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:OddSnap.UI.Controls"
         WindowStyle="None"
         AllowsTransparency="True"
         ShowInTaskbar="False"
@@ -45,8 +46,8 @@
                            AutomationProperties.HelpText="Screenshot preview."
                            RenderOptions.BitmapScalingMode="HighQuality"/>
 
-                    <Border x:Name="CloseBtn" Width="32" Height="32" CornerRadius="4"
-                            Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Cursor="Hand"
+                    <controls:ButtonBorder x:Name="CloseBtn" Width="32" Height="32" CornerRadius="4"
+                            Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             Focusable="True"
                             MouseLeftButtonDown="CloseClick"
                             KeyDown="CloseBtn_KeyDown"
@@ -58,10 +59,10 @@
                         <Image x:Name="CloseIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    </controls:ButtonBorder>
 
-                    <Border x:Name="PinBtn" Width="32" Height="32" CornerRadius="4"
-                            Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Cursor="Hand"
+                    <controls:ButtonBorder x:Name="PinBtn" Width="32" Height="32" CornerRadius="4"
+                            Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             Focusable="True"
                             MouseLeftButtonDown="PinClick"
                             KeyDown="PinBtn_KeyDown"
@@ -73,10 +74,10 @@
                         <Image x:Name="PinIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    </controls:ButtonBorder>
 
-                    <Border x:Name="SaveBtn" Width="32" Height="32" CornerRadius="4"
-                            Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Cursor="Hand"
+                    <controls:ButtonBorder x:Name="SaveBtn" Width="32" Height="32" CornerRadius="4"
+                            Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             Focusable="True"
                             MouseLeftButtonDown="SaveClick"
                             KeyDown="SaveBtn_KeyDown"
@@ -88,13 +89,13 @@
                         <Image x:Name="SaveIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    </controls:ButtonBorder>
                 </Grid>
             </Border>
 
             <Border x:Name="ProgressBar" Grid.Row="1" Height="2"
                     Margin="0"
-                    Background="{DynamicResource ControlStrongFillColorDefaultBrush}" CornerRadius="0,0,7,7"
+                    Background="{DynamicResource AccentFillColorDefaultBrush}" CornerRadius="0,0,7,7"
                     HorizontalAlignment="Stretch"
                     RenderTransformOrigin="0,0.5">
                 <Border.RenderTransform>

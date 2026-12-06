@@ -5,8 +5,17 @@ namespace OddSnap.UI;
 
 internal static class Motion
 {
-    /// <summary>When true, all WPF animations use zero duration (instant).</summary>
-    internal static bool Disabled { get; set; }
+    private static bool _disabledBySetting;
+
+    /// <summary>
+    /// When true, all WPF animations use zero duration (instant). Also true when animation effects
+    /// are off in Windows (Settings, Accessibility, Visual effects).
+    /// </summary>
+    internal static bool Disabled
+    {
+        get => _disabledBySetting || !System.Windows.SystemParameters.ClientAreaAnimation;
+        set => _disabledBySetting = value;
+    }
 
     private static readonly IEasingFunction _smoothInOut = Freeze(new CubicEase { EasingMode = EasingMode.EaseInOut });
     private static readonly IEasingFunction _smoothOut = Freeze(new CubicEase { EasingMode = EasingMode.EaseOut });

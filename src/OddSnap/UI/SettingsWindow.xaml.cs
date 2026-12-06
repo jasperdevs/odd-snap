@@ -130,10 +130,15 @@ public partial class SettingsWindow : Window
         Theme.Changed += ApplyThemeColors;
         LoadStaticFluentIcons();
         LoadFileNameTokenButtons();
+        _ = new Controls.SlidingIndicator(NavIndicator, NavItems, System.Windows.Controls.Orientation.Vertical);
+        _ = new Controls.SlidingIndicator(UploadTabIndicator, UploadTabs, System.Windows.Controls.Orientation.Horizontal);
         InitializeSidebarIdentity();
         ApplySidebarMode(_settingsService.Settings.SettingsSidebarCompact);
         LoadSettings();
+        Height = GetPreferredHeight(SystemParameters.WorkArea.Height);
         Loaded += (_, _) => EnsureSettingsWindowFitsWorkArea();
+        SizeChanged += (_, _) => UpdateResponsiveLayout();
+        PageHost.SizeChanged += (_, _) => UpdateResponsiveLayout();
         Loaded += async (_, _) => await RefreshUpdateStatusAsync(false);
         ContentRendered += (_, _) => TryProcessPendingTrayHistoryOpen();
         _historyService.Changed += HistoryService_Changed;
@@ -308,8 +313,8 @@ public partial class SettingsWindow : Window
         StickerLocalEngineProgress.Value = 0;
         StickerLocalEngineProgressText.Visibility = Visibility.Visible;
         StickerLocalEngineProgressText.Text = BuildRuntimeRefreshFailureDetail("Settings -> Stickers", message);
-        SetLoadingTextShimmer(StickerLocalEngineStatusText, false, 1.0, 0.35);
-        SetLoadingTextShimmer(StickerLocalEngineProgressText, false, 0.9, 0.25);
+        SetLoadingTextShimmer(StickerLocalEngineStatusText, false);
+        SetLoadingTextShimmer(StickerLocalEngineProgressText, false);
     }
 
     private static string BuildRuntimeRefreshFailureDetail(string settingsPanel, string message)
@@ -1013,7 +1018,6 @@ public partial class SettingsWindow : Window
                 Padding = new Thickness(10, 0, 10, 0),
                 Margin = new Thickness(0, 0, 6, 6),
                 Tag = token,
-                Cursor = System.Windows.Input.Cursors.Hand
             };
             AutomationProperties.SetName(button, $"Insert {label} token");
             AutomationProperties.SetHelpText(button, token);

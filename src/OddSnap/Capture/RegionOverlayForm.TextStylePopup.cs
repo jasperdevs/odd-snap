@@ -3,6 +3,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using OddSnap.Helpers;
 using OddSnap.Models;
+using OddSnap.Services;
 
 namespace OddSnap.Capture;
 
@@ -12,11 +13,11 @@ namespace OddSnap.Capture;
 /// </summary>
 public sealed partial class RegionOverlayForm
 {
-    private const int StylePopupWidth = 248;
-    private const int StylePopupPadding = 12;
-    private const int StyleLabelHeight = 20;
-    private const int StyleSliderHeight = 24;
-    private const int StyleSegmentHeight = 32;
+    private static int StylePopupWidth => UiChrome.ScaleInt(248);
+    private static int StylePopupPadding => UiChrome.ScaleInt(12);
+    private static int StyleLabelHeight => UiChrome.ScaleInt(20);
+    private static int StyleSliderHeight => UiChrome.ScaleInt(24);
+    private static int StyleSegmentHeight => UiChrome.ScaleInt(32);
 
     private static readonly (TextBackgroundStyle Style, string Label)[] BackgroundStyleOptions =
     {
@@ -37,13 +38,7 @@ public sealed partial class RegionOverlayForm
         if (!_textStylePopupOpen || _textStyleBtnRect.Width <= 0)
             return Rectangle.Empty;
 
-        var anchor = Rectangle.Round(_textStyleBtnRect);
-        var client = new Rectangle(0, 0, ClientSize.Width, ClientSize.Height);
-        int x = Math.Clamp(anchor.X - 60, client.Left + 4, Math.Max(client.Left + 4, client.Right - StylePopupWidth - 4));
-        int y = anchor.Bottom + 12;
-        if (y + StylePopupHeight > client.Bottom - 4)
-            y = Math.Max(client.Top + 4, anchor.Y - StylePopupHeight - 12);
-        return new Rectangle(x, y, StylePopupWidth, StylePopupHeight);
+        return PositionPopupFromTextToolbar(_textStyleBtnRect, new Size(StylePopupWidth, StylePopupHeight));
     }
 
     private Rectangle StyleSliderRect => new(
@@ -78,8 +73,8 @@ public sealed partial class RegionOverlayForm
         // Outline thickness
         var labelRow = new RectangleF(_textStylePopupRect.X + StylePopupPadding, _textStylePopupRect.Y + StylePopupPadding,
             _textStylePopupRect.Width - StylePopupPadding * 2, StyleLabelHeight);
-        g.DrawString("Outline", font, primary, labelRow.Location);
-        g.DrawString(_textStroke ? $"{_textStrokeWidth:0} px" : "Off", font, secondary, labelRow, right);
+        g.DrawString(LocalizationService.Translate("Outline"), font, primary, labelRow.Location);
+        g.DrawString(_textStroke ? $"{_textStrokeWidth:0} px" : LocalizationService.Translate("Off"), font, secondary, labelRow, right);
 
         var slider = StyleSliderRect;
         float t = (_textStrokeWidth - TextStyleDefaults.MinStrokeWidth) / (TextStyleDefaults.MaxStrokeWidth - TextStyleDefaults.MinStrokeWidth);
@@ -98,7 +93,7 @@ public sealed partial class RegionOverlayForm
         g.FillEllipse(SketchRenderer.GetToolColorBrush(_textStroke ? accent : UiChrome.SurfaceTextMuted), RectangleF.Inflate(thumb, -5, -5));
 
         // Background style
-        g.DrawString("Background", font, primary, slider.X, slider.Bottom + 12);
+        g.DrawString(LocalizationService.Translate("Background"), font, primary, slider.X, slider.Bottom + 12);
         for (int i = 0; i < BackgroundStyleOptions.Length; i++)
         {
             var seg = GetBackgroundSegmentRect(i);
@@ -106,11 +101,8 @@ public sealed partial class RegionOverlayForm
             bool selected = _textBackgroundStyle == BackgroundStyleOptions[i].Style;
             WindowsDockRenderer.PaintButton(g, inner, selected, false);
             if (selected)
-            {
-                using var underline = RRect(new RectangleF(inner.X + inner.Width / 2f - 8, inner.Bottom - 3, 16, 3), 1.5f);
-                g.FillPath(SketchRenderer.GetToolColorBrush(accent), underline);
-            }
-            g.DrawString(BackgroundStyleOptions[i].Label, font, primary, inner, _iconFmt);
+                WindowsDockRenderer.PaintSelectionIndicator(g, inner);
+            g.DrawString(LocalizationService.Translate(BackgroundStyleOptions[i].Label), font, primary, inner, _iconFmt);
         }
 
         g.TextRenderingHint = TextRenderingHint.SystemDefault;

@@ -3,6 +3,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using OddSnap.Helpers;
 using OddSnap.Models;
+using OddSnap.Services;
 
 namespace OddSnap.Capture;
 
@@ -15,10 +16,15 @@ public sealed partial class RegionOverlayForm
 {
     // Hover indices for the text toolbar.
     private const int TextBtnBold = 0, TextBtnItalic = 1, TextBtnStroke = 2, TextBtnShadow = 3, TextBtnBackground = 4,
-        TextBtnFont = 5, TextBtnColor = 6, TextBtnStyle = 7, TextBtnSizeDown = 8, TextBtnSizeUp = 9;
+        TextBtnFont = 5, TextBtnColor = 6, TextBtnStyle = 7, TextBtnSizeDown = 8, TextBtnSizeUp = 9, TextToolbarButtonCount = 10;
 
-    private const float TextBarButton = 32f, TextBarGap = 4f, TextBarEdge = 6f, TextBarSeparator = 12f;
-    private const float TextBarStyleWidth = 20f, TextBarSizeButton = 28f, TextBarSizeLabel = 34f;
+    private static float TextBarButton => UiChrome.ScaleFloat(32f);
+    private static float TextBarGap => UiChrome.ScaleFloat(4f);
+    private static float TextBarEdge => UiChrome.ScaleFloat(8f);
+    private static float TextBarSeparator => UiChrome.ScaleFloat(12f);
+    private static float TextBarStyleWidth => UiChrome.ScaleFloat(20f);
+    private static float TextBarSizeButton => UiChrome.ScaleFloat(32f);
+    private static float TextBarSizeLabel => UiChrome.ScaleFloat(34f);
 
     private static readonly float[] TextSizeSteps = { 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72, 80, 96, 120 };
 
@@ -28,18 +34,26 @@ public sealed partial class RegionOverlayForm
 
     private static Font? _textToolbarFont, _textToolbarGlyphFont, _textToolbarLetterFont, _textToolbarChevronFont;
 
+    private static double _textToolbarFontScale;
+
     private static (Font label, Font glyph, Font letter, Font chevron) GetTextToolbarFonts()
     {
+        if (_textToolbarFontScale != UiChrome.UiScale)
+        {
+            _textToolbarFont = _textToolbarGlyphFont = _textToolbarLetterFont = _textToolbarChevronFont = null;
+            _textToolbarFontScale = UiChrome.UiScale;
+        }
+
         _textToolbarFont ??= UiChrome.ChromeFont(10.5f);
         // Segoe Fluent glyphs, like the Windows formatting toolbars.
-        _textToolbarGlyphFont ??= new Font("Segoe Fluent Icons", 12f, GraphicsUnit.Point);
+        _textToolbarGlyphFont ??= UiChrome.IconFont(12f);
         _textToolbarLetterFont ??= UiChrome.ChromeFont(10.5f, FontStyle.Bold);
-        _textToolbarChevronFont ??= new Font("Segoe Fluent Icons", 7.5f, GraphicsUnit.Point);
+        _textToolbarChevronFont ??= UiChrome.IconFont(7.5f);
         return (_textToolbarFont, _textToolbarGlyphFont, _textToolbarLetterFont, _textToolbarChevronFont);
     }
 
     private string GetTextToolbarFontLabel()
-        => _textFontFamily.Length > 14 ? _textFontFamily[..13] + ".." : _textFontFamily;
+        => _textFontFamily.Length > 14 ? _textFontFamily[..13] + "\u2026" : _textFontFamily;
 
     private static float MeasureTextToolbarWidth(float fontWidth)
         => TextBarEdge * 2
@@ -145,10 +159,7 @@ public sealed partial class RegionOverlayForm
 
         // Text color: opens the same color picker as the main toolbar
         _textColorBtnRect = Button(TextBarButton, TextBtnColor, _colorPickerOpen && _colorPickerForText);
-        var swatch = new RectangleF(_textColorBtnRect.X + 8, _textColorBtnRect.Y + 8, 16, 16);
-        g.FillEllipse(SketchRenderer.GetToolColorBrush(_toolColor), swatch);
-        using (var ring = new Pen(UiChrome.SurfaceBorderStrong, 1f))
-            g.DrawEllipse(ring, swatch);
+        PaintColorDot(g, _textColorBtnRect, _toolColor);
         Separator();
 
         // Font size stepper
@@ -188,7 +199,32 @@ public sealed partial class RegionOverlayForm
         return -1;
     }
 
-    private string GetTextToolbarTooltip(int index) => index switch
+    private RectangleF GetTextToolbarButtonRect(int index) => index switch
+    {
+        TextBtnBold => _textBoldBtnRect,
+        TextBtnItalic => _textItalicBtnRect,
+        TextBtnStroke => _textStrokeBtnRect,
+        TextBtnShadow => _textShadowBtnRect,
+        TextBtnBackground => _textBackgroundBtnRect,
+        TextBtnStyle => _textStyleBtnRect,
+        TextBtnColor => _textColorBtnRect,
+        TextBtnSizeDown => _textSizeDownBtnRect,
+        TextBtnSizeUp => _textSizeUpBtnRect,
+        TextBtnFont => _textFontBtnRect,
+        _ => RectangleF.Empty
+    };
+
+    private bool IsTextToolbarButtonOn(int index) => index switch
+    {
+        TextBtnBold => _textBold,
+        TextBtnItalic => _textItalic,
+        TextBtnStroke => _textStroke,
+        TextBtnShadow => _textShadow,
+        TextBtnBackground => _textBackground,
+        _ => false
+    };
+
+    private static string GetTextToolbarTooltip(int index) => LocalizationService.Translate(index switch
     {
         TextBtnBold => "Bold",
         TextBtnItalic => "Italic",
@@ -197,12 +233,74 @@ public sealed partial class RegionOverlayForm
         TextBtnBackground => "Background",
         TextBtnStyle => "Outline and background options",
         TextBtnColor => "Text color",
-        TextBtnSizeDown => "Smaller text",
-        TextBtnSizeUp => "Bigger text",
-        TextBtnFont => _textFontFamily,
+        TextBtnSizeDown => "Decrease font size",
+        TextBtnSizeUp => "Increase font size",
+        TextBtnFont => "Font",
         _ => ""
-    };
+    });
 
+    /// <summary>Runs a text toolbar button. Returns false when the index is not a button.</summary>
+    private bool InvokeTextToolbarButton(int index)
+    {
+        if (index < 0)
+            return false;
+
+        HideToolbarTooltip();
+        switch (index)
+        {
+            case TextBtnBold:
+                ApplyTextStyleChange(() => _textBold = !_textBold, relayout: true);
+                break;
+            case TextBtnItalic:
+                ApplyTextStyleChange(() => _textItalic = !_textItalic, relayout: true);
+                break;
+            case TextBtnStroke:
+                ApplyTextStyleChange(() => _textStroke = !_textStroke, relayout: false);
+                break;
+            case TextBtnShadow:
+                ApplyTextStyleChange(() => _textShadow = !_textShadow, relayout: false);
+                break;
+            case TextBtnBackground:
+                ApplyTextStyleChange(() => _textBackground = !_textBackground, relayout: true);
+                break;
+            case TextBtnStyle:
+                ToggleTextStylePopup();
+                break;
+            case TextBtnSizeDown:
+                StepTextSize(-1);
+                break;
+            case TextBtnSizeUp:
+                StepTextSize(1);
+                break;
+            case TextBtnColor:
+                _fontPickerOpen = false;
+                HideFontSearchBox();
+                _textStylePopupOpen = false;
+                _colorPickerForText = true;
+                _colorPickerOpen = !_colorPickerOpen;
+                if (_colorPickerOpen)
+                    SyncColorPickerFromToolColor();
+                Invalidate();
+                RefreshToolbar();
+                break;
+            case TextBtnFont:
+                _colorPickerOpen = false;
+                _textStylePopupOpen = false;
+                _fontPickerOpen = !_fontPickerOpen;
+                _fontPickerScroll = 0;
+                _fontSearch = "";
+                _filteredFonts = null;
+                if (_fontPickerOpen)
+                    ShowFontSearchBox();
+                else
+                    HideFontSearchBox();
+                Invalidate();
+                RefreshToolbar();
+                break;
+        }
+
+        return true;
+    }
     private void StepTextSize(int direction)
     {
         float next = direction > 0

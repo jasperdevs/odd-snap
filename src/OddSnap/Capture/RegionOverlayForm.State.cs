@@ -185,6 +185,29 @@ public sealed partial class RegionOverlayForm
         return tbBounds.Contains(p);
     }
 
+    /// <summary>Aligns a popup with a toolbar button but keeps it the standard gap away from the toolbar itself.</summary>
+    private Rectangle GetToolbarPopupAnchor(int buttonIndex)
+    {
+        if (buttonIndex < 0 || buttonIndex >= _toolbarButtons.Length)
+            return _toolbarRect;
+
+        var button = _toolbarButtons[buttonIndex];
+        return IsVerticalDock
+            ? new Rectangle(_toolbarRect.X, button.Y, _toolbarRect.Width, button.Height)
+            : new Rectangle(button.X, _toolbarRect.Y, button.Width, _toolbarRect.Height);
+    }
+
+    /// <summary>Drops a popup below the text toolbar, or above it when there is no room.</summary>
+    private Rectangle PositionPopupFromTextToolbar(RectangleF button, Size size)
+    {
+        int gap = Helpers.UiChrome.ScaledPopupGap, margin = Helpers.UiChrome.ScaleInt(8);
+        int x = Math.Clamp((int)button.X, margin, Math.Max(margin, ClientSize.Width - size.Width - margin));
+        int y = (int)_textToolbarRect.Bottom + gap;
+        if (y + size.Height > ClientSize.Height - margin)
+            y = Math.Max(margin, (int)_textToolbarRect.Y - size.Height - gap);
+        return new Rectangle(new Point(x, y), size);
+    }
+
     private Rectangle PositionPopupFromAnchor(Rectangle anchor, int width, int height, int gap = -1)
     {
         if (gap < 0)

@@ -139,7 +139,6 @@ public partial class SettingsWindow
             Background = HistoryCardIdleBrush,
             BorderBrush = Brushes.Transparent,
             BorderThickness = new Thickness(1),
-            Cursor = System.Windows.Input.Cursors.Hand,
             Focusable = true,
             ToolTip = "Copy this QR/barcode text",
             DataContext = entry
@@ -191,7 +190,6 @@ public partial class SettingsWindow
             MaxHeight = 36,
             ClipToBounds = true,
             Foreground = Theme.Brush(Theme.TextPrimary),
-            Opacity = 0.92
         };
         primary.ToolTip = BuildTextHistoryTooltip(capturedText);
         AutomationProperties.SetName(primary, $"{formatLabel} text");
@@ -202,8 +200,8 @@ public partial class SettingsWindow
         var metadata = new TextBlock
         {
             Text = metadataText,
-            FontSize = 10,
-            Opacity = 0.35,
+            FontSize = 12,
+            Foreground = Theme.Brush(Theme.TextSecondary),
             Margin = new Thickness(0, 4, 0, 0),
             ToolTip = metadataText
         };
@@ -226,13 +224,12 @@ public partial class SettingsWindow
             var openBtn = new Button
             {
                 Content = "Open",
-                FontSize = 10,
+                FontSize = 14,
                 MinWidth = 58,
                 MinHeight = 32,
                 Padding = new Thickness(10, 4, 10, 4),
                 Margin = new Thickness(0, 0, 6, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                Cursor = System.Windows.Input.Cursors.Hand,
                 ToolTip = "Open this code URL"
             };
             AutomationProperties.SetName(openBtn, "Open code URL");
@@ -244,12 +241,11 @@ public partial class SettingsWindow
         var copyBtn = new Button
         {
             Content = "Copy",
-            FontSize = 10,
+            FontSize = 14,
             MinWidth = 58,
             MinHeight = 32,
             Padding = new Thickness(10, 4, 10, 4),
             VerticalAlignment = VerticalAlignment.Center,
-            Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = "Copy this QR/barcode text"
         };
         AutomationProperties.SetName(copyBtn, "Copy code text");

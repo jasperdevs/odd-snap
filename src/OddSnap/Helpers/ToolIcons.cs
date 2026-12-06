@@ -18,6 +18,8 @@ public static class ToolIcons
         ["_activeWindow"] = "activeWindow",
         ["_scrollCapture"] = "scrollCapture",
         ["_record"] = "record",
+        ["_lastRegion"] = "select",
+        ["_toolbar"] = "more",
     };
 
     /// <summary>

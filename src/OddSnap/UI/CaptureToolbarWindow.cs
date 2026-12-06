@@ -2,16 +2,24 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using OddSnap.Helpers;
 using OddSnap.Models;
 using OddSnap.Services;
-using Button = System.Windows.Controls.Button;
-using Control = System.Windows.Controls.Control;
+using Orientation = System.Windows.Controls.Orientation;
+using UiButton = Wpf.Ui.Controls.Button;
+using UiControlAppearance = Wpf.Ui.Controls.ControlAppearance;
 
 namespace OddSnap.UI;
 
+/// <summary>Quick list of capture actions, laid out like a Windows 11 command bar flyout.</summary>
 internal sealed class CaptureToolbarWindow : Window
 {
+    // Room around the card for its drop shadow (the window itself is transparent).
+    private const double ShadowMargin = 24;
+
+    private bool _isClosing;
+
     public event Action<string>? ToolRequested;
 
     public CaptureToolbarWindow(AppSettings settings)
@@ -25,59 +33,85 @@ internal sealed class CaptureToolbarWindow : Window
         Topmost = true;
         SizeToContent = SizeToContent.WidthAndHeight;
         WindowStartupLocation = WindowStartupLocation.Manual;
+        FontFamily = UiChrome.UiFontFamily;
 
         var area = PopupWindowHelper.GetCurrentWorkArea();
-        var panel = new WrapPanel { Width = Math.Min(720, Math.Max(180, area.Width / UiScale.Current - 40)) };
+        var panel = new WrapPanel { MaxWidth = Math.Min(760, Math.Max(180, area.Width / UiScale.Current - 80)) };
+        KeyboardNavigation.SetDirectionalNavigation(panel, KeyboardNavigationMode.Cycle);
+        KeyboardNavigation.SetTabNavigation(panel, KeyboardNavigationMode.Cycle);
         foreach (var tool in ToolbarLayout.GetOrderedCaptureActions(settings))
-        {
-            var label = LocalizationService.Translate(tool.Label);
-            var button = new Button
-            {
-                Content = label,
-                ToolTip = label,
-                Margin = new Thickness(3),
-                Padding = new Thickness(12, 8, 12, 8),
-                Style = TryFindResource("ChromeButtonBase") as Style
-            };
-            AutomationProperties.SetName(button, label);
-            button.SetResourceReference(Control.BackgroundProperty, "ChromeButtonBackground");
-            button.SetResourceReference(Control.ForegroundProperty, "ChromeButtonForeground");
-            button.SetResourceReference(Control.BorderBrushProperty, "ChromeButtonBorderBrush");
-            button.SetResourceReference(Control.PaddingProperty, "SettingsControlPadding");
-            button.SetResourceReference(Control.FontSizeProperty, "SettingsControlFontSize");
-            button.SetResourceReference(Control.MinHeightProperty, "SettingsControlHeight");
-            var (modifiers, key) = settings.GetToolHotkey(tool.Id);
-            if (key != 0) button.ToolTip = label + " (" + HotkeyFormatter.Format(modifiers, key) + ")";
-            button.Click += (_, _) =>
-            {
-                Close();
-                ToolRequested?.Invoke(tool.Id);
-            };
-            panel.Children.Add(button);
-        }
+            panel.Children.Add(CreateToolButton(tool, settings));
 
-        var border = new Border { Child = panel, Padding = new Thickness(8), CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1) };
-        border.SetResourceReference(Border.BackgroundProperty, "ThemeCardBrush");
-        border.SetResourceReference(Border.BorderBrushProperty, "ThemeWindowBorderBrush");
-        Content = border;
-        UiScale.ApplyToWindow(this, border, scaleWindowBounds: false);
-        OddSnapWindowChrome.ApplyRoundedCorners(this, 7);
-        void RefreshTheme() => Theme.ApplyTo(Resources);
-        RefreshTheme();
-        Theme.Changed += RefreshTheme;
-        Closed += (_, _) => Theme.Changed -= RefreshTheme;
+        var card = new Border
+        {
+            Child = panel,
+            Padding = new Thickness(4),
+            Margin = new Thickness(ShadowMargin),
+            CornerRadius = new CornerRadius(8),
+            BorderThickness = new Thickness(1),
+            Effect = new System.Windows.Media.Effects.DropShadowEffect
+            {
+                Color = Colors.Black,
+                BlurRadius = 24,
+                ShadowDepth = 6,
+                Direction = 270,
+                Opacity = Theme.IsDark ? 0.4 : 0.18
+            }
+        };
+        card.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "SurfaceStrokeColorDefaultBrush");
+        Content = card;
+        OddSnapUiCaptureVisibility.Track(this);
+        UiScale.ApplyToWindow(this, card, scaleWindowBounds: false);
         Loaded += (_, _) =>
         {
             Left = area.Left + Math.Max(0, (area.Width - ActualWidth) / 2);
-            Top = area.Top + 20;
-            (panel.Children.OfType<Button>().FirstOrDefault())?.Focus();
+            Top = area.Top + 12 - ShadowMargin;
+            panel.Children.OfType<UiButton>().FirstOrDefault()?.Focus();
         };
-        Deactivated += (_, _) => Close();
+        // Closing a focused window deactivates it, and calling Close again then throws.
+        Closing += (_, _) => _isClosing = true;
+        Deactivated += (_, _) => CloseOnce();
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape) return;
             e.Handled = true;
-            Close();
+            CloseOnce();
         };
+    }
+
+    private void CloseOnce()
+    {
+        if (!_isClosing)
+            Close();
+    }
+
+    private UiButton CreateToolButton(ToolDef tool, AppSettings settings)
+    {
+        var label = LocalizationService.Translate(tool.Label);
+        var (modifiers, key) = settings.GetToolHotkey(tool.Id);
+
+        var text = new TextBlock { Text = label, FontSize = 14, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var content = new StackPanel { Orientation = Orientation.Horizontal };
+        content.Children.Add(ToolIcons.CreateToolIconElement(tool.Id, 16));
+        content.Children.Add(text);
+
+        var button = new UiButton
+        {
+            Content = content,
+            Appearance = UiControlAppearance.Transparent,
+            BorderThickness = new Thickness(0),
+            Height = 36,
+            Padding = new Thickness(11, 0, 11, 0),
+            Margin = new Thickness(2),
+            ToolTip = key == 0 ? label : $"{label} ({HotkeyFormatter.Format(modifiers, key)})"
+        };
+        AutomationProperties.SetName(button, label);
+        button.Click += (_, _) =>
+        {
+            CloseOnce();
+            ToolRequested?.Invoke(tool.Id);
+        };
+        return button;
     }
 }

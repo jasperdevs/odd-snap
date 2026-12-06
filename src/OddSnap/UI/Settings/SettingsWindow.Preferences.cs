@@ -186,7 +186,7 @@ public partial class SettingsWindow
             _settingsService.Save();
             HotkeyChanged?.Invoke();
             LoadSettings();
-            PopulateToolToggles();
+            RefreshToolbarLayoutDesigner();
             SetSettingsImportExportStatus(string.Empty);
             ToastWindow.Show("Settings reset", "Defaults have been applied.");
         }
@@ -250,7 +250,7 @@ public partial class SettingsWindow
         try
         {
             LoadSettings();
-            PopulateToolToggles();
+            RefreshToolbarLayoutDesigner();
             OddSnapUiCaptureVisibility.SetShowInScreenshots(_settingsService.Settings.ShowOddSnapUiInScreenshots);
         }
         catch (Exception restoreEx)

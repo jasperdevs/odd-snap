@@ -1,6 +1,7 @@
 <Window x:Class="OddSnap.UI.ToastWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:OddSnap.UI.Controls"
         WindowStyle="None"
         AllowsTransparency="True"
         ShowInTaskbar="False"
@@ -49,12 +50,11 @@
                                RenderOptions.BitmapScalingMode="HighQuality"/>
                     </Border>
 
-                    <Border x:Name="CloseBtn" Width="32" Height="32" CornerRadius="4"
+                    <controls:ButtonBorder x:Name="CloseBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Close preview"
                             AutomationProperties.Name="Close preview"
                             AutomationProperties.HelpText="Close this preview."
-                            Cursor="Hand"
                             Focusable="True"
                             KeyDown="CloseBtn_KeyDown"
                             HorizontalAlignment="Right" VerticalAlignment="Top"
@@ -62,13 +62,12 @@
                         <Image x:Name="CloseIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <Border x:Name="PinBtn" Width="32" Height="32" CornerRadius="4"
+                    </controls:ButtonBorder>
+                    <controls:ButtonBorder x:Name="PinBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Pin preview"
                             AutomationProperties.Name="Pin preview"
                             AutomationProperties.HelpText="Keep this preview open."
-                            Cursor="Hand"
                             Focusable="True"
                             KeyDown="PinBtn_KeyDown"
                             HorizontalAlignment="Left" VerticalAlignment="Top"
@@ -76,13 +75,12 @@
                         <Image x:Name="PinIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <Border x:Name="SaveBtn" Width="32" Height="32" CornerRadius="4"
+                    </controls:ButtonBorder>
+                    <controls:ButtonBorder x:Name="SaveBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Save preview"
                             AutomationProperties.Name="Save preview"
                             AutomationProperties.HelpText="Save this preview image."
-                            Cursor="Hand"
                             Focusable="True"
                             KeyDown="SaveBtn_KeyDown"
                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
@@ -90,13 +88,12 @@
                         <Image x:Name="SaveIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <Border x:Name="CopyBtn" Width="32" Height="32" CornerRadius="4"
+                    </controls:ButtonBorder>
+                    <controls:ButtonBorder x:Name="CopyBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Copy image to clipboard"
                             AutomationProperties.Name="Copy image"
                             AutomationProperties.HelpText="Copy this preview image to the clipboard."
-                            Cursor="Hand"
                             Focusable="True"
                             KeyDown="CopyBtn_KeyDown"
                             HorizontalAlignment="Left" VerticalAlignment="Bottom"
@@ -104,13 +101,12 @@
                         <Image x:Name="CopyIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <Border x:Name="OfficeBtn" Width="32" Height="32" CornerRadius="4"
+                    </controls:ButtonBorder>
+                    <controls:ButtonBorder x:Name="OfficeBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Open with or send to Office"
                             AutomationProperties.Name="Open with or send to Office"
                             AutomationProperties.HelpText="Open this preview with another app or send it to Office."
-                            Cursor="Hand"
                             Focusable="True"
                             KeyDown="OfficeBtn_KeyDown"
                             HorizontalAlignment="Left" VerticalAlignment="Top"
@@ -118,13 +114,12 @@
                         <Image x:Name="OfficeIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <Border x:Name="AiRedirectBtn" Width="32" Height="32" CornerRadius="4"
+                    </controls:ButtonBorder>
+                    <controls:ButtonBorder x:Name="AiRedirectBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Open in AI"
                             AutomationProperties.Name="Open in AI"
                             AutomationProperties.HelpText="Open this preview in the configured AI destination."
-                            Cursor="Hand"
                             Focusable="True"
                             KeyDown="AiRedirectBtn_KeyDown"
                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
@@ -132,13 +127,12 @@
                         <Image x:Name="AiRedirectIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <Border x:Name="DeleteBtn" Width="32" Height="32" CornerRadius="4"
+                    </controls:ButtonBorder>
+                    <controls:ButtonBorder x:Name="DeleteBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Delete file"
                             AutomationProperties.Name="Delete file"
                             AutomationProperties.HelpText="Delete the saved file for this preview."
-                            Cursor="Hand"
                             Focusable="True"
                             KeyDown="DeleteBtn_KeyDown"
                             HorizontalAlignment="Left" VerticalAlignment="Bottom"
@@ -146,7 +140,7 @@
                         <Image x:Name="DeleteIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    </controls:ButtonBorder>
                 </Grid>
 
                 <Grid x:Name="TextContentPanel" Grid.Row="1" Margin="16,12,12,12">
@@ -156,6 +150,8 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="SeverityIcon" Grid.Column="0" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
+                               Margin="0,2,12,0" VerticalAlignment="Top" Visibility="Collapsed"/>
                     <Border x:Name="ColorSwatch" Grid.Column="0" Width="28" Height="28" CornerRadius="4"
                             Margin="0,0,12,0" Visibility="Collapsed" VerticalAlignment="Center"/>
                     <Border x:Name="InlinePreviewHost" Grid.Column="1" Width="44" Height="44" CornerRadius="4"
@@ -185,12 +181,11 @@
                         <Button x:Name="ToastActionButton" Margin="0,8,0,0" HorizontalAlignment="Left"
                                 Visibility="Collapsed" Click="ToastActionButton_Click"/>
                     </StackPanel>
-                    <Border x:Name="TextCloseBtn" Grid.Column="3" Width="32" Height="32" CornerRadius="4"
+                    <controls:ButtonBorder x:Name="TextCloseBtn" Grid.Column="3" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Close notification"
                             AutomationProperties.Name="Close notification"
                             AutomationProperties.HelpText="Close this notification."
-                            Cursor="Hand"
                             Focusable="True"
                             KeyDown="CloseBtn_KeyDown"
                             VerticalAlignment="Top" Margin="8,-6,-4,0"
@@ -198,7 +193,7 @@
                         <Image x:Name="TextCloseIcon" Width="12" Height="12" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    </controls:ButtonBorder>
                 </Grid>
             </Grid>
 

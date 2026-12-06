@@ -5,6 +5,7 @@ using System.Drawing.Imaging;
 using System.Windows.Forms;
 using OddSnap.Helpers;
 using OddSnap.Models;
+using OddSnap.Services;
 
 namespace OddSnap.Capture;
 
@@ -13,7 +14,7 @@ public sealed partial class RegionOverlayForm
     // Theme-keyed picker chrome cache. Picker repaints on hover/scroll, so per-paint
     // brush/pen allocations are observable. Rebuild only when the theme changes.
     private static SolidBrush? _pickerSearchBg, _pickerSearchHintBrush;
-    private static SolidBrush? _pickerScrollTrackBrush, _pickerScrollThumbBrush;
+    private static SolidBrush? _pickerScrollThumbBrush;
     private static SolidBrush? _emojiPlaceholderBrush;
     private static Pen? _pickerFocusBorder, _pickerActiveBorder, _pickerCursorPen;
     private static Pen? _pickerSeparatorPen, _emojiPlaceholderPen;
@@ -31,7 +32,7 @@ public sealed partial class RegionOverlayForm
         if (_pickerSearchBg != null && _pickerChromeKey == key) return;
 
         _pickerSearchBg?.Dispose(); _pickerSearchHintBrush?.Dispose();
-        _pickerScrollTrackBrush?.Dispose(); _pickerScrollThumbBrush?.Dispose();
+        _pickerScrollThumbBrush?.Dispose();
         _emojiPlaceholderBrush?.Dispose();
         _pickerFocusBorder?.Dispose(); _pickerActiveBorder?.Dispose();
         _pickerCursorPen?.Dispose(); _pickerSeparatorPen?.Dispose();
@@ -40,8 +41,7 @@ public sealed partial class RegionOverlayForm
         var t = UiChrome.SurfaceTextPrimary;
         _pickerSearchBg = new SolidBrush(UiChrome.SurfaceHover);
         _pickerSearchHintBrush = new SolidBrush(UiChrome.SurfaceTextMuted);
-        _pickerScrollTrackBrush = new SolidBrush(Color.FromArgb(12, t.R, t.G, t.B));
-        _pickerScrollThumbBrush = new SolidBrush(Color.FromArgb(80, t.R, t.G, t.B));
+        _pickerScrollThumbBrush = new SolidBrush(Color.FromArgb(139, t.R, t.G, t.B));
         _emojiPlaceholderBrush = new SolidBrush(Color.FromArgb(18, t.R, t.G, t.B));
         _pickerFocusBorder = new Pen(UiChrome.SurfaceBorderStrong, 1f);
         _pickerActiveBorder = new Pen(UiChrome.SurfaceBorderSubtle, 1f);
@@ -59,8 +59,12 @@ public sealed partial class RegionOverlayForm
             g.FillPath(_pickerSearchBg!, path);
             g.DrawPath(_pickerActiveBorder!, path);
         }
-        using var accent = new SolidBrush(UiChrome.SystemAccent);
-        g.FillRectangle(accent, rect.X + 1, rect.Bottom - 2, rect.Width - 2, 2);
+        // The underline follows the rounded bottom corners, like a focused Windows text box.
+        var state = g.Save();
+        g.SetClip(new Rectangle(rect.X, rect.Bottom - 2, rect.Width, 2), CombineMode.Intersect);
+        using (var path = RRect(rect, 4))
+            g.FillPath(SketchRenderer.GetToolColorBrush(UiChrome.SystemAccent), path);
+        g.Restore(state);
     }
 
     private static Font GetPickerSearchFont() => _pickerSearchFont ??= UiChrome.ChromeFont(10.5f);
@@ -70,7 +74,6 @@ public sealed partial class RegionOverlayForm
     {
         _pickerSearchBg?.Dispose();
         _pickerSearchHintBrush?.Dispose();
-        _pickerScrollTrackBrush?.Dispose();
         _pickerScrollThumbBrush?.Dispose();
         _emojiPlaceholderBrush?.Dispose();
         _pickerFocusBorder?.Dispose();
@@ -83,7 +86,6 @@ public sealed partial class RegionOverlayForm
 
         _pickerSearchBg = null;
         _pickerSearchHintBrush = null;
-        _pickerScrollTrackBrush = null;
         _pickerScrollThumbBrush = null;
         _emojiPlaceholderBrush = null;
         _pickerFocusBorder = null;
@@ -106,7 +108,7 @@ public sealed partial class RegionOverlayForm
         int totalRows = (filtered.Length + cols - 1) / cols;
         int gridH = visibleRows * (emojiSize + pad);
         int searchBarH = EmojiPickerSearchBarHeight;
-        int pw = cols * (emojiSize + pad) + pad;
+        int pw = EmojiPickerWidth;
         int ph = searchBarH + pad + gridH + pad;
 
         _emojiPickerRect = PositionPopupFromAnchor(_toolbarRect, pw, ph);
@@ -122,7 +124,7 @@ public sealed partial class RegionOverlayForm
         PaintPickerSearchBox(g, searchRect);
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         var searchFont = GetPickerSearchFont();
-        string searchDisplay = _emojiSearch.Length > 0 ? _emojiSearch : "Search emoji...";
+        string searchDisplay = _emojiSearch.Length > 0 ? _emojiSearch : LocalizationService.Translate("Search emoji...");
         var searchBrush = SketchRenderer.GetToolColorBrush(_emojiSearch.Length > 0
             ? UiChrome.SurfaceTextPrimary
             : UiChrome.SurfaceTextMuted);
@@ -170,10 +172,8 @@ public sealed partial class RegionOverlayForm
         if (totalRows > visibleRows)
         {
             int trackH = gridH - 8;
-            int trackX = px + pw - pad - 4;
+            int trackX = px + pw - UiChrome.ScaleInt(8);
             int trackY = gridY + 4;
-            using var trackPath = RRect(new RectangleF(trackX, trackY, 4, trackH), 2);
-            g.FillPath(_pickerScrollTrackBrush!, trackPath);
             int thumbH = Math.Max(12, trackH * visibleRows / totalRows);
             int thumbY = trackY + (int)((float)scrollRow / (totalRows - visibleRows) * (trackH - thumbH));
             using var thumbPath = RRect(new RectangleF(trackX, thumbY, 4, thumbH), 2);
@@ -207,14 +207,15 @@ public sealed partial class RegionOverlayForm
         var searchRect = new Rectangle(px + pad, py + pad, pw - pad * 2, searchBarH);
         PaintPickerSearchBox(g, searchRect);
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-        string searchDisplay = _fontSearch.Length > 0 ? _fontSearch : "Search fonts...";
+        string searchDisplay = _fontSearch.Length > 0 ? _fontSearch : LocalizationService.Translate("Search fonts...");
         var searchBrush = SketchRenderer.GetToolColorBrush(_fontSearch.Length > 0
             ? UiChrome.SurfaceTextPrimary : UiChrome.SurfaceTextMuted);
         var searchFont = GetPickerSearchFont();
         g.DrawString(searchDisplay, searchFont, searchBrush, searchRect.X + 10, searchRect.Y + 7);
-        if (_fontSearch.Length > 0)
         {
-            float cursorX = searchRect.X + 10 + g.MeasureString(_fontSearch, searchFont).Width - 2;
+            float cursorX = _fontSearch.Length > 0
+                ? searchRect.X + 10 + g.MeasureString(_fontSearch, searchFont).Width - 2
+                : searchRect.X + 10;
             g.DrawLine(_pickerCursorPen!, cursorX, searchRect.Y + 8, cursorX, searchRect.Bottom - 8);
         }
         g.TextRenderingHint = TextRenderingHint.SystemDefault;
@@ -268,7 +269,7 @@ public sealed partial class RegionOverlayForm
             bool favorite = IsFavoriteFont(name);
             if (favorite || hovered)
             {
-                using var starFont = new Font("Segoe Fluent Icons", 9f, GraphicsUnit.Point);
+                using var starFont = UiChrome.IconFont(9f);
                 var starRect = GetFontStarRect(iy, itemH);
                 var starBrush = SketchRenderer.GetToolColorBrush(favorite ? UiChrome.SurfaceTextPrimary : UiChrome.SurfaceTextSecondary);
                 g.DrawString(favorite ? "" : "", starFont, starBrush, starRect, _iconFmt);
@@ -280,10 +281,8 @@ public sealed partial class RegionOverlayForm
         if (fonts.Length > visibleCount)
         {
             int trackH = visibleCount * itemH - 8;
-            int trackX = px + pw - pad - 4;
+            int trackX = px + pw - UiChrome.ScaleInt(8);
             int trackY = listY + 4;
-            using var trackPath = RRect(new RectangleF(trackX, trackY, 4, trackH), 2);
-            g.FillPath(_pickerScrollTrackBrush!, trackPath);
             int thumbH = Math.Max(12, trackH * visibleCount / fonts.Length);
             int thumbY = maxScroll > 0 ? trackY + (int)((float)_fontPickerScroll / maxScroll * (trackH - thumbH)) : trackY;
             using var thumbPath = RRect(new RectangleF(trackX, thumbY, 4, thumbH), 2);

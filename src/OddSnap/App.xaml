@@ -68,9 +68,9 @@
             <Setter Property="Height" Value="32"/>
             <Setter Property="MinHeight" Value="32"/>
             <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Padding" Value="8,4,8,5"/>
             <Setter Property="TextAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Cursor" Value="Hand"/>
         </Style>
 
         <!-- Clear-shortcut button: a subtle Windows 11 icon button. -->

@@ -1,6 +1,7 @@
 <UserControl x:Class="OddSnap.UI.Controls.OddSnapTitleBar"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:OddSnap.UI.Controls"
              Height="40">
     <Border x:Name="TitleBarBorder"
             MinHeight="40"
@@ -28,20 +29,22 @@
             <StackPanel Orientation="Horizontal"
                         HorizontalAlignment="Right"
                         VerticalAlignment="Top">
-                <Border x:Name="MinimizeBtn"
+                <controls:ButtonBorder x:Name="MinimizeBtn"
+                        AutomationProperties.Name="Minimize"
                         Style="{StaticResource OddSnapTitleButton}"
                         MouseLeftButtonDown="MinimizeBtn_MouseLeftButtonDown"
                         MouseEnter="TitleBtn_MouseEnter"
                         MouseLeave="TitleBtn_MouseLeave">
                     <TextBlock x:Name="MinimizeIcon" Text="&#xE921;" Style="{StaticResource OddSnapTitleButtonIcon}"/>
-                </Border>
-                <Border x:Name="CloseBtn"
+                </controls:ButtonBorder>
+                <controls:ButtonBorder x:Name="CloseBtn"
+                        AutomationProperties.Name="Close"
                         Style="{StaticResource OddSnapTitleCloseButton}"
                         MouseLeftButtonDown="CloseBtn_MouseLeftButtonDown"
                         MouseEnter="TitleBtn_MouseEnter"
                         MouseLeave="TitleBtn_MouseLeave">
                     <TextBlock x:Name="CloseIcon" Text="&#xE8BB;" Style="{StaticResource OddSnapTitleButtonIcon}"/>
-                </Border>
+                </controls:ButtonBorder>
             </StackPanel>
         </Grid>
     </Border>

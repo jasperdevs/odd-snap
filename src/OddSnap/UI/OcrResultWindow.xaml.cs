@@ -606,7 +606,7 @@ public partial class OcrResultWindow : Window
         ModelCombo.IsEnabled = false;
         TranslateProgressBar.IsIndeterminate = true;
         TranslateStatus.Text = GetTranslationStatusLabel(model, 0);
-        LoadingTextShimmer.Start(TranslateStatus, Colors.White, opacity: 0.7);
+        LoadingTextShimmer.Start(TranslateStatus, Theme.TextPrimary);
 
     }
 
@@ -620,7 +620,7 @@ public partial class OcrResultWindow : Window
         FromLanguageCombo.IsEnabled = true;
         ToLanguageCombo.IsEnabled = true;
         ModelCombo.IsEnabled = true;
-        LoadingTextShimmer.Stop(TranslateStatus, Theme.Brush(Theme.TextPrimary), 0.25);
+        LoadingTextShimmer.Stop(TranslateStatus, Theme.Brush(Theme.TextSecondary));
         if (!keepStatusVisible)
             TranslateStatus.Visibility = Visibility.Collapsed;
     }
@@ -642,7 +642,7 @@ public partial class OcrResultWindow : Window
         StopTranslateTimer();
         TranslationLoadingOverlay.Visibility = Visibility.Collapsed;
         TranslateProgressBar.IsIndeterminate = false;
-        LoadingTextShimmer.Stop(TranslateStatus, Theme.Brush(Theme.TextPrimary), 0.25);
+        LoadingTextShimmer.Stop(TranslateStatus, Theme.Brush(Theme.TextSecondary));
         TranslateStatus.Visibility = Visibility.Visible;
         TranslateStatus.Text = message;
     }

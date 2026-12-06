@@ -87,7 +87,6 @@ public partial class SettingsWindow
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 8, 8, 0),
-            Cursor = Cursors.Hand,
             Opacity = 0,
             IsHitTestVisible = true,
             Focusable = true,
@@ -215,7 +214,6 @@ public partial class SettingsWindow
             Margin = new Thickness(HistoryCardMargin),
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
-            Cursor = Cursors.Hand,
             FocusVisualStyle = null,
             Focusable = true,
             Child = root,
@@ -481,13 +479,12 @@ public partial class SettingsWindow
             var errorBlock = new TextBlock
             {
                 Text = entry.UploadError,
-                FontSize = 9.5,
+                FontSize = 12,
                 FontFamily = UiChrome.UiFontFamily,
-                Foreground = Theme.Brush(Theme.DangerHover),
-                Opacity = 0.9,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 ToolTip = entry.UploadError
             };
+            errorBlock.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorCriticalBrush");
             AutomationProperties.SetName(errorBlock, "Upload error");
             AutomationProperties.SetHelpText(errorBlock, entry.UploadError);
             panel.Children.Add(errorBlock);
@@ -499,9 +496,9 @@ public partial class SettingsWindow
             var urlBlock = new TextBlock
             {
                 Text = entry.UploadUrl,
-                FontSize = 9.5,
+                FontSize = 12,
                 FontFamily = UiChrome.UiFontFamily,
-                Opacity = 0.45,
+                Foreground = Theme.Brush(Theme.TextSecondary),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 ToolTip = entry.UploadUrl
             };

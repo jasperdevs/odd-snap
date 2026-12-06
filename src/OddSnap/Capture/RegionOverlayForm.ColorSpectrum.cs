@@ -11,13 +11,13 @@ namespace OddSnap.Capture;
 /// </summary>
 public sealed partial class RegionOverlayForm
 {
-    private const int ColorPopupPadding = 12;
-    private const int ColorSpectrumWidth = 232;
-    private const int ColorSpectrumHeight = 150;
-    private const int ColorHueHeight = 12;
-    private const int ColorPopupGap = 12;
-    private const int ColorRowHeight = 24;
-    private const int ColorSwatchGap = 8;
+    private static int ColorPopupPadding => UiChrome.ScaleInt(12);
+    private static int ColorSpectrumWidth => UiChrome.ScaleInt(232);
+    private static int ColorSpectrumHeight => UiChrome.ScaleInt(150);
+    private static int ColorHueHeight => UiChrome.ScaleInt(12);
+    private static int ColorPopupGap => UiChrome.ScaleInt(12);
+    private static int ColorRowHeight => UiChrome.ScaleInt(24);
+    private static int ColorSwatchGap => UiChrome.ScaleInt(8);
 
     private float _pickerHue;
     private float _pickerSat = 1f;
@@ -142,7 +142,7 @@ public sealed partial class RegionOverlayForm
             using var outline = new Pen(UiChrome.SurfaceBorderStrong, 1f);
             g.DrawPath(outline, savePath);
         }
-        using (var glyphFont = new Font("Segoe Fluent Icons", 9f, GraphicsUnit.Point))
+        using (var glyphFont = UiChrome.IconFont(9f))
             g.DrawString("", glyphFont, SketchRenderer.GetToolColorBrush(UiChrome.SurfaceTextPrimary), saveRect, _iconFmt);
 
         g.SmoothingMode = SmoothingMode.Default;
@@ -163,18 +163,10 @@ public sealed partial class RegionOverlayForm
         var size = ColorPopupSize;
         if (_colorPickerForText && _isTyping && _textColorBtnRect.Width > 0)
         {
-            // Drop down from the text toolbar's color button.
-            var anchor = Rectangle.Round(_textColorBtnRect);
-            var client = new Rectangle(0, 0, ClientSize.Width, ClientSize.Height);
-            int x = Math.Clamp(anchor.X, client.Left + 4, Math.Max(client.Left + 4, client.Right - size.Width - 4));
-            int y = anchor.Bottom + 6;
-            if (y + size.Height > client.Bottom - 4)
-                y = Math.Max(client.Top + 4, anchor.Y - size.Height - 6);
-            return new Rectangle(x, y, size.Width, size.Height);
+            return PositionPopupFromTextToolbar(_textColorBtnRect, size);
         }
 
-        var colorBtn = _toolbarButtons.Length > ColorButtonIndex ? _toolbarButtons[ColorButtonIndex] : Rectangle.Empty;
-        return PositionPopupFromAnchor(colorBtn, size.Width, size.Height);
+        return PositionPopupFromAnchor(GetToolbarPopupAnchor(ColorButtonIndex), size.Width, size.Height);
     }
 
     private Rectangle GetSaveColorButtonRect() => GetColorSlotRect(_savedColors.Count);

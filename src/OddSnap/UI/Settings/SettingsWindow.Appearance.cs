@@ -194,7 +194,6 @@ public partial class SettingsWindow
         UpdateUploadSettingsVisibility();
         UpdateUploadTabVisibility();
         VersionText.Text = $"OddSnap {UpdateService.GetCurrentVersionLabel()}";
-        TryLoadSettingsSection("settings.populate-tool-toggles", PopulateToolToggles);
         TryLoadSettingsSection("settings.update-capture-format-controls", UpdateCaptureFormatControls);
         TryLoadSettingsSection("settings.update-recording-format-visibility", UpdateRecordingFormatVisibility);
 
@@ -220,9 +219,6 @@ public partial class SettingsWindow
 
     internal static readonly (string id, string label, char icon)[] ExtraTools =
         ToolListBuilder.ExtraTools;
-
-    private void PopulateToolToggles() =>
-        ToolListBuilder.Build(ToolTogglePanel, _settingsService, this, () => HotkeyChanged?.Invoke());
 
     private void PopulateInterfaceLanguageOptions()
     {
@@ -519,8 +515,15 @@ public partial class SettingsWindow
         // Localize just that page (the title is translated above); walking the
         // whole window on every page switch made navigation feel slow.
         if (_settingsService is not null && IsLoaded && GetSelectedSettingsPanel() is { } panel)
+        {
             LocalizationService.ApplyTo(panel, _settingsService.Settings.InterfaceLanguage);
+            if (!ReferenceEquals(panel, _shownSettingsPanel))
+                PageTransition.EnterPage(PageTitleText, panel);
+            _shownSettingsPanel = panel;
+        }
     }
+
+    private FrameworkElement? _shownSettingsPanel;
 
     private FrameworkElement? GetSelectedSettingsPanel()
     {

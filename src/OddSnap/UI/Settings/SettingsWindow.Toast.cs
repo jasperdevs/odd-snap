@@ -433,7 +433,6 @@ public partial class SettingsWindow
             CornerRadius = new CornerRadius(4),
             Margin = new Thickness(0, 0, 8, 8),
             BorderThickness = new Thickness(1),
-            Cursor = System.Windows.Input.Cursors.Hand,
             Focusable = true,
             ToolTip = string.Format(LocalizationService.Translate("Select hidden {0} toast button"), translatedLabel),
             Tag = button.ToString()

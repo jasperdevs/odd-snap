@@ -189,7 +189,6 @@ public partial class ToastWindow : Window
         MouseLeftButtonDown += OnMouseLeftButtonDown;
         MouseMove += OnMouseMove;
         MouseLeftButtonUp += OnMouseLeftButtonUp;
-        Cursor = System.Windows.Input.Cursors.Hand;
         SourceInitialized += (_, _) => PopupWindowHelper.ApplyNoActivateChrome(this);
         SizeChanged += (_, _) => UpdateRootClip();
         Loaded += OnLoaded;
@@ -234,7 +233,19 @@ public partial class ToastWindow : Window
         InlinePreviewHost.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
         InlinePreviewHost.BorderBrush = System.Windows.Media.Brushes.Transparent;
         InlinePreviewHost.BorderThickness = new Thickness(0);
-        ProgressBar.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "ControlStrongFillColorDefaultBrush");
+    }
+
+    /// <summary>Errors and warnings keep the normal surface and add the Windows status icon and color.</summary>
+    private void ApplySeverity(ToastSpec spec)
+    {
+        bool hasSeverity = spec.IsWarning || spec.IsError;
+        var brush = spec.IsWarning ? "SystemFillColorCautionBrush"
+            : spec.IsError ? "SystemFillColorCriticalBrush"
+            : "AccentFillColorDefaultBrush";
+        SeverityIcon.Visibility = hasSeverity ? Visibility.Visible : Visibility.Collapsed;
+        SeverityIcon.Text = spec.IsWarning ? "\uE7BA" : "\uEB90";
+        SeverityIcon.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, brush);
+        ProgressBar.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, brush);
     }
 
     internal bool TryUpdateInPlace(ToastSpec spec)
@@ -365,19 +376,9 @@ public partial class ToastWindow : Window
 
         ToastActionButton.Content = LocalizationService.Translate(spec.ClickActionLabel ?? "");
         ToastActionButton.Visibility = spec.Action is null ? Visibility.Collapsed : Visibility.Visible;
-        if (spec.IsWarning)
-        {
-            Root.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "SystemFillColorCautionBackgroundBrush");
+        ApplySeverity(spec);
+        if (spec.IsWarning || spec.IsError)
             ApplyStrokeFreeShell();
-            ProgressBar.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "SystemFillColorCautionBrush");
-        }
-        else if (spec.IsError)
-        {
-            // Windows 11 critical InfoBar colors.
-            Root.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "SystemFillColorCriticalBackgroundBrush");
-            ApplyStrokeFreeShell();
-            ProgressBar.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "SystemFillColorCriticalBrush");
-        }
         else if (spec.PreviewBitmap is not null)
         {
             ApplyStrokeFreeShell();

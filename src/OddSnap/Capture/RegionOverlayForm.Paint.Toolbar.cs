@@ -15,21 +15,6 @@ namespace OddSnap.Capture;
 
 public sealed partial class RegionOverlayForm
 {
-    private static Pen? _swatchSelectionPen;
-    private static int _swatchSelectionPenKey;
-
-    private static Pen GetSwatchSelectionPen()
-    {
-        int key = UiChrome.SurfaceTextPrimary.ToArgb();
-        if (_swatchSelectionPen is null || _swatchSelectionPenKey != key)
-        {
-            _swatchSelectionPen?.Dispose();
-            _swatchSelectionPen = new Pen(UiChrome.SurfaceTextPrimary, 2f);
-            _swatchSelectionPenKey = key;
-        }
-        return _swatchSelectionPen;
-    }
-
     private void PaintToolbar(Graphics g)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -60,42 +45,24 @@ public sealed partial class RegionOverlayForm
         }
 
         // Check if active mode is a flyout tool (to highlight the "more" button)
-        bool flyoutToolActive = _flyoutOpen || _flyoutTools.Any(t => string.Equals(t.Id, _activeToolId, StringComparison.OrdinalIgnoreCase));
+        bool flyoutToolActive = _flyoutTools.Any(t => string.Equals(t.Id, _activeToolId, StringComparison.OrdinalIgnoreCase));
 
         for (int i = 0; i < BtnCount; i++)
         {
             var btn = _toolbarButtons[i];
-            bool active = _toolbarModes[i] is { } && string.Equals(_toolbarToolIds[i], _activeToolId, StringComparison.OrdinalIgnoreCase);
-            if (i == _moreButtonIndex) active = flyoutToolActive;
-            bool hover = _hoveredButton == i;
+            bool isColor = _toolbarIcons[i] == "color";
+            bool isOpen = (isColor && _colorPickerOpen && !_colorPickerForText) || (i == _moreButtonIndex && _flyoutOpen);
+            bool isCurrentTool = i == _moreButtonIndex
+                ? flyoutToolActive
+                : _toolbarModes[i] is not null && string.Equals(_toolbarToolIds[i], _activeToolId, StringComparison.OrdinalIgnoreCase);
 
-            // Color dot button
-            if (_toolbarIcons[i] == "color")
-            {
-                WindowsDockRenderer.PaintButton(g, btn, active, hover);
-                int dotSize = 16;
-                float dx = btn.X + (btn.Width - dotSize) / 2f;
-                float dy = btn.Y + (btn.Height - dotSize) / 2f;
-                int colorAlpha = active ? 255 : hover ? 230 : 175;
-                g.FillEllipse(SketchRenderer.GetToolColorBrush(Color.FromArgb(colorAlpha, _toolColor.R, _toolColor.G, _toolColor.B)), dx, dy, dotSize, dotSize);
-                continue;
-            }
-
-            // "More" button
-            if (_toolbarIcons[i] == "more")
-            {
-                WindowsDockRenderer.PaintButton(g, btn, active, hover);
-                int dotAlpha = active ? 255 : hover ? 240 : 200;
-                var moreColor = Color.FromArgb(dotAlpha, UiChrome.SurfaceTextPrimary.R, UiChrome.SurfaceTextPrimary.G, UiChrome.SurfaceTextPrimary.B);
-                DrawIcon(g, "more", btn, moreColor, active);
-                continue;
-            }
-
-            WindowsDockRenderer.PaintButton(g, btn, active, hover);
-
-            int ia = active ? 255 : hover ? 240 : i >= BtnCount - 1 ? 130 : 200;
-            var iconColor = UiChrome.SurfaceTextPrimary;
-            DrawIcon(g, _toolbarIcons[i], btn, Color.FromArgb(ia, iconColor.R, iconColor.G, iconColor.B), active);
+            WindowsDockRenderer.PaintButton(g, btn, isCurrentTool || isOpen, _hoveredButton == i);
+            if (isColor)
+                PaintColorDot(g, btn, _toolColor);
+            else
+                DrawIcon(g, _toolbarIcons[i], btn, UiChrome.SurfaceTextPrimary, isCurrentTool);
+            if (isCurrentTool)
+                WindowsDockRenderer.PaintSelectionIndicator(g, btn);
         }
 
         g.SmoothingMode = SmoothingMode.Default;
@@ -126,18 +93,20 @@ public sealed partial class RegionOverlayForm
         FormatFlags = StringFormatFlags.NoClip
     };
 
+    /// <summary>The current color, ringed so it stays visible when it matches the toolbar.</summary>
+    private static void PaintColorDot(Graphics g, RectangleF button, Color color)
+    {
+        float size = UiChrome.ScaleFloat(16f);
+        var dot = new RectangleF(button.X + (button.Width - size) / 2f, button.Y + (button.Height - size) / 2f, size, size);
+        g.FillEllipse(SketchRenderer.GetToolColorBrush(color), dot);
+        using var ring = new Pen(UiChrome.SurfaceStroke, 1f);
+        g.DrawEllipse(ring, dot);
+    }
+
     private static void DrawIcon(Graphics g, string icon, Rectangle b, Color c, bool active = false)
     {
-        if (icon == "color") return;
-
-        // Try Streamline icon first (line=inactive, solid=active)
         if (FluentIcons.HasIcon(icon))
-        {
-            float inset = active ? 6f : 7f;
-            FluentIcons.DrawIcon(g, icon, b, c, inset, active);
-            return;
-        }
-
-        return;
+            FluentIcons.DrawIcon(g, icon, b, c, UiChrome.ScaleFloat(8f), active);
     }
+
 }

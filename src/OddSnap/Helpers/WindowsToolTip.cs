@@ -1,15 +1,21 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using OddSnap.Capture;
 
 namespace OddSnap.Helpers;
 
 public sealed class WindowsToolTip : Form
 {
-    private const int MaxWidth = 360;
-    private const int PadX = 10;
-    private const int PadY = 6;
-    private readonly Font _font = UiChrome.ChromeFont(8.5f);
+    // WinUI ToolTip: 12px text, 9,6,9,8 padding, 320 max width, 4px corners.
+    private static int MaxWidth => UiChrome.ScaleInt(320);
+    private static int PadX => UiChrome.ScaleInt(9);
+    private static int PadY => UiChrome.ScaleInt(6);
+    private static bool WindowsRoundsCorners => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
+    private readonly Font _font = UiChrome.ChromeFont(9f);
+    // Like Windows: a short delay for the first tooltip, none when moving between neighbors.
+    private readonly System.Windows.Forms.Timer _showTimer = new() { Interval = 400 };
+    private IWin32Window? _pendingOwner;
     private string _text = "";
 
     public WindowsToolTip()
@@ -21,6 +27,18 @@ public sealed class WindowsToolTip : Form
         DoubleBuffered = true;
         BackColor = UiChrome.SurfaceTooltip;
         ForeColor = UiChrome.SurfaceTextPrimary;
+        _showTimer.Tick += (_, _) =>
+        {
+            _showTimer.Stop();
+            if (!IsDisposed && !Visible && _pendingOwner is not Control { IsDisposed: true })
+                Show(_pendingOwner);
+        };
+    }
+
+    public new void Hide()
+    {
+        _showTimer.Stop();
+        base.Hide();
     }
 
     protected override bool ShowWithoutActivation => true;
@@ -34,6 +52,13 @@ public sealed class WindowsToolTip : Form
             cp.ExStyle |= 0x08000000; // WS_EX_NOACTIVATE
             return cp;
         }
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        OddSnap.Native.Dwm.TrySetWindowCornerPreference(Handle, OddSnap.Native.Dwm.DWMWCP_ROUNDSMALL);
+        CaptureWindowExclusion.Apply(this);
     }
 
     public void ShowNear(IWin32Window owner, string text, Rectangle anchorScreenBounds, bool above)
@@ -67,19 +92,20 @@ public sealed class WindowsToolTip : Form
         y = Math.Clamp(y, screen.Top + 4, Math.Max(screen.Top + 4, screen.Bottom - height - 4));
 
         Bounds = new Rectangle(x, y, width, height);
-        Region?.Dispose();
-        using (var path = WindowsDockRenderer.RoundedRect(new RectangleF(0, 0, width, height), 7f))
-            Region = new Region(path);
-
-        if (!Visible)
-            Show(owner);
-
-        try
+        if (!WindowsRoundsCorners)
         {
-            OddSnap.Native.Dwm.TrySetWindowCornerPreference(Handle, OddSnap.Native.Dwm.DWMWCP_ROUND);
-            OddSnap.Native.Dwm.TrySetImmersiveDarkMode(Handle, UiChrome.IsDark);
+            Region?.Dispose();
+            using var path = WindowsDockRenderer.RoundedRect(new RectangleF(0, 0, width, height), 4f);
+            Region = new Region(path);
         }
-        catch { }
+
+        OddSnap.Native.Dwm.TrySetImmersiveDarkMode(Handle, UiChrome.IsDark);
+        if (!Visible)
+        {
+            _pendingOwner = owner;
+            _showTimer.Stop();
+            _showTimer.Start();
+        }
 
         Invalidate();
     }
@@ -87,10 +113,14 @@ public sealed class WindowsToolTip : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-
-        WindowsDockRenderer.PaintSurface(g, new RectangleF(0, 0, Width, Height), 7f);
+        g.Clear(UiChrome.SurfaceTooltip);
+        if (!WindowsRoundsCorners)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using var path = WindowsDockRenderer.RoundedRect(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), 4f);
+            using var stroke = new Pen(UiChrome.SurfaceStroke);
+            g.DrawPath(stroke, path);
+        }
 
         var textRect = new Rectangle(PadX, PadY, Width - PadX * 2, Height - PadY * 2);
         TextRenderer.DrawText(
@@ -106,6 +136,9 @@ public sealed class WindowsToolTip : Form
     {
         if (disposing)
         {
+            if (IsHandleCreated)
+                CaptureWindowExclusion.Unregister(Handle);
+            _showTimer.Dispose();
             Region?.Dispose();
             _font.Dispose();
         }

@@ -62,16 +62,33 @@ public static class UiChrome
     public static int ScaledPopupGap => ScaleInt(PopupGap);
     public static int ScaledPopupRadius => ScaleInt(PopupRadius);
 
+    /// <summary>Windows 11 UI font. Bold requests use the semibold face, the heaviest Windows UI text weight.</summary>
     public static Font ChromeFont(float size = ChromeBodySize, FontStyle style = FontStyle.Regular)
     {
-        try
+        bool strong = (style & FontStyle.Bold) != 0;
+        return new Font(strong ? StrongFamilyName.Value : TextFamilyName.Value, ScaleFloat(size), style & ~FontStyle.Bold);
+    }
+
+    /// <summary>Segoe Fluent Icons, or the Windows 10 icon font with the same glyph codes.</summary>
+    public static Font IconFont(float size) => new(IconFamilyName.Value, ScaleFloat(size), GraphicsUnit.Point);
+
+    private static readonly Lazy<string> IconFamilyName = new(() => FirstInstalledFamily("Segoe Fluent Icons", "Segoe MDL2 Assets"));
+
+    // GDI+ silently substitutes Microsoft Sans Serif for a missing family, so resolve the names up front
+    // (Segoe UI Variable only exists on Windows 11).
+    private static readonly Lazy<string> TextFamilyName = new(() => FirstInstalledFamily(PreferredFamilyName, FallbackFamilyName));
+    private static readonly Lazy<string> StrongFamilyName = new(() => FirstInstalledFamily("Segoe UI Variable Text Semibold", "Segoe UI Semibold", FallbackFamilyName));
+
+    private static string FirstInstalledFamily(params string[] names)
+    {
+        foreach (var name in names)
         {
-            return new Font(PreferredFamilyName, ScaleFloat(size), style);
+            using var family = TryCreateFontFamily(name);
+            if (family is not null)
+                return name;
         }
-        catch
-        {
-            return new Font(FallbackFamilyName, ScaleFloat(size), style);
-        }
+
+        return names[^1];
     }
 
     public static bool IsDark => Theme.IsDark;
@@ -118,25 +135,15 @@ public static class UiChrome
     public static System.Drawing.Color SurfaceTextMuted => Gdi(Theme.SurfaceTextMuted);
     public static System.Drawing.Color SurfaceHover => Gdi(Theme.SurfaceHover);
 
-    /// <summary>The Windows accent color (Settings > Personalization > Colors), for GDI-drawn chrome.</summary>
-    public static System.Drawing.Color SystemAccent
-    {
-        get
-        {
-            try
-            {
-                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\DWM");
-                if (key?.GetValue("AccentColor") is int abgr)
-                    return System.Drawing.Color.FromArgb(255, abgr & 0xFF, (abgr >> 8) & 0xFF, (abgr >> 16) & 0xFF);
-            }
-            catch (Exception)
-            {
-                // Fall through to the default Windows blue.
-            }
+    /// <summary>The "recording" red, readable on both light and dark surfaces.</summary>
+    public static System.Drawing.Color RecordingRed => System.Drawing.Color.FromArgb(232, 56, 56);
+    public static System.Drawing.Color SurfacePressed => Gdi(Theme.SurfacePressed);
+    public static System.Drawing.Color SurfaceSelected => Gdi(Theme.SurfaceSelected);
+    public static System.Drawing.Color SurfaceStroke => Gdi(Theme.SurfaceStroke);
 
-            return System.Drawing.Color.FromArgb(0, 120, 212);
-        }
-    }
+    /// <summary>The Windows accent color, in the same shade the app's WPF controls use.</summary>
+    public static System.Drawing.Color SystemAccent => Gdi(Theme.AccentFill);
+    public static System.Drawing.Color TextOnAccent => Gdi(Theme.TextOnAccent);
     public static System.Drawing.Color SurfacePill => Gdi(Theme.SurfacePill);
     public static System.Drawing.Color SurfaceTooltip => Gdi(Theme.SurfaceTooltip);
     public static System.Drawing.Color SurfaceShadow => Gdi(Theme.SurfaceShadow);

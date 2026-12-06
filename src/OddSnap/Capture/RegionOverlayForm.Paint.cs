@@ -19,7 +19,7 @@ public sealed partial class RegionOverlayForm
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.CompositingMode = CompositingMode.SourceOver;
-        g.CompositingQuality = CompositingQuality.HighQuality;
+        g.CompositingQuality = CompositingQuality.Default; // gamma-corrected blending thins dark text
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
@@ -329,69 +329,13 @@ public sealed partial class RegionOverlayForm
             PickerMagnifierForm.LensSize,
             PickerMagnifierForm.LensSize);
 
-        PaintShadow(g, lensRect, 14f, alpha: 42, yOffset: 1f);
-        using var lensPath = RRect(lensRect, 14f);
-        using var background = new SolidBrush(UiChrome.SurfaceElevated);
-        using var outer = new Pen(UiChrome.SurfaceBorderSubtle, 1f);
-        using var inner = new Pen(UiChrome.SurfaceBorderStrong, 1.5f);
-        g.FillPath(background, lensPath);
-
-        var state = g.Save();
-        g.SetClip(lensPath);
-        g.InterpolationMode = InterpolationMode.NearestNeighbor;
-        g.PixelOffsetMode = PixelOffsetMode.Half;
-        g.DrawImage(_magBitmap, lensRect);
-        g.Restore(state);
-
-        g.DrawPath(outer, lensPath);
-        var innerRect = lensRect;
-        innerRect.Inflate(-1, -1);
-        using (var innerPath = RRect(innerRect, 13f))
-            g.DrawPath(inner, innerPath);
-
-        int cx = lensRect.X + lensRect.Width / 2;
-        int cy = lensRect.Y + lensRect.Height / 2;
-        PickerMagnifierForm.DrawMagnifierCrosshair(g, cx, cy);
-    }
-
-    private static void PaintShadow(Graphics g, RectangleF rect, float radius, int alpha = 52, float yOffset = 1f)
-    {
-        var oldSmooth = g.SmoothingMode;
-        var oldComp = g.CompositingMode;
-        var oldCompQual = g.CompositingQuality;
-        var oldPix = g.PixelOffsetMode;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.CompositingMode = CompositingMode.SourceOver;
-        g.CompositingQuality = CompositingQuality.HighQuality;
-        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-
-        // Fluent 2-layer shadow: ambient (soft, wide) + directional (tighter, more Y-offset)
-        var ambient = rect;
-        ambient.Inflate(8f, 8f);
-        ambient.Offset(0, yOffset + 1f);
-        int ambientAlpha = Math.Clamp((int)(alpha * 0.10f), 1, 255);
-        using (var path = RRect(ambient, radius + 8f))
-            g.FillPath(SketchRenderer.GetToolColorBrush(Color.FromArgb(ambientAlpha, 0, 0, 0)), path);
-
-        var directional = rect;
-        directional.Inflate(3f, 3f);
-        directional.Offset(0, yOffset + 4f);
-        int dirAlpha = Math.Clamp((int)(alpha * 0.22f), 1, 255);
-        using (var path = RRect(directional, radius + 3f))
-            g.FillPath(SketchRenderer.GetToolColorBrush(Color.FromArgb(dirAlpha, 0, 0, 0)), path);
-
-        g.SmoothingMode = oldSmooth;
-        g.CompositingMode = oldComp;
-        g.CompositingQuality = oldCompQual;
-        g.PixelOffsetMode = oldPix;
+        PickerMagnifierForm.DrawLens(g, lensRect, _magBitmap);
     }
 
     private static readonly Pen RulerShadowPen = new(Color.FromArgb(70, 0, 0, 0), 3f)
     { StartCap = LineCap.Flat, EndCap = LineCap.Flat };
     private static Pen? _rulerLinePen;
     private static Pen? _rulerTickPen;
-    private static SolidBrush? _rulerBgBrush;
-    private static Pen? _rulerBorderPen;
     private static SolidBrush? _rulerFgBrush;
     private static Font? _rulerFont;
     private static int _rulerThemeKey;
@@ -399,21 +343,15 @@ public sealed partial class RegionOverlayForm
     private static void EnsureRulerChrome()
     {
         var text = UiChrome.SurfaceTextPrimary;
-        var pill = UiChrome.SurfacePill;
-        var border = UiChrome.SurfaceBorderSubtle;
-        int key = HashCode.Combine(text.ToArgb(), pill.ToArgb(), border.ToArgb());
+        int key = text.ToArgb();
         if (_rulerLinePen != null && _rulerThemeKey == key) return;
 
         _rulerLinePen?.Dispose();
         _rulerTickPen?.Dispose();
-        _rulerBgBrush?.Dispose();
-        _rulerBorderPen?.Dispose();
         _rulerFgBrush?.Dispose();
 
         _rulerLinePen = new Pen(text, 1.8f) { StartCap = LineCap.Flat, EndCap = LineCap.Flat };
         _rulerTickPen = new Pen(text, 1.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-        _rulerBgBrush = new SolidBrush(pill);
-        _rulerBorderPen = new Pen(border, 1.4f);
         _rulerFgBrush = new SolidBrush(text);
         _rulerFont ??= UiChrome.ChromeFont(9.5f);
         _rulerThemeKey = key;
@@ -446,10 +384,7 @@ public sealed partial class RegionOverlayForm
         var sz = g.MeasureString(text, _rulerFont!);
         var mid = new PointF((from.X + to.X) / 2f, (from.Y + to.Y) / 2f);
         var label = new RectangleF(mid.X - sz.Width / 2f - 10, mid.Y - sz.Height - 14, sz.Width + 20, sz.Height + 10);
-        PaintShadow(g, label, 8f, 48, 1f);
-        using var path = RRect(label, 8f);
-        g.FillPath(_rulerBgBrush!, path);
-        g.DrawPath(_rulerBorderPen!, path);
+        WindowsDockRenderer.PaintSurface(g, label);
         g.DrawString(text, _rulerFont!, _rulerFgBrush!, label.X + 10, label.Y + 5);
 
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SystemDefault;

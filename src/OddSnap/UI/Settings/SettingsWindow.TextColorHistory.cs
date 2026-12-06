@@ -263,7 +263,6 @@ public partial class SettingsWindow
             Background = HistoryCardIdleBrush,
             BorderBrush = Brushes.Transparent,
             BorderThickness = new Thickness(1),
-            Cursor = System.Windows.Input.Cursors.Hand,
             Focusable = true,
             ToolTip = "Copy this text history item",
             DataContext = entry
@@ -285,7 +284,6 @@ public partial class SettingsWindow
             MaxHeight = isLong ? 74 : double.PositiveInfinity,
             ClipToBounds = true,
             Foreground = Theme.Brush(Theme.TextPrimary),
-            Opacity = 0.92
         };
         textBlock.ToolTip = BuildTextHistoryTooltip(capturedText);
         AutomationProperties.SetName(textBlock, "Recognized text");
@@ -298,8 +296,8 @@ public partial class SettingsWindow
         var capturedBlock = new TextBlock
         {
             Text = capturedTimeText,
-            FontSize = 10,
-            Opacity = 0.3,
+            FontSize = 12,
+            Foreground = Theme.Brush(Theme.TextSecondary),
             VerticalAlignment = VerticalAlignment.Center,
         };
         LocalizationService.SetLocalizedToolTip(capturedBlock, new LocalizedTextSegment("Captured {0}", capturedTimeText));
@@ -319,13 +317,12 @@ public partial class SettingsWindow
             var showMoreBtn = new Button
             {
                 Content = "Show more",
-                FontSize = 10,
+                FontSize = 14,
                 MinWidth = 76,
                 MinHeight = 32,
                 Padding = new Thickness(10, 4, 10, 4),
                 Margin = new Thickness(0, 0, 6, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                Cursor = System.Windows.Input.Cursors.Hand,
                 ToolTip = "Expand this text history item"
             };
             UpdateShowMoreTextButtonLabel(showMoreBtn, expanded);
@@ -353,12 +350,11 @@ public partial class SettingsWindow
         var copyBtn = new Button
         {
             Content = "Copy all",
-            FontSize = 10,
+            FontSize = 14,
             MinWidth = 72,
             MinHeight = 32,
             Padding = new Thickness(10, 4, 10, 4),
             VerticalAlignment = VerticalAlignment.Center,
-            Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = "Copy all text"
         };
         AutomationProperties.SetName(copyBtn, "Copy text history item");
@@ -392,7 +388,6 @@ public partial class SettingsWindow
         root.Children.Add(badge);
         card.Child = root;
 
-        card.Cursor = System.Windows.Input.Cursors.Hand;
         void ToggleSelection()
         {
             var selected = card.Tag is true;
@@ -482,7 +477,6 @@ public partial class SettingsWindow
             Background = HistoryCardIdleBrush,
             BorderBrush = Brushes.Transparent,
             BorderThickness = new Thickness(1),
-            Cursor = System.Windows.Input.Cursors.Hand,
             Focusable = true,
             ToolTip = "Copy this color value",
             DataContext = entry
@@ -535,8 +529,8 @@ public partial class SettingsWindow
         var metadataBlock = new TextBlock
         {
             Text = colorMetadataText,
-            FontSize = 10,
-            Opacity = 0.35,
+            FontSize = 12,
+            Foreground = Theme.Brush(Theme.TextSecondary),
             Margin = new Thickness(0, 1, 0, 0),
             ToolTip = colorMetadataText
         };
@@ -549,12 +543,11 @@ public partial class SettingsWindow
         var copyBtn = new Button
         {
             Content = "Copy",
-            FontSize = 10,
+            FontSize = 14,
             MinWidth = 58,
             MinHeight = 32,
             Padding = new Thickness(10, 4, 10, 4),
             VerticalAlignment = VerticalAlignment.Center,
-            Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = "Copy this color value"
         };
         AutomationProperties.SetName(copyBtn, "Copy color value");
@@ -647,7 +640,6 @@ public partial class SettingsWindow
             FontWeight = FontWeights.SemiBold,
             FontFamily = new System.Windows.Media.FontFamily(LocalizationService.UiFontStack()),
             Foreground = Theme.Brush(Theme.TextPrimary),
-            Opacity = 0.45,
             Margin = new Thickness(6, 12, 0, 6)
         });
 

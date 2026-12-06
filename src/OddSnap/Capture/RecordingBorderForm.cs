@@ -10,11 +10,14 @@ internal sealed class RecordingBorderForm : Form
 {
     private readonly Rectangle _recordingScreenBounds;
     private readonly int _pad;
+    private readonly Color _color;
     private Bitmap? _surface;
     private Graphics? _surfaceGraphics;
 
-    public RecordingBorderForm(Rectangle recordingScreenBounds)
+    /// <param name="color">Red while recording, the accent color while collecting scrolling frames.</param>
+    public RecordingBorderForm(Rectangle recordingScreenBounds, Color color)
     {
+        _color = color;
         _recordingScreenBounds = recordingScreenBounds;
         _pad = UiChrome.ScaleInt(10);
         FormBorderStyle = FormBorderStyle.None;
@@ -62,56 +65,33 @@ internal sealed class RecordingBorderForm : Form
         var g = _surfaceGraphics!;
         g.Clear(Color.Transparent);
         g.CompositingMode = CompositingMode.SourceOver;
-        g.CompositingQuality = CompositingQuality.HighQuality;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
 
-        float lineWidth = UiChrome.ScaleFloat(2f);
-        float inset = Math.Max(2f, UiChrome.ScaleFloat(3f));
-        var borderRect = new RectangleF(
-            _pad - inset,
-            _pad - inset,
-            _recordingScreenBounds.Width + inset * 2,
-            _recordingScreenBounds.Height + inset * 2);
-
-        using (var shadowPen = new Pen(Color.FromArgb(80, 0, 0, 0), lineWidth + 2f)
-        {
-            DashStyle = DashStyle.Dash,
-            DashPattern = new[] { 4f, 3f },
-            LineJoin = LineJoin.Miter
-        })
-        {
-            g.DrawRectangle(shadowPen, borderRect.X, borderRect.Y, borderRect.Width, borderRect.Height);
-        }
-
-        using (var borderPen = new Pen(Color.FromArgb(230, 239, 68, 68), lineWidth)
-        {
-            DashStyle = DashStyle.Dash,
-            DashPattern = new[] { 4f, 3f },
-            LineJoin = LineJoin.Miter
-        })
-        {
-            g.DrawRectangle(borderPen, borderRect.X, borderRect.Y, borderRect.Width, borderRect.Height);
-        }
-
-        float corner = UiChrome.ScaleFloat(7f);
-        using var cornerBrush = new SolidBrush(Color.FromArgb(235, 239, 68, 68));
-        FillCorner(g, cornerBrush, borderRect.Left, borderRect.Top, corner);
-        FillCorner(g, cornerBrush, borderRect.Right, borderRect.Top, corner);
-        FillCorner(g, cornerBrush, borderRect.Left, borderRect.Bottom, corner);
-        FillCorner(g, cornerBrush, borderRect.Right, borderRect.Bottom, corner);
+        // Whole-pixel frames outside the captured area, so the color stays solid.
+        int line = UiChrome.ScaleInt(2);
+        var region = new Rectangle(_pad, _pad, _recordingScreenBounds.Width, _recordingScreenBounds.Height);
+        g.SmoothingMode = SmoothingMode.None;
+        g.PixelOffsetMode = PixelOffsetMode.None;
+        FillFrame(g, Rectangle.Inflate(region, line + 2, line + 2), line + 2, Color.FromArgb(70, 0, 0, 0));
+        FillFrame(g, Rectangle.Inflate(region, line + 1, line + 1), line, _color);
 
         g.Flush(FlushIntention.Sync);
         UpdateLayeredWindowSurface(sz);
+    }
+
+    private static void FillFrame(Graphics g, Rectangle outer, int thickness, Color color)
+    {
+        using var brush = new SolidBrush(color);
+        g.CompositingMode = CompositingMode.SourceCopy;
+        g.FillRectangle(brush, outer.X, outer.Y, outer.Width, thickness);
+        g.FillRectangle(brush, outer.X, outer.Bottom - thickness, outer.Width, thickness);
+        g.FillRectangle(brush, outer.X, outer.Y + thickness, thickness, outer.Height - thickness * 2);
+        g.FillRectangle(brush, outer.Right - thickness, outer.Y + thickness, thickness, outer.Height - thickness * 2);
     }
 
     private void UpdateLayeredWindowSurface(Size sz)
     {
         LayeredWindowSurface.Update(Handle, _surface!, new Rectangle(Left, Top, sz.Width, sz.Height));
     }
-
-    private static void FillCorner(Graphics g, Brush brush, float x, float y, float size)
-        => g.FillRectangle(brush, x - size / 2f, y - size / 2f, size, size);
 
     protected override void Dispose(bool disposing)
     {

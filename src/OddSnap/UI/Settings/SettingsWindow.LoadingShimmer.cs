@@ -4,11 +4,12 @@ namespace OddSnap.UI;
 
 public partial class SettingsWindow
 {
-    private void SetLoadingTextShimmer(TextBlock textBlock, bool active, double activeOpacity = 1.0, double inactiveOpacity = 0.35)
+    /// <param name="isTitle">True for a row's title; its description line uses the secondary text color.</param>
+    private void SetLoadingTextShimmer(TextBlock textBlock, bool active, bool isTitle = false)
     {
         if (active)
-            LoadingTextShimmer.Start(textBlock, System.Windows.Media.Colors.White, opacity: activeOpacity);
+            LoadingTextShimmer.Start(textBlock, Theme.TextPrimary);
         else
-            LoadingTextShimmer.Stop(textBlock, Theme.Brush(Theme.TextPrimary), inactiveOpacity);
+            LoadingTextShimmer.Stop(textBlock, Theme.Brush(isTitle ? Theme.TextPrimary : Theme.TextSecondary), 1);
     }
 }

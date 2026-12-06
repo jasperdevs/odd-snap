@@ -13,20 +13,20 @@ public sealed record ToolDef(string Id, string Label, char Icon, CaptureMode? Mo
     /// <summary>All available tools in display order. Group 0=capture, 1=annotation.</summary>
     public static readonly ToolDef[] AllTools =
     {
-        new("rect",        "Rectangle Select", '\uE257', CaptureMode.Rectangle, 0),
-        new("center",      "Center Select",    '\uE257', CaptureMode.Center,    0),
-        new("free",        "Freeform Select",  '\uE1CE', CaptureMode.Freeform,  0),
+        new("rect",        "Rectangle select", '\uE257', CaptureMode.Rectangle, 0),
+        new("center",      "Center select",    '\uE257', CaptureMode.Center,    0),
+        new("free",        "Freeform select",  '\uE1CE', CaptureMode.Freeform,  0),
         new("ocr",         "OCR",          '\uE53C', CaptureMode.Ocr,         0),
         new("sticker",     "Sticker",      ToolGlyphs.StickerGlyph, CaptureMode.Sticker,     0),
-        new("picker",      "Color Picker", '\uE13E', CaptureMode.ColorPicker, 0),
+        new("picker",      "Color picker", '\uE13E', CaptureMode.ColorPicker, 0),
         new("scan",        "QR/Barcode",   '\uE1DE', CaptureMode.Scan,        0),
         new("select",      "Select",       '\uE1E3', CaptureMode.Select,      1),
         new("arrow",       "Arrow",        '\uE051', CaptureMode.Arrow,       1),
-        new("curvedArrow", "Curved Arrow", '\uE146', CaptureMode.CurvedArrow, 1),
+        new("curvedArrow", "Curved arrow", '\uE146', CaptureMode.CurvedArrow, 1),
         new("text",        "Text",         '\uE197', CaptureMode.Text,        1),
         new("highlight",   "Highlight",    '\uE0F7', CaptureMode.Highlight,   1),
         new("blur",        "Blur",         '\uE5A0', CaptureMode.Blur,        1),
-        new("step",        "Step Number",  '\uE1D0', CaptureMode.StepNumber,  1),
+        new("step",        "Step number",  '\uE1D0', CaptureMode.StepNumber,  1),
         new("draw",        "Draw",         '\uE1F8', CaptureMode.Draw,        1),
         new("line",        "Line",         '\uE11F', CaptureMode.Line,        1),
         new("ruler",       "Ruler",        '\uE14E', CaptureMode.Ruler,       1),
@@ -35,7 +35,7 @@ public sealed record ToolDef(string Id, string Label, char Icon, CaptureMode? Mo
         new("circleShape", "Circle",       '\uE07A', CaptureMode.CircleShape, 1),
         new("emoji",       "Emoji",        '\uE167', CaptureMode.Emoji,       1),
         new("eraser",      "Eraser",       '\uE28E', CaptureMode.Eraser,      1),
-        new("cutout",      "Cut Out",      '\uE16B', CaptureMode.CutOut,      1),
+        new("cutout",      "Cut out",      '\uE16B', CaptureMode.CutOut,      1),
     };
 
     /// <summary>Toolbar actions that launch a capture flow instead of selecting an overlay mode.</summary>

@@ -642,7 +642,7 @@ public partial class SettingsWindow
         var fileNameBlock = new TextBlock
         {
             Text = vm.Entry.FileName,
-            FontSize = 11,
+            FontSize = 12,
             FontFamily = UiChrome.UiFontFamily,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
@@ -656,9 +656,9 @@ public partial class SettingsWindow
         var timeStatusBlock = new TextBlock
         {
             Text = timeAndStatus,
-            FontSize = 10,
+            FontSize = 12,
             FontFamily = UiChrome.UiFontFamily,
-            Opacity = 0.3,
+            Foreground = Theme.Brush(Theme.TextSecondary),
             TextTrimming = TextTrimming.CharacterEllipsis
         };
         vm.TimeStatusTextBlock = timeStatusBlock;
@@ -672,9 +672,9 @@ public partial class SettingsWindow
                 var matchBlock = new TextBlock
                 {
                     Text = vm.ImageSearchMatchText,
-                    FontSize = 9.5,
+                    FontSize = 12,
                     FontFamily = UiChrome.UiFontFamily,
-                    Opacity = 0.38,
+                    Foreground = Theme.Brush(Theme.TextSecondary),
                     TextTrimming = TextTrimming.CharacterEllipsis
                 };
                 vm.ImageSearchMatchTextBlock = matchBlock;
@@ -1414,7 +1414,6 @@ public partial class SettingsWindow
                     FontWeight = FontWeights.SemiBold,
                     FontFamily = UiChrome.UiFontFamily,
                     Foreground = Theme.Brush(Theme.TextPrimary),
-                    Opacity = 0.45,
                     Margin = new Thickness(6, 12, 0, 6)
                 });
 

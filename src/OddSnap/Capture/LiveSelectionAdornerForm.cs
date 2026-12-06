@@ -15,9 +15,7 @@ internal sealed class LiveSelectionAdornerForm : Form
     private readonly System.Windows.Forms.Timer _renderTimer = new() { Interval = UiChrome.FrameIntervalMs };
 
     private readonly Font _readoutFont = UiChrome.ChromeFont(9f, FontStyle.Bold);
-    private readonly Font _hintFont = UiChrome.ChromeFont(UiChrome.ChromeHintSize);
-    private readonly SolidBrush _hintTextBrush = new(Color.White);
-    private readonly SolidBrush _hintStrokeBrush = new(Color.FromArgb(180, 0, 0, 0));
+    private readonly Font _hintFont = CaptureHint.CreateFont();
 
     private Bitmap? _surface;
     private Graphics? _surfaceGraphics;
@@ -121,7 +119,6 @@ internal sealed class LiveSelectionAdornerForm : Form
         g.Clear(Color.Transparent);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.CompositingMode = CompositingMode.SourceOver;
-        g.CompositingQuality = CompositingQuality.HighQuality;
         g.InterpolationMode = InterpolationMode.NearestNeighbor;
         g.PixelOffsetMode = PixelOffsetMode.None;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
@@ -144,13 +141,9 @@ internal sealed class LiveSelectionAdornerForm : Form
 
     private Rectangle GetHintContentBounds()
     {
-        var size = TextRenderer.MeasureText(_hint, _hintFont, Size.Empty,
-            TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
-        int width = Math.Max(1, size.Width + 8);
-        int height = Math.Max(1, size.Height + 8);
-        int x = Math.Max(0, _virtualBounds.Width / 2 - width / 2);
-        int y = Math.Max(0, _virtualBounds.Height / 2 - height / 2);
-        return ClampToVirtualClient(new Rectangle(x, y, width, height));
+        var bounds = CaptureHint.GetBounds(_hint, _hintFont, _virtualBounds);
+        bounds.Inflate(WindowsDockRenderer.ShadowExtent, WindowsDockRenderer.ShadowExtent);
+        return ClampToVirtualClient(bounds);
     }
 
     private Rectangle GetSelectionContentBounds()
@@ -177,15 +170,8 @@ internal sealed class LiveSelectionAdornerForm : Form
     }
 
     private void DrawHint(Graphics g)
-    {
-        if (string.IsNullOrWhiteSpace(_hint))
-            return;
-
-        var size = g.MeasureString(_hint, _hintFont);
-        float x = _contentBounds.X + (_contentBounds.Width - size.Width) / 2f;
-        float y = _contentBounds.Y + (_contentBounds.Height - size.Height) / 2f;
-        DrawOutlinedText(g, _hint, _hintFont, x, y);
-    }
+        => CaptureHint.Draw(g, _hint, _hintFont,
+            Rectangle.Inflate(_contentBounds, -WindowsDockRenderer.ShadowExtent, -WindowsDockRenderer.ShadowExtent));
 
     private void DrawSelection(Graphics g)
     {
@@ -197,22 +183,6 @@ internal sealed class LiveSelectionAdornerForm : Form
             _readoutFont,
             new Rectangle(0, 0, _virtualBounds.Width, _virtualBounds.Height),
             _readoutDetails);
-    }
-
-    private void DrawOutlinedText(Graphics g, string text, Font font, float x, float y)
-    {
-        for (int dy = -1; dy <= 1; dy++)
-        {
-            for (int dx = -1; dx <= 1; dx++)
-            {
-                if (dx == 0 && dy == 0)
-                    continue;
-
-                g.DrawString(text, font, _hintStrokeBrush, x + dx, y + dy);
-            }
-        }
-
-        g.DrawString(text, font, _hintTextBrush, x, y);
     }
 
     private void UpdateLayeredWindowSurface(Rectangle screenBounds)
@@ -236,8 +206,6 @@ internal sealed class LiveSelectionAdornerForm : Form
             _surface?.Dispose();
             _readoutFont.Dispose();
             _hintFont.Dispose();
-            _hintTextBrush.Dispose();
-            _hintStrokeBrush.Dispose();
         }
 
         base.Dispose(disposing);

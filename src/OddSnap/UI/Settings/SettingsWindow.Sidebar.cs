@@ -6,21 +6,58 @@ namespace OddSnap.UI;
 
 public partial class SettingsWindow
 {
-    private const double SidebarExpandedWidth = 232;
+    private const double SidebarExpandedWidth = 208;
     private const double SidebarCompactWidth = 68;
+
+    // Windows Settings does the same: icons only when narrow, and cards that stop growing at 1000.
+    private const double CompactBelowWidth = 760;
+    private const double MaxPageWidth = 1000;
+    private bool? _appliedCompact;
+
+    /// <summary>A small window by default; smaller still on low-resolution screens.</summary>
+    internal static double GetPreferredHeight(double workAreaHeight) => Math.Clamp(workAreaHeight * 0.75, 480, 640);
+
+    private void UpdateResponsiveLayout()
+    {
+        bool compact = _settingsService.Settings.SettingsSidebarCompact || ActualWidth < CompactBelowWidth;
+        if (_appliedCompact != compact)
+            ApplySidebarMode(compact);
+
+        foreach (var page in PageHost.Children.OfType<ScrollViewer>())
+        {
+            if (page.Content is not FrameworkElement content)
+                continue;
+
+            double available = PageHost.ActualWidth - page.Padding.Left - page.Padding.Right;
+            content.Margin = new Thickness(0, 0, Math.Max(0, available - MaxPageWidth), 0);
+        }
+    }
 
     private void SidebarToggleButton_Click(object sender, RoutedEventArgs e)
     {
         var compact = !_settingsService.Settings.SettingsSidebarCompact;
         _settingsService.Settings.SettingsSidebarCompact = compact;
         _settingsService.Save();
-        ApplySidebarMode(compact);
+        UpdateResponsiveLayout();
     }
 
     // Icon-only navigation rail, like Windows Settings' collapsed pane.
     private void ApplySidebarMode(bool compact)
     {
-        SidebarColumn.Width = new GridLength(compact ? SidebarCompactWidth : SidebarExpandedWidth);
+        bool animate = _appliedCompact is not null && IsLoaded && !Motion.Disabled;
+        _appliedCompact = compact;
+        // Below the threshold the pane is always compact, so the button could not do anything.
+        SidebarToggleButton.IsEnabled = !IsLoaded || ActualWidth >= CompactBelowWidth;
+        double from = SidebarPane.ActualWidth, to = compact ? SidebarCompactWidth : SidebarExpandedWidth;
+        SidebarPane.BeginAnimation(WidthProperty, null);
+        SidebarPane.Width = to;
+        if (animate)
+        {
+            var resize = Motion.FromTo(from, to, 200, Motion.SmoothOut);
+            resize.FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop;
+            SidebarPane.BeginAnimation(WidthProperty, resize);
+        }
+
         var hidden = compact ? Visibility.Collapsed : Visibility.Visible;
         SidebarLogo.Visibility = hidden;
         SidebarIdentityText.Visibility = hidden;
@@ -32,8 +69,7 @@ public partial class SettingsWindow
         System.Windows.Automation.AutomationProperties.SetName(SidebarToggleButton, label);
 
         // In the rail, the page name moves into a tooltip.
-        if (NavScroller.Content is System.Windows.Controls.Panel nav)
-            foreach (var item in nav.Children.OfType<System.Windows.Controls.RadioButton>())
-                item.ToolTip = compact ? item.Content : null;
+        foreach (var item in NavItems.Children.OfType<System.Windows.Controls.RadioButton>())
+            item.ToolTip = compact ? item.Content : null;
     }
 }

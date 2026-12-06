@@ -185,7 +185,7 @@ public static partial class UploadService
         UploadDestination.WebDav => "WebDAV",
         UploadDestination.S3Compatible => "S3",
         UploadDestination.CustomHttp => "Custom",
-        UploadDestination.AiChat => "AI Redirects",
+        UploadDestination.AiChat => "AI redirects",
         UploadDestination.TempHosts => "Filter between free/no-setup hosts",
         UploadDestination.TmpFiles => "tmpfiles.org",
         UploadDestination.Gofile => "Gofile",
@@ -293,7 +293,7 @@ public static partial class UploadService
         AiChatProvider.ClaudeOpus => "Claude",
         AiChatProvider.Gemini => "Gemini",
         AiChatProvider.GoogleLens => "Google Lens",
-        _ => "AI Redirects"
+        _ => "AI redirects"
     };
 
     public static string BuildAiChatStartUrl(AiChatProvider provider)

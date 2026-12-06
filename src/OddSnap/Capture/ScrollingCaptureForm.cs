@@ -14,8 +14,8 @@ namespace OddSnap.Capture;
 /// <summary>
 /// Two-phase scrolling capture:
 /// 1. User selects a region on a fullscreen overlay.
-/// 2. Overlay hides and a floating control bar appears. User clicks Start,
-///    then scrolls the content. Automatic mode captures useful stable scroll deltas;
+/// 2. Overlay hides, capturing starts and the shared control bar appears. The user
+///    scrolls the content. Automatic mode captures useful stable scroll deltas;
 ///    manual mode captures only when the user presses the frame button.
 ///    User clicks Finish (or presses Enter) when done. Escape always cancels.
 /// 3. Captured frames are stitched into a single tall image via overlap detection.
@@ -65,6 +65,8 @@ public sealed partial class ScrollingCaptureForm : Form
     private System.Windows.Forms.Timer? _captureTimer;
     private CaptureEscapeKeyHook? _escapeHook;
 
+    private const string SelectionHint = "Drag to select scrolling area";
+
     // Magnifier
     private readonly bool _showMagnifier;
     private readonly CaptureMagnifierHelper? _magHelper;
@@ -72,8 +74,7 @@ public sealed partial class ScrollingCaptureForm : Form
 
     // Cached GDI objects for selection overlay
     private readonly Font _readoutFont = UiChrome.ChromeFont(9f, FontStyle.Bold);
-    private readonly Font _hintFont = UiChrome.ChromeFont(UiChrome.ChromeHintSize);
-    private readonly SolidBrush _hintBrush = new(UiChrome.SurfaceTextMuted);
+    private readonly Font _hintFont = CaptureHint.CreateFont();
 
     public ScrollingCaptureForm(Bitmap? screenshot, Rectangle virtualBounds, bool showCursor = false,
                                 bool showMagnifier = false,
@@ -101,7 +102,7 @@ public sealed partial class ScrollingCaptureForm : Form
         if (screenshot is null)
         {
             Opacity = 0.01;
-            _selectionAdorner = new LiveSelectionAdornerForm(_virtualBounds, "Drag to select scrolling area");
+            _selectionAdorner = new LiveSelectionAdornerForm(_virtualBounds, SelectionHint);
         }
         KeyPreview = true;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
@@ -184,15 +185,15 @@ public sealed partial class ScrollingCaptureForm : Form
         };
     }
 
+    /// <summary>What to do before anything was collected, then progress. The buttons say how to finish.</summary>
     internal static string FormatCaptureStatus(ScrollingCaptureMode mode, int frameCount)
     {
-        if (frameCount <= 0)
-            return mode == ScrollingCaptureMode.Manual
-                ? "Space: frame · Enter: finish"
-                : "Scroll · Enter: finish";
+        if (frameCount > 1)
+            return string.Format(LocalizationService.Translate("{0} frames"), frameCount);
 
-        string label = frameCount == 1 ? "frame" : "frames";
-        return $"{frameCount} {label} · Enter: finish";
+        return LocalizationService.Translate(mode == ScrollingCaptureMode.Manual
+            ? "Scroll, then capture a frame"
+            : "Scroll down slowly");
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
@@ -261,13 +262,24 @@ public sealed partial class ScrollingCaptureForm : Form
         BackColor = TransKey;
         TransparencyKey = TransKey;
 
-        _controlBar = new CaptureControlBar(_screenRegion, _captureMode);
-        _controlBar.StopClicked += () => StopCapturing();
-        _controlBar.CancelClicked += () => Cancel();
-        _controlBar.ManualFrameClicked += () => CaptureFrame(forceAccept: true);
+        var buttons = new List<CaptureBarButton>
+        {
+            new("check", "Finish", "Enter", Primary: true, StopCapturing),
+            new("close", "Cancel", "Esc", Primary: false, Cancel)
+        };
+        if (_captureMode == ScrollingCaptureMode.Manual)
+            buttons.Insert(0, new("scrollCapture", "Capture frame", "Space", Primary: false, () => CaptureFrame(forceAccept: true)));
+        _controlBar = new CaptureControlBar(
+            _screenRegion,
+            FormatCaptureStatus(_captureMode, 0),
+            buttons,
+            activates: true)
+        {
+            CommandKey = TryHandleCaptureCommand
+        };
         _controlBar.Show();
 
-        _captureBorder = new RecordingBorderForm(_screenRegion);
+        _captureBorder = new RecordingBorderForm(_screenRegion, UiChrome.SystemAccent);
         _captureBorder.Show();
         _captureBorder.UpdateSurface();
 
@@ -396,8 +408,7 @@ public sealed partial class ScrollingCaptureForm : Form
             return FrameCaptureResult.Rejected;
         }
 
-        bool usedBestGuess = match.UsedBestGuess;
-        if (!usedBestGuess)
+        if (!match.UsedBestGuess)
         {
             _bestMatchCount = Math.Max(_bestMatchCount, match.MatchCount);
             _bestMatchIndex = match.MatchIndex;
@@ -408,10 +419,7 @@ public sealed partial class ScrollingCaptureForm : Form
         _stitchedResult = match.Image;
         ReplacePreviousCapturedFrame(frame);
         _frameCount++;
-        if (usedBestGuess)
-            _controlBar?.SetStatus($"Auto: {_frameCount} frames (partial)");
-        else
-            _controlBar?.SetFrameCount(_frameCount);
+        _controlBar?.SetStatus(FormatCaptureStatus(_captureMode, _frameCount));
         return FrameCaptureResult.Accepted;
     }
 
@@ -420,7 +428,7 @@ public sealed partial class ScrollingCaptureForm : Form
         _stitchedResult = (Bitmap)frame.Clone();
         ReplacePreviousCapturedFrame(frame);
         _frameCount = 1;
-        _controlBar?.SetFrameCount(_frameCount);
+        _controlBar?.SetStatus(FormatCaptureStatus(_captureMode, _frameCount));
     }
 
     private void ReplacePreviousCapturedFrame(Bitmap frame)
@@ -457,8 +465,6 @@ public sealed partial class ScrollingCaptureForm : Form
             Services.SoundService.PlayRecordStopSound();
 
             _state = State.Stitching;
-            _controlBar?.SetStatus("Stitching...");
-
             FinishCapture();
         }
         catch (Exception ex)
@@ -515,7 +521,6 @@ public sealed partial class ScrollingCaptureForm : Form
         RunFailureCleanup("stop-timer", StopAutomaticTimer);
         RunFailureCleanup("close-capture-border", CloseCaptureBorder);
         RunFailureCleanup("clear-pending-frame", ClearPendingAutoFrame);
-        RunFailureCleanup("set-control-status", () => _controlBar?.SetStatus("Capture failed"));
         RunFailureCleanup("close-control-bar", () => _controlBar?.Close());
         RunFailureCleanup("dispose-control-bar", () => _controlBar?.Dispose());
         _controlBar = null;
@@ -564,19 +569,8 @@ public sealed partial class ScrollingCaptureForm : Form
     {
         if (_state == State.Selecting)
             PaintSelectionPhase(e.Graphics);
-        else if (_state == State.Capturing)
-            PaintCapturingPhase(e.Graphics);
-    }
-
-    private void PaintCapturingPhase(Graphics g)
-    {
-        g.Clear(TransKey);
-        if (_selection.Width > 2 && _selection.Height > 2)
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            var borderRect = Rectangle.Inflate(_selection, 2, 2);
-            SelectionFrameRenderer.DrawRectangle(g, borderRect, fill: false);
-        }
+        else
+            e.Graphics.Clear(TransKey);
     }
 
     private void PaintSelectionPhase(Graphics g)
@@ -598,13 +592,11 @@ public sealed partial class ScrollingCaptureForm : Form
         if (_selection.Width > 2 && _selection.Height > 2)
         {
             SelectionFrameRenderer.DrawRectangle(g, _selection);
+            SelectionSizeReadout.Draw(g, PointToClient(Cursor.Position), _selection, _readoutFont, ClientRectangle);
         }
         else
         {
-            string hint = "Drag to select scrolling area";
-            var hintSz = g.MeasureString(hint, _hintFont);
-            g.DrawString(hint, _hintFont, _hintBrush,
-                Width / 2f - hintSz.Width / 2f, Height / 2f - hintSz.Height / 2f);
+            CaptureHint.Draw(g, SelectionHint, _hintFont, CaptureHint.GetBounds(SelectionHint, _hintFont, _virtualBounds));
         }
 
     }
@@ -730,7 +722,6 @@ public sealed partial class ScrollingCaptureForm : Form
             ReleaseSelectionPreview();
             _readoutFont.Dispose();
             _hintFont.Dispose();
-            _hintBrush.Dispose();
             _captureCts.Dispose();
         }
         base.Dispose(disposing);
@@ -741,287 +732,5 @@ public sealed partial class ScrollingCaptureForm : Form
         var border = _captureBorder;
         _captureBorder = null;
         border?.Dispose();
-    }
-
-    /// <summary>
-    /// Floating control bar that uses the shared dock chrome.
-    /// </summary>
-    private sealed class CaptureControlBar : Form
-    {
-        public event Action? StopClicked;
-        public event Action? CancelClicked;
-        public event Action? ManualFrameClicked;
-
-        private static int AutoBarWidth => UiChrome.ScaleInt(320);
-        private static int ManualBarWidth => UiChrome.ScaleInt(370);
-        private static int BarHeight => WindowsDockRenderer.SurfaceHeight;
-        private static int CornerR => WindowsDockRenderer.SurfaceRadius;
-
-        private readonly ScrollingCaptureMode _mode;
-        private string _baseStatus;
-        private string _status;
-
-        // Cached GDI objects
-        private readonly Font _statusFont = UiChrome.ChromeFont(10f, FontStyle.Bold);
-        private readonly Font _btnFont = UiChrome.ChromeFont(9.5f, FontStyle.Bold);
-        private static readonly StringFormat _statusFmt = new()
-        {
-            LineAlignment = StringAlignment.Center,
-            Trimming = StringTrimming.EllipsisCharacter,
-            FormatFlags = StringFormatFlags.NoWrap,
-        };
-
-        // Button hit-test rects
-        private Rectangle _manualFrameBtnRect;
-        private Rectangle _actionBtnRect;
-        private Rectangle _cancelBtnRect;
-        private Rectangle? _hoveredBtn;
-        private Rectangle _statusRect;
-
-        public CaptureControlBar(Rectangle captureRegion, ScrollingCaptureMode mode)
-        {
-            _mode = mode;
-            _baseStatus = FormatCaptureStatus(mode, 0);
-            _status = _baseStatus;
-
-            FormBorderStyle = FormBorderStyle.None;
-            ShowInTaskbar = false;
-            TopMost = true;
-            StartPosition = FormStartPosition.Manual;
-            int barWidth = mode == ScrollingCaptureMode.Manual ? ManualBarWidth : AutoBarWidth;
-            Size = new Size(barWidth, BarHeight);
-            BackColor = UiChrome.SurfaceWindowBackground;
-            KeyPreview = true;
-            DoubleBuffered = true;
-            Cursor = Cursors.Default;
-
-            int x = captureRegion.X + (captureRegion.Width - barWidth) / 2;
-            var offset = UiChrome.ScaleInt(12);
-            int y = captureRegion.Y - BarHeight - offset;
-            if (y < 0) y = captureRegion.Bottom + offset;
-            var margin = UiChrome.ScaleInt(4);
-            Location = new Point(Math.Max(margin, x), Math.Max(margin, y));
-
-            Region = CreateRoundedRegion(barWidth, BarHeight, CornerR);
-
-            int btnY = (BarHeight - WindowsDockRenderer.IconButtonSize) / 2;
-            _cancelBtnRect = new Rectangle(barWidth - WindowsDockRenderer.SurfacePadding - WindowsDockRenderer.IconButtonSize, btnY, WindowsDockRenderer.IconButtonSize, WindowsDockRenderer.IconButtonSize);
-            _actionBtnRect = new Rectangle(_cancelBtnRect.X - WindowsDockRenderer.ButtonSpacing - WindowsDockRenderer.IconButtonSize, btnY, WindowsDockRenderer.IconButtonSize, WindowsDockRenderer.IconButtonSize);
-            _manualFrameBtnRect = mode == ScrollingCaptureMode.Manual
-                ? new Rectangle(_actionBtnRect.X - WindowsDockRenderer.ButtonSpacing - WindowsDockRenderer.IconButtonSize, btnY, WindowsDockRenderer.IconButtonSize, WindowsDockRenderer.IconButtonSize)
-                : Rectangle.Empty;
-            int firstButtonX = _manualFrameBtnRect.IsEmpty ? _actionBtnRect.X : _manualFrameBtnRect.X;
-            _statusRect = new Rectangle(UiChrome.ScaleInt(16), 0, firstButtonX - UiChrome.ScaleInt(24), BarHeight);
-        }
-
-        public void SetFrameCount(int count)
-        {
-            if (!CanUpdateControlBar())
-                return;
-
-            if (InvokeRequired)
-            {
-                TryPostControlBarUpdate(() => SetFrameCount(count));
-                return;
-            }
-
-            _baseStatus = FormatCaptureStatus(_mode, count);
-            _status = _baseStatus;
-            Invalidate(_statusRect);
-        }
-
-        public void SetStatus(string text)
-        {
-            if (!CanUpdateControlBar())
-                return;
-
-            if (InvokeRequired)
-            {
-                TryPostControlBarUpdate(() => SetStatus(text));
-                return;
-            }
-
-            _baseStatus = text;
-            _status = text;
-            Invalidate(_statusRect);
-        }
-
-        private bool CanUpdateControlBar() =>
-            IsHandleCreated &&
-            !IsDisposed &&
-            !Disposing;
-
-        private void TryPostControlBarUpdate(Action action)
-        {
-            if (!CanUpdateControlBar())
-                return;
-
-            try
-            {
-                BeginInvoke(new Action(() =>
-                {
-                    if (CanUpdateControlBar())
-                        action();
-                }));
-            }
-            catch (ObjectDisposedException)
-            {
-            }
-            catch (InvalidOperationException)
-            {
-            }
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-
-            var barRect = new RectangleF(0, 0, Width, Height);
-            WindowsDockRenderer.PaintSurface(g, barRect, CornerR);
-
-            var statusBrush = SketchRenderer.GetToolColorBrush(UiChrome.SurfaceTextPrimary);
-            var statusRect = new RectangleF(UiChrome.ScaleInt(16), 0, _statusRect.Width, Height);
-            g.DrawString(_status, _statusFont, statusBrush, statusRect, _statusFmt);
-
-            if (!_manualFrameBtnRect.IsEmpty)
-            {
-                DrawIconBtn(g, _manualFrameBtnRect, "record", UiChrome.SurfaceTextPrimary,
-                    _hoveredBtn == _manualFrameBtnRect, active: true);
-            }
-            DrawIconBtn(g, _actionBtnRect, "save", UiChrome.SurfaceTextPrimary, _hoveredBtn == _actionBtnRect, active: false);
-            DrawIconBtn(g, _cancelBtnRect, "close", UiChrome.SurfaceTextPrimary, _hoveredBtn == _cancelBtnRect, active: false);
-        }
-
-        private void DrawIconBtn(Graphics g, Rectangle r, string iconId, Color color, bool hovered, bool active)
-        {
-            WindowsDockRenderer.PaintButton(g, r, active, hovered);
-            int alpha = active ? 255 : hovered ? 240 : 200;
-            WindowsDockRenderer.PaintIcon(g, iconId, r, Color.FromArgb(alpha, color.R, color.G, color.B), active);
-        }
-
-        protected override void OnMouseMove(MouseEventArgs e)
-        {
-            base.OnMouseMove(e);
-            Rectangle? prev = _hoveredBtn;
-            if (!_manualFrameBtnRect.IsEmpty && _manualFrameBtnRect.Contains(e.Location))
-                _hoveredBtn = _manualFrameBtnRect;
-            else if (_actionBtnRect.Contains(e.Location))
-                _hoveredBtn = _actionBtnRect;
-            else if (_cancelBtnRect.Contains(e.Location))
-                _hoveredBtn = _cancelBtnRect;
-            else
-                _hoveredBtn = null;
-
-            Cursor = _hoveredBtn != null ? Cursors.Hand : Cursors.Default;
-            if (_hoveredBtn != prev)
-            {
-                _status = GetHoverStatus(_hoveredBtn);
-                Invalidate(_statusRect);
-                if (prev.HasValue) Invalidate(prev.Value);
-                if (_hoveredBtn.HasValue) Invalidate(_hoveredBtn.Value);
-            }
-        }
-
-        protected override void OnMouseLeave(EventArgs e)
-        {
-            base.OnMouseLeave(e);
-            if (_hoveredBtn != null)
-            {
-                var prev = _hoveredBtn.Value;
-                _hoveredBtn = null;
-                _status = _baseStatus;
-                Invalidate(_statusRect);
-                Invalidate(prev);
-            }
-        }
-
-        protected override void OnMouseClick(MouseEventArgs e)
-        {
-            base.OnMouseClick(e);
-            if (!_manualFrameBtnRect.IsEmpty && _manualFrameBtnRect.Contains(e.Location))
-            {
-                ManualFrameClicked?.Invoke();
-            }
-            else if (_actionBtnRect.Contains(e.Location))
-            {
-                StopClicked?.Invoke();
-            }
-            else if (_cancelBtnRect.Contains(e.Location))
-            {
-                CancelClicked?.Invoke();
-            }
-        }
-
-        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
-        {
-            switch (ResolveCaptureCommand(keyData, _mode))
-            {
-                case CaptureCommand.Finish:
-                    StopClicked?.Invoke();
-                    return true;
-                case CaptureCommand.Cancel:
-                    CancelClicked?.Invoke();
-                    return true;
-                case CaptureCommand.CaptureFrame:
-                    ManualFrameClicked?.Invoke();
-                    return true;
-                default:
-                    return base.ProcessCmdKey(ref msg, keyData);
-            }
-        }
-
-        protected override CreateParams CreateParams
-        {
-            get
-            {
-                var cp = base.CreateParams;
-                cp.ExStyle |= 0x80; // WS_EX_TOOLWINDOW
-                return cp;
-            }
-        }
-
-        protected override void OnHandleCreated(EventArgs e)
-        {
-            base.OnHandleCreated(e);
-            CaptureWindowExclusion.Apply(this);
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                if (IsHandleCreated)
-                    CaptureWindowExclusion.Unregister(Handle);
-                _statusFont.Dispose();
-                _btnFont.Dispose();
-            }
-            base.Dispose(disposing);
-        }
-
-        private string GetHoverStatus(Rectangle? hoveredButton)
-        {
-            if (hoveredButton == _actionBtnRect)
-                return "Finish and save (Enter)";
-            if (hoveredButton == _cancelBtnRect)
-                return "Cancel (Esc)";
-            if (hoveredButton == _manualFrameBtnRect)
-                return "Capture frame (Space)";
-            return _baseStatus;
-        }
-
-        private static Region CreateRoundedRegion(int w, int h, int r)
-        {
-            using var path = new GraphicsPath();
-            int d = r * 2;
-            path.AddArc(0, 0, d, d, 180, 90);
-            path.AddArc(w - d, 0, d, d, 270, 90);
-            path.AddArc(w - d, h - d, d, d, 0, 90);
-            path.AddArc(0, h - d, d, d, 90, 90);
-            path.CloseFigure();
-            return new Region(path);
-        }
-
     }
 }

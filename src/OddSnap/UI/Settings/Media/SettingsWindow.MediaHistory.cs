@@ -278,8 +278,8 @@ public partial class SettingsWindow
             Child = new TextBlock
             {
                 Text = "GIF",
-                FontSize = 9,
-                FontWeight = FontWeights.Bold,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
                 Foreground = Theme.Brush(Theme.TextPrimary)
             }
         };
@@ -430,7 +430,7 @@ public partial class SettingsWindow
         panel.Children.Add(new TextBlock
         {
             Text = fileName,
-            FontSize = 11,
+            FontSize = 12,
             FontFamily = UiChrome.UiFontFamily,
             TextTrimming = TextTrimming.CharacterEllipsis,
             ToolTip = fileName
@@ -446,9 +446,9 @@ public partial class SettingsWindow
             var sizeBlock = new TextBlock
             {
                 Text = sizeStr,
-                FontSize = 10,
+                FontSize = 12,
                 FontFamily = UiChrome.UiFontFamily,
-                Opacity = 0.35,
+                Foreground = Theme.Brush(Theme.TextSecondary),
             };
             // Template + argument so the tooltip is not stuck in one language.
             LocalizationService.SetLocalizedToolTip(sizeBlock, new LocalizedTextSegment("Media file size: {0}", sizeStr));
@@ -460,9 +460,9 @@ public partial class SettingsWindow
         var capturedBlock = new TextBlock
         {
             Text = timeAgo,
-            FontSize = 10,
+            FontSize = 12,
             FontFamily = UiChrome.UiFontFamily,
-            Opacity = 0.3,
+            Foreground = Theme.Brush(Theme.TextSecondary),
         };
         LocalizationService.SetLocalizedToolTip(capturedBlock, new LocalizedTextSegment("Captured {0}", timeAgo));
         panel.Children.Add(capturedBlock);

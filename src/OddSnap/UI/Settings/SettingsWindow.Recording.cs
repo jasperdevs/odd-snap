@@ -514,6 +514,9 @@ public partial class SettingsWindow
             OpenSupportUrl(url);
     }
 
+    private void Tutorial_Click(object sender, RoutedEventArgs e)
+        => new TutorialWindow(_settingsService.Settings) { Owner = this }.ShowDialog();
+
     private void KoFiSupport_Click(object sender, RoutedEventArgs e) => OpenSupportUrl("https://ko-fi.com/T6T71X9ZAM");
 
     private void PayPalSupport_Click(object sender, RoutedEventArgs e) => OpenSupportUrl("https://www.paypal.com/paypalme/9KGFX");

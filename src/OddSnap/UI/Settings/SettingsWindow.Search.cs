@@ -147,11 +147,11 @@ public partial class SettingsWindow
 
             if (ReferenceEquals(tab, HotkeysTab))
             {
-                index.Add(CreateSearchEntry(tab, page, ToolsToolbarView, "Toolbar layout", "Pin and reorder tools"));
-                index.Add(CreateSearchEntry(tab, page, ToolsShortcutsView, "Keyboard shortcuts", "Enable tools and change hotkeys"));
+                index.Add(CreateSearchEntry(tab, page, ToolbarPinnedList, "Toolbar layout", "Pin and reorder tools"));
+                index.Add(CreateSearchEntry(tab, page, OtherShortcutsList, "Keyboard shortcuts", "Enable tools and change hotkeys"));
             }
 
-            // Section headers are useful hits too ("Sound & Motion", "Search"…).
+            // Section headers are useful hits too ("Sound & motion", "Search"…).
             foreach (var tb in EnumerateLogicalDescendants(panel).OfType<TextBlock>())
             {
                 if (ReferenceEquals(tb.Style, sectionStyle) && !string.IsNullOrWhiteSpace(tb.Text))
@@ -269,7 +269,7 @@ public partial class SettingsWindow
         var page = new TextBlock
         {
             Text = LocalizationService.Translate(entry.PageTitle),
-            FontSize = 10.5,
+            FontSize = 12,
             Margin = new Thickness(0, 1, 0, 0),
             FontFamily = new System.Windows.Media.FontFamily(LocalizationService.UiFontStack()),
         };
@@ -336,20 +336,6 @@ public partial class SettingsWindow
         SettingsSearchBox.Text = "";
 
         SelectMainTab(entry.Tab);
-        if (ReferenceEquals(entry.Tab, HotkeysTab))
-        {
-            var shortcuts = ReferenceEquals(entry.Target, ToolsShortcutsView) ||
-                EnumerateLogicalDescendants(ToolsShortcutsView).Contains(entry.Target);
-            if (shortcuts)
-                ToolsShortcutsSubTab.IsChecked = true;
-            else
-            {
-                ToolsToolbarSubTab.IsChecked = true;
-                if (EnumerateLogicalDescendants(ToolbarMoreExpander).Contains(entry.Target))
-                    ToolbarMoreExpander.IsExpanded = true;
-            }
-        }
-
         // Let the newly visible panel lay out before scrolling to the target.
         Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () =>
         {

@@ -213,7 +213,6 @@ public sealed partial class RegionOverlayForm : Form
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Rectangle EditorBounds { get; set; }
     private int _hoveredTextBtn = -1; // 0=B, 1=I, 2=S, 3=Sh, 4=Font, -1=none
-    private string _textBtnTooltip = "";
     private int _textResizeHandle = -1;
     private bool _textResizing;
     private Point _textResizeStart;
@@ -260,10 +259,11 @@ public sealed partial class RegionOverlayForm : Form
     private bool _emojiWarmupPending;
     private const int EmojiPickerColumns = 8;
     private const int EmojiPickerVisibleRows = 4;
-    private const int EmojiPickerIconSize = 32;
-    private const int EmojiPickerPadding = 8;
-    private const int EmojiPickerSearchBarHeight = 32;
-    private const float EmojiPickerRenderSize = 22f;
+    private static int EmojiPickerIconSize => UiChrome.ScaleInt(32);
+    private static int EmojiPickerPadding => UiChrome.ScaleInt(8);
+    private static int EmojiPickerSearchBarHeight => UiChrome.ScaleInt(32);
+    private static float EmojiPickerRenderSize => UiChrome.ScaleFloat(22f);
+    private static int EmojiPickerWidth => EmojiPickerColumns * (EmojiPickerIconSize + EmojiPickerPadding) + EmojiPickerPadding + UiChrome.ScaleInt(6);
 
     // Full emoji palette (searchable by name - includes semantic tags after |)
     private static readonly (string emoji, string name)[] EmojiPalette = {

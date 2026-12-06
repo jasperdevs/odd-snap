@@ -14,7 +14,7 @@ public partial class SetupWizard : Window
 {
     private readonly SettingsService _settingsService;
     private int _page = 1;
-    private const int TotalPages = 3;
+    private const int TutorialPageNumber = 2, OptionsPageNumber = 3, TotalPages = 4;
     private readonly Border[] _dots;
     private readonly Grid[] _pages;
 
@@ -38,8 +38,8 @@ public partial class SetupWizard : Window
         UiScale.ApplyToWindow(this, WizardBorder, scaleWindowBounds: true);
         ApplyTheme();
 
-        _dots = new[] { Dot1, Dot2, Dot3 };
-        _pages = new[] { Page1, Page2, Page3 };
+        _dots = new[] { Dot1, Dot2, Dot3, Dot4 };
+        _pages = new[] { ShortcutsPage, TutorialPage, OptionsPage, DonePage };
 
         BuildHotkeyRows();
         LoadDefaults();
@@ -287,16 +287,22 @@ public partial class SetupWizard : Window
         if (!SaveCurrentPage())
             return;
 
+        bool forward = page > _page;
         _page = page;
+        if (page == TutorialPageNumber)
+        {
+            // Show the shortcut that was just chosen on the previous page.
+            var (modifiers, key) = _settingsService.Settings.GetToolHotkey("rect");
+            if (key != 0)
+                Tutorial.SetShortcut(HotkeyFormatter.Format(modifiers, key));
+        }
 
         for (int i = 0; i < _pages.Length; i++)
         {
             if (i == page - 1)
             {
-                _pages[i].Opacity = 0;
                 _pages[i].Visibility = Visibility.Visible;
-                _pages[i].BeginAnimation(OpacityProperty,
-                    Motion.FromTo(0, 1, 220, Motion.SmoothOut));
+                PageTransition.EnterTab(_pages[i], forward);
             }
             else
                 _pages[i].Visibility = Visibility.Collapsed;
@@ -306,7 +312,7 @@ public partial class SetupWizard : Window
         }
         BackBtn.Visibility = page > 1 ? Visibility.Visible : Visibility.Collapsed;
         SkipBtn.Visibility = page == TotalPages ? Visibility.Collapsed : Visibility.Visible;
-        NextBtn.Content = LocalizationService.Translate(page == TotalPages ? "Get Started" : "Next");
+        NextBtn.Content = LocalizationService.Translate(page == TotalPages ? "Get started" : "Next");
     }
 
     private bool SaveCurrentPage()
@@ -319,7 +325,7 @@ public partial class SetupWizard : Window
                 case 1:
                     _settingsService.Save();
                     break;
-                case 2:
+                case OptionsPageNumber:
                     var previousCapture = (
                         s.ShowCrosshairGuides,
                         s.ShowCaptureMagnifier,
@@ -350,7 +356,7 @@ public partial class SetupWizard : Window
                         throw;
                     }
                     break;
-                case 3:
+                case TotalPages:
                     var previousCompleted = s.HasCompletedSetup;
                     try
                     {

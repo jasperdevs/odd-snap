@@ -33,6 +33,12 @@ public static class Theme
 
     // Accent (monochrome - white tint in dark, dark tint in light)
     public static Color Accent => IsDark ? C(255, 255, 255) : C(0, 0, 0);
+    /// <summary>
+    /// The Windows accent in the shade Windows uses for the current theme, and the text color that
+    /// goes on it. Published from the WPF-UI theme so GDI-drawn capture UI and the windows match.
+    /// </summary>
+    public static Color AccentFill { get; private set; } = C(76, 194, 255);
+    public static Color TextOnAccent { get; private set; } = C(0, 0, 0);
     public static Color AccentSubtle => IsDark ? CA(255, 255, 255, 15) : CA(0, 0, 0, 18);
     public static Color AccentHover => IsDark ? CA(255, 255, 255, 25) : CA(0, 0, 0, 28);
     public static Color DangerHover => IsDark ? CA(196, 43, 28, 210) : CA(196, 43, 28, 225);
@@ -71,6 +77,9 @@ public static class Theme
     public static Color SurfaceBorder => IsDark ? CA(255, 255, 255, 24) : CA(0, 0, 0, 24);
     public static Color SurfaceBorderStrong => IsDark ? CA(255, 255, 255, 34) : CA(0, 0, 0, 36);
     public static Color SurfaceBorderSubtle => IsDark ? CA(255, 255, 255, 16) : CA(0, 0, 0, 14);
+    public static Color SurfaceStroke => CA(0x75, 0x75, 0x75, 0x66); // SurfaceStrokeColorDefault
+    public static Color SurfacePressed => IsDark ? CA(255, 255, 255, 10) : CA(0, 0, 0, 6); // SubtleFillColorTertiary
+    public static Color SurfaceSelected => IsDark ? CA(255, 255, 255, 21) : CA(0, 0, 0, 15);
     public static Color SurfaceTextPrimary => IsDark ? C(255, 255, 255) : C(24, 24, 24);
     public static Color SurfaceTextSecondary => IsDark ? CA(255, 255, 255, 197) : CA(0, 0, 0, 158);
     public static Color SurfaceTextMuted => IsDark ? CA(255, 255, 255, 135) : CA(0, 0, 0, 114);
@@ -153,6 +162,11 @@ public static class Theme
             if (resources[fluent] is System.Windows.Media.Brush brush)
                 resources[key] = brush;
         }
+
+        if (resources["AccentFillColorDefaultBrush"] is SolidColorBrush accent)
+            AccentFill = Color.FromRgb(accent.Color.R, accent.Color.G, accent.Color.B);
+        if (resources["TextOnAccentFillColorPrimaryBrush"] is SolidColorBrush onAccent)
+            TextOnAccent = Color.FromRgb(onAccent.Color.R, onAccent.Color.G, onAccent.Color.B);
     }
 
     public static void Refresh()
@@ -160,7 +174,54 @@ public static class Theme
         IsDark = DetectDarkMode();
     }
 
-    /// <summary>Raised on the UI thread after the OS light/dark preference flips and app-level resources have been re-applied.</summary>
+    /// <summary>Reads a color from Windows Settings, Personalization, Colors.</summary>
+    public static Color GetWindowsColor(Windows.UI.ViewManagement.UIColorType type)
+    {
+        var color = new Windows.UI.ViewManagement.UISettings().GetColorValue(type);
+        return C(color.R, color.G, color.B);
+    }
+
+    /// <summary>
+    /// Windows puts black text on the accent in dark mode and white text in light mode. With a very dark
+    /// or very pale accent that is unreadable and buttons look disabled, so shift such a shade just far
+    /// enough. Ordinary accents are returned unchanged.
+    /// </summary>
+    internal static Color EnsureReadableAccent(Color accent, bool dark)
+        => EnsureContrast(accent, dark ? C(0, 0, 0) : C(255, 255, 255), lighten: dark, minimum: 5);
+
+    /// <summary>Lightens or darkens a color until it reaches the given contrast with another one.</summary>
+    internal static Color EnsureContrast(Color color, Color against, bool lighten, double minimum)
+    {
+        byte target = lighten ? (byte)255 : (byte)0;
+        var result = color;
+        for (int step = 1; step <= 20 && ContrastRatio(result, against) < minimum; step++)
+        {
+            double amount = step / 20d;
+            byte Mix(byte from) => (byte)Math.Round(from + (target - from) * amount);
+            result = C(Mix(color.R), Mix(color.G), Mix(color.B));
+        }
+
+        return result;
+    }
+
+    /// <summary>WCAG 2 contrast ratio, from 1 (identical) to 21 (black on white).</summary>
+    internal static double ContrastRatio(Color a, Color b)
+    {
+        static double Linear(byte channel)
+        {
+            double value = channel / 255d;
+            return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+        }
+
+        static double Luminance(Color c) => 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
+
+        double first = Luminance(a), second = Luminance(b);
+        return (Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05);
+    }
+
+    private static Color _lastAccent = GetWindowsColor(Windows.UI.ViewManagement.UIColorType.Accent);
+
+    /// <summary>Raised on the UI thread after the OS light/dark preference or accent color changes and app-level resources have been re-applied.</summary>
     public static event Action? Changed;
 
     /// <summary>Re-detect the OS theme, push the palette app-wide, refresh DWM chrome on open windows, and notify subscribers.</summary>
@@ -181,7 +242,10 @@ public static class Theme
                 Native.Dwm.TrySetImmersiveDarkMode(hwnd, IsDark);
         }
 
-        if (wasDark != IsDark)
+        var accent = GetWindowsColor(Windows.UI.ViewManagement.UIColorType.Accent);
+        bool accentChanged = accent != _lastAccent;
+        _lastAccent = accent;
+        if (wasDark != IsDark || accentChanged)
             Changed?.Invoke();
     }
 

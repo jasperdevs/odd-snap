@@ -163,15 +163,16 @@ public sealed class ReportedIssueRegressionTests : IDisposable
     }
 
     [Theory]
-    [InlineData(ScrollingCaptureMode.Automatic, 0, "Scroll · Enter: finish")]
-    [InlineData(ScrollingCaptureMode.Manual, 0, "Space: frame · Enter: finish")]
-    [InlineData(ScrollingCaptureMode.Automatic, 1, "1 frame · Enter: finish")]
-    [InlineData(ScrollingCaptureMode.Manual, 3, "3 frames · Enter: finish")]
-    public void Issue65_ScrollingCaptureStatusExplainsHowToFinish(
+    [InlineData(ScrollingCaptureMode.Automatic, 0, "Scroll down slowly")]
+    [InlineData(ScrollingCaptureMode.Manual, 0, "Scroll, then capture a frame")]
+    [InlineData(ScrollingCaptureMode.Automatic, 1, "Scroll down slowly")]
+    [InlineData(ScrollingCaptureMode.Manual, 3, "3 frames")]
+    public void Issue65_ScrollingCaptureStatusExplainsWhatToDo(
         ScrollingCaptureMode mode,
         int frameCount,
         string expected)
     {
+        // How to finish is a labeled Finish button, with Enter in its tooltip.
         Assert.Equal(expected, ScrollingCaptureForm.FormatCaptureStatus(mode, frameCount));
     }
 

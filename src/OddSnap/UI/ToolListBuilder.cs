@@ -4,25 +4,16 @@ using System.Windows.Input;
 using OddSnap.Helpers;
 using OddSnap.Models;
 using OddSnap.Services;
-using Button = System.Windows.Controls.Button;
-using CheckBox = System.Windows.Controls.CheckBox;
-using Cursors = System.Windows.Input.Cursors;
-using Orientation = System.Windows.Controls.Orientation;
 using TextBox = System.Windows.Controls.TextBox;
 
 namespace OddSnap.UI;
 
-/// <summary>
-/// Shared builder that creates the unified tool list (icon + checkbox + hotkey box)
-/// used by both SettingsWindow and SetupWizard.
-/// </summary>
+/// <summary>Shared pieces of a tool row: its icon, shortcut box and on/off state.</summary>
 public static class ToolListBuilder
 {
     public static readonly (string id, string label, char icon)[] ExtraTools =
         ToolDef.ToolbarActions.Concat(ToolDef.HotkeyOnlyActions)
             .Select(tool => (tool.Id, tool.Label, tool.Icon)).ToArray();
-
-    private static readonly HashSet<StackPanel> RestoringEnabledToolPanels = new();
 
     /// <summary>
     /// Row icon for a tool, sized and colored like the Segoe Fluent glyphs on every other
@@ -32,7 +23,6 @@ public static class ToolListBuilder
     {
         _ = glyph;
         var icon = ToolIcons.CreateToolIconElement(toolId, 20);
-        icon.Opacity = 0.92;
         icon.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
         icon.VerticalAlignment = VerticalAlignment.Center;
         return new Border
@@ -45,183 +35,68 @@ public static class ToolListBuilder
         };
     }
 
-    public static void Build(StackPanel panel, SettingsService settingsService, FrameworkElement owner, Action? hotkeyChanged = null)
+    /// <summary>Text box that shows a tool's shortcut and records a new one when focused.</summary>
+    public static TextBox CreateShortcutBox(string toolId, string label, SettingsService settingsService, FrameworkElement owner, Action? hotkeyChanged)
     {
-        panel.Children.Clear();
-        var s = settingsService.Settings;
-        var enabled = s.EnabledTools ?? ToolDef.DefaultEnabledIds();
-        // Icon color for rendering Fluent glyphs to bitmaps
-        var segoe = UiChrome.UiFontFamily;
-
-        void AddHeader(string text)
-        {
-            // Same section header style as the XAML pages.
-            var header = new TextBlock { Text = text };
-            header.SetResourceReference(FrameworkElement.StyleProperty, "SectionLabel");
-            if (panel.Children.Count > 0)
-                header.Margin = new Thickness(0, 18, 0, 6);
-            panel.Children.Add(header);
-        }
-
-        void AddToolRow(string toolId, string label, char icon, bool hasToolbarToggle, bool showHotkey)
-        {
-            // Same card as every other Settings row (Windows 11 settings card).
-            var card = new Border
-            {
-                Padding = new Thickness(12, 4, 12, 4),
-                Margin = new Thickness(0, 0, 0, 4),
-                MinHeight = 44,
-                BorderThickness = new Thickness(1),
-                SnapsToDevicePixels = true,
-            };
-            card.SetResourceReference(Border.CornerRadiusProperty, "ControlCornerRadius");
-            card.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
-            card.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
-
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-
-            if (icon != '\0')
-            {
-                left.Children.Add(CreateRowIcon(toolId, icon));
-            }
-
-            var labelBlock = new TextBlock
-            {
-                Text = label,
-                FontSize = 14,
-                FontFamily = segoe,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            labelBlock.SetResourceReference(TextBlock.ForegroundProperty, "ThemeTextPrimaryBrush");
-            left.Children.Add(labelBlock);
-
-            Grid.SetColumn(left, 0);
-            grid.Children.Add(left);
-
-            Wpf.Ui.Controls.ToggleSwitch CreateToolbarToggle(string id)
-            {
-                // "Show in toolbar", on the right like every other settings toggle.
-                var toggle = new Wpf.Ui.Controls.ToggleSwitch
-                {
-                    IsChecked = enabled.Contains(id),
-                    Tag = id,
-                    OffContent = LocalizationService.Translate("Off"),
-                    OnContent = LocalizationService.Translate("On"),
-                    LabelPosition = Wpf.Ui.Controls.ElementPlacement.Left,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(16, 0, 0, 0),
-                    ToolTip = LocalizationService.Translate("Enable tool"),
-                };
-                System.Windows.Automation.AutomationProperties.SetName(toggle, $"{LocalizationService.Translate("Enable tool")}: {label}");
-                toggle.Checked += (_, _) => SaveEnabledTools(panel, settingsService);
-                toggle.Unchecked += (_, _) => SaveEnabledTools(panel, settingsService);
-                return toggle;
-            }
-
-            if (showHotkey)
-            {
-                var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-
-                var hkBox = new TextBox();
-                hkBox.SetResourceReference(TextBox.StyleProperty, "HotkeyBox");
-                WireHotkeyBox(hkBox, toolId, settingsService, owner, hotkeyChanged);
-
-                var clearBtn = new Button
-                {
-                    ToolTip = LocalizationService.Translate("Clear shortcut"),
-                };
-                System.Windows.Automation.AutomationProperties.SetName(clearBtn, LocalizationService.Translate("Clear shortcut"));
-                clearBtn.SetResourceReference(Button.StyleProperty, "ClearBtn");
-                var capturedBox = hkBox;
-                var capturedId = toolId;
-                clearBtn.Click += (_, _) =>
-                {
-                    var (previousMod, previousKey) = settingsService.Settings.GetToolHotkey(capturedId);
-                    try
-                    {
-                        settingsService.Settings.SetToolHotkey(capturedId, 0, 0);
-                        settingsService.Save();
-                        capturedBox.Text = HotkeyFormatter.Format(0, 0);
-                        hotkeyChanged?.Invoke();
-                    }
-                    catch (Exception ex)
-                    {
-                        AppDiagnostics.LogError("settings.tool-hotkey-clear", ex);
-                        settingsService.Settings.SetToolHotkey(capturedId, previousMod, previousKey);
-                        try
-                        {
-                            settingsService.Save();
-                        }
-                        catch (Exception rollbackEx)
-                        {
-                            AppDiagnostics.LogError("settings.tool-hotkey-clear-rollback", rollbackEx);
-                        }
-
-                        capturedBox.Text = HotkeyFormatter.Format(previousMod, previousKey);
-                        ShowToolHotkeySaveFailed("clear", restoredConflict: false, ex);
-                    }
-                };
-
-                right.Children.Add(hkBox);
-                right.Children.Add(clearBtn);
-                if (hasToolbarToggle)
-                    right.Children.Add(CreateToolbarToggle(toolId));
-
-                Grid.SetColumn(right, 1);
-                grid.Children.Add(right);
-            }
-
-            card.Child = grid;
-            panel.Children.Add(card);
-        }
-
-        AddHeader("Capture tools");
-        foreach (var t in ToolDef.AllTools.Where(t => t.Group == 0))
-            AddToolRow(t.Id, t.Label, t.Icon, true, true);
-
-        AddHeader("Capture actions");
-        foreach (var (id, label, icon) in ExtraTools)
-            AddToolRow(id, label, icon, false, true);
-
-        AddHeader("Annotation tools");
-        foreach (var t in ToolDef.AllTools.Where(t => t.Group == 1))
-            AddToolRow(t.Id, t.Label, t.Icon, true, true);
-
-        LocalizationService.ApplyTo(panel, settingsService.Settings.InterfaceLanguage);
+        var box = new TextBox();
+        box.SetResourceReference(FrameworkElement.StyleProperty, "HotkeyBox");
+        System.Windows.Automation.AutomationProperties.SetName(box, $"{LocalizationService.Translate("Keyboard shortcuts")}: {label}");
+        WireHotkeyBox(box, toolId, settingsService, owner, hotkeyChanged);
+        return box;
     }
 
-    private static void SaveEnabledTools(StackPanel panel, SettingsService svc)
+    /// <summary>Removes a tool's shortcut. Restores it and reports the problem when saving fails.</summary>
+    public static bool TryClearShortcut(string toolId, SettingsService settingsService)
     {
-        if (RestoringEnabledToolPanels.Contains(panel))
-            return;
-
-        var previous = (svc.Settings.EnabledTools ?? ToolDef.DefaultEnabledIds()).ToList();
-        var enabledIds = new System.Collections.Generic.List<string>();
-        foreach (var card in panel.Children.OfType<Border>())
+        var (previousMod, previousKey) = settingsService.Settings.GetToolHotkey(toolId);
+        try
         {
-            if (card.Child is not Grid g) continue;
-            foreach (var sp in g.Children.OfType<StackPanel>())
-                foreach (var cb in sp.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>())
-                {
-                    if (cb.Tag is string id && cb.IsChecked == true)
-                        enabledIds.Add(id);
-                }
+            settingsService.Settings.SetToolHotkey(toolId, 0, 0);
+            settingsService.Save();
+            return true;
         }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogError("settings.tool-hotkey-clear", ex);
+            settingsService.Settings.SetToolHotkey(toolId, previousMod, previousKey);
+            try
+            {
+                settingsService.Save();
+            }
+            catch (Exception rollbackEx)
+            {
+                AppDiagnostics.LogError("settings.tool-hotkey-clear-rollback", rollbackEx);
+            }
+
+            ShowToolHotkeySaveFailed("clear", restoredConflict: false, ex);
+            return false;
+        }
+    }
+
+    public static bool IsToolEnabled(AppSettings settings, string toolId)
+        => (settings.EnabledTools ?? ToolDef.DefaultEnabledIds()).Contains(toolId, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Turns a tool on or off. Returns false, with nothing changed, when that is not possible.</summary>
+    public static bool TrySetToolEnabled(SettingsService svc, string toolId, bool enabled)
+    {
+        var previous = svc.Settings.EnabledTools;
+        var enabledIds = (previous ?? ToolDef.DefaultEnabledIds())
+            .Where(id => !id.Equals(toolId, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (enabled)
+            enabledIds.Add(toolId);
+
         if (!enabledIds.Any(id => ToolDef.AllTools.Any(t => t.Id == id && t.Group == 0)))
         {
-            RestoreEnabledToolChecks(panel, previous);
             ToastWindow.ShowError("Tool required", "Keep at least one capture tool enabled.");
-            return;
+            return false;
         }
 
         try
         {
             svc.Settings.EnabledTools = enabledIds;
             svc.Save();
+            return true;
         }
         catch (Exception ex)
         {
@@ -236,8 +111,8 @@ public static class ToolListBuilder
                 AppDiagnostics.LogError("settings.enabled-tools-rollback", rollbackEx);
             }
 
-            RestoreEnabledToolChecks(panel, previous);
             ShowEnabledToolsSaveFailed(ex);
+            return false;
         }
     }
 
@@ -246,28 +121,6 @@ public static class ToolListBuilder
         ToastWindow.ShowError(
             "Tool setting failed",
             $"The previous enabled tools were restored. Check Settings -> Tools and try again.\n{ex.Message}");
-    }
-
-    private static void RestoreEnabledToolChecks(StackPanel panel, IReadOnlyCollection<string> enabledIds)
-    {
-        RestoringEnabledToolPanels.Add(panel);
-        try
-        {
-            foreach (var card in panel.Children.OfType<Border>())
-            {
-                if (card.Child is not Grid g) continue;
-                foreach (var sp in g.Children.OfType<StackPanel>())
-                    foreach (var cb in sp.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>())
-                    {
-                        if (cb.Tag is string id)
-                            cb.IsChecked = enabledIds.Contains(id);
-                    }
-            }
-        }
-        finally
-        {
-            RestoringEnabledToolPanels.Remove(panel);
-        }
     }
 
     private static void WireHotkeyBox(TextBox box, string toolId, SettingsService svc, FrameworkElement owner, Action? hotkeyChanged)

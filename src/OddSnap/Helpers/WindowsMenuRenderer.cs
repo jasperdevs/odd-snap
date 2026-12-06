@@ -7,7 +7,7 @@ namespace OddSnap.Helpers;
 
 public static class WindowsMenuRenderer
 {
-    public const int DefaultWidth = 340;
+    public const int DefaultWidth = 240;
     // WinUI MenuFlyoutItem: 14px text in a ~34px row.
     public const int RowHeight = 34;
     private const int BaseDpi = 96;
@@ -16,14 +16,14 @@ public static class WindowsMenuRenderer
     {
         Theme.Refresh();
         // Windows 11 flyout palette (same values as the WPF-UI menus elsewhere in the app).
-        bool dark = UiChrome.IsDark;
-        var bg = dark ? Color.FromArgb(0x2C, 0x2C, 0x2C) : Color.FromArgb(0xF9, 0xF9, 0xF9);
-        var fg = dark ? Color.White : Color.FromArgb(0xE4, 0, 0, 0);
-        var hover = dark ? Color.FromArgb(0x0F, 255, 255, 255) : Color.FromArgb(0x09, 0, 0, 0);
-        var active = dark ? Color.FromArgb(0x15, 255, 255, 255) : Color.FromArgb(0x0F, 0, 0, 0);
-        var muted = dark ? Color.FromArgb(0xC5, 255, 255, 255) : Color.FromArgb(0x9E, 0, 0, 0);
-        var sep = dark ? Color.FromArgb(0x15, 255, 255, 255) : Color.FromArgb(0x0F, 0, 0, 0);
-        var stroke = dark ? Color.FromArgb(0x33, 0, 0, 0) : Color.FromArgb(0x0F, 0, 0, 0);
+        // TextRenderer ignores alpha, so text colors are flattened onto the menu background.
+        var bg = UiChrome.SurfacePill;
+        var fg = Flatten(UiChrome.SurfaceTextPrimary, bg);
+        var muted = Flatten(UiChrome.SurfaceTextSecondary, bg);
+        var hover = UiChrome.SurfaceHover;
+        var active = UiChrome.SurfaceSelected;
+        var sep = UiChrome.SurfaceBorderSubtle;
+        var stroke = Flatten(UiChrome.SurfaceStroke, bg);
 
         var menu = new ContextMenuStrip
         {
@@ -31,7 +31,7 @@ public static class WindowsMenuRenderer
             ForeColor = fg,
             ShowImageMargin = showImages,
             ShowCheckMargin = false,
-            Padding = new Padding(4, 5, 4, 5),
+            Padding = new Padding(0, 4, 0, 4),
             Font = UiChrome.ChromeFont(10.5f),
             DropShadowEnabled = true,
             MinimumSize = new Size(minWidth, 0),
@@ -75,7 +75,7 @@ public static class WindowsMenuRenderer
         {
             AutoSize = false,
             Height = RowHeight,
-            Width = DefaultWidth - 8,
+            Width = DefaultWidth,
             ForeColor = color,
             Image = iconId is null ? null : FluentIcons.RenderBitmap(iconId, imageColor, 32, active),
             ImageScaling = ToolStripItemImageScaling.None,
@@ -111,7 +111,6 @@ public static class WindowsMenuRenderer
     public static void SetMenuWidth(ContextMenuStrip menu, int width)
     {
         int dpi = GetDeviceDpi(menu);
-        int inset = ScaleForDpi(8, dpi);
         int rowHeight = GetScaledRowHeight(menu);
 
         width = Math.Max(ScaleForDpi(120, dpi), width);
@@ -122,7 +121,7 @@ public static class WindowsMenuRenderer
             if (item is ToolStripMenuItem menuItem)
             {
                 menuItem.AutoSize = false;
-                menuItem.Width = width - inset;
+                menuItem.Width = width;
                 menuItem.Height = rowHeight;
             }
         }
@@ -149,10 +148,10 @@ public static class WindowsMenuRenderer
     {
         int dpi = GetDeviceDpi(menu);
         menu.Padding = new Padding(
+            0,
             ScaleForDpi(4, dpi),
-            ScaleForDpi(5, dpi),
-            ScaleForDpi(4, dpi),
-            ScaleForDpi(5, dpi));
+            0,
+            ScaleForDpi(4, dpi));
 
         SetMenuWidth(menu, Math.Max(menu.Width, ScaleForDpi(minWidth, dpi)));
     }
@@ -165,13 +164,21 @@ public static class WindowsMenuRenderer
 
     private static void ApplyRoundedRegion(ContextMenuStrip menu)
     {
-        if (menu.Width <= 0 || menu.Height <= 0)
+        // Windows 11 rounds the window itself, with smooth corners and a proper shadow, but only
+        // when it has no region. Windows 10 needs the region.
+        if (menu.Width <= 0 || menu.Height <= 0 || OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
             return;
 
         using var path = Renderer.RoundedRect(new Rectangle(0, 0, menu.Width, menu.Height), 8);
         var previous = menu.Region;
         menu.Region = new Region(path);
         previous?.Dispose();
+    }
+
+    internal static Color Flatten(Color color, Color background)
+    {
+        int Mix(int f, int b) => (f * color.A + b * (255 - color.A)) / 255;
+        return Color.FromArgb(Mix(color.R, background.R), Mix(color.G, background.G), Mix(color.B, background.B));
     }
 
     private sealed class Renderer : ToolStripProfessionalRenderer
@@ -206,6 +213,9 @@ public static class WindowsMenuRenderer
 
         protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
         {
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+                return; // drawn by Windows around the rounded window
+
             using var pen = new Pen(_stroke);
             e.Graphics.DrawRectangle(pen, 0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1);
         }
@@ -228,6 +238,16 @@ public static class WindowsMenuRenderer
             using var brush = new SolidBrush(active ? _active : _hover);
             using var path = RoundedRect(rect, ScaleForDpi(e.ToolStrip, 4));
             e.Graphics.FillPath(brush, path);
+            if (!active)
+                return;
+
+            // Same accent pill as the selected item in Windows lists.
+            float pillHeight = ScaleForDpi(e.ToolStrip, 16);
+            using var pill = WindowsDockRenderer.RoundedRect(
+                new RectangleF(rect.X, rect.Y + (rect.Height - pillHeight) / 2f, ScaleForDpi(e.ToolStrip, 3), pillHeight),
+                ScaleForDpi(e.ToolStrip, 3) / 2f);
+            using var accent = new SolidBrush(UiChrome.SystemAccent);
+            e.Graphics.FillPath(accent, pill);
         }
 
         protected override void OnRenderItemImage(ToolStripItemImageRenderEventArgs e)

@@ -124,7 +124,7 @@ public sealed partial class RegionOverlayForm
         if (button >= 0 && button != _moreButtonIndex)
         {
             _hoveredButton = button;
-            Cursor = Cursors.Hand;
+            Cursor = Cursors.Default;
             _moreToolsPointerLeftUiUtc = null;
             CloseMoreToolsDropdown();
             RefreshToolbar();
@@ -176,7 +176,7 @@ public sealed partial class RegionOverlayForm
 
     private Point GetMoreToolsMenuPoint()
     {
-        var anchor = _toolbarButtons[_moreButtonIndex];
+        var anchor = GetToolbarPopupAnchor(_moreButtonIndex);
         var clampBounds = GetToolbarAnchorClientBounds();
         int width = Math.Max(WindowsMenuRenderer.DefaultWidth, _moreToolsMenu?.Width ?? WindowsMenuRenderer.DefaultWidth);
         int itemCount = Math.Max(1, _moreToolsMenu?.Items.Count ?? 14);
@@ -185,7 +185,7 @@ public sealed partial class RegionOverlayForm
         if (_moreToolsMenu is not null)
             WindowsMenuRenderer.SetMenuWidth(_moreToolsMenu, width);
 
-        const int gap = 8;
+        int gap = UiChrome.ScaledPopupGap;
         int x;
         int y;
 

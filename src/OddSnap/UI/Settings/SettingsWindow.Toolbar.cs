@@ -30,163 +30,203 @@ public partial class SettingsWindow
         RefreshToolbarLayoutDesigner();
     }
 
-    private void RefreshToolbarLayoutDesigner()
+    private void RefreshToolbarLayoutDesigner(string? focusToolId = null)
     {
         var (pinnedIds, moreIds) = GetToolbarSectionIds();
         var known = ToolDef.AllToolbarItems().ToDictionary(tool => tool.Id, StringComparer.OrdinalIgnoreCase);
 
         ToolbarPinnedList.Children.Clear();
         ToolbarMoreList.Children.Clear();
+        OtherShortcutsList.Children.Clear();
+        foreach (var id in pinnedIds)
+            ToolbarPinnedList.Children.Add(CreateToolRow(known[id], pinned: true));
+        foreach (var id in moreIds)
+            ToolbarMoreList.Children.Add(CreateToolRow(known[id], pinned: false));
+        foreach (var tool in ToolDef.HotkeyOnlyActions)
+            OtherShortcutsList.Children.Add(CreateToolRow(tool, pinned: null));
 
-        for (int i = 0; i < pinnedIds.Count; i++)
+        // Rows are rebuilt after a change; keep keyboard users on the row they moved.
+        if (focusToolId is not null)
         {
-            if (known.TryGetValue(pinnedIds[i], out var tool))
-                ToolbarPinnedList.Children.Add(CreateToolbarItemCard(tool, pinned: true, i, pinnedIds.Count));
-        }
-
-        for (int i = 0; i < moreIds.Count; i++)
-        {
-            if (known.TryGetValue(moreIds[i], out var tool))
-                ToolbarMoreList.Children.Add(CreateToolbarItemCard(tool, pinned: false, i, moreIds.Count));
-        }
-
-        ToolbarPinnedEmptyText.Visibility = ToolbarPinnedList.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        ToolbarMoreEmptyText.Visibility = ToolbarMoreList.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-        // The cards above are built in code with English source text, so run
-        // them through the localizer now.
-        if (_settingsService is not null)
-        {
-            var language = _settingsService.Settings.InterfaceLanguage;
-            LocalizationService.ApplyTo(ToolbarPinnedList, language);
-            LocalizationService.ApplyTo(ToolbarMoreList, language);
+            var row = ToolbarPinnedList.Children.OfType<Border>().Concat(ToolbarMoreList.Children.OfType<Border>())
+                .FirstOrDefault(card => focusToolId.Equals(card.Tag as string, StringComparison.OrdinalIgnoreCase));
+            if (row?.Child is Grid grid)
+                Dispatcher.BeginInvoke(() => grid.Children.OfType<Wpf.Ui.Controls.Button>().LastOrDefault()?.Focus(), System.Windows.Threading.DispatcherPriority.Loaded);
         }
     }
 
-    private Border CreateToolbarItemCard(ToolDef tool, bool pinned, int index, int count)
+    /// <summary>
+    /// One tool: name, shortcut, on/off and a menu with everything else. Every row has the same columns
+    /// so the controls line up down the whole page.
+    /// </summary>
+    /// <param name="pinned">On the toolbar, in the More menu, or null for a shortcut without a button.</param>
+    private Border CreateToolRow(ToolDef tool, bool? pinned)
     {
+        var name = tool.DisplayLabel;
         var card = new Border
         {
-            Padding = new Thickness(12, 3, 12, 3),
+            Padding = new Thickness(8, 5, 8, 5),
             Margin = new Thickness(0, 0, 0, 4),
-            MinHeight = 42,
+            MinHeight = 44,
             BorderThickness = new Thickness(1),
             SnapsToDevicePixels = true,
-            Cursor = WpfCursors.SizeAll,
-            Focusable = true,
             Tag = tool.Id,
-            AllowDrop = true,
+            AllowDrop = pinned is not null,
         };
         card.SetResourceReference(Border.CornerRadiusProperty, "ControlCornerRadius");
         card.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
         card.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
-        // Compose the tooltip from a template plus the tool name, and register
-        // the pieces so a language change regenerates the sentence. Writing a
-        // pre-formatted string here would leave the previous language behind,
-        // and interpolating the English label would mix the two languages.
-        LocalizationService.SetLocalizedToolTip(card, pinned
-            ? new LocalizedTextSegment("Move {0} on the pinned toolbar", tool.Label)
-            : new LocalizedTextSegment("Move {0} in the More menu", tool.Label));
-        LocalizationService.SetLocalizedAutomationName(card, new LocalizedTextSegment("{0} toolbar item", tool.Label));
-        AutomationProperties.SetHelpText(card, pinned ? "Pinned toolbar item." : "More menu toolbar item.");
+        AutomationProperties.SetName(card, name);
 
         var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        foreach (var width in (GridLength[])[new(20), GridLength.Auto, new(1, GridUnitType.Star), GridLength.Auto, new(60), new(36)])
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        void Place(UIElement element, int column)
+        {
+            Grid.SetColumn(element, column);
+            grid.Children.Add(element);
+        }
 
-        var iconFrame = ToolListBuilder.CreateRowIcon(tool.Id, tool.Icon);
-        Grid.SetColumn(iconFrame, 0);
-        grid.Children.Add(iconFrame);
+        if (pinned is not null)
+        {
+            var grip = new TextBlock
+            {
+                Text = "\uE784",
+                FontFamily = new WpfFontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+                FontSize = 12,
+                VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = LocalizationService.Translate("Drag to reorder")
+            };
+            grip.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorTertiaryBrush");
+            Place(grip, 0);
+        }
+
+        Place(ToolListBuilder.CreateRowIcon(tool.Id, tool.Icon), 1);
 
         var label = new TextBlock
         {
-            Text = tool.Label,
+            Text = name,
             FontSize = 14,
-            FontFamily = UiChrome.UiFontFamily,
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
-        label.SetResourceReference(TextBlock.ForegroundProperty, "ThemeTextPrimaryBrush");
-        Grid.SetColumn(label, 1);
-        grid.Children.Add(label);
+        Place(label, 2);
 
-        var actions = new StackPanel
+        Place(ToolListBuilder.CreateShortcutBox(tool.Id, name, _settingsService, this, () =>
         {
-            Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(12, 0, 0, 0)
-        };
+            HotkeyChanged?.Invoke();
+            // Taking a shortcut from another tool changes that tool's row too.
+            Dispatcher.BeginInvoke(() => RefreshToolbarLayoutDesigner());
+        }), 3);
 
-        actions.Children.Add(CreateToolbarMoveButton("Up", tool.Id, pinned, index, -1, index == 0));
-        actions.Children.Add(CreateToolbarMoveButton("Down", tool.Id, pinned, index, 1, index >= count - 1));
-
-        var pinButton = new Button
+        bool enabled = true;
+        if (tool.Mode is not null)
         {
-            Content = pinned ? "Unpin" : "Pin",
-            MinWidth = 76,
-            Margin = new Thickness(8, 0, 0, 0),
-            Tag = tool.Id,
-            Cursor = WpfCursors.Hand
-        };
-        var pinTip = pinned
-            ? new LocalizedTextSegment("Move {0} to More", tool.Label)
-            : new LocalizedTextSegment("Pin {0} to the toolbar", tool.Label);
-        LocalizationService.SetLocalizedToolTip(pinButton, pinTip);
-        LocalizationService.SetLocalizedAutomationName(pinButton, pinTip);
-        pinButton.Click += (_, _) =>
+            enabled = ToolListBuilder.IsToolEnabled(_settingsService.Settings, tool.Id);
+            var toggle = new Wpf.Ui.Controls.ToggleSwitch
+            {
+                IsChecked = enabled,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = LocalizationService.Translate("Enable tool"),
+            };
+            AutomationProperties.SetName(toggle, $"{LocalizationService.Translate("Enable tool")}: {name}");
+            toggle.Click += (_, _) =>
+            {
+                if (ToolListBuilder.TrySetToolEnabled(_settingsService, tool.Id, toggle.IsChecked == true))
+                    ApplyLabelState(toggle.IsChecked == true);
+                else
+                    toggle.IsChecked = toggle.IsChecked != true;
+            };
+            Place(toggle, 4);
+        }
+
+        void ApplyLabelState(bool on)
+            => label.SetResourceReference(TextBlock.ForegroundProperty, on ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush");
+        ApplyLabelState(enabled);
+
+        var more = new Wpf.Ui.Controls.Button
         {
-            if (pinned)
-                UnpinToolbarItem(tool.Id);
-            else
-                PinToolbarItem(tool.Id);
+            Content = new TextBlock { Text = "\uE712", FontFamily = new WpfFontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14 },
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Transparent,
+            BorderThickness = new Thickness(0),
+            Width = 32,
+            Height = 32,
+            MinWidth = 0,
+            Padding = new Thickness(0),
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+            ToolTip = LocalizationService.Translate("More options"),
         };
-        actions.Children.Add(pinButton);
-
-        Grid.SetColumn(actions, 2);
-        grid.Children.Add(actions);
-
+        AutomationProperties.SetName(more, $"{LocalizationService.Translate("More options")}: {name}");
+        more.Click += (_, _) =>
+        {
+            var menu = CreateToolMenu(tool, pinned);
+            menu.PlacementTarget = more;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            menu.IsOpen = true;
+        };
+        Place(more, 5);
         card.Child = grid;
+
+        if (pinned is not { } isPinned)
+            return card;
+
+        card.ContextMenuOpening += (_, _) => card.ContextMenu = CreateToolMenu(tool, pinned);
+        card.ContextMenu = new ContextMenu();
         card.PreviewMouseLeftButtonDown += ToolbarItemCard_PreviewMouseLeftButtonDown;
         card.MouseMove += ToolbarItemCard_MouseMove;
         card.DragOver += ToolbarList_DragOver;
-        card.Drop += (_, e) => DropToolbarItem(tool.Id, pinned, e);
-        card.KeyDown += (_, e) =>
+        card.DragEnter += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush");
+        card.DragLeave += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+        card.Drop += (_, e) => DropToolbarItem(tool.Id, isPinned, e);
+        card.PreviewKeyDown += (_, e) =>
         {
-            if (ReferenceEquals(e.OriginalSource, card) && e.Key is (Key.Enter or Key.Space))
-            {
-                e.Handled = true;
-                if (pinned)
-                    UnpinToolbarItem(tool.Id);
-                else
-                    PinToolbarItem(tool.Id);
-            }
-        };
+            if ((Keyboard.Modifiers & ModifierKeys.Alt) == 0 || e.SystemKey is not (Key.Up or Key.Down) || e.OriginalSource is System.Windows.Controls.TextBox)
+                return;
 
+            e.Handled = true;
+            MoveToolbarItem(tool.Id, isPinned, e.SystemKey == Key.Up ? -1 : 1);
+        };
         return card;
+    }
+
+    private ContextMenu CreateToolMenu(ToolDef tool, bool? pinned)
+    {
+        var menu = new ContextMenu();
+        void Add(string text, bool isEnabled, Action action, string? gesture = null)
+        {
+            var item = new MenuItem { Header = LocalizationService.Translate(text), IsEnabled = isEnabled, InputGestureText = gesture ?? "" };
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+        }
+
+        if (pinned is { } isPinned)
+        {
+            var (pinnedIds, moreIds) = GetToolbarSectionIds();
+            var list = isPinned ? pinnedIds : moreIds;
+            int index = list.IndexOf(tool.Id);
+            Add("Move up", index > 0, () => MoveToolbarItem(tool.Id, isPinned, -1), "Alt+Up");
+            Add("Move down", index < list.Count - 1, () => MoveToolbarItem(tool.Id, isPinned, 1), "Alt+Down");
+            if (isPinned)
+                Add("Move to More menu", true, () => UnpinToolbarItem(tool.Id));
+            else
+                Add("Pin to toolbar", true, () => PinToolbarItem(tool.Id));
+            menu.Items.Add(new Separator());
+        }
+
+        Add("Clear shortcut", _settingsService.Settings.GetToolHotkey(tool.Id).key != 0, () =>
+        {
+            if (ToolListBuilder.TryClearShortcut(tool.Id, _settingsService))
+                HotkeyChanged?.Invoke();
+            RefreshToolbarLayoutDesigner();
+        });
+        return menu;
     }
 
     internal void OpenToolShortcuts()
     {
         HotkeysTab.IsChecked = true;
-        ToolsShortcutsSubTab.IsChecked = true;
-        ToolsShortcutsView.ScrollToTop();
-    }
-
-    private Button CreateToolbarMoveButton(string label, string toolId, bool pinned, int index, int delta, bool disabled)
-    {
-        var button = new Button
-        {
-            Content = delta < 0 ? "↑" : "↓",
-            MinWidth = 36,
-            Margin = new Thickness(8, 0, 0, 0),
-            IsEnabled = !disabled,
-            Cursor = WpfCursors.Hand,
-            ToolTip = $"{label} in {(pinned ? "Pinned" : "More")}",
-        };
-        AutomationProperties.SetName(button, $"{label} {toolId}");
-        button.Click += (_, _) => MoveToolbarItem(toolId, pinned, index, delta);
-        return button;
+        HotkeysPanel.ScrollToTop();
     }
 
     private (List<string> PinnedIds, List<string> MoreIds) GetToolbarSectionIds()
@@ -241,7 +281,7 @@ public partial class SettingsWindow
             return;
 
         pinned.Add(toolId);
-        PersistToolbarLayout(pinned, more);
+        PersistToolbarLayout(pinned, more, toolId);
     }
 
     private void UnpinToolbarItem(string toolId)
@@ -251,23 +291,20 @@ public partial class SettingsWindow
             return;
 
         more.Add(toolId);
-        PersistToolbarLayout(pinned, more);
+        PersistToolbarLayout(pinned, more, toolId);
     }
 
-    private void MoveToolbarItem(string toolId, bool pinnedSection, int index, int delta)
+    private void MoveToolbarItem(string toolId, bool pinnedSection, int delta)
     {
         var (pinned, more) = GetToolbarSectionIds();
         var list = pinnedSection ? pinned : more;
-        int currentIndex = list.FindIndex(id => string.Equals(id, toolId, StringComparison.OrdinalIgnoreCase));
-        if (currentIndex < 0)
-            currentIndex = index;
-
-        int nextIndex = currentIndex + delta;
-        if (currentIndex < 0 || nextIndex < 0 || nextIndex >= list.Count)
+        int index = list.FindIndex(id => string.Equals(id, toolId, StringComparison.OrdinalIgnoreCase));
+        int next = index + delta;
+        if (index < 0 || next < 0 || next >= list.Count)
             return;
 
-        (list[currentIndex], list[nextIndex]) = (list[nextIndex], list[currentIndex]);
-        PersistToolbarLayout(pinned, more);
+        (list[index], list[next]) = (list[next], list[index]);
+        PersistToolbarLayout(pinned, more, toolId);
     }
 
     private void DropToolbarItem(string targetId, bool targetPinned, DragEventArgs e)
@@ -303,12 +340,6 @@ public partial class SettingsWindow
         pinned.Add(sourceId);
         PersistToolbarLayout(pinned, more);
         e.Handled = true;
-    }
-
-    private void ToolbarMoreExpander_DragEnter(object sender, DragEventArgs e)
-    {
-        if (e.Data.GetDataPresent(ToolbarDragFormat))
-            ToolbarMoreExpander.IsExpanded = true;
     }
 
     private void ToolbarMoreList_Drop(object sender, DragEventArgs e)
@@ -369,7 +400,7 @@ public partial class SettingsWindow
         _toolbarDragItemId = null;
     }
 
-    private void PersistToolbarLayout(List<string> pinnedIds, List<string> moreIds)
+    private void PersistToolbarLayout(List<string> pinnedIds, List<string> moreIds, string? focusToolId = null)
     {
         var previousPinned = _settingsService.Settings.ToolbarPinnedToolIds?.ToList();
         var previousOrder = _settingsService.Settings.ToolbarToolOrderIds?.ToList();
@@ -380,7 +411,7 @@ public partial class SettingsWindow
             _settingsService.Settings.ToolbarToolOrderIds = pinnedIds.Concat(moreIds).ToList();
             _settingsService.Save();
             SetToolbarLayoutStatus(string.Empty);
-            RefreshToolbarLayoutDesigner();
+            RefreshToolbarLayoutDesigner(focusToolId);
         }
         catch (Exception ex)
         {

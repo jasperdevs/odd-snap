@@ -6,7 +6,7 @@
         FontFamily="{DynamicResource UiFontFamily}"
         Foreground="{DynamicResource TextFillColorPrimaryBrush}"
         Title="Text capture"
-        Height="520" Width="580"
+        Height="440" Width="520"
         MinHeight="400" MinWidth="420"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
@@ -26,6 +26,7 @@
             <Setter Property="Height" Value="32"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="MinWidth" Value="150"/>
+            <Setter Property="Padding" Value="11,0,0,0"/>
             <Setter Property="MaxDropDownHeight" Value="320"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
@@ -128,17 +129,16 @@
                         </StackPanel>
                     </Grid>
                 </Border>
-                <TextBlock x:Name="TranslateStatus" FontSize="12"
-                           Opacity="0.25" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                <TextBlock x:Name="TranslateStatus" FontSize="12" HorizontalAlignment="Stretch" VerticalAlignment="Center"
                            Margin="16,0"
                            TextAlignment="Center"
                            TextWrapping="Wrap"
-                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                            IsHitTestVisible="False" Visibility="Collapsed"/>
             </Grid>
 
             <!-- Footer, like a Windows 11 dialog's button bar. -->
-            <Border Grid.Row="4" Margin="0,16,0,0" Padding="16"
+            <Border Grid.Row="4" Margin="0,16,0,0" Padding="16" CornerRadius="0,0,7,7"
                     BorderThickness="0,1,0,0"
                     Background="{DynamicResource LayerFillColorAltBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">

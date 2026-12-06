@@ -301,7 +301,7 @@ public partial class SettingsWindow
                 Child = new TextBlock
                 {
                     Text = text,
-                    FontSize = 8.5,
+                    FontSize = 12,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = Theme.Brush(Theme.TextPrimary),
                     HorizontalAlignment = HorizontalAlignment.Center,
