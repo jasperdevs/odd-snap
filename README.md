@@ -28,13 +28,52 @@
   <br />
   Installers and portable builds for x64, ARM64, and x86.
   <br />
-  Needs Windows 10 (2004) or newer. Recording MP4, WebM or MKV also needs <a href="https://ffmpeg.org/download.html">FFmpeg</a>; GIF works without it.
+  Needs Windows 10 (2004) or newer. Recording MP4, WebM or MKV also needs <a href="https://ffmpeg.org/download.html">FFmpeg</a>, which OddSnap can install for you. GIF works without it.
   <br />
   <br />
   Or with winget: <code>winget install --id JasperDevs.OddSnap -e</code>
 </p>
 
 <h2 align="center">Features</h2>
+
+<p align="center">
+  <strong>Hides your private info</strong>
+  <br />
+  Type the words you never want to show. OddSnap blacks them out in every screenshot before it is copied, saved, or uploaded.
+  <br />
+  Very small text can be missed, so take a quick look before you share.
+  <br />
+  <br />
+  <img src="site/public/assets/site/private-before.webp" alt="An account page with a name, email, phone number, address and key" width="49%" />
+  <img src="site/public/assets/site/private-after.webp" alt="The same page with all of those blacked out" width="49%" />
+</p>
+
+<p align="center">
+  <strong>Smart search</strong>
+  <br />
+  Find any screenshot by the text inside it, even with typos.
+  <br />
+  <br />
+  <img src="site/public/assets/site/search.webp" alt="Capture history searched for tirp, showing every trip screenshot" width="80%" />
+</p>
+
+<p align="center">
+  <strong>Scrolling capture</strong>
+  <br />
+  Scroll, and everything you pass is joined into one long screenshot.
+  <br />
+  <br />
+  <img src="site/public/assets/site/scrolling.webp" alt="A page being captured while it scrolls, next to the finished screenshot of the whole page" width="80%" />
+</p>
+
+<p align="center">
+  <strong>Recording</strong>
+  <br />
+  GIF or video, with pause, microphone, desktop audio, and webcam.
+  <br />
+  <br />
+  <img src="site/public/assets/site/recording.webp" alt="A recording with pause, stop and discard buttons and a camera picture in the corner" width="80%" />
+</p>
 
 <p align="center">
   See every feature, with screenshots, on the website:

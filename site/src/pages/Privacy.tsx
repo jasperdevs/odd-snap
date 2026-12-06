@@ -1,11 +1,12 @@
-const updatedAt = "April 30, 2026";
+const updatedAt = "December 6, 2026";
 
 const thirdPartyServices = [
   "GitHub, for release checks, downloads, repository information, and optional GitHub uploads.",
   "Imgur, ImgBB, Catbox, Litterbox, Gyazo, file.io, Uguu, tmpfiles.org, Gofile, ImgPile, Dropbox, Google Drive, OneDrive, Azure Blob, Immich, FTP, SFTP, WebDAV, S3-compatible storage, and custom HTTP endpoints when you choose one of those upload destinations.",
-  "ChatGPT, Claude, Gemini, and Google Lens when you use AI redirect features.",
+  "ChatGPT, Claude, Gemini, and Google Lens when you open a capture in one of them.",
   "Google Translate when you choose Google translation and provide an API key.",
   "Remove.bg and Photoroom when you choose those cloud providers for sticker processing.",
+  "The Windows Package Manager and the sites it downloads from, when you choose to install FFmpeg.",
   "Hugging Face and Python package repositories when you install optional local translation or sticker models.",
 ];
 
