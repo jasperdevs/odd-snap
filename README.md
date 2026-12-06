@@ -28,6 +28,8 @@
   <br />
   Installers and portable builds for x64, ARM64, and x86.
   <br />
+  Needs Windows 10 (2004) or newer. Recording MP4, WebM or MKV also needs <a href="https://ffmpeg.org/download.html">FFmpeg</a>; GIF works without it.
+  <br />
   <br />
   Or with winget: <code>winget install --id JasperDevs.OddSnap -e</code>
 </p>

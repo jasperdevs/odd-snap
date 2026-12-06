@@ -520,6 +520,12 @@ public partial class SettingsWindow
         if (_settingsService is not null && IsLoaded && GetSelectedSettingsPanel() is { } panel)
         {
             LocalizationService.ApplyTo(panel, _settingsService.Settings.InterfaceLanguage);
+            // A page shown for the first time only creates its switches' On/Off labels during layout.
+            if (_localizedSettingsPanels.Add(panel) && LocalizationService.CurrentLanguageCode != LocalizationService.DefaultLanguageCode)
+            {
+                panel.UpdateLayout();
+                LocalizationService.ApplyTo(panel, _settingsService.Settings.InterfaceLanguage);
+            }
             if (!ReferenceEquals(panel, _shownSettingsPanel))
                 PageTransition.EnterPage(PageTitleText, panel);
             _shownSettingsPanel = panel;
@@ -527,6 +533,7 @@ public partial class SettingsWindow
     }
 
     private FrameworkElement? _shownSettingsPanel;
+    private readonly HashSet<FrameworkElement> _localizedSettingsPanels = [];
 
     private FrameworkElement? GetSelectedSettingsPanel()
     {
