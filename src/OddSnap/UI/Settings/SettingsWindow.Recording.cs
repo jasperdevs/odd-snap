@@ -281,30 +281,6 @@ public partial class SettingsWindow
         };
     }
 
-    private void RecordShowCursorCheck_Changed(object sender, RoutedEventArgs e)
-    {
-        if (!IsLoaded || _suppressCaptureSavePreferenceChange) return;
-
-        var previous = _settingsService.Settings.ShowCursor;
-        var selected = RecordShowCursorCheck.IsChecked == true;
-        UpdateCaptureSavePreference(
-            "settings.record-show-cursor",
-            "Recording cursor",
-            previous,
-            selected,
-            value => _settingsService.Settings.ShowCursor = value,
-            value =>
-            {
-                RecordShowCursorCheck.IsChecked = value;
-                ShowCursorCheck.IsChecked = value;
-            },
-            () =>
-            {
-                if (ShowCursorCheck.IsChecked != selected)
-                    ShowCursorCheck.IsChecked = selected;
-            });
-    }
-
     private void PopulateAudioDevices()
     {
         MicDeviceCombo.Items.Clear();

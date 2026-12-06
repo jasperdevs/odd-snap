@@ -2068,5 +2068,10 @@
   "How it works": "Näin se toimii",
   "Move up": "Siirrä ylös",
   "Move down": "Siirrä alas",
-  "Help": "Ohje"
+  "Help": "Ohje",
+  "Startup": "Käynnistys",
+  "Appearance": "Ulkoasu",
+  "Sound": "Ääni",
+  "Back up and reset": "Varmuuskopiointi ja palautus",
+  "Captures": "Kaappaukset"
 }

@@ -28,6 +28,15 @@ public sealed partial class RegionOverlayForm
         Invalidate();
     }
 
+    private static readonly Graphics TextMeasureGraphics = CreateTextMeasureGraphics();
+
+    private static Graphics CreateTextMeasureGraphics()
+    {
+        var graphics = Graphics.FromImage(new Bitmap(1, 1));
+        graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        return graphics;
+    }
+
     private static RectangleF MeasureTextRect(Point pos, string text, float fontSize, string fontFamily, bool bold, bool italic, bool background = false)
     {
         var style = FontStyle.Regular;
@@ -36,7 +45,8 @@ public sealed partial class RegionOverlayForm
         var font = GetAnnotationFont(fontFamily, fontSize, style);
         string display = text.Length > 0 ? text : "Type here...";
         using var path = new GraphicsPath();
-        using var format = new StringFormat(StringFormat.GenericTypographic)
+        // Same layout as the DrawString calls that paint the text, or the box would not fit around it.
+        using var format = new StringFormat
         {
             FormatFlags = StringFormatFlags.NoClip | StringFormatFlags.MeasureTrailingSpaces
         };
@@ -53,6 +63,16 @@ public sealed partial class RegionOverlayForm
             var size = TextRenderer.MeasureText(display, font, Size.Empty,
                 TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
             bounds = new RectangleF(pos.X, pos.Y, Math.Max(1, size.Width), Math.Max(1, size.Height));
+        }
+
+        else
+        {
+            // Painted glyphs are fitted to the pixel grid, which makes long text wider than its outline.
+            float emSize = font.SizeInPoints * 96f / 72f;
+            SizeF drawn;
+            lock (TextMeasureGraphics)
+                drawn = TextMeasureGraphics.MeasureString(display, font, PointF.Empty, format);
+            bounds.Width = Math.Max(bounds.Width, pos.X + drawn.Width - emSize / 6f - bounds.X);
         }
 
         int padX = background ? 16 : 8;

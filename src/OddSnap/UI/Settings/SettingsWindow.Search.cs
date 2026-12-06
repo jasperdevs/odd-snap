@@ -5,61 +5,40 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using OddSnap.Models;
 using OddSnap.Services;
 
 namespace OddSnap.UI;
 
-// Settings search: indexes every card/title/description across the pages and
-// lets the user jump straight to a setting from the sidebar search box.
+// Settings search: indexes every setting on every page and tab, and jumps straight to it.
 public partial class SettingsWindow
 {
+    /// <param name="Tab">Navigation item of the page.</param>
+    /// <param name="Target">The setting's own card, so the jump lands on it and not on its group.</param>
     private sealed record SearchEntry(
         System.Windows.Controls.RadioButton Tab,
         string PageTitle,
         FrameworkElement Target,
         string Title,
-        string Description)
+        string Description,
+        string Section)
     {
-        /// <summary>English source wording of the title.</summary>
-        public string TitleSource { get; init; } = "";
+        // Found by its English wording and by the current language, whichever is typed.
+        private readonly string[] _titles = Variants(Title);
+        private readonly string[] _details = [.. Variants(Description), .. Variants(Section), .. Variants(PageTitle)];
 
-        public string DescriptionSource { get; init; } = "";
+        public string DisplayTitle => LocalizationService.Translate(LocalizationService.ToSourceKey(Title));
+        public int Score(string query) => SettingsSearchMatcher.Score(query, _titles, _details);
 
-        /// <summary>
-        /// Title rendered in the active interface language. Search matches the
-        /// displayed text, the English source, and this translation, so the user
-        /// can type in either language no matter which one the index was built in.
-        /// </summary>
-        public string TitleLocalized { get; init; } = "";
+        private static string[] Variants(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return [];
 
-        public string DescriptionLocalized { get; init; } = "";
-
-        public bool Matches(string query) =>
-            Contains(Title, query) ||
-            Contains(Description, query) ||
-            Contains(TitleSource, query) ||
-            Contains(DescriptionSource, query) ||
-            Contains(TitleLocalized, query) ||
-            Contains(DescriptionLocalized, query);
-
-        public bool StartsWithQuery(string query) =>
-            StartsWith(Title, query) ||
-            StartsWith(TitleSource, query) ||
-            StartsWith(TitleLocalized, query);
-
-        private static bool Contains(string value, string query) =>
-            value.Length > 0 && value.Contains(query, StringComparison.OrdinalIgnoreCase);
-
-        private static bool StartsWith(string value, string query) =>
-            value.Length > 0 && value.StartsWith(query, StringComparison.OrdinalIgnoreCase);
+            var source = LocalizationService.ToSourceKey(text);
+            return [.. new[] { text, source, LocalizationService.Translate(source) }.Where(value => value.Length > 0).Distinct()];
+        }
     }
-
-    /// <summary>
-    /// Captures both the text currently shown and its English source, so a
-    /// search hits the entry in either language.
-    /// </summary>
-    private static string SourceOf(string value) =>
-        string.IsNullOrWhiteSpace(value) ? "" : LocalizationService.ToSourceKey(value);
 
     private List<SearchEntry>? _searchIndex;
     private Border? _flashedCard;
@@ -109,81 +88,63 @@ public partial class SettingsWindow
 
     private List<SearchEntry> BuildSearchIndex()
     {
-        var index = new List<SearchEntry>(256);
-        var cardStyle = TryFindResource("Card") as Style;
+        var index = new List<SearchEntry>(160);
         var titleStyle = TryFindResource("SettingTitle") as Style;
-        var descStyle = TryFindResource("SettingDescription") as Style;
+        var descriptionStyle = TryFindResource("SettingDescription") as Style;
         var sectionStyle = TryFindResource("SectionLabel") as Style;
 
         foreach (var (tab, page, panel) in EnumerateSearchPages())
         {
-            foreach (var card in EnumerateLogicalDescendants(panel).OfType<Border>())
+            string section = "";
+            index.Add(new SearchEntry(tab, page, panel, page, "", ""));
+            foreach (var text in EnumerateLogicalDescendants(panel).OfType<TextBlock>())
             {
-                if (!ReferenceEquals(card.Style, cardStyle))
+                var value = GetText(text);
+                if (value.Length == 0)
                     continue;
 
-                string? pendingTitle = null;
-                foreach (var child in EnumerateLogicalDescendants(card))
+                if (ReferenceEquals(text.Style, sectionStyle))
                 {
-                    switch (child)
-                    {
-                        case TextBlock tb when ReferenceEquals(tb.Style, titleStyle) && !string.IsNullOrWhiteSpace(tb.Text):
-                            if (pendingTitle is not null)
-                                index.Add(CreateSearchEntry(tab, page, card, pendingTitle, ""));
-                            pendingTitle = tb.Text.Trim();
-                            break;
-                        case TextBlock tb when ReferenceEquals(tb.Style, descStyle) && pendingTitle is not null:
-                            index.Add(CreateSearchEntry(tab, page, card, pendingTitle, tb.Text?.Trim() ?? ""));
-                            pendingTitle = null;
-                            break;
-                        case System.Windows.Controls.CheckBox { Content: string label } when !string.IsNullOrWhiteSpace(label):
-                            index.Add(CreateSearchEntry(tab, page, card, label.Trim(), ""));
-                            break;
-                    }
+                    section = value;
                 }
-                if (pendingTitle is not null)
-                    index.Add(CreateSearchEntry(tab, page, card, pendingTitle, ""));
+                else if (ReferenceEquals(text.Style, titleStyle))
+                {
+                    var description = (text.Parent as System.Windows.Controls.Panel)?.Children.OfType<TextBlock>()
+                        .FirstOrDefault(sibling => ReferenceEquals(sibling.Style, descriptionStyle));
+                    index.Add(new SearchEntry(tab, page, FindSettingCard(text), value, description is null ? "" : GetText(description), section));
+                }
             }
+        }
 
-            if (ReferenceEquals(tab, HotkeysTab))
-            {
-                index.Add(CreateSearchEntry(tab, page, ToolbarPinnedList, "Toolbar layout", "Pin and reorder tools"));
-                index.Add(CreateSearchEntry(tab, page, OtherShortcutsList, "Keyboard shortcuts", "Enable tools and change hotkeys"));
-            }
-
-            // Section headers are useful hits too ("Sound & motion", "Search"…).
-            foreach (var tb in EnumerateLogicalDescendants(panel).OfType<TextBlock>())
-            {
-                if (ReferenceEquals(tb.Style, sectionStyle) && !string.IsNullOrWhiteSpace(tb.Text))
-                    index.Add(CreateSearchEntry(tab, page, tb, tb.Text.Trim(), ""));
-            }
+        // Tool rows are built in code, each tagged with its tool.
+        var tools = ToolDef.AllToolbarItems().Concat(ToolDef.HotkeyOnlyActions).ToDictionary(tool => tool.Id, StringComparer.OrdinalIgnoreCase);
+        foreach (var row in new[] { ToolbarPinnedList, ToolbarMoreList, OtherShortcutsList }.SelectMany(list => list.Children.OfType<Border>()))
+        {
+            if (row.Tag is string id && tools.TryGetValue(id, out var tool))
+                index.Add(new SearchEntry(HotkeysTab, "Tools", row, tool.Label, "Keyboard shortcuts", "Toolbar"));
         }
 
         return index;
     }
 
-    /// <summary>
-    /// Builds an index entry that carries the displayed text, its English
-    /// source, and its translation, so the search works in either language even
-    /// when the index was built before the interface switched languages.
-    /// </summary>
-    private static SearchEntry CreateSearchEntry(
-        System.Windows.Controls.RadioButton tab,
-        string page,
-        FrameworkElement target,
-        string title,
-        string description)
-    {
-        var titleSource = SourceOf(title);
-        var descriptionSource = SourceOf(description);
+    /// <summary>Text of a block, including one made of runs and links.</summary>
+    private static string GetText(TextBlock block)
+        => (string.IsNullOrEmpty(block.Text)
+            ? new System.Windows.Documents.TextRange(block.ContentStart, block.ContentEnd).Text
+            : block.Text).Trim();
 
-        return new SearchEntry(tab, page, target, title, description)
+    private FrameworkElement FindSettingCard(FrameworkElement element)
+    {
+        var cardStyle = TryFindResource("SettingCard") as Style;
+        for (DependencyObject? current = element; current is not null; current = LogicalTreeHelper.GetParent(current))
         {
-            TitleSource = titleSource,
-            DescriptionSource = descriptionSource,
-            TitleLocalized = LocalizationService.Translate(titleSource),
-            DescriptionLocalized = LocalizationService.Translate(descriptionSource),
-        };
+            if (current is Wpf.Ui.Controls.CardAction action)
+                return action;
+            if (current is Border border && ReferenceEquals(border.Style, cardStyle))
+                return border;
+        }
+
+        return element;
     }
 
     private IEnumerable<(System.Windows.Controls.RadioButton Tab, string Page, FrameworkElement Panel)> EnumerateSearchPages()
@@ -194,7 +155,8 @@ public partial class SettingsWindow
         yield return (CaptureTab, "Capture", CapturePanel);
         yield return (RecordingTab, "Recording", RecordingPanel);
         yield return (OcrTab, "OCR", OcrPanel);
-        yield return (HistoryTab, "History", HistoryPanel);
+        yield return (StickersTab, "Stickers", StickerSettingsPanel);
+        yield return (HistoryTab, "History", HistorySettingsView);
         yield return (UploadsTab, "Uploads", UploadsPanel);
         yield return (AboutTab, "About", AboutPanel);
     }
@@ -226,11 +188,13 @@ public partial class SettingsWindow
         _searchIndex ??= BuildSearchIndex();
 
         var matches = _searchIndex
-            .Where(x => x.Matches(query))
-            .GroupBy(x => (Source: x.TitleSource.Length > 0 ? x.TitleSource : x.Title, x.PageTitle))
-            .Select(g => g.First())
-            .OrderByDescending(x => x.StartsWithQuery(query))
-            .Take(12)
+            .Where(entry => !IsHiddenRow(entry))
+            .Select(entry => (Entry: entry, Score: entry.Score(query)))
+            .Where(match => match.Score > 0)
+            .OrderByDescending(match => match.Score)
+            .Select(match => match.Entry)
+            .DistinctBy(entry => (entry.Title, entry.PageTitle))
+            .Take(8)
             .ToList();
 
         SettingsSearchResults.Items.Clear();
@@ -254,13 +218,10 @@ public partial class SettingsWindow
 
     private ListBoxItem CreateSearchResultItem(SearchEntry entry)
     {
-        // Prefer the translation for the active language; fall back to whatever
-        // text the index captured if no translation exists for this entry.
-        var displayTitle = entry.TitleLocalized.Length > 0 ? entry.TitleLocalized : entry.Title;
         var title = new TextBlock
         {
-            Text = displayTitle,
-            FontSize = 12.5,
+            Text = entry.DisplayTitle,
+            FontSize = 14,
             TextTrimming = TextTrimming.CharacterEllipsis,
             FontFamily = new System.Windows.Media.FontFamily(LocalizationService.UiFontStack()),
         };
@@ -268,7 +229,9 @@ public partial class SettingsWindow
 
         var page = new TextBlock
         {
-            Text = LocalizationService.Translate(entry.PageTitle),
+            Text = entry.Section.Length == 0 || entry.Title == entry.PageTitle
+                ? LocalizationService.Translate(entry.PageTitle)
+                : $"{LocalizationService.Translate(entry.PageTitle)} > {LocalizationService.Translate(LocalizationService.ToSourceKey(entry.Section))}",
             FontSize = 12,
             Margin = new Thickness(0, 1, 0, 0),
             FontFamily = new System.Windows.Media.FontFamily(LocalizationService.UiFontStack()),
@@ -279,7 +242,9 @@ public partial class SettingsWindow
         panel.Children.Add(title);
         panel.Children.Add(page);
 
-        return new ListBoxItem { Content = panel, Tag = entry };
+        var item = new ListBoxItem { Content = panel, Tag = entry };
+        System.Windows.Automation.AutomationProperties.SetName(item, $"{title.Text}, {page.Text}");
+        return item;
     }
 
     private void SettingsSearchBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -336,13 +301,50 @@ public partial class SettingsWindow
         SettingsSearchBox.Text = "";
 
         SelectMainTab(entry.Tab);
+        RevealTarget(entry.Target);
         // Let the newly visible panel lay out before scrolling to the target.
         Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () =>
         {
             entry.Target.BringIntoView();
             if (entry.Target is Border card)
                 FlashCard(card);
+            // Continue from the setting with the keyboard, not from the search box.
+            if (entry.Target is not ScrollViewer)
+                entry.Target.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
         });
+    }
+
+    /// <summary>Opens the tab or expander a setting is inside of.</summary>
+    private void RevealTarget(DependencyObject target)
+    {
+        for (DependencyObject? current = target; current is not null; current = LogicalTreeHelper.GetParent(current))
+        {
+            if (ReferenceEquals(current, HistorySettingsView))
+                HistorySettingsSubTab.IsChecked = true;
+            else if (ReferenceEquals(current, AiRedirectUploadsPanel))
+                UploadAiRedirectsSubTab.IsChecked = true;
+            else if (ReferenceEquals(current, ImageUploadsPanel))
+                UploadImagesSubTab.IsChecked = true;
+            else if (current is Expander expander)
+                expander.IsExpanded = true;
+        }
+    }
+
+    /// <summary>
+    /// True for a row that does not apply right now, such as JPG quality while saving as PNG. Tabs and
+    /// pages are hidden too when they are not open, but a result can open those.
+    /// </summary>
+    private bool IsHiddenRow(SearchEntry entry)
+    {
+        for (DependencyObject? current = entry.Target; current is not null; current = LogicalTreeHelper.GetParent(current))
+        {
+            if (current is ScrollViewer || ReferenceEquals(current, AiRedirectUploadsPanel) || ReferenceEquals(current, ImageUploadsPanel))
+                return false;
+            if (current is UIElement { Visibility: not Visibility.Visible })
+                return true;
+        }
+
+        return false;
     }
 
     private void FlashCard(Border card)
@@ -353,8 +355,7 @@ public partial class SettingsWindow
         _flashedCard?.ClearValue(Border.BorderBrushProperty);
 
         _flashedCard = card;
-        card.Background = Theme.Brush(Theme.AccentHover);
-        card.BorderBrush = Theme.Brush(Theme.Accent);
+        card.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush");
 
         _flashTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
         _flashTimer.Tick += (_, _) =>

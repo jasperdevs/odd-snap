@@ -92,7 +92,7 @@ public partial class SettingsWindow
         }
         else if (usingSearch)
         {
-            HistoryCountText.Text = FormatImageSearchMatchCountText(_filteredHistoryItems.Count, uploadFilterActive, sizeStr);
+            HistoryCountText.Text = FormatImageSearchMatchCountText(_filteredHistoryItems.Count, sizeStr);
         }
         else if (uploadFilterActive)
         {
@@ -253,7 +253,7 @@ public partial class SettingsWindow
             var sizeStr = FormatStorageSize(visibleBytes);
             HistoryCountText.Text = pendingThumbnailMatchCount > 0
                 ? FormatImageSearchVisibleCountText(_filteredHistoryItems.Count, uploadFilteredItems.Count, sizeStr)
-                : FormatImageSearchMatchCountText(_filteredHistoryItems.Count, uploadFilterActive, sizeStr);
+                : FormatImageSearchMatchCountText(_filteredHistoryItems.Count, sizeStr);
 
             if (_filteredHistoryItems.Count == 0 && pendingThumbnailMatches)
                 ShowHistoryEmptyState("Loading matching screenshots", "Thumbnail previews are loading. Results will appear shortly.");
@@ -297,12 +297,8 @@ public partial class SettingsWindow
             + " · " + sizeText;
     }
 
-    private static string FormatImageSearchMatchCountText(int matchedCount, bool uploadFilterActive, string sizeText)
-    {
-        var sourceLabel = LocalizationService.Translate(uploadFilterActive ? "search/filter" : "search");
-        return string.Format(LocalizationService.Translate("{0} {1} match"), matchedCount, sourceLabel)
-            + " · " + sizeText;
-    }
+    private static string FormatImageSearchMatchCountText(int matchedCount, string sizeText)
+        => string.Format(LocalizationService.Translate("{0} captures"), matchedCount) + " · " + sizeText;
 
     private static string FormatImageUploadFilterCountText(int filteredCount, int totalCount, string sizeText)
     {

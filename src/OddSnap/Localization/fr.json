@@ -2068,5 +2068,10 @@
   "How it works": "Comment ça marche",
   "Move up": "Monter",
   "Move down": "Descendre",
-  "Help": "Aide"
+  "Help": "Aide",
+  "Startup": "Démarrage",
+  "Appearance": "Apparence",
+  "Sound": "Son",
+  "Back up and reset": "Sauvegarde et réinitialisation",
+  "Captures": "Captures"
 }

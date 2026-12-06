@@ -38,6 +38,7 @@ public partial class SettingsWindow
         ToolbarPinnedList.Children.Clear();
         ToolbarMoreList.Children.Clear();
         OtherShortcutsList.Children.Clear();
+        InvalidateSearchIndex(); // it points at the rows being replaced
         foreach (var id in pinnedIds)
             ToolbarPinnedList.Children.Add(CreateToolRow(known[id], pinned: true));
         foreach (var id in moreIds)

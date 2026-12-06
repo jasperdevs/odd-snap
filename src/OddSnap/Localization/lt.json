@@ -2068,5 +2068,10 @@
   "How it works": "Kaip tai veikia",
   "Move up": "Perkelti aukštyn",
   "Move down": "Perkelti žemyn",
-  "Help": "Pagalba"
+  "Help": "Pagalba",
+  "Startup": "Paleistis",
+  "Appearance": "Išvaizda",
+  "Sound": "Garsas",
+  "Back up and reset": "Atsarginė kopija ir atkūrimas",
+  "Captures": "Įrašai"
 }

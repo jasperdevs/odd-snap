@@ -327,24 +327,13 @@ public partial class SettingsWindow
     {
         if (!IsLoaded || _suppressCaptureSavePreferenceChange) return;
 
-        var previous = _settingsService.Settings.ShowCursor;
-        var selected = ShowCursorCheck.IsChecked == true;
         UpdateCaptureSavePreference(
             "settings.show-cursor",
             "Show cursor",
-            previous,
-            selected,
+            _settingsService.Settings.ShowCursor,
+            ShowCursorCheck.IsChecked == true,
             value => _settingsService.Settings.ShowCursor = value,
-            value =>
-            {
-                ShowCursorCheck.IsChecked = value;
-                RecordShowCursorCheck.IsChecked = value;
-            },
-            () =>
-            {
-                if (RecordShowCursorCheck.IsChecked != selected)
-                    RecordShowCursorCheck.IsChecked = selected;
-            });
+            value => ShowCursorCheck.IsChecked = value);
     }
 
     private void ShowOddSnapUiInScreenshotsCheck_Changed(object sender, RoutedEventArgs e)

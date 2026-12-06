@@ -22,7 +22,7 @@ internal sealed class CaptureTutorial : UserControl
         ("Press your shortcut", "The screen freezes and the toolbar appears."),
         ("Draw on the screen", "Open the More menu, pick a tool and paint. Skip this if you don't need it."),
         ("Drag over what you want", "Choose Rectangle select and drag. Letting go takes the screenshot."),
-        ("Paste it anywhere", "It's already copied, and a preview pops up."),
+        ("Paste it anywhere", "By default it's copied, and a preview pops up."),
     ];
 
     private readonly CaptureDemo _demo = new();

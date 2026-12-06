@@ -2068,5 +2068,10 @@
   "How it works": "사용 방법",
   "Move up": "위로 이동",
   "Move down": "아래로 이동",
-  "Help": "도움말"
+  "Help": "도움말",
+  "Startup": "시작 프로그램",
+  "Appearance": "모양",
+  "Sound": "소리",
+  "Back up and reset": "백업 및 초기화",
+  "Captures": "캡처"
 }

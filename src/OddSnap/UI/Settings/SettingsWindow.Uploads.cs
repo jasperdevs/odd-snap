@@ -81,11 +81,15 @@ public partial class SettingsWindow
 
     internal void OpenUploads(bool stickers)
     {
-        UploadsTab.IsChecked = true;
         if (stickers)
-            UploadStickersSubTab.IsChecked = true;
-        else
-            UploadImagesSubTab.IsChecked = true;
+        {
+            StickersTab.IsChecked = true;
+            StickerSettingsPanel.ScrollToTop();
+            return;
+        }
+
+        UploadsTab.IsChecked = true;
+        UploadImagesSubTab.IsChecked = true;
         UploadsPanel.ScrollToTop();
     }
 
@@ -95,11 +99,10 @@ public partial class SettingsWindow
     {
         ImageUploadsPanel.Visibility = UploadImagesSubTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         AiRedirectUploadsPanel.Visibility = UploadAiRedirectsSubTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        StickerUploadsPanel.Visibility = UploadStickersSubTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
 
-        int tab = UploadStickersSubTab.IsChecked == true ? 2 : UploadAiRedirectsSubTab.IsChecked == true ? 1 : 0;
+        int tab = UploadAiRedirectsSubTab.IsChecked == true ? 1 : 0;
         if (IsLoaded && tab != _shownUploadTab)
-            PageTransition.EnterTab(tab switch { 2 => StickerUploadsPanel, 1 => AiRedirectUploadsPanel, _ => ImageUploadsPanel }, forward: tab > _shownUploadTab);
+            PageTransition.EnterTab(tab == 1 ? AiRedirectUploadsPanel : ImageUploadsPanel, forward: tab > _shownUploadTab);
         _shownUploadTab = tab;
     }
 

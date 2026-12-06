@@ -2068,5 +2068,10 @@
   "How it works": "Jak to działa",
   "Move up": "Przenieś w górę",
   "Move down": "Przenieś w dół",
-  "Help": "Pomoc"
+  "Help": "Pomoc",
+  "Startup": "Autostart",
+  "Appearance": "Wygląd",
+  "Sound": "Dźwięk",
+  "Back up and reset": "Kopia zapasowa i resetowanie",
+  "Captures": "Zrzuty"
 }

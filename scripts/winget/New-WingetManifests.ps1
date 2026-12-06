@@ -93,7 +93,7 @@ $installerYaml = @"
 # yaml-language-server: `$schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
 PackageIdentifier: $PackageIdentifier
 PackageVersion: $PackageVersion
-MinimumOSVersion: 10.0.18362.0
+MinimumOSVersion: 10.0.19041.0
 InstallerType: exe
 Scope: user
 InstallModes:

@@ -2068,5 +2068,10 @@
   "How it works": "Как это работает",
   "Move up": "Вверх",
   "Move down": "Вниз",
-  "Help": "Справка"
+  "Help": "Справка",
+  "Startup": "Автозагрузка",
+  "Appearance": "Внешний вид",
+  "Sound": "Звук",
+  "Back up and reset": "Резервная копия и сброс",
+  "Captures": "Снимки"
 }

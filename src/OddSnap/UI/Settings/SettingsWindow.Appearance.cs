@@ -166,7 +166,6 @@ public partial class SettingsWindow
         RecordingFormatCombo.SelectedIndex = (int)s.RecordingFormat;
         RecordingQualityCombo.SelectedIndex = (int)s.RecordingQuality;
         SelectRecordingFps(s.RecordingFormat == RecordingFormat.GIF ? s.GifFps : s.RecordingFps);
-        RecordShowCursorCheck.IsChecked = s.ShowCursor;
         RecordMicCheck.IsChecked = s.RecordMicrophone;
         RecordDesktopAudioCheck.IsChecked = s.RecordDesktopAudio;
         TryLoadSettingsSection("settings.populate-audio-devices", PopulateAudioDevices);
@@ -492,6 +491,7 @@ public partial class SettingsWindow
         CapturePanel.Visibility = CaptureTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         RecordingPanel.Visibility = RecordingTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         OcrPanel.Visibility = OcrTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        StickerSettingsPanel.Visibility = StickersTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         HistoryPanel.Visibility = HistoryTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         UploadsPanel.Visibility = UploadsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         AboutPanel.Visibility = AboutTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -527,7 +527,7 @@ public partial class SettingsWindow
 
     private FrameworkElement? GetSelectedSettingsPanel()
     {
-        foreach (var panel in new FrameworkElement[] { SettingsPanel, ToastPanel, HotkeysPanel, CapturePanel, RecordingPanel, OcrPanel, HistoryPanel, UploadsPanel, AboutPanel })
+        foreach (var panel in new FrameworkElement[] { SettingsPanel, ToastPanel, HotkeysPanel, CapturePanel, RecordingPanel, OcrPanel, StickerSettingsPanel, HistoryPanel, UploadsPanel, AboutPanel })
             if (panel.Visibility == Visibility.Visible)
                 return panel;
         return null;
@@ -540,10 +540,24 @@ public partial class SettingsWindow
         if (CaptureTab.IsChecked == true) return "Capture";
         if (RecordingTab.IsChecked == true) return "Recording";
         if (OcrTab.IsChecked == true) return "OCR";
+        if (StickersTab.IsChecked == true) return "Stickers";
         if (HistoryTab.IsChecked == true) return "History";
         if (UploadsTab.IsChecked == true) return "Uploads";
         if (AboutTab.IsChecked == true) return "About";
         return "General";
+    }
+
+    private void HistorySubTabChanged(object sender, RoutedEventArgs e)
+    {
+        if (!IsInitialized)
+            return;
+
+        bool showSettings = HistorySettingsSubTab.IsChecked == true;
+        FrameworkElement view = showSettings ? HistorySettingsView : HistoryCapturesView;
+        HistorySettingsView.Visibility = showSettings ? Visibility.Visible : Visibility.Collapsed;
+        HistoryCapturesView.Visibility = showSettings ? Visibility.Collapsed : Visibility.Visible;
+        if (IsLoaded)
+            PageTransition.EnterTab(view, forward: showSettings);
     }
 
     private void HistoryCategoryCombo_Changed(object sender, SelectionChangedEventArgs e)
