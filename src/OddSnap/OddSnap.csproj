@@ -76,6 +76,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Whisper.net" Version="1.9.1" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
     <ProjectReference Include="..\OddSnap.AppModel\OddSnap.AppModel.csproj" />
     <PackageReference Include="AnimatedGif" Version="1.0.5" />
@@ -100,8 +102,7 @@
       <UnusedRuntimeFiles>^(System\.Windows\.Forms\.Design|Microsoft\.VisualBasic(\.Core|\.Forms)?|Microsoft\.DiaSymReader\.Native\..+|mscordaccore.*|mscordbi|createdump)(\.resources)?$</UnusedRuntimeFiles>
     </PropertyGroup>
     <ItemGroup>
-      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
-                             Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '$(UnusedRuntimeFiles)'))" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '$(UnusedRuntimeFiles)'))" />
     </ItemGroup>
   </Target>
 
@@ -110,6 +111,11 @@
       <PublishImportLibraries Include="$(PublishDir)**\*.lib" />
     </ItemGroup>
     <Delete Files="@(PublishImportLibraries)" TreatErrorsAsWarnings="true" />
+    <!-- The speech recognizer brings its files for every processor. -->
+    <ItemGroup Condition="'$(RuntimeIdentifier)' != ''">
+      <OtherProcessorFiles Include="$(PublishDir)runtimes\**\*whisper*.dll" Exclude="$(PublishDir)runtimes\$(RuntimeIdentifier)\**" />
+    </ItemGroup>
+    <Delete Files="@(OtherProcessorFiles)" />
   </Target>
 
 </Project>

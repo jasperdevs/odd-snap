@@ -143,11 +143,14 @@ public partial class App
 
                 form.RecordingCompleted += (path, firstFrame) =>
                 {
-                    if (!TryPostToAppDispatcher(() =>
+                    if (!TryPostToAppDispatcherAsync(async () =>
                     {
                         _trayIcon?.UpdateRecordingState(false);
+                        bool edited = false;
                         if (s.OpenTrimAfterRecording)
-                            TrimNewRecording(ref path);
+                            (path, edited) = EditNewRecording(path);
+                        if (!edited)
+                            await FinishRecordingAsync(path);
 
                         Services.HistoryEntry? historyEntry = null;
                         try

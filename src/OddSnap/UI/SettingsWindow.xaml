@@ -1306,6 +1306,34 @@
                         </ComboBox>
                     </Grid>
                     </Border>
+                    <Border Style="{StaticResource SettingCard}">
+                        <Grid Style="{StaticResource SettingRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource SettingIconFrame}">
+                            <TextBlock Text="&#xE73F;" Style="{StaticResource SettingIconGlyph}"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Max file size" Style="{StaticResource SettingTitle}"/>
+                            <TextBlock Text="Larger files become a JPEG, with fewer pixels if that is not enough." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ComboBox x:Name="MaxScreenshotCombo" Grid.Column="2" MinWidth="170" VerticalAlignment="Center"
+                                  AutomationProperties.Name="Max file size"
+                                  SelectionChanged="MaxScreenshotCombo_Changed">
+                            <ComboBoxItem Content="Any size" Tag="0"/>
+                            <ComboBoxItem Content="1 MB" Tag="1"/>
+                            <ComboBoxItem Content="5 MB" Tag="5"/>
+                            <ComboBoxItem Content="10 MB" Tag="10"/>
+                            <ComboBoxItem Content="25 MB" Tag="25"/>
+                            <ComboBoxItem Content="50 MB" Tag="50"/>
+                            <ComboBoxItem Content="100 MB" Tag="100"/>
+                            <ComboBoxItem Content="500 MB" Tag="500"/>
+                        </ComboBox>
+                    </Grid>
+                    </Border>
                 </StackPanel>
             </ScrollViewer>
 
@@ -1568,7 +1596,7 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="Trim" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                    <TextBlock Text="Edit" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <Border Style="{StaticResource SettingCard}">
@@ -1645,14 +1673,95 @@
                                     <TextBlock Text="&#xE70F;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                                    <TextBlock Text="Trim by hand after recording" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Pick the start and end before it is saved and copied." Style="{StaticResource SettingDescription}"/>
+                                    <TextBlock Text="Edit after recording" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Text="Cut it, change its speed or add captions before it is copied." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                     <ui:ToggleSwitch x:Name="OpenTrimCheck" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
-                                          AutomationProperties.Name="Trim by hand after recording"
+                                          AutomationProperties.Name="Edit after recording"
                                           Checked="OpenTrimCheck_Changed" Unchecked="OpenTrimCheck_Changed"/>
                                 </StackPanel>
+                            </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="Captions" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource SettingIconFrame}">
+                                    <TextBlock Text="&#xE7F0;" Style="{StaticResource SettingIconGlyph}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="Add captions automatically" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock x:Name="CaptionStatusText" Text="Writes what is said into every video. Made on this PC, nothing is uploaded." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <ui:ToggleSwitch x:Name="CaptionRecordingsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                                 AutomationProperties.Name="Add captions automatically"
+                                                 Checked="CaptionRecordingsCheck_Changed" Unchecked="CaptionRecordingsCheck_Changed"/>
+                            </Grid>
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource SettingIconFrame}">
+                                    <TextBlock Text="&#xE720;" Style="{StaticResource SettingIconGlyph}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="Speech model" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Text="The accurate one hears more but takes about three times as long." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <ComboBox x:Name="CaptionModelCombo" Grid.Column="2" MinWidth="170" VerticalAlignment="Center"
+                                          AutomationProperties.Name="Speech model"
+                                          SelectionChanged="CaptionModelCombo_Changed">
+                                    <ComboBoxItem Content="Fast, 60 MB" Tag="Fast"/>
+                                    <ComboBoxItem Content="Accurate, 190 MB" Tag="Accurate"/>
+                                </ComboBox>
+                            </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="File size" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource SettingIconFrame}">
+                                    <TextBlock Text="&#xE73F;" Style="{StaticResource SettingIconGlyph}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="Max recording size" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Text="Larger ones are made to fit, with a lower quality. Handy for chat apps with a limit." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <ComboBox x:Name="MaxRecordingCombo" Grid.Column="2" MinWidth="170" VerticalAlignment="Center"
+                                          AutomationProperties.Name="Max recording size"
+                                          SelectionChanged="MaxRecordingCombo_Changed">
+                                    <ComboBoxItem Content="Any size" Tag="0"/>
+                                    <ComboBoxItem Content="1 MB" Tag="1"/>
+                                    <ComboBoxItem Content="5 MB" Tag="5"/>
+                                    <ComboBoxItem Content="10 MB" Tag="10"/>
+                                    <ComboBoxItem Content="25 MB" Tag="25"/>
+                                    <ComboBoxItem Content="50 MB" Tag="50"/>
+                                    <ComboBoxItem Content="100 MB" Tag="100"/>
+                                    <ComboBoxItem Content="500 MB" Tag="500"/>
+                                </ComboBox>
                             </Grid>
                             </Border>
                         </StackPanel>

@@ -157,11 +157,19 @@ public partial class SettingsWindow
         }
         if (vm.Entry.Kind is HistoryKind.Video or HistoryKind.Gif && HasHistoryFilePath(vm.Entry.FilePath))
         {
-            actionMenu.Items.Add(CreateCardActionMenuItem("Trim", () =>
+            actionMenu.Items.Add(CreateCardActionMenuItem("Edit", () =>
             {
                 suppressOpenAction = true;
-                (System.Windows.Application.Current as App)?.OpenTrimWindow(vm.Entry.FilePath);
-            }, "Cut off the start or end of this recording."));
+                (System.Windows.Application.Current as App)?.OpenRecordingEditor(vm.Entry.FilePath);
+            }, "Cut this recording, change its speed, or add captions."));
+        }
+        if (vm.Entry.Kind is HistoryKind.Image or HistoryKind.Video or HistoryKind.Gif && HasHistoryFilePath(vm.Entry.FilePath))
+        {
+            actionMenu.Items.Add(CreateCardActionMenuItem("Make smaller", () =>
+            {
+                suppressOpenAction = true;
+                (System.Windows.Application.Current as App)?.MakeSmaller(vm.Entry.FilePath);
+            }, "Save a copy that fits into the size you choose."));
         }
         if (HasHistoryFilePath(vm.Entry.FilePath))
         {

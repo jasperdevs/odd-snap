@@ -325,6 +325,13 @@ public sealed class AppSettings
     public double TrimRecordingEndSeconds { get; set; } = 1;
     /// <summary>Choose the start and end by hand after every recording.</summary>
     public bool OpenTrimAfterRecording { get; set; }
+    /// <summary>Recordings are made to fit into this. 0 for any size.</summary>
+    public int MaxRecordingMegabytes { get; set; }
+    /// <summary>The same for screenshots.</summary>
+    public int MaxScreenshotMegabytes { get; set; }
+    /// <summary>Write down what is said and put it in the video, without asking.</summary>
+    public bool CaptionRecordings { get; set; }
+    public OddSnap.Services.CaptionModel CaptionModel { get; set; }
     public bool ShowClicksInRecordings { get; set; }
     public bool ShowKeysInRecordings { get; set; }
     public RecordingKeys RecordingKeys { get; set; } = RecordingKeys.Shortcuts;

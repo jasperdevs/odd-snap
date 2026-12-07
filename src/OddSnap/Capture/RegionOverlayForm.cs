@@ -676,12 +676,13 @@ public sealed partial class RegionOverlayForm : Form
         _ => toolId
     };
 
-    private static int[] GetToolbarSeparatorIndices(IReadOnlyList<ToolDef> mainBarTools, bool hasMore)
+    private int[] GetToolbarSeparatorIndices(IReadOnlyList<ToolDef> mainBarTools, bool hasMore)
     {
         var gaps = new List<int>();
         for (int i = 0; i < mainBarTools.Count - 1; i++)
         {
-            if (mainBarTools[i].Section != mainBarTools[i + 1].Section)
+            // While capturing there are only a few drawing tools, which are fine as one group.
+            if (mainBarTools[i].Section != mainBarTools[i + 1].Section && (IsEditor || mainBarTools[i].Group != 1 || mainBarTools[i + 1].Group != 1))
                 gaps.Add(i);
         }
 

@@ -493,6 +493,7 @@ public sealed class SettingsService : IDisposable
     private static void NormalizeEnums(AppSettings settings)
     {
         settings.AfterCapture = NormalizeEnum(settings.AfterCapture, AfterCaptureAction.PreviewAndCopy);
+        settings.CaptionModel = NormalizeEnum(settings.CaptionModel, CaptionModel.Fast);
         settings.CaptureImageFormat = NormalizeEnum(settings.CaptureImageFormat, CaptureImageFormat.Png);
         settings.LastCaptureMode = NormalizeEnum(settings.LastCaptureMode, CaptureMode.Rectangle);
         settings.DefaultCaptureMode = NormalizeEnum(settings.DefaultCaptureMode, CaptureMode.Rectangle);
@@ -529,6 +530,8 @@ public sealed class SettingsService : IDisposable
             ? 0
             : Math.Clamp(settings.CaptureMaxLongEdge, 128, 16_384);
         settings.JpegQuality = Math.Clamp(settings.JpegQuality, 1, 100);
+        settings.MaxScreenshotMegabytes = Math.Clamp(settings.MaxScreenshotMegabytes, 0, 10_000);
+        settings.MaxRecordingMegabytes = Math.Clamp(settings.MaxRecordingMegabytes, 0, 10_000);
         settings.GifFps = NormalizeFps(settings.GifFps, defaultValue: 15, min: 5, max: 30);
         settings.RecordingFps = NormalizeFps(settings.RecordingFps, defaultValue: 60, min: 5, max: 60);
         settings.CaptureDelaySeconds = settings.CaptureDelaySeconds switch { 3 or 5 or 10 => settings.CaptureDelaySeconds, _ => 0 };

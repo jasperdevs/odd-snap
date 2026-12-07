@@ -1025,7 +1025,7 @@ public partial class ToastWindow : Window
             return;
 
         if (HasSavedFileOnDisk() && IsRecordingFile(_savedFilePath))
-            app.OpenTrimWindow(_savedFilePath!);
+            app.OpenRecordingEditor(_savedFilePath!);
         else if (HasSavedFileOnDisk())
             app.OpenImageEditor(_savedFilePath!);
         else

@@ -255,6 +255,7 @@ public partial class App
         int maxLongEdge = settings.CaptureMaxLongEdge;
         var captureFormat = replacing ? CaptureOutputService.FormatOf(requestedPath!) ?? settings.CaptureImageFormat : settings.CaptureImageFormat;
         bool keepDrawings = settings.KeepDrawingsChangeable;
+        long maxBytes = settings.MaxScreenshotMegabytes > 0 && !replacing && !isSticker ? settings.MaxScreenshotMegabytes * 1_000_000L : long.MaxValue;
         int jpegQuality = settings.JpegQuality;
         var privateKeywords = settings.HidePrivateInfo && !isSticker ? settings.PrivateInfoKeywords : null;
         bool findPrivateInfo = settings.HidePrivateInfo && settings.FindPrivateInfo && !isSticker;
@@ -336,6 +337,13 @@ public partial class App
                         CaptureOutputService.SaveBitmap(output, requestedPath, captureFormat, jpegQuality);
 
                     filePath = requestedPath;
+                    if (new FileInfo(requestedPath).Length > maxBytes)
+                    {
+                        var (smaller, extension) = ImageFitter.Fit(output, maxBytes);
+                        File.Delete(requestedPath);
+                        filePath = Helpers.CaptureSavePath.GetAvailablePath(Path.ChangeExtension(requestedPath, extension));
+                        File.WriteAllBytes(filePath, smaller);
+                    }
                 }
 
                 if (historyService != null)

@@ -39,7 +39,7 @@ public partial class App
                 if (action == RecentCaptureAction.Edit)
                 {
                     if (entry.Kind is HistoryKind.Video or HistoryKind.Gif)
-                        OpenTrimWindow(entry.FilePath);
+                        OpenRecordingEditor(entry.FilePath);
                     else
                         OpenImageEditor(entry.FilePath);
                     return Task.CompletedTask;

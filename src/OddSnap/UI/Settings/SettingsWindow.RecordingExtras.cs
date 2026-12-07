@@ -2,11 +2,12 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using OddSnap.Models;
+using OddSnap.Services;
 using ComboBoxItem = System.Windows.Controls.ComboBoxItem;
 
 namespace OddSnap.UI;
 
-/// <summary>Recording page: clicks, keys and trimming.</summary>
+/// <summary>Recording page: clicks, keys, trimming, captions and file size.</summary>
 public partial class SettingsWindow
 {
     private void LoadRecordingExtras()
@@ -21,6 +22,10 @@ public partial class SettingsWindow
         SelectComboByTag(TrimStartCombo, s.TrimRecordingStartSeconds.ToString(CultureInfo.InvariantCulture));
         SelectComboByTag(TrimEndCombo, s.TrimRecordingEndSeconds.ToString(CultureInfo.InvariantCulture));
         OpenTrimCheck.IsChecked = s.OpenTrimAfterRecording;
+        CaptionRecordingsCheck.IsChecked = s.CaptionRecordings;
+        SelectComboByTag(CaptionModelCombo, s.CaptionModel.ToString());
+        SelectComboByTag(MaxRecordingCombo, s.MaxRecordingMegabytes.ToString(CultureInfo.InvariantCulture));
+        SelectComboByTag(MaxScreenshotCombo, s.MaxScreenshotMegabytes.ToString(CultureInfo.InvariantCulture));
     }
 
     private void ShowClicksCheck_Changed(object sender, RoutedEventArgs e)
@@ -123,5 +128,98 @@ public partial class SettingsWindow
             OpenTrimCheck.IsChecked == true,
             value => _settingsService.Settings.OpenTrimAfterRecording = value,
             value => OpenTrimCheck.IsChecked = value);
+    }
+
+    private void MaxRecordingCombo_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || _suppressRecordingPreferenceChange) return;
+        if (MaxRecordingCombo.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+
+        UpdateRecordingPreference(
+            "settings.recording-size",
+            "Max recording size",
+            _settingsService.Settings.MaxRecordingMegabytes,
+            int.Parse(tag, CultureInfo.InvariantCulture),
+            value => _settingsService.Settings.MaxRecordingMegabytes = value,
+            value => SelectComboByTag(MaxRecordingCombo, value.ToString(CultureInfo.InvariantCulture)));
+    }
+
+    private void MaxScreenshotCombo_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || _suppressRecordingPreferenceChange) return;
+        if (MaxScreenshotCombo.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+
+        UpdateRecordingPreference(
+            "settings.screenshot-size",
+            "Max file size",
+            _settingsService.Settings.MaxScreenshotMegabytes,
+            int.Parse(tag, CultureInfo.InvariantCulture),
+            value => _settingsService.Settings.MaxScreenshotMegabytes = value,
+            value => SelectComboByTag(MaxScreenshotCombo, value.ToString(CultureInfo.InvariantCulture)));
+    }
+
+    private void CaptionModelCombo_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || _suppressRecordingPreferenceChange) return;
+        if (CaptionModelCombo.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+
+        UpdateRecordingPreference(
+            "settings.caption-model",
+            "Speech model",
+            _settingsService.Settings.CaptionModel,
+            Enum.Parse<CaptionModel>(tag),
+            value => _settingsService.Settings.CaptionModel = value,
+            value => SelectComboByTag(CaptionModelCombo, value.ToString()));
+        _ = DownloadCaptionModelAsync();
+    }
+
+    private void CaptionRecordingsCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _suppressRecordingPreferenceChange) return;
+
+        UpdateRecordingPreference(
+            "settings.recording-captions",
+            "Add captions automatically",
+            _settingsService.Settings.CaptionRecordings,
+            CaptionRecordingsCheck.IsChecked == true,
+            value => _settingsService.Settings.CaptionRecordings = value,
+            value => CaptionRecordingsCheck.IsChecked = value);
+        _ = DownloadCaptionModelAsync();
+    }
+
+    private bool _downloadingCaptionModel;
+
+    /// <summary>Turning captions on gets what they need. The card says how far it is.</summary>
+    private async Task DownloadCaptionModelAsync()
+    {
+        var model = _settingsService.Settings.CaptionModel;
+        if (_downloadingCaptionModel || !_settingsService.Settings.CaptionRecordings || CaptionService.IsReady(model))
+            return;
+
+        _downloadingCaptionModel = true;
+        CaptionModelCombo.IsEnabled = false;
+        string usual = CaptionStatusText.Text;
+        try
+        {
+            var progress = new Progress<double>(done =>
+            {
+                if (_downloadingCaptionModel)
+                    CaptionStatusText.Text = string.Format(LocalizationService.Translate("Downloading the speech model, {0}%"), (int)(done * 100));
+            });
+            await Task.Run(() => CaptionService.DownloadAsync(model, progress, CancellationToken.None));
+            _downloadingCaptionModel = false;
+            CaptionStatusText.Text = usual;
+        }
+        catch (Exception ex)
+        {
+            _downloadingCaptionModel = false;
+            AppDiagnostics.LogWarning("settings.caption-model", ex.Message, ex);
+            CaptionStatusText.Text = LocalizationService.Translate("The speech model could not be downloaded. Turn this off and on to try again.");
+        }
+        finally
+        {
+            _downloadingCaptionModel = false;
+            CaptionModelCombo.IsEnabled = true;
+        }
     }
 }

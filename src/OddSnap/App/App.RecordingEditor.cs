@@ -1,0 +1,118 @@
+using System.Drawing;
+using System.IO;
+using OddSnap.Capture;
+using OddSnap.Services;
+using OddSnap.UI;
+
+namespace OddSnap;
+
+/// <summary>Editing recordings, by hand or automatically, and making files smaller.</summary>
+public partial class App
+{
+    /// <summary>Shown before a new recording is copied, uploaded or added to History.</summary>
+    /// <returns>The file to go on with, and whether it was changed.</returns>
+    private (string Path, bool Changed) EditNewRecording(string path)
+    {
+        if (RecordingExporter.Read(path) is not { } info)
+            return (path, false); // without FFmpeg there is nothing to edit with
+
+        var window = new RecordingEditorWindow(path, info, _settingsService!.Settings);
+        window.ShowDialog();
+        return (window.ResultPath, window.Saved);
+    }
+
+    /// <summary>Captions and the size limit from settings. The recording as it was made is better than none, so nothing here is fatal.</summary>
+    private async Task FinishRecordingAsync(string path)
+    {
+        var settings = _settingsService!.Settings;
+        long? limit = settings.MaxRecordingMegabytes > 0 ? settings.MaxRecordingMegabytes * 1_000_000L : null;
+        bool caption = settings.CaptionRecordings && CaptionService.IsReady(settings.CaptionModel);
+        if (!caption && !(new FileInfo(path).Length > limit))
+            return;
+
+        try
+        {
+            if (await Task.Run(() => RecordingExporter.Read(path)) is not { } info)
+                return;
+
+            ToastWindow.Show("Finishing your recording", caption && info.HasSound ? "Writing captions..." : "Making it smaller...");
+            var captions = caption && info.HasSound ? await Task.Run(() => CaptionService.TranscribeAsync(path, settings.CaptionModel, null, CancellationToken.None)) : [];
+            if (captions.Count > 0 || new FileInfo(path).Length > limit)
+                await Task.Run(() => RecordingExporter.Export(path, path, new RecordingExporter.Plan(RecordingTimeline.Whole(info.Duration), captions, limit)));
+        }
+        catch (RecordingTooLongException ex)
+        {
+            ToastWindow.ShowError("The recording is larger than you wanted", ex.Message);
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogError("recording.finish", ex);
+            ToastWindow.ShowError("The recording was saved without changes", ex.Message);
+        }
+    }
+
+    /// <summary>Opens a saved recording in the editor.</summary>
+    internal void OpenRecordingEditor(string path)
+    {
+        if (!CheckFfmpeg())
+            return;
+
+        if (RecordingExporter.Read(path) is not { } info)
+        {
+            ToastWindow.ShowError("Edit failed", "OddSnap could not open this recording.");
+            return;
+        }
+
+        var window = new RecordingEditorWindow(path, info, _settingsService!.Settings);
+        window.Closed += (_, _) =>
+        {
+            if (window.Saved)
+                AddChangedRecording(window.ResultPath);
+        };
+        window.Show();
+        window.Activate();
+    }
+
+    /// <summary>Asks how large a capture may be, and saves a smaller copy.</summary>
+    internal void MakeSmaller(string path)
+    {
+        bool recording = CaptureOutputService.FormatOf(path) is null;
+        if (recording && !CheckFfmpeg())
+            return;
+
+        var window = new ShrinkWindow(path, recording);
+        window.Closed += (_, _) =>
+        {
+            if (window.ResultPath is not { } made)
+                return;
+            if (recording)
+            {
+                AddChangedRecording(made);
+                return;
+            }
+
+            using var picture = Helpers.BitmapPerf.LoadDetached(made);
+            if (_settingsService!.Settings.SaveHistory)
+                EnsureHistoryService().TrackExistingCapture(made, picture.Width, picture.Height);
+            ToastWindow.ShowImagePreview(new Bitmap(picture), made, false);
+        };
+        window.Show();
+        window.Activate();
+    }
+
+    private static bool CheckFfmpeg()
+    {
+        if (VideoRecorder.FindFfmpeg() is not null)
+            return true;
+        ToastWindow.ShowActionable("Editing recordings needs FFmpeg", "It is free and only has to be installed once.", "Install FFmpeg", () => _ = FfmpegInstaller.InstallAsync(), warning: true);
+        return false;
+    }
+
+    private void AddChangedRecording(string path)
+    {
+        SettingsMediaCache.ForgetThumb(path);
+        if (_settingsService!.Settings.SaveHistory)
+            EnsureHistoryService().SaveMediaEntry(path);
+        ToastWindow.Show("Recording saved", $"{Path.GetFileName(path)} · {Helpers.FileSizes.Format(new FileInfo(path).Length)}", path);
+    }
+}
