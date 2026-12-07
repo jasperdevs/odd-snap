@@ -13,7 +13,7 @@ html, body {
   -moz-osx-font-smoothing: grayscale;
   font-feature-settings: "ss01", "ss03";
   text-rendering: geometricPrecision;
-  overflow-x: hidden;
+  overflow-x: clip; /* not hidden, which would keep the navbar from following */
 }
 
 /* Preserve casing for code, kbd, and href-displaying content */
@@ -242,6 +242,20 @@ body::before {
   html { scroll-behavior: auto; }
   .demo-screen, .demo-cursor, .demo-result { transition: none !important; }
 }
+
+/* The correction above "everything it does". It wobbles between two poses, like a drawing that was drawn twice. */
+.almost { position: absolute; left: 6px; bottom: 100%; display: flex; align-items: flex-start; gap: 8px; color: #E5352B; font-size: 24px; line-height: 1; }
+.almost svg { margin-top: 10px; margin-bottom: -4px; }
+.almost > span { transform: rotate(-5deg); animation: almost 0.9s step-end infinite; }
+@keyframes almost { 50% { transform: rotate(-2deg) translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .almost > span { animation: none; } }
+
+/* Clouds in the navbar, four pixels at a time. */
+.nav-cloud { position: absolute; left: -56px; animation: nav-cloud 75s steps(400) infinite; }
+@keyframes nav-cloud { to { transform: translateX(1600px); } }
+@media (min-width: 1600px) { .nav-cloud { animation-timing-function: steps(900); animation-duration: 169s; animation-name: nav-cloud-wide; } }
+@keyframes nav-cloud-wide { to { transform: translateX(3600px); } }
+@media (prefers-reduced-motion: reduce) { .nav-cloud { animation-play-state: paused; } }
 
 /* Interactive elements should have a pointer cursor */
 button:not(:disabled),

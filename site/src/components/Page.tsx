@@ -1,18 +1,19 @@
 import { useState, type ReactNode } from "react";
+import { dawn, dissolve } from "./sky";
 
-const scene = `url(${import.meta.env.BASE_URL}assets/site/hero-sky.png)`;
+const sunrise = dissolve(dawn.map((color) => ({ color, rows: 1 })));
 
-/** The top of every page except home: a strip of the home page's sky with the title on it. */
+/** The top of every page except home: the title at night, and the sun coming up below it. */
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div
-      className="relative left-1/2 w-screen -translate-x-1/2 border-b-2 border-[#0D0D0D] bg-[#1d55c9] text-white [image-rendering:pixelated]"
-      style={{ backgroundImage: scene, backgroundSize: "3200px auto", backgroundPosition: "50% -160px" }}
-    >
-      <div className="mx-auto max-w-[1080px] px-6 py-10">
-        <h1 className="font-pixel text-[36px] leading-none [text-shadow:3px_3px_0_#081536] sm:text-[40px]">{title}</h1>
-        {children && <p className="mt-3 max-w-[40rem] text-[16px] leading-relaxed [text-shadow:1px_1px_0_#081536]">{children}</p>}
+    <div className="relative left-1/2 -mt-12 w-screen -translate-x-1/2 text-white" data-sky>
+      <div className="bg-[#081536]">
+        <div className="mx-auto max-w-[1080px] px-6 pb-8 pt-20">
+          <h1 className="font-pixel text-[36px] leading-none sm:text-[40px]">{title}</h1>
+          {children && <p className="mt-3 max-w-[40rem] text-[16px] leading-relaxed">{children}</p>}
+        </div>
       </div>
+      <div style={sunrise} aria-hidden="true" />
     </div>
   );
 }

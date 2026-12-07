@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/readme-banner.png" alt="OddSnap, a free screenshot tool for Windows" width="100%" />
+  <img src="assets/readme-banner.gif" alt="OddSnap, a free screenshot tool for Windows" width="100%" />
 </p>
 
 <p align="center">

@@ -93,7 +93,7 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
     const text = content.current;
     if (!el || !st || !text) return;
     const fit = () => {
-      const header = document.querySelector("header")?.getBoundingClientRect().height ?? 56;
+      const header = document.querySelector("header")?.offsetHeight ?? 48;
       const s = Math.min(el.clientWidth / CORE, Math.max(320, window.innerHeight - header) / H);
       const room = TEXT_ROOM * s;
       const extra = Math.max(0, text.offsetHeight - room);

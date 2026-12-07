@@ -1,17 +1,10 @@
 import { useEffect } from "react";
 import { Outlet, Link, useLocation } from "react-router";
-import GitHubIcon from "./GitHubIcon";
-import { useStarCount } from "../hooks/useStarCount";
-
-const navLinks = [
-  { to: "/downloads", label: "downloads" },
-  { to: "/donate", label: "donate" },
-];
+import SiteNav from "./SiteNav";
 
 const titles: Record<string, string> = { "/downloads": "Downloads", "/donate": "Donate", "/privacy": "Privacy" };
 
 export default function Layout() {
-  const stars = useStarCount();
   const location = useLocation();
 
   useEffect(() => {
@@ -27,39 +20,7 @@ export default function Layout() {
       >
         skip to content
       </a>
-      <header
-        className="sticky top-0 z-50 border-b-2 border-[#0D0D0D] bg-white"
-        style={{ paddingTop: "env(safe-area-inset-top)" }}
-      >
-        <div className="mx-auto flex h-14 max-w-[1080px] items-center justify-between gap-4 px-6">
-          <Link to="/" className="font-pixel flex shrink-0 items-center gap-2 text-[18px]" aria-label="oddsnap home">
-            <img src={import.meta.env.BASE_URL + "assets/site/icon-192.png"} alt="" width={32} height={32} className="h-8 w-8" />
-            oddsnap
-          </Link>
-          <nav className="font-pixel flex min-w-0 items-center gap-4 overflow-x-auto sm:gap-5 no-scrollbar text-[16px]" aria-label="Primary navigation">
-            {navLinks.map((link) => (
-              <Link
-                key={link.to}
-                to={link.to}
-                aria-current={location.pathname === link.to ? "page" : undefined}
-                className={`shrink-0 underline-offset-4 hover:underline ${location.pathname === link.to ? "underline" : ""}`}
-              >
-                {link.label}
-              </Link>
-            ))}
-            <a
-              href="https://github.com/jasperdevs/odd-snap"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="oddsnap on github, star count"
-              className="flex shrink-0 items-center gap-1.5 underline-offset-4 hover:underline"
-            >
-              <GitHubIcon />
-              {stars !== null ? stars.toLocaleString() : "github"}
-            </a>
-          </nav>
-        </div>
-      </header>
+      <SiteNav />
 
       <main
         id="main-content"
