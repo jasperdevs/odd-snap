@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Adicionar legendas automaticamente",
   "Speech model": "Modelo de fala",
   "Edit after recording": "Editar após gravar",
-  "Save as new": "Salvar como novo"
+  "Save as new": "Salvar como novo",
+  "Edit sticker": "Editar figurinha",
+  "Bring back": "Recuperar",
+  "Erase": "Apagar",
+  "Brush size": "Tamanho do pincel",
+  "Something went wrong": "Algo deu errado",
+  "Open in default app": "Abrir no aplicativo padrão",
+  "Copy file path": "Copiar caminho do arquivo"
 }

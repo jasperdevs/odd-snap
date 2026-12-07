@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Tự động thêm phụ đề",
   "Speech model": "Mô hình giọng nói",
   "Edit after recording": "Sửa sau khi ghi",
-  "Save as new": "Lưu thành mới"
+  "Save as new": "Lưu thành mới",
+  "Edit sticker": "Sửa nhãn dán",
+  "Bring back": "Khôi phục",
+  "Erase": "Xóa",
+  "Brush size": "Cỡ cọ",
+  "Something went wrong": "Đã xảy ra lỗi",
+  "Open in default app": "Mở bằng ứng dụng mặc định",
+  "Copy file path": "Sao chép đường dẫn tệp"
 }

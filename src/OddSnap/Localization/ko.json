@@ -2191,5 +2191,12 @@
   "Add captions automatically": "자막 자동 추가",
   "Speech model": "음성 모델",
   "Edit after recording": "녹화 후 편집",
-  "Save as new": "새 파일로 저장"
+  "Save as new": "새 파일로 저장",
+  "Edit sticker": "스티커 편집",
+  "Bring back": "되살리기",
+  "Erase": "지우기",
+  "Brush size": "브러시 크기",
+  "Something went wrong": "문제가 발생했습니다",
+  "Open in default app": "기본 앱에서 열기",
+  "Copy file path": "파일 경로 복사"
 }

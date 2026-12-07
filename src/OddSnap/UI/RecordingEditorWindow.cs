@@ -32,7 +32,7 @@ internal sealed class RecordingEditorWindow : Window
     private readonly string _path;
     private readonly RecordingInfo _info;
     private readonly long _fileSize;
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"oddsnap_edit_{Guid.NewGuid():N}");
+    private readonly string _folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"oddsnap_edit_{Guid.NewGuid():N}");
     private readonly double _perSecond;
     private readonly int _expected;
     private readonly Image _picture = new() { Stretch = Stretch.Uniform };
@@ -60,6 +60,9 @@ internal sealed class RecordingEditorWindow : Window
     public string ResultPath { get; private set; }
 
     public bool Saved { get; private set; }
+
+    /// <summary>The file that was opened.</summary>
+    public string Path => _path;
 
     /// <param name="isNew">It was just made. Closing the window keeps it as it is, and the button says so.</param>
     public RecordingEditorWindow(string path, RecordingInfo info, AppSettings settings, bool isNew = false)
@@ -223,7 +226,7 @@ internal sealed class RecordingEditorWindow : Window
             image.CacheOption = BitmapCacheOption.OnLoad;
             if (width > 0)
                 image.DecodePixelWidth = width;
-            image.UriSource = new Uri(Path.Combine(_folder, $"{index + 1:D5}.jpg"));
+            image.UriSource = new Uri(System.IO.Path.Combine(_folder, $"{index + 1:D5}.jpg"));
             image.EndInit();
             image.Freeze();
             return image;
@@ -445,7 +448,7 @@ internal sealed class RecordingEditorWindow : Window
         UpdateButtons();
         _status.Text = T("Saving...");
         _bar.IsEnabled = _captions.IsEnabled = _captionButton.IsEnabled = _play.IsEnabled = false;
-        string output = copy ? CaptureSavePath.GetAvailablePath(Path.Combine(Path.GetDirectoryName(_path)!, $"{Path.GetFileNameWithoutExtension(_path)}-edited{Path.GetExtension(_path)}")) : _path;
+        string output = copy ? CaptureSavePath.GetAvailablePath(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_path)!, $"{System.IO.Path.GetFileNameWithoutExtension(_path)}-edited{System.IO.Path.GetExtension(_path)}")) : _path;
         var plan = new RecordingExporter.Plan(_bar.Timeline, [.. UsedCaptions], MaxBytes);
         var progress = new Progress<double>(done =>
         {

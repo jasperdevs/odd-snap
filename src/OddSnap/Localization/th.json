@@ -2191,5 +2191,12 @@
   "Add captions automatically": "เพิ่มคำบรรยายอัตโนมัติ",
   "Speech model": "โมเดลเสียงพูด",
   "Edit after recording": "แก้ไขหลังบันทึก",
-  "Save as new": "บันทึกเป็นไฟล์ใหม่"
+  "Save as new": "บันทึกเป็นไฟล์ใหม่",
+  "Edit sticker": "แก้ไขสติกเกอร์",
+  "Bring back": "นำกลับมา",
+  "Erase": "ลบ",
+  "Brush size": "ขนาดแปรง",
+  "Something went wrong": "เกิดข้อผิดพลาดบางอย่าง",
+  "Open in default app": "เปิดในแอปเริ่มต้น",
+  "Copy file path": "คัดลอกเส้นทางไฟล์"
 }

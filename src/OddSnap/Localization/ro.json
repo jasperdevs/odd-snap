@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Adaugă subtitrări automat",
   "Speech model": "Model de vorbire",
   "Edit after recording": "Editează după înregistrare",
-  "Save as new": "Salvează ca nou"
+  "Save as new": "Salvează ca nou",
+  "Edit sticker": "Editează autocolantul",
+  "Bring back": "Recuperează",
+  "Erase": "Șterge",
+  "Brush size": "Dimensiunea pensulei",
+  "Something went wrong": "Ceva nu a mers bine",
+  "Open in default app": "Deschide în aplicația implicită",
+  "Copy file path": "Copiază calea fișierului"
 }

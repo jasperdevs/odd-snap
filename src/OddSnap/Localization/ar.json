@@ -2191,5 +2191,12 @@
   "Add captions automatically": "إضافة تسميات توضيحية تلقائيًا",
   "Speech model": "نموذج الكلام",
   "Edit after recording": "التحرير بعد التسجيل",
-  "Save as new": "حفظ كملف جديد"
+  "Save as new": "حفظ كملف جديد",
+  "Edit sticker": "تحرير الملصق",
+  "Bring back": "استعادة",
+  "Erase": "مسح",
+  "Brush size": "حجم الفرشاة",
+  "Something went wrong": "حدث خطأ ما",
+  "Open in default app": "فتح في التطبيق الافتراضي",
+  "Copy file path": "نسخ مسار الملف"
 }

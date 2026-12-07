@@ -2191,5 +2191,12 @@
   "Add captions automatically": "הוספת כתוביות אוטומטית",
   "Speech model": "מודל דיבור",
   "Edit after recording": "עריכה לאחר ההקלטה",
-  "Save as new": "שמירה כחדש"
+  "Save as new": "שמירה כחדש",
+  "Edit sticker": "עריכת מדבקה",
+  "Bring back": "החזרה",
+  "Erase": "מחיקה",
+  "Brush size": "גודל מברשת",
+  "Something went wrong": "משהו השתבש",
+  "Open in default app": "פתיחה באפליקציית ברירת המחדל",
+  "Copy file path": "העתקת נתיב הקובץ"
 }

@@ -16,35 +16,47 @@ internal static class DrawingStore
     /// <summary>Tests use their own folder.</summary>
     internal static string Folder { get; set; } = Path.Combine(AppStoragePaths.DataDirectory, "drawings");
 
-    private static string PathFor(string capture)
+    private const string DrawingExtension = ".drawing", StickerExtension = ".sticker";
+
+    private static string PathFor(string capture, string extension = DrawingExtension)
     {
         using var file = File.OpenRead(capture);
-        return Path.Combine(Folder, Convert.ToHexString(SHA256.HashData(file)) + ".drawing");
+        return Path.Combine(Folder, Convert.ToHexString(SHA256.HashData(file)) + extension);
     }
 
-    public static void Save(string capture, DrawingDocument document)
+    public static void Save(string capture, DrawingDocument document) => Save(capture, DrawingExtension, file => document.Write(file, capture));
+
+    public static void SaveSticker(string capture, StickerDocument sticker) => Save(capture, StickerExtension, file => sticker.Write(file, capture));
+
+    private static void Save(string capture, string extension, Action<Stream> write)
     {
         lock (Gate)
         {
             Directory.CreateDirectory(Folder);
-            string path = PathFor(capture), temporary = path + ".tmp";
+            string path = PathFor(capture, extension), temporary = path + ".tmp";
             using (var file = File.Create(temporary))
-                document.Write(file, capture);
+                write(file);
             File.Move(temporary, path, overwrite: true);
         }
     }
 
     /// <summary>Null when the capture has no drawings that can be changed.</summary>
-    public static DrawingDocument? Load(string capture)
+    public static DrawingDocument? Load(string capture) => Load(capture, DrawingExtension, DrawingDocument.Read);
+
+    /// <summary>Null when it is not known what a sticker was cut from.</summary>
+    public static StickerDocument? LoadSticker(string capture) => Load(capture, StickerExtension, StickerDocument.Read);
+
+    private static T? Load<T>(string capture, string extension, Func<Stream, T> read)
+        where T : class
     {
         lock (Gate)
         {
             try
             {
-                if (!Directory.Exists(Folder) || PathFor(capture) is var path && !File.Exists(path))
+                if (!Directory.Exists(Folder) || PathFor(capture, extension) is var path && !File.Exists(path))
                     return null;
                 using var file = File.OpenRead(path);
-                return DrawingDocument.Read(file);
+                return read(file);
             }
             catch (Exception ex)
             {
@@ -55,6 +67,15 @@ internal static class DrawingStore
         }
     }
 
+    public static bool HasSticker(string capture)
+    {
+        lock (Gate)
+        {
+            try { return Directory.Exists(Folder) && File.Exists(capture) && File.Exists(PathFor(capture, StickerExtension)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        }
+    }
+
     /// <summary>Call before deleting or replacing a capture: what was under its drawings goes with it.</summary>
     public static void Delete(string capture)
     {
@@ -62,8 +83,10 @@ internal static class DrawingStore
         {
             try
             {
-                if (Directory.Exists(Folder) && File.Exists(capture))
-                    File.Delete(PathFor(capture));
+                if (!Directory.Exists(Folder) || !File.Exists(capture))
+                    return;
+                File.Delete(PathFor(capture));
+                File.Delete(PathFor(capture, StickerExtension));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

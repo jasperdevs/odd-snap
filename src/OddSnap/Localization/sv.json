@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Lägg till undertexter automatiskt",
   "Speech model": "Talmodell",
   "Edit after recording": "Redigera efter inspelning",
-  "Save as new": "Spara som ny"
+  "Save as new": "Spara som ny",
+  "Edit sticker": "Redigera klistermärke",
+  "Bring back": "Ta tillbaka",
+  "Erase": "Sudda",
+  "Brush size": "Penselstorlek",
+  "Something went wrong": "Något gick fel",
+  "Open in default app": "Öppna i standardappen",
+  "Copy file path": "Kopiera filsökväg"
 }

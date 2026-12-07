@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Automātiski pievienot subtitrus",
   "Speech model": "Runas modelis",
   "Edit after recording": "Rediģēt pēc ierakstīšanas",
-  "Save as new": "Saglabāt kā jaunu"
+  "Save as new": "Saglabāt kā jaunu",
+  "Edit sticker": "Rediģēt uzlīmi",
+  "Bring back": "Atgūt",
+  "Erase": "Dzēst",
+  "Brush size": "Otas izmērs",
+  "Something went wrong": "Radās kļūda",
+  "Open in default app": "Atvērt noklusējuma lietotnē",
+  "Copy file path": "Kopēt faila ceļu"
 }

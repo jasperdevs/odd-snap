@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Автоматично добавяне на надписи",
   "Speech model": "Речеви модел",
   "Edit after recording": "Редактиране след запис",
-  "Save as new": "Запазване като нов"
+  "Save as new": "Запазване като нов",
+  "Edit sticker": "Редактиране на стикера",
+  "Bring back": "Връщане",
+  "Erase": "Изтриване",
+  "Brush size": "Размер на четката",
+  "Something went wrong": "Нещо се обърка",
+  "Open in default app": "Отваряне в приложението по подразбиране",
+  "Copy file path": "Копиране на пътя до файла"
 }

@@ -38,10 +38,8 @@ public partial class App
             {
                 if (action == RecentCaptureAction.Edit)
                 {
-                    if (entry.Kind is HistoryKind.Video or HistoryKind.Gif)
-                        OpenRecordingEditor(entry.FilePath);
-                    else
-                        OpenImageEditor(entry.FilePath);
+                    if (!TryOpenEditor(entry))
+                        return RunRecentCaptureAction(history, entry, RecentCaptureAction.Open);
                     return Task.CompletedTask;
                 }
                 if (action == RecentCaptureAction.Float)

@@ -139,4 +139,58 @@ public class ToastButtonLayoutTests
         Assert.Equal(ToastButtonSlot.TopRight, s.CloseSlot);
         Assert.Equal(ToastButtonSlot.TopLeft, s.PinSlot);
     }
+
+    [Fact]
+    public void Place_TradesPlacesThenUsesFreeSpotsThenHides()
+    {
+        var s = new AppSettings.ToastButtonLayoutSettings();
+        var target = ToastButtonLayout.GetSlot(s, ToastButtonKind.Save);
+        ToastButtonLayout.Place(s, ToastButtonKind.Upload, target);
+        Assert.Equal(target, ToastButtonLayout.GetSlot(s, ToastButtonKind.Upload));
+        Assert.True(ToastButtonLayout.IsVisible(s, ToastButtonKind.Save));
+        Assert.NotEqual(target, ToastButtonLayout.GetSlot(s, ToastButtonKind.Save));
+
+        var other = ToastButtonLayout.GetSlot(s, ToastButtonKind.Close);
+        ToastButtonLayout.Place(s, ToastButtonKind.Upload, other);
+        Assert.Equal(target, ToastButtonLayout.GetSlot(s, ToastButtonKind.Close));
+
+        foreach (var button in Enum.GetValues<ToastButtonKind>())
+            ToastButtonLayout.SetVisible(s, button, true);
+        AssertNothingOverlaps(s);
+        ToastButtonLayout.Place(s, ToastButtonKind.Print, ToastButtonSlot.TopLeft);
+        Assert.Equal(ToastButtonSlot.TopLeft, ToastButtonLayout.GetSlot(s, ToastButtonKind.Print));
+        AssertNothingOverlaps(s);
+    }
+
+    [Fact]
+    public void AddingEveryButtonInAnyOrderNeverOverlaps()
+    {
+        var random = new Random(7);
+        var s = new AppSettings.ToastButtonLayoutSettings();
+        var buttons = Enum.GetValues<ToastButtonKind>();
+        for (int i = 0; i < 2000; i++)
+        {
+            var button = buttons[random.Next(buttons.Length)];
+            if (random.Next(3) == 0)
+                ToastButtonLayout.SetVisible(s, button, random.Next(2) == 0);
+            else
+                ToastButtonLayout.Place(s, button, (ToastButtonSlot)random.Next(10));
+            AssertNothingOverlaps(s);
+        }
+    }
+
+    [Fact]
+    public void Copy_DoesNotShareTheExtraButtons()
+    {
+        var s = new AppSettings.ToastButtonLayoutSettings();
+        var copy = s.Copy();
+        ToastButtonLayout.SetVisible(s, ToastButtonKind.Folder, true);
+        Assert.False(ToastButtonLayout.IsVisible(copy, ToastButtonKind.Folder));
+    }
+
+    private static void AssertNothingOverlaps(AppSettings.ToastButtonLayoutSettings settings)
+    {
+        var slots = Enum.GetValues<ToastButtonKind>().Where(button => ToastButtonLayout.IsVisible(settings, button)).Select(button => ToastButtonLayout.GetSlot(settings, button)).ToList();
+        Assert.Equal(slots.Count, slots.Distinct().Count());
+    }
 }

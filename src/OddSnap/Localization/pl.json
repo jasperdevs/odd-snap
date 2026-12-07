@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Dodawaj napisy automatycznie",
   "Speech model": "Model mowy",
   "Edit after recording": "Edytuj po nagraniu",
-  "Save as new": "Zapisz jako nowy"
+  "Save as new": "Zapisz jako nowy",
+  "Edit sticker": "Edytuj naklejkę",
+  "Bring back": "Przywróć",
+  "Erase": "Wymaż",
+  "Brush size": "Rozmiar pędzla",
+  "Something went wrong": "Coś poszło nie tak",
+  "Open in default app": "Otwórz w domyślnej aplikacji",
+  "Copy file path": "Kopiuj ścieżkę pliku"
 }

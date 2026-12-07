@@ -508,10 +508,12 @@ public partial class ToastWindow : Window
         (OfficeBtn, OfficeIcon, Helpers.ToastButtonKind.Office),
         (AiRedirectBtn, AiRedirectIcon, Helpers.ToastButtonKind.AiRedirect),
         (DeleteBtn, DeleteIcon, Helpers.ToastButtonKind.Delete),
+        .. _extraButtons,
     ];
 
     private void LoadOverlayIcons()
     {
+        CreateExtraButtons();
         foreach (var (button, icon, kind) in OverlayButtons)
         {
             var iconId = Helpers.ToastButtonLayout.GetIcon(kind);
@@ -626,7 +628,8 @@ public partial class ToastWindow : Window
                        (kind != Helpers.ToastButtonKind.AiRedirect || CanShowAiRedirectButton()) &&
                        (kind != Helpers.ToastButtonKind.Float || !IsRecordingFile(_savedFilePath)) &&
                        (kind != Helpers.ToastButtonKind.Share || ShareService.IsSupported) &&
-                       (kind != Helpers.ToastButtonKind.Delete || HasSavedFileOnDisk());
+                       (kind != Helpers.ToastButtonKind.Delete || HasSavedFileOnDisk()) &&
+                       CanUseExtraButton(kind);
 
         button.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         if (!visible)
@@ -680,6 +683,12 @@ public partial class ToastWindow : Window
             Helpers.ToastButtonKind.Edit when IsRecordingFile(_savedFilePath) => ("Edit", "Cut this recording, change its speed, or add captions."),
             Helpers.ToastButtonKind.Edit => ("Edit", "Draw on this capture or crop it."),
             Helpers.ToastButtonKind.Float => ("Pin on top", "Float this capture above other windows. Drag to move it, scroll to resize it."),
+            Helpers.ToastButtonKind.Upload => ("Upload", "Upload this capture and copy its link."),
+            Helpers.ToastButtonKind.Folder => ("Show in folder", "Show this file in File Explorer."),
+            Helpers.ToastButtonKind.CopyText => ("Copy text", "Copy the text in this capture."),
+            Helpers.ToastButtonKind.Print => ("Print", "Print this capture."),
+            Helpers.ToastButtonKind.Smaller => ("Make smaller", "Save a copy that fits into the size you choose."),
+            Helpers.ToastButtonKind.CopyPath => ("Copy file path", "Copy where this file is saved."),
             Helpers.ToastButtonKind.Share => ("Share", "Share this capture with a person or another app."),
             Helpers.ToastButtonKind.Office => _isRunningOfficeAction
                 ? ("Office action running", "Open with or Office export is already running.")
@@ -1024,10 +1033,8 @@ public partial class ToastWindow : Window
         if (System.Windows.Application.Current is not App app || _previewBitmap is null)
             return;
 
-        if (HasSavedFileOnDisk() && IsRecordingFile(_savedFilePath))
-            app.OpenRecordingEditor(_savedFilePath!);
-        else if (HasSavedFileOnDisk())
-            app.OpenImageEditor(_savedFilePath!);
+        if (HasSavedFileOnDisk())
+            app.OpenEditor(_savedFilePath!);
         else
             app.OpenImageEditor(new Bitmap(_previewBitmap));
         CloseToast();
@@ -1956,16 +1963,7 @@ public partial class ToastWindow : Window
     }
 
     private bool IsToastOverlayButtonSource(DependencyObject? source) =>
-        IsChildOf(source, CloseBtn) ||
-        IsChildOf(source, CopyBtn) ||
-        IsChildOf(source, PinBtn) ||
-        IsChildOf(source, SaveBtn) ||
-        IsChildOf(source, ShareBtn) ||
-        IsChildOf(source, EditBtn) ||
-        IsChildOf(source, FloatBtn) ||
-        IsChildOf(source, OfficeBtn) ||
-        IsChildOf(source, AiRedirectBtn) ||
-        IsChildOf(source, DeleteBtn) ||
+        OverlayButtons.Any(overlay => IsChildOf(source, overlay.Button)) ||
         IsChildOf(source, TextCloseBtn);
 
     private string? GetDragFilePath()

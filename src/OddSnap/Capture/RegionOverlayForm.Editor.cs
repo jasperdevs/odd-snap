@@ -125,9 +125,9 @@ public sealed partial class RegionOverlayForm
         _editorBar.FitClicked += () => AfterEditorButton(FitEditor);
         _editorBar.TurnClicked += ShowTurnMenu;
         _editorBar.AddImageClicked += ShowAddImageMenu;
-        _editorBar.ResizeClicked += OpenResize;
-        _editorBar.BackdropClicked += OpenBackdrop;
-        _editorBar.PinClicked += PinEditorImage;
+        _editorBar.ResizeClicked += () => AfterEditorButton(OpenResize);
+        _editorBar.BackdropClicked += () => AfterEditorButton(OpenBackdrop);
+        _editorBar.PinClicked += () => AfterEditorButton(PinEditorImage);
         AllowDrop = true;
         _editorBar.CopyClicked += () => AfterEditorButton(CopyEditorImage);
         _editorBar.PrintClicked += () => AfterEditorButton(PrintEditorImage);
@@ -187,6 +187,8 @@ public sealed partial class RegionOverlayForm
     private void AfterEditorButton(Action action)
     {
         action();
+        if (IsDisposed)
+            return;
         ActiveControl = null; // shortcuts go to the image again
         Focus();
     }
@@ -235,17 +237,14 @@ public sealed partial class RegionOverlayForm
         if (IsEditor && !_editorClosing && e.CloseReason == CloseReason.UserClosing && HasEditorChanges && ConfirmDiscard is { } confirm)
         {
             e.Cancel = true;
-            Enabled = false;
-            confirm(discard => BeginInvoke(() =>
+            AskInWindow<bool>(answer => confirm(answer), discard =>
             {
-                Enabled = true;
-                Activate();
                 if (!discard)
                     return;
 
                 _editorClosing = true;
                 Close();
-            }));
+            });
         }
 
         base.OnFormClosing(e);

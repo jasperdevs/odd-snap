@@ -16,12 +16,13 @@ internal static class PrintService
     internal readonly record struct Sheet(RectangleF Part, RectangleF Place);
 
     /// <summary>Asks for a printer and prints. Takes ownership of <paramref name="picture"/>.</summary>
+    /// <param name="owner">The window that asks, on the same thread. The dialog stays in front of it.</param>
     /// <returns>False when the user cancelled.</returns>
-    public static bool Print(Bitmap picture)
+    public static bool Print(Bitmap picture, IWin32Window? owner = null)
     {
         var document = CreateDocument(picture);
         using var dialog = new PrintDialog { Document = document, UseEXDialog = true };
-        if (dialog.ShowDialog() != DialogResult.OK)
+        if (dialog.ShowDialog(owner) != DialogResult.OK)
         {
             document.Dispose();
             picture.Dispose();

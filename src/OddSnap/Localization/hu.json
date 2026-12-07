@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Feliratok automatikus hozzáadása",
   "Speech model": "Beszédmodell",
   "Edit after recording": "Szerkesztés felvétel után",
-  "Save as new": "Mentés újként"
+  "Save as new": "Mentés újként",
+  "Edit sticker": "Matrica szerkesztése",
+  "Bring back": "Visszahozás",
+  "Erase": "Radírozás",
+  "Brush size": "Ecsetméret",
+  "Something went wrong": "Valami hiba történt",
+  "Open in default app": "Megnyitás az alapértelmezett alkalmazásban",
+  "Copy file path": "Fájl elérési útjának másolása"
 }

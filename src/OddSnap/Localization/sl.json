@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Samodejno dodaj podnapise",
   "Speech model": "Govorni model",
   "Edit after recording": "Uredi po snemanju",
-  "Save as new": "Shrani kot novo"
+  "Save as new": "Shrani kot novo",
+  "Edit sticker": "Uredi nalepko",
+  "Bring back": "Povrni",
+  "Erase": "Izbriši",
+  "Brush size": "Velikost čopiča",
+  "Something went wrong": "Nekaj je šlo narobe",
+  "Open in default app": "Odpri v privzeti aplikaciji",
+  "Copy file path": "Kopiraj pot datoteke"
 }

@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Automatisch ondertitels toevoegen",
   "Speech model": "Spraakmodel",
   "Edit after recording": "Bewerken na opname",
-  "Save as new": "Opslaan als nieuw"
+  "Save as new": "Opslaan als nieuw",
+  "Edit sticker": "Sticker bewerken",
+  "Bring back": "Terughalen",
+  "Erase": "Wissen",
+  "Brush size": "Penseelgrootte",
+  "Something went wrong": "Er is iets misgegaan",
+  "Open in default app": "Openen in standaardapp",
+  "Copy file path": "Bestandspad kopiëren"
 }

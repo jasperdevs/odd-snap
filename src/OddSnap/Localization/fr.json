@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Ajouter des sous-titres automatiquement",
   "Speech model": "Modèle vocal",
   "Edit after recording": "Modifier après l'enregistrement",
-  "Save as new": "Enregistrer comme nouveau"
+  "Save as new": "Enregistrer comme nouveau",
+  "Edit sticker": "Modifier l'autocollant",
+  "Bring back": "Récupérer",
+  "Erase": "Effacer",
+  "Brush size": "Taille du pinceau",
+  "Something went wrong": "Une erreur s'est produite",
+  "Open in default app": "Ouvrir dans l'application par défaut",
+  "Copy file path": "Copier le chemin du fichier"
 }

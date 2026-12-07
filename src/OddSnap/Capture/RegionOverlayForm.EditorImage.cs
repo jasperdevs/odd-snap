@@ -138,35 +138,51 @@ public sealed partial class RegionOverlayForm
 
     private void OpenResize()
     {
-        if (ChooseSize is { } choose)
-            AskInWindow<Size?>(answer => choose(_editorImage!.Size, answer), size =>
-            {
-                if (size is { } chosen)
-                    ResizeEditorImage(chosen);
-            });
+        if (ChooseSize is not { } choose)
+            return;
+
+        FinishTyping();
+        AskInWindow<Size?>(answer => choose(_editorImage!.Size, answer), size =>
+        {
+            if (size is { } chosen)
+                ResizeEditorImage(chosen);
+        });
     }
 
     /// <summary>The editor waits while another window asks something.</summary>
     private void AskInWindow<T>(Action<Action<T>> ask, Action<T> then)
     {
         Enabled = false;
-        ask(answer =>
+        try
         {
-            if (IsDisposed)
+            ask(answer =>
             {
-                (answer as IDisposable)?.Dispose();
-                return;
-            }
-
-            BeginInvoke(() =>
-            {
-                Enabled = true;
-                Activate();
-                then(answer);
-                EnsureToolbarReady();
-                Invalidate();
+                try
+                {
+                    BeginInvoke(() => Continue(() => then(answer)));
+                }
+                catch (InvalidOperationException)
+                {
+                    // The editor is gone, so nobody needs the answer.
+                }
             });
-        });
+        }
+        catch
+        {
+            Enabled = true;
+            throw;
+        }
+
+        void Continue(Action action)
+        {
+            Enabled = true;
+            Activate();
+            AfterEditorButton(action);
+            if (IsDisposed)
+                return;
+            EnsureToolbarReady();
+            Invalidate();
+        }
     }
 
     private void PinEditorImage()

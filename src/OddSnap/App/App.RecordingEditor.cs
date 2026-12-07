@@ -59,7 +59,7 @@ public partial class App
     /// <summary>Opens a saved recording in the editor.</summary>
     internal void OpenRecordingEditor(string path)
     {
-        if (!CheckFfmpeg())
+        if (ShowOpenWindow<RecordingEditorWindow>(open => open.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) || !CheckFfmpeg())
             return;
 
         if (RecordingExporter.Read(path) is not { } info)

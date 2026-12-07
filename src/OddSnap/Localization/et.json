@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Lisa subtiitrid automaatselt",
   "Speech model": "Kõnemudel",
   "Edit after recording": "Muuda pärast salvestamist",
-  "Save as new": "Salvesta uuena"
+  "Save as new": "Salvesta uuena",
+  "Edit sticker": "Muuda kleebist",
+  "Bring back": "Too tagasi",
+  "Erase": "Kustuta",
+  "Brush size": "Pintsli suurus",
+  "Something went wrong": "Midagi läks valesti",
+  "Open in default app": "Ava vaikerakenduses",
+  "Copy file path": "Kopeeri faili tee"
 }

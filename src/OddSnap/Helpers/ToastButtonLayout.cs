@@ -14,11 +14,21 @@ public enum ToastButtonKind
     Delete,
     Share,
     Edit,
-    Float
+    Float,
+    Upload,
+    Folder,
+    CopyText,
+    Print,
+    Smaller,
+    CopyPath
 }
 
 public static class ToastButtonLayout
 {
+    /// <summary>The buttons that only have a spot while they are shown.</summary>
+    public static readonly ToastButtonKind[] Extras =
+        [ToastButtonKind.Upload, ToastButtonKind.Folder, ToastButtonKind.CopyText, ToastButtonKind.Print, ToastButtonKind.Smaller, ToastButtonKind.CopyPath];
+
     /// <summary>The same symbols as in Windows' own Snipping Tool where it has one.</summary>
     public static string GetIcon(ToastButtonKind button) => button switch
     {
@@ -31,6 +41,12 @@ public static class ToastButtonLayout
         ToastButtonKind.Share => "share",
         ToastButtonKind.Edit => "edit",
         ToastButtonKind.Float => "pin",
+        ToastButtonKind.Upload => "uploadButton",
+        ToastButtonKind.Folder => "folderButton",
+        ToastButtonKind.CopyText => "ocr",
+        ToastButtonKind.Print => "print",
+        ToastButtonKind.Smaller => "smaller",
+        ToastButtonKind.CopyPath => "copyPath",
         _ => "trash"
     };
 
@@ -79,7 +95,7 @@ public static class ToastButtonLayout
             ToastButtonKind.Share => settings.ShareSlot,
             ToastButtonKind.Edit => settings.EditSlot,
             ToastButtonKind.Float => settings.FloatSlot,
-            _ => ToastButtonSlot.BottomInnerLeft
+            _ => settings.Extra.GetValueOrDefault(button, ToastButtonSlot.BottomInnerLeft)
         };
 
     public static bool IsVisible(AppSettings.ToastButtonLayoutSettings settings, ToastButtonKind button)
@@ -95,11 +111,18 @@ public static class ToastButtonLayout
             ToastButtonKind.Share => settings.ShowShare,
             ToastButtonKind.Edit => settings.ShowEdit,
             ToastButtonKind.Float => settings.ShowFloat,
-            _ => false
+            _ => settings.Extra.ContainsKey(button)
         };
 
     public static void SetVisible(AppSettings.ToastButtonLayoutSettings settings, ToastButtonKind button, bool visible)
     {
+        if (visible && !Extras.Contains(button) && !IsVisible(settings, button) && FindVisibleAt(settings, GetSlot(settings, button)) is not null)
+        {
+            // One of the extra buttons took its spot while it was hidden.
+            Place(settings, button, FindFreeSlot(settings) ?? GetSlot(settings, button));
+            return;
+        }
+
         switch (button)
         {
             case ToastButtonKind.Close: settings.ShowClose = visible; break;
@@ -112,6 +135,71 @@ public static class ToastButtonLayout
             case ToastButtonKind.Share: settings.ShowShare = visible; break;
             case ToastButtonKind.Edit: settings.ShowEdit = visible; break;
             case ToastButtonKind.Float: settings.ShowFloat = visible; break;
+            default:
+                if (!visible)
+                    settings.Extra.Remove(button);
+                else if (!settings.Extra.ContainsKey(button))
+                    Place(settings, button, FindFreeSlot(settings) ?? ToastButtonSlot.BottomCenter);
+                break;
+        }
+    }
+
+    /// <summary>Shows a button in a spot. Whatever is there trades places with it, moves to a free spot, or is hidden when there is none.</summary>
+    public static void Place(AppSettings.ToastButtonLayoutSettings settings, ToastButtonKind button, ToastButtonSlot target)
+    {
+        ToastButtonSlot? from = IsVisible(settings, button) ? GetSlot(settings, button) : null;
+        if (FindVisibleAt(settings, target) is { } other && other != button)
+        {
+            if ((from ?? FindFreeSlot(settings)) is { } elsewhere)
+                MoveTo(settings, other, elsewhere);
+            else
+                SetVisible(settings, other, false);
+        }
+
+        MoveTo(settings, button, target);
+        if (!Extras.Contains(button))
+            SetVisible(settings, button, true);
+    }
+
+    private static void MoveTo(AppSettings.ToastButtonLayoutSettings settings, ToastButtonKind button, ToastButtonSlot slot)
+    {
+        if (Extras.Contains(button))
+            settings.Extra[button] = slot;
+        else
+            AssignSlot(settings, button, slot);
+    }
+
+    private static ToastButtonKind? FindVisibleAt(AppSettings.ToastButtonLayoutSettings settings, ToastButtonSlot slot)
+    {
+        foreach (var button in Enum.GetValues<ToastButtonKind>())
+        {
+            if (IsVisible(settings, button) && GetSlot(settings, button) == slot)
+                return button;
+        }
+
+        return null;
+    }
+
+    private static ToastButtonSlot? FindFreeSlot(AppSettings.ToastButtonLayoutSettings settings)
+    {
+        foreach (var slot in Enum.GetValues<ToastButtonSlot>())
+        {
+            if (FindVisibleAt(settings, slot) is null)
+                return slot;
+        }
+
+        return null;
+    }
+
+    /// <summary>Drops what a damaged or hand-edited settings file puts where something else already is.</summary>
+    public static void TidyExtras(AppSettings.ToastButtonLayoutSettings settings)
+    {
+        var wanted = settings.Extra ?? new();
+        settings.Extra = new();
+        foreach (var (button, slot) in wanted)
+        {
+            if (Extras.Contains(button) && Enum.IsDefined(slot) && FindVisibleAt(settings, slot) is null)
+                settings.Extra[button] = slot;
         }
     }
 

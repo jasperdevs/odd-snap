@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Untertitel automatisch hinzufügen",
   "Speech model": "Sprachmodell",
   "Edit after recording": "Nach der Aufnahme bearbeiten",
-  "Save as new": "Als neu speichern"
+  "Save as new": "Als neu speichern",
+  "Edit sticker": "Sticker bearbeiten",
+  "Bring back": "Zurückholen",
+  "Erase": "Radieren",
+  "Brush size": "Pinselgröße",
+  "Something went wrong": "Etwas ist schiefgelaufen",
+  "Open in default app": "In Standard-App öffnen",
+  "Copy file path": "Dateipfad kopieren"
 }

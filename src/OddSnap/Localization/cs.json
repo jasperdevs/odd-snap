@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Přidávat titulky automaticky",
   "Speech model": "Model řeči",
   "Edit after recording": "Upravit po nahrání",
-  "Save as new": "Uložit jako nový"
+  "Save as new": "Uložit jako nový",
+  "Edit sticker": "Upravit nálepku",
+  "Bring back": "Vrátit zpět část",
+  "Erase": "Vymazat",
+  "Brush size": "Velikost štětce",
+  "Something went wrong": "Něco se pokazilo",
+  "Open in default app": "Otevřít ve výchozí aplikaci",
+  "Copy file path": "Kopírovat cestu k souboru"
 }

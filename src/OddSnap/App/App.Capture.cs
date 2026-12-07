@@ -656,7 +656,9 @@ public partial class App
                         var processed = await StickerService.ProcessAsync(sticker, settings);
                         if (processed.Success && processed.Image is not null)
                         {
-                            HandleStickerResult(processed.Image, processed.ProviderName);
+                            using var cutout = processed.Cutout;
+                            var document = StickerDocument.Create(sticker, cutout ?? processed.Image, cutout is not null && settings.AddStroke, cutout is not null && settings.AddShadow);
+                            HandleStickerResult(processed.Image, processed.ProviderName, document);
                         }
                         else
                         {

@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Altyazıları otomatik ekle",
   "Speech model": "Konuşma modeli",
   "Edit after recording": "Kayıttan sonra düzenle",
-  "Save as new": "Yeni olarak kaydet"
+  "Save as new": "Yeni olarak kaydet",
+  "Edit sticker": "Çıkartmayı düzenle",
+  "Bring back": "Geri getir",
+  "Erase": "Sil",
+  "Brush size": "Fırça boyutu",
+  "Something went wrong": "Bir şeyler ters gitti",
+  "Open in default app": "Varsayılan uygulamada aç",
+  "Copy file path": "Dosya yolunu kopyala"
 }

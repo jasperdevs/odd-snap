@@ -96,10 +96,11 @@ internal sealed class EditorBar : Panel
         _pin.Bounds = new Rectangle((_showsSaveCopy ? _saveCopy : _save).Left - group - icon, y, icon, height);
         _print.Bounds = new Rectangle(_pin.Left - gap / 2 - icon, y, icon, height);
         _copy.Bounds = new Rectangle(_print.Left - gap / 2 - icon, y, icon, height);
-        int zoomWidth = UiChrome.ScaleInt(56);
-        _zoomIn.Bounds = new Rectangle(_copy.Left - group - height, y, height, height);
-        _zoom.Bounds = new Rectangle(_zoomIn.Left - zoomWidth, y, zoomWidth, height);
-        _zoomOut.Bounds = new Rectangle(_zoom.Left - height, y, height, height);
+        // Everything about the picture on the left, everything to do with the result on the right.
+        int zoomWidth = UiChrome.ScaleInt(48);
+        _zoomOut.Bounds = new Rectangle(_backdrop.Right + group, y, height, height);
+        _zoom.Bounds = new Rectangle(_zoomOut.Right, y, zoomWidth, height);
+        _zoomIn.Bounds = new Rectangle(_zoom.Right, y, height, height);
     }
 
     protected override void OnPaint(PaintEventArgs e)

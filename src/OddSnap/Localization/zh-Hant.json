@@ -2191,5 +2191,12 @@
   "Add captions automatically": "自動新增字幕",
   "Speech model": "語音模型",
   "Edit after recording": "錄製後編輯",
-  "Save as new": "另存為新檔案"
+  "Save as new": "另存為新檔案",
+  "Edit sticker": "編輯貼圖",
+  "Bring back": "復原部分",
+  "Erase": "擦除",
+  "Brush size": "筆刷大小",
+  "Something went wrong": "發生錯誤",
+  "Open in default app": "用預設應用程式開啟",
+  "Copy file path": "複製檔案路徑"
 }

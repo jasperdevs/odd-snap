@@ -2191,5 +2191,12 @@
   "Add captions automatically": "字幕を自動で追加",
   "Speech model": "音声モデル",
   "Edit after recording": "録画後に編集",
-  "Save as new": "新規として保存"
+  "Save as new": "新規として保存",
+  "Edit sticker": "ステッカーを編集",
+  "Bring back": "復元",
+  "Erase": "消去",
+  "Brush size": "ブラシのサイズ",
+  "Something went wrong": "問題が発生しました",
+  "Open in default app": "既定のアプリで開く",
+  "Copy file path": "ファイルのパスをコピー"
 }

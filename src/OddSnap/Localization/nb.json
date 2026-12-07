@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Legg til undertekster automatisk",
   "Speech model": "Talemodell",
   "Edit after recording": "Rediger etter opptak",
-  "Save as new": "Lagre som ny"
+  "Save as new": "Lagre som ny",
+  "Edit sticker": "Rediger klistremerke",
+  "Bring back": "Hent tilbake",
+  "Erase": "Visk ut",
+  "Brush size": "Penselstørrelse",
+  "Something went wrong": "Noe gikk galt",
+  "Open in default app": "Åpne i standardappen",
+  "Copy file path": "Kopier filbane"
 }

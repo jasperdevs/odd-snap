@@ -111,7 +111,8 @@ public partial class App
             }, TaskScheduler.Default);
     }
 
-    private void HandleStickerResult(Bitmap result, string providerName)
+    /// <param name="document">What it was cut from, to correct it later.</param>
+    private void HandleStickerResult(Bitmap result, string providerName, StickerDocument? document = null)
     {
         var settings = _settingsService!.Settings;
         if (!TryResolveCaptureOutputPath(
@@ -125,7 +126,7 @@ public partial class App
             return;
         }
 
-        _ = PersistCaptureAsync(result, requestedPath, saveHistory: settings.SaveHistory, isSticker: true, providerName: providerName)
+        _ = PersistCaptureAsync(result, requestedPath, saveHistory: settings.SaveHistory, isSticker: true, providerName: providerName, sticker: document)
             .ContinueWith(task =>
             {
                 if (task.IsFaulted)
@@ -249,7 +250,8 @@ public partial class App
         string? providerName,
         BackdropStyle? backdrop = null,
         DrawingDocument? document = null,
-        bool replacing = false)
+        bool replacing = false,
+        StickerDocument? sticker = null)
     {
         var settings = _settingsService!.Settings;
         int maxLongEdge = settings.CaptureMaxLongEdge;
@@ -368,6 +370,18 @@ public partial class App
 
                 if (replacing)
                     SettingsMediaCache.ForgetThumb(filePath!);
+                if (keepDrawings && filePath is not null && sticker is not null)
+                {
+                    try
+                    {
+                        DrawingStore.SaveSticker(filePath, sticker);
+                    }
+                    catch (Exception ex)
+                    {
+                        AppDiagnostics.LogWarning("capture.keep-sticker", ex.Message, ex);
+                    }
+                }
+
                 if (keepDrawings && filePath is not null && document is { } made && (made.Drawings.Length > 0 || made.Backdrop is not null || made.Original is not null))
                 {
                     try

@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Αυτόματη προσθήκη υποτίτλων",
   "Speech model": "Μοντέλο ομιλίας",
   "Edit after recording": "Επεξεργασία μετά την εγγραφή",
-  "Save as new": "Αποθήκευση ως νέο"
+  "Save as new": "Αποθήκευση ως νέο",
+  "Edit sticker": "Επεξεργασία αυτοκόλλητου",
+  "Bring back": "Επαναφορά",
+  "Erase": "Σβήσιμο",
+  "Brush size": "Μέγεθος πινέλου",
+  "Something went wrong": "Κάτι πήγε στραβά",
+  "Open in default app": "Άνοιγμα στην προεπιλεγμένη εφαρμογή",
+  "Copy file path": "Αντιγραφή διαδρομής αρχείου"
 }

@@ -159,6 +159,12 @@ internal static class CaptureOverlayThread
             if (!isCurrentThread)
                 return;
 
+            // Otherwise WinForms shows its own error window, behind whatever covers the screen.
+            System.Windows.Forms.Application.ThreadException += (_, e) =>
+            {
+                AppDiagnostics.LogError("capture.overlay-thread.event", e.Exception);
+                UI.ToastWindow.ShowError("Something went wrong", e.Exception.Message);
+            };
             System.Windows.Forms.Application.Run();
         }
         catch (Exception ex)

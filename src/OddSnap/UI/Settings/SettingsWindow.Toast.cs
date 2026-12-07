@@ -52,7 +52,24 @@ public partial class SettingsWindow
         (ToastLayoutOfficeBtn, ToastLayoutOfficeIcon, ToastButtonKind.Office),
         (ToastLayoutAiRedirectBtn, ToastLayoutAiRedirectIcon, ToastButtonKind.AiRedirect),
         (ToastLayoutDeleteBtn, ToastLayoutDeleteIcon, ToastButtonKind.Delete),
+        .. _toastLayoutExtras ??= ToastButtonLayout.Extras.Select(CreateToastLayoutButton).ToArray(),
     ];
+
+    private (Border Button, System.Windows.Controls.Image Icon, ToastButtonKind Kind)[]? _toastLayoutExtras;
+
+    private (Border, System.Windows.Controls.Image, ToastButtonKind) CreateToastLayoutButton(ToastButtonKind kind)
+    {
+        var icon = new System.Windows.Controls.Image { Width = 16, Height = 16, Stretch = Stretch.Uniform, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
+        var button = new Border { Width = 32, Height = 32, AllowDrop = true, Tag = kind.ToString(), Child = icon };
+        button.MouseLeftButtonDown += ToastLayoutButton_MouseLeftButtonDown;
+        button.MouseMove += ToastLayoutButton_MouseMove;
+        button.MouseLeftButtonUp += ToastLayoutButton_MouseLeftButtonUp;
+        button.DragEnter += ToastLayoutButton_DragEnter;
+        button.Drop += ToastLayoutButton_Drop;
+        ((System.Windows.Controls.Panel)ToastLayoutDeleteBtn.Parent).Children.Add(button);
+        return (button, icon, kind);
+    }
 
     private void RefreshToastButtonLayoutDesigner()
     {
@@ -578,15 +595,13 @@ public partial class SettingsWindow
 
     private void MoveSelectedButtonToSlot(ToastButtonSlot slot)
     {
-        ToastButtonLayout.SetVisible(ToastButtons, _selectedToastButton, true);
-        ToastButtonLayout.AssignSlot(ToastButtons, _selectedToastButton, slot);
+        ToastButtonLayout.Place(ToastButtons, _selectedToastButton, slot);
         PersistToastButtonLayout();
     }
 
     private void MoveSelectedButtonToButton(ToastButtonKind targetButton)
     {
-        ToastButtonLayout.SetVisible(ToastButtons, _selectedToastButton, true);
-        ToastButtonLayout.AssignSlot(ToastButtons, _selectedToastButton, ToastButtonLayout.GetSlot(ToastButtons, targetButton));
+        ToastButtonLayout.Place(ToastButtons, _selectedToastButton, ToastButtonLayout.GetSlot(ToastButtons, targetButton));
         PersistToastButtonLayout();
     }
 
@@ -619,6 +634,12 @@ public partial class SettingsWindow
         ToastButtonKind.Share => "share",
         ToastButtonKind.Edit => "edit",
         ToastButtonKind.Float => "pin on top",
+        ToastButtonKind.Upload => "Upload",
+        ToastButtonKind.Folder => "Show in folder",
+        ToastButtonKind.CopyText => "Copy text",
+        ToastButtonKind.Print => "Print",
+        ToastButtonKind.Smaller => "Make smaller",
+        ToastButtonKind.CopyPath => "Copy file path",
         _ => "toast"
     };
 

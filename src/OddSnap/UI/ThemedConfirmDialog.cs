@@ -20,7 +20,7 @@ internal sealed class ThemedConfirmDialog : Window
     // Room around the card for its drop shadow (the window itself is transparent).
     private const double ShadowMargin = 24;
 
-    private bool _confirmed;
+    public bool Confirmed { get; private set; }
 
     private ThemedConfirmDialog(string title, string message, string primaryText, string secondaryText)
     {
@@ -88,8 +88,21 @@ internal sealed class ThemedConfirmDialog : Window
         var dialog = new ThemedConfirmDialog(title, message, primaryText, secondaryText);
         if (owner is { IsVisible: true })
             dialog.Owner = owner;
+        else
+            dialog.ShowAlone();
 
-        return dialog.ShowDialog() == true && dialog._confirmed;
+        dialog.ShowDialog();
+        return dialog.Confirmed;
+    }
+
+    /// <summary>For windows that are not from WPF. The caller sets the owner and shows it.</summary>
+    public static ThemedConfirmDialog Create(string title, string message, string primaryText, string secondaryText) => new(title, message, primaryText, secondaryText);
+
+    /// <summary>Nothing keeps it in front, and it has no button on the taskbar to find it again.</summary>
+    private void ShowAlone()
+    {
+        Topmost = true;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
     }
 
     private FrameworkElement BuildContent(string title, string message, string primaryText, string secondaryText)
@@ -170,8 +183,7 @@ internal sealed class ThemedConfirmDialog : Window
         var primary = BuildButton(primaryText, UiControlAppearance.Primary, isDefault: true);
         primary.Click += (_, _) =>
         {
-            _confirmed = true;
-            DialogResult = true;
+            Confirmed = true;
             Close();
         };
         buttons.Children.Add(primary);

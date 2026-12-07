@@ -2191,5 +2191,12 @@
   "Add captions automatically": "कैप्शन अपने आप जोड़ें",
   "Speech model": "स्पीच मॉडल",
   "Edit after recording": "रिकॉर्डिंग के बाद संपादित करें",
-  "Save as new": "नए के रूप में सहेजें"
+  "Save as new": "नए के रूप में सहेजें",
+  "Edit sticker": "स्टिकर संपादित करें",
+  "Bring back": "वापस लाएँ",
+  "Erase": "मिटाएँ",
+  "Brush size": "ब्रश का आकार",
+  "Something went wrong": "कुछ गलत हो गया",
+  "Open in default app": "डिफ़ॉल्ट ऐप में खोलें",
+  "Copy file path": "फ़ाइल पथ कॉपी करें"
 }

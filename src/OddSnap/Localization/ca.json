@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Afegeix subtítols automàticament",
   "Speech model": "Model de veu",
   "Edit after recording": "Edita després d'enregistrar",
-  "Save as new": "Desa com a nou"
+  "Save as new": "Desa com a nou",
+  "Edit sticker": "Edita l'adhesiu",
+  "Bring back": "Recupera",
+  "Erase": "Esborra",
+  "Brush size": "Mida del pinzell",
+  "Something went wrong": "Alguna cosa ha anat malament",
+  "Open in default app": "Obre amb l'aplicació predeterminada",
+  "Copy file path": "Copia el camí del fitxer"
 }

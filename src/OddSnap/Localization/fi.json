@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Lisää tekstitys automaattisesti",
   "Speech model": "Puhemalli",
   "Edit after recording": "Muokkaa tallennuksen jälkeen",
-  "Save as new": "Tallenna uutena"
+  "Save as new": "Tallenna uutena",
+  "Edit sticker": "Muokkaa tarraa",
+  "Bring back": "Palauta",
+  "Erase": "Pyyhi",
+  "Brush size": "Siveltimen koko",
+  "Something went wrong": "Jokin meni vikaan",
+  "Open in default app": "Avaa oletussovelluksessa",
+  "Copy file path": "Kopioi tiedostopolku"
 }

@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Automatiškai pridėti subtitrus",
   "Speech model": "Kalbos modelis",
   "Edit after recording": "Redaguoti po įrašymo",
-  "Save as new": "Įrašyti kaip naują"
+  "Save as new": "Įrašyti kaip naują",
+  "Edit sticker": "Redaguoti lipduką",
+  "Bring back": "Sugrąžinti",
+  "Erase": "Ištrinti",
+  "Brush size": "Teptuko dydis",
+  "Something went wrong": "Kažkas nepavyko",
+  "Open in default app": "Atidaryti numatytojoje programoje",
+  "Copy file path": "Kopijuoti failo kelią"
 }

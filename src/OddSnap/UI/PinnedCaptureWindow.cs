@@ -12,12 +12,13 @@ using MenuItem = System.Windows.Controls.MenuItem;
 
 namespace OddSnap.UI;
 
-/// <summary>A capture that floats above everything else. Drag to move it, scroll to resize it.</summary>
+/// <summary>A capture that floats above everything else. Drag to move it, drag an edge or scroll to resize it.</summary>
 internal sealed class PinnedCaptureWindow : Window
 {
     private const double MinOpacity = 0.2;
     private const double ZoomStep = 1.1;
     private const double SmallestEdge = 48;
+    private const double GrabWidth = 10;
 
     private readonly string? _path;
     private readonly System.Drawing.Bitmap _bitmap;
@@ -78,7 +79,10 @@ internal sealed class PinnedCaptureWindow : Window
         SourceInitialized += (_, _) => Place();
         MouseEnter += (_, _) => _closeButton.Visibility = ActualWidth >= 80 && ActualHeight >= 50 ? Visibility.Visible : Visibility.Collapsed;
         MouseLeave += (_, _) => _closeButton.Visibility = Visibility.Collapsed;
-        MouseLeftButtonDown += (_, _) => DragMove();
+        MouseLeftButtonDown += OnPress;
+        MouseMove += OnMove;
+        MouseLeftButtonUp += (_, _) => ReleaseMouseCapture();
+        LostMouseCapture += (_, _) => _resizing = false;
         MouseWheel += OnWheel;
         KeyDown += OnKey;
         Closed += (_, _) => _bitmap.Dispose();
@@ -100,9 +104,66 @@ internal sealed class PinnedCaptureWindow : Window
     private void SetZoom(double zoom)
     {
         double smallest = Math.Min(1, SmallestEdge / Math.Min(_actualSize.Width, _actualSize.Height));
-        _zoom = Math.Clamp(zoom, smallest, 5);
+        // Windows does not make windows larger than the screens, and only one side would stop growing.
+        double largest = Math.Min(5, Math.Min(SystemParameters.VirtualScreenWidth / _actualSize.Width, SystemParameters.VirtualScreenHeight / _actualSize.Height));
+        _zoom = Math.Clamp(zoom, smallest, Math.Max(smallest, largest));
         Width = Math.Max(1, _actualSize.Width * _zoom);
         Height = Math.Max(1, _actualSize.Height * _zoom);
+    }
+
+    private bool _resizing;
+    private int _side, _top;
+    private System.Windows.Point _anchor;
+
+    /// <summary>Which edge or corner is under the mouse: -1 left or top, 1 right or bottom, 0 neither.</summary>
+    private (int Side, int Top) EdgeAt(System.Windows.Point p)
+    {
+        // On a tiny one most of it has to stay for moving.
+        double width = Math.Min(GrabWidth, ActualWidth / 5), height = Math.Min(GrabWidth, ActualHeight / 5);
+        return (p.X < width ? -1 : p.X > ActualWidth - width ? 1 : 0, p.Y < height ? -1 : p.Y > ActualHeight - height ? 1 : 0);
+    }
+
+    private void OnPress(object sender, MouseButtonEventArgs e)
+    {
+        var (side, top) = EdgeAt(e.GetPosition(this));
+        if ((side, top) == (0, 0))
+        {
+            DragMove();
+            return;
+        }
+
+        // The opposite corner, or the middle of the opposite edge, stays where it is.
+        (_side, _top) = (side, top);
+        _anchor = new(Left + Width * (1 - side) / 2, Top + Height * (1 - top) / 2);
+        _resizing = CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void OnMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        var p = e.GetPosition(this);
+        if (!_resizing)
+        {
+            Cursor = EdgeAt(p) switch
+            {
+                (0, 0) => System.Windows.Input.Cursors.SizeAll,
+                (0, _) => System.Windows.Input.Cursors.SizeNS,
+                (_, 0) => System.Windows.Input.Cursors.SizeWE,
+                var (side, top) => side == top ? System.Windows.Input.Cursors.SizeNWSE : System.Windows.Input.Cursors.SizeNESW,
+            };
+            return;
+        }
+
+        ResizeTo(new(Left + p.X, Top + p.Y));
+    }
+
+    /// <summary>Follows the mouse and keeps the proportions.</summary>
+    internal void ResizeTo(System.Windows.Point mouse)
+    {
+        double wide = _side == 0 ? 0 : (mouse.X - _anchor.X) * _side / _actualSize.Width, high = _top == 0 ? 0 : (mouse.Y - _anchor.Y) * _top / _actualSize.Height;
+        SetZoom(Math.Max(wide, high));
+        Left = _anchor.X - Width * (1 - _side) / 2;
+        Top = _anchor.Y - Height * (1 - _top) / 2;
     }
 
     private void ZoomAround(double factor, System.Windows.Point at)

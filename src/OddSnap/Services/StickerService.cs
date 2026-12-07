@@ -49,6 +49,8 @@ public sealed class StickerResult
 {
     public bool Success { get; init; }
     public Bitmap? Image { get; init; }
+    /// <summary>The subject before an outline or shadow was added. Null when there is neither.</summary>
+    public Bitmap? Cutout { get; init; }
     public string Error { get; init; } = "";
     public string ProviderName { get; init; } = "";
 }
@@ -170,6 +172,7 @@ public static class StickerService
                 {
                     Success = true,
                     Image = cpuFallback.Image,
+                    Cutout = cpuFallback.Cutout,
                     ProviderName = $"{LocalStickerEngineService.GetEngineLabel(cpuFallbackEngine)} (CPU fallback)"
                 };
             }
@@ -194,6 +197,7 @@ public static class StickerService
             {
                 Success = true,
                 Image = new Bitmap(finished),
+                Cutout = settings.AddStroke || settings.AddShadow ? new Bitmap(processed) : null,
                 ProviderName = LocalStickerEngineService.GetEngineLabel(engine)
             };
         }

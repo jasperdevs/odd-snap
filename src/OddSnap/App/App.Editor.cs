@@ -17,6 +17,13 @@ public partial class App
     /// <summary>Opens a saved capture in the editor.</summary>
     internal void OpenImageEditor(string path)
     {
+        // Not there yet when this is the second click of a double click.
+        if (!_openImageEditors.TryAdd(path, null))
+        {
+            ShowOpenImageEditor(path);
+            return;
+        }
+
         try
         {
             if (DrawingStore.Load(path) is { } document)
@@ -26,6 +33,7 @@ public partial class App
         }
         catch (Exception ex)
         {
+            _openImageEditors.TryRemove(path, out _);
             ToastWindow.ShowError("Edit failed", $"OddSnap could not open this image.\n{ex.Message}");
         }
     }
@@ -42,6 +50,8 @@ public partial class App
         catch (Exception ex)
         {
             image.Dispose();
+            if (originalPath is not null)
+                _openImageEditors.TryRemove(originalPath, out _);
             ShowEditorFailed(ex);
         }
     }
@@ -62,20 +72,19 @@ public partial class App
             editor.SetShowToolNumberBadges(settings.ShowToolNumberBadges);
             editor.ApplyAnnotationPreferences(settings.Annotation);
 
+            var opened = editor;
             editor.ConfirmDiscard = answer =>
             {
-                if (!TryPostToAppDispatcher(() => answer(ThemedConfirmDialog.Confirm(
-                        null,
-                        LocalizationService.Translate("Discard changes?"),
-                        LocalizationService.Translate("Your changes to this image have not been saved."),
-                        LocalizationService.Translate("Discard"),
-                        LocalizationService.Translate("Cancel"))), DispatcherPriority.Normal, "editor.confirm-discard-post"))
+                if (!AskAbove(opened, () => ThemedConfirmDialog.Create("Discard changes?", "Your changes to this image have not been saved.", "Discard", "Cancel"), dialog => dialog.Confirmed, answer))
                     answer(true);
             };
             editor.ChooseBackdrop = (picture, look, answer) =>
             {
-                if (!TryPostToAppDispatcher(() => answer(AskForBackdrop(picture, look)), DispatcherPriority.Normal, "editor.backdrop-post"))
+                if (!AskAbove(opened, () => CreateBackdropWindow(picture, look), ReadBackdropChoice, answer))
+                {
+                    picture.Dispose();
                     answer(default);
+                }
             };
             editor.CopyRequested = picture =>
             {
@@ -84,17 +93,20 @@ public partial class App
             };
             editor.PrintRequested = picture =>
             {
-                if (!TryPostToAppDispatcher(() => PrintService.Print(picture), DispatcherPriority.Normal, "editor.print-post"))
-                    picture.Dispose();
+                // On this thread, so the Windows dialog can belong to the editor.
+                try
+                {
+                    PrintService.Print(picture, opened);
+                }
+                catch (Exception ex)
+                {
+                    AppDiagnostics.LogError("print.open", ex);
+                    ToastWindow.ShowError("Printing failed", ex.Message);
+                }
             };
             editor.ChooseSize = (size, answer) =>
             {
-                if (!TryPostToAppDispatcher(() =>
-                {
-                    var window = new ResizeWindow(size);
-                    window.ShowDialog();
-                    answer(window.Result);
-                }, DispatcherPriority.Normal, "editor.resize-post"))
+                if (!AskAbove(opened, () => new ResizeWindow(size), window => window.Result, answer))
                     answer(null);
             };
             editor.PinRequested = picture =>
@@ -104,7 +116,6 @@ public partial class App
             };
             if (originalPath is not null && document?.Original is not null)
                 editor.RestoreRequested = () => TryPostToAppDispatcher(() => RestoreOriginal(originalPath), DispatcherPriority.Normal, "editor.restore-post");
-            var opened = editor;
             editor.EditorSaved += saved =>
             {
                 if (!TryPostToAppDispatcher(() =>
@@ -121,8 +132,12 @@ public partial class App
                     saved.Document.Dispose();
                 }
             };
+            if (originalPath is not null)
+                _openImageEditors[originalPath] = opened;
             editor.FormClosed += (_, _) =>
             {
+                if (originalPath is not null)
+                    _openImageEditors.TryRemove(new(originalPath, opened));
                 SaveAnnotationPreferences(opened.GetAnnotationPreferences());
                 _ = TryPostToAppDispatcher(ScheduleIdleMemoryTrim, DispatcherPriority.Background, "editor.closed-post");
             };
@@ -130,6 +145,8 @@ public partial class App
         }
         catch (Exception ex)
         {
+            if (originalPath is not null)
+                _openImageEditors.TryRemove(originalPath, out _);
             if (editor is null)
                 image.Dispose();
             else
@@ -203,23 +220,58 @@ public partial class App
         }
     }
 
+    /// <summary>
+    /// Asks something in a window that belongs to the editor. Without that it can open behind the editor, which waits for
+    /// the answer and looks broken.
+    /// </summary>
+    /// <remarks>Not a modal dialog: those would also block the questions of other editors.</remarks>
+    /// <returns>False when the app is closing. Otherwise there is always an answer.</returns>
+    private bool AskAbove<TWindow, TAnswer>(System.Windows.Forms.Form editor, Func<TWindow> create, Func<TWindow, TAnswer> read, Action<TAnswer> answer)
+        where TWindow : System.Windows.Window
+    {
+        var owner = editor.Handle;
+        return TryPostToAppDispatcher(() =>
+        {
+            TWindow? window = null;
+            try
+            {
+                window = create();
+                new System.Windows.Interop.WindowInteropHelper(window).Owner = owner;
+                // Windows goes back to the editor when this closes, but only if it accepts input by then.
+                window.Closing += (_, _) => Native.User32.EnableWindow(owner, true);
+                window.Closed += (_, _) => answer(read(window));
+                window.Show();
+                window.Activate();
+            }
+            catch (Exception ex)
+            {
+                AppDiagnostics.LogError("editor.ask", ex);
+                ToastWindow.ShowError("Something went wrong", ex.Message);
+                if (window is { IsLoaded: true })
+                    window.Close();
+                else
+                    answer(default!);
+            }
+        }, DispatcherPriority.Normal, "editor.ask-post");
+    }
+
     /// <summary>Takes ownership of <paramref name="picture"/>.</summary>
-    private RegionOverlayForm.BackdropChoice AskForBackdrop(Bitmap picture, BackdropStyle? current)
+    private BackdropWindow CreateBackdropWindow(Bitmap picture, BackdropStyle? current)
     {
         using (picture)
-        {
-            var settings = _settingsService!.Settings;
-            var window = new BackdropWindow(picture, current ?? settings.Backdrop, "Apply", canRemove: current is not null);
-            window.ShowDialog();
-            if (window.Removed)
-                return new(null, Remove: true);
-            if (!window.Accepted)
-                return default;
+            return new BackdropWindow(picture, current ?? _settingsService!.Settings.Backdrop, "Apply", canRemove: current is not null);
+    }
 
-            settings.Backdrop = window.Look;
-            _settingsService.Save();
-            return new(window.Look, Remove: false);
-        }
+    private RegionOverlayForm.BackdropChoice ReadBackdropChoice(BackdropWindow window)
+    {
+        if (window.Removed)
+            return new(null, Remove: true);
+        if (!window.Accepted)
+            return default;
+
+        _settingsService!.Settings.Backdrop = window.Look;
+        _settingsService.Save();
+        return new(window.Look, Remove: false);
     }
 
     /// <summary>The edited capture is a new file, so the one it came from still shows what was blacked out.</summary>

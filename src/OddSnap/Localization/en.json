@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Add captions automatically",
   "Speech model": "Speech model",
   "Edit after recording": "Edit after recording",
-  "Save as new": "Save as new"
+  "Save as new": "Save as new",
+  "Edit sticker": "Edit sticker",
+  "Bring back": "Bring back",
+  "Erase": "Erase",
+  "Brush size": "Brush size",
+  "Something went wrong": "Something went wrong",
+  "Open in default app": "Open in default app",
+  "Copy file path": "Copy file path"
 }

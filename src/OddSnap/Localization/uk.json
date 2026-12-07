@@ -2191,5 +2191,12 @@
   "Add captions automatically": "Додавати субтитри автоматично",
   "Speech model": "Модель мовлення",
   "Edit after recording": "Редагувати після запису",
-  "Save as new": "Зберегти як новий"
+  "Save as new": "Зберегти як новий",
+  "Edit sticker": "Редагувати стікер",
+  "Bring back": "Повернути",
+  "Erase": "Стерти",
+  "Brush size": "Розмір пензля",
+  "Something went wrong": "Щось пішло не так",
+  "Open in default app": "Відкрити в програмі за замовчуванням",
+  "Copy file path": "Копіювати шлях до файлу"
 }

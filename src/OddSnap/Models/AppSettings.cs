@@ -166,6 +166,16 @@ public sealed class AppSettings
         public ToastButtonSlot EditSlot { get; set; } = ToastButtonSlot.BottomCenter;
         public bool ShowFloat { get; set; } = true;
         public ToastButtonSlot FloatSlot { get; set; } = ToastButtonSlot.TopCenter;
+
+        /// <summary>Buttons that are off until someone wants them, and where. There are more of them than spots, so only those in use are in here.</summary>
+        public Dictionary<Helpers.ToastButtonKind, ToastButtonSlot> Extra { get; set; } = new();
+
+        public ToastButtonLayoutSettings Copy()
+        {
+            var copy = (ToastButtonLayoutSettings)MemberwiseClone();
+            copy.Extra = new(Extra);
+            return copy;
+        }
     }
 
     // One family that is easy to remember and next to Windows' own Win+Shift+S: Alt+Shift and S for screenshot,

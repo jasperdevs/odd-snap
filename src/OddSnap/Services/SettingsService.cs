@@ -625,6 +625,7 @@ public sealed class SettingsService : IDisposable
         settings.ShareSlot = TakeSlot(settings.ShareSlot, ToastButtonSlot.BottomInnerRight, used);
         settings.EditSlot = TakeSlot(settings.EditSlot, ToastButtonSlot.BottomCenter, used);
         settings.FloatSlot = TakeSlot(settings.FloatSlot, ToastButtonSlot.TopCenter, used);
+        ToastButtonLayout.TidyExtras(settings);
     }
 
     private static Dictionary<string, string> NormalizeOpenWithApps(Dictionary<string, string>? apps)
