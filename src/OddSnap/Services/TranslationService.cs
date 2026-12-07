@@ -33,7 +33,7 @@ public static class TranslationService
     {
         TranslationModel.Argos => "Argos Translate",
         TranslationModel.Google => "Google Translate",
-        TranslationModel.OpenSourceLocal => "Open-source Local",
+        TranslationModel.OpenSourceLocal => "Local model",
         _ => "Argos Translate"
     };
 

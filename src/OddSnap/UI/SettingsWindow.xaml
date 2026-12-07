@@ -272,7 +272,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type controls:ProviderSection}">
-                        <Border Style="{StaticResource Card}">
+                        <Border Style="{StaticResource SettingCard}" Padding="16,12,16,16">
                             <StackPanel>
                                 <DockPanel x:Name="ProviderHeaderRow" Margin="0,0,0,12" LastChildFill="True">
                                     <ContentControl x:Name="HeaderExtrasHost"
@@ -290,11 +290,7 @@
                                                VerticalAlignment="Center"/>
                                     </Border>
                                     <TextBlock Text="{TemplateBinding Header}"
-                                               FontSize="12.5"
-                                               FontWeight="SemiBold"
-                                               FontFamily="{DynamicResource UiFontFamily}"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                               VerticalAlignment="Center"/>
+                                               Style="{StaticResource SettingTitle}"/>
                                 </DockPanel>
                                 <ContentPresenter Content="{TemplateBinding Content}"/>
                             </StackPanel>
@@ -520,12 +516,12 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Default capture tool" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Choose which selection mode opens first." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="The tool that is selected when capture opens." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ComboBox x:Name="DefaultCaptureModeCombo" Grid.Column="2"
                                   VerticalAlignment="Center"
                                   AutomationProperties.Name="Default capture tool"
-                                  ToolTip="Choose which selection mode opens first."
+                                  ToolTip="The tool that is selected when capture opens."
                                   SelectionChanged="DefaultCaptureModeCombo_SelectionChanged">
                             <ComboBoxItem Content="Rectangle"
                                           ToolTip="Drag from corner to corner."
@@ -554,12 +550,12 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Window detection" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Detect windows when hovering before selection." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Highlight the window under the pointer, so one click captures it." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ComboBox x:Name="WindowDetectionCombo" Grid.Column="2"
                                   VerticalAlignment="Center"
                                   AutomationProperties.Name="Window detection"
-                                  ToolTip="Detect windows when hovering before selection."
+                                  ToolTip="Highlight the window under the pointer, so one click captures it."
                                   SelectionChanged="WindowDetectionCombo_SelectionChanged">
                             <ComboBoxItem Content="Off"
                                           ToolTip="Ignore windows while selecting."
@@ -584,12 +580,12 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Center aspect ratio" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Optional ratio lock for center selection." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Keep center selections in a fixed shape." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ComboBox x:Name="CenterAspectRatioCombo" Grid.Column="2"
                                   VerticalAlignment="Center"
                                   AutomationProperties.Name="Center aspect ratio"
-                                  ToolTip="Optional ratio lock for center selection."
+                                  ToolTip="Keep center selections in a fixed shape."
                                   SelectionChanged="CenterAspectRatioCombo_SelectionChanged">
                             <ComboBoxItem Content="Free"
                                           ToolTip="Do not lock the center selection ratio."
@@ -630,12 +626,12 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Scrolling capture mode" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Choose whether scrolling capture collects frames itself or only when you click capture." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Capture by itself as you scroll, or only when you click." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ComboBox x:Name="ScrollingCaptureModeCombo" Grid.Column="2"
                                   VerticalAlignment="Center"
                                   AutomationProperties.Name="Scrolling capture mode"
-                                  ToolTip="Choose whether scrolling capture collects frames itself or only when you click capture."
+                                  ToolTip="Capture by itself as you scroll, or only when you click."
                                   SelectionChanged="ScrollingCaptureModeCombo_SelectionChanged">
                             <ComboBoxItem Content="Automatic"
                                           ToolTip="Let OddSnap collect scrolling frames automatically."
@@ -751,12 +747,12 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Toolbar position" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Position the capture toolbar around the screen." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Where the toolbar appears while you capture." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ComboBox x:Name="CaptureDockSideCombo" Grid.Column="2"
                                   VerticalAlignment="Center"
                                   AutomationProperties.Name="Toolbar position"
-                                  ToolTip="Position the capture toolbar around the screen."
+                                  ToolTip="Where the toolbar appears while you capture."
                                   SelectionChanged="CaptureDockSideCombo_SelectionChanged">
                             <ComboBoxItem Content="Top"
                                           ToolTip="Show the capture toolbar along the top edge."
@@ -789,7 +785,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Show pixel magnifier while selecting" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Zoom the cursor area during selection." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Zoom in around the pointer for exact edges." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ui:ToggleSwitch x:Name="ShowCaptureMagnifierCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                   ToolTip="Zoom the cursor area during selection"
@@ -809,7 +805,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Show crosshair guides" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Display alignment guides while selecting." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Lines across the screen that follow the pointer." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ui:ToggleSwitch x:Name="CrosshairGuidesCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                   ToolTip="Show alignment guides while selecting"
@@ -829,7 +825,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Select across all monitors" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Use one overlay over the full virtual desktop." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Drag a selection across every screen at once." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ui:ToggleSwitch x:Name="OverlayAllMonitorsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                   ToolTip="Use one overlay across the full virtual desktop"
@@ -848,12 +844,12 @@
                             <TextBlock Text="&#xE70F;" Style="{StaticResource SettingIconGlyph}"/>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="Annotation stroke and shadow" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Keep annotations readable on mixed backgrounds." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Outline and shadow on drawings" Style="{StaticResource SettingTitle}"/>
+                            <TextBlock Text="Keeps drawings easy to see on any background." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ui:ToggleSwitch x:Name="AnnotationStrokeShadowCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                   ToolTip="Keep annotations readable on mixed backgrounds"
-                                  AutomationProperties.Name="Annotation stroke and shadow"
+                                  AutomationProperties.Name="Outline and shadow on drawings"
                                   Checked="AnnotationStrokeShadowCheck_Changed" Unchecked="AnnotationStrokeShadowCheck_Changed"/>
                     </Grid>
                     </Border>
@@ -870,7 +866,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Show cursor in captures and recordings" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Include the pointer in saved media." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Include the mouse pointer." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ui:ToggleSwitch x:Name="ShowCursorCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                   ToolTip="Include the pointer in saved media"
@@ -889,12 +885,12 @@
                             <TextBlock Text="&#xE890;" Style="{StaticResource SettingIconGlyph}"/>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="Show OddSnap UI in screenshots" Style="{StaticResource SettingTitle}"/>
+                            <TextBlock Text="Show OddSnap in screenshots" Style="{StaticResource SettingTitle}"/>
                             <TextBlock Text="Include OddSnap windows, previews, and notifications in screenshots." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
                         </StackPanel>
                         <ui:ToggleSwitch x:Name="ShowOddSnapUiInScreenshotsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                   ToolTip="Include OddSnap windows, previews, and notifications in screenshots"
-                                  AutomationProperties.Name="Show OddSnap UI in screenshots"
+                                  AutomationProperties.Name="Show OddSnap in screenshots"
                                   AutomationProperties.HelpText="Turn this off to keep OddSnap windows, previews, and notifications out of screenshots."
                                   Checked="ShowOddSnapUiInScreenshotsCheck_Changed" Unchecked="ShowOddSnapUiInScreenshotsCheck_Changed"/>
                     </Grid>
@@ -985,7 +981,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Show recent captures after capture" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Open the compact sidebar without taking focus. Requires capture history." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Opens the small Recent captures window. Needs capture history." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ui:ToggleSwitch x:Name="ShowRecentCapturesCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                   IsEnabled="{Binding IsChecked, ElementName=SaveHistoryCheck}"
@@ -1006,7 +1002,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Save screenshots to file" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Write captures to your configured folder." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Keep every screenshot as a file in the folder below." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ui:ToggleSwitch x:Name="SaveToFileCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                   ToolTip="Write screenshots to the configured save folder"
@@ -1050,7 +1046,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Create monthly subfolders" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Organize captures into year-month folders." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Start a new folder each month." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ui:ToggleSwitch x:Name="MonthlyFoldersCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                   ToolTip="Organize captures into year-month folders"
@@ -1069,11 +1065,11 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="File name pattern" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Use tokens to build capture file names." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Click a tag to add it to the name." Style="{StaticResource SettingDescription}"/>
                             <TextBox x:Name="FileNameTemplateBox" Width="320"
                                      HorizontalAlignment="Left" Margin="0,8,0,0"
                                      HorizontalScrollBarVisibility="Auto"
-                                     ToolTip="Use tokens to build capture file names."
+                                     ToolTip="Click a tag to add it to the name."
                                      AutomationProperties.Name="File name pattern"
                                      PreviewKeyDown="FileNameTemplateBox_PreviewKeyDown"
                                      TextChanged="FileNameTemplateBox_TextChanged"
@@ -1101,7 +1097,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Ask for file name every time" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Prompt before writing each saved capture." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Choose a name before each capture is saved." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ui:ToggleSwitch x:Name="AskFileNameCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                   ToolTip="Prompt for a file name before each saved capture"
@@ -1199,12 +1195,12 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Max image size" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Resize oversized captures after saving." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Shrink captures that are larger than this." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ComboBox x:Name="CaptureSizeCombo" Grid.Column="2"
                                   VerticalAlignment="Center"
                                   AutomationProperties.Name="Max image size"
-                                  ToolTip="Resize oversized captures after saving."
+                                  ToolTip="Shrink captures that are larger than this."
                                   SelectionChanged="CaptureSizeCombo_SelectionChanged">
                             <ComboBoxItem Content="Original" Tag="0"
                                           ToolTip="Keep the original capture size."
@@ -1636,14 +1632,14 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="Translation engine" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Choose which translator handles OCR text." Style="{StaticResource SettingDescription}"/>
+                                    <TextBlock Text="What translates the text." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
                                 <ComboBox x:Name="TranslateModelCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
                                           AutomationProperties.Name="Translation engine"
-                                          ToolTip="Choose which translator handles OCR text."
+                                          ToolTip="What translates the text."
                                           SelectionChanged="TranslateModelCombo_Changed">
-                                    <ComboBoxItem Content="Open-source Local" Tag="2"
+                                    <ComboBoxItem Content="Local model" Tag="2"
                                                   ToolTip="Use the fully local open-source translator."
                                                   AutomationProperties.Name="Open-source local translator"
                                                   AutomationProperties.HelpText="Translate OCR text locally without a cloud provider."/>
@@ -1684,8 +1680,7 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Style="{StaticResource SettingTitle}">
-                                        <Run Text="Open-source Local"/>
-                                        <Run Text=" — fully local" FontSize="12" Foreground="{DynamicResource ThemeMutedBrush}"/>
+                                        <Run Text="Local model"/>
                                     </TextBlock>
                                     <TextBlock x:Name="OpenSourceLocalStatusText" Text="Checking install state..." Style="{StaticResource SettingDescription}"
                                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
@@ -1717,7 +1712,6 @@
                                     <TextBlock Style="{StaticResource SettingTitle}">
                                         <Hyperlink NavigateUri="https://github.com/argosopentech/argos-translate" RequestNavigate="Hyperlink_Navigate"
                                                    Foreground="{DynamicResource ThemeAccentBrush}" FontSize="13">Argos Translate</Hyperlink>
-                                        <Run Text=" — local fallback engine" FontSize="12" Foreground="{DynamicResource ThemeMutedBrush}"/>
                                     </TextBlock>
                                     <TextBlock x:Name="ArgosStatusText" Text="Checking install state..." Style="{StaticResource SettingDescription}"
                                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
@@ -1747,7 +1741,7 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="Google Translate API key" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Optional cloud translation key." Style="{StaticResource SettingDescription}"/>
+                                    <TextBlock Text="Only needed for Google Translate." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
                                 <PasswordBox x:Name="GoogleApiKeyBox" Grid.Column="2" MinWidth="160"
                                          VerticalAlignment="Center"
@@ -1800,11 +1794,11 @@
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="Create Start Menu shortcut" Style="{StaticResource SettingTitle}"/>
-                                <TextBlock Text="Keep OddSnap in the current user's Start menu." Style="{StaticResource SettingDescription}"/>
+                                <TextBlock Text="Show OddSnap in the Start menu." Style="{StaticResource SettingDescription}"/>
                             </StackPanel>
                             <ui:ToggleSwitch x:Name="CreateStartMenuShortcutCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
                                       AutomationProperties.Name="Create Start Menu shortcut"
-                                      ToolTip="Keep OddSnap in the current user's Start menu."
+                                      ToolTip="Show OddSnap in the Start menu."
                                       VerticalAlignment="Center"
                                       Checked="CreateStartMenuShortcutCheck_Changed" Unchecked="CreateStartMenuShortcutCheck_Changed"/>
                         </Grid>
@@ -1879,12 +1873,12 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="UI scale" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Manually scale OddSnap windows, toasts, and capture controls." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Make OddSnap's windows and toolbars bigger or smaller." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ComboBox x:Name="UiScaleCombo" Grid.Column="2"
                                   VerticalAlignment="Center"
                                   AutomationProperties.Name="UI scale"
-                                  ToolTip="Manually scale OddSnap windows, toasts, and capture controls."
+                                  ToolTip="Make OddSnap's windows and toolbars bigger or smaller."
                                   SelectionChanged="UiScaleCombo_SelectionChanged">
                             <ComboBoxItem Content="80%" Tag="0.8"
                                           ToolTip="Scale OddSnap UI to 80%."
@@ -1929,11 +1923,11 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Disable animations" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Reduce motion effects across the app." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Turn off movement and fades." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ui:ToggleSwitch x:Name="DisableAnimationsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                   AutomationProperties.Name="Disable animations"
-                                  ToolTip="Reduce motion effects across the app."
+                                  ToolTip="Turn off movement and fades."
                                   Checked="DisableAnimationsCheck_Changed" Unchecked="DisableAnimationsCheck_Changed"/>
                     </Grid>
                     </Border>
@@ -2222,11 +2216,11 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="Fade out instead of sliding away" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Use a quieter preview dismissal animation." Style="{StaticResource SettingDescription}"/>
+                                    <TextBlock Text="Previews fade away in place." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
                                 <ui:ToggleSwitch x:Name="ToastFadeOutCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                       AutomationProperties.Name="Fade out instead of sliding away"
-                                      ToolTip="Use a quieter preview dismissal animation."
+                                      ToolTip="Previews fade away in place."
                                       Checked="ToastFadeOutCheck_Changed" Unchecked="ToastFadeOutCheck_Changed"/>
                             </Grid>
                             </Border>
@@ -2281,11 +2275,11 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="Close preview after copying" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Dismiss the screenshot preview after its Copy button succeeds." Style="{StaticResource SettingDescription}"/>
+                                    <TextBlock Text="Closes the preview when you press Copy." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
                                 <ui:ToggleSwitch x:Name="ClosePreviewAfterCopyCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                       AutomationProperties.Name="Close preview after copying"
-                                      ToolTip="Dismiss the screenshot preview after its Copy button succeeds."
+                                      ToolTip="Closes the preview when you press Copy."
                                       Checked="ClosePreviewAfterCopyCheck_Changed" Unchecked="ClosePreviewAfterCopyCheck_Changed"/>
                             </Grid>
                             </Border>
@@ -3331,7 +3325,7 @@
                                 <TextBlock Text="&#xE8FD;" Style="{StaticResource SettingIconGlyph}"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                                <TextBlock Text="Image index cache" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="Search index" Style="{StaticResource SettingTitle}"/>
                                 <TextBlock Text="Manage or rebuild the search index cache." Style="{StaticResource SettingDescription}"/>
                                 <TextBlock x:Name="ImageIndexMaintenanceStatusText"
                                            Style="{StaticResource SettingsStatusText}"
@@ -3389,11 +3383,11 @@
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                         <TextBlock Text="Sticker provider" Style="{StaticResource SettingTitle}"/>
-                                        <TextBlock Text="Choose the background removal engine for sticker captures." Style="{StaticResource SettingDescription}"/>
+                                        <TextBlock Text="What removes the background." Style="{StaticResource SettingDescription}"/>
                                     </StackPanel>
                                     <ComboBox x:Name="StickerProviderCombo" Grid.Column="2" MaxWidth="280" HorizontalAlignment="Stretch" MaxDropDownHeight="240"
                                               AutomationProperties.Name="Sticker provider"
-                                              ToolTip="Choose the background removal engine for sticker captures."
+                                              ToolTip="What removes the background."
                                               SelectionChanged="StickerProviderCombo_Changed">
                                         <ComboBoxItem Content="None"/>
                                         <ComboBoxItem Content="Remove.bg"/>
@@ -3456,12 +3450,12 @@
                                             <TextBlock Text="&#xE950;" Style="{StaticResource SettingIconGlyph}"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                                            <TextBlock Text="Execution mode" Style="{StaticResource SettingTitle}"/>
-                                            <TextBlock Text="Choose CPU or CUDA acceleration for local stickers." Style="{StaticResource SettingDescription}"/>
+                                            <TextBlock Text="Run on" Style="{StaticResource SettingTitle}"/>
+                                            <TextBlock Text="Use the processor, or an NVIDIA graphics card." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
                                         <ComboBox x:Name="StickerLocalExecutionCombo" Grid.Column="2" MaxWidth="280" HorizontalAlignment="Stretch" MaxDropDownHeight="220"
                                                   AutomationProperties.Name="Sticker execution mode"
-                                                  ToolTip="Choose CPU or CUDA acceleration for local stickers."
+                                                  ToolTip="Use the processor, or an NVIDIA graphics card."
                                                   SelectionChanged="StickerLocalExecutionCombo_Changed">
                                             <ComboBoxItem Content="CPU"/>
                                             <ComboBoxItem Content="GPU (CUDA)"/>
@@ -3482,11 +3476,11 @@
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                             <TextBlock Text="CPU model" Style="{StaticResource SettingTitle}"/>
-                                            <TextBlock Text="Pick the local model used without GPU acceleration." Style="{StaticResource SettingDescription}"/>
+                                            <TextBlock Text="The model used on the processor." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
                                         <ComboBox x:Name="StickerLocalCpuEngineCombo" Grid.Column="2" MaxWidth="280" HorizontalAlignment="Stretch" MaxDropDownHeight="240"
                                                       AutomationProperties.Name="Sticker CPU model"
-                                                      ToolTip="Pick the local model used without GPU acceleration."
+                                                      ToolTip="The model used on the processor."
                                                       SelectionChanged="StickerLocalCpuEngineCombo_Changed">
                                             <ComboBoxItem Content="BRIA RMBG" Tag="BriaRmbg"/>
                                             <ComboBoxItem Content="BiRefNet Lite (High quality)" Tag="BiRefNetLite"/>
@@ -3508,11 +3502,11 @@
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                             <TextBlock Text="GPU model" Style="{StaticResource SettingTitle}"/>
-                                            <TextBlock Text="Pick the CUDA model used for local stickers." Style="{StaticResource SettingDescription}"/>
+                                            <TextBlock Text="The model used on the graphics card." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
                                         <ComboBox x:Name="StickerLocalGpuEngineCombo" Grid.Column="2" MaxWidth="280" HorizontalAlignment="Stretch" MaxDropDownHeight="240"
                                                       AutomationProperties.Name="Sticker GPU model"
-                                                      ToolTip="Pick the CUDA model used for local stickers."
+                                                      ToolTip="The model used on the graphics card."
                                                       SelectionChanged="StickerLocalGpuEngineCombo_Changed">
                                             <ComboBoxItem Content="BRIA RMBG" Tag="BriaRmbg"/>
                                             <ComboBoxItem Content="BiRefNet Lite (High quality)" Tag="BiRefNetLite"/>
@@ -3610,11 +3604,11 @@
                                             <TextBlock Text="&#xE9A6;" Style="{StaticResource SettingIconGlyph}"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                                            <TextBlock Text="Add white stroke" Style="{StaticResource SettingTitle}"/>
+                                            <TextBlock Text="Add white outline" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Add a clean border around generated stickers." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
                                         <ui:ToggleSwitch x:Name="StickerStrokeCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
-                                                  AutomationProperties.Name="Add white stroke"
+                                                  AutomationProperties.Name="Add white outline"
                                                   ToolTip="Add a clean border around generated stickers."
                                                   Checked="StickerStrokeCheck_Changed" Unchecked="StickerStrokeCheck_Changed"/>
                                     </Grid>
@@ -3650,14 +3644,14 @@
                                           ToolTip="Choose where screenshots and captures are uploaded."
                                           SelectionChanged="UploadDestCombo_Changed">
                                     <ComboBoxItem Content="None" Tag="0"/>
-                                    <ComboBoxItem Content="Recommended: free/no-setup filter" Tag="21"/>
+                                    <ComboBoxItem Content="Recommended: free, no setup" Tag="21"/>
                                     <ComboBoxItem Content="Litterbox (temp)" Tag="4"/>
                                     <ComboBoxItem Content="tmpfiles.org (temp)" Tag="22"/>
                                     <ComboBoxItem Content="Uguu (temp)" Tag="7"/>
                                     <ComboBoxItem Content="Gofile (free)" Tag="23"/>
                                     <ComboBoxItem Content="Catbox (free)" Tag="3"/>
                                     <ComboBoxItem Content="file.io (temp)" Tag="6"/>
-                                    <ComboBoxItem Content="Imgur (API/client ID)" Tag="1"/>
+                                    <ComboBoxItem Content="Imgur" Tag="1"/>
                                     <ComboBoxItem Content="ImgBB (API key)" Tag="2"/>
                                     <ComboBoxItem Content="imgpile (API token)" Tag="24"/>
                                     <ComboBoxItem Content="Gyazo (API token)" Tag="5"/>
@@ -3679,7 +3673,7 @@
                         </Border>
 
                     <!-- Imgur settings -->
-                    <controls:ProviderSection x:Name="ImgurSettings" Header="IMGUR" IconSource="pack://application:,,,/Assets/imgur_sq.png" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="ImgurSettings" Header="Imgur" IconSource="pack://application:,,,/Assets/imgur_sq.png" Visibility="Collapsed">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                 <Border Style="{StaticResource InlineTagChip}">
@@ -3695,7 +3689,7 @@
                             </StackPanel>
                             <TextBlock Text="Client ID" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                             <TextBox x:Name="ImgurClientIdBox"
-                                     ToolTip="Optional — has built-in default for anonymous uploads"
+                                     ToolTip="Optional. Leave it empty to upload without an account."
                                      AutomationProperties.Name="Imgur client ID"
                                      Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
                                      TextChanged="ImgurClientIdBox_Changed"/>
@@ -3704,7 +3698,7 @@
 
                             <TextBlock Text="Access token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                             <PasswordBox x:Name="ImgurTokenBox" MinWidth="145" HorizontalAlignment="Stretch"
-                                     ToolTip="Optional — for uploading to your Imgur account"
+                                     ToolTip="Optional. Uploads go to your Imgur account."
                                      AutomationProperties.Name="Imgur access token"
                                      AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                      Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
@@ -3713,7 +3707,7 @@
                     </controls:ProviderSection>
 
                     <!-- ImgBB settings -->
-                    <controls:ProviderSection x:Name="ImgBBSettings" Header="IMGBB" IconSource="pack://application:,,,/Assets/imgbb_sq.png" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="ImgBBSettings" Header="ImgBB" IconSource="pack://application:,,,/Assets/imgbb_sq.png" Visibility="Collapsed">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                 <Border Style="{StaticResource InlineTagChip}">
@@ -3737,7 +3731,7 @@
                         </StackPanel>
                     </controls:ProviderSection>
 
-                    <controls:ProviderSection x:Name="ImgPileSettings" Header="IMGPILE" IconSource="pack://application:,,,/Assets/imgpile_sq.png" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="ImgPileSettings" Header="imgpile" IconSource="pack://application:,,,/Assets/imgpile_sq.png" Visibility="Collapsed">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                 <Border Style="{StaticResource InlineTagChip}">
@@ -3758,7 +3752,7 @@
                     </controls:ProviderSection>
 
                     <!-- Catbox info -->
-                    <controls:ProviderSection x:Name="CatboxSettings" Header="CATBOX" IconSource="pack://application:,,,/Assets/catbox_sq.png" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="CatboxSettings" Header="Catbox" IconSource="pack://application:,,,/Assets/catbox_sq.png" Visibility="Collapsed">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                 <Border Style="{StaticResource InlineTagChip}">
@@ -3771,7 +3765,7 @@
                     </controls:ProviderSection>
 
                     <!-- Litterbox info -->
-                    <controls:ProviderSection x:Name="LitterboxSettings" Header="LITTERBOX" IconSource="pack://application:,,,/Assets/litterbox_sq.png" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="LitterboxSettings" Header="Litterbox" IconSource="pack://application:,,,/Assets/litterbox_sq.png" Visibility="Collapsed">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                 <Border Style="{StaticResource InlineTagChip}">
@@ -3787,7 +3781,7 @@
                     </controls:ProviderSection>
 
                     <!-- Gyazo settings -->
-                    <controls:ProviderSection x:Name="GyazoSettings" Header="GYAZO" IconSource="pack://application:,,,/Assets/gyazo_sq.png" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="GyazoSettings" Header="Gyazo" IconSource="pack://application:,,,/Assets/gyazo_sq.png" Visibility="Collapsed">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                 <Border Style="{StaticResource InlineTagChip}">
@@ -3811,7 +3805,7 @@
                     </controls:ProviderSection>
 
                     <!-- file.io info -->
-                    <controls:ProviderSection x:Name="FileIoSettings" Header="FILE.IO" IconSource="pack://application:,,,/Assets/fileio_sq.png" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="FileIoSettings" Header="file.io" IconSource="pack://application:,,,/Assets/fileio_sq.png" Visibility="Collapsed">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                 <Border Style="{StaticResource InlineTagChip}">
@@ -3827,7 +3821,7 @@
                     </controls:ProviderSection>
 
                     <!-- Uguu info -->
-                    <controls:ProviderSection x:Name="UguuSettings" Header="UGUU" IconSource="pack://application:,,,/Assets/uguu_sq.png" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="UguuSettings" Header="Uguu" IconSource="pack://application:,,,/Assets/uguu_sq.png" Visibility="Collapsed">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                 <Border Style="{StaticResource InlineTagChip}">
@@ -3842,7 +3836,7 @@
                         </StackPanel>
                     </controls:ProviderSection>
 
-                    <controls:ProviderSection x:Name="TmpFilesSettings" Header="TMPFILES.ORG" IconSource="pack://application:,,,/Assets/tmpfiles_sq.png" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="TmpFilesSettings" Header="tmpfiles.org" IconSource="pack://application:,,,/Assets/tmpfiles_sq.png" Visibility="Collapsed">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                 <Border Style="{StaticResource InlineTagChip}">
@@ -3857,7 +3851,7 @@
                         </StackPanel>
                     </controls:ProviderSection>
 
-                    <controls:ProviderSection x:Name="GofileSettings" Header="GOFILE" IconSource="pack://application:,,,/Assets/gofile_sq.png" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="GofileSettings" Header="Gofile" IconSource="pack://application:,,,/Assets/gofile_sq.png" Visibility="Collapsed">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                 <Border Style="{StaticResource InlineTagChip}">
@@ -3942,7 +3936,7 @@
                         </StackPanel>
                     </controls:ProviderSection>
 
-                    <controls:ProviderSection x:Name="DropboxSettings" Header="DROPBOX" IconSource="pack://application:,,,/Assets/dropbox_sq.png" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="DropboxSettings" Header="Dropbox" IconSource="pack://application:,,,/Assets/dropbox_sq.png" Visibility="Collapsed">
                         <StackPanel>
                                 <TextBlock Text="Access token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                 <PasswordBox x:Name="DropboxTokenBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="DropboxTokenBox_Changed"
@@ -3957,7 +3951,7 @@
                         </StackPanel>
                     </controls:ProviderSection>
 
-                    <controls:ProviderSection x:Name="GoogleDriveSettings" Header="GOOGLE DRIVE" IconSource="pack://application:,,,/Assets/gdrive_sq.png" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="GoogleDriveSettings" Header="Google Drive" IconSource="pack://application:,,,/Assets/gdrive_sq.png" Visibility="Collapsed">
                         <StackPanel>
                                 <TextBlock Text="Access token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                 <PasswordBox x:Name="GoogleDriveTokenBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="GoogleDriveTokenBox_Changed"
@@ -3972,7 +3966,7 @@
                         </StackPanel>
                     </controls:ProviderSection>
 
-                    <controls:ProviderSection x:Name="OneDriveSettings" Header="ONEDRIVE" IconSource="pack://application:,,,/Assets/onedrive_sq.png" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="OneDriveSettings" Header="OneDrive" IconSource="pack://application:,,,/Assets/onedrive_sq.png" Visibility="Collapsed">
                         <StackPanel>
                                 <TextBlock Text="Access token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                 <PasswordBox x:Name="OneDriveTokenBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="OneDriveTokenBox_Changed"
@@ -3987,7 +3981,7 @@
                         </StackPanel>
                     </controls:ProviderSection>
 
-                    <controls:ProviderSection x:Name="AzureSettings" Header="AZURE BLOB" IconSource="pack://application:,,,/Assets/azure_sq.png" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="AzureSettings" Header="Azure Blob" IconSource="pack://application:,,,/Assets/azure_sq.png" Visibility="Collapsed">
                         <StackPanel>
                                 <TextBlock Text="Container SAS URL" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                 <PasswordBox x:Name="AzureBlobSasBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="AzureBlobSasBox_Changed"
@@ -3997,7 +3991,7 @@
                         </StackPanel>
                     </controls:ProviderSection>
 
-                    <controls:ProviderSection x:Name="GitHubSettings" Header="GITHUB" IconSource="pack://application:,,,/Assets/github_sq.png" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="GitHubSettings" Header="GitHub" IconSource="pack://application:,,,/Assets/github_sq.png" Visibility="Collapsed">
                         <StackPanel>
                                 <TextBlock Text="Token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                 <PasswordBox x:Name="GitHubTokenBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="GitHubTokenBox_Changed"
@@ -4017,7 +4011,7 @@
                         </StackPanel>
                     </controls:ProviderSection>
 
-                    <controls:ProviderSection x:Name="ImmichSettings" Header="IMMICH" IconSource="pack://application:,,,/Assets/immich_sq.png" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="ImmichSettings" Header="Immich" IconSource="pack://application:,,,/Assets/immich_sq.png" Visibility="Collapsed">
                         <StackPanel>
                                 <TextBlock Text="Base URL" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                 <TextBox x:Name="ImmichUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="ImmichUrlBox_Changed"
@@ -4064,7 +4058,7 @@
                         </StackPanel>
                     </controls:ProviderSection>
 
-                    <controls:ProviderSection x:Name="WebDavSettings" Header="WEBDAV" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="WebDavSettings" Header="WebDAV" Visibility="Collapsed">
                         <StackPanel>
                                 <TextBlock Text="WebDAV URL" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                 <TextBox x:Name="WebDavUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="WebDavUrlBox_Changed" ToolTip="WebDAV upload URL" AutomationProperties.Name="WebDAV URL" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
@@ -4078,7 +4072,7 @@
                     </controls:ProviderSection>
 
                     <!-- Custom HTTP settings -->
-                    <controls:ProviderSection x:Name="CustomUploadSettings" Header="CUSTOM HTTP" Visibility="Collapsed">
+                    <controls:ProviderSection x:Name="CustomUploadSettings" Header="Custom HTTP" Visibility="Collapsed">
                         <controls:ProviderSection.HeaderExtras>
                             <Border Width="16" Height="16" CornerRadius="3" Background="#5865F2" Margin="0,0,6,0" VerticalAlignment="Center">
                                 <TextBlock Text="&#x2B06;" FontSize="12" Foreground="White"
@@ -4204,7 +4198,7 @@
                         <Border Style="{StaticResource SettingCard}">
                             <Grid Style="{StaticResource SettingRow}">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
@@ -4217,9 +4211,9 @@
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="Test upload" Style="{StaticResource SettingTitle}"/>
-                                <TextBlock Text="Send a tiny image to verify this upload setup." Style="{StaticResource SettingDescription}"/>
+                                <TextBlock Text="Send a tiny image to check that uploads work." Style="{StaticResource SettingDescription}"/>
                             </StackPanel>
-                            <Button x:Name="TestUploadBtn" Grid.Column="2" Content="Test Upload"
+                            <Button x:Name="TestUploadBtn" Grid.Column="2" Content="Test upload"
                                     ToolTip="Sends a tiny 1x1 pixel image to test your configuration"
                                     AutomationProperties.Name="Test upload"
                                     Click="TestUpload_Click"/>

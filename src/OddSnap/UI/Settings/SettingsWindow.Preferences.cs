@@ -344,7 +344,7 @@ public partial class SettingsWindow
         var selected = ShowOddSnapUiInScreenshotsCheck.IsChecked == true;
         UpdateCaptureSavePreference(
             "settings.show-oddsnap-ui-in-screenshots",
-            "Show OddSnap UI in screenshots",
+            "Show OddSnap in screenshots",
             previous,
             selected,
             value => _settingsService.Settings.ShowOddSnapUiInScreenshots = value,
