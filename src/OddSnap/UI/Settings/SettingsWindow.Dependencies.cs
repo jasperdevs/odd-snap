@@ -1,0 +1,317 @@
+using System.Windows;
+using System.Windows.Controls;
+using OddSnap.AppModel.Jobs;
+using OddSnap.Capture;
+using OddSnap.Models;
+using OddSnap.Services;
+using Button = System.Windows.Controls.Button;
+
+namespace OddSnap.UI;
+
+/// <summary>About: everything OddSnap can use but does not come with, its version, and a button to install or update it.</summary>
+public partial class SettingsWindow
+{
+    private const string PythonJobKey = "runtime:python";
+    private static readonly TimeSpan DependencyCheckTimeout = TimeSpan.FromSeconds(60);
+
+    private sealed record DependencyRow(string Name, Border Card, TextBlock Title, TextBlock Detail, Button Button)
+    {
+        public Action? Clicked { get; set; }
+    }
+
+    private DependencyRow? _ffmpegRow, _pythonRow, _stickersRow, _translationRow, _captionsRow;
+    private readonly Dictionary<string, string> _dependencyUpdates = new(StringComparer.OrdinalIgnoreCase);
+    private bool _dependencyUpdatesChecked;
+    private int _dependencyRefresh;
+
+    private void EnsureDependencyRows()
+    {
+        if (_ffmpegRow is null)
+        {
+            _ffmpegRow = AddDependencyRow("FFmpeg", "\uE714");
+            _pythonRow = AddDependencyRow("Python", "\uE943");
+            _stickersRow = AddDependencyRow("Stickers", "\uE76E");
+            _translationRow = AddDependencyRow("Translation", "\uF2B7");
+            _captionsRow = AddDependencyRow("Captions", "\uE7F0");
+            InvalidateSearchIndex();
+        }
+
+        // Again for a new language.
+        foreach (var row in new[] { _ffmpegRow, _pythonRow!, _stickersRow!, _translationRow!, _captionsRow! })
+            row.Title.Text = LocalizationService.Translate(row.Name);
+    }
+
+    private void LoadDependencies()
+    {
+        EnsureDependencyRows();
+        _ = RefreshDependenciesAsync(checkForUpdates: !_dependencyUpdatesChecked);
+    }
+
+    private DependencyRow AddDependencyRow(string name, string glyph)
+    {
+        var icon = new Border { Style = (Style)FindResource("SettingIconFrame"), Child = new TextBlock { Text = glyph, Style = (Style)FindResource("SettingIconGlyph") } };
+        var detail = new TextBlock { Text = LocalizationService.Translate("Checking..."), Style = (Style)FindResource("SettingDescription"), TextWrapping = TextWrapping.Wrap };
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) };
+        var title = new TextBlock { Style = (Style)FindResource("SettingTitle") };
+        text.Children.Add(title);
+        text.Children.Add(detail);
+        var button = new Button { VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+        Grid.SetColumn(text, 1);
+        Grid.SetColumn(button, 2);
+
+        var grid = new Grid { Style = (Style)FindResource("SettingRow") };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.Children.Add(icon);
+        grid.Children.Add(text);
+        grid.Children.Add(button);
+
+        var row = new DependencyRow(name, new Border { Style = (Style)FindResource("SettingCard"), Child = grid }, title, detail, button);
+        button.Click += (_, _) => row.Clicked?.Invoke();
+        DependenciesList.Children.Add(row.Card);
+        return row;
+    }
+
+    /// <param name="action">What the button says, or null for no button.</param>
+    private static void ShowDependency(DependencyRow row, string detail, string? action = null, Action? clicked = null)
+    {
+        row.Detail.Text = detail;
+        row.Clicked = clicked;
+        row.Button.Visibility = action is null ? Visibility.Collapsed : Visibility.Visible;
+        row.Button.IsEnabled = clicked is not null;
+        if (action is null)
+            return;
+
+        row.Button.Content = LocalizationService.Translate(action);
+        System.Windows.Automation.AutomationProperties.SetName(row.Button, $"{row.Button.Content}: {row.Title.Text}");
+    }
+
+    private void RefreshDependenciesIfShown(bool checkForUpdates = false)
+    {
+        if (checkForUpdates)
+            _dependencyUpdatesChecked = false;
+        if (!_isClosed && AboutTab.IsChecked == true)
+            LoadDependencies();
+    }
+
+    private void DependencyJobChanged(string key)
+    {
+        if (_isClosed || _ffmpegRow is null || AboutTab.IsChecked != true)
+            return;
+
+        // Every step of an install ends up here. Only look everything up again when it is done.
+        if (!IsRunning(key, out var job))
+            RefreshDependenciesIfShown(checkForUpdates: key == PythonJobKey);
+        else if (key == PythonJobKey)
+            ShowRunning(_pythonRow!, key, job);
+        else if (key is ArgosTranslationJobKey or OpenSourceLocalTranslationJobKey)
+            _ = ShowTranslationDependencyAsync();
+        else
+            ShowStickerDependency();
+    }
+
+    private async Task RefreshDependenciesAsync(bool checkForUpdates)
+    {
+        int refresh = ++_dependencyRefresh;
+        bool Outdated() => _isClosed || refresh != _dependencyRefresh;
+        try
+        {
+            ShowStickerDependency();
+            ShowCaptionDependency();
+            // Looking for a translator can take a while, and nothing else needs it.
+            _ = ShowTranslationDependencyAsync();
+
+            using var timeout = new CancellationTokenSource(DependencyCheckTimeout);
+            var ffmpegTask = Task.Run(() => DependencyService.GetFfmpegAsync(timeout.Token));
+            var pythonTask = Task.Run(() => DependencyService.GetPythonAsync(timeout.Token));
+            var (ffmpeg, python) = (await ffmpegTask, await pythonTask);
+            if (Outdated())
+                return;
+
+            ShowFfmpegDependency(ffmpeg);
+            ShowPythonDependency(python);
+            if (!checkForUpdates)
+                return;
+
+            var found = new Dictionary<string, string>();
+            foreach (var id in new[] { ffmpeg?.PackageId, python?.PackageId }.OfType<string>())
+            {
+                if (await Task.Run(() => WingetPackages.FindUpdateAsync(id, timeout.Token)) is { } version)
+                    found[id] = version;
+            }
+
+            if (Outdated())
+                return;
+
+            _dependencyUpdatesChecked = true;
+            _dependencyUpdates.Clear();
+            foreach (var (id, version) in found)
+                _dependencyUpdates[id] = version;
+            ShowFfmpegDependency(ffmpeg);
+            ShowPythonDependency(python);
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("settings.dependencies", ex.Message, ex);
+            if (Outdated())
+                return;
+
+            foreach (var row in new[] { _ffmpegRow!, _pythonRow! }.Where(row => row.Detail.Text == LocalizationService.Translate("Checking...")))
+                ShowDependency(row, LocalizationService.Translate("Update check failed"));
+        }
+    }
+
+    private void ShowFfmpegDependency(InstalledDependency? ffmpeg)
+    {
+        if (FfmpegInstaller.IsInstalling)
+            ShowDependency(_ffmpegRow!, LocalizationService.Translate("This can take a minute. You can keep working."), FfmpegInstaller.IsUpdating ? "Update" : "Cancel", FfmpegInstaller.IsUpdating ? null : FfmpegInstaller.Cancel);
+        else if (ffmpeg is null)
+            ShowDependency(_ffmpegRow!, LocalizationService.Translate("Needed to record MP4, WebM and MKV."), "Install", () => _ = FfmpegInstaller.InstallAsync());
+        else
+            ShowInstalled(_ffmpegRow!, ffmpeg, id =>
+            {
+                if (RecordingForm.Current is not null)
+                    ToastWindow.Show("FFmpeg is in use", "Stop the recording first, then update it.");
+                else
+                    _ = FfmpegInstaller.UpdateAsync(id);
+            });
+    }
+
+    private void ShowPythonDependency(InstalledDependency? python)
+    {
+        if (IsRunning(PythonJobKey, out var job))
+            ShowRunning(_pythonRow!, PythonJobKey, job);
+        else if (python is null)
+            ShowDependency(_pythonRow!, LocalizationService.Translate("Needed for stickers and offline translation."), "Install", () => StartPythonJob(null));
+        else
+            ShowInstalled(_pythonRow!, python, StartPythonJob);
+    }
+
+    private void ShowInstalled(DependencyRow row, InstalledDependency installed, Action<string> update)
+    {
+        if (installed.PackageId is { } id && _dependencyUpdates.TryGetValue(id, out var available))
+        {
+            ShowDependency(row, string.Format(LocalizationService.Translate("Version {0}. {1} is available."), installed.Version, available), "Update", () => update(id));
+            return;
+        }
+
+        var text = installed switch
+        {
+            { FromStore: true } => "Version {0}. Updates come from the Microsoft Store.",
+            { PackageId: null } => "Version {0}. Updates come from the app that installed it.",
+            _ => "Version {0}"
+        };
+        ShowDependency(row, string.Format(LocalizationService.Translate(text), installed.Version));
+    }
+
+    /// <param name="update">The package to update, or null to install Python.</param>
+    private void StartPythonJob(string? update)
+    {
+        BackgroundRuntimeJobService.Start(
+            new BackgroundRuntimeJobOptions(
+                PythonJobKey,
+                "Python",
+                update is null ? "Installing Python..." : "Updating Python...",
+                "Python is ready",
+                update is null ? "You can install stickers and offline translation now." : "It is up to date.",
+                update is null ? "Python was not installed" : "Python was not updated")
+            // Stopping an update halfway could leave none at all.
+            { CanCancel = update is null },
+            (_, cancellationToken) => update is null ? PythonInstaller.EnsureInstalledAsync(cancellationToken) : PythonInstaller.UpdateAsync(update, cancellationToken));
+    }
+
+    private void ShowStickerDependency()
+    {
+        // The other ways to make stickers are online.
+        bool local = ActiveStickerSettings.Provider == StickerProvider.LocalCpu;
+        _stickersRow!.Card.Visibility = local ? Visibility.Visible : Visibility.Collapsed;
+        if (!local)
+            return;
+
+        var provider = (StickerExecutionProvider)StickerLocalExecutionCombo.SelectedIndex;
+        var engine = GetSelectedLocalStickerEngine();
+        foreach (var key in new[] { GetStickerRuntimeJobKey(provider), GetStickerModelJobKey(engine) })
+        {
+            if (IsRunning(key, out var job))
+            {
+                ShowRunning(_stickersRow!, key, job);
+                return;
+            }
+        }
+
+        if (LocalStickerEngineService.IsModelDownloaded(engine) && RembgRuntimeService.TryGetCachedStatus(provider, out var ready, out _) && ready)
+            ShowComesWithOddSnap(_stickersRow!, RembgRuntimeService.Version);
+        else
+            ShowDependency(_stickersRow!, LocalizationService.Translate("Not installed"), "Install", () => StickerDownloadRembgBtn_Click(this, new RoutedEventArgs()));
+    }
+
+    private async Task ShowTranslationDependencyAsync()
+    {
+        var model = (TranslationModel)_settingsService.Settings.TranslationModel;
+        // Google translates online, there is nothing to install.
+        _translationRow!.Card.Visibility = model == TranslationModel.Google ? Visibility.Collapsed : Visibility.Visible;
+        if (model == TranslationModel.Google)
+            return;
+
+        bool argos = model == TranslationModel.Argos;
+        var key = argos ? ArgosTranslationJobKey : OpenSourceLocalTranslationJobKey;
+        if (IsRunning(key, out var job))
+        {
+            ShowRunning(_translationRow, key, job);
+            return;
+        }
+
+        // These report their own problems.
+        await (argos ? RefreshArgosTranslationRuntimeStatusAsync() : RefreshOpenSourceTranslationRuntimeStatusAsync());
+        if (_isClosed || IsRunning(key, out _))
+            return;
+
+        if (argos ? _argosInstalled : _openSourceLocalInstalled)
+            ShowComesWithOddSnap(_translationRow, argos ? TranslationService.ArgosVersion : OpenSourceTranslationRuntimeService.Version);
+        else
+            ShowDependency(_translationRow, LocalizationService.Translate("Not installed"), "Install", () =>
+            {
+                if (argos)
+                    ArgosInstallBtn_Click(this, new RoutedEventArgs());
+                else
+                    OpenSourceLocalInstallBtn_Click(this, new RoutedEventArgs());
+            });
+    }
+
+    private void ShowCaptionDependency()
+    {
+        var model = _settingsService.Settings.CaptionModel;
+        if (_downloadingCaptionModel)
+            ShowDependency(_captionsRow!, LocalizationService.Translate("This can take a minute. You can keep working."), "Install");
+        else if (CaptionService.IsReady(model))
+            ShowDependency(_captionsRow!, LocalizationService.Translate("Installed"));
+        else
+            ShowDependency(_captionsRow!, LocalizationService.Translate("Not installed"), "Install", () => _ = InstallCaptionsAsync(model));
+    }
+
+    private async Task InstallCaptionsAsync(CaptionModel model)
+    {
+        var download = DownloadCaptionModelAsync(evenWhenOff: true);
+        ShowCaptionDependency();
+        await download;
+        if (_isClosed)
+            return;
+
+        ShowCaptionDependency();
+        if (!CaptionService.IsReady(model))
+            ToastWindow.ShowError("Captions were not installed", "Check your connection and try again.");
+    }
+
+    private static void ShowComesWithOddSnap(DependencyRow row, string version)
+        => ShowDependency(row, string.Format(LocalizationService.Translate("Version {0}. Updates come with OddSnap."), version));
+
+    private static bool IsRunning(string key, out AppJobSnapshot job)
+        => BackgroundRuntimeJobService.TryGetSnapshot(key, out job) && job.IsRunning;
+
+    private static void ShowRunning(DependencyRow row, string key, AppJobSnapshot job)
+    {
+        bool canCancel = BackgroundRuntimeJobService.CanCancel(key);
+        ShowDependency(row, job.Status, canCancel ? "Cancel" : "Update", canCancel ? () => BackgroundRuntimeJobService.Cancel(key) : null);
+    }
+}

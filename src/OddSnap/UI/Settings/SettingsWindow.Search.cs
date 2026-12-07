@@ -87,6 +87,7 @@ public partial class SettingsWindow
 
     private List<SearchEntry> BuildSearchIndex()
     {
+        EnsureDependencyRows();
         var index = new List<SearchEntry>(160);
         var titleStyle = TryFindResource("SettingTitle") as Style;
         var descriptionStyle = TryFindResource("SettingDescription") as Style;

@@ -88,8 +88,8 @@ internal sealed class PrivatePythonEnvironment(string directory, string diagnost
 
     private static async Task<string> FindLauncherArgumentAsync(CancellationToken cancellationToken)
     {
-        var installed = await PythonRuntimeEnvironment.ListAvailableLaunchersAsync(cancellationToken).ConfigureAwait(false);
-        return SelectLauncherArgument(installed)
+        await PythonInstaller.EnsureInstalledAsync(cancellationToken).ConfigureAwait(false);
+        return (await PythonInstaller.FindAsync(cancellationToken).ConfigureAwait(false))?.LauncherArgument
             ?? throw new InvalidOperationException("Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.");
     }
 

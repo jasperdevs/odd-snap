@@ -7,7 +7,8 @@ public static class RembgRuntimeService
 {
     private const int RuntimeLayoutVersion = 4;
     private const long MinModelFileBytes = 1L * 1024 * 1024;
-    private const string RembgPackage = "rembg==2.0.75";
+    internal const string Version = "2.0.75";
+    private const string RembgPackage = "rembg==" + Version;
     private static readonly TimeSpan ProbeCacheTtl = TimeSpan.FromMinutes(10);
 
     private static readonly string RootDir = AppStoragePaths.RuntimeDirectory("rembg");
@@ -103,6 +104,13 @@ public static class RembgRuntimeService
             return;
 
         var launcherArg = await PythonRuntimeEnvironment.ResolveCompatibleOnnxRuntimeLauncherAsync(cancellationToken).ConfigureAwait(false);
+        if (launcherArg is null)
+        {
+            progress?.Report("Installing Python...");
+            await PythonInstaller.EnsureInstalledAsync(cancellationToken).ConfigureAwait(false);
+            launcherArg = await PythonRuntimeEnvironment.ResolveCompatibleOnnxRuntimeLauncherAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         if (launcherArg is null)
         {
             var message = await PythonRuntimeEnvironment.BuildMissingOnnxRuntimeMessageAsync(cancellationToken).ConfigureAwait(false);

@@ -121,8 +121,12 @@ public sealed class VideoRecorder : IDisposable
     {
         lock (FfmpegPathLock)
         {
-            if (_ffmpegPathResolved)
+            // An update can move it: the folder is often named after the version.
+            if (_ffmpegPathResolved && File.Exists(_cachedFfmpegPath))
                 return _cachedFfmpegPath;
+
+            _cachedFfmpegPath = null;
+            _ffmpegPathResolved = false;
 
             var resolved = ResolveFfmpegPath();
             if (!string.IsNullOrWhiteSpace(resolved))

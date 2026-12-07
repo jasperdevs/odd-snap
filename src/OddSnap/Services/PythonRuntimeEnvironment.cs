@@ -14,7 +14,18 @@ internal static class PythonRuntimeEnvironment
     internal const string OnnxRuntimeGpuPackage = "onnxruntime-gpu==1.25.1";
 
     public static Task<ProcessRunResult> RunLauncherAsync(IEnumerable<string> arguments, CancellationToken cancellationToken)
-        => ProcessRunner.RunAsync("py", arguments, cancellationToken);
+        => ProcessRunner.RunAsync(FindLauncher(), arguments, cancellationToken);
+
+    /// <summary>A launcher installed while OddSnap is running is not on its PATH until OddSnap restarts.</summary>
+    private static string FindLauncher()
+    {
+        var own = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Python", "Launcher", "py.exe");
+        bool onPath = (Environment.GetEnvironmentVariable("PATH") ?? "")
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Append(Environment.GetFolderPath(Environment.SpecialFolder.Windows))
+            .Any(directory => File.Exists(Path.Combine(directory, "py.exe")));
+        return !onPath && File.Exists(own) ? own : "py";
+    }
 
     public static Task<ProcessRunResult> RunUtf8LauncherAsync(
         IEnumerable<string> arguments,
@@ -22,7 +33,7 @@ internal static class PythonRuntimeEnvironment
         string diagnosticCategory,
         string? standardInput = null)
         => ProcessRunner.RunAsync(
-            "py",
+            FindLauncher(),
             arguments,
             cancellationToken,
             standardInput,

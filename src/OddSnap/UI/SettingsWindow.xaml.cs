@@ -304,6 +304,8 @@ public partial class SettingsWindow : Window
             AppDiagnostics.LogError("settings.background-runtime-sticker-changed", ex);
             SetStickerRuntimeStatusRefreshFailed(ex.Message);
         }
+
+        DependencyJobChanged(key);
     }
 
     private void SetStickerRuntimeStatusRefreshFailed(string message)

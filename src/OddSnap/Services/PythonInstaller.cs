@@ -1,0 +1,73 @@
+namespace OddSnap.Services;
+
+/// <summary>Gets the Python that stickers and offline translation run on.</summary>
+internal static class PythonInstaller
+{
+    private const string PackageId = "Python.Python.3.13";
+    // The launcher is for every user by default, which asks for an administrator.
+    private const string InstallerArguments = "InstallLauncherAllUsers=0";
+    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(15);
+    private static readonly SemaphoreSlim Gate = new(1, 1);
+
+    /// <summary>Installs Python, unless there is one that OddSnap can use.</summary>
+    public static async Task EnsureInstalledAsync(CancellationToken cancellationToken)
+    {
+        // Stickers and translation can be installed at the same time.
+        await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (await FindAsync(cancellationToken).ConfigureAwait(false) is not null)
+                return;
+
+            var result = await RunAsync(WingetPackages.InstallArguments(PackageId, InstallerArguments), cancellationToken).ConfigureAwait(false);
+            if (await FindAsync(cancellationToken).ConfigureAwait(false) is null)
+                throw Failed("install", result);
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    public static async Task UpdateAsync(string packageId, CancellationToken cancellationToken)
+    {
+        await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var result = await RunAsync(WingetPackages.UpdateArguments(packageId), cancellationToken).ConfigureAwait(false);
+            if (result.ExitCode != 0)
+                throw Failed("update", result);
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    public static async Task<PythonLauncherSelector.LauncherEntry?> FindAsync(CancellationToken cancellationToken)
+    {
+        var installed = await PythonRuntimeEnvironment.ListAvailableLaunchersAsync(cancellationToken).ConfigureAwait(false);
+        var argument = PrivatePythonEnvironment.SelectLauncherArgument(installed);
+        return installed.FirstOrDefault(entry => entry.LauncherArgument == argument);
+    }
+
+    private static async Task<ProcessRunResult> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(Timeout);
+        try
+        {
+            return await WingetPackages.RunAsync(arguments, timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return new ProcessRunResult(-1, "", "Timed out.");
+        }
+    }
+
+    private static InvalidOperationException Failed(string action, ProcessRunResult result)
+    {
+        AppDiagnostics.LogWarning($"python.{action}", $"winget exit={result.ExitCode} {result.StdErr} {result.StdOut}");
+        return new InvalidOperationException($"Windows could not {action} Python. Get Python 3.13 from python.org and try again.");
+    }
+}
