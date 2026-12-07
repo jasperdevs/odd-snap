@@ -121,7 +121,7 @@ export default function Home() {
         <h2 className="section-title">how it compares</h2>
         <Comparison />
         <p className="mt-6 text-[15px] leading-relaxed text-[#0D0D0D]/70">
-          all three are good. snipping tool is already on your pc, and sharex has many more options. checked in december 2026.
+          last checked in december 2026.
         </p>
       </section>
 
