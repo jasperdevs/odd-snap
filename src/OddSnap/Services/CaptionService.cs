@@ -86,6 +86,7 @@ internal static class CaptionService
         if (samples.Length < SampleRate / 2 || Loudness(samples, TimeSpan.Zero, TimeSpan.MaxValue) < Quiet)
             return [];
 
+        FindLibrary();
         using var factory = WhisperFactory.FromPath(PathOf(model));
         await using var processor = factory.CreateBuilder()
             .WithLanguage("auto")
@@ -100,6 +101,14 @@ internal static class CaptionService
         await foreach (var segment in processor.ProcessAsync(samples, cancellation).ConfigureAwait(false))
             captions.Add(new Caption(segment.Start, segment.End, segment.Text));
         return Tidy(captions.Where(caption => Loudness(samples, caption.From, caption.To) >= Quiet), TimeSpan.FromSeconds((double)samples.Length / SampleRate));
+    }
+
+    /// <summary>Releases are a single file that unpacks its libraries into a folder Whisper does not look in by itself.</summary>
+    private static void FindLibrary()
+    {
+        string[] folders = ((string?)AppContext.GetData("NATIVE_DLL_SEARCH_DIRECTORIES") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+        if (folders.FirstOrDefault(folder => Directory.Exists(Path.Combine(folder, "runtimes")) && Directory.EnumerateFiles(Path.Combine(folder, "runtimes"), "whisper.dll", SearchOption.AllDirectories).Any()) is { } unpacked)
+            Whisper.net.LibraryLoader.RuntimeOptions.LibraryPath = Path.Combine(unpacked, "whisper.dll"); // it looks next to this
     }
 
     /// <summary>Removes notes like "[Music]", and keeps short lines up long enough to read.</summary>

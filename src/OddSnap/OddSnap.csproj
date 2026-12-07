@@ -104,6 +104,12 @@
     <ItemGroup>
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '$(UnusedRuntimeFiles)'))" />
     </ItemGroup>
+    <!-- The speech recognizer brings its files for every processor. -->
+    <ItemGroup Condition="'$(RuntimeIdentifier)' != ''">
+      <SpeechFiles Include="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(Filename)').Contains('whisper')) And '%(Extension)' == '.dll'" />
+      <SpeechFiles Remove="@(SpeechFiles)" Condition="$([System.String]::Copy('%(RelativePath)').Contains('$(RuntimeIdentifier)'))" />
+      <ResolvedFileToPublish Remove="@(SpeechFiles)" />
+    </ItemGroup>
   </Target>
 
   <Target Name="RemovePublishImportLibraries" AfterTargets="Publish">
@@ -111,11 +117,6 @@
       <PublishImportLibraries Include="$(PublishDir)**\*.lib" />
     </ItemGroup>
     <Delete Files="@(PublishImportLibraries)" TreatErrorsAsWarnings="true" />
-    <!-- The speech recognizer brings its files for every processor. -->
-    <ItemGroup Condition="'$(RuntimeIdentifier)' != ''">
-      <OtherProcessorFiles Include="$(PublishDir)runtimes\**\*whisper*.dll" Exclude="$(PublishDir)runtimes\$(RuntimeIdentifier)\**" />
-    </ItemGroup>
-    <Delete Files="@(OtherProcessorFiles)" />
   </Target>
 
 </Project>
