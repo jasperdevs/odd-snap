@@ -81,6 +81,13 @@ public class SettingsServiceTests
         Assert.Equal((0u, 0u), settings.GetToolHotkey("_lastRegion"));
     }
 
+    [Fact]
+    public void CopyWithoutSaving_KeepsScrollLockByItself()
+    {
+        var settings = Deserialize("{\"ToolHotkeys\": {\"_copyOnly\": [0, 145]}}");
+        Assert.Equal((0u, 145u), settings.GetToolHotkey("_copyOnly"));
+    }
+
     [Theory]
     [InlineData("{\"ToastPosition\": 99}")]
     [InlineData("{\"ToastPosition\": -1}")]

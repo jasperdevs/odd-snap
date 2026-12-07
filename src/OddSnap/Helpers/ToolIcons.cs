@@ -18,6 +18,7 @@ public static class ToolIcons
         ["_activeWindow"] = "activeWindow",
         ["_scrollCapture"] = "scrollCapture",
         ["_record"] = "record",
+        ["_copyOnly"] = "copy",
         ["_recordGif"] = "record",
         ["_lastRegion"] = "select",
         ["_pinLast"] = "pin",

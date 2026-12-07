@@ -480,6 +480,12 @@ public sealed partial class RegionOverlayForm
 
     protected override void OnMouseUp(MouseEventArgs e)
     {
+        if (_cancelOnRightUp)
+        {
+            if (e.Button == MouseButtons.Right) Cancel();
+            return;
+        }
+
         if (TryEndEditorPan() || e.Button != MouseButtons.Left) return;
         if (EndColorPickerDrag() || EndTextStyleSliderDrag()) return;
         e = MapEditorMouse(e) ?? e;

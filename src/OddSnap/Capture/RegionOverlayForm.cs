@@ -71,6 +71,11 @@ public sealed partial class RegionOverlayForm : Form
     private ToolbarForm? _toolbarForm;
     private bool _allowDeactivation;
     private bool _cancelRequested;
+    /// <summary>Closing when the button goes down would leave its release, and the menu it opens, to the window below.</summary>
+    private bool _cancelOnRightUp;
+    /// <summary>What was in use when the capture started, like a game.</summary>
+    private IntPtr _windowBehind;
+    private System.Windows.Forms.Timer? _stayOnTopTimer;
     private Point _pendingAutoDetectPoint = Point.Empty;
     private bool _autoDetectQueued;
     private long _lastAutoDetectFrameMs;
@@ -438,7 +443,10 @@ public sealed partial class RegionOverlayForm : Form
         _selectionMoveTimer.Tick += (_, _) => FlushPendingSelectionDragMove();
 
         if (!IsEditor)
+        {
             _currentOverlay = this;
+            _windowBehind = Native.User32.GetForegroundWindow();
+        }
     }
 
     public static bool TrySwitchCurrentOverlayMode(CaptureMode mode)

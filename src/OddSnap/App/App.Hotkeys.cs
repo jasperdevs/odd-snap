@@ -30,6 +30,7 @@ public partial class App
         _hotkeyService.LastRegionHotkeyPressed += OnLastRegionHotkeyPressed;
         _hotkeyService.PinLastHotkeyPressed += PinLastCapture;
         _hotkeyService.ToolbarHotkeyPressed += ToggleCaptureToolbar;
+        _hotkeyService.CopyOnlyHotkeyPressed += OnCopyOnlyHotkeyPressed;
 
         var s = _settingsService!.Settings;
         var failed = new List<string>();
@@ -59,6 +60,8 @@ public partial class App
         TryRegister(_hotkeyService.RegisterPinLast(pinModifiers, pinKey), "Pin last capture on top", pinModifiers, pinKey);
         var (toolbarModifiers, toolbarKey) = s.GetToolHotkey("_toolbar");
         TryRegister(_hotkeyService.RegisterToolbar(toolbarModifiers, toolbarKey), "Show/hide toolbar", toolbarModifiers, toolbarKey);
+        var (copyOnlyModifiers, copyOnlyKey) = s.GetToolHotkey("_copyOnly");
+        TryRegister(_hotkeyService.RegisterCopyOnly(copyOnlyModifiers, copyOnlyKey), "Copy without saving", copyOnlyModifiers, copyOnlyKey);
 
         if (failed.Count > 0)
             ToastWindow.ShowActionable(
@@ -109,6 +112,17 @@ public partial class App
         if (Interlocked.CompareExchange(ref _isCapturing, 1, 0) != 0) return;
         HideSettingsForCapture();
         LaunchOverlay(_settingsService!.Settings.DefaultCaptureMode);
+    }
+
+    /// <summary>The usual screenshot, but it only goes to the clipboard: no file, history or upload.</summary>
+    private void OnCopyOnlyHotkeyPressed()
+    {
+        if (TrySwitchActiveOverlay(_settingsService!.Settings.DefaultCaptureMode))
+            return;
+
+        if (Interlocked.CompareExchange(ref _isCapturing, 1, 0) != 0) return;
+        HideSettingsForCapture();
+        LaunchOverlay(_settingsService!.Settings.DefaultCaptureMode, copyOnly: true);
     }
 
     private void OnToolHotkeyPressed(CaptureMode mode)
@@ -178,14 +192,14 @@ public partial class App
     {
         if (Interlocked.CompareExchange(ref _isCapturing, 1, 0) != 0) return;
         HideSettingsForCapture();
-        LaunchWithDelay(CaptureFullscreenNow);
+        LaunchWithDelay(() => CaptureFullscreenNow(copyOnly: false));
     }
 
     private void OnActiveWindowHotkeyPressed()
     {
         if (Interlocked.CompareExchange(ref _isCapturing, 1, 0) != 0) return;
         HideSettingsForCapture();
-        LaunchWithDelay(CaptureActiveWindowNow);
+        LaunchWithDelay(() => CaptureActiveWindowNow(copyOnly: false));
     }
 
     private void OnLastRegionHotkeyPressed()

@@ -38,6 +38,8 @@ public sealed partial class RegionOverlayForm
 
         if (e.Button == MouseButtons.Right && HandleColorPickerRightClick(e.Location)) return;
         if (e.Button == MouseButtons.Right && TryShowDrawingMenu(e.Location, pressedAt)) return;
+        _cancelOnRightUp = e.Button == MouseButtons.Right && !IsEditor;
+        if (_cancelOnRightUp) return;
         if (e.Button == MouseButtons.Right) { Cancel(); return; }
         if (e.Button != MouseButtons.Left) return;
 

@@ -12,6 +12,8 @@ internal static partial class User32
     public const uint MOD_WIN = 0x0008;
     public const uint MOD_NOREPEAT = 0x4000;
     public const uint VK_SNAPSHOT = 0x2C;
+    public const uint VK_PAUSE = 0x13;
+    public const uint VK_SCROLL = 0x91;
     public const uint VK_ESCAPE = 0x1B;
     public const int VK_SHIFT = 0x10;
     public const int VK_CONTROL = 0x11;
@@ -46,6 +48,7 @@ internal static partial class User32
     public const uint GA_ROOTOWNER = 3;
     public const uint GA_ROOT = 2;
     public const uint GW_HWNDNEXT = 2;
+    public const uint GW_HWNDPREV = 3;
     public const uint MONITOR_DEFAULTTONEAREST = 2;
 
     public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
