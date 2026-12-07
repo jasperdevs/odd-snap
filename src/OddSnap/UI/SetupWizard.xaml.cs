@@ -409,6 +409,7 @@ public partial class SetupWizard : Window
     {
         Theme.Refresh();
         Icon = AppLogo.Icon;
+        WelcomeLogo.Source = AppLogo.Picture;
     }
 
     private void OpenSettings_Click(object sender, RoutedEventArgs e)

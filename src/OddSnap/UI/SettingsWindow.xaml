@@ -3156,7 +3156,9 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Style="{StaticResource SettingIconFrame}">
-                                <TextBlock Text="&#xE943;" Style="{StaticResource SettingIconGlyph}"/>
+                                <Canvas Width="16" Height="16" RenderOptions.EdgeMode="Aliased">
+                                    <Path Fill="{DynamicResource TextFillColorPrimaryBrush}" Data="M5,0h6v1h-6zM3,1h10v1h-10zM2,2h12v1h-12zM1,3h2v1h-2zM5,3h6v1h-6zM13,3h2v1h-2zM1,4h2v1h-2zM6,4h4v1h-4zM13,4h2v1h-2zM0,5h3v1h-3zM13,5h3v1h-3zM0,6h2v1h-2zM14,6h2v1h-2zM0,7h2v1h-2zM14,7h2v1h-2zM0,8h2v1h-2zM14,8h2v1h-2zM0,9h2v1h-2zM14,9h2v1h-2zM0,10h3v1h-3zM13,10h3v1h-3zM1,11h4v1h-4zM11,11h4v1h-4zM1,12h1v1h-1zM3,12h3v1h-3zM10,12h5v1h-5zM2,13h1v1h-1zM10,13h4v1h-4zM3,14h3v1h-3zM10,14h3v1h-3zM5,15h1v1h-1zM10,15h1v1h-1z"/>
+                                </Canvas>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="Source code" Style="{StaticResource SettingTitle}"/>
@@ -3207,8 +3209,11 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Style="{StaticResource SettingIconFrame}">
-                                <Image Source="pack://application:,,,/Assets/kofi_logo.png"
-                                       Width="20" Height="20" Stretch="Uniform"/>
+                                <Canvas Width="16" Height="16" RenderOptions.EdgeMode="Aliased">
+                                    <Path Fill="{DynamicResource TextFillColorPrimaryBrush}" Data="M0,3h12v1h-12zM0,4h1v1h-1zM11,4h4v1h-4zM0,5h1v1h-1zM11,5h1v1h-1zM14,5h2v1h-2zM0,6h1v1h-1zM11,6h1v1h-1zM15,6h1v1h-1zM0,7h1v1h-1zM11,7h1v1h-1zM15,7h1v1h-1zM0,8h1v1h-1zM11,8h1v1h-1zM14,8h2v1h-2zM0,9h1v1h-1zM11,9h4v1h-4zM0,10h1v1h-1zM11,10h1v1h-1zM0,11h1v1h-1zM11,11h1v1h-1zM0,12h2v1h-2zM10,12h2v1h-2zM1,13h10v1h-10z"/>
+                                    <Path Fill="#FFFFFF" Data="M1,4h10v1h-10zM1,5h2v1h-2zM5,5h2v1h-2zM9,5h2v1h-2zM1,6h1v1h-1zM10,6h1v1h-1zM1,7h1v1h-1zM10,7h1v1h-1zM1,8h1v1h-1zM10,8h1v1h-1zM1,9h2v1h-2zM9,9h2v1h-2zM1,10h3v1h-3zM8,10h3v1h-3zM1,11h4v1h-4zM7,11h4v1h-4zM2,12h8v1h-8z"/>
+                                    <Path Fill="#FF5A3C" Data="M3,5h2v1h-2zM7,5h2v1h-2zM2,6h8v1h-8zM2,7h8v1h-8zM2,8h8v1h-8zM3,9h6v1h-6zM4,10h4v1h-4zM5,11h2v1h-2z"/>
+                                </Canvas>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="Ko-fi" Style="{StaticResource SettingTitle}"/>
@@ -3226,13 +3231,10 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Style="{StaticResource SettingIconFrame}">
-                                <Viewbox Width="20" Height="20" Stretch="Uniform">
-                                    <Canvas Width="52" Height="52">
-                                        <Path Fill="#002991" Data="M38.914 13.35c0 5.574-5.144 12.15-12.927 12.15H18.49l-.368 2.322L16.373 39H7.056l5.605-36h15.095c5.083 0 9.082 2.833 10.555 6.77a9.687 9.687 0 0 1 .603 3.58z"/>
-                                        <Path Fill="#60CDFF" Data="M44.284 23.7A12.894 12.894 0 0 1 31.53 34.5h-5.206L24.157 48H14.89l1.483-9 1.75-11.178.367-2.322h7.497c7.773 0 12.927-6.576 12.927-12.15 3.825 1.974 6.055 5.963 5.37 10.35z"/>
-                                        <Path Fill="#008CFF" Data="M38.914 13.35C37.31 12.511 35.365 12 33.248 12h-12.64L18.49 25.5h7.497c7.773 0 12.927-6.576 12.927-12.15z"/>
-                                    </Canvas>
-                                </Viewbox>
+                                <Canvas Width="16" Height="16" RenderOptions.EdgeMode="Aliased">
+                                    <Path Fill="#1F5FD0" Data="M3,1h8v1h-8zM3,2h10v1h-10zM3,3h11v1h-11zM2,4h12v1h-12zM2,5h12v1h-12zM2,6h12v1h-12zM2,7h11v1h-11zM1,8h11v1h-11zM1,9h9v1h-9zM1,10h4v1h-4zM1,11h4v1h-4zM1,12h3v1h-3zM1,13h3v1h-3z"/>
+                                    <Path Fill="#45B8F5" Data="M14,4h1v1h-1zM14,5h2v1h-2zM14,6h2v1h-2zM13,7h3v1h-3zM12,8h4v1h-4zM10,9h5v1h-5zM5,10h10v1h-10zM5,11h8v1h-8zM4,12h5v1h-5zM4,13h4v1h-4zM4,14h4v1h-4zM4,15h3v1h-3z"/>
+                                </Canvas>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="PayPal" Style="{StaticResource SettingTitle}"/>
@@ -3269,7 +3271,7 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Style="{StaticResource SettingIconFrame}">
-                                <TextBlock Text="&#xE946;" Style="{StaticResource SettingIconGlyph}"/>
+                                <Image x:Name="AboutLogo" Width="28" Height="24" RenderOptions.BitmapScalingMode="HighQuality"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock x:Name="VersionText" Style="{StaticResource SettingTitle}"/>

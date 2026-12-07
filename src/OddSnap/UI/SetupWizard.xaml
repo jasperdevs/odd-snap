@@ -79,6 +79,7 @@
         <Grid x:Name="ShortcutsPage" Grid.Row="0" Margin="32,28,12,0">
             <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,20,0">
                 <StackPanel>
+                    <Image x:Name="WelcomeLogo" Width="56" Height="48" HorizontalAlignment="Left" Margin="0,0,0,12" RenderOptions.BitmapScalingMode="HighQuality"/>
                     <TextBlock Text="Welcome to OddSnap" Style="{StaticResource WizPageTitle}"/>
                     <TextBlock Text="Set up your capture hotkeys" Style="{StaticResource WizPageSubtitle}"/>
 

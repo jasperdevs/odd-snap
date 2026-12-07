@@ -1,9 +1,6 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
-using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Media.Imaging;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using OddSnap.Helpers;
@@ -51,7 +48,7 @@ public sealed class TrayIcon : IDisposable
         _themePreferenceHandler = (_, e) =>
         {
             if (e.Category is UserPreferenceCategory.Color or UserPreferenceCategory.General or UserPreferenceCategory.VisualStyle or UserPreferenceCategory.Accessibility)
-                RefreshTrayIconThemeOnUiThread();
+                RefreshThemeOnUiThread();
         };
         SystemEvents.UserPreferenceChanged += _themePreferenceHandler;
     }
@@ -251,139 +248,19 @@ public sealed class TrayIcon : IDisposable
 
     // ── Tray icon ────────────────────────────────────────────────
 
+    /// <summary>In its own colors with the tile around it, which stands out on dark and light taskbars alike.</summary>
     private static Icon CreateDefaultIcon()
     {
-        var tint = IsTrayBackgroundDark() ? Color.White : Color.Black;
-        return CreateLogoIcon(tint, recording: false);
+        using var stream = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/oddsnap.ico", UriKind.Absolute)).Stream;
+        return new Icon(stream, SystemInformation.SmallIconSize);
     }
 
     private static Icon CreateRecordingIcon()
     {
-        var tint = IsTrayBackgroundDark() ? Color.White : Color.Black;
-        return CreateLogoIcon(tint, recording: true);
-    }
-
-    private static bool IsTrayBackgroundDark()
-    {
-        Theme.Refresh();
-
-        try
-        {
-            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-            var value = key?.GetValue("SystemUsesLightTheme");
-            if (value is int systemUsesLightTheme)
-                return systemUsesLightTheme == 0;
-        }
-        catch (Exception ex)
-        {
-            AppDiagnostics.LogWarning("tray.theme", "Failed to read the Windows system theme; using the OddSnap app theme.", ex);
-        }
-
-        return Theme.IsDark;
-    }
-
-    private static Icon CreateLogoIcon(Color tint, bool recording)
-    {
-        try
-        {
-            using var source = LoadLogoBitmap();
-            using var mono = CreateTintedLogoBitmap(source, tint);
-            var icon = CreateOwnedIcon(mono);
-            return recording ? OverlayRecordingDot(icon) : icon;
-        }
-        catch (Exception ex)
-        {
-            AppDiagnostics.LogWarning("tray.icon", "Failed to render the OddSnap tray icon; using the fallback icon.", ex);
-            return CreateFallbackIcon(recording, tint);
-        }
-    }
-
-    private static Bitmap LoadLogoBitmap()
-    {
-        var info = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/oddsnap_square.png", UriKind.Absolute));
-        if (info == null)
-            throw new InvalidOperationException("OddSnap logo resource was not found.");
-
-        using var stream = info.Stream;
-        var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-        var frame = decoder.Frames[0];
-        var stride = frame.PixelWidth * 4;
-        var pixels = new byte[stride * frame.PixelHeight];
-        var converted = new FormatConvertedBitmap(frame, System.Windows.Media.PixelFormats.Bgra32, null, 0);
-        converted.CopyPixels(pixels, stride, 0);
-
-        var bitmap = new Bitmap(frame.PixelWidth, frame.PixelHeight, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-        try
-        {
-            var rect = new Rectangle(0, 0, bitmap.Width, bitmap.Height);
-            var data = bitmap.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
-            try
-            {
-                Marshal.Copy(pixels, 0, data.Scan0, pixels.Length);
-            }
-            finally
-            {
-                bitmap.UnlockBits(data);
-            }
-
-            return bitmap;
-        }
-        catch
-        {
-            bitmap.Dispose();
-            throw;
-        }
-    }
-
-    private static Bitmap CreateTintedLogoBitmap(Bitmap source, Color tint)
-    {
-        var tinted = new Bitmap(source.Width, source.Height, PixelFormat.Format32bppArgb);
-        var rect = new Rectangle(0, 0, source.Width, source.Height);
-        BitmapData? sourceData = null;
-        BitmapData? tintedData = null;
-        var row = new byte[source.Width * 4];
-
-        try
-        {
-            sourceData = source.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-            tintedData = tinted.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
-
-            for (int y = 0; y < source.Height; y++)
-            {
-                Marshal.Copy(IntPtr.Add(sourceData.Scan0, y * sourceData.Stride), row, 0, row.Length);
-                for (int x = 0; x < source.Width; x++)
-                {
-                    int i = x * 4;
-                    row[i] = tint.B;
-                    row[i + 1] = tint.G;
-                    row[i + 2] = tint.R;
-                }
-                Marshal.Copy(row, 0, IntPtr.Add(tintedData.Scan0, y * tintedData.Stride), row.Length);
-            }
-
-            return tinted;
-        }
-        catch
-        {
-            tinted.Dispose();
-            throw;
-        }
-        finally
-        {
-            if (sourceData is not null)
-                source.UnlockBits(sourceData);
-            if (tintedData is not null)
-                tinted.UnlockBits(tintedData);
-        }
-    }
-
-    private static Icon OverlayRecordingDot(Icon baseIcon)
-    {
-        using var baseBmp = baseIcon.ToBitmap();
-        using var bmp = new Bitmap(baseBmp.Width, baseBmp.Height);
+        using var icon = CreateDefaultIcon();
+        using var bmp = icon.ToBitmap();
         using (var g = Graphics.FromImage(bmp))
         {
-            g.DrawImage(baseBmp, 0, 0);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             int d = Math.Max(8, bmp.Width / 3);
             int x = bmp.Width - d - 1, y = bmp.Height - d - 1;
@@ -392,52 +269,10 @@ public sealed class TrayIcon : IDisposable
             using var red = new SolidBrush(Color.FromArgb(239, 68, 68));
             g.FillEllipse(red, x, y, d, d);
         }
-        var result = CreateOwnedIcon(bmp);
-        baseIcon.Dispose();
-        return result;
-    }
-
-    private static Icon CreateFallbackIcon(bool recording, Color strokeColor)
-    {
-        using var bmp = new Bitmap(32, 32);
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.Clear(Color.FromArgb(0, 0, 0, 0));
-            using var pen = new Pen(strokeColor, 3f);
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.DrawLine(pen, 6, 4, 16, 16);
-            g.DrawLine(pen, 26, 4, 16, 16);
-            g.DrawLine(pen, 16, 16, 16, 28);
-            if (recording)
-            {
-                using var halo = new SolidBrush(strokeColor);
-                g.FillEllipse(halo, 20, 21, 12, 12);
-                using var red = new SolidBrush(Color.FromArgb(239, 68, 68));
-                g.FillEllipse(red, 21, 22, 10, 10);
-            }
-        }
         return CreateOwnedIcon(bmp);
     }
 
-    private void RefreshAppTheme()
-    {
-        Theme.OnSystemThemeChanged();
-        RefreshTrayIconTheme();
-    }
-
-    private void RefreshTrayIconTheme()
-    {
-        if (_disposed)
-            return;
-
-        _defaultIcon?.Dispose();
-        _recordingIcon?.Dispose();
-        _defaultIcon = CreateDefaultIcon();
-        _recordingIcon = null;
-        _notifyIcon.Icon = _isShowingRecording ? (_recordingIcon = CreateRecordingIcon()) : _defaultIcon;
-    }
-
-    private void RefreshTrayIconThemeOnUiThread()
+    private void RefreshThemeOnUiThread()
     {
         if (_disposed)
             return;
@@ -451,7 +286,7 @@ public sealed class TrayIcon : IDisposable
             try
             {
                 _ = dispatcher.BeginInvoke(
-                    new Action(RefreshAppTheme),
+                    new Action(Theme.OnSystemThemeChanged),
                     System.Windows.Threading.DispatcherPriority.Background);
             }
             catch (InvalidOperationException ex)
@@ -461,7 +296,7 @@ public sealed class TrayIcon : IDisposable
             return;
         }
 
-        RefreshAppTheme();
+        Theme.OnSystemThemeChanged();
     }
 
     private static Icon CreateOwnedIcon(Bitmap bitmap)

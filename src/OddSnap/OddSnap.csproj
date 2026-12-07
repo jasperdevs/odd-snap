@@ -42,7 +42,6 @@
     <Resource Include="Assets\oddsnap.ico" />
     <!-- A Canon 5D Mark III, recorded by Polecatz, CC0: https://freesound.org/people/Polecatz/sounds/261007/ -->
     <EmbeddedResource Include="Assets\shutter*.wav" LogicalName="%(Filename)%(Extension)" />
-    <Resource Include="Assets\oddsnap_square.png" />
     <Resource Include="Assets\oddsnap_on_*.png" />
     <Resource Include="Assets\pixel_hills.png" />
     <Resource Include="Assets\pixel_sun.png" />
@@ -59,7 +58,6 @@
     <Resource Include="Assets\googlelens_sq.png" />
     <Resource Include="Assets\gyazo_sq.png" />
     <Resource Include="Assets\github_sq.png" />
-    <Resource Include="Assets\kofi_logo.png" />
     <Resource Include="Assets\imgbb_sq.png" />
     <Resource Include="Assets\imgur_sq.png" />
     <Resource Include="Assets\imgpile_sq.png" />

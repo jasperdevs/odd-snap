@@ -29,7 +29,7 @@ public partial class SettingsWindow
         OuterBorder.SetResourceReference(Border.BackgroundProperty, "ThemeWindowBackgroundBrush");
         ApplyNativeSettingsFrame();
         Icon = AppLogo.Icon;
-        SidebarLogo.Source = AppLogo.Picture;
+        SidebarLogo.Source = AboutLogo.Source = AppLogo.Picture;
         SetResourceReference(ForegroundProperty, "ThemeTextPrimaryBrush");
         UiScale.ApplyToWindow(this, OuterBorder, scaleWindowBounds: true);
 
