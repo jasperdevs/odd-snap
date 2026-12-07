@@ -27,9 +27,9 @@ export default function Comparison() {
       <table className="w-full table-fixed border-collapse text-[14px] leading-snug sm:text-[16px]">
         <thead>
           <tr className="border-b-2 border-[#0D0D0D]">
-            <td className="w-[40%] sm:w-[31%]" />
+            <td className="w-[36%] sm:w-[31%]" />
             {apps.map((name, i) => (
-              <th key={name} scope="col" className={`font-pixel px-1 py-3 text-center text-[15px] font-normal sm:px-4 sm:text-[19px] ${i ? "" : "bg-[#0D0D0D] text-white"}`}>
+              <th key={name} scope="col" className={`font-pixel px-0.5 py-3 text-center text-[14px] font-normal sm:px-4 sm:text-[19px] ${i ? "" : "bg-[#0D0D0D] text-white"}`}>
                 {name}
               </th>
             ))}

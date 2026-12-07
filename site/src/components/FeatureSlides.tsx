@@ -20,6 +20,7 @@ export default function FeatureSlides() {
   const track = useRef<HTMLDivElement>(null);
   const settle = useRef(0);
   const [current, setCurrent] = useState(0);
+  const [paused, setPaused] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const shown = useRef(0);
   const feature = allFeatures[current];
   const group = featureGroups.find((item) => item.features.includes(feature))!;
@@ -86,22 +87,25 @@ export default function FeatureSlides() {
         <div className="pixel-card self-start bg-[#1d55c9]">
           <div ref={track} onScroll={onScroll} className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto" tabIndex={0} role="region" aria-label="feature pictures">
             {allFeatures.map((item, i) => (
-              <div key={item.title} data-index={i} className="aspect-[3/2] w-full shrink-0 snap-center">
+              <div key={item.title} data-index={i} className="relative aspect-[3/2] w-full shrink-0 snap-center">
                 {item.demo ? (
                   <PrivateDemo label={item.alt} />
                 ) : (
-                  <picture>
-                    {item.still && <source media="(prefers-reduced-motion: reduce)" srcSet={`${base}${item.still}.webp`} />}
-                    <img
-                      src={`${base}${item.img}.webp`}
-                      alt={item.alt}
-                      width={1800}
-                      height={1200}
-                      loading={Math.abs(i - current) <= 1 ? "eager" : "lazy"}
-                      decoding="async"
-                      className="h-full w-full object-cover"
-                    />
-                  </picture>
+                  // Only the slide on screen moves, so every animation starts at its beginning.
+                  <img
+                    src={`${base}${item.still && (i !== current || paused) ? item.still : item.img}.webp`}
+                    alt={item.alt}
+                    width={1800}
+                    height={1200}
+                    loading={Math.abs(i - current) <= 1 ? "eager" : "lazy"}
+                    decoding="async"
+                    className="h-full w-full object-cover"
+                  />
+                )}
+                {item.still && i === current && (
+                  <button type="button" className="demo-pause" onClick={() => setPaused(!paused)}>
+                    {paused ? "play" : "pause"}
+                  </button>
                 )}
               </div>
             ))}
@@ -126,6 +130,7 @@ export default function FeatureSlides() {
         <div className="relative min-h-[8.5rem] sm:min-h-[6.5rem]">
           <div aria-live="polite">
             <h3 className="font-pixel pr-28 text-[20px] leading-10">{feature.title}</h3>
+            <p className="text-[14px] text-[#0D0D0D]/70 md:hidden">{group.features.indexOf(feature) + 1} of {group.features.length} in {group.name}</p>
             <p className="mt-1 text-[16px] leading-relaxed text-[#0D0D0D]/75 sm:pr-32">{feature.desc}</p>
           </div>
           <div className="absolute right-0 top-0 flex gap-3">

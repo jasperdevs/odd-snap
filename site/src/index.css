@@ -220,7 +220,7 @@ body::before {
 }
 .demo-pause {
   position: absolute;
-  right: 2%;
+  left: 2%;
   bottom: 3%;
   padding: 0.3em 0.7em;
   border: 2px solid #0D0D0D;

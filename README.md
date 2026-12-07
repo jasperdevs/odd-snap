@@ -44,7 +44,7 @@ Works on Windows 10 (version 2004 or newer) and Windows 11, on x64, ARM64 and x8
 Press a group to see everything in it.
 
 <details>
-<summary><strong>Capture</strong>: hide private info, any area, any window, any shape, scrolling capture, record, pick a format as you go, show clicks and keys, trim, copy text, QR codes, color picker, stickers</summary>
+<summary><strong>Capture</strong>: hide private info, scrolling capture, record, show clicks and keys, trim, copy text, stickers, any window, any area, any shape, color picker, QR codes, pick a format as you go</summary>
 <br />
 <table>
   <tr>
@@ -53,43 +53,23 @@ Press a group to see everything in it.
       <p><strong>Hide private info</strong><br />Type the words you never want to show, or let it find emails, phone numbers, and keys by itself. They're blacked out before a screenshot is copied, saved, or uploaded. Very small text can be missed, so take a quick look.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="site/public/assets/site/select.webp" alt="An area of a page being selected" width="100%" />
-      <p><strong>Any area</strong><br />Drag over what you want. The whole screen and the last area you took can have shortcuts too, and there is a delay if you need time.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="site/public/assets/site/window.webp" alt="A whole window highlighted, ready to capture" width="100%" />
-      <p><strong>Any window</strong><br />Point at a window and click. It finds the edges for you.</p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="site/public/assets/site/freeform.webp" alt="A freehand selection drawn around one row of a page" width="100%" />
-      <p><strong>Any shape</strong><br />Draw around something to capture just that, or grow a selection out from its center.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="site/public/assets/site/scrolling.webp" alt="A page being captured while it scrolls, next to the finished screenshot of the whole page" width="100%" />
+      <img src="assets/readme-scrolling.gif" alt="A page scrolling by while the long screenshot next to it grows" width="100%" />
       <p><strong>Scrolling capture</strong><br />Select an area and scroll. Everything you pass is joined into one very long screenshot.</p>
     </td>
-    <td width="50%" valign="top">
-      <img src="site/public/assets/site/recording.webp" alt="A recording with stop, pause and discard buttons, and a camera picture in the corner" width="100%" />
-      <p><strong>Record</strong><br />GIF, MP4, WebM, or MKV, with your microphone, desktop sound, and webcam. Pause whenever you like.</p>
-    </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="site/public/assets/site/format.webp" alt="Buttons for GIF, MP4, WebM and MKV at the top of the screen" width="100%" />
-      <p><strong>Pick a format as you go</strong><br />Choose the format right before you record. GIF works right away, and FFmpeg for video installs in one click.</p>
+      <img src="assets/readme-recording.gif" alt="Steps being written during a recording, with stop, pause and discard buttons and a camera picture in the corner" width="100%" />
+      <p><strong>Record</strong><br />GIF, MP4, WebM, or MKV, with your microphone, desktop sound, and webcam. Pause whenever you like.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="site/public/assets/site/clicks-keys.webp" alt="A ring around a click, and the shortcut Ctrl + C at the bottom of a recording" width="100%" />
+      <img src="assets/readme-clicks-keys.gif" alt="Rings around two clicks, and the shortcuts Ctrl + C and Ctrl + V at the bottom of a recording" width="100%" />
       <p><strong>Show clicks and keys</strong><br />Every click gets a ring, and your shortcuts show up at the bottom. Handy for tutorials, and off until you want it.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="site/public/assets/site/trim.webp" alt="A recording with handles at its start and end" width="100%" />
+      <img src="assets/readme-trim.gif" alt="The start and end of a recording being cut off" width="100%" />
       <p><strong>Trim</strong><br />Drag the ends to cut a recording, or have the same amount cut off every time.</p>
     </td>
     <td width="50%" valign="top">
@@ -99,35 +79,65 @@ Press a group to see everything in it.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="site/public/assets/site/qr.webp" alt="A poster with a QR code, and a message that its link was copied" width="100%" />
-      <p><strong>QR codes</strong><br />Drag over a QR code or barcode to copy what's in it.</p>
+      <img src="site/public/assets/site/stickers.webp" alt="A photo of a dog, and a preview of the same dog cut out as a sticker" width="100%" />
+      <p><strong>Stickers</strong><br />Cut the subject out of its background on your own PC, with an outline and shadow.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="site/public/assets/site/color-picker.webp" alt="A magnifier showing the color under the pointer" width="100%" />
-      <p><strong>Color picker</strong><br />Zoom in on any pixel and copy its color.</p>
+      <img src="site/public/assets/site/window.webp" alt="A whole window highlighted, ready to capture" width="100%" />
+      <p><strong>Any window</strong><br />Point at a window and click. It finds the edges for you.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="site/public/assets/site/stickers.webp" alt="A photo of a dog, and a preview of the same dog cut out as a sticker" width="100%" />
-      <p><strong>Stickers</strong><br />Cut the subject out of its background on your own PC, with an outline and shadow.</p>
+      <img src="assets/readme-select.gif" alt="An area of a page being selected" width="100%" />
+      <p><strong>Any area</strong><br />Drag over what you want. The whole screen and the last area you took can have shortcuts too, and there is a delay if you need time.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/readme-freeform.gif" alt="A freehand selection being drawn around one row of a page" width="100%" />
+      <p><strong>Any shape</strong><br />Draw around something to capture just that, or grow a selection out from its center.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/readme-color-picker.gif" alt="A magnifier moving over a picture, showing the color under the pointer" width="100%" />
+      <p><strong>Color picker</strong><br />Zoom in on any pixel and copy its color.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/qr.webp" alt="A poster with a QR code, and a message that its link was copied" width="100%" />
+      <p><strong>QR codes</strong><br />Drag over a QR code or barcode to copy what's in it.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/format.webp" alt="Buttons for GIF, MP4, WebM and MKV at the top of the screen" width="100%" />
+      <p><strong>Pick a format as you go</strong><br />Choose the format right before you record. GIF works right away, and FFmpeg for video installs in one click.</p>
     </td>
   </tr>
 </table>
 </details>
 
 <details>
-<summary><strong>Draw</strong>: steps and arrows, shapes and lines, text, black out and blur, spotlight, magnifier, emoji, ruler, cut out, editor, backgrounds and frames, rotate and combine</summary>
+<summary><strong>Draw</strong>: backgrounds and frames, black out and blur, spotlight, steps and arrows, text, cut out, magnifier, shapes and lines, editor, rotate and combine, emoji, ruler</summary>
 <br />
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="site/public/assets/site/steps.webp" alt="Numbered steps, a highlight, a circle and an arrow drawn on a page" width="100%" />
-      <p><strong>Steps and arrows</strong><br />Number things, circle them, highlight them, and point at them. Everything can be moved or undone.</p>
+      <img src="assets/readme-backgrounds.gif" alt="The same screenshot on different backgrounds and in different frames" width="100%" />
+      <p><strong>Backgrounds and frames</strong><br />Soft colors, pixel hills, your wallpaper, or colors picked to match. Add a window, browser, or photo frame, by hand or on every screenshot.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="site/public/assets/site/shapes.webp" alt="A box, a circle, a curved arrow, a drawn line and an underline on a page" width="100%" />
-      <p><strong>Shapes and lines</strong><br />Boxes, circles, lines, curved arrows, and freehand drawing, with an eraser for mistakes.</p>
+      <img src="assets/readme-blackout.gif" alt="Two lines of a page being blacked out, and one blurred" width="100%" />
+      <p><strong>Black out and blur</strong><br />Cover secrets for good. What you black out is gone from the picture, not just hidden behind a box.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/readme-spotlight.gif" alt="A row of a page being picked, which darkens everything else" width="100%" />
+      <p><strong>Spotlight</strong><br />Darken everything except what matters.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/readme-steps.gif" alt="Numbered steps, a highlight, an arrow and a note being added to a page" width="100%" />
+      <p><strong>Steps and arrows</strong><br />Number things, circle them, highlight them, and point at them. Everything can be moved or undone.</p>
     </td>
   </tr>
   <tr>
@@ -136,18 +146,28 @@ Press a group to see everything in it.
       <p><strong>Text</strong><br />Any font you have installed, with outline, shadow, and background.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="site/public/assets/site/blackout.webp" alt="Two lines of a page blacked out and one blurred" width="100%" />
-      <p><strong>Black out and blur</strong><br />Cover secrets for good. What you black out is gone from the picture, not just hidden behind a box.</p>
+      <img src="assets/readme-cut-out.gif" alt="Four rows of an order summary being marked and removed" width="100%" />
+      <p><strong>Cut out</strong><br />Drag over a part you don't need. It's removed, and the rest closes up.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="site/public/assets/site/spotlight.webp" alt="One row of a page stays bright while the rest is dark" width="100%" />
-      <p><strong>Spotlight</strong><br />Darken everything except what matters.</p>
-    </td>
-    <td width="50%" valign="top">
       <img src="site/public/assets/site/magnifier.webp" alt="A round magnifier showing a sunflower larger" width="100%" />
       <p><strong>Magnifier</strong><br />Blow up a detail right where people should look.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/shapes.webp" alt="A box, a circle, a curved arrow, a drawn line and an underline on a page" width="100%" />
+      <p><strong>Shapes and lines</strong><br />Boxes, circles, lines, curved arrows, and freehand drawing, with an eraser for mistakes.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/editor.webp" alt="The editor window with a drawing toolbar, zoom, close and save buttons" width="100%" />
+      <p><strong>Editor</strong><br />Open any screenshot again to draw, crop, or zoom in. It keeps its full size.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/combine.webp" alt="The editor with a photo placed on top of a screenshot" width="100%" />
+      <p><strong>Rotate and combine</strong><br />Turn or flip a picture, change its size, and put other pictures on top or next to it.</p>
     </td>
   </tr>
   <tr>
@@ -160,61 +180,31 @@ Press a group to see everything in it.
       <p><strong>Ruler</strong><br />Measure anything in pixels.</p>
     </td>
   </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="site/public/assets/site/cut-out.webp" alt="An order summary with four rows marked, and the same summary without them" width="100%" />
-      <p><strong>Cut out</strong><br />Drag over a part you don't need. It's removed, and the rest closes up.</p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="site/public/assets/site/editor.webp" alt="The editor window with a drawing toolbar, zoom, close and save buttons" width="100%" />
-      <p><strong>Editor</strong><br />Open any screenshot again to draw, crop, or zoom in. It keeps its full size.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="assets/readme-backgrounds.gif" alt="The same screenshot on different backgrounds and in different frames" width="100%" />
-      <p><strong>Backgrounds and frames</strong><br />Soft colors, pixel hills, your wallpaper, or colors picked to match. Add a window, browser, or photo frame, by hand or on every screenshot.</p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="site/public/assets/site/combine.webp" alt="The editor with a photo placed on top of a screenshot" width="100%" />
-      <p><strong>Rotate and combine</strong><br />Turn or flip a picture, change its size, and put other pictures on top or next to it.</p>
-    </td>
-  </tr>
 </table>
 </details>
 
 <details>
-<summary><strong>Keep and share</strong>: preview, pin on top, smart search, recent captures, history, file names, open in AI tools, uploads</summary>
+<summary><strong>Keep and share</strong>: smart search, pin on top, preview, history, open in AI tools, uploads, recent captures, file names</summary>
 <br />
 <table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/readme-search.gif" alt="Capture history being searched for tirp, which finds every trip screenshot" width="100%" />
+      <p><strong>Smart search</strong><br />Type any words from a screenshot and find it again, even with typos.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/readme-pinned.gif" alt="A pinned screenshot being moved and resized above another window" width="100%" />
+      <p><strong>Pin on top</strong><br />Keep a capture above your other windows. Scroll to resize it, and hold ctrl to make it see-through.</p>
+    </td>
+  </tr>
   <tr>
     <td width="50%" valign="top">
       <img src="site/public/assets/site/preview.webp" alt="A preview of a screenshot with buttons on it" width="100%" />
       <p><strong>Preview</strong><br />Every capture pops up in the corner. Copy it, edit it, share it, or drag it into another app.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="site/public/assets/site/pinned.webp" alt="A screenshot floating above another window" width="100%" />
-      <p><strong>Pin on top</strong><br />Keep a capture above your other windows. Scroll to resize it, and hold ctrl to make it see-through.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="site/public/assets/site/search.webp" alt="Capture history searched for tirp, showing every trip screenshot" width="100%" />
-      <p><strong>Smart search</strong><br />Type any words from a screenshot and find it again, even with typos.</p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="site/public/assets/site/recent.webp" alt="The recent captures window" width="100%" />
-      <p><strong>Recent captures</strong><br />A small window with your latest captures, ready to copy again.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
       <img src="assets/readme-history.gif" alt="The history page going through pictures, text, recordings, colors, stickers and codes" width="100%" />
       <p><strong>History</strong><br />Everything you capture stays here: pictures, text, recordings, colors, stickers, and QR codes.</p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="site/public/assets/site/file-names.webp" alt="Settings for the save folder and the file name" width="100%" />
-      <p><strong>File names</strong><br />Name files by date, app, or size, and sort them into a folder for each month.</p>
     </td>
   </tr>
   <tr>
@@ -227,11 +217,21 @@ Press a group to see everything in it.
       <p><strong>Uploads</strong><br />21 places to upload to, from Imgur and Google Drive to your own server. Or leave it off.</p>
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/recent.webp" alt="The recent captures window" width="100%" />
+      <p><strong>Recent captures</strong><br />A small window with your latest captures, ready to copy again.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/file-names.webp" alt="Settings for the save folder and the file name" width="100%" />
+      <p><strong>File names</strong><br />Name files by date, app, or size, and sort them into a folder for each month.</p>
+    </td>
+  </tr>
 </table>
 </details>
 
 <details>
-<summary><strong>Make it yours</strong>: tools and shortcuts, preview buttons, sounds and backup, looks like Windows</summary>
+<summary><strong>Make it yours</strong>: tools and shortcuts, preview buttons, looks like Windows, sounds and backup</summary>
 <br />
 <table>
   <tr>
@@ -246,12 +246,12 @@ Press a group to see everything in it.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="site/public/assets/site/sounds.webp" alt="Settings for sounds, and for backing up settings" width="100%" />
-      <p><strong>Sounds and backup</strong><br />Pick a sound pack or your own sounds, and move your settings to another PC.</p>
-    </td>
-    <td width="50%" valign="top">
       <img src="site/public/assets/site/settings.webp" alt="The settings window" width="100%" />
       <p><strong>Looks like Windows</strong><br />Dark or light, in your accent color and your language. 40 languages are included.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/sounds.webp" alt="Settings for sounds, and for backing up settings" width="100%" />
+      <p><strong>Sounds and backup</strong><br />Pick a sound pack or your own sounds, and move your settings to another PC.</p>
     </td>
   </tr>
 </table>
