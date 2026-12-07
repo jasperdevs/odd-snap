@@ -44,13 +44,13 @@ Works on Windows 10 (version 2004 or newer) and Windows 11, on x64, ARM64 and x8
 Press a group to see everything in it.
 
 <details>
-<summary><strong>Capture</strong>: hide private info, any area, any window, any shape, scrolling capture, record, pick a format as you go, copy text, QR codes, color picker, stickers</summary>
+<summary><strong>Capture</strong>: hide private info, any area, any window, any shape, scrolling capture, record, pick a format as you go, show clicks and keys, trim, copy text, QR codes, color picker, stickers</summary>
 <br />
 <table>
   <tr>
     <td width="50%" valign="top">
       <img src="assets/readme-private-info.gif" alt="An account page being captured. In the screenshot, the name, email address, phone number, street and key are blacked out." width="100%" />
-      <p><strong>Hide private info</strong><br />Type the words you never want to show, and they're blacked out before a screenshot is copied, saved, or uploaded. Very small text can be missed, so take a quick look.</p>
+      <p><strong>Hide private info</strong><br />Type the words you never want to show, or let it find emails, phone numbers, and keys by itself. They're blacked out before a screenshot is copied, saved, or uploaded. Very small text can be missed, so take a quick look.</p>
     </td>
     <td width="50%" valign="top">
       <img src="site/public/assets/site/select.webp" alt="An area of a page being selected" width="100%" />
@@ -83,6 +83,16 @@ Press a group to see everything in it.
       <p><strong>Pick a format as you go</strong><br />Choose the format right before you record. GIF works right away, and FFmpeg for video installs in one click.</p>
     </td>
     <td width="50%" valign="top">
+      <img src="site/public/assets/site/clicks-keys.webp" alt="A ring around a click, and the shortcut Ctrl + C at the bottom of a recording" width="100%" />
+      <p><strong>Show clicks and keys</strong><br />Every click gets a ring, and your shortcuts show up at the bottom. Handy for tutorials, and off until you want it.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/trim.webp" alt="A recording with handles at its start and end" width="100%" />
+      <p><strong>Trim</strong><br />Drag the ends to cut a recording, or have the same amount cut off every time.</p>
+    </td>
+    <td width="50%" valign="top">
       <img src="site/public/assets/site/ocr.webp" alt="A window with text read from the screen and its French translation" width="100%" />
       <p><strong>Copy text</strong><br />Copy the text out of anything on your screen, and translate it on your PC or with Google.</p>
     </td>
@@ -107,7 +117,7 @@ Press a group to see everything in it.
 </details>
 
 <details>
-<summary><strong>Draw</strong>: steps and arrows, shapes and lines, text, black out and blur, magnifier, emoji, ruler, cut out, editor</summary>
+<summary><strong>Draw</strong>: steps and arrows, shapes and lines, text, black out and blur, spotlight, magnifier, emoji, ruler, cut out, editor, backgrounds and frames, rotate and combine</summary>
 <br />
 <table>
   <tr>
@@ -132,35 +142,49 @@ Press a group to see everything in it.
   </tr>
   <tr>
     <td width="50%" valign="top">
+      <img src="site/public/assets/site/spotlight.webp" alt="One row of a page stays bright while the rest is dark" width="100%" />
+      <p><strong>Spotlight</strong><br />Darken everything except what matters.</p>
+    </td>
+    <td width="50%" valign="top">
       <img src="site/public/assets/site/magnifier.webp" alt="A round magnifier showing a sunflower larger" width="100%" />
       <p><strong>Magnifier</strong><br />Blow up a detail right where people should look.</p>
     </td>
+  </tr>
+  <tr>
     <td width="50%" valign="top">
       <img src="site/public/assets/site/emoji.webp" alt="A party popper, a smiley and a bird placed on a page" width="100%" />
       <p><strong>Emoji</strong><br />Stamp any emoji, at any size.</p>
     </td>
-  </tr>
-  <tr>
     <td width="50%" valign="top">
       <img src="site/public/assets/site/ruler.webp" alt="Two measured lines with their lengths in pixels" width="100%" />
       <p><strong>Ruler</strong><br />Measure anything in pixels.</p>
     </td>
+  </tr>
+  <tr>
     <td width="50%" valign="top">
       <img src="site/public/assets/site/cut-out.webp" alt="An order summary with four rows marked, and the same summary without them" width="100%" />
       <p><strong>Cut out</strong><br />Drag over a part you don't need. It's removed, and the rest closes up.</p>
     </td>
-  </tr>
-  <tr>
     <td width="50%" valign="top">
       <img src="site/public/assets/site/editor.webp" alt="The editor window with a drawing toolbar, zoom, close and save buttons" width="100%" />
       <p><strong>Editor</strong><br />Open any screenshot again to draw, crop, or zoom in. It keeps its full size.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/readme-backgrounds.gif" alt="The same screenshot on different backgrounds and in different frames" width="100%" />
+      <p><strong>Backgrounds and frames</strong><br />Soft colors, pixel hills, your wallpaper, or colors picked to match. Add a window, browser, or photo frame, by hand or on every screenshot.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/combine.webp" alt="The editor with a photo placed on top of a screenshot" width="100%" />
+      <p><strong>Rotate and combine</strong><br />Turn or flip a picture, change its size, and put other pictures on top or next to it.</p>
     </td>
   </tr>
 </table>
 </details>
 
 <details>
-<summary><strong>Keep and share</strong>: preview, smart search, recent captures, history, file names, open in AI tools, uploads</summary>
+<summary><strong>Keep and share</strong>: preview, pin on top, smart search, recent captures, history, file names, open in AI tools, uploads</summary>
 <br />
 <table>
   <tr>
@@ -169,31 +193,35 @@ Press a group to see everything in it.
       <p><strong>Preview</strong><br />Every capture pops up in the corner. Copy it, edit it, share it, or drag it into another app.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="site/public/assets/site/search.webp" alt="Capture history searched for tirp, showing every trip screenshot" width="100%" />
-      <p><strong>Smart search</strong><br />Type any words from a screenshot and find it again, even with typos.</p>
+      <img src="site/public/assets/site/pinned.webp" alt="A screenshot floating above another window" width="100%" />
+      <p><strong>Pin on top</strong><br />Keep a capture above your other windows. Scroll to resize it, and hold ctrl to make it see-through.</p>
     </td>
   </tr>
   <tr>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/search.webp" alt="Capture history searched for tirp, showing every trip screenshot" width="100%" />
+      <p><strong>Smart search</strong><br />Type any words from a screenshot and find it again, even with typos.</p>
+    </td>
     <td width="50%" valign="top">
       <img src="site/public/assets/site/recent.webp" alt="The recent captures window" width="100%" />
       <p><strong>Recent captures</strong><br />A small window with your latest captures, ready to copy again.</p>
     </td>
+  </tr>
+  <tr>
     <td width="50%" valign="top">
       <img src="assets/readme-history.gif" alt="The history page going through pictures, text, recordings, colors, stickers and codes" width="100%" />
       <p><strong>History</strong><br />Everything you capture stays here: pictures, text, recordings, colors, stickers, and QR codes.</p>
     </td>
-  </tr>
-  <tr>
     <td width="50%" valign="top">
       <img src="site/public/assets/site/file-names.webp" alt="Settings for the save folder and the file name" width="100%" />
       <p><strong>File names</strong><br />Name files by date, app, or size, and sort them into a folder for each month.</p>
     </td>
+  </tr>
+  <tr>
     <td width="50%" valign="top">
       <img src="site/public/assets/site/open-in.webp" alt="A capture's menu with ChatGPT, Claude, Gemini and Google Lens" width="100%" />
       <p><strong>Open in AI tools</strong><br />Send a capture to ChatGPT, Claude, or Gemini. It's copied and ready to paste. Google Lens needs a link, so that one uploads it first.</p>
     </td>
-  </tr>
-  <tr>
     <td width="50%" valign="top">
       <img src="site/public/assets/site/uploads.webp" alt="The list of upload services" width="100%" />
       <p><strong>Uploads</strong><br />21 places to upload to, from Imgur and Google Drive to your own server. Or leave it off.</p>
