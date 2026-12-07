@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Diagnostické protokoly",
   "Open editor after capture": "Po snímání otevřít editor",
   "Show camera in recordings": "Zobrazit kameru v nahrávkách",
-  "Show recent captures after capture": "Po snímání zobrazit poslední snímky"
+  "Show recent captures after capture": "Po snímání zobrazit poslední snímky",
+  "Spotlight": "Reflektor",
+  "Pin on top": "Připnout navrch",
+  "Trim": "Oříznout",
+  "Rotate or flip": "Otočit nebo převrátit",
+  "Resize": "Změnit velikost",
+  "Add a picture": "Přidat obrázek",
+  "Show clicks": "Zobrazit kliknutí",
+  "Show keys": "Zobrazit klávesy",
+  "Trim automatically": "Oříznout automaticky",
+  "Trim by hand after recording": "Oříznout ručně po nahrávání",
+  "Add a background to screenshots": "Přidat snímkům pozadí",
+  "Choose look": "Vybrat vzhled",
+  "Find private info by itself": "Najít soukromé údaje automaticky"
 }

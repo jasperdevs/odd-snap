@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Diagnostic logs",
   "Open editor after capture": "Open editor after capture",
   "Show camera in recordings": "Show camera in recordings",
-  "Show recent captures after capture": "Show recent captures after capture"
+  "Show recent captures after capture": "Show recent captures after capture",
+  "Spotlight": "Spotlight",
+  "Pin on top": "Pin on top",
+  "Trim": "Trim",
+  "Rotate or flip": "Rotate or flip",
+  "Resize": "Resize",
+  "Add a picture": "Add a picture",
+  "Show clicks": "Show clicks",
+  "Show keys": "Show keys",
+  "Trim automatically": "Trim automatically",
+  "Trim by hand after recording": "Trim by hand after recording",
+  "Add a background to screenshots": "Add a background to screenshots",
+  "Choose look": "Choose look",
+  "Find private info by itself": "Find private info by itself"
 }

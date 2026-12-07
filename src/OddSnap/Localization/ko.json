@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "진단 로그",
   "Open editor after capture": "캡처 후 편집기 열기",
   "Show camera in recordings": "녹화에 카메라 표시",
-  "Show recent captures after capture": "캡처 후 최근 캡처 표시"
+  "Show recent captures after capture": "캡처 후 최근 캡처 표시",
+  "Spotlight": "스포트라이트",
+  "Pin on top": "맨 위에 고정",
+  "Trim": "자르기",
+  "Rotate or flip": "회전 또는 뒤집기",
+  "Resize": "크기 조정",
+  "Add a picture": "그림 추가",
+  "Show clicks": "클릭 표시",
+  "Show keys": "키 표시",
+  "Trim automatically": "자동으로 자르기",
+  "Trim by hand after recording": "녹화 후 직접 자르기",
+  "Add a background to screenshots": "스크린샷에 배경 추가",
+  "Choose look": "모양 선택",
+  "Find private info by itself": "개인 정보 자동으로 찾기"
 }

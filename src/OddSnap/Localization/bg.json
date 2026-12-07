@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Диагностични журнали",
   "Open editor after capture": "Отваряне на редактора след заснемане",
   "Show camera in recordings": "Показване на камерата в записите",
-  "Show recent captures after capture": "Показване на последните снимки след заснемане"
+  "Show recent captures after capture": "Показване на последните снимки след заснемане",
+  "Spotlight": "Прожектор",
+  "Pin on top": "Закачане най-отгоре",
+  "Trim": "Изрязване",
+  "Rotate or flip": "Завъртане или обръщане",
+  "Resize": "Преоразмеряване",
+  "Add a picture": "Добавяне на картина",
+  "Show clicks": "Показване на щракванията",
+  "Show keys": "Показване на клавишите",
+  "Trim automatically": "Автоматично изрязване",
+  "Trim by hand after recording": "Ръчно изрязване след запис",
+  "Add a background to screenshots": "Добавяне на фон към снимките",
+  "Choose look": "Избор на вид",
+  "Find private info by itself": "Автоматично откриване на лична информация"
 }

@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Diagnostikloggar",
   "Open editor after capture": "Öppna redigeraren efter skärmbild",
   "Show camera in recordings": "Visa kameran i inspelningar",
-  "Show recent captures after capture": "Visa senaste skärmbilder efter skärmbild"
+  "Show recent captures after capture": "Visa senaste skärmbilder efter skärmbild",
+  "Spotlight": "Strålkastare",
+  "Pin on top": "Fäst överst",
+  "Trim": "Klipp",
+  "Rotate or flip": "Rotera eller vänd",
+  "Resize": "Ändra storlek",
+  "Add a picture": "Lägg till en bild",
+  "Show clicks": "Visa klick",
+  "Show keys": "Visa tangenter",
+  "Trim automatically": "Klipp automatiskt",
+  "Trim by hand after recording": "Klipp för hand efter inspelning",
+  "Add a background to screenshots": "Lägg till bakgrund på skärmbilder",
+  "Choose look": "Välj utseende",
+  "Find private info by itself": "Hitta privat information automatiskt"
 }

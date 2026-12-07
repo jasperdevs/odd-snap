@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "診断ログ",
   "Open editor after capture": "キャプチャ後にエディターを開く",
   "Show camera in recordings": "録画にカメラを表示",
-  "Show recent captures after capture": "キャプチャ後に最近のキャプチャを表示"
+  "Show recent captures after capture": "キャプチャ後に最近のキャプチャを表示",
+  "Spotlight": "スポットライト",
+  "Pin on top": "最前面にピン留め",
+  "Trim": "トリミング",
+  "Rotate or flip": "回転または反転",
+  "Resize": "サイズ変更",
+  "Add a picture": "画像を追加",
+  "Show clicks": "クリックを表示",
+  "Show keys": "キーを表示",
+  "Trim automatically": "自動でトリミング",
+  "Trim by hand after recording": "録画後に手動でトリミング",
+  "Add a background to screenshots": "スクリーンショットに背景を追加",
+  "Choose look": "見た目を選択",
+  "Find private info by itself": "個人情報を自動で検出"
 }

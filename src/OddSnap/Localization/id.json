@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Log diagnostik",
   "Open editor after capture": "Buka editor setelah tangkapan",
   "Show camera in recordings": "Tampilkan kamera dalam rekaman",
-  "Show recent captures after capture": "Tampilkan tangkapan terbaru setelah tangkapan"
+  "Show recent captures after capture": "Tampilkan tangkapan terbaru setelah tangkapan",
+  "Spotlight": "Sorotan",
+  "Pin on top": "Sematkan di atas",
+  "Trim": "Pangkas",
+  "Rotate or flip": "Putar atau balik",
+  "Resize": "Ubah ukuran",
+  "Add a picture": "Tambahkan gambar",
+  "Show clicks": "Tampilkan klik",
+  "Show keys": "Tampilkan tombol",
+  "Trim automatically": "Pangkas otomatis",
+  "Trim by hand after recording": "Pangkas manual setelah merekam",
+  "Add a background to screenshots": "Tambahkan latar belakang ke tangkapan layar",
+  "Choose look": "Pilih tampilan",
+  "Find private info by itself": "Temukan info pribadi secara otomatis"
 }

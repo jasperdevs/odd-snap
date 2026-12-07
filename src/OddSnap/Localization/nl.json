@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Diagnostische logboeken",
   "Open editor after capture": "Editor openen na opname",
   "Show camera in recordings": "Camera tonen in opnamen",
-  "Show recent captures after capture": "Recente opnamen tonen na opname"
+  "Show recent captures after capture": "Recente opnamen tonen na opname",
+  "Spotlight": "Spotlight",
+  "Pin on top": "Bovenop vastmaken",
+  "Trim": "Inkorten",
+  "Rotate or flip": "Draaien of spiegelen",
+  "Resize": "Formaat wijzigen",
+  "Add a picture": "Afbeelding toevoegen",
+  "Show clicks": "Klikken tonen",
+  "Show keys": "Toetsen tonen",
+  "Trim automatically": "Automatisch inkorten",
+  "Trim by hand after recording": "Na opname handmatig inkorten",
+  "Add a background to screenshots": "Achtergrond toevoegen aan schermafbeeldingen",
+  "Choose look": "Uiterlijk kiezen",
+  "Find private info by itself": "Privégegevens vanzelf vinden"
 }

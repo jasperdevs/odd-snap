@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Diagnosticeringslogge",
   "Open editor after capture": "Åbn editor efter optagelse",
   "Show camera in recordings": "Vis kamera i optagelser",
-  "Show recent captures after capture": "Vis seneste billeder efter optagelse"
+  "Show recent captures after capture": "Vis seneste billeder efter optagelse",
+  "Spotlight": "Spotlight",
+  "Pin on top": "Fastgør øverst",
+  "Trim": "Klip",
+  "Rotate or flip": "Rotér eller vend",
+  "Resize": "Ændr størrelse",
+  "Add a picture": "Tilføj et billede",
+  "Show clicks": "Vis klik",
+  "Show keys": "Vis taster",
+  "Trim automatically": "Klip automatisk",
+  "Trim by hand after recording": "Klip manuelt efter optagelse",
+  "Add a background to screenshots": "Føj en baggrund til skærmbilleder",
+  "Choose look": "Vælg udseende",
+  "Find private info by itself": "Find private oplysninger automatisk"
 }

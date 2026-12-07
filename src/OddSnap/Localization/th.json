@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "บันทึกการวินิจฉัย",
   "Open editor after capture": "เปิดตัวแก้ไขหลังจับภาพ",
   "Show camera in recordings": "แสดงกล้องในการบันทึก",
-  "Show recent captures after capture": "แสดงภาพล่าสุดหลังจับภาพ"
+  "Show recent captures after capture": "แสดงภาพล่าสุดหลังจับภาพ",
+  "Spotlight": "สปอตไลต์",
+  "Pin on top": "ปักหมุดไว้บนสุด",
+  "Trim": "ตัด",
+  "Rotate or flip": "หมุนหรือพลิก",
+  "Resize": "ปรับขนาด",
+  "Add a picture": "เพิ่มรูปภาพ",
+  "Show clicks": "แสดงการคลิก",
+  "Show keys": "แสดงปุ่มที่กด",
+  "Trim automatically": "ตัดอัตโนมัติ",
+  "Trim by hand after recording": "ตัดด้วยตนเองหลังบันทึก",
+  "Add a background to screenshots": "เพิ่มพื้นหลังให้ภาพหน้าจอ",
+  "Choose look": "เลือกรูปลักษณ์",
+  "Find private info by itself": "ค้นหาข้อมูลส่วนตัวโดยอัตโนมัติ"
 }

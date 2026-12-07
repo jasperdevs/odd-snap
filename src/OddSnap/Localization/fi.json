@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Vianmäärityslokit",
   "Open editor after capture": "Avaa editori kaappauksen jälkeen",
   "Show camera in recordings": "Näytä kamera tallenteissa",
-  "Show recent captures after capture": "Näytä viimeisimmät kaappaukset kaappauksen jälkeen"
+  "Show recent captures after capture": "Näytä viimeisimmät kaappaukset kaappauksen jälkeen",
+  "Spotlight": "Kohdevalo",
+  "Pin on top": "Kiinnitä päällimmäiseksi",
+  "Trim": "Leikkaa",
+  "Rotate or flip": "Käännä tai peilaa",
+  "Resize": "Muuta kokoa",
+  "Add a picture": "Lisää kuva",
+  "Show clicks": "Näytä napsautukset",
+  "Show keys": "Näytä näppäimet",
+  "Trim automatically": "Leikkaa automaattisesti",
+  "Trim by hand after recording": "Leikkaa käsin tallennuksen jälkeen",
+  "Add a background to screenshots": "Lisää kuvakaappauksiin tausta",
+  "Choose look": "Valitse ulkoasu",
+  "Find private info by itself": "Etsi yksityiset tiedot automaattisesti"
 }

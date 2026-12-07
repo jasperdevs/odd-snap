@@ -168,12 +168,15 @@ public sealed class AppSettings
         public ToastButtonSlot FloatSlot { get; set; } = ToastButtonSlot.TopCenter;
     }
 
-    public uint HotkeyModifiers { get; set; } = Native.User32.MOD_ALT;
-    public uint HotkeyKey { get; set; } = 0xC0; // VK_OEM_3 = backtick/tilde
+    // One family that is easy to remember and next to Windows' own Win+Shift+S: Alt+Shift and S for screenshot,
+    // T for text, C for color, R for record. Only for new installs; saved settings contain every shortcut.
+    private const uint DefaultHotkeyModifiers = Native.User32.MOD_ALT | Native.User32.MOD_SHIFT;
 
-    // OCR hotkey: Alt+Shift+`
-    public uint OcrHotkeyModifiers { get; set; } = Native.User32.MOD_ALT | Native.User32.MOD_SHIFT;
-    public uint OcrHotkeyKey { get; set; } = 0xC0;
+    public uint HotkeyModifiers { get; set; } = DefaultHotkeyModifiers;
+    public uint HotkeyKey { get; set; } = 'S';
+
+    public uint OcrHotkeyModifiers { get; set; } = DefaultHotkeyModifiers;
+    public uint OcrHotkeyKey { get; set; } = 'T';
     public string OcrLanguageTag { get; set; } = "auto";
     public int OcrModelQuality { get; set; } // 0 = Fast (~1 MB), 1 = Standard (~4 MB)
     public string OcrDefaultTranslateFrom { get; set; } = "auto";
@@ -184,9 +187,8 @@ public sealed class AppSettings
     public int TranslationModel { get; set; } = 2; // 0 = Argos, 1 = Google, 2 = Open-source local
     public bool AnnotationStrokeShadow { get; set; } = true;
 
-    // Color picker hotkey: Alt+C
-    public uint PickerHotkeyModifiers { get; set; } = Native.User32.MOD_ALT;
-    public uint PickerHotkeyKey { get; set; } = 0x43; // VK_C
+    public uint PickerHotkeyModifiers { get; set; } = DefaultHotkeyModifiers;
+    public uint PickerHotkeyKey { get; set; } = 'C';
 
     // Optional custom-tool hotkeys (disabled by default)
     public uint ScanHotkeyModifiers { get; set; }
@@ -206,9 +208,9 @@ public sealed class AppSettings
     public uint ScrollCaptureHotkeyModifiers { get; set; }
     public uint ScrollCaptureHotkeyKey { get; set; }
 
-    // GIF recording hotkey (disabled by default)
-    public uint GifHotkeyModifiers { get; set; }
-    public uint GifHotkeyKey { get; set; }
+    // Recording, in the format chosen in settings.
+    public uint GifHotkeyModifiers { get; set; } = DefaultHotkeyModifiers;
+    public uint GifHotkeyKey { get; set; } = 'R';
     public int GifFps { get; set; } = 15;
 
     public AfterCaptureAction AfterCapture { get; set; } = AfterCaptureAction.PreviewAndCopy;

@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Diagnostikalogid",
   "Open editor after capture": "Ava redaktor pärast jäädvustamist",
   "Show camera in recordings": "Näita kaamerat salvestistes",
-  "Show recent captures after capture": "Näita pärast jäädvustamist viimaseid pilte"
+  "Show recent captures after capture": "Näita pärast jäädvustamist viimaseid pilte",
+  "Spotlight": "Prožektor",
+  "Pin on top": "Kinnita peale",
+  "Trim": "Kärbi",
+  "Rotate or flip": "Pööra või peegelda",
+  "Resize": "Muuda suurust",
+  "Add a picture": "Lisa pilt",
+  "Show clicks": "Näita klõpse",
+  "Show keys": "Näita klahve",
+  "Trim automatically": "Kärbi automaatselt",
+  "Trim by hand after recording": "Kärbi pärast salvestamist käsitsi",
+  "Add a background to screenshots": "Lisa ekraanipiltidele taust",
+  "Choose look": "Vali välimus",
+  "Find private info by itself": "Leia privaatne teave automaatselt"
 }

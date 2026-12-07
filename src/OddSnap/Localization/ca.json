@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Registres de diagnòstic",
   "Open editor after capture": "Obre l'editor després de capturar",
   "Show camera in recordings": "Mostra la càmera als enregistraments",
-  "Show recent captures after capture": "Mostra les captures recents després de capturar"
+  "Show recent captures after capture": "Mostra les captures recents després de capturar",
+  "Spotlight": "Focus",
+  "Pin on top": "Fixa a sobre",
+  "Trim": "Retalla",
+  "Rotate or flip": "Gira o inverteix",
+  "Resize": "Canvia la mida",
+  "Add a picture": "Afegeix una imatge",
+  "Show clicks": "Mostra els clics",
+  "Show keys": "Mostra les tecles",
+  "Trim automatically": "Retalla automàticament",
+  "Trim by hand after recording": "Retalla a mà després d'enregistrar",
+  "Add a background to screenshots": "Afegeix un fons a les captures",
+  "Choose look": "Tria l'aspecte",
+  "Find private info by itself": "Troba la informació privada automàticament"
 }

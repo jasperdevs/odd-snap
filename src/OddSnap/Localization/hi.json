@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "डायग्नोस्टिक लॉग",
   "Open editor after capture": "कैप्चर के बाद संपादक खोलें",
   "Show camera in recordings": "रिकॉर्डिंग में कैमरा दिखाएँ",
-  "Show recent captures after capture": "कैप्चर के बाद हाल के कैप्चर दिखाएँ"
+  "Show recent captures after capture": "कैप्चर के बाद हाल के कैप्चर दिखाएँ",
+  "Spotlight": "स्पॉटलाइट",
+  "Pin on top": "सबसे ऊपर पिन करें",
+  "Trim": "काटें",
+  "Rotate or flip": "घुमाएँ या पलटें",
+  "Resize": "आकार बदलें",
+  "Add a picture": "तस्वीर जोड़ें",
+  "Show clicks": "क्लिक दिखाएँ",
+  "Show keys": "कुंजियाँ दिखाएँ",
+  "Trim automatically": "अपने आप काटें",
+  "Trim by hand after recording": "रिकॉर्डिंग के बाद हाथ से काटें",
+  "Add a background to screenshots": "स्क्रीनशॉट में पृष्ठभूमि जोड़ें",
+  "Choose look": "रूप चुनें",
+  "Find private info by itself": "निजी जानकारी अपने आप ढूँढें"
 }

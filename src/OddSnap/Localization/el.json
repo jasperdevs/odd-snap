@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Αρχεία καταγραφής διαγνωστικών",
   "Open editor after capture": "Άνοιγμα επεξεργαστή μετά τη λήψη",
   "Show camera in recordings": "Εμφάνιση κάμερας στις εγγραφές",
-  "Show recent captures after capture": "Εμφάνιση πρόσφατων λήψεων μετά τη λήψη"
+  "Show recent captures after capture": "Εμφάνιση πρόσφατων λήψεων μετά τη λήψη",
+  "Spotlight": "Προβολέας",
+  "Pin on top": "Καρφίτσωμα στην κορυφή",
+  "Trim": "Περικοπή",
+  "Rotate or flip": "Περιστροφή ή αναστροφή",
+  "Resize": "Αλλαγή μεγέθους",
+  "Add a picture": "Προσθήκη εικόνας",
+  "Show clicks": "Εμφάνιση κλικ",
+  "Show keys": "Εμφάνιση πλήκτρων",
+  "Trim automatically": "Αυτόματη περικοπή",
+  "Trim by hand after recording": "Χειροκίνητη περικοπή μετά την εγγραφή",
+  "Add a background to screenshots": "Προσθήκη φόντου στα στιγμιότυπα",
+  "Choose look": "Επιλογή εμφάνισης",
+  "Find private info by itself": "Αυτόματη εύρεση προσωπικών στοιχείων"
 }

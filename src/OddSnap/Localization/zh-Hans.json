@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "诊断日志",
   "Open editor after capture": "截图后打开编辑器",
   "Show camera in recordings": "在录制中显示摄像头",
-  "Show recent captures after capture": "截图后显示最近的截图"
+  "Show recent captures after capture": "截图后显示最近的截图",
+  "Spotlight": "聚光灯",
+  "Pin on top": "置顶固定",
+  "Trim": "剪辑",
+  "Rotate or flip": "旋转或翻转",
+  "Resize": "调整大小",
+  "Add a picture": "添加图片",
+  "Show clicks": "显示点击",
+  "Show keys": "显示按键",
+  "Trim automatically": "自动剪辑",
+  "Trim by hand after recording": "录制后手动剪辑",
+  "Add a background to screenshots": "为截图添加背景",
+  "Choose look": "选择外观",
+  "Find private info by itself": "自动查找隐私信息"
 }

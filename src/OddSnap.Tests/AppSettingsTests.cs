@@ -12,11 +12,15 @@ public class AppSettingsTests
     private const uint ModShift = 0x0004;
 
     [Fact]
-    public void Defaults_MainHotkeyIsAltBacktick()
+    public void SavedShortcutsStayWhenTheDefaultsChange()
     {
-        var s = new AppSettings();
-        Assert.Equal(ModAlt, s.HotkeyModifiers);
-        Assert.Equal(0xC0u, s.HotkeyKey);
+        // What every version so far wrote for someone who never touched their shortcuts.
+        const string saved = """{"HotkeyModifiers":1,"HotkeyKey":192,"OcrHotkeyModifiers":5,"OcrHotkeyKey":192,"PickerHotkeyModifiers":1,"PickerHotkeyKey":67,"GifHotkeyModifiers":0,"GifHotkeyKey":0}""";
+        Assert.True(OddSnap.Services.SettingsService.TryDeserialize(saved, out var s));
+        Assert.Equal((ModAlt, 0xC0u), s.GetToolHotkey("rect"));
+        Assert.Equal((ModAlt | ModShift, 0xC0u), s.GetToolHotkey("ocr"));
+        Assert.Equal((ModAlt, 0x43u), s.GetToolHotkey("picker"));
+        Assert.Equal((0u, 0u), s.GetToolHotkey("_record"));
     }
 
     [Fact]
@@ -35,9 +39,10 @@ public class AppSettingsTests
     }
 
     [Theory]
-    [InlineData("rect", ModAlt, 0xC0u)]
-    [InlineData("ocr", ModAlt | ModShift, 0xC0u)]
-    [InlineData("picker", ModAlt, 0x43u)]
+    [InlineData("rect", ModAlt | ModShift, 'S')]
+    [InlineData("ocr", ModAlt | ModShift, 'T')]
+    [InlineData("picker", ModAlt | ModShift, 'C')]
+    [InlineData("_record", ModAlt | ModShift, 'R')]
     public void GetToolHotkey_NamedTools_ReturnDedicatedProperties(string toolId, uint expectedMod, uint expectedKey)
     {
         var s = new AppSettings();
@@ -51,7 +56,7 @@ public class AppSettingsTests
     [InlineData("_fullscreen")]
     [InlineData("_activeWindow")]
     [InlineData("_scrollCapture")]
-    [InlineData("_record")]
+    [InlineData("_pinLast")]
     [InlineData("_lastRegion")]
     public void GetToolHotkey_OptionalTools_DisabledByDefault(string toolId)
     {
@@ -182,8 +187,8 @@ public class AppSettingsTests
     [Fact]
     public void FindAnnotationToolId_CaptureToolHotkeysAreIgnored()
     {
-        // "rect" (Group 0) defaults to Alt+backtick; only Group 1 tools should match
-        Assert.Null(new AppSettings().FindAnnotationToolId(ModAlt, 0xC0));
+        // "rect" (Group 0) defaults to Alt+Shift+S; only Group 1 tools should match
+        Assert.Null(new AppSettings().FindAnnotationToolId(ModAlt | ModShift, 'S'));
     }
 
     // ── ToolDef catalog invariants ──────────────────────────────────

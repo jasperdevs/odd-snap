@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Logs de diagnóstico",
   "Open editor after capture": "Abrir o editor após a captura",
   "Show camera in recordings": "Mostrar a câmera nas gravações",
-  "Show recent captures after capture": "Mostrar capturas recentes após a captura"
+  "Show recent captures after capture": "Mostrar capturas recentes após a captura",
+  "Spotlight": "Holofote",
+  "Pin on top": "Fixar no topo",
+  "Trim": "Cortar",
+  "Rotate or flip": "Girar ou inverter",
+  "Resize": "Redimensionar",
+  "Add a picture": "Adicionar uma imagem",
+  "Show clicks": "Mostrar cliques",
+  "Show keys": "Mostrar teclas",
+  "Trim automatically": "Cortar automaticamente",
+  "Trim by hand after recording": "Cortar à mão após gravar",
+  "Add a background to screenshots": "Adicionar um plano de fundo às capturas",
+  "Choose look": "Escolher aparência",
+  "Find private info by itself": "Encontrar informações privadas automaticamente"
 }

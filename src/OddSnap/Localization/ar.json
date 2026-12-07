@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "سجلات التشخيص",
   "Open editor after capture": "فتح المحرر بعد الالتقاط",
   "Show camera in recordings": "إظهار الكاميرا في التسجيلات",
-  "Show recent captures after capture": "إظهار اللقطات الأخيرة بعد الالتقاط"
+  "Show recent captures after capture": "إظهار اللقطات الأخيرة بعد الالتقاط",
+  "Spotlight": "تسليط الضوء",
+  "Pin on top": "تثبيت في المقدمة",
+  "Trim": "قص",
+  "Rotate or flip": "تدوير أو قلب",
+  "Resize": "تغيير الحجم",
+  "Add a picture": "إضافة صورة",
+  "Show clicks": "إظهار النقرات",
+  "Show keys": "إظهار المفاتيح",
+  "Trim automatically": "قص تلقائي",
+  "Trim by hand after recording": "قص يدوي بعد التسجيل",
+  "Add a background to screenshots": "إضافة خلفية إلى لقطات الشاشة",
+  "Choose look": "اختيار المظهر",
+  "Find private info by itself": "العثور على المعلومات الخاصة تلقائيًا"
 }

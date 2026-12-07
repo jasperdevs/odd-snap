@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Dijagnostički zapisnici",
   "Open editor after capture": "Otvori uređivač nakon snimanja",
   "Show camera in recordings": "Prikaži kameru u snimkama",
-  "Show recent captures after capture": "Prikaži nedavne snimke nakon snimanja"
+  "Show recent captures after capture": "Prikaži nedavne snimke nakon snimanja",
+  "Spotlight": "Reflektor",
+  "Pin on top": "Prikvači na vrh",
+  "Trim": "Skrati",
+  "Rotate or flip": "Zakreni ili okreni",
+  "Resize": "Promijeni veličinu",
+  "Add a picture": "Dodaj sliku",
+  "Show clicks": "Prikaži klikove",
+  "Show keys": "Prikaži tipke",
+  "Trim automatically": "Skrati automatski",
+  "Trim by hand after recording": "Skrati ručno nakon snimanja",
+  "Add a background to screenshots": "Dodaj pozadinu snimkama zaslona",
+  "Choose look": "Odaberi izgled",
+  "Find private info by itself": "Automatski pronađi privatne podatke"
 }

@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Nhật ký chẩn đoán",
   "Open editor after capture": "Mở trình chỉnh sửa sau khi chụp",
   "Show camera in recordings": "Hiển thị camera trong bản ghi",
-  "Show recent captures after capture": "Hiển thị ảnh chụp gần đây sau khi chụp"
+  "Show recent captures after capture": "Hiển thị ảnh chụp gần đây sau khi chụp",
+  "Spotlight": "Đèn rọi",
+  "Pin on top": "Ghim lên trên cùng",
+  "Trim": "Cắt",
+  "Rotate or flip": "Xoay hoặc lật",
+  "Resize": "Đổi kích thước",
+  "Add a picture": "Thêm hình ảnh",
+  "Show clicks": "Hiển thị cú nhấp",
+  "Show keys": "Hiển thị phím",
+  "Trim automatically": "Tự động cắt",
+  "Trim by hand after recording": "Cắt thủ công sau khi ghi",
+  "Add a background to screenshots": "Thêm nền cho ảnh chụp màn hình",
+  "Choose look": "Chọn giao diện",
+  "Find private info by itself": "Tự động tìm thông tin riêng tư"
 }

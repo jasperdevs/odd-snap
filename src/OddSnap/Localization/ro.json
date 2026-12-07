@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Jurnale de diagnosticare",
   "Open editor after capture": "Deschide editorul după captură",
   "Show camera in recordings": "Afișează camera în înregistrări",
-  "Show recent captures after capture": "Afișează capturile recente după captură"
+  "Show recent captures after capture": "Afișează capturile recente după captură",
+  "Spotlight": "Reflector",
+  "Pin on top": "Fixează deasupra",
+  "Trim": "Taie",
+  "Rotate or flip": "Rotește sau răstoarnă",
+  "Resize": "Redimensionează",
+  "Add a picture": "Adaugă o imagine",
+  "Show clicks": "Afișează clicurile",
+  "Show keys": "Afișează tastele",
+  "Trim automatically": "Taie automat",
+  "Trim by hand after recording": "Taie manual după înregistrare",
+  "Add a background to screenshots": "Adaugă un fundal capturilor",
+  "Choose look": "Alege aspectul",
+  "Find private info by itself": "Găsește automat informațiile private"
 }

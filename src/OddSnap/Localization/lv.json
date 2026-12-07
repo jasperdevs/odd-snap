@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Diagnostikas žurnāli",
   "Open editor after capture": "Pēc tveršanas atvērt redaktoru",
   "Show camera in recordings": "Rādīt kameru ierakstos",
-  "Show recent captures after capture": "Pēc tveršanas rādīt jaunākos tvērumus"
+  "Show recent captures after capture": "Pēc tveršanas rādīt jaunākos tvērumus",
+  "Spotlight": "Prožektors",
+  "Pin on top": "Piespraust virspusē",
+  "Trim": "Apgriezt",
+  "Rotate or flip": "Pagriezt vai apvērst",
+  "Resize": "Mainīt lielumu",
+  "Add a picture": "Pievienot attēlu",
+  "Show clicks": "Rādīt klikšķus",
+  "Show keys": "Rādīt taustiņus",
+  "Trim automatically": "Apgriezt automātiski",
+  "Trim by hand after recording": "Apgriezt manuāli pēc ierakstīšanas",
+  "Add a background to screenshots": "Pievienot ekrānuzņēmumiem fonu",
+  "Choose look": "Izvēlēties izskatu",
+  "Find private info by itself": "Automātiski atrast privātu informāciju"
 }

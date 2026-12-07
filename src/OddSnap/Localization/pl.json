@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Dzienniki diagnostyczne",
   "Open editor after capture": "Otwórz edytor po przechwyceniu",
   "Show camera in recordings": "Pokaż kamerę w nagraniach",
-  "Show recent captures after capture": "Pokaż ostatnie zrzuty po przechwyceniu"
+  "Show recent captures after capture": "Pokaż ostatnie zrzuty po przechwyceniu",
+  "Spotlight": "Reflektor",
+  "Pin on top": "Przypnij na wierzchu",
+  "Trim": "Przytnij",
+  "Rotate or flip": "Obróć lub odbij",
+  "Resize": "Zmień rozmiar",
+  "Add a picture": "Dodaj obraz",
+  "Show clicks": "Pokaż kliknięcia",
+  "Show keys": "Pokaż klawisze",
+  "Trim automatically": "Przycinaj automatycznie",
+  "Trim by hand after recording": "Przytnij ręcznie po nagraniu",
+  "Add a background to screenshots": "Dodaj tło do zrzutów ekranu",
+  "Choose look": "Wybierz wygląd",
+  "Find private info by itself": "Automatycznie znajduj prywatne dane"
 }

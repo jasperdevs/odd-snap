@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "יומני אבחון",
   "Open editor after capture": "פתיחת העורך לאחר צילום",
   "Show camera in recordings": "הצגת המצלמה בהקלטות",
-  "Show recent captures after capture": "הצגת צילומים אחרונים לאחר צילום"
+  "Show recent captures after capture": "הצגת צילומים אחרונים לאחר צילום",
+  "Spotlight": "זרקור",
+  "Pin on top": "הצמדה מעל הכול",
+  "Trim": "חיתוך",
+  "Rotate or flip": "סיבוב או היפוך",
+  "Resize": "שינוי גודל",
+  "Add a picture": "הוספת תמונה",
+  "Show clicks": "הצגת לחיצות",
+  "Show keys": "הצגת מקשים",
+  "Trim automatically": "חיתוך אוטומטי",
+  "Trim by hand after recording": "חיתוך ידני לאחר הקלטה",
+  "Add a background to screenshots": "הוספת רקע לצילומי מסך",
+  "Choose look": "בחירת מראה",
+  "Find private info by itself": "איתור מידע פרטי באופן אוטומטי"
 }

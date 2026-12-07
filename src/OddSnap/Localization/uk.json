@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Журнали діагностики",
   "Open editor after capture": "Відкривати редактор після знімка",
   "Show camera in recordings": "Показувати камеру в записах",
-  "Show recent captures after capture": "Показувати останні знімки після знімка"
+  "Show recent captures after capture": "Показувати останні знімки після знімка",
+  "Spotlight": "Прожектор",
+  "Pin on top": "Закріпити поверх вікон",
+  "Trim": "Обрізати",
+  "Rotate or flip": "Повернути або віддзеркалити",
+  "Resize": "Змінити розмір",
+  "Add a picture": "Додати зображення",
+  "Show clicks": "Показувати клацання",
+  "Show keys": "Показувати клавіші",
+  "Trim automatically": "Обрізати автоматично",
+  "Trim by hand after recording": "Обрізати вручну після запису",
+  "Add a background to screenshots": "Додавати тло до знімків",
+  "Choose look": "Вибрати вигляд",
+  "Find private info by itself": "Знаходити особисті дані автоматично"
 }

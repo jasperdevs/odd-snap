@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Diagnostikos žurnalai",
   "Open editor after capture": "Užfiksavus atidaryti rengyklę",
   "Show camera in recordings": "Rodyti kamerą įrašuose",
-  "Show recent captures after capture": "Užfiksavus rodyti naujausius vaizdus"
+  "Show recent captures after capture": "Užfiksavus rodyti naujausius vaizdus",
+  "Spotlight": "Prožektorius",
+  "Pin on top": "Prisegti viršuje",
+  "Trim": "Apkirpti",
+  "Rotate or flip": "Pasukti arba apversti",
+  "Resize": "Keisti dydį",
+  "Add a picture": "Pridėti paveikslėlį",
+  "Show clicks": "Rodyti spustelėjimus",
+  "Show keys": "Rodyti klavišus",
+  "Trim automatically": "Apkirpti automatiškai",
+  "Trim by hand after recording": "Apkirpti rankiniu būdu po įrašymo",
+  "Add a background to screenshots": "Pridėti foną ekrano kopijoms",
+  "Choose look": "Pasirinkti išvaizdą",
+  "Find private info by itself": "Automatiškai rasti asmeninę informaciją"
 }

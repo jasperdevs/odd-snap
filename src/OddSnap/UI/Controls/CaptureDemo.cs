@@ -46,8 +46,8 @@ internal sealed class CaptureDemo : FrameworkElement
         set => SetValue(TimeProperty, value);
     }
 
-    /// <summary>The shortcut shown on the key caps, such as "Alt+`".</summary>
-    public string Shortcut { get; set; } = "Alt+`";
+    /// <summary>The shortcut shown on the key caps, such as "Alt+Shift+S".</summary>
+    public string Shortcut { get; set; } = "Alt+Shift+S";
 
     internal static int GetStep(double time)
     {

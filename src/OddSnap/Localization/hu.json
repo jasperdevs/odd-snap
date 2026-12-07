@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Diagnosztikai naplók",
   "Open editor after capture": "Szerkesztő megnyitása rögzítés után",
   "Show camera in recordings": "Kamera megjelenítése a felvételeken",
-  "Show recent captures after capture": "Legutóbbi képek megjelenítése rögzítés után"
+  "Show recent captures after capture": "Legutóbbi képek megjelenítése rögzítés után",
+  "Spotlight": "Reflektor",
+  "Pin on top": "Rögzítés legfelülre",
+  "Trim": "Vágás",
+  "Rotate or flip": "Forgatás vagy tükrözés",
+  "Resize": "Átméretezés",
+  "Add a picture": "Kép hozzáadása",
+  "Show clicks": "Kattintások megjelenítése",
+  "Show keys": "Billentyűk megjelenítése",
+  "Trim automatically": "Automatikus vágás",
+  "Trim by hand after recording": "Kézi vágás felvétel után",
+  "Add a background to screenshots": "Háttér hozzáadása a képernyőképekhez",
+  "Choose look": "Megjelenés kiválasztása",
+  "Find private info by itself": "Privát adatok automatikus keresése"
 }

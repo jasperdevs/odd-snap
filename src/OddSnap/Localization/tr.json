@@ -2155,5 +2155,18 @@
   "Diagnostic logs": "Tanılama günlükleri",
   "Open editor after capture": "Yakalamadan sonra düzenleyiciyi aç",
   "Show camera in recordings": "Kayıtlarda kamerayı göster",
-  "Show recent captures after capture": "Yakalamadan sonra son yakalamaları göster"
+  "Show recent captures after capture": "Yakalamadan sonra son yakalamaları göster",
+  "Spotlight": "Spot ışığı",
+  "Pin on top": "Üste sabitle",
+  "Trim": "Kırp",
+  "Rotate or flip": "Döndür veya çevir",
+  "Resize": "Yeniden boyutlandır",
+  "Add a picture": "Resim ekle",
+  "Show clicks": "Tıklamaları göster",
+  "Show keys": "Tuşları göster",
+  "Trim automatically": "Otomatik kırp",
+  "Trim by hand after recording": "Kayıttan sonra elle kırp",
+  "Add a background to screenshots": "Ekran görüntülerine arka plan ekle",
+  "Choose look": "Görünüm seç",
+  "Find private info by itself": "Özel bilgileri otomatik bul"
 }
