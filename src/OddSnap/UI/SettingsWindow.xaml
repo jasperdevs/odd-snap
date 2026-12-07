@@ -5,7 +5,7 @@
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:sys="clr-namespace:System;assembly=mscorlib"
         Title="OddSnap Settings"
-        Height="640" Width="860"
+        Height="634" Width="862"
         MinHeight="440" MinWidth="640"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
