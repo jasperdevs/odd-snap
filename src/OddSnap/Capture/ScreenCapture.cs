@@ -362,7 +362,7 @@ public static class ScreenCapture
         private readonly Bitmap _bitmap;
         private readonly Graphics _graphics;
         private readonly IntPtr _hdcScreen;
-        private readonly HdrRegionCapture _hdr;
+        private readonly ScreenRegionStream _stream;
         private bool _disposed;
 
         public RecordingFrameCapturer(Rectangle region, bool includeCursor)
@@ -376,7 +376,7 @@ public static class ScreenCapture
                 _hdcScreen = User32.GetDC(IntPtr.Zero);
                 if (_hdcScreen == IntPtr.Zero)
                     throw new InvalidOperationException("Screen capture failed (GetDC returned null).");
-                _hdr = new HdrRegionCapture(region);
+                _stream = new ScreenRegionStream(region);
             }
             catch
             {
@@ -416,14 +416,14 @@ public static class ScreenCapture
 
         private void CaptureCurrentFrame()
         {
-            if (!_hdr.CoversRegion)
+            if (!_stream.CoversRegion)
                 Draw(hdc =>
                 {
                     if (!Gdi32.BitBlt(hdc, 0, 0, _region.Width, _region.Height, _hdcScreen, _region.X, _region.Y, RecordingBitBltRasterOperation))
                         throw new InvalidOperationException("Screen capture failed (BitBlt returned false).");
                 });
 
-            _hdr.CopyTo(_bitmap);
+            _stream.CopyTo(_bitmap);
             if (_includeCursor)
                 Draw(hdc => DrawCursor(hdc, _region));
         }
@@ -454,7 +454,7 @@ public static class ScreenCapture
                 return;
 
             _disposed = true;
-            _hdr.Dispose();
+            _stream.Dispose();
             if (_hdcScreen != IntPtr.Zero)
                 User32.ReleaseDC(IntPtr.Zero, _hdcScreen);
             _graphics.Dispose();

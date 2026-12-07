@@ -69,8 +69,8 @@ public sealed class HdrToneMapperTests : IDisposable
     [Fact]
     public void OnlyThePlainDesktopColorSpaceIsNotHdr()
     {
-        Assert.False(HdrMonitors.IsHdr(ColorSpaceType.RgbFullG22NoneP709));
-        Assert.True(HdrMonitors.IsHdr(ColorSpaceType.RgbFullG2084NoneP2020));
+        Assert.False(DesktopMonitors.IsHdr(ColorSpaceType.RgbFullG22NoneP709));
+        Assert.True(DesktopMonitors.IsHdr(ColorSpaceType.RgbFullG2084NoneP2020));
     }
 
     private uint[] Render((float R, float G, float B)[] picture, Size size, ModeRotation rotation, Rectangle screen, Rectangle part, float white)

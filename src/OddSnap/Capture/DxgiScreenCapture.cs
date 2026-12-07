@@ -144,7 +144,7 @@ internal static partial class DxgiScreenCapture
         }
     }
 
-    public static bool UsesAdvancedColor(Rectangle region) => HdrMonitors.Intersecting(region).Count > 0;
+    public static bool UsesAdvancedColor(Rectangle region) => DesktopMonitors.HdrIntersecting(region).Count > 0;
 
     public static void ResetCache()
     {
@@ -222,7 +222,7 @@ internal static partial class DxgiScreenCapture
         return new FrameBundle(duplication, resource, frameInfo.LastPresentTime);
     }
 
-    private static ID3D11Texture2D CreateStagingTexture(ID3D11Device device, int width, int height, Format format = Format.B8G8R8A8_UNorm)
+    internal static ID3D11Texture2D CreateStagingTexture(ID3D11Device device, int width, int height, Format format = Format.B8G8R8A8_UNorm)
     {
         var description = new Texture2DDescription
         {

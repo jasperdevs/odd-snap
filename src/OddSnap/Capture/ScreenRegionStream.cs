@@ -9,10 +9,11 @@ using Vortice.DXGI;
 namespace OddSnap.Capture;
 
 /// <summary>
-/// Keeps reading the HDR monitors under a region, for recordings and scrolling capture. Notices by itself when
+/// Keeps reading the part of the screen a recording needs. Windows hands over each new picture as it is drawn,
+/// which is smoother than copying the screen, and the only way to get HDR colors right. Notices by itself when
 /// HDR is switched on or off, or the SDR brightness changes, while it runs.
 /// </summary>
-internal sealed class HdrRegionCapture : IDisposable
+internal sealed class ScreenRegionStream : IDisposable
 {
     private static readonly TimeSpan FirstFrameTimeout = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(1);
@@ -23,7 +24,7 @@ internal sealed class HdrRegionCapture : IDisposable
     private ID3D11DeviceContext? _context;
     private long _lastRefresh;
 
-    public HdrRegionCapture(Rectangle region)
+    public ScreenRegionStream(Rectangle region)
     {
         _region = region;
         Refresh();
@@ -32,7 +33,7 @@ internal sealed class HdrRegionCapture : IDisposable
     /// <summary>True when every pixel of the region comes from here, so reading the screen the normal way is wasted.</summary>
     public bool CoversRegion { get; private set; }
 
-    /// <summary>Writes the newest HDR pictures over the matching parts of <paramref name="bitmap"/>.</summary>
+    /// <summary>Writes the newest pictures over the matching parts of <paramref name="bitmap"/>.</summary>
     public void CopyTo(Bitmap bitmap)
     {
         if (Stopwatch.GetElapsedTime(_lastRefresh) >= RefreshInterval)
@@ -50,7 +51,9 @@ internal sealed class HdrRegionCapture : IDisposable
     private void Refresh()
     {
         _lastRefresh = Stopwatch.GetTimestamp();
-        var monitors = ScreenCapture.HdrCaptureCompatibleMode || !MonitorFrameStream.IsSupported ? [] : HdrMonitors.Intersecting(_region);
+        // Windows 10 marks the monitor with a border while it is read this way, so there only HDR is worth it.
+        var monitors = ScreenCapture.HdrCaptureCompatibleMode || !MonitorFrameStream.IsSupported ? []
+            : DesktopMonitors.Intersecting(_region).FindAll(monitor => monitor.IsHdr || MonitorFrameStream.CanHideBorder);
 
         foreach (var gone in _sources.FindAll(source => !monitors.Contains(source.Monitor)))
         {
@@ -62,7 +65,7 @@ internal sealed class HdrRegionCapture : IDisposable
         {
             if (_sources.Find(source => source.Monitor == monitor) is { } known)
             {
-                known.White = monitor.ReadWhite();
+                known.RefreshWhite();
                 continue;
             }
 
@@ -74,7 +77,7 @@ internal sealed class HdrRegionCapture : IDisposable
             }
             catch (Exception ex)
             {
-                AppDiagnostics.LogWarning("capture.hdr-stream", ex.Message, ex);
+                AppDiagnostics.LogWarning("capture.stream", ex.Message, ex);
             }
         }
 
@@ -97,44 +100,77 @@ internal sealed class HdrRegionCapture : IDisposable
     /// <summary>One monitor. Windows only sends a picture when something changed, so the last one is kept.</summary>
     private sealed class Source : IDisposable
     {
+        private readonly ID3D11DeviceContext _context;
         private readonly MonitorFrameStream _stream;
-        private readonly HdrToneMapper _toneMapper;
+        private readonly HdrToneMapper? _toneMapper;
+        private readonly ID3D11Texture2D? _readable;
         private readonly byte[] _pixels;
+        private float _white = 1f;
 
-        public Source(ID3D11Device device, ID3D11DeviceContext context, HdrMonitor monitor, Rectangle part)
+        public Source(ID3D11Device device, ID3D11DeviceContext context, DesktopMonitor monitor, Rectangle part)
         {
+            _context = context;
             Monitor = monitor;
             Part = part;
-            White = monitor.ReadWhite();
+            RefreshWhite();
             _pixels = new byte[part.Width * part.Height * 4];
-            _toneMapper = new HdrToneMapper(device, context);
             try
             {
-                _stream = new MonitorFrameStream(device, monitor.Handle);
+                if (monitor.IsHdr)
+                    _toneMapper = new HdrToneMapper(device, context);
+                else
+                    _readable = DxgiScreenCapture.CreateStagingTexture(device, part.Width, part.Height);
+                _stream = new MonitorFrameStream(device, monitor.Handle, monitor.IsHdr);
                 if (_stream.WaitForFrame(FirstFrameTimeout))
                     Update();
             }
             catch
             {
-                _stream?.Dispose();
-                _toneMapper.Dispose();
+                Dispose();
                 throw;
             }
         }
 
-        public HdrMonitor Monitor { get; }
+        public DesktopMonitor Monitor { get; }
         public Rectangle Part { get; }
-        public float White { get; set; }
         public bool HasPicture { get; private set; }
 
-        public unsafe void Update()
+        public void RefreshWhite()
+        {
+            if (Monitor.IsHdr)
+                _white = Monitor.ReadWhite();
+        }
+
+        public void Update() => _stream.TryUseNewest(Read);
+
+        private unsafe void Read(ID3D11Texture2D frame)
         {
             fixed (byte* pixels = _pixels)
             {
-                var target = (IntPtr)pixels;
-                if (_stream.TryUseNewest(frame => _toneMapper.Render(frame, ModeRotation.Identity, Monitor.Bounds, Part, White, target, Part.Width * 4)))
-                    HasPicture = true;
+                if (_toneMapper is not null)
+                {
+                    _toneMapper.Render(frame, ModeRotation.Identity, Monitor.Bounds, Part, _white, (IntPtr)pixels, Part.Width * 4);
+                }
+                else
+                {
+                    // Windows describes a monitor with another display scale in other pixels. Copying the screen handles that.
+                    if (frame.Description.Width != Monitor.Bounds.Width || frame.Description.Height != Monitor.Bounds.Height)
+                        return;
+
+                    int x = Part.X - Monitor.Bounds.X, y = Part.Y - Monitor.Bounds.Y;
+                    _context.CopySubresourceRegion(_readable!, 0, 0, 0, 0, frame, 0, new Vortice.Mathematics.Box(x, y, 0, x + Part.Width, y + Part.Height, 1));
+                    var map = _context.Map(_readable!, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
+                    try
+                    {
+                        int rowBytes = Part.Width * 4;
+                        for (int row = 0; row < Part.Height; row++)
+                            Buffer.MemoryCopy((byte*)map.DataPointer + row * (long)map.RowPitch, pixels + row * rowBytes, rowBytes, rowBytes);
+                    }
+                    finally { _context.Unmap(_readable!, 0); }
+                }
             }
+
+            HasPicture = true;
         }
 
         public void CopyTo(Bitmap bitmap, Rectangle region)
@@ -155,8 +191,9 @@ internal sealed class HdrRegionCapture : IDisposable
 
         public void Dispose()
         {
-            _stream.Dispose();
-            _toneMapper.Dispose();
+            _stream?.Dispose();
+            _toneMapper?.Dispose();
+            _readable?.Dispose();
         }
     }
 }

@@ -10,7 +10,7 @@ using WinRT;
 namespace OddSnap.Capture;
 
 /// <summary>
-/// Pictures of a monitor with its full HDR range, through Windows' own capture service. Unlike desktop
+/// Pictures of a monitor, with its full HDR range if wanted, through Windows' own capture service. Unlike desktop
 /// duplication it always delivers the current image, also when a video draws straight to the screen.
 /// </summary>
 internal sealed class MonitorFrameStream : IDisposable
@@ -20,11 +20,12 @@ internal sealed class MonitorFrameStream : IDisposable
     private readonly GraphicsCaptureSession _session;
     private readonly ManualResetEventSlim _arrived = new();
 
-    public MonitorFrameStream(ID3D11Device device, IntPtr monitor)
+    /// <param name="hdr">Keep the full range, as half floats. Otherwise the pictures are plain BGRA.</param>
+    public MonitorFrameStream(ID3D11Device device, IntPtr monitor, bool hdr)
     {
         _direct3D = CreateDirect3DDevice(device);
         var item = CreateItem(monitor);
-        _pool = Direct3D11CaptureFramePool.CreateFreeThreaded(_direct3D, DirectXPixelFormat.R16G16B16A16Float, 2, item.Size);
+        _pool = Direct3D11CaptureFramePool.CreateFreeThreaded(_direct3D, hdr ? DirectXPixelFormat.R16G16B16A16Float : DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, item.Size);
         _session = _pool.CreateCaptureSession(item);
         _pool.FrameArrived += (_, _) =>
         {
@@ -37,6 +38,10 @@ internal sealed class MonitorFrameStream : IDisposable
     }
 
     public static bool IsSupported => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 18362) && GraphicsCaptureSession.IsSupported();
+
+    /// <summary>Windows 11 can read the screen without drawing a yellow border around it.</summary>
+    public static bool CanHideBorder { get; } = IsSupported &&
+        Windows.Foundation.Metadata.ApiInformation.IsPropertyPresent("Windows.Graphics.Capture.GraphicsCaptureSession", "IsBorderRequired");
 
     public bool WaitForFrame(TimeSpan timeout) => _arrived.Wait(timeout);
 
@@ -76,7 +81,7 @@ internal sealed class MonitorFrameStream : IDisposable
         // Windows 11 can leave out the yellow border. The property is newer than the SDK used here.
         try
         {
-            if (Windows.Foundation.Metadata.ApiInformation.IsPropertyPresent("Windows.Graphics.Capture.GraphicsCaptureSession", "IsBorderRequired"))
+            if (CanHideBorder)
                 session.As<IGraphicsCaptureSession3>().SetIsBorderRequired(0);
         }
         catch (Exception ex) when (ex is COMException or InvalidCastException or UnauthorizedAccessException)

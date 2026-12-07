@@ -8,7 +8,8 @@ namespace OddSnap.Capture;
 
 /// <param name="Handle">Windows' handle for the monitor.</param>
 /// <param name="Bounds">Where it is on the desktop.</param>
-internal sealed record HdrMonitor(IntPtr Handle, string DeviceName, Rectangle Bounds)
+/// <param name="IsHdr">Whether its picture has more range than a normal image and needs converting.</param>
+internal sealed record DesktopMonitor(IntPtr Handle, string DeviceName, Rectangle Bounds, bool IsHdr)
 {
     // Windows' own default, for the rare display that does not say.
     private const float UsualWhite = 2.5f;
@@ -28,17 +29,19 @@ internal sealed record HdrMonitor(IntPtr Handle, string DeviceName, Rectangle Bo
     }
 }
 
-/// <summary>Which monitors show HDR right now, on every graphics card.</summary>
-internal static class HdrMonitors
+/// <summary>The monitors as they are right now, on every graphics card.</summary>
+internal static class DesktopMonitors
 {
     private static readonly object Gate = new();
     private static IDXGIFactory1? _factory;
-    private static List<HdrMonitor> _monitors = [];
+    private static List<DesktopMonitor> _monitors = [];
 
     /// <summary>Lets tests send a normal monitor through the HDR code.</summary>
     internal static bool TreatEveryMonitorAsHdr { get; set; }
 
-    public static List<HdrMonitor> Intersecting(Rectangle region)
+    public static List<DesktopMonitor> HdrIntersecting(Rectangle region) => Intersecting(region).FindAll(monitor => monitor.IsHdr);
+
+    public static List<DesktopMonitor> Intersecting(Rectangle region)
     {
         try
         {
@@ -58,14 +61,14 @@ internal static class HdrMonitors
         }
         catch (Exception ex)
         {
-            AppDiagnostics.LogWarning("capture.hdr-detection", ex.Message, ex);
+            AppDiagnostics.LogWarning("capture.monitors", ex.Message, ex);
             return [];
         }
     }
 
-    private static List<HdrMonitor> Enumerate(IDXGIFactory1 factory)
+    private static List<DesktopMonitor> Enumerate(IDXGIFactory1 factory)
     {
-        var monitors = new List<HdrMonitor>();
+        var monitors = new List<DesktopMonitor>();
         for (uint a = 0; factory.EnumAdapters1(a, out IDXGIAdapter1 adapter).Success; a++)
         {
             using (adapter)
@@ -79,11 +82,9 @@ internal static class HdrMonitors
                             continue;
 
                         var description = output6.Description1;
-                        if (TreatEveryMonitorAsHdr || IsHdr(description.ColorSpace))
-                        {
-                            var r = description.DesktopCoordinates;
-                            monitors.Add(new HdrMonitor(description.Monitor, description.DeviceName, Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom)));
-                        }
+                        var r = description.DesktopCoordinates;
+                        monitors.Add(new DesktopMonitor(description.Monitor, description.DeviceName, Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom),
+                            TreatEveryMonitorAsHdr || IsHdr(description.ColorSpace)));
                     }
                 }
             }

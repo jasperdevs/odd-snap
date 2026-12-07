@@ -16,7 +16,7 @@ internal static partial class DxgiScreenCapture
     // Keep the original GDI pixels for SDR monitors and outputs that cannot supply an HDR frame.
     public static void CopyHdrOutputs(Bitmap bitmap, Rectangle bounds)
     {
-        var monitors = HdrMonitors.Intersecting(bounds);
+        var monitors = DesktopMonitors.HdrIntersecting(bounds);
         if (monitors.Count == 0)
             return;
 
@@ -36,7 +36,7 @@ internal static partial class DxgiScreenCapture
         }
     }
 
-    private static void CopyHdrMonitor(DeviceBundle bundle, HdrMonitor monitor, Bitmap bitmap, Rectangle bounds)
+    private static void CopyHdrMonitor(DeviceBundle bundle, DesktopMonitor monitor, Bitmap bitmap, Rectangle bounds)
     {
         var part = Rectangle.Intersect(bounds, monitor.Bounds);
         float white = monitor.ReadWhite();
@@ -67,7 +67,7 @@ internal static partial class DxgiScreenCapture
         // Without this the screenshot keeps the GDI pixels, where everything brighter than white is cut off.
         if (!copied && MonitorFrameStream.IsSupported)
         {
-            using var stream = new MonitorFrameStream(bundle.Device, monitor.Handle);
+            using var stream = new MonitorFrameStream(bundle.Device, monitor.Handle, hdr: true);
             if (stream.WaitForFrame(HdrServiceTimeout))
                 stream.TryUseNewest(picture => Copy(picture, ModeRotation.Identity));
         }
