@@ -18,7 +18,7 @@ public sealed partial class RegionOverlayForm
     /// <summary>The screenshot to copy pixels from: without whatever has been blacked out.</summary>
     private Bitmap GetSafeScreenshot()
     {
-        var areas = _undoStack.OfType<BlackoutRect>().Select(blackout => blackout.Rect).ToArray();
+        var areas = _drawings.OfType<BlackoutRect>().Select(blackout => blackout.Rect).ToArray();
         if (areas.Length == 0)
             return _screenshot;
 

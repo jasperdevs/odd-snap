@@ -14,28 +14,59 @@ public sealed partial class RegionOverlayForm
     private static readonly Color SpotlightShade = Color.FromArgb(150, 0, 0, 0);
     private float _lineWeight = 1f;
     private bool _fillShapes;
+    private bool _handDrawn;
+    private int _nextSeed = Random.Shared.Next();
 
+    private static bool TakesLineStyle(Annotation drawing) => drawing is DrawStroke || CanBeHandDrawn(drawing);
+
+    private static bool CanBeHandDrawn(Annotation drawing) => drawing is ArrowAnnotation or CurvedArrowAnnotation or LineAnnotation or RectShapeAnnotation or CircleShapeAnnotation;
+
+    private Annotation WithToolStyle(Annotation drawing) => drawing switch
+    {
+        _ when CanBeHandDrawn(drawing) => drawing with { Weight = _lineWeight, HandDrawn = _handDrawn, Seed = _nextSeed },
+        DrawStroke or StepNumberAnnotation => drawing with { Weight = _lineWeight },
+        _ => drawing,
+    };
+
+    /// <summary>What is being dragged out right now, exactly as it will look when the mouse is released.</summary>
+    private Annotation? GetDrawingInProgress(Point cursor)
+    {
+        Annotation? drawing = _mode switch
+        {
+            CaptureMode.RectShape when _isRectShapeDragging && GetShapeRect(cursor) is { Width: > 1, Height: > 1 } rect => new RectShapeAnnotation(rect, _toolColor, _fillShapes),
+            CaptureMode.CircleShape when _isCircleShapeDragging && GetShapeRect(cursor) is { Width: > 1, Height: > 1 } rect => new CircleShapeAnnotation(rect, _toolColor, _fillShapes),
+            CaptureMode.Line when _isLineDragging => new LineAnnotation(_lineStart, Straighten(_lineStart, cursor), _toolColor),
+            CaptureMode.Arrow when _isArrowDragging => new ArrowAnnotation(_arrowStart, Straighten(_arrowStart, cursor), _toolColor),
+            CaptureMode.CurvedArrow when _isCurvedArrowDragging && _currentCurvedArrow is { Count: >= 2 } curve => new CurvedArrowAnnotation(curve, _toolColor),
+            CaptureMode.Draw when _isSelecting && _currentStroke is { Count: >= 2 } stroke => new DrawStroke(stroke, _toolColor),
+            _ => null,
+        };
+        return drawing is null ? null : WithToolStyle(drawing);
+    }
+
+    private static int LineRowCount => LineWeights.Length + 2;
     private static int LineRowHeight => UiChrome.ScaleInt(32);
 
     /// <summary>Text has its own thickness and background settings.</summary>
     private bool ShowsLineRow => !(_colorPickerForText && _isTyping);
 
-    /// <summary>The thickness buttons, then the one that fills shapes.</summary>
+    /// <summary>The thickness buttons, then filled shapes and the hand-drawn style.</summary>
     private Rectangle GetLineRowButton(int index)
     {
-        int gap = UiChrome.ScaleInt(4), count = LineWeights.Length + 1;
+        int gap = UiChrome.ScaleInt(4), count = LineRowCount;
         int width = (ColorSpectrumWidth - gap * (count - 1)) / count;
         return new Rectangle(ColorValueRowRect.X + index * (width + gap), ColorValueRowRect.Bottom + ColorPopupGap + ColorRowHeight + ColorPopupGap, width, LineRowHeight);
     }
 
-    private int GetLineRowButtonAt(Point p) => Enumerable.Range(0, LineWeights.Length + 1).FirstOrDefault(i => GetLineRowButton(i).Contains(p), -1);
+    private int GetLineRowButtonAt(Point p) => Enumerable.Range(0, LineRowCount).FirstOrDefault(i => GetLineRowButton(i).Contains(p), -1);
 
     private void PaintLineRow(Graphics g)
     {
-        for (int i = 0; i <= LineWeights.Length; i++)
+        for (int i = 0; i < LineRowCount; i++)
         {
             var button = GetLineRowButton(i);
-            bool fill = i == LineWeights.Length, active = fill ? _fillShapes : LineWeights[i] == _lineWeight;
+            bool fill = i == LineWeights.Length, hand = i > LineWeights.Length;
+            bool active = hand ? _handDrawn : fill ? _fillShapes : LineWeights[i] == _lineWeight;
             WindowsDockRenderer.PaintButton(g, button, active, hovered: false, pressed: false);
             if (fill)
             {
@@ -45,9 +76,15 @@ public sealed partial class RegionOverlayForm
                 g.FillPath(SketchRenderer.GetToolColorBrush(_fillShapes ? UiChrome.SurfaceTextPrimary : Color.FromArgb(70, UiChrome.SurfaceTextPrimary)), path);
                 g.DrawPath(SketchRenderer.GetRoundJoinPen(UiChrome.SurfaceTextPrimary, 1.5f), path);
             }
+            else if (hand)
+            {
+                float inset = UiChrome.ScaleFloat(10), middle = button.Y + button.Height / 2f, swing = UiChrome.ScaleFloat(5);
+                PointF[] wave = [new(button.Left + inset, middle + swing / 2), new(button.Left + button.Width * 0.38f, middle - swing), new(button.Left + button.Width * 0.6f, middle + swing), new(button.Right - inset, middle - swing / 2)];
+                g.DrawCurve(SketchRenderer.GetRoundCapPen(UiChrome.SurfaceTextPrimary, UiChrome.ScaleFloat(1.8f)), wave, 0.6f);
+            }
             else
             {
-                int inset = UiChrome.ScaleInt(14), y = button.Y + button.Height / 2;
+                int inset = UiChrome.ScaleInt(11), y = button.Y + button.Height / 2;
                 g.DrawLine(SketchRenderer.GetRoundCapPen(UiChrome.SurfaceTextPrimary, UiChrome.ScaleFloat(3.5f) * LineWeights[i]), button.Left + inset, y, button.Right - inset, y);
             }
         }
@@ -59,66 +96,33 @@ public sealed partial class RegionOverlayForm
         if (index < 0)
             return false;
 
-        if (index == LineWeights.Length)
+        // Also changes the drawing that is selected.
+        var picked = PickedDrawing;
+        if (index > LineWeights.Length)
+        {
+            _handDrawn = !_handDrawn;
+            if (picked is not null && CanBeHandDrawn(picked))
+                ReplaceSelectedDrawing(picked with { HandDrawn = _handDrawn });
+        }
+        else if (index == LineWeights.Length)
+        {
             _fillShapes = !_fillShapes;
+            if (picked is RectShapeAnnotation rect)
+                ReplaceSelectedDrawing(rect with { Filled = _fillShapes });
+            else if (picked is CircleShapeAnnotation circle)
+                ReplaceSelectedDrawing(circle with { Filled = _fillShapes });
+        }
         else
+        {
             _lineWeight = LineWeights[index];
+            if (picked is not null && (TakesLineStyle(picked) || picked is StepNumberAnnotation))
+                ReplaceSelectedDrawing(picked with { Weight = _lineWeight });
+        }
 
-        // Also changes the drawing that is selected, like picking a color elsewhere does.
-        if (GetSelectedDrawing() is { } selected)
-            ReplaceSelectedDrawing(selected switch
-            {
-                RectShapeAnnotation rect => rect with { Weight = _lineWeight, Filled = _fillShapes },
-                CircleShapeAnnotation circle => circle with { Weight = _lineWeight, Filled = _fillShapes },
-                _ => selected with { Weight = _lineWeight },
-            });
         Invalidate(InflateForRepaint(GetColorPickerBounds(), 12));
         RefreshToolbar();
         return true;
     }
-
-    private Annotation? GetSelectedDrawing() =>
-        _mode == CaptureMode.Select && _selectedAnnotationIndex >= 0 && _selectedAnnotationIndex < _undoStack.Count ? _undoStack[_selectedAnnotationIndex] : null;
-
-    private void ReplaceSelectedDrawing(Annotation changed)
-    {
-        _undoStack[_selectedAnnotationIndex] = changed;
-        _redoStack.Clear();
-        MarkCommittedAnnotationsDirty();
-        Invalidate();
-    }
-
-    /// <summary>Arrow keys move the selected drawing, Ctrl+D copies it.</summary>
-    private bool HandleSelectedDrawingKey(KeyEventArgs e)
-    {
-        if (GetSelectedDrawing() is not { } selected)
-            return false;
-
-        int step = e.Shift ? 10 : 1;
-        switch (e.KeyCode)
-        {
-            case Keys.Left when !e.Control: ReplaceSelectedDrawing(MoveAnnotation(selected, -step, 0)); break;
-            case Keys.Right when !e.Control: ReplaceSelectedDrawing(MoveAnnotation(selected, step, 0)); break;
-            case Keys.Up when !e.Control: ReplaceSelectedDrawing(MoveAnnotation(selected, 0, -step)); break;
-            case Keys.Down when !e.Control: ReplaceSelectedDrawing(MoveAnnotation(selected, 0, step)); break;
-            case Keys.D when e.Control:
-                float weight = _lineWeight;
-                _lineWeight = 1f; // the copy already has its own
-                AddAnnotation(MoveAnnotation(selected, 16, 16));
-                _lineWeight = weight;
-                _selectedAnnotationIndex = _undoStack.Count - 1;
-                Invalidate();
-                break;
-            default:
-                return false;
-        }
-
-        e.Handled = e.SuppressKeyPress = true;
-        return true;
-    }
-
-    protected override bool IsInputKey(Keys keyData) =>
-        (keyData & Keys.KeyCode) is Keys.Left or Keys.Right or Keys.Up or Keys.Down || base.IsInputKey(keyData);
 
     /// <summary>Darkens everything except the given areas.</summary>
     private void PaintSpotlights(Graphics g, IEnumerable<SpotlightAnnotation> spotlights)
@@ -129,7 +133,7 @@ public sealed partial class RegionOverlayForm
 
         var state = g.Save();
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        var picture = CutOutArea;
+        var picture = PictureArea;
         var brush = SketchRenderer.GetToolColorBrush(SpotlightShade);
         bool overlap = areas.Where((area, i) => areas.Skip(i + 1).Any(other => other.IntersectsWith(area))).Any();
         if (overlap)
@@ -164,7 +168,7 @@ public sealed partial class RegionOverlayForm
     private void PaintSpotlightPreview(Graphics g, Rectangle area)
     {
         // With others already there the rest is dark anyway, so only show where the new one will be.
-        if (_undoStack.OfType<SpotlightAnnotation>().Any())
+        if (_drawings.OfType<SpotlightAnnotation>().Any())
             g.DrawRectangle(GetThemeDashPen(), area);
         else
             PaintSpotlights(g, [new SpotlightAnnotation(area)]);

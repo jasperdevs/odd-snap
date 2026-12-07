@@ -53,7 +53,7 @@ public sealed partial class RegionOverlayForm
             DisposeCommittedAnnotationsBitmap();
             _backgroundBlit.Dispose();
             g.DrawImage(_screenshot, clip, clip, GraphicsUnit.Pixel);
-            if (_undoStack.Count > 0 || _renderSkipIndex >= 0)
+            if (_drawings.Count > 0 || _renderSkipIndex >= 0)
             {
                 g.CompositingMode = CompositingMode.SourceOver;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -73,26 +73,7 @@ public sealed partial class RegionOverlayForm
         // Live tool previews (active drawing in progress)
         PaintAnnotations(g);
 
-        // Select tool: draw selection highlight and handles
-        if (_mode == CaptureMode.Select && _selectedAnnotationIndex >= 0 && _selectedAnnotationIndex < _undoStack.Count)
-        {
-            var selected = _selectPreviewAnnotation ?? _undoStack[_selectedAnnotationIndex];
-            var bounds = GetAnnotationBounds(selected);
-            if (bounds.Width > 0 && bounds.Height > 0)
-            {
-                var selRect = Rectangle.Inflate(bounds, 4, 4);
-                SelectionFrameRenderer.DrawRectangle(g, selRect, fill: false);
-
-                var corners = new[] {
-                    new PointF(selRect.X, selRect.Y),
-                    new PointF(selRect.Right - 1, selRect.Y),
-                    new PointF(selRect.X, selRect.Bottom - 1),
-                    new PointF(selRect.Right - 1, selRect.Bottom - 1),
-                };
-                foreach (var c in corners)
-                    WindowsHandleRenderer.Paint(g, WindowsHandleRenderer.CenteredAt(c));
-            }
-        }
+        PaintSelectedDrawing(g);
 
         if (_mode == CaptureMode.ColorPicker)
             return; // magnifier is its own layered window, overlay stays static
@@ -414,12 +395,13 @@ public sealed partial class RegionOverlayForm
         return _blurPreviewGraphics!;
     }
 
-    private void PaintBlurRect(Graphics g, Rectangle rect)
+    /// <param name="scale">Larger when the picture was shown smaller while blurring, so the same text stays just as hidden.</param>
+    private void PaintBlurRect(Graphics g, Rectangle rect, float scale = 1f)
     {
         if (rect.Width < 3 || rect.Height < 3) return;
         var clamped = Rectangle.Intersect(rect, new Rectangle(0, 0, _bmpW, _bmpH));
         if (clamped.Width < 1 || clamped.Height < 1) return;
-        int blockSize = Math.Clamp(Math.Min(clamped.Width, clamped.Height) / 12, 6, 18);
+        int blockSize = Math.Max(2, (int)Math.Ceiling(Math.Clamp(Math.Min(clamped.Width, clamped.Height) / scale / 12, 6, 18) * scale));
         int sw = Math.Max(1, clamped.Width / blockSize);
         int sh = Math.Max(1, clamped.Height / blockSize);
         var small = GetBlurPreviewGraphics(new Size(sw, sh));

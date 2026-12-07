@@ -128,6 +128,7 @@ public partial class SettingsWindow
         SaveHistoryCheck.IsChecked = s.SaveHistory;
         ShowRecentCapturesCheck.IsChecked = s.ShowRecentCapturesAfterCapture;
         OpenEditorAfterCaptureCheck.IsChecked = s.OpenEditorAfterCapture;
+        KeepDrawingsCheck.IsChecked = s.KeepDrawingsChangeable;
         WriteDiagnosticLogsCheck.IsChecked = s.WriteDiagnosticLogs;
         FastCaptureCheck.IsChecked = s.FastCapture;
         LoadPrivateInfoSettings();

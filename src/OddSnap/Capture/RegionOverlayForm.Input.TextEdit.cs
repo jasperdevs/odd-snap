@@ -15,10 +15,12 @@ public sealed partial class RegionOverlayForm
         // Sync from TextBox before committing
         if (_textBox != null && _textBox.Visible)
             _textBuffer = _textBox.Text;
-        if (_isTyping && _textBuffer.Length > 0)
-            AddAnnotation(new TextAnnotation(_textPos, _textBuffer, _textFontSize, _toolColor, _textBold, _textItalic, _textStroke, _textShadow, _textBackground, _textFontFamily,
-                _textStrokeWidth, _textBackgroundStyle));
+        bool wasTyping = _isTyping;
         _isTyping = false;
+        if (wasTyping)
+            FinishText(_textBuffer.Length == 0
+                ? null
+                : new TextAnnotation(_textPos, _textBuffer, _textFontSize, _toolColor, _textBold, _textItalic, _textStroke, _textShadow, _textBackground, _textFontFamily, _textStrokeWidth, _textBackgroundStyle));
         SetSnapGuides(false, false);
         _textBuffer = "";
         InvalidateActiveTextLayout();
@@ -27,6 +29,38 @@ public sealed partial class RegionOverlayForm
         RefreshOverlayUiChrome();
         Invalidate();
     }
+
+    private void FinishText(TextAnnotation? text)
+    {
+        if (_editedText is not { } old)
+        {
+            if (text is not null)
+                AddAnnotation(text);
+            return;
+        }
+
+        // Back in its place between the other drawings, and one step to undo.
+        int index = Math.Min(_editedTextIndex, _drawings.Count);
+        _editedText = null;
+        _drawings.Insert(index, old);
+        if (text is not null)
+            text = text with { Scale = old.Scale };
+        if (text != old)
+        {
+            RememberState();
+            _drawings.RemoveAt(index);
+            if (text is not null)
+                _drawings.Insert(index, text);
+        }
+
+        if (text is not null)
+            Pick(index);
+        DrawingsChanged();
+    }
+
+    /// <summary>The text being changed. It is not among the other drawings while it is.</summary>
+    private TextAnnotation? _editedText;
+    private int _editedTextIndex;
 
     private static readonly Graphics TextMeasureGraphics = CreateTextMeasureGraphics();
 
@@ -121,11 +155,15 @@ public sealed partial class RegionOverlayForm
     }
 
     private List<TextAnnotation> GetTextAnnotations() =>
-        _undoStack.OfType<TextAnnotation>().ToList();
+        _drawings.OfType<TextAnnotation>().ToList();
 
     private void BeginEditingTextAnnotation(TextAnnotation annotation)
     {
-        RemoveAnnotation(annotation);
+        Deselect();
+        _editedText = annotation;
+        _editedTextIndex = _drawings.IndexOf(annotation);
+        _drawings.RemoveAt(_editedTextIndex);
+        MarkCommittedAnnotationsDirty();
         _isTyping = true;
         _textPos = annotation.Pos;
         _textBuffer = annotation.Text;

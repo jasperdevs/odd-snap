@@ -9,6 +9,7 @@ public sealed class AnnotationPreferences
     public int? ToolColorArgb { get; set; }
     public float? LineWeight { get; set; }
     public bool? FillShapes { get; set; }
+    public bool? HandDrawn { get; set; }
     public string? TextFontFamily { get; set; }
     public float? TextFontSize { get; set; }
     public bool? TextBold { get; set; }

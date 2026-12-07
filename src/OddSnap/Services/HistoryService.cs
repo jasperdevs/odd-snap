@@ -369,9 +369,15 @@ public sealed partial class HistoryService : IDisposable
         lock (_gate)
         {
             if (!_entriesByPath.TryGetValue(filePath, out entry!))
+            {
                 entry = new HistoryEntry();
+            }
             else
+            {
+                // Changed by the editor, so what was uploaded is not this picture any more.
                 _entries.Remove(entry);
+                entry.UploadUrl = entry.UploadError = null;
+            }
 
             entry.FileName = info.Name;
             entry.FilePath = filePath;
@@ -683,7 +689,10 @@ public sealed partial class HistoryService : IDisposable
         try
         {
             if (File.Exists(filePath))
+            {
+                DrawingStore.Delete(filePath);
                 File.Delete(filePath);
+            }
         }
         catch (Exception ex)
         {

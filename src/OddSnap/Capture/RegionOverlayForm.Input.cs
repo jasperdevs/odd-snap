@@ -31,11 +31,13 @@ public sealed partial class RegionOverlayForm
         if (TryStartEditorPan(e) || MapEditorMouse(e, pressed: true) is not { } mapped)
             return;
 
+        var pressedAt = e.Location;
         e = mapped;
         if (DateTime.UtcNow < _suppressOverlayClickUntilUtc)
             return;
 
         if (e.Button == MouseButtons.Right && HandleColorPickerRightClick(e.Location)) return;
+        if (e.Button == MouseButtons.Right && TryShowDrawingMenu(e.Location, pressedAt)) return;
         if (e.Button == MouseButtons.Right) { Cancel(); return; }
         if (e.Button != MouseButtons.Left) return;
 
@@ -188,47 +190,8 @@ public sealed partial class RegionOverlayForm
             }
         }
 
-        // Select tool: check resize handles first, then hit-test annotations
-        if (_mode == CaptureMode.Select)
-        {
-            // Check resize handles on already-selected annotation
-            int handle = GetSelectHandle(e.Location);
-            if (handle >= 0 && _selectedAnnotationIndex >= 0)
-            {
-                _isSelectResizing = true;
-                _selectResizeHandle = handle;
-                _selectDragStart = e.Location;
-                _selectHandleBounds = GetAnnotationBounds(_undoStack[_selectedAnnotationIndex]);
-                _selectResizeOriginalAnnotation = _undoStack[_selectedAnnotationIndex];
-                _selectPreviewAnnotation = _selectResizeOriginalAnnotation;
-                _renderSkipIndex = _selectedAnnotationIndex;
-                MarkCommittedAnnotationsDirty();
-                ClearCrosshairGuides();
-                Invalidate();
-                return;
-            }
-
-            int hit = HitTestAnnotation(e.Location);
-            if (hit >= 0)
-            {
-                _selectedAnnotationIndex = hit;
-                _isSelectDragging = true;
-                var bounds = GetAnnotationBounds(_undoStack[hit]);
-                _selectPreviewAnnotation = _undoStack[hit];
-                _selectDragStart = e.Location;
-                _selectDragOffset = new Point(e.Location.X - bounds.X, e.Location.Y - bounds.Y);
-                _renderSkipIndex = hit;
-                MarkCommittedAnnotationsDirty();
-                ClearCrosshairGuides();
-                Invalidate();
-            }
-            else
-            {
-                _selectedAnnotationIndex = -1;
-                Invalidate();
-            }
+        if (TryBeginChangingDrawing(e.Location, e.Clicks))
             return;
-        }
 
         if (_mode == CaptureMode.ColorPicker)
         {
@@ -317,9 +280,7 @@ public sealed partial class RegionOverlayForm
             case CaptureMode.Magnifier:
                 HideToolbarForCaptureTool();
                 // Place a persistent magnifier at click point
-                var source = GetMagnifierSource(e.Location);
-                AddAnnotation(new MagnifierAnnotation(e.Location, source));
-                Invalidate(InflateForRepaint(GetMagnifierPaintBounds(e.Location, source, ClientSize)));
+                AddAnnotation(CreateMagnifier(e.Location));
                 break;
             case CaptureMode.Draw:
                 HideToolbarForCaptureTool();

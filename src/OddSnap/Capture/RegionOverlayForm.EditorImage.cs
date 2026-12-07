@@ -15,9 +15,13 @@ public sealed partial class RegionOverlayForm
     private const int MaxEditorEdge = 16_000;
     private ContextMenuStrip? _editorMenu;
 
-    /// <summary>Asks for something in a window of the app, then calls back (from any thread). Null means cancelled.</summary>
+    /// <summary>What came out of choosing a background. Both empty means cancelled.</summary>
+    internal readonly record struct BackdropChoice(BackdropStyle? Look, bool Remove);
+
+    /// <summary>Asks for something in a window of the app, then calls back (from any thread).</summary>
+    /// <remarks>Gets the picture (and owns it) and the look it has now.</remarks>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public Action<Bitmap, Action<Bitmap?>>? ChooseBackdrop { get; set; }
+    internal Action<Bitmap, BackdropStyle?, Action<BackdropChoice>>? ChooseBackdrop { get; set; }
 
     /// <inheritdoc cref="ChooseBackdrop"/>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -28,15 +32,46 @@ public sealed partial class RegionOverlayForm
     public Action<Bitmap>? PinRequested { get; set; }
 
     /// <summary>True when a background was added by hand, so it does not get another one automatically.</summary>
-    internal bool HasBackdrop { get; private set; }
+    internal bool HasBackdrop => _addedBackdrop is not null;
 
     internal void TurnEditorImage(RotateFlipType turn)
     {
         FinishTyping();
-        var next = RenderEditorImage();
+        var next = new Bitmap(_editorImage!);
         next.RotateFlip(turn);
-        ReplaceEditorImage(next);
+        var size = _editorImage!.Size;
+        ChangePicture(next, p => Turn(p, size, turn), drawings: _drawings.Select(drawing => drawing is ImageAnnotation image ? image with { Picture = Turned(image.Picture, turn) } : drawing).ToArray());
+        // Text stays upright, so next to an edge it may not fit where it was.
+        for (int i = 0; i < _drawings.Count; i++)
+        {
+            if (_drawings[i] is not TextAnnotation text)
+                continue;
+            var bounds = GetAnnotationBounds(text);
+            int left = Math.Clamp(bounds.X, EditorBounds.Left, Math.Max(EditorBounds.Left, EditorBounds.Right - bounds.Width));
+            int top = Math.Clamp(bounds.Y, EditorBounds.Top, Math.Max(EditorBounds.Top, EditorBounds.Bottom - bounds.Height));
+            _drawings[i] = MoveAnnotation(text, left - bounds.X, top - bounds.Y);
+        }
+
+        DrawingsChanged();
     }
+
+    private Bitmap Turned(Bitmap picture, RotateFlipType turn)
+    {
+        var turned = new Bitmap(picture);
+        turned.RotateFlip(turn);
+        _ownedPictures.Add(turned);
+        return turned;
+    }
+
+    /// <summary>Where a point of a picture of the given size goes when the picture is turned.</summary>
+    internal static PointF Turn(PointF p, Size size, RotateFlipType turn) => turn switch
+    {
+        RotateFlipType.Rotate90FlipNone => new PointF(size.Height - p.Y, p.X),
+        RotateFlipType.Rotate270FlipNone => new PointF(p.Y, size.Width - p.X),
+        RotateFlipType.RotateNoneFlipX => new PointF(size.Width - p.X, p.Y),
+        RotateFlipType.RotateNoneFlipY => new PointF(p.X, size.Height - p.Y),
+        _ => p,
+    };
 
     internal void ResizeEditorImage(Size size)
     {
@@ -45,8 +80,8 @@ public sealed partial class RegionOverlayForm
             return;
 
         FinishTyping();
-        using var full = RenderEditorImage();
-        ReplaceEditorImage(Scale(full, size));
+        float x = (float)size.Width / _editorImage.Width, y = (float)size.Height / _editorImage.Height;
+        ChangePicture(Scale(_editorImage, size), p => new PointF(p.X * x, p.Y * y), x);
     }
 
     private static Bitmap Scale(Bitmap source, Size size)
@@ -68,13 +103,37 @@ public sealed partial class RegionOverlayForm
             return;
 
         FinishTyping();
-        AskInWindow<Bitmap?>(answer => choose(RenderEditorImage(), answer), result =>
+        var before = _addedBackdrop;
+        var plain = RenderOn(before?.Picture ?? _editorImage!, before?.Placement.Location ?? Point.Empty);
+        AskInWindow<BackdropChoice>(answer => choose(plain, before?.Look, answer), choice =>
         {
-            if (result is null)
-                return;
-            ReplaceEditorImage(result);
-            HasBackdrop = true;
+            if (choice.Remove)
+                SetBackdrop(null);
+            else if (choice.Look is { } look)
+                SetBackdrop(look);
         });
+    }
+
+    /// <summary>Puts a background around the picture, in place of the one it has.</summary>
+    internal void SetBackdrop(BackdropStyle? look)
+    {
+        var before = _addedBackdrop;
+        if (before is null && look is null)
+            return;
+
+        var from = before?.Placement.Location ?? Point.Empty;
+        if (look is null)
+        {
+            ChangePicture(new Bitmap(before!.Picture), p => new PointF(p.X - from.X, p.Y - from.Y));
+            return;
+        }
+
+        // Backgrounds that are made from the picture must not show what was blacked out.
+        var (plain, rest) = BakeBlackouts(before?.Picture ?? _editorImage!, PictureArea, _drawings, GetAnnotationBounds);
+        _ownedPictures.Add(plain);
+        var placement = BackdropRenderer.Place(plain.Size, look);
+        ChangePicture(BackdropRenderer.Render(plain, look), p => new PointF(p.X - from.X + placement.X, p.Y - from.Y + placement.Y),
+            drawings: rest, backdrop: new AddedBackdrop(plain, look, placement));
     }
 
     private void OpenResize()
@@ -132,11 +191,11 @@ public sealed partial class RegionOverlayForm
         double scale = Math.Min(shown, Math.Min(EditorBounds.Width * 0.6 / picture.Width, EditorBounds.Height * 0.6 / picture.Height));
         var size = new Size(Math.Max(8, (int)(picture.Width * scale)), Math.Max(8, (int)(picture.Height * scale)));
         var at = new Point(EditorBounds.X + (EditorBounds.Width - size.Width) / 2, EditorBounds.Y + (EditorBounds.Height - size.Height) / 2);
-        _cutOutBitmaps.Add(picture); // lives as long as the editor: undo and redo may need it
+        _ownedPictures.Add(picture);
         AddAnnotation(new ImageAnnotation(new Rectangle(at, size), picture));
         if (ToolDef.AllTools.FirstOrDefault(tool => tool.Mode == CaptureMode.Select) is { } select)
             SetTool(select);
-        _selectedAnnotationIndex = _undoStack.Count - 1;
+        Pick(_drawings.Count - 1);
         Invalidate();
     }
 
@@ -145,8 +204,8 @@ public sealed partial class RegionOverlayForm
     {
         FinishTyping();
         using (picture)
-        using (var full = RenderEditorImage())
         {
+            var full = _editorImage!;
             int width = Math.Max(1, (int)Math.Round(picture.Width * (double)full.Height / picture.Height)), gap = Math.Max(8, full.Width / 60);
             var next = new Bitmap(Math.Min(MaxEditorEdge, full.Width + gap + width), full.Height, PixelFormat.Format32bppArgb);
             using var scaled = Scale(picture, new Size(width, full.Height));
@@ -157,7 +216,7 @@ public sealed partial class RegionOverlayForm
                 g.DrawImage(scaled, new Rectangle(full.Width + gap, 0, width, full.Height));
             }
 
-            ReplaceEditorImage(next);
+            ChangePicture(next, p => p);
         }
     }
 
@@ -223,7 +282,7 @@ public sealed partial class RegionOverlayForm
     /// <summary>For lining up an added picture with the one below.</summary>
     private void ToggleSeeThrough()
     {
-        if (GetSelectedDrawing() is ImageAnnotation image)
+        if (SelectedDrawing is ImageAnnotation image)
             ReplaceSelectedDrawing(image with { Opacity = image.Opacity < 1f ? 1f : 0.5f });
     }
 
@@ -233,26 +292,48 @@ public sealed partial class RegionOverlayForm
             how(picture);
     }
 
+    /// <summary>Asks to put the file back as it was before it was first edited. Null when that is not kept.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Action? RestoreRequested { get; set; }
+
+    private void ShowPictureMenu(Point at)
+    {
+        Deselect();
+        Invalidate();
+        var items = new List<(string, string?, Action)>
+        {
+            ("Copy", "Ctrl+C", CopyEditorImage),
+            ("Paste on top", "Ctrl+V", PastePicture),
+            ("Print", "Ctrl+P", PrintEditorImage),
+        };
+        if (RestoreRequested is { } restore)
+            items.Add(("Go back to original", null, () => { _editorClosing = true; Close(); restore(); }));
+        ShowEditorMenu(this, at, ToolStripDropDownDirection.BelowRight, [.. items]);
+    }
+
     private void ShowTurnMenu(Control button) => ShowEditorMenu(button,
         ("Rotate right", "Ctrl+R", () => TurnEditorImage(RotateFlipType.Rotate90FlipNone)),
         ("Rotate left", "Ctrl+Shift+R", () => TurnEditorImage(RotateFlipType.Rotate270FlipNone)),
         ("Flip sideways", null, () => TurnEditorImage(RotateFlipType.RotateNoneFlipX)),
         ("Flip upside down", null, () => TurnEditorImage(RotateFlipType.RotateNoneFlipY)));
 
-    private void ShowEditorMenu(Control button, params (string Label, string? Shortcut, Action Action)[] items)
+    private void ShowEditorMenu(Control button, params (string Label, string? Shortcut, Action Action)[] items) =>
+        ShowEditorMenu(button, Point.Empty, ToolStripDropDownDirection.AboveRight, items);
+
+    private void ShowEditorMenu(Control owner, Point at, ToolStripDropDownDirection direction, (string Label, string? Shortcut, Action Action)[] items)
     {
         _editorMenu?.Dispose();
         _editorMenu = WindowsMenuRenderer.Create(showImages: false);
         foreach (var (label, shortcut, action) in items)
         {
             var item = WindowsMenuRenderer.Item(LocalizationService.Translate(label), shortcut);
-            item.Enabled = action != ToggleSeeThrough || GetSelectedDrawing() is ImageAnnotation;
+            item.Enabled = action != ToggleSeeThrough || SelectedDrawing is ImageAnnotation;
             item.Click += (_, _) => AfterEditorButton(action);
             _editorMenu.Items.Add(item);
         }
 
         WindowsMenuRenderer.NormalizeItemWidths(_editorMenu);
-        _editorMenu.Show(button, new Point(0, 0), ToolStripDropDownDirection.AboveRight);
+        _editorMenu.Show(owner, at, direction);
     }
 
     private bool HandleEditorImageKey(KeyEventArgs e)
@@ -265,6 +346,8 @@ public sealed partial class RegionOverlayForm
             case Keys.V: PastePicture(); break;
             case Keys.R: TurnEditorImage(e.Shift ? RotateFlipType.Rotate270FlipNone : RotateFlipType.Rotate90FlipNone); break;
             case Keys.B: OpenBackdrop(); break;
+            case Keys.C: CopyEditorImage(); break;
+            case Keys.P: PrintEditorImage(); break;
             default: return false;
         }
 

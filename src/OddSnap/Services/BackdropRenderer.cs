@@ -62,6 +62,30 @@ internal static class BackdropRenderer
         return (canvas, new Rectangle((canvas.Width - framed.Width) / 2, (canvas.Height - framed.Height) / 2, framed.Width, framed.Height));
     }
 
+    /// <summary>Where the screenshot itself ends up, inside its frame.</summary>
+    public static Rectangle Place(Size source, BackdropStyle style)
+    {
+        var (left, top, right, bottom) = MeasureFrame(source, style.Frame);
+        var (_, picture) = Measure(new Size(source.Width + left + right, source.Height + top + bottom), style);
+        return new Rectangle(picture.X + left, picture.Y + top, source.Width, source.Height);
+    }
+
+    /// <summary>How much a frame adds on each side.</summary>
+    private static (int Left, int Top, int Right, int Bottom) MeasureFrame(Size source, BackdropFrame frame)
+    {
+        float longest = Math.Max(source.Width, source.Height);
+        switch (frame)
+        {
+            case BackdropFrame.None or BackdropFrame.Glass:
+                return default;
+            case BackdropFrame.Photo:
+                int edge = (int)Math.Round(Math.Clamp(longest * 0.035f, 10, 90));
+                return (edge, edge, edge, edge * 4);
+            default:
+                return (0, (int)Math.Round(Math.Clamp(longest * (frame == BackdropFrame.Browser ? 0.045f : 0.035f), 28, 110)), 0, 0);
+        }
+    }
+
     public static Bitmap Render(Bitmap source, BackdropStyle style)
     {
         using var framed = AddFrame(source, style.Frame);
@@ -264,10 +288,9 @@ internal static class BackdropRenderer
         if (frame is BackdropFrame.None or BackdropFrame.Glass)
             return source.Clone(new Rectangle(Point.Empty, source.Size), PixelFormat.Format32bppArgb);
 
-        float longest = Math.Max(source.Width, source.Height);
+        var (edge, bar, _, bottom) = MeasureFrame(source.Size, frame);
         if (frame == BackdropFrame.Photo)
         {
-            int edge = (int)Math.Round(Math.Clamp(longest * 0.035f, 10, 90)), bottom = edge * 4;
             var photo = new Bitmap(source.Width + edge * 2, source.Height + edge + bottom, PixelFormat.Format32bppArgb);
             using var p = Graphics.FromImage(photo);
             p.Clear(Color.FromArgb(250, 249, 246));
@@ -275,7 +298,6 @@ internal static class BackdropRenderer
             return photo;
         }
 
-        int bar = (int)Math.Round(Math.Clamp(longest * (frame == BackdropFrame.Browser ? 0.045f : 0.035f), 28, 110));
         bool dark = IsDark(source);
         var ink = dark ? Color.FromArgb(210, 210, 210) : Color.FromArgb(80, 80, 84);
         var result = new Bitmap(source.Width, source.Height + bar, PixelFormat.Format32bppArgb);

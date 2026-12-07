@@ -33,7 +33,7 @@ public sealed partial class RegionOverlayForm
     /// </summary>
     public Bitmap RenderAnnotatedBitmap()
     {
-        if (_undoStack.Count == 0 && _renderSkipIndex < 0)
+        if (_drawings.Count == 0 && _renderSkipIndex < 0)
             return new Bitmap(_screenshot);
 
         if (!ShouldCacheCommittedAnnotationsBitmap())
@@ -52,17 +52,17 @@ public sealed partial class RegionOverlayForm
         paintedBlurRegion.MakeEmpty();
         // Under the other drawings, so an arrow that points into a spotlight stays bright. While one is being
         // moved it is painted live instead.
-        if (_renderSkipIndex < 0 || _undoStack[_renderSkipIndex] is not SpotlightAnnotation)
-            PaintSpotlights(g, _undoStack.OfType<SpotlightAnnotation>());
+        if (_renderSkipIndex < 0 || _drawings[_renderSkipIndex] is not SpotlightAnnotation)
+            PaintSpotlights(g, _drawings.OfType<SpotlightAnnotation>());
         var highlightRegions = BuildHighlightRegions();
         var paintedHighlightColors = new HashSet<int>();
 
         try
         {
-            for (int i = 0; i < _undoStack.Count; i++)
+            for (int i = 0; i < _drawings.Count; i++)
             {
                 if (i == _renderSkipIndex) continue;
-                switch (_undoStack[i])
+                switch (_drawings[i])
                 {
                     case BlurRect blur:
                         PaintBlurRectOnce(g, blur, paintedBlurRegion);
@@ -73,7 +73,7 @@ public sealed partial class RegionOverlayForm
                             PaintHighlightRegion(g, region, h.Color);
                         break;
                     default:
-                        RenderAnnotationTo(g, _undoStack[i]);
+                        RenderAnnotationTo(g, _drawings[i]);
                         break;
                 }
             }
@@ -94,7 +94,7 @@ public sealed partial class RegionOverlayForm
                     g.FillRectangle(brush, ef.Rect);
                 break;
             case BlurRect br:
-                PaintBlurRect(g, br.Rect);
+                PaintBlurRect(g, br.Rect, br.Scale);
                 break;
             case BlackoutRect bo:
                 PaintBlackout(g, bo.Rect);
@@ -102,45 +102,60 @@ public sealed partial class RegionOverlayForm
             case SpotlightAnnotation when _renderSkipIndex < 0:
                 break; // all at once, before everything else
             case SpotlightAnnotation moving:
-                PaintSpotlights(g, _undoStack.OfType<SpotlightAnnotation>().Where(other => !ReferenceEquals(other, _undoStack[_renderSkipIndex])).Append(moving));
+                PaintSpotlights(g, _drawings.OfType<SpotlightAnnotation>().Where(other => !ReferenceEquals(other, _drawings[_renderSkipIndex])).Append(moving));
                 break;
             case ImageAnnotation im:
                 PaintImageAnnotation(g, im);
                 break;
             case DrawStroke ds:
-                SketchRenderer.DrawFreehandStroke(g, ds.Points, ds.Color, 6f * ds.Weight, AnnotationStrokeShadow);
+                SketchRenderer.DrawFreehandStroke(g, ds.Points, ds.Color, 6f * ds.Thickness, AnnotationStrokeShadow);
                 break;
             case HighlightAnnotation h:
                 using (var path = SketchRenderer.RoundedRect(h.Rect, 5))
                 using (var region = new Region(path))
                     PaintHighlightRegion(g, region, h.Color);
                 break;
+            case RectShapeAnnotation { HandDrawn: true } rs:
+                SketchRenderer.DrawHandRect(g, rs.Rect, rs.Color, rs.Seed, AnnotationStrokeShadow, rs.Thickness, rs.Filled);
+                break;
             case RectShapeAnnotation rs:
-                SketchRenderer.DrawRectShape(g, rs.Rect, rs.Color, AnnotationStrokeShadow, rs.Weight, rs.Filled);
+                SketchRenderer.DrawRectShape(g, rs.Rect, rs.Color, AnnotationStrokeShadow, rs.Thickness, rs.Filled);
+                break;
+            case CircleShapeAnnotation { HandDrawn: true } cs:
+                SketchRenderer.DrawHandCircle(g, cs.Rect, cs.Color, cs.Seed, AnnotationStrokeShadow, cs.Thickness, cs.Filled);
                 break;
             case CircleShapeAnnotation cs:
-                SketchRenderer.DrawCircleShape(g, cs.Rect, cs.Color, AnnotationStrokeShadow, cs.Weight, cs.Filled);
+                SketchRenderer.DrawCircleShape(g, cs.Rect, cs.Color, AnnotationStrokeShadow, cs.Thickness, cs.Filled);
+                break;
+            case LineAnnotation { HandDrawn: true } ln:
+                SketchRenderer.DrawHandLine(g, ln.From, ln.To, ln.Color, ln.Seed, AnnotationStrokeShadow, ln.Thickness);
                 break;
             case LineAnnotation ln:
-                SketchRenderer.DrawLine(g, ln.From, ln.To, ln.Color, ln.From.GetHashCode(), AnnotationStrokeShadow, ln.Weight);
+                SketchRenderer.DrawLine(g, ln.From, ln.To, ln.Color, ln.Seed, AnnotationStrokeShadow, ln.Thickness);
                 break;
             case RulerAnnotation ra:
                 PaintRuler(g, ra.From, ra.To);
                 break;
+            case ArrowAnnotation { HandDrawn: true } a:
+                SketchRenderer.DrawHandArrow(g, a.From, a.To, a.Color, a.Seed, AnnotationStrokeShadow, a.Thickness);
+                break;
             case ArrowAnnotation a:
-                SketchRenderer.DrawArrow(g, a.From, a.To, a.Color, a.From.GetHashCode(), strokeShadow: AnnotationStrokeShadow, weight: a.Weight);
+                SketchRenderer.DrawArrow(g, a.From, a.To, a.Color, a.Seed, strokeShadow: AnnotationStrokeShadow, weight: a.Thickness);
+                break;
+            case CurvedArrowAnnotation { HandDrawn: true } ca:
+                SketchRenderer.DrawHandCurvedArrow(g, ca.Points, ca.Color, ca.Seed, AnnotationStrokeShadow, ca.Thickness);
                 break;
             case CurvedArrowAnnotation ca:
-                SketchRenderer.DrawCurvedArrow(g, ca.Points, ca.Color, ca.Points.Count * 7919, AnnotationStrokeShadow, ca.Weight);
+                SketchRenderer.DrawCurvedArrow(g, ca.Points, ca.Color, ca.Seed, AnnotationStrokeShadow, ca.Thickness);
                 break;
             case StepNumberAnnotation sn:
-                PaintStepNumber(g, sn.Pos, sn.Number, sn.Color);
+                PaintStepNumber(g, sn);
                 break;
             case TextAnnotation ta:
                 PaintExcalidrawText(g, ta.Pos, ta.Text, ta.FontSize, ta.Color, ta.Bold, ta.Italic, ta.Stroke, ta.Shadow, ta.Background, ta.FontFamily, ta.StrokeWidth, ta.BackgroundStyle);
                 break;
             case MagnifierAnnotation ma:
-                PaintPlacedMagnifier(g, ma.Pos, ma.SrcRect);
+                PaintMagnifierAt(g, ma);
                 break;
             case EmojiAnnotation ea:
                 PaintEmojiAnnotation(g, ea.Pos, ea.Emoji, ea.Size);
@@ -151,10 +166,10 @@ public sealed partial class RegionOverlayForm
     private Dictionary<int, Region> BuildHighlightRegions()
     {
         var regions = new Dictionary<int, Region>();
-        for (int i = 0; i < _undoStack.Count; i++)
+        for (int i = 0; i < _drawings.Count; i++)
         {
             if (i == _renderSkipIndex) continue;
-            if (_undoStack[i] is not HighlightAnnotation highlight || highlight.Rect.Width <= 0 || highlight.Rect.Height <= 0)
+            if (_drawings[i] is not HighlightAnnotation highlight || highlight.Rect.Width <= 0 || highlight.Rect.Height <= 0)
                 continue;
 
             int colorKey = highlight.Color.ToArgb();
@@ -198,7 +213,7 @@ public sealed partial class RegionOverlayForm
         try
         {
             g.SetClip(drawRegion, CombineMode.Replace);
-            PaintBlurRect(g, blur.Rect);
+            PaintBlurRect(g, blur.Rect, blur.Scale);
         }
         finally
         {

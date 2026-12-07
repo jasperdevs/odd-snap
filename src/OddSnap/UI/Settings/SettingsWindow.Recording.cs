@@ -54,6 +54,20 @@ public partial class SettingsWindow
             value => OpenEditorAfterCaptureCheck.IsChecked = value);
     }
 
+    private void KeepDrawingsCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _suppressHistoryPreferenceChange) return;
+        UpdateHistoryPreference(
+            "settings.keep-drawings",
+            "Keep drawings changeable",
+            _settingsService.Settings.KeepDrawingsChangeable,
+            KeepDrawingsCheck.IsChecked == true,
+            value => _settingsService.Settings.KeepDrawingsChangeable = value,
+            value => KeepDrawingsCheck.IsChecked = value);
+        if (!_settingsService.Settings.KeepDrawingsChangeable)
+            _ = Task.Run(DrawingStore.Clear);
+    }
+
     private void HistoryRetentionCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!IsLoaded || _suppressHistoryPreferenceChange) return;

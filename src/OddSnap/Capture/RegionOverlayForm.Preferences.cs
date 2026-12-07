@@ -33,6 +33,7 @@ public sealed partial class RegionOverlayForm
         if (prefs.LineWeight is float weight && LineWeights.Contains(weight))
             _lineWeight = weight;
         _fillShapes = prefs.FillShapes ?? _fillShapes;
+        _handDrawn = prefs.HandDrawn ?? _handDrawn;
         if (!string.IsNullOrWhiteSpace(prefs.TextFontFamily) &&
             GetSystemFonts().Contains(prefs.TextFontFamily, StringComparer.OrdinalIgnoreCase))
             _textFontFamily = prefs.TextFontFamily;
@@ -54,6 +55,7 @@ public sealed partial class RegionOverlayForm
         ToolColorArgb = _toolColor.ToArgb(),
         LineWeight = _lineWeight,
         FillShapes = _fillShapes,
+        HandDrawn = _handDrawn,
         TextFontFamily = _textFontFamily,
         TextFontSize = _textFontSize,
         TextBold = _textBold,

@@ -1,0 +1,88 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Printing;
+using System.Windows.Forms;
+
+namespace OddSnap.Services;
+
+/// <summary>Prints a capture through the Windows print dialog.</summary>
+internal static class PrintService
+{
+    /// <summary>Hundredths of an inch, which is what Windows measures paper in.</summary>
+    private const float PixelSize = 100f / 96f;
+    private const int Margin = 40;
+
+    /// <summary>What goes on one sheet: a part of the picture, and where.</summary>
+    internal readonly record struct Sheet(RectangleF Part, RectangleF Place);
+
+    /// <summary>Asks for a printer and prints. Takes ownership of <paramref name="picture"/>.</summary>
+    /// <returns>False when the user cancelled.</returns>
+    public static bool Print(Bitmap picture)
+    {
+        var document = CreateDocument(picture);
+        using var dialog = new PrintDialog { Document = document, UseEXDialog = true };
+        if (dialog.ShowDialog() != DialogResult.OK)
+        {
+            document.Dispose();
+            picture.Dispose();
+            return false;
+        }
+
+        // Windows spools in the background, but large pictures take a moment to get there.
+        _ = Task.Run(() =>
+        {
+            using (picture)
+            using (document)
+            {
+                try
+                {
+                    document.Print();
+                }
+                catch (Exception ex)
+                {
+                    AppDiagnostics.LogError("print", ex);
+                    UI.ToastWindow.ShowError("Printing failed", ex.Message);
+                }
+            }
+        });
+        return true;
+    }
+
+    internal static PrintDocument CreateDocument(Bitmap picture)
+    {
+        var document = new PrintDocument { DocumentName = "OddSnap", PrintController = new StandardPrintController() };
+        document.DefaultPageSettings.Landscape = picture.Width > picture.Height;
+        document.DefaultPageSettings.Margins = new Margins(Margin, Margin, Margin, Margin);
+        int page = 0;
+        document.BeginPrint += (_, _) => page = 0;
+        document.PrintPage += (_, e) =>
+        {
+            var sheets = Arrange(picture.Size, e.MarginBounds);
+            var g = e.Graphics!;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.DrawImage(picture, sheets[page].Place, sheets[page].Part, GraphicsUnit.Pixel);
+            e.HasMorePages = ++page < sheets.Count;
+        };
+        return document;
+    }
+
+    /// <summary>Fits the picture on the paper without enlarging it. Very long ones, like scrolling captures, go on several sheets.</summary>
+    internal static IReadOnlyList<Sheet> Arrange(Size picture, RectangleF paper)
+    {
+        float whole = Math.Min(PixelSize, Math.Min(paper.Width / picture.Width, paper.Height / picture.Height));
+        float wide = Math.Min(PixelSize, paper.Width / picture.Width);
+        // Only when one sheet would make it less than half as large as it could be.
+        float scale = whole * 2 < wide ? wide : whole;
+        float width = picture.Width * scale, left = paper.X + (paper.Width - width) / 2;
+        var sheets = new List<Sheet>();
+        for (float done = 0; done < picture.Height - 0.5f;)
+        {
+            float part = Math.Min(picture.Height - done, paper.Height / scale);
+            sheets.Add(new Sheet(new RectangleF(0, done, picture.Width, part), new RectangleF(left, paper.Y, width, part * scale)));
+            done += part;
+        }
+
+        return sheets;
+    }
+}

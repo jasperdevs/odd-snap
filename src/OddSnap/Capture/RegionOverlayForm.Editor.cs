@@ -14,13 +14,32 @@ namespace OddSnap.Capture;
 /// </summary>
 public sealed partial class RegionOverlayForm
 {
-    /// <summary>The image at full size with all crops and cut outs, but without the current annotations.</summary>
+    /// <summary>The image at full size with all crops and cut outs, but without the drawings.</summary>
     private Bitmap? _editorImage;
     private EditorBar? _editorBar;
     private bool _editorClosing;
 
-    /// <summary>Raised after the window has closed, with the finished image (the receiver owns it) and whether something was blacked out.</summary>
-    public event Action<Bitmap, bool>? EditorSaved;
+    /// <summary>What saving hands over. The receiver owns the picture and the document.</summary>
+    internal sealed record EditorResult(Bitmap Picture, DrawingDocument Document, bool BlackedOut, bool AsCopy);
+
+    /// <summary>Raised after the window has closed.</summary>
+    internal event Action<EditorResult>? EditorSaved;
+
+    /// <summary>Receives a copy of the finished picture.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Action<Bitmap>? CopyRequested { get; set; }
+
+    /// <inheritdoc cref="CopyRequested"/>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Action<Bitmap>? PrintRequested { get; set; }
+
+    /// <summary>True for a capture that is already a file: saving replaces it, and there is a button to keep both.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool CanSaveCopy
+    {
+        get => _editorBar!.ShowsSaveCopy;
+        set => _editorBar!.ShowsSaveCopy = value;
+    }
 
     /// <summary>Asks whether unsaved changes may be thrown away, then calls back (from any thread).</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -28,10 +47,10 @@ public sealed partial class RegionOverlayForm
 
     private bool IsEditor => _editorImage is not null;
 
-    /// <summary>True when something was blacked out, also before a later crop or cut out.</summary>
-    internal bool HasBlackout => _undoStack.Concat(_cutOutHistory.SelectMany(state => state.Annotations)).Any(annotation => annotation is BlackoutRect);
+    /// <summary>True when something was blacked out, also when it is part of the picture by now.</summary>
+    internal bool HasBlackout => _past.SelectMany(state => state.Drawings).Concat(_drawings).Any(drawing => drawing is BlackoutRect);
 
-    internal bool HasEditorChanges => _undoStack.Count > 0 || _cutOutHistory.Count > 0;
+    internal bool HasEditorChanges => _past.Count > 0;
 
     private static Color EditorCanvasBackground => Theme.IsDark ? Color.FromArgb(32, 32, 32) : Color.FromArgb(243, 243, 243);
 
@@ -53,12 +72,15 @@ public sealed partial class RegionOverlayForm
             workingArea.Y + (workingArea.Height - canvas.Height - chrome) / 2 + SystemInformation.CaptionHeight);
 
         var (bitmap, imageBounds) = BuildEditorCanvas(image, canvas);
-        return new RegionOverlayForm(bitmap, new Rectangle(location, canvas), CaptureMode.Arrow, WindowDetectionMode.Off,
+        var editor = new RegionOverlayForm(bitmap, new Rectangle(location, canvas), CaptureMode.Arrow, WindowDetectionMode.Off,
             CenterSelectionAspectRatio.Free, image)
         {
             EditorBounds = imageBounds,
             DetectWindows = false,
         };
+        editor._ownedPictures.Add(image);
+        editor._ownedPictures.Add(bitmap);
+        return editor;
     }
 
     internal static Size FitInside(Size image, Size room)
@@ -107,8 +129,10 @@ public sealed partial class RegionOverlayForm
         _editorBar.BackdropClicked += OpenBackdrop;
         _editorBar.PinClicked += PinEditorImage;
         AllowDrop = true;
-        _editorBar.CloseClicked += Close;
-        _editorBar.SaveClicked += SaveEditor;
+        _editorBar.CopyClicked += () => AfterEditorButton(CopyEditorImage);
+        _editorBar.PrintClicked += () => AfterEditorButton(PrintEditorImage);
+        _editorBar.SaveCopyClicked += () => SaveEditor(asCopy: true);
+        _editorBar.SaveClicked += () => SaveEditor();
         Controls.Add(_editorBar);
 
         ClientSize = new Size(_virtualBounds.Width, _virtualBounds.Height + EditorBar.BarHeight);
@@ -172,20 +196,38 @@ public sealed partial class RegionOverlayForm
         if (_editorBar is null)
             return;
 
-        _editorBar.SetHistory(HasEditorChanges, _redoStack.Count > 0);
+        _editorBar.SetHistory(_past.Count > 0, _future.Count > 0);
         if (!EditorBounds.IsEmpty)
             _editorBar.SetZoom(EditorZoomPercent, canZoomOut: IsEditorZoomed, canZoomIn: _editorZoom < MaxEditorZoom);
     }
 
-    private void SaveEditor()
+    private void SaveEditor(bool asCopy = false)
     {
-        if (_isTyping)
-            CommitText();
-        var result = RenderEditorImage();
-        bool hasBlackout = HasBlackout;
+        FinishTyping();
+        var result = new EditorResult(RenderEditorImage(), CreateDocument(), HasBlackout, asCopy);
         _editorClosing = true;
         Close();
-        EditorSaved?.Invoke(result, hasBlackout);
+        if (EditorSaved is { } saved)
+        {
+            saved(result);
+        }
+        else
+        {
+            result.Picture.Dispose();
+            result.Document.Dispose();
+        }
+    }
+
+    private void CopyEditorImage()
+    {
+        FinishTyping();
+        CopyRequested?.Invoke(RenderEditorImage());
+    }
+
+    private void PrintEditorImage()
+    {
+        FinishTyping();
+        PrintRequested?.Invoke(RenderEditorImage());
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -219,7 +261,7 @@ public sealed partial class RegionOverlayForm
         HideFontSearchBox();
         CloseMoreToolsDropdown();
         CancelActivePointerInteraction();
-        _selectedAnnotationIndex = -1;
+        Deselect();
         RefreshToolbar();
         EnsureToolbarReady();
         Invalidate();
@@ -261,8 +303,8 @@ public sealed partial class RegionOverlayForm
         CancelActivePointerInteraction();
         if (part.Width > 3 && part.Height > 3 && part != EditorBounds)
         {
-            using var full = RenderEditorImage();
-            ReplaceEditorImage(full.Clone(ToEditorImagePixels(part), PixelFormat.Format32bppArgb));
+            var kept = ToEditorImagePixels(part);
+            ChangePicture(_editorImage!.Clone(kept, PixelFormat.Format32bppArgb), p => new PointF(p.X - kept.X, p.Y - kept.Y), drawings: DrawingsWithin(part).ToArray());
         }
 
         EnsureToolbarReady();
@@ -275,7 +317,7 @@ public sealed partial class RegionOverlayForm
         if (cut.Width < 1 || cut.Height < 1)
             return;
 
-        using var full = RenderEditorImage();
+        var full = _editorImage!;
         var next = horizontal
             ? new Bitmap(full.Width, full.Height - cut.Height, PixelFormat.Format32bppArgb)
             : new Bitmap(full.Width - cut.Width, full.Height, PixelFormat.Format32bppArgb);
@@ -294,24 +336,6 @@ public sealed partial class RegionOverlayForm
                 g.DrawImage(full, new Rectangle(horizontal ? new Point(0, cut.Top) : new Point(cut.Left, 0), after.Size), after, GraphicsUnit.Pixel);
         }
 
-        ReplaceEditorImage(next);
-    }
-
-    /// <summary>Continues with a changed image. Undo brings the old one back, annotations included.</summary>
-    private void ReplaceEditorImage(Bitmap next)
-    {
-        var (canvas, bounds) = BuildEditorCanvas(next, new Size(_bmpW, _bmpH));
-        PushCutOutState(canvas);
-        _editorImage = next;
-        EditorBounds = bounds;
-        FitEditor();
-    }
-
-    private void DisposeEditorImages()
-    {
-        foreach (var state in _cutOutHistory)
-            state.EditorImage?.Dispose();
-        _editorImage?.Dispose();
-        _editorMenu?.Dispose();
+        ChangePicture(next, p => CloseGap(p, cut, horizontal), drawings: DrawingsWithout(band, horizontal));
     }
 }

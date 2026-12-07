@@ -163,9 +163,13 @@ internal sealed class PinnedCaptureWindow : Window
         Add("Copy", Copy);
         Add("Edit", () =>
         {
-            (System.Windows.Application.Current as App)?.OpenImageEditor(new System.Drawing.Bitmap(_bitmap), _path);
+            if (_path is not null && System.IO.File.Exists(_path))
+                (System.Windows.Application.Current as App)?.OpenImageEditor(_path);
+            else
+                (System.Windows.Application.Current as App)?.OpenImageEditor(new System.Drawing.Bitmap(_bitmap));
             Close();
         });
+        Add("Print", () => PrintService.Print(new System.Drawing.Bitmap(_bitmap)));
         Add("Actual size", () => ZoomAround(1 / _zoom, new(Width / 2, Height / 2)));
         var opacity = new MenuItem { Header = T("Opacity") };
         foreach (int percent in new[] { 100, 75, 50, 25 })

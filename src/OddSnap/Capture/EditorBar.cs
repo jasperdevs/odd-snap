@@ -7,12 +7,12 @@ using OddSnap.Services;
 
 namespace OddSnap.Capture;
 
-/// <summary>The strip at the bottom of the editor: changes to the whole picture on the left, then zoom, pin, close and save.</summary>
+/// <summary>The strip at the bottom of the editor: changes to the whole picture on the left, then zoom, and everything you can do with the result.</summary>
 internal sealed class EditorBar : Panel
 {
-    private readonly BarButton _undo, _redo, _turn, _resize, _addImage, _backdrop, _pin, _zoomOut, _zoom, _zoomIn, _close, _save;
+    private readonly BarButton _undo, _redo, _turn, _resize, _addImage, _backdrop, _pin, _zoomOut, _zoom, _zoomIn, _copy, _print, _saveCopy, _save;
 
-    public event Action? UndoClicked, RedoClicked, ZoomOutClicked, FitClicked, ZoomInClicked, CloseClicked, SaveClicked, ResizeClicked, BackdropClicked, PinClicked;
+    public event Action? UndoClicked, RedoClicked, ZoomOutClicked, FitClicked, ZoomInClicked, CopyClicked, PrintClicked, SaveCopyClicked, SaveClicked, ResizeClicked, BackdropClicked, PinClicked;
     public event Action<Control>? TurnClicked, AddImageClicked;
 
     public static int BarHeight => UiChrome.ScaleInt(64);
@@ -34,8 +34,24 @@ internal sealed class EditorBar : Panel
         _zoomOut = Add(new BarButton("Zoom out", "line", "Ctrl+-"), () => ZoomOutClicked?.Invoke());
         _zoom = Add(new BarButton("Fit to window", null, "Ctrl+0") { Quiet = true }, () => FitClicked?.Invoke());
         _zoomIn = Add(new BarButton("Zoom in", "plus", "Ctrl++"), () => ZoomInClicked?.Invoke());
-        _close = Add(new BarButton("Close", null, null), () => CloseClicked?.Invoke());
+        _copy = Add(new BarButton("Copy", "copy", "Ctrl+C"), () => CopyClicked?.Invoke());
+        _print = Add(new BarButton("Print", "print", "Ctrl+P"), () => PrintClicked?.Invoke());
+        _saveCopy = Add(new BarButton("Save as new", null, "Ctrl+Shift+S") { Visible = false }, () => SaveCopyClicked?.Invoke());
         _save = Add(new BarButton("Save", null, "Ctrl+S") { Primary = true }, () => SaveClicked?.Invoke());
+    }
+
+    private bool _showsSaveCopy;
+
+    /// <summary>Not for something that was never saved: there saving always makes a new file.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool ShowsSaveCopy
+    {
+        get => _showsSaveCopy;
+        set
+        {
+            _showsSaveCopy = _saveCopy.Visible = value;
+            PerformLayout();
+        }
     }
 
     public void SetHistory(bool canUndo, bool canRedo)
@@ -74,12 +90,14 @@ internal sealed class EditorBar : Panel
         _addImage.Bounds = new Rectangle(_resize.Right + gap / 2, y, icon, height);
         _backdrop.Bounds = new Rectangle(_addImage.Right + gap / 2, y, _backdrop.TextWidth + UiChrome.ScaleInt(46), height);
 
-        int width = Math.Max(UiChrome.ScaleInt(88), Math.Max(_save.TextWidth, _close.TextWidth) + UiChrome.ScaleInt(28));
+        int width = Math.Max(UiChrome.ScaleInt(88), _save.TextWidth + UiChrome.ScaleInt(28)), copyWidth = _saveCopy.TextWidth + UiChrome.ScaleInt(28);
         _save.Bounds = new Rectangle(Width - edge - width, y, width, height);
-        _close.Bounds = new Rectangle(_save.Left - gap - width, y, width, height);
-        _pin.Bounds = new Rectangle(_close.Left - gap - icon, y, icon, height);
+        _saveCopy.Bounds = new Rectangle(_save.Left - gap - copyWidth, y, copyWidth, height);
+        _pin.Bounds = new Rectangle((_showsSaveCopy ? _saveCopy : _save).Left - group - icon, y, icon, height);
+        _print.Bounds = new Rectangle(_pin.Left - gap / 2 - icon, y, icon, height);
+        _copy.Bounds = new Rectangle(_print.Left - gap / 2 - icon, y, icon, height);
         int zoomWidth = UiChrome.ScaleInt(56);
-        _zoomIn.Bounds = new Rectangle(_pin.Left - group - height, y, height, height);
+        _zoomIn.Bounds = new Rectangle(_copy.Left - group - height, y, height, height);
         _zoom.Bounds = new Rectangle(_zoomIn.Left - zoomWidth, y, zoomWidth, height);
         _zoomOut.Bounds = new Rectangle(_zoom.Left - height, y, height, height);
     }

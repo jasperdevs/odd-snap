@@ -196,7 +196,12 @@ public sealed partial class RegionOverlayForm
         _fontPickerOpen = false;
         HideFontSearchBox();
         _emojiHovered = -1;
+        bool goesOn = m == CaptureMode.Select && SelectedDrawing is not null;
+        if (m != _mode && !goesOn)
+            Deselect();
         _mode = m;
+        if (goesOn)
+            Pick(_selectedAnnotationIndex);
         _activeToolId = toolId ?? _visibleTools.FirstOrDefault(t => t.Mode == m)?.Id;
         _hasSelection = false;
         _hasDragged = false;

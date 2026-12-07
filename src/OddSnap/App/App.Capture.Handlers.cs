@@ -12,22 +12,26 @@ namespace OddSnap;
 
 public partial class App
 {
-    private void HandleCaptureResult(Bitmap result, bool useAiRedirect = false, bool addBackdrop = true)
+    /// <param name="document">The same picture with its drawings apart, to change them later. Owned by this from now on.</param>
+    /// <param name="replace">The file to write to, instead of a new one.</param>
+    private void HandleCaptureResult(Bitmap result, bool useAiRedirect = false, bool addBackdrop = true, DrawingDocument? document = null, string? replace = null)
     {
         var settings = _settingsService!.Settings;
         var ext = CaptureOutputService.GetExtension(settings.CaptureImageFormat);
-        if (!TryResolveCaptureOutputPath(
+        string? requestedPath = replace;
+        if (replace is null && !TryResolveCaptureOutputPath(
                 () => $"{Helpers.FileNameTemplate.Format(settings.FileNameTemplate, result.Width, result.Height, _captureForegroundProcessName)}.{ext}",
                 settings.CaptureImageFormat,
                 "Capture error",
                 "OddSnap could not prepare the capture save path. Choose another save folder in Settings and try again.",
-                out var requestedPath))
+                out requestedPath))
         {
+            document?.Dispose();
             result.Dispose();
             return;
         }
 
-        _ = PersistCaptureAsync(result, requestedPath, saveHistory: settings.SaveHistory, isSticker: false, providerName: null, addBackdrop && !useAiRedirect && settings.AddBackdrop ? settings.Backdrop : null)
+        _ = PersistCaptureAsync(result, requestedPath, saveHistory: settings.SaveHistory, isSticker: false, providerName: null, addBackdrop && !useAiRedirect && settings.AddBackdrop ? settings.Backdrop : null, document, replacing: replace is not null)
             .ContinueWith(task =>
             {
                 if (task.IsFaulted)
@@ -243,11 +247,14 @@ public partial class App
         bool saveHistory,
         bool isSticker,
         string? providerName,
-        BackdropStyle? backdrop = null)
+        BackdropStyle? backdrop = null,
+        DrawingDocument? document = null,
+        bool replacing = false)
     {
         var settings = _settingsService!.Settings;
         int maxLongEdge = settings.CaptureMaxLongEdge;
-        var captureFormat = settings.CaptureImageFormat;
+        var captureFormat = replacing ? CaptureOutputService.FormatOf(requestedPath!) ?? settings.CaptureImageFormat : settings.CaptureImageFormat;
+        bool keepDrawings = settings.KeepDrawingsChangeable;
         int jpegQuality = settings.JpegQuality;
         var privateKeywords = settings.HidePrivateInfo && !isSticker ? settings.PrivateInfoKeywords : null;
         bool findPrivateInfo = settings.HidePrivateInfo && settings.FindPrivateInfo && !isSticker;
@@ -265,11 +272,20 @@ public partial class App
                 {
                     try
                     {
-                        await PrivateInfoHider.HideAsync(ownedSource, privateKeywords, ocrLanguageTag, findPrivateInfo).ConfigureAwait(false);
+                        int hidden = await PrivateInfoHider.HideAsync(ownedSource, privateKeywords, ocrLanguageTag, findPrivateInfo).ConfigureAwait(false);
+                        if (hidden > 0 && document is not null)
+                        {
+                            // What is kept for later must not show it either.
+                            document.Original = null;
+                            await PrivateInfoHider.HideAsync(document.Picture, privateKeywords, ocrLanguageTag, findPrivateInfo).ConfigureAwait(false);
+                            if (document.Backdrop is { } below)
+                                await PrivateInfoHider.HideAsync(below.Picture, privateKeywords, ocrLanguageTag, findPrivateInfo).ConfigureAwait(false);
+                        }
                     }
                     catch (Exception ex)
                     {
                         privateInfoCheckFailed = true;
+                        keepDrawings = false;
                         AppDiagnostics.LogError("capture.hide-private-info", ex);
                     }
                 }
@@ -281,6 +297,8 @@ public partial class App
                         var onBackdrop = BackdropRenderer.Render(ownedSource, backdrop);
                         ownedSource.Dispose();
                         ownedSource = onBackdrop;
+                        if (document is not null)
+                            document = document.WithBackdrop(backdrop, BackdropRenderer.Render(document.Picture, backdrop));
                     }
                     catch (Exception ex)
                     {
@@ -310,6 +328,8 @@ public partial class App
                         throw new InvalidOperationException("Save path must include a directory.");
 
                     Directory.CreateDirectory(directory);
+                    if (replacing)
+                        DrawingStore.Delete(requestedPath);
                     if (isSticker)
                         CaptureOutputService.SaveBitmap(output, requestedPath, CaptureImageFormat.Png, jpegQuality);
                     else
@@ -335,6 +355,21 @@ public partial class App
                             ? historyService.SaveStickerEntry(output, providerName)
                             : historyService.SaveCapture(output);
                         filePath = historyEntry.FilePath;
+                    }
+                }
+
+                if (replacing)
+                    SettingsMediaCache.ForgetThumb(filePath!);
+                if (keepDrawings && filePath is not null && document is { } made && (made.Drawings.Length > 0 || made.Backdrop is not null || made.Original is not null))
+                {
+                    try
+                    {
+                        DrawingStore.Save(filePath, made);
+                    }
+                    catch (Exception ex)
+                    {
+                        // The capture itself is fine, it just can't be taken apart again.
+                        AppDiagnostics.LogWarning("capture.keep-drawings", ex.Message, ex);
                     }
                 }
 
@@ -368,6 +403,7 @@ public partial class App
             finally
             {
                 ownedSource?.Dispose();
+                document?.Dispose();
             }
         });
     }

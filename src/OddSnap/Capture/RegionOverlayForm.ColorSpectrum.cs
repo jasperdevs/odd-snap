@@ -301,6 +301,10 @@ public sealed partial class RegionOverlayForm
             UpdateTextBoxStyle();
             Invalidate(InflateForRepaint(Rectangle.Round(GetActiveTextRect()), 16));
         }
+        else if (PickedDrawing is { } picked)
+        {
+            ReplaceSelectedDrawing(WithColor(picked, _toolColor), "color");
+        }
 
         Invalidate(InflateForRepaint(GetColorPickerBounds(), 12));
         RefreshToolbar();

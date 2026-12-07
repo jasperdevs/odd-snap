@@ -108,8 +108,7 @@ public sealed partial class RegionOverlayForm : Form
     private const int MagOff = 8;
 
     // Typed undo stack: all annotations in creation order
-    private readonly List<Annotation> _undoStack = new();
-    private readonly List<Annotation> _redoStack = new();
+    private readonly List<Annotation> _drawings = new();
     private Bitmap? _committedAnnotationsBitmap;
     private readonly GdiBlitSource _backgroundBlit = new();
     private bool _committedAnnotationsDirty = true;
@@ -175,7 +174,7 @@ public sealed partial class RegionOverlayForm : Form
     private Rectangle _selectHandleBounds; // cached bounds for handle hit-testing
     private Annotation? _selectResizeOriginalAnnotation;
     private Annotation? _selectPreviewAnnotation;
-    // Index in _undoStack to skip when rebuilding the committed bitmap.
+    // Index in _drawings to skip when rebuilding the committed bitmap.
     // While a select drag/resize is active, the live preview is the only
     // rendering of that annotation — without skipping, you see a ghost at
     // the original position.
@@ -631,7 +630,7 @@ public sealed partial class RegionOverlayForm : Form
     private ToolDef[] GetOrderedAvailableToolbarItems()
     {
         if (IsEditor)
-            return ToolDef.AllTools.Where(tool => tool.Id == "rect" || tool.Group == 1 && _visibleTools.Contains(tool)).ToArray();
+            return ToolDef.AllTools.Where(tool => tool.Group == 1 && _visibleTools.Contains(tool)).Append(ToolDef.AllTools.First(tool => tool.Id == "rect")).OrderBy(tool => tool.Id switch { "select" => 0, "rect" => 1, _ => 2 }).ToArray();
 
         var enabled = new HashSet<string>(_visibleTools.Select(t => t.Id), StringComparer.OrdinalIgnoreCase);
         var known = ToolDef.AllToolbarItems().ToDictionary(t => t.Id, StringComparer.OrdinalIgnoreCase);
@@ -682,7 +681,7 @@ public sealed partial class RegionOverlayForm : Form
         var gaps = new List<int>();
         for (int i = 0; i < mainBarTools.Count - 1; i++)
         {
-            if (mainBarTools[i].Group != mainBarTools[i + 1].Group || mainBarTools[i].Mode == CaptureMode.Freeform)
+            if (mainBarTools[i].Section != mainBarTools[i + 1].Section)
                 gaps.Add(i);
         }
 

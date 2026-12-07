@@ -163,55 +163,8 @@ public sealed partial class RegionOverlayForm
             needsRepaint = true;
         }
 
-        // Select tool resize
-        if (_isSelectResizing && _selectedAnnotationIndex >= 0 && _selectedAnnotationIndex < _undoStack.Count && _selectResizeOriginalAnnotation is not null)
-        {
-            ClearCrosshairGuides();
-            SetSnapGuides(false, false);
-            var oldBounds = GetAnnotationBounds(_selectPreviewAnnotation ?? _undoStack[_selectedAnnotationIndex]);
-            int dx = e.Location.X - _selectDragStart.X;
-            int dy = e.Location.Y - _selectDragStart.Y;
-            var ob = _selectHandleBounds;
-            Rectangle nb = _selectResizeHandle switch
-            {
-                0 => Rectangle.FromLTRB(ob.Left + dx, ob.Top + dy, ob.Right, ob.Bottom),  // TL
-                1 => Rectangle.FromLTRB(ob.Left, ob.Top + dy, ob.Right + dx, ob.Bottom),  // TR
-                2 => Rectangle.FromLTRB(ob.Left + dx, ob.Top, ob.Right, ob.Bottom + dy),  // BL
-                3 => Rectangle.FromLTRB(ob.Left, ob.Top, ob.Right + dx, ob.Bottom + dy),  // BR
-                _ => ob
-            };
-            if (nb.Width > 5 && nb.Height > 5)
-            {
-                var scaled = ScaleAnnotation(_selectResizeOriginalAnnotation, ob, nb);
-                _selectPreviewAnnotation = scaled;
-                var newBounds = GetAnnotationBounds(scaled);
-                InvalidateLiveTransform(oldBounds, newBounds);
-            }
+        if (ContinueChangingDrawing(e.Location))
             return;
-        }
-
-        // Select tool move drag
-        if (_isSelectDragging && _selectedAnnotationIndex >= 0 && _selectedAnnotationIndex < _undoStack.Count)
-        {
-            ClearCrosshairGuides();
-            var current = _selectPreviewAnnotation ?? _undoStack[_selectedAnnotationIndex];
-            var currentBounds = GetAnnotationBounds(current);
-            var desiredTopLeft = new Point(e.Location.X - _selectDragOffset.X, e.Location.Y - _selectDragOffset.Y);
-            var snappedTopLeft = SnapPointToGlobalCenter(
-                new Rectangle(desiredTopLeft, currentBounds.Size),
-                desiredTopLeft);
-            int dx = snappedTopLeft.X - currentBounds.X;
-            int dy = snappedTopLeft.Y - currentBounds.Y;
-            if (Math.Abs(dx) > 0 || Math.Abs(dy) > 0)
-            {
-                var moved = MoveAnnotation(current, dx, dy);
-                _selectPreviewAnnotation = moved;
-                InvalidateLiveTransform(currentBounds, GetAnnotationBounds(moved));
-            }
-            else
-                SetSnapGuides(false, false);
-            return;
-        }
 
         // Cursor: show appropriate cursor for context
         System.Windows.Forms.Cursor target;
@@ -243,18 +196,8 @@ public sealed partial class RegionOverlayForm
             else if (IsOnActiveTextMoveFrame(e.Location)) target = Cursors.SizeAll;
             else target = Cursors.Default;
         }
-        else if (_mode == CaptureMode.Select)
-        {
-            int sh = GetSelectHandle(e.Location);
-            if (sh >= 0) target = sh is 0 or 3 ? Cursors.SizeNWSE : Cursors.SizeNESW;
-            else if (_selectedAnnotationIndex >= 0 && GetAnnotationBounds(_undoStack[_selectedAnnotationIndex]).Contains(e.Location))
-                target = Cursors.SizeAll;
-            else
-            {
-                int h = HitTestAnnotation(e.Location);
-                target = h >= 0 ? Cursors.Hand : Cursors.Default;
-            }
-        }
+        else if (GetSelectionCursor(e.Location) is { } forDrawing)
+            target = forDrawing;
         else if (_mode == CaptureMode.Text && !_isTyping)
             target = Cursors.IBeam;
         else
@@ -569,9 +512,7 @@ public sealed partial class RegionOverlayForm
         }
         SetSnapGuides(false, false);
 
-        // End select drag/resize
-        if (_isSelectResizing) { CommitSelectTransform(); _isSelectResizing = false; _selectResizeHandle = -1; _selectResizeOriginalAnnotation = null; Invalidate(); return; }
-        if (_isSelectDragging) { CommitSelectTransform(); _isSelectDragging = false; Invalidate(); return; }
+        if (EndChangingDrawing()) return;
         // End text move/resize
         if (_textSelecting) { _textSelecting = false; return; }
         if (_textDragging) { _textDragging = false; RefreshOverlayUiChrome(); return; }
@@ -624,7 +565,7 @@ public sealed partial class RegionOverlayForm
                 break;
             case CaptureMode.Line when _isLineDragging:
                 _isLineDragging = false;
-                var lineEnd = e.Location;
+                var lineEnd = Straighten(_lineStart, e.Location);
                 float ldx = lineEnd.X - _lineStart.X;
                 float ldy = lineEnd.Y - _lineStart.Y;
                 if (MathF.Sqrt(ldx * ldx + ldy * ldy) > 5)
@@ -643,7 +584,7 @@ public sealed partial class RegionOverlayForm
                 break;
             case CaptureMode.Arrow when _isArrowDragging:
                 _isArrowDragging = false;
-                var end = e.Location;
+                var end = Straighten(_arrowStart, e.Location);
                 float dx = end.X - _arrowStart.X;
                 float dy = end.Y - _arrowStart.Y;
                 if (MathF.Sqrt(dx * dx + dy * dy) > 5)

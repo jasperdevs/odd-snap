@@ -220,24 +220,20 @@ public class AppSettingsTests
     }
 
     [Fact]
-    public void AllToolbarItems_OrderIsCaptureThenActionsThenAnnotation()
+    public void AllToolbarItems_KeepsSimilarToolsTogether()
     {
         var items = ToolDef.AllToolbarItems();
-        var groups = items.Select(t => t.Group).ToList();
-        // groups appear as a run of 0s, then 2s, then 1s
-        var expected = ToolDef.AllTools.Where(t => t.Group == 0).Select(t => t.Group)
-            .Concat(ToolDef.ToolbarActions.Select(t => t.Group))
-            .Concat(ToolDef.AllTools.Where(t => t.Group == 1).Select(t => t.Group))
-            .ToList();
-        Assert.Equal(expected, groups);
+        var sections = items.Select(t => t.Section).ToList();
+        Assert.Equal(sections.Distinct().Count(), sections.Zip(sections.Skip(1)).Count(pair => pair.First != pair.Second) + 1);
         Assert.Equal(items.Length, items.Select(t => t.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(ToolDef.AllTools.Length + ToolDef.ToolbarActions.Length, items.Length);
     }
 
     [Fact]
-    public void DefaultPinnedToolbarIds_AreExactlyCaptureTools()
+    public void DefaultPinnedToolbarIds_ExistAndFollowTheOrder()
     {
-        var expected = ToolDef.AllTools.Where(t => t.Group == 0).Select(t => t.Id).ToList();
-        Assert.Equal(expected, ToolDef.DefaultPinnedToolbarIds());
+        var pinned = ToolDef.DefaultPinnedToolbarIds();
+        Assert.Equal(pinned, ToolDef.DefaultToolbarOrderIds().Where(pinned.Contains));
     }
 
     [Fact]

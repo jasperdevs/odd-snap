@@ -35,9 +35,12 @@ internal sealed class BackdropWindow : Window
 
     public bool Accepted { get; private set; }
 
+    /// <summary>The background the picture already has should go.</summary>
+    public bool Removed { get; private set; }
+
     /// <param name="screenshot">Only used while this constructor runs.</param>
     /// <param name="action">The text of the button that accepts the look.</param>
-    public BackdropWindow(Bitmap screenshot, BackdropStyle look, string action)
+    public BackdropWindow(Bitmap screenshot, BackdropStyle look, string action, bool canRemove = false)
     {
         Look = look;
         _sample = CaptureOutputService.PrepareBitmap(screenshot, PreviewEdge);
@@ -79,11 +82,13 @@ internal sealed class BackdropWindow : Window
         accept.Click += (_, _) => { Accepted = true; Close(); };
         var cancel = new Button { Content = T("Cancel"), MinWidth = 112, IsCancel = true };
         cancel.Click += (_, _) => Close();
+        var remove = new Button { Content = T("Remove background"), HorizontalAlignment = HorizontalAlignment.Left, Visibility = canRemove ? Visibility.Visible : Visibility.Collapsed };
+        remove.Click += (_, _) => { Removed = true; Close(); };
         var footer = new Border
         {
             Padding = new Thickness(24, 16, 24, 16),
             BorderThickness = new Thickness(0, 1, 0, 0),
-            Child = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, accept } },
+            Child = new Grid { Children = { remove, new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, accept } } } },
         };
         footer.SetResourceReference(Border.BorderBrushProperty, "DividerStrokeColorDefaultBrush");
 

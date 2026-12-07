@@ -625,7 +625,7 @@ public sealed partial class RegionOverlayForm
     {
         if (disposing)
         {
-            DisposeCutOutBitmaps();
+            DisposeOwnedPictures();
             DisposeRedactedScreenshot();
         }
         if (disposing)

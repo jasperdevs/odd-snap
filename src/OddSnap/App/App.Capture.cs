@@ -527,6 +527,7 @@ public partial class App
                 overlay.Hide();
                 using var annotated = overlay.RenderAnnotatedBitmap();
                 var cropped = ScreenCapture.CropRegion(annotated, sel);
+                var document = overlay.CreateDocument(sel);
                 overlay.Close();
                 try
                 {
@@ -539,7 +540,7 @@ public partial class App
                 {
                     AppDiagnostics.LogWarning("capture.last-region-save", $"Could not persist the last capture region: {ex.Message}", ex);
                 }
-                HandleCaptureOrOpenEditor(cropped, useAiRedirect);
+                HandleCaptureOrOpenEditor(cropped, useAiRedirect, document);
             };
 
             overlay.FreeformSelected += fbmp =>
@@ -751,17 +752,28 @@ public partial class App
     /// <summary>
     /// Saves a capture, or (with "Open editor after capture" on) opens it in the editor first.
     /// </summary>
-    private void HandleCaptureOrOpenEditor(Bitmap result, bool useAiRedirect)
+    /// <param name="document">The same picture with its drawings apart, if there are any.</param>
+    private void HandleCaptureOrOpenEditor(Bitmap result, bool useAiRedirect, DrawingDocument? document = null)
     {
         if (!_settingsService!.Settings.OpenEditorAfterCapture)
         {
-            HandleCaptureResult(result, useAiRedirect);
+            HandleCaptureResult(result, useAiRedirect, document: document);
             return;
         }
 
         // Runs after the overlay's own close handling has finished on the app thread.
-        if (!TryPostToAppDispatcher(() => OpenImageEditor(result), DispatcherPriority.Background, "capture.open-editor-post"))
-            HandleCaptureResult(result, useAiRedirect);
+        if (!TryPostToAppDispatcher(() =>
+            {
+                if (document is null)
+                {
+                    OpenImageEditor(result);
+                    return;
+                }
+
+                result.Dispose();
+                OpenImageEditor(document.Picture, document: document);
+            }, DispatcherPriority.Background, "capture.open-editor-post"))
+            HandleCaptureResult(result, useAiRedirect, document: document);
     }
 
     private void LaunchToolbarActionFromOverlay(string actionId)

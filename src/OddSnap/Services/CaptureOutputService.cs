@@ -42,6 +42,17 @@ public static class CaptureOutputService
         _ => "png"
     };
 
+    /// <summary>Whether a file can be written again in its own format.</summary>
+    public static bool CanReplace(string path) => FormatOf(path) is not null;
+
+    public static CaptureImageFormat? FormatOf(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+    {
+        ".png" => CaptureImageFormat.Png,
+        ".jpg" or ".jpeg" => CaptureImageFormat.Jpeg,
+        ".bmp" => CaptureImageFormat.Bmp,
+        _ => null
+    };
+
     public static void SaveBitmap(Bitmap bitmap, string filePath, CaptureImageFormat format, int jpegQuality)
     {
         var dir = Path.GetDirectoryName(filePath);

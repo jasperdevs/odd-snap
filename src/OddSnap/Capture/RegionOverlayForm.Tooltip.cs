@@ -46,8 +46,10 @@ public sealed partial class RegionOverlayForm
         {
             var tool = _mainBarTools[button];
             var hotkey = GetCachedToolHotkey(tool.Id);
-            if (hotkey.Key != 0)
-                text += $"  ({HotkeyFormatter.Format(hotkey.Modifiers, hotkey.Key)})";
+            string? letter = tool.Letter != 0 && (tool.Group == 1 || IsEditor) ? tool.Letter.ToString() : null;
+            string? shortcut = hotkey.Key != 0 && !(IsEditor && tool.Group == 0) ? HotkeyFormatter.Format(hotkey.Modifiers, hotkey.Key) : null;
+            if ((letter ?? shortcut) is not null)
+                text += $"  ({string.Join(", ", new[] { letter, shortcut }.OfType<string>())})";
         }
 
         return text;

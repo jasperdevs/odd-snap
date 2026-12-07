@@ -294,6 +294,8 @@ public sealed class AppSettings
     public string? MicrophoneDeviceId { get; set; }
     public string? DesktopAudioDeviceId { get; set; }
     public bool OpenEditorAfterCapture { get; set; }
+    /// <summary>Remember what was drawn on saved captures, so it can be changed later.</summary>
+    public bool KeepDrawingsChangeable { get; set; } = true;
     /// <summary>
     /// Keep capture ready in memory (warmed at startup, never released while idle) so the
     /// overlay opens instantly. Uses noticeably more memory, so it is off by default.
@@ -356,11 +358,11 @@ public sealed class AppSettings
     {
         var result = new Dictionary<string, uint>();
         int idx = 0;
-        // Black out and Spotlight came later and have no default key, so the keys people know stay the same.
-        foreach (var t in ToolDef.AllTools.Where(t => t is { Group: 1, Id: not ("blackout" or "spotlight") }))
+        // Not the order they are shown in: these are the keys people know, so they stay the same.
+        foreach (string id in (string[])["select", "arrow", "curvedArrow", "text", "highlight", "blur", "step", "draw", "line", "ruler", "magnifier", "rectShape", "circleShape", "emoji", "eraser", "cutout"])
         {
             if (idx < AnnotationKeyVks.Length)
-                result[t.Id] = AnnotationKeyVks[idx++];
+                result[id] = AnnotationKeyVks[idx++];
         }
         return result;
     }

@@ -345,6 +345,7 @@ public partial class App
             {
                 historyService.PruneMissingFiles();
                 historyService.PruneByRetention(retention);
+                DrawingStore.CleanUp(DateTime.UtcNow);
 
                 if (shouldIndex && imageSearchIndexService is not null)
                 {
