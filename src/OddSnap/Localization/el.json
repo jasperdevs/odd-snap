@@ -2118,5 +2118,10 @@
   "Record GIF": "Εγγραφή GIF",
   "1 language available from Windows": "1 γλώσσα διαθέσιμη από τα Windows",
   "Only for translating. Reading text is built into Windows.": "Μόνο για μετάφραση. Η ανάγνωση κειμένου είναι ενσωματωμένη στα Windows.",
-  "That didn't work. Please try again.": "Δεν πέτυχε. Δοκιμάστε ξανά."
+  "That didn't work. Please try again.": "Δεν πέτυχε. Δοκιμάστε ξανά.",
+  "Share": "Κοινή χρήση",
+  "share": "κοινή χρήση",
+  "Share this capture with a person or another app.": "Κοινοποιήστε αυτήν τη λήψη σε κάποιον ή σε άλλη εφαρμογή.",
+  "Share failed": "Η κοινή χρήση απέτυχε",
+  "Windows could not open sharing. Save or copy the capture instead.": "Τα Windows δεν μπόρεσαν να ανοίξουν την κοινή χρήση. Αποθηκεύστε ή αντιγράψτε τη λήψη."
 }

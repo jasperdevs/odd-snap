@@ -5,6 +5,7 @@ namespace OddSnap.Native;
 internal static partial class Dwm
 {
     public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+    private const int DWMWA_CLOAK = 13;
     public const int DWMWA_CLOAKED = 14;
     public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
@@ -38,6 +39,13 @@ internal static partial class Dwm
             return;
 
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref preference, sizeof(int));
+    }
+
+    /// <summary>Hides a window without closing or minimizing it; it keeps drawing meanwhile.</summary>
+    public static bool TrySetCloak(IntPtr hwnd, bool cloaked)
+    {
+        int value = cloaked ? 1 : 0;
+        return DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, ref value, sizeof(int)) == 0;
     }
 
     public static void TrySetImmersiveDarkMode(IntPtr hwnd, bool enabled)

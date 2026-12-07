@@ -14,8 +14,20 @@ internal static class FfmpegInstaller
     private const string ManualDownloadUrl = "https://ffmpeg.org/download.html";
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(15);
     private static int _installing;
+    private static CancellationTokenSource? _cancellation;
+    private static long _startedAt;
 
     public static bool IsInstalling => Volatile.Read(ref _installing) != 0;
+
+    public static void Cancel()
+    {
+        // Cancel takes the place of Install, so ignore the second half of a double-click.
+        if (Environment.TickCount64 - Volatile.Read(ref _startedAt) < 700)
+            return;
+
+        try { Volatile.Read(ref _cancellation)?.Cancel(); }
+        catch (ObjectDisposedException) { } // it finished just now
+    }
 
     /// <summary>Raised on any thread when an install starts or ends.</summary>
     public static event Action? Changed;
@@ -32,13 +44,17 @@ internal static class FfmpegInstaller
         if (Interlocked.Exchange(ref _installing, 1) != 0)
             return;
 
+        using var cancellation = new CancellationTokenSource();
+        Volatile.Write(ref _startedAt, Environment.TickCount64);
+        Volatile.Write(ref _cancellation, cancellation);
         Changed?.Invoke();
         ToastWindow.Show("Installing FFmpeg", "This can take a minute. You can keep working.");
         ProcessRunResult result;
         bool installed;
         try
         {
-            using var timeout = new CancellationTokenSource(Timeout);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token);
+            timeout.CancelAfter(Timeout);
             result = await ProcessRunner.RunAsync("winget", Arguments, timeout.Token);
             installed = await Task.Run(() => VideoRecorder.FindFfmpeg() is not null);
         }
@@ -49,9 +65,13 @@ internal static class FfmpegInstaller
         }
         finally
         {
+            Volatile.Write(ref _cancellation, null);
             Volatile.Write(ref _installing, 0);
             Changed?.Invoke();
         }
+
+        if (cancellation.IsCancellationRequested && !installed)
+            return;
 
         if (installed)
         {

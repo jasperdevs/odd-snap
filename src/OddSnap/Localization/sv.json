@@ -2118,5 +2118,10 @@
   "Record GIF": "Spela in GIF",
   "1 language available from Windows": "1 språk tillgängligt från Windows",
   "Only for translating. Reading text is built into Windows.": "Endast för översättning. Textläsning är inbyggd i Windows.",
-  "That didn't work. Please try again.": "Det fungerade inte. Försök igen."
+  "That didn't work. Please try again.": "Det fungerade inte. Försök igen.",
+  "Share": "Dela",
+  "share": "dela",
+  "Share this capture with a person or another app.": "Dela den här bilden med en person eller en annan app.",
+  "Share failed": "Det gick inte att dela",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows kunde inte öppna delning. Spara eller kopiera bilden i stället."
 }

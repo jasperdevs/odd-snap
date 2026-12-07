@@ -2118,5 +2118,10 @@
   "Record GIF": "Ierakstīt GIF",
   "1 language available from Windows": "No Windows pieejama 1 valoda",
   "Only for translating. Reading text is built into Windows.": "Tikai tulkošanai. Teksta nolasīšana ir iebūvēta Windows.",
-  "That didn't work. Please try again.": "Neizdevās. Mēģiniet vēlreiz."
+  "That didn't work. Please try again.": "Neizdevās. Mēģiniet vēlreiz.",
+  "Share": "Kopīgot",
+  "share": "kopīgot",
+  "Share this capture with a person or another app.": "Kopīgojiet šo attēlu ar kādu personu vai citu lietotni.",
+  "Share failed": "Kopīgošana neizdevās",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows nevarēja atvērt kopīgošanu. Saglabājiet vai kopējiet attēlu."
 }

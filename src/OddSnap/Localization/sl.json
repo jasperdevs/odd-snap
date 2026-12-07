@@ -2118,5 +2118,10 @@
   "Record GIF": "Posnemi GIF",
   "1 language available from Windows": "1 jezik je na voljo v sistemu Windows",
   "Only for translating. Reading text is built into Windows.": "Samo za prevajanje. Branje besedila je vgrajeno v Windows.",
-  "That didn't work. Please try again.": "Ni uspelo. Poskusite znova."
+  "That didn't work. Please try again.": "Ni uspelo. Poskusite znova.",
+  "Share": "Deli",
+  "share": "deli",
+  "Share this capture with a person or another app.": "Delite ta posnetek z osebo ali drugo aplikacijo.",
+  "Share failed": "Deljenje ni uspelo",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows ni mogel odpreti deljenja. Posnetek raje shranite ali kopirajte."
 }

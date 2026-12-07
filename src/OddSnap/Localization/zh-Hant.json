@@ -2118,5 +2118,10 @@
   "Record GIF": "錄製 GIF",
   "1 language available from Windows": "Windows 提供 1 種語言",
   "Only for translating. Reading text is built into Windows.": "僅用於翻譯。文字辨識已內建於 Windows。",
-  "That didn't work. Please try again.": "未成功，請再試一次。"
+  "That didn't work. Please try again.": "未成功，請再試一次。",
+  "Share": "分享",
+  "share": "分享",
+  "Share this capture with a person or another app.": "與他人或其他應用程式分享此擷取畫面。",
+  "Share failed": "分享失敗",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows 無法開啟分享。請改為儲存或複製擷取畫面。"
 }

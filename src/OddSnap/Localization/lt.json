@@ -2118,5 +2118,10 @@
   "Record GIF": "Įrašyti GIF",
   "1 language available from Windows": "Iš „Windows“ pasiekiama 1 kalba",
   "Only for translating. Reading text is built into Windows.": "Tik vertimui. Teksto skaitymas yra integruotas į „Windows“.",
-  "That didn't work. Please try again.": "Nepavyko. Bandykite dar kartą."
+  "That didn't work. Please try again.": "Nepavyko. Bandykite dar kartą.",
+  "Share": "Bendrinti",
+  "share": "bendrinti",
+  "Share this capture with a person or another app.": "Bendrinkite šį vaizdą su asmeniu ar kita programa.",
+  "Share failed": "Bendrinti nepavyko",
+  "Windows could not open sharing. Save or copy the capture instead.": "„Windows“ nepavyko atidaryti bendrinimo. Įrašykite arba nukopijuokite vaizdą."
 }

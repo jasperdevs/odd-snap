@@ -611,6 +611,8 @@ public sealed class SettingsService : IDisposable
         settings.AiRedirectSlot = TakeSlot(settings.AiRedirectSlot, ToastButtonSlot.BottomLeft, used);
         settings.DeleteSlot = TakeSlot(settings.DeleteSlot, ToastButtonSlot.BottomInnerRight, used);
         settings.CopySlot = TakeSlot(settings.CopySlot, ToastButtonSlot.BottomInnerLeft, used);
+        // Last, so a layout from before Share existed keeps every button where it was.
+        settings.ShareSlot = TakeSlot(settings.ShareSlot, ToastButtonSlot.BottomInnerRight, used);
     }
 
     private static Dictionary<string, string> NormalizeOpenWithApps(Dictionary<string, string>? apps)

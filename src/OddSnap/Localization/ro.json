@@ -2118,5 +2118,10 @@
   "Record GIF": "Înregistrează GIF",
   "1 language available from Windows": "1 limbă disponibilă din Windows",
   "Only for translating. Reading text is built into Windows.": "Doar pentru traducere. Citirea textului este integrată în Windows.",
-  "That didn't work. Please try again.": "Nu a funcționat. Încercați din nou."
+  "That didn't work. Please try again.": "Nu a funcționat. Încercați din nou.",
+  "Share": "Partajează",
+  "share": "partajează",
+  "Share this capture with a person or another app.": "Partajați această captură cu o persoană sau cu altă aplicație.",
+  "Share failed": "Partajarea nu a reușit",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows nu a putut deschide partajarea. Salvați sau copiați captura."
 }

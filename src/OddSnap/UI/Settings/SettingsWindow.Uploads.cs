@@ -155,6 +155,7 @@ public partial class SettingsWindow
             StickerLocalEngineStatusText.Text = runtimeJob.Status;
             StickerLocalEngineProgress.IsIndeterminate = true;
             SetStickerDownloadUi(true, null, runtimeJob.Status);
+            ShowInstallRunning(StickerDownloadRembgBtn, GetStickerRuntimeJobKey(executionProvider), removing: false);
             SetLoadingTextShimmer(StickerLocalEngineStatusText, true);
             SetLoadingTextShimmer(StickerLocalEngineProgressText, true);
             return;
@@ -163,10 +164,10 @@ public partial class SettingsWindow
         if (BackgroundRuntimeJobService.TryGetSnapshot(GetStickerModelJobKey(engine), out var modelJob) && modelJob.IsRunning)
         {
             StickerInstallDriversBtn.IsEnabled = false;
-            StickerDownloadRembgBtn.Content = LocalizationService.Translate("Setting up…");
             StickerLocalEngineStatusText.Text = modelJob.Status;
             StickerLocalEngineProgress.IsIndeterminate = true;
             SetStickerDownloadUi(true, null, modelJob.Status);
+            ShowInstallRunning(StickerDownloadRembgBtn, GetStickerModelJobKey(engine), removing: false);
             SetLoadingTextShimmer(StickerLocalEngineStatusText, true);
             SetLoadingTextShimmer(StickerLocalEngineProgressText, true);
             return;

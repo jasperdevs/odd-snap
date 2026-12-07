@@ -37,6 +37,21 @@ internal sealed class PrivatePythonEnvironment(string directory, string diagnost
         if (Directory.Exists(directory))
             Directory.Delete(directory, recursive: true);
 
+        try
+        {
+            await CreateAsync(packages, cancellationToken).ConfigureAwait(false);
+        }
+        catch when (cancellationToken.IsCancellationRequested)
+        {
+            // Give back the disk space. Windows can hold on to files of a stopped process for a moment.
+            await Task.Delay(500, CancellationToken.None).ConfigureAwait(false);
+            PythonRuntimeEnvironment.TryDeleteDirectory(directory, diagnosticCategory, "unfinished Python environment");
+            throw;
+        }
+    }
+
+    private async Task CreateAsync(IReadOnlyList<string> packages, CancellationToken cancellationToken)
+    {
         var create = await PythonRuntimeEnvironment.RunLauncherAsync(
             [await FindLauncherArgumentAsync(cancellationToken).ConfigureAwait(false), "-m", "venv", directory],
             cancellationToken).ConfigureAwait(false);

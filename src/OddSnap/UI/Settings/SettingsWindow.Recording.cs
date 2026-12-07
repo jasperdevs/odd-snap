@@ -315,11 +315,19 @@ public partial class SettingsWindow
             return;
 
         FfmpegCard.Visibility = found ? Visibility.Collapsed : Visibility.Visible;
-        InstallFfmpegButton.IsEnabled = !FfmpegInstaller.IsInstalling;
-        InstallFfmpegButton.Content = LocalizationService.Translate(FfmpegInstaller.IsInstalling ? "Installing..." : "Install");
+        FfmpegStatusText.Text = LocalizationService.Translate(FfmpegInstaller.IsInstalling
+            ? "This can take a minute. You can keep working."
+            : "Free, and only needed once. Windows downloads and installs it for you.");
+        InstallFfmpegButton.Content = LocalizationService.Translate(FfmpegInstaller.IsInstalling ? "Cancel" : "Install");
     }
 
-    private void InstallFfmpegButton_Click(object sender, RoutedEventArgs e) => _ = FfmpegInstaller.InstallAsync();
+    private void InstallFfmpegButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (FfmpegInstaller.IsInstalling)
+            FfmpegInstaller.Cancel();
+        else
+            _ = FfmpegInstaller.InstallAsync();
+    }
 
     private void PopulateAudioDevices()
     {

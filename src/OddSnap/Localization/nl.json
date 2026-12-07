@@ -2118,5 +2118,10 @@
   "Record GIF": "GIF opnemen",
   "1 language available from Windows": "1 taal beschikbaar via Windows",
   "Only for translating. Reading text is built into Windows.": "Alleen om te vertalen. Tekst lezen zit ingebouwd in Windows.",
-  "That didn't work. Please try again.": "Dat is niet gelukt. Probeer het opnieuw."
+  "That didn't work. Please try again.": "Dat is niet gelukt. Probeer het opnieuw.",
+  "Share": "Delen",
+  "share": "delen",
+  "Share this capture with a person or another app.": "Deel deze opname met iemand of met een andere app.",
+  "Share failed": "Delen mislukt",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows kon het delen niet openen. Sla de opname op of kopieer deze."
 }

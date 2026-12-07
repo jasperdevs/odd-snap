@@ -2118,5 +2118,10 @@
   "Record GIF": "บันทึก GIF",
   "1 language available from Windows": "มี 1 ภาษาจาก Windows",
   "Only for translating. Reading text is built into Windows.": "ใช้สำหรับแปลเท่านั้น การอ่านข้อความมีอยู่ใน Windows แล้ว",
-  "That didn't work. Please try again.": "ไม่สำเร็จ โปรดลองอีกครั้ง"
+  "That didn't work. Please try again.": "ไม่สำเร็จ โปรดลองอีกครั้ง",
+  "Share": "แชร์",
+  "share": "แชร์",
+  "Share this capture with a person or another app.": "แชร์ภาพนี้กับบุคคลหรือแอปอื่น",
+  "Share failed": "แชร์ไม่สำเร็จ",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows ไม่สามารถเปิดการแชร์ได้ โปรดบันทึกหรือคัดลอกภาพแทน"
 }

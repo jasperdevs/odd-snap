@@ -2118,5 +2118,10 @@
   "Record GIF": "Optag GIF",
   "1 language available from Windows": "1 sprog tilgængeligt fra Windows",
   "Only for translating. Reading text is built into Windows.": "Kun til oversættelse. Tekstlæsning er indbygget i Windows.",
-  "That didn't work. Please try again.": "Det virkede ikke. Prøv igen."
+  "That didn't work. Please try again.": "Det virkede ikke. Prøv igen.",
+  "Share": "Del",
+  "share": "del",
+  "Share this capture with a person or another app.": "Del dette billede med en person eller en anden app.",
+  "Share failed": "Deling mislykkedes",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows kunne ikke åbne deling. Gem eller kopiér billedet i stedet."
 }

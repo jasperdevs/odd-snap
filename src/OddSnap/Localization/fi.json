@@ -2118,5 +2118,10 @@
   "Record GIF": "Tallenna GIF",
   "1 language available from Windows": "1 kieli saatavilla Windowsista",
   "Only for translating. Reading text is built into Windows.": "Vain kääntämiseen. Tekstin lukeminen sisältyy Windowsiin.",
-  "That didn't work. Please try again.": "Se ei onnistunut. Yritä uudelleen."
+  "That didn't work. Please try again.": "Se ei onnistunut. Yritä uudelleen.",
+  "Share": "Jaa",
+  "share": "jaa",
+  "Share this capture with a person or another app.": "Jaa tämä kaappaus henkilölle tai toiseen sovellukseen.",
+  "Share failed": "Jakaminen epäonnistui",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows ei voinut avata jakamista. Tallenna tai kopioi kaappaus."
 }

@@ -2118,5 +2118,10 @@
   "Record GIF": "GIF を録画",
   "1 language available from Windows": "Windows で利用できる言語: 1",
   "Only for translating. Reading text is built into Windows.": "翻訳専用です。文字の読み取りは Windows に組み込まれています。",
-  "That didn't work. Please try again.": "うまくいきませんでした。もう一度お試しください。"
+  "That didn't work. Please try again.": "うまくいきませんでした。もう一度お試しください。",
+  "Share": "共有",
+  "share": "共有",
+  "Share this capture with a person or another app.": "このキャプチャを人や他のアプリと共有します。",
+  "Share failed": "共有できませんでした",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows の共有を開けませんでした。代わりに保存またはコピーしてください。"
 }

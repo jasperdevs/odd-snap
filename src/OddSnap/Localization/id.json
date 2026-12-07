@@ -2118,5 +2118,10 @@
   "Record GIF": "Rekam GIF",
   "1 language available from Windows": "1 bahasa tersedia dari Windows",
   "Only for translating. Reading text is built into Windows.": "Hanya untuk menerjemahkan. Pembacaan teks sudah ada di Windows.",
-  "That didn't work. Please try again.": "Tidak berhasil. Silakan coba lagi."
+  "That didn't work. Please try again.": "Tidak berhasil. Silakan coba lagi.",
+  "Share": "Bagikan",
+  "share": "bagikan",
+  "Share this capture with a person or another app.": "Bagikan tangkapan ini kepada seseorang atau aplikasi lain.",
+  "Share failed": "Gagal membagikan",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows tidak dapat membuka fitur berbagi. Simpan atau salin tangkapan ini."
 }

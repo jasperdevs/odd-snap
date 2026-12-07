@@ -124,6 +124,7 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         OddSnapUiCaptureVisibility.Track(this);
         SourceInitialized += (_, _) => ApplyNativeSettingsFrame();
+        WindowReveal.ShowWhenDrawn(this);
         ApplyThemeColors();
         Theme.Changed += ApplyThemeColors;
         LoadStaticFluentIcons();

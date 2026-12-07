@@ -2118,5 +2118,10 @@
   "Record GIF": "Записать GIF",
   "1 language available from Windows": "Доступен 1 язык из Windows",
   "Only for translating. Reading text is built into Windows.": "Только для перевода. Распознавание текста встроено в Windows.",
-  "That didn't work. Please try again.": "Не получилось. Попробуйте ещё раз."
+  "That didn't work. Please try again.": "Не получилось. Попробуйте ещё раз.",
+  "Share": "Поделиться",
+  "share": "поделиться",
+  "Share this capture with a person or another app.": "Поделиться этим снимком с человеком или другим приложением.",
+  "Share failed": "Не удалось поделиться",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows не удалось открыть окно отправки. Сохраните или скопируйте снимок."
 }

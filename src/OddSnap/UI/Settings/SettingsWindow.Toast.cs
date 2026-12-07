@@ -37,21 +37,20 @@ public partial class SettingsWindow
 
     private void LoadToastButtonLayoutDesigner()
     {
-        LoadToastLayoutIcons();
         RefreshToastButtonLayoutDesigner();
     }
 
-    private void LoadToastLayoutIcons()
-    {
-        var iconColor = GetToastLayoutIconColor(active: false);
-        ToastLayoutCloseIcon.Source = Helpers.FluentIcons.RenderWpf("close", iconColor, 20);
-        ToastLayoutPinIcon.Source = Helpers.FluentIcons.RenderWpf("pin", iconColor, 20);
-        ToastLayoutSaveIcon.Source = Helpers.FluentIcons.RenderWpf("download", iconColor, 20);
-        ToastLayoutCopyIcon.Source = Helpers.FluentIcons.RenderWpf("copy", iconColor, 20);
-        ToastLayoutOfficeIcon.Source = Helpers.FluentIcons.RenderWpf("arrow", iconColor, 20);
-        ToastLayoutAiRedirectIcon.Source = Helpers.ToolIcons.RenderAiRedirectWpf(iconColor, 20);
-        ToastLayoutDeleteIcon.Source = Helpers.FluentIcons.RenderWpf("trash", iconColor, 20);
-    }
+    private (Border Button, System.Windows.Controls.Image Icon, ToastButtonKind Kind)[] ToastLayoutButtons =>
+    [
+        (ToastLayoutCloseBtn, ToastLayoutCloseIcon, ToastButtonKind.Close),
+        (ToastLayoutPinBtn, ToastLayoutPinIcon, ToastButtonKind.Pin),
+        (ToastLayoutSaveBtn, ToastLayoutSaveIcon, ToastButtonKind.Save),
+        (ToastLayoutCopyBtn, ToastLayoutCopyIcon, ToastButtonKind.Copy),
+        (ToastLayoutShareBtn, ToastLayoutShareIcon, ToastButtonKind.Share),
+        (ToastLayoutOfficeBtn, ToastLayoutOfficeIcon, ToastButtonKind.Office),
+        (ToastLayoutAiRedirectBtn, ToastLayoutAiRedirectIcon, ToastButtonKind.AiRedirect),
+        (ToastLayoutDeleteBtn, ToastLayoutDeleteIcon, ToastButtonKind.Delete),
+    ];
 
     private void RefreshToastButtonLayoutDesigner()
     {
@@ -61,13 +60,8 @@ public partial class SettingsWindow
         ToastLayoutSelectionText.Text = selectionText;
         ToastLayoutSelectionText.ToolTip = selectionText;
         AutomationProperties.SetHelpText(ToastLayoutSelectionText, selectionText);
-        UpdateToastLayoutButton(ToastLayoutCloseBtn, ToastButtonKind.Close);
-        UpdateToastLayoutButton(ToastLayoutPinBtn, ToastButtonKind.Pin);
-        UpdateToastLayoutButton(ToastLayoutSaveBtn, ToastButtonKind.Save);
-        UpdateToastLayoutButton(ToastLayoutCopyBtn, ToastButtonKind.Copy);
-        UpdateToastLayoutButton(ToastLayoutOfficeBtn, ToastButtonKind.Office);
-        UpdateToastLayoutButton(ToastLayoutAiRedirectBtn, ToastButtonKind.AiRedirect);
-        UpdateToastLayoutButton(ToastLayoutDeleteBtn, ToastButtonKind.Delete);
+        foreach (var (button, icon, kind) in ToastLayoutButtons)
+            UpdateToastLayoutButton(button, icon, kind);
         UpdateToastLayoutSlot(ToastSlotTopLeft, ToastButtonSlot.TopLeft);
         UpdateToastLayoutSlot(ToastSlotTopInnerLeft, ToastButtonSlot.TopInnerLeft);
         UpdateToastLayoutSlot(ToastSlotTopInnerRight, ToastButtonSlot.TopInnerRight);
@@ -79,7 +73,7 @@ public partial class SettingsWindow
         RefreshToastHiddenShelf();
     }
 
-    private void UpdateToastLayoutButton(Border border, ToastButtonKind button)
+    private void UpdateToastLayoutButton(Border border, System.Windows.Controls.Image icon, ToastButtonKind button)
     {
         var label = FormatToastButtonLabel(button);
         var translatedLabel = LocalizationService.Translate(label);
@@ -106,36 +100,7 @@ public partial class SettingsWindow
         border.Opacity = ToastButtonLayout.IsVisible(ToastButtons, button)
             ? (_toastButtonDragActive && button == _toastDragButton ? 0.18 : 1)
             : 0.45;
-        UpdateToastLayoutIcon(button, selected);
-    }
-
-    private void UpdateToastLayoutIcon(ToastButtonKind button, bool active)
-    {
-        var color = GetToastLayoutIconColor(active);
-        switch (button)
-        {
-            case ToastButtonKind.Close:
-                ToastLayoutCloseIcon.Source = Helpers.FluentIcons.RenderWpf("close", color, 22, active);
-                break;
-            case ToastButtonKind.Pin:
-                ToastLayoutPinIcon.Source = Helpers.FluentIcons.RenderWpf("pin", color, 22, active);
-                break;
-            case ToastButtonKind.Save:
-                ToastLayoutSaveIcon.Source = Helpers.FluentIcons.RenderWpf("download", color, 22, active);
-                break;
-            case ToastButtonKind.Copy:
-                ToastLayoutCopyIcon.Source = Helpers.FluentIcons.RenderWpf("copy", color, 22, active);
-                break;
-            case ToastButtonKind.Office:
-                ToastLayoutOfficeIcon.Source = Helpers.FluentIcons.RenderWpf("arrow", color, 22, active);
-                break;
-            case ToastButtonKind.AiRedirect:
-                ToastLayoutAiRedirectIcon.Source = Helpers.ToolIcons.RenderAiRedirectWpf(color, 22, active);
-                break;
-            case ToastButtonKind.Delete:
-                ToastLayoutDeleteIcon.Source = Helpers.FluentIcons.RenderWpf("trash", color, 22, active);
-                break;
-        }
+        icon.Source = Helpers.FluentIcons.RenderWpf(ToastButtonLayout.GetIcon(button), GetToastLayoutIconColor(), 22, selected);
     }
 
     private void UpdateToastLayoutSlot(Border slotBorder, ToastButtonSlot slot)
@@ -363,16 +328,8 @@ public partial class SettingsWindow
         LoadToastButtonLayoutDesigner();
     }
 
-    private static ToastButtonKind ParseToastButton(string raw) => raw switch
-    {
-        "Pin" => ToastButtonKind.Pin,
-        "Save" => ToastButtonKind.Save,
-        "Copy" => ToastButtonKind.Copy,
-        "Office" => ToastButtonKind.Office,
-        "AiRedirect" => ToastButtonKind.AiRedirect,
-        "Delete" => ToastButtonKind.Delete,
-        _ => ToastButtonKind.Close
-    };
+    private static ToastButtonKind ParseToastButton(string raw)
+        => Enum.TryParse<ToastButtonKind>(raw, out var button) ? button : ToastButtonKind.Close;
 
     private static bool TryGetDraggedToastButton(
         System.Windows.DragEventArgs e,
@@ -413,7 +370,7 @@ public partial class SettingsWindow
         ToastHiddenShelfDropCue.Visibility = Visibility.Collapsed;
         ToastHiddenButtonsPanel.Children.Clear();
 
-        foreach (var button in new[] { ToastButtonKind.Close, ToastButtonKind.Pin, ToastButtonKind.Save, ToastButtonKind.Copy, ToastButtonKind.Office, ToastButtonKind.AiRedirect, ToastButtonKind.Delete })
+        foreach (var (_, _, button) in ToastLayoutButtons)
         {
             if (ToastButtonLayout.IsVisible(ToastButtons, button))
                 continue;
@@ -447,16 +404,7 @@ public partial class SettingsWindow
         AutomationProperties.SetName(chip, string.Format(LocalizationService.Translate("Hidden {0} toast button"), translatedLabel));
         AutomationProperties.SetHelpText(chip, LocalizationService.Translate("Press Enter or Space to select this hidden button, then choose a slot."));
 
-        chip.Child = button switch
-        {
-            ToastButtonKind.Close => BuildCloseGlyph(),
-            ToastButtonKind.Pin => BuildPinGlyph(),
-            ToastButtonKind.Save => BuildSaveGlyph(),
-            ToastButtonKind.Copy => BuildCopyGlyph(),
-            ToastButtonKind.Office => BuildOfficeGlyph(),
-            ToastButtonKind.AiRedirect => BuildAiRedirectGlyph(),
-            _ => BuildDeleteGlyph()
-        };
+        chip.Child = BuildToastButtonIcon(button);
 
         chip.MouseLeftButtonDown += ToastHiddenButton_MouseLeftButtonDown;
         chip.MouseMove += ToastHiddenButton_MouseMove;
@@ -533,13 +481,12 @@ public partial class SettingsWindow
 
     private ToastButtonKind? HitTestToastButton(System.Windows.Point pos)
     {
-        if (IsPointOverElement(ToastLayoutCloseBtn, pos) && ToastLayoutCloseBtn.Visibility == Visibility.Visible) return ToastButtonKind.Close;
-        if (IsPointOverElement(ToastLayoutPinBtn, pos) && ToastLayoutPinBtn.Visibility == Visibility.Visible) return ToastButtonKind.Pin;
-        if (IsPointOverElement(ToastLayoutSaveBtn, pos) && ToastLayoutSaveBtn.Visibility == Visibility.Visible) return ToastButtonKind.Save;
-        if (IsPointOverElement(ToastLayoutCopyBtn, pos) && ToastLayoutCopyBtn.Visibility == Visibility.Visible) return ToastButtonKind.Copy;
-        if (IsPointOverElement(ToastLayoutOfficeBtn, pos) && ToastLayoutOfficeBtn.Visibility == Visibility.Visible) return ToastButtonKind.Office;
-        if (IsPointOverElement(ToastLayoutAiRedirectBtn, pos) && ToastLayoutAiRedirectBtn.Visibility == Visibility.Visible) return ToastButtonKind.AiRedirect;
-        if (IsPointOverElement(ToastLayoutDeleteBtn, pos) && ToastLayoutDeleteBtn.Visibility == Visibility.Visible) return ToastButtonKind.Delete;
+        foreach (var (button, _, kind) in ToastLayoutButtons)
+        {
+            if (button.Visibility == Visibility.Visible && IsPointOverElement(button, pos))
+                return kind;
+        }
+
         return null;
     }
 
@@ -580,16 +527,7 @@ public partial class SettingsWindow
         if (ToastDragGhostGlyphHost.Children.Count == 0 || !Equals(ToastDragGhost.Tag, button))
         {
             ToastDragGhostGlyphHost.Children.Clear();
-            ToastDragGhostGlyphHost.Children.Add(button switch
-            {
-                ToastButtonKind.Close => BuildCloseGlyph(),
-                ToastButtonKind.Pin => BuildPinGlyph(),
-                ToastButtonKind.Save => BuildSaveGlyph(),
-                ToastButtonKind.Copy => BuildCopyGlyph(),
-                ToastButtonKind.Office => BuildOfficeGlyph(),
-                ToastButtonKind.AiRedirect => BuildAiRedirectGlyph(),
-                _ => BuildDeleteGlyph()
-            });
+            ToastDragGhostGlyphHost.Children.Add(BuildToastButtonIcon(button));
             ToastDragGhost.Tag = button;
         }
 
@@ -670,6 +608,7 @@ public partial class SettingsWindow
         ToastButtonKind.Office => "office export",
         ToastButtonKind.AiRedirect => "AI redirect",
         ToastButtonKind.Delete => "delete",
+        ToastButtonKind.Share => "share",
         _ => "toast"
     };
 
@@ -686,45 +625,22 @@ public partial class SettingsWindow
         _ => "selected"
     };
 
-    private static System.Windows.Controls.Image BuildFluentIcon(string id)
+    private static System.Windows.Controls.Image BuildToastButtonIcon(ToastButtonKind button)
     {
-        var iconColor = GetToastLayoutIconColor(active: false);
-        var img = new System.Windows.Controls.Image
+        var icon = new System.Windows.Controls.Image
         {
-            Source = Helpers.FluentIcons.RenderWpf(id, iconColor, 20),
-            Width = 18,
-            Height = 18,
+            Source = Helpers.FluentIcons.RenderWpf(ToastButtonLayout.GetIcon(button), GetToastLayoutIconColor(), 22),
+            Width = 16,
+            Height = 16,
             Stretch = Stretch.Uniform,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
             VerticalAlignment = System.Windows.VerticalAlignment.Center
         };
-        System.Windows.Media.RenderOptions.SetBitmapScalingMode(img, System.Windows.Media.BitmapScalingMode.HighQuality);
-        return img;
+        RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
+        return icon;
     }
 
-    private static System.Windows.Controls.Image BuildCloseGlyph() => BuildFluentIcon("close");
-    private static System.Windows.Controls.Image BuildPinGlyph() => BuildFluentIcon("pin");
-    private static System.Windows.Controls.Image BuildSaveGlyph() => BuildFluentIcon("download");
-    private static System.Windows.Controls.Image BuildCopyGlyph() => BuildFluentIcon("copy");
-    private static System.Windows.Controls.Image BuildOfficeGlyph() => BuildFluentIcon("arrow");
-    private static System.Windows.Controls.Image BuildAiRedirectGlyph()
-    {
-        var iconColor = GetToastLayoutIconColor(active: false);
-        var img = new System.Windows.Controls.Image
-        {
-            Source = Helpers.ToolIcons.RenderAiRedirectWpf(iconColor, 20),
-            Width = 18,
-            Height = 18,
-            Stretch = Stretch.Uniform,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-            VerticalAlignment = System.Windows.VerticalAlignment.Center
-        };
-        System.Windows.Media.RenderOptions.SetBitmapScalingMode(img, System.Windows.Media.BitmapScalingMode.HighQuality);
-        return img;
-    }
-    private static System.Windows.Controls.Image BuildDeleteGlyph() => BuildFluentIcon("trash");
-
-    private static System.Drawing.Color GetToastLayoutIconColor(bool active)
+    private static System.Drawing.Color GetToastLayoutIconColor()
         => Theme.IsDark
             ? System.Drawing.Color.FromArgb(255, 255, 255, 255)
             : System.Drawing.Color.FromArgb(255, 24, 24, 24);

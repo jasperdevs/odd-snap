@@ -11,11 +11,25 @@ public enum ToastButtonKind
     Copy,
     Office,
     AiRedirect,
-    Delete
+    Delete,
+    Share
 }
 
 public static class ToastButtonLayout
 {
+    /// <summary>The same symbols as in Windows' own Snipping Tool where it has one.</summary>
+    public static string GetIcon(ToastButtonKind button) => button switch
+    {
+        ToastButtonKind.Close => "close",
+        ToastButtonKind.Pin => "pin",
+        ToastButtonKind.Save => "save",
+        ToastButtonKind.Copy => "copy",
+        ToastButtonKind.Office => "export",
+        ToastButtonKind.AiRedirect => "ai_redirect",
+        ToastButtonKind.Share => "share",
+        _ => "trash"
+    };
+
     public static (System.Windows.HorizontalAlignment horizontal, System.Windows.VerticalAlignment vertical, Thickness margin) ToPlacement(
         ToastButtonSlot slot,
         double inset = 8)
@@ -43,6 +57,7 @@ public static class ToastButtonLayout
             ToastButtonKind.Office => settings.OfficeSlot,
             ToastButtonKind.AiRedirect => settings.AiRedirectSlot,
             ToastButtonKind.Delete => settings.DeleteSlot,
+            ToastButtonKind.Share => settings.ShareSlot,
             _ => ToastButtonSlot.BottomInnerLeft
         };
 
@@ -56,6 +71,7 @@ public static class ToastButtonLayout
             ToastButtonKind.Office => settings.ShowOffice,
             ToastButtonKind.AiRedirect => settings.ShowAiRedirect,
             ToastButtonKind.Delete => settings.ShowDelete,
+            ToastButtonKind.Share => settings.ShowShare,
             _ => false
         };
 
@@ -70,6 +86,7 @@ public static class ToastButtonLayout
             case ToastButtonKind.Office: settings.ShowOffice = visible; break;
             case ToastButtonKind.AiRedirect: settings.ShowAiRedirect = visible; break;
             case ToastButtonKind.Delete: settings.ShowDelete = visible; break;
+            case ToastButtonKind.Share: settings.ShowShare = visible; break;
         }
     }
 
@@ -94,6 +111,7 @@ public static class ToastButtonLayout
         if (settings.OfficeSlot == slot) return ToastButtonKind.Office;
         if (settings.AiRedirectSlot == slot) return ToastButtonKind.AiRedirect;
         if (settings.DeleteSlot == slot) return ToastButtonKind.Delete;
+        if (settings.ShareSlot == slot) return ToastButtonKind.Share;
         return null;
     }
 
@@ -108,6 +126,7 @@ public static class ToastButtonLayout
             case ToastButtonKind.Office: settings.OfficeSlot = slot; break;
             case ToastButtonKind.AiRedirect: settings.AiRedirectSlot = slot; break;
             case ToastButtonKind.Delete: settings.DeleteSlot = slot; break;
+            case ToastButtonKind.Share: settings.ShareSlot = slot; break;
         }
     }
 }

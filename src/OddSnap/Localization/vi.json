@@ -2118,5 +2118,10 @@
   "Record GIF": "Ghi GIF",
   "1 language available from Windows": "Có 1 ngôn ngữ từ Windows",
   "Only for translating. Reading text is built into Windows.": "Chỉ để dịch. Tính năng đọc văn bản đã có sẵn trong Windows.",
-  "That didn't work. Please try again.": "Không thành công. Vui lòng thử lại."
+  "That didn't work. Please try again.": "Không thành công. Vui lòng thử lại.",
+  "Share": "Chia sẻ",
+  "share": "chia sẻ",
+  "Share this capture with a person or another app.": "Chia sẻ ảnh chụp này với một người hoặc ứng dụng khác.",
+  "Share failed": "Chia sẻ không thành công",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows không thể mở tính năng chia sẻ. Hãy lưu hoặc sao chép ảnh chụp."
 }

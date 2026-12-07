@@ -115,6 +115,19 @@
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </controls:ButtonBorder>
+                    <controls:ButtonBorder x:Name="ShareBtn" Width="32" Height="32" CornerRadius="4"
+                            Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
+                            ToolTip="Share"
+                            AutomationProperties.Name="Share"
+                            AutomationProperties.HelpText="Share this capture with a person or another app."
+                            Focusable="True"
+                            KeyDown="ShareBtn_KeyDown"
+                            HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                            Margin="0,0,48,8" Opacity="0" Visibility="Collapsed">
+                        <Image x:Name="ShareIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                               RenderOptions.BitmapScalingMode="HighQuality"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </controls:ButtonBorder>
                     <controls:ButtonBorder x:Name="AiRedirectBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Open in AI"

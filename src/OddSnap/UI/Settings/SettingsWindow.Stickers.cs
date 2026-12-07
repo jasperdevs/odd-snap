@@ -129,7 +129,8 @@ public partial class SettingsWindow
                 $"Installing {RembgRuntimeService.GetSetupTargetName(executionProvider)}...",
                 "Sticker runtime ready",
                 $"{RembgRuntimeService.GetSetupTargetName(executionProvider)} finished installing.",
-                "Sticker runtime setup failed"),
+                "Sticker runtime setup failed")
+            { CanCancel = true },
             (progress, cancellationToken) => RembgRuntimeService.EnsureInstalledAsync(executionProvider, progress, cancellationToken));
 
         if (!started)
@@ -301,6 +302,9 @@ public partial class SettingsWindow
     {
         var executionProvider = (StickerExecutionProvider)StickerLocalExecutionCombo.SelectedIndex;
         var engine = GetSelectedLocalStickerEngine();
+        if (TryCancelInstall(StickerDownloadRembgBtn, GetStickerRuntimeJobKey(executionProvider)) ||
+            TryCancelInstall(StickerDownloadRembgBtn, GetStickerModelJobKey(engine)))
+            return;
 
         if (LocalStickerEngineService.IsModelDownloaded(engine) &&
             RembgRuntimeService.TryGetCachedStatus(executionProvider, out var runtimeReady, out _) && runtimeReady)
@@ -335,7 +339,8 @@ public partial class SettingsWindow
                 $"Preparing {LocalStickerEngineService.GetEngineLabel(engine)}...",
                 "Sticker model ready",
                 $"Downloaded {LocalStickerEngineService.GetEngineLabel(engine)}.",
-                "Sticker model setup failed"),
+                "Sticker model setup failed")
+            { CanCancel = true },
             async (progress, cancellationToken) =>
             {
                 var result = await LocalStickerEngineService.DownloadModelAsync(engine, executionProvider, progress, cancellationToken);

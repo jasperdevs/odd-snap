@@ -289,11 +289,15 @@ model_bin = os.path.join(model_dir, "model.bin")
 min_model_bytes = 1024 * 1024
 
 if not os.path.exists(model_bin) or os.path.getsize(model_bin) < min_model_bytes:
-    if os.path.isdir(model_dir):
-        shutil.rmtree(model_dir)
+    # Convert next to the final folder and move it when done, so stopping halfway never looks finished.
+    partial_dir = model_dir + ".partial"
+    for leftover in (model_dir, partial_dir):
+        if os.path.isdir(leftover):
+            shutil.rmtree(leftover)
     Path(model_dir).parent.mkdir(parents=True, exist_ok=True)
     converter = TransformersConverter("facebook/m2m100_418M")
-    converter.convert(model_dir, quantization="int8")
+    converter.convert(partial_dir, quantization="int8")
+    os.replace(partial_dir, model_dir)
 else:
     Path(model_dir).mkdir(parents=True, exist_ok=True)
 

@@ -2118,5 +2118,10 @@
   "Record GIF": "Registra GIF",
   "1 language available from Windows": "1 lingua disponibile da Windows",
   "Only for translating. Reading text is built into Windows.": "Solo per tradurre. La lettura del testo è integrata in Windows.",
-  "That didn't work. Please try again.": "Non ha funzionato. Riprova."
+  "That didn't work. Please try again.": "Non ha funzionato. Riprova.",
+  "Share": "Condividi",
+  "share": "condividi",
+  "Share this capture with a person or another app.": "Condividi questa cattura con una persona o un'altra app.",
+  "Share failed": "Condivisione non riuscita",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows non è riuscito ad aprire la condivisione. Salva o copia la cattura."
 }

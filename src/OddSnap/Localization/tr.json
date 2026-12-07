@@ -2118,5 +2118,10 @@
   "Record GIF": "GIF kaydet",
   "1 language available from Windows": "Windows'ta 1 dil kullanılabilir",
   "Only for translating. Reading text is built into Windows.": "Yalnızca çeviri için. Metin okuma Windows'ta yerleşiktir.",
-  "That didn't work. Please try again.": "Bu işe yaramadı. Lütfen yeniden deneyin."
+  "That didn't work. Please try again.": "Bu işe yaramadı. Lütfen yeniden deneyin.",
+  "Share": "Paylaş",
+  "share": "paylaş",
+  "Share this capture with a person or another app.": "Bu yakalamayı bir kişiyle veya başka bir uygulamayla paylaşın.",
+  "Share failed": "Paylaşılamadı",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows paylaşımı açamadı. Bunun yerine yakalamayı kaydedin veya kopyalayın."
 }

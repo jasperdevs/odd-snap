@@ -2118,5 +2118,10 @@
   "Record GIF": "הקלטת GIF",
   "1 language available from Windows": "שפה אחת זמינה מ-Windows",
   "Only for translating. Reading text is built into Windows.": "לתרגום בלבד. קריאת טקסט מובנית ב-Windows.",
-  "That didn't work. Please try again.": "זה לא הצליח. נסו שוב."
+  "That didn't work. Please try again.": "זה לא הצליח. נסו שוב.",
+  "Share": "שיתוף",
+  "share": "שיתוף",
+  "Share this capture with a person or another app.": "שתפו את הצילום הזה עם אדם או עם אפליקציה אחרת.",
+  "Share failed": "השיתוף נכשל",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows לא הצליח לפתוח את השיתוף. שמרו או העתיקו את הצילום במקום."
 }

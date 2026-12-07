@@ -48,6 +48,7 @@ internal sealed class TutorialWindow : Window
         var root = new Border { Child = layout };
         Content = root;
         OddSnapUiCaptureVisibility.Track(this);
+        WindowReveal.ShowWhenDrawn(this);
         UiScale.ApplyToWindow(this, root, scaleWindowBounds: false);
         SourceInitialized += (_, _) =>
         {

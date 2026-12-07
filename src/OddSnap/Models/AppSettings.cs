@@ -150,7 +150,9 @@ public sealed class AppSettings
         public bool ShowAiRedirect { get; set; } = true;
         public ToastButtonSlot AiRedirectSlot { get; set; } = ToastButtonSlot.BottomLeft;
         public bool ShowDelete { get; set; }
-        public ToastButtonSlot DeleteSlot { get; set; } = ToastButtonSlot.BottomLeft;
+        public ToastButtonSlot DeleteSlot { get; set; } = ToastButtonSlot.TopInnerRight;
+        public bool ShowShare { get; set; } = true;
+        public ToastButtonSlot ShareSlot { get; set; } = ToastButtonSlot.BottomInnerRight;
     }
 
     public uint HotkeyModifiers { get; set; } = Native.User32.MOD_ALT;

@@ -2118,5 +2118,10 @@
   "Record GIF": "GIF 녹화",
   "1 language available from Windows": "Windows에서 사용 가능한 언어 1개",
   "Only for translating. Reading text is built into Windows.": "번역에만 사용됩니다. 텍스트 인식은 Windows에 내장되어 있습니다.",
-  "That didn't work. Please try again.": "실패했습니다. 다시 시도해 주세요."
+  "That didn't work. Please try again.": "실패했습니다. 다시 시도해 주세요.",
+  "Share": "공유",
+  "share": "공유",
+  "Share this capture with a person or another app.": "이 캡처를 다른 사람이나 앱과 공유합니다.",
+  "Share failed": "공유 실패",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows에서 공유를 열 수 없습니다. 대신 캡처를 저장하거나 복사하세요."
 }

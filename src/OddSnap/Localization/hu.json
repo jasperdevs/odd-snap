@@ -2118,5 +2118,10 @@
   "Record GIF": "GIF felvétele",
   "1 language available from Windows": "1 nyelv érhető el a Windowsból",
   "Only for translating. Reading text is built into Windows.": "Csak fordításhoz. A szövegfelismerés a Windows része.",
-  "That didn't work. Please try again.": "Ez nem sikerült. Próbálja újra."
+  "That didn't work. Please try again.": "Ez nem sikerült. Próbálja újra.",
+  "Share": "Megosztás",
+  "share": "megosztás",
+  "Share this capture with a person or another app.": "A felvétel megosztása valakivel vagy egy másik alkalmazással.",
+  "Share failed": "A megosztás sikertelen",
+  "Windows could not open sharing. Save or copy the capture instead.": "A Windows nem tudta megnyitni a megosztást. Mentse vagy másolja inkább a felvételt."
 }

@@ -14,6 +14,9 @@ public sealed record BackgroundRuntimeJobOptions(
 {
     public string? SuccessStatus { get; init; }
     public Func<Exception, string>? FormatError { get; init; }
+
+    /// <summary>Whether the user may stop it. True for installs, false for removals, which must finish.</summary>
+    public bool CanCancel { get; init; }
 }
 
 public sealed record BackgroundRuntimeJobNotification(
@@ -24,6 +27,7 @@ public sealed record BackgroundRuntimeJobNotification(
 
 public static class BackgroundRuntimeJobService
 {
+    private const int DoubleClickGraceMs = 700;
     private const int MaxRuntimeJobStatusLength = 120;
     private const int MaxRuntimeJobToastDetailLength = 260;
 
@@ -36,6 +40,8 @@ public static class BackgroundRuntimeJobService
         public bool? LastSucceeded { get; set; }
         public string? LastError { get; set; }
         public CancellationTokenSource? Cancellation { get; set; }
+        public bool CanCancel { get; init; }
+        public long StartedAt { get; } = Environment.TickCount64;
     }
 
     private sealed class PersistedJobState
@@ -84,7 +90,8 @@ public static class BackgroundRuntimeJobService
                 Status = options.StartingStatus,
                 LastSucceeded = null,
                 LastError = null,
-                Cancellation = cancellation
+                Cancellation = cancellation,
+                CanCancel = options.CanCancel
             };
             Persist_NoLock();
         }
@@ -104,7 +111,7 @@ public static class BackgroundRuntimeJobService
                 await work(progress, cancellation.Token).ConfigureAwait(false);
                 Complete(options, success: true, error: null);
             }
-            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+            catch (Exception) when (cancellation.IsCancellationRequested) // a killed installer reports all kinds of errors
             {
                 CompleteCancelled(options);
             }
@@ -114,6 +121,37 @@ public static class BackgroundRuntimeJobService
             }
         });
 
+        return true;
+    }
+
+    public static bool CanCancel(string key)
+    {
+        lock (Gate)
+            return Jobs.TryGetValue(key, out var state) && state is { IsRunning: true, CanCancel: true, Cancellation.IsCancellationRequested: false };
+    }
+
+    /// <summary>Stops a running install. False when there is nothing to stop.</summary>
+    public static bool Cancel(string key)
+    {
+        CancellationTokenSource cancellation;
+        lock (Gate)
+        {
+            if (!Jobs.TryGetValue(key, out var state) || !state.IsRunning || !state.CanCancel || state.Cancellation is null)
+                return false;
+
+            // Cancel takes the place of Install, so the second half of a double-click lands on it.
+            if (Environment.TickCount64 - state.StartedAt < DoubleClickGraceMs)
+                return true;
+
+            cancellation = state.Cancellation;
+        }
+
+        // Stopping a process tree takes a moment; keep the caller (the UI) free.
+        _ = Task.Run(() =>
+        {
+            try { cancellation.Cancel(); }
+            catch (ObjectDisposedException) { } // it finished just now
+        });
         return true;
     }
 
@@ -215,8 +253,6 @@ public static class BackgroundRuntimeJobService
 
     private static void CompleteCancelled(BackgroundRuntimeJobOptions options)
     {
-        var message = BuildCancelledRuntimeJobMessage(options.Label);
-
         lock (Gate)
         {
             EnsureInitialized_NoLock();
@@ -224,16 +260,17 @@ public static class BackgroundRuntimeJobService
                 return;
 
             state.IsRunning = false;
-            state.LastSucceeded = false;
-            state.LastError = message;
-            state.Status = "Cancelled. Retry from Settings.";
+            // Stopping it was a choice, not a failure.
+            state.LastSucceeded = null;
+            state.LastError = null;
+            state.Status = "Not installed";
             state.Cancellation?.Dispose();
             state.Cancellation = null;
             Persist_NoLock();
         }
 
         NotifyChanged(options.Key);
-        AppDiagnostics.LogInfo("runtime-jobs.cancelled", $"{options.Key}: {message}");
+        AppDiagnostics.LogInfo("runtime-jobs.cancelled", options.Key);
     }
 
     private static void DispatchNotification(BackgroundRuntimeJobOptions options, bool success, string? errorMessage)
@@ -379,12 +416,6 @@ public static class BackgroundRuntimeJobService
     {
         var jobLabel = string.IsNullOrWhiteSpace(label) ? "runtime setup" : label;
         return $"{jobLabel} was interrupted because OddSnap closed before it finished. Retry from Settings.";
-    }
-
-    private static string BuildCancelledRuntimeJobMessage(string label)
-    {
-        var jobLabel = string.IsNullOrWhiteSpace(label) ? "runtime setup" : label;
-        return $"{jobLabel} was cancelled before it finished. Retry from Settings.";
     }
 
     private static void Persist_NoLock()

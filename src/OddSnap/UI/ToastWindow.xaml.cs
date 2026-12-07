@@ -494,33 +494,28 @@ public partial class ToastWindow : Window
         }
     }
 
-    private static readonly System.Drawing.Color IconWhite = System.Drawing.Color.FromArgb(230, 255, 255, 255);
+    private (System.Windows.Controls.Border Button, System.Windows.Controls.Image Icon, Helpers.ToastButtonKind Kind)[] OverlayButtons =>
+    [
+        (CloseBtn, CloseIcon, Helpers.ToastButtonKind.Close),
+        (PinBtn, PinIcon, Helpers.ToastButtonKind.Pin),
+        (SaveBtn, SaveIcon, Helpers.ToastButtonKind.Save),
+        (CopyBtn, CopyIcon, Helpers.ToastButtonKind.Copy),
+        (ShareBtn, ShareIcon, Helpers.ToastButtonKind.Share),
+        (OfficeBtn, OfficeIcon, Helpers.ToastButtonKind.Office),
+        (AiRedirectBtn, AiRedirectIcon, Helpers.ToastButtonKind.AiRedirect),
+        (DeleteBtn, DeleteIcon, Helpers.ToastButtonKind.Delete),
+    ];
 
     private void LoadOverlayIcons()
     {
-        CloseIcon.Source = FluentIcons.RenderWpf("close", IconWhite, 20);
-        PinIcon.Source = FluentIcons.RenderWpf("pin", IconWhite, 20);
-        SaveIcon.Source = FluentIcons.RenderWpf("download", IconWhite, 20);
-        CopyIcon.Source = FluentIcons.RenderWpf("copy", IconWhite, 20);
-        OfficeIcon.Source = FluentIcons.RenderWpf("arrow", IconWhite, 20);
-        AiRedirectIcon.Source = ToolIcons.RenderAiRedirectWpf(System.Drawing.Color.FromArgb(230, 255, 255, 255), 20);
-        DeleteIcon.Source = FluentIcons.RenderWpf("trash", IconWhite, 20);
-        ApplyToastOverlayButtonVisual(CloseBtn, CloseIcon, "close", active: false);
-        ApplyToastOverlayButtonVisual(PinBtn, PinIcon, "pin", active: false);
-        ApplyToastOverlayButtonVisual(SaveBtn, SaveIcon, "download", active: false);
-        ApplyToastOverlayButtonVisual(CopyBtn, CopyIcon, "copy", active: false);
-        ApplyToastOverlayButtonVisual(OfficeBtn, OfficeIcon, "arrow", active: false);
-        ApplyAiRedirectOverlayButtonVisual(AiRedirectBtn, AiRedirectIcon, active: false);
-        ApplyToastOverlayButtonVisual(DeleteBtn, DeleteIcon, "trash", active: false);
-        ApplyTextCloseVisual(active: false);
+        foreach (var (button, icon, kind) in OverlayButtons)
+        {
+            var iconId = Helpers.ToastButtonLayout.GetIcon(kind);
+            ApplyToastOverlayButtonVisual(button, icon, iconId, active: false);
+            HookOverlayHover(button, icon, iconId);
+        }
 
-        HookOverlayHover(CloseBtn, CloseIcon, "close");
-        HookOverlayHover(PinBtn, PinIcon, "pin");
-        HookOverlayHover(SaveBtn, SaveIcon, "download");
-        HookOverlayHover(CopyBtn, CopyIcon, "copy");
-        HookOverlayHover(OfficeBtn, OfficeIcon, "arrow");
-        HookAiRedirectHover(AiRedirectBtn, AiRedirectIcon);
-        HookOverlayHover(DeleteBtn, DeleteIcon, "trash");
+        ApplyTextCloseVisual(active: false);
         TextCloseBtn.MouseEnter += (_, _) => ApplyTextCloseVisual(active: true);
         TextCloseBtn.MouseLeave += (_, _) => ApplyTextCloseVisual(active: false);
     }
@@ -555,11 +550,12 @@ public partial class ToastWindow : Window
     private static void ApplyToastOverlayButtonVisual(System.Windows.Controls.Border btn, System.Windows.Controls.Image icon, string iconId, bool active)
     {
         ApplyOverlayButtonSurface(btn, active);
-        var iconColor = Theme.IsDark
-            ? System.Drawing.Color.FromArgb(255, 255, 255, 255)
-            : System.Drawing.Color.FromArgb(255, 24, 24, 24);
-        icon.Source = FluentIcons.RenderWpf(iconId, iconColor, 22, active);
+        icon.Source = FluentIcons.RenderWpf(iconId, OverlayIconColor, 22, active);
     }
+
+    private static System.Drawing.Color OverlayIconColor => Theme.IsDark
+        ? System.Drawing.Color.FromArgb(255, 255, 255, 255)
+        : System.Drawing.Color.FromArgb(255, 24, 24, 24);
 
     // Windows 11 control over an image: opaque surface, control stroke, lighter on hover.
     private static void ApplyOverlayButtonSurface(System.Windows.Controls.Border btn, bool active)
@@ -576,6 +572,7 @@ public partial class ToastWindow : Window
         PinBtn.MouseLeftButtonDown -= PinBtn_MouseLeftButtonDown;
         SaveBtn.MouseLeftButtonDown -= SaveBtn_MouseLeftButtonDown;
         CopyBtn.MouseLeftButtonDown -= CopyBtn_MouseLeftButtonDown;
+        ShareBtn.MouseLeftButtonDown -= ShareBtn_MouseLeftButtonDown;
         OfficeBtn.MouseLeftButtonDown -= OfficeBtn_MouseLeftButtonDown;
         AiRedirectBtn.MouseLeftButtonDown -= AiRedirectBtn_MouseLeftButtonDown;
         DeleteBtn.MouseLeftButtonDown -= DeleteBtn_MouseLeftButtonDown;
@@ -591,6 +588,7 @@ public partial class ToastWindow : Window
         PinBtn.MouseLeftButtonDown += PinBtn_MouseLeftButtonDown;
         SaveBtn.MouseLeftButtonDown += SaveBtn_MouseLeftButtonDown;
         CopyBtn.MouseLeftButtonDown += CopyBtn_MouseLeftButtonDown;
+        ShareBtn.MouseLeftButtonDown += ShareBtn_MouseLeftButtonDown;
         OfficeBtn.MouseLeftButtonDown += OfficeBtn_MouseLeftButtonDown;
         AiRedirectBtn.MouseLeftButtonDown += AiRedirectBtn_MouseLeftButtonDown;
         DeleteBtn.MouseLeftButtonDown += DeleteBtn_MouseLeftButtonDown;
@@ -598,13 +596,8 @@ public partial class ToastWindow : Window
 
     internal void RefreshOverlayButtonLayout()
     {
-        ApplyOverlayButton(CloseBtn, Helpers.ToastButtonKind.Close);
-        ApplyOverlayButton(PinBtn, Helpers.ToastButtonKind.Pin);
-        ApplyOverlayButton(SaveBtn, Helpers.ToastButtonKind.Save);
-        ApplyOverlayButton(CopyBtn, Helpers.ToastButtonKind.Copy);
-        ApplyOverlayButton(OfficeBtn, Helpers.ToastButtonKind.Office);
-        ApplyOverlayButton(AiRedirectBtn, Helpers.ToastButtonKind.AiRedirect);
-        ApplyOverlayButton(DeleteBtn, Helpers.ToastButtonKind.Delete);
+        foreach (var (button, _, kind) in OverlayButtons)
+            ApplyOverlayButton(button, kind);
 
         // Every text-only toast gets an X — Scan/Error/Color/Standard alike.
         bool textCloseVisible = _previewBitmap is null &&
@@ -623,6 +616,7 @@ public partial class ToastWindow : Window
                        _spec.ShowOverlayButtons &&
                        Helpers.ToastButtonLayout.IsVisible(_buttonLayout, kind) &&
                        (kind != Helpers.ToastButtonKind.AiRedirect || CanShowAiRedirectButton()) &&
+                       (kind != Helpers.ToastButtonKind.Share || ShareService.IsSupported) &&
                        (kind != Helpers.ToastButtonKind.Delete || HasSavedFileOnDisk());
 
         button.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
@@ -674,6 +668,7 @@ public partial class ToastWindow : Window
                 ? ("Saving preview", "Save is already running.")
                 : ("Save preview", "Save this preview image."),
             Helpers.ToastButtonKind.Copy => ("Copy image", "Copy this preview image to the clipboard."),
+            Helpers.ToastButtonKind.Share => ("Share", "Share this capture with a person or another app."),
             Helpers.ToastButtonKind.Office => _isRunningOfficeAction
                 ? ("Office action running", "Open with or Office export is already running.")
                 : ("Open with or send to Office", "Open this preview with another app or send it to Office."),
@@ -817,7 +812,7 @@ public partial class ToastWindow : Window
             ? ("Copied", "Image copied to clipboard.", "check")
             : ("Copy failed", "Could not copy the image. Try again.", "warning");
         SetToastElementAccessibility(CopyBtn, name, helpText);
-        CopyIcon.Source = FluentIcons.RenderWpf(iconId, IconWhite, 22, active: succeeded);
+        CopyIcon.Source = FluentIcons.RenderWpf(iconId, OverlayIconColor, 22, active: succeeded);
         ApplyOverlayButtonSurface(CopyBtn, active: true);
         _copyFeedbackTimer.Start();
     }
@@ -967,6 +962,46 @@ public partial class ToastWindow : Window
 
     private static double GetToastAutoDismissRemainingSeconds(double progressScale, double durationSeconds) =>
         Math.Max(0.1, Math.Clamp(progressScale, 0, 1) * durationSeconds);
+
+    private void ShareBtn_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (CanActivateMouseControl(sender))
+            SharePreview();
+    }
+
+    private void ShareBtn_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (!CanActivateKeyboardControl(sender, e))
+            return;
+
+        e.Handled = true;
+        SharePreview();
+    }
+
+    private async void SharePreview()
+    {
+        ShareBtn.IsEnabled = false;
+        try
+        {
+            RegionOverlayForm.CloseTransientUi();
+            var (path, _) = await EnsurePreviewActionFileAsync("oddsnap_share");
+            if (_isClosed)
+                return;
+
+            ShareService.Show(path, PopupWindowHelper.GetCurrentWorkArea());
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("toast.share", ex.Message, ex);
+            if (!_isClosed)
+                Show(ToastSpec.Error("Share failed", "Windows could not open sharing. Save or copy the capture instead.", GetExistingSavedFilePathOrNull()));
+        }
+        finally
+        {
+            ShareBtn.IsEnabled = true;
+        }
+    }
 
     private void OfficeBtn_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
@@ -1492,21 +1527,6 @@ public partial class ToastWindow : Window
         }
     }
 
-    private void HookAiRedirectHover(System.Windows.Controls.Border btn, System.Windows.Controls.Image icon)
-    {
-        btn.MouseEnter += (_, _) => ApplyAiRedirectOverlayButtonVisual(btn, icon, active: true);
-        btn.MouseLeave += (_, _) => ApplyAiRedirectOverlayButtonVisual(btn, icon, active: false);
-    }
-
-    private static void ApplyAiRedirectOverlayButtonVisual(System.Windows.Controls.Border btn, System.Windows.Controls.Image icon, bool active)
-    {
-        ApplyOverlayButtonSurface(btn, active);
-        var iconColor = Theme.IsDark
-            ? System.Drawing.Color.FromArgb(255, 255, 255, 255)
-            : System.Drawing.Color.FromArgb(255, 24, 24, 24);
-        icon.Source = ToolIcons.RenderAiRedirectWpf(iconColor, 22, active);
-    }
-
     private void RefreshInteractiveTooltip(ToastSpec spec)
     {
         ToolTip = null;
@@ -1611,13 +1631,11 @@ public partial class ToastWindow : Window
 
     private void AnimateOverlayButtons(double targetOpacity, double pinnedOpacity)
     {
-        CloseBtn.BeginAnimation(OpacityProperty, Motion.To(targetOpacity, 150, Motion.SmoothOut));
-        SaveBtn.BeginAnimation(OpacityProperty, Motion.To(targetOpacity, 150, Motion.SmoothOut));
-        CopyBtn.BeginAnimation(OpacityProperty, Motion.To(targetOpacity, 150, Motion.SmoothOut));
-        OfficeBtn.BeginAnimation(OpacityProperty, Motion.To(targetOpacity, 150, Motion.SmoothOut));
-        AiRedirectBtn.BeginAnimation(OpacityProperty, Motion.To(targetOpacity, 150, Motion.SmoothOut));
-        DeleteBtn.BeginAnimation(OpacityProperty, Motion.To(targetOpacity, 150, Motion.SmoothOut));
-        PinBtn.BeginAnimation(OpacityProperty, Motion.To(targetOpacity == 0 ? pinnedOpacity : targetOpacity, 150, Motion.SmoothOut));
+        foreach (var (button, _, kind) in OverlayButtons)
+        {
+            bool keepPin = kind == Helpers.ToastButtonKind.Pin && targetOpacity == 0;
+            button.BeginAnimation(OpacityProperty, Motion.To(keepPin ? pinnedOpacity : targetOpacity, 150, Motion.SmoothOut));
+        }
     }
 
     private void UpdateRootClip()
@@ -1868,6 +1886,7 @@ public partial class ToastWindow : Window
         IsChildOf(source, CopyBtn) ||
         IsChildOf(source, PinBtn) ||
         IsChildOf(source, SaveBtn) ||
+        IsChildOf(source, ShareBtn) ||
         IsChildOf(source, OfficeBtn) ||
         IsChildOf(source, AiRedirectBtn) ||
         IsChildOf(source, DeleteBtn) ||
@@ -2127,6 +2146,7 @@ public partial class ToastWindow : Window
         AiRedirectBtn.IsEnabled = true;
         DeleteBtn.IsEnabled = true;
         OfficeBtn.IsEnabled = true;
+        ShareBtn.IsEnabled = true;
         RefreshOverlayButtonLayout();
         StopDismissAnimationTimer();
         BeginAnimation(LeftProperty, null);

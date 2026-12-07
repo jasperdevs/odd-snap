@@ -90,13 +90,14 @@ public class ToastButtonLayoutTests
     }
 
     [Fact]
-    public void FindButtonAt_ReturnsFirstOccupantOrNull()
+    public void FindButtonAt_ReturnsTheOccupant()
     {
-        var s = new AppSettings.ToastButtonLayoutSettings(); // Close=TR, Pin=TL, Save=BR, Copy=BIL, Office=TIL, AiRedirect=BL, Delete=BL
+        var s = new AppSettings.ToastButtonLayoutSettings(); // Close=TR, Pin=TL, Save=BR, Copy=BIL, Office=TIL, AiRedirect=BL, Delete=TIR, Share=BIR
         Assert.Equal(ToastButtonKind.Close, ToastButtonLayout.FindButtonAt(s, ToastButtonSlot.TopRight));
         Assert.Equal(ToastButtonKind.Pin, ToastButtonLayout.FindButtonAt(s, ToastButtonSlot.TopLeft));
         Assert.Equal(ToastButtonKind.AiRedirect, ToastButtonLayout.FindButtonAt(s, ToastButtonSlot.BottomLeft));
-        Assert.Null(ToastButtonLayout.FindButtonAt(s, ToastButtonSlot.TopInnerRight));
+        Assert.Equal(ToastButtonKind.Delete, ToastButtonLayout.FindButtonAt(s, ToastButtonSlot.TopInnerRight));
+        Assert.Equal(ToastButtonKind.Share, ToastButtonLayout.FindButtonAt(s, ToastButtonSlot.BottomInnerRight));
         Assert.Equal(ToastButtonKind.Copy, ToastButtonLayout.FindButtonAt(s, ToastButtonSlot.BottomInnerLeft));
     }
 

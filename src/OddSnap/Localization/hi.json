@@ -2118,5 +2118,10 @@
   "Record GIF": "GIF रिकॉर्ड करें",
   "1 language available from Windows": "Windows से 1 भाषा उपलब्ध",
   "Only for translating. Reading text is built into Windows.": "केवल अनुवाद के लिए। टेक्स्ट पढ़ना Windows में पहले से मौजूद है।",
-  "That didn't work. Please try again.": "यह काम नहीं किया। कृपया फिर से कोशिश करें।"
+  "That didn't work. Please try again.": "यह काम नहीं किया। कृपया फिर से कोशिश करें।",
+  "Share": "साझा करें",
+  "share": "साझा करें",
+  "Share this capture with a person or another app.": "इस कैप्चर को किसी व्यक्ति या दूसरे ऐप के साथ साझा करें।",
+  "Share failed": "साझा नहीं हो सका",
+  "Windows could not open sharing. Save or copy the capture instead.": "Windows साझाकरण नहीं खोल सका। इसके बजाय कैप्चर सहेजें या कॉपी करें।"
 }

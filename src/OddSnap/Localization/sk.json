@@ -2118,5 +2118,10 @@
   "Record GIF": "Nahrať GIF",
   "1 language available from Windows": "1 jazyk dostupný zo systému Windows",
   "Only for translating. Reading text is built into Windows.": "Len na preklad. Čítanie textu je súčasťou systému Windows.",
-  "That didn't work. Please try again.": "Nepodarilo sa. Skúste to znova."
+  "That didn't work. Please try again.": "Nepodarilo sa. Skúste to znova.",
+  "Share": "Zdieľať",
+  "share": "zdieľať",
+  "Share this capture with a person or another app.": "Zdieľať túto snímku s niekým alebo s inou aplikáciou.",
+  "Share failed": "Zdieľanie zlyhalo",
+  "Windows could not open sharing. Save or copy the capture instead.": "Systém Windows nemohol otvoriť zdieľanie. Snímku radšej uložte alebo skopírujte."
 }

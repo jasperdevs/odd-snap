@@ -1292,7 +1292,7 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="FFmpeg is not installed" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Free, and only needed once. Windows downloads and installs it for you." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="FfmpegStatusText" Text="Free, and only needed once. Windows downloads and installs it for you." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <Button x:Name="InstallFfmpegButton" Grid.Column="2" Content="Install" VerticalAlignment="Center"
                                         AutomationProperties.Name="Install FFmpeg" Click="InstallFfmpegButton_Click"/>
@@ -2530,6 +2530,22 @@
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Office">
                                                         <Image x:Name="ToastLayoutOfficeIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                                                               RenderOptions.BitmapScalingMode="HighQuality"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <Border x:Name="ToastLayoutShareBtn"
+                                                            Width="32" Height="32" CornerRadius="4"
+                                                            Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
+                                                            ToolTip="Move the share toast button"
+                                                            AutomationProperties.Name="Share toast button"
+                                                            AllowDrop="True"
+                                                            MouseLeftButtonDown="ToastLayoutButton_MouseLeftButtonDown"
+                                                            MouseMove="ToastLayoutButton_MouseMove"
+                                                            MouseLeftButtonUp="ToastLayoutButton_MouseLeftButtonUp"
+                                                            DragEnter="ToastLayoutButton_DragEnter"
+                                                            Drop="ToastLayoutButton_Drop"
+                                                            Tag="Share">
+                                                        <Image x:Name="ToastLayoutShareIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
