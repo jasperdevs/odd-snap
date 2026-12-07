@@ -44,6 +44,11 @@ public partial class App
                         OpenImageEditor(entry.FilePath);
                     return Task.CompletedTask;
                 }
+                if (action == RecentCaptureAction.Float)
+                {
+                    PinCapture(entry.FilePath);
+                    return Task.CompletedTask;
+                }
                 return RunRecentCaptureAction(history, entry, action);
             };
             window.CommandRequested += RunRecentCaptureCommand;

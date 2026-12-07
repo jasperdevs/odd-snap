@@ -19,6 +19,7 @@ public sealed class HotkeyService : IDisposable
     private const int HOTKEY_AI_REDIRECT = 9012;
     private const int HOTKEY_CENTER = 9013;
     private const int HOTKEY_LAST_REGION = 9014;
+    private const int HOTKEY_PIN_LAST = 9017;
     private const int HOTKEY_TOOLBAR = 9015;
     private const int HOTKEY_RECORD_GIF = 9016;
     private bool _captureRegistered;
@@ -34,6 +35,7 @@ public sealed class HotkeyService : IDisposable
     private bool _aiRedirectRegistered;
     private bool _centerRegistered;
     private bool _lastRegionRegistered;
+    private bool _pinLastRegistered;
     private bool _recordGifRegistered;
     private bool _toolbarRegistered;
     private bool _registered;
@@ -51,6 +53,7 @@ public sealed class HotkeyService : IDisposable
     public event Action? AiRedirectHotkeyPressed;
     public event Action? CenterHotkeyPressed;
     public event Action? LastRegionHotkeyPressed;
+    public event Action? PinLastHotkeyPressed;
     public event Action? RecordGifHotkeyPressed;
     public event Action? ToolbarHotkeyPressed;
 
@@ -97,6 +100,7 @@ public sealed class HotkeyService : IDisposable
         User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_AI_REDIRECT);
         User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_CENTER);
         User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_LAST_REGION);
+        User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_PIN_LAST);
         _captureRegistered = false;
         _ocrRegistered = false;
         _pickerRegistered = false;
@@ -110,6 +114,7 @@ public sealed class HotkeyService : IDisposable
         _aiRedirectRegistered = false;
         _centerRegistered = false;
         _lastRegionRegistered = false;
+        _pinLastRegistered = false;
         User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_TOOLBAR);
         _toolbarRegistered = false;
         User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_RECORD_GIF);
@@ -184,6 +189,9 @@ public sealed class HotkeyService : IDisposable
         return RegisterHotkey(ref _lastRegionRegistered, HOTKEY_LAST_REGION, modifiers, key);
     }
 
+    public bool RegisterPinLast(uint modifiers, uint key)
+        => RegisterHotkey(ref _pinLastRegistered, HOTKEY_PIN_LAST, modifiers, key);
+
     public bool RegisterToolbar(uint modifiers, uint key)
         => RegisterHotkey(ref _toolbarRegistered, HOTKEY_TOOLBAR, modifiers, key);
 
@@ -202,6 +210,7 @@ public sealed class HotkeyService : IDisposable
         if (_aiRedirectRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_AI_REDIRECT); _aiRedirectRegistered = false; }
         if (_centerRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_CENTER); _centerRegistered = false; }
         if (_lastRegionRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_LAST_REGION); _lastRegionRegistered = false; }
+        if (_pinLastRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_PIN_LAST); _pinLastRegistered = false; }
         if (_toolbarRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_TOOLBAR); _toolbarRegistered = false; }
         if (_recordGifRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_RECORD_GIF); _recordGifRegistered = false; }
         if (_registered)
@@ -228,6 +237,7 @@ public sealed class HotkeyService : IDisposable
         else if (id == HOTKEY_AI_REDIRECT) { InvokeHandlersSafely(AiRedirectHotkeyPressed, "hotkey.ai-redirect"); handled = true; }
         else if (id == HOTKEY_CENTER) { InvokeHandlersSafely(CenterHotkeyPressed, "hotkey.center"); handled = true; }
         else if (id == HOTKEY_LAST_REGION) { InvokeHandlersSafely(LastRegionHotkeyPressed, "hotkey.last-region"); handled = true; }
+        else if (id == HOTKEY_PIN_LAST) { InvokeHandlersSafely(PinLastHotkeyPressed, "hotkey.pin-last"); handled = true; }
         else if (id == HOTKEY_TOOLBAR) { InvokeHandlersSafely(ToolbarHotkeyPressed, "hotkey.toolbar"); handled = true; }
         else if (id == HOTKEY_RECORD_GIF) { InvokeHandlersSafely(RecordGifHotkeyPressed, "hotkey.record-gif"); handled = true; }
     }

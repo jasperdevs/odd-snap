@@ -2733,6 +2733,22 @@
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
+                                                    <Border x:Name="ToastLayoutFloatBtn"
+                                                            Width="32" Height="32" CornerRadius="4"
+                                                            Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
+                                                            ToolTip="Move the pin on top toast button"
+                                                            AutomationProperties.Name="Pin on top toast button"
+                                                            AllowDrop="True"
+                                                            MouseLeftButtonDown="ToastLayoutButton_MouseLeftButtonDown"
+                                                            MouseMove="ToastLayoutButton_MouseMove"
+                                                            MouseLeftButtonUp="ToastLayoutButton_MouseLeftButtonUp"
+                                                            DragEnter="ToastLayoutButton_DragEnter"
+                                                            Drop="ToastLayoutButton_Drop"
+                                                            Tag="Float">
+                                                        <Image x:Name="ToastLayoutFloatIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                                                               RenderOptions.BitmapScalingMode="HighQuality"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
                                                     <Border x:Name="ToastLayoutAiRedirectBtn"
                                                             Width="32" Height="32" CornerRadius="4"
                                                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"

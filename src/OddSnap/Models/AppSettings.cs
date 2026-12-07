@@ -164,6 +164,8 @@ public sealed class AppSettings
         public ToastButtonSlot ShareSlot { get; set; } = ToastButtonSlot.BottomInnerRight;
         public bool ShowEdit { get; set; }
         public ToastButtonSlot EditSlot { get; set; } = ToastButtonSlot.BottomCenter;
+        public bool ShowFloat { get; set; }
+        public ToastButtonSlot FloatSlot { get; set; } = ToastButtonSlot.TopCenter;
     }
 
     public uint HotkeyModifiers { get; set; } = Native.User32.MOD_ALT;

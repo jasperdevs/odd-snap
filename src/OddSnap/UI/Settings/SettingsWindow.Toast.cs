@@ -48,6 +48,7 @@ public partial class SettingsWindow
         (ToastLayoutCopyBtn, ToastLayoutCopyIcon, ToastButtonKind.Copy),
         (ToastLayoutShareBtn, ToastLayoutShareIcon, ToastButtonKind.Share),
         (ToastLayoutEditBtn, ToastLayoutEditIcon, ToastButtonKind.Edit),
+        (ToastLayoutFloatBtn, ToastLayoutFloatIcon, ToastButtonKind.Float),
         (ToastLayoutOfficeBtn, ToastLayoutOfficeIcon, ToastButtonKind.Office),
         (ToastLayoutAiRedirectBtn, ToastLayoutAiRedirectIcon, ToastButtonKind.AiRedirect),
         (ToastLayoutDeleteBtn, ToastLayoutDeleteIcon, ToastButtonKind.Delete),
@@ -617,6 +618,7 @@ public partial class SettingsWindow
         ToastButtonKind.Delete => "delete",
         ToastButtonKind.Share => "share",
         ToastButtonKind.Edit => "edit",
+        ToastButtonKind.Float => "pin on top",
         _ => "toast"
     };
 

@@ -13,7 +13,8 @@ public enum ToastButtonKind
     AiRedirect,
     Delete,
     Share,
-    Edit
+    Edit,
+    Float
 }
 
 public static class ToastButtonLayout
@@ -29,6 +30,7 @@ public static class ToastButtonLayout
         ToastButtonKind.AiRedirect => "ai_redirect",
         ToastButtonKind.Share => "share",
         ToastButtonKind.Edit => "edit",
+        ToastButtonKind.Float => "float",
         _ => "trash"
     };
 
@@ -76,6 +78,7 @@ public static class ToastButtonLayout
             ToastButtonKind.Delete => settings.DeleteSlot,
             ToastButtonKind.Share => settings.ShareSlot,
             ToastButtonKind.Edit => settings.EditSlot,
+            ToastButtonKind.Float => settings.FloatSlot,
             _ => ToastButtonSlot.BottomInnerLeft
         };
 
@@ -91,6 +94,7 @@ public static class ToastButtonLayout
             ToastButtonKind.Delete => settings.ShowDelete,
             ToastButtonKind.Share => settings.ShowShare,
             ToastButtonKind.Edit => settings.ShowEdit,
+            ToastButtonKind.Float => settings.ShowFloat,
             _ => false
         };
 
@@ -107,6 +111,7 @@ public static class ToastButtonLayout
             case ToastButtonKind.Delete: settings.ShowDelete = visible; break;
             case ToastButtonKind.Share: settings.ShowShare = visible; break;
             case ToastButtonKind.Edit: settings.ShowEdit = visible; break;
+            case ToastButtonKind.Float: settings.ShowFloat = visible; break;
         }
     }
 
@@ -133,6 +138,7 @@ public static class ToastButtonLayout
         if (settings.DeleteSlot == slot) return ToastButtonKind.Delete;
         if (settings.ShareSlot == slot) return ToastButtonKind.Share;
         if (settings.EditSlot == slot) return ToastButtonKind.Edit;
+        if (settings.FloatSlot == slot) return ToastButtonKind.Float;
         return null;
     }
 
@@ -149,6 +155,7 @@ public static class ToastButtonLayout
             case ToastButtonKind.Delete: settings.DeleteSlot = slot; break;
             case ToastButtonKind.Share: settings.ShareSlot = slot; break;
             case ToastButtonKind.Edit: settings.EditSlot = slot; break;
+            case ToastButtonKind.Float: settings.FloatSlot = slot; break;
         }
     }
 }

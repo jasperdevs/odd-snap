@@ -144,6 +144,11 @@ public partial class SettingsWindow
                 suppressOpenAction = true;
                 (System.Windows.Application.Current as App)?.OpenImageEditor(vm.Entry.FilePath);
             }, "Mark up this capture with the capture tools, then save it as a new capture."));
+            actionMenu.Items.Add(CreateCardActionMenuItem("Pin on top", () =>
+            {
+                suppressOpenAction = true;
+                (System.Windows.Application.Current as App)?.PinCapture(vm.Entry.FilePath);
+            }, "Keep this capture above other windows at full size."));
         }
         if (vm.Entry.Kind is HistoryKind.Video or HistoryKind.Gif && HasHistoryFilePath(vm.Entry.FilePath))
         {

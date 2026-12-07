@@ -53,6 +53,7 @@ public sealed record ToolDef(string Id, string Label, char Icon, CaptureMode? Mo
     {
         new("_recordGif", "Record GIF", ToolGlyphs.RecordGlyph, null, 2),
         new("_lastRegion", "Last captured region", '\uE257', null, 2),
+        new("_pinLast", "Pin last capture on top", '\uE718', null, 2),
         new("_toolbar", "Show/hide toolbar", '\uE713', null, 2),
     };
 

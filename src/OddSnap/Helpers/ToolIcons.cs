@@ -20,6 +20,7 @@ public static class ToolIcons
         ["_record"] = "record",
         ["_recordGif"] = "record",
         ["_lastRegion"] = "select",
+        ["_pinLast"] = "float",
         ["_toolbar"] = "more",
     };
 

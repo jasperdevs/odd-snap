@@ -619,6 +619,7 @@ public sealed class SettingsService : IDisposable
         // Last, so a layout from before these existed keeps every button where it was.
         settings.ShareSlot = TakeSlot(settings.ShareSlot, ToastButtonSlot.BottomInnerRight, used);
         settings.EditSlot = TakeSlot(settings.EditSlot, ToastButtonSlot.BottomCenter, used);
+        settings.FloatSlot = TakeSlot(settings.FloatSlot, ToastButtonSlot.TopCenter, used);
     }
 
     private static Dictionary<string, string> NormalizeOpenWithApps(Dictionary<string, string>? apps)

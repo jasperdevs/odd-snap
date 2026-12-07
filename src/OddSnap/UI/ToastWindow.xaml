@@ -141,6 +141,19 @@
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </controls:ButtonBorder>
+                    <controls:ButtonBorder x:Name="FloatBtn" Width="32" Height="32" CornerRadius="4"
+                            Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
+                            ToolTip="Pin on top"
+                            AutomationProperties.Name="Pin on top"
+                            AutomationProperties.HelpText="Keep this capture above other windows at full size."
+                            Focusable="True"
+                            KeyDown="FloatBtn_KeyDown"
+                            HorizontalAlignment="Center" VerticalAlignment="Top"
+                            Margin="0,0,0,8" Opacity="0" Visibility="Collapsed">
+                        <Image x:Name="FloatIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                               RenderOptions.BitmapScalingMode="HighQuality"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </controls:ButtonBorder>
                     <controls:ButtonBorder x:Name="AiRedirectBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Open in AI"

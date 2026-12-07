@@ -28,6 +28,7 @@ public partial class App
         _hotkeyService.ScrollCaptureHotkeyPressed += OnScrollCaptureHotkeyPressed;
         _hotkeyService.AiRedirectHotkeyPressed += OnAiRedirectHotkeyPressed;
         _hotkeyService.LastRegionHotkeyPressed += OnLastRegionHotkeyPressed;
+        _hotkeyService.PinLastHotkeyPressed += PinLastCapture;
         _hotkeyService.ToolbarHotkeyPressed += ToggleCaptureToolbar;
 
         var s = _settingsService!.Settings;
@@ -54,6 +55,8 @@ public partial class App
         TryRegister(_hotkeyService.RegisterLastRegion(lastRegionModifiers, lastRegionKey), "Last captured region", lastRegionModifiers, lastRegionKey);
         var (recordGifModifiers, recordGifKey) = s.GetToolHotkey("_recordGif");
         TryRegister(_hotkeyService.RegisterRecordGif(recordGifModifiers, recordGifKey), "Record GIF", recordGifModifiers, recordGifKey);
+        var (pinModifiers, pinKey) = s.GetToolHotkey("_pinLast");
+        TryRegister(_hotkeyService.RegisterPinLast(pinModifiers, pinKey), "Pin last capture on top", pinModifiers, pinKey);
         var (toolbarModifiers, toolbarKey) = s.GetToolHotkey("_toolbar");
         TryRegister(_hotkeyService.RegisterToolbar(toolbarModifiers, toolbarKey), "Show/hide toolbar", toolbarModifiers, toolbarKey);
 

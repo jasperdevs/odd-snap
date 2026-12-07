@@ -504,6 +504,7 @@ public partial class ToastWindow : Window
         (CopyBtn, CopyIcon, Helpers.ToastButtonKind.Copy),
         (ShareBtn, ShareIcon, Helpers.ToastButtonKind.Share),
         (EditBtn, EditIcon, Helpers.ToastButtonKind.Edit),
+        (FloatBtn, FloatIcon, Helpers.ToastButtonKind.Float),
         (OfficeBtn, OfficeIcon, Helpers.ToastButtonKind.Office),
         (AiRedirectBtn, AiRedirectIcon, Helpers.ToastButtonKind.AiRedirect),
         (DeleteBtn, DeleteIcon, Helpers.ToastButtonKind.Delete),
@@ -577,6 +578,7 @@ public partial class ToastWindow : Window
         CopyBtn.MouseLeftButtonDown -= CopyBtn_MouseLeftButtonDown;
         ShareBtn.MouseLeftButtonDown -= ShareBtn_MouseLeftButtonDown;
         EditBtn.MouseLeftButtonDown -= EditBtn_MouseLeftButtonDown;
+        FloatBtn.MouseLeftButtonDown -= FloatBtn_MouseLeftButtonDown;
         OfficeBtn.MouseLeftButtonDown -= OfficeBtn_MouseLeftButtonDown;
         AiRedirectBtn.MouseLeftButtonDown -= AiRedirectBtn_MouseLeftButtonDown;
         DeleteBtn.MouseLeftButtonDown -= DeleteBtn_MouseLeftButtonDown;
@@ -594,6 +596,7 @@ public partial class ToastWindow : Window
         CopyBtn.MouseLeftButtonDown += CopyBtn_MouseLeftButtonDown;
         ShareBtn.MouseLeftButtonDown += ShareBtn_MouseLeftButtonDown;
         EditBtn.MouseLeftButtonDown += EditBtn_MouseLeftButtonDown;
+        FloatBtn.MouseLeftButtonDown += FloatBtn_MouseLeftButtonDown;
         OfficeBtn.MouseLeftButtonDown += OfficeBtn_MouseLeftButtonDown;
         AiRedirectBtn.MouseLeftButtonDown += AiRedirectBtn_MouseLeftButtonDown;
         DeleteBtn.MouseLeftButtonDown += DeleteBtn_MouseLeftButtonDown;
@@ -621,6 +624,7 @@ public partial class ToastWindow : Window
                        _spec.ShowOverlayButtons &&
                        Helpers.ToastButtonLayout.IsVisible(_buttonLayout, kind) &&
                        (kind != Helpers.ToastButtonKind.AiRedirect || CanShowAiRedirectButton()) &&
+                       (kind != Helpers.ToastButtonKind.Float || !IsRecordingFile(_savedFilePath)) &&
                        (kind != Helpers.ToastButtonKind.Share || ShareService.IsSupported) &&
                        (kind != Helpers.ToastButtonKind.Delete || HasSavedFileOnDisk());
 
@@ -675,6 +679,7 @@ public partial class ToastWindow : Window
             Helpers.ToastButtonKind.Copy => ("Copy image", "Copy this preview image to the clipboard."),
             Helpers.ToastButtonKind.Edit when IsRecordingFile(_savedFilePath) => ("Trim", "Cut off the start or end of this recording."),
             Helpers.ToastButtonKind.Edit => ("Edit", "Draw on this capture or crop it."),
+            Helpers.ToastButtonKind.Float => ("Pin on top", "Keep this capture above other windows at full size."),
             Helpers.ToastButtonKind.Share => ("Share", "Share this capture with a person or another app."),
             Helpers.ToastButtonKind.Office => _isRunningOfficeAction
                 ? ("Office action running", "Open with or Office export is already running.")
@@ -969,6 +974,34 @@ public partial class ToastWindow : Window
 
     private static double GetToastAutoDismissRemainingSeconds(double progressScale, double durationSeconds) =>
         Math.Max(0.1, Math.Clamp(progressScale, 0, 1) * durationSeconds);
+
+    private void FloatBtn_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (CanActivateMouseControl(sender))
+            FloatPreview();
+    }
+
+    private void FloatBtn_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (!CanActivateKeyboardControl(sender, e))
+            return;
+
+        e.Handled = true;
+        FloatPreview();
+    }
+
+    private void FloatPreview()
+    {
+        if (System.Windows.Application.Current is not App app || _previewBitmap is null)
+            return;
+
+        if (HasSavedFileOnDisk())
+            app.PinCapture(_savedFilePath!);
+        else
+            app.PinCapture(new Bitmap(_previewBitmap));
+        CloseToast();
+    }
 
     private void EditBtn_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
@@ -1925,6 +1958,7 @@ public partial class ToastWindow : Window
         IsChildOf(source, SaveBtn) ||
         IsChildOf(source, ShareBtn) ||
         IsChildOf(source, EditBtn) ||
+        IsChildOf(source, FloatBtn) ||
         IsChildOf(source, OfficeBtn) ||
         IsChildOf(source, AiRedirectBtn) ||
         IsChildOf(source, DeleteBtn) ||
