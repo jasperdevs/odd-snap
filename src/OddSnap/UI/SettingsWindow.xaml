@@ -163,11 +163,9 @@
 
         <Style x:Key="QuietLink" TargetType="Hyperlink">
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextSecondaryBrush}"/>
-            <Setter Property="TextDecorations" Value="{x:Null}"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
-                    <Setter Property="TextDecorations" Value="Underline"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -3054,7 +3052,6 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <Border Style="{StaticResource SettingIconFrame}">
                             <TextBlock Text="&#xE9D5;" Style="{StaticResource SettingIconGlyph}"/>
@@ -3069,16 +3066,11 @@
                                        AutomationProperties.Name="Update details"/>
                             <ProgressBar x:Name="UpdateProgressBar" Height="3" Margin="0,6,0,0" Visibility="Collapsed"/>
                         </StackPanel>
-                        <TextBlock Grid.Column="2" FontSize="12" VerticalAlignment="Center" Margin="0,0,4,0">
-                            <Hyperlink NavigateUri="https://github.com/jasperdevs/odd-snap/releases/latest" RequestNavigate="Hyperlink_Navigate"
-                                       Style="{StaticResource QuietLink}" ToolTip="https://github.com/jasperdevs/odd-snap/releases/latest"
-                                       AutomationProperties.Name="Manual download: OddSnap"><Run Text="Manual download"/></Hyperlink>
-                        </TextBlock>
-                        <Button x:Name="CheckUpdatesButton" Grid.Column="3" Content="Check now" Margin="8,0,0,0"
+                        <Button x:Name="CheckUpdatesButton" Grid.Column="2" Content="Check now" Margin="8,0,0,0"
                                 VerticalAlignment="Center" ToolTip="Check for updates"
                                 AutomationProperties.Name="Check for updates"
                                 Click="CheckUpdatesButton_Click"/>
-                        <Button x:Name="DownloadUpdateButton" Grid.Column="4" Content="Open release" Margin="6,0,0,0"
+                        <Button x:Name="DownloadUpdateButton" Grid.Column="3" Content="Open release" Margin="6,0,0,0"
                                 VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Open or install the latest release"
                                 AutomationProperties.Name="Open or install update"
                                 Click="DownloadUpdateButton_Click"/>

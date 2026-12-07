@@ -85,7 +85,7 @@ public partial class SettingsWindow
                 var published = _latestUpdate.PublishedAt.HasValue
                     ? string.Format(LocalizationService.Translate("Published {0}"), FormatTimeAgo(_latestUpdate.PublishedAt.Value.LocalDateTime))
                     : LocalizationService.Translate("Published recently");
-                UpdateDetailText.Text = string.Format(LocalizationService.Translate("Current build: {0}. {1}."), UpdateService.GetCurrentVersionLabel(), published);
+                ShowCurrentBuild(LocalizationService.Translate("Current build: {0}. {1}.").Replace("{1}", published));
                 DownloadUpdateButton.Content = CanInstallUpdate()
                     ? LocalizationService.Translate("Update now")
                     : LocalizationService.Translate("Open release");
@@ -93,7 +93,7 @@ public partial class SettingsWindow
             }
             else
             {
-                UpdateDetailText.Text = string.Format(LocalizationService.Translate("Current build: {0}"), UpdateService.GetCurrentVersionLabel());
+                ShowCurrentBuild(LocalizationService.Translate("Current build: {0}"));
                 if (isManualCheck)
                     ToastWindow.Show("OddSnap is up to date", UpdateService.GetCurrentVersionLabel());
             }
@@ -127,6 +127,9 @@ public partial class SettingsWindow
             }
         }
     }
+
+    private void ShowCurrentBuild(string format)
+        => SetTextWithLink(UpdateDetailText, format, UpdateService.GetCurrentVersionLabel(), "https://github.com/jasperdevs/odd-snap/releases/latest", LocalizationService.Translate("Manual download"));
 
     private static bool OpenExternalUrl(string url)
     {
@@ -266,7 +269,7 @@ public partial class SettingsWindow
                 return;
 
             UpdateStatusText.Text = latestUpdate.StatusMessage;
-            UpdateDetailText.Text = string.Format(LocalizationService.Translate("Current build: {0}"), UpdateService.GetCurrentVersionLabel());
+            ShowCurrentBuild(LocalizationService.Translate("Current build: {0}"));
             DownloadUpdateButton.Content = LocalizationService.Translate("Update now");
             SetLoadingTextShimmer(UpdateStatusText, false, isTitle: true);
         }

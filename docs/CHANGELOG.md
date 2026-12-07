@@ -1,4 +1,5 @@
 - Installs and updates in About show a progress bar and can be cancelled, including updates of OddSnap itself
 - FFmpeg is no longer downloaded for an update that can't work because another app is using it. OddSnap tells you instead
-- Links to download OddSnap, FFmpeg and Python yourself, and to the websites of what stickers, translation and captions use
+- Every version number there is a link, for when you would rather download something yourself
+- Every row has a button to check for updates
 - Settings opens at a slightly different size
