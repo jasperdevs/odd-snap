@@ -92,6 +92,9 @@ public sealed partial class RegionOverlayForm
             case BlurRect br:
                 PaintBlurRect(g, br.Rect);
                 break;
+            case BlackoutRect bo:
+                PaintBlackout(g, bo.Rect);
+                break;
             case DrawStroke ds:
                 SketchRenderer.DrawFreehandStroke(g, ds.Points, ds.Color, 6f, AnnotationStrokeShadow);
                 break;

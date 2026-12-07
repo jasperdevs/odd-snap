@@ -47,6 +47,7 @@ public partial class SettingsWindow
         (ToastLayoutSaveBtn, ToastLayoutSaveIcon, ToastButtonKind.Save),
         (ToastLayoutCopyBtn, ToastLayoutCopyIcon, ToastButtonKind.Copy),
         (ToastLayoutShareBtn, ToastLayoutShareIcon, ToastButtonKind.Share),
+        (ToastLayoutEditBtn, ToastLayoutEditIcon, ToastButtonKind.Edit),
         (ToastLayoutOfficeBtn, ToastLayoutOfficeIcon, ToastButtonKind.Office),
         (ToastLayoutAiRedirectBtn, ToastLayoutAiRedirectIcon, ToastButtonKind.AiRedirect),
         (ToastLayoutDeleteBtn, ToastLayoutDeleteIcon, ToastButtonKind.Delete),
@@ -69,6 +70,8 @@ public partial class SettingsWindow
         UpdateToastLayoutSlot(ToastSlotBottomLeft, ToastButtonSlot.BottomLeft);
         UpdateToastLayoutSlot(ToastSlotBottomInnerLeft, ToastButtonSlot.BottomInnerLeft);
         UpdateToastLayoutSlot(ToastSlotBottomInnerRight, ToastButtonSlot.BottomInnerRight);
+        UpdateToastLayoutSlot(ToastSlotTopCenter, ToastButtonSlot.TopCenter);
+        UpdateToastLayoutSlot(ToastSlotBottomCenter, ToastButtonSlot.BottomCenter);
         UpdateToastLayoutSlot(ToastSlotBottomRight, ToastButtonSlot.BottomRight);
         RefreshToastHiddenShelf();
     }
@@ -353,6 +356,8 @@ public partial class SettingsWindow
         "BottomLeft" => ToastButtonSlot.BottomLeft,
         "BottomInnerLeft" => ToastButtonSlot.BottomInnerLeft,
         "BottomInnerRight" => ToastButtonSlot.BottomInnerRight,
+        "TopCenter" => ToastButtonSlot.TopCenter,
+        "BottomCenter" => ToastButtonSlot.BottomCenter,
         "BottomRight" => ToastButtonSlot.BottomRight,
         _ => ToastButtonSlot.TopLeft
     };
@@ -499,6 +504,8 @@ public partial class SettingsWindow
         if (IsPointOverElement(ToastSlotBottomLeft, pos)) return ToastButtonSlot.BottomLeft;
         if (IsPointOverElement(ToastSlotBottomInnerLeft, pos)) return ToastButtonSlot.BottomInnerLeft;
         if (IsPointOverElement(ToastSlotBottomInnerRight, pos)) return ToastButtonSlot.BottomInnerRight;
+        if (IsPointOverElement(ToastSlotTopCenter, pos)) return ToastButtonSlot.TopCenter;
+        if (IsPointOverElement(ToastSlotBottomCenter, pos)) return ToastButtonSlot.BottomCenter;
         if (IsPointOverElement(ToastSlotBottomRight, pos)) return ToastButtonSlot.BottomRight;
         return null;
     }
@@ -609,6 +616,7 @@ public partial class SettingsWindow
         ToastButtonKind.AiRedirect => "AI redirect",
         ToastButtonKind.Delete => "delete",
         ToastButtonKind.Share => "share",
+        ToastButtonKind.Edit => "edit",
         _ => "toast"
     };
 
@@ -621,6 +629,8 @@ public partial class SettingsWindow
         ToastButtonSlot.BottomLeft => "bottom-left",
         ToastButtonSlot.BottomInnerLeft => "bottom inner-left",
         ToastButtonSlot.BottomInnerRight => "bottom inner-right",
+        ToastButtonSlot.TopCenter => "top center",
+        ToastButtonSlot.BottomCenter => "bottom center",
         ToastButtonSlot.BottomRight => "bottom-right",
         _ => "selected"
     };

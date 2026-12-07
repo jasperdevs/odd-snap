@@ -13,7 +13,7 @@ public sealed partial class RegionOverlayForm : Form
 {
     private Bitmap _screenshot; // replaced by the cut out tool
     private readonly int _bmpW, _bmpH;
-    private readonly Rectangle _virtualBounds;
+    private Rectangle _virtualBounds; // moves with the editor window
     private readonly WindowDetectionMode _windowDetectionMode;
     private readonly CenterSelectionAspectRatio _centerSelectionAspectRatio;
 
@@ -32,8 +32,9 @@ public sealed partial class RegionOverlayForm : Form
     private ToolDef[] _flyoutTools = Array.Empty<ToolDef>();
     private List<string>? _toolbarToolOrderIds;
     private List<string>? _toolbarPinnedToolIds;
-    private int BtnCount => _mainBarTools.Length + (_flyoutTools.Length > 0 ? 1 : 0) + 2; // +more +color +close
-    private int ColorButtonIndex => BtnCount - 2;
+    private int BtnCount => _mainBarTools.Length + (_flyoutTools.Length > 0 ? 1 : 0) + EndButtonCount; // +more +color +close
+    private int EndButtonCount => IsEditor ? 1 : 2; // the editor closes like any window
+    private int ColorButtonIndex => BtnCount - EndButtonCount;
     private int _moreButtonIndex = -1; // index of "..." button in _toolbarButtons
     private Rectangle[] _toolbarButtons = Array.Empty<Rectangle>();
     private string[] _toolbarIcons = Array.Empty<string>();
@@ -209,9 +210,9 @@ public sealed partial class RegionOverlayForm : Form
     private RectangleF _textColorBtnRect;
     private bool _colorPickerForText; // opened from the text toolbar
 
-    /// <summary>When editing an existing image: where the image sits. Enter saves this area.</summary>
+    /// <summary>When editing an existing image: where the image sits on the canvas.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public Rectangle EditorBounds { get; set; }
+    public Rectangle EditorBounds { get; private set; }
     private int _hoveredTextBtn = -1; // 0=B, 1=I, 2=S, 3=Sh, 4=Font, -1=none
     private int _textResizeHandle = -1;
     private bool _textResizing;
@@ -379,7 +380,14 @@ public sealed partial class RegionOverlayForm : Form
         CaptureMode initialMode = CaptureMode.Rectangle,
         WindowDetectionMode windowDetectionMode = WindowDetectionMode.WindowOnly,
         CenterSelectionAspectRatio centerSelectionAspectRatio = CenterSelectionAspectRatio.Free)
+        : this(screenshot, virtualBounds, initialMode, windowDetectionMode, centerSelectionAspectRatio, editorImage: null)
     {
+    }
+
+    private RegionOverlayForm(Bitmap screenshot, Rectangle virtualBounds, CaptureMode initialMode,
+        WindowDetectionMode windowDetectionMode, CenterSelectionAspectRatio centerSelectionAspectRatio, Bitmap? editorImage)
+    {
+        _editorImage = editorImage;
         _screenshot = screenshot;
         _virtualBounds = virtualBounds;
         _windowDetectionMode = windowDetectionMode;
@@ -430,7 +438,8 @@ public sealed partial class RegionOverlayForm : Form
         _selectionMoveTimer = new System.Windows.Forms.Timer { Interval = UiChrome.FrameIntervalMs };
         _selectionMoveTimer.Tick += (_, _) => FlushPendingSelectionDragMove();
 
-        _currentOverlay = this;
+        if (!IsEditor)
+            _currentOverlay = this;
     }
 
     public static bool TrySwitchCurrentOverlayMode(CaptureMode mode)
@@ -477,6 +486,8 @@ public sealed partial class RegionOverlayForm : Form
                  ControlStyles.OptimizedDoubleBuffer |
                  ControlStyles.Opaque, true);
         KeyPreview = true;
+        if (IsEditor)
+            SetupEditorWindow();
     }
 
     private static int GroupGap => UiChrome.ScaledToolbarGroupGap; // spacing between tool groups (includes separator line)
@@ -524,7 +535,7 @@ public sealed partial class RegionOverlayForm : Form
         for (int i = 0; i < _mainBarTools.Length; i++)
         {
             _toolbarIcons[i] = GetToolbarIconId(_mainBarTools[i].Id);
-            _toolbarLabels[i] = LocalizationService.Translate(_mainBarTools[i].Label);
+            _toolbarLabels[i] = LocalizationService.Translate(IsEditor && _mainBarTools[i].Id == "rect" ? "Crop" : _mainBarTools[i].Label);
             _toolbarToolIds[i] = _mainBarTools[i].Id;
             _toolbarModes[i] = _mainBarTools[i].Mode;
         }
@@ -546,11 +557,14 @@ public sealed partial class RegionOverlayForm : Form
         _toolbarLabels[idx] = LocalizationService.Translate("Color");
         _toolbarToolIds[idx] = "color";
         _toolbarModes[idx] = null;
-        idx++;
-        _toolbarIcons[idx] = "close";
-        _toolbarLabels[idx] = LocalizationService.Translate("Close (Esc)");
-        _toolbarToolIds[idx] = "close";
-        _toolbarModes[idx] = null;
+        if (!IsEditor)
+        {
+            idx++;
+            _toolbarIcons[idx] = "close";
+            _toolbarLabels[idx] = LocalizationService.Translate("Close (Esc)");
+            _toolbarToolIds[idx] = "close";
+            _toolbarModes[idx] = null;
+        }
 
         _toolbarRect = ToolbarLayout.GetToolbarRect(
             _virtualBounds,
@@ -599,7 +613,7 @@ public sealed partial class RegionOverlayForm : Form
         while (mainBarTools.Count > 1)
         {
             bool hasMore = flyoutTools.Count > 0;
-            int buttonCount = mainBarTools.Count + (hasMore ? 1 : 0) + 2;
+            int buttonCount = mainBarTools.Count + (hasMore ? 1 : 0) + EndButtonCount;
             var separators = GetToolbarSeparatorIndices(mainBarTools, hasMore);
             int span = GetToolbarPrimarySpan(buttonCount, separators.Length, buttonSize, buttonSpacing, pad);
             if (span <= availablePrimarySpan)
@@ -616,6 +630,9 @@ public sealed partial class RegionOverlayForm : Form
 
     private ToolDef[] GetOrderedAvailableToolbarItems()
     {
+        if (IsEditor)
+            return ToolDef.AllTools.Where(tool => tool.Id == "rect" || tool.Group == 1 && _visibleTools.Contains(tool)).ToArray();
+
         var enabled = new HashSet<string>(_visibleTools.Select(t => t.Id), StringComparer.OrdinalIgnoreCase);
         var known = ToolDef.AllToolbarItems().ToDictionary(t => t.Id, StringComparer.OrdinalIgnoreCase);
         var order = _toolbarToolOrderIds is { Count: > 0 }
@@ -648,7 +665,7 @@ public sealed partial class RegionOverlayForm : Form
 
     private HashSet<string> GetPinnedToolbarIds() =>
         new(
-            _toolbarPinnedToolIds ?? ToolDef.DefaultPinnedToolbarIds(),
+            IsEditor ? ToolDef.DefaultToolbarOrderIds() : _toolbarPinnedToolIds ?? ToolDef.DefaultPinnedToolbarIds(),
             StringComparer.OrdinalIgnoreCase);
 
     private static string GetToolbarIconId(string toolId) => toolId switch

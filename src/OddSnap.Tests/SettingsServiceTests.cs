@@ -395,13 +395,14 @@ public class SettingsServiceTests
     }
 
     [Fact]
-    public void IntroduceNewTools_AddsCutOutOnceToCustomizedToolLists()
+    public void IntroduceNewTools_AddsEachToolOnceToCustomizedToolLists()
     {
         var settings = new AppSettings { EnabledTools = new() { "rect", "arrow" } };
 
         SettingsService.IntroduceNewTools(settings);
         Assert.Contains("cutout", settings.EnabledTools!);
-        Assert.True(settings.CutOutToolIntroduced);
+        Assert.Contains("blackout", settings.EnabledTools!);
+        Assert.True(settings.CutOutToolIntroduced && settings.BlackoutToolIntroduced);
 
         // A user who later turns it off keeps it off.
         settings.EnabledTools!.Remove("cutout");

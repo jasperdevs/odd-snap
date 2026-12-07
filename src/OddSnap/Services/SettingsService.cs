@@ -124,12 +124,17 @@ public sealed class SettingsService : IDisposable
     /// </summary>
     internal static void IntroduceNewTools(AppSettings settings)
     {
-        if (settings.CutOutToolIntroduced)
-            return;
+        if (!settings.CutOutToolIntroduced)
+            TurnOn("cutout");
+        if (!settings.BlackoutToolIntroduced)
+            TurnOn("blackout");
+        settings.CutOutToolIntroduced = settings.BlackoutToolIntroduced = true;
 
-        if (settings.EnabledTools is { } enabled && !enabled.Contains("cutout", StringComparer.OrdinalIgnoreCase))
-            enabled.Add("cutout");
-        settings.CutOutToolIntroduced = true;
+        void TurnOn(string toolId)
+        {
+            if (settings.EnabledTools is { } enabled && !enabled.Contains(toolId, StringComparer.OrdinalIgnoreCase))
+                enabled.Add(toolId);
+        }
     }
 
     public void Save()
@@ -611,8 +616,9 @@ public sealed class SettingsService : IDisposable
         settings.AiRedirectSlot = TakeSlot(settings.AiRedirectSlot, ToastButtonSlot.BottomLeft, used);
         settings.DeleteSlot = TakeSlot(settings.DeleteSlot, ToastButtonSlot.BottomInnerRight, used);
         settings.CopySlot = TakeSlot(settings.CopySlot, ToastButtonSlot.BottomInnerLeft, used);
-        // Last, so a layout from before Share existed keeps every button where it was.
+        // Last, so a layout from before these existed keeps every button where it was.
         settings.ShareSlot = TakeSlot(settings.ShareSlot, ToastButtonSlot.BottomInnerRight, used);
+        settings.EditSlot = TakeSlot(settings.EditSlot, ToastButtonSlot.BottomCenter, used);
     }
 
     private static Dictionary<string, string> NormalizeOpenWithApps(Dictionary<string, string>? apps)

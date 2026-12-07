@@ -1,22 +1,18 @@
 using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
+using System.Windows.Threading;
 using OddSnap.Capture;
 using OddSnap.Helpers;
-using OddSnap.Models;
 using OddSnap.Services;
 using OddSnap.UI;
 
 namespace OddSnap;
 
 /// <summary>
-/// Image editor: opens an existing image in the capture overlay so it can be marked up with
-/// the same tools. Enter saves the result as a new capture; Esc cancels.
+/// Opens saved captures in the editor window. Saving there makes a new capture. The editor does not get in
+/// the way of taking screenshots, and several can be open.
 /// </summary>
 public partial class App
 {
-    private static readonly Color EditorBackground = Color.FromArgb(32, 32, 32);
-
     /// <summary>Opens a saved capture in the editor.</summary>
     internal void OpenImageEditor(string path)
     {
@@ -31,60 +27,100 @@ public partial class App
             return;
         }
 
-        OpenImageEditor(image);
+        OpenImageEditor(image, path);
     }
 
     /// <summary>Opens an image in the editor. Takes ownership of <paramref name="image"/>.</summary>
-    internal void OpenImageEditor(Bitmap image)
+    /// <param name="originalPath">The saved capture it came from, if any.</param>
+    internal void OpenImageEditor(Bitmap image, string? originalPath = null)
     {
-        if (Interlocked.CompareExchange(ref _isCapturing, 1, 0) != 0)
-        {
-            image.Dispose();
-            return;
-        }
-
-        HideSettingsForCapture();
-        var requestedAt = PerformanceTrace.Timestamp();
         try
         {
-            CaptureOverlayThread.Post(() => RunOverlayCaptureSession(CaptureMode.Arrow, useAiRedirect: false, requestedAt, image));
+            CaptureOverlayThread.Post(() => ShowImageEditor(image, originalPath));
         }
         catch (Exception ex)
         {
             image.Dispose();
-            ResetCapturing();
-            ShowCaptureProcessingFailed(
-                "Edit failed",
-                "OddSnap could not open the editor. Try again.",
-                ex.Message);
+            ShowEditorFailed(ex);
         }
     }
 
-    /// <summary>
-    /// Places the image centered on the current screen over a plain background. Images larger
-    /// than the screen are scaled down to fit.
-    /// </summary>
-    private static (Bitmap Canvas, Rectangle Bounds, Rectangle ImageRect) BuildEditorCanvas(Bitmap image)
+    private void ShowImageEditor(Bitmap image, string? originalPath)
     {
-        System.Windows.Forms.Screen screen;
-        try { screen = System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position); }
-        catch { screen = System.Windows.Forms.Screen.PrimaryScreen ?? System.Windows.Forms.Screen.AllScreens[0]; }
-
-        var bounds = screen.Bounds;
-        double scale = Math.Min(1d, Math.Min(bounds.Width * 0.9 / image.Width, bounds.Height * 0.85 / image.Height));
-        int width = Math.Max(1, (int)Math.Round(image.Width * scale));
-        int height = Math.Max(1, (int)Math.Round(image.Height * scale));
-        var imageRect = new Rectangle((bounds.Width - width) / 2, (bounds.Height - height) / 2, width, height);
-
-        var canvas = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppArgb);
-        using (var g = Graphics.FromImage(canvas))
+        RegionOverlayForm? editor = null;
+        try
         {
-            g.Clear(EditorBackground);
-            g.InterpolationMode = scale < 1 ? InterpolationMode.HighQualityBicubic : InterpolationMode.NearestNeighbor;
-            g.PixelOffsetMode = PixelOffsetMode.Half;
-            g.DrawImage(image, imageRect);
-        }
+            Theme.Refresh();
+            var settings = _settingsService!.Settings;
+            UiChrome.SetUiScale(settings.UiScale);
+            editor = RegionOverlayForm.CreateEditor(image, System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position).WorkingArea);
+            editor.AnnotationStrokeShadow = settings.AnnotationStrokeShadow;
+            editor.SetEnabledTools(settings.EnabledTools);
+            editor.SetShowToolNumberBadges(settings.ShowToolNumberBadges);
+            editor.ApplyAnnotationPreferences(settings.Annotation);
 
-        return (canvas, bounds, imageRect);
+            editor.ConfirmDiscard = answer =>
+            {
+                if (!TryPostToAppDispatcher(() => answer(ThemedConfirmDialog.Confirm(
+                        null,
+                        LocalizationService.Translate("Discard changes?"),
+                        LocalizationService.Translate("Your changes to this image have not been saved."),
+                        LocalizationService.Translate("Discard"),
+                        LocalizationService.Translate("Cancel"))), DispatcherPriority.Normal, "editor.confirm-discard-post"))
+                    answer(true);
+            };
+            var opened = editor;
+            editor.EditorSaved += (result, blackedOut) =>
+            {
+                if (!TryPostToAppDispatcher(() =>
+                {
+                    HandleCaptureResult(result);
+                    if (blackedOut && originalPath is not null)
+                        OfferToDeleteOriginal(originalPath);
+                }, DispatcherPriority.Normal, "editor.saved-post"))
+                    result.Dispose();
+            };
+            editor.FormClosed += (_, _) =>
+            {
+                SaveAnnotationPreferences(opened.GetAnnotationPreferences());
+                _ = TryPostToAppDispatcher(ScheduleIdleMemoryTrim, DispatcherPriority.Background, "editor.closed-post");
+            };
+            editor.Show();
+        }
+        catch (Exception ex)
+        {
+            if (editor is null)
+                image.Dispose();
+            else
+                editor.Dispose();
+            _ = TryPostToAppDispatcher(() => ShowEditorFailed(ex), DispatcherPriority.Normal, "editor.failed-post");
+        }
     }
+
+    /// <summary>The edited capture is a new file, so the one it came from still shows what was blacked out.</summary>
+    private void OfferToDeleteOriginal(string path)
+    {
+        var history = EnsureHistoryService();
+        var entry = history.ImageEntries.FirstOrDefault(candidate => string.Equals(candidate.FilePath, path, StringComparison.OrdinalIgnoreCase));
+        if (entry is null || !ThemedConfirmDialog.Confirm(
+                null,
+                LocalizationService.Translate("Delete the original too?"),
+                LocalizationService.Translate("It still shows what you blacked out."),
+                LocalizationService.Translate("Delete"),
+                LocalizationService.Translate("Keep")))
+            return;
+
+        try
+        {
+            history.DeleteEntry(entry);
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("editor.delete-original", ex.Message, ex);
+            ToastWindow.ShowError("Delete failed", "The original could not be deleted. You can delete it in History.");
+        }
+    }
+
+    private void ShowEditorFailed(Exception ex)
+        => ShowCaptureProcessingFailed("Edit failed", "OddSnap could not open the editor. Try again.", ex.Message);
 }

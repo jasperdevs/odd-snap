@@ -547,7 +547,7 @@ public partial class SettingsWindow
 
     private string GetSelectedSettingsPageTitle()
     {
-        if (ToastTab.IsChecked == true) return "Toast";
+        if (ToastTab.IsChecked == true) return "Previews";
         if (HotkeysTab.IsChecked == true) return "Tools";
         if (CaptureTab.IsChecked == true) return "Capture";
         if (RecordingTab.IsChecked == true) return "Recording";

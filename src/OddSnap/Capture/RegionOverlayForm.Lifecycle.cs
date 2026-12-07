@@ -26,6 +26,14 @@ public sealed partial class RegionOverlayForm
     {
         base.OnShown(e);
         _toolbarAnim = 1f;
+        if (IsEditor)
+        {
+            FollowEditorWindow();
+            Activate();
+            QueueToolbarReady();
+            return;
+        }
+
         CaptureWindowExclusion.Apply(this);
         WindowDetector.RegisterIgnoredWindow(Handle);
         Native.User32.SetWindowPos(Handle, Native.User32.HWND_TOPMOST,
@@ -170,7 +178,7 @@ public sealed partial class RegionOverlayForm
     {
         base.OnDeactivate(e);
 
-        if (_allowDeactivation || IsDisposed || Disposing || !Visible)
+        if (IsEditor || _allowDeactivation || IsDisposed || Disposing || !Visible)
             return;
 
         BeginInvoke(new Action(() =>
@@ -210,8 +218,11 @@ public sealed partial class RegionOverlayForm
             _toolbarForm.Bounds = bounds;
     }
 
-    private static Rectangle[] GetScreenWorkingAreas()
+    private Rectangle[] GetScreenWorkingAreas()
     {
+        if (IsEditor)
+            return [_virtualBounds];
+
         var screens = Screen.AllScreens;
         var workingAreas = new Rectangle[screens.Length];
         for (int i = 0; i < screens.Length; i++)
@@ -583,6 +594,12 @@ public sealed partial class RegionOverlayForm
 
     private void Cancel()
     {
+        if (IsEditor)
+        {
+            EscapeEditor();
+            return;
+        }
+
         if (_cancelRequested)
             return;
 
@@ -607,7 +624,10 @@ public sealed partial class RegionOverlayForm
     protected override void Dispose(bool disposing)
     {
         if (disposing)
+        {
             DisposeCutOutBitmaps();
+            DisposeRedactedScreenshot();
+        }
         if (disposing)
         {
             if (_currentOverlay == this)
@@ -656,5 +676,5 @@ public sealed partial class RegionOverlayForm
     }
 
     protected override CreateParams CreateParams
-    { get { var cp = base.CreateParams; cp.ExStyle |= 0x80; return cp; } }
+    { get { var cp = base.CreateParams; if (!IsEditor) cp.ExStyle |= 0x80; return cp; } }
 }

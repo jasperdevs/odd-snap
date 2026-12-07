@@ -46,7 +46,8 @@ public sealed class ToolbarForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        CaptureWindowExclusion.Apply(this);
+        if (_owner.TopMost) // not in the editor, which is a normal window
+            CaptureWindowExclusion.Apply(this);
     }
 
     public void UpdateSurface()
@@ -74,9 +75,10 @@ public sealed class ToolbarForm : Form
 
         // _owner paints using overlay-client coordinates (e.g. _toolbarRect).
         // This form is positioned at screen coords; the overlay's screen origin
-        // is _owner.Left, _owner.Top.  So translate = overlayScreenOrigin - thisScreenOrigin.
-        int dx = _owner.Left - Left;
-        int dy = _owner.Top - Top;
+        // is where its client area starts.  So translate = overlayScreenOrigin - thisScreenOrigin.
+        var origin = _owner.PointToScreen(Point.Empty);
+        int dx = origin.X - Left;
+        int dy = origin.Y - Top;
 
         var g = _surfaceGraphics!;
         g.Clear(Color.Transparent);

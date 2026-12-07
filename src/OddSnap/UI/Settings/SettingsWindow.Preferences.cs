@@ -312,7 +312,7 @@ public partial class SettingsWindow
         var selected = HdrCaptureCompatibleModeCheck.IsChecked == true;
         UpdateCaptureSavePreference(
             "settings.hdr-capture-compatible-mode",
-            "HDR capture compatibility",
+            "Older HDR capture method",
             previous,
             selected,
             value =>
@@ -375,7 +375,7 @@ public partial class SettingsWindow
         var selected = (ToastPosition)Math.Clamp(ToastPositionCombo.SelectedIndex, 0, 3);
         UpdateToastPreference(
             "settings.toast-position",
-            "Toast position",
+            "Preview position",
             previous,
             selected,
             value => _settingsService.Settings.ToastPosition = value,
@@ -424,7 +424,7 @@ public partial class SettingsWindow
         var previous = _settingsService.Settings.ToastDurationSeconds;
         UpdateToastPreference(
             "settings.toast-duration",
-            "Toast duration",
+            "Preview duration",
             previous,
             seconds,
             value => _settingsService.Settings.ToastDurationSeconds = value,
@@ -440,7 +440,7 @@ public partial class SettingsWindow
         var selected = (CaptureDockSide)Math.Clamp(CaptureDockSideCombo.SelectedIndex, 0, 3);
         UpdateCaptureSavePreference(
             "settings.capture-dock-side",
-            "Capture dock",
+            "Toolbar position",
             previous,
             selected,
             value => _settingsService.Settings.CaptureDockSide = value,

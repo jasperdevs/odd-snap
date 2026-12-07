@@ -24,6 +24,45 @@ public sealed partial class RegionOverlayForm
         return base.ProcessCmdKey(ref msg, keyData);
     }
 
+    private void Undo()
+    {
+        // Undoing past every later annotation undoes the last cut out or crop.
+        if (TryUndoCutOut() || _undoStack.Count == 0)
+        {
+            RefreshEditorBar();
+            return;
+        }
+
+        CancelActivePointerInteraction();
+        var last = RemoveLastAnnotation();
+        _redoStack.Add(last);
+        // Update step counter when undoing a step number
+        if (last is StepNumberAnnotation)
+        {
+            var remaining = _undoStack.OfType<StepNumberAnnotation>().LastOrDefault();
+            _nextStepNumber = remaining != null ? remaining.Number + 1 : 1;
+        }
+        if (_selectedAnnotationIndex >= _undoStack.Count)
+            _selectedAnnotationIndex = -1;
+        Invalidate(InflateForRepaint(GetAnnotationBounds(last)));
+        RefreshEditorBar();
+    }
+
+    private void Redo()
+    {
+        if (_redoStack.Count == 0)
+            return;
+
+        CancelActivePointerInteraction();
+        var annotation = _redoStack[^1];
+        _redoStack.RemoveAt(_redoStack.Count - 1);
+        RestoreAnnotation(annotation);
+        if (annotation is StepNumberAnnotation step)
+            _nextStepNumber = Math.Max(_nextStepNumber, step.Number + 1);
+        Invalidate(InflateForRepaint(GetAnnotationBounds(annotation)));
+        RefreshEditorBar();
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         if (e.KeyCode == Keys.Escape)
@@ -34,46 +73,24 @@ public sealed partial class RegionOverlayForm
             return;
         }
 
-        // Editing an image: Enter saves it (text entry handles its own Enter).
-        if (e.KeyCode == Keys.Enter && !EditorBounds.IsEmpty && !_isTyping)
+        if (IsEditor && e is { KeyCode: Keys.S, Control: true })
         {
             e.SuppressKeyPress = true;
             e.Handled = true;
-            RegionSelected?.Invoke(EditorBounds);
+            SaveEditor();
             return;
         }
 
-        // Undoing past every later annotation undoes the last cut out.
-        if (e.KeyCode == Keys.Z && e.Control && !e.Shift && _undoStack.Count == 0 && TryUndoCutOut())
-            return;
-
         // Undo must work in all states (emoji placing, typing, etc.)
-        if (e.KeyCode == Keys.Z && e.Control && _undoStack.Count > 0)
+        if (e is { KeyCode: Keys.Z, Control: true, Shift: false } && (_undoStack.Count > 0 || _cutOutHistory.Count > 0))
         {
-            CancelActivePointerInteraction();
-            var last = RemoveLastAnnotation();
-            _redoStack.Add(last);
-            // Update step counter when undoing a step number
-            if (last is StepNumberAnnotation)
-            {
-                var remaining = _undoStack.OfType<StepNumberAnnotation>().LastOrDefault();
-                _nextStepNumber = remaining != null ? remaining.Number + 1 : 1;
-            }
-            if (_selectedAnnotationIndex >= _undoStack.Count)
-                _selectedAnnotationIndex = -1;
-            Invalidate(InflateForRepaint(GetAnnotationBounds(last)));
+            Undo();
             return;
         }
 
         if ((e.KeyCode == Keys.Y && e.Control || e.KeyCode == Keys.Z && e.Control && e.Shift) && _redoStack.Count > 0)
         {
-            CancelActivePointerInteraction();
-            var annotation = _redoStack[^1];
-            _redoStack.RemoveAt(_redoStack.Count - 1);
-            RestoreAnnotation(annotation);
-            if (annotation is StepNumberAnnotation step)
-                _nextStepNumber = Math.Max(_nextStepNumber, step.Number + 1);
-            Invalidate(InflateForRepaint(GetAnnotationBounds(annotation)));
+            Redo();
             return;
         }
 

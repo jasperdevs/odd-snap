@@ -7,6 +7,7 @@ public abstract record Annotation;
 
 public sealed record DrawStroke(List<Point> Points, Color Color) : Annotation;
 public sealed record BlurRect(Rectangle Rect) : Annotation;
+public sealed record BlackoutRect(Rectangle Rect) : Annotation;
 public sealed record ArrowAnnotation(Point From, Point To, Color Color) : Annotation;
 public sealed record CurvedArrowAnnotation(List<Point> Points, Color Color) : Annotation;
 public sealed record HighlightAnnotation(Rectangle Rect, Color Color) : Annotation;

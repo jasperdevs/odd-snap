@@ -24,7 +24,9 @@ public enum ToastButtonSlot
     BottomLeft,
     BottomInnerLeft,
     BottomInnerRight,
-    BottomRight
+    BottomRight,
+    TopCenter,
+    BottomCenter
 }
 
 public enum SoundPack
@@ -153,6 +155,8 @@ public sealed class AppSettings
         public ToastButtonSlot DeleteSlot { get; set; } = ToastButtonSlot.TopInnerRight;
         public bool ShowShare { get; set; } = true;
         public ToastButtonSlot ShareSlot { get; set; } = ToastButtonSlot.BottomInnerRight;
+        public bool ShowEdit { get; set; }
+        public ToastButtonSlot EditSlot { get; set; } = ToastButtonSlot.BottomCenter;
     }
 
     public uint HotkeyModifiers { get; set; } = Native.User32.MOD_ALT;
@@ -294,6 +298,7 @@ public sealed class AppSettings
     public string? CustomCaptureSoundPath { get; set; }
     /// <summary>Set once the Cut Out tool has been added to a customized tool list.</summary>
     public bool CutOutToolIntroduced { get; set; }
+    public bool BlackoutToolIntroduced { get; set; }
     public bool RecordWebcam { get; set; }
     public string? WebcamDeviceId { get; set; }
     public WebcamPosition WebcamPosition { get; set; } = WebcamPosition.BottomRight;
@@ -324,7 +329,8 @@ public sealed class AppSettings
     {
         var result = new Dictionary<string, uint>();
         int idx = 0;
-        foreach (var t in ToolDef.AllTools.Where(t => t.Group == 1))
+        // Black out came later and has no default key, so the keys people know stay the same.
+        foreach (var t in ToolDef.AllTools.Where(t => t is { Group: 1, Id: not "blackout" }))
         {
             if (idx < AnnotationKeyVks.Length)
                 result[t.Id] = AnnotationKeyVks[idx++];

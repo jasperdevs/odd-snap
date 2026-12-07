@@ -12,7 +12,8 @@ public enum ToastButtonKind
     Office,
     AiRedirect,
     Delete,
-    Share
+    Share,
+    Edit
 }
 
 public static class ToastButtonLayout
@@ -27,6 +28,7 @@ public static class ToastButtonLayout
         ToastButtonKind.Office => "export",
         ToastButtonKind.AiRedirect => "ai_redirect",
         ToastButtonKind.Share => "share",
+        ToastButtonKind.Edit => "edit",
         _ => "trash"
     };
 
@@ -39,12 +41,27 @@ public static class ToastButtonLayout
             ToastButtonSlot.TopLeft => (System.Windows.HorizontalAlignment.Left, System.Windows.VerticalAlignment.Top, new Thickness(inset, inset, 0, 0)),
             ToastButtonSlot.TopInnerLeft => (System.Windows.HorizontalAlignment.Left, System.Windows.VerticalAlignment.Top, new Thickness(inset + 40, inset, 0, 0)),
             ToastButtonSlot.TopInnerRight => (System.Windows.HorizontalAlignment.Right, System.Windows.VerticalAlignment.Top, new Thickness(0, inset, inset + 40, 0)),
+            ToastButtonSlot.TopCenter => (System.Windows.HorizontalAlignment.Center, System.Windows.VerticalAlignment.Top, new Thickness(0, inset, 0, 0)),
+            ToastButtonSlot.BottomCenter => (System.Windows.HorizontalAlignment.Center, System.Windows.VerticalAlignment.Bottom, new Thickness(0, 0, 0, inset)),
             ToastButtonSlot.TopRight => (System.Windows.HorizontalAlignment.Right, System.Windows.VerticalAlignment.Top, new Thickness(0, inset, inset, 0)),
             ToastButtonSlot.BottomLeft => (System.Windows.HorizontalAlignment.Left, System.Windows.VerticalAlignment.Bottom, new Thickness(inset, 0, 0, inset)),
             ToastButtonSlot.BottomInnerLeft => (System.Windows.HorizontalAlignment.Left, System.Windows.VerticalAlignment.Bottom, new Thickness(inset + 40, 0, 0, inset)),
             ToastButtonSlot.BottomInnerRight => (System.Windows.HorizontalAlignment.Right, System.Windows.VerticalAlignment.Bottom, new Thickness(0, 0, inset + 40, inset)),
             _ => (System.Windows.HorizontalAlignment.Right, System.Windows.VerticalAlignment.Bottom, new Thickness(0, 0, inset, inset))
         };
+    }
+
+    /// <summary>How wide a preview has to be so the visible buttons do not overlap.</summary>
+    public static int GetRowWidth(AppSettings.ToastButtonLayoutSettings settings)
+    {
+        const int step = 40, gap = 8;
+        var used = Enum.GetValues<ToastButtonKind>().Where(button => IsVisible(settings, button)).Select(button => GetSlot(settings, button)).ToHashSet();
+        int Side(ToastButtonSlot outer, ToastButtonSlot inner) => used.Contains(inner) ? step * 2 : used.Contains(outer) ? step : 0;
+        int Row(int left, int right, bool center) => center ? Math.Max(left, right) * 2 + step + gap : left + right + gap;
+
+        return Math.Max(
+            Row(Side(ToastButtonSlot.TopLeft, ToastButtonSlot.TopInnerLeft), Side(ToastButtonSlot.TopRight, ToastButtonSlot.TopInnerRight), used.Contains(ToastButtonSlot.TopCenter)),
+            Row(Side(ToastButtonSlot.BottomLeft, ToastButtonSlot.BottomInnerLeft), Side(ToastButtonSlot.BottomRight, ToastButtonSlot.BottomInnerRight), used.Contains(ToastButtonSlot.BottomCenter)));
     }
 
     public static ToastButtonSlot GetSlot(AppSettings.ToastButtonLayoutSettings settings, ToastButtonKind button)
@@ -58,6 +75,7 @@ public static class ToastButtonLayout
             ToastButtonKind.AiRedirect => settings.AiRedirectSlot,
             ToastButtonKind.Delete => settings.DeleteSlot,
             ToastButtonKind.Share => settings.ShareSlot,
+            ToastButtonKind.Edit => settings.EditSlot,
             _ => ToastButtonSlot.BottomInnerLeft
         };
 
@@ -72,6 +90,7 @@ public static class ToastButtonLayout
             ToastButtonKind.AiRedirect => settings.ShowAiRedirect,
             ToastButtonKind.Delete => settings.ShowDelete,
             ToastButtonKind.Share => settings.ShowShare,
+            ToastButtonKind.Edit => settings.ShowEdit,
             _ => false
         };
 
@@ -87,6 +106,7 @@ public static class ToastButtonLayout
             case ToastButtonKind.AiRedirect: settings.ShowAiRedirect = visible; break;
             case ToastButtonKind.Delete: settings.ShowDelete = visible; break;
             case ToastButtonKind.Share: settings.ShowShare = visible; break;
+            case ToastButtonKind.Edit: settings.ShowEdit = visible; break;
         }
     }
 
@@ -112,6 +132,7 @@ public static class ToastButtonLayout
         if (settings.AiRedirectSlot == slot) return ToastButtonKind.AiRedirect;
         if (settings.DeleteSlot == slot) return ToastButtonKind.Delete;
         if (settings.ShareSlot == slot) return ToastButtonKind.Share;
+        if (settings.EditSlot == slot) return ToastButtonKind.Edit;
         return null;
     }
 
@@ -127,6 +148,7 @@ public static class ToastButtonLayout
             case ToastButtonKind.AiRedirect: settings.AiRedirectSlot = slot; break;
             case ToastButtonKind.Delete: settings.DeleteSlot = slot; break;
             case ToastButtonKind.Share: settings.ShareSlot = slot; break;
+            case ToastButtonKind.Edit: settings.EditSlot = slot; break;
         }
     }
 }

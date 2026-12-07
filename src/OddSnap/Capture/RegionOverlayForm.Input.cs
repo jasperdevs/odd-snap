@@ -10,7 +10,7 @@ public sealed partial class RegionOverlayForm
     {
         HideToolbarTooltip();
         CloseCaptureMagnifier();
-        if (btn == BtnCount - 1)
+        if (!IsEditor && btn == BtnCount - 1)
             Cancel();
         else if (btn == ColorButtonIndex)
             ToggleColorPicker();
@@ -342,7 +342,7 @@ public sealed partial class RegionOverlayForm
                 _isCurvedArrowDragging = true;
                 _currentCurvedArrow = new List<Point> { e.Location };
                 break;
-            case CaptureMode.Blur:
+            case CaptureMode.Blur or CaptureMode.Blackout:
                 HideToolbarForCaptureTool();
                 _isBlurring = true;
                 _blurStart = e.Location;

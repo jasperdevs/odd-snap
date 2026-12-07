@@ -14,9 +14,8 @@ public sealed partial class RegionOverlayForm
 {
     private static readonly Color CutPreviewFill = Color.FromArgb(90, 232, 17, 35);
     private static readonly Color CutPreviewEdge = Color.FromArgb(230, 232, 17, 35);
-    private static readonly Color EditorCanvasBackground = Color.FromArgb(32, 32, 32);
 
-    private sealed record CutOutState(Bitmap Screenshot, Annotation[] Annotations, Rectangle EditorBounds, int NextStepNumber);
+    private sealed record CutOutState(Bitmap Screenshot, Annotation[] Annotations, Rectangle EditorBounds, int NextStepNumber, Bitmap? EditorImage);
 
     private readonly Stack<CutOutState> _cutOutHistory = new();
     private readonly List<Bitmap> _cutOutBitmaps = new();
@@ -102,6 +101,12 @@ public sealed partial class RegionOverlayForm
 
     private void ApplyCutOut(Rectangle band, bool horizontal)
     {
+        if (IsEditor)
+        {
+            CutOutOfEditor(band, horizontal);
+            return;
+        }
+
         var area = CutOutArea;
         using var baked = RenderAnnotatedBitmap();
         var next = new Bitmap(_bmpW, _bmpH, PixelFormat.Format32bppArgb);
@@ -129,22 +134,21 @@ public sealed partial class RegionOverlayForm
 
             if (source.Width > 0 && source.Height > 0)
                 g.DrawImage(baked, new Rectangle(target, source.Size), source, GraphicsUnit.Pixel);
-            using var background = new SolidBrush(EditorBounds.IsEmpty ? Color.Black : EditorCanvasBackground);
-            g.FillRectangle(background, freed);
+            g.FillRectangle(Brushes.Black, freed);
         }
 
-        _cutOutHistory.Push(new CutOutState(_screenshot, _undoStack.ToArray(), EditorBounds, _nextStepNumber));
+        PushCutOutState(next);
+    }
+
+    /// <summary>Remembers the current picture and its annotations for undo, and continues with a new one.</summary>
+    private void PushCutOutState(Bitmap next)
+    {
+        _cutOutHistory.Push(new CutOutState(_screenshot, _undoStack.ToArray(), EditorBounds, _nextStepNumber, _editorImage));
         _cutOutBitmaps.Add(next);
         _screenshot = next;
         _undoStack.Clear();
         _redoStack.Clear();
         _selectedAnnotationIndex = -1;
-        if (!EditorBounds.IsEmpty)
-        {
-            EditorBounds = horizontal
-                ? EditorBounds with { Height = EditorBounds.Height - band.Height }
-                : EditorBounds with { Width = EditorBounds.Width - band.Width };
-        }
         DisposeCommittedAnnotationsBitmap();
         MarkCommittedAnnotationsDirty();
     }
@@ -162,6 +166,11 @@ public sealed partial class RegionOverlayForm
         _redoStack.Clear();
         _nextStepNumber = state.NextStepNumber;
         EditorBounds = state.EditorBounds;
+        if (IsEditor)
+        {
+            _editorImage!.Dispose();
+            _editorImage = state.EditorImage;
+        }
         _selectedAnnotationIndex = -1;
         if (_cutOutBitmaps.Remove(current))
             current.Dispose();
@@ -173,6 +182,7 @@ public sealed partial class RegionOverlayForm
 
     private void DisposeCutOutBitmaps()
     {
+        DisposeEditorImages();
         foreach (var bitmap in _cutOutBitmaps)
             bitmap.Dispose();
         _cutOutBitmaps.Clear();

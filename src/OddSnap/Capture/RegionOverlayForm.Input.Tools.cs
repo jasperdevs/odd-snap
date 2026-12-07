@@ -325,7 +325,7 @@ public sealed partial class RegionOverlayForm
             case CaptureMode.Arrow when _isArrowDragging:
                 InvalidateLivePreview(RectFromPoints(_arrowStart, oldCursor, 1), RectFromPoints(_arrowStart, e.Location, 1), 32);
                 break;
-            case CaptureMode.Blur when _isBlurring:
+            case CaptureMode.Blur or CaptureMode.Blackout when _isBlurring:
                 InvalidateLivePreview(NormRect(_blurStart, oldCursor), NormRect(_blurStart, e.Location), 18);
                 break;
             case CaptureMode.Eraser when _isEraserDragging:
@@ -656,11 +656,11 @@ public sealed partial class RegionOverlayForm
                 }
                 _currentCurvedArrow = null;
                 break;
-            case CaptureMode.Blur when _isBlurring:
+            case CaptureMode.Blur or CaptureMode.Blackout when _isBlurring:
                 _isBlurring = false;
                 var blurRect = NormRect(_blurStart, e.Location);
                 if (blurRect.Width > 3 && blurRect.Height > 3)
-                    AddAnnotation(new BlurRect(blurRect));
+                    AddAnnotation(_mode == CaptureMode.Blackout ? new BlackoutRect(blurRect) : new BlurRect(blurRect));
                 Invalidate(InflateForRepaint(blurRect));
                 break;
             case CaptureMode.Eraser when _isEraserDragging:
@@ -677,6 +677,12 @@ public sealed partial class RegionOverlayForm
             case CaptureMode.Sticker when _isSelecting:
                 _isSelecting = false;
                 CloseCaptureMagnifier();
+                if (IsEditor)
+                {
+                    CropEditor(_hasDragged ? _selectionRect : Rectangle.Empty);
+                    break;
+                }
+
                 bool isCenter = _mode == CaptureMode.Center;
                 bool isOcr = _mode == CaptureMode.Ocr;
                 bool isScan = _mode == CaptureMode.Scan;

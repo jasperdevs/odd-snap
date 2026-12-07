@@ -25,5 +25,6 @@ public enum CaptureMode
     Emoji = 20,
     Line = 21,
     Center = 22,
-    CutOut = 23
+    CutOut = 23,
+    Blackout = 24
 }

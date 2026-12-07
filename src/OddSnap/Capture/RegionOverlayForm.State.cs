@@ -42,7 +42,7 @@ public sealed partial class RegionOverlayForm
         }
     }
 
-    private bool IsVerticalDock => CaptureDockSide is CaptureDockSide.Left or CaptureDockSide.Right;
+    private bool IsVerticalDock => !IsEditor && CaptureDockSide is CaptureDockSide.Left or CaptureDockSide.Right;
     private bool IsBottomDock => CaptureDockSide == CaptureDockSide.Bottom;
     private bool IsRightDock => CaptureDockSide == CaptureDockSide.Right;
 
@@ -368,6 +368,7 @@ public sealed partial class RegionOverlayForm
     {
         _undoStack.Add(annotation);
         _redoStack.Clear();
+        RefreshEditorBar();
         MarkCommittedAnnotationsDirty();
     }
 
@@ -380,6 +381,7 @@ public sealed partial class RegionOverlayForm
         RulerAnnotation ru => GetRulerPaintBounds(ru.From, ru.To),
         DrawStroke ds => BoundsOfPoints(ds.Points, 4),
         BlurRect br => br.Rect,
+        BlackoutRect bo => bo.Rect,
         HighlightAnnotation hl => hl.Rect,
         RectShapeAnnotation rs => rs.Rect,
         CircleShapeAnnotation cs => cs.Rect,
@@ -439,6 +441,7 @@ public sealed partial class RegionOverlayForm
         RulerAnnotation ru => ru with { From = Offset(ru.From, dx, dy), To = Offset(ru.To, dx, dy) },
         DrawStroke ds => ds with { Points = ds.Points.Select(p => Offset(p, dx, dy)).ToList() },
         BlurRect br => br with { Rect = OffsetRect(br.Rect, dx, dy) },
+        BlackoutRect bo => bo with { Rect = OffsetRect(bo.Rect, dx, dy) },
         HighlightAnnotation hl => hl with { Rect = OffsetRect(hl.Rect, dx, dy) },
         RectShapeAnnotation rs => rs with { Rect = OffsetRect(rs.Rect, dx, dy) },
         CircleShapeAnnotation cs => cs with { Rect = OffsetRect(cs.Rect, dx, dy) },
@@ -493,6 +496,7 @@ public sealed partial class RegionOverlayForm
             LineAnnotation ln => ln with { From = ScalePt(ln.From), To = ScalePt(ln.To) },
             RulerAnnotation ru => ru with { From = ScalePt(ru.From), To = ScalePt(ru.To) },
             BlurRect br => br with { Rect = ScaleRect(br.Rect) },
+            BlackoutRect bo => bo with { Rect = ScaleRect(bo.Rect) },
             HighlightAnnotation hl => hl with { Rect = ScaleRect(hl.Rect) },
             RectShapeAnnotation rs => rs with { Rect = ScaleRect(rs.Rect) },
             CircleShapeAnnotation cs => cs with { Rect = ScaleRect(cs.Rect) },

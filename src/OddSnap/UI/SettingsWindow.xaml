@@ -418,7 +418,7 @@
                             <StackPanel x:Name="NavItems">
                                 <RadioButton x:Name="SettingsTab" Tag="&#xE9E9;" Content="General" GroupName="Main"
                                              IsChecked="True" Checked="TabChanged" Style="{StaticResource NavItem}"/>
-                                <RadioButton x:Name="ToastTab" Tag="&#xE7F4;" Content="Toast" GroupName="Main"
+                                <RadioButton x:Name="ToastTab" Tag="&#xE7F4;" Content="Previews" GroupName="Main"
                                              Checked="TabChanged" Style="{StaticResource NavItem}"/>
                                 <RadioButton x:Name="HotkeysTab" Tag="&#xE90F;" Content="Tools" GroupName="Main"
                                              Checked="TabChanged" Style="{StaticResource NavItem}"/>
@@ -750,12 +750,12 @@
                             <TextBlock Text="&#xE8A7;" Style="{StaticResource SettingIconGlyph}"/>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="Capture dock" Style="{StaticResource SettingTitle}"/>
+                            <TextBlock Text="Toolbar position" Style="{StaticResource SettingTitle}"/>
                             <TextBlock Text="Position the capture toolbar around the screen." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ComboBox x:Name="CaptureDockSideCombo" Grid.Column="2"
                                   VerticalAlignment="Center"
-                                  AutomationProperties.Name="Capture dock"
+                                  AutomationProperties.Name="Toolbar position"
                                   ToolTip="Position the capture toolbar around the screen."
                                   SelectionChanged="CaptureDockSideCombo_SelectionChanged">
                             <ComboBoxItem Content="Top"
@@ -828,12 +828,12 @@
                             <TextBlock Text="&#xE7F4;" Style="{StaticResource SettingIconGlyph}"/>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="Span selection overlay across all monitors" Style="{StaticResource SettingTitle}"/>
+                            <TextBlock Text="Select across all monitors" Style="{StaticResource SettingTitle}"/>
                             <TextBlock Text="Use one overlay over the full virtual desktop." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ui:ToggleSwitch x:Name="OverlayAllMonitorsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                   ToolTip="Use one overlay across the full virtual desktop"
-                                  AutomationProperties.Name="Span selection overlay across all monitors"
+                                  AutomationProperties.Name="Select across all monitors"
                                   Checked="OverlayAllMonitorsCheck_Changed" Unchecked="OverlayAllMonitorsCheck_Changed"/>
                     </Grid>
                     </Border>
@@ -910,12 +910,12 @@
                             <TextBlock Text="&#xE790;" Style="{StaticResource SettingIconGlyph}"/>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="HDR capture compatibility" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Use the Windows color-managed capture path on HDR displays." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Older HDR capture method" Style="{StaticResource SettingTitle}"/>
+                            <TextBlock Text="Only turn this on if screenshots look wrong on an HDR screen." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ui:ToggleSwitch x:Name="HdrCaptureCompatibleModeCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                   ToolTip="Use the Windows color-managed capture path on HDR displays"
-                                  AutomationProperties.Name="HDR capture compatibility"
+                                  AutomationProperties.Name="Older HDR capture method"
                                   Checked="HdrCaptureCompatibleModeCheck_Changed" Unchecked="HdrCaptureCompatibleModeCheck_Changed"/>
                     </Grid>
                     </Border>
@@ -966,7 +966,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Open editor after capture" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Mark up each capture before it is saved. Press Enter to save." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Opens each capture in the editor before it is saved." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ui:ToggleSwitch x:Name="OpenEditorAfterCaptureCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                   AutomationProperties.Name="Open editor after capture"
@@ -1551,7 +1551,7 @@
                                 <TextBlock Text="&#xE8C8;" Style="{StaticResource SettingIconGlyph}"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                                <TextBlock Text="Auto-copy OCR" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="Copy text right away" Style="{StaticResource SettingTitle}"/>
                                 <TextBlock Text="Copy recognized text without opening the result window." Style="{StaticResource SettingDescription}"/>
                             </StackPanel>
                             <ui:ToggleSwitch x:Name="OcrAutoCopyCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
@@ -2103,12 +2103,12 @@
                                     <TextBlock Text="&#xE8A0;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                                    <TextBlock Text="Toast position" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Text="Preview position" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Choose where screenshot previews appear." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
                                 <ComboBox x:Name="ToastPositionCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
-                                          AutomationProperties.Name="Toast position"
+                                          AutomationProperties.Name="Preview position"
                                           ToolTip="Choose where screenshot previews appear."
                                           SelectionChanged="ToastPositionCombo_SelectionChanged">
                                     <ComboBoxItem Content="Right"
@@ -2141,12 +2141,12 @@
                                     <TextBlock Text="&#xE916;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                                    <TextBlock Text="Toast duration" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Text="Preview duration" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Set how long previews stay visible." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
                                 <ComboBox x:Name="ToastDurationCombo" Grid.Column="2"
                                           VerticalAlignment="Center"
-                                          AutomationProperties.Name="Toast duration"
+                                          AutomationProperties.Name="Preview duration"
                                           ToolTip="Set how long previews stay visible."
                                           SelectionChanged="ToastDurationCombo_SelectionChanged">
                                     <ComboBoxItem Content="1.5 seconds" Tag="1.5"
@@ -2292,7 +2292,7 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="Overlay buttons" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                    <TextBlock Text="Preview buttons" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <Border Style="{StaticResource SettingCard}">
@@ -2437,6 +2437,36 @@
                                                             DragLeave="ToastLayoutSlot_DragLeave"
                                                             Drop="ToastLayoutSlot_Drop"
                                                             Tag="BottomInnerRight"/>
+                                                    <Border x:Name="ToastSlotTopCenter"
+                                                            Width="32" Height="32" CornerRadius="4"
+                                                            HorizontalAlignment="Center" VerticalAlignment="Top"
+                                                            Margin="0,8,0,0"
+                                                            Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+                                                            ToolTip="Move selected toast button to top center"
+                                                            AutomationProperties.Name="top center toast slot"
+                                                            AutomationProperties.HelpText="Press Enter or Space to place the selected toast button here."
+                                                            AllowDrop="True"
+                                                            MouseLeftButtonDown="ToastLayoutSlot_MouseLeftButtonDown"
+                                                            DragEnter="ToastLayoutSlot_DragEnter"
+                                                            DragOver="ToastLayoutSlot_DragOver"
+                                                            DragLeave="ToastLayoutSlot_DragLeave"
+                                                            Drop="ToastLayoutSlot_Drop"
+                                                            Tag="TopCenter"/>
+                                                    <Border x:Name="ToastSlotBottomCenter"
+                                                            Width="32" Height="32" CornerRadius="4"
+                                                            HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                                            Margin="0,0,0,8"
+                                                            Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+                                                            ToolTip="Move selected toast button to bottom center"
+                                                            AutomationProperties.Name="bottom center toast slot"
+                                                            AutomationProperties.HelpText="Press Enter or Space to place the selected toast button here."
+                                                            AllowDrop="True"
+                                                            MouseLeftButtonDown="ToastLayoutSlot_MouseLeftButtonDown"
+                                                            DragEnter="ToastLayoutSlot_DragEnter"
+                                                            DragOver="ToastLayoutSlot_DragOver"
+                                                            DragLeave="ToastLayoutSlot_DragLeave"
+                                                            Drop="ToastLayoutSlot_Drop"
+                                                            Tag="BottomCenter"/>
                                                     <Border x:Name="ToastSlotBottomRight"
                                                             Width="32" Height="32" CornerRadius="4"
                                                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
@@ -2546,6 +2576,22 @@
                                                             Drop="ToastLayoutButton_Drop"
                                                             Tag="Share">
                                                         <Image x:Name="ToastLayoutShareIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                                                               RenderOptions.BitmapScalingMode="HighQuality"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <Border x:Name="ToastLayoutEditBtn"
+                                                            Width="32" Height="32" CornerRadius="4"
+                                                            Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
+                                                            ToolTip="Move the edit toast button"
+                                                            AutomationProperties.Name="Edit toast button"
+                                                            AllowDrop="True"
+                                                            MouseLeftButtonDown="ToastLayoutButton_MouseLeftButtonDown"
+                                                            MouseMove="ToastLayoutButton_MouseMove"
+                                                            MouseLeftButtonUp="ToastLayoutButton_MouseLeftButtonUp"
+                                                            DragEnter="ToastLayoutButton_DragEnter"
+                                                            Drop="ToastLayoutButton_Drop"
+                                                            Tag="Edit">
+                                                        <Image x:Name="ToastLayoutEditIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                                                RenderOptions.BitmapScalingMode="HighQuality"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
@@ -3265,12 +3311,12 @@
                                 <TextBlock Text="&#xE8B9;" Style="{StaticResource SettingIconGlyph}"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                                <TextBlock Text="Auto-index images" Style="{StaticResource SettingTitle}"/>
-                                <TextBlock Text="Automatically index new images for search." Style="{StaticResource SettingDescription}"/>
+                                <TextBlock Text="Find screenshots by their text" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="Windows reads the text in new screenshots, in the background on this PC." Style="{StaticResource SettingDescription}"/>
                             </StackPanel>
                             <ui:ToggleSwitch x:Name="AutoIndexImagesCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
-                                      AutomationProperties.Name="Auto-index images"
-                                      ToolTip="Automatically index new images for search."
+                                      AutomationProperties.Name="Find screenshots by their text"
+                                      ToolTip="Windows reads the text in new screenshots, in the background on this PC."
                                       Checked="AutoIndexImagesCheck_Changed" Unchecked="AutoIndexImagesCheck_Changed"/>
                         </Grid>
                         </Border>

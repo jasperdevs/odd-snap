@@ -18,11 +18,23 @@ public class ToastButtonLayoutTests
     [InlineData(ToastButtonSlot.BottomInnerLeft, HorizontalAlignment.Left, VerticalAlignment.Bottom)]
     [InlineData(ToastButtonSlot.BottomInnerRight, HorizontalAlignment.Right, VerticalAlignment.Bottom)]
     [InlineData(ToastButtonSlot.BottomRight, HorizontalAlignment.Right, VerticalAlignment.Bottom)]
+    [InlineData(ToastButtonSlot.TopCenter, HorizontalAlignment.Center, VerticalAlignment.Top)]
+    [InlineData(ToastButtonSlot.BottomCenter, HorizontalAlignment.Center, VerticalAlignment.Bottom)]
     public void ToPlacement_AlignmentsMatchSlotName(ToastButtonSlot slot, HorizontalAlignment h, VerticalAlignment v)
     {
         var (horizontal, vertical, _) = ToastButtonLayout.ToPlacement(slot);
         Assert.Equal(h, horizontal);
         Assert.Equal(v, vertical);
+    }
+
+    [Fact]
+    public void GetRowWidth_FitsFiveButtonsButStaysNarrowForFewer()
+    {
+        var s = new AppSettings.ToastButtonLayoutSettings { ShowShare = false };
+        Assert.Equal(88, ToastButtonLayout.GetRowWidth(s)); // one in each corner
+        foreach (var button in Enum.GetValues<ToastButtonKind>())
+            ToastButtonLayout.SetVisible(s, button, true);
+        Assert.Equal(208, ToastButtonLayout.GetRowWidth(s));
     }
 
     [Fact]

@@ -420,7 +420,7 @@ public sealed partial class RegionOverlayForm
         small.Clear(Color.Transparent);
         small.InterpolationMode = InterpolationMode.NearestNeighbor;
         small.PixelOffsetMode = PixelOffsetMode.Half;
-        small.DrawImage(_screenshot, new Rectangle(0, 0, sw, sh), clamped, GraphicsUnit.Pixel);
+        small.DrawImage(GetSafeScreenshot(), new Rectangle(0, 0, sw, sh), clamped, GraphicsUnit.Pixel);
 
         var state = g.Save();
         try

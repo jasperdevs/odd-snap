@@ -78,7 +78,7 @@ public partial class ToastWindow : Window
     private const int PreviewButtonSafeHeight = 100;
     private const double PreviewMaxUpscale = 2.0;
 
-    internal static (int Width, int Height, bool Framed) ComputeImageOnlyPreviewLayout(int sourceWidth, int sourceHeight)
+    internal static (int Width, int Height, bool Framed) ComputeImageOnlyPreviewLayout(int sourceWidth, int sourceHeight, int buttonWidth = PreviewButtonSafeWidth)
     {
         int safeWidth = Math.Max(1, sourceWidth);
         int safeHeight = Math.Max(1, sourceHeight);
@@ -114,9 +114,9 @@ public partial class ToastWindow : Window
         height = Math.Clamp(height, 1, PreviewMaxHeight);
 
         bool framed = false;
-        if (width < PreviewButtonSafeWidth)
+        if (width < buttonWidth)
         {
-            width = PreviewButtonSafeWidth;
+            width = buttonWidth;
             framed = true;
         }
 
@@ -410,7 +410,8 @@ public partial class ToastWindow : Window
         var previewStretch = spec.PreviewStretch;
         if (imageOnly)
         {
-            var imageOnlyLayout = ComputeImageOnlyPreviewLayout(preview.Width, preview.Height);
+            var imageOnlyLayout = ComputeImageOnlyPreviewLayout(preview.Width, preview.Height,
+                Math.Max(PreviewButtonSafeWidth, Helpers.ToastButtonLayout.GetRowWidth(_buttonLayout)));
             fallbackFramed = imageOnlyLayout.Framed;
             toastW = imageOnlyLayout.Width;
             toastH = imageOnlyLayout.Height;
@@ -502,6 +503,7 @@ public partial class ToastWindow : Window
         (SaveBtn, SaveIcon, Helpers.ToastButtonKind.Save),
         (CopyBtn, CopyIcon, Helpers.ToastButtonKind.Copy),
         (ShareBtn, ShareIcon, Helpers.ToastButtonKind.Share),
+        (EditBtn, EditIcon, Helpers.ToastButtonKind.Edit),
         (OfficeBtn, OfficeIcon, Helpers.ToastButtonKind.Office),
         (AiRedirectBtn, AiRedirectIcon, Helpers.ToastButtonKind.AiRedirect),
         (DeleteBtn, DeleteIcon, Helpers.ToastButtonKind.Delete),
@@ -574,6 +576,7 @@ public partial class ToastWindow : Window
         SaveBtn.MouseLeftButtonDown -= SaveBtn_MouseLeftButtonDown;
         CopyBtn.MouseLeftButtonDown -= CopyBtn_MouseLeftButtonDown;
         ShareBtn.MouseLeftButtonDown -= ShareBtn_MouseLeftButtonDown;
+        EditBtn.MouseLeftButtonDown -= EditBtn_MouseLeftButtonDown;
         OfficeBtn.MouseLeftButtonDown -= OfficeBtn_MouseLeftButtonDown;
         AiRedirectBtn.MouseLeftButtonDown -= AiRedirectBtn_MouseLeftButtonDown;
         DeleteBtn.MouseLeftButtonDown -= DeleteBtn_MouseLeftButtonDown;
@@ -590,6 +593,7 @@ public partial class ToastWindow : Window
         SaveBtn.MouseLeftButtonDown += SaveBtn_MouseLeftButtonDown;
         CopyBtn.MouseLeftButtonDown += CopyBtn_MouseLeftButtonDown;
         ShareBtn.MouseLeftButtonDown += ShareBtn_MouseLeftButtonDown;
+        EditBtn.MouseLeftButtonDown += EditBtn_MouseLeftButtonDown;
         OfficeBtn.MouseLeftButtonDown += OfficeBtn_MouseLeftButtonDown;
         AiRedirectBtn.MouseLeftButtonDown += AiRedirectBtn_MouseLeftButtonDown;
         DeleteBtn.MouseLeftButtonDown += DeleteBtn_MouseLeftButtonDown;
@@ -617,6 +621,7 @@ public partial class ToastWindow : Window
                        _spec.ShowOverlayButtons &&
                        Helpers.ToastButtonLayout.IsVisible(_buttonLayout, kind) &&
                        (kind != Helpers.ToastButtonKind.AiRedirect || CanShowAiRedirectButton()) &&
+                       (kind != Helpers.ToastButtonKind.Edit || !IsRecordingFile(_savedFilePath)) &&
                        (kind != Helpers.ToastButtonKind.Share || ShareService.IsSupported) &&
                        (kind != Helpers.ToastButtonKind.Delete || HasSavedFileOnDisk());
 
@@ -669,6 +674,7 @@ public partial class ToastWindow : Window
                 ? ("Saving preview", "Save is already running.")
                 : ("Save preview", "Save this preview image."),
             Helpers.ToastButtonKind.Copy => ("Copy image", "Copy this preview image to the clipboard."),
+            Helpers.ToastButtonKind.Edit => ("Edit", "Draw on this capture or crop it."),
             Helpers.ToastButtonKind.Share => ("Share", "Share this capture with a person or another app."),
             Helpers.ToastButtonKind.Office => _isRunningOfficeAction
                 ? ("Office action running", "Open with or Office export is already running.")
@@ -963,6 +969,34 @@ public partial class ToastWindow : Window
 
     private static double GetToastAutoDismissRemainingSeconds(double progressScale, double durationSeconds) =>
         Math.Max(0.1, Math.Clamp(progressScale, 0, 1) * durationSeconds);
+
+    private void EditBtn_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (CanActivateMouseControl(sender))
+            EditPreview();
+    }
+
+    private void EditBtn_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (!CanActivateKeyboardControl(sender, e))
+            return;
+
+        e.Handled = true;
+        EditPreview();
+    }
+
+    private void EditPreview()
+    {
+        if (System.Windows.Application.Current is not App app || _previewBitmap is null)
+            return;
+
+        if (HasSavedFileOnDisk())
+            app.OpenImageEditor(_savedFilePath!);
+        else
+            app.OpenImageEditor(new Bitmap(_previewBitmap));
+        CloseToast();
+    }
 
     private void ShareBtn_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
@@ -1888,6 +1922,7 @@ public partial class ToastWindow : Window
         IsChildOf(source, PinBtn) ||
         IsChildOf(source, SaveBtn) ||
         IsChildOf(source, ShareBtn) ||
+        IsChildOf(source, EditBtn) ||
         IsChildOf(source, OfficeBtn) ||
         IsChildOf(source, AiRedirectBtn) ||
         IsChildOf(source, DeleteBtn) ||

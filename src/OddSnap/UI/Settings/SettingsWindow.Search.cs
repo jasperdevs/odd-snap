@@ -150,7 +150,7 @@ public partial class SettingsWindow
     private IEnumerable<(System.Windows.Controls.RadioButton Tab, string Page, FrameworkElement Panel)> EnumerateSearchPages()
     {
         yield return (SettingsTab, "General", SettingsPanel);
-        yield return (ToastTab, "Toast", ToastPanel);
+        yield return (ToastTab, "Previews", ToastPanel);
         yield return (HotkeysTab, "Tools", HotkeysPanel);
         yield return (CaptureTab, "Capture", CapturePanel);
         yield return (RecordingTab, "Recording", RecordingPanel);

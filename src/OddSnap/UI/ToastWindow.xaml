@@ -128,6 +128,19 @@
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </controls:ButtonBorder>
+                    <controls:ButtonBorder x:Name="EditBtn" Width="32" Height="32" CornerRadius="4"
+                            Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
+                            ToolTip="Edit"
+                            AutomationProperties.Name="Edit"
+                            AutomationProperties.HelpText="Draw on this capture or crop it."
+                            Focusable="True"
+                            KeyDown="EditBtn_KeyDown"
+                            HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                            Margin="0,0,0,8" Opacity="0" Visibility="Collapsed">
+                        <Image x:Name="EditIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                               RenderOptions.BitmapScalingMode="HighQuality"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </controls:ButtonBorder>
                     <controls:ButtonBorder x:Name="AiRedirectBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
                             ToolTip="Open in AI"

@@ -39,7 +39,9 @@ public partial class ToastWindow
                 ShowDelete = layout.ShowDelete,
                 DeleteSlot = layout.DeleteSlot,
                 ShowShare = layout.ShowShare,
-                ShareSlot = layout.ShareSlot
+                ShareSlot = layout.ShareSlot,
+                ShowEdit = layout.ShowEdit,
+                EditSlot = layout.EditSlot
             };
 
         foreach (var toast in _retainedPinnedToasts.ToArray())

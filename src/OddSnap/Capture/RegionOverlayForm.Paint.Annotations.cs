@@ -35,6 +35,8 @@ public sealed partial class RegionOverlayForm
             if (pr.Width > 2 && pr.Height > 2)
                 PaintBlurRect(g, pr);
         }
+        if (_mode == CaptureMode.Blackout && _isBlurring)
+            PaintBlackout(g, NormRect(_blurStart, cursorPoint));
         if (_mode == CaptureMode.CutOut)
             PaintCutOutPreview(g, cursorPoint);
         if (_mode == CaptureMode.Highlight && _isHighlighting)
@@ -213,7 +215,7 @@ public sealed partial class RegionOverlayForm
 
         if (_mode == CaptureMode.Eraser && _isEraserDragging)
             r = U(r, NormRect(_eraserStart, cursorPoint));
-        if (_mode == CaptureMode.Blur && _isBlurring)
+        if (_mode is CaptureMode.Blur or CaptureMode.Blackout && _isBlurring)
             r = U(r, NormRect(_blurStart, cursorPoint));
         if (_mode == CaptureMode.Highlight && _isHighlighting)
             r = U(r, NormRect(_highlightStart, cursorPoint));
@@ -502,7 +504,7 @@ public sealed partial class RegionOverlayForm
                     px + (visibleSource.X - srcRect.X) * zoom,
                     py + (visibleSource.Y - srcRect.Y) * zoom,
                     visibleSource.Width * zoom, visibleSource.Height * zoom);
-                g.DrawImage(_screenshot, visibleDestination, visibleSource, GraphicsUnit.Pixel);
+                g.DrawImage(GetSafeScreenshot(), visibleDestination, visibleSource, GraphicsUnit.Pixel);
             }
 
             PickerMagnifierForm.DrawMagnifierCrosshair(g, px + dstSize / 2f, py + dstSize / 2f);
