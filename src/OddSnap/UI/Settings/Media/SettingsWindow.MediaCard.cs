@@ -59,7 +59,9 @@ public partial class SettingsWindow
         }
         var img = new System.Windows.Controls.Image
         {
-            Stretch = Stretch.UniformToFill,
+            // A sticker is a cut-out shape, so it is shown whole instead of filling the card.
+            Stretch = vm.Entry.Kind == HistoryKind.Sticker ? Stretch.Uniform : Stretch.UniformToFill,
+            Margin = vm.Entry.Kind == HistoryKind.Sticker ? new Thickness(8) : default,
             Opacity = 1
         };
         vm.ThumbnailImage = img;
