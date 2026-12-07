@@ -101,7 +101,7 @@ const loop: Step[] = [
 ];
 
 /** Just the logo: white for dark backgrounds, or dark for light ones. */
-export const Odd = ({ dark }: { dark: boolean }) => <Pixels rows={body} colors={dark ? inverted : colors} size={32} />;
+export const Odd = ({ dark, size = 32 }: { dark: boolean; size?: number }) => <Pixels rows={body} colors={dark ? inverted : colors} size={size} />;
 
 /** The logo on top of its name. It stands still when motion is turned off. */
 export default function HeroLogo() {
