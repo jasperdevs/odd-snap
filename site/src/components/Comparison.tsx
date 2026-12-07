@@ -8,13 +8,14 @@ const apps = ["oddsnap", "snipping tool", "sharex"];
 
 // checked december 2026 against each project's own pages
 const rows: [string, Cell, Cell, Cell][] = [
-  ["hides the words you choose", ["yes", "by itself"], ["partly", "emails and numbers"], ["partly", "by hand"]],
-  ["captions for recordings", ["yes", "made on your pc"], ["partly", "in clipchamp"], ["no"]],
-  ["finds screenshots by their text", ["yes", "even with typos"], ["no"], ["partly", "by name or app"]],
   ["scrolling capture", ["yes"], ["no"], ["yes"]],
-  ["pins screenshots on top", ["yes"], ["no"], ["yes"]],
+  ["modern windows 11 design", ["yes"], ["yes"], ["partly", "its own look"]],
   ["records video and gifs", ["yes"], ["partly", "gifs are short"], ["yes"]],
   ["copies text from the screen", ["yes"], ["yes"], ["yes"]],
+  ["hides the words you choose", ["yes", "by itself"], ["partly", "emails and numbers"], ["partly", "by hand"]],
+  ["finds screenshots by their text", ["yes", "even with typos"], ["no"], ["partly", "by name or app"]],
+  ["captions for recordings", ["yes", "made on your pc"], ["partly", "in clipchamp"], ["no"]],
+  ["pins screenshots on top", ["yes"], ["no"], ["yes"]],
   ["removes backgrounds", ["yes"], ["no"], ["yes"]],
   ["uploads for you", ["yes", "21 services"], ["partly", "in the share menu"], ["yes", "many services"]],
   ["open source", ["yes"], ["no"], ["yes"]],

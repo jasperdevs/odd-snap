@@ -15,6 +15,14 @@ The biggest update so far, with a new logo.
 - Add a background or frame to every screenshot automatically
 - Stickers have their own editor: brush missing parts back in, or erase what should not be there
 
+### Drawing and editing
+
+- Everything you drew on a saved screenshot can still be moved, recolored or removed later. What you black out is gone for good
+- Backgrounds and frames, spotlight, a secure blackout tool, a hand-drawn style, line thickness and filled shapes
+- Rotate, flip and resize pictures, add other pictures, zoom in, and print
+- Pick up anything you drew by its line or edge with almost any drawing tool. Hold Alt to draw over it instead
+- Undo and redo for every change
+
 ### Recording
 
 - Automatic captions, made on your PC. You can correct every word. The speech model is a one-time 60 MB download
@@ -24,14 +32,6 @@ The biggest update so far, with a new logo.
 - Smoother recordings, GIFs at the right speed, and correct colors in every video
 - FFmpeg installs in one click
 - Fixed the preview saving recordings as pictures (#94)
-
-### Drawing and editing
-
-- Everything you drew on a saved screenshot can still be moved, recolored or removed later. What you black out is gone for good
-- Backgrounds and frames, spotlight, a secure blackout tool, a hand-drawn style, line thickness and filled shapes
-- Rotate, flip and resize pictures, add other pictures, zoom in, and print
-- Pick up anything you drew by its line or edge with almost any drawing tool. Hold Alt to draw over it instead
-- Undo and redo for every change
 
 ### Sharing and keeping
 
@@ -43,6 +43,7 @@ The biggest update so far, with a new logo.
 
 ### Everything else
 
+- A modern Windows 11 design in every window and tool
 - Uses far less memory, starts faster, and opens Settings faster
 - Follows Windows contrast themes in every window
 - Settings are easier to find, with clearer names and descriptions

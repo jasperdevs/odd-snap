@@ -17,9 +17,9 @@ const arrow = [
 
 const facts = [
   ["free", "no ads, no paid version, and the source code is public."],
-  ["no account", "install it and press a shortcut. nothing to sign up for."],
+  ["modern windows 11 design", "it fits right in: dark and light, your accent color, and contrast themes."],
   ["stays on your pc", "your captures go nowhere unless you upload or send them."],
-  ["fits windows 11", "dark and light, your accent color, and contrast themes."],
+  ["no account", "install it and press a shortcut. nothing to sign up for."],
   ["40 languages", "it follows the language of your windows."],
   ["portable too", "run it from a folder, without installing."],
 ];
