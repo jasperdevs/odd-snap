@@ -15,7 +15,6 @@ public enum TranslationModel
 public static class TranslationService
 {
     private const string ArgosTranslateVersion = "1.11.0";
-    internal const string ArgosVersion = ArgosTranslateVersion;
     private const string ArgosTranslatePackage = "argostranslate==" + ArgosTranslateVersion;
     private const long MaxGoogleTranslateResponseBytes = 1L * 1024 * 1024;
     private static readonly TimeSpan ArgosProbeCacheTtl = TimeSpan.FromMinutes(10);

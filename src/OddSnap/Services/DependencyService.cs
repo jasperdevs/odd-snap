@@ -9,7 +9,7 @@ namespace OddSnap.Services;
 /// <param name="PackageId">What winget or the store can update it as, or null when something else installed it.</param>
 internal sealed record InstalledDependency(string Version, string? PackageId, bool FromStore = false);
 
-internal enum UpdateState { Unknown, UpToDate, Available }
+internal enum UpdateState { Unknown, UpToDate, Available, Failed }
 
 /// <summary>Finds the programs OddSnap uses but does not come with.</summary>
 internal static partial class DependencyService
@@ -79,10 +79,10 @@ internal static partial class DependencyService
 
             return Compare(installed.Version, await WingetPackages.FindNewestAsync(newestPackage, cancellationToken).ConfigureAwait(false));
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) // also when it takes too long
         {
             AppDiagnostics.LogWarning("dependencies.check", $"{installed}: {ex.Message}", ex);
-            return UpdateState.Unknown;
+            return UpdateState.Failed;
         }
     }
 
