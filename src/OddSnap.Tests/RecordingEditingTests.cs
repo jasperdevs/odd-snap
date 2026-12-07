@@ -85,12 +85,30 @@ public sealed class RecordingEditingTests
         Assert.DoesNotContain(@"{\b1}", CaptionTrack.ToAss([new(S(0), S(1), @"{\b1}bold\N")], new Size(640, 360)));
 
     [Fact]
-    public void NotesAndLoneWordsAreTidied()
+    public void NotesAreLeftOutAndShortLinesStayUp()
     {
         var tidy = CaptionService.Tidy([new(S(0), S(1), "[Music]"), new(S(1), S(3), " open the settings and choose a"), new(S(3), S(3.4), " shortcut."), new(S(5), S(5.2), " Yes."), new(S(9), S(12), "(laughs) Right, (so) anyway")], S(10));
         Assert.Equal(["open the settings and choose a shortcut.", "Yes.", "(laughs) Right, (so) anyway"], tidy.Select(caption => caption.Text));
         Assert.Equal(S(6), tidy[1].To);
         Assert.Equal(S(10), tidy[2].To);
+    }
+
+    [Fact]
+    public void EverySentenceStartsANewCaption()
+    {
+        var tidy = CaptionService.Tidy([new(S(0), S(3), "Welcome to the club. This is what"), new(S(3), S(6), "we planted in June. The tomatoes need"), new(S(6), S(8), "water every morning.")], S(10));
+        Assert.Equal(["Welcome to the club.", "This is what we planted in June.", "The tomatoes need water every morning."], tidy.Select(caption => caption.Text));
+        Assert.All(tidy.Zip(tidy.Skip(1)), pair => Assert.True(pair.First.To <= pair.Second.From + TimeSpan.FromMilliseconds(1)));
+    }
+
+    [Fact]
+    public void LongSentencesAreSplitEvenly()
+    {
+        string sentence = string.Join(' ', Enumerable.Repeat("garden", 18)) + ".";
+        var tidy = CaptionService.Tidy([new(S(0), S(9), sentence)], S(10));
+        Assert.Equal(2, tidy.Count);
+        Assert.InRange(tidy[0].Text.Length - tidy[1].Text.Length, -10, 10);
+        Assert.Equal(sentence, string.Join(' ', tidy.Select(caption => caption.Text)));
     }
 
     [Fact]

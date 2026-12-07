@@ -23,7 +23,9 @@ internal static class CaptionService
 {
     private const int SampleRate = 16_000;
     /// <summary>About one line on a video.</summary>
-    private const int MaxLength = 42, ShortLine = 14;
+    private const int MaxLength = 42;
+    /// <summary>More than this at once is too much to read.</summary>
+    private const int MostAtOnce = 64;
     private const string Source = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/";
 
     private sealed record ModelFile(string Name, long Bytes, string Hash);
@@ -118,15 +120,7 @@ internal static class CaptionService
             .Select(caption => caption with { Text = caption.Text.Trim(), From = caption.From < TimeSpan.Zero ? TimeSpan.Zero : caption.From, To = caption.To > end ? end : caption.To })
             .Where(caption => caption.Text.Any(char.IsLetterOrDigit) && caption.To > caption.From && !IsNote(caption.Text))
             .ToList();
-        // A word or two on their own flash by. They belong to the line before.
-        for (int i = tidy.Count - 1; i > 0; i--)
-        {
-            var (before, caption) = (tidy[i - 1], tidy[i]);
-            if (caption.Text.Length > ShortLine || before.Text[^1] is '.' or '!' or '?' or '…' || caption.From - before.To > TimeSpan.FromSeconds(0.4))
-                continue;
-            tidy[i - 1] = new Caption(before.From, caption.To, $"{before.Text} {caption.Text}");
-            tidy.RemoveAt(i);
-        }
+        tidy = BySentence(tidy);
 
         var shortest = TimeSpan.FromSeconds(1);
         for (int i = 0; i < tidy.Count; i++)
@@ -142,6 +136,45 @@ internal static class CaptionService
 
         static TimeSpan Later(TimeSpan a, TimeSpan b) => a > b ? a : b;
         static bool IsNote(string text) => text[0] is '[' or '(' or '*' or '♪' && text[^1] is ']' or ')' or '*' or '♪' && text.IndexOfAny([']', ')']) is var close && (close < 0 || close == text.Length - 1);
+    }
+
+    /// <summary>Whisper breaks lines anywhere. People read along best when every sentence starts a new one.</summary>
+    private static List<Caption> BySentence(List<Caption> captions)
+    {
+        // Languages without spaces have no words to regroup.
+        if (captions.Count == 0 || captions.Average(caption => caption.Text.Count(c => c == ' ')) < 1)
+            return captions;
+
+        var sentences = new List<List<Caption>>();
+        foreach (var caption in captions)
+        {
+            var at = caption.From;
+            var words = caption.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            double all = words.Sum(word => word.Length + 1);
+            foreach (string word in words)
+            {
+                var until = at + (caption.To - caption.From) * ((word.Length + 1) / all);
+                bool starts = sentences.Count == 0 || sentences[^1][^1] is var last && (last.Text[^1] is '.' or '!' or '?' or '…' && last.Text.Length > 2 || at - last.To > TimeSpan.FromSeconds(0.6));
+                if (starts)
+                    sentences.Add([]);
+                sentences[^1].Add(new Caption(at, until, word));
+                at = until;
+            }
+        }
+
+        return sentences.SelectMany(SplitEvenly).ToList();
+    }
+
+    private static IEnumerable<Caption> SplitEvenly(List<Caption> words)
+    {
+        int length = words.Sum(word => word.Text.Length + 1), pieces = (length + MostAtOnce - 1) / MostAtOnce, done = 0;
+        foreach (var piece in words.GroupBy(word =>
+        {
+            int middle = done + word.Text.Length / 2;
+            done += word.Text.Length + 1;
+            return middle * pieces / length;
+        }))
+            yield return new Caption(piece.First().From, piece.Last().To, string.Join(' ', piece.Select(word => word.Text)));
     }
 
     /// <summary>Below this there is only noise, which Whisper likes to turn into words.</summary>
