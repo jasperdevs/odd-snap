@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using OddSnap.AppModel.Jobs;
 using OddSnap.Models;
 using OddSnap.Services;
@@ -11,9 +12,11 @@ namespace OddSnap.UI;
 public partial class SettingsWindow
 {
     private const string PythonJobKey = "runtime:python";
+    private const string PythonPage = "https://www.python.org/downloads/windows/";
+    private const string StorePython313Page = "https://apps.microsoft.com/detail/9pnrbtzxmb4z";
     private static readonly TimeSpan DependencyCheckTimeout = TimeSpan.FromSeconds(60);
 
-    private sealed record DependencyRow(string Name, Border Card, TextBlock Title, TextBlock Detail, System.Windows.Controls.ProgressBar Bar, Button Button)
+    private sealed record DependencyRow(string Name, Border Card, TextBlock Title, TextBlock Detail, System.Windows.Controls.ProgressBar Bar, Hyperlink Link, Button Button)
     {
         public Action? Clicked { get; set; }
     }
@@ -28,17 +31,21 @@ public partial class SettingsWindow
     {
         if (_ffmpegRow is null)
         {
-            _ffmpegRow = AddDependencyRow("FFmpeg", "\uE714");
-            _pythonRow = AddDependencyRow("Python", "\uE943");
-            _stickersRow = AddDependencyRow("Stickers", "\uE76E");
-            _translationRow = AddDependencyRow("Translation", "\uF2B7");
-            _captionsRow = AddDependencyRow("Captions", "\uE7F0");
+            _ffmpegRow = AddDependencyRow("FFmpeg", "\uE714", "https://ffmpeg.org/download.html");
+            _pythonRow = AddDependencyRow("Python", "\uE943", PythonPage);
+            _stickersRow = AddDependencyRow("Stickers", "\uE76E", "https://github.com/danielgatis/rembg");
+            _translationRow = AddDependencyRow("Translation", "\uF2B7", "https://github.com/OpenNMT/CTranslate2");
+            _captionsRow = AddDependencyRow("Captions", "\uE7F0", "https://huggingface.co/ggerganov/whisper.cpp/tree/main");
             InvalidateSearchIndex();
         }
 
         // Again for a new language.
         foreach (var row in new[] { _ffmpegRow, _pythonRow!, _stickersRow!, _translationRow!, _captionsRow! })
+        {
             row.Title.Text = LocalizationService.Translate(row.Name);
+            ((Run)row.Link.Inlines.FirstInline).Text = LocalizationService.Translate("Download page");
+            System.Windows.Automation.AutomationProperties.SetName(row.Link, $"{LocalizationService.Translate("Download page")}: {row.Title.Text}");
+        }
     }
 
     private void LoadDependencies()
@@ -47,7 +54,7 @@ public partial class SettingsWindow
         _ = RefreshDependenciesAsync(checkForUpdates: !_dependencyUpdatesChecked);
     }
 
-    private DependencyRow AddDependencyRow(string name, string glyph)
+    private DependencyRow AddDependencyRow(string name, string glyph, string page)
     {
         var icon = new Border { Style = (Style)FindResource("SettingIconFrame"), Child = new TextBlock { Text = glyph, Style = (Style)FindResource("SettingIconGlyph") } };
         var detail = new TextBlock { Text = LocalizationService.Translate("Checking..."), Style = (Style)FindResource("SettingDescription"), TextWrapping = TextWrapping.Wrap };
@@ -57,22 +64,37 @@ public partial class SettingsWindow
         text.Children.Add(detail);
         var bar = new System.Windows.Controls.ProgressBar { Height = 3, Margin = new Thickness(0, 6, 0, 0), Maximum = 1, Visibility = Visibility.Collapsed };
         text.Children.Add(bar);
-        var button = new Button { VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+        var button = new Button { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Visibility = Visibility.Collapsed };
+        var link = new Hyperlink(new Run());
+        link.RequestNavigate += Hyperlink_Navigate;
+        link.SetResourceReference(TextElement.ForegroundProperty, "ThemeAccentBrush");
+        var linkText = new TextBlock(link) { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(text, 1);
-        Grid.SetColumn(button, 2);
+        Grid.SetColumn(linkText, 2);
+        Grid.SetColumn(button, 3);
 
         var grid = new Grid { Style = (Style)FindResource("SettingRow") };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.Children.Add(icon);
         grid.Children.Add(text);
+        grid.Children.Add(linkText);
         grid.Children.Add(button);
 
-        var row = new DependencyRow(name, new Border { Style = (Style)FindResource("SettingCard"), Child = grid }, title, detail, bar, button);
+        var row = new DependencyRow(name, new Border { Style = (Style)FindResource("SettingCard"), Child = grid }, title, detail, bar, link, button);
         button.Click += (_, _) => row.Clicked?.Invoke();
+        SetDownloadPage(row, page);
         DependenciesList.Children.Add(row.Card);
         return row;
+    }
+
+    /// <summary>Where to get it without OddSnap.</summary>
+    private static void SetDownloadPage(DependencyRow row, string page)
+    {
+        row.Link.NavigateUri = new Uri(page);
+        row.Link.ToolTip = page;
     }
 
     /// <param name="action">What the button says, or null for no button.</param>
@@ -198,6 +220,8 @@ public partial class SettingsWindow
 
     private void ShowPythonDependency(InstalledDependency? python)
     {
+        // The store has a page for each version.
+        SetDownloadPage(_pythonRow!, python is { FromStore: true } && python.Version.StartsWith("3.13.", StringComparison.Ordinal) ? StorePython313Page : PythonPage);
         if (IsRunning(PythonJobKey, out var job))
             ShowRunning(_pythonRow!, PythonJobKey, job);
         else if (python is null)
@@ -275,6 +299,7 @@ public partial class SettingsWindow
             return;
 
         bool argos = model == TranslationModel.Argos;
+        SetDownloadPage(_translationRow, argos ? "https://github.com/argosopentech/argos-translate" : "https://github.com/OpenNMT/CTranslate2");
         var key = argos ? ArgosTranslationJobKey : OpenSourceLocalTranslationJobKey;
         if (IsRunning(key, out var job))
         {
