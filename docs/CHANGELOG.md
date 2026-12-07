@@ -2,4 +2,5 @@
 - FFmpeg is no longer downloaded for an update that can't work because another app is using it. OddSnap tells you instead
 - Every version number there is a link, for when you would rather download something yourself
 - Every row has a button to check for updates
+- Python from the Microsoft Store is checked and updated in OddSnap too
 - Settings opens at a slightly different size

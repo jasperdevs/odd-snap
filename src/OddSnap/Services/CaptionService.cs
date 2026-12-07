@@ -38,6 +38,9 @@ internal static class CaptionService
 
     internal static string PathOf(CaptionModel model) => Path.Combine(AppStoragePaths.RuntimeDirectory("captions"), FileOf(model).Name);
 
+    /// <summary>Models have a name instead of a version.</summary>
+    public static string NameOf(CaptionModel model) => Path.GetFileNameWithoutExtension(FileOf(model).Name);
+
     public static int MegabytesOf(CaptionModel model) => (int)Math.Round(FileOf(model).Bytes / 1_000_000d);
 
     public static bool IsReady(CaptionModel model) => new FileInfo(PathOf(model)) is { Exists: true } file && file.Length == FileOf(model).Bytes;

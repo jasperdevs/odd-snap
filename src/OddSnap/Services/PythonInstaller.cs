@@ -32,11 +32,19 @@ internal static class PythonInstaller
         }
     }
 
-    public static async Task UpdateAsync(string packageId, CancellationToken cancellationToken, IProgress<string>? progress = null)
+    public static async Task UpdateAsync(InstalledDependency python, CancellationToken cancellationToken, IProgress<string>? progress = null)
     {
         await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            var packageId = python.PackageId ?? throw new ArgumentException("Nothing can update this Python.", nameof(python));
+            if (python.FromStore)
+            {
+                Volatile.Write(ref _progress, default(InstallProgress));
+                await StoreUpdates.UpdateAsync(packageId, now => Report(now, progress), cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
             var result = await RunAsync(packageId, WingetPackages.UpdateArguments(packageId), progress, cancellationToken).ConfigureAwait(false);
             if (result.ExitCode != 0)
                 throw Failed("update", result);
@@ -69,16 +77,18 @@ internal static class PythonInstaller
         timeout.CancelAfter(Timeout);
         try
         {
-            return await WingetPackages.RunAsync(packageId, arguments, now =>
-            {
-                Volatile.Write(ref _progress, now);
-                progress?.Report(Describe(now));
-            }, timeout.Token).ConfigureAwait(false);
+            return await WingetPackages.RunAsync(packageId, arguments, now => Report(now, progress), timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return new ProcessRunResult(-1, "", "Timed out.");
         }
+    }
+
+    private static void Report(InstallProgress now, IProgress<string>? progress)
+    {
+        Volatile.Write(ref _progress, now);
+        progress?.Report(Describe(now));
     }
 
     private static InvalidOperationException Failed(string action, ProcessRunResult result)

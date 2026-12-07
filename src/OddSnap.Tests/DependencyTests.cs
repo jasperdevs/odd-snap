@@ -29,6 +29,19 @@ public sealed class DependencyTests
     public void FfmpegVersionIsShort(string output, string? expected)
         => Assert.Equal(expected, DependencyService.ParseFfmpegVersion(output));
 
+    [Theory]
+    [InlineData("8.0", "9.0.2", UpdateState.Available)]
+    [InlineData("9.0.2", "9.0.2", UpdateState.UpToDate)]
+    [InlineData("10.0", "9.0.2", UpdateState.UpToDate)]
+    [InlineData("N-124716-g054dffd133-20260531", "9.0.2", UpdateState.Unknown)]
+    [InlineData("9.0.2", null, UpdateState.Unknown)]
+    internal void ACopyFromElsewhereIsComparedWithTheNewest(string installed, string? newest, UpdateState expected)
+        => Assert.Equal(expected, DependencyService.Compare(installed, newest));
+
+    [Fact]
+    public void NewestVersionIsReadFromThePackageRow()
+        => Assert.Equal("9.0.2", WingetPackages.ParseVersion("Name  ID  Version\r\n-----\r\nFFmpeg (Essentials Build) Gyan.FFmpeg.Essentials 9.0.2\r\n", "Gyan.FFmpeg.Essentials"));
+
     [Fact]
     public void InstallsForThisUserAndNeverAsks()
     {

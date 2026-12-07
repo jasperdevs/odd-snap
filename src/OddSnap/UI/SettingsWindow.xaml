@@ -3057,7 +3057,7 @@
                             <TextBlock Text="&#xE9D5;" Style="{StaticResource SettingIconGlyph}"/>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock x:Name="UpdateStatusText" Text="Checking for updates..." Style="{StaticResource SettingTitle}"
+                            <TextBlock x:Name="UpdateStatusText" Text="OddSnap" Style="{StaticResource SettingTitle}"
                                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                        AutomationProperties.Name="Update status"
                                        AutomationProperties.LiveSetting="Polite"/>
