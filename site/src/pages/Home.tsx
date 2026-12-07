@@ -25,18 +25,18 @@ const facts = [
 ];
 
 const faq = [
-  { q: "does oddsnap work offline?", a: "core capture, annotation, windows ocr, color picking, and gif recording work offline. video recording needs ffmpeg, which oddsnap can install for you. uploads, cloud processing, google translate, opening ai tools, updates, and optional model installation use the internet." },
   { q: "what windows versions are supported?", a: "windows 10 (version 2004 or newer) and windows 11, on x64, arm64, and x86." },
-  { q: "how does ocr work?", a: "oddsnap uses the windows built-in ocr engine. no downloads or setup needed. it supports all languages installed in your windows language settings." },
-  { q: "how does hiding private info work?", a: "turn it on in capture settings and type the words to hide, separated by commas. use * for any characters, like *@gmail.com. it can also find email addresses, phone, card and bank numbers, passwords, and keys by itself, but not names or street addresses. oddsnap reads each screenshot on your pc and paints over every match before it is copied, saved, or uploaded. very small text can be missed, so check before you share. it works on screenshots, not on recordings." },
-  { q: "can i upload screenshots automatically?", a: "yes. oddsnap supports auto-upload to 21 destinations: imgur, imgbb, catbox, litterbox, gyazo, file.io, uguu, tmpfiles, gofile, imgpile, dropbox, google drive, onedrive, azure blob, github, immich, ftp, sftp, webdav, s3-compatible storage (aws, cloudflare r2, backblaze b2), and custom http endpoints." },
-  { q: "where are screenshots saved?", a: "by default in your pictures/oddsnap folder. you can change this in settings along with the file format and naming pattern." },
-  { q: "what recording formats are supported?", a: "gif, mp4, webm, and mkv. you can record with microphone audio, desktop audio, and your webcam, and pause at any time. when you are done you can cut parts out, change the speed, and add captions. frame rate and quality are configurable." },
-  { q: "what translation services are supported?", a: "two that run on your pc, which oddsnap downloads when you ask for them (argos translate and an open-source model), and google translate online." },
-  { q: "how is oddsnap different from sharex?", a: "sharex does more overall and is great for power users. oddsnap is for people who want something simpler that looks at home on windows 11. it also blacks out the words you choose by itself, and finds old screenshots by the text inside them." },
+  { q: "does oddsnap work offline?", a: "core capture, annotation, windows ocr, color picking, and gif recording work offline. video recording needs ffmpeg, which oddsnap can install for you. uploads, cloud processing, google translate, opening ai tools, updates, and optional model installation use the internet." },
   { q: "can i change the shortcuts?", a: "yes. every tool can have its own, in settings under tools." },
-  { q: "how do i update oddsnap?", a: "the installed version tells you when there is an update and installs it for you. for the portable one, download the new zip." },
+  { q: "where are screenshots saved?", a: "by default in your pictures/oddsnap folder. you can change this in settings along with the file format and naming pattern." },
+  { q: "how does hiding private info work?", a: "turn it on in capture settings and type the words to hide, separated by commas. use * for any characters, like *@gmail.com. it can also find email addresses, phone, card and bank numbers, passwords, and keys by itself, but not names or street addresses. oddsnap reads each screenshot on your pc and paints over every match before it is copied, saved, or uploaded. very small text can be missed, so check before you share. it works on screenshots, not on recordings." },
+  { q: "how does ocr work?", a: "oddsnap uses the windows built-in ocr engine. no downloads or setup needed. it supports all languages installed in your windows language settings." },
+  { q: "what translation services are supported?", a: "two that run on your pc, which oddsnap downloads when you ask for them (argos translate and an open-source model), and google translate online." },
+  { q: "what recording formats are supported?", a: "gif, mp4, webm, and mkv. you can record with microphone audio, desktop audio, and your webcam, and pause at any time. when you are done you can cut parts out, change the speed, and add captions. frame rate and quality are configurable." },
+  { q: "can i upload screenshots automatically?", a: "yes. oddsnap supports auto-upload to 21 destinations: imgur, imgbb, catbox, litterbox, gyazo, file.io, uguu, tmpfiles, gofile, imgpile, dropbox, google drive, onedrive, azure blob, github, immich, ftp, sftp, webdav, s3-compatible storage (aws, cloudflare r2, backblaze b2), and custom http endpoints." },
   { q: "does oddsnap support multiple monitors?", a: "yes. drag across all of them at once, or keep the selection on the monitor you are on." },
+  { q: "how do i update oddsnap?", a: "the installed version tells you when there is an update and installs it for you. for the portable one, download the new zip." },
+  { q: "how is oddsnap different from sharex?", a: "sharex does more overall and is great for power users. oddsnap is for people who want something simpler that looks at home on windows 11. it also blacks out the words you choose by itself, and finds old screenshots by the text inside them." },
 ];
 
 function detectArch(): "arm64" | "x64" {
