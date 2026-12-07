@@ -33,7 +33,7 @@ function useTimeOfDay(page: string) {
   const [time, setTime] = useState(0);
   useEffect(() => {
     const update = () => {
-      const night = document.querySelector<HTMLElement>("[data-sky]")?.offsetHeight ?? 1;
+      const night = document.querySelector<HTMLElement>("[data-sky]")?.offsetHeight || 1; // 0 until it is laid out
       setTime(Math.min(LAST, Math.max(0, Math.floor((window.scrollY / night) * (LAST + 1)))));
     };
     update();
