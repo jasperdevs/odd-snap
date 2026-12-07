@@ -1,10 +1,11 @@
-type Feature = { title: string; desc: string; img: string; alt: string };
+type Feature = { title: string; desc: string; alt: string } & ({ img: string; still?: string; demo?: never } | { demo: true; img?: never; still?: never });
 type FeatureGroup = { name: string; features: Feature[] };
 
 export const featureGroups: FeatureGroup[] = [
   {
     name: "capture",
     features: [
+      { title: "hide private info", desc: "type the words you never want to show, and they're blacked out before a screenshot is copied, saved, or uploaded. very small text can be missed, so take a quick look.", demo: true, alt: "An account page being captured. In the screenshot, the name, email address, phone number, street and key are blacked out." },
       { title: "any area", desc: "drag over what you want. the whole screen and the last area you took can have shortcuts too, and there is a delay if you need time.", img: "select", alt: "An area of a page being selected" },
       { title: "any window", desc: "point at a window and click. it finds the edges for you.", img: "window", alt: "A whole window highlighted, ready to capture" },
       { title: "any shape", desc: "draw around something to capture just that, or grow a selection out from its center.", img: "freeform", alt: "A freehand selection drawn around one row of a page" },
@@ -37,7 +38,7 @@ export const featureGroups: FeatureGroup[] = [
       { title: "preview", desc: "every capture pops up in the corner. copy it, edit it, share it, or drag it into another app.", img: "preview", alt: "A preview of a screenshot with buttons on it" },
       { title: "smart search", desc: "type any words from a screenshot and find it again, even with typos.", img: "search", alt: "Capture history searched for tirp, showing every trip screenshot" },
       { title: "recent captures", desc: "a small window with your latest captures, ready to copy again.", img: "recent", alt: "The recent captures window" },
-      { title: "more than pictures", desc: "history also keeps the text, colors, qr codes, stickers, and recordings you captured.", img: "saved", alt: "A list of saved colors in the capture history" },
+      { title: "history", desc: "everything you capture stays here: pictures, text, recordings, colors, stickers, and qr codes.", img: "saved", still: "saved-still", alt: "The history page going through pictures, text, recordings, colors, stickers and codes" },
       { title: "file names", desc: "name files by date, app, or size, and sort them into a folder for each month.", img: "file-names", alt: "Settings for the save folder and the file name" },
       { title: "open in ai tools", desc: "send a capture to chatgpt, claude, or gemini. it's copied and ready to paste. google lens needs a link, so that one uploads it first.", img: "open-in", alt: "A capture's menu with ChatGPT, Claude, Gemini and Google Lens" },
       { title: "uploads", desc: "21 places to upload to, from imgur and google drive to your own server. or leave it off.", img: "uploads", alt: "The list of upload services" },
@@ -49,7 +50,6 @@ export const featureGroups: FeatureGroup[] = [
       { title: "tools and shortcuts", desc: "turn off what you don't use, drag the rest into order, and give anything a shortcut.", img: "tools", alt: "The list of tools with shortcuts and switches" },
       { title: "preview buttons", desc: "decide which buttons the preview has and where they sit.", img: "buttons", alt: "Buttons being arranged on a preview" },
       { title: "sounds and backup", desc: "pick a sound pack or your own sounds, and move your settings to another pc.", img: "sounds", alt: "Settings for sounds, and for backing up settings" },
-      { title: "private words", desc: "choose what gets blacked out. use * for anything, like *@example.com for every address there.", img: "private-settings", alt: "The setting where you type the words to hide" },
       { title: "looks like windows", desc: "dark or light, in your accent color and your language. 40 languages are included.", img: "settings", alt: "The settings window" },
     ],
   },

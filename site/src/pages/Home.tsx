@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useReleases } from "../hooks/useReleases";
+import Comparison from "../components/Comparison";
 import FeatureSlides from "../components/FeatureSlides";
 import GitHubIcon from "../components/GitHubIcon";
 import HeroCapture from "../components/HeroCapture";
-import PrivateDemo from "../components/PrivateDemo";
 
 const facts = [
   ["free", "no ads, no paid version, and the source code is public."],
@@ -12,18 +12,6 @@ const facts = [
   ["fits windows 11", "dark and light, your accent color, and contrast themes."],
   ["40 languages", "it follows the language of your windows."],
   ["portable too", "run it from a folder, without installing."],
-];
-
-// checked december 2026 against each project's own pages
-const comparison: [string, string, string, string][] = [
-  ["hides words you choose, by itself", "yes", "emails and phone numbers, when you click it", "by hand, in the editor"],
-  ["finds screenshots by the text in them", "yes, even with typos", "not built in", "by file name, window, or app"],
-  ["scrolling capture", "yes", "not built in", "yes"],
-  ["copy text from the screen", "yes", "yes", "yes"],
-  ["recording", "gif and video", "video, and short gifs on newer versions", "gif and video"],
-  ["removes backgrounds", "yes", "not built in", "yes"],
-  ["uploads for you", "21 services", "through the share menu", "many services"],
-  ["open source", "yes", "no", "yes"],
 ];
 
 const faq = [
@@ -112,10 +100,6 @@ export default function Home() {
       </section>
 
       <section className="py-14">
-        <PrivateDemo />
-      </section>
-
-      <section className="border-t-2 border-[#0D0D0D] py-14">
         <h2 className="section-title">everything it does</h2>
         <FeatureSlides />
       </section>
@@ -134,29 +118,8 @@ export default function Home() {
 
       <section className="border-t-2 border-[#0D0D0D] py-14">
         <h2 className="section-title">how it compares</h2>
-        <div className="mt-6 overflow-x-auto" tabIndex={0} role="region" aria-label="comparison table">
-          <table className="w-full min-w-[600px] border-collapse text-left text-[16px]">
-            <thead>
-              <tr className="border-b-2 border-[#0D0D0D]">
-                <td />
-                {["oddsnap", "snipping tool", "sharex"].map((name) => (
-                  <th key={name} scope="col" className="font-pixel px-4 py-3 text-[18px] font-normal">{name}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {comparison.map(([feature, ...values]) => (
-                <tr key={feature} className="border-b border-[#0D0D0D]/20 align-top">
-                  <th scope="row" className="py-3 pr-4 font-normal">{feature}</th>
-                  {values.map((value, i) => (
-                    <td key={i} className={`px-4 py-3 ${i ? "text-[#0D0D0D]/70" : "bg-[#0D0D0D]/5"}`}>{value}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-4 max-w-[46rem] text-[15px] leading-relaxed text-[#0D0D0D]/70">
+        <Comparison />
+        <p className="mt-6 text-[15px] leading-relaxed text-[#0D0D0D]/70">
           all three are good. snipping tool is already on your pc, and sharex has many more options. checked in december 2026.
         </p>
       </section>

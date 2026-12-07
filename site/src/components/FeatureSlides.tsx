@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import PrivateDemo from "./PrivateDemo";
 import { allFeatures, featureGroups } from "../data/features";
 
 const base = import.meta.env.BASE_URL + "assets/site/";
@@ -11,42 +12,58 @@ function Arrow({ flip }: { flip?: boolean }) {
   );
 }
 
+// Not clientWidth, which is rounded: over 30 slides that adds up to a visible gap.
+const slideWidth = (track: HTMLElement) => track.getBoundingClientRect().width;
+
 /** Every feature in one slideshow: swipe, use the arrows, or pick one from the list. */
 export default function FeatureSlides() {
   const track = useRef<HTMLDivElement>(null);
+  const settle = useRef(0);
   const [current, setCurrent] = useState(0);
+  const shown = useRef(0);
   const feature = allFeatures[current];
   const group = featureGroups.find((item) => item.features.includes(feature))!;
 
-  // The slide in view is the current one, however it got there.
-  useEffect(() => {
-    const el = track.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) setCurrent(Number((entry.target as HTMLElement).dataset.index));
-        }
-      },
-      { root: el, threshold: 0.6 }
-    );
-    for (const child of el.children) observer.observe(child);
-    return () => observer.disconnect();
-  }, []);
+  const select = (index: number) => {
+    shown.current = index;
+    setCurrent(index);
+  };
 
   const show = (index: number) => {
     const el = track.current;
     if (!el) return;
     const next = (index + allFeatures.length) % allFeatures.length;
     // Sliding past a dozen pictures is dizzying, so only neighbors slide.
-    const near = Math.abs(next - current) === 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollTo({ left: next * el.clientWidth, behavior: near ? "smooth" : "instant" });
+    const near = Math.abs(next - shown.current) === 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    select(next);
+    el.scrollTo({ left: next * slideWidth(el), behavior: near ? "smooth" : "instant" });
   };
+
+  // Once scrolling stops, the text always belongs to the picture that is on screen.
+  const onScroll = () => {
+    clearTimeout(settle.current);
+    settle.current = window.setTimeout(() => {
+      const el = track.current;
+      if (el) select(Math.min(allFeatures.length - 1, Math.round(el.scrollLeft / slideWidth(el))));
+    }, 120);
+  };
+
+  // Slides change width with the window, so line the current one up again.
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => el.scrollTo({ left: shown.current * slideWidth(el), behavior: "instant" }));
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      clearTimeout(settle.current);
+    };
+  }, []);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
-    show(current + (e.key === "ArrowRight" ? 1 : -1));
+    show(shown.current + (e.key === "ArrowRight" ? 1 : -1));
   };
 
   return (
@@ -67,19 +84,26 @@ export default function FeatureSlides() {
 
       <div className="mt-5 grid gap-x-8 gap-y-5 md:grid-cols-[minmax(0,1fr)_16rem]">
         <div className="pixel-card self-start bg-[#1d55c9]">
-          <div ref={track} className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto" tabIndex={0} role="region" aria-label="feature pictures">
+          <div ref={track} onScroll={onScroll} className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto" tabIndex={0} role="region" aria-label="feature pictures">
             {allFeatures.map((item, i) => (
-              <img
-                key={item.img}
-                data-index={i}
-                src={`${base}${item.img}.webp`}
-                alt={item.alt}
-                width={1800}
-                height={1200}
-                loading={Math.abs(i - current) <= 1 ? "eager" : "lazy"}
-                decoding="async"
-                className="aspect-[3/2] h-auto w-full shrink-0 snap-center object-cover"
-              />
+              <div key={item.title} data-index={i} className="aspect-[3/2] w-full shrink-0 snap-center">
+                {item.demo ? (
+                  <PrivateDemo label={item.alt} />
+                ) : (
+                  <picture>
+                    {item.still && <source media="(prefers-reduced-motion: reduce)" srcSet={`${base}${item.still}.webp`} />}
+                    <img
+                      src={`${base}${item.img}.webp`}
+                      alt={item.alt}
+                      width={1800}
+                      height={1200}
+                      loading={Math.abs(i - current) <= 1 ? "eager" : "lazy"}
+                      decoding="async"
+                      className="h-full w-full object-cover"
+                    />
+                  </picture>
+                )}
+              </div>
             ))}
           </div>
         </div>
@@ -99,16 +123,16 @@ export default function FeatureSlides() {
           ))}
         </ul>
 
-        <div className="relative min-h-[8.5rem] sm:min-h-[5rem]">
+        <div className="relative min-h-[8.5rem] sm:min-h-[6.5rem]">
           <div aria-live="polite">
             <h3 className="font-pixel pr-28 text-[20px] leading-10">{feature.title}</h3>
             <p className="mt-1 text-[16px] leading-relaxed text-[#0D0D0D]/75 sm:pr-32">{feature.desc}</p>
           </div>
           <div className="absolute right-0 top-0 flex gap-3">
-            <button type="button" className="pixel-btn pixel-btn-sm pixel-btn-icon bg-white" onClick={() => show(current - 1)} aria-label="previous feature">
+            <button type="button" className="pixel-btn pixel-btn-sm pixel-btn-icon bg-white" onClick={() => show(shown.current - 1)} aria-label="previous feature">
               <Arrow flip />
             </button>
-            <button type="button" className="pixel-btn pixel-btn-sm pixel-btn-icon bg-white" onClick={() => show(current + 1)} aria-label="next feature">
+            <button type="button" className="pixel-btn pixel-btn-sm pixel-btn-icon bg-white" onClick={() => show(shown.current + 1)} aria-label="next feature">
               <Arrow />
             </button>
           </div>
