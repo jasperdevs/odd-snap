@@ -13,7 +13,12 @@ const links = [
 const LAST = dawn.length - 2;
 const DAY = 6; // from here on the sky is too light for white text
 // At night it is the same color as the sky below it, so there is nothing to dissolve into.
-const skies = [{ height: 48, background: dawn[0] }, ...dawn.slice(1, -1).map((color, i) => dissolve([{ color, rows: 9 }, { color: dawn[i + 2], rows: 1 }]))];
+// Once the sky is gone it ends in the white of the page, so that nothing shows through the pixels.
+const skies = [
+  { height: 48, background: dawn[0] },
+  ...dawn.slice(1, LAST).map((color, i) => dissolve([{ color, rows: 9 }, { color: dawn[i + 2], rows: 1 }])),
+  dissolve([{ color: dawn[LAST], rows: 8 }, { color: dawn[LAST + 1], rows: 1 }, { color: "#ffffff", rows: 1 }], true),
+];
 
 const cloud = [
   "....wwww......",

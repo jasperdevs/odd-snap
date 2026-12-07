@@ -7,15 +7,16 @@ const PIXEL = 4;
 
 /**
  * Bands of color that dissolve into each other pixel by pixel, as a background that repeats sideways.
- * The last color dissolves into whatever is behind it.
+ * The last color dissolves into whatever is behind it, unless it is solid.
  */
-export function dissolve(bands: { color: string; rows: number }[]) {
+export function dissolve(bands: { color: string; rows: number }[], solid = false) {
   let y = 0;
   let shapes = "";
   bands.forEach(({ color, rows }, i) => {
     const next = bands[i + 1]?.color;
     shapes += `<rect y="${y}" width="4" height="${rows + (next ? DITHER.length : 0)}" fill="${color}"/>`;
     y += rows;
+    if (!next && solid) return;
     for (const row of DITHER) {
       [...row].forEach((dot, x) => {
         // Between two colors the dots are the next one. At the end they are what is left of the last.

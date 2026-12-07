@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { captureBar, closeIcon } from "../data/captureBar";
+import HeroSky from "./HeroSky";
 
 // Animated hero. A fixed stage (3200x1504) is scaled to fit the window; the
 // centred 1920px "core" always stays visible and the wide art fills the sides.
@@ -17,12 +18,12 @@ const TITLE = "OddSnap!";
 const LINE = { x0: OX + 560, x1: OX + 1360, y: SKY + 680 };
 const STAR = { x: OX + 420, y: SKY + 505 };
 const SMILE = { x: OX + 1500, y: SKY + 500 };
-const LOOP = 12200;
+const LOOP = 11900; // the moment everything is gone
 const DIM_ABOVE = 3000; // the dark layer also covers whatever is above the stage
 
 // Timeline (ms)
 const T = {
-  type: [300, 1700],
+  type: [100, 1500], // empty for a tenth of a second, then the first letter
   toStar: [1800, 2400],
   star: 2400,
   toSmile: [2500, 3100],
@@ -131,7 +132,7 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
 
     const textY = TITLE_TOP + 110;
     const textStart = (): P => ({ x: (charEdges[0] ?? OX + 520) - (chars.current[0]?.offsetWidth ?? 0), y: textY });
-    const typed = (t: number) => Math.floor(span(t, T.type) * TITLE.length + 1e-6);
+    const typed = (t: number) => (t < T.type[0] ? 0 : Math.min(TITLE.length, Math.floor(span(t, T.type) * TITLE.length + 1e-6) + 1));
 
     const cursorAt = (t: number): P => {
       // Starts at the text, ready to type; the loop ends by gliding back here.
@@ -287,7 +288,7 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
   const base = import.meta.env.BASE_URL + "assets/site/";
   // The site uses a plain sky; the exported README GIF keeps the hills.
   const gif = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("hero-gif");
-  const scene = base + (gif ? "hero-scene-hills.png?v=5" : "hero-sky.png?v=5");
+  const scene = base + (gif ? "hero-scene-hills.png?v=5" : "hero-sky.png?v=6");
   // Thumbnail scale: cover a 248x140 frame with the captured region.
   const kt = Math.max(248 / (SEL.x1 - SEL.x0), 140 / (SEL.y1 - SEL.y0));
   const ui = { fontFamily: '"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif' };
@@ -298,8 +299,9 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
     <div ref={wrap} className="relative w-full overflow-hidden bg-[#081536]">
       <div ref={stage} className="absolute left-0 top-0 origin-top-left" style={{ width: W, height: H }}>
         <img src={scene} alt="" width={W} height={H} className="absolute inset-0 h-full w-full" fetchPriority="high" />
+        {!gif && <HeroSky />}
 
-        <div ref={content} className="absolute left-1/2 origin-top">{children}</div>
+        <div ref={content} className={`absolute left-1/2 origin-top ${gif ? "invisible" : ""}`}>{children}</div>
 
         {/* Annotations, drawn live */}
         <div ref={art} aria-hidden="true" className="pointer-events-none absolute inset-0">
