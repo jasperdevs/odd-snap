@@ -38,7 +38,7 @@
 
 <p align="center">Press any feature to see it.</p>
 
-<h3>Private info</h3>
+<h3>Capture</h3>
 
 <details>
   <summary><strong>Hides your private info by itself</strong></summary>
@@ -49,13 +49,27 @@
   <br /><br />
 </details>
 
-<h3>Capture</h3>
-
 <details>
   <summary><strong>Any area</strong></summary>
   <br />
-  <p>Drag over what you want, or click a window to grab all of it. The whole screen and the last area have shortcuts too.</p>
+  <p>Drag over what you want. The whole screen and the last area you took can have shortcuts too, and there is a delay if you need time.</p>
   <img src="site/public/assets/site/select.webp" alt="An area of a page being selected" width="100%" />
+  <br /><br />
+</details>
+
+<details>
+  <summary><strong>Any window</strong></summary>
+  <br />
+  <p>Point at a window and click. It finds the edges for you.</p>
+  <img src="site/public/assets/site/window.webp" alt="A whole window highlighted, ready to capture" width="100%" />
+  <br /><br />
+</details>
+
+<details>
+  <summary><strong>Any shape</strong></summary>
+  <br />
+  <p>Draw around something to capture just that, or grow a selection out from its center.</p>
+  <img src="site/public/assets/site/freeform.webp" alt="A freehand selection drawn around one row of a page" width="100%" />
   <br /><br />
 </details>
 
@@ -122,6 +136,14 @@
   <br />
   <p>Number things, circle them, highlight them, and point at them. Everything can be moved or undone.</p>
   <img src="site/public/assets/site/steps.webp" alt="Numbered steps, a highlight, a circle and an arrow drawn on a page" width="100%" />
+  <br /><br />
+</details>
+
+<details>
+  <summary><strong>Shapes and lines</strong></summary>
+  <br />
+  <p>Boxes, circles, lines, curved arrows, and freehand drawing, with an eraser for mistakes.</p>
+  <img src="site/public/assets/site/shapes.webp" alt="A box, a circle, a curved arrow, a drawn line and an underline on a page" width="100%" />
   <br /><br />
 </details>
 
@@ -208,6 +230,22 @@
 </details>
 
 <details>
+  <summary><strong>More than pictures</strong></summary>
+  <br />
+  <p>History also keeps the text, colors, QR codes, stickers, and recordings you captured.</p>
+  <img src="site/public/assets/site/saved.webp" alt="A list of saved colors in the capture history" width="100%" />
+  <br /><br />
+</details>
+
+<details>
+  <summary><strong>File names</strong></summary>
+  <br />
+  <p>Name files by date, app, or size, and sort them into a folder for each month.</p>
+  <img src="site/public/assets/site/file-names.webp" alt="Settings for the save folder and the file name" width="100%" />
+  <br /><br />
+</details>
+
+<details>
   <summary><strong>Open in AI tools</strong></summary>
   <br />
   <p>Send a capture to ChatGPT, Claude, or Gemini. It's copied and ready to paste. Google Lens needs a link, so that one uploads it first.</p>
@@ -238,6 +276,14 @@
   <br />
   <p>Decide which buttons the preview has and where they sit.</p>
   <img src="site/public/assets/site/buttons.webp" alt="Buttons being arranged on a preview" width="100%" />
+  <br /><br />
+</details>
+
+<details>
+  <summary><strong>Sounds and backup</strong></summary>
+  <br />
+  <p>Pick a sound pack or your own sounds, and move your settings to another PC.</p>
+  <img src="site/public/assets/site/sounds.webp" alt="Settings for sounds, and for backing up settings" width="100%" />
   <br /><br />
 </details>
 

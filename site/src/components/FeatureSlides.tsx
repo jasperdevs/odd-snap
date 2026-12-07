@@ -51,14 +51,14 @@ export default function FeatureSlides() {
 
   return (
     <div role="group" aria-label="features" aria-roledescription="slideshow" onKeyDown={onKeyDown}>
-      <div className="mt-5 flex flex-wrap gap-x-3 gap-y-2">
+      <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:gap-3">
         {featureGroups.map((item) => (
           <button
             key={item.name}
             type="button"
             onClick={() => show(allFeatures.indexOf(item.features[0]))}
             aria-pressed={item === group}
-            className="font-pixel h-10 border-2 border-[#0D0D0D] bg-white px-4 text-[17px] hover:bg-[#E8E8E8] aria-pressed:bg-[#0D0D0D] aria-pressed:text-white"
+            className="font-pixel h-10 border-2 border-[#0D0D0D] bg-white px-2 text-[17px] sm:px-4 hover:bg-[#E8E8E8] aria-pressed:bg-[#0D0D0D] aria-pressed:text-white"
           >
             {item.name}
           </button>
@@ -99,12 +99,12 @@ export default function FeatureSlides() {
           ))}
         </ul>
 
-        <div className="flex items-start justify-between gap-6">
-          <div className="min-h-[8rem] flex-1 sm:min-h-[5rem]" aria-live="polite">
-            <h3 className="font-pixel text-[20px] leading-tight">{feature.title}</h3>
-            <p className="mt-1 text-[16px] leading-relaxed text-[#0D0D0D]/75">{feature.desc}</p>
+        <div className="relative min-h-[8.5rem] sm:min-h-[5rem]">
+          <div aria-live="polite">
+            <h3 className="font-pixel pr-28 text-[20px] leading-10">{feature.title}</h3>
+            <p className="mt-1 text-[16px] leading-relaxed text-[#0D0D0D]/75 sm:pr-32">{feature.desc}</p>
           </div>
-          <div className="flex shrink-0 gap-3">
+          <div className="absolute right-0 top-0 flex gap-3">
             <button type="button" className="pixel-btn pixel-btn-sm pixel-btn-icon bg-white" onClick={() => show(current - 1)} aria-label="previous feature">
               <Arrow flip />
             </button>

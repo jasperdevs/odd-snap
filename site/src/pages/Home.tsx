@@ -27,8 +27,6 @@ const comparison: [string, string, string, string][] = [
 ];
 
 const faq = [
-  { q: "what is oddsnap?", a: "oddsnap is a free, open-source screenshot and screen recording tool for windows. it replaces tools like sharex with a clean, modern interface." },
-  { q: "is oddsnap free?", a: "yes, completely free and open source under the gpl-3.0 license. no ads, no tracking, no premium tiers." },
   { q: "does oddsnap work offline?", a: "core capture, annotation, windows ocr, color picking, and gif recording work offline. video recording needs ffmpeg, which oddsnap can install for you. uploads, cloud processing, google translate, opening ai tools, updates, and optional model installation use the internet." },
   { q: "what windows versions are supported?", a: "windows 10 (version 2004 or newer) and windows 11, on x64, arm64, and x86." },
   { q: "how does ocr work?", a: "oddsnap uses the windows built-in ocr engine. no downloads or setup needed. it supports all languages installed in your windows language settings." },
@@ -36,12 +34,11 @@ const faq = [
   { q: "can i upload screenshots automatically?", a: "yes. oddsnap supports auto-upload to 21 destinations: imgur, imgbb, catbox, litterbox, gyazo, file.io, uguu, tmpfiles, gofile, imgpile, dropbox, google drive, onedrive, azure blob, github, immich, ftp, sftp, webdav, s3-compatible storage (aws, cloudflare r2, backblaze b2), and custom http endpoints." },
   { q: "where are screenshots saved?", a: "by default in your pictures/oddsnap folder. you can change this in settings along with the file format and naming pattern." },
   { q: "what recording formats are supported?", a: "gif, mp4, webm, and mkv. you can record with microphone audio, desktop audio, and your webcam, and pause at any time. frame rate and quality are configurable." },
-  { q: "what translation services are supported?", a: "oddsnap supports argos translate and an open-source local model after their optional runtimes are installed, plus google translate for online translation. available language pairs depend on the selected provider and installed models." },
+  { q: "what translation services are supported?", a: "two that run on your pc, which oddsnap downloads when you ask for them (argos translate and an open-source model), and google translate online." },
   { q: "how is oddsnap different from sharex?", a: "sharex does more overall and is great for power users. oddsnap is for people who want something simpler that looks at home on windows 11. it also blacks out the words you choose by itself, and finds old screenshots by the text inside them." },
-  { q: "can i customize hotkeys?", a: "yes. capture and utility actions have configurable global hotkeys. you can set hotkeys for screenshots, ocr, the color picker, recording, stickers, and more in settings." },
-  { q: "does oddsnap have a portable version?", a: "yes. the downloads page includes both a windows installer (recommended) and a portable zip." },
-  { q: "how do i update oddsnap?", a: "installed builds can update through the app. you can also download the latest installer or portable build directly from the downloads page." },
-  { q: "does oddsnap support multiple monitors?", a: "yes. screenshot selection can span the Windows virtual desktop or be limited to the current monitor, and recording and color-picking tools use monitor-aware coordinates." },
+  { q: "can i change the shortcuts?", a: "yes. every tool can have its own, in settings under tools." },
+  { q: "how do i update oddsnap?", a: "the installed version tells you when there is an update and installs it for you. for the portable one, download the new zip." },
+  { q: "does oddsnap support multiple monitors?", a: "yes. drag across all of them at once, or keep the selection on the monitor you are on." },
 ];
 
 function detectArch(): "arm64" | "x64" {
@@ -107,7 +104,7 @@ export default function Home() {
             </h1>
             <p className="font-pixel mt-4 text-[18px] [text-shadow:2px_2px_0_#081536] sm:text-[24px]">a free screenshot tool for windows</p>
             <GetButtons href={downloadUrl ?? base + "#/downloads"} />
-            <p className="mt-5 text-[15px] [text-shadow:1px_1px_0_#081536]">
+            <p className="mt-6 bg-[#081536] px-3 py-1.5 text-[14px]">
               or <code className="select-all">winget install JasperDevs.OddSnap</code>
             </p>
           </div>

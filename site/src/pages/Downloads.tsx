@@ -381,13 +381,10 @@ const PAGE_SIZE = 5;
 export default function Downloads() {
   const { releases, loading } = useReleases();
   const userArch = useMemo(() => detectArch(), []);
-  const [page, setPage] = useState(0);
+  const [shown, setShown] = useState(1);
 
   const windowsReleases = releases.filter((r) => r.assets.some(isWindowsAsset));
-  const pageCount = Math.max(1, Math.ceil(windowsReleases.length / PAGE_SIZE));
-  const safePage = Math.min(page, pageCount - 1);
-  const start = safePage * PAGE_SIZE;
-  const pageReleases = windowsReleases.slice(start, start + PAGE_SIZE);
+  const more = windowsReleases.length - shown;
 
   return (
     <div>
@@ -400,8 +397,7 @@ export default function Downloads() {
 
       {loading ? (
         <div className="space-y-4">
-          {[1, 2].map((i) => (
-            <div key={i} className="animate-pulse border-t-2 border-[#0D0D0D] py-10">
+                      <div className="animate-pulse border-t-2 border-[#0D0D0D] py-10">
               <div className="flex items-center gap-3 mb-4">
                 <div className="h-5 w-20 bg-[#E8E8E8]" />
                 <div className="h-4 w-24 bg-[#E8E8E8] ml-auto" />
@@ -411,26 +407,24 @@ export default function Downloads() {
                 <div className="h-8 w-24 bg-[#E8E8E8]" />
               </div>
             </div>
-          ))}
         </div>
+      ) : windowsReleases.length === 0 ? (
+        <p className="border-t-2 border-[#0D0D0D] py-10 text-[16px]">
+          github did not answer. get it from <a href="https://github.com/jasperdevs/odd-snap/releases/latest" className="underline underline-offset-4 hover:no-underline">the release page</a> instead.
+        </p>
       ) : (
         <>
           <div>
-            {pageReleases.map((release, i) => (
-              <ReleaseCard
-                key={release.id}
-                release={release}
-                isLatest={safePage === 0 && i === 0}
-                userArch={userArch}
-              />
+            {windowsReleases.slice(0, shown).map((release, i) => (
+              <ReleaseCard key={release.id} release={release} isLatest={i === 0} userArch={userArch} />
             ))}
           </div>
 
-          {pageCount > 1 && (
-            <div className="flex flex-wrap items-center justify-center gap-3 border-t-2 border-[#0D0D0D] pt-8">
-              <button type="button" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={safePage === 0} className="pixel-btn pixel-btn-sm bg-white">newer</button>
-              <span className="font-pixel px-2 text-[17px]">page {safePage + 1} of {pageCount}</span>
-              <button type="button" onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))} disabled={safePage === pageCount - 1} className="pixel-btn pixel-btn-sm bg-white">older</button>
+          {more > 0 && (
+            <div className="border-t-2 border-[#0D0D0D] pt-8 text-center">
+              <button type="button" onClick={() => setShown((n) => n + PAGE_SIZE)} className="pixel-btn pixel-btn-sm bg-white">
+                {shown === 1 ? "show older versions" : "show more"}
+              </button>
             </div>
           )}
         </>

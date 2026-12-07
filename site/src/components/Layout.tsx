@@ -1,23 +1,29 @@
+import { useEffect } from "react";
 import { Outlet, Link, useLocation } from "react-router";
 import GitHubIcon from "./GitHubIcon";
 import { useStarCount } from "../hooks/useStarCount";
 
 const navLinks = [
-  { to: "/", label: "home" },
   { to: "/downloads", label: "downloads" },
   { to: "/donate", label: "donate" },
-  { to: "/privacy", label: "privacy" },
 ];
+
+const titles: Record<string, string> = { "/downloads": "Downloads", "/donate": "Donate", "/privacy": "Privacy" };
 
 export default function Layout() {
   const stars = useStarCount();
   const location = useLocation();
 
+  useEffect(() => {
+    const title = titles[location.pathname];
+    document.title = title ? `${title} - OddSnap` : "OddSnap - a free screenshot tool for Windows";
+  }, [location.pathname]);
+
   return (
     <div className="relative min-h-screen flex flex-col bg-transparent text-[#0D0D0D]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:border focus:border-[#0D0D0D] focus:bg-[#FFFFFF] focus:px-4 focus:py-2 focus:text-[14px] focus:text-[#0D0D0D]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:border-2 focus:border-[#0D0D0D] focus:bg-[#FFFFFF] focus:px-4 focus:py-2 focus:text-[14px] focus:text-[#0D0D0D]"
       >
         skip to content
       </a>
@@ -28,10 +34,10 @@ export default function Layout() {
         <div className="mx-auto flex h-14 max-w-[1080px] items-center justify-between gap-4 px-6">
           <Link to="/" className="font-pixel flex shrink-0 items-center gap-2 text-[18px]" aria-label="oddsnap home">
             <img src={import.meta.env.BASE_URL + "assets/site/oddsnap-square.png"} alt="" width={24} height={24} className="h-6 w-6" />
-            <span className="max-sm:hidden">oddsnap</span>
+            oddsnap
           </Link>
           <nav className="font-pixel flex min-w-0 items-center gap-4 overflow-x-auto sm:gap-5 no-scrollbar text-[16px]" aria-label="Primary navigation">
-            {navLinks.filter((l) => l.to !== "/").map((link) => (
+            {navLinks.map((link) => (
               <Link
                 key={link.to}
                 to={link.to}
