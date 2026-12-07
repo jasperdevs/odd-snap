@@ -10,6 +10,7 @@ const OX = (W - CORE) / 2;
 const H = 1504;
 const SKY = 544; // the night-sky band above the landscape
 const SEL = { x0: OX + 300, y0: SKY + 300, x1: OX + 1620, y1: SKY + 800 };
+const TEXT_ROOM = SKY + 210; // leaves a gap above the captured area
 const TITLE_TOP = SKY + 420;
 const TITLE = "OddSnap!";
 const LINE = { x0: OX + 560, x1: OX + 1360, y: SKY + 680 };
@@ -64,6 +65,7 @@ function Icon({ children }: { children: ReactNode }) {
 export default function HeroCapture({ children }: { children?: ReactNode }) {
   const wrap = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const chars = useRef<(HTMLSpanElement | null)[]>([]);
   const star = useRef<HTMLSpanElement>(null);
   const smile = useRef<HTMLSpanElement>(null);
@@ -81,20 +83,28 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
   const toast = useRef<HTMLDivElement>(null);
   const toastBar = useRef<HTMLDivElement>(null);
 
-  // Scale the stage to fit the window like a normal section.
+  // Scale the stage to fit the window like a normal section. The title and buttons
+  // keep their own size, and narrow windows get extra night sky to make room for them.
   useEffect(() => {
     const el = wrap.current;
     const st = stage.current;
-    if (!el || !st) return;
+    const text = content.current;
+    if (!el || !st || !text) return;
     const fit = () => {
       const header = document.querySelector("header")?.getBoundingClientRect().height ?? 56;
       const s = Math.min(el.clientWidth / CORE, Math.max(320, window.innerHeight - header) / H);
-      st.style.transform = `translateX(${(el.clientWidth - W * s) / 2}px) scale(${s})`;
-      el.style.height = `${H * s}px`;
+      const room = TEXT_ROOM * s;
+      const extra = Math.max(0, text.offsetHeight - room);
+      st.style.transform = `translate(${(el.clientWidth - W * s) / 2}px, ${extra}px) scale(${s})`;
+      el.style.height = `${H * s + extra}px`;
+      text.style.width = `${el.clientWidth}px`;
+      text.style.transform = `translateX(-50%) scale(${1 / s})`;
+      text.style.top = `${(Math.max(0, room - text.offsetHeight) / 2 - extra) / s}px`;
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
+    ro.observe(text);
     window.addEventListener("resize", fit);
     return () => {
       ro.disconnect();
@@ -282,11 +292,11 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
   const emojiFont = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
 
   return (
-    <div ref={wrap} className="relative w-full overflow-hidden">
+    <div ref={wrap} className="relative w-full overflow-hidden bg-[#081536]">
       <div ref={stage} className="absolute left-0 top-0 origin-top-left" style={{ width: W, height: H }}>
         <img src={scene} alt="" width={W} height={H} className="absolute inset-0 h-full w-full" fetchPriority="high" />
 
-        {children}
+        <div ref={content} className="absolute left-1/2 origin-top">{children}</div>
 
         {/* Annotations, drawn live */}
         <div ref={art} aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -319,7 +329,7 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
         </div>
 
         {/* Capture overlay */}
-        <div ref={dim} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black/40 opacity-0" />
+        <div ref={dim} aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-[3000px] bottom-0 bg-black/40 opacity-0" />
         <div ref={sel} aria-hidden="true" className="pointer-events-none absolute opacity-0 outline-[5px] outline-dashed outline-white" style={{ outlineOffset: -2 }}>
           <div ref={flash} className="absolute inset-0 bg-white opacity-0" />
         </div>

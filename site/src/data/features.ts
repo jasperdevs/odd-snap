@@ -1,0 +1,52 @@
+type Feature = { title: string; desc: string; img: string; alt: string };
+type FeatureGroup = { name: string; features: Feature[] };
+
+export const featureGroups: FeatureGroup[] = [
+  {
+    name: "capture",
+    features: [
+      { title: "any area", desc: "drag over what you want, or click a window to grab all of it. the whole screen and the last area have shortcuts too.", img: "select", alt: "An area of a page being selected" },
+      { title: "scrolling capture", desc: "select an area and scroll. everything you pass is joined into one very long screenshot.", img: "scrolling", alt: "A page being captured while it scrolls, next to the finished screenshot of the whole page" },
+      { title: "record", desc: "gif, mp4, webm, or mkv, with your microphone, desktop sound, and webcam. pause whenever you like.", img: "recording", alt: "A recording with stop, pause and discard buttons, and a camera picture in the corner" },
+      { title: "pick a format as you go", desc: "choose the format right before you record. gif works right away, and ffmpeg for video installs in one click.", img: "format", alt: "Buttons for GIF, MP4, WebM and MKV at the top of the screen" },
+      { title: "copy text", desc: "copy the text out of anything on your screen, and translate it on your pc or with google.", img: "ocr", alt: "A window with text read from the screen and its French translation" },
+      { title: "qr codes", desc: "drag over a qr code or barcode to copy what's in it.", img: "qr", alt: "A poster with a QR code, and a message that its link was copied" },
+      { title: "color picker", desc: "zoom in on any pixel and copy its color.", img: "color-picker", alt: "A magnifier showing the color under the pointer" },
+      { title: "stickers", desc: "cut the subject out of its background on your own pc, with an outline and shadow.", img: "stickers", alt: "A photo of a dog, and a preview of the same dog cut out as a sticker" },
+    ],
+  },
+  {
+    name: "draw",
+    features: [
+      { title: "steps and arrows", desc: "number things, circle them, highlight them, and point at them. everything can be moved or undone.", img: "steps", alt: "Numbered steps, a highlight, a circle and an arrow drawn on a page" },
+      { title: "text", desc: "any font you have installed, with outline, shadow, and background.", img: "text", alt: "Text in different fonts and colors, with its formatting bar" },
+      { title: "black out and blur", desc: "cover secrets for good. what you black out is gone from the picture, not just hidden behind a box.", img: "blackout", alt: "Two lines of a page blacked out and one blurred" },
+      { title: "magnifier", desc: "blow up a detail right where people should look.", img: "magnifier", alt: "A round magnifier showing a sunflower larger" },
+      { title: "emoji", desc: "stamp any emoji, at any size.", img: "emoji", alt: "A party popper, a smiley and a bird placed on a page" },
+      { title: "ruler", desc: "measure anything in pixels.", img: "ruler", alt: "Two measured lines with their lengths in pixels" },
+      { title: "cut out", desc: "drag over a part you don't need. it's removed, and the rest closes up.", img: "cut-out", alt: "An order summary with four rows marked, and the same summary without them" },
+      { title: "editor", desc: "open any screenshot again to draw, crop, or zoom in. it keeps its full size.", img: "editor", alt: "The editor window with a drawing toolbar, zoom, close and save buttons" },
+    ],
+  },
+  {
+    name: "keep and share",
+    features: [
+      { title: "preview", desc: "every capture pops up in the corner. copy it, edit it, share it, or drag it into another app.", img: "preview", alt: "A preview of a screenshot with buttons on it" },
+      { title: "smart search", desc: "type any words from a screenshot and find it again, even with typos.", img: "search", alt: "Capture history searched for tirp, showing every trip screenshot" },
+      { title: "recent captures", desc: "a small window with your latest captures, ready to copy again.", img: "recent", alt: "The recent captures window" },
+      { title: "open in ai tools", desc: "send a capture to chatgpt, claude, or gemini. it's copied and ready to paste. google lens needs a link, so that one uploads it first.", img: "open-in", alt: "A capture's menu with ChatGPT, Claude, Gemini and Google Lens" },
+      { title: "uploads", desc: "21 places to upload to, from imgur and google drive to your own server. or leave it off.", img: "uploads", alt: "The list of upload services" },
+    ],
+  },
+  {
+    name: "make it yours",
+    features: [
+      { title: "tools and shortcuts", desc: "turn off what you don't use, drag the rest into order, and give anything a shortcut.", img: "tools", alt: "The list of tools with shortcuts and switches" },
+      { title: "preview buttons", desc: "decide which buttons the preview has and where they sit.", img: "buttons", alt: "Buttons being arranged on a preview" },
+      { title: "private words", desc: "choose what gets blacked out. use * for anything, like *@example.com for every address there.", img: "private-settings", alt: "The setting where you type the words to hide" },
+      { title: "looks like windows", desc: "dark or light, in your accent color and your language. 40 languages are included.", img: "settings", alt: "The settings window" },
+    ],
+  },
+];
+
+export const allFeatures = featureGroups.flatMap((group) => group.features);

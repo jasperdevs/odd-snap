@@ -1,28 +1,18 @@
-import { Button } from "@/components/ui/button";
-
-function PrimaryBtn({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Button asChild size="md" variant="primary">
-      <a href={href} target="_blank" rel="noopener noreferrer">
-        {children}
-      </a>
-    </Button>
-  );
-}
+import { PageHeader } from "../components/Page";
 
 function KofiLogo() {
   return (
     <img
       src={import.meta.env.BASE_URL + "assets/site/kofi-logo.webp"}
       alt="ko-fi"
-      className="w-8 h-8 shrink-0 object-contain"
+      className="h-10 w-10 shrink-0 object-contain"
     />
   );
 }
 
 function PayPalLogo() {
   return (
-    <svg viewBox="0 0 24 24" className="w-8 h-8 shrink-0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="h-10 w-10 shrink-0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <path
         fill="#003087"
         d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944 1.5a.77.77 0 0 1 .76-.648h7.542c3.944 0 6.698 1.94 6.698 5.37 0 4.723-3.57 7.123-8.223 7.123H8.058L7.076 21.337z"
@@ -38,7 +28,7 @@ function PayPalLogo() {
 
 function GitHubLogo() {
   return (
-    <svg viewBox="0 0 32 32" className="w-8 h-8 shrink-0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <svg viewBox="0 0 32 32" className="h-10 w-10 shrink-0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <path
         fill="#000000"
         transform="translate(4 4)"
@@ -53,50 +43,42 @@ const options = [
     title: "ko-fi",
     description: "buy me a coffee to support development.",
     url: "https://ko-fi.com/T6T71X9ZAM",
-    buttonText: "donate on ko-fi",
+    buttonText: "open ko-fi",
     logo: <KofiLogo />,
   },
   {
     title: "paypal",
     description: "send a one-time donation via paypal.",
     url: "https://www.paypal.com/paypalme/9KGFX",
-    buttonText: "donate on paypal",
+    buttonText: "open paypal",
     logo: <PayPalLogo />,
   },
   {
     title: "github star",
     description: "star the repo to help others find oddsnap.",
     url: "https://github.com/jasperdevs/odd-snap",
-    buttonText: "star on github",
+    buttonText: "open github",
     logo: <GitHubLogo />,
   },
 ];
 
 export default function Donate() {
   return (
-    <div className="py-12">
-      <div className="mb-8">
-        <h1 className="text-[28px] text-black mb-2">donate</h1>
-        <p className="text-black/70 leading-relaxed max-w-[60ch]">
-          oddsnap is free and open source. if you find it useful, consider supporting the project.
-        </p>
-      </div>
+    <div>
+      <PageHeader title="donate">oddsnap is free and always will be. if it saves you time, you can help keep it going.</PageHeader>
 
-      <div>
+      <ul className="grid gap-8 py-12 md:grid-cols-3">
         {options.map((option) => (
-          <div
-            key={option.title}
-            className="border-t border-[#0D0D0D] py-6 flex items-center gap-4 flex-wrap"
-          >
+          <li key={option.title} className="pixel-card flex flex-col bg-white p-6">
             {option.logo}
-            <div className="flex-1 min-w-0">
-              <h2 className="text-[16px] text-black mb-1">{option.title}</h2>
-              <p className="text-[14px] text-black/70">{option.description}</p>
-            </div>
-            <PrimaryBtn href={option.url}>{option.buttonText}</PrimaryBtn>
-          </div>
+            <h2 className="font-pixel mt-4 text-[22px]">{option.title}</h2>
+            <p className="mt-1 mb-6 flex-1 text-[16px] leading-relaxed text-[#0D0D0D]/75">{option.description}</p>
+            <a href={option.url} target="_blank" rel="noopener noreferrer" className="pixel-btn pixel-btn-sm self-start bg-white">
+              {option.buttonText}
+            </a>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }

@@ -99,57 +99,6 @@ code, kbd, samp, pre {
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 
-.brand-wordmark {
-  width: min(40rem, 100%);
-}
-
-@media (max-width: 639px) {
-  .brand-wordmark {
-    width: min(18rem, 100%);
-  }
-}
-
-.page-edge-fade {
-  position: fixed;
-  left: 0;
-  right: 0;
-  z-index: 40;
-  pointer-events: none;
-}
-
-.page-edge-fade-top {
-  top: 0;
-  height: calc(4.75rem + env(safe-area-inset-top));
-  background: linear-gradient(
-    to bottom,
-    rgba(242, 242, 242, 0.94) 0%,
-    rgba(242, 242, 242, 0.76) 42%,
-    rgba(242, 242, 242, 0.28) 78%,
-    rgba(242, 242, 242, 0) 100%
-  );
-}
-
-.page-edge-fade-bottom {
-  bottom: 0;
-  height: calc(2.75rem + env(safe-area-inset-bottom));
-  background: linear-gradient(
-    to top,
-    rgba(242, 242, 242, 0.88) 0%,
-    rgba(242, 242, 242, 0.32) 58%,
-    rgba(242, 242, 242, 0) 100%
-  );
-}
-
-@media (max-width: 639px) {
-  .page-edge-fade-top {
-    height: calc(4.25rem + env(safe-area-inset-top));
-  }
-
-  .page-edge-fade-bottom {
-    height: calc(2.25rem + env(safe-area-inset-bottom));
-  }
-}
-
 /* Inverted selection — black bg, light text */
 ::selection { background: #0D0D0D; color: #FFFFFF; }
 ::-moz-selection { background: #0D0D0D; color: #FFFFFF; }
@@ -194,6 +143,84 @@ body::before {
 
 @media (prefers-reduced-motion: reduce) {
   .pixel-btn { transition: none; }
+}
+
+@layer components {
+.pixel-btn-sm { height: 2.4rem; padding: 0 1rem; font-size: 16px; box-shadow: 3px 3px 0 #0D0D0D; }
+.pixel-btn-sm:hover { box-shadow: 4px 4px 0 #0D0D0D; }
+.pixel-btn-sm:active { transform: translate(3px, 3px); box-shadow: 0 0 0 #0D0D0D; }
+.pixel-btn-icon { width: 2.6rem; padding: 0; justify-content: center; }
+.pixel-btn:disabled { opacity: 0.35; pointer-events: none; }
+
+.section-title { font-family: "Pixelify Sans Variable", "Pixelify Sans", ui-monospace, monospace; font-size: 30px; line-height: 1.2; text-wrap: balance; }
+
+/* A framed surface with the same hard shadow as the buttons. */
+.pixel-card { border: 2px solid #0D0D0D; box-shadow: 4px 4px 0 #0D0D0D; }
+}
+
+/* Private info demo. Everything is a share of the stage, so it scales with the window. */
+[data-step="type"] .demo-word { opacity: 0; animation: demo-word 1ms calc(var(--i) * 380ms + 300ms) forwards; }
+@keyframes demo-word { to { opacity: 1; } }
+
+.demo-stage {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  background: #1d55c9 50% 60% / 1600px auto;
+}
+.demo-stage img { display: block; width: 100%; height: auto; image-rendering: auto; }
+.demo-screen {
+  position: absolute;
+  inset: 7% auto auto 50%;
+  width: 86%;
+  border: 2px solid #0D0D0D;
+  transform: translateX(-50%);
+  transition: transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1), filter 500ms;
+}
+.demo-selection {
+  position: absolute;
+  inset: 3% 97% 97% 3%;
+  border: 2px solid #fff;
+  outline: 1px solid #0D0D0D;
+  background: rgb(0 0 0 / 0.12);
+  opacity: 0;
+}
+.demo-flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+.demo-cursor {
+  position: absolute;
+  left: 108%;
+  top: 60%;
+  width: 3.2%;
+  min-width: 14px;
+  opacity: 0;
+  transition: left 600ms ease-in-out, top 600ms ease-in-out, opacity 200ms;
+}
+.demo-result {
+  position: absolute;
+  right: 4%;
+  bottom: 5%;
+  width: 78%;
+  margin: 0;
+  border: 2px solid #0D0D0D;
+  background: #fff;
+  box-shadow: 4px 4px 0 #0D0D0D;
+  opacity: 0;
+  transform: translate(8%, 12%) scale(0.92);
+  transition: none;
+}
+.demo-result figcaption { border-top: 2px solid #0D0D0D; padding: 0.5em 0.8em; font-size: 16px; }
+
+[data-step="aim"] .demo-cursor { left: 3%; top: 3%; opacity: 1; }
+[data-step="drag"] .demo-cursor { left: 97%; top: 96%; opacity: 1; transition-duration: 1200ms; }
+[data-step="drag"] .demo-selection { inset: 3% 3% 4% 3%; opacity: 1; transition: inset 1200ms ease-in-out; }
+[data-step="snap"] .demo-flash { animation: demo-flash 450ms ease-out; }
+[data-step="result"] .demo-screen { transform: translate(-54%, -3%); filter: brightness(0.6); }
+[data-step="result"] .demo-result { opacity: 1; transform: none; transition: transform 450ms cubic-bezier(0.2, 0.9, 0.2, 1.1) 150ms, opacity 200ms 150ms; }
+@keyframes demo-flash { from { opacity: 0.95; } to { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .demo-screen, .demo-cursor, .demo-result { transition: none !important; }
 }
 
 /* Interactive elements should have a pointer cursor */
