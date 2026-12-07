@@ -2147,5 +2147,9 @@
   "Black out": "Počrni",
   "Draw on this capture or crop it.": "Rišite po posnetku ali ga obrežite.",
   "top center": "zgoraj na sredini",
-  "bottom center": "spodaj na sredini"
+  "bottom center": "spodaj na sredini",
+  "Zoom in": "Povečaj",
+  "Zoom out": "Pomanjšaj",
+  "Fit to window": "Prilagodi oknu",
+  "Delete capture?": "Želite izbrisati posnetek?"
 }

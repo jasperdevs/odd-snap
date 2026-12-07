@@ -2147,5 +2147,9 @@
   "Black out": "Začernit",
   "Draw on this capture or crop it.": "Kreslete do snímku nebo ho ořízněte.",
   "top center": "nahoře uprostřed",
-  "bottom center": "dole uprostřed"
+  "bottom center": "dole uprostřed",
+  "Zoom in": "Přiblížit",
+  "Zoom out": "Oddálit",
+  "Fit to window": "Přizpůsobit oknu",
+  "Delete capture?": "Odstranit snímek?"
 }

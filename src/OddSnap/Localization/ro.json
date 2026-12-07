@@ -2147,5 +2147,9 @@
   "Black out": "Acoperă cu negru",
   "Draw on this capture or crop it.": "Desenați pe această captură sau decupați-o.",
   "top center": "sus la centru",
-  "bottom center": "jos la centru"
+  "bottom center": "jos la centru",
+  "Zoom in": "Mărește",
+  "Zoom out": "Micșorează",
+  "Fit to window": "Potrivește în fereastră",
+  "Delete capture?": "Ștergeți captura?"
 }

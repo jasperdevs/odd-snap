@@ -2147,5 +2147,9 @@
   "Black out": "Zaczernij",
   "Draw on this capture or crop it.": "Rysuj na tym zrzucie lub przytnij go.",
   "top center": "góra, środek",
-  "bottom center": "dół, środek"
+  "bottom center": "dół, środek",
+  "Zoom in": "Powiększ",
+  "Zoom out": "Pomniejsz",
+  "Fit to window": "Dopasuj do okna",
+  "Delete capture?": "Usunąć zrzut?"
 }

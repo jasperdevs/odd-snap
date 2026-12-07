@@ -73,6 +73,9 @@ public sealed partial class RegionOverlayForm
             return;
         }
 
+        if (HandleEditorViewKey(e))
+            return;
+
         if (IsEditor && e is { KeyCode: Keys.S, Control: true })
         {
             e.SuppressKeyPress = true;

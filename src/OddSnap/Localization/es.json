@@ -2147,5 +2147,9 @@
   "Black out": "Tapar en negro",
   "Draw on this capture or crop it.": "Dibuja en esta captura o recórtala.",
   "top center": "arriba en el centro",
-  "bottom center": "abajo en el centro"
+  "bottom center": "abajo en el centro",
+  "Zoom in": "Acercar",
+  "Zoom out": "Alejar",
+  "Fit to window": "Ajustar a la ventana",
+  "Delete capture?": "¿Eliminar la captura?"
 }

@@ -170,6 +170,7 @@ public sealed partial class RegionOverlayForm
         {
             _editorImage!.Dispose();
             _editorImage = state.EditorImage;
+            FitEditor();
         }
         _selectedAnnotationIndex = -1;
         if (_cutOutBitmaps.Remove(current))

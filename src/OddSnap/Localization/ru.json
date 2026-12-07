@@ -2147,5 +2147,9 @@
   "Black out": "Закрасить чёрным",
   "Draw on this capture or crop it.": "Рисуйте на этом снимке или обрежьте его.",
   "top center": "сверху по центру",
-  "bottom center": "снизу по центру"
+  "bottom center": "снизу по центру",
+  "Zoom in": "Увеличить",
+  "Zoom out": "Уменьшить",
+  "Fit to window": "По размеру окна",
+  "Delete capture?": "Удалить снимок?"
 }

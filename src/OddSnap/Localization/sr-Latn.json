@@ -2147,5 +2147,9 @@
   "Black out": "Zacrni",
   "Draw on this capture or crop it.": "Crtajte po snimku ili ga opsecite.",
   "top center": "gore u sredini",
-  "bottom center": "dole u sredini"
+  "bottom center": "dole u sredini",
+  "Zoom in": "Uvećaj",
+  "Zoom out": "Umanji",
+  "Fit to window": "Uklopi u prozor",
+  "Delete capture?": "Izbrisati snimak?"
 }

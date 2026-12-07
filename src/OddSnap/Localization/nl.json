@@ -2147,5 +2147,9 @@
   "Black out": "Zwartmaken",
   "Draw on this capture or crop it.": "Teken op deze opname of snijd deze bij.",
   "top center": "midden boven",
-  "bottom center": "midden onder"
+  "bottom center": "midden onder",
+  "Zoom in": "Inzoomen",
+  "Zoom out": "Uitzoomen",
+  "Fit to window": "Passend in venster",
+  "Delete capture?": "Opname verwijderen?"
 }

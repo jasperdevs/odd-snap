@@ -2147,5 +2147,9 @@
   "Black out": "Μαύρισμα",
   "Draw on this capture or crop it.": "Σχεδιάστε σε αυτήν τη λήψη ή περικόψτε την.",
   "top center": "πάνω κέντρο",
-  "bottom center": "κάτω κέντρο"
+  "bottom center": "κάτω κέντρο",
+  "Zoom in": "Μεγέθυνση",
+  "Zoom out": "Σμίκρυνση",
+  "Fit to window": "Προσαρμογή στο παράθυρο",
+  "Delete capture?": "Διαγραφή λήψης;"
 }

@@ -2147,5 +2147,9 @@
   "Black out": "Svärta över",
   "Draw on this capture or crop it.": "Rita på bilden eller beskär den.",
   "top center": "överst i mitten",
-  "bottom center": "nederst i mitten"
+  "bottom center": "nederst i mitten",
+  "Zoom in": "Zooma in",
+  "Zoom out": "Zooma ut",
+  "Fit to window": "Anpassa till fönstret",
+  "Delete capture?": "Vill du ta bort bilden?"
 }

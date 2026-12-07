@@ -9,7 +9,8 @@ public sealed partial class RegionOverlayForm
 {
     protected override void OnMouseDoubleClick(MouseEventArgs e)
     {
-        if (e.Button != MouseButtons.Left) return;
+        if (e.Button != MouseButtons.Left || MapEditorMouse(e) is not { } mapped) return;
+        e = mapped;
         // Double-click inside the text being edited selects a word.
         if (_isTyping && GetActiveTextRect().Contains(e.Location))
         {
@@ -31,9 +32,10 @@ public sealed partial class RegionOverlayForm
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        if (HandleColorPickerDrag(e.Location) || HandleTextStyleSliderDrag(e.Location))
+        if (HandleColorPickerDrag(e.Location) || HandleTextStyleSliderDrag(e.Location) || TryContinueEditorPan(e))
             return;
 
+        e = MapEditorMouse(e) ?? e;
         if (_mode == CaptureMode.Freeform && _isSelecting)
         {
             _selectionEnd = e.Location;
@@ -556,8 +558,9 @@ public sealed partial class RegionOverlayForm
 
     protected override void OnMouseUp(MouseEventArgs e)
     {
-        if (e.Button != MouseButtons.Left) return;
+        if (TryEndEditorPan() || e.Button != MouseButtons.Left) return;
         if (EndColorPickerDrag() || EndTextStyleSliderDrag()) return;
+        e = MapEditorMouse(e) ?? e;
         if (_isSelecting && IsRegionSelectionDragMode(_mode))
         {
             _pendingSelectionMovePoint = e.Location;
@@ -811,6 +814,10 @@ public sealed partial class RegionOverlayForm
             var oldPreview = GetEmojiPreviewRect(_lastCursorPos);
             _emojiPlaceSize = Math.Clamp(_emojiPlaceSize + (e.Delta > 0 ? 4f : -4f), 16f, 128f);
             Invalidate(Rectangle.Union(InflateForRepaint(oldPreview), InflateForRepaint(GetEmojiPreviewRect(_lastCursorPos))));
+        }
+        else if (IsEditor && !_isTyping && !_isSelecting)
+        {
+            ZoomEditor(e.Delta > 0 ? EditorZoomStep : 1 / EditorZoomStep, e.Location);
         }
         base.OnMouseWheel(e);
     }

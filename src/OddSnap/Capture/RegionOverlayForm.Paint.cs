@@ -39,7 +39,11 @@ public sealed partial class RegionOverlayForm
         // directly into the clipped paint region.
         var clip = e.ClipRectangle;
         g.CompositingMode = CompositingMode.SourceCopy;
-        if (ShouldCacheCommittedAnnotationsBitmap())
+        if (IsEditorZoomed)
+        {
+            PaintZoomedEditor(g);
+        }
+        else if (ShouldCacheCommittedAnnotationsBitmap())
         {
             // Plain GDI copy: several times cheaper than DrawImage on every hover frame.
             _backgroundBlit.Blit(g, GetCommittedAnnotationsBitmap(), clip);
@@ -57,6 +61,8 @@ public sealed partial class RegionOverlayForm
             }
         }
         g.CompositingMode = CompositingMode.SourceOver;
+        if (IsEditor)
+            PaintAroundEditorImage(g);
 
         bool isOcr = _mode == CaptureMode.Ocr;
         bool isScan = _mode == CaptureMode.Scan;

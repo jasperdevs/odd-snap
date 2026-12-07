@@ -2147,5 +2147,9 @@
   "Black out": "Kitakarás",
   "Draw on this capture or crop it.": "Rajzoljon a felvételre, vagy vágja körbe.",
   "top center": "fent középen",
-  "bottom center": "lent középen"
+  "bottom center": "lent középen",
+  "Zoom in": "Nagyítás",
+  "Zoom out": "Kicsinyítés",
+  "Fit to window": "Igazítás az ablakhoz",
+  "Delete capture?": "Törli a felvételt?"
 }

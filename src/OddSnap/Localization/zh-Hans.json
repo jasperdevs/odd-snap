@@ -2147,5 +2147,9 @@
   "Black out": "涂黑",
   "Draw on this capture or crop it.": "在此截图上绘制或裁剪。",
   "top center": "顶部居中",
-  "bottom center": "底部居中"
+  "bottom center": "底部居中",
+  "Zoom in": "放大",
+  "Zoom out": "缩小",
+  "Fit to window": "适合窗口",
+  "Delete capture?": "删除截图？"
 }

@@ -98,6 +98,9 @@ public sealed partial class RegionOverlayForm
         _editorBar = new EditorBar();
         _editorBar.UndoClicked += () => AfterEditorButton(Undo);
         _editorBar.RedoClicked += () => AfterEditorButton(Redo);
+        _editorBar.ZoomInClicked += () => AfterEditorButton(() => ZoomEditor(EditorZoomStep));
+        _editorBar.ZoomOutClicked += () => AfterEditorButton(() => ZoomEditor(1 / EditorZoomStep));
+        _editorBar.FitClicked += () => AfterEditorButton(FitEditor);
         _editorBar.CloseClicked += Close;
         _editorBar.SaveClicked += SaveEditor;
         Controls.Add(_editorBar);
@@ -114,6 +117,8 @@ public sealed partial class RegionOverlayForm
         base.OnHandleCreated(e);
         if (!IsEditor)
             return;
+
+        RefreshEditorBar();
 
         var background = UiChrome.SurfaceWindowBackground;
         Native.Dwm.TrySetImmersiveDarkMode(Handle, Theme.IsDark);
@@ -156,7 +161,15 @@ public sealed partial class RegionOverlayForm
         Focus();
     }
 
-    private void RefreshEditorBar() => _editorBar?.SetHistory(HasEditorChanges, _redoStack.Count > 0);
+    private void RefreshEditorBar()
+    {
+        if (_editorBar is null)
+            return;
+
+        _editorBar.SetHistory(HasEditorChanges, _redoStack.Count > 0);
+        if (!EditorBounds.IsEmpty)
+            _editorBar.SetZoom(EditorZoomPercent, canZoomOut: IsEditorZoomed, canZoomIn: _editorZoom < MaxEditorZoom);
+    }
 
     private void SaveEditor()
     {
@@ -285,7 +298,7 @@ public sealed partial class RegionOverlayForm
         PushCutOutState(canvas);
         _editorImage = next;
         EditorBounds = bounds;
-        RefreshEditorBar();
+        FitEditor();
     }
 
     private void DisposeEditorImages()

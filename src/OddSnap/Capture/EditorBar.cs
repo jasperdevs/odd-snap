@@ -7,12 +7,12 @@ using OddSnap.Services;
 
 namespace OddSnap.Capture;
 
-/// <summary>The strip at the bottom of the editor: undo and redo on the left, close and save on the right.</summary>
+/// <summary>The strip at the bottom of the editor: undo and redo on the left, zoom in the middle, close and save on the right.</summary>
 internal sealed class EditorBar : Panel
 {
-    private readonly BarButton _undo, _redo, _close, _save;
+    private readonly BarButton _undo, _redo, _zoomOut, _zoom, _zoomIn, _close, _save;
 
-    public event Action? UndoClicked, RedoClicked, CloseClicked, SaveClicked;
+    public event Action? UndoClicked, RedoClicked, ZoomOutClicked, FitClicked, ZoomInClicked, CloseClicked, SaveClicked;
 
     public static int BarHeight => UiChrome.ScaleInt(64);
 
@@ -25,6 +25,9 @@ internal sealed class EditorBar : Panel
 
         _undo = Add(new BarButton("Undo", "undo", "Ctrl+Z"), () => UndoClicked?.Invoke());
         _redo = Add(new BarButton("Redo", "redo", "Ctrl+Y"), () => RedoClicked?.Invoke());
+        _zoomOut = Add(new BarButton("Zoom out", "line", "Ctrl+-"), () => ZoomOutClicked?.Invoke());
+        _zoom = Add(new BarButton("Fit to window", null, "Ctrl+0") { Quiet = true }, () => FitClicked?.Invoke());
+        _zoomIn = Add(new BarButton("Zoom in", "plus", "Ctrl++"), () => ZoomInClicked?.Invoke());
         _close = Add(new BarButton("Close", null, null), () => CloseClicked?.Invoke());
         _save = Add(new BarButton("Save", null, "Ctrl+S") { Primary = true }, () => SaveClicked?.Invoke());
     }
@@ -33,6 +36,14 @@ internal sealed class EditorBar : Panel
     {
         _undo.Enabled = canUndo;
         _redo.Enabled = canRedo;
+    }
+
+    public void SetZoom(int percent, bool canZoomOut, bool canZoomIn)
+    {
+        _zoom.Text = $"{percent}%";
+        _zoom.Invalidate();
+        _zoomOut.Enabled = canZoomOut;
+        _zoomIn.Enabled = canZoomIn;
     }
 
     private BarButton Add(BarButton button, Action clicked)
@@ -51,6 +62,10 @@ internal sealed class EditorBar : Panel
         int edge = UiChrome.ScaleInt(16), gap = UiChrome.ScaleInt(8), height = UiChrome.ScaleInt(32), y = (Height - height) / 2;
         _undo.Bounds = new Rectangle(edge, y, height + gap, height);
         _redo.Bounds = new Rectangle(_undo.Right + gap / 2, y, height + gap, height);
+        int zoomWidth = UiChrome.ScaleInt(64), zoomX = (Width - zoomWidth) / 2;
+        _zoom.Bounds = new Rectangle(zoomX, y, zoomWidth, height);
+        _zoomOut.Bounds = new Rectangle(zoomX - height - gap / 2, y, height, height);
+        _zoomIn.Bounds = new Rectangle(_zoom.Right + gap / 2, y, height, height);
         int width = Math.Max(UiChrome.ScaleInt(112), Math.Max(_save.TextWidth, _close.TextWidth) + UiChrome.ScaleInt(32));
         _save.Bounds = new Rectangle(Width - edge - width, y, width, height);
         _close.Bounds = new Rectangle(_save.Left - gap - width, y, width, height);
@@ -85,6 +100,10 @@ internal sealed class EditorBar : Panel
         public bool Primary { get; init; }
         public int TextWidth { get; }
 
+        /// <summary>No fill until pointed at.</summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public bool Quiet { get; init; }
+
         protected override void OnMouseEnter(EventArgs e) => SetState(hovered: true, _pressed, () => base.OnMouseEnter(e));
         protected override void OnMouseLeave(EventArgs e) => SetState(hovered: false, pressed: false, () => base.OnMouseLeave(e));
         protected override void OnMouseDown(MouseEventArgs e) => SetState(_hovered, pressed: true, () => base.OnMouseDown(e));
@@ -108,7 +127,7 @@ internal sealed class EditorBar : Panel
             if (Primary)
                 WindowsDockRenderer.PaintAccentButton(g, rect, _hovered, _pressed);
             else
-                WindowsDockRenderer.PaintButton(g, rect, active: _icon is null, _hovered && Enabled, _pressed);
+                WindowsDockRenderer.PaintButton(g, rect, active: _icon is null && !Quiet, _hovered && Enabled, _pressed);
 
             var color = Primary ? UiChrome.TextOnAccent : UiChrome.SurfaceTextPrimary;
             if (!Enabled)

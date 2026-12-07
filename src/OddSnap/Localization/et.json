@@ -2147,5 +2147,9 @@
   "Black out": "Tee mustaks",
   "Draw on this capture or crop it.": "Joonista sellele pildile või kärbi seda.",
   "top center": "üleval keskel",
-  "bottom center": "all keskel"
+  "bottom center": "all keskel",
+  "Zoom in": "Suurenda",
+  "Zoom out": "Vähenda",
+  "Fit to window": "Mahuta aknasse",
+  "Delete capture?": "Kas kustutada pilt?"
 }

@@ -2147,5 +2147,9 @@
   "Black out": "تعتيم",
   "Draw on this capture or crop it.": "ارسم على هذه اللقطة أو اقتصها.",
   "top center": "أعلى الوسط",
-  "bottom center": "أسفل الوسط"
+  "bottom center": "أسفل الوسط",
+  "Zoom in": "تكبير",
+  "Zoom out": "تصغير",
+  "Fit to window": "ملاءمة النافذة",
+  "Delete capture?": "هل تريد حذف اللقطة؟"
 }

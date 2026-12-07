@@ -2147,5 +2147,9 @@
   "Black out": "Mustaa",
   "Draw on this capture or crop it.": "Piirrä kaappaukseen tai rajaa sitä.",
   "top center": "ylhäällä keskellä",
-  "bottom center": "alhaalla keskellä"
+  "bottom center": "alhaalla keskellä",
+  "Zoom in": "Lähennä",
+  "Zoom out": "Loitonna",
+  "Fit to window": "Sovita ikkunaan",
+  "Delete capture?": "Poistetaanko kaappaus?"
 }

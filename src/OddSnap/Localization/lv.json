@@ -2147,5 +2147,9 @@
   "Black out": "Aizkrāsot melnu",
   "Draw on this capture or crop it.": "Zīmējiet uz šī attēla vai apgrieziet to.",
   "top center": "augšā pa vidu",
-  "bottom center": "apakšā pa vidu"
+  "bottom center": "apakšā pa vidu",
+  "Zoom in": "Tuvināt",
+  "Zoom out": "Tālināt",
+  "Fit to window": "Ietilpināt logā",
+  "Delete capture?": "Vai dzēst attēlu?"
 }

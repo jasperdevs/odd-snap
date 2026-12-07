@@ -2147,5 +2147,9 @@
   "Black out": "Black out",
   "Draw on this capture or crop it.": "Draw on this capture or crop it.",
   "top center": "top center",
-  "bottom center": "bottom center"
+  "bottom center": "bottom center",
+  "Zoom in": "Zoom in",
+  "Zoom out": "Zoom out",
+  "Fit to window": "Fit to window",
+  "Delete capture?": "Delete capture?"
 }

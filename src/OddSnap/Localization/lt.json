@@ -2147,5 +2147,9 @@
   "Black out": "Užtušuoti juodai",
   "Draw on this capture or crop it.": "Pieškite ant šio vaizdo arba jį apkarpykite.",
   "top center": "viršuje centre",
-  "bottom center": "apačioje centre"
+  "bottom center": "apačioje centre",
+  "Zoom in": "Artinti",
+  "Zoom out": "Tolinti",
+  "Fit to window": "Talpinti lange",
+  "Delete capture?": "Ištrinti vaizdą?"
 }

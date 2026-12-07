@@ -2147,5 +2147,9 @@
   "Black out": "Schwärzen",
   "Draw on this capture or crop it.": "Auf dieser Aufnahme zeichnen oder sie zuschneiden.",
   "top center": "oben Mitte",
-  "bottom center": "unten Mitte"
+  "bottom center": "unten Mitte",
+  "Zoom in": "Vergrößern",
+  "Zoom out": "Verkleinern",
+  "Fit to window": "An Fenster anpassen",
+  "Delete capture?": "Aufnahme löschen?"
 }

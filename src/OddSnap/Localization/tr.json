@@ -2147,5 +2147,9 @@
   "Black out": "Karart",
   "Draw on this capture or crop it.": "Bu yakalamanın üzerine çizin veya onu kırpın.",
   "top center": "üst orta",
-  "bottom center": "alt orta"
+  "bottom center": "alt orta",
+  "Zoom in": "Yakınlaştır",
+  "Zoom out": "Uzaklaştır",
+  "Fit to window": "Pencereye sığdır",
+  "Delete capture?": "Yakalama silinsin mi?"
 }

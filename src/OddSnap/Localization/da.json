@@ -2147,5 +2147,9 @@
   "Black out": "Sværtning",
   "Draw on this capture or crop it.": "Tegn på dette billede, eller beskær det.",
   "top center": "øverst i midten",
-  "bottom center": "nederst i midten"
+  "bottom center": "nederst i midten",
+  "Zoom in": "Zoom ind",
+  "Zoom out": "Zoom ud",
+  "Fit to window": "Tilpas til vinduet",
+  "Delete capture?": "Vil du slette billedet?"
 }

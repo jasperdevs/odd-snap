@@ -2147,5 +2147,9 @@
   "Black out": "काला करें",
   "Draw on this capture or crop it.": "इस कैप्चर पर ड्रॉ करें या इसे काटें।",
   "top center": "ऊपर बीच में",
-  "bottom center": "नीचे बीच में"
+  "bottom center": "नीचे बीच में",
+  "Zoom in": "ज़ूम इन",
+  "Zoom out": "ज़ूम आउट",
+  "Fit to window": "विंडो में फ़िट करें",
+  "Delete capture?": "कैप्चर हटाएँ?"
 }

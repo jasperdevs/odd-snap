@@ -2147,5 +2147,9 @@
   "Black out": "검게 가리기",
   "Draw on this capture or crop it.": "이 캡처에 그리거나 자릅니다.",
   "top center": "위쪽 가운데",
-  "bottom center": "아래쪽 가운데"
+  "bottom center": "아래쪽 가운데",
+  "Zoom in": "확대",
+  "Zoom out": "축소",
+  "Fit to window": "창에 맞추기",
+  "Delete capture?": "캡처를 삭제할까요?"
 }

@@ -2147,5 +2147,9 @@
   "Black out": "השחרה",
   "Draw on this capture or crop it.": "ציירו על הצילום הזה או חתכו אותו.",
   "top center": "למעלה במרכז",
-  "bottom center": "למטה במרכז"
+  "bottom center": "למטה במרכז",
+  "Zoom in": "הגדלה",
+  "Zoom out": "הקטנה",
+  "Fit to window": "התאמה לחלון",
+  "Delete capture?": "למחוק את הצילום?"
 }

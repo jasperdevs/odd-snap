@@ -151,6 +151,12 @@ public partial class SettingsWindow
                 ShowFileInFolder(vm.Entry.FilePath);
             }, "Show this file in File Explorer."));
         }
+        actionMenu.Items.Add(new Separator());
+        actionMenu.Items.Add(CreateCardActionMenuItem("Delete", () =>
+        {
+            suppressOpenAction = true;
+            DeleteHistoryItem(vm);
+        }, "Delete"));
 
         actionMenuBtn.ContextMenu = actionMenu;
         void OpenActionMenu()
@@ -514,6 +520,26 @@ public partial class SettingsWindow
         var menu = new ContextMenu();
         menu.SetResourceReference(ContextMenu.StyleProperty, "HistoryActionsMenuStyle");
         return menu;
+    }
+
+    private void DeleteHistoryItem(HistoryItemVM vm)
+    {
+        if (!ThemedConfirmDialog.Confirm(this, LocalizationService.Translate("Delete capture?"), vm.Entry.FileName,
+                LocalizationService.Translate("Delete"), LocalizationService.Translate("Cancel")))
+            return;
+
+        try
+        {
+            CancelImageSearchWork();
+            _historyService.DeleteEntries([vm.Entry]);
+            LoadCurrentHistoryTab(preserveTransientState: true);
+            UpdateHistoryActionButtons();
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogError("settings.history-delete-item", ex);
+            ToastWindow.ShowError(LocalizationService.Translate("Delete failed"), ex.Message);
+        }
     }
 
     private MenuItem CreateCardActionMenuItem(string label, Action action, string? helpText = null)

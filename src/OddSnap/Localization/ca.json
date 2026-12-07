@@ -2147,5 +2147,9 @@
   "Black out": "Tapa en negre",
   "Draw on this capture or crop it.": "Dibuixa sobre aquesta captura o retalla-la.",
   "top center": "centre superior",
-  "bottom center": "centre inferior"
+  "bottom center": "centre inferior",
+  "Zoom in": "Amplia",
+  "Zoom out": "Redueix",
+  "Fit to window": "Ajusta a la finestra",
+  "Delete capture?": "Vols suprimir la captura?"
 }

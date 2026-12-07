@@ -200,6 +200,7 @@ public sealed partial class RegionOverlayForm
     /// <summary>Drops a popup below the text toolbar, or above it when there is no room.</summary>
     private Rectangle PositionPopupFromTextToolbar(RectangleF button, Size size)
     {
+        button = ToView(button);
         int gap = Helpers.UiChrome.ScaledPopupGap, margin = Helpers.UiChrome.ScaleInt(8);
         int x = Math.Clamp((int)button.X, margin, Math.Max(margin, ClientSize.Width - size.Width - margin));
         int y = (int)_textToolbarRect.Bottom + gap;

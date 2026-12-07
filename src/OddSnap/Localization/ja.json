@@ -2147,5 +2147,9 @@
   "Black out": "黒塗り",
   "Draw on this capture or crop it.": "このキャプチャに描き込んだり、切り抜いたりします。",
   "top center": "上中央",
-  "bottom center": "下中央"
+  "bottom center": "下中央",
+  "Zoom in": "拡大",
+  "Zoom out": "縮小",
+  "Fit to window": "ウィンドウに合わせる",
+  "Delete capture?": "キャプチャを削除しますか?"
 }

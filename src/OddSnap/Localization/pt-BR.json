@@ -2147,5 +2147,9 @@
   "Black out": "Cobrir de preto",
   "Draw on this capture or crop it.": "Desenhe nesta captura ou corte-a.",
   "top center": "centro superior",
-  "bottom center": "centro inferior"
+  "bottom center": "centro inferior",
+  "Zoom in": "Ampliar",
+  "Zoom out": "Reduzir",
+  "Fit to window": "Ajustar à janela",
+  "Delete capture?": "Excluir a captura?"
 }

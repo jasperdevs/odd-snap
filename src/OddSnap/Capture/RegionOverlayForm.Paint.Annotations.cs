@@ -248,7 +248,7 @@ public sealed partial class RegionOverlayForm
     private Point GetLiveAnnotationCursorPoint()
         => _lastCursorPos != Point.Empty
             ? _lastCursorPos
-            : PointToClient(System.Windows.Forms.Cursor.Position);
+            : ToCanvas(PointToClient(System.Windows.Forms.Cursor.Position));
 
     private static readonly Pen SnapGuideShadowPen = new(Color.FromArgb(28, 0, 0, 0), 3f);
     private static readonly Pen TextBackgroundStrokePen = new(Color.FromArgb(60, 0, 0, 0), 1f);

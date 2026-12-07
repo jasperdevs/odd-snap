@@ -2147,5 +2147,9 @@
   "Black out": "Зачерняване",
   "Draw on this capture or crop it.": "Рисувайте върху тази снимка или я изрежете.",
   "top center": "горе в средата",
-  "bottom center": "долу в средата"
+  "bottom center": "долу в средата",
+  "Zoom in": "Увеличаване",
+  "Zoom out": "Намаляване",
+  "Fit to window": "Побиране в прозореца",
+  "Delete capture?": "Да се изтрие ли снимката?"
 }

@@ -2147,5 +2147,9 @@
   "Black out": "ปิดทึบ",
   "Draw on this capture or crop it.": "วาดบนภาพนี้หรือครอบตัด",
   "top center": "กลางด้านบน",
-  "bottom center": "กลางด้านล่าง"
+  "bottom center": "กลางด้านล่าง",
+  "Zoom in": "ซูมเข้า",
+  "Zoom out": "ซูมออก",
+  "Fit to window": "พอดีกับหน้าต่าง",
+  "Delete capture?": "ลบภาพนี้หรือไม่"
 }

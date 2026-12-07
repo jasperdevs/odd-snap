@@ -2147,5 +2147,9 @@
   "Black out": "Noircir",
   "Draw on this capture or crop it.": "Dessinez sur cette capture ou rognez-la.",
   "top center": "en haut au centre",
-  "bottom center": "en bas au centre"
+  "bottom center": "en bas au centre",
+  "Zoom in": "Zoom avant",
+  "Zoom out": "Zoom arrière",
+  "Fit to window": "Ajuster à la fenêtre",
+  "Delete capture?": "Supprimer la capture ?"
 }

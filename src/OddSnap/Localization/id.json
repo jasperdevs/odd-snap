@@ -2147,5 +2147,9 @@
   "Black out": "Hitamkan",
   "Draw on this capture or crop it.": "Gambar di tangkapan ini atau pangkas.",
   "top center": "tengah atas",
-  "bottom center": "tengah bawah"
+  "bottom center": "tengah bawah",
+  "Zoom in": "Perbesar",
+  "Zoom out": "Perkecil",
+  "Fit to window": "Sesuaikan dengan jendela",
+  "Delete capture?": "Hapus tangkapan?"
 }

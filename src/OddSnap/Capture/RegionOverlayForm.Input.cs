@@ -28,6 +28,10 @@ public sealed partial class RegionOverlayForm
     protected override void OnMouseDown(MouseEventArgs e)
     {
         Focus();
+        if (TryStartEditorPan(e) || MapEditorMouse(e, pressed: true) is not { } mapped)
+            return;
+
+        e = mapped;
         if (DateTime.UtcNow < _suppressOverlayClickUntilUtc)
             return;
 

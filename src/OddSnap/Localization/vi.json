@@ -2147,5 +2147,9 @@
   "Black out": "Bôi đen",
   "Draw on this capture or crop it.": "Vẽ lên ảnh chụp này hoặc cắt ảnh.",
   "top center": "giữa phía trên",
-  "bottom center": "giữa phía dưới"
+  "bottom center": "giữa phía dưới",
+  "Zoom in": "Phóng to",
+  "Zoom out": "Thu nhỏ",
+  "Fit to window": "Vừa với cửa sổ",
+  "Delete capture?": "Xóa ảnh chụp?"
 }
