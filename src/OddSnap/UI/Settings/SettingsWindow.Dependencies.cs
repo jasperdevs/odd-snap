@@ -16,7 +16,7 @@ public partial class SettingsWindow
     private const string StorePython313Page = "https://apps.microsoft.com/detail/9pnrbtzxmb4z";
     private static readonly TimeSpan DependencyCheckTimeout = TimeSpan.FromSeconds(60);
 
-    private sealed record DependencyRow(string Name, Border Card, TextBlock Title, TextBlock Detail, System.Windows.Controls.ProgressBar Bar, string LinkText, Button Button)
+    private sealed record DependencyRow(string Name, Border Card, TextBlock Title, TextBlock Detail, System.Windows.Controls.ProgressBar Bar, Button Button)
     {
         /// <summary>Where to get it without OddSnap, or read about it when OddSnap needs its own copy.</summary>
         public required string Page { get; set; }
@@ -24,7 +24,7 @@ public partial class SettingsWindow
     }
 
     private DependencyRow? _ffmpegRow, _pythonRow, _stickersRow, _translationRow, _captionsRow;
-    private readonly Dictionary<string, string> _dependencyUpdates = new(StringComparer.OrdinalIgnoreCase);
+    private UpdateState _ffmpegState, _pythonState;
     private bool _dependencyUpdatesChecked;
     private bool _checkingDependencies;
     private int _dependencyRefresh;
@@ -36,14 +36,17 @@ public partial class SettingsWindow
         {
             _ffmpegRow = AddDependencyRow("FFmpeg", "\uE714", "https://ffmpeg.org/download.html");
             _pythonRow = AddDependencyRow("Python", "\uE943", PythonPage);
-            _stickersRow = AddDependencyRow("Stickers", "\uE76E", "https://github.com/danielgatis/rembg", "Website");
-            _translationRow = AddDependencyRow("Translation", "\uF2B7", "https://github.com/OpenNMT/CTranslate2", "Website");
-            _captionsRow = AddDependencyRow("Captions", "\uE7F0", "https://huggingface.co/ggerganov/whisper.cpp/tree/main", "Website");
+            _stickersRow = AddDependencyRow("Stickers", "\uE76E", "https://github.com/danielgatis/rembg");
+            _translationRow = AddDependencyRow("Translation", "\uF2B7", "https://github.com/OpenNMT/CTranslate2");
+            _captionsRow = AddDependencyRow("Captions", "\uE7F0", "https://huggingface.co/ggerganov/whisper.cpp/tree/main");
             InvalidateSearchIndex();
         }
 
+        _ffmpegRow.Title.ToolTip = LocalizationService.Translate("Needed to record MP4, WebM and MKV.");
+        _pythonRow!.Title.ToolTip = LocalizationService.Translate("Needed for stickers and offline translation.");
+
         // Again for a new language.
-        foreach (var row in new[] { _ffmpegRow, _pythonRow!, _stickersRow!, _translationRow!, _captionsRow! })
+        foreach (var row in new[] { _ffmpegRow, _pythonRow, _stickersRow!, _translationRow!, _captionsRow! })
             row.Title.Text = LocalizationService.Translate(row.Name);
     }
 
@@ -53,7 +56,7 @@ public partial class SettingsWindow
         _ = RefreshDependenciesAsync(checkForUpdates: !_dependencyUpdatesChecked);
     }
 
-    private DependencyRow AddDependencyRow(string name, string glyph, string page, string linkText = "Manual download")
+    private DependencyRow AddDependencyRow(string name, string glyph, string page)
     {
         var icon = new Border { Style = (Style)FindResource("SettingIconFrame"), Child = new TextBlock { Text = glyph, Style = (Style)FindResource("SettingIconGlyph") } };
         var detail = new TextBlock { Text = LocalizationService.Translate("Checking..."), Style = (Style)FindResource("SettingDescription"), TextWrapping = TextWrapping.Wrap };
@@ -75,7 +78,7 @@ public partial class SettingsWindow
         grid.Children.Add(text);
         grid.Children.Add(button);
 
-        var row = new DependencyRow(name, new Border { Style = (Style)FindResource("SettingCard"), Child = grid }, title, detail, bar, linkText, button) { Page = page };
+        var row = new DependencyRow(name, new Border { Style = (Style)FindResource("SettingCard"), Child = grid }, title, detail, bar, button) { Page = page };
         button.Click += (_, _) => row.Clicked?.Invoke();
         DependenciesList.Children.Add(row.Card);
         return row;
@@ -95,20 +98,29 @@ public partial class SettingsWindow
         target.Inlines.Add(new Run(format[(at + 3)..]));
     }
 
-    /// <summary>Shows a version that links to where it comes from, and a button that is always there.</summary>
-    /// <param name="format">{0} is the version.</param>
-    private void ShowVersion(DependencyRow row, string format, string version, string action, Action? clicked)
+    /// <summary>Every row says the same: the version, which links to where it comes from, and whether that is the newest.</summary>
+    private void ShowVersion(DependencyRow row, string version, UpdateState state, string action, Action? clicked)
     {
         ShowDependency(row, "", action, clicked);
-        SetTextWithLink(row.Detail, format, version, row.Page, LocalizationService.Translate(row.LinkText));
+        SetTextWithLink(row.Detail, DescribeVersion(state), version, row.Page, LocalizationService.Translate("Manual download"));
     }
 
-    /// <summary>There is no version to link, so the link follows what it is for.</summary>
-    private void ShowMissing(DependencyRow row, string detail, Action install)
+    /// <summary>{0} is the version.</summary>
+    private static string DescribeVersion(UpdateState state)
+    {
+        var version = LocalizationService.Translate("Version {0}");
+        return state switch
+        {
+            UpdateState.UpToDate => $"{version} · {LocalizationService.Translate("Up to date")}",
+            UpdateState.Available => $"{version} · {LocalizationService.Translate("Update available")}",
+            _ => version
+        };
+    }
+
+    private void ShowMissing(DependencyRow row, Action install)
     {
         ShowDependency(row, "", "Install", install);
-        var linkText = LocalizationService.Translate(row.LinkText);
-        SetTextWithLink(row.Detail, $"{LocalizationService.Translate(detail).TrimEnd('.', '。', '।')} · {{0}}", linkText, row.Page, linkText);
+        SetTextWithLink(row.Detail, $"{LocalizationService.Translate("Not installed")} · {{0}}", LocalizationService.Translate("Website"), row.Page, LocalizationService.Translate("Manual download"));
     }
 
     /// <param name="action">What the button says, or null for no button.</param>
@@ -198,21 +210,14 @@ public partial class SettingsWindow
             if (!checkForUpdates)
                 return;
 
-            var found = new Dictionary<string, string>();
-            foreach (var id in new[] { ffmpeg?.PackageId, python?.PackageId }.OfType<string>())
-            {
-                if (await Task.Run(() => WingetPackages.FindUpdateAsync(id, timeout.Token)) is { } version)
-                    found[id] = version;
-            }
-
+            var ffmpegState = ffmpeg is null ? UpdateState.Unknown : await Task.Run(() => DependencyService.CheckAsync(ffmpeg, FfmpegInstaller.PackageId, timeout.Token));
+            var pythonState = python is null ? UpdateState.Unknown : await Task.Run(() => DependencyService.CheckAsync(python, $"Python.Python.{string.Join('.', python.Version.Split('.').Take(2))}", timeout.Token));
             if (Outdated())
                 return;
 
             _checkingDependencies = false;
             _dependencyUpdatesChecked = true;
-            _dependencyUpdates.Clear();
-            foreach (var (id, version) in found)
-                _dependencyUpdates[id] = version;
+            (_ffmpegState, _pythonState) = (ffmpegState, pythonState);
             ShowFfmpegDependency(ffmpeg);
             ShowPythonDependency(python);
         }
@@ -242,9 +247,9 @@ public partial class SettingsWindow
         if (FfmpegInstaller.IsInstalling)
             ShowProgress(_ffmpegRow!, PythonInstaller.Describe(FfmpegInstaller.Progress), FfmpegInstaller.Progress.Downloaded, FfmpegInstaller.CanCancel ? FfmpegInstaller.Cancel : null);
         else if (ffmpeg is null)
-            ShowMissing(_ffmpegRow!, "Needed to record MP4, WebM and MKV.", () => _ = FfmpegInstaller.InstallAsync());
+            ShowMissing(_ffmpegRow!, () => _ = FfmpegInstaller.InstallAsync());
         else
-            ShowInstalled(_ffmpegRow!, ffmpeg, id => _ = FfmpegInstaller.UpdateAsync(id));
+            ShowInstalled(_ffmpegRow!, ffmpeg, _ffmpegState, () => _ = FfmpegInstaller.UpdateAsync(ffmpeg.PackageId!));
     }
 
     private void ShowPythonDependency(InstalledDependency? python)
@@ -254,53 +259,24 @@ public partial class SettingsWindow
         if (IsRunning(PythonJobKey, out var job))
             ShowRunning(_pythonRow!, PythonJobKey, job);
         else if (python is null)
-            ShowMissing(_pythonRow!, "Needed for stickers and offline translation.", () => StartPythonJob(null));
+            ShowMissing(_pythonRow!, () => StartPythonJob(null));
         else
-            ShowInstalled(_pythonRow!, python, StartPythonJob);
+            ShowInstalled(_pythonRow!, python, _pythonState, () => StartPythonJob(python));
     }
 
-    private void ShowInstalled(DependencyRow row, InstalledDependency installed, Action<string> update)
+    private void ShowInstalled(DependencyRow row, InstalledDependency installed, UpdateState state, Action update)
     {
-        if (installed.PackageId is { } id && _dependencyUpdates.TryGetValue(id, out var available))
-        {
-            ShowVersion(row, LocalizationService.Translate("Version {0}. {1} is available.").Replace("{1}", available), installed.Version, "Update", () => update(id));
-            return;
-        }
-
-        if (installed.FromStore)
-        {
-            // Only the store knows, and it has a page for exactly this.
-            ShowVersion(row, LocalizationService.Translate("Version {0}. Updates come from the Microsoft Store."), installed.Version, "Check now", OpenStoreUpdates);
-            return;
-        }
-
-        if (installed.PackageId is null)
-        {
-            ShowVersion(row, LocalizationService.Translate("Version {0}. Updates come from the app that installed it."), installed.Version, "Check now", () => OpenSupportUrl(row.Page));
-            return;
-        }
-
-        var format = LocalizationService.Translate("Version {0}");
         if (_checkingDependencies)
-            ShowVersion(row, format, installed.Version, "Checking...", null);
+            ShowVersion(row, installed.Version, UpdateState.Unknown, "Checking...", null);
+        else if (state != UpdateState.Available)
+            ShowVersion(row, installed.Version, state, "Check now", CheckDependencies);
         else
-            ShowVersion(row, _dependencyUpdatesChecked ? $"{format} · {LocalizationService.Translate("You're up to date")}" : format, installed.Version, "Check now", CheckDependencies);
+            // A copy that was put there by hand can only be replaced by hand.
+            ShowVersion(row, installed.Version, state, "Update", installed.PackageId is null ? () => OpenSupportUrl(row.Page) : update);
     }
 
-    private static void OpenStoreUpdates()
-    {
-        try
-        {
-            using var store = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-windows-store://downloadsandupdates") { UseShellExecute = true });
-        }
-        catch (System.ComponentModel.Win32Exception ex)
-        {
-            ToastWindow.ShowError("Open failed", ex.Message);
-        }
-    }
-
-    /// <param name="update">The package to update, or null to install Python.</param>
-    private void StartPythonJob(string? update)
+    /// <param name="update">The Python to update, or null to install one.</param>
+    private void StartPythonJob(InstalledDependency? update)
     {
         BackgroundRuntimeJobService.Start(
             new BackgroundRuntimeJobOptions(
@@ -339,7 +315,7 @@ public partial class SettingsWindow
         if (LocalStickerEngineService.IsModelDownloaded(engine) && RembgRuntimeService.TryGetCachedStatus(provider, out var ready, out _) && ready)
             ShowComesWithOddSnap(_stickersRow!, RembgRuntimeService.Version);
         else
-            ShowMissing(_stickersRow!, "Not installed", () => StickerDownloadRembgBtn_Click(this, new RoutedEventArgs()));
+            ShowMissing(_stickersRow!, () => StickerDownloadRembgBtn_Click(this, new RoutedEventArgs()));
     }
 
     private async Task ShowTranslationDependencyAsync()
@@ -367,7 +343,7 @@ public partial class SettingsWindow
         if (argos ? _argosInstalled : _openSourceLocalInstalled)
             ShowComesWithOddSnap(_translationRow, argos ? TranslationService.ArgosVersion : OpenSourceTranslationRuntimeService.Version);
         else
-            ShowMissing(_translationRow, "Not installed", () =>
+            ShowMissing(_translationRow, () =>
             {
                 if (argos)
                     ArgosInstallBtn_Click(this, new RoutedEventArgs());
@@ -382,9 +358,9 @@ public partial class SettingsWindow
         if (_downloadingCaptionModel)
             ShowProgress(_captionsRow!, PythonInstaller.Describe(new InstallProgress(_captionModelProgress, Replacing: false)), _captionModelProgress, () => _captionModelDownload?.Cancel());
         else if (CaptionService.IsReady(model))
-            ShowVersion(_captionsRow!, "{0}", LocalizationService.Translate("Installed"), "Check now", CheckEverything);
+            ShowComesWithOddSnap(_captionsRow!, CaptionService.NameOf(model));
         else
-            ShowMissing(_captionsRow!, "Not installed", () => _ = InstallCaptionsAsync(model));
+            ShowMissing(_captionsRow!, () => _ = InstallCaptionsAsync(model));
     }
 
     private async Task InstallCaptionsAsync(CaptionModel model)
@@ -401,11 +377,9 @@ public partial class SettingsWindow
             ToastWindow.ShowError("Captions were not installed", "Check your connection and try again.");
     }
 
+    /// <summary>OddSnap needs exactly this version, so a newer one comes with a newer OddSnap.</summary>
     private void ShowComesWithOddSnap(DependencyRow row, string version)
-        => ShowVersion(row, LocalizationService.Translate("Version {0}. Updates come with OddSnap."), version, "Check now", CheckEverything);
-
-    /// <summary>What comes with OddSnap is new when OddSnap is.</summary>
-    private void CheckEverything() => CheckUpdatesButton_Click(this, new RoutedEventArgs());
+        => ShowVersion(row, version, UpdateState.UpToDate, "Check now", () => CheckUpdatesButton_Click(this, new RoutedEventArgs()));
 
     private static bool IsRunning(string key, out AppJobSnapshot job)
         => BackgroundRuntimeJobService.TryGetSnapshot(key, out job) && job.IsRunning;

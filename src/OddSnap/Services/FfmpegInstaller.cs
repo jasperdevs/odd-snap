@@ -10,7 +10,7 @@ namespace OddSnap.Services;
 /// </summary>
 internal static class FfmpegInstaller
 {
-    private const string PackageId = "Gyan.FFmpeg.Essentials";
+    internal const string PackageId = "Gyan.FFmpeg.Essentials";
     private const string ManualDownloadUrl = "https://ffmpeg.org/download.html";
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(15);
     private static int _installing;

@@ -46,6 +46,21 @@ internal static partial class WingetPackages
         return result.ExitCode == 0 ? ParseAvailableVersion(result.StdOut, packageId) : null;
     }
 
+    /// <summary>The newest version there is, whether it is installed or not.</summary>
+    public static async Task<string?> FindNewestAsync(string packageId, CancellationToken cancellationToken)
+    {
+        var result = await RunAsync(
+            ["search", "--id", packageId, "--exact", "--source", "winget", "--accept-source-agreements", "--disable-interactivity"],
+            cancellationToken).ConfigureAwait(false);
+        return result.ExitCode == 0 ? ParseVersion(result.StdOut, packageId) : null;
+    }
+
+    internal static string? ParseVersion(string output, string packageId)
+        => output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Select(columns => columns.SkipWhile(column => !column.Equals(packageId, StringComparison.OrdinalIgnoreCase)).ElementAtOrDefault(1))
+            .FirstOrDefault(version => version is not null);
+
     /// <summary>Reads the row of the package. The headings are in the language of Windows, the row is not.</summary>
     internal static string? ParseAvailableVersion(string output, string packageId)
     {

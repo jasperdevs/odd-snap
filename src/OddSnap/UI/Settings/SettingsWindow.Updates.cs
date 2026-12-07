@@ -66,10 +66,9 @@ public partial class SettingsWindow
         _updateCheckInFlight = true;
         CheckUpdatesButton.IsEnabled = false;
         CheckUpdatesButton.Content = LocalizationService.Translate("Checking...");
+        CheckUpdatesButton.Visibility = Visibility.Visible;
         DownloadUpdateButton.Visibility = Visibility.Collapsed;
-        UpdateStatusText.Text = LocalizationService.Translate("Checking GitHub releases...");
-        UpdateDetailText.Text = LocalizationService.Translate("Looking for the newest production build.");
-        SetLoadingTextShimmer(UpdateStatusText, true, isTitle: true);
+        ShowCurrentBuild(UpdateState.Unknown);
 
         try
         {
@@ -77,25 +76,19 @@ public partial class SettingsWindow
             if (_isClosed)
                 return;
 
-            UpdateStatusText.Text = _latestUpdate.StatusMessage;
-            SetLoadingTextShimmer(UpdateStatusText, false, isTitle: true);
-
+            ShowCurrentBuild(_latestUpdate.IsUpdateAvailable ? UpdateState.Available : UpdateState.UpToDate);
             if (_latestUpdate.IsUpdateAvailable)
             {
-                var published = _latestUpdate.PublishedAt.HasValue
-                    ? string.Format(LocalizationService.Translate("Published {0}"), FormatTimeAgo(_latestUpdate.PublishedAt.Value.LocalDateTime))
-                    : LocalizationService.Translate("Published recently");
-                ShowCurrentBuild(LocalizationService.Translate("Current build: {0}. {1}.").Replace("{1}", published));
                 DownloadUpdateButton.Content = CanInstallUpdate()
-                    ? LocalizationService.Translate("Update now")
+                    ? LocalizationService.Translate("Update")
                     : LocalizationService.Translate("Open release");
+                DownloadUpdateButton.ToolTip = _latestUpdate.StatusMessage;
                 DownloadUpdateButton.Visibility = Visibility.Visible;
+                CheckUpdatesButton.Visibility = Visibility.Collapsed;
             }
-            else
+            else if (isManualCheck)
             {
-                ShowCurrentBuild(LocalizationService.Translate("Current build: {0}"));
-                if (isManualCheck)
-                    ToastWindow.Show("OddSnap is up to date", UpdateService.GetCurrentVersionLabel());
+                ToastWindow.Show("OddSnap is up to date", UpdateService.GetCurrentVersionLabel());
             }
         }
         catch (Exception ex)
@@ -104,10 +97,8 @@ public partial class SettingsWindow
                 return;
 
             _latestUpdate = null;
-            UpdateStatusText.Text = LocalizationService.Translate("Update check failed");
-            // Show the actual reason (offline, GitHub rate limit, timeout...).
-            UpdateDetailText.Text = ex.Message;
-            SetLoadingTextShimmer(UpdateStatusText, false, isTitle: true);
+            // With the actual reason (offline, GitHub rate limit, timeout...).
+            UpdateDetailText.Text = $"{LocalizationService.Translate("Update check failed")} · {ex.Message}";
             if (isManualCheck)
             {
                 ToastWindow.ShowError(
@@ -128,8 +119,17 @@ public partial class SettingsWindow
         }
     }
 
-    private void ShowCurrentBuild(string format)
-        => SetTextWithLink(UpdateDetailText, format, UpdateService.GetCurrentVersionLabel(), "https://github.com/jasperdevs/odd-snap/releases/latest", LocalizationService.Translate("Manual download"));
+    private void ShowCurrentBuild(UpdateState state)
+    {
+        UpdateStatusText.Text = "OddSnap";
+        SetLoadingTextShimmer(UpdateStatusText, false, isTitle: true);
+        SetTextWithLink(
+            UpdateDetailText,
+            DescribeVersion(state),
+            UpdateService.GetCurrentVersionLabel().TrimStart('v'),
+            "https://github.com/jasperdevs/odd-snap/releases/latest",
+            LocalizationService.Translate("Manual download"));
+    }
 
     private static bool OpenExternalUrl(string url)
     {
@@ -219,9 +219,9 @@ public partial class SettingsWindow
 
             if (update is null)
             {
-                UpdateStatusText.Text = LocalizationService.Translate("You're up to date");
-                UpdateDetailText.Text = UpdateService.GetCurrentVersionLabel();
-                SetLoadingTextShimmer(UpdateStatusText, false, isTitle: true);
+                ShowCurrentBuild(UpdateState.UpToDate);
+                DownloadUpdateButton.Visibility = Visibility.Collapsed;
+                CheckUpdatesButton.Visibility = Visibility.Visible;
                 return;
             }
 
@@ -268,10 +268,8 @@ public partial class SettingsWindow
             if (_isClosed)
                 return;
 
-            UpdateStatusText.Text = latestUpdate.StatusMessage;
-            ShowCurrentBuild(LocalizationService.Translate("Current build: {0}"));
-            DownloadUpdateButton.Content = LocalizationService.Translate("Update now");
-            SetLoadingTextShimmer(UpdateStatusText, false, isTitle: true);
+            ShowCurrentBuild(UpdateState.Available);
+            DownloadUpdateButton.Content = LocalizationService.Translate("Update");
         }
         catch (OperationCanceledException ex) when (!_isClosed)
         {
