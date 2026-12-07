@@ -13,16 +13,18 @@ const steps = [
 ] as const;
 const RESULT = steps.length - 1;
 
+/** How long one round takes. */
+export const PRIVATE_DEMO_MS = steps.reduce((sum, step) => sum + step.ms, 0);
+
 /**
  * Takes a screenshot of a page in a loop; the result is the app's own output for these words.
- * Only plays while visible, can be paused, and is a still picture when motion is turned off.
+ * Only plays while visible, and is a still picture while paused.
  * The README shows the same thing as assets/readme-private-info.gif.
  */
-export default function PrivateDemo({ label }: { label: string }) {
+export default function PrivateDemo({ label, paused }: { label: string; paused: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(RESULT);
   const [visible, setVisible] = useState(false);
-  const [paused, setPaused] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const playing = visible && !paused;
 
   useEffect(() => {
@@ -69,9 +71,6 @@ export default function PrivateDemo({ label }: { label: string }) {
           <img src={base + "private-after.webp"} alt="" width={1200} height={900} />
         </div>
       </div>
-      <button type="button" className="demo-pause" onClick={() => { setPaused((p) => !p); setStep(0); }}>
-        {paused ? "play" : "pause"}
-      </button>
     </div>
   );
 }

@@ -2,22 +2,28 @@ import { Odd } from "./HeroLogo";
 import { dissolve } from "./sky";
 
 type Mark = "yes" | "partly" | "no";
-type Cell = [Mark, string?];
+/** Without a mark it is just a fact, like a size. */
+type Cell = [Mark | null, string?];
 
 const apps = ["oddsnap", "snipping tool", "sharex"];
 
 // checked december 2026 against each project's own pages
 const rows: [string, Cell, Cell, Cell][] = [
+  ["download size", [null, "89 mb"], [null, "comes with windows"], [null, "168 mb"]],
   ["scrolling capture", ["yes"], ["no"], ["yes"]],
   ["modern windows 11 design", ["yes"], ["yes"], ["partly", "its own look"]],
-  ["records video and gifs", ["yes"], ["partly", "gifs are short"], ["yes"]],
+  ["records video and gifs, with an editor", ["yes"], ["partly", "trims only"], ["partly", "trims only"]],
   ["copies text from the screen", ["yes"], ["yes"], ["yes"]],
-  ["hides the words you choose", ["yes", "by itself"], ["partly", "emails and numbers"], ["partly", "by hand"]],
+  ["blacks out the words you choose", ["yes", "by itself"], ["partly", "emails and numbers"], ["partly", "by hand"]],
   ["finds screenshots by their text", ["yes", "even with typos"], ["no"], ["partly", "by name or app"]],
   ["captions for recordings", ["yes", "made on your pc"], ["partly", "in clipchamp"], ["no"]],
   ["pins screenshots on top", ["yes"], ["no"], ["yes"]],
   ["removes backgrounds", ["yes"], ["no"], ["yes"]],
+  ["color picker", ["yes"], ["partly", "on copilot+ pcs"], ["yes"]],
+  ["reads qr codes and barcodes", ["yes"], ["partly", "only qr codes"], ["yes"]],
   ["uploads for you", ["yes", "21 services"], ["partly", "in the share menu"], ["yes", "many services"]],
+  ["your own file names", ["yes"], ["no"], ["yes"]],
+  ["portable version", ["yes"], ["no"], ["yes"]],
   ["open source", ["yes"], ["no"], ["yes"]],
 ];
 
@@ -62,10 +68,12 @@ export default function Comparison() {
                 {cells.map(([mark, note], i) => (
                   <td key={apps[i]} className="px-1 py-2 sm:pl-7 sm:pr-3" style={i ? undefined : { backgroundColor: MORNING }}>
                     <span className="flex items-center justify-center gap-3 sm:justify-start">
-                      <svg viewBox="0 0 12 12" width="24" height="24" fill={marks[mark].color} shapeRendering="crispEdges" className="shrink-0" aria-hidden="true">
-                        <path d={marks[mark].path} />
-                      </svg>
-                      <span className={`text-[15px] max-sm:sr-only ${mark === "no" ? "text-[#0D0D0D]/55" : i ? "text-[#0D0D0D]/75" : "text-[#081536]"}`}>{note ?? mark}</span>
+                      {mark && (
+                        <svg viewBox="0 0 12 12" width="24" height="24" fill={marks[mark].color} shapeRendering="crispEdges" className="shrink-0" aria-hidden="true">
+                          <path d={marks[mark].path} />
+                        </svg>
+                      )}
+                      <span className={`${mark ? "text-[15px] max-sm:sr-only" : "text-center text-[13px] sm:text-left sm:text-[17px]"} ${!mark && i === 2 ? "text-[#D12C22]" : mark === "no" ? "text-[#0D0D0D]/55" : i ? "text-[#0D0D0D]/75" : "text-[#081536]"}`}>{note ?? mark}</span>
                     </span>
                   </td>
                 ))}

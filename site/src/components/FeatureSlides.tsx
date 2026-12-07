@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import PrivateDemo from "./PrivateDemo";
+import PrivateDemo, { PRIVATE_DEMO_MS } from "./PrivateDemo";
 import { allFeatures, featureGroups } from "../data/features";
 
 const base = import.meta.env.BASE_URL + "assets/site/";
@@ -15,12 +15,28 @@ function Arrow({ flip }: { flip?: boolean }) {
 // Not clientWidth, which is rounded: over 30 slides that adds up to a visible gap.
 const slideWidth = (track: HTMLElement) => track.getBoundingClientRect().width;
 
-/** Every feature in one slideshow: swipe, use the arrows, or pick one from the list. */
+const STILL_MS = 5000;
+const SHORTEST_MS = 5000;
+
+/** Long enough to look at a picture, or to see an animation to its end. Very short ones play twice. */
+function timeFor(feature: (typeof allFeatures)[number]) {
+  if (feature.demo) return PRIVATE_DEMO_MS;
+  if (!feature.ms) return STILL_MS;
+  return feature.ms * Math.ceil(SHORTEST_MS / feature.ms);
+}
+
+/**
+ * Every feature in one slideshow. It goes through one group after the other by itself, and waits while someone points at
+ * it, uses it, or cannot see it. Or swipe, use the arrows, or pick one from the list.
+ */
 export default function FeatureSlides() {
   const track = useRef<HTMLDivElement>(null);
   const settle = useRef(0);
   const [current, setCurrent] = useState(0);
   const [paused, setPaused] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [visible, setVisible] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const shown = useRef(0);
   const feature = allFeatures[current];
   const group = featureGroups.find((item) => item.features.includes(feature))!;
@@ -61,6 +77,13 @@ export default function FeatureSlides() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!root.current) return;
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { threshold: 0.4 });
+    observer.observe(root.current);
+    return () => observer.disconnect();
+  }, []);
+
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
@@ -68,7 +91,17 @@ export default function FeatureSlides() {
   };
 
   return (
-    <div role="group" aria-label="features" aria-roledescription="slideshow" onKeyDown={onKeyDown}>
+    <div
+      ref={root}
+      role="group"
+      aria-label="features"
+      aria-roledescription="slideshow"
+      onKeyDown={onKeyDown}
+      onPointerEnter={(e) => setBusy(e.pointerType === "mouse")}
+      onPointerLeave={() => setBusy(false)}
+      onFocus={(e) => e.target.matches(":focus-visible") && setBusy(true)}
+      onBlur={() => setBusy(false)}
+    >
       <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:gap-3">
         {featureGroups.map((item) => (
           <button
@@ -84,12 +117,12 @@ export default function FeatureSlides() {
       </div>
 
       <div className="mt-5 grid gap-x-8 gap-y-5 md:grid-cols-[minmax(0,1fr)_16rem]">
-        <div className="pixel-card self-start bg-[#1d55c9]">
+        <div className="pixel-card relative self-start bg-[#1d55c9]">
           <div ref={track} onScroll={onScroll} className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto" tabIndex={0} role="region" aria-label="feature pictures">
             {allFeatures.map((item, i) => (
               <div key={item.title} data-index={i} className="relative aspect-[3/2] w-full shrink-0 snap-center">
                 {item.demo ? (
-                  <PrivateDemo label={item.alt} />
+                  <PrivateDemo label={item.alt} paused={paused} />
                 ) : (
                   // Only the slide on screen moves, so every animation starts at its beginning.
                   <img
@@ -102,14 +135,22 @@ export default function FeatureSlides() {
                     className="h-full w-full object-cover"
                   />
                 )}
-                {item.still && i === current && (
-                  <button type="button" className="demo-pause" onClick={() => setPaused(!paused)}>
-                    {paused ? "play" : "pause"}
-                  </button>
-                )}
               </div>
             ))}
           </div>
+          <button type="button" className="demo-pause" onClick={() => setPaused(!paused)}>
+            {paused ? "play" : "pause"}
+          </button>
+          {/* The bar is also the clock: when it is full, the next one comes. */}
+          {!paused && (
+            <span
+              key={current}
+              className="slide-clock"
+              style={{ animationDuration: `${timeFor(feature)}ms`, animationPlayState: visible && !busy ? "running" : "paused" }}
+              onAnimationEnd={() => show(shown.current + 1)}
+              aria-hidden="true"
+            />
+          )}
         </div>
 
         <ul className="hidden md:block">
@@ -128,7 +169,7 @@ export default function FeatureSlides() {
         </ul>
 
         <div className="relative min-h-[8.5rem] sm:min-h-[6.5rem]">
-          <div aria-live="polite">
+          <div aria-live={paused || busy ? "polite" : "off"}>
             <h3 className="font-pixel pr-28 text-[20px] leading-10">{feature.title}</h3>
             <p className="text-[14px] text-[#0D0D0D]/70 md:hidden">{group.features.indexOf(feature) + 1} of {group.features.length} in {group.name}</p>
             <p className="mt-1 text-[16px] leading-relaxed text-[#0D0D0D]/75 sm:pr-32">{feature.desc}</p>

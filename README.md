@@ -290,6 +290,29 @@ Press a group to see everything in it.
 </table>
 </details>
 
+## How it compares
+
+| | OddSnap | Snipping Tool | ShareX |
+| --- | --- | --- | --- |
+| Download size | 89 MB | Comes with Windows | 168 MB |
+| Scrolling capture | ✅ | ❌ | ✅ |
+| Modern Windows 11 design | ✅ | ✅ | ➖ Its own look |
+| Records video and GIFs, with an editor | ✅ | ➖ Trims only | ➖ Trims only |
+| Copies text from the screen | ✅ | ✅ | ✅ |
+| Blacks out the words you choose | ✅ By itself | ➖ Emails and numbers | ➖ By hand |
+| Finds screenshots by their text | ✅ Even with typos | ❌ | ➖ By name or app |
+| Captions for recordings | ✅ Made on your PC | ➖ In Clipchamp | ❌ |
+| Pins screenshots on top | ✅ | ❌ | ✅ |
+| Removes backgrounds | ✅ | ❌ | ✅ |
+| Color picker | ✅ | ➖ On Copilot+ PCs | ✅ |
+| Reads QR codes and barcodes | ✅ | ➖ Only QR codes | ✅ |
+| Uploads for you | ✅ 21 services | ➖ In the share menu | ✅ Many services |
+| Your own file names | ✅ | ❌ | ✅ |
+| Portable version | ✅ | ❌ | ✅ |
+| Open source | ✅ | ❌ | ✅ |
+
+<sub>Things may have changed since we last checked, in December 2026.</sub>
+
 ## Star history
 
 <p align="center">

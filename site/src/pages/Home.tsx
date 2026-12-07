@@ -118,10 +118,10 @@ export default function Home() {
       </section>
 
       <section className="border-t-2 border-[#0D0D0D] py-14">
-        <h2 className="section-title">how it compares</h2>
+        <h2 className="section-title">how it compares*</h2>
         <Comparison />
         <p className="mt-6 text-[15px] leading-relaxed text-[#0D0D0D]/70">
-          last checked in december 2026.
+          * things may have changed since we last checked, in december 2026.
         </p>
       </section>
 
