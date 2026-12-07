@@ -161,6 +161,17 @@
             <Setter Property="SnapsToDevicePixels" Value="True"/>
         </Style>
 
+        <Style x:Key="QuietLink" TargetType="Hyperlink">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSecondaryBrush}"/>
+            <Setter Property="TextDecorations" Value="{x:Null}"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
+                    <Setter Property="TextDecorations" Value="Underline"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="SettingRow" TargetType="Grid">
             <Setter Property="MinHeight" Value="52"/>
             <Setter Property="Margin" Value="0"/>
@@ -3060,8 +3071,8 @@
                         </StackPanel>
                         <TextBlock Grid.Column="2" FontSize="12" VerticalAlignment="Center" Margin="0,0,4,0">
                             <Hyperlink NavigateUri="https://github.com/jasperdevs/odd-snap/releases/latest" RequestNavigate="Hyperlink_Navigate"
-                                       Foreground="{DynamicResource ThemeAccentBrush}" ToolTip="https://github.com/jasperdevs/odd-snap/releases/latest"
-                                       AutomationProperties.Name="Download page: OddSnap"><Run Text="Download page"/></Hyperlink>
+                                       Style="{StaticResource QuietLink}" ToolTip="https://github.com/jasperdevs/odd-snap/releases/latest"
+                                       AutomationProperties.Name="Manual download: OddSnap"><Run Text="Manual download"/></Hyperlink>
                         </TextBlock>
                         <Button x:Name="CheckUpdatesButton" Grid.Column="3" Content="Check now" Margin="8,0,0,0"
                                 VerticalAlignment="Center" ToolTip="Check for updates"
