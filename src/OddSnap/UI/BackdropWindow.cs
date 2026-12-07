@@ -27,6 +27,7 @@ internal sealed class BackdropWindow : Window
     private readonly Bitmap _sample;
     private readonly Image _preview = new() { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(24) };
     private readonly WrapPanel _swatches = new() { Margin = new Thickness(0, 0, -8, 0) };
+    private readonly Wpf.Ui.Controls.TextBox _ownColors = new() { ClearButtonEnabled = false, MaxLength = 60 };
     private readonly DispatcherTimer _redraw = new() { Interval = TimeSpan.FromMilliseconds(25) };
 
     /// <summary>The chosen look. Only meant to be used when <see cref="Accepted"/> is set.</summary>
@@ -42,7 +43,7 @@ internal sealed class BackdropWindow : Window
         _sample = CaptureOutputService.PrepareBitmap(screenshot, PreviewEdge);
         Title = T("Background");
         Width = 980;
-        Height = 700;
+        Height = 740;
         MinWidth = 760;
         MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -53,6 +54,13 @@ internal sealed class BackdropWindow : Window
         var options = new StackPanel { Margin = new Thickness(20, 16, 20, 16) };
         options.Children.Add(Label("Background", first: true));
         options.Children.Add(_swatches);
+        _ownColors.Text = look.OwnColorList ?? "#FF8A5C, #7A5CFF";
+        _ownColors.Margin = new Thickness(0, 4, 0, 0);
+        _ownColors.ToolTip = T("One to five colors, separated by commas");
+        AutomationProperties.SetName(_ownColors, T("Your own colors"));
+        _ownColors.TextChanged += (_, _) => Change(Look with { OwnColorList = _ownColors.Text });
+        options.Children.Add(_ownColors);
+        ShowOwnColors();
         options.Children.Add(Label("Frame"));
         options.Children.Add(Choice("Frame", look.Frame, value => Change(Look with { Frame = value }),
             ("None", BackdropFrame.None), ("Glass edge", BackdropFrame.Glass), ("Windows window", BackdropFrame.Window),
@@ -147,14 +155,20 @@ internal sealed class BackdropWindow : Window
 
     private void AddSwatches()
     {
-        foreach (var (name, colors) in BackdropRenderer.Presets)
-            AddSwatch(name, char.ToUpperInvariant(name[0]) + name[1..], Fill(colors));
+        AddSwatch(BackdropStyle.Match, "Match the screenshot", Picture(BackdropStyle.Match), "\uE790");
+        AddSwatch(BackdropStyle.Blur, "Blurred screenshot", Picture(BackdropStyle.Blur));
+        foreach (var (name, _) in BackdropRenderer.Presets)
+            AddSwatch(name, char.ToUpperInvariant(name[0]) + name[1..], Picture(name));
 
         AddSwatch(BackdropStyle.Hills, "OddSnap hills", Picture(BackdropStyle.Hills));
-        AddSwatch(BackdropStyle.Wallpaper, "Desktop wallpaper", Picture(BackdropStyle.Wallpaper));
-        AddSwatch(BackdropStyle.Blur, "Blurred screenshot", Picture(BackdropStyle.Blur));
+        AddSwatch(BackdropStyle.HillsSunset, "OddSnap hills at sunset", Picture(BackdropStyle.HillsSunset));
+        AddSwatch(BackdropStyle.HillsNight, "OddSnap hills at night", Picture(BackdropStyle.HillsNight));
+        if (System.IO.File.Exists(Native.DesktopWallpaper.GetPath()))
+            AddSwatch(BackdropStyle.Wallpaper, "Desktop wallpaper", Picture(BackdropStyle.Wallpaper));
         AddSwatch(BackdropStyle.Transparent, "No background", Checkerboard());
-        AddSwatch(BackdropStyle.OwnImage, "Choose a picture...", new SolidColorBrush(Color.FromArgb(40, 128, 128, 128)), "");
+        var empty = new SolidColorBrush(Color.FromArgb(40, 128, 128, 128));
+        AddSwatch(BackdropStyle.OwnColors, "Your own colors", empty, "\uE70F");
+        AddSwatch(BackdropStyle.OwnImage, "Choose a picture...", empty, "\uE710");
     }
 
     private void AddSwatch(string background, string label, System.Windows.Media.Brush fill, string? glyph = null)
@@ -165,11 +179,14 @@ internal sealed class BackdropWindow : Window
             IsChecked = Look.Background == background,
             ToolTip = T(label),
             Tag = background,
-            Margin = new Thickness(0, 0, 4, 4),
+            Margin = new Thickness(0, 0, 3, 3),
             Cursor = System.Windows.Input.Cursors.Hand,
             Template = SwatchTemplate.Value,
             Background = fill,
             Content = glyph,
+            MinWidth = 0,
+            MinHeight = 0,
+            Padding = default,
         };
         AutomationProperties.SetName(swatch, T(label));
         swatch.Click += (_, _) =>
@@ -182,8 +199,17 @@ internal sealed class BackdropWindow : Window
             }
 
             Change(Look with { Background = background });
+            ShowOwnColors();
         };
         _swatches.Children.Add(swatch);
+    }
+
+    private void ShowOwnColors()
+    {
+        bool chosen = Look.Background == BackdropStyle.OwnColors;
+        _ownColors.Visibility = chosen ? Visibility.Visible : Visibility.Collapsed;
+        if (chosen)
+            Look = Look with { OwnColorList = _ownColors.Text };
     }
 
     private bool ChoosePicture()
@@ -211,17 +237,9 @@ internal sealed class BackdropWindow : Window
         </ControlTemplate>
         """));
 
-    private static System.Windows.Media.Brush Fill(System.Drawing.Color[] colors)
-    {
-        if (colors.Length == 1)
-            return new SolidColorBrush(Color.FromRgb(colors[0].R, colors[0].G, colors[0].B));
-        var stops = new GradientStopCollection(colors.Select((color, i) => new GradientStop(Color.FromRgb(color.R, color.G, color.B), i / (double)(colors.Length - 1))));
-        return new LinearGradientBrush(stops, new Point(0, 0), new Point(1, 1));
-    }
-
     private ImageBrush Picture(string background)
     {
-        using var tile = BackdropRenderer.RenderBackground(_sample, new BackdropStyle { Background = background }, new System.Drawing.Size(72, 72));
+        using var tile = BackdropRenderer.RenderBackground(_sample, new BackdropStyle { Background = background }, new System.Drawing.Size(96, 96));
         return new ImageBrush(BitmapPerf.ToBitmapSource(tile));
     }
 

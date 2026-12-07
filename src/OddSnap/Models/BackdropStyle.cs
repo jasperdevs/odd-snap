@@ -30,13 +30,20 @@ public enum BackdropShape
 /// <summary>How a screenshot is put on a background. Sizes are relative, so a look fits small and large screenshots.</summary>
 public sealed record BackdropStyle
 {
-    public const string Wallpaper = "wallpaper", Hills = "hills", Blur = "blur", Transparent = "none", OwnImage = "image";
+    public const string Wallpaper = "wallpaper", Blur = "blur", Transparent = "none", OwnImage = "image", OwnColors = "colors",
+        Hills = "hills", HillsSunset = "hills-sunset", HillsNight = "hills-night";
+
+    /// <summary>Colors picked to go with the screenshot.</summary>
+    public const string Match = "match";
 
     /// <summary>The name of a gradient or color the renderer knows, or one of the constants above.</summary>
     public string Background { get; init; } = "sunset";
 
     /// <summary>The file for <see cref="OwnImage"/>.</summary>
     public string? ImagePath { get; init; }
+
+    /// <summary>The colors for <see cref="OwnColors"/>, like "#FF8800, #2266CC".</summary>
+    public string? OwnColorList { get; init; }
 
     public BackdropFrame Frame { get; init; } = BackdropFrame.None;
 

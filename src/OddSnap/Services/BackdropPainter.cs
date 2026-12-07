@@ -117,7 +117,7 @@ internal static class BackdropPainter
         var (accent, lightness) = FindAccent(source);
         // A white page needs some color behind it to stand out; a dark one looks best on something deep, not glaring.
         bool dark = lightness < 0.5f;
-        float hue = accent.Hue, chroma = Math.Clamp(accent.Chroma, 0, 0.16f);
+        float hue = accent.Hue, chroma = Math.Clamp(accent.Chroma, 0, dark ? 0.095f : 0.125f);
         if (chroma < 0.025f)
         {
             // A picture without color gets a quiet blue gray instead of a made-up one.
@@ -127,8 +127,8 @@ internal static class BackdropPainter
 
         Lab At(float l, float turn, float strength) => new(l, MathF.Cos(hue + turn) * chroma * strength, MathF.Sin(hue + turn) * chroma * strength);
         return (dark
-            ? new[] { At(0.62f, 0.35f, 1f), At(0.42f, 0f, 1.1f), At(0.30f, -0.5f, 0.9f), At(0.20f, -0.2f, 0.7f), At(0.50f, 0.8f, 0.9f) }
-            : new[] { At(0.90f, 0.5f, 0.7f), At(0.76f, 0f, 1.1f), At(0.66f, -0.45f, 1.1f), At(0.60f, -0.8f, 1f), At(0.82f, 0.9f, 0.9f) })
+            ? new[] { At(0.60f, 0.30f, 1f), At(0.47f, 0f, 1.1f), At(0.40f, -0.45f, 1f), At(0.28f, -0.7f, 0.9f), At(0.52f, 0.6f, 0.9f) }
+            : new[] { At(0.91f, 0.5f, 0.6f), At(0.80f, 0.1f, 1.05f), At(0.74f, -0.35f, 1.1f), At(0.66f, -0.8f, 1.1f), At(0.85f, 0.8f, 0.8f) })
             .Select(FromLab).ToArray();
     }
 
@@ -156,6 +156,19 @@ internal static class BackdropPainter
 
         var best = votes.MaxBy(vote => vote.Weight);
         return (best.Weight > 0 ? best.Sum * (1 / best.Weight) : default, count > 0 ? lightness / count : 1);
+    }
+
+    /// <summary>Makes the colors of a small picture stronger, and keeps it from getting too dark or too white to set off a screenshot.</summary>
+    public static void Enliven(Bitmap tiny)
+    {
+        for (int y = 0; y < tiny.Height; y++)
+        {
+            for (int x = 0; x < tiny.Width; x++)
+            {
+                var color = ToLab(tiny.GetPixel(x, y));
+                tiny.SetPixel(x, y, FromLab(new Lab(0.30f + color.L * 0.52f, color.A * 2.6f, color.B * 2.6f)));
+            }
+        }
     }
 
     /// <summary>The pixel hills at another time of day: sky and grass each get their own colors, from dark to light.</summary>
@@ -226,9 +239,25 @@ internal static class BackdropPainter
             Encode(-0.0041960863f * l - 0.7034186147f * m + 1.7076147010f * s));
     }
 
+    /// <summary>A color stronger than a screen can show gets paler, instead of shifting to another hue.</summary>
+    private static Lab FitScreen(Lab color)
+    {
+        for (int i = 0; i < 12 && !Fits(color); i++)
+            color = new Lab(color.L, color.A * 0.92f, color.B * 0.92f);
+        return color;
+
+        static bool Fits(Lab c)
+        {
+            float l = c.L + 0.3963377774f * c.A + 0.2158037573f * c.B, m = c.L - 0.1055613458f * c.A - 0.0638541728f * c.B, s = c.L - 0.0894841775f * c.A - 1.2914855480f * c.B;
+            (l, m, s) = (l * l * l, m * m * m, s * s * s);
+            float r = 4.0767416621f * l - 3.3077115913f * m + 0.2309699292f * s, g = -1.2684380046f * l + 2.6097574011f * m - 0.3413193965f * s, b = -0.0041960863f * l - 0.7034186147f * m + 1.7076147010f * s;
+            return Math.Min(r, Math.Min(g, b)) >= -0.001f && Math.Max(r, Math.Max(g, b)) <= 1.001f;
+        }
+    }
+
     internal static Color FromLab(Lab color)
     {
-        var (r, g, b) = ToEncoded(color);
+        var (r, g, b) = ToEncoded(FitScreen(color));
         return Color.FromArgb(255, (int)MathF.Round(r * 255), (int)MathF.Round(g * 255), (int)MathF.Round(b * 255));
     }
 }

@@ -12,22 +12,28 @@ internal static class BackdropRenderer
 {
     private const double MaxPadding = 30, MaxCorners = 60;
 
-    /// <summary>Two or three colors make a gradient from the top left, one is solid.</summary>
+    /// <summary>Several colors are blended into each other, one is solid.</summary>
     public static readonly IReadOnlyList<(string Name, Color[] Colors)> Presets =
     [
-        ("sunset", Hex(0xFF9A62, 0xFF5E7E, 0x8F4BD8)),
-        ("ocean", Hex(0x43C6F0, 0x2F6BEA)),
-        ("meadow", Hex(0xB6E35A, 0x2FA36B)),
-        ("grape", Hex(0xB58CFF, 0x5B3FD6)),
-        ("candy", Hex(0xFFC1E3, 0xA8C8FF)),
-        ("peach", Hex(0xFFE2B8, 0xFF9E8A)),
-        ("mint", Hex(0xD5F7E6, 0x7FD4D0)),
-        ("night", Hex(0x2B3A67, 0x0B1026)),
-        ("ember", Hex(0xF9B23B, 0xD93A2B)),
-        ("silver", Hex(0xF4F6F9, 0xC9D1DC)),
+        ("sunset", Hex(0xFFB27A, 0xFF7A93, 0xFF9A76, 0x8E62E8, 0xE56BB8)),
+        ("peach", Hex(0xFFE7CF, 0xFFC7A6, 0xFFB3B0, 0xF7A3C4, 0xFFD9C0)),
+        ("candy", Hex(0xFFD3EC, 0xA9C9FF, 0xFFA6D6, 0xB79CFF, 0xF3C6FF)),
+        ("lavender", Hex(0xEFE4FF, 0xC6B4FF, 0xB9D3FF, 0x9C8CF5, 0xD9C8FF)),
+        ("aurora", Hex(0xB9F7D8, 0x5EC8F2, 0x4FE0C0, 0x6A6CF0, 0x7FD9E8)),
+        ("ocean", Hex(0x86E6F5, 0x3F9DFF, 0x58C4FA, 0x2746C7, 0x3B7BF0)),
+        ("mint", Hex(0xE6FBF0, 0xA5E8D8, 0xC9F2DD, 0x6CC6CF, 0xB8ECE4)),
+        ("meadow", Hex(0xF3F6A0, 0x9BDD6B, 0xC9E86F, 0x2C9C8B, 0x6CC97A)),
+        ("ember", Hex(0xFFD577, 0xFF8744, 0xF95F52, 0x8A2357, 0xFF9F45)),
+        ("rose", Hex(0xFFE1E6, 0xFFAFC0, 0xF58BA9, 0xB64A78, 0xFFC4CE)),
+        ("forest", Hex(0xBFE0AE, 0x4E9A72, 0x7DBB8A, 0x123F3B, 0x2F7561)),
+        ("midnight", Hex(0x4A63B8, 0x252E66, 0x513B96, 0x0C1030, 0x33428C)),
+        ("ice", Hex(0xFFFFFF, 0xDCEBFF, 0xF0F0FF, 0xBFD3F5, 0xE9F3FF)),
+        ("graphite", Hex(0x5A606D, 0x343841, 0x454A55, 0x15171B, 0x3C414B)),
         ("white", Hex(0xFFFFFF)),
-        ("gray", Hex(0x8A8F98)),
-        ("black", Hex(0x111111)),
+        ("cream", Hex(0xF5EFE3)),
+        ("gray", Hex(0xB4BAC4)),
+        ("blue", Hex(0x1D55C9)),
+        ("black", Hex(0x0F0F10)),
     ];
 
     private static Color[] Hex(params int[] colors) => colors.Select(color => Color.FromArgb(255, Color.FromArgb(color))).ToArray();
@@ -98,6 +104,15 @@ internal static class BackdropRenderer
                 g.FillPath(brush, shape);
             }
 
+            if (style.Background != BackdropStyle.Transparent && IsDark(source))
+            {
+                // A faint light edge, like Windows draws, or a dark screenshot melts into a dark background.
+                float line = Math.Max(1, unit);
+                using var rim = new Pen(Color.FromArgb(46, 255, 255, 255), line);
+                using var outline = Rounded(RectangleF.Inflate(picture, line / 2, line / 2), radius + line / 2);
+                g.DrawPath(rim, outline);
+            }
+
             return result;
         }
         catch
@@ -120,7 +135,6 @@ internal static class BackdropRenderer
 
     private static void PaintBackground(Graphics g, Bitmap source, BackdropStyle style, Size canvas)
     {
-        var area = new Rectangle(Point.Empty, canvas);
         switch (style.Background)
         {
             case BackdropStyle.Transparent:
@@ -128,12 +142,14 @@ internal static class BackdropRenderer
             case BackdropStyle.Blur:
                 PaintBlurred(g, source, canvas);
                 return;
-            case BackdropStyle.Hills when LoadHills() is { } hills:
+            case BackdropStyle.Hills or BackdropStyle.HillsSunset or BackdropStyle.HillsNight when LoadHills() is { } hills:
                 using (hills)
                 {
-                    g.InterpolationMode = InterpolationMode.NearestNeighbor;
-                    Cover(g, hills, canvas);
-                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    if (style.Background == BackdropStyle.HillsSunset)
+                        BackdropPainter.Recolor(hills, Hex(0x2C1B5A, 0x6E3A8C, 0xD95F86, 0xFF9D6E, 0xFFE3A8), Hex(0x160F2E, 0x35204F, 0x6A3566, 0xA94F6B, 0xF0936B));
+                    else if (style.Background == BackdropStyle.HillsNight)
+                        BackdropPainter.Recolor(hills, Hex(0x04061A, 0x0C1440, 0x1C2F78, 0x3F62B5, 0xC3D8FF), Hex(0x04101C, 0x0B2A33, 0x154848, 0x2A6E5E, 0x58A083));
+                    PaintPixelArt(g, hills, canvas);
                 }
 
                 return;
@@ -143,26 +159,50 @@ internal static class BackdropRenderer
                 return;
         }
 
-        // Also when a picture can no longer be opened.
-        var colors = Presets.FirstOrDefault(preset => preset.Name == style.Background).Colors ?? Presets[0].Colors;
-        using var brush = CreateBrush(colors, area);
-        g.FillRectangle(brush, area);
+        int layout = 0;
+        Color[] colors;
+        if (style.Background == BackdropStyle.Match)
+        {
+            colors = BackdropPainter.MatchColors(source);
+        }
+        else if (style.Background == BackdropStyle.OwnColors && ParseColors(style.OwnColorList) is { Length: > 0 } own)
+        {
+            colors = own;
+        }
+        else
+        {
+            // The first one also when a picture can no longer be opened.
+            layout = Math.Max(0, Presets.ToList().FindIndex(preset => preset.Name == style.Background));
+            colors = Presets[layout].Colors;
+        }
+
+        using var painted = new Bitmap(canvas.Width, canvas.Height, PixelFormat.Format32bppArgb);
+        BackdropPainter.Paint(painted, colors, layout);
+        var state = g.Save();
+        g.InterpolationMode = InterpolationMode.NearestNeighbor;
+        g.DrawImage(painted, new Rectangle(Point.Empty, canvas), 0, 0, canvas.Width, canvas.Height, GraphicsUnit.Pixel);
+        g.Restore(state);
     }
 
-    private static Brush CreateBrush(Color[] colors, Rectangle area)
-    {
-        if (colors.Length == 1)
-            return new SolidBrush(colors[0]);
+    /// <summary>Reads colors like "#FF8800, 2266CC". Anything that is not a color is skipped.</summary>
+    internal static Color[] ParseColors(string? text) => (text ?? "")
+        .Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries)
+        .Select(part => part.TrimStart('#'))
+        .Where(part => part.Length == 6 && part.All(char.IsAsciiHexDigit))
+        .SelectMany(part => Hex(Convert.ToInt32(part, 16)))
+        .Take(5)
+        .ToArray();
 
-        // A pixel larger, so the last row does not start over with the first color.
-        return new LinearGradientBrush(Rectangle.Inflate(area, 1, 1), colors[0], colors[^1], 45f, isAngleScaleable: true)
-        {
-            InterpolationColors = new ColorBlend
-            {
-                Colors = colors,
-                Positions = colors.Select((_, i) => i / (float)(colors.Length - 1)).ToArray(),
-            },
-        };
+    /// <summary>Whole-number scaling keeps every pixel square.</summary>
+    private static void PaintPixelArt(Graphics g, Bitmap art, Size canvas)
+    {
+        int scale = (int)Math.Ceiling(Math.Max((double)canvas.Width / art.Width, (double)canvas.Height / art.Height));
+        var state = g.Save();
+        g.InterpolationMode = InterpolationMode.NearestNeighbor;
+        // The horizon stays in view: the bottom is always visible, the sky is cut.
+        g.DrawImage(art, new Rectangle((canvas.Width - art.Width * scale) / 2, (int)((canvas.Height - art.Height * scale) * 0.75), art.Width * scale, art.Height * scale),
+            0, 0, art.Width, art.Height, GraphicsUnit.Pixel);
+        g.Restore(state);
     }
 
     private static void Cover(Graphics g, Image picture, Size canvas)
@@ -192,9 +232,8 @@ internal static class BackdropRenderer
         }
 
         BoxBlur(tiny, 4, passes: 3);
+        BackdropPainter.Enliven(tiny);
         Cover(g, tiny, canvas);
-        using var veil = new SolidBrush(Color.FromArgb(40, 0, 0, 0));
-        g.FillRectangle(veil, new Rectangle(Point.Empty, canvas));
     }
 
     private static void PaintShadow(Graphics g, Size canvas, Rectangle picture, float radius, float unit, float strength)
