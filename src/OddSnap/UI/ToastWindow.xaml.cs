@@ -23,6 +23,7 @@ public partial class ToastWindow : Window
     private const int CopyFeedbackDurationMs = 1400;
     private readonly DispatcherTimer _timer;
     private ToastSpec _spec;
+    private const double ShortDismissTravel = 40;
     private bool _isDismissing;
     private bool _isHovered;
     private bool _isFading;
@@ -2229,7 +2230,7 @@ public partial class ToastWindow : Window
     private void ApplyStackPlacement(double offset)
     {
         _stackOffset = Math.Max(0, offset);
-        if (_isClosed || !IsLoaded)
+        if (_isClosed || !IsLoaded || _isDismissing)
             return;
 
         EnsurePlacementContext();
@@ -2290,11 +2291,7 @@ public partial class ToastWindow : Window
         BeginAnimation(OpacityProperty, null);
         SlideTransform.BeginAnimation(TranslateTransform.XProperty, null);
         SlideTransform.BeginAnimation(TranslateTransform.YProperty, null);
-        Opacity = 1;
-        Root.Opacity = 1;
-        OuterShell.Opacity = 1;
-        SlideTransform.X = 0;
-        SlideTransform.Y = 0;
+        ApplyPlacement(animateEntry: false, subtleEntry: false); // back to its spot
     }
 
     private void FadeAway()
@@ -2341,54 +2338,50 @@ public partial class ToastWindow : Window
         SlideTransform.X = 0;
         SlideTransform.Y = 0;
         var dismissToken = _dismissAnimationToken;
-        IEasingFunction ease = slide
-            ? Motion.SmoothOut
-            : Motion.SmoothInOut;
+        var (travelX, travelY) = slide
+            ? ComputeDismissTravel(ActualWidth, ActualHeight, offsetX, offsetY)
+            : (0, 0);
 
-        var fadeAnimation = new DoubleAnimation
-        {
-            From = 1,
-            To = 0,
-            Duration = duration,
-            EasingFunction = ease,
-            FillBehavior = FillBehavior.HoldEnd
-        };
-        fadeAnimation.Completed += (_, _) =>
-        {
-            if (dismissToken != _dismissAnimationToken)
-                return;
+        // Leaving the screen needs no fade. With another screen or another preview in the way it would
+        // slide across that, so move a little and fade instead.
+        bool leavesScreen = slide && IsWayOutClear(travelX, travelY);
+        if (slide && !leavesScreen)
+            (travelX, travelY) = (Math.Sign(travelX) * ShortDismissTravel, Math.Sign(travelY) * ShortDismissTravel);
 
-            if (_closeAfterOpacityAnimation)
-                TryForceClose();
-        };
-        if (slide)
-        {
-            var (travelX, travelY) = ComputeDismissTravel(ActualWidth, ActualHeight, offsetX, offsetY);
-            if (travelX != 0)
-            {
-                SlideTransform.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation
-                {
-                    To = travelX,
-                    Duration = duration,
-                    EasingFunction = ease,
-                    FillBehavior = FillBehavior.HoldEnd
-                });
-            }
+        // Everything moves and fades as one window. Animating only the content would leave its empty panel behind.
+        if (travelX != 0)
+            BeginAnimation(LeftProperty, CreateDismissAnimation(Left, Left + travelX, duration, slide));
+        if (travelY != 0)
+            BeginAnimation(TopProperty, CreateDismissAnimation(Top, Top + travelY, duration, slide));
+        if (!leavesScreen)
+            BeginAnimation(OpacityProperty, CreateDismissAnimation(1, 0, duration, slide));
 
-            if (travelY != 0)
-            {
-                SlideTransform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation
-                {
-                    To = travelY,
-                    Duration = duration,
-                    EasingFunction = ease,
-                    FillBehavior = FillBehavior.HoldEnd
-                });
-            }
-        }
-
-        OuterShell.BeginAnimation(UIElement.OpacityProperty, fadeAnimation);
         StartDismissCloseTimer(duration, dismissToken);
+    }
+
+    private static DoubleAnimationUsingKeyFrames CreateDismissAnimation(double from, double to, TimeSpan duration, bool slide)
+    {
+        var animation = new DoubleAnimationUsingKeyFrames { Duration = duration, FillBehavior = FillBehavior.HoldEnd };
+        animation.KeyFrames.Add(new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        // Windows' own curve for things that leave: they speed up.
+        animation.KeyFrames.Add(slide
+            ? new SplineDoubleKeyFrame(to, KeyTime.FromTimeSpan(duration), new KeySpline(0.7, 0, 1, 0.5))
+            : new EasingDoubleKeyFrame(to, KeyTime.FromTimeSpan(duration), Motion.SmoothInOut));
+        PageTransition.UseScreenRefreshRate(animation);
+        return animation;
+    }
+
+    private bool IsWayOutClear(double travelX, double travelY)
+    {
+        if (travelY != 0 && _stackOffset > 0)
+            return false;
+        if (!User32.GetWindowRect(new WindowInteropHelper(this).Handle, out var rect))
+            return true;
+
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var destination = rect.ToRectangle();
+        destination.Offset((int)(travelX * dpi.DpiScaleX), (int)(travelY * dpi.DpiScaleY));
+        return !System.Windows.Forms.Screen.AllScreens.Any(screen => screen.Bounds.IntersectsWith(destination));
     }
 
     internal static (double X, double Y) ComputeDismissTravel(

@@ -37,7 +37,9 @@ public partial class ToastWindow
                 ShowAiRedirect = layout.ShowAiRedirect,
                 AiRedirectSlot = layout.AiRedirectSlot,
                 ShowDelete = layout.ShowDelete,
-                DeleteSlot = layout.DeleteSlot
+                DeleteSlot = layout.DeleteSlot,
+                ShowShare = layout.ShowShare,
+                ShareSlot = layout.ShareSlot
             };
 
         foreach (var toast in _retainedPinnedToasts.ToArray())
