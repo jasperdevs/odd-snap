@@ -107,7 +107,7 @@ public static class RembgRuntimeService
         if (launcherArg is null)
         {
             progress?.Report("Installing Python...");
-            await PythonInstaller.EnsureInstalledAsync(cancellationToken).ConfigureAwait(false);
+            await PythonInstaller.EnsureInstalledAsync(cancellationToken, progress).ConfigureAwait(false);
             launcherArg = await PythonRuntimeEnvironment.ResolveCompatibleOnnxRuntimeLauncherAsync(cancellationToken).ConfigureAwait(false);
         }
 

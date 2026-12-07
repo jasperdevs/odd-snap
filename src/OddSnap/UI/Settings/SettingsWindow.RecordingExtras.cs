@@ -188,6 +188,8 @@ public partial class SettingsWindow
     }
 
     private bool _downloadingCaptionModel;
+    private double _captionModelProgress;
+    private CancellationTokenSource? _captionModelDownload;
 
     /// <summary>Turning captions on gets what they need. The card says how far it is.</summary>
     private async Task DownloadCaptionModelAsync(bool evenWhenOff = false)
@@ -196,6 +198,9 @@ public partial class SettingsWindow
         if (_downloadingCaptionModel || !(evenWhenOff || _settingsService.Settings.CaptionRecordings) || CaptionService.IsReady(model))
             return;
 
+        using var download = new CancellationTokenSource();
+        _captionModelDownload = download;
+        _captionModelProgress = 0;
         _downloadingCaptionModel = true;
         CaptionModelCombo.IsEnabled = false;
         string usual = CaptionStatusText.Text;
@@ -203,11 +208,21 @@ public partial class SettingsWindow
         {
             var progress = new Progress<double>(done =>
             {
-                if (_downloadingCaptionModel)
-                    CaptionStatusText.Text = string.Format(LocalizationService.Translate("Downloading the speech model, {0}%"), (int)(done * 100));
+                // It reports every little bit.
+                if (!_downloadingCaptionModel || (int)(done * 100) == (int)(_captionModelProgress * 100))
+                    return;
+
+                _captionModelProgress = done;
+                CaptionStatusText.Text = string.Format(LocalizationService.Translate("Downloading the speech model, {0}%"), (int)(done * 100));
+                if (_captionsRow is not null)
+                    ShowCaptionDependency();
             });
-            await Task.Run(() => CaptionService.DownloadAsync(model, progress, CancellationToken.None));
+            await Task.Run(() => CaptionService.DownloadAsync(model, progress, download.Token));
             _downloadingCaptionModel = false;
+            CaptionStatusText.Text = usual;
+        }
+        catch (OperationCanceledException) when (download.IsCancellationRequested)
+        {
             CaptionStatusText.Text = usual;
         }
         catch (Exception ex)
@@ -218,6 +233,7 @@ public partial class SettingsWindow
         }
         finally
         {
+            _captionModelDownload = null;
             _downloadingCaptionModel = false;
             CaptionModelCombo.IsEnabled = true;
         }

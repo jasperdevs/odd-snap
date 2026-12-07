@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Text.RegularExpressions;
 using OddSnap.Capture;
@@ -17,6 +19,31 @@ internal static partial class DependencyService
 
         var result = await ProcessRunner.RunAsync(path, ["-hide_banner", "-version"], cancellationToken).ConfigureAwait(false);
         return new InstalledDependency(ParseFfmpegVersion(result.StdOut) ?? "?", WingetPackages.PackageIdFromPath(FollowLink(path)));
+    }
+
+    /// <summary>Windows can't replace a program while it runs. Video editors and scripts often share this one.</summary>
+    public static bool IsFfmpegInUse()
+    {
+        if (VideoRecorder.FindFfmpeg() is not { } path || Path.GetDirectoryName(FollowLink(path)) is not { } folder)
+            return false;
+
+        bool inUse = false;
+        foreach (var process in new[] { "ffmpeg", "ffprobe", "ffplay" }.SelectMany(Process.GetProcessesByName))
+        {
+            using (process)
+            {
+                try
+                {
+                    inUse |= folder.Equals(Path.GetDirectoryName(process.MainModule?.FileName), StringComparison.OrdinalIgnoreCase);
+                }
+                catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+                {
+                    // It just ended, or belongs to an administrator.
+                }
+            }
+        }
+
+        return inUse;
     }
 
     public static async Task<InstalledDependency?> GetPythonAsync(CancellationToken cancellationToken)
