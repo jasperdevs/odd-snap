@@ -7,10 +7,6 @@ export const featureGroups: FeatureGroup[] = [
     features: [
       { title: "hide private info", desc: "type the words you never want to show, or let it find emails, phone numbers, and keys by itself. they're blacked out before a screenshot is copied, saved, or uploaded. very small text can be missed, so take a quick look.", demo: true, alt: "An account page being captured. In the screenshot, the name, email address, phone number, street and key are blacked out." },
       { title: "scrolling capture", desc: "select an area and scroll. everything you pass is joined into one very long screenshot.", img: "scrolling", still: "scrolling-still", alt: "A page scrolling by while the long screenshot next to it grows" },
-      { title: "record", desc: "gif, mp4, webm, or mkv, with your microphone, desktop sound, and webcam. pause whenever you like.", img: "recording", still: "recording-still", alt: "Steps being written during a recording, with stop, pause and discard buttons and a camera picture in the corner" },
-      { title: "captions", desc: "oddsnap writes down what is said and puts it in the video. it happens on your pc, and you can correct every word. the first time it downloads a 60 mb speech model.", img: "captions", still: "captions-still", alt: "Captions on a recording, next to a list where they can be corrected" },
-      { title: "edit recordings", desc: "cut the start and end, take out parts in the middle, and speed through the boring bits. or have the ends cut off every time.", img: "edit-recording", still: "edit-recording-still", alt: "A recording being split, with one part taken out and another made twice as fast" },
-      { title: "show clicks and keys", desc: "every click gets a ring, and your shortcuts show up at the bottom. handy for tutorials, and off until you want it.", img: "clicks-keys", still: "clicks-keys-still", alt: "Rings around two clicks, and the shortcuts Ctrl + C and Ctrl + V at the bottom of a recording" },
       { title: "copy text", desc: "copy the text out of anything on your screen, and translate it on your pc or with google.", img: "ocr", alt: "A window with text read from the screen and its French translation" },
       { title: "stickers", desc: "cut the subject out of its background on your own pc, with an outline and shadow.", img: "stickers", alt: "A photo of a dog, and a preview of the same dog cut out as a sticker" },
       { title: "any window", desc: "point at a window and click. it finds the edges for you.", img: "window", alt: "A whole window highlighted, ready to capture" },
@@ -18,6 +14,15 @@ export const featureGroups: FeatureGroup[] = [
       { title: "any shape", desc: "draw around something to capture just that, or grow a selection out from its center.", img: "freeform", still: "freeform-still", alt: "A freehand selection being drawn around one row of a page" },
       { title: "color picker", desc: "zoom in on any pixel and copy its color.", img: "color-picker", still: "color-picker-still", alt: "A magnifier moving over a picture, showing the color under the pointer" },
       { title: "qr codes", desc: "drag over a qr code or barcode to copy what's in it.", img: "qr", alt: "A poster with a QR code, and a message that its link was copied" },
+    ],
+  },
+  {
+    name: "record",
+    features: [
+      { title: "record your screen", desc: "gif, mp4, webm, or mkv, with your microphone, desktop sound, and webcam. pause whenever you like.", img: "recording", still: "recording-still", alt: "Steps being written during a recording, with stop, pause and discard buttons and a camera picture in the corner" },
+      { title: "captions", desc: "oddsnap writes down what is said and puts it in the video. it happens on your pc, and you can correct every word. the first time it downloads a 60 mb speech model.", img: "captions", still: "captions-still", alt: "Captions on a recording, next to a list where they can be corrected" },
+      { title: "edit recordings", desc: "the editor opens when you stop recording. cut the ends, take out parts in the middle, and speed through the boring bits. or turn it off and have recordings saved right away.", img: "edit-recording", still: "edit-recording-still", alt: "A recording being split, with one part taken out and another made twice as fast" },
+      { title: "show clicks and keys", desc: "every click gets a ring, and your shortcuts show up at the bottom. handy for tutorials, and off until you want it.", img: "clicks-keys", still: "clicks-keys-still", alt: "Rings around two clicks, and the shortcuts Ctrl + C and Ctrl + V at the bottom of a recording" },
       { title: "pick a format as you go", desc: "choose the format right before you record. gif works right away, and ffmpeg for video installs in one click.", img: "format", alt: "Buttons for GIF, MP4, WebM and MKV at the top of the screen" },
     ],
   },
@@ -44,7 +49,7 @@ export const featureGroups: FeatureGroup[] = [
     name: "keep and share",
     features: [
       { title: "smart search", desc: "type any words from a screenshot and find it again, even with typos.", img: "search", still: "search-still", alt: "Capture history being searched for tirp, which finds every trip screenshot" },
-      { title: "pin on top", desc: "keep a capture above your other windows. scroll to resize it, and hold ctrl to make it see-through.", img: "pinned", still: "pinned-still", alt: "A pinned screenshot being moved and resized above another window" },
+      { title: "pin on top", desc: "press the pin on a preview and it floats above your other windows. drag it anywhere, scroll to resize it, and hold ctrl while scrolling to make it see-through.", img: "pinned", still: "pinned-still", alt: "A pinned screenshot being moved and resized above another window" },
       { title: "preview", desc: "every capture pops up in the corner. copy it, edit it, share it, or drag it into another app.", img: "preview", alt: "A preview of a screenshot with buttons on it" },
       { title: "fit a size limit", desc: "too big to send? pick a size, like 10 mb, and get a copy that fits. it can also happen by itself.", img: "smaller", alt: "A window that asks how large a recording may be" },
       { title: "history", desc: "everything you capture stays here: pictures, text, recordings, colors, stickers, and qr codes.", img: "saved", still: "saved-still", alt: "The history page going through pictures, text, recordings, colors, stickers and codes" },
@@ -59,7 +64,7 @@ export const featureGroups: FeatureGroup[] = [
     features: [
       { title: "tools and shortcuts", desc: "turn off what you don't use, drag the rest into order, and give anything a shortcut.", img: "tools", alt: "The list of tools with shortcuts and switches" },
       { title: "preview buttons", desc: "decide which buttons the preview has and where they sit.", img: "buttons", alt: "Buttons being arranged on a preview" },
-      { title: "looks like windows", desc: "dark or light, in your accent color and your language. 40 languages are included.", img: "settings", alt: "The settings window" },
+      { title: "looks like windows", desc: "dark or light, in your accent color and your language. 40 languages are included.", img: "settings", alt: "The settings window twice: dark and in English, light and in Japanese" },
       { title: "sounds and backup", desc: "pick a sound pack or your own sounds, and move your settings to another pc.", img: "sounds", alt: "Settings for sounds, and for backing up settings" },
     ],
   },

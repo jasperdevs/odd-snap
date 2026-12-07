@@ -76,7 +76,7 @@ export default function FeatureSlides() {
             type="button"
             onClick={() => show(allFeatures.indexOf(item.features[0]))}
             aria-pressed={item === group}
-            className="font-pixel h-10 border-2 border-[#0D0D0D] bg-white px-2 text-[17px] sm:px-4 hover:bg-[#E8E8E8] aria-pressed:bg-[#0D0D0D] aria-pressed:text-white"
+            className="font-pixel h-10 border-2 max-sm:last:odd:col-span-2 border-[#0D0D0D] bg-white px-2 text-[17px] sm:px-4 hover:bg-[#E8E8E8] aria-pressed:bg-[#0D0D0D] aria-pressed:text-white"
           >
             {item.name}
           </button>

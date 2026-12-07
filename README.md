@@ -44,7 +44,7 @@ Works on Windows 10 (version 2004 or newer) and Windows 11, on x64, ARM64 and x8
 Press a group to see everything in it.
 
 <details>
-<summary><strong>Capture</strong>: hide private info, scrolling capture, record, captions, edit recordings, show clicks and keys, copy text, stickers, any window, any area, any shape, color picker, QR codes, pick a format as you go</summary>
+<summary><strong>Capture</strong>: hide private info, scrolling capture, copy text, stickers, any window, any area, any shape, color picker, QR codes</summary>
 <br />
 <table>
   <tr>
@@ -55,26 +55,6 @@ Press a group to see everything in it.
     <td width="50%" valign="top">
       <img src="assets/readme-scrolling.gif" alt="A page scrolling by while the long screenshot next to it grows" width="100%" />
       <p><strong>Scrolling capture</strong><br />Select an area and scroll. Everything you pass is joined into one very long screenshot.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="assets/readme-recording.gif" alt="Steps being written during a recording, with stop, pause and discard buttons and a camera picture in the corner" width="100%" />
-      <p><strong>Record</strong><br />GIF, MP4, WebM, or MKV, with your microphone, desktop sound, and webcam. Pause whenever you like.</p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="assets/readme-captions.gif" alt="Captions on a recording, next to a list where they can be corrected" width="100%" />
-      <p><strong>Captions</strong><br />OddSnap writes down what is said and puts it in the video. It happens on your PC, and you can correct every word. The first time it downloads a 60 MB speech model.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="assets/readme-edit-recording.gif" alt="A recording being split, with one part taken out and another made twice as fast" width="100%" />
-      <p><strong>Edit recordings</strong><br />Cut the start and end, take out parts in the middle, and speed through the boring bits. Or have the ends cut off every time.</p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="assets/readme-clicks-keys.gif" alt="Rings around two clicks, and the shortcuts Ctrl + C and Ctrl + V at the bottom of a recording" width="100%" />
-      <p><strong>Show clicks and keys</strong><br />Every click gets a ring, and your shortcuts show up at the bottom. Handy for tutorials, and off until you want it.</p>
     </td>
   </tr>
   <tr>
@@ -112,6 +92,35 @@ Press a group to see everything in it.
       <img src="site/public/assets/site/qr.webp" alt="A poster with a QR code, and a message that its link was copied" width="100%" />
       <p><strong>QR codes</strong><br />Drag over a QR code or barcode to copy what's in it.</p>
     </td>
+  </tr>
+</table>
+</details>
+
+<details>
+<summary><strong>Record</strong>: record your screen, captions, edit recordings, show clicks and keys, pick a format as you go</summary>
+<br />
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/readme-recording.gif" alt="Steps being written during a recording, with stop, pause and discard buttons and a camera picture in the corner" width="100%" />
+      <p><strong>Record your screen</strong><br />GIF, MP4, WebM, or MKV, with your microphone, desktop sound, and webcam. Pause whenever you like.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/readme-captions.gif" alt="Captions on a recording, next to a list where they can be corrected" width="100%" />
+      <p><strong>Captions</strong><br />OddSnap writes down what is said and puts it in the video. It happens on your PC, and you can correct every word. The first time it downloads a 60 MB speech model.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/readme-edit-recording.gif" alt="A recording being split, with one part taken out and another made twice as fast" width="100%" />
+      <p><strong>Edit recordings</strong><br />The editor opens when you stop recording. Cut the ends, take out parts in the middle, and speed through the boring bits. Or turn it off and have recordings saved right away.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/readme-clicks-keys.gif" alt="Rings around two clicks, and the shortcuts Ctrl + C and Ctrl + V at the bottom of a recording" width="100%" />
+      <p><strong>Show clicks and keys</strong><br />Every click gets a ring, and your shortcuts show up at the bottom. Handy for tutorials, and off until you want it.</p>
+    </td>
+  </tr>
+  <tr>
     <td width="50%" valign="top">
       <img src="site/public/assets/site/format.webp" alt="Buttons for GIF, MP4, WebM and MKV at the top of the screen" width="100%" />
       <p><strong>Pick a format as you go</strong><br />Choose the format right before you record. GIF works right away, and FFmpeg for video installs in one click.</p>
@@ -208,7 +217,7 @@ Press a group to see everything in it.
     </td>
     <td width="50%" valign="top">
       <img src="assets/readme-pinned.gif" alt="A pinned screenshot being moved and resized above another window" width="100%" />
-      <p><strong>Pin on top</strong><br />Keep a capture above your other windows. Scroll to resize it, and hold ctrl to make it see-through.</p>
+      <p><strong>Pin on top</strong><br />Press the pin on a preview and it floats above your other windows. Drag it anywhere, scroll to resize it, and hold ctrl while scrolling to make it see-through.</p>
     </td>
   </tr>
   <tr>
@@ -266,7 +275,7 @@ Press a group to see everything in it.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="site/public/assets/site/settings.webp" alt="The settings window" width="100%" />
+      <img src="site/public/assets/site/settings.webp" alt="The settings window twice: dark and in English, light and in Japanese" width="100%" />
       <p><strong>Looks like Windows</strong><br />Dark or light, in your accent color and your language. 40 languages are included.</p>
     </td>
     <td width="50%" valign="top">
