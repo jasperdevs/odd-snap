@@ -171,6 +171,7 @@ public partial class SettingsWindow
         RecordDesktopAudioCheck.IsChecked = s.RecordDesktopAudio;
         _recordingDevicesListed = false; // listed when the Recording page is shown
         TryLoadSettingsSection("settings.load-webcam", LoadWebcamSettings);
+        TryLoadSettingsSection("settings.load-recording-extras", LoadRecordingExtras);
 
         double dur = s.ToastDurationSeconds;
         int durIdx = dur switch { 1.5 => 0, 2.0 => 1, 2.5 => 2, 3.0 => 3, 4.0 => 4, 5.0 => 5, _ => 2 };

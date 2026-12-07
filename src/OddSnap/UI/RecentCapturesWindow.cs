@@ -304,6 +304,8 @@ internal sealed class RecentCapturesWindow : Window
                 AddAction(menu, "Open", entry, RecentCaptureAction.Open);
                 if (entry.Kind is not (HistoryKind.Video or HistoryKind.Gif))
                     AddAction(menu, "Edit", entry, RecentCaptureAction.Edit);
+                else
+                    AddAction(menu, "Trim", entry, RecentCaptureAction.Edit);
                 AddAction(menu, "Copy", entry, RecentCaptureAction.Copy);
                 AddAction(menu, "Copy file path", entry, RecentCaptureAction.CopyPath);
                 AddAction(menu, "Show in folder", entry, RecentCaptureAction.Reveal);

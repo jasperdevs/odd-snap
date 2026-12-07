@@ -34,6 +34,17 @@ internal static class SettingsMediaCache
         }
     }
 
+    /// <summary>For a file whose contents changed.</summary>
+    public static void ForgetThumb(string path)
+    {
+        lock (ThumbCache)
+        {
+            ThumbCache.Remove(path);
+            if (ThumbCacheNodes.Remove(path, out var node))
+                ThumbCacheOrder.Remove(node);
+        }
+    }
+
     public static void StoreThumb(string path, BitmapSource image)
     {
         lock (ThumbCache)

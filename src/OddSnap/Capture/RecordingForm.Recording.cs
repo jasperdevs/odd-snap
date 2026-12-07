@@ -39,7 +39,7 @@ public sealed partial class RecordingForm
 
         if (_format == Models.RecordingFormat.GIF)
         {
-            _recorder = new GifRecorder(screenRegion, _fps, _maxDuration, _showCursor, _inputOverlay);
+            _recorder = new GifRecorder(screenRegion, _fps, _maxDuration, _showCursor, _inputOverlay) { Trim = Trim };
         }
         else
         {
@@ -120,10 +120,20 @@ public sealed partial class RecordingForm
             {
                 TryNotifyEncodingStarted();
                 gifRec?.StopAndEncode(_savePath);
-                vidRec?.StopAndEncode(_savePath);
+                if (vidRec is not null)
+                {
+                    vidRec.StopAndEncode(_savePath);
+                    TrimFinishedVideo();
+                }
                 _desktopAudioSoundSuppression?.Dispose();
                 _desktopAudioSoundSuppression = null;
                 SoundService.PlayRecordStopSound();
+                if (Trim.Start > 0 && TryCreateToastPreviewFrame(_savePath) is { } trimmedFrame)
+                {
+                    // The first recorded frame may have been cut off.
+                    firstFrame?.Dispose();
+                    firstFrame = trimmedFrame;
+                }
                 firstFrame ??= vidRec?.GetFirstFrame();
                 firstFrame ??= TryCreateToastPreviewFrame(_savePath);
                 RecordingCompleted?.Invoke(_savePath, firstFrame);
@@ -151,6 +161,24 @@ public sealed partial class RecordingForm
                 vidRec?.Dispose();
             }
         });
+    }
+
+    private void TrimFinishedVideo()
+    {
+        if (Trim is { Start: <= 0, End: <= 0 })
+            return;
+
+        try
+        {
+            if (RecordingTrimmer.GetDuration(_savePath) is { } duration &&
+                RecordingTrimmer.GetAutomaticRange(duration, Trim.Start, Trim.End) is { } kept)
+                RecordingTrimmer.Trim(_savePath, _savePath, kept.Start, kept.Length);
+        }
+        catch (Exception ex)
+        {
+            // The whole recording is better than none.
+            AppDiagnostics.LogWarning("recording.trim", ex.Message, ex);
+        }
     }
 
     private void TryNotifyEncodingStarted()

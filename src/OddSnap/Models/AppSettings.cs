@@ -306,6 +306,12 @@ public sealed class AppSettings
     /// <summary>Set once the Cut Out tool has been added to a customized tool list.</summary>
     public bool CutOutToolIntroduced { get; set; }
     public bool BlackoutToolIntroduced { get; set; }
+    /// <summary>Cut a fixed amount off the start and end of every recording.</summary>
+    public bool TrimRecordings { get; set; }
+    public double TrimRecordingStartSeconds { get; set; } = 1;
+    public double TrimRecordingEndSeconds { get; set; } = 1;
+    /// <summary>Choose the start and end by hand after every recording.</summary>
+    public bool OpenTrimAfterRecording { get; set; }
     public bool ShowClicksInRecordings { get; set; }
     public bool ShowKeysInRecordings { get; set; }
     public RecordingKeys RecordingKeys { get; set; } = RecordingKeys.Shortcuts;

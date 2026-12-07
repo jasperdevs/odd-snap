@@ -621,7 +621,6 @@ public partial class ToastWindow : Window
                        _spec.ShowOverlayButtons &&
                        Helpers.ToastButtonLayout.IsVisible(_buttonLayout, kind) &&
                        (kind != Helpers.ToastButtonKind.AiRedirect || CanShowAiRedirectButton()) &&
-                       (kind != Helpers.ToastButtonKind.Edit || !IsRecordingFile(_savedFilePath)) &&
                        (kind != Helpers.ToastButtonKind.Share || ShareService.IsSupported) &&
                        (kind != Helpers.ToastButtonKind.Delete || HasSavedFileOnDisk());
 
@@ -674,6 +673,7 @@ public partial class ToastWindow : Window
                 ? ("Saving preview", "Save is already running.")
                 : ("Save preview", "Save this preview image."),
             Helpers.ToastButtonKind.Copy => ("Copy image", "Copy this preview image to the clipboard."),
+            Helpers.ToastButtonKind.Edit when IsRecordingFile(_savedFilePath) => ("Trim", "Cut off the start or end of this recording."),
             Helpers.ToastButtonKind.Edit => ("Edit", "Draw on this capture or crop it."),
             Helpers.ToastButtonKind.Share => ("Share", "Share this capture with a person or another app."),
             Helpers.ToastButtonKind.Office => _isRunningOfficeAction
@@ -991,7 +991,9 @@ public partial class ToastWindow : Window
         if (System.Windows.Application.Current is not App app || _previewBitmap is null)
             return;
 
-        if (HasSavedFileOnDisk())
+        if (HasSavedFileOnDisk() && IsRecordingFile(_savedFilePath))
+            app.OpenTrimWindow(_savedFilePath!);
+        else if (HasSavedFileOnDisk())
             app.OpenImageEditor(_savedFilePath!);
         else
             app.OpenImageEditor(new Bitmap(_previewBitmap));

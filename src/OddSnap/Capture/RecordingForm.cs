@@ -81,6 +81,10 @@ public sealed partial class RecordingForm : Form
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public RecordingKeys? ShownKeys { get; init; }
 
+    /// <summary>Seconds to cut off the start and end of the finished recording.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public (double Start, double End) Trim { get; init; }
+
     private RecordingInputOverlay? _inputOverlay;
 
     // Screen-relative selection (stays valid after phase change)

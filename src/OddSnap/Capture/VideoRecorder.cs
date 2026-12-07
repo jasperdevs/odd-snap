@@ -1012,7 +1012,7 @@ public sealed class VideoRecorder : IDisposable
         }
     }
 
-    private static bool TryGetMediaDurationSeconds(string ffmpegPath, string mediaPath, out double durationSeconds)
+    internal static bool TryGetMediaDurationSeconds(string ffmpegPath, string mediaPath, out double durationSeconds)
     {
         durationSeconds = 0d;
         try
@@ -1026,7 +1026,7 @@ public sealed class VideoRecorder : IDisposable
         }
     }
 
-    private static string GetRepairVideoCodecArguments(Format format, int fps) => format switch
+    internal static string GetRepairVideoCodecArguments(Format format, int fps) => format switch
     {
         Format.WebM => BuildVp9ScreenRecordingArguments(fps),
         Format.MKV => BuildH264ScreenRecordingArguments(fps),
@@ -1082,7 +1082,7 @@ public sealed class VideoRecorder : IDisposable
     private static int GetKeyframeInterval(int fps)
         => Math.Clamp(fps, 1, 240) * 2;
 
-    private static string GetRepairAudioCodec(Format format)
+    internal static string GetRepairAudioCodec(Format format)
         => format == Format.WebM ? "libopus" : "aac";
 
     private void LogRecordingStats(string outputPath)

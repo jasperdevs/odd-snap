@@ -21,6 +21,9 @@ public sealed class GifRecorder : IDisposable
     private readonly int _maxDurationMs;
     private readonly bool _showCursor;
     private readonly RecordingInputOverlay? _input;
+
+    /// <summary>Seconds to leave out at the start and end.</summary>
+    public (double Start, double End) Trim { get; init; }
     private readonly string _tempDir;
     private readonly CancellationTokenSource _cts = new();
     private readonly BlockingCollection<(Bitmap frame, int index)> _frameQueue = new(boundedCapacity: 12);
@@ -204,6 +207,13 @@ public sealed class GifRecorder : IDisposable
 
             double playbackFps = GetPlaybackFps(writtenFrameCount, _capturedDuration, _fps);
 
+            int firstFrame = 0, frameCount = writtenFrameCount;
+            if (RecordingTrimmer.GetAutomaticRange(TimeSpan.FromSeconds(writtenFrameCount / playbackFps), Trim.Start, Trim.End) is { } kept)
+            {
+                firstFrame = Math.Min(writtenFrameCount - 1, (int)Math.Round(kept.Start.TotalSeconds * playbackFps));
+                frameCount = Math.Clamp((int)Math.Round(kept.Length.TotalSeconds * playbackFps), 1, writtenFrameCount - firstFrame);
+            }
+
             // Try FFmpeg first for palette-optimized encoding.
             // If FFmpeg fails for any reason, fall back to in-process encoding.
             Exception? ffmpegError = null;
@@ -213,9 +223,9 @@ public sealed class GifRecorder : IDisposable
                 try
                 {
                     if (_rawFramePath is { } rawFramePath && File.Exists(rawFramePath))
-                        EncodeFfmpegGifFromRaw(ffmpeg, rawFramePath, outputPath, writtenFrameCount, playbackFps);
+                        EncodeFfmpegGifFromRaw(ffmpeg, rawFramePath, outputPath, firstFrame, frameCount, playbackFps);
                     else
-                        EncodeFfmpegGifFromBmpSequence(ffmpeg, outputPath, playbackFps);
+                        EncodeFfmpegGifFromBmpSequence(ffmpeg, outputPath, firstFrame, frameCount, playbackFps);
                 }
                 catch (Exception ex)
                 {
@@ -234,7 +244,7 @@ public sealed class GifRecorder : IDisposable
 
                 try
                 {
-                    EncodeAnimatedGif(outputPath, frameFiles, playbackFps);
+                    EncodeAnimatedGif(outputPath, frameFiles[firstFrame..Math.Min(frameFiles.Length, firstFrame + frameCount)], playbackFps);
                 }
                 catch (Exception ex)
                 {
@@ -257,10 +267,10 @@ public sealed class GifRecorder : IDisposable
         }
     }
 
-    private void EncodeFfmpegGifFromRaw(string ffmpegPath, string rawInput, string outputPath, int frameCount, double fps)
+    private void EncodeFfmpegGifFromRaw(string ffmpegPath, string rawInput, string outputPath, int firstFrame, int frameCount, double fps)
     {
         string paletteFile = Path.Combine(_tempDir, "palette.png");
-        string inputArgs = $"-f rawvideo -pix_fmt bgra -s {_region.Width}x{_region.Height} -framerate {FormatFps(fps)} -i \"{rawInput}\"";
+        string inputArgs = $"-f rawvideo -pix_fmt bgra -s {_region.Width}x{_region.Height} -framerate {FormatFps(fps)} -skip_initial_bytes {(long)firstFrame * _region.Width * _region.Height * 4} -t {FormatFps(frameCount / fps)} -i \"{rawInput}\"";
 
         RunFfmpegChecked(ffmpegPath,
             $"-y {inputArgs} -vf \"palettegen=stats_mode=diff\" \"{paletteFile}\"",
@@ -277,15 +287,15 @@ public sealed class GifRecorder : IDisposable
             throw new InvalidOperationException("FFmpeg GIF encoding failed — no output file produced.");
     }
 
-    private void EncodeFfmpegGifFromBmpSequence(string ffmpegPath, string outputPath, double fps)
+    private void EncodeFfmpegGifFromBmpSequence(string ffmpegPath, string outputPath, int firstFrame, int frameCount, double fps)
     {
         // FFmpeg two-pass: generate palette then encode with it for best quality
         string paletteFile = Path.Combine(_tempDir, "palette.png");
-        string inputPattern = Path.Combine(_tempDir, "frame_%06d.bmp");
+        string inputArgs = $"-framerate {FormatFps(fps)} -start_number {firstFrame} -t {FormatFps(frameCount / fps)} -i \"{Path.Combine(_tempDir, "frame_%06d.bmp")}\"";
 
         // Pass 1: generate palette
         RunFfmpegChecked(ffmpegPath,
-            $"-y -framerate {FormatFps(fps)} -i \"{inputPattern}\" -vf \"palettegen=stats_mode=diff\" \"{paletteFile}\"",
+            $"-y {inputArgs} -vf \"palettegen=stats_mode=diff\" \"{paletteFile}\"",
             timeoutMs: 120_000);
 
         if (!File.Exists(paletteFile) || new FileInfo(paletteFile).Length == 0)
@@ -293,7 +303,7 @@ public sealed class GifRecorder : IDisposable
 
         // Pass 2: encode using palette
         RunFfmpegChecked(ffmpegPath,
-            $"-y -framerate {FormatFps(fps)} -i \"{inputPattern}\" -i \"{paletteFile}\" -lavfi \"paletteuse=dither=sierra2_4a:diff_mode=rectangle\" \"{outputPath}\"",
+            $"-y {inputArgs} -i \"{paletteFile}\" -lavfi \"paletteuse=dither=sierra2_4a:diff_mode=rectangle\" \"{outputPath}\"",
             timeoutMs: 120_000);
 
         if (!IsValidOutputFile(outputPath))

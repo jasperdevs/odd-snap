@@ -145,6 +145,14 @@ public partial class SettingsWindow
                 (System.Windows.Application.Current as App)?.OpenImageEditor(vm.Entry.FilePath);
             }, "Mark up this capture with the capture tools, then save it as a new capture."));
         }
+        if (vm.Entry.Kind is HistoryKind.Video or HistoryKind.Gif && HasHistoryFilePath(vm.Entry.FilePath))
+        {
+            actionMenu.Items.Add(CreateCardActionMenuItem("Trim", () =>
+            {
+                suppressOpenAction = true;
+                (System.Windows.Application.Current as App)?.OpenTrimWindow(vm.Entry.FilePath);
+            }, "Cut off the start or end of this recording."));
+        }
         if (HasHistoryFilePath(vm.Entry.FilePath))
         {
             actionMenu.Items.Add(CreateCardActionMenuItem("Show in folder", () =>

@@ -38,7 +38,10 @@ public partial class App
             {
                 if (action == RecentCaptureAction.Edit)
                 {
-                    OpenImageEditor(entry.FilePath);
+                    if (entry.Kind is HistoryKind.Video or HistoryKind.Gif)
+                        OpenTrimWindow(entry.FilePath);
+                    else
+                        OpenImageEditor(entry.FilePath);
                     return Task.CompletedTask;
                 }
                 return RunRecentCaptureAction(history, entry, action);
