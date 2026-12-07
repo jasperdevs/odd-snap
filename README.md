@@ -44,7 +44,7 @@ Works on Windows 10 (version 2004 or newer) and Windows 11, on x64, ARM64 and x8
 Press a group to see everything in it.
 
 <details>
-<summary><strong>Capture</strong>: hide private info, scrolling capture, copy text, stickers, fix a sticker, any window, any area, any shape, color picker, QR codes</summary>
+<summary><strong>Capture</strong>: hide private info, scrolling capture, copy text, stickers, sticker editor, any window, any area, any shape, color picker, QR codes</summary>
 <br />
 <table>
   <tr>
@@ -70,7 +70,7 @@ Press a group to see everything in it.
   <tr>
     <td width="50%" valign="top">
       <img src="assets/readme-sticker-editor.gif" alt="A sticker of a dog in an editor. The missing collar is brushed back in, and leftover grass is erased" width="100%" />
-      <p><strong>Fix a sticker</strong><br />Did it miss a spot or keep too much? Open the sticker and brush parts back in, or erase them.</p>
+      <p><strong>Sticker editor</strong><br />Did it miss a spot or keep too much? Open the sticker and brush parts back in, or erase them.</p>
     </td>
     <td width="50%" valign="top">
       <img src="site/public/assets/site/window.webp" alt="A whole window highlighted, ready to capture" width="100%" />

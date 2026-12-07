@@ -1,12 +1,12 @@
 {
   "name": "OddSnap",
   "short_name": "OddSnap",
-  "description": "your new favorite, free, and open source screenshot tool.",
+  "description": "A free screenshot tool for Windows",
   "start_url": "/odd-snap/",
   "scope": "/odd-snap/",
   "display": "standalone",
-  "theme_color": "#F4F1EA",
-  "background_color": "#F4F1EA",
+  "theme_color": "#FFFFFF",
+  "background_color": "#FFFFFF",
   "icons": [
     {
       "src": "/odd-snap/assets/site/icon-192.png",

@@ -28,8 +28,7 @@ public partial class SettingsWindow
         // (see Theme.ApplyTo), so this window matches the controls inside it.
         OuterBorder.SetResourceReference(Border.BackgroundProperty, "ThemeWindowBackgroundBrush");
         ApplyNativeSettingsFrame();
-        Icon = ThemedLogo.Square(32);
-        SidebarLogo.Source = ThemedLogo.Square(30);
+        Icon = AppLogo.Icon;
         SetResourceReference(ForegroundProperty, "ThemeTextPrimaryBrush");
         UiScale.ApplyToWindow(this, OuterBorder, scaleWindowBounds: true);
 

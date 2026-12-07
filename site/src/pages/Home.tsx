@@ -80,20 +80,16 @@ export default function Home() {
       <section className="relative left-1/2 w-screen -translate-x-1/2">
         <HeroCapture>
           <div className="flex flex-col items-center px-6 py-8 text-center text-white">
-            <h1>
-              <img
-                src={base + "assets/site/oddsnap.png"}
-                alt="OddSnap"
-                width={1250}
-                height={232}
-                className="w-[300px] sm:w-[440px]"
-                style={{ filter: "brightness(0) invert(1) drop-shadow(4px 4px 0 #081536)" }}
-              />
+            <h1 className="relative w-[300px] pt-[45px] sm:w-[440px] sm:pt-[66px]" style={{ filter: "drop-shadow(4px 4px 0 #081536)" }}>
+              {/* Its feet are exactly as far apart as the A is wide. */}
+              <img src={base + "assets/site/odd.png"} alt="" width={336} height={288} className="absolute left-[70.4%] top-0 w-[17.5%]" />
+              <img src={base + "assets/site/oddsnap.png"} alt="OddSnap" width={1248} height={208} className="w-full" />
             </h1>
             <p className="font-pixel mt-4 text-[18px] [text-shadow:2px_2px_0_#081536] sm:text-[24px]">a free screenshot tool for windows</p>
             <GetButtons href={downloadUrl ?? base + "#/downloads"} />
             <p className="mt-6 bg-[#081536] px-3 py-1.5 text-[14px]">
-              or <code className="select-all">winget install JasperDevs.OddSnap</code>
+              or{" "}
+              <code className="ml-1 select-all">winget install JasperDevs.OddSnap</code>
             </p>
           </div>
         </HeroCapture>

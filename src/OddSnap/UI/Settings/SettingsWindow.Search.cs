@@ -54,7 +54,7 @@ public partial class SettingsWindow
             if (plus > 0) info = info[..plus];
             SidebarVersionText.Text = "v" + info;
         }
-        SidebarLogo.Source = ThemedLogo.Square(30);
+        SidebarLogo.Source = AppLogo.Picture;
 
         // Close the results popup when the user clicks anywhere outside it.
         PreviewMouseDown += (_, e) =>

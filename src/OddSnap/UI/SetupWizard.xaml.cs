@@ -408,7 +408,7 @@ public partial class SetupWizard : Window
     private void ApplyTheme()
     {
         Theme.Refresh();
-        Icon = ThemedLogo.Square(32);
+        Icon = AppLogo.Icon;
     }
 
     private void OpenSettings_Click(object sender, RoutedEventArgs e)

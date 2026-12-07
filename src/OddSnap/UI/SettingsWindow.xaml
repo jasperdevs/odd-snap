@@ -346,7 +346,7 @@
                             <TextBlock Text="&#xE700;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
                                        Foreground="{DynamicResource ThemeTextPrimaryBrush}"/>
                         </ui:Button>
-                        <Image x:Name="SidebarLogo" Grid.Column="1" Width="30" Height="30" Margin="6,0,0,0" VerticalAlignment="Center"
+                        <Image x:Name="SidebarLogo" Grid.Column="1" Width="32" Height="32" Margin="5,0,-1,0" VerticalAlignment="Center"
                                RenderOptions.BitmapScalingMode="HighQuality"/>
                         <StackPanel x:Name="SidebarIdentityText" Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="OddSnap" FontSize="13.5" FontWeight="SemiBold"

@@ -43,7 +43,6 @@
     <!-- A Canon 5D Mark III, recorded by Polecatz, CC0: https://freesound.org/people/Polecatz/sounds/261007/ -->
     <EmbeddedResource Include="Assets\shutter*.wav" LogicalName="%(Filename)%(Extension)" />
     <Resource Include="Assets\oddsnap_square.png" />
-    <Resource Include="Assets\oddsnap_wordmark.png" />
     <Resource Include="Assets\pixel_hills.png" />
     <Resource Include="Assets\pixel_sun.png" />
     <Resource Include="Assets\aws_sq.png" />

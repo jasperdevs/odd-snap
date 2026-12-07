@@ -98,7 +98,7 @@ public partial class OcrResultWindow : Window
     {
         // Surfaces and controls follow the app-wide Windows 11 theme brushes.
         Resources["TranslationShimmerBrush"] = Theme.Brush(Theme.Shimmer);
-        Icon = ThemedLogo.Square(32);
+        Icon = AppLogo.Icon;
     }
 
     private void ApplyMicaBackdrop()

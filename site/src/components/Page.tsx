@@ -7,7 +7,7 @@ export function PageHeader({ title, children }: { title: string; children?: Reac
   return (
     <div
       className="relative left-1/2 w-screen -translate-x-1/2 border-b-2 border-[#0D0D0D] bg-[#1d55c9] text-white [image-rendering:pixelated]"
-      style={{ backgroundImage: scene, backgroundSize: "3200px auto", backgroundPosition: "50% -440px" }}
+      style={{ backgroundImage: scene, backgroundSize: "3200px auto", backgroundPosition: "50% -160px" }}
     >
       <div className="mx-auto max-w-[1080px] px-6 py-10">
         <h1 className="font-pixel text-[36px] leading-none [text-shadow:3px_3px_0_#081536] sm:text-[40px]">{title}</h1>
