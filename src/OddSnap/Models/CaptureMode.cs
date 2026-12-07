@@ -26,5 +26,6 @@ public enum CaptureMode
     Line = 21,
     Center = 22,
     CutOut = 23,
-    Blackout = 24
+    Blackout = 24,
+    Spotlight = 25
 }

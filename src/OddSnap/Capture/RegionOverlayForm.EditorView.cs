@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using OddSnap.Helpers;
+using OddSnap.Models;
 
 namespace OddSnap.Capture;
 
@@ -77,10 +78,10 @@ public sealed partial class RegionOverlayForm
         base.Invalidate();
     }
 
-    /// <summary>Zoomed in, a small change on the canvas covers a different part of the window; repaint it all.</summary>
+    /// <summary>Repaints everything when a small change on the canvas shows elsewhere: zoomed in, or around a spotlight.</summary>
     private new void Invalidate(Rectangle area)
     {
-        if (IsEditorZoomed)
+        if (IsEditorZoomed || _selectPreviewAnnotation is SpotlightAnnotation || _isBlurring && _mode == CaptureMode.Spotlight)
             base.Invalidate();
         else
             base.Invalidate(area);

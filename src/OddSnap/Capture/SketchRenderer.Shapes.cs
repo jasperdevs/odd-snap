@@ -41,11 +41,12 @@ public static partial class SketchRenderer
         g.SmoothingMode = SmoothingMode.Default;
     }
 
-    public static void DrawRectShape(Graphics g, Rectangle rect, Color color, bool strokeShadow = false)
+    public static void DrawRectShape(Graphics g, Rectangle rect, Color color, bool strokeShadow = false, float weight = 1f, bool filled = false)
     {
         if (rect.Width < 1 || rect.Height < 1) return;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using var path = RoundedRect(rect, 3);
+        var (shadow1, shadow2, edge) = GetShapeShadowPens(weight);
 
         if (strokeShadow)
         {
@@ -54,9 +55,9 @@ public static partial class SketchRenderer
             try
             {
                 g.TranslateTransform(2, 2);
-                g.DrawPath(ShapeShadowPen1, path);
+                g.DrawPath(shadow1, path);
                 g.TranslateTransform(1, 1); // now at +3,+3
-                g.DrawPath(ShapeShadowPen2, path);
+                g.DrawPath(shadow2, path);
             }
             finally { g.Restore(state); }
 
@@ -66,32 +67,41 @@ public static partial class SketchRenderer
                 try
                 {
                     g.TranslateTransform(ox, oy);
-                    g.DrawPath(ShapeStrokePen, path);
+                    g.DrawPath(edge, path);
                 }
                 finally { g.Restore(s); }
             }
         }
 
-        g.DrawPath(GetRoundJoinPen(color, 3f), path);
+        if (filled)
+            g.FillPath(GetToolColorBrush(color), path);
+        g.DrawPath(GetRoundJoinPen(color, 3f * weight), path);
         g.SmoothingMode = SmoothingMode.Default;
     }
 
-    public static void DrawCircleShape(Graphics g, Rectangle rect, Color color, bool strokeShadow = false)
+    public static void DrawCircleShape(Graphics g, Rectangle rect, Color color, bool strokeShadow = false, float weight = 1f, bool filled = false)
     {
         if (rect.Width < 1 || rect.Height < 1) return;
         g.SmoothingMode = SmoothingMode.AntiAlias;
+        var (shadow1, shadow2, edge) = GetShapeShadowPens(weight);
 
         if (strokeShadow)
         {
-            g.DrawEllipse(ShapeShadowPen1, new Rectangle(rect.X + 2, rect.Y + 2, rect.Width, rect.Height));
-            g.DrawEllipse(ShapeShadowPen2, new Rectangle(rect.X + 3, rect.Y + 3, rect.Width, rect.Height));
+            g.DrawEllipse(shadow1, new Rectangle(rect.X + 2, rect.Y + 2, rect.Width, rect.Height));
+            g.DrawEllipse(shadow2, new Rectangle(rect.X + 3, rect.Y + 3, rect.Width, rect.Height));
             foreach (var (ox, oy) in StrokeOffsets)
-                g.DrawEllipse(ShapeStrokePen, new Rectangle(rect.X + ox, rect.Y + oy, rect.Width, rect.Height));
+                g.DrawEllipse(edge, new Rectangle(rect.X + ox, rect.Y + oy, rect.Width, rect.Height));
         }
 
-        g.DrawEllipse(GetRoundJoinPen(color, 3f), rect);
+        if (filled)
+            g.FillEllipse(GetToolColorBrush(color), rect);
+        g.DrawEllipse(GetRoundJoinPen(color, 3f * weight), rect);
         g.SmoothingMode = SmoothingMode.Default;
     }
+
+    private static (Pen Near, Pen Far, Pen Edge) GetShapeShadowPens(float weight) => weight == 1f
+        ? (ShapeShadowPen1, ShapeShadowPen2, ShapeStrokePen)
+        : (GetRoundJoinPen(AnnotShadow1, 3f * weight), GetRoundJoinPen(AnnotShadow2, 3f * weight), GetRoundJoinPen(AnnotStroke, 3f * weight));
 
     private static List<PointF> SmoothStrokePoints(List<Point> input, float minDistance)
     {

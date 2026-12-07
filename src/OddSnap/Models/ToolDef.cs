@@ -27,6 +27,7 @@ public sealed record ToolDef(string Id, string Label, char Icon, CaptureMode? Mo
         new("highlight",   "Highlight",    '\uE0F7', CaptureMode.Highlight,   1),
         new("blur",        "Blur",         '\uE5A0', CaptureMode.Blur,        1),
         new("blackout",    "Black out",    '\uE5A0', CaptureMode.Blackout,    1),
+        new("spotlight",   "Spotlight",    '\uE706', CaptureMode.Spotlight,   1),
         new("step",        "Step number",  '\uE1D0', CaptureMode.StepNumber,  1),
         new("draw",        "Draw",         '\uE1F8', CaptureMode.Draw,        1),
         new("line",        "Line",         '\uE11F', CaptureMode.Line,        1),

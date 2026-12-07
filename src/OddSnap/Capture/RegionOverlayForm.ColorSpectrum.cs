@@ -25,10 +25,10 @@ public sealed partial class RegionOverlayForm
     private bool _colorDragSpectrum;
     private bool _colorDragHue;
 
-    private static Size ColorPopupSize => new(
+    private Size ColorPopupSize => new(
         ColorSpectrumWidth + ColorPopupPadding * 2,
         ColorPopupPadding * 2 + ColorSpectrumHeight + ColorPopupGap + ColorHueHeight +
-        ColorPopupGap + ColorRowHeight + ColorPopupGap + ColorRowHeight);
+        ColorPopupGap + ColorRowHeight + ColorPopupGap + ColorRowHeight + (ShowsLineRow ? ColorPopupGap + LineRowHeight : 0));
 
     private Rectangle ColorSpectrumRect => new(
         _colorPickerRect.X + ColorPopupPadding, _colorPickerRect.Y + ColorPopupPadding,
@@ -145,6 +145,8 @@ public sealed partial class RegionOverlayForm
         using (var glyphFont = UiChrome.IconFont(9f))
             g.DrawString("", glyphFont, SketchRenderer.GetToolColorBrush(UiChrome.SurfaceTextPrimary), saveRect, _iconFmt);
 
+        if (ShowsLineRow)
+            PaintLineRow(g);
         g.SmoothingMode = SmoothingMode.Default;
     }
 
@@ -205,6 +207,9 @@ public sealed partial class RegionOverlayForm
             UpdateColorFromPointer(p);
             return true;
         }
+
+        if (ShowsLineRow && HandleLineRowClick(p))
+            return true;
 
         if (GetSaveColorButtonRect().Contains(p))
         {
@@ -306,6 +311,7 @@ public sealed partial class RegionOverlayForm
         if (!_colorPickerRect.Contains(p)) return false;
         if (ColorSpectrumRect.Contains(p) || ColorHueRect.Contains(p)) return true;
         if (GetSaveColorButtonRect().Contains(p)) return true;
+        if (ShowsLineRow && GetLineRowButtonAt(p) >= 0) return true;
         for (int i = 0; i < _savedColors.Count; i++)
             if (GetColorPickerSwatchRect(i).Contains(p))
                 return true;

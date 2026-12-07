@@ -346,7 +346,7 @@ public sealed partial class RegionOverlayForm
                 _isCurvedArrowDragging = true;
                 _currentCurvedArrow = new List<Point> { e.Location };
                 break;
-            case CaptureMode.Blur or CaptureMode.Blackout:
+            case CaptureMode.Blur or CaptureMode.Blackout or CaptureMode.Spotlight:
                 HideToolbarForCaptureTool();
                 _isBlurring = true;
                 _blurStart = e.Location;

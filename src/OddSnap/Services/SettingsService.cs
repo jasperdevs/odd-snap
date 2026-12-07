@@ -128,7 +128,9 @@ public sealed class SettingsService : IDisposable
             TurnOn("cutout");
         if (!settings.BlackoutToolIntroduced)
             TurnOn("blackout");
-        settings.CutOutToolIntroduced = settings.BlackoutToolIntroduced = true;
+        if (!settings.SpotlightToolIntroduced)
+            TurnOn("spotlight");
+        settings.CutOutToolIntroduced = settings.BlackoutToolIntroduced = settings.SpotlightToolIntroduced = true;
 
         void TurnOn(string toolId)
         {

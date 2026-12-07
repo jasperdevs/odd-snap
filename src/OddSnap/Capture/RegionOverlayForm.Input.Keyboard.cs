@@ -44,7 +44,7 @@ public sealed partial class RegionOverlayForm
         }
         if (_selectedAnnotationIndex >= _undoStack.Count)
             _selectedAnnotationIndex = -1;
-        Invalidate(InflateForRepaint(GetAnnotationBounds(last)));
+        Invalidate(last is SpotlightAnnotation ? ClientRectangle : InflateForRepaint(GetAnnotationBounds(last)));
         RefreshEditorBar();
     }
 
@@ -59,7 +59,7 @@ public sealed partial class RegionOverlayForm
         RestoreAnnotation(annotation);
         if (annotation is StepNumberAnnotation step)
             _nextStepNumber = Math.Max(_nextStepNumber, step.Number + 1);
-        Invalidate(InflateForRepaint(GetAnnotationBounds(annotation)));
+        Invalidate(annotation is SpotlightAnnotation ? ClientRectangle : InflateForRepaint(GetAnnotationBounds(annotation)));
         RefreshEditorBar();
     }
 
@@ -73,7 +73,7 @@ public sealed partial class RegionOverlayForm
             return;
         }
 
-        if (HandleEditorViewKey(e))
+        if (HandleEditorViewKey(e) || HandleEditorImageKey(e))
             return;
 
         if (IsEditor && e is { KeyCode: Keys.S, Control: true })
@@ -109,6 +109,7 @@ public sealed partial class RegionOverlayForm
 
         if (_fontPickerOpen) return;
         if (_isTyping) return;
+        if (HandleSelectedDrawingKey(e)) return;
         if (TryHandleAnnotationToolHotkey(e.KeyCode))
         {
             e.SuppressKeyPress = true;
@@ -121,7 +122,7 @@ public sealed partial class RegionOverlayForm
         // Delete selected annotation
         if (e.KeyCode == Keys.Delete && _mode == CaptureMode.Select && _selectedAnnotationIndex >= 0 && _selectedAnnotationIndex < _undoStack.Count)
         {
-            var bounds = InflateForRepaint(GetAnnotationBounds(_undoStack[_selectedAnnotationIndex]));
+            var bounds = _undoStack[_selectedAnnotationIndex] is SpotlightAnnotation ? ClientRectangle : InflateForRepaint(GetAnnotationBounds(_undoStack[_selectedAnnotationIndex]));
             CancelActivePointerInteraction();
             _undoStack.RemoveAt(_selectedAnnotationIndex);
             _redoStack.Clear();

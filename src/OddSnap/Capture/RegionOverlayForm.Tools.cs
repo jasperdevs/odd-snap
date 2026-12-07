@@ -50,6 +50,10 @@ public sealed partial class RegionOverlayForm
     {
         using var paintedBlurRegion = new Region();
         paintedBlurRegion.MakeEmpty();
+        // Under the other drawings, so an arrow that points into a spotlight stays bright. While one is being
+        // moved it is painted live instead.
+        if (_renderSkipIndex < 0 || _undoStack[_renderSkipIndex] is not SpotlightAnnotation)
+            PaintSpotlights(g, _undoStack.OfType<SpotlightAnnotation>());
         var highlightRegions = BuildHighlightRegions();
         var paintedHighlightColors = new HashSet<int>();
 
@@ -95,8 +99,16 @@ public sealed partial class RegionOverlayForm
             case BlackoutRect bo:
                 PaintBlackout(g, bo.Rect);
                 break;
+            case SpotlightAnnotation when _renderSkipIndex < 0:
+                break; // all at once, before everything else
+            case SpotlightAnnotation moving:
+                PaintSpotlights(g, _undoStack.OfType<SpotlightAnnotation>().Where(other => !ReferenceEquals(other, _undoStack[_renderSkipIndex])).Append(moving));
+                break;
+            case ImageAnnotation im:
+                PaintImageAnnotation(g, im);
+                break;
             case DrawStroke ds:
-                SketchRenderer.DrawFreehandStroke(g, ds.Points, ds.Color, 6f, AnnotationStrokeShadow);
+                SketchRenderer.DrawFreehandStroke(g, ds.Points, ds.Color, 6f * ds.Weight, AnnotationStrokeShadow);
                 break;
             case HighlightAnnotation h:
                 using (var path = SketchRenderer.RoundedRect(h.Rect, 5))
@@ -104,22 +116,22 @@ public sealed partial class RegionOverlayForm
                     PaintHighlightRegion(g, region, h.Color);
                 break;
             case RectShapeAnnotation rs:
-                SketchRenderer.DrawRectShape(g, rs.Rect, rs.Color, AnnotationStrokeShadow);
+                SketchRenderer.DrawRectShape(g, rs.Rect, rs.Color, AnnotationStrokeShadow, rs.Weight, rs.Filled);
                 break;
             case CircleShapeAnnotation cs:
-                SketchRenderer.DrawCircleShape(g, cs.Rect, cs.Color, AnnotationStrokeShadow);
+                SketchRenderer.DrawCircleShape(g, cs.Rect, cs.Color, AnnotationStrokeShadow, cs.Weight, cs.Filled);
                 break;
             case LineAnnotation ln:
-                SketchRenderer.DrawLine(g, ln.From, ln.To, ln.Color, ln.From.GetHashCode(), AnnotationStrokeShadow);
+                SketchRenderer.DrawLine(g, ln.From, ln.To, ln.Color, ln.From.GetHashCode(), AnnotationStrokeShadow, ln.Weight);
                 break;
             case RulerAnnotation ra:
                 PaintRuler(g, ra.From, ra.To);
                 break;
             case ArrowAnnotation a:
-                SketchRenderer.DrawArrow(g, a.From, a.To, a.Color, a.From.GetHashCode(), strokeShadow: AnnotationStrokeShadow);
+                SketchRenderer.DrawArrow(g, a.From, a.To, a.Color, a.From.GetHashCode(), strokeShadow: AnnotationStrokeShadow, weight: a.Weight);
                 break;
             case CurvedArrowAnnotation ca:
-                SketchRenderer.DrawCurvedArrow(g, ca.Points, ca.Color, ca.Points.Count * 7919, AnnotationStrokeShadow);
+                SketchRenderer.DrawCurvedArrow(g, ca.Points, ca.Color, ca.Points.Count * 7919, AnnotationStrokeShadow, ca.Weight);
                 break;
             case StepNumberAnnotation sn:
                 PaintStepNumber(g, sn.Pos, sn.Number, sn.Color);

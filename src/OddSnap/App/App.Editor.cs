@@ -69,12 +69,33 @@ public partial class App
                         LocalizationService.Translate("Cancel"))), DispatcherPriority.Normal, "editor.confirm-discard-post"))
                     answer(true);
             };
+            editor.ChooseBackdrop = (picture, answer) =>
+            {
+                if (!TryPostToAppDispatcher(() => answer(AskForBackdrop(picture)), DispatcherPriority.Normal, "editor.backdrop-post"))
+                    answer(null);
+            };
+            editor.ChooseSize = (size, answer) =>
+            {
+                if (!TryPostToAppDispatcher(() =>
+                {
+                    var window = new ResizeWindow(size);
+                    window.ShowDialog();
+                    answer(window.Result);
+                }, DispatcherPriority.Normal, "editor.resize-post"))
+                    answer(null);
+            };
+            editor.PinRequested = picture =>
+            {
+                if (!TryPostToAppDispatcher(() => PinCapture(picture), DispatcherPriority.Normal, "editor.pin-post"))
+                    picture.Dispose();
+            };
             var opened = editor;
             editor.EditorSaved += (result, blackedOut) =>
             {
                 if (!TryPostToAppDispatcher(() =>
                 {
-                    HandleCaptureResult(result);
+                    // A saved capture already got its background, if it was meant to have one.
+                    HandleCaptureResult(result, addBackdrop: originalPath is null && !opened.HasBackdrop);
                     if (blackedOut && originalPath is not null)
                         OfferToDeleteOriginal(originalPath);
                 }, DispatcherPriority.Normal, "editor.saved-post"))
@@ -94,6 +115,23 @@ public partial class App
             else
                 editor.Dispose();
             _ = TryPostToAppDispatcher(() => ShowEditorFailed(ex), DispatcherPriority.Normal, "editor.failed-post");
+        }
+    }
+
+    /// <summary>Takes ownership of <paramref name="picture"/>. Null when cancelled.</summary>
+    private Bitmap? AskForBackdrop(Bitmap picture)
+    {
+        using (picture)
+        {
+            var settings = _settingsService!.Settings;
+            var window = new BackdropWindow(picture, settings.Backdrop, "Apply");
+            window.ShowDialog();
+            if (!window.Accepted)
+                return null;
+
+            settings.Backdrop = window.Look;
+            _settingsService.Save();
+            return BackdropRenderer.Render(picture, window.Look);
         }
     }
 

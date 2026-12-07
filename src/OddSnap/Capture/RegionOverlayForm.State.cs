@@ -367,6 +367,8 @@ public sealed partial class RegionOverlayForm
 
     private void AddAnnotation(Annotation annotation)
     {
+        if (_lineWeight != 1f && annotation is ArrowAnnotation or CurvedArrowAnnotation or LineAnnotation or DrawStroke or RectShapeAnnotation or CircleShapeAnnotation)
+            annotation = annotation with { Weight = _lineWeight };
         _undoStack.Add(annotation);
         _redoStack.Clear();
         RefreshEditorBar();
@@ -383,6 +385,8 @@ public sealed partial class RegionOverlayForm
         DrawStroke ds => BoundsOfPoints(ds.Points, 4),
         BlurRect br => br.Rect,
         BlackoutRect bo => bo.Rect,
+        SpotlightAnnotation sp => sp.Rect,
+        ImageAnnotation im => im.Rect,
         HighlightAnnotation hl => hl.Rect,
         RectShapeAnnotation rs => rs.Rect,
         CircleShapeAnnotation cs => cs.Rect,
@@ -443,6 +447,8 @@ public sealed partial class RegionOverlayForm
         DrawStroke ds => ds with { Points = ds.Points.Select(p => Offset(p, dx, dy)).ToList() },
         BlurRect br => br with { Rect = OffsetRect(br.Rect, dx, dy) },
         BlackoutRect bo => bo with { Rect = OffsetRect(bo.Rect, dx, dy) },
+        SpotlightAnnotation sp => sp with { Rect = OffsetRect(sp.Rect, dx, dy) },
+        ImageAnnotation im => im with { Rect = OffsetRect(im.Rect, dx, dy) },
         HighlightAnnotation hl => hl with { Rect = OffsetRect(hl.Rect, dx, dy) },
         RectShapeAnnotation rs => rs with { Rect = OffsetRect(rs.Rect, dx, dy) },
         CircleShapeAnnotation cs => cs with { Rect = OffsetRect(cs.Rect, dx, dy) },
@@ -498,6 +504,8 @@ public sealed partial class RegionOverlayForm
             RulerAnnotation ru => ru with { From = ScalePt(ru.From), To = ScalePt(ru.To) },
             BlurRect br => br with { Rect = ScaleRect(br.Rect) },
             BlackoutRect bo => bo with { Rect = ScaleRect(bo.Rect) },
+            SpotlightAnnotation sp => sp with { Rect = ScaleRect(sp.Rect) },
+            ImageAnnotation im => im with { Rect = KeepProportions(ScaleRect(im.Rect), im.Picture.Size) },
             HighlightAnnotation hl => hl with { Rect = ScaleRect(hl.Rect) },
             RectShapeAnnotation rs => rs with { Rect = ScaleRect(rs.Rect) },
             CircleShapeAnnotation cs => cs with { Rect = ScaleRect(cs.Rect) },
@@ -510,6 +518,9 @@ public sealed partial class RegionOverlayForm
             _ => a
         };
     }
+
+    private static Rectangle KeepProportions(Rectangle rect, Size original) =>
+        rect with { Height = Math.Max(1, (int)Math.Round(rect.Width * (double)original.Height / original.Width)) };
 
     private bool RemoveAnnotation(Annotation annotation)
     {

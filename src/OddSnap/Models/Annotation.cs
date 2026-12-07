@@ -3,11 +3,19 @@ using System.Drawing;
 namespace OddSnap.Models;
 
 /// <summary>Base for all annotation types stored in the undo stack.</summary>
-public abstract record Annotation;
+public abstract record Annotation
+{
+    /// <summary>Line thickness compared to normal, for drawings made of lines.</summary>
+    public float Weight { get; init; } = 1f;
+}
 
 public sealed record DrawStroke(List<Point> Points, Color Color) : Annotation;
 public sealed record BlurRect(Rectangle Rect) : Annotation;
 public sealed record BlackoutRect(Rectangle Rect) : Annotation;
+/// <summary>Everything outside the spotlights is darkened.</summary>
+public sealed record SpotlightAnnotation(Rectangle Rect) : Annotation;
+/// <summary>Another picture on top. The editor owns the bitmap.</summary>
+public sealed record ImageAnnotation(Rectangle Rect, Bitmap Picture, float Opacity = 1f) : Annotation;
 public sealed record ArrowAnnotation(Point From, Point To, Color Color) : Annotation;
 public sealed record CurvedArrowAnnotation(List<Point> Points, Color Color) : Annotation;
 public sealed record HighlightAnnotation(Rectangle Rect, Color Color) : Annotation;
@@ -37,5 +45,5 @@ public sealed record MagnifierAnnotation(Point Pos, Rectangle SrcRect) : Annotat
 public sealed record EmojiAnnotation(Point Pos, string Emoji, float Size) : Annotation;
 public sealed record LineAnnotation(Point From, Point To, Color Color) : Annotation;
 public sealed record RulerAnnotation(Point From, Point To) : Annotation;
-public sealed record RectShapeAnnotation(Rectangle Rect, Color Color) : Annotation;
-public sealed record CircleShapeAnnotation(Rectangle Rect, Color Color) : Annotation;
+public sealed record RectShapeAnnotation(Rectangle Rect, Color Color, bool Filled = false) : Annotation;
+public sealed record CircleShapeAnnotation(Rectangle Rect, Color Color, bool Filled = false) : Annotation;

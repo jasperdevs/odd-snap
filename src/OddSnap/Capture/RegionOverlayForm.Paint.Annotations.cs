@@ -37,6 +37,8 @@ public sealed partial class RegionOverlayForm
         }
         if (_mode == CaptureMode.Blackout && _isBlurring)
             PaintBlackout(g, NormRect(_blurStart, cursorPoint));
+        if (_mode == CaptureMode.Spotlight && _isBlurring)
+            PaintSpotlightPreview(g, NormRect(_blurStart, cursorPoint));
         if (_mode == CaptureMode.CutOut)
             PaintCutOutPreview(g, cursorPoint);
         if (_mode == CaptureMode.Highlight && _isHighlighting)
@@ -49,17 +51,17 @@ public sealed partial class RegionOverlayForm
         {
             var pr = GetShapeRect(cursorPoint);
             if (pr.Width > 1 && pr.Height > 1)
-                SketchRenderer.DrawRectShape(g, pr, _toolColor, AnnotationStrokeShadow);
+                SketchRenderer.DrawRectShape(g, pr, _toolColor, AnnotationStrokeShadow, _lineWeight, _fillShapes);
         }
         if (_mode == CaptureMode.CircleShape && _isCircleShapeDragging)
         {
             var pr = GetShapeRect(cursorPoint);
             if (pr.Width > 1 && pr.Height > 1)
-                SketchRenderer.DrawCircleShape(g, pr, _toolColor, AnnotationStrokeShadow);
+                SketchRenderer.DrawCircleShape(g, pr, _toolColor, AnnotationStrokeShadow, _lineWeight, _fillShapes);
         }
         if (_mode == CaptureMode.Line && _isLineDragging)
         {
-            SketchRenderer.DrawLine(g, _lineStart, cursorPoint, _toolColor, _lineStart.GetHashCode(), AnnotationStrokeShadow);
+            SketchRenderer.DrawLine(g, _lineStart, cursorPoint, _toolColor, _lineStart.GetHashCode(), AnnotationStrokeShadow, _lineWeight);
         }
         if (_mode == CaptureMode.Ruler && _isRulerDragging)
         {
@@ -68,10 +70,10 @@ public sealed partial class RegionOverlayForm
         }
         if (_mode == CaptureMode.Arrow && _isArrowDragging)
         {
-            SketchRenderer.DrawArrow(g, _arrowStart, cursorPoint, _toolColor, _arrowStart.GetHashCode(), strokeShadow: AnnotationStrokeShadow);
+            SketchRenderer.DrawArrow(g, _arrowStart, cursorPoint, _toolColor, _arrowStart.GetHashCode(), strokeShadow: AnnotationStrokeShadow, weight: _lineWeight);
         }
         if (_mode == CaptureMode.CurvedArrow && _isCurvedArrowDragging && _currentCurvedArrow is { Count: >= 2 })
-            SketchRenderer.DrawCurvedArrow(g, _currentCurvedArrow, _toolColor, 42, AnnotationStrokeShadow);
+            SketchRenderer.DrawCurvedArrow(g, _currentCurvedArrow, _toolColor, 42, AnnotationStrokeShadow, _lineWeight);
         if (_mode == CaptureMode.Draw && _isSelecting && _currentStroke is { Count: >= 1 })
         {
             if ((ModifierKeys & Keys.Shift) != 0)
@@ -79,11 +81,11 @@ public sealed partial class RegionOverlayForm
                 var start = _currentStroke[0];
                 var end = GetConstrainedDrawPoint(cursorPoint);
                 if (start != end)
-                    SketchRenderer.DrawLine(g, start, end, _toolColor, start.GetHashCode(), AnnotationStrokeShadow);
+                    SketchRenderer.DrawLine(g, start, end, _toolColor, start.GetHashCode(), AnnotationStrokeShadow, _lineWeight);
             }
             else if (_currentStroke.Count >= 2)
             {
-                SketchRenderer.DrawFreehandStroke(g, _currentStroke, _toolColor, 6f, AnnotationStrokeShadow);
+                SketchRenderer.DrawFreehandStroke(g, _currentStroke, _toolColor, 6f * _lineWeight, AnnotationStrokeShadow);
             }
         }
 
@@ -215,7 +217,7 @@ public sealed partial class RegionOverlayForm
 
         if (_mode == CaptureMode.Eraser && _isEraserDragging)
             r = U(r, NormRect(_eraserStart, cursorPoint));
-        if (_mode is CaptureMode.Blur or CaptureMode.Blackout && _isBlurring)
+        if (_mode is CaptureMode.Blur or CaptureMode.Blackout or CaptureMode.Spotlight && _isBlurring)
             r = U(r, NormRect(_blurStart, cursorPoint));
         if (_mode == CaptureMode.Highlight && _isHighlighting)
             r = U(r, NormRect(_highlightStart, cursorPoint));

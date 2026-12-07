@@ -7,12 +7,13 @@ using OddSnap.Services;
 
 namespace OddSnap.Capture;
 
-/// <summary>The strip at the bottom of the editor: undo and redo on the left, zoom in the middle, close and save on the right.</summary>
+/// <summary>The strip at the bottom of the editor: changes to the whole picture on the left, then zoom, pin, close and save.</summary>
 internal sealed class EditorBar : Panel
 {
-    private readonly BarButton _undo, _redo, _zoomOut, _zoom, _zoomIn, _close, _save;
+    private readonly BarButton _undo, _redo, _turn, _resize, _addImage, _backdrop, _pin, _zoomOut, _zoom, _zoomIn, _close, _save;
 
-    public event Action? UndoClicked, RedoClicked, ZoomOutClicked, FitClicked, ZoomInClicked, CloseClicked, SaveClicked;
+    public event Action? UndoClicked, RedoClicked, ZoomOutClicked, FitClicked, ZoomInClicked, CloseClicked, SaveClicked, ResizeClicked, BackdropClicked, PinClicked;
+    public event Action<Control>? TurnClicked, AddImageClicked;
 
     public static int BarHeight => UiChrome.ScaleInt(64);
 
@@ -25,6 +26,11 @@ internal sealed class EditorBar : Panel
 
         _undo = Add(new BarButton("Undo", "undo", "Ctrl+Z"), () => UndoClicked?.Invoke());
         _redo = Add(new BarButton("Redo", "redo", "Ctrl+Y"), () => RedoClicked?.Invoke());
+        _turn = Add(new BarButton("Rotate or flip", "rotateRight", "Ctrl+R"), () => TurnClicked?.Invoke(_turn!));
+        _resize = Add(new BarButton("Resize", "resize", ""), () => ResizeClicked?.Invoke());
+        _addImage = Add(new BarButton("Add a picture", "addImage", "Ctrl+V"), () => AddImageClicked?.Invoke(_addImage!));
+        _backdrop = Add(new BarButton("Background", "backdrop", "Ctrl+B") { ShowText = true }, () => BackdropClicked?.Invoke());
+        _pin = Add(new BarButton("Pin on top", "float", ""), () => PinClicked?.Invoke());
         _zoomOut = Add(new BarButton("Zoom out", "line", "Ctrl+-"), () => ZoomOutClicked?.Invoke());
         _zoom = Add(new BarButton("Fit to window", null, "Ctrl+0") { Quiet = true }, () => FitClicked?.Invoke());
         _zoomIn = Add(new BarButton("Zoom in", "plus", "Ctrl++"), () => ZoomInClicked?.Invoke());
@@ -62,13 +68,20 @@ internal sealed class EditorBar : Panel
         int edge = UiChrome.ScaleInt(16), gap = UiChrome.ScaleInt(8), height = UiChrome.ScaleInt(32), y = (Height - height) / 2;
         _undo.Bounds = new Rectangle(edge, y, height + gap, height);
         _redo.Bounds = new Rectangle(_undo.Right + gap / 2, y, height + gap, height);
-        int zoomWidth = UiChrome.ScaleInt(64), zoomX = (Width - zoomWidth) / 2;
-        _zoom.Bounds = new Rectangle(zoomX, y, zoomWidth, height);
-        _zoomOut.Bounds = new Rectangle(zoomX - height - gap / 2, y, height, height);
-        _zoomIn.Bounds = new Rectangle(_zoom.Right + gap / 2, y, height, height);
-        int width = Math.Max(UiChrome.ScaleInt(112), Math.Max(_save.TextWidth, _close.TextWidth) + UiChrome.ScaleInt(32));
+        int group = gap * 2, icon = height + gap;
+        _turn.Bounds = new Rectangle(_redo.Right + group, y, icon, height);
+        _resize.Bounds = new Rectangle(_turn.Right + gap / 2, y, icon, height);
+        _addImage.Bounds = new Rectangle(_resize.Right + gap / 2, y, icon, height);
+        _backdrop.Bounds = new Rectangle(_addImage.Right + gap / 2, y, _backdrop.TextWidth + UiChrome.ScaleInt(46), height);
+
+        int width = Math.Max(UiChrome.ScaleInt(88), Math.Max(_save.TextWidth, _close.TextWidth) + UiChrome.ScaleInt(28));
         _save.Bounds = new Rectangle(Width - edge - width, y, width, height);
         _close.Bounds = new Rectangle(_save.Left - gap - width, y, width, height);
+        _pin.Bounds = new Rectangle(_close.Left - gap - icon, y, icon, height);
+        int zoomWidth = UiChrome.ScaleInt(56);
+        _zoomIn.Bounds = new Rectangle(_pin.Left - group - height, y, height, height);
+        _zoom.Bounds = new Rectangle(_zoomIn.Left - zoomWidth, y, zoomWidth, height);
+        _zoomOut.Bounds = new Rectangle(_zoom.Left - height, y, height, height);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -93,12 +106,16 @@ internal sealed class EditorBar : Panel
             Cursor = Cursors.Hand;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
             if (shortcut is not null)
-                _toolTip.SetToolTip(this, $"{Text} ({shortcut})");
+                _toolTip.SetToolTip(this, shortcut.Length > 0 ? $"{Text} ({shortcut})" : Text);
         }
 
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool Primary { get; init; }
         public int TextWidth { get; }
+
+        /// <summary>The name next to the icon.</summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public bool ShowText { get; init; }
 
         /// <summary>No fill until pointed at.</summary>
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -127,7 +144,7 @@ internal sealed class EditorBar : Panel
             if (Primary)
                 WindowsDockRenderer.PaintAccentButton(g, rect, _hovered, _pressed);
             else
-                WindowsDockRenderer.PaintButton(g, rect, active: _icon is null && !Quiet, _hovered && Enabled, _pressed);
+                WindowsDockRenderer.PaintButton(g, rect, active: (_icon is null || ShowText) && !Quiet, _hovered && Enabled, _pressed);
 
             var color = Primary ? UiChrome.TextOnAccent : UiChrome.SurfaceTextPrimary;
             if (!Enabled)
@@ -135,7 +152,11 @@ internal sealed class EditorBar : Panel
             if (_icon is not null)
             {
                 float size = UiChrome.ScaleInt(18);
-                FluentIcons.DrawIcon(g, _icon, new RectangleF((Width - size) / 2, (Height - size) / 2, size, size), color, 0f);
+                float x = ShowText ? UiChrome.ScaleInt(12) : (Width - size) / 2;
+                FluentIcons.DrawIcon(g, _icon, new RectangleF(x, (Height - size) / 2, size, size), color, 0f);
+                if (ShowText)
+                    TextRenderer.DrawText(g, Text, _font, Rectangle.FromLTRB((int)(x + size) + UiChrome.ScaleInt(6), 0, Width, Height), color,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
             }
             else
             {

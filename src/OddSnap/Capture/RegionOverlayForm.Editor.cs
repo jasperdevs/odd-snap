@@ -46,7 +46,7 @@ public sealed partial class RegionOverlayForm
         var largest = new Size((int)(workingArea.Width * 0.92), (int)(workingArea.Height * 0.94) - chrome);
         var shown = FitInside(image.Size, new Size(largest.Width - EditorPadding * 2, largest.Height - EditorToolbarSpace - EditorPadding));
         var canvas = new Size(
-            Math.Min(largest.Width, Math.Max(shown.Width + EditorPadding * 2, UiChrome.ScaleInt(900))),
+            Math.Min(largest.Width, Math.Max(shown.Width + EditorPadding * 2, UiChrome.ScaleInt(940))),
             Math.Min(largest.Height, Math.Max(shown.Height, UiChrome.ScaleInt(260)) + EditorPadding + EditorToolbarSpace));
         var location = new Point(
             workingArea.X + (workingArea.Width - canvas.Width) / 2,
@@ -101,6 +101,12 @@ public sealed partial class RegionOverlayForm
         _editorBar.ZoomInClicked += () => AfterEditorButton(() => ZoomEditor(EditorZoomStep));
         _editorBar.ZoomOutClicked += () => AfterEditorButton(() => ZoomEditor(1 / EditorZoomStep));
         _editorBar.FitClicked += () => AfterEditorButton(FitEditor);
+        _editorBar.TurnClicked += ShowTurnMenu;
+        _editorBar.AddImageClicked += ShowAddImageMenu;
+        _editorBar.ResizeClicked += OpenResize;
+        _editorBar.BackdropClicked += OpenBackdrop;
+        _editorBar.PinClicked += PinEditorImage;
+        AllowDrop = true;
         _editorBar.CloseClicked += Close;
         _editorBar.SaveClicked += SaveEditor;
         Controls.Add(_editorBar);
@@ -306,5 +312,6 @@ public sealed partial class RegionOverlayForm
         foreach (var state in _cutOutHistory)
             state.EditorImage?.Dispose();
         _editorImage?.Dispose();
+        _editorMenu?.Dispose();
     }
 }

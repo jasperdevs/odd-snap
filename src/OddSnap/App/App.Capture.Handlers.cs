@@ -12,7 +12,7 @@ namespace OddSnap;
 
 public partial class App
 {
-    private void HandleCaptureResult(Bitmap result, bool useAiRedirect = false)
+    private void HandleCaptureResult(Bitmap result, bool useAiRedirect = false, bool addBackdrop = true)
     {
         var settings = _settingsService!.Settings;
         var ext = CaptureOutputService.GetExtension(settings.CaptureImageFormat);
@@ -27,7 +27,7 @@ public partial class App
             return;
         }
 
-        _ = PersistCaptureAsync(result, requestedPath, saveHistory: settings.SaveHistory, isSticker: false, providerName: null)
+        _ = PersistCaptureAsync(result, requestedPath, saveHistory: settings.SaveHistory, isSticker: false, providerName: null, addBackdrop && !useAiRedirect && settings.AddBackdrop ? settings.Backdrop : null)
             .ContinueWith(task =>
             {
                 if (task.IsFaulted)
@@ -242,7 +242,8 @@ public partial class App
         string? requestedPath,
         bool saveHistory,
         bool isSticker,
-        string? providerName)
+        string? providerName,
+        BackdropStyle? backdrop = null)
     {
         var settings = _settingsService!.Settings;
         int maxLongEdge = settings.CaptureMaxLongEdge;
@@ -269,6 +270,21 @@ public partial class App
                     {
                         privateInfoCheckFailed = true;
                         AppDiagnostics.LogError("capture.hide-private-info", ex);
+                    }
+                }
+
+                if (backdrop is not null)
+                {
+                    try
+                    {
+                        var onBackdrop = BackdropRenderer.Render(ownedSource, backdrop);
+                        ownedSource.Dispose();
+                        ownedSource = onBackdrop;
+                    }
+                    catch (Exception ex)
+                    {
+                        // The plain screenshot is better than none.
+                        AppDiagnostics.LogError("capture.backdrop", ex);
                     }
                 }
 

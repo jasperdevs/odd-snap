@@ -308,6 +308,11 @@ public sealed class AppSettings
     /// <summary>Set once the Cut Out tool has been added to a customized tool list.</summary>
     public bool CutOutToolIntroduced { get; set; }
     public bool BlackoutToolIntroduced { get; set; }
+    public bool SpotlightToolIntroduced { get; set; }
+    /// <summary>Put every screenshot on a background.</summary>
+    public bool AddBackdrop { get; set; }
+    /// <summary>The look used last, also for the automatic background.</summary>
+    public BackdropStyle Backdrop { get; set; } = new();
     /// <summary>Cut a fixed amount off the start and end of every recording.</summary>
     public bool TrimRecordings { get; set; }
     public double TrimRecordingStartSeconds { get; set; } = 1;
@@ -347,8 +352,8 @@ public sealed class AppSettings
     {
         var result = new Dictionary<string, uint>();
         int idx = 0;
-        // Black out came later and has no default key, so the keys people know stay the same.
-        foreach (var t in ToolDef.AllTools.Where(t => t is { Group: 1, Id: not "blackout" }))
+        // Black out and Spotlight came later and have no default key, so the keys people know stay the same.
+        foreach (var t in ToolDef.AllTools.Where(t => t is { Group: 1, Id: not ("blackout" or "spotlight") }))
         {
             if (idx < AnnotationKeyVks.Length)
                 result[t.Id] = AnnotationKeyVks[idx++];

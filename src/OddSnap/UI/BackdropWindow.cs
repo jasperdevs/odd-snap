@@ -1,0 +1,235 @@
+using System.Drawing;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using OddSnap.Helpers;
+using OddSnap.Models;
+using OddSnap.Services;
+using Wpf.Ui.Controls;
+using Button = Wpf.Ui.Controls.Button;
+using Color = System.Windows.Media.Color;
+using HorizontalAlignment = System.Windows.HorizontalAlignment;
+using Image = System.Windows.Controls.Image;
+using Orientation = System.Windows.Controls.Orientation;
+using Point = System.Windows.Point;
+using RadioButton = System.Windows.Controls.RadioButton;
+using TextBlock = System.Windows.Controls.TextBlock;
+
+namespace OddSnap.UI;
+
+/// <summary>Choose a background, frame and shape for a screenshot, with a live preview.</summary>
+internal sealed class BackdropWindow : Window
+{
+    private const int PreviewEdge = 900;
+
+    private readonly Bitmap _sample;
+    private readonly Image _preview = new() { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(24) };
+    private readonly WrapPanel _swatches = new() { Margin = new Thickness(0, 0, -8, 0) };
+    private readonly DispatcherTimer _redraw = new() { Interval = TimeSpan.FromMilliseconds(25) };
+
+    /// <summary>The chosen look. Only meant to be used when <see cref="Accepted"/> is set.</summary>
+    public BackdropStyle Look { get; private set; }
+
+    public bool Accepted { get; private set; }
+
+    /// <param name="screenshot">Only used while this constructor runs.</param>
+    /// <param name="action">The text of the button that accepts the look.</param>
+    public BackdropWindow(Bitmap screenshot, BackdropStyle look, string action)
+    {
+        Look = look;
+        _sample = CaptureOutputService.PrepareBitmap(screenshot, PreviewEdge);
+        Title = T("Background");
+        Width = 980;
+        Height = 700;
+        MinWidth = 760;
+        MinHeight = 560;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        FontFamily = UiChrome.UiFontFamily;
+        SetResourceReference(BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
+        SetResourceReference(ForegroundProperty, "TextFillColorPrimaryBrush");
+
+        var options = new StackPanel { Margin = new Thickness(20, 16, 20, 16) };
+        options.Children.Add(Label("Background", first: true));
+        options.Children.Add(_swatches);
+        options.Children.Add(Label("Frame"));
+        options.Children.Add(Choice("Frame", look.Frame, value => Change(Look with { Frame = value }),
+            ("None", BackdropFrame.None), ("Glass edge", BackdropFrame.Glass), ("Windows window", BackdropFrame.Window),
+            ("Window with dots", BackdropFrame.Dots), ("Browser", BackdropFrame.Browser), ("Instant photo", BackdropFrame.Photo)));
+        options.Children.Add(Label("Shape"));
+        options.Children.Add(Choice("Shape", look.Shape, value => Change(Look with { Shape = value }),
+            ("Same as the screenshot", BackdropShape.Auto), ("Square", BackdropShape.Square), ("Wide, 16:9", BackdropShape.Widescreen16x9),
+            ("Wide, 4:3", BackdropShape.Landscape4x3), ("Tall, 4:5", BackdropShape.Portrait4x5), ("Tall, 9:16", BackdropShape.Portrait9x16)));
+        options.Children.Add(Amount("Space around it", 20, look.Padding, value => Change(Look with { Padding = value })));
+        options.Children.Add(Amount("Round corners", 40, look.Corners, value => Change(Look with { Corners = value })));
+        options.Children.Add(Amount("Shadow", 100, look.Shadow, value => Change(Look with { Shadow = value })));
+
+        var side = new Border { Width = 304, BorderThickness = new Thickness(1, 0, 0, 0), Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = options } };
+        side.SetResourceReference(Border.BorderBrushProperty, "DividerStrokeColorDefaultBrush");
+        var accept = new Button { Content = T(action), Appearance = ControlAppearance.Primary, MinWidth = 112, IsDefault = true, Margin = new Thickness(8, 0, 0, 0) };
+        accept.Click += (_, _) => { Accepted = true; Close(); };
+        var cancel = new Button { Content = T("Cancel"), MinWidth = 112, IsCancel = true };
+        cancel.Click += (_, _) => Close();
+        var footer = new Border
+        {
+            Padding = new Thickness(24, 16, 24, 16),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            Child = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, accept } },
+        };
+        footer.SetResourceReference(Border.BorderBrushProperty, "DividerStrokeColorDefaultBrush");
+
+        // A checkerboard, so "no background" looks like one.
+        var stage = new Border { Background = Checkerboard(), Child = _preview, ClipToBounds = true };
+        DockPanel.SetDock(footer, Dock.Bottom);
+        DockPanel.SetDock(side, Dock.Right);
+        var layout = new DockPanel { Children = { footer, side, stage } };
+        Content = layout;
+
+        AddSwatches();
+        _redraw.Tick += (_, _) => { _redraw.Stop(); Draw(); };
+        Draw();
+        Closed += (_, _) => { _redraw.Stop(); _sample.Dispose(); };
+        OddSnapUiCaptureVisibility.Track(this);
+        WindowReveal.ShowWhenDrawn(this);
+        UiScale.ApplyToWindow(this, layout, scaleWindowBounds: true);
+        SourceInitialized += (_, _) =>
+        {
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            Native.Dwm.TrySetImmersiveDarkMode(hwnd, Theme.IsDark);
+            Native.Dwm.TryBlendTitleBar(hwnd, Theme.Contrast is null && TryFindResource("SolidBackgroundFillColorBaseBrush") is SolidColorBrush background
+                ? background.Color
+                : null);
+        };
+    }
+
+    private static string T(string text) => LocalizationService.Translate(text);
+
+    private void Change(BackdropStyle look)
+    {
+        Look = look;
+        _redraw.Stop();
+        _redraw.Start();
+    }
+
+    private void Draw()
+    {
+        using var rendered = BackdropRenderer.Render(_sample, Look);
+        _preview.Source = BitmapPerf.ToBitmapSource(rendered);
+    }
+
+    private static TextBlock Label(string text, bool first = false) =>
+        new() { Text = T(text), FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, first ? 0 : 16, 0, 8) };
+
+    private static System.Windows.Controls.ComboBox Choice<TValue>(string name, TValue current, Action<TValue> changed, params (string Label, TValue Value)[] items)
+        where TValue : struct
+    {
+        var box = new System.Windows.Controls.ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetName(box, T(name));
+        foreach (var (label, value) in items)
+            box.Items.Add(new ComboBoxItem { Content = T(label), Tag = value });
+        box.SelectedIndex = Math.Max(0, Array.FindIndex(items, item => item.Value.Equals(current)));
+        box.SelectionChanged += (_, _) =>
+        {
+            if (box.SelectedItem is ComboBoxItem { Tag: TValue value })
+                changed(value);
+        };
+        return box;
+    }
+
+    private static StackPanel Amount(string name, double max, double current, Action<double> changed)
+    {
+        var slider = new Slider { Maximum = max, Value = current, SmallChange = max / 20, LargeChange = max / 5, IsMoveToPointEnabled = true };
+        AutomationProperties.SetName(slider, T(name));
+        slider.ValueChanged += (_, e) => changed(e.NewValue);
+        return new StackPanel { Children = { Label(name), slider } };
+    }
+
+    private void AddSwatches()
+    {
+        foreach (var (name, colors) in BackdropRenderer.Presets)
+            AddSwatch(name, char.ToUpperInvariant(name[0]) + name[1..], Fill(colors));
+
+        AddSwatch(BackdropStyle.Hills, "OddSnap hills", Picture(BackdropStyle.Hills));
+        AddSwatch(BackdropStyle.Wallpaper, "Desktop wallpaper", Picture(BackdropStyle.Wallpaper));
+        AddSwatch(BackdropStyle.Blur, "Blurred screenshot", Picture(BackdropStyle.Blur));
+        AddSwatch(BackdropStyle.Transparent, "No background", Checkerboard());
+        AddSwatch(BackdropStyle.OwnImage, "Choose a picture...", new SolidColorBrush(Color.FromArgb(40, 128, 128, 128)), "");
+    }
+
+    private void AddSwatch(string background, string label, System.Windows.Media.Brush fill, string? glyph = null)
+    {
+        var swatch = new RadioButton
+        {
+            GroupName = "Background",
+            IsChecked = Look.Background == background,
+            ToolTip = T(label),
+            Tag = background,
+            Margin = new Thickness(0, 0, 4, 4),
+            Cursor = System.Windows.Input.Cursors.Hand,
+            Template = SwatchTemplate.Value,
+            Background = fill,
+            Content = glyph,
+        };
+        AutomationProperties.SetName(swatch, T(label));
+        swatch.Click += (_, _) =>
+        {
+            if (background == BackdropStyle.OwnImage && !ChoosePicture())
+            {
+                foreach (RadioButton other in _swatches.Children)
+                    other.IsChecked = other.Tag as string == Look.Background;
+                return;
+            }
+
+            Change(Look with { Background = background });
+        };
+        _swatches.Children.Add(swatch);
+    }
+
+    private bool ChoosePicture()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = $"{T("Pictures")}|*.png;*.jpg;*.jpeg;*.bmp;*.webp", Title = T("Choose a picture...") };
+        if (dialog.ShowDialog(this) != true)
+            return false;
+        Look = Look with { ImagePath = dialog.FileName };
+        return true;
+    }
+
+    /// <summary>A round-cornered square with a ring around the chosen one.</summary>
+    private static readonly Lazy<ControlTemplate> SwatchTemplate = new(() => (ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
+        <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="RadioButton">
+            <Grid Width="40" Height="40">
+                <Border x:Name="Ring" CornerRadius="8" BorderThickness="2" BorderBrush="Transparent"/>
+                <Border Margin="4" CornerRadius="5" Background="{TemplateBinding Background}" BorderThickness="1" BorderBrush="#40808080"/>
+                <TextBlock Text="{TemplateBinding Content}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}"/></Trigger>
+                <Trigger Property="IsChecked" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/></Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource FocusStrokeColorOuterBrush}"/></Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+        """));
+
+    private static System.Windows.Media.Brush Fill(System.Drawing.Color[] colors)
+    {
+        if (colors.Length == 1)
+            return new SolidColorBrush(Color.FromRgb(colors[0].R, colors[0].G, colors[0].B));
+        var stops = new GradientStopCollection(colors.Select((color, i) => new GradientStop(Color.FromRgb(color.R, color.G, color.B), i / (double)(colors.Length - 1))));
+        return new LinearGradientBrush(stops, new Point(0, 0), new Point(1, 1));
+    }
+
+    private ImageBrush Picture(string background)
+    {
+        using var tile = BackdropRenderer.RenderBackground(_sample, new BackdropStyle { Background = background }, new System.Drawing.Size(72, 72));
+        return new ImageBrush(BitmapPerf.ToBitmapSource(tile));
+    }
+
+    private static DrawingBrush Checkerboard()
+    {
+        var back = new GeometryDrawing(new SolidColorBrush(Theme.IsDark ? Color.FromRgb(24, 24, 24) : Color.FromRgb(240, 240, 240)), null, new RectangleGeometry(new Rect(0, 0, 16, 16)));
+        var squares = new GeometryGroup { Children = { new RectangleGeometry(new Rect(0, 0, 8, 8)), new RectangleGeometry(new Rect(8, 8, 8, 8)) } };
+        var front = new GeometryDrawing(new SolidColorBrush(Theme.IsDark ? Color.FromRgb(38, 38, 38) : Color.FromRgb(222, 222, 222)), null, squares);
+        return new DrawingBrush(new DrawingGroup { Children = { back, front } }) { TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 16, 16), ViewportUnits = BrushMappingMode.Absolute };
+    }
+}

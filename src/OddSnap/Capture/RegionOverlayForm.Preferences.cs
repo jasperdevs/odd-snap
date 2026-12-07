@@ -30,6 +30,9 @@ public sealed partial class RegionOverlayForm
 
         if (prefs.ToolColorArgb is int color)
             SetToolColor(Color.FromArgb(255, Color.FromArgb(color)));
+        if (prefs.LineWeight is float weight && LineWeights.Contains(weight))
+            _lineWeight = weight;
+        _fillShapes = prefs.FillShapes ?? _fillShapes;
         if (!string.IsNullOrWhiteSpace(prefs.TextFontFamily) &&
             GetSystemFonts().Contains(prefs.TextFontFamily, StringComparer.OrdinalIgnoreCase))
             _textFontFamily = prefs.TextFontFamily;
@@ -49,6 +52,8 @@ public sealed partial class RegionOverlayForm
     public AnnotationPreferences GetAnnotationPreferences() => new()
     {
         ToolColorArgb = _toolColor.ToArgb(),
+        LineWeight = _lineWeight,
+        FillShapes = _fillShapes,
         TextFontFamily = _textFontFamily,
         TextFontSize = _textFontSize,
         TextBold = _textBold,

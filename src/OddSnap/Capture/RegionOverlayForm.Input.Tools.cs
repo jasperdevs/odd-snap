@@ -327,7 +327,7 @@ public sealed partial class RegionOverlayForm
             case CaptureMode.Arrow when _isArrowDragging:
                 InvalidateLivePreview(RectFromPoints(_arrowStart, oldCursor, 1), RectFromPoints(_arrowStart, e.Location, 1), 32);
                 break;
-            case CaptureMode.Blur or CaptureMode.Blackout when _isBlurring:
+            case CaptureMode.Blur or CaptureMode.Blackout or CaptureMode.Spotlight when _isBlurring:
                 InvalidateLivePreview(NormRect(_blurStart, oldCursor), NormRect(_blurStart, e.Location), 18);
                 break;
             case CaptureMode.Eraser when _isEraserDragging:
@@ -592,14 +592,14 @@ public sealed partial class RegionOverlayForm
                 _isRectShapeDragging = false;
                 var rectShape = GetShapeRect(e.Location);
                 if (rectShape.Width > 2 && rectShape.Height > 2)
-                    AddAnnotation(new RectShapeAnnotation(rectShape, _toolColor));
+                    AddAnnotation(new RectShapeAnnotation(rectShape, _toolColor, _fillShapes));
                 Invalidate(InflateForRepaint(rectShape));
                 break;
             case CaptureMode.CircleShape when _isCircleShapeDragging:
                 _isCircleShapeDragging = false;
                 var circleShape = GetShapeRect(e.Location);
                 if (circleShape.Width > 2 && circleShape.Height > 2)
-                    AddAnnotation(new CircleShapeAnnotation(circleShape, _toolColor));
+                    AddAnnotation(new CircleShapeAnnotation(circleShape, _toolColor, _fillShapes));
                 Invalidate(InflateForRepaint(circleShape));
                 break;
             case CaptureMode.Magnifier:
@@ -659,12 +659,17 @@ public sealed partial class RegionOverlayForm
                 }
                 _currentCurvedArrow = null;
                 break;
-            case CaptureMode.Blur or CaptureMode.Blackout when _isBlurring:
+            case CaptureMode.Blur or CaptureMode.Blackout or CaptureMode.Spotlight when _isBlurring:
                 _isBlurring = false;
                 var blurRect = NormRect(_blurStart, e.Location);
                 if (blurRect.Width > 3 && blurRect.Height > 3)
-                    AddAnnotation(_mode == CaptureMode.Blackout ? new BlackoutRect(blurRect) : new BlurRect(blurRect));
-                Invalidate(InflateForRepaint(blurRect));
+                    AddAnnotation(_mode switch
+                    {
+                        CaptureMode.Blackout => new BlackoutRect(blurRect),
+                        CaptureMode.Spotlight => new SpotlightAnnotation(blurRect),
+                        _ => new BlurRect(blurRect),
+                    });
+                Invalidate(_mode == CaptureMode.Spotlight ? ClientRectangle : InflateForRepaint(blurRect));
                 break;
             case CaptureMode.Eraser when _isEraserDragging:
                 _isEraserDragging = false;
