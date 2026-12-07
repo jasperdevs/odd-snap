@@ -7,8 +7,7 @@ public static class RembgRuntimeService
 {
     private const int RuntimeLayoutVersion = 4;
     private const long MinModelFileBytes = 1L * 1024 * 1024;
-    internal const string Version = "2.0.75";
-    private const string RembgPackage = "rembg==" + Version;
+    private const string RembgPackage = "rembg==2.0.75";
     private static readonly TimeSpan ProbeCacheTtl = TimeSpan.FromMinutes(10);
 
     private static readonly string RootDir = AppStoragePaths.RuntimeDirectory("rembg");

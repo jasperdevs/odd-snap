@@ -8,7 +8,10 @@ using Button = System.Windows.Controls.Button;
 
 namespace OddSnap.UI;
 
-/// <summary>About: everything OddSnap can use but does not come with, its version, and a button to install or update it.</summary>
+/// <summary>
+/// About: the programs OddSnap uses but does not come with. What stickers, translation and captions need is on
+/// their own pages, where you choose between models.
+/// </summary>
 public partial class SettingsWindow
 {
     private const string PythonJobKey = "runtime:python";
@@ -23,12 +26,11 @@ public partial class SettingsWindow
         public Action? Clicked { get; set; }
     }
 
-    private DependencyRow? _ffmpegRow, _pythonRow, _stickersRow, _translationRow, _captionsRow;
+    private DependencyRow? _ffmpegRow, _pythonRow;
     private UpdateState _ffmpegState, _pythonState;
     private bool _dependencyUpdatesChecked;
     private bool _checkingDependencies;
     private int _dependencyRefresh;
-    private bool _updatingPython;
 
     private void EnsureDependencyRows()
     {
@@ -36,9 +38,6 @@ public partial class SettingsWindow
         {
             _ffmpegRow = AddDependencyRow("FFmpeg", "\uE714", "https://ffmpeg.org/download.html");
             _pythonRow = AddDependencyRow("Python", "\uE943", PythonPage);
-            _stickersRow = AddDependencyRow("Stickers", "\uE76E", "https://github.com/danielgatis/rembg");
-            _translationRow = AddDependencyRow("Translation", "\uF2B7", "https://github.com/OpenNMT/CTranslate2");
-            _captionsRow = AddDependencyRow("Captions", "\uE7F0", "https://huggingface.co/ggerganov/whisper.cpp/tree/main");
             InvalidateSearchIndex();
         }
 
@@ -46,7 +45,7 @@ public partial class SettingsWindow
         _pythonRow!.Title.ToolTip = LocalizationService.Translate("Needed for stickers and offline translation.");
 
         // Again for a new language.
-        foreach (var row in new[] { _ffmpegRow, _pythonRow, _stickersRow!, _translationRow!, _captionsRow! })
+        foreach (var row in new[] { _ffmpegRow, _pythonRow })
             row.Title.Text = LocalizationService.Translate(row.Name);
     }
 
@@ -113,6 +112,7 @@ public partial class SettingsWindow
         {
             UpdateState.UpToDate => $"{version} · {LocalizationService.Translate("Up to date")}",
             UpdateState.Available => $"{version} · {LocalizationService.Translate("Update available")}",
+            UpdateState.Failed => $"{version} · {LocalizationService.Translate("Update check failed")}",
             _ => version
         };
     }
@@ -169,18 +169,14 @@ public partial class SettingsWindow
 
     private void DependencyJobChanged(string key)
     {
-        if (_isClosed || _ffmpegRow is null || AboutTab.IsChecked != true)
+        if (_isClosed || _pythonRow is null || AboutTab.IsChecked != true)
             return;
 
         // Every step of an install ends up here. Only look everything up again when it is done.
         if (!IsRunning(key, out var job))
-            RefreshDependenciesIfShown(checkForUpdates: key == PythonJobKey);
+            RefreshDependenciesIfShown(checkForUpdates: true); // stickers and translation can install Python
         else if (key == PythonJobKey)
-            ShowRunning(_pythonRow!, key, job);
-        else if (key is ArgosTranslationJobKey or OpenSourceLocalTranslationJobKey)
-            _ = ShowTranslationDependencyAsync();
-        else
-            ShowStickerDependency();
+            ShowRunning(_pythonRow, job);
     }
 
     private async Task RefreshDependenciesAsync(bool checkForUpdates)
@@ -192,11 +188,6 @@ public partial class SettingsWindow
         _checkingDependencies = checkForUpdates;
         try
         {
-            ShowStickerDependency();
-            ShowCaptionDependency();
-            // Looking for a translator can take a while, and nothing else needs it.
-            _ = ShowTranslationDependencyAsync();
-
             using var timeout = new CancellationTokenSource(DependencyCheckTimeout);
             var ffmpegTask = Task.Run(() => DependencyService.GetFfmpegAsync(timeout.Token));
             var pythonTask = Task.Run(() => DependencyService.GetPythonAsync(timeout.Token));
@@ -257,7 +248,7 @@ public partial class SettingsWindow
         // The store has a page for each version.
         _pythonRow!.Page = python is { FromStore: true } && python.Version.StartsWith("3.13.", StringComparison.Ordinal) ? StorePython313Page : PythonPage;
         if (IsRunning(PythonJobKey, out var job))
-            ShowRunning(_pythonRow!, PythonJobKey, job);
+            ShowRunning(_pythonRow!, job);
         else if (python is null)
             ShowMissing(_pythonRow!, () => StartPythonJob(null));
         else
@@ -290,105 +281,15 @@ public partial class SettingsWindow
             (progress, cancellationToken) => update is null
                 ? PythonInstaller.EnsureInstalledAsync(cancellationToken, progress)
                 : PythonInstaller.UpdateAsync(update, cancellationToken, progress));
-        _updatingPython = update is not null;
     }
-
-    private void ShowStickerDependency()
-    {
-        // The other ways to make stickers are online.
-        bool local = ActiveStickerSettings.Provider == StickerProvider.LocalCpu;
-        _stickersRow!.Card.Visibility = local ? Visibility.Visible : Visibility.Collapsed;
-        if (!local)
-            return;
-
-        var provider = (StickerExecutionProvider)StickerLocalExecutionCombo.SelectedIndex;
-        var engine = GetSelectedLocalStickerEngine();
-        foreach (var key in new[] { GetStickerRuntimeJobKey(provider), GetStickerModelJobKey(engine) })
-        {
-            if (IsRunning(key, out var job))
-            {
-                ShowRunning(_stickersRow!, key, job);
-                return;
-            }
-        }
-
-        if (LocalStickerEngineService.IsModelDownloaded(engine) && RembgRuntimeService.TryGetCachedStatus(provider, out var ready, out _) && ready)
-            ShowComesWithOddSnap(_stickersRow!, RembgRuntimeService.Version);
-        else
-            ShowMissing(_stickersRow!, () => StickerDownloadRembgBtn_Click(this, new RoutedEventArgs()));
-    }
-
-    private async Task ShowTranslationDependencyAsync()
-    {
-        var model = (TranslationModel)_settingsService.Settings.TranslationModel;
-        // Google translates online, there is nothing to install.
-        _translationRow!.Card.Visibility = model == TranslationModel.Google ? Visibility.Collapsed : Visibility.Visible;
-        if (model == TranslationModel.Google)
-            return;
-
-        bool argos = model == TranslationModel.Argos;
-        _translationRow.Page = argos ? "https://github.com/argosopentech/argos-translate" : "https://github.com/OpenNMT/CTranslate2";
-        var key = argos ? ArgosTranslationJobKey : OpenSourceLocalTranslationJobKey;
-        if (IsRunning(key, out var job))
-        {
-            ShowRunning(_translationRow, key, job);
-            return;
-        }
-
-        // These report their own problems.
-        await (argos ? RefreshArgosTranslationRuntimeStatusAsync() : RefreshOpenSourceTranslationRuntimeStatusAsync());
-        if (_isClosed || IsRunning(key, out _))
-            return;
-
-        if (argos ? _argosInstalled : _openSourceLocalInstalled)
-            ShowComesWithOddSnap(_translationRow, argos ? TranslationService.ArgosVersion : OpenSourceTranslationRuntimeService.Version);
-        else
-            ShowMissing(_translationRow, () =>
-            {
-                if (argos)
-                    ArgosInstallBtn_Click(this, new RoutedEventArgs());
-                else
-                    OpenSourceLocalInstallBtn_Click(this, new RoutedEventArgs());
-            });
-    }
-
-    private void ShowCaptionDependency()
-    {
-        var model = _settingsService.Settings.CaptionModel;
-        if (_downloadingCaptionModel)
-            ShowProgress(_captionsRow!, PythonInstaller.Describe(new InstallProgress(_captionModelProgress, Replacing: false)), _captionModelProgress, () => _captionModelDownload?.Cancel());
-        else if (CaptionService.IsReady(model))
-            ShowComesWithOddSnap(_captionsRow!, CaptionService.NameOf(model));
-        else
-            ShowMissing(_captionsRow!, () => _ = InstallCaptionsAsync(model));
-    }
-
-    private async Task InstallCaptionsAsync(CaptionModel model)
-    {
-        var download = DownloadCaptionModelAsync(evenWhenOff: true);
-        var cancellation = _captionModelDownload?.Token ?? default;
-        ShowCaptionDependency();
-        await download;
-        if (_isClosed)
-            return;
-
-        ShowCaptionDependency();
-        if (!CaptionService.IsReady(model) && !cancellation.IsCancellationRequested)
-            ToastWindow.ShowError("Captions were not installed", "Check your connection and try again.");
-    }
-
-    /// <summary>OddSnap needs exactly this version, so a newer one comes with a newer OddSnap.</summary>
-    private void ShowComesWithOddSnap(DependencyRow row, string version)
-        => ShowVersion(row, version, UpdateState.UpToDate, "Check now", () => CheckUpdatesButton_Click(this, new RoutedEventArgs()));
 
     private static bool IsRunning(string key, out AppJobSnapshot job)
         => BackgroundRuntimeJobService.TryGetSnapshot(key, out job) && job.IsRunning;
 
-    private void ShowRunning(DependencyRow row, string key, AppJobSnapshot job)
-    {
-        var python = key == PythonJobKey ? PythonInstaller.Progress : default;
-        // Stopping an update while the old version is being replaced could leave none at all.
-        bool canCancel = BackgroundRuntimeJobService.CanCancel(key) && !(_updatingPython && python.Replacing);
-        ShowProgress(row, job.Status, python.Downloaded, canCancel ? () => BackgroundRuntimeJobService.Cancel(key) : null);
-    }
+    private static void ShowRunning(DependencyRow row, AppJobSnapshot job)
+        => ShowProgress(
+            row,
+            job.Status,
+            PythonInstaller.Progress.Downloaded,
+            BackgroundRuntimeJobService.CanCancel(PythonJobKey) && PythonInstaller.CanCancel ? () => BackgroundRuntimeJobService.Cancel(PythonJobKey) : null);
 }

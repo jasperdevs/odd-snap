@@ -5,11 +5,10 @@ namespace OddSnap.Services;
 public static class OpenSourceTranslationRuntimeService
 {
     private const string RuntimeVersion = "m2m100-418m-ct2-v2";
-    internal const string Version = "4.7.1";
     private const long MinModelFileBytes = 1L * 1024 * 1024;
     private static readonly string[] RuntimePackages =
     [
-        "ctranslate2==" + Version,
+        "ctranslate2==4.7.1",
         "transformers==5.5.4",
         "sentencepiece==0.2.1",
         "langid==1.1.6",

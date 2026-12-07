@@ -3076,6 +3076,7 @@
                                 Click="DownloadUpdateButton_Click"/>
                     </Grid>
                     </Border>
+                    <StackPanel x:Name="DependenciesList"/>
                     <Border Style="{StaticResource SettingCard}">
                         <Grid Style="{StaticResource SettingRow}">
                         <Grid.ColumnDefinitions>
@@ -3103,7 +3104,6 @@
                     AutomationProperties.Name="Update preference status"
                     AutomationProperties.LiveSetting="Polite"
                     Margin="34,5,0,0"/>
-                    <StackPanel x:Name="DependenciesList"/>
                     <TextBlock Text="Help" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <ui:CardAction x:Name="TutorialAction" Style="{StaticResource SupportCardAction}"
                                    AutomationProperties.Name="How it works"

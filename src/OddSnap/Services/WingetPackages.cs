@@ -37,13 +37,14 @@ internal static partial class WingetPackages
         }
     }
 
-    /// <summary>The newer version of an installed package, or null when there is none or winget can't tell.</summary>
+    /// <summary>The newer version of an installed package, or null when there is none.</summary>
+    /// <exception cref="InvalidOperationException">winget could not tell, which is not the same as none.</exception>
     public static async Task<string?> FindUpdateAsync(string packageId, CancellationToken cancellationToken)
     {
         var result = await RunAsync(
             ["list", "--id", packageId, "--exact", "--upgrade-available", "--source", "winget", "--accept-source-agreements", "--disable-interactivity"],
             cancellationToken).ConfigureAwait(false);
-        return result.ExitCode == 0 ? ParseAvailableVersion(result.StdOut, packageId) : null;
+        return ParseAvailableVersion(OutputOf(result), packageId);
     }
 
     /// <summary>The newest version there is, whether it is installed or not.</summary>
@@ -52,8 +53,11 @@ internal static partial class WingetPackages
         var result = await RunAsync(
             ["search", "--id", packageId, "--exact", "--source", "winget", "--accept-source-agreements", "--disable-interactivity"],
             cancellationToken).ConfigureAwait(false);
-        return result.ExitCode == 0 ? ParseVersion(result.StdOut, packageId) : null;
+        return ParseVersion(OutputOf(result), packageId);
     }
+
+    private static string OutputOf(ProcessRunResult result)
+        => result.ExitCode == 0 ? result.StdOut : throw new InvalidOperationException($"winget exit={result.ExitCode} {result.StdErr} {result.StdOut}".Trim());
 
     internal static string? ParseVersion(string output, string packageId)
         => output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
