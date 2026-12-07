@@ -145,6 +145,7 @@ public partial class SettingsWindow : Window
         _imageSearchIndexService.StatusChanged += ImageSearchIndexService_StatusChanged;
         BackgroundRuntimeJobService.Changed += BackgroundRuntimeJobService_Changed;
         FfmpegInstaller.Changed += FfmpegInstaller_Changed;
+        FfmpegInstaller.ProgressChanged += FfmpegInstaller_ProgressChanged;
         _historyMonitorTimer.Tick += (_, _) => PollHistoryChanges();
         _historyRefreshTimer.Tick += async (_, _) => await FlushQueuedHistoryRefreshAsync();
         _imageIndexRefreshTimer.Tick += (_, _) => FlushQueuedImageIndexRefresh();
@@ -188,6 +189,7 @@ public partial class SettingsWindow : Window
             _imageSearchIndexService.StatusChanged -= ImageSearchIndexService_StatusChanged;
             BackgroundRuntimeJobService.Changed -= BackgroundRuntimeJobService_Changed;
             FfmpegInstaller.Changed -= FfmpegInstaller_Changed;
+            FfmpegInstaller.ProgressChanged -= FfmpegInstaller_ProgressChanged;
             _historyLoadCts?.Cancel();
             _historyLoadCts?.Dispose();
             CancelActiveUploadTests();

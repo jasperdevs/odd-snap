@@ -21,6 +21,22 @@ internal static partial class WingetPackages
     internal static Task<ProcessRunResult> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
         => ProcessRunner.RunAsync("winget", arguments, cancellationToken);
 
+    /// <param name="report">How far it is, on any thread.</param>
+    internal static async Task<ProcessRunResult> RunAsync(string packageId, IReadOnlyList<string> arguments, Action<InstallProgress> report, CancellationToken cancellationToken)
+    {
+        using var done = new CancellationTokenSource();
+        var watching = WingetProgress.WatchAsync(packageId, report, done.Token);
+        try
+        {
+            return await RunAsync(arguments, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            await done.CancelAsync().ConfigureAwait(false);
+            await watching.ConfigureAwait(false);
+        }
+    }
+
     /// <summary>The newer version of an installed package, or null when there is none or winget can't tell.</summary>
     public static async Task<string?> FindUpdateAsync(string packageId, CancellationToken cancellationToken)
     {

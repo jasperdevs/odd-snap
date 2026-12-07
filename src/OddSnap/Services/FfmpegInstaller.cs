@@ -15,14 +15,21 @@ internal static class FfmpegInstaller
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(15);
     private static int _installing;
     private static bool _updating;
+    private static object _progress = default(InstallProgress);
     private static CancellationTokenSource? _cancellation;
     private static long _startedAt;
 
     public static bool IsInstalling => Volatile.Read(ref _installing) != 0;
-    public static bool IsUpdating => IsInstalling && Volatile.Read(ref _updating);
+    public static InstallProgress Progress => (InstallProgress)Volatile.Read(ref _progress);
+
+    /// <summary>Stopping an update while the old version is being replaced could leave none at all.</summary>
+    public static bool CanCancel => !(Volatile.Read(ref _updating) && Progress.Replacing);
 
     public static void Cancel()
     {
+        if (!CanCancel)
+            return;
+
         // Cancel takes the place of Install, so ignore the second half of a double-click.
         if (Environment.TickCount64 - Volatile.Read(ref _startedAt) < 700)
             return;
@@ -33,6 +40,9 @@ internal static class FfmpegInstaller
 
     /// <summary>Raised on any thread when an install starts or ends.</summary>
     public static event Action? Changed;
+
+    /// <summary>Raised on any thread while it is downloading.</summary>
+    public static event Action? ProgressChanged;
 
     /// <summary>Installs in the background and reports the result in a toast.</summary>
     public static Task InstallAsync() => RunAsync(update: null);
@@ -45,8 +55,15 @@ internal static class FfmpegInstaller
         if (Interlocked.Exchange(ref _installing, 1) != 0)
             return;
 
-        Volatile.Write(ref _updating, update is not null);
+        if (update is not null && await Task.Run(DependencyService.IsFfmpegInUse))
+        {
+            Volatile.Write(ref _installing, 0);
+            ShowInUse();
+            return;
+        }
 
+        Volatile.Write(ref _updating, update is not null);
+        Volatile.Write(ref _progress, default(InstallProgress));
         using var cancellation = new CancellationTokenSource();
         Volatile.Write(ref _startedAt, Environment.TickCount64);
         Volatile.Write(ref _cancellation, cancellation);
@@ -58,7 +75,15 @@ internal static class FfmpegInstaller
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token);
             timeout.CancelAfter(Timeout);
-            result = await WingetPackages.RunAsync(update is null ? WingetPackages.InstallArguments(PackageId) : WingetPackages.UpdateArguments(update), timeout.Token);
+            result = await WingetPackages.RunAsync(
+                update ?? PackageId,
+                update is null ? WingetPackages.InstallArguments(PackageId) : WingetPackages.UpdateArguments(update),
+                progress =>
+                {
+                    Volatile.Write(ref _progress, progress);
+                    ProgressChanged?.Invoke();
+                },
+                timeout.Token);
             installed = (update is null || result.ExitCode == 0) && await Task.Run(() => VideoRecorder.FindFfmpeg() is not null);
         }
         catch (OperationCanceledException)
@@ -83,6 +108,12 @@ internal static class FfmpegInstaller
         }
 
         AppDiagnostics.LogWarning("ffmpeg.install", $"winget exit={result.ExitCode} {result.StdErr} {result.StdOut}");
+        if (update is not null && await Task.Run(DependencyService.IsFfmpegInUse)) // started during the download
+        {
+            ShowInUse();
+            return;
+        }
+
         ToastWindow.ShowActionable(
             update is null ? "FFmpeg was not installed" : "FFmpeg was not updated",
             update is null ? "Windows could not install it. You can download it yourself instead." : "Windows could not update it. You can download it yourself instead.",
@@ -90,4 +121,7 @@ internal static class FfmpegInstaller
             () => Process.Start(new ProcessStartInfo(ManualDownloadUrl) { UseShellExecute = true }),
             warning: false);
     }
+
+    private static void ShowInUse()
+        => ToastWindow.Show("FFmpeg is in use", "Another app is using it right now. Update it when that is done.");
 }

@@ -3055,6 +3055,7 @@
                             <TextBlock x:Name="UpdateDetailText" Text="" Style="{StaticResource SettingDescription}"
                                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                        AutomationProperties.Name="Update details"/>
+                            <ProgressBar x:Name="UpdateProgressBar" Height="3" Margin="0,6,0,0" Visibility="Collapsed"/>
                         </StackPanel>
                         <Button x:Name="CheckUpdatesButton" Grid.Column="2" Content="Check now" Margin="8,0,0,0"
                                 VerticalAlignment="Center" ToolTip="Check for updates"

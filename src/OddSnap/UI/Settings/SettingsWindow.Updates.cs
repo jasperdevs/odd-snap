@@ -12,6 +12,9 @@ public partial class SettingsWindow
     private const int VelopackUpdateCheckTimeoutSeconds = 20;
     private const int VelopackUpdateStallTimeoutSeconds = 60;
 
+    private CancellationTokenSource? _updateDownload;
+    private bool _updateDownloadCancelled;
+
     private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
     {
         RefreshDependenciesIfShown(checkForUpdates: true);
@@ -20,6 +23,14 @@ public partial class SettingsWindow
 
     private async void DownloadUpdateButton_Click(object sender, RoutedEventArgs e)
     {
+        if (_updateDownload is { } download)
+        {
+            _updateDownloadCancelled = true;
+            DownloadUpdateButton.IsEnabled = false;
+            download.Cancel();
+            return;
+        }
+
         if (_latestUpdate is null || _updateActionInProgress)
             return;
 
@@ -216,6 +227,12 @@ public partial class SettingsWindow
             // Cancel only when the download stalls, not after a fixed total time:
             // a full package on a slow connection can legitimately take minutes.
             using var downloadTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(VelopackUpdateStallTimeoutSeconds));
+            _updateDownloadCancelled = false;
+            _updateDownload = downloadTimeout;
+            UpdateProgressBar.Value = 0;
+            UpdateProgressBar.Visibility = Visibility.Visible;
+            DownloadUpdateButton.Content = LocalizationService.Translate("Cancel");
+            DownloadUpdateButton.IsEnabled = true;
             await manager.DownloadUpdatesAsync(update, progress =>
             {
                 try { downloadTimeout.CancelAfter(TimeSpan.FromSeconds(VelopackUpdateStallTimeoutSeconds)); }
@@ -226,18 +243,32 @@ public partial class SettingsWindow
 
                 _ = TryPostToSettingsDispatcher(() =>
                 {
-                    if (_isClosed)
+                    if (_isClosed || _updateDownload is null)
                         return;
 
+                    UpdateProgressBar.Value = progress;
                     UpdateStatusText.Text = string.Format(LocalizationService.Translate("Downloading update... {0}%"), progress);
                     UpdateDetailText.Text = LocalizationService.Translate("Keep OddSnap open until the download finishes.");
                 }, diagnosticKey: "settings.update-download-progress");
             }, downloadTimeout.Token);
+            _updateDownload = null;
+            DownloadUpdateButton.IsEnabled = false;
+            downloadTimeout.Token.ThrowIfCancellationRequested();
             if (_isClosed)
                 return;
 
             ToastWindow.Show("Updating OddSnap", "OddSnap will close, update, and reopen.");
             manager.ApplyUpdatesAndRestart(update);
+        }
+        catch (OperationCanceledException) when (_updateDownloadCancelled)
+        {
+            if (_isClosed)
+                return;
+
+            UpdateStatusText.Text = latestUpdate.StatusMessage;
+            UpdateDetailText.Text = string.Format(LocalizationService.Translate("Current build: {0}"), UpdateService.GetCurrentVersionLabel());
+            DownloadUpdateButton.Content = LocalizationService.Translate("Update now");
+            SetLoadingTextShimmer(UpdateStatusText, false, isTitle: true);
         }
         catch (OperationCanceledException ex) when (!_isClosed)
         {
@@ -268,6 +299,8 @@ public partial class SettingsWindow
         }
         finally
         {
+            _updateDownload = null;
+            UpdateProgressBar.Visibility = Visibility.Collapsed;
             _updateCheckInFlight = false;
             if (!_isClosed)
             {

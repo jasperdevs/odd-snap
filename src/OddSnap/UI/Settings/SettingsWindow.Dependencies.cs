@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using OddSnap.AppModel.Jobs;
-using OddSnap.Capture;
 using OddSnap.Models;
 using OddSnap.Services;
 using Button = System.Windows.Controls.Button;
@@ -14,7 +13,7 @@ public partial class SettingsWindow
     private const string PythonJobKey = "runtime:python";
     private static readonly TimeSpan DependencyCheckTimeout = TimeSpan.FromSeconds(60);
 
-    private sealed record DependencyRow(string Name, Border Card, TextBlock Title, TextBlock Detail, Button Button)
+    private sealed record DependencyRow(string Name, Border Card, TextBlock Title, TextBlock Detail, System.Windows.Controls.ProgressBar Bar, Button Button)
     {
         public Action? Clicked { get; set; }
     }
@@ -23,6 +22,7 @@ public partial class SettingsWindow
     private readonly Dictionary<string, string> _dependencyUpdates = new(StringComparer.OrdinalIgnoreCase);
     private bool _dependencyUpdatesChecked;
     private int _dependencyRefresh;
+    private bool _updatingPython;
 
     private void EnsureDependencyRows()
     {
@@ -55,6 +55,8 @@ public partial class SettingsWindow
         var title = new TextBlock { Style = (Style)FindResource("SettingTitle") };
         text.Children.Add(title);
         text.Children.Add(detail);
+        var bar = new System.Windows.Controls.ProgressBar { Height = 3, Margin = new Thickness(0, 6, 0, 0), Maximum = 1, Visibility = Visibility.Collapsed };
+        text.Children.Add(bar);
         var button = new Button { VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
         Grid.SetColumn(text, 1);
         Grid.SetColumn(button, 2);
@@ -67,7 +69,7 @@ public partial class SettingsWindow
         grid.Children.Add(text);
         grid.Children.Add(button);
 
-        var row = new DependencyRow(name, new Border { Style = (Style)FindResource("SettingCard"), Child = grid }, title, detail, button);
+        var row = new DependencyRow(name, new Border { Style = (Style)FindResource("SettingCard"), Child = grid }, title, detail, bar, button);
         button.Click += (_, _) => row.Clicked?.Invoke();
         DependenciesList.Children.Add(row.Card);
         return row;
@@ -77,6 +79,8 @@ public partial class SettingsWindow
     private static void ShowDependency(DependencyRow row, string detail, string? action = null, Action? clicked = null)
     {
         row.Detail.Text = detail;
+        row.Bar.Visibility = Visibility.Collapsed;
+        row.Bar.IsIndeterminate = false;
         row.Clicked = clicked;
         row.Button.Visibility = action is null ? Visibility.Collapsed : Visibility.Visible;
         row.Button.IsEnabled = clicked is not null;
@@ -86,6 +90,26 @@ public partial class SettingsWindow
         row.Button.Content = LocalizationService.Translate(action);
         System.Windows.Automation.AutomationProperties.SetName(row.Button, $"{row.Button.Content}: {row.Title.Text}");
     }
+
+    /// <param name="done">From 0 to 1, or null when that is not known.</param>
+    private static void ShowProgress(DependencyRow row, string detail, double? done, Action? cancel)
+    {
+        ShowDependency(row, detail, "Cancel", cancel);
+        row.Bar.Visibility = Visibility.Visible;
+        row.Bar.IsIndeterminate = done is null;
+        row.Bar.Value = done ?? 0;
+    }
+
+    private void FfmpegInstaller_ProgressChanged()
+        => _ = TryPostToSettingsDispatcher(() =>
+        {
+            if (!FfmpegInstaller.IsInstalling)
+                return;
+
+            FfmpegStatusText.Text = PythonInstaller.Describe(FfmpegInstaller.Progress);
+            if (_ffmpegRow is not null)
+                ShowFfmpegDependency(null);
+        }, System.Windows.Threading.DispatcherPriority.Background, "settings.ffmpeg-progress");
 
     private void RefreshDependenciesIfShown(bool checkForUpdates = false)
     {
@@ -165,17 +189,11 @@ public partial class SettingsWindow
     private void ShowFfmpegDependency(InstalledDependency? ffmpeg)
     {
         if (FfmpegInstaller.IsInstalling)
-            ShowDependency(_ffmpegRow!, LocalizationService.Translate("This can take a minute. You can keep working."), FfmpegInstaller.IsUpdating ? "Update" : "Cancel", FfmpegInstaller.IsUpdating ? null : FfmpegInstaller.Cancel);
+            ShowProgress(_ffmpegRow!, PythonInstaller.Describe(FfmpegInstaller.Progress), FfmpegInstaller.Progress.Downloaded, FfmpegInstaller.CanCancel ? FfmpegInstaller.Cancel : null);
         else if (ffmpeg is null)
             ShowDependency(_ffmpegRow!, LocalizationService.Translate("Needed to record MP4, WebM and MKV."), "Install", () => _ = FfmpegInstaller.InstallAsync());
         else
-            ShowInstalled(_ffmpegRow!, ffmpeg, id =>
-            {
-                if (RecordingForm.Current is not null)
-                    ToastWindow.Show("FFmpeg is in use", "Stop the recording first, then update it.");
-                else
-                    _ = FfmpegInstaller.UpdateAsync(id);
-            });
+            ShowInstalled(_ffmpegRow!, ffmpeg, id => _ = FfmpegInstaller.UpdateAsync(id));
     }
 
     private void ShowPythonDependency(InstalledDependency? python)
@@ -216,9 +234,11 @@ public partial class SettingsWindow
                 "Python is ready",
                 update is null ? "You can install stickers and offline translation now." : "It is up to date.",
                 update is null ? "Python was not installed" : "Python was not updated")
-            // Stopping an update halfway could leave none at all.
-            { CanCancel = update is null },
-            (_, cancellationToken) => update is null ? PythonInstaller.EnsureInstalledAsync(cancellationToken) : PythonInstaller.UpdateAsync(update, cancellationToken));
+            { CanCancel = true },
+            (progress, cancellationToken) => update is null
+                ? PythonInstaller.EnsureInstalledAsync(cancellationToken, progress)
+                : PythonInstaller.UpdateAsync(update, cancellationToken, progress));
+        _updatingPython = update is not null;
     }
 
     private void ShowStickerDependency()
@@ -283,7 +303,7 @@ public partial class SettingsWindow
     {
         var model = _settingsService.Settings.CaptionModel;
         if (_downloadingCaptionModel)
-            ShowDependency(_captionsRow!, LocalizationService.Translate("This can take a minute. You can keep working."), "Install");
+            ShowProgress(_captionsRow!, PythonInstaller.Describe(new InstallProgress(_captionModelProgress, Replacing: false)), _captionModelProgress, () => _captionModelDownload?.Cancel());
         else if (CaptionService.IsReady(model))
             ShowDependency(_captionsRow!, LocalizationService.Translate("Installed"));
         else
@@ -293,13 +313,14 @@ public partial class SettingsWindow
     private async Task InstallCaptionsAsync(CaptionModel model)
     {
         var download = DownloadCaptionModelAsync(evenWhenOff: true);
+        var cancellation = _captionModelDownload?.Token ?? default;
         ShowCaptionDependency();
         await download;
         if (_isClosed)
             return;
 
         ShowCaptionDependency();
-        if (!CaptionService.IsReady(model))
+        if (!CaptionService.IsReady(model) && !cancellation.IsCancellationRequested)
             ToastWindow.ShowError("Captions were not installed", "Check your connection and try again.");
     }
 
@@ -309,9 +330,11 @@ public partial class SettingsWindow
     private static bool IsRunning(string key, out AppJobSnapshot job)
         => BackgroundRuntimeJobService.TryGetSnapshot(key, out job) && job.IsRunning;
 
-    private static void ShowRunning(DependencyRow row, string key, AppJobSnapshot job)
+    private void ShowRunning(DependencyRow row, string key, AppJobSnapshot job)
     {
-        bool canCancel = BackgroundRuntimeJobService.CanCancel(key);
-        ShowDependency(row, job.Status, canCancel ? "Cancel" : "Update", canCancel ? () => BackgroundRuntimeJobService.Cancel(key) : null);
+        var python = key == PythonJobKey ? PythonInstaller.Progress : default;
+        // Stopping an update while the old version is being replaced could leave none at all.
+        bool canCancel = BackgroundRuntimeJobService.CanCancel(key) && !(_updatingPython && python.Replacing);
+        ShowProgress(row, job.Status, python.Downloaded, canCancel ? () => BackgroundRuntimeJobService.Cancel(key) : null);
     }
 }

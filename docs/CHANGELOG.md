@@ -1,4 +1,5 @@
 - New Updates and dependencies section in About: see which versions of FFmpeg and Python you have, install what is missing, and update them when there is something newer. Stickers, translation and captions can be installed there too (#97)
+- Installs and updates show how far they are, and can be cancelled
 - Installing stickers or offline translation now installs Python for you if you don't have it
 - New Copy without saving shortcut: the screenshot only goes to the clipboard, without a file, history or upload. Choose a key in Settings > Tools > Other shortcuts
 - Scroll Lock and Pause can be used as shortcuts by themselves
