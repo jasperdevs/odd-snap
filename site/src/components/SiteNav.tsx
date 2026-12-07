@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router";
 import { useStarCount } from "../hooks/useStarCount";
 import { Odd } from "./HeroLogo";
 import { GitHubIcon, Pixels } from "./PixelIcons";
-import { dawn, dissolve } from "./sky";
+import { dawn, dissolve, fade } from "./sky";
 
 const links = [
   { to: "/downloads", label: "downloads" },
@@ -13,12 +13,13 @@ const links = [
 const LAST = dawn.length - 2;
 const DAY = 6; // from here on the sky is too light for white text
 // At night it is the same color as the sky below it, so there is nothing to dissolve into.
-// Once the sky is gone it ends in the white of the page, so that nothing shows through the pixels.
+// Once the sky is gone it ends in the white of the page, and that fades out over whatever scrolls by.
 const skies = [
   { height: 48, background: dawn[0] },
   ...dawn.slice(1, LAST).map((color, i) => dissolve([{ color, rows: 9 }, { color: dawn[i + 2], rows: 1 }])),
   dissolve([{ color: dawn[LAST], rows: 8 }, { color: dawn[LAST + 1], rows: 1 }, { color: "#ffffff", rows: 1 }], true),
 ];
+const whiteFade = { ...fade("#ffffff", 8), top: skies[LAST].height };
 
 const cloud = [
   "....wwww......",
@@ -67,6 +68,7 @@ export default function SiteNav() {
           </span>
         ))}
       </div>
+      {time === LAST && <div className="pointer-events-none absolute inset-x-0" style={whiteFade} aria-hidden="true" />}
       <div className="font-pixel relative mx-auto flex h-12 max-w-[1080px] items-center justify-between gap-2 px-6 text-[16px] sm:text-[17px]">
         <Link to="/" className="flex shrink-0 items-center gap-2.5 text-[20px]" aria-label="oddsnap home">
           <Odd dark={day} />

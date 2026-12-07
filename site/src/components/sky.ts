@@ -26,6 +26,25 @@ export function dissolve(bands: { color: string; rows: number }[], solid = false
     }
   });
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${4 * PIXEL}" height="${y * PIXEL}" viewBox="0 0 4 ${y}" shape-rendering="crispEdges">${shapes}</svg>`;
-  return { height: y * PIXEL, backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(svg)}")`, backgroundRepeat: "repeat-x" };
+  return tile(shapes, y);
+}
+
+/** Which pixels go first when there are fewer and fewer of them, spread out evenly. */
+const ORDER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+
+/** One color that thins out pixel by pixel until nothing is left. */
+export function fade(color: string, rows: number) {
+  let shapes = "";
+  for (let y = 0; y < rows; y++) {
+    const left = 16 * (1 - (y + 1) / (rows + 1));
+    ORDER[y % 4].forEach((turn, x) => {
+      if (turn < left) shapes += `<rect x="${x}" y="${y}" width="1" height="1" fill="${color}"/>`;
+    });
+  }
+  return tile(shapes, rows);
+}
+
+function tile(shapes: string, rows: number) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${4 * PIXEL}" height="${rows * PIXEL}" viewBox="0 0 4 ${rows}" shape-rendering="crispEdges">${shapes}</svg>`;
+  return { height: rows * PIXEL, backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(svg)}")`, backgroundRepeat: "repeat-x" };
 }
