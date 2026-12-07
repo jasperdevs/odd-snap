@@ -320,7 +320,11 @@ public partial class SettingsWindow
     }
 
     private void FfmpegInstaller_Changed()
-        => _ = TryPostToSettingsDispatcher(() => _ = RefreshFfmpegCardAsync(), System.Windows.Threading.DispatcherPriority.Background, "settings.ffmpeg-post");
+        => _ = TryPostToSettingsDispatcher(() =>
+        {
+            _ = RefreshFfmpegCardAsync();
+            RefreshDependenciesIfShown(checkForUpdates: !FfmpegInstaller.IsInstalling);
+        }, System.Windows.Threading.DispatcherPriority.Background, "settings.ffmpeg-post");
 
     private async Task RefreshFfmpegCardAsync()
     {

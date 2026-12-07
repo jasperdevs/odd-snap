@@ -5,7 +5,7 @@ using OddSnap.UI;
 namespace OddSnap.Services;
 
 /// <summary>
-/// Installs FFmpeg for video recording through winget, which ships with Windows and checks the download.
+/// Installs and updates FFmpeg for video recording through winget, which ships with Windows and checks the download.
 /// It lands in the user's own folder, so no administrator prompt is needed.
 /// </summary>
 internal static class FfmpegInstaller
@@ -14,10 +14,12 @@ internal static class FfmpegInstaller
     private const string ManualDownloadUrl = "https://ffmpeg.org/download.html";
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(15);
     private static int _installing;
+    private static bool _updating;
     private static CancellationTokenSource? _cancellation;
     private static long _startedAt;
 
     public static bool IsInstalling => Volatile.Read(ref _installing) != 0;
+    public static bool IsUpdating => IsInstalling && Volatile.Read(ref _updating);
 
     public static void Cancel()
     {
@@ -32,31 +34,32 @@ internal static class FfmpegInstaller
     /// <summary>Raised on any thread when an install starts or ends.</summary>
     public static event Action? Changed;
 
-    internal static IReadOnlyList<string> Arguments =>
-    [
-        "install", "--id", PackageId, "--exact", "--source", "winget", "--scope", "user", "--silent",
-        "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"
-    ];
-
     /// <summary>Installs in the background and reports the result in a toast.</summary>
-    public static async Task InstallAsync()
+    public static Task InstallAsync() => RunAsync(update: null);
+
+    /// <param name="packageId">The package FFmpeg was installed as, which is not always the one OddSnap installs.</param>
+    public static Task UpdateAsync(string packageId) => RunAsync(packageId);
+
+    private static async Task RunAsync(string? update)
     {
         if (Interlocked.Exchange(ref _installing, 1) != 0)
             return;
+
+        Volatile.Write(ref _updating, update is not null);
 
         using var cancellation = new CancellationTokenSource();
         Volatile.Write(ref _startedAt, Environment.TickCount64);
         Volatile.Write(ref _cancellation, cancellation);
         Changed?.Invoke();
-        ToastWindow.Show("Installing FFmpeg", "This can take a minute. You can keep working.");
+        ToastWindow.Show(update is null ? "Installing FFmpeg" : "Updating FFmpeg", "This can take a minute. You can keep working.");
         ProcessRunResult result;
         bool installed;
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token);
             timeout.CancelAfter(Timeout);
-            result = await ProcessRunner.RunAsync("winget", Arguments, timeout.Token);
-            installed = await Task.Run(() => VideoRecorder.FindFfmpeg() is not null);
+            result = await WingetPackages.RunAsync(update is null ? WingetPackages.InstallArguments(PackageId) : WingetPackages.UpdateArguments(update), timeout.Token);
+            installed = (update is null || result.ExitCode == 0) && await Task.Run(() => VideoRecorder.FindFfmpeg() is not null);
         }
         catch (OperationCanceledException)
         {
@@ -75,14 +78,14 @@ internal static class FfmpegInstaller
 
         if (installed)
         {
-            ToastWindow.Show("FFmpeg is ready", "You can record MP4, WebM and MKV now.");
+            ToastWindow.Show("FFmpeg is ready", update is null ? "You can record MP4, WebM and MKV now." : "It is up to date.");
             return;
         }
 
         AppDiagnostics.LogWarning("ffmpeg.install", $"winget exit={result.ExitCode} {result.StdErr} {result.StdOut}");
         ToastWindow.ShowActionable(
-            "FFmpeg was not installed",
-            "Windows could not install it. You can download it yourself instead.",
+            update is null ? "FFmpeg was not installed" : "FFmpeg was not updated",
+            update is null ? "Windows could not install it. You can download it yourself instead." : "Windows could not update it. You can download it yourself instead.",
             "Open download page",
             () => Process.Start(new ProcessStartInfo(ManualDownloadUrl) { UseShellExecute = true }),
             warning: false);

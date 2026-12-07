@@ -3035,7 +3035,7 @@
             <!-- About -->
             <ScrollViewer x:Name="AboutPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
                 <StackPanel>
-                    <TextBlock Text="Updates" Style="{StaticResource SectionLabel}"/>
+                    <TextBlock Text="Updates and dependencies" Style="{StaticResource SectionLabel}"/>
                     <Border Style="{StaticResource SettingCard}">
                         <Grid Style="{StaticResource SettingRow}">
                         <Grid.ColumnDefinitions>
@@ -3093,6 +3093,7 @@
                     AutomationProperties.Name="Update preference status"
                     AutomationProperties.LiveSetting="Polite"
                     Margin="34,5,0,0"/>
+                    <StackPanel x:Name="DependenciesList"/>
                     <TextBlock Text="Help" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <ui:CardAction x:Name="TutorialAction" Style="{StaticResource SupportCardAction}"
                                    AutomationProperties.Name="How it works"

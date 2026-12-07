@@ -514,6 +514,8 @@ public partial class SettingsWindow
             LoadOcrTab();
         if (RecordingTab.IsChecked == true)
             ListRecordingDevices();
+        if (AboutTab.IsChecked == true)
+            LoadDependencies();
         UpdateHistoryMonitorState();
 
         // The panel that just became visible may have been built while hidden.

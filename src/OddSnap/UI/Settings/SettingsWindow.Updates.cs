@@ -14,6 +14,7 @@ public partial class SettingsWindow
 
     private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
     {
+        RefreshDependenciesIfShown(checkForUpdates: true);
         await RefreshUpdateStatusAsync(true);
     }
 

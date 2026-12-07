@@ -190,10 +190,10 @@ public partial class SettingsWindow
     private bool _downloadingCaptionModel;
 
     /// <summary>Turning captions on gets what they need. The card says how far it is.</summary>
-    private async Task DownloadCaptionModelAsync()
+    private async Task DownloadCaptionModelAsync(bool evenWhenOff = false)
     {
         var model = _settingsService.Settings.CaptionModel;
-        if (_downloadingCaptionModel || !_settingsService.Settings.CaptionRecordings || CaptionService.IsReady(model))
+        if (_downloadingCaptionModel || !(evenWhenOff || _settingsService.Settings.CaptionRecordings) || CaptionService.IsReady(model))
             return;
 
         _downloadingCaptionModel = true;
