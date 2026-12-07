@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { captureBar, closeIcon } from "../data/captureBar";
 
 // Animated hero. A fixed stage (3200x1504) is scaled to fit the window; the
 // centred 1920px "core" always stays visible and the wide art fills the sides.
@@ -17,6 +18,7 @@ const LINE = { x0: OX + 560, x1: OX + 1360, y: SKY + 680 };
 const STAR = { x: OX + 420, y: SKY + 505 };
 const SMILE = { x: OX + 1500, y: SKY + 500 };
 const LOOP = 12200;
+const DIM_ABOVE = 3000; // the dark layer also covers whatever is above the stage
 
 // Timeline (ms)
 const T = {
@@ -54,10 +56,10 @@ const START: P = { x: SEL.x0, y: SEL.y0 };
 const END: P = { x: SEL.x1, y: SEL.y1 };
 const TOAST_CHIP: P = { x: OX + 1880 - 40 - 0.8 * 210, y: H - 40 - 0.8 * 62 };
 
-function Icon({ children }: { children: ReactNode }) {
+function Icon({ path }: { path: string }) {
   return (
-    <svg viewBox="0 0 24 24" className="h-[44px] w-[44px]" fill="none" stroke="#f2f2f2" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      {children}
+    <svg viewBox="0 0 20 20" className="h-[44px] w-[44px]" fill="#f2f2f2">
+      <path d={path} />
     </svg>
   );
 }
@@ -190,9 +192,10 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
       const x0 = SEL.x0, y0 = SEL.y0;
       const x1 = dragging ? Math.max(x0 + 1, c.x) : x0, y1 = dragging ? Math.max(y0 + 1, c.y) : y0;
       if (dim.current) {
+        const top = y0 + DIM_ABOVE, bottom = y1 + DIM_ABOVE;
         dim.current.style.opacity = String(overlay);
         dim.current.style.clipPath = dragging
-          ? `polygon(0 0,100% 0,100% 100%,0 100%,0 0,${x0}px ${y0}px,${x0}px ${y1}px,${x1}px ${y1}px,${x1}px ${y0}px,${x0}px ${y0}px)`
+          ? `polygon(0 0,100% 0,100% 100%,0 100%,0 0,${x0}px ${top}px,${x0}px ${bottom}px,${x1}px ${bottom}px,${x1}px ${top}px,${x0}px ${top}px)`
           : "none";
       }
       if (sel.current) {
@@ -329,25 +332,22 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
         </div>
 
         {/* Capture overlay */}
-        <div ref={dim} aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-[3000px] bottom-0 bg-black/40 opacity-0" />
+        <div ref={dim} aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 bg-black/40 opacity-0" style={{ top: -DIM_ABOVE }} />
         <div ref={sel} aria-hidden="true" className="pointer-events-none absolute opacity-0 outline-[5px] outline-dashed outline-white" style={{ outlineOffset: -2 }}>
           <div ref={flash} className="absolute inset-0 bg-white opacity-0" />
         </div>
         <div ref={size} aria-hidden="true" className="pointer-events-none absolute -translate-x-1/2 normal-case rounded-[16px] bg-[#1c1c1c]/95 px-6 py-2 text-[30px] text-white opacity-0" style={ui} />
 
         <div ref={toolbar} aria-hidden="true" className="pointer-events-none absolute left-1/2 flex h-[124px] items-center gap-[6px] rounded-[30px] bg-[#202020] px-[22px] opacity-0 shadow-[0_0_0_1.5px_rgba(255,255,255,.1),0_18px_40px_rgba(0,0,0,.45)]" style={{ top: SEL.y0 - 128, transformOrigin: "50% 0" }}>
-          <span className="grid h-[84px] w-[92px] place-items-center rounded-[18px] bg-[#3a3a3a]"><Icon><path d="M6 2v14a2 2 0 0 0 2 2h14" /><path d="M2 6h14a2 2 0 0 1 2 2v14" /></Icon></span>
-          <span className="grid h-[84px] w-[92px] place-items-center"><Icon><rect x="7" y="7" width="10" height="10" rx="2" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></Icon></span>
-          <span className="grid h-[84px] w-[92px] place-items-center"><Icon><path d="M12 3c5 0 8.5 3 8.5 7s-3.5 6.5-8.5 6.5S3.5 14 3.5 10 7 3 12 3z" /><path d="M8 16c-1 1.6-.4 3.4 1.4 3.6 1.4.2 2.6-.8 2.6-2.1" /></Icon></span>
-          <span className="mx-[10px] h-[62px] w-[2px] bg-white/15" />
-          <span className="grid h-[84px] w-[92px] place-items-center"><Icon><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7.5 8.5h9M7.5 12h9M7.5 15.5h6" /></Icon></span>
-          <span className="grid h-[84px] w-[92px] place-items-center"><Icon><path d="M14 21H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v7z" /><path d="M14 21v-3a4 4 0 0 1 4-4h3" /><path d="M9 9.5v.5M15 9.5v.5" /></Icon></span>
-          <span className="grid h-[84px] w-[92px] place-items-center"><Icon><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3" /><rect x="8" y="8" width="8" height="8" rx="1.5" /></Icon></span>
-          <span className="grid h-[84px] w-[92px] place-items-center"><Icon><path d="M12 3a9 9 0 0 0 0 18c1.2 0 1.6-.9 1.2-1.8-.6-1.2.2-2.4 1.5-2.4H17a4 4 0 0 0 4-4c0-5-4-9.8-9-9.8z" /><circle cx="7.5" cy="11" r="1" /><circle cx="10.5" cy="7" r="1" /><circle cx="15.5" cy="7.5" r="1" /></Icon></span>
-          <span className="grid h-[84px] w-[92px] place-items-center"><Icon><path d="M4 12h.01M12 12h.01M20 12h.01" strokeWidth="3" /></Icon></span>
-          <span className="mx-[10px] h-[62px] w-[2px] bg-white/15" />
-          <span className="grid h-[84px] w-[92px] place-items-center"><span className="h-[44px] w-[44px] rounded-full bg-[#E81123]" /></span>
-          <span className="grid h-[84px] w-[92px] place-items-center"><Icon><path d="M6 6l12 12M18 6L6 18" /></Icon></span>
+          {captureBar.map((icon, i) =>
+            icon ? (
+              <span key={i} className={`grid h-[84px] w-[84px] place-items-center ${i ? "" : "rounded-[18px] bg-[#3a3a3a]"}`}><Icon path={icon} /></span>
+            ) : (
+              <span key={i} className="mx-[8px] h-[62px] w-[2px] bg-white/15" />
+            ),
+          )}
+          <span className="grid h-[84px] w-[84px] place-items-center"><span className="h-[40px] w-[40px] rounded-full bg-[#E81123]" /></span>
+          <span className="grid h-[84px] w-[84px] place-items-center"><Icon path={closeIcon} /></span>
         </div>
 
         <div
