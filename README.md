@@ -41,10 +41,8 @@ Works on Windows 10 (version 2004 or newer) and Windows 11, on x64, ARM64 and x8
 
 ## Features
 
-Press a group to see everything in it.
-
 <details>
-<summary><strong>Capture</strong>: scrolling capture, copy text, hide private info, any area, any window, stickers, sticker editor, color picker, QR codes, any shape</summary>
+<summary><strong>Capture</strong></summary>
 <br />
 <table>
   <tr>
@@ -101,7 +99,7 @@ Press a group to see everything in it.
 </details>
 
 <details>
-<summary><strong>Draw</strong>: steps and arrows, black out and blur, text, editor, change it later, backgrounds and frames, spotlight, magnifier, shapes and lines, cut out, hand-drawn style, rotate and combine, emoji, ruler</summary>
+<summary><strong>Draw</strong></summary>
 <br />
 <table>
   <tr>
@@ -178,7 +176,7 @@ Press a group to see everything in it.
 </details>
 
 <details>
-<summary><strong>Record</strong>: record your screen, edit recordings, captions, show clicks and keys, pick a format as you go</summary>
+<summary><strong>Record</strong></summary>
 <br />
 <table>
   <tr>
@@ -211,7 +209,7 @@ Press a group to see everything in it.
 </details>
 
 <details>
-<summary><strong>Keep and share</strong>: preview, history, smart search, pin on top, uploads, file names, fit a size limit, recent captures, open in AI tools</summary>
+<summary><strong>Keep and share</strong></summary>
 <br />
 <table>
   <tr>
@@ -264,7 +262,7 @@ Press a group to see everything in it.
 </details>
 
 <details>
-<summary><strong>Make it yours</strong>: modern Windows 11 design, tools and shortcuts, preview buttons, sounds and backup</summary>
+<summary><strong>Make it yours</strong></summary>
 <br />
 <table>
   <tr>
@@ -289,29 +287,6 @@ Press a group to see everything in it.
   </tr>
 </table>
 </details>
-
-## How it compares
-
-| | OddSnap | Snipping Tool | ShareX |
-| --- | --- | --- | --- |
-| Download size | 89 MB | Comes with Windows | 168 MB |
-| Scrolling capture | ✅ | ❌ | ✅ |
-| Modern Windows 11 design | ✅ | ✅ | ➖ Its own look |
-| Records video and GIFs, with an editor | ✅ | ➖ Trims only | ➖ Trims only |
-| Copies text from the screen | ✅ | ✅ | ✅ |
-| Blacks out the words you choose | ✅ By itself | ➖ Emails and numbers | ➖ By hand |
-| Finds screenshots by their text | ✅ Even with typos | ❌ | ➖ By name or app |
-| Captions for recordings | ✅ Made on your PC | ➖ In Clipchamp | ❌ |
-| Pins screenshots on top | ✅ | ❌ | ✅ |
-| Removes backgrounds | ✅ | ❌ | ✅ |
-| Color picker | ✅ | ➖ On Copilot+ PCs | ✅ |
-| Reads QR codes and barcodes | ✅ | ➖ Only QR codes | ✅ |
-| Uploads for you | ✅ 21 services | ➖ In the share menu | ✅ Many services |
-| Your own file names | ✅ | ❌ | ✅ |
-| Portable version | ✅ | ❌ | ✅ |
-| Open source | ✅ | ❌ | ✅ |
-
-<sub>Things may have changed since we last checked, in December 2026.</sub>
 
 ## Star history
 
