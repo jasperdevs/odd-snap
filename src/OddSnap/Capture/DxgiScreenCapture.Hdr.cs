@@ -9,6 +9,8 @@ namespace OddSnap.Capture;
 
 internal static partial class DxgiScreenCapture
 {
+    private const int HdrFrameBudgetMs = 180;
+
     // Keep the original GDI pixels for SDR monitors and outputs that cannot supply an HDR frame.
     public static void CopyHdrOutputs(Bitmap bitmap, Rectangle bounds)
     {
@@ -41,27 +43,76 @@ internal static partial class DxgiScreenCapture
         }
     }
 
-    private static unsafe void CopyHdrOutput(DeviceBundle bundle, OutputBundle output, Bitmap bitmap,
+    private static void CopyHdrOutput(DeviceBundle bundle, OutputBundle output, Bitmap bitmap,
         Rectangle bounds, Rectangle screen, Rectangle overlap)
     {
         float white = DisplayWhiteLevel.GetScale(output.Description.DeviceName);
+        bool copied = false;
+        try
+        {
+            copied = TryCopyDuplicatedOutput(bundle, output, bitmap, bounds, screen, overlap, white);
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("capture.hdr-duplication", ex.Message, ex);
+        }
+
+        // Without this the screenshot keeps the GDI pixels, where everything brighter than white is cut off.
+        if (!copied && MonitorFrameGrabber.IsSupported)
+        {
+            MonitorFrameGrabber.TryGrab(bundle.Device, output.Description.Monitor, frame =>
+                copied = CopyHdrTexture(bundle, frame, ModeRotation.Identity, bitmap, bounds, screen, overlap, white));
+        }
+
+        if (!copied)
+            AppDiagnostics.LogWarning("capture.hdr-output", "No HDR image was available, so bright areas may be cut off.");
+    }
+
+    private static bool TryCopyDuplicatedOutput(DeviceBundle bundle, OutputBundle output, Bitmap bitmap,
+        Rectangle bounds, Rectangle screen, Rectangle overlap, float white)
+    {
         using var output5 = output.Output.QueryInterface<IDXGIOutput5>();
         // A fresh duplication supplies an initial image even when the desktop has been idle.
         output.ReleaseDuplication();
-        using var duplication = output5.DuplicateOutput1(bundle.Device, new[] { Format.R16G16B16A16_Float });
-        using var frame = AcquireFrame(duplication, CaptureFrameTimeoutMs);
-        if (frame.LastPresentTime == 0)
-            return;
-        using var source = frame.Resource.QueryInterface<ID3D11Texture2D>();
+        using var duplication = DuplicateHdrOutput(output5, bundle.Device);
+
+        // The first frame can be a mere pointer update, without an image. That is common while a video
+        // draws straight to the screen: Windows first has to go back to composing the desktop.
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (waited.ElapsedMilliseconds < HdrFrameBudgetMs)
+        {
+            if (duplication.AcquireNextFrame(CaptureFrameTimeoutMs, out var info, out IDXGIResource resource).Failure)
+                continue;
+
+            using var frame = new FrameBundle(duplication, resource, info.LastPresentTime);
+            if (frame.LastPresentTime == 0)
+                continue;
+
+            using var source = frame.Resource.QueryInterface<ID3D11Texture2D>();
+            return CopyHdrTexture(bundle, source, duplication.Description.Rotation, bitmap, bounds, screen, overlap, white);
+        }
+
+        return false;
+    }
+
+    private static IDXGIOutputDuplication DuplicateHdrOutput(IDXGIOutput5 output, ID3D11Device device)
+    {
+        // Fails with "unsupported" on every PC unless the thread is per-monitor DPI aware.
+        using var dpi = new PerMonitorDpiScope();
+        return output.DuplicateOutput1(device, [Format.R16G16B16A16_Float]);
+    }
+
+    private static unsafe bool CopyHdrTexture(DeviceBundle bundle, ID3D11Texture2D source, ModeRotation rotation, Bitmap bitmap,
+        Rectangle bounds, Rectangle screen, Rectangle overlap, float white)
+    {
         var desc = source.Description;
         if (desc.Format != Format.R16G16B16A16_Float)
-            return;
+            return false;
 
-        var rotation = duplication.Description.Rotation;
         bool sideways = rotation is ModeRotation.Rotate90 or ModeRotation.Rotate270;
         if (desc.Width != (sideways ? screen.Height : screen.Width) ||
             desc.Height != (sideways ? screen.Width : screen.Height))
-            return;
+            return false;
 
         using var staging = CreateStagingTexture(bundle.Device, (int)desc.Width, (int)desc.Height, desc.Format);
         bundle.Context.CopyResource(staging, source);
@@ -94,6 +145,7 @@ internal static partial class DxgiScreenCapture
             finally { bitmap.UnlockBits(data); }
         }
         finally { bundle.Context.Unmap(staging, 0); }
+        return true;
     }
 
     // Index by the normalized half-float bits to avoid three power functions per captured pixel.

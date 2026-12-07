@@ -1,0 +1,118 @@
+using System.Runtime.InteropServices;
+using OddSnap.Native;
+using Vortice.Direct3D11;
+using Vortice.DXGI;
+using Windows.Graphics.Capture;
+using Windows.Graphics.DirectX;
+using Windows.Graphics.DirectX.Direct3D11;
+using WinRT;
+
+namespace OddSnap.Capture;
+
+/// <summary>
+/// Takes one picture of a monitor, with its full HDR range, through Windows' own capture service. Unlike
+/// desktop duplication it always delivers the current image, also when a video draws straight to the screen.
+/// </summary>
+internal static class MonitorFrameGrabber
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromMilliseconds(500);
+
+    public static bool IsSupported => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 18362) && GraphicsCaptureSession.IsSupported();
+
+    /// <param name="use">Called with the picture, which is only valid during the call.</param>
+    /// <returns>False when no picture arrived in time.</returns>
+    public static bool TryGrab(ID3D11Device device, IntPtr monitor, Action<ID3D11Texture2D> use)
+    {
+        using var direct3D = CreateDirect3DDevice(device);
+        var item = CreateItem(monitor);
+        using var pool = Direct3D11CaptureFramePool.CreateFreeThreaded(direct3D, DirectXPixelFormat.R16G16B16A16Float, 1, item.Size);
+        using var session = pool.CreateCaptureSession(item);
+        using var arrived = new ManualResetEventSlim();
+        pool.FrameArrived += (_, _) =>
+        {
+            try { arrived.Set(); }
+            catch (ObjectDisposedException) { } // a late frame after giving up
+        };
+
+        HideCursorAndBorder(session);
+        session.StartCapture();
+        if (!arrived.Wait(Timeout))
+            return false;
+
+        using var frame = pool.TryGetNextFrame();
+        if (frame is null)
+            return false;
+
+        using var texture = GetTexture(frame.Surface);
+        use(texture);
+        return true;
+    }
+
+    private static void HideCursorAndBorder(GraphicsCaptureSession session)
+    {
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+            session.IsCursorCaptureEnabled = false;
+
+        // Windows 11 can leave out the yellow border. The property is newer than the SDK used here.
+        try
+        {
+            if (Windows.Foundation.Metadata.ApiInformation.IsPropertyPresent("Windows.Graphics.Capture.GraphicsCaptureSession", "IsBorderRequired"))
+                session.As<IGraphicsCaptureSession3>().SetIsBorderRequired(0);
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or UnauthorizedAccessException)
+        {
+            // The border only shows for a moment.
+        }
+    }
+
+    private static GraphicsCaptureItem CreateItem(IntPtr monitor)
+    {
+        var factory = ActivationFactory.Get("Windows.Graphics.Capture.GraphicsCaptureItem");
+        var interop = factory.AsInterface<IGraphicsCaptureItemInterop>();
+        var itemId = new Guid("79C3F95B-31F7-4EC2-A464-632EF5D30760"); // IGraphicsCaptureItem
+        var pointer = interop.CreateForMonitor(monitor, ref itemId);
+        try { return GraphicsCaptureItem.FromAbi(pointer); }
+        finally { Marshal.Release(pointer); }
+    }
+
+    private static IDirect3DDevice CreateDirect3DDevice(ID3D11Device device)
+    {
+        using var dxgi = device.QueryInterface<IDXGIDevice>();
+        Marshal.ThrowExceptionForHR(CreateDirect3D11DeviceFromDXGIDevice(dxgi.NativePointer, out var pointer));
+        try { return MarshalInterface<IDirect3DDevice>.FromAbi(pointer); }
+        finally { Marshal.Release(pointer); }
+    }
+
+    private static ID3D11Texture2D GetTexture(IDirect3DSurface surface)
+    {
+        var textureId = typeof(ID3D11Texture2D).GUID;
+        return new ID3D11Texture2D(surface.As<IDirect3DDxgiInterfaceAccess>().GetInterface(ref textureId));
+    }
+
+    [DllImport("d3d11.dll", ExactSpelling = true)]
+    private static extern int CreateDirect3D11DeviceFromDXGIDevice(IntPtr dxgiDevice, out IntPtr graphicsDevice);
+
+    [ComImport, Guid("3628E81B-3CAC-4C60-B7F4-23CE0E0C3356"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IGraphicsCaptureItemInterop
+    {
+        IntPtr CreateForWindow(IntPtr window, ref Guid interfaceId);
+        IntPtr CreateForMonitor(IntPtr monitor, ref Guid interfaceId);
+    }
+
+    [ComImport, Guid("A9B3D012-3DF2-4EE3-B8D1-8695F457D3C1"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IDirect3DDxgiInterfaceAccess
+    {
+        IntPtr GetInterface(ref Guid interfaceId);
+    }
+
+    [ComImport, Guid("F2CDD966-22AE-5EA1-9596-3A289344C3BE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IGraphicsCaptureSession3
+    {
+        // IInspectable comes first in the table.
+        void GetIids();
+        void GetRuntimeClassName();
+        void GetTrustLevel();
+        byte GetIsBorderRequired();
+        void SetIsBorderRequired(byte value);
+    }
+}
