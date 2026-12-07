@@ -299,6 +299,8 @@ public sealed class AppSettings
     public bool FastCapture { get; set; }
     /// <summary>Paint over <see cref="PrivateInfoKeywords"/> in screenshots.</summary>
     public bool HidePrivateInfo { get; set; }
+    /// <summary>Also paint over email addresses, phone numbers, keys and the like.</summary>
+    public bool FindPrivateInfo { get; set; }
     /// <summary>Comma-separated. Encrypted on disk and left out of exports.</summary>
     public string? PrivateInfoKeywords { get; set; }
     /// <summary>Keep a log file for troubleshooting (off = no logs folder at all).</summary>

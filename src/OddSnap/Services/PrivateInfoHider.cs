@@ -31,10 +31,11 @@ internal static class PrivateInfoHider
             .ToArray();
 
     /// <returns>How many places were covered.</returns>
-    public static async Task<int> HideAsync(Bitmap image, string? keywords, string? ocrLanguageTag)
+    /// <param name="findByItself">Also cover what <see cref="PrivateInfoFinder"/> recognizes.</param>
+    public static async Task<int> HideAsync(Bitmap image, string? keywords, string? ocrLanguageTag, bool findByItself = false)
     {
         var parsed = ParseKeywords(keywords);
-        if (parsed.Count == 0)
+        if (parsed.Count == 0 && !findByItself)
             return 0;
 
         var ink = new InkMap(image);
@@ -43,7 +44,7 @@ internal static class PrivateInfoHider
         for (int pass = 0; pass < ReadingScales.Length; pass++)
         {
             var lines = await OcrService.RecognizeWordsAsync(image, ocrLanguageTag, ReadingScales[pass], shiftStrips: pass % 2 == 1).ConfigureAwait(false);
-            covers.AddRange(FindCovers(lines, parsed, ink));
+            covers.AddRange(FindCovers(lines, parsed, ink, findByItself));
             read.AddRange(lines);
         }
 
@@ -57,7 +58,8 @@ internal static class PrivateInfoHider
                 covers.AddRange(FindCovers(
                     lines.Select(line => line.Select(word => word with { Bounds = new RectangleF(word.Bounds.X + area.X, word.Bounds.Y + area.Y, word.Bounds.Width, word.Bounds.Height) }).ToArray()),
                     parsed,
-                    ink));
+                    ink,
+                    findByItself));
             }
         }
 
@@ -74,7 +76,7 @@ internal static class PrivateInfoHider
     }
 
     /// <summary>One rectangle per match. A match always covers the whole words it touches.</summary>
-    internal static List<Rectangle> FindCovers(IEnumerable<IReadOnlyList<Word>> lines, IReadOnlyList<string> keywords, InkMap? ink = null)
+    internal static List<Rectangle> FindCovers(IEnumerable<IReadOnlyList<Word>> lines, IReadOnlyList<string> keywords, InkMap? ink = null, bool findByItself = false)
     {
         var patterns = keywords.Select(CreatePattern).ToArray();
         // Long enough to recognize even with a wrong letter or two.
@@ -103,6 +105,12 @@ internal static class PrivateInfoHider
             {
                 for (int i = 0; i < line.Count; i++)
                     hidden[i] |= starts[i] < to && starts[i] + line[i].Text.Length > from;
+            }
+
+            if (findByItself)
+            {
+                foreach (var (from, to) in PrivateInfoFinder.Find(text.ToString()))
+                    Hide(from, to);
             }
 
             var folded = Fold(text.ToString());

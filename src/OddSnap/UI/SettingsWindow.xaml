@@ -702,6 +702,45 @@
                                   Checked="FastCaptureCheck_Changed" Unchecked="FastCaptureCheck_Changed"/>
                     </Grid>
                     </Border>
+                    <TextBlock Text="Background" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                    <Border Style="{StaticResource SettingCard}">
+                        <Grid Style="{StaticResource SettingRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource SettingIconFrame}">
+                            <TextBlock Text="&#xE91B;" Style="{StaticResource SettingIconGlyph}"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Add a background to screenshots" Style="{StaticResource SettingTitle}"/>
+                            <TextBlock Text="Puts every screenshot on a background, with a frame if you like. You can also add one in the editor." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ui:ToggleSwitch x:Name="AddBackdropCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                         AutomationProperties.Name="Add a background to screenshots"
+                                         Checked="AddBackdropCheck_Changed" Unchecked="AddBackdropCheck_Changed"/>
+                        </Grid>
+                    </Border>
+                    <Border x:Name="BackdropLookCard" Style="{StaticResource SettingCard}" Visibility="Collapsed">
+                        <Grid Style="{StaticResource SettingRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource SettingIconFrame}">
+                            <TextBlock Text="&#xE790;" Style="{StaticResource SettingIconGlyph}"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Look" Style="{StaticResource SettingTitle}"/>
+                            <TextBlock Text="Colors, frame, shape, corners and shadow." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <Button x:Name="BackdropLookButton" Grid.Column="2" Content="Choose look" VerticalAlignment="Center"
+                                AutomationProperties.Name="Choose look"
+                                Click="BackdropLookButton_Click"/>
+                        </Grid>
+                    </Border>
                     <TextBlock Text="Private info" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                     <Border Style="{StaticResource SettingCard}">
                         <Grid Style="{StaticResource SettingRow}">
@@ -721,6 +760,25 @@
                         <ui:ToggleSwitch x:Name="HidePrivateInfoCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
                                          AutomationProperties.Name="Hide private info"
                                          Checked="HidePrivateInfoCheck_Changed" Unchecked="HidePrivateInfoCheck_Changed"/>
+                        </Grid>
+                    </Border>
+                    <Border x:Name="FindPrivateInfoCard" Style="{StaticResource SettingCard}" Visibility="Collapsed">
+                        <Grid Style="{StaticResource SettingRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource SettingIconFrame}">
+                            <TextBlock Text="&#xE721;" Style="{StaticResource SettingIconGlyph}"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Find private info by itself" Style="{StaticResource SettingTitle}"/>
+                            <TextBlock Text="Email addresses, phone, card and bank numbers, IP addresses, passwords and keys. Names and street addresses still need to be typed below." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ui:ToggleSwitch x:Name="FindPrivateInfoCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                         AutomationProperties.Name="Find private info by itself"
+                                         Checked="FindPrivateInfoCheck_Changed" Unchecked="FindPrivateInfoCheck_Changed"/>
                         </Grid>
                     </Border>
                     <Border x:Name="PrivateInfoKeywordsCard" Style="{StaticResource SettingCard}" Padding="16,12,16,14">

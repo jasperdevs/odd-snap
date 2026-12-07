@@ -250,6 +250,7 @@ public partial class App
         var captureFormat = settings.CaptureImageFormat;
         int jpegQuality = settings.JpegQuality;
         var privateKeywords = settings.HidePrivateInfo && !isSticker ? settings.PrivateInfoKeywords : null;
+        bool findPrivateInfo = settings.HidePrivateInfo && settings.FindPrivateInfo && !isSticker;
         var ocrLanguageTag = settings.OcrLanguageTag;
 
         return Task.Run(async () =>
@@ -260,11 +261,11 @@ public partial class App
             try
             {
                 // First, before the image reaches a file, the history, the clipboard or an upload.
-                if (!string.IsNullOrWhiteSpace(privateKeywords))
+                if (findPrivateInfo || !string.IsNullOrWhiteSpace(privateKeywords))
                 {
                     try
                     {
-                        await PrivateInfoHider.HideAsync(ownedSource, privateKeywords, ocrLanguageTag).ConfigureAwait(false);
+                        await PrivateInfoHider.HideAsync(ownedSource, privateKeywords, ocrLanguageTag, findPrivateInfo).ConfigureAwait(false);
                     }
                     catch (Exception ex)
                     {

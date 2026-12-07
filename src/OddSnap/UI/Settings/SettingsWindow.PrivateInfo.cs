@@ -8,12 +8,13 @@ public partial class SettingsWindow
     private void LoadPrivateInfoSettings()
     {
         HidePrivateInfoCheck.IsChecked = _settingsService.Settings.HidePrivateInfo;
+        FindPrivateInfoCheck.IsChecked = _settingsService.Settings.FindPrivateInfo;
         PrivateInfoKeywordsBox.Text = _settingsService.Settings.PrivateInfoKeywords ?? "";
         UpdatePrivateInfoCard();
     }
 
     private void UpdatePrivateInfoCard()
-        => PrivateInfoKeywordsCard.Visibility = HidePrivateInfoCheck.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        => FindPrivateInfoCard.Visibility = PrivateInfoKeywordsCard.Visibility = HidePrivateInfoCheck.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
 
     private void HidePrivateInfoCheck_Changed(object sender, RoutedEventArgs e)
     {
@@ -31,6 +32,20 @@ public partial class SettingsWindow
         UpdatePrivateInfoCard();
         if (selected && PrivateInfoKeywordsBox.Text.Length == 0)
             Dispatcher.BeginInvoke(() => PrivateInfoKeywordsBox.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    private void FindPrivateInfoCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _suppressGeneralPreferenceChange)
+            return;
+
+        UpdateGeneralPreference(
+            "settings.find-private-info",
+            "Find private info by itself",
+            _settingsService.Settings.FindPrivateInfo,
+            FindPrivateInfoCheck.IsChecked == true,
+            value => _settingsService.Settings.FindPrivateInfo = value,
+            value => FindPrivateInfoCheck.IsChecked = value);
     }
 
     private void PrivateInfoKeywordsBox_TextChanged(object sender, TextChangedEventArgs e)
