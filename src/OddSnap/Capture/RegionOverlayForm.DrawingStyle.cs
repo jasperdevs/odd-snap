@@ -44,6 +44,10 @@ public sealed partial class RegionOverlayForm
         return drawing is null ? null : WithToolStyle(drawing);
     }
 
+    /// <summary>Everything it paints on, with its shadow, thickness and wobble. With Shift that is not where the mouse is.</summary>
+    private Rectangle GetDrawingInProgressExtent(Point cursor) =>
+        GetDrawingInProgress(cursor) is { } drawing ? Rectangle.Inflate(GetAnnotationBounds(drawing), 16 + (int)(6 * drawing.Thickness), 16 + (int)(6 * drawing.Thickness)) : Rectangle.Empty;
+
     private static int LineRowCount => LineWeights.Length + 2;
     private static int LineRowHeight => UiChrome.ScaleInt(32);
 

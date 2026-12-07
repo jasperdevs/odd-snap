@@ -256,19 +256,13 @@ public sealed partial class RegionOverlayForm
                 InvalidateLivePreview(NormRect(_highlightStart, oldCursor), NormRect(_highlightStart, e.Location), 18);
                 break;
             case CaptureMode.RectShape when _isRectShapeDragging:
-                InvalidateLivePreview(GetShapeRect(oldCursor), GetShapeRect(e.Location), 18);
-                break;
             case CaptureMode.CircleShape when _isCircleShapeDragging:
-                InvalidateLivePreview(GetShapeRect(oldCursor), GetShapeRect(e.Location), 18);
-                break;
             case CaptureMode.Line when _isLineDragging:
-                InvalidateLivePreview(RectFromPoints(_lineStart, oldCursor, 1), RectFromPoints(_lineStart, e.Location, 1), 18);
+            case CaptureMode.Arrow when _isArrowDragging:
+                InvalidateLivePreview(GetDrawingInProgressExtent(oldCursor), GetDrawingInProgressExtent(e.Location), 0);
                 break;
             case CaptureMode.Ruler when _isRulerDragging:
                 InvalidateLivePreview(GetRulerPaintBounds(_rulerStart, GetRulerEnd(oldCursor)), GetRulerPaintBounds(_rulerStart, GetRulerEnd(e.Location)), 0);
-                break;
-            case CaptureMode.Arrow when _isArrowDragging:
-                InvalidateLivePreview(RectFromPoints(_arrowStart, oldCursor, 1), RectFromPoints(_arrowStart, e.Location, 1), 32);
                 break;
             case CaptureMode.Blur or CaptureMode.Blackout or CaptureMode.Spotlight when _isBlurring:
                 InvalidateLivePreview(NormRect(_blurStart, oldCursor), NormRect(_blurStart, e.Location), 18);
@@ -282,7 +276,7 @@ public sealed partial class RegionOverlayForm
             case CaptureMode.Draw when _isSelecting:
                 if (_currentStroke is { Count: > 0 })
                 {
-                    var oldDirty = GetDrawPreviewBounds();
+                    var oldDirty = GetDrawingInProgressExtent(e.Location);
                     if ((ModifierKeys & Keys.Shift) != 0)
                     {
                         var start = _currentStroke[0];
@@ -295,18 +289,13 @@ public sealed partial class RegionOverlayForm
                     {
                         _currentStroke.Add(e.Location);
                     }
-                    InvalidateLivePreview(oldDirty, GetDrawPreviewBounds(), 18);
+                    InvalidateLivePreview(oldDirty, GetDrawingInProgressExtent(e.Location), 0);
                 }
                 break;
             case CaptureMode.CurvedArrow when _isCurvedArrowDragging:
-                var oldCurveDirty = _currentCurvedArrow is { Count: > 0 }
-                    ? BoundsOfPoints(_currentCurvedArrow, 16)
-                    : Rectangle.Empty;
+                var oldCurve = GetDrawingInProgressExtent(e.Location);
                 _currentCurvedArrow?.Add(e.Location);
-                var newCurveDirty = _currentCurvedArrow is { Count: > 0 }
-                    ? BoundsOfPoints(_currentCurvedArrow, 16)
-                    : Rectangle.Empty;
-                InvalidateLivePreview(oldCurveDirty, newCurveDirty, 18);
+                InvalidateLivePreview(oldCurve, GetDrawingInProgressExtent(e.Location), 0);
                 break;
         }
 
@@ -475,16 +464,6 @@ public sealed partial class RegionOverlayForm
 
         if (union.Width > 0 && union.Height > 0)
             Invalidate(union);
-    }
-
-    private Rectangle GetDrawPreviewBounds()
-    {
-        if (_currentStroke is not { Count: > 0 })
-            return Rectangle.Empty;
-
-        return (ModifierKeys & Keys.Shift) != 0 && _currentStroke.Count >= 2
-            ? RectFromPoints(_currentStroke[0], _currentStroke[^1], 8)
-            : BoundsOfPoints(_currentStroke, 8);
     }
 
     private static float GetPathLength(List<Point> points)

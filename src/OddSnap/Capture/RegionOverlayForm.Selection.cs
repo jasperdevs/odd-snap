@@ -6,8 +6,8 @@ using OddSnap.Models;
 namespace OddSnap.Capture;
 
 /// <summary>
-/// Changing what is already drawn. The Select tool picks anything. With the other tools, the last drawing can be
-/// adjusted right away, and holding Ctrl picks anything else.
+/// Changing what is already drawn. The Select tool picks anything. The other tools pick up what is right under the
+/// mouse, and draw everywhere else. Ctrl picks like the Select tool, and Alt always draws.
 /// </summary>
 public sealed partial class RegionOverlayForm
 {
@@ -128,7 +128,7 @@ public sealed partial class RegionOverlayForm
             return Cursors.SizeAll;
         if (_mode == CaptureMode.Select)
             return HitTestAnnotation(p) >= 0 ? Cursors.Hand : Cursors.Default;
-        return (ModifierKeys & Keys.Control) != 0 && ToolDef.IsAnnotationTool(_mode) && HitTestAnnotation(p) >= 0 ? Cursors.Hand : null;
+        return ToolDef.IsAnnotationTool(_mode) && MouseButtons == MouseButtons.None && ((ModifierKeys & Keys.Control) != 0 ? HitTestAnnotation(p) : HitTestForTool(p)) >= 0 ? Cursors.Hand : null;
     }
 
     /// <summary>Starts moving or resizing when the mouse is on something that can be. False: the tool draws as usual.</summary>
@@ -150,7 +150,8 @@ public sealed partial class RegionOverlayForm
         bool select = _mode == CaptureMode.Select;
         int hit = select || (ModifierKeys & Keys.Control) != 0
             ? HitTestAnnotation(p)
-            : SelectedDrawing is { } last && IsOnDrawing(last, p) ? _selectedAnnotationIndex : -1;
+            : SelectedDrawing is { } last && IsOnDrawing(last, p) && (ModifierKeys & Keys.Alt) == 0 ? _selectedAnnotationIndex
+            : HitTestForTool(p);
         if (hit < 0)
         {
             if (SelectedDrawing is not null)

@@ -186,20 +186,9 @@ public sealed partial class RegionOverlayForm
             r = U(r, NormRect(_highlightStart, cursorPoint));
         if (_mode == CaptureMode.CutOut && _isCuttingOut)
             r = U(r, GetCutOutPreviewExtent(cursorPoint));
-        if (_mode == CaptureMode.RectShape && _isRectShapeDragging)
-            r = U(r, GetShapeRect(cursorPoint));
-        if (_mode == CaptureMode.CircleShape && _isCircleShapeDragging)
-            r = U(r, GetShapeRect(cursorPoint));
-        if (_mode == CaptureMode.Line && _isLineDragging)
-            r = U(r, RectFromPoints(_lineStart, cursorPoint, 8));
+        r = U(r, GetDrawingInProgressExtent(cursorPoint));
         if (_mode == CaptureMode.Ruler && _isRulerDragging)
             r = U(r, GetRulerPaintBounds(_rulerStart, GetRulerEnd(cursorPoint)));
-        if (_mode == CaptureMode.Arrow && _isArrowDragging)
-            r = U(r, RectFromPoints(_arrowStart, cursorPoint, 28));
-        if (_mode == CaptureMode.CurvedArrow && _isCurvedArrowDragging && _currentCurvedArrow is { Count: >= 2 })
-            r = U(r, BoundsOfPoints(_currentCurvedArrow, 18));
-        if (_mode == CaptureMode.Draw && _isSelecting)
-            r = U(r, GetDrawPreviewBounds());
         if (_mode == CaptureMode.Emoji && _isPlacingEmoji)
             r = U(r, GetEmojiPreviewRect(cursorPoint));
         if (_isTyping)

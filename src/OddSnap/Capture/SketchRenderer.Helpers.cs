@@ -18,17 +18,20 @@ public static partial class SketchRenderer
 
     private static Pen GetShadowPen(int alpha, float width)
     {
-        long key = ((long)alpha << 32) | (uint)(int)Math.Round(width * 16f);
-        if (_shadowPens.TryGetValue(key, out var pen)) return pen;
-        TrimCacheIfNeeded(_shadowPens, MaxDynamicGdiCacheEntries);
-        pen = new Pen(Color.FromArgb(alpha, 0, 0, 0), width)
+        lock (CacheLock)
         {
-            StartCap = LineCap.Round,
-            EndCap = LineCap.Round,
-            LineJoin = LineJoin.Round
-        };
-        _shadowPens[key] = pen;
-        return pen;
+            long key = ((long)alpha << 32) | (uint)(int)Math.Round(width * 16f);
+            if (_shadowPens.TryGetValue(key, out var pen)) return pen;
+            TrimCacheIfNeeded(_shadowPens, MaxDynamicGdiCacheEntries);
+            pen = new Pen(Color.FromArgb(alpha, 0, 0, 0), width)
+            {
+                StartCap = LineCap.Round,
+                EndCap = LineCap.Round,
+                LineJoin = LineJoin.Round
+            };
+            _shadowPens[key] = pen;
+            return pen;
+        }
     }
 
     private static void DrawSoftLineShadow(Graphics g, PointF from, PointF to, float thickness)
@@ -39,36 +42,6 @@ public static partial class SketchRenderer
             g.DrawLine(GetShadowPen(step.alpha, w),
                 from.X + step.dx, from.Y + step.dy,
                 to.X + step.dx, to.Y + step.dy);
-        }
-    }
-
-    [ThreadStatic] private static PointF[]? _curveShadowBuffer;
-
-    private static void DrawSoftCurveShadow(Graphics g, PointF[] points, float thickness, bool asCurve)
-    {
-        // Reuse a thread-static buffer (grow-only) — avoids 4× LINQ allocations per call.
-        if (_curveShadowBuffer == null || _curveShadowBuffer.Length < points.Length)
-            _curveShadowBuffer = new PointF[points.Length];
-        var buffer = _curveShadowBuffer;
-        int n = points.Length;
-
-        foreach (var step in SoftShadowSteps)
-        {
-            for (int i = 0; i < n; i++)
-                buffer[i] = new PointF(points[i].X + step.dx, points[i].Y + step.dy);
-
-            float w = thickness + (step.dx > 0 ? 1.2f : 0.5f);
-            var pen = GetShadowPen(step.alpha, w);
-            if (asCurve && n >= 4)
-                g.DrawCurve(pen, buffer, 0, n - 1, 0.45f);
-            else if (buffer.Length == n)
-                g.DrawLines(pen, buffer);
-            else
-            {
-                var slice = new PointF[n];
-                Array.Copy(buffer, slice, n);
-                g.DrawLines(pen, slice);
-            }
         }
     }
 

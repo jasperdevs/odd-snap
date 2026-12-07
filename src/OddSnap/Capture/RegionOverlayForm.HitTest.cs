@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Windows.Forms;
 using OddSnap.Models;
 
 namespace OddSnap.Capture;
@@ -7,6 +8,9 @@ namespace OddSnap.Capture;
 public sealed partial class RegionOverlayForm
 {
     private const int GrabReach = 8;
+
+    /// <summary>Tighter than with the Select tool, so there is still room to draw right next to something.</summary>
+    private const int ToolGrabReach = 5;
 
     /// <summary>What a drawing covers.</summary>
     private Rectangle GetAnnotationBounds(Annotation drawing) => drawing switch
@@ -82,21 +86,56 @@ public sealed partial class RegionOverlayForm
         return best;
     }
 
-    private bool IsOnDrawing(Annotation drawing, Point p)
+    /// <summary>
+    /// The drawing a tool picks up instead of drawing over it, or -1. Only on its line or edge: inside a box, on a
+    /// photo or on a highlight is where people draw.
+    /// </summary>
+    private int HitTestForTool(Point p)
+    {
+        // Pens cross their own lines all the time.
+        if (_mode is CaptureMode.Draw or CaptureMode.CutOut || (ModifierKeys & Keys.Alt) != 0)
+            return -1;
+
+        // These are often put on the corner or edge of something.
+        bool stamping = _mode is CaptureMode.StepNumber or CaptureMode.Emoji or CaptureMode.Magnifier or CaptureMode.Text;
+        for (int i = _drawings.Count - 1; i >= 0; i--)
+        {
+            var drawing = _drawings[i];
+            bool hit = drawing switch
+            {
+                StepNumberAnnotation or EmojiAnnotation or MagnifierAnnotation or TextAnnotation => IsOnDrawing(drawing, p),
+                _ when stamping => false,
+                ArrowAnnotation or CurvedArrowAnnotation or LineAnnotation or RulerAnnotation or DrawStroke => IsOnDrawing(drawing, p, ToolGrabReach),
+                CircleShapeAnnotation circle => IsOnDrawing(circle with { Filled = false }, p, ToolGrabReach),
+                _ => IsOnEdge(GetAnnotationBounds(drawing), p, ToolGrabReach),
+            };
+            if (hit)
+                return i;
+        }
+
+        return -1;
+    }
+
+    private static bool IsOnEdge(Rectangle rect, Point p, int reach)
+    {
+        var inner = Rectangle.Inflate(rect, -reach, -reach);
+        return Rectangle.Inflate(rect, reach, reach).Contains(p) && (inner.Width <= 0 || inner.Height <= 0 || !inner.Contains(p));
+    }
+
+    private bool IsOnDrawing(Annotation drawing, Point p, int grab = GrabReach)
     {
         switch (drawing)
         {
-            case ArrowAnnotation a: return IsNear(p, a.From, a.To, GrabReach + 3 * a.Thickness);
-            case LineAnnotation a: return IsNear(p, a.From, a.To, GrabReach + 2 * a.Thickness);
-            case RulerAnnotation a: return IsNear(p, a.From, a.To, GrabReach + 4);
-            case CurvedArrowAnnotation a: return IsNear(p, a.Points, GrabReach + 3 * a.Thickness);
-            case DrawStroke a: return IsNear(p, a.Points, GrabReach + 3 * a.Thickness);
+            case ArrowAnnotation a: return IsNear(p, a.From, a.To, grab + 3 * a.Thickness);
+            case LineAnnotation a: return IsNear(p, a.From, a.To, grab + 2 * a.Thickness);
+            case RulerAnnotation a: return IsNear(p, a.From, a.To, grab + 4);
+            case CurvedArrowAnnotation a: return IsNear(p, a.Points, grab + 3 * a.Thickness);
+            case DrawStroke a: return IsNear(p, a.Points, grab + 3 * a.Thickness);
             case RectShapeAnnotation { Filled: false } a:
-                var inner = Rectangle.Inflate(a.Rect, -GrabReach, -GrabReach);
-                return Rectangle.Inflate(a.Rect, GrabReach, GrabReach).Contains(p) && (inner.Width <= 0 || inner.Height <= 0 || !inner.Contains(p));
+                return IsOnEdge(a.Rect, p, grab);
             case CircleShapeAnnotation a:
                 double rx = Math.Max(1, a.Rect.Width / 2d), ry = Math.Max(1, a.Rect.Height / 2d);
-                double x = (p.X - a.Rect.X - rx) / rx, y = (p.Y - a.Rect.Y - ry) / ry, away = Math.Sqrt(x * x + y * y), reach = GrabReach / Math.Min(rx, ry);
+                double x = (p.X - a.Rect.X - rx) / rx, y = (p.Y - a.Rect.Y - ry) / ry, away = Math.Sqrt(x * x + y * y), reach = grab / Math.Min(rx, ry);
                 return away <= 1 + reach && (a.Filled || away >= 1 - reach);
             default:
                 return GetAnnotationBounds(drawing).Contains(p);
