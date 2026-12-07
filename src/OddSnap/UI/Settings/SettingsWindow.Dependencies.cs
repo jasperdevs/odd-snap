@@ -16,7 +16,7 @@ public partial class SettingsWindow
     private const string StorePython313Page = "https://apps.microsoft.com/detail/9pnrbtzxmb4z";
     private static readonly TimeSpan DependencyCheckTimeout = TimeSpan.FromSeconds(60);
 
-    private sealed record DependencyRow(string Name, Border Card, TextBlock Title, TextBlock Detail, System.Windows.Controls.ProgressBar Bar, Hyperlink Link, Button Button)
+    private sealed record DependencyRow(string Name, Border Card, TextBlock Title, TextBlock Detail, System.Windows.Controls.ProgressBar Bar, Hyperlink Link, string LinkText, Button Button)
     {
         public Action? Clicked { get; set; }
     }
@@ -33,9 +33,9 @@ public partial class SettingsWindow
         {
             _ffmpegRow = AddDependencyRow("FFmpeg", "\uE714", "https://ffmpeg.org/download.html");
             _pythonRow = AddDependencyRow("Python", "\uE943", PythonPage);
-            _stickersRow = AddDependencyRow("Stickers", "\uE76E", "https://github.com/danielgatis/rembg");
-            _translationRow = AddDependencyRow("Translation", "\uF2B7", "https://github.com/OpenNMT/CTranslate2");
-            _captionsRow = AddDependencyRow("Captions", "\uE7F0", "https://huggingface.co/ggerganov/whisper.cpp/tree/main");
+            _stickersRow = AddDependencyRow("Stickers", "\uE76E", "https://github.com/danielgatis/rembg", "Website");
+            _translationRow = AddDependencyRow("Translation", "\uF2B7", "https://github.com/OpenNMT/CTranslate2", "Website");
+            _captionsRow = AddDependencyRow("Captions", "\uE7F0", "https://huggingface.co/ggerganov/whisper.cpp/tree/main", "Website");
             InvalidateSearchIndex();
         }
 
@@ -43,8 +43,9 @@ public partial class SettingsWindow
         foreach (var row in new[] { _ffmpegRow, _pythonRow!, _stickersRow!, _translationRow!, _captionsRow! })
         {
             row.Title.Text = LocalizationService.Translate(row.Name);
-            ((Run)row.Link.Inlines.FirstInline).Text = LocalizationService.Translate("Download page");
-            System.Windows.Automation.AutomationProperties.SetName(row.Link, $"{LocalizationService.Translate("Download page")}: {row.Title.Text}");
+            var linkText = LocalizationService.Translate(row.LinkText);
+            ((Run)row.Link.Inlines.FirstInline).Text = linkText;
+            System.Windows.Automation.AutomationProperties.SetName(row.Link, $"{linkText}: {row.Title.Text}");
         }
     }
 
@@ -54,7 +55,7 @@ public partial class SettingsWindow
         _ = RefreshDependenciesAsync(checkForUpdates: !_dependencyUpdatesChecked);
     }
 
-    private DependencyRow AddDependencyRow(string name, string glyph, string page)
+    private DependencyRow AddDependencyRow(string name, string glyph, string page, string linkText = "Manual download")
     {
         var icon = new Border { Style = (Style)FindResource("SettingIconFrame"), Child = new TextBlock { Text = glyph, Style = (Style)FindResource("SettingIconGlyph") } };
         var detail = new TextBlock { Text = LocalizationService.Translate("Checking..."), Style = (Style)FindResource("SettingDescription"), TextWrapping = TextWrapping.Wrap };
@@ -65,12 +66,12 @@ public partial class SettingsWindow
         var bar = new System.Windows.Controls.ProgressBar { Height = 3, Margin = new Thickness(0, 6, 0, 0), Maximum = 1, Visibility = Visibility.Collapsed };
         text.Children.Add(bar);
         var button = new Button { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Visibility = Visibility.Collapsed };
-        var link = new Hyperlink(new Run());
+        // Quiet, because the button next to it is what most people need.
+        var link = new Hyperlink(new Run()) { Style = (Style)FindResource("QuietLink") };
         link.RequestNavigate += Hyperlink_Navigate;
-        link.SetResourceReference(TextElement.ForegroundProperty, "ThemeAccentBrush");
-        var linkText = new TextBlock(link) { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+        var linkBlock = new TextBlock(link) { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(text, 1);
-        Grid.SetColumn(linkText, 2);
+        Grid.SetColumn(linkBlock, 2);
         Grid.SetColumn(button, 3);
 
         var grid = new Grid { Style = (Style)FindResource("SettingRow") };
@@ -80,17 +81,17 @@ public partial class SettingsWindow
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.Children.Add(icon);
         grid.Children.Add(text);
-        grid.Children.Add(linkText);
+        grid.Children.Add(linkBlock);
         grid.Children.Add(button);
 
-        var row = new DependencyRow(name, new Border { Style = (Style)FindResource("SettingCard"), Child = grid }, title, detail, bar, link, button);
+        var row = new DependencyRow(name, new Border { Style = (Style)FindResource("SettingCard"), Child = grid }, title, detail, bar, link, linkText, button);
         button.Click += (_, _) => row.Clicked?.Invoke();
         SetDownloadPage(row, page);
         DependenciesList.Children.Add(row.Card);
         return row;
     }
 
-    /// <summary>Where to get it without OddSnap.</summary>
+    /// <summary>Where to get it without OddSnap, or read about it when OddSnap needs its own copy.</summary>
     private static void SetDownloadPage(DependencyRow row, string page)
     {
         row.Link.NavigateUri = new Uri(page);
