@@ -44,7 +44,7 @@ Works on Windows 10 (version 2004 or newer) and Windows 11, on x64, ARM64 and x8
 Press a group to see everything in it.
 
 <details>
-<summary><strong>Capture</strong>: hide private info, scrolling capture, copy text, stickers, any window, any area, any shape, color picker, QR codes</summary>
+<summary><strong>Capture</strong>: hide private info, scrolling capture, copy text, stickers, fix a sticker, any window, any area, any shape, color picker, QR codes</summary>
 <br />
 <table>
   <tr>
@@ -69,25 +69,29 @@ Press a group to see everything in it.
   </tr>
   <tr>
     <td width="50%" valign="top">
+      <img src="assets/readme-sticker-editor.gif" alt="A sticker of a dog in an editor. The missing collar is brushed back in, and leftover grass is erased" width="100%" />
+      <p><strong>Fix a sticker</strong><br />Did it miss a spot or keep too much? Open the sticker and brush parts back in, or erase them.</p>
+    </td>
+    <td width="50%" valign="top">
       <img src="site/public/assets/site/window.webp" alt="A whole window highlighted, ready to capture" width="100%" />
       <p><strong>Any window</strong><br />Point at a window and click. It finds the edges for you.</p>
     </td>
+  </tr>
+  <tr>
     <td width="50%" valign="top">
       <img src="assets/readme-select.gif" alt="An area of a page being selected" width="100%" />
       <p><strong>Any area</strong><br />Drag over what you want. The whole screen and the last area you took can have shortcuts too, and there is a delay if you need time.</p>
     </td>
-  </tr>
-  <tr>
     <td width="50%" valign="top">
       <img src="assets/readme-freeform.gif" alt="A freehand selection being drawn around one row of a page" width="100%" />
       <p><strong>Any shape</strong><br />Draw around something to capture just that, or grow a selection out from its center.</p>
     </td>
+  </tr>
+  <tr>
     <td width="50%" valign="top">
       <img src="assets/readme-color-picker.gif" alt="A magnifier moving over a picture, showing the color under the pointer" width="100%" />
       <p><strong>Color picker</strong><br />Zoom in on any pixel and copy its color.</p>
     </td>
-  </tr>
-  <tr>
     <td width="50%" valign="top">
       <img src="site/public/assets/site/qr.webp" alt="A poster with a QR code, and a message that its link was copied" width="100%" />
       <p><strong>QR codes</strong><br />Drag over a QR code or barcode to copy what's in it.</p>
@@ -217,7 +221,7 @@ Press a group to see everything in it.
     </td>
     <td width="50%" valign="top">
       <img src="assets/readme-pinned.gif" alt="A pinned screenshot being moved and resized above another window" width="100%" />
-      <p><strong>Pin on top</strong><br />Press the pin on a preview and it floats above your other windows. Drag it anywhere, scroll to resize it, and hold ctrl while scrolling to make it see-through.</p>
+      <p><strong>Pin on top</strong><br />Press the pin on a preview and it floats above your other windows. Drag it anywhere, pull an edge or scroll to resize it, and hold ctrl while scrolling to make it see-through.</p>
     </td>
   </tr>
   <tr>
@@ -233,7 +237,7 @@ Press a group to see everything in it.
   <tr>
     <td width="50%" valign="top">
       <img src="assets/readme-history.gif" alt="The history page going through pictures, text, recordings, colors, stickers and codes" width="100%" />
-      <p><strong>History</strong><br />Everything you capture stays here: pictures, text, recordings, colors, stickers, and QR codes.</p>
+      <p><strong>History</strong><br />Everything you capture stays here: pictures, text, recordings, colors, stickers, and QR codes. Click a picture, recording, or sticker to edit it.</p>
     </td>
     <td width="50%" valign="top">
       <img src="site/public/assets/site/open-in.webp" alt="A capture's menu with ChatGPT, Claude, Gemini and Google Lens" width="100%" />
@@ -270,7 +274,7 @@ Press a group to see everything in it.
     </td>
     <td width="50%" valign="top">
       <img src="site/public/assets/site/buttons.webp" alt="Buttons being arranged on a preview" width="100%" />
-      <p><strong>Preview buttons</strong><br />Decide which buttons the preview has and where they sit.</p>
+      <p><strong>Preview buttons</strong><br />Pick from 16 buttons, like upload, print, or copy text, and drag them where you want.</p>
     </td>
   </tr>
   <tr>
