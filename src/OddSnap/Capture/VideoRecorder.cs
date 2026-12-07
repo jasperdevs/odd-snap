@@ -21,8 +21,11 @@ public sealed class VideoRecorder : IDisposable
     private const int MaxPreviewLongEdge = 640;
     private const int H264Crf = 15;
     private const int Vp9Crf = 22;
-    private const string H264ScreenRecordingArgs = "-c:v libx264 -preset faster -profile:v high -crf {0} -pix_fmt yuv420p -g {1} -threads 0";
-    private const string Vp9ScreenRecordingArgs = "-c:v libvpx-vp9 -deadline realtime -cpu-used 4 -row-mt 1 -threads 0 -crf {0} -b:v 0 -pix_fmt yuv420p -g {1}";
+    // Players assume these colors for HD video. FFmpeg's own default differs, which shifted every red and green.
+    private const string ColorFilter = "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p";
+    private const string ColorArgs = " -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709";
+    private const string H264ScreenRecordingArgs = "-c:v libx264 -preset faster -profile:v high -crf {0} -pix_fmt yuv420p -g {1} -threads 0" + ColorArgs;
+    private const string Vp9ScreenRecordingArgs = "-c:v libvpx-vp9 -deadline realtime -cpu-used 4 -row-mt 1 -threads 0 -crf {0} -b:v 0 -pix_fmt yuv420p -g {1}" + ColorArgs;
     private const string HighQualityScaleFlags = "lanczos+accurate_rnd+full_chroma_int";
     public enum Format { MP4, WebM, MKV }
     private static readonly object FfmpegPathLock = new();
@@ -57,6 +60,8 @@ public sealed class VideoRecorder : IDisposable
     private readonly RecordingPause _pause = new();
     private readonly long _createdTicks = Stopwatch.GetTimestamp();
     private bool _disposed;
+    private static readonly TimeSpan CaptureReadyTimeout = TimeSpan.FromSeconds(2);
+    private readonly ManualResetEventSlim _captureReady = new();
     private int _initialCaptureDelayMs = DefaultInitialCaptureDelayMs;
     private Thread? _delayedAudioStartThread;
 
@@ -278,6 +283,8 @@ public sealed class VideoRecorder : IDisposable
         _captureThread = new Thread(CaptureLoop) { IsBackground = true, Name = "VideoCapture" };
         _captureThread.Start();
 
+        // Reading an HDR monitor takes a moment to start. Sound that did not wait would run ahead of the picture.
+        _captureReady.Wait(CaptureReadyTimeout);
         StartAudioCaptureWithDelay(outputPath);
     }
 
@@ -474,10 +481,16 @@ public sealed class VideoRecorder : IDisposable
     /// <summary>Stops taking frames and sound until resumed. The result has no gap.</summary>
     public void SetPaused(bool paused) => _pause.Set(paused);
 
+    private ScreenCapture.RecordingFrameCapturer CreateFrameCapturer()
+    {
+        try { return ScreenCapture.CreateRecordingFrameCapturer(_region, _showCursor); }
+        finally { _captureReady.Set(); }
+    }
+
     private void CaptureLoop()
     {
         var ct = _cts.Token;
-        using var frameCapturer = ScreenCapture.CreateRecordingFrameCapturer(_region, _showCursor);
+        using var frameCapturer = CreateFrameCapturer();
         byte[]? captureBuffer = null;
         byte[]? lastFrameBuffer = null;
         int lastFrameByteCount = 0;
@@ -1045,9 +1058,8 @@ public sealed class VideoRecorder : IDisposable
         if (filteredWidth % 2 != 0 || filteredHeight % 2 != 0)
             filters.Add("pad=ceil(iw/2)*2:ceil(ih/2)*2");
 
-        return filters.Count == 0
-            ? string.Empty
-            : $" -vf \"{string.Join(",", filters)}\"";
+        filters.Add(ColorFilter);
+        return $" -vf \"{string.Join(",", filters)}\"";
     }
 
     private static string BuildH264ScreenRecordingArguments(int fps)

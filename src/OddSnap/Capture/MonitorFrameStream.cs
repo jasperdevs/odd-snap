@@ -10,42 +10,62 @@ using WinRT;
 namespace OddSnap.Capture;
 
 /// <summary>
-/// Takes one picture of a monitor, with its full HDR range, through Windows' own capture service. Unlike
-/// desktop duplication it always delivers the current image, also when a video draws straight to the screen.
+/// Pictures of a monitor with its full HDR range, through Windows' own capture service. Unlike desktop
+/// duplication it always delivers the current image, also when a video draws straight to the screen.
 /// </summary>
-internal static class MonitorFrameGrabber
+internal sealed class MonitorFrameStream : IDisposable
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromMilliseconds(500);
+    private readonly IDirect3DDevice _direct3D;
+    private readonly Direct3D11CaptureFramePool _pool;
+    private readonly GraphicsCaptureSession _session;
+    private readonly ManualResetEventSlim _arrived = new();
+
+    public MonitorFrameStream(ID3D11Device device, IntPtr monitor)
+    {
+        _direct3D = CreateDirect3DDevice(device);
+        var item = CreateItem(monitor);
+        _pool = Direct3D11CaptureFramePool.CreateFreeThreaded(_direct3D, DirectXPixelFormat.R16G16B16A16Float, 2, item.Size);
+        _session = _pool.CreateCaptureSession(item);
+        _pool.FrameArrived += (_, _) =>
+        {
+            try { _arrived.Set(); }
+            catch (ObjectDisposedException) { } // a late frame while closing
+        };
+
+        HideCursorAndBorder(_session);
+        _session.StartCapture();
+    }
 
     public static bool IsSupported => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 18362) && GraphicsCaptureSession.IsSupported();
 
+    public bool WaitForFrame(TimeSpan timeout) => _arrived.Wait(timeout);
+
     /// <param name="use">Called with the picture, which is only valid during the call.</param>
-    /// <returns>False when no picture arrived in time.</returns>
-    public static bool TryGrab(ID3D11Device device, IntPtr monitor, Action<ID3D11Texture2D> use)
+    /// <returns>False when nothing on the monitor changed since the last call.</returns>
+    public bool TryUseNewest(Action<ID3D11Texture2D> use)
     {
-        using var direct3D = CreateDirect3DDevice(device);
-        var item = CreateItem(monitor);
-        using var pool = Direct3D11CaptureFramePool.CreateFreeThreaded(direct3D, DirectXPixelFormat.R16G16B16A16Float, 1, item.Size);
-        using var session = pool.CreateCaptureSession(item);
-        using var arrived = new ManualResetEventSlim();
-        pool.FrameArrived += (_, _) =>
+        Direct3D11CaptureFrame? newest = null;
+        while (_pool.TryGetNextFrame() is { } frame)
         {
-            try { arrived.Set(); }
-            catch (ObjectDisposedException) { } // a late frame after giving up
-        };
+            newest?.Dispose();
+            newest = frame;
+        }
 
-        HideCursorAndBorder(session);
-        session.StartCapture();
-        if (!arrived.Wait(Timeout))
+        if (newest is null)
             return false;
 
-        using var frame = pool.TryGetNextFrame();
-        if (frame is null)
-            return false;
-
-        using var texture = GetTexture(frame.Surface);
-        use(texture);
+        using (newest)
+        using (var texture = GetTexture(newest.Surface))
+            use(texture);
         return true;
+    }
+
+    public void Dispose()
+    {
+        _session.Dispose();
+        _pool.Dispose();
+        _direct3D.Dispose();
+        _arrived.Dispose();
     }
 
     private static void HideCursorAndBorder(GraphicsCaptureSession session)
@@ -61,7 +81,7 @@ internal static class MonitorFrameGrabber
         }
         catch (Exception ex) when (ex is COMException or InvalidCastException or UnauthorizedAccessException)
         {
-            // The border only shows for a moment.
+            // Then Windows marks the monitor while it is being read.
         }
     }
 

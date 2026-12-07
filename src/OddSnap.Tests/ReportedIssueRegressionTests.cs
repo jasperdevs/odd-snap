@@ -57,23 +57,6 @@ public sealed class ReportedIssueRegressionTests : IDisposable
     }
 
     [Fact]
-    public void Issue62_DefaultSdrColorSpaceIsNotClassifiedAsAdvanced()
-    {
-        Assert.False(DxgiScreenCapture.IsAdvancedColorSpace((ColorSpaceType)0));
-        Assert.True(DxgiScreenCapture.IsAdvancedColorSpace((ColorSpaceType)12));
-    }
-
-    [Theory]
-    [InlineData(2.5f, 2.5f, 2.5f, 2.5f, 0xffffffffu)] // Desktop white at 200 nits.
-    [InlineData(0.45f, 0.45f, 0.45f, 2.5f, 0xff767676u)] // 18% gray at the same setting.
-    [InlineData(0.18f, 0.18f, 0.18f, 1f, 0xff767676u)] // The same gray at 80 nits.
-    [InlineData(4f, 2f, -0.1f, 2f, 0xffffbc00u)] // Preserve hue above reference white.
-    public void Issue93_ConvertsDesktopScRgbToOpaqueSrgb(float red, float green, float blue, float white, uint expected)
-    {
-        Assert.Equal(expected, DxgiScreenCapture.ToSdrPixel(red, green, blue, white));
-    }
-
-    [Fact]
     public void Issue64_CompositionFailureIsContainedAndCleanedUp()
     {
         var cleanupCalled = false;

@@ -119,8 +119,13 @@ internal static partial class DxgiScreenCapture
                 try
                 {
                     var outputBounds = ToRectangle(output.Description.DesktopCoordinates);
-                    if (outputBounds.Width <= 0 || outputBounds.Height <= 0 || output.UsesAdvancedColor())
+                    if (outputBounds.Width <= 0 || outputBounds.Height <= 0)
                         continue;
+                    if (UsesAdvancedColor(outputBounds))
+                    {
+                        _ = deviceBundle.ToneMapper;
+                        continue;
+                    }
 
                     var duplication = output.GetOrCreateDuplication(deviceBundle.Device);
                     using var frame = AcquireFrame(duplication, timeoutMs: WarmupFrameTimeoutMs);
@@ -139,27 +144,7 @@ internal static partial class DxgiScreenCapture
         }
     }
 
-    public static bool UsesAdvancedColor(Rectangle region)
-    {
-        try
-        {
-            lock (CacheLock)
-            {
-                var deviceBundle = GetOrCreateDeviceBundle();
-                return deviceBundle.GetOutputs().Any(output =>
-                    Rectangle.Intersect(region, ToRectangle(output.Description.DesktopCoordinates)) is { Width: > 0, Height: > 0 }
-                    && output.UsesAdvancedColor());
-            }
-        }
-        catch (Exception ex)
-        {
-            AppDiagnostics.LogWarning("capture.hdr-detection", ex.Message, ex);
-            return false;
-        }
-    }
-
-    internal static bool IsAdvancedColorSpace(ColorSpaceType colorSpace) =>
-        colorSpace != (ColorSpaceType)0;
+    public static bool UsesAdvancedColor(Rectangle region) => HdrMonitors.Intersecting(region).Count > 0;
 
     public static void ResetCache()
     {
@@ -174,6 +159,9 @@ internal static partial class DxgiScreenCapture
     {
         lock (CacheLock)
         {
+            // Monitors were added, removed or changed since.
+            if (_cachedBundle is { IsCurrent: false })
+                ResetCache();
             if (_cachedBundle is not null)
                 return _cachedBundle;
 
@@ -183,6 +171,13 @@ internal static partial class DxgiScreenCapture
     }
 
     private static DeviceBundle CreateDeviceBundle()
+    {
+        var (device, context) = CreateDevice();
+        using var dxgiDevice = device.QueryInterface<IDXGIDevice>();
+        return new DeviceBundle(device, context, dxgiDevice.GetAdapter());
+    }
+
+    internal static (ID3D11Device Device, ID3D11DeviceContext Context) CreateDevice()
     {
         var featureLevels = new[]
         {
@@ -200,10 +195,10 @@ internal static partial class DxgiScreenCapture
             out ID3D11Device device,
             out ID3D11DeviceContext context).CheckError();
 
-        var dxgiDevice = device.QueryInterface<IDXGIDevice>();
-        var adapter = dxgiDevice.GetAdapter();
-        dxgiDevice.Dispose();
-        return new DeviceBundle(device, context, adapter);
+        // Windows' capture service also draws with this device, on a thread of its own.
+        using (var threads = context.QueryInterface<ID3D11Multithread>())
+            threads.SetMultithreadProtected(true);
+        return (device, context);
     }
 
     private static List<OutputBundle> EnumerateOutputs(IDXGIAdapter adapter)
@@ -332,14 +327,21 @@ internal static partial class DxgiScreenCapture
         public IDXGIAdapter Adapter { get; }
         public object CaptureSyncRoot { get; } = new();
         private readonly Dictionary<Size, ID3D11Texture2D> _stagingTextures = new();
+        private readonly IDXGIFactory1 _factory;
         private List<OutputBundle>? _outputs;
+        private HdrToneMapper? _toneMapper;
 
         public DeviceBundle(ID3D11Device device, ID3D11DeviceContext context, IDXGIAdapter adapter)
         {
             Device = device;
             Context = context;
             Adapter = adapter;
+            _factory = adapter.GetParent<IDXGIFactory1>();
         }
+
+        public bool IsCurrent => _factory.IsCurrent;
+
+        public HdrToneMapper ToneMapper => _toneMapper ??= new HdrToneMapper(Device, Context);
 
         public IReadOnlyList<OutputBundle> GetOutputs()
         {
@@ -385,6 +387,8 @@ internal static partial class DxgiScreenCapture
             foreach (var texture in _stagingTextures.Values)
                 texture.Dispose();
             _stagingTextures.Clear();
+            _toneMapper?.Dispose();
+            _factory.Dispose();
             Adapter.Dispose();
             Context.Dispose();
             Device.Dispose();
@@ -411,19 +415,6 @@ internal static partial class DxgiScreenCapture
 
             _duplication = Output.DuplicateOutput(device);
             return _duplication;
-        }
-
-        public bool UsesAdvancedColor()
-        {
-            try
-            {
-                using var output6 = Output.QueryInterface<IDXGIOutput6>();
-                return IsAdvancedColorSpace(output6.Description1.ColorSpace);
-            }
-            catch
-            {
-                return false;
-            }
         }
 
         public void ReleaseDuplication()
