@@ -51,6 +51,13 @@ public enum RecordingFormat
     MKV
 }
 
+/// <summary>Which pressed keys a recording shows.</summary>
+public enum RecordingKeys
+{
+    Shortcuts,
+    All
+}
+
 public enum RecordingQuality
 {
     Original,
@@ -299,6 +306,9 @@ public sealed class AppSettings
     /// <summary>Set once the Cut Out tool has been added to a customized tool list.</summary>
     public bool CutOutToolIntroduced { get; set; }
     public bool BlackoutToolIntroduced { get; set; }
+    public bool ShowClicksInRecordings { get; set; }
+    public bool ShowKeysInRecordings { get; set; }
+    public RecordingKeys RecordingKeys { get; set; } = RecordingKeys.Shortcuts;
     public bool RecordWebcam { get; set; }
     public string? WebcamDeviceId { get; set; }
     public WebcamPosition WebcamPosition { get; set; } = WebcamPosition.BottomRight;

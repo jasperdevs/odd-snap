@@ -74,6 +74,15 @@ public sealed partial class RecordingForm : Form
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Func<RecordingFormat, RecordingTarget>? TargetForFormat { get; init; }
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool ShowClicks { get; init; }
+
+    /// <summary>Which keys to show in the recording, or null for none.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public RecordingKeys? ShownKeys { get; init; }
+
+    private RecordingInputOverlay? _inputOverlay;
+
     // Screen-relative selection (stays valid after phase change)
     private Rectangle _recordRegion; // in form coords, persisted
 
@@ -579,6 +588,7 @@ public sealed partial class RecordingForm : Form
             }
             _windowSnapshotCts.Cancel();
             WindowDetector.ClearSnapshot();
+            _inputOverlay?.Dispose();
             _escapeHook?.Dispose();
             _escapeHook = null;
             _tickTimer?.Dispose();

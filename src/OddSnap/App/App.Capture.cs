@@ -117,6 +117,8 @@ public partial class App
                     showCursor, target.RecordMicrophone, s.MicrophoneDeviceId, target.RecordDesktopAudio, s.DesktopAudioDeviceId,
                     s.ShowCaptureMagnifier, s.WindowDetection, target.Webcam)
                 {
+                    ShowClicks = s.ShowClicksInRecordings,
+                    ShownKeys = s.ShowKeysInRecordings ? s.RecordingKeys : null,
                     // Every other format needs FFmpeg, so without it there is nothing to switch to.
                     TargetForFormat = hasFfmpeg ? choice => CreateRecordingTarget(s, choice) : null
                 };

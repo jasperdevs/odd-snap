@@ -36,6 +36,11 @@ public static class HotkeyFormatter
             Key.OemSemicolon => ";",
             Key.OemQuotes => "'",
             Key.OemQuestion => "/",
+            Key.Return => "Enter",
+            Key.Back => "Backspace",
+            Key.Escape => "Esc",
+            Key.Prior => "Page Up",
+            Key.Next => "Page Down",
             _ when key == Native.User32.VK_SNAPSHOT => "PrintScreen",
             _ => k.ToString(),
         };

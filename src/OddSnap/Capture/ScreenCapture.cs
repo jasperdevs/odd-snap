@@ -143,8 +143,8 @@ public static class ScreenCapture
         compatibilityMode || advancedColor;
 
     /// <summary>For many pictures of the same region in a row, like a recording.</summary>
-    internal static RecordingFrameCapturer CreateRecordingFrameCapturer(Rectangle region, bool includeCursor = false)
-        => new(region, includeCursor);
+    internal static RecordingFrameCapturer CreateRecordingFrameCapturer(Rectangle region, bool includeCursor = false, RecordingInputOverlay? input = null)
+        => new(region, includeCursor, input);
 
     private static (Bitmap Bitmap, Rectangle Bounds) CaptureAllScreensGdi(bool includeCursor, Rectangle bounds)
     {
@@ -363,10 +363,12 @@ public static class ScreenCapture
         private readonly Graphics _graphics;
         private readonly IntPtr _hdcScreen;
         private readonly ScreenRegionStream _stream;
+        private readonly RecordingInputOverlay? _input;
         private bool _disposed;
 
-        public RecordingFrameCapturer(Rectangle region, bool includeCursor)
+        public RecordingFrameCapturer(Rectangle region, bool includeCursor, RecordingInputOverlay? input)
         {
+            _input = input;
             _region = region;
             _includeCursor = includeCursor;
             _bitmap = new Bitmap(region.Width, region.Height, PixelFormat.Format32bppArgb);
@@ -424,6 +426,8 @@ public static class ScreenCapture
                 });
 
             _stream.CopyTo(_bitmap);
+            // Below the pointer, so a click never hides what is being pointed at.
+            _input?.Draw(_graphics, _region);
             if (_includeCursor)
                 Draw(hdc => DrawCursor(hdc, _region));
         }

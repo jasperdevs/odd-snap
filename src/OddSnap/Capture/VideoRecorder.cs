@@ -38,6 +38,7 @@ public sealed class VideoRecorder : IDisposable
     private readonly Format _format;
     private readonly int _maxHeight; // 0 = original
     private readonly bool _showCursor;
+    private readonly RecordingInputOverlay? _input;
     private readonly bool _recordMic;
     private readonly string? _micDeviceId;
     private readonly bool _recordDesktop;
@@ -99,8 +100,10 @@ public sealed class VideoRecorder : IDisposable
                          bool showCursor = false,
                          bool recordMic = false, string? micDeviceId = null,
                          bool recordDesktop = false, string? desktopDeviceId = null,
-                         Models.WebcamOptions? webcam = null)
+                         Models.WebcamOptions? webcam = null,
+                         RecordingInputOverlay? input = null)
     {
+        _input = input;
         _region = region;
         _format = format;
         _fps = Math.Clamp(fps, 5, 60);
@@ -483,7 +486,7 @@ public sealed class VideoRecorder : IDisposable
 
     private ScreenCapture.RecordingFrameCapturer CreateFrameCapturer()
     {
-        try { return ScreenCapture.CreateRecordingFrameCapturer(_region, _showCursor); }
+        try { return ScreenCapture.CreateRecordingFrameCapturer(_region, _showCursor, _input); }
         finally { _captureReady.Set(); }
     }
 

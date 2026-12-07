@@ -20,6 +20,7 @@ public sealed class GifRecorder : IDisposable
     private readonly int _fps;
     private readonly int _maxDurationMs;
     private readonly bool _showCursor;
+    private readonly RecordingInputOverlay? _input;
     private readonly string _tempDir;
     private readonly CancellationTokenSource _cts = new();
     private readonly BlockingCollection<(Bitmap frame, int index)> _frameQueue = new(boundedCapacity: 12);
@@ -44,8 +45,9 @@ public sealed class GifRecorder : IDisposable
     public void SetPaused(bool paused) => _pause.Set(paused);
     public bool IsRecording => _captureThread?.IsAlive == true;
 
-    public GifRecorder(Rectangle region, int fps = 15, int maxDurationSeconds = 30, bool showCursor = false)
+    public GifRecorder(Rectangle region, int fps = 15, int maxDurationSeconds = 30, bool showCursor = false, RecordingInputOverlay? input = null)
     {
+        _input = input;
         _region = region;
         _fps = Math.Clamp(fps, 5, 30);
         _maxDurationMs = maxDurationSeconds * 1000;
@@ -77,7 +79,7 @@ public sealed class GifRecorder : IDisposable
 
         try
         {
-            using var frameCapturer = ScreenCapture.CreateRecordingFrameCapturer(_region, _showCursor);
+            using var frameCapturer = ScreenCapture.CreateRecordingFrameCapturer(_region, _showCursor, _input);
 
             if (_initialCaptureDelayMs > 0)
             {

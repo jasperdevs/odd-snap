@@ -34,9 +34,12 @@ public sealed partial class RecordingForm
             _selection.Y + _virtualBounds.Y,
             _selection.Width, _selection.Height);
 
+        if (ShowClicks || ShownKeys is not null)
+            _inputOverlay = new RecordingInputOverlay(ShowClicks, ShownKeys);
+
         if (_format == Models.RecordingFormat.GIF)
         {
-            _recorder = new GifRecorder(screenRegion, _fps, _maxDuration, _showCursor);
+            _recorder = new GifRecorder(screenRegion, _fps, _maxDuration, _showCursor, _inputOverlay);
         }
         else
         {
@@ -47,7 +50,7 @@ public sealed partial class RecordingForm
                 _ => VideoRecorder.Format.MP4
             };
             _videoRecorder = new VideoRecorder(screenRegion, vfmt, _fps, _maxDuration, _maxHeight,
-                _showCursor, _recordMic, _micDeviceId, _recordDesktop, _desktopDeviceId, _webcam);
+                _showCursor, _recordMic, _micDeviceId, _recordDesktop, _desktopDeviceId, _webcam, _inputOverlay);
         }
         _state = State.Recording;
         Cursor = Cursors.Default;
