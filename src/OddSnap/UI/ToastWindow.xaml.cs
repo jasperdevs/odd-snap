@@ -2318,7 +2318,7 @@ public partial class ToastWindow : Window
         _closeAfterOpacityAnimation = true;
         ProgressBar.Visibility = Visibility.Collapsed;
 
-        var dur = Motion.Ms(240);
+        var dur = Motion.Ms(150);
         var (dismissOffsetX, dismissOffsetY) = GetDismissOffset();
         StartDismissAnimation(dur, slide: true, dismissOffsetX, dismissOffsetY);
     }
@@ -2363,9 +2363,9 @@ public partial class ToastWindow : Window
     {
         var animation = new DoubleAnimationUsingKeyFrames { Duration = duration, FillBehavior = FillBehavior.HoldEnd };
         animation.KeyFrames.Add(new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-        // Windows' own curve for things that leave: they speed up.
+        // Things that leave speed up, but start moving right away.
         animation.KeyFrames.Add(slide
-            ? new SplineDoubleKeyFrame(to, KeyTime.FromTimeSpan(duration), new KeySpline(0.7, 0, 1, 0.5))
+            ? new SplineDoubleKeyFrame(to, KeyTime.FromTimeSpan(duration), new KeySpline(0.4, 0.1, 1, 0.7))
             : new EasingDoubleKeyFrame(to, KeyTime.FromTimeSpan(duration), Motion.SmoothInOut));
         PageTransition.UseScreenRefreshRate(animation);
         return animation;
