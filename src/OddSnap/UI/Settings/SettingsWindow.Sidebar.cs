@@ -16,7 +16,7 @@ public partial class SettingsWindow
     private bool? _appliedCompact;
 
     /// <summary>A small window by default; smaller still on low-resolution screens.</summary>
-    internal static double GetPreferredHeight(double workAreaHeight) => Math.Clamp(workAreaHeight * 0.75, 480, 640);
+    internal static double GetPreferredHeight(double workAreaHeight) => Math.Clamp(workAreaHeight * 0.75, 480, 634);
 
     private void UpdateResponsiveLayout()
     {
