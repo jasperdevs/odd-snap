@@ -1,8 +1,3 @@
-- New Updates and dependencies section in About: see which versions of FFmpeg and Python you have, install what is missing, and update them when there is something newer. Stickers, translation and captions can be installed there too (#97)
-- Installs and updates show how far they are, and can be cancelled
-- Installing stickers or offline translation now installs Python for you if you don't have it
-- New Copy without saving shortcut: the screenshot only goes to the clipboard, without a file, history or upload. Choose a key in Settings > Tools > Other shortcuts
-- Scroll Lock and Pause can be used as shortcuts by themselves
-- Right-clicking to close the capture screen no longer opens a menu in the window below
-- The capture screen comes back on top when a fullscreen game covers it
-- Fixed recording not finding FFmpeg after it was updated while OddSnap was open
+- Installs and updates in About show a progress bar and can be cancelled, including updates of OddSnap itself
+- FFmpeg is no longer downloaded for an update that can't work because another app is using it. OddSnap tells you instead
+- Settings opens at a slightly different size
