@@ -27,6 +27,9 @@ public sealed partial class RegionOverlayForm
 
     protected override void OnPaint(PaintEventArgs e)
     {
+        if (_released)
+            return;
+
         var paintStarted = PerformanceTrace.Timestamp();
         var g = e.Graphics;
         g.InterpolationMode = InterpolationMode.NearestNeighbor;

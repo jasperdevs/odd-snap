@@ -621,15 +621,16 @@ public sealed partial class RegionOverlayForm
 
     internal void CancelFromShortcut() => Cancel();
 
+    private bool _released;
+
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (disposing && !_released)
         {
+            // Closing the windows that belong to this one can still ask it to paint, without its pictures.
+            _released = true;
             DisposeOwnedPictures();
             DisposeRedactedScreenshot();
-        }
-        if (disposing)
-        {
             if (_currentOverlay == this)
                 _currentOverlay = null;
             if (IsHandleCreated)
