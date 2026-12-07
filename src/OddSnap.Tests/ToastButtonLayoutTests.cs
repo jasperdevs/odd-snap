@@ -30,7 +30,7 @@ public class ToastButtonLayoutTests
     [Fact]
     public void GetRowWidth_FitsFiveButtonsButStaysNarrowForFewer()
     {
-        var s = new AppSettings.ToastButtonLayoutSettings { ShowShare = false };
+        var s = new AppSettings.ToastButtonLayoutSettings { ShowShare = false, ShowFloat = false };
         Assert.Equal(88, ToastButtonLayout.GetRowWidth(s)); // one in each corner
         foreach (var button in Enum.GetValues<ToastButtonKind>())
             ToastButtonLayout.SetVisible(s, button, true);

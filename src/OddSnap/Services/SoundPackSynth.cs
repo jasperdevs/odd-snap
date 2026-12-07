@@ -8,7 +8,7 @@ internal enum SoundEvent { Capture, Color, Text, Scan, RecordStart, RecordStop, 
 
 /// <summary>
 /// The sound packs other than Default. Each pack is one instrument, built from the way the real thing
-/// vibrates, and plays every event on it in a small shared room.
+/// vibrates, and plays every event on it in a small shared room. Only the shutter itself is a recording, of a real camera.
 /// </summary>
 internal static class SoundPackSynth
 {
@@ -26,12 +26,32 @@ internal static class SoundPackSynth
 
     public static byte[] Render(SoundPack pack, SoundEvent sound)
     {
+        if (pack == SoundPack.Shutter && GetRecording(sound) is { } recording)
+            return LoadRecording(recording);
+
         var instrument = GetInstrument(pack);
         var track = new Track((int)(instrument.Length * SampleRate));
         foreach (var hit in GetHits(pack, sound))
             instrument.Strike(track, hit);
         track.AddRoom(instrument.Room);
         return track.ToWav(instrument.Loudness);
+    }
+
+    /// <summary>Starting to record opens the shutter, stopping closes it.</summary>
+    private static string? GetRecording(SoundEvent sound) => sound switch
+    {
+        SoundEvent.Capture => "shutter.wav",
+        SoundEvent.RecordStart => "shutter-open.wav",
+        SoundEvent.RecordStop => "shutter-close.wav",
+        _ => null,
+    };
+
+    private static byte[] LoadRecording(string name)
+    {
+        using var stream = typeof(SoundPackSynth).Assembly.GetManifestResourceStream(name) ?? throw new FileNotFoundException(name);
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        return memory.ToArray();
     }
 
     private static Instrument GetInstrument(SoundPack pack) => pack switch
@@ -48,10 +68,6 @@ internal static class SoundPackSynth
 
     private static Hit[] GetHits(SoundPack pack, SoundEvent sound) => (pack, sound) switch
     {
-        // A camera: mirror up, curtain open, curtain closed, mirror down.
-        (SoundPack.Shutter, SoundEvent.Capture) => [new(0, 0, 0.9), new(0.031, 12, 0.9), new(0.094, 14, 1), new(0.108, -2, 0.75), new(0.127, 3, 0.18)],
-        (SoundPack.Shutter, SoundEvent.RecordStart) => [new(0, 2, 0.5), new(0.07, 10, 0.9)],
-        (SoundPack.Shutter, SoundEvent.RecordStop) => [new(0, 10, 0.7), new(0.07, -2, 0.9)],
         (SoundPack.Shutter, SoundEvent.Scan) => [new(0, 12, 0.6), new(0.05, 12, 0.7), new(0.1, 14, 0.8)],
         (SoundPack.Shutter, SoundEvent.Error) => [new(0, -5, 0.9), new(0.11, -7, 0.9)],
 

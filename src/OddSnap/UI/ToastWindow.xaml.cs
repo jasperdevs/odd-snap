@@ -314,7 +314,7 @@ public partial class ToastWindow : Window
         _isPinned = false;
         ConfigureShell();
         ProgressBar.Visibility = Visibility.Visible;
-        ApplyToastOverlayButtonVisual(PinBtn, PinIcon, "pin", active: false);
+        ApplyToastOverlayButtonVisual(PinBtn, PinIcon, "keepOpen", active: false);
 
         _savedFilePath = spec.FilePath;
 
@@ -541,12 +541,12 @@ public partial class ToastWindow : Window
     {
         btn.MouseEnter += (_, _) =>
         {
-            if ((iconId == "pin" && _isPinned) || (ReferenceEquals(btn, CopyBtn) && _copyFeedbackTimer.IsEnabled)) return;
+            if ((iconId == "keepOpen" && _isPinned) || (ReferenceEquals(btn, CopyBtn) && _copyFeedbackTimer.IsEnabled)) return;
             ApplyToastOverlayButtonVisual(btn, icon, iconId, active: true);
         };
         btn.MouseLeave += (_, _) =>
         {
-            if ((iconId == "pin" && _isPinned) || (ReferenceEquals(btn, CopyBtn) && _copyFeedbackTimer.IsEnabled)) return;
+            if ((iconId == "keepOpen" && _isPinned) || (ReferenceEquals(btn, CopyBtn) && _copyFeedbackTimer.IsEnabled)) return;
             ApplyToastOverlayButtonVisual(btn, icon, iconId, active: false);
         };
     }
@@ -671,15 +671,15 @@ public partial class ToastWindow : Window
         {
             Helpers.ToastButtonKind.Close => ("Close preview", "Close this preview."),
             Helpers.ToastButtonKind.Pin => _isPinned
-                ? ("Unpin preview", "Allow this preview to dismiss automatically.")
-                : ("Pin preview", "Keep this preview open."),
+                ? ("Let it close", "Let this preview close by itself again.")
+                : ("Keep open", "Keep this preview in its corner until you close it."),
             Helpers.ToastButtonKind.Save => _isSavingPreview
                 ? ("Saving preview", "Save is already running.")
                 : ("Save preview", "Save this preview image."),
             Helpers.ToastButtonKind.Copy => ("Copy image", "Copy this preview image to the clipboard."),
-            Helpers.ToastButtonKind.Edit when IsRecordingFile(_savedFilePath) => ("Trim", "Cut off the start or end of this recording."),
+            Helpers.ToastButtonKind.Edit when IsRecordingFile(_savedFilePath) => ("Edit", "Cut this recording, change its speed, or add captions."),
             Helpers.ToastButtonKind.Edit => ("Edit", "Draw on this capture or crop it."),
-            Helpers.ToastButtonKind.Float => ("Pin on top", "Keep this capture above other windows at full size."),
+            Helpers.ToastButtonKind.Float => ("Pin on top", "Float this capture above other windows. Drag to move it, scroll to resize it."),
             Helpers.ToastButtonKind.Share => ("Share", "Share this capture with a person or another app."),
             Helpers.ToastButtonKind.Office => _isRunningOfficeAction
                 ? ("Office action running", "Open with or Office export is already running.")
@@ -961,7 +961,7 @@ public partial class ToastWindow : Window
     {
         _isPinned = false;
         ProgressBar.Visibility = Visibility.Visible;
-        ApplyToastOverlayButtonVisual(PinBtn, PinIcon, "pin", active: false);
+        ApplyToastOverlayButtonVisual(PinBtn, PinIcon, "keepOpen", active: false);
         RefreshOverlayButtonAccessibility(PinBtn, Helpers.ToastButtonKind.Pin);
         if (_isHovered)
             return;
@@ -1676,7 +1676,7 @@ public partial class ToastWindow : Window
             _timer.Stop();
             ProgressScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
             ProgressBar.Visibility = Visibility.Collapsed;
-            ApplyToastOverlayButtonVisual(PinBtn, PinIcon, "pin", active: true);
+            ApplyToastOverlayButtonVisual(PinBtn, PinIcon, "keepOpen", active: true);
             RefreshOverlayButtonAccessibility(PinBtn, Helpers.ToastButtonKind.Pin);
             PinBtn.Opacity = 1;
             return;
@@ -1686,7 +1686,7 @@ public partial class ToastWindow : Window
         ProgressScale.ScaleX = 1;
         if (_isHovered)
         {
-            ApplyToastOverlayButtonVisual(PinBtn, PinIcon, "pin", active: false);
+            ApplyToastOverlayButtonVisual(PinBtn, PinIcon, "keepOpen", active: false);
             RefreshOverlayButtonAccessibility(PinBtn, Helpers.ToastButtonKind.Pin);
             return;
         }
@@ -1695,7 +1695,7 @@ public partial class ToastWindow : Window
             new DoubleAnimation { To = 0, Duration = Motion.Sec(ToastDuration) });
         _timer.Interval = TimeSpan.FromSeconds(ToastDuration);
         _timer.Start();
-        ApplyToastOverlayButtonVisual(PinBtn, PinIcon, "pin", active: false);
+        ApplyToastOverlayButtonVisual(PinBtn, PinIcon, "keepOpen", active: false);
         RefreshOverlayButtonAccessibility(PinBtn, Helpers.ToastButtonKind.Pin);
     }
 
@@ -1786,7 +1786,11 @@ public partial class ToastWindow : Window
                 return;
             }
 
-            DismissAnimated();
+            // One that should stay open can be dragged into several apps.
+            if (_isPinned)
+                EndDragFeedback(cancelled: true);
+            else
+                DismissAnimated();
         }
         catch (Exception ex)
         {
@@ -2466,6 +2470,7 @@ public partial class ToastWindow : Window
         return (travelX, travelY);
     }
 
+    /// <summary>Whatever has left the screen has to be closed, or it would invisibly keep its place in the stack.</summary>
     private void StartDismissCloseTimer(TimeSpan duration, int dismissToken)
     {
         StopDismissCloseTimer();
@@ -2473,7 +2478,7 @@ public partial class ToastWindow : Window
         if (duration == TimeSpan.Zero)
         {
             if (dismissToken == _dismissAnimationToken && _closeAfterOpacityAnimation)
-                TryForceClose();
+                TryForceClose(force: true);
             return;
         }
 
@@ -2485,7 +2490,7 @@ public partial class ToastWindow : Window
                 _dismissCloseTimer = null;
 
             if (dismissToken == _dismissAnimationToken && _closeAfterOpacityAnimation)
-                TryForceClose();
+                TryForceClose(force: true);
         };
         _dismissCloseTimer = closeTimer;
         closeTimer.Start();
@@ -2515,6 +2520,9 @@ public partial class ToastWindow : Window
             TryForceClose(force: true);
             return;
         }
+
+        if (_isPinned)
+            return;
 
         if (Dispatcher.CheckAccess())
             DismissAnimated();

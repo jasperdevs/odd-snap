@@ -14,7 +14,7 @@ public sealed class WindowsToolTip : Form
     private static bool WindowsRoundsCorners => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
     private readonly Font _font = UiChrome.ChromeFont(9f);
     // Like Windows: a short delay for the first tooltip, none when moving between neighbors.
-    private readonly System.Windows.Forms.Timer _showTimer = new() { Interval = 400 };
+    private readonly System.Windows.Forms.Timer _showTimer = new() { Interval = UiChrome.ToolTipDelay };
     private IWin32Window? _pendingOwner;
     private string _text = "";
 

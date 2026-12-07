@@ -65,12 +65,11 @@ public sealed partial class RegionOverlayForm
                 return;
             Invalidate(InflateForRepaint(GetColorPickerBounds(), 12));
             _colorPickerOpen = false;
+            // It is painted on the toolbar's own window, and would stay there looking alive.
+            RefreshToolbar();
             // The button that opened the popup only closes it.
             if (_isTyping && _textColorBtnRect.Contains(e.Location))
-            {
-                RefreshToolbar();
                 return;
-            }
         }
 
         // Text style popup
@@ -93,11 +92,9 @@ public sealed partial class RegionOverlayForm
             _fontPickerOpen = false;
             HideFontSearchBox();
             Invalidate(InflateForRepaint(GetFontPickerBounds(), 12));
+            RefreshToolbar();
             if (_isTyping && _textFontBtnRect.Contains(e.Location))
-            {
-                RefreshToolbar();
                 return;
-            }
         }
 
         // Emoji picker popup: check if clicked an emoji
@@ -109,6 +106,7 @@ public sealed partial class RegionOverlayForm
             _emojiPickerOpen = false;
             HideEmojiSearchBox();
             Invalidate(InflateForRepaint(GetEmojiPickerBounds(), 12));
+            RefreshToolbar();
         }
 
         // Emoji placing: click to stamp

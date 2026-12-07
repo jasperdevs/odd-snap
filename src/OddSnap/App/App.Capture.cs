@@ -147,8 +147,8 @@ public partial class App
                     {
                         _trayIcon?.UpdateRecordingState(false);
                         bool edited = false;
-                        if (s.OpenTrimAfterRecording)
-                            (path, edited) = EditNewRecording(path);
+                        if (s.OpenEditorAfterRecording)
+                            (path, edited) = await EditNewRecordingAsync(path);
                         if (!edited)
                             await FinishRecordingAsync(path);
 

@@ -65,8 +65,8 @@
                     </controls:ButtonBorder>
                     <controls:ButtonBorder x:Name="PinBtn" Width="32" Height="32" CornerRadius="4"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
-                            ToolTip="Pin preview"
-                            AutomationProperties.Name="Pin preview"
+                            ToolTip="Keep open"
+                            AutomationProperties.Name="Keep open"
                             AutomationProperties.HelpText="Keep this preview open."
                             Focusable="True"
                             KeyDown="PinBtn_KeyDown"

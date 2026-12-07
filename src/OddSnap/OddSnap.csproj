@@ -40,6 +40,8 @@
     <ApplicationDefinition Remove="App.xaml" />
     <Page Include="App.xaml" />
     <Resource Include="Assets\oddsnap.ico" />
+    <!-- A Canon 5D Mark III, recorded by Polecatz, CC0: https://freesound.org/people/Polecatz/sounds/261007/ -->
+    <EmbeddedResource Include="Assets\shutter*.wav" LogicalName="%(Filename)%(Extension)" />
     <Resource Include="Assets\oddsnap_square.png" />
     <Resource Include="Assets\oddsnap_wordmark.png" />
     <Resource Include="Assets\pixel_hills.png" />

@@ -68,8 +68,8 @@
                             KeyDown="PinBtn_KeyDown"
                             HorizontalAlignment="Left" VerticalAlignment="Bottom"
                             Margin="8,0,0,8" Opacity="0"
-                            ToolTip="Pin preview"
-                            AutomationProperties.Name="Pin preview"
+                            ToolTip="Keep open"
+                            AutomationProperties.Name="Keep open"
                             AutomationProperties.HelpText="Keep this preview open.">
                         <Image x:Name="PinIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"

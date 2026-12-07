@@ -21,7 +21,7 @@ public partial class SettingsWindow
         TrimAmountCard.Visibility = s.TrimRecordings ? Visibility.Visible : Visibility.Collapsed;
         SelectComboByTag(TrimStartCombo, s.TrimRecordingStartSeconds.ToString(CultureInfo.InvariantCulture));
         SelectComboByTag(TrimEndCombo, s.TrimRecordingEndSeconds.ToString(CultureInfo.InvariantCulture));
-        OpenTrimCheck.IsChecked = s.OpenTrimAfterRecording;
+        OpenTrimCheck.IsChecked = s.OpenEditorAfterRecording;
         CaptionRecordingsCheck.IsChecked = s.CaptionRecordings;
         SelectComboByTag(CaptionModelCombo, s.CaptionModel.ToString());
         SelectComboByTag(MaxRecordingCombo, s.MaxRecordingMegabytes.ToString(CultureInfo.InvariantCulture));
@@ -124,9 +124,9 @@ public partial class SettingsWindow
         UpdateRecordingPreference(
             "settings.recording-trim-window",
             "Trim by hand",
-            _settingsService.Settings.OpenTrimAfterRecording,
+            _settingsService.Settings.OpenEditorAfterRecording,
             OpenTrimCheck.IsChecked == true,
-            value => _settingsService.Settings.OpenTrimAfterRecording = value,
+            value => _settingsService.Settings.OpenEditorAfterRecording = value,
             value => OpenTrimCheck.IsChecked = value);
     }
 

@@ -1530,15 +1530,7 @@ public partial class SettingsWindow
 
     private void EnsureProviderComboIcons()
     {
-        ApplyComboIcons(AiRedirectProviderCombo, raw => raw switch
-        {
-            "-1" => null,
-            "0" => "chatgpt_sq.png",
-            "1" => "claude_sq.png",
-            "3" => "gemini_sq.png",
-            "4" => "googlelens_sq.png",
-            _ => null
-        });
+        ApplyComboIcons(AiRedirectProviderCombo, raw => int.TryParse(raw, out int provider) ? OpenInAiMenu.GetLogoFile((AiChatProvider)provider) : null);
         ApplyComboIcons(StickerProviderCombo, raw => raw switch
         {
             "1" => "removebg_sq.png",

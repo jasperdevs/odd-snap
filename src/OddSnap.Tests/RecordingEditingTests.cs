@@ -12,6 +12,13 @@ public sealed class RecordingEditingTests
     private static RecordingTimeline ThreeParts => RecordingTimeline.Whole(S(20)).SplitAt(S(5)).SplitAt(S(15));
 
     [Fact]
+    public void TheEditorOpensAfterRecordingUnlessTurnedOff()
+    {
+        Assert.True(new OddSnap.Models.AppSettings().OpenEditorAfterRecording);
+        Assert.False(System.Text.Json.JsonSerializer.Deserialize<OddSnap.Models.AppSettings>("""{"OpenEditorAfterRecording": false}""")!.OpenEditorAfterRecording);
+    }
+
+    [Fact]
     public void SplittingAloneChangesNothing()
     {
         Assert.Equal(3, ThreeParts.Parts.Count);

@@ -61,7 +61,8 @@ internal sealed class RecordingEditorWindow : Window
 
     public bool Saved { get; private set; }
 
-    public RecordingEditorWindow(string path, RecordingInfo info, AppSettings settings)
+    /// <param name="isNew">It was just made. Closing the window keeps it as it is, and the button says so.</param>
+    public RecordingEditorWindow(string path, RecordingInfo info, AppSettings settings, bool isNew = false)
     {
         _path = ResultPath = path;
         _info = info;
@@ -114,7 +115,7 @@ internal sealed class RecordingEditorWindow : Window
         _save.Click += async (_, _) => await SaveAsync(copy: false);
         _saveCopy = new Button { Content = T("Save as new"), MinWidth = 104, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Ctrl+Shift+S" };
         _saveCopy.Click += async (_, _) => await SaveAsync(copy: true);
-        var cancel = new Button { Content = T("Cancel"), MinWidth = 88, IsCancel = true };
+        var cancel = new Button { Content = T(isNew ? "Keep as is" : "Cancel"), MinWidth = 88, IsCancel = true };
         cancel.Click += (_, _) => Close();
         _size = new Button { Icon = new SymbolIcon(SymbolRegular.ArrowMinimize24), Margin = new Thickness(0, 0, 16, 0), ToolTip = T("How large the file may get") };
         _size.Click += (_, _) => ShowSizes();

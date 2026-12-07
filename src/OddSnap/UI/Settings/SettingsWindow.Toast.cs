@@ -610,7 +610,7 @@ public partial class SettingsWindow
     private static string FormatToastButtonLabel(ToastButtonKind button) => button switch
     {
         ToastButtonKind.Close => "close",
-        ToastButtonKind.Pin => "pin",
+        ToastButtonKind.Pin => "keep open",
         ToastButtonKind.Save => "save",
         ToastButtonKind.Copy => "copy",
         ToastButtonKind.Office => "office export",

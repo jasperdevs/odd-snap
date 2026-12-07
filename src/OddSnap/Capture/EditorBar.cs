@@ -30,7 +30,7 @@ internal sealed class EditorBar : Panel
         _resize = Add(new BarButton("Resize", "resize", ""), () => ResizeClicked?.Invoke());
         _addImage = Add(new BarButton("Add a picture", "addImage", "Ctrl+V"), () => AddImageClicked?.Invoke(_addImage!));
         _backdrop = Add(new BarButton("Background", "backdrop", "Ctrl+B") { ShowText = true }, () => BackdropClicked?.Invoke());
-        _pin = Add(new BarButton("Pin on top", "float", ""), () => PinClicked?.Invoke());
+        _pin = Add(new BarButton("Pin on top", "pin", ""), () => PinClicked?.Invoke());
         _zoomOut = Add(new BarButton("Zoom out", "line", "Ctrl+-"), () => ZoomOutClicked?.Invoke());
         _zoom = Add(new BarButton("Fit to window", null, "Ctrl+0") { Quiet = true }, () => FitClicked?.Invoke());
         _zoomIn = Add(new BarButton("Zoom in", "plus", "Ctrl++"), () => ZoomInClicked?.Invoke());
@@ -113,7 +113,7 @@ internal sealed class EditorBar : Panel
     {
         private readonly string? _icon;
         private readonly Font _font = UiChrome.ChromeFont(10.5f);
-        private readonly ToolTip _toolTip = new();
+        private readonly ToolTip _toolTip = new() { InitialDelay = UiChrome.ToolTipDelay, ReshowDelay = UiChrome.ToolTipDelay };
         private bool _hovered, _pressed;
 
         public BarButton(string label, string? icon, string? shortcut)

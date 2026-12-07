@@ -1674,7 +1674,7 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="Edit after recording" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Cut it, change its speed or add captions before it is copied." Style="{StaticResource SettingDescription}"/>
+                                    <TextBlock Text="Opens the editor when you stop recording, to cut it, change its speed or add captions." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                     <ui:ToggleSwitch x:Name="OpenTrimCheck" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
@@ -2310,7 +2310,7 @@
                                           AutomationProperties.Name="Retro sound pack"
                                           AutomationProperties.HelpText="Use retro-style notification sounds for captures and previews."/>
                             <ComboBoxItem Content="Shutter" Tag="Shutter"
-                                          ToolTip="Capture with a camera shutter click."
+                                          ToolTip="The shutter of a real camera."
                                           AutomationProperties.Name="Shutter sound pack"/>
                             <ComboBoxItem Content="Chime" Tag="Chime"
                                           ToolTip="Capture with a soft bell chime."
@@ -2826,8 +2826,8 @@
                                                     <Border x:Name="ToastLayoutPinBtn"
                                                             Width="32" Height="32" CornerRadius="4"
                                                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
-                                                            ToolTip="Move the pin toast button"
-                                                            AutomationProperties.Name="Pin toast button"
+                                                            ToolTip="Move the keep open button"
+                                                            AutomationProperties.Name="Keep open button"
                                                             AllowDrop="True"
                                                             MouseLeftButtonDown="ToastLayoutButton_MouseLeftButtonDown"
                                                             MouseMove="ToastLayoutButton_MouseMove"

@@ -149,7 +149,7 @@ public partial class PreviewWindow : Window
         if (_autoPin)
         {
             _isPinned = true;
-            ApplyOverlayButtonVisual(PinBtn, PinIcon, "pin", active: true);
+            ApplyOverlayButtonVisual(PinBtn, PinIcon, "keepOpen", active: true);
             PinBtn.Opacity = 1;
             PinIcon.Opacity = 1;
             ProgressBar.Visibility = System.Windows.Visibility.Collapsed;
@@ -159,7 +159,7 @@ public partial class PreviewWindow : Window
         _fadeTimer.Tick += (_, _) => { _fadeTimer.Stop(); if (!_isHovered && !_isPinned) AnimateDismiss(); };
 
         HookOverlayHover(CloseBtn, CloseIcon, "close");
-        HookOverlayHover(PinBtn, PinIcon, "pin");
+        HookOverlayHover(PinBtn, PinIcon, "keepOpen");
         HookOverlayHover(SaveBtn, SaveIcon, "download");
         RefreshPreviewAccessibility();
 
@@ -217,7 +217,7 @@ public partial class PreviewWindow : Window
     {
         Theme.Refresh();
         ApplyOverlayButtonVisual(CloseBtn, CloseIcon, "close", active: false);
-        ApplyOverlayButtonVisual(PinBtn, PinIcon, "pin", active: _isPinned);
+        ApplyOverlayButtonVisual(PinBtn, PinIcon, "keepOpen", active: _isPinned);
         ApplyOverlayButtonVisual(SaveBtn, SaveIcon, "download", active: false);
         RefreshPreviewAccessibility();
     }
@@ -229,7 +229,7 @@ public partial class PreviewWindow : Window
         SetPreviewElementAccessibility(ThumbnailImage, previewName, BuildPreviewImageHelpText());
         RefreshPreviewOverlayButtonAccessibility(CloseBtn, "Close preview", "Close this preview.");
         RefreshPreviewOverlayButtonAccessibility(PinBtn,
-            _isPinned ? "Unpin preview" : "Pin preview",
+            _isPinned ? "Let it close" : "Keep open",
             _isPinned ? "Allow this preview to dismiss automatically." : "Keep this preview open.");
         RefreshPreviewOverlayButtonAccessibility(SaveBtn, "Save preview", "Save this preview image.");
     }
@@ -305,12 +305,12 @@ public partial class PreviewWindow : Window
     {
         button.MouseEnter += (_, _) =>
         {
-            if (iconId == "pin" && _isPinned) return;
+            if (iconId == "keepOpen" && _isPinned) return;
             ApplyOverlayButtonVisual(button, icon, iconId, active: true);
         };
         button.MouseLeave += (_, _) =>
         {
-            if (iconId == "pin" && _isPinned) return;
+            if (iconId == "keepOpen" && _isPinned) return;
             ApplyOverlayButtonVisual(button, icon, iconId, active: false);
         };
     }

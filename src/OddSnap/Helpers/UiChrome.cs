@@ -62,6 +62,19 @@ public static class UiChrome
     public static int ScaledPopupGap => ScaleInt(PopupGap);
     public static int ScaledPopupRadius => ScaleInt(PopupRadius);
 
+    /// <summary>Milliseconds until a button says what it does. Only long enough to not flicker when sweeping across.</summary>
+    public const int ToolTipDelay = 80;
+
+    /// <summary>The same for WPF, where the default is a whole second. Text that only repeats itself keeps that.</summary>
+    public static void UseQuickToolTips()
+    {
+        foreach (var type in (Type[])[typeof(UI.Controls.ButtonBorder), typeof(System.Windows.Controls.Primitives.ButtonBase)])
+        {
+            System.Windows.Controls.ToolTipService.InitialShowDelayProperty.OverrideMetadata(type, new System.Windows.FrameworkPropertyMetadata(ToolTipDelay));
+            System.Windows.Controls.ToolTipService.BetweenShowDelayProperty.OverrideMetadata(type, new System.Windows.FrameworkPropertyMetadata(400));
+        }
+    }
+
     /// <summary>Windows 11 UI font. Bold requests use the semibold face, the heaviest Windows UI text weight.</summary>
     public static Font ChromeFont(float size = ChromeBodySize, FontStyle style = FontStyle.Regular)
     {

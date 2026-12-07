@@ -23,14 +23,14 @@ public static class ToastButtonLayout
     public static string GetIcon(ToastButtonKind button) => button switch
     {
         ToastButtonKind.Close => "close",
-        ToastButtonKind.Pin => "pin",
+        ToastButtonKind.Pin => "keepOpen",
         ToastButtonKind.Save => "save",
         ToastButtonKind.Copy => "copy",
         ToastButtonKind.Office => "export",
         ToastButtonKind.AiRedirect => "ai_redirect",
         ToastButtonKind.Share => "share",
         ToastButtonKind.Edit => "edit",
-        ToastButtonKind.Float => "float",
+        ToastButtonKind.Float => "pin",
         _ => "trash"
     };
 

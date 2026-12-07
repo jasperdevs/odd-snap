@@ -11,13 +11,18 @@ public partial class App
 {
     /// <summary>Shown before a new recording is copied, uploaded or added to History.</summary>
     /// <returns>The file to go on with, and whether it was changed.</returns>
-    private (string Path, bool Changed) EditNewRecording(string path)
+    private async Task<(string Path, bool Changed)> EditNewRecordingAsync(string path)
     {
-        if (RecordingExporter.Read(path) is not { } info)
+        if (await Task.Run(() => RecordingExporter.Read(path)) is not { } info)
             return (path, false); // without FFmpeg there is nothing to edit with
 
-        var window = new RecordingEditorWindow(path, info, _settingsService!.Settings);
-        window.ShowDialog();
+        // Not a dialog: everything else in OddSnap stays usable while it is open.
+        var window = new RecordingEditorWindow(path, info, _settingsService!.Settings, isNew: true);
+        var closed = new TaskCompletionSource();
+        window.Closed += (_, _) => closed.SetResult();
+        window.Show();
+        window.Activate();
+        await closed.Task;
         return (window.ResultPath, window.Saved);
     }
 

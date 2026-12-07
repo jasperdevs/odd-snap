@@ -164,7 +164,7 @@ public sealed class AppSettings
         public ToastButtonSlot ShareSlot { get; set; } = ToastButtonSlot.BottomInnerRight;
         public bool ShowEdit { get; set; }
         public ToastButtonSlot EditSlot { get; set; } = ToastButtonSlot.BottomCenter;
-        public bool ShowFloat { get; set; }
+        public bool ShowFloat { get; set; } = true;
         public ToastButtonSlot FloatSlot { get; set; } = ToastButtonSlot.TopCenter;
     }
 
@@ -324,7 +324,7 @@ public sealed class AppSettings
     public double TrimRecordingStartSeconds { get; set; } = 1;
     public double TrimRecordingEndSeconds { get; set; } = 1;
     /// <summary>Choose the start and end by hand after every recording.</summary>
-    public bool OpenTrimAfterRecording { get; set; }
+    public bool OpenEditorAfterRecording { get; set; } = true;
     /// <summary>Recordings are made to fit into this. 0 for any size.</summary>
     public int MaxRecordingMegabytes { get; set; }
     /// <summary>The same for screenshots.</summary>

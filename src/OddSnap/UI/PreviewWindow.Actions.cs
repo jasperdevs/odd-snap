@@ -552,8 +552,8 @@ public partial class PreviewWindow
         if (_isPinned)
         {
             _fadeTimer.Stop();
-            ApplyOverlayButtonVisual(PinBtn, PinIcon, "pin", active: true);
-            RefreshPreviewOverlayButtonAccessibility(PinBtn, "Unpin preview", "Allow this preview to dismiss automatically.");
+            ApplyOverlayButtonVisual(PinBtn, PinIcon, "keepOpen", active: true);
+            RefreshPreviewOverlayButtonAccessibility(PinBtn, "Let it close", "Let this preview close by itself again.");
             PinBtn.Opacity = 1;
             // Stop and hide progress bar
             ProgressScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, null);
@@ -561,8 +561,8 @@ public partial class PreviewWindow
         }
         else
         {
-            ApplyOverlayButtonVisual(PinBtn, PinIcon, "pin", active: false);
-            RefreshPreviewOverlayButtonAccessibility(PinBtn, "Pin preview", "Keep this preview open.");
+            ApplyOverlayButtonVisual(PinBtn, PinIcon, "keepOpen", active: false);
+            RefreshPreviewOverlayButtonAccessibility(PinBtn, "Keep open", "Keep this preview in its corner until you close it.");
             ProgressBar.Visibility = System.Windows.Visibility.Visible;
             ProgressScale.ScaleX = 1;
             if (_isHovered)
