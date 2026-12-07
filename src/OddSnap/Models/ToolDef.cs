@@ -89,6 +89,7 @@ new("rect",        "Rectangle select", '\uE257', CaptureMode.Rectangle, 0),
     /// <summary>Capture actions exposed in hotkey settings without adding toolbar chrome.</summary>
     public static readonly ToolDef[] HotkeyOnlyActions =
     {
+        new("_copyOnly", "Copy without saving", '\uE8C8', null, 2),
         new("_recordGif", "Record GIF", ToolGlyphs.RecordGlyph, null, 2),
         new("_lastRegion", "Last captured region", '\uE257', null, 2),
         new("_pinLast", "Pin last capture on top", '\uE718', null, 2),

@@ -277,7 +277,7 @@ public partial class App
         thread.Start();
     }
 
-    private void LaunchScrollingCapture()
+    private void LaunchScrollingCapture(bool copyOnly = false)
     {
         var thread = new Thread(() =>
         {
@@ -299,7 +299,7 @@ public partial class App
                 {
                     if (!TryPostToAppDispatcher(() =>
                     {
-                        HandleCaptureResult(result);
+                        HandleCaptureResult(result, copyOnly: copyOnly);
                         ScheduleIdleMemoryTrim();
                     }, DispatcherPriority.Normal, "capture.scrolling-completed-post"))
                     {
@@ -362,13 +362,13 @@ public partial class App
         thread.Start();
     }
 
-    private void CaptureFullscreenNow()
+    private void CaptureFullscreenNow(bool copyOnly)
     {
         Bitmap? bmp = null;
         try
         {
             (bmp, _) = ScreenCapture.CaptureAllScreens(_settingsService!.Settings.ShowCursor);
-            HandleCaptureResult(bmp);
+            HandleCaptureResult(bmp, copyOnly: copyOnly);
             bmp = null;
         }
         catch (Exception ex)
@@ -382,7 +382,7 @@ public partial class App
         }
     }
 
-    private void CaptureActiveWindowNow()
+    private void CaptureActiveWindowNow(bool copyOnly)
     {
         Bitmap? bmp = null;
         try
@@ -411,7 +411,7 @@ public partial class App
             }
 
             bmp = ScreenCapture.CaptureRegion(captureRegion, _settingsService!.Settings.ShowCursor);
-            HandleCaptureResult(bmp);
+            HandleCaptureResult(bmp, copyOnly: copyOnly);
             bmp = null;
         }
         catch (Exception ex)
@@ -455,20 +455,20 @@ public partial class App
         }
     }
 
-    private void LaunchOverlay(CaptureMode initialMode, bool useAiRedirect = false)
+    private void LaunchOverlay(CaptureMode initialMode, bool useAiRedirect = false, bool copyOnly = false)
     {
         Interlocked.Exchange(ref _captureRequestedTimestamp, PerformanceTrace.Timestamp());
-        LaunchWithDelay(() => LaunchOverlayNow(initialMode, useAiRedirect));
+        LaunchWithDelay(() => LaunchOverlayNow(initialMode, useAiRedirect, copyOnly));
     }
 
-    private void LaunchOverlayNow(CaptureMode initialMode, bool useAiRedirect = false)
+    private void LaunchOverlayNow(CaptureMode initialMode, bool useAiRedirect, bool copyOnly)
     {
         var requestedAt = Interlocked.Exchange(ref _captureRequestedTimestamp, 0);
         if (requestedAt == 0)
             requestedAt = PerformanceTrace.Timestamp();
         try
         {
-            CaptureOverlayThread.Post(() => RunOverlayCaptureSession(initialMode, useAiRedirect, requestedAt));
+            CaptureOverlayThread.Post(() => RunOverlayCaptureSession(initialMode, useAiRedirect, copyOnly, requestedAt));
         }
         catch (Exception ex)
         {
@@ -480,7 +480,7 @@ public partial class App
         }
     }
 
-    private void RunOverlayCaptureSession(CaptureMode initialMode, bool useAiRedirect, long requestedAt)
+    private void RunOverlayCaptureSession(CaptureMode initialMode, bool useAiRedirect, bool copyOnly, long requestedAt)
     {
         Bitmap? screenshot = null;
         try
@@ -543,14 +543,14 @@ public partial class App
                 {
                     AppDiagnostics.LogWarning("capture.last-region-save", $"Could not persist the last capture region: {ex.Message}", ex);
                 }
-                HandleCaptureOrOpenEditor(cropped, useAiRedirect, document);
+                HandleCaptureOrOpenEditor(cropped, useAiRedirect, copyOnly, document);
             };
 
             overlay.FreeformSelected += fbmp =>
             {
                 overlay.Hide();
                 overlay.Close();
-                HandleCaptureOrOpenEditor(fbmp, useAiRedirect);
+                HandleCaptureOrOpenEditor(fbmp, useAiRedirect, copyOnly);
             };
 
             overlay.OcrRegionSelected += sel =>
@@ -706,7 +706,7 @@ public partial class App
                 overlay.Hide();
                 overlay.Close();
                 if (!TryPostToAppDispatcher(
-                        () => LaunchToolbarActionFromOverlay(actionId),
+                        () => LaunchToolbarActionFromOverlay(actionId, copyOnly),
                         DispatcherPriority.Background,
                         "capture.toolbar-action-post"))
                 {
@@ -758,11 +758,11 @@ public partial class App
     /// Saves a capture, or (with "Open editor after capture" on) opens it in the editor first.
     /// </summary>
     /// <param name="document">The same picture with its drawings apart, if there are any.</param>
-    private void HandleCaptureOrOpenEditor(Bitmap result, bool useAiRedirect, DrawingDocument? document = null)
+    private void HandleCaptureOrOpenEditor(Bitmap result, bool useAiRedirect, bool copyOnly, DrawingDocument? document = null)
     {
-        if (!_settingsService!.Settings.OpenEditorAfterCapture)
+        if (copyOnly || !_settingsService!.Settings.OpenEditorAfterCapture)
         {
-            HandleCaptureResult(result, useAiRedirect, document: document);
+            HandleCaptureResult(result, useAiRedirect, document: document, copyOnly: copyOnly);
             return;
         }
 
@@ -781,20 +781,20 @@ public partial class App
             HandleCaptureResult(result, useAiRedirect, document: document);
     }
 
-    private void LaunchToolbarActionFromOverlay(string actionId)
+    private void LaunchToolbarActionFromOverlay(string actionId, bool copyOnly)
     {
         Volatile.Write(ref _isCapturing, 1);
 
         switch (actionId)
         {
             case "_fullscreen":
-                LaunchWithDelay(CaptureFullscreenNow);
+                LaunchWithDelay(() => CaptureFullscreenNow(copyOnly));
                 break;
             case "_activeWindow":
-                LaunchWithDelay(CaptureActiveWindowNow);
+                LaunchWithDelay(() => CaptureActiveWindowNow(copyOnly));
                 break;
             case "_scrollCapture":
-                LaunchScrollingCapture();
+                LaunchScrollingCapture(copyOnly);
                 break;
             case "_record":
                 if (RecordingForm.Current != null)

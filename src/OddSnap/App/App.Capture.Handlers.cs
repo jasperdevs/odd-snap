@@ -14,12 +14,13 @@ public partial class App
 {
     /// <param name="document">The same picture with its drawings apart, to change them later. Owned by this from now on.</param>
     /// <param name="replace">The file to write to, instead of a new one.</param>
-    private void HandleCaptureResult(Bitmap result, bool useAiRedirect = false, bool addBackdrop = true, DrawingDocument? document = null, string? replace = null)
+    /// <param name="copyOnly">Only copy it: no file, history or upload.</param>
+    private void HandleCaptureResult(Bitmap result, bool useAiRedirect = false, bool addBackdrop = true, DrawingDocument? document = null, string? replace = null, bool copyOnly = false)
     {
         var settings = _settingsService!.Settings;
         var ext = CaptureOutputService.GetExtension(settings.CaptureImageFormat);
         string? requestedPath = replace;
-        if (replace is null && !TryResolveCaptureOutputPath(
+        if (replace is null && !copyOnly && !TryResolveCaptureOutputPath(
                 () => $"{Helpers.FileNameTemplate.Format(settings.FileNameTemplate, result.Width, result.Height, _captureForegroundProcessName)}.{ext}",
                 settings.CaptureImageFormat,
                 "Capture error",
@@ -31,7 +32,7 @@ public partial class App
             return;
         }
 
-        _ = PersistCaptureAsync(result, requestedPath, saveHistory: settings.SaveHistory, isSticker: false, providerName: null, addBackdrop && !useAiRedirect && settings.AddBackdrop ? settings.Backdrop : null, document, replacing: replace is not null)
+        _ = PersistCaptureAsync(result, requestedPath, saveHistory: settings.SaveHistory && !copyOnly, isSticker: false, providerName: null, addBackdrop && !useAiRedirect && settings.AddBackdrop ? settings.Backdrop : null, document, replacing: replace is not null)
             .ContinueWith(task =>
             {
                 if (task.IsFaulted)
@@ -56,7 +57,7 @@ public partial class App
 
                 var persisted = task.Result;
                 var action = NormalizeAfterCaptureAction(settings.AfterCapture);
-                var copyRequested = ShouldCopyAfterCapture(action);
+                var copyRequested = copyOnly || ShouldCopyAfterCapture(action);
                 var clipboardPayload = PrepareCaptureClipboardPayload(persisted.Output, persisted.FilePath, copyRequested, out var clipboardPrepareError);
                 if (!TryPostToAppDispatcher(() =>
                 {
@@ -101,7 +102,8 @@ public partial class App
                         }
                     }
 
-                    ShowRecentCapturesAfterCapture();
+                    if (!copyOnly)
+                        ShowRecentCapturesAfterCapture();
                     ScheduleIdleMemoryTrim();
                 }, DispatcherPriority.Normal, "capture.result-complete-post"))
                 {

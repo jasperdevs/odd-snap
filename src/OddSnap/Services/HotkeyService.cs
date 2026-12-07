@@ -22,6 +22,7 @@ public sealed class HotkeyService : IDisposable
     private const int HOTKEY_PIN_LAST = 9017;
     private const int HOTKEY_TOOLBAR = 9015;
     private const int HOTKEY_RECORD_GIF = 9016;
+    private const int HOTKEY_COPY_ONLY = 9018;
     private bool _captureRegistered;
     private bool _ocrRegistered;
     private bool _pickerRegistered;
@@ -38,6 +39,7 @@ public sealed class HotkeyService : IDisposable
     private bool _pinLastRegistered;
     private bool _recordGifRegistered;
     private bool _toolbarRegistered;
+    private bool _copyOnlyRegistered;
     private bool _registered;
 
     public event Action? HotkeyPressed;
@@ -56,6 +58,7 @@ public sealed class HotkeyService : IDisposable
     public event Action? PinLastHotkeyPressed;
     public event Action? RecordGifHotkeyPressed;
     public event Action? ToolbarHotkeyPressed;
+    public event Action? CopyOnlyHotkeyPressed;
 
     private void EnsureMessageHook()
     {
@@ -119,6 +122,8 @@ public sealed class HotkeyService : IDisposable
         _toolbarRegistered = false;
         User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_RECORD_GIF);
         _recordGifRegistered = false;
+        User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_COPY_ONLY);
+        _copyOnlyRegistered = false;
     }
 
     public bool Register(uint modifiers, uint key)
@@ -195,6 +200,9 @@ public sealed class HotkeyService : IDisposable
     public bool RegisterToolbar(uint modifiers, uint key)
         => RegisterHotkey(ref _toolbarRegistered, HOTKEY_TOOLBAR, modifiers, key);
 
+    public bool RegisterCopyOnly(uint modifiers, uint key)
+        => RegisterHotkey(ref _copyOnlyRegistered, HOTKEY_COPY_ONLY, modifiers, key);
+
     public void Unregister()
     {
         if (_captureRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_CAPTURE); _captureRegistered = false; }
@@ -213,6 +221,7 @@ public sealed class HotkeyService : IDisposable
         if (_pinLastRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_PIN_LAST); _pinLastRegistered = false; }
         if (_toolbarRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_TOOLBAR); _toolbarRegistered = false; }
         if (_recordGifRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_RECORD_GIF); _recordGifRegistered = false; }
+        if (_copyOnlyRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_COPY_ONLY); _copyOnlyRegistered = false; }
         if (_registered)
         {
             ComponentDispatcher.ThreadPreprocessMessage -= OnMsg;
@@ -240,6 +249,7 @@ public sealed class HotkeyService : IDisposable
         else if (id == HOTKEY_PIN_LAST) { InvokeHandlersSafely(PinLastHotkeyPressed, "hotkey.pin-last"); handled = true; }
         else if (id == HOTKEY_TOOLBAR) { InvokeHandlersSafely(ToolbarHotkeyPressed, "hotkey.toolbar"); handled = true; }
         else if (id == HOTKEY_RECORD_GIF) { InvokeHandlersSafely(RecordGifHotkeyPressed, "hotkey.record-gif"); handled = true; }
+        else if (id == HOTKEY_COPY_ONLY) { InvokeHandlersSafely(CopyOnlyHotkeyPressed, "hotkey.copy-only"); handled = true; }
     }
 
     private static void InvokeHandlersSafely(Action? handlers, string context)

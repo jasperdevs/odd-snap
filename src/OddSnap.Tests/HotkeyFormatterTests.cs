@@ -67,6 +67,9 @@ public class HotkeyFormatterTests
     }
 
     [Fact]
+    public void Format_ScrollLock() => Assert.Equal("Scroll Lock", HotkeyFormatter.Format(0, 0x91));
+
+    [Fact]
     public void Format_FunctionAndLetterKeys_UseKeyNames()
     {
         Assert.Equal("F1", HotkeyFormatter.Format(0, 0x70));
@@ -79,6 +82,8 @@ public class HotkeyFormatterTests
     [Theory]
     [InlineData(0u, 0u, false)]
     [InlineData(0u, 0x2Cu, false)]
+    [InlineData(0u, 0x91u, false)] // Scroll Lock
+    [InlineData(0u, 0x13u, false)] // Pause
     [InlineData(0u, 0x70u, false)]
     [InlineData(0u, 0x87u, false)]
     [InlineData(0u, 0x88u, true)]
