@@ -123,6 +123,7 @@ public partial class SettingsWindow : Window
         _imageSearchIndexService = imageSearchIndexService;
         InitializeComponent();
         OddSnapUiCaptureVisibility.Track(this);
+        OddSnapWindowChrome.BlendTitleBar(this, "ThemeWindowBackgroundBrush");
         SourceInitialized += (_, _) => ApplyNativeSettingsFrame();
         WindowReveal.ShowWhenDrawn(this);
         ApplyThemeColors();
@@ -776,11 +777,7 @@ public partial class SettingsWindow : Window
             return;
 
         Native.Dwm.TrySetWindowCornerPreference(hwnd, Native.Dwm.DWMWCP_ROUND);
-        Native.Dwm.TrySetImmersiveDarkMode(hwnd, Theme.IsDark);
-        // A contrast theme keeps its own title bar colors.
-        Native.Dwm.TryBlendTitleBar(hwnd, Theme.Contrast is null && TryFindResource("ThemeWindowBackgroundBrush") is System.Windows.Media.SolidColorBrush background
-            ? background.Color
-            : null);
+        OddSnapWindowChrome.RefreshTitleBar(this, "ThemeWindowBackgroundBrush");
     }
 
     private void AfterCaptureCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)

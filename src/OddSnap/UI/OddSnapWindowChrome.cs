@@ -1,5 +1,7 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Shell;
 using OddSnap.Native;
 
@@ -7,85 +9,77 @@ namespace OddSnap.UI;
 
 public static class OddSnapWindowChrome
 {
-    private const double DefaultCornerRadius = 7;
+    /// <summary>As in the OwnTitleBarWindow template in App.xaml.</summary>
+    private const double TitleBarHeight = 32;
 
-    public static void Apply(Window window, double cornerRadius = DefaultCornerRadius)
+    public static void Apply(Window window)
     {
         WindowChrome.SetWindowChrome(window, new WindowChrome
         {
             CaptionHeight = 0,
-            CornerRadius = new CornerRadius(cornerRadius),
+            CornerRadius = new CornerRadius(7),
             GlassFrameThickness = new Thickness(0),
             ResizeBorderThickness = new Thickness(8),
             UseAeroCaptionButtons = false
         });
 
-        ApplyRoundedCorners(window, cornerRadius);
+        ApplyRoundedCorners(window);
     }
 
-    public static void ApplyRoundedCorners(Window window, double radius)
+    /// <summary>
+    /// For transparent windows that draw their own rounded corners. Windows 11 rounds the window as well;
+    /// on Windows 10 what the window draws is all there is.
+    /// </summary>
+    public static void ApplyRoundedCorners(Window window)
     {
         OddSnapUiCaptureVisibility.Track(window);
-
-        void ApplyCurrentRegion()
+        window.SourceInitialized += (_, _) =>
         {
             var hwnd = new WindowInteropHelper(window).Handle;
-            if (hwnd == IntPtr.Zero)
-                return;
-
             Dwm.TrySetWindowCornerPreference(hwnd, Dwm.DWMWCP_ROUND);
             Dwm.TrySetImmersiveDarkMode(hwnd, Theme.IsDark);
-
-            // On Windows 11 DWM rounds layered windows themselves, so clipping
-            // a region on top of that would leave a crescent wherever the two
-            // roundings disagree. Only Windows 10 needs the manual region.
-            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
-                return;
-
-            SetRoundedWindowRegion(window, hwnd, radius);
-        }
-
-        window.SourceInitialized += (_, _) => ApplyCurrentRegion();
-        window.SizeChanged += (_, _) => ApplyCurrentRegion();
-
-        // On Windows 10 the region must be recomputed when the UI scale
-        // changes, because the content rounding scales with it.
-        void OnUiScaleChanged(double _) => ApplyCurrentRegion();
-        UiScale.Changed += OnUiScaleChanged;
-
-        window.Closed += (_, _) =>
-        {
-            UiScale.Changed -= OnUiScaleChanged;
-            var hwnd = new WindowInteropHelper(window).Handle;
-            if (hwnd != IntPtr.Zero)
-                User32.SetWindowRgn(hwnd, IntPtr.Zero, true);
         };
     }
 
-    private static void SetRoundedWindowRegion(Window window, IntPtr hwnd, double radius)
+    /// <summary>
+    /// Makes the title bar part of the window: same color, no repeated icon and name. Windows 10 can't color
+    /// its title bar, so there the window gets one of its own. Call it after setting the resize mode.
+    /// </summary>
+    public static void BlendTitleBar(Window window, string backgroundKey = "SolidBackgroundFillColorBaseBrush")
     {
-        if (window.ActualWidth <= 0 || window.ActualHeight <= 0)
+        if (!Dwm.IsWindows11)
+            UseOwnTitleBar(window);
+        window.SourceInitialized += (_, _) => RefreshTitleBar(window, backgroundKey);
+    }
+
+    public static void RefreshTitleBar(Window window, string backgroundKey)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero)
             return;
 
-        var source = PresentationSource.FromVisual(window);
-        var transform = source?.CompositionTarget?.TransformToDevice ?? System.Windows.Media.Matrix.Identity;
-        int width = Math.Max(1, (int)Math.Ceiling(window.ActualWidth * transform.M11));
-        int height = Math.Max(1, (int)Math.Ceiling(window.ActualHeight * transform.M22));
+        Dwm.TrySetImmersiveDarkMode(hwnd, Theme.IsDark);
+        // A contrast theme keeps its own title bar colors.
+        Dwm.TryBlendTitleBar(hwnd, Theme.Contrast is null && window.TryFindResource(backgroundKey) is SolidColorBrush background
+            ? background.Color
+            : null);
+    }
 
-        // The root element is scaled by UiScale via a LayoutTransform, so the
-        // visible corner radius is radius * uiScale in layout units.
-        var effectiveRadius = radius * UiScale.Current;
-
-        // GDI takes the ellipse *diameter*; WPF's CornerRadius is the radius.
-        int diameterX = Math.Max(2, (int)Math.Round(effectiveRadius * 2 * transform.M11));
-        int diameterY = Math.Max(2, (int)Math.Round(effectiveRadius * 2 * transform.M22));
-
-        // Use the exact device bounds so the region lines up with the content.
-        var region = Gdi32.CreateRoundRectRgn(0, 0, width, height, diameterX, diameterY);
-        if (region == IntPtr.Zero)
-            return;
-
-        if (User32.SetWindowRgn(hwnd, region, true) == 0)
-            Gdi32.DeleteObject(region);
+    private static void UseOwnTitleBar(Window window)
+    {
+        double edge = window.ResizeMode is ResizeMode.CanResize or ResizeMode.CanResizeWithGrip ? 6 : 0;
+        WindowChrome.SetWindowChrome(window, new WindowChrome
+        {
+            CaptionHeight = TitleBarHeight - edge,
+            ResizeBorderThickness = new Thickness(edge),
+            CornerRadius = default,
+            GlassFrameThickness = new Thickness(0, 0, 0, 1), // keeps the shadow
+            UseAeroCaptionButtons = false
+        });
+        window.SetResourceReference(System.Windows.Controls.Control.TemplateProperty, "OwnTitleBarWindow");
+        window.CommandBindings.Add(new CommandBinding(SystemCommands.MinimizeWindowCommand, (_, _) => SystemCommands.MinimizeWindow(window)));
+        window.CommandBindings.Add(new CommandBinding(SystemCommands.MaximizeWindowCommand, (_, _) => SystemCommands.MaximizeWindow(window)));
+        window.CommandBindings.Add(new CommandBinding(SystemCommands.RestoreWindowCommand, (_, _) => SystemCommands.RestoreWindow(window)));
+        window.CommandBindings.Add(new CommandBinding(SystemCommands.CloseWindowCommand, (_, _) => SystemCommands.CloseWindow(window)));
     }
 }

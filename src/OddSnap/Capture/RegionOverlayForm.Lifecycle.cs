@@ -243,7 +243,7 @@ public sealed partial class RegionOverlayForm
     private Rectangle[] GetScreenWorkingAreas()
     {
         if (IsEditor)
-            return [_virtualBounds];
+            return [EditorArea];
 
         var screens = Screen.AllScreens;
         var workingAreas = new Rectangle[screens.Length];

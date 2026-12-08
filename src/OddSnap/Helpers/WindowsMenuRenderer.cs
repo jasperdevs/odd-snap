@@ -166,7 +166,7 @@ public static class WindowsMenuRenderer
     {
         // Windows 11 rounds the window itself, with smooth corners and a proper shadow, but only
         // when it has no region. Windows 10 needs the region.
-        if (menu.Width <= 0 || menu.Height <= 0 || OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        if (menu.Width <= 0 || menu.Height <= 0 || OddSnap.Native.Dwm.IsWindows11)
             return;
 
         using var path = Renderer.RoundedRect(new Rectangle(0, 0, menu.Width, menu.Height), 8);
@@ -213,11 +213,13 @@ public static class WindowsMenuRenderer
 
         protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
         {
-            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+            if (OddSnap.Native.Dwm.IsWindows11)
                 return; // drawn by Windows around the rounded window
 
             using var pen = new Pen(_stroke);
-            e.Graphics.DrawRectangle(pen, 0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1);
+            using var path = RoundedRect(new Rectangle(0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1), 8);
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            e.Graphics.DrawPath(pen, path);
         }
 
         protected override void OnRenderImageMargin(ToolStripRenderEventArgs e)

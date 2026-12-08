@@ -154,14 +154,7 @@ internal sealed class RecordingEditorWindow : Window
         OddSnapUiCaptureVisibility.Track(this);
         WindowReveal.ShowWhenDrawn(this);
         UiScale.ApplyToWindow(this, layout, scaleWindowBounds: true);
-        SourceInitialized += (_, _) =>
-        {
-            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
-            Native.Dwm.TrySetImmersiveDarkMode(hwnd, Theme.IsDark);
-            Native.Dwm.TryBlendTitleBar(hwnd, Theme.Contrast is null && TryFindResource("SolidBackgroundFillColorBaseBrush") is SolidColorBrush background
-                ? background.Color
-                : null);
-        };
+        OddSnapWindowChrome.BlendTitleBar(this);
         UpdateButtons();
     }
 

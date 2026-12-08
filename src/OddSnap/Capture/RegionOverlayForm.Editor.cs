@@ -56,12 +56,18 @@ public sealed partial class RegionOverlayForm
 
     private static int EditorPadding => UiChrome.ScaleInt(24);
 
-    private static int EditorToolbarSpace => UiChrome.ScaledToolbarTopMargin + UiChrome.ScaledToolbarHeight + EditorPadding;
+    /// <summary>Windows 10 can't color its title bar, so there the editor has its own on top of the canvas.</summary>
+    private static int EditorTitleHeight => Native.Dwm.IsWindows11 ? 0 : EditorTitleBar.BarHeight;
+
+    /// <summary>The window on the screen, without its own title bar.</summary>
+    private Rectangle EditorArea => Rectangle.FromLTRB(_virtualBounds.Left, _virtualBounds.Top + EditorTitleHeight, _virtualBounds.Right, _virtualBounds.Bottom);
+
+    private static int EditorToolbarSpace => EditorTitleHeight + UiChrome.ScaledToolbarTopMargin + UiChrome.ScaledToolbarHeight + EditorPadding;
 
     /// <summary>Creates the editor window for an image. Takes ownership of <paramref name="image"/>.</summary>
     public static RegionOverlayForm CreateEditor(Bitmap image, Rectangle workingArea)
     {
-        int chrome = EditorBar.BarHeight + SystemInformation.CaptionHeight;
+        int caption = Native.Dwm.IsWindows11 ? SystemInformation.CaptionHeight : 0, chrome = EditorBar.BarHeight + caption;
         var largest = new Size((int)(workingArea.Width * 0.92), (int)(workingArea.Height * 0.94) - chrome);
         var shown = FitInside(image.Size, new Size(largest.Width - EditorPadding * 2, largest.Height - EditorToolbarSpace - EditorPadding));
         var canvas = new Size(
@@ -69,7 +75,7 @@ public sealed partial class RegionOverlayForm
             Math.Min(largest.Height, Math.Max(shown.Height, UiChrome.ScaleInt(260)) + EditorPadding + EditorToolbarSpace));
         var location = new Point(
             workingArea.X + (workingArea.Width - canvas.Width) / 2,
-            workingArea.Y + (workingArea.Height - canvas.Height - chrome) / 2 + SystemInformation.CaptionHeight);
+            workingArea.Y + (workingArea.Height - canvas.Height - chrome) / 2 + caption);
 
         var (bitmap, imageBounds) = BuildEditorCanvas(image, canvas);
         var editor = new RegionOverlayForm(bitmap, new Rectangle(location, canvas), CaptureMode.Arrow, WindowDetectionMode.Off,
@@ -134,11 +140,22 @@ public sealed partial class RegionOverlayForm
         _editorBar.SaveCopyClicked += () => SaveEditor(asCopy: true);
         _editorBar.SaveClicked += () => SaveEditor();
         Controls.Add(_editorBar);
+        if (!Native.Dwm.IsWindows11)
+            Controls.Add(new EditorTitleBar());
 
-        ClientSize = new Size(_virtualBounds.Width, _virtualBounds.Height + EditorBar.BarHeight);
-        // The client area is what was placed; put the frame around it.
-        int side = (Width - ClientSize.Width) / 2;
-        Location = new Point(_virtualBounds.X - side, _virtualBounds.Y - (Height - ClientSize.Height - side));
+        var client = new Size(_virtualBounds.Width, _virtualBounds.Height + EditorBar.BarHeight);
+        if (Native.Dwm.IsWindows11)
+        {
+            ClientSize = client;
+            // The client area is what was placed; put the frame around it.
+            int side = (Width - ClientSize.Width) / 2;
+            Location = new Point(_virtualBounds.X - side, _virtualBounds.Y - (Height - ClientSize.Height - side));
+        }
+        else
+        {
+            Bounds = new Rectangle(_virtualBounds.Location, client);
+        }
+
         RefreshEditorBar();
     }
 
@@ -155,7 +172,32 @@ public sealed partial class RegionOverlayForm
         Native.Dwm.TryBlendTitleBar(Handle, Theme.Contrast is null
             ? System.Windows.Media.Color.FromRgb(background.R, background.G, background.B)
             : null);
+        if (!Native.Dwm.IsWindows11)
+            Native.Dwm.TryAddShadow(Handle);
         FollowEditorWindow();
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        const int WM_NCCALCSIZE = 0x0083, WM_NCHITTEST = 0x0084, HTCLIENT = 1, HTCAPTION = 2;
+        if (IsEditor && !Native.Dwm.IsWindows11)
+        {
+            if (m.Msg == WM_NCCALCSIZE)
+            {
+                m.Result = IntPtr.Zero; // no frame: the whole window is ours
+                return;
+            }
+
+            if (m.Msg == WM_NCHITTEST)
+            {
+                // Windows moves the window and shows its menu.
+                var point = PointToClient(new Point(unchecked((int)m.LParam.ToInt64())));
+                m.Result = point.Y < EditorTitleHeight ? HTCAPTION : HTCLIENT;
+                return;
+            }
+        }
+
+        base.WndProc(ref m);
     }
 
     protected override void OnLocationChanged(EventArgs e)
@@ -175,7 +217,7 @@ public sealed partial class RegionOverlayForm
             return;
 
         _virtualBounds.Location = origin;
-        _toolbarAnchorArea = _virtualBounds;
+        _toolbarAnchorArea = EditorArea;
         if (_toolbarForm is null)
             return;
 

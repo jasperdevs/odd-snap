@@ -81,7 +81,7 @@ public partial class PreviewWindow : Window
         _savedFilePath = savedFilePath;
 
         InitializeComponent();
-        OddSnapWindowChrome.ApplyRoundedCorners(this, 18);
+        OddSnapWindowChrome.ApplyRoundedCorners(this);
         UiScale.ApplyToWindow(this, ImageBorder, scaleWindowBounds: false);
         ApplyTheme();
         SetThumbnail();
@@ -103,7 +103,7 @@ public partial class PreviewWindow : Window
         TryCopyGifFileToClipboard(gifFilePath);
 
         InitializeComponent();
-        OddSnapWindowChrome.ApplyRoundedCorners(this, 18);
+        OddSnapWindowChrome.ApplyRoundedCorners(this);
         UiScale.ApplyToWindow(this, ImageBorder, scaleWindowBounds: false);
         ApplyTheme();
         SetGifThumbnail(gifFilePath);

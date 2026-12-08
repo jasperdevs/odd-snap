@@ -134,7 +134,7 @@ public partial class ToastWindow : Window
         _spec = spec;
         _placementPosition = _position;
         InitializeComponent();
-        OddSnapWindowChrome.ApplyRoundedCorners(this, 12);
+        OddSnapWindowChrome.ApplyRoundedCorners(this);
         Opacity = 1;
         Theme.Refresh();
         LoadOverlayIcons();

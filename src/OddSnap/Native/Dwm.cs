@@ -23,10 +23,16 @@ internal static partial class Dwm
     public const int DWMSBT_TRANSIENTWINDOW = 3;  // Acrylic
     public const int DWMSBT_TABBEDWINDOW = 4;  // Tabbed
 
+    /// <summary>
+    /// Windows 11 rounds windows and colors their title bar for us; on Windows 10 OddSnap draws both itself.
+    /// Can be set, to see on Windows 11 how that looks.
+    /// </summary>
+    public static bool IsWindows11 { get; set; } = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
+
     /// <summary>Disable system backdrop (Mica/Acrylic) on a window.</summary>
     public static void DisableBackdrop(IntPtr hwnd)
     {
-        if (!SupportsSystemBackdropType())
+        if (!IsWindows11)
             return;
 
         int val = DWMSBT_NONE;
@@ -35,7 +41,7 @@ internal static partial class Dwm
 
     public static void TrySetWindowCornerPreference(IntPtr hwnd, int preference)
     {
-        if (!SupportsWindowCornerPreference())
+        if (!IsWindows11)
             return;
 
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref preference, sizeof(int));
@@ -63,7 +69,7 @@ internal static partial class Dwm
     /// </summary>
     public static void TryBlendTitleBar(IntPtr hwnd, System.Windows.Media.Color? background)
     {
-        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        if (!IsWindows11)
             return;
 
         int color = background is { } c ? c.R | c.G << 8 | c.B << 16 : DWMWA_COLOR_DEFAULT;
@@ -73,6 +79,22 @@ internal static partial class Dwm
         var options = new WindowThemeOptions { Flags = background is null ? 0 : hideTextAndIcon, Mask = hideTextAndIcon };
         SetWindowThemeAttribute(hwnd, 1, ref options, Marshal.SizeOf<WindowThemeOptions>()); // WTA_NONCLIENT
     }
+
+    /// <summary>Gives a window without a system title bar its shadow back.</summary>
+    public static void TryAddShadow(IntPtr hwnd)
+    {
+        var margins = new Margins { Top = 1 };
+        DwmExtendFrameIntoClientArea(hwnd, ref margins);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Margins
+    {
+        public int Left, Right, Top, Bottom;
+    }
+
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct WindowThemeOptions
@@ -119,6 +141,4 @@ internal static partial class Dwm
     }
 
     private static bool SupportsImmersiveDarkMode() => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763);
-    private static bool SupportsWindowCornerPreference() => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
-    private static bool SupportsSystemBackdropType() => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
 }

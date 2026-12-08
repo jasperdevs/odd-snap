@@ -23,8 +23,8 @@
              pinning CJK to a known screen font. LocalizationService swaps these two
              resources when the interface language changes. Keep the default stack in
              sync with UiChrome.UiFontStack. -->
-        <FontFamily x:Key="UiFontFamily">Segoe UI Variable Text, Microsoft YaHei UI, Malgun Gothic, Yu Gothic UI, Segoe UI</FontFamily>
-        <FontFamily x:Key="UiDisplayFontFamily">Segoe UI Variable Display, Microsoft YaHei UI, Malgun Gothic, Yu Gothic UI, Segoe UI</FontFamily>
+        <FontFamily x:Key="UiFontFamily">Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI, Malgun Gothic, Yu Gothic UI</FontFamily>
+        <FontFamily x:Key="UiDisplayFontFamily">Segoe UI Variable Display, Segoe UI, Microsoft YaHei UI, Malgun Gothic, Yu Gothic UI</FontFamily>
 
         <!-- Keyboard focus ring: the Windows 11 one from WPF-UI. -->
         <Style x:Key="OddSnapFocusVisual" BasedOn="{StaticResource DefaultControlFocusVisualStyle}"/>
@@ -59,6 +59,78 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
         </Style>
+
+        <!-- Windows 10 can't color its title bar, so there windows draw their own, like the one of Windows 11.
+             See OddSnapWindowChrome.BlendTitleBar. -->
+        <Style x:Key="OwnTitleBarButton" TargetType="Button">
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Fill" Background="Transparent">
+                            <TextBlock x:Name="Glyph" Text="{TemplateBinding Content}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"
+                                       Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsActive, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
+                                <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}"/>
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="Tag" Value="Close"/>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Fill" Property="Background" Value="#C42B1C"/>
+                                <Setter TargetName="Glyph" Property="Foreground" Value="White"/>
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <ControlTemplate x:Key="OwnTitleBarWindow" TargetType="Window">
+            <Grid Background="{TemplateBinding Background}">
+                <AdornerDecorator x:Name="Inside">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Height="32" Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="Minimize" Style="{StaticResource OwnTitleBarButton}" Content="&#xE921;" AutomationProperties.Name="Minimize"
+                                    Command="{x:Static SystemCommands.MinimizeWindowCommand}"/>
+                            <Button x:Name="Maximize" Style="{StaticResource OwnTitleBarButton}" Content="&#xE922;" AutomationProperties.Name="Maximize"
+                                    Command="{x:Static SystemCommands.MaximizeWindowCommand}"/>
+                            <Button Style="{StaticResource OwnTitleBarButton}" Content="&#xE8BB;" Tag="Close" AutomationProperties.Name="Close"
+                                    Command="{x:Static SystemCommands.CloseWindowCommand}"/>
+                        </StackPanel>
+                        <ContentPresenter/>
+                    </DockPanel>
+                </AdornerDecorator>
+                <Border x:Name="Edge" BorderThickness="1" BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}" IsHitTestVisible="False"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="ResizeMode" Value="NoResize">
+                    <Setter TargetName="Minimize" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="Maximize" Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+                <Trigger Property="WindowState" Value="Maximized">
+                    <!-- Windows puts the edges of a maximized window outside the screen. -->
+                    <Setter TargetName="Inside" Property="Margin" Value="8"/>
+                    <Setter TargetName="Edge" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="Maximize" Property="Content" Value="&#xE923;"/>
+                    <Setter TargetName="Maximize" Property="AutomationProperties.Name" Value="Restore"/>
+                    <Setter TargetName="Maximize" Property="Command" Value="{x:Static SystemCommands.RestoreWindowCommand}"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
 
         <!-- Read-only shortcut field: a Windows 11 text box that records key presses. -->
         <Style x:Key="HotkeyBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">

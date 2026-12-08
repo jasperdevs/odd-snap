@@ -11,7 +11,7 @@ public sealed class WindowsToolTip : Form
     private static int MaxWidth => UiChrome.ScaleInt(320);
     private static int PadX => UiChrome.ScaleInt(9);
     private static int PadY => UiChrome.ScaleInt(6);
-    private static bool WindowsRoundsCorners => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
+    private static bool WindowsRoundsCorners => OddSnap.Native.Dwm.IsWindows11;
     private readonly Font _font = UiChrome.ChromeFont(9f);
     // Like Windows: a short delay for the first tooltip, none when moving between neighbors.
     private readonly System.Windows.Forms.Timer _showTimer = new() { Interval = UiChrome.ToolTipDelay };

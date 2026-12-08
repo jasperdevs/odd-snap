@@ -375,7 +375,7 @@ public static class LocalizationService
 
     /// <summary>
     /// Comma-separated WPF font stack for the active interface language. The first family
-    /// is the Windows 11 Latin UI face; the families after it are CJK fallbacks so CJK
+    /// is the Windows 11 Latin UI face, then the Windows 10 one; the families after it are CJK fallbacks so CJK
     /// glyphs land on a known screen font instead of WPF's language-based auto-fallback.
     /// That fallback resolves zh-Hant to "Microsoft JhengHei UI", which is noticeably
     /// lighter than the YaHei used for zh-Hans and renders as faint, broken-looking
@@ -408,7 +408,7 @@ public static class LocalizationService
             _ => "Microsoft YaHei UI, Microsoft JhengHei UI, Malgun Gothic, Yu Gothic UI",
         };
 
-        return $"{latinFamily}, {cjk}, Segoe UI";
+        return $"{latinFamily}, Segoe UI, {cjk}";
     }
 
     /// <summary>
