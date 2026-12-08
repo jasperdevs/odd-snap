@@ -1,8 +1,4 @@
-- Updates and dependencies in About is simpler: OddSnap, FFmpeg and Python, each with its version, whether it is the newest, and one button to check, install or update
-- Stickers, translation and captions are only on their own pages again, where you can choose the model
-- Installs and updates there show a progress bar and can be cancelled, including updates of OddSnap itself
-- Every version number is a link, for when you would rather download something yourself
-- Python from the Microsoft Store is checked and updated in OddSnap too
-- FFmpeg is no longer downloaded for an update that can't work because another app is using it. OddSnap tells you instead
-- A failed update check no longer looks like everything is up to date
-- Settings opens at a slightly different size
+- Updating OddSnap no longer fails with "rate limit exceeded"
+- If an update can't be installed automatically, OddSnap now opens the installer that fits your PC. Before, it was always the one for ARM
+- On Windows 10, windows now have the same clean title bar as on Windows 11
+- On Windows 10, pop-ups and menus have smooth corners, and text uses the normal Windows font
