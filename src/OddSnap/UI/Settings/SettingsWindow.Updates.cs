@@ -188,7 +188,7 @@ public partial class SettingsWindow
 
         if (!CanInstallUpdate())
         {
-            var opened = OpenExternalUrl(GetUpdateFallbackUrl(latestUpdate));
+            var opened = OpenExternalUrl(latestUpdate.DownloadUrl);
             UpdateStatusText.Text = opened
                 ? LocalizationService.Translate("Release opened")
                 : LocalizationService.Translate("Open release failed");
@@ -278,7 +278,7 @@ public partial class SettingsWindow
             ToastWindow.ShowError(
                 LocalizationService.Translate("Update timed out"),
                 string.Format(LocalizationService.Translate("The update download stopped making progress for {0} seconds. OddSnap will open the latest setup download so you can install it manually."), VelopackUpdateStallTimeoutSeconds) + "\n" + ex.Message);
-            var opened = OpenExternalUrl(GetUpdateFallbackUrl(latestUpdate));
+            var opened = OpenExternalUrl(latestUpdate.DownloadUrl);
             UpdateDetailText.Text = opened
                 ? LocalizationService.Translate("Opened the latest setup download so you can install it manually.")
                 : LocalizationService.Translate("Automatic update timed out and Windows did not open the fallback download.");
@@ -293,7 +293,7 @@ public partial class SettingsWindow
             ToastWindow.ShowError(
                 LocalizationService.Translate("Update failed"),
                 LocalizationService.Translate("OddSnap could not install the update automatically. OddSnap will try to open the latest setup download.") + "\n" + ex.Message);
-            var opened = OpenExternalUrl(GetUpdateFallbackUrl(latestUpdate));
+            var opened = OpenExternalUrl(latestUpdate.DownloadUrl);
             UpdateDetailText.Text = opened
                 ? LocalizationService.Translate("Opened the latest setup download so you can install it manually.")
                 : LocalizationService.Translate("Automatic update failed and Windows did not open the fallback download.");
@@ -350,17 +350,9 @@ public partial class SettingsWindow
         return !InstallService.LooksLikeBuildOutputPath(InstallService.GetRunningAppDirectory());
     }
 
-    private static string GetUpdateFallbackUrl(UpdateCheckResult update)
-    {
-        return string.IsNullOrWhiteSpace(update.DownloadUrl)
-            ? update.ReleaseUrl
-            : update.DownloadUrl;
-    }
-
     private static UpdateManager CreateVelopackUpdateManager()
     {
-        var source = new GithubSource("https://github.com/jasperdevs/odd-snap", accessToken: null, prerelease: false);
-        return new UpdateManager(source, new UpdateOptions
+        return new UpdateManager(new SimpleWebSource(UpdateService.LatestFilesUrl), new UpdateOptions
         {
             ExplicitChannel = UpdateService.GetRuntimeChannel()
         });

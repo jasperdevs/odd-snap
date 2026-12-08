@@ -260,12 +260,8 @@ public partial class App
             if (!result.IsUpdateAvailable)
                 return;
 
-            var detail = string.IsNullOrWhiteSpace(result.AssetName)
-                ? $"{result.LatestVersionLabel} is available on GitHub Releases."
-                : $"{result.LatestVersionLabel} is ready: {result.AssetName}";
-
             _ = TryPostToAppDispatcher(
-                () => ToastWindow.Show("Update available", detail),
+                () => ToastWindow.Show("Update available", $"{result.LatestVersionLabel} is ready. Update in Settings -> About."),
                 DispatcherPriority.Background,
                 "lifecycle.update-available-post");
         }
