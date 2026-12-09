@@ -1222,6 +1222,10 @@
                                           ToolTip="Save uncompressed bitmap images."
                                           AutomationProperties.Name="BMP image format"
                                           AutomationProperties.HelpText="Save captures as uncompressed BMP files for maximum compatibility."/>
+                            <ComboBoxItem Content="WebP"
+                                          ToolTip="Save lossless images that are smaller than PNG."
+                                          AutomationProperties.Name="WebP image format"
+                                          AutomationProperties.HelpText="Save captures as lossless WebP files, which are smaller than PNG and keep transparency."/>
                         </ComboBox>
                     </Grid>
                     </Border>

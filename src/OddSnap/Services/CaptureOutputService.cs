@@ -39,6 +39,7 @@ public static class CaptureOutputService
     {
         CaptureImageFormat.Jpeg => "jpg",
         CaptureImageFormat.Bmp => "bmp",
+        CaptureImageFormat.Webp => "webp",
         _ => "png"
     };
 
@@ -50,8 +51,12 @@ public static class CaptureOutputService
         ".png" => CaptureImageFormat.Png,
         ".jpg" or ".jpeg" => CaptureImageFormat.Jpeg,
         ".bmp" => CaptureImageFormat.Bmp,
+        ".webp" => CaptureImageFormat.Webp,
         _ => null
     };
+
+    /// <summary>The file types a picture can be saved as, for a save window. <see cref="FormatOf"/> tells which was chosen.</summary>
+    public const string SaveFilter = "PNG|*.png|JPEG|*.jpg;*.jpeg|WebP|*.webp|BMP|*.bmp";
 
     public static void SaveBitmap(Bitmap bitmap, string filePath, CaptureImageFormat format, int jpegQuality)
     {
@@ -71,6 +76,13 @@ public static class CaptureOutputService
                 }
             case CaptureImageFormat.Bmp:
                 SaveWithAtomicWrite(bitmap, filePath, (bmp, path) => bmp.Save(path, ImageFormat.Bmp));
+                break;
+            case CaptureImageFormat.Webp:
+                SaveWithAtomicWrite(bitmap, filePath, (bmp, path) =>
+                {
+                    using var file = new FileStream(path, FileMode.Create, FileAccess.Write);
+                    WebpCodec.Write(bmp, file);
+                });
                 break;
             default:
                 SaveWithAtomicWrite(bitmap, filePath, SavePngCore);

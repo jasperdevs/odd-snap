@@ -12,6 +12,8 @@ internal static class BitmapPerf
     public static Bitmap LoadDetached(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        if (Services.WebpCodec.IsWebp(path))
+            return Services.WebpCodec.Read(stream);
         using var source = new Bitmap(stream);
         return new Bitmap(source);
     }

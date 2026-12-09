@@ -77,7 +77,8 @@ public partial class SettingsWindow
         {
             try
             {
-                using var bmp = new System.Drawing.Bitmap(path);
+                // Also a WebP picture on a PC where Windows can't read those.
+                using var bmp = BitmapPerf.LoadDetached(path);
                 return BitmapPerf.ToBitmapSource(bmp);
             }
             catch

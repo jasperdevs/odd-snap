@@ -79,7 +79,8 @@ public enum CaptureImageFormat
 {
     Png,
     Jpeg,
-    Bmp
+    Bmp,
+    Webp
 }
 
 public enum WindowDetectionMode

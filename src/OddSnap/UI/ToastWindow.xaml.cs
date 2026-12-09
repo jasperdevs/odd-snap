@@ -907,14 +907,9 @@ public partial class ToastWindow : Window
                 }
                 else
                 {
-                    var format = dlg.FilterIndex switch
-                    {
-                        2 => Models.CaptureImageFormat.Jpeg,
-                        3 => Models.CaptureImageFormat.Bmp,
-                        _ => Models.CaptureImageFormat.Png
-                    };
+                    var format = CaptureOutputService.FormatOf(outputPath) ?? Models.CaptureImageFormat.Png;
                     using var previewToSave = new Bitmap(_previewBitmap);
-                    if (dlg.FilterIndex == 4)
+                    if (outputPath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
                         await Task.Run(() => PdfWriter.Save(previewToSave, outputPath));
                     else
                         await Task.Run(() => CaptureOutputService.SaveBitmap(previewToSave, outputPath, format, jpegQuality: 92));
@@ -956,7 +951,7 @@ public partial class ToastWindow : Window
         if (IsRecordingFile(path))
             return ($"{extension![1..].ToUpperInvariant()}|*{extension}", 1);
 
-        return ("PNG|*.png|JPEG|*.jpg;*.jpeg|BMP|*.bmp|PDF|*.pdf", extension switch { ".jpg" or ".jpeg" => 2, ".bmp" => 3, _ => 1 });
+        return (CaptureOutputService.SaveFilter + "|PDF|*.pdf", extension switch { ".jpg" or ".jpeg" => 2, ".webp" => 3, ".bmp" => 4, _ => 1 });
     }
 
     private double PauseToastAutoDismiss()

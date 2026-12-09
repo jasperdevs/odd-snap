@@ -400,9 +400,10 @@ public partial class App
             FileName = Path.GetFileName(defaultPath),
             Filter = format switch
             {
-                CaptureImageFormat.Jpeg => "JPEG image|*.jpg;*.jpeg|PNG image|*.png|Bitmap image|*.bmp",
-                CaptureImageFormat.Bmp => "Bitmap image|*.bmp|PNG image|*.png|JPEG image|*.jpg;*.jpeg",
-                _ => "PNG image|*.png|JPEG image|*.jpg;*.jpeg|Bitmap image|*.bmp"
+                CaptureImageFormat.Jpeg => "JPEG image|*.jpg;*.jpeg|PNG image|*.png|WebP image|*.webp|Bitmap image|*.bmp",
+                CaptureImageFormat.Bmp => "Bitmap image|*.bmp|PNG image|*.png|JPEG image|*.jpg;*.jpeg|WebP image|*.webp",
+                CaptureImageFormat.Webp => "WebP image|*.webp|PNG image|*.png|JPEG image|*.jpg;*.jpeg|Bitmap image|*.bmp",
+                _ => "PNG image|*.png|JPEG image|*.jpg;*.jpeg|WebP image|*.webp|Bitmap image|*.bmp"
             },
             AddExtension = true,
             OverwritePrompt = true
@@ -423,9 +424,7 @@ public partial class App
     {
         try
         {
-            using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using var source = new Bitmap(stream);
-            return new Bitmap(source);
+            return Helpers.BitmapPerf.LoadDetached(filePath);
         }
         catch (Exception ex)
         {

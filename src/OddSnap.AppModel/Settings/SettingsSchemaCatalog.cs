@@ -22,6 +22,7 @@ public static class SettingsSchemaCatalog
                             new("png", "PNG"),
                             new("jpeg", "JPEG"),
                             new("bmp", "BMP"),
+                            new("webp", "WebP"),
                         ]),
                         new SettingDefinition("filename_template", "File name template", SettingsValueKind.Text, "Pattern used when naming new captures.", "FileNameTemplate"),
                     ]),

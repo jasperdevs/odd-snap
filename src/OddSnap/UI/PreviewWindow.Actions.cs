@@ -617,7 +617,7 @@ public partial class PreviewWindow
             {
                 var dlg = new SaveFileDialog
                 {
-                    Filter = "PNG|*.png|JPEG|*.jpg|PDF|*.pdf",
+                    Filter = CaptureOutputService.SaveFilter + "|PDF|*.pdf",
                     FileName = $"oddsnap_{DateTime.Now:yyyyMMdd_HHmmss}.png",
                     DefaultExt = ".png"
                 };
@@ -628,10 +628,7 @@ public partial class PreviewWindow
                         () =>
                         {
                             var outputPath = dlg.FileName!;
-                            var format = outputPath.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
-                                outputPath.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)
-                                    ? Models.CaptureImageFormat.Jpeg
-                                    : Models.CaptureImageFormat.Png;
+                            var format = CaptureOutputService.FormatOf(outputPath) ?? Models.CaptureImageFormat.Png;
                             var imageToSave = new Bitmap(_screenshot);
                             return Task.Run(() =>
                             {

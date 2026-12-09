@@ -141,7 +141,7 @@
                             <TextBlock Text="Image format" Style="{StaticResource WizRowTitle}"/>
                             <ComboBox x:Name="WizCaptureFormatCombo" Grid.Column="1" MinWidth="160" VerticalAlignment="Center"
                                       AutomationProperties.Name="Image format">
-                                <ComboBoxItem Content="PNG"/><ComboBoxItem Content="JPG"/><ComboBoxItem Content="BMP"/>
+                                <ComboBoxItem Content="PNG"/><ComboBoxItem Content="JPG"/><ComboBoxItem Content="BMP"/><ComboBoxItem Content="WebP"/>
                             </ComboBox>
                         </Grid>
                     </Border>

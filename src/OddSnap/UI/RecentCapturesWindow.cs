@@ -399,7 +399,19 @@ internal sealed class RecentCapturesWindow : Window
             bitmap.Freeze();
             return bitmap;
         }
-        catch (Exception exception) when (exception is IOException or ArgumentException or NotSupportedException or System.Runtime.InteropServices.COMException) { return null; }
+        catch (Exception exception) when (exception is IOException or ArgumentException or NotSupportedException or System.Runtime.InteropServices.COMException)
+        {
+            if (!WebpCodec.IsWebp(path))
+                return null;
+
+            // Windows can't read WebP on every PC.
+            try
+            {
+                using var picture = Helpers.BitmapPerf.LoadDetached(path);
+                return Helpers.BitmapPerf.ToBitmapSource(picture);
+            }
+            catch (Exception) { return null; }
+        }
     }
 
     private static string T(string text) => LocalizationService.Translate(text);
