@@ -1,3 +1,1 @@
-- Recordings are much smoother on PCs that are busy or not that fast
-- Desktop sound stays in step with the picture. Before, sound after a quiet moment played too early
-- Long recordings no longer fail while they are being saved
+- Clicking without dragging takes the whole screen again, unless a window was outlined when you clicked. Before, a quick click could take a window that was hidden behind another one

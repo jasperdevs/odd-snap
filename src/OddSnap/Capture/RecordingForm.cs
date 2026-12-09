@@ -336,7 +336,7 @@ public sealed partial class RecordingForm : Form
             _isDragging = false;
             var detectedWindow = _hasDragged
                 ? Rectangle.Empty
-                : ResolveClickWindowRect(e.Location);
+                : WindowDetector.ClickedWindow(_clickAutoDetectRect, e.Location);
             _selection = ResolveRecordingSelection(
                 _hasDragged,
                 NormRect(_dragStart, e.Location),
@@ -470,14 +470,6 @@ public sealed partial class RecordingForm : Form
                 : Rectangle.Union(previousDirty, detectedDirty);
         if (!dirty.IsEmpty)
             Invalidate(dirty);
-    }
-
-    private Rectangle ResolveClickWindowRect(Point location)
-    {
-        if (_clickAutoDetectRect.Contains(location))
-            return _clickAutoDetectRect;
-
-        return ResolveWindowRect(location);
     }
 
     private Rectangle ResolveWindowRect(Point location)

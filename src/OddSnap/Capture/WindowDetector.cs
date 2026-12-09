@@ -47,6 +47,13 @@ public static class WindowDetector
         return GetTopLevelWindowRectAtPoint(screenPoint, virtualBounds);
     }
 
+    /// <summary>
+    /// What a click without dragging takes: the window that was outlined when the button went down, so never one
+    /// that was not shown. Empty means the whole screen.
+    /// </summary>
+    internal static Rectangle ClickedWindow(Rectangle outlinedAtPress, Point release)
+        => outlinedAtPress.Contains(release) ? outlinedAtPress : Rectangle.Empty;
+
     public static bool TryGetCapturableWindowBounds(
         IntPtr hwnd,
         Rectangle virtualBounds,

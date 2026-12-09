@@ -634,23 +634,11 @@ public sealed partial class RegionOverlayForm
                 }
                 else if (!_hasDragged)
                 {
-                    if (_windowDetectionMode != WindowDetectionMode.Off)
-                    {
-                        var detectedAtRelease = ResolveClickAutoDetectRect(e.Location);
-                        if (detectedAtRelease.Width > 0 && detectedAtRelease.Height > 0)
-                            _autoDetectRect = detectedAtRelease;
-                    }
-                    else
-                    {
-                        _autoDetectRect = Rectangle.Empty;
-                        _autoDetectActive = false;
-                    }
+                    var clicked = WindowDetector.ClickedWindow(_clickAutoDetectRect, e.Location);
                     _clickAutoDetectRect = Rectangle.Empty;
-
-                    // Use auto-detected window region if available, else fullscreen
-                    var clickRect = (_autoDetectRect.Width > 0 && _autoDetectRect.Height > 0)
-                        ? _autoDetectRect
-                        : new Rectangle(0, 0, _screenshot.Width, _screenshot.Height);
+                    var clickRect = clicked.IsEmpty
+                        ? new Rectangle(0, 0, _screenshot.Width, _screenshot.Height)
+                        : clicked;
                     if (isOcr) OcrRegionSelected?.Invoke(clickRect);
                     else if (isScan) ScanRegionSelected?.Invoke(clickRect);
                     else if (isSticker) StickerRegionSelected?.Invoke(clickRect);
@@ -675,19 +663,6 @@ public sealed partial class RegionOverlayForm
                 else if (_freeformPoints.Count > 2) CompleteFreeform();
                 break;
         }
-    }
-
-    private Rectangle ResolveClickAutoDetectRect(Point location)
-    {
-        if (_clickAutoDetectRect.Contains(location))
-            return _clickAutoDetectRect;
-
-        bool snapshotAvailable = WindowDetector.TryGetSnapshotDetectionRectAtPoint(
-            location, _virtualBounds, _windowDetectionMode, out var detected);
-        if (snapshotAvailable && !detected.IsEmpty)
-            return detected;
-
-        return WindowDetector.GetFastDetectionRectAtPoint(location, _virtualBounds, _windowDetectionMode);
     }
 
     protected override void OnMouseLeave(EventArgs e)
