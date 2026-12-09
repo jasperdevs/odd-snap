@@ -2640,7 +2640,7 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                                     <TextBlock Text="Button layout" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Drag buttons to rearrange them." Style="{StaticResource SettingDescription}"/>
+                                    <TextBlock Text="Drag the buttons to move them, or to the right to take them off the preview." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
                                     <TextBlock x:Name="ToastLayoutSelectionText" Text="Selected: Close" Style="{StaticResource SettingDescription}" Visibility="Collapsed"
                                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                                AutomationProperties.Name="Toast layout selection"
@@ -2649,8 +2649,8 @@
                                 </StackPanel>
                                 <Button x:Name="ResetToastButtonsBtn" Grid.Column="2" Content="Reset layout"
                                         VerticalAlignment="Center"
-                                        AutomationProperties.Name="Reset toast button layout"
-                                        ToolTip="Restore the default toast button layout"
+                                        AutomationProperties.Name="Reset layout"
+                                        ToolTip="Put every button back where it started"
                                         Click="ResetToastButtonsBtn_Click"/>
                             </Grid>
                             </Border>
@@ -2980,7 +2980,7 @@
                                     </Border>
 
                                     <StackPanel Width="220" Margin="24,0,0,0" VerticalAlignment="Top">
-                                            <TextBlock Text="Hidden buttons" FontSize="14" FontWeight="SemiBold"
+                                            <TextBlock Text="Not on the preview" FontSize="14" FontWeight="SemiBold"
                                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                                             <Border Height="8"/>
 
@@ -3002,14 +3002,14 @@
                                                             Background="{DynamicResource SubtleFillColorTertiaryBrush}"
                                                             Visibility="Collapsed"
                                                             Margin="-8,-8,0,0">
-                                                        <TextBlock Text="Drop to hide"
+                                                        <TextBlock Text="Drop to take it off"
                                                                    FontSize="12"
                                                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                                                    HorizontalAlignment="Center"
                                                                    VerticalAlignment="Center"/>
                                                     </Border>
                                                     <TextBlock x:Name="ToastHiddenShelfEmpty"
-                                                               Text="Drag a button here to hide it."
+                                                               Text="Drag a button here to take it off the preview."
                                                                FontSize="12"
                                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                Margin="0,0,8,8"

@@ -74,7 +74,7 @@ public partial class SettingsWindow
     private void RefreshToastButtonLayoutDesigner()
     {
         var selectionText = _toastButtonDragActive
-            ? string.Format(LocalizationService.Translate("Dragging {0}. Drop on a slot, another button, or the shelf."), LocalizationService.Translate(FormatToastButtonLabel(_selectedToastButton)))
+            ? string.Format(LocalizationService.Translate("Moving {0}. Drop it on a spot on the preview, or on the right to take it off."), LocalizationService.Translate(FormatToastButtonLabel(_selectedToastButton)))
             : string.Format(LocalizationService.Translate("Selected: {0}"), LocalizationService.Translate(FormatToastButtonLabel(_selectedToastButton)));
         ToastLayoutSelectionText.Text = selectionText;
         ToastLayoutSelectionText.ToolTip = selectionText;
@@ -99,8 +99,8 @@ public partial class SettingsWindow
         var label = FormatToastButtonLabel(button);
         var translatedLabel = LocalizationService.Translate(label);
         border.Focusable = true;
-        border.ToolTip = string.Format(LocalizationService.Translate("Move the {0} toast button"), translatedLabel);
-        AutomationProperties.SetName(border, string.Format(LocalizationService.Translate("{0} toast button"), translatedLabel));
+        border.ToolTip = string.Format(LocalizationService.Translate("{0}: drag it to move it"), translatedLabel);
+        AutomationProperties.SetName(border, string.Format(LocalizationService.Translate("{0} button"), translatedLabel));
         AutomationProperties.SetHelpText(border, LocalizationService.Translate("Press Enter or Space, then choose a spot."));
         border.KeyDown -= ToastLayoutButton_KeyDown;
         border.KeyDown += ToastLayoutButton_KeyDown;
@@ -128,9 +128,9 @@ public partial class SettingsWindow
     {
         var label = FormatToastSlotLabel(slot);
         slotBorder.Focusable = true;
-        slotBorder.ToolTip = string.Format(LocalizationService.Translate("Move selected toast button to {0}"), LocalizationService.Translate(label));
-        AutomationProperties.SetName(slotBorder, string.Format(LocalizationService.Translate("{0} toast slot"), LocalizationService.Translate(label)));
-        AutomationProperties.SetHelpText(slotBorder, LocalizationService.Translate("Press Enter or Space to place the selected toast button here."));
+        slotBorder.ToolTip = string.Format(LocalizationService.Translate("Put the selected button here ({0})"), LocalizationService.Translate(label));
+        AutomationProperties.SetName(slotBorder, string.Format(LocalizationService.Translate("{0} spot"), LocalizationService.Translate(label)));
+        AutomationProperties.SetHelpText(slotBorder, LocalizationService.Translate("Press Enter or Space to put the selected button here."));
         slotBorder.KeyDown -= ToastLayoutSlot_KeyDown;
         slotBorder.KeyDown += ToastLayoutSlot_KeyDown;
 
@@ -383,9 +383,9 @@ public partial class SettingsWindow
     private void RefreshToastHiddenShelf()
     {
         ToastHiddenShelf.Focusable = true;
-        ToastHiddenShelf.ToolTip = LocalizationService.Translate("Hide the selected toast button");
-        AutomationProperties.SetName(ToastHiddenShelf, LocalizationService.Translate("Hidden toast button shelf"));
-        AutomationProperties.SetHelpText(ToastHiddenShelf, LocalizationService.Translate("Press Enter or Space to hide the selected toast button."));
+        ToastHiddenShelf.ToolTip = LocalizationService.Translate("Drag a button here to take it off the preview.");
+        AutomationProperties.SetName(ToastHiddenShelf, LocalizationService.Translate("Not on the preview"));
+        AutomationProperties.SetHelpText(ToastHiddenShelf, LocalizationService.Translate("Press Enter or Space to take the selected button off the preview."));
         ToastHiddenShelf.KeyDown -= ToastHiddenShelf_KeyDown;
         ToastHiddenShelf.KeyDown += ToastHiddenShelf_KeyDown;
 
@@ -418,14 +418,14 @@ public partial class SettingsWindow
             Margin = new Thickness(0, 0, 8, 8),
             BorderThickness = new Thickness(1),
             Focusable = true,
-            ToolTip = string.Format(LocalizationService.Translate("Select hidden {0} toast button"), translatedLabel),
+            ToolTip = string.Format(LocalizationService.Translate("{0}: drag it onto the preview to add it"), translatedLabel),
             Tag = button.ToString()
         };
 
         chip.SetResourceReference(Border.BackgroundProperty, "ControlFillColorDefaultBrush");
         chip.SetResourceReference(Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
-        AutomationProperties.SetName(chip, string.Format(LocalizationService.Translate("Hidden {0} toast button"), translatedLabel));
-        AutomationProperties.SetHelpText(chip, LocalizationService.Translate("Press Enter or Space to select this hidden button, then choose a slot."));
+        AutomationProperties.SetName(chip, string.Format(LocalizationService.Translate("{0}, not on the preview"), translatedLabel));
+        AutomationProperties.SetHelpText(chip, LocalizationService.Translate("Press Enter or Space, then choose a spot."));
 
         chip.Child = BuildToastButtonIcon(button);
 
@@ -624,16 +624,16 @@ public partial class SettingsWindow
 
     private static string FormatToastButtonLabel(ToastButtonKind button) => button switch
     {
-        ToastButtonKind.Close => "close",
-        ToastButtonKind.Pin => "keep open",
-        ToastButtonKind.Save => "save",
-        ToastButtonKind.Copy => "copy",
-        ToastButtonKind.Office => "office export",
+        ToastButtonKind.Close => "Close",
+        ToastButtonKind.Pin => "Keep open",
+        ToastButtonKind.Save => "Save",
+        ToastButtonKind.Copy => "Copy",
+        ToastButtonKind.Office => "Office export",
         ToastButtonKind.AiRedirect => "AI redirect",
-        ToastButtonKind.Delete => "delete",
-        ToastButtonKind.Share => "share",
-        ToastButtonKind.Edit => "edit",
-        ToastButtonKind.Float => "pin on top",
+        ToastButtonKind.Delete => "Delete",
+        ToastButtonKind.Share => "Share",
+        ToastButtonKind.Edit => "Edit",
+        ToastButtonKind.Float => "Pin on top",
         ToastButtonKind.Upload => "Upload",
         ToastButtonKind.Folder => "Show in folder",
         ToastButtonKind.CopyText => "Copy text",
