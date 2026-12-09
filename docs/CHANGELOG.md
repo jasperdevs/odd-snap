@@ -1,4 +1,3 @@
-- Updating OddSnap no longer fails with "rate limit exceeded"
-- If an update can't be installed automatically, OddSnap now opens the installer that fits your PC. Before, it was always the one for ARM
-- On Windows 10, windows now have the same clean title bar as on Windows 11
-- On Windows 10, pop-ups and menus have smooth corners, and text uses the normal Windows font
+- Recordings are much smoother on PCs that are busy or not that fast
+- Desktop sound stays in step with the picture. Before, sound after a quiet moment played too early
+- Long recordings no longer fail while they are being saved
