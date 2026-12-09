@@ -1,1 +1,5 @@
+- Recordings on Windows 10 are much smoother: OddSnap reads the screen about five times faster there
+- Copy-only screenshots no longer get grey dots where the picture is pure black
+- Save as PDF: a button in the editor, and PDF in the preview's save dialog. Each picture is one page at its own size, and long scrolling captures are split across pages
+- The preview button settings are clearer: buttons you took off are "Not on the preview", and every button says what dragging it does
 - Clicking without dragging takes the whole screen again, unless a window was outlined when you clicked. Before, a quick click could take a window that was hidden behind another one
