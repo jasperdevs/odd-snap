@@ -21,10 +21,17 @@ internal sealed class MonitorFrameStream : IDisposable
     private readonly ManualResetEventSlim _arrived = new();
 
     /// <param name="hdr">Keep the full range, as half floats. Otherwise the pictures are plain BGRA.</param>
-    public MonitorFrameStream(ID3D11Device device, IntPtr monitor, bool hdr)
+    public MonitorFrameStream(ID3D11Device device, IntPtr monitor, bool hdr) : this(device, monitor, hdr, window: false)
+    {
+    }
+
+    /// <summary>Pictures of one window alone, see-through where it has no pixels, like in its rounded corners.</summary>
+    public static MonitorFrameStream OfWindow(ID3D11Device device, IntPtr window) => new(device, window, hdr: false, window: true);
+
+    private MonitorFrameStream(ID3D11Device device, IntPtr handle, bool hdr, bool window)
     {
         _direct3D = CreateDirect3DDevice(device);
-        var item = CreateItem(monitor);
+        var item = CreateItem(handle, window);
         _pool = Direct3D11CaptureFramePool.CreateFreeThreaded(_direct3D, hdr ? DirectXPixelFormat.R16G16B16A16Float : DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, item.Size);
         _session = _pool.CreateCaptureSession(item);
         _pool.FrameArrived += (_, _) =>
@@ -90,12 +97,12 @@ internal sealed class MonitorFrameStream : IDisposable
         }
     }
 
-    private static GraphicsCaptureItem CreateItem(IntPtr monitor)
+    private static GraphicsCaptureItem CreateItem(IntPtr handle, bool window)
     {
         var factory = ActivationFactory.Get("Windows.Graphics.Capture.GraphicsCaptureItem");
         var interop = factory.AsInterface<IGraphicsCaptureItemInterop>();
         var itemId = new Guid("79C3F95B-31F7-4EC2-A464-632EF5D30760"); // IGraphicsCaptureItem
-        var pointer = interop.CreateForMonitor(monitor, ref itemId);
+        var pointer = window ? interop.CreateForWindow(handle, ref itemId) : interop.CreateForMonitor(handle, ref itemId);
         try { return GraphicsCaptureItem.FromAbi(pointer); }
         finally { Marshal.Release(pointer); }
     }

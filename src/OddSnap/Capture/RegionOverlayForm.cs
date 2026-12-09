@@ -371,6 +371,9 @@ public sealed partial class RegionOverlayForm : Form
     // Blank cursor for color picker (we draw our own crosshair)
 
     // Events
+    /// <summary>The window that was clicked to capture it, if the capture is one whole window.</summary>
+    internal Rectangle ClickedWindowBounds { get; private set; }
+
     public event Action<Rectangle>? RegionSelected;
     public event Action<Rectangle>? OcrRegionSelected;
     public event Action<Bitmap>? FreeformSelected;

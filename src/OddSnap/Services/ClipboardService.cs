@@ -46,7 +46,10 @@ public static class ClipboardService
     {
         var dataObject = new System.Windows.Forms.DataObject();
 
-        dataObject.SetData(System.Windows.Forms.DataFormats.Bitmap, bitmap);
+        // Programs that take the plain bitmap show what is see-through as black. On white, a sticker or a
+        // window with rounded corners looks right on a page. The PNG next to it keeps what is see-through.
+        using var onWhite = HasSeeThroughCorner(bitmap) ? OnWhite(bitmap) : null;
+        dataObject.SetData(System.Windows.Forms.DataFormats.Bitmap, onWhite ?? bitmap);
 
         if (payload.PngBytes is { } pngBytes && pngBytes.Array is not null && pngBytes.Count > 0)
         {
@@ -62,6 +65,20 @@ public static class ClipboardService
         }
 
         SetClipboardWithRetry(dataObject);
+    }
+
+    internal static bool HasSeeThroughCorner(Bitmap bitmap) =>
+        Image.IsAlphaPixelFormat(bitmap.PixelFormat) && bitmap.Width > 0 && bitmap.Height > 0 &&
+        (bitmap.GetPixel(0, 0).A < 255 || bitmap.GetPixel(bitmap.Width - 1, 0).A < 255 ||
+         bitmap.GetPixel(0, bitmap.Height - 1).A < 255 || bitmap.GetPixel(bitmap.Width - 1, bitmap.Height - 1).A < 255);
+
+    internal static Bitmap OnWhite(Bitmap bitmap)
+    {
+        var solid = new Bitmap(bitmap.Width, bitmap.Height, System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+        using var g = Graphics.FromImage(solid);
+        g.Clear(Color.White);
+        g.DrawImageUnscaled(bitmap, 0, 0);
+        return solid;
     }
 
     public static void CopyTextToClipboard(string text)

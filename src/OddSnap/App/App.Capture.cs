@@ -411,6 +411,9 @@ public partial class App
             }
 
             bmp = ScreenCapture.CaptureRegion(captureRegion, _settingsService!.Settings.ShowCursor);
+            // Only a window that is on the screen completely has all four of its corners in the picture.
+            if (captureRegion.Size == windowRect.Size && KeepsSeeThrough(_settingsService.Settings.CaptureImageFormat))
+                WindowShape.RoundCorners(bmp, hwnd);
             HandleCaptureResult(bmp, copyOnly: copyOnly);
             bmp = null;
         }
@@ -424,6 +427,9 @@ public partial class App
                 ex.Message);
         }
     }
+
+    /// <summary>JPEG and BMP files have no see-through pixels: rounded corners would come out black in them.</summary>
+    private static bool KeepsSeeThrough(CaptureImageFormat format) => format is CaptureImageFormat.Png or CaptureImageFormat.Webp;
 
     private void CaptureLastRegionNow()
     {
@@ -531,6 +537,13 @@ public partial class App
                 using var annotated = overlay.RenderAnnotatedBitmap();
                 var cropped = ScreenCapture.CropRegion(annotated, sel);
                 var document = overlay.CreateDocument(sel);
+                // The window is still there below the overlay, in the shape the picture should have.
+                if (sel == overlay.ClickedWindowBounds && KeepsSeeThrough(_settingsService.Settings.CaptureImageFormat) &&
+                    WindowDetector.FindWindow(sel, bounds) is var window && WindowShape.RoundCorners(cropped, window))
+                {
+                    if (document is not null)
+                        WindowShape.RoundCorners(document.Picture, window);
+                }
                 overlay.Close();
                 try
                 {

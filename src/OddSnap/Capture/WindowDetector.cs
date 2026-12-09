@@ -54,6 +54,20 @@ public static class WindowDetector
     internal static Rectangle ClickedWindow(Rectangle outlinedAtPress, Point release)
         => outlinedAtPress.Contains(release) ? outlinedAtPress : Rectangle.Empty;
 
+    /// <summary>The window that is outlined with exactly these bounds, the one on top if there are several. Zero when there is none.</summary>
+    internal static IntPtr FindWindow(Rectangle overlayBounds, Rectangle virtualBounds)
+    {
+        IntPtr found = IntPtr.Zero;
+        User32.EnumWindows((hwnd, _) =>
+        {
+            if (TryGetWindowRect(hwnd, null, virtualBounds, out var rect) != WindowHitResult.Snappable || rect != overlayBounds)
+                return true;
+            found = hwnd;
+            return false;
+        }, IntPtr.Zero);
+        return found;
+    }
+
     public static bool TryGetCapturableWindowBounds(
         IntPtr hwnd,
         Rectangle virtualBounds,

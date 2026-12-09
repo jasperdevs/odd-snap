@@ -636,6 +636,7 @@ public sealed partial class RegionOverlayForm
                 {
                     var clicked = WindowDetector.ClickedWindow(_clickAutoDetectRect, e.Location);
                     _clickAutoDetectRect = Rectangle.Empty;
+                    ClickedWindowBounds = clicked;
                     var clickRect = clicked.IsEmpty
                         ? new Rectangle(0, 0, _screenshot.Width, _screenshot.Height)
                         : clicked;
