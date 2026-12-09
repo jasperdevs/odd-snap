@@ -252,14 +252,17 @@ internal static partial class DxgiScreenCapture
             var bitmapData = bitmap.LockBits(destination, ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
             try
             {
-                int rowBytes = destination.Width * 4;
                 unsafe
                 {
                     for (int row = 0; row < destination.Height; row++)
                     {
                         byte* src = (byte*)map.DataPointer + row * (long)map.RowPitch;
                         byte* dst = (byte*)bitmapData.Scan0 + row * bitmapData.Stride;
-                        Buffer.MemoryCopy(src, dst, rowBytes, rowBytes);
+                        // The screen has no transparency, but Windows leaves its alpha channel undefined: some apps
+                        // put zero there for pure black. Pasted elsewhere, those pixels showed as grey dots.
+                        uint* from = (uint*)src, to = (uint*)dst;
+                        for (int x = 0; x < destination.Width; x++)
+                            to[x] = from[x] | 0xFF000000;
                     }
                 }
             }
