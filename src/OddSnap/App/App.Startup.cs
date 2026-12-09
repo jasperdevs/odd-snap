@@ -91,6 +91,7 @@ public partial class App
         ToastWindow.SetFadeOutBehavior(_settingsService.Settings.ToastFadeOutEnabled, _settingsService.Settings.ToastFadeOutSeconds);
         ToastWindow.SetClosePreviewAfterCopy(_settingsService.Settings.ClosePreviewAfterCopy);
         ScreenCapture.HdrCaptureCompatibleMode = _settingsService.Settings.HdrCaptureCompatibleMode;
+        PdfWriter.TextLanguage = () => _settingsService.Settings.OcrLanguageTag;
 
         _idleTrimTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         _idleTrimTimer.Tick += (_, _) => TrimIdleMemory();
