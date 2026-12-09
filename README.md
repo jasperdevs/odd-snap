@@ -297,9 +297,9 @@ Works on Windows 10 (version 2004 or newer) and Windows 11, on x64, ARM64 and x8
 <p align="center">
 <a href="https://star-history.com/#jasperdevs/odd-snap&Date">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=jasperdevs/odd-snap&type=Date&theme=dark&v=20261208" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=jasperdevs/odd-snap&type=Date&v=20261208" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=jasperdevs/odd-snap&type=Date&v=20261208" width="600" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=jasperdevs/odd-snap&type=Date&theme=dark&v=20261209" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=jasperdevs/odd-snap&type=Date&v=20261209" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=jasperdevs/odd-snap&type=Date&v=20261209" width="600" />
  </picture>
 </a>
 </p>
