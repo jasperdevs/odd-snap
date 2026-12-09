@@ -2098,7 +2098,6 @@
   "Draw on the screen": "स्क्रीन पर बनाएँ",
   "Drag over what you want": "जो चाहिए उस पर खींचें",
   "Paste it anywhere": "कहीं भी पेस्ट करें",
-  "Scroll down slowly": "धीरे-धीरे नीचे स्क्रॉल करें",
   "Scroll, then capture a frame": "स्क्रॉल करें, फिर फ़्रेम कैप्चर करें",
   "On": "चालू",
   "Add shortcut": "शॉर्टकट जोड़ें",
@@ -2215,5 +2214,8 @@
   "{0} spot": "{0} जगह",
   "Press Enter or Space, then choose a spot.": "Enter या Space दबाएँ, फिर कोई जगह चुनें।",
   "Save as PDF": "PDF के रूप में सहेजें",
-  "Keep open": "खुला रखें"
+  "Keep open": "खुला रखें",
+  "Hold ↓ to scroll, or scroll slowly": "स्क्रॉल करने के लिए ↓ दबाए रखें, या धीरे स्क्रॉल करें",
+  "Lost track. Scroll back up a little": "जगह छूट गई। थोड़ा ऊपर स्क्रॉल करें",
+  "Reached the longest picture OddSnap can make": "OddSnap जितनी लंबी तस्वीर बना सकता है, उतनी पहुँच गई"
 }

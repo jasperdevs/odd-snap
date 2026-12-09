@@ -2098,7 +2098,6 @@
   "Draw on the screen": "Rita på skärmen",
   "Drag over what you want": "Dra över det du vill ha",
   "Paste it anywhere": "Klistra in var som helst",
-  "Scroll down slowly": "Rulla långsamt nedåt",
   "Scroll, then capture a frame": "Rulla och ta sedan en bildruta",
   "On": "På",
   "Add shortcut": "Lägg till kortkommando",
@@ -2215,5 +2214,8 @@
   "{0} spot": "Plats {0}",
   "Press Enter or Space, then choose a spot.": "Tryck på Retur eller blanksteg och välj sedan en plats.",
   "Save as PDF": "Spara som PDF",
-  "Keep open": "Håll öppen"
+  "Keep open": "Håll öppen",
+  "Hold ↓ to scroll, or scroll slowly": "Håll ned ↓ för att rulla, eller rulla långsamt",
+  "Lost track. Scroll back up a little": "Tappade tråden. Rulla upp en bit igen",
+  "Reached the longest picture OddSnap can make": "Nådde den längsta bild OddSnap kan göra"
 }

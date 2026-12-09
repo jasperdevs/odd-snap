@@ -2098,7 +2098,6 @@
   "Draw on the screen": "Desenează pe ecran",
   "Drag over what you want": "Trage peste ce dorești",
   "Paste it anywhere": "Lipește oriunde",
-  "Scroll down slowly": "Derulează încet în jos",
   "Scroll, then capture a frame": "Derulează, apoi capturează un cadru",
   "On": "Activat",
   "Add shortcut": "Adaugă comandă rapidă",
@@ -2215,5 +2214,8 @@
   "{0} spot": "Locul {0}",
   "Press Enter or Space, then choose a spot.": "Apăsați Enter sau Spațiu, apoi alegeți un loc.",
   "Save as PDF": "Salvează ca PDF",
-  "Keep open": "Păstrează deschis"
+  "Keep open": "Păstrează deschis",
+  "Hold ↓ to scroll, or scroll slowly": "Țineți apăsat ↓ pentru a derula sau derulați încet",
+  "Lost track. Scroll back up a little": "S-a pierdut poziția. Derulați puțin înapoi în sus",
+  "Reached the longest picture OddSnap can make": "S-a ajuns la cea mai lungă imagine pe care o poate crea OddSnap"
 }

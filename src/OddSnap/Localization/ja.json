@@ -2098,7 +2098,6 @@
   "Draw on the screen": "画面に描く",
   "Drag over what you want": "必要な部分をドラッグ",
   "Paste it anywhere": "どこにでも貼り付け",
-  "Scroll down slowly": "ゆっくり下にスクロール",
   "Scroll, then capture a frame": "スクロールしてからフレームをキャプチャ",
   "On": "オン",
   "Add shortcut": "ショートカットを追加",
@@ -2215,5 +2214,8 @@
   "{0} spot": "{0} の位置",
   "Press Enter or Space, then choose a spot.": "Enter キーまたは Space キーを押してから、位置を選びます。",
   "Save as PDF": "PDF として保存",
-  "Keep open": "開いたままにする"
+  "Keep open": "開いたままにする",
+  "Hold ↓ to scroll, or scroll slowly": "↓ を押し続けるとスクロールします。ゆっくり手動でスクロールしてもかまいません",
+  "Lost track. Scroll back up a little": "位置を見失いました。少し上に戻ってください",
+  "Reached the longest picture OddSnap can make": "OddSnap で作れる最長の画像に達しました"
 }

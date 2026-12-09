@@ -2098,7 +2098,6 @@
   "Draw on the screen": "Teken op het scherm",
   "Drag over what you want": "Sleep over wat je wilt",
   "Paste it anywhere": "Plak het waar je wilt",
-  "Scroll down slowly": "Scrol langzaam omlaag",
   "Scroll, then capture a frame": "Scrol en leg dan een frame vast",
   "On": "Aan",
   "Add shortcut": "Sneltoets toevoegen",
@@ -2215,5 +2214,8 @@
   "{0} spot": "Plek {0}",
   "Press Enter or Space, then choose a spot.": "Druk op Enter of spatie en kies dan een plek.",
   "Save as PDF": "Opslaan als PDF",
-  "Keep open": "Open houden"
+  "Keep open": "Open houden",
+  "Hold ↓ to scroll, or scroll slowly": "Houd ↓ ingedrukt om te scrollen, of scroll langzaam",
+  "Lost track. Scroll back up a little": "Het spoor kwijt. Scroll een stukje terug omhoog",
+  "Reached the longest picture OddSnap can make": "Het langste beeld dat OddSnap kan maken is bereikt"
 }

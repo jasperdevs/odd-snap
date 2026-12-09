@@ -15,14 +15,14 @@ namespace OddSnap.Capture;
 /// Two-phase scrolling capture:
 /// 1. User selects a region on a fullscreen overlay.
 /// 2. Overlay hides, capturing starts and the shared control bar appears. The user
-///    scrolls the content. Automatic mode captures useful stable scroll deltas;
-///    manual mode captures only when the user presses the frame button.
-///    User clicks Finish (or presses Enter) when done. Escape always cancels.
-/// 3. Captured frames are stitched into a single tall image via overlap detection.
+///    scrolls the content, or holds the Down key and OddSnap scrolls it. Automatic mode
+///    takes a picture every tenth of a second; manual mode only when the user presses the
+///    frame button. User clicks Finish (or presses Enter) when done. Escape always cancels.
+/// 3. Each picture is added where it fits, see <see cref="ScrollStitcher"/>.
 /// </summary>
 public sealed partial class ScrollingCaptureForm : Form
 {
-    internal enum CaptureCommand { None, Finish, Cancel, CaptureFrame }
+    internal enum CaptureCommand { None, Finish, Cancel, CaptureFrame, ScrollDown }
 
     public event Action<Bitmap>? CaptureCompleted;
     public event Action? CaptureCancelled;
@@ -45,19 +45,9 @@ public sealed partial class ScrollingCaptureForm : Form
     // Capture
     private Rectangle _screenRegion;
     private const int CaptureIntervalMs = 100;
-    private const int MinimumAutoNewContentPixels = 24;
-    private const double DuplicateThreshold = 0.985;
     private int _initialCaptureFailures;
     private string? _initialCaptureFailureMessage;
-    private Bitmap? _pendingAutoFrame;
-    private Bitmap? _stitchedResult;
-    private Bitmap? _previousCapturedFrame;
     private readonly CancellationTokenSource _captureCts = new();
-    private int _frameCount;
-    private int _bestMatchCount;
-    private int _bestMatchIndex;
-    private int _bestIgnoreBottomOffset;
-    private enum FrameCaptureResult { Accepted, Pending, Duplicate, Rejected, Failed }
 
     // Control bar
     private CaptureControlBar? _controlBar;
@@ -167,7 +157,10 @@ public sealed partial class ScrollingCaptureForm : Form
                 StopCapturing();
                 return true;
             case CaptureCommand.CaptureFrame when _state == State.Capturing:
-                CaptureFrame(forceAccept: true);
+                CaptureFrame(waitForLast: true);
+                return true;
+            case CaptureCommand.ScrollDown when _state == State.Capturing:
+                StartHoldScrolling();
                 return true;
             default:
                 return false;
@@ -181,6 +174,7 @@ public sealed partial class ScrollingCaptureForm : Form
             Keys.Escape => CaptureCommand.Cancel,
             Keys.Enter => CaptureCommand.Finish,
             Keys.Space when mode == ScrollingCaptureMode.Manual => CaptureCommand.CaptureFrame,
+            Keys.Down => CaptureCommand.ScrollDown,
             _ => CaptureCommand.None
         };
     }
@@ -193,7 +187,7 @@ public sealed partial class ScrollingCaptureForm : Form
 
         return LocalizationService.Translate(mode == ScrollingCaptureMode.Manual
             ? "Scroll, then capture a frame"
-            : "Scroll down slowly");
+            : "Hold \u2193 to scroll, or scroll slowly");
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
@@ -268,7 +262,7 @@ public sealed partial class ScrollingCaptureForm : Form
             new("close", "Cancel", "Esc", Primary: false, Cancel)
         };
         if (_captureMode == ScrollingCaptureMode.Manual)
-            buttons.Insert(0, new("scrollCapture", "Capture frame", "Space", Primary: false, () => CaptureFrame(forceAccept: true)));
+            buttons.Insert(0, new("scrollCapture", "Capture frame", "Space", Primary: false, () => CaptureFrame(waitForLast: true)));
         _controlBar = new CaptureControlBar(
             _screenRegion,
             FormatCaptureStatus(_captureMode, 0),
@@ -286,7 +280,7 @@ public sealed partial class ScrollingCaptureForm : Form
         _state = State.Capturing;
         Services.SoundService.PlayRecordStartSound();
 
-        CaptureFrame(forceAccept: true);
+        CaptureFrame(waitForLast: true);
         if (_captureMode == ScrollingCaptureMode.Automatic)
             StartAutomaticTimer();
     }
@@ -297,7 +291,7 @@ public sealed partial class ScrollingCaptureForm : Form
             return;
 
         _captureTimer = new System.Windows.Forms.Timer { Interval = CaptureIntervalMs };
-        _captureTimer.Tick += (_, _) => CaptureFrame(forceAccept: false);
+        _captureTimer.Tick += (_, _) => CaptureFrame(waitForLast: false);
         _captureTimer.Start();
     }
 
@@ -308,171 +302,11 @@ public sealed partial class ScrollingCaptureForm : Form
         _captureTimer = null;
     }
 
-    private FrameCaptureResult CaptureFrame(bool forceAccept)
-    {
-        Bitmap? frame = null;
-        try
-        {
-            _captureCts.Token.ThrowIfCancellationRequested();
-            frame = ScreenCapture.CaptureRegion(_screenRegion, _showCursor);
-
-            FrameCaptureResult result;
-            if (forceAccept || _captureMode == ScrollingCaptureMode.Manual)
-            {
-                ClearPendingAutoFrame();
-                result = TryAcceptFrame(frame, forceAccept);
-            }
-            else
-            {
-                result = ProcessAutomaticFrame(frame);
-            }
-
-            frame = null;
-            return result;
-        }
-        catch (OperationCanceledException) when (_captureCts.IsCancellationRequested)
-        {
-            frame?.Dispose();
-            return FrameCaptureResult.Rejected;
-        }
-        catch (Exception ex)
-        {
-            frame?.Dispose();
-            // Capture can fail transiently; skip this tick.
-            // If we never captured a frame at all, surface a failure instead of a silent cancel.
-            if (_frameCount == 0 && _state == State.Capturing)
-            {
-                _initialCaptureFailures++;
-                if (string.IsNullOrWhiteSpace(_initialCaptureFailureMessage))
-                    _initialCaptureFailureMessage = string.IsNullOrWhiteSpace(ex.Message)
-                        ? "Unable to capture this region."
-                        : ex.Message;
-
-                // After a few consecutive failures, stop and report a failure to the user.
-                if (_initialCaptureFailures >= 3)
-                    Fail(_initialCaptureFailureMessage);
-            }
-
-            return FrameCaptureResult.Failed;
-        }
-    }
-
-    private FrameCaptureResult ProcessAutomaticFrame(Bitmap frame)
-    {
-        // A few pixels of scrolling look like a duplicate, so keep the latest frame either way:
-        // it may hold the last line of the page. See TryAcceptPendingAutoFrame.
-        if (_previousCapturedFrame is not null && AreFramesDuplicate(_previousCapturedFrame, frame))
-        {
-            ReplacePendingAutoFrame(frame);
-            return FrameCaptureResult.Duplicate;
-        }
-
-        if (ShouldKeepFrame(frame, forceAccept: false))
-        {
-            ClearPendingAutoFrame();
-            return TryAcceptFrame(frame, forceAccept: false);
-        }
-
-        ReplacePendingAutoFrame(frame);
-        return FrameCaptureResult.Pending;
-    }
-
-    private void ReplacePendingAutoFrame(Bitmap frame)
-    {
-        _pendingAutoFrame?.Dispose();
-        _pendingAutoFrame = frame;
-    }
-
-    private FrameCaptureResult TryAcceptFrame(Bitmap frame, bool forceAccept)
-    {
-        if (_stitchedResult is null)
-        {
-            AcceptFirstFrame(frame);
-            return FrameCaptureResult.Accepted;
-        }
-
-        if (_previousCapturedFrame is not null && AreFramesDuplicate(_previousCapturedFrame, frame))
-        {
-            frame.Dispose();
-            return FrameCaptureResult.Duplicate;
-        }
-
-        var match = TryAppendScrollingFrame(_stitchedResult, frame, _bestMatchCount, _bestMatchIndex, _bestIgnoreBottomOffset, _captureCts.Token);
-        if (!match.Success)
-        {
-            frame.Dispose();
-            return FrameCaptureResult.Rejected;
-        }
-
-        int minimumNewContent = forceAccept || _captureMode == ScrollingCaptureMode.Manual
-            ? 1
-            : Math.Max(MinimumAutoNewContentPixels, frame.Height / 20);
-        if (match.NewContentHeight < minimumNewContent)
-        {
-            match.Image?.Dispose();
-            frame.Dispose();
-            return FrameCaptureResult.Rejected;
-        }
-
-        if (!match.UsedBestGuess)
-        {
-            _bestMatchCount = Math.Max(_bestMatchCount, match.MatchCount);
-            _bestMatchIndex = match.MatchIndex;
-            _bestIgnoreBottomOffset = match.IgnoreBottomOffset;
-        }
-
-        AppendMatchedFrame(frame, match);
-        return FrameCaptureResult.Accepted;
-    }
-
-    private void AppendMatchedFrame(Bitmap frame, ScrollAppendMatch match)
-    {
-        _stitchedResult?.Dispose();
-        _stitchedResult = match.Image;
-        ReplacePreviousCapturedFrame(frame);
-        _frameCount++;
-        _controlBar?.SetStatus(FormatCaptureStatus(_captureMode, _frameCount));
-    }
-
-    private void AcceptFirstFrame(Bitmap frame)
-    {
-        _stitchedResult = (Bitmap)frame.Clone();
-        ReplacePreviousCapturedFrame(frame);
-        _frameCount = 1;
-        _controlBar?.SetStatus(FormatCaptureStatus(_captureMode, _frameCount));
-    }
-
-    private void ReplacePreviousCapturedFrame(Bitmap frame)
-    {
-        _previousCapturedFrame?.Dispose();
-        _previousCapturedFrame = frame;
-    }
-
-    private bool ShouldKeepFrame(Bitmap frame, bool forceAccept)
-    {
-        if (_stitchedResult is null)
-            return true;
-
-        if (_previousCapturedFrame is not null && AreFramesDuplicate(_previousCapturedFrame, frame))
-            return false;
-
-        var match = TryFindScrollingAppend(_stitchedResult, frame, _bestMatchCount, _bestMatchIndex, _bestIgnoreBottomOffset, _captureCts.Token);
-        if (!match.Success)
-            return false;
-
-        int minimumNewContent = forceAccept || _captureMode == ScrollingCaptureMode.Manual
-            ? 1
-            : Math.Max(MinimumAutoNewContentPixels, frame.Height / 20);
-        return match.NewContentHeight >= minimumNewContent;
-    }
-
     private void StopCapturing()
     {
         try
         {
             StopAutomaticTimer();
-            TryAcceptPendingAutoFrame();
-            ClearPendingAutoFrame();
             Services.SoundService.PlayRecordStopSound();
 
             _state = State.Stitching;
@@ -484,46 +318,6 @@ public sealed partial class ScrollingCaptureForm : Form
         }
     }
 
-    private void FinishCapture()
-    {
-        CloseCaptureBorder();
-        _controlBar?.Close();
-        _controlBar?.Dispose();
-        _controlBar = null;
-
-        if (_stitchedResult is null)
-        {
-            Fail(_initialCaptureFailureMessage ?? "No frames captured.");
-            return;
-        }
-
-        if (_frameCount <= 1)
-        {
-            var singleFrame = _stitchedResult;
-            _stitchedResult = null;
-            ReleaseCaptureBitmaps();
-            CaptureCompleted?.Invoke(singleFrame);
-            _state = State.Done;
-            Close();
-            return;
-        }
-
-        var stitched = _stitchedResult;
-        _stitchedResult = null;
-        ReleaseCaptureBitmaps();
-
-        if (stitched != null)
-        {
-            CaptureCompleted?.Invoke(stitched);
-        }
-        else
-        {
-            CaptureCancelled?.Invoke();
-        }
-        _state = State.Done;
-        Close();
-    }
-
     private void Fail(string message)
     {
         if (_state == State.Done) return;
@@ -531,7 +325,6 @@ public sealed partial class ScrollingCaptureForm : Form
 
         RunFailureCleanup("stop-timer", StopAutomaticTimer);
         RunFailureCleanup("close-capture-border", CloseCaptureBorder);
-        RunFailureCleanup("clear-pending-frame", ClearPendingAutoFrame);
         RunFailureCleanup("close-control-bar", () => _controlBar?.Close());
         RunFailureCleanup("dispose-control-bar", () => _controlBar?.Dispose());
         _controlBar = null;
@@ -564,7 +357,6 @@ public sealed partial class ScrollingCaptureForm : Form
         CloseCaptureBorder();
         _captureCts.Cancel();
         StopAutomaticTimer();
-        ClearPendingAutoFrame();
         _controlBar?.Close();
         _controlBar?.Dispose();
         _controlBar = null;
@@ -678,46 +470,6 @@ public sealed partial class ScrollingCaptureForm : Form
         return rect;
     }
 
-    private void ReleaseCaptureBitmaps()
-    {
-        _stitchedResult?.Dispose();
-        _stitchedResult = null;
-        _previousCapturedFrame?.Dispose();
-        _previousCapturedFrame = null;
-        _frameCount = 0;
-        _bestMatchCount = 0;
-        _bestMatchIndex = 0;
-        _bestIgnoreBottomOffset = 0;
-    }
-
-    private void ClearPendingAutoFrame()
-    {
-        _pendingAutoFrame?.Dispose();
-        _pendingAutoFrame = null;
-    }
-
-    /// <summary>
-    /// Adds the end of the page when the last scroll was too small to be kept on its own. The frame must
-    /// overlap what is already there by a good margin, so a blinking caret can't add anything.
-    /// </summary>
-    private void TryAcceptPendingAutoFrame()
-    {
-        if (_pendingAutoFrame is null || _stitchedResult is null)
-            return;
-
-        var frame = _pendingAutoFrame;
-        _pendingAutoFrame = null;
-        var match = TryAppendScrollingFrame(_stitchedResult, frame, 0, 0, _bestIgnoreBottomOffset, _captureCts.Token);
-        if (match.Success && match.MatchCount >= frame.Height / 4)
-        {
-            AppendMatchedFrame(frame, match);
-            return;
-        }
-
-        match.Image?.Dispose();
-        frame.Dispose();
-    }
-
     private void ReleaseSelectionPreview()
     {
         _screenshot?.Dispose();
@@ -740,7 +492,6 @@ public sealed partial class ScrollingCaptureForm : Form
             _captureTimer?.Stop();
             _captureTimer?.Dispose();
             _controlBar?.Dispose();
-            ClearPendingAutoFrame();
             ReleaseCaptureBitmaps();
             ReleaseSelectionPreview();
             _readoutFont.Dispose();

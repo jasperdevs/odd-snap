@@ -2098,7 +2098,6 @@
   "Draw on the screen": "Kreslete na obrazovku",
   "Drag over what you want": "Táhněte přes to, co chcete",
   "Paste it anywhere": "Vložte kamkoli",
-  "Scroll down slowly": "Posouvejte pomalu dolů",
   "Scroll, then capture a frame": "Posuňte a pak zachyťte snímek",
   "On": "Zapnuto",
   "Add shortcut": "Přidat zkratku",
@@ -2215,5 +2214,8 @@
   "{0} spot": "Místo {0}",
   "Press Enter or Space, then choose a spot.": "Stiskněte Enter nebo mezerník a pak vyberte místo.",
   "Save as PDF": "Uložit jako PDF",
-  "Keep open": "Nechat otevřené"
+  "Keep open": "Nechat otevřené",
+  "Hold ↓ to scroll, or scroll slowly": "Podržením ↓ posouváte, nebo posouvejte pomalu",
+  "Lost track. Scroll back up a little": "Ztraceno. Posuňte se trochu zpět nahoru",
+  "Reached the longest picture OddSnap can make": "Dosaženo nejdelšího obrázku, který OddSnap umí vytvořit"
 }

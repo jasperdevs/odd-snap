@@ -2098,7 +2098,6 @@
   "Draw on the screen": "Малюйте на екрані",
   "Drag over what you want": "Виділіть потрібне перетягуванням",
   "Paste it anywhere": "Вставте будь-де",
-  "Scroll down slowly": "Повільно прокручуйте вниз",
   "Scroll, then capture a frame": "Прокрутіть, потім зробіть кадр",
   "On": "Увімк.",
   "Add shortcut": "Додати сполучення клавіш",
@@ -2215,5 +2214,8 @@
   "{0} spot": "Місце: {0}",
   "Press Enter or Space, then choose a spot.": "Натисніть Enter або пробіл, потім виберіть місце.",
   "Save as PDF": "Зберегти як PDF",
-  "Keep open": "Не закривати"
+  "Keep open": "Не закривати",
+  "Hold ↓ to scroll, or scroll slowly": "Утримуйте ↓ для прокручування або прокручуйте повільно",
+  "Lost track. Scroll back up a little": "Місце втрачено. Прокрутіть трохи вгору",
+  "Reached the longest picture OddSnap can make": "Досягнуто найдовшого зображення, яке може зробити OddSnap"
 }

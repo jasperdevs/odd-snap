@@ -88,6 +88,12 @@ internal static partial class User32
     public static partial short GetAsyncKeyState(int vKey);
 
     [LibraryImport("user32.dll")]
+    private static partial void mouse_event(uint flags, int x, int y, int data, nint extraInfo);
+
+    /// <summary>Turns the mouse wheel by <paramref name="amount"/>: 120 is one notch, negative is down. Goes to what is under the pointer.</summary>
+    public static void ScrollWheel(int amount) => mouse_event(0x0800, 0, 0, amount, 0); // MOUSEEVENTF_WHEEL
+
+    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
 

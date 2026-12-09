@@ -2098,7 +2098,6 @@
   "Draw on the screen": "Disegna sullo schermo",
   "Drag over what you want": "Trascina su ciò che vuoi",
   "Paste it anywhere": "Incolla dove vuoi",
-  "Scroll down slowly": "Scorri lentamente verso il basso",
   "Scroll, then capture a frame": "Scorri, poi cattura un fotogramma",
   "On": "Attivato",
   "Add shortcut": "Aggiungi scorciatoia",
@@ -2215,5 +2214,8 @@
   "{0} spot": "Posizione {0}",
   "Press Enter or Space, then choose a spot.": "Premi Invio o Spazio, poi scegli una posizione.",
   "Save as PDF": "Salva come PDF",
-  "Keep open": "Tieni aperto"
+  "Keep open": "Tieni aperto",
+  "Hold ↓ to scroll, or scroll slowly": "Tieni premuto ↓ per scorrere, o scorri lentamente",
+  "Lost track. Scroll back up a little": "Persa la posizione. Torna un po' su",
+  "Reached the longest picture OddSnap can make": "Raggiunta l'immagine più lunga che OddSnap può creare"
 }

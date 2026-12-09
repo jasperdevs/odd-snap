@@ -2098,7 +2098,6 @@
   "Draw on the screen": "צייר על המסך",
   "Drag over what you want": "גרור מעל מה שתרצה",
   "Paste it anywhere": "הדבק בכל מקום",
-  "Scroll down slowly": "גלול למטה לאט",
   "Scroll, then capture a frame": "גלול ואז לכוד פריים",
   "On": "פועל",
   "Add shortcut": "הוסף קיצור",
@@ -2215,5 +2214,8 @@
   "{0} spot": "מקום {0}",
   "Press Enter or Space, then choose a spot.": "הקישו Enter או רווח, ואז בחרו מקום.",
   "Save as PDF": "שמירה כ-PDF",
-  "Keep open": "להשאיר פתוח"
+  "Keep open": "להשאיר פתוח",
+  "Hold ↓ to scroll, or scroll slowly": "החזיקו את ↓ כדי לגלול, או גללו לאט",
+  "Lost track. Scroll back up a little": "המעקב אבד. גללו מעט למעלה",
+  "Reached the longest picture OddSnap can make": "הגעתם לתמונה הארוכה ביותר ש-OddSnap יכול ליצור"
 }

@@ -2098,7 +2098,6 @@
   "Draw on the screen": "Tegn på skærmen",
   "Drag over what you want": "Træk hen over det, du vil have",
   "Paste it anywhere": "Indsæt det hvor som helst",
-  "Scroll down slowly": "Rul langsomt ned",
   "Scroll, then capture a frame": "Rul, og tag derefter et billede",
   "On": "Til",
   "Add shortcut": "Tilføj genvej",
@@ -2215,5 +2214,8 @@
   "{0} spot": "Plads {0}",
   "Press Enter or Space, then choose a spot.": "Tryk på Enter eller mellemrum, og vælg derefter en plads.",
   "Save as PDF": "Gem som PDF",
-  "Keep open": "Hold åben"
+  "Keep open": "Hold åben",
+  "Hold ↓ to scroll, or scroll slowly": "Hold ↓ nede for at rulle, eller rul langsomt",
+  "Lost track. Scroll back up a little": "Mistede sporet. Rul lidt op igen",
+  "Reached the longest picture OddSnap can make": "Nåede det længste billede, OddSnap kan lave"
 }

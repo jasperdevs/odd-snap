@@ -2098,7 +2098,6 @@
   "Draw on the screen": "在螢幕上繪製",
   "Drag over what you want": "拖曳選取所需區域",
   "Paste it anywhere": "貼到任何地方",
-  "Scroll down slowly": "慢慢向下捲動",
   "Scroll, then capture a frame": "捲動，然後擷取一個畫面",
   "On": "開啟",
   "Add shortcut": "新增快速鍵",
@@ -2215,5 +2214,8 @@
   "{0} spot": "{0} 位置",
   "Press Enter or Space, then choose a spot.": "按 Enter 或空白鍵，然後選擇一個位置。",
   "Save as PDF": "另存為 PDF",
-  "Keep open": "保持開啟"
+  "Keep open": "保持開啟",
+  "Hold ↓ to scroll, or scroll slowly": "按住 ↓ 自動捲動，或手動慢慢捲動",
+  "Lost track. Scroll back up a little": "跟丟了。請向上捲回一點",
+  "Reached the longest picture OddSnap can make": "已達到 OddSnap 能產生的最長圖片"
 }

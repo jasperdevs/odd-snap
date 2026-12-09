@@ -2098,7 +2098,6 @@
   "Draw on the screen": "Piirrä näytölle",
   "Drag over what you want": "Vedä haluamasi alueen yli",
   "Paste it anywhere": "Liitä minne tahansa",
-  "Scroll down slowly": "Vieritä hitaasti alaspäin",
   "Scroll, then capture a frame": "Vieritä ja kaappaa sitten kuva",
   "On": "Päällä",
   "Add shortcut": "Lisää pikanäppäin",
@@ -2215,5 +2214,8 @@
   "{0} spot": "Paikka {0}",
   "Press Enter or Space, then choose a spot.": "Paina Enter tai välilyönti ja valitse sitten paikka.",
   "Save as PDF": "Tallenna PDF:nä",
-  "Keep open": "Pidä auki"
+  "Keep open": "Pidä auki",
+  "Hold ↓ to scroll, or scroll slowly": "Vieritä pitämällä ↓ pohjassa tai vieritä hitaasti",
+  "Lost track. Scroll back up a little": "Kohta hukkui. Vieritä vähän takaisin ylös",
+  "Reached the longest picture OddSnap can make": "Pisin kuva, jonka OddSnap voi tehdä, saavutettu"
 }

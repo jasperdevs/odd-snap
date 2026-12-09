@@ -2098,7 +2098,6 @@
   "Draw on the screen": "Pieškite ekrane",
   "Drag over what you want": "Vilkite per norimą sritį",
   "Paste it anywhere": "Įklijuokite bet kur",
-  "Scroll down slowly": "Lėtai slinkite žemyn",
   "Scroll, then capture a frame": "Slinkite, tada užfiksuokite kadrą",
   "On": "Įjungta",
   "Add shortcut": "Pridėti spartųjį klavišą",
@@ -2215,5 +2214,8 @@
   "{0} spot": "Vieta {0}",
   "Press Enter or Space, then choose a spot.": "Paspauskite Enter arba tarpo klavišą, tada pasirinkite vietą.",
   "Save as PDF": "Įrašyti kaip PDF",
-  "Keep open": "Palikti atidarytą"
+  "Keep open": "Palikti atidarytą",
+  "Hold ↓ to scroll, or scroll slowly": "Laikykite ↓, kad slinktų, arba slinkite lėtai",
+  "Lost track. Scroll back up a little": "Pamesta vieta. Paslinkite šiek tiek atgal aukštyn",
+  "Reached the longest picture OddSnap can make": "Pasiektas ilgiausias vaizdas, kurį gali sukurti OddSnap"
 }

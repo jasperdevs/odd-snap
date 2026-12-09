@@ -2098,7 +2098,6 @@
   "Draw on the screen": "Lukis pada skrin",
   "Drag over what you want": "Seret pada apa yang anda mahu",
   "Paste it anywhere": "Tampal di mana-mana",
-  "Scroll down slowly": "Tatal ke bawah perlahan-lahan",
   "Scroll, then capture a frame": "Tatal, kemudian tangkap bingkai",
   "On": "Hidup",
   "Add shortcut": "Tambah pintasan",
@@ -2215,5 +2214,8 @@
   "{0} spot": "Tempat {0}",
   "Press Enter or Space, then choose a spot.": "Tekan Enter atau Space, kemudian pilih tempat.",
   "Save as PDF": "Simpan sebagai PDF",
-  "Keep open": "Kekal terbuka"
+  "Keep open": "Kekal terbuka",
+  "Hold ↓ to scroll, or scroll slowly": "Tahan ↓ untuk menatal, atau tatal perlahan-lahan",
+  "Lost track. Scroll back up a little": "Hilang jejak. Tatal ke atas sedikit",
+  "Reached the longest picture OddSnap can make": "Mencapai gambar terpanjang yang boleh dibuat oleh OddSnap"
 }

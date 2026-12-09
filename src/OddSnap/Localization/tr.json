@@ -2098,7 +2098,6 @@
   "Draw on the screen": "Ekrana çizin",
   "Drag over what you want": "İstediğiniz alanın üzerinde sürükleyin",
   "Paste it anywhere": "İstediğiniz yere yapıştırın",
-  "Scroll down slowly": "Yavaşça aşağı kaydırın",
   "Scroll, then capture a frame": "Kaydırın, ardından bir kare yakalayın",
   "On": "Açık",
   "Add shortcut": "Kısayol ekle",
@@ -2215,5 +2214,8 @@
   "{0} spot": "{0} yeri",
   "Press Enter or Space, then choose a spot.": "Enter veya Boşluk tuşuna basın, ardından bir yer seçin.",
   "Save as PDF": "PDF olarak kaydet",
-  "Keep open": "Açık tut"
+  "Keep open": "Açık tut",
+  "Hold ↓ to scroll, or scroll slowly": "Kaydırmak için ↓ tuşunu basılı tutun veya yavaşça kaydırın",
+  "Lost track. Scroll back up a little": "Konum kayboldu. Biraz yukarı kaydırın",
+  "Reached the longest picture OddSnap can make": "OddSnap'in yapabileceği en uzun resme ulaşıldı"
 }

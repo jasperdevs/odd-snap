@@ -2098,7 +2098,6 @@
   "Draw on the screen": "Σχεδιάστε στην οθόνη",
   "Drag over what you want": "Σύρετε πάνω από αυτό που θέλετε",
   "Paste it anywhere": "Επικολλήστε το οπουδήποτε",
-  "Scroll down slowly": "Κάντε αργή κύλιση προς τα κάτω",
   "Scroll, then capture a frame": "Κάντε κύλιση και μετά λήψη καρέ",
   "On": "Ενεργό",
   "Add shortcut": "Προσθήκη συντόμευσης",
@@ -2215,5 +2214,8 @@
   "{0} spot": "Θέση {0}",
   "Press Enter or Space, then choose a spot.": "Πατήστε Enter ή Space και μετά επιλέξτε θέση.",
   "Save as PDF": "Αποθήκευση ως PDF",
-  "Keep open": "Να μείνει ανοιχτό"
+  "Keep open": "Να μείνει ανοιχτό",
+  "Hold ↓ to scroll, or scroll slowly": "Κρατήστε πατημένο το ↓ για κύλιση ή κυλήστε αργά",
+  "Lost track. Scroll back up a little": "Χάθηκε η συνέχεια. Κυλήστε λίγο προς τα πάνω",
+  "Reached the longest picture OddSnap can make": "Φτάσατε στη μεγαλύτερη εικόνα που μπορεί να φτιάξει το OddSnap"
 }

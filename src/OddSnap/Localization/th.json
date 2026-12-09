@@ -2098,7 +2098,6 @@
   "Draw on the screen": "วาดบนหน้าจอ",
   "Drag over what you want": "ลากคลุมสิ่งที่คุณต้องการ",
   "Paste it anywhere": "วางที่ใดก็ได้",
-  "Scroll down slowly": "เลื่อนลงช้าๆ",
   "Scroll, then capture a frame": "เลื่อน แล้วจับเฟรม",
   "On": "เปิด",
   "Add shortcut": "เพิ่มทางลัด",
@@ -2215,5 +2214,8 @@
   "{0} spot": "ตำแหน่ง {0}",
   "Press Enter or Space, then choose a spot.": "กด Enter หรือ Space แล้วเลือกตำแหน่ง",
   "Save as PDF": "บันทึกเป็น PDF",
-  "Keep open": "เปิดค้างไว้"
+  "Keep open": "เปิดค้างไว้",
+  "Hold ↓ to scroll, or scroll slowly": "กด ↓ ค้างไว้เพื่อเลื่อน หรือเลื่อนช้าๆ",
+  "Lost track. Scroll back up a little": "หาตำแหน่งไม่เจอ เลื่อนกลับขึ้นไปเล็กน้อย",
+  "Reached the longest picture OddSnap can make": "ถึงภาพที่ยาวที่สุดที่ OddSnap ทำได้แล้ว"
 }

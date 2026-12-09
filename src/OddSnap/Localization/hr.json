@@ -2098,7 +2098,6 @@
   "Draw on the screen": "Crtajte po zaslonu",
   "Drag over what you want": "Povucite preko onoga što želite",
   "Paste it anywhere": "Zalijepite bilo gdje",
-  "Scroll down slowly": "Polako pomičite prema dolje",
   "Scroll, then capture a frame": "Pomaknite, zatim snimite kadar",
   "On": "Uključeno",
   "Add shortcut": "Dodaj prečac",
@@ -2215,5 +2214,8 @@
   "{0} spot": "Mjesto {0}",
   "Press Enter or Space, then choose a spot.": "Pritisnite Enter ili razmaknicu, a zatim odaberite mjesto.",
   "Save as PDF": "Spremi kao PDF",
-  "Keep open": "Zadrži otvoreno"
+  "Keep open": "Zadrži otvoreno",
+  "Hold ↓ to scroll, or scroll slowly": "Držite ↓ za pomicanje ili pomičite polako",
+  "Lost track. Scroll back up a little": "Izgubljen je trag. Pomaknite se malo natrag gore",
+  "Reached the longest picture OddSnap can make": "Dosegnuta je najduža slika koju OddSnap može napraviti"
 }
