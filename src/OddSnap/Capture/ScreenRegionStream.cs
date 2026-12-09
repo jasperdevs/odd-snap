@@ -10,8 +10,8 @@ namespace OddSnap.Capture;
 
 /// <summary>
 /// Keeps reading the part of the screen a recording needs. Windows hands over each new picture as it is drawn,
-/// which is smoother than copying the screen, and the only way to get HDR colors right. Notices by itself when
-/// HDR is switched on or off, or the SDR brightness changes, while it runs.
+/// which is much faster than copying the screen, and Windows' capture service is the only way to get HDR colors
+/// right. Notices by itself when HDR is switched on or off, or the SDR brightness changes, while it runs.
 /// </summary>
 internal sealed class ScreenRegionStream : IDisposable
 {
@@ -51,9 +51,8 @@ internal sealed class ScreenRegionStream : IDisposable
     private void Refresh()
     {
         _lastRefresh = Stopwatch.GetTimestamp();
-        // Windows 10 marks the monitor with a border while it is read this way, so there only HDR is worth it.
-        var monitors = ScreenCapture.HdrCaptureCompatibleMode || !MonitorFrameStream.IsSupported ? []
-            : DesktopMonitors.Intersecting(_region).FindAll(monitor => monitor.IsHdr || MonitorFrameStream.CanHideBorder);
+        var monitors = ScreenCapture.HdrCaptureCompatibleMode ? []
+            : DesktopMonitors.Intersecting(_region).FindAll(monitor => !monitor.IsHdr || MonitorFrameStream.IsSupported);
 
         foreach (var gone in _sources.FindAll(source => !monitors.Contains(source.Monitor)))
         {
@@ -73,7 +72,7 @@ internal sealed class ScreenRegionStream : IDisposable
             {
                 if (_device is null)
                     (_device, _context) = DxgiScreenCapture.CreateDevice();
-                _sources.Add(new Source(_device, _context!, monitor, Rectangle.Intersect(monitor.Bounds, _region)));
+                _sources.Add(new Source(_device, _context!, monitor, Rectangle.Intersect(monitor.Bounds, _region), UsesCaptureService(monitor)));
             }
             catch (Exception ex)
             {
@@ -83,6 +82,14 @@ internal sealed class ScreenRegionStream : IDisposable
 
         UpdateCoverage();
     }
+
+    /// <summary>
+    /// Windows' capture service draws a yellow border around the monitor on Windows 10, so there it is only used for
+    /// HDR. Elsewhere desktop duplication hands over new pictures just as well, without a border.
+    /// </summary>
+    internal static bool CaptureServiceWithoutBorder { get; set; } = MonitorFrameStream.CanHideBorder;
+
+    private static bool UsesCaptureService(DesktopMonitor monitor) => monitor.IsHdr || CaptureServiceWithoutBorder;
 
     private void UpdateCoverage() =>
         CoversRegion = _sources.Sum(source => source.HasPicture ? (long)source.Part.Width * source.Part.Height : 0) ==
@@ -100,15 +107,19 @@ internal sealed class ScreenRegionStream : IDisposable
     /// <summary>One monitor. Windows only sends a picture when something changed, so the last one is kept.</summary>
     private sealed class Source : IDisposable
     {
+        private readonly ID3D11Device _device;
         private readonly ID3D11DeviceContext _context;
-        private readonly MonitorFrameStream _stream;
+        private readonly MonitorFrameStream? _stream;
+        private readonly IDXGIOutput1? _output;
+        private IDXGIOutputDuplication? _duplication;
         private readonly HdrToneMapper? _toneMapper;
         private readonly ID3D11Texture2D? _readable;
         private readonly byte[] _pixels;
         private float _white = 1f;
 
-        public Source(ID3D11Device device, ID3D11DeviceContext context, DesktopMonitor monitor, Rectangle part)
+        public Source(ID3D11Device device, ID3D11DeviceContext context, DesktopMonitor monitor, Rectangle part, bool captureService)
         {
+            _device = device;
             _context = context;
             Monitor = monitor;
             Part = part;
@@ -120,9 +131,17 @@ internal sealed class ScreenRegionStream : IDisposable
                     _toneMapper = new HdrToneMapper(device, context);
                 else
                     _readable = DxgiScreenCapture.CreateStagingTexture(device, part.Width, part.Height);
-                _stream = new MonitorFrameStream(device, monitor.Handle, monitor.IsHdr);
-                if (_stream.WaitForFrame(FirstFrameTimeout))
-                    Update();
+                if (captureService)
+                {
+                    _stream = new MonitorFrameStream(device, monitor.Handle, monitor.IsHdr);
+                    if (_stream.WaitForFrame(FirstFrameTimeout))
+                        Update();
+                }
+                else
+                {
+                    _output = FindOutput(device, monitor.Handle);
+                    Duplicate(FirstFrameTimeout);
+                }
             }
             catch
             {
@@ -141,7 +160,64 @@ internal sealed class ScreenRegionStream : IDisposable
                 _white = Monitor.ReadWhite();
         }
 
-        public void Update() => _stream.TryUseNewest(Read);
+        public void Update()
+        {
+            if (_stream is not null)
+                _stream.TryUseNewest(Read);
+            else
+                Duplicate(TimeSpan.Zero);
+        }
+
+        private void Duplicate(TimeSpan wait)
+        {
+            try
+            {
+                _duplication ??= _output!.DuplicateOutput(_device);
+                var result = _duplication.AcquireNextFrame((uint)wait.TotalMilliseconds, out var frame, out var resource);
+                if (result == Vortice.DXGI.ResultCode.WaitTimeout)
+                    return; // nothing changed
+                result.CheckError();
+                try
+                {
+                    // Only the pointer moved: the picture is the same.
+                    if (frame.LastPresentTime != 0 || !HasPicture)
+                    {
+                        using var texture = resource.QueryInterface<ID3D11Texture2D>();
+                        Read(texture);
+                    }
+                }
+                finally
+                {
+                    resource.Dispose();
+                    _duplication.ReleaseFrame();
+                }
+            }
+            catch (SharpGen.Runtime.SharpGenException ex)
+            {
+                // The screen was locked, changed mode, or showed a secure dialog. Until it can be read again,
+                // the screen is copied the normal way, and a stale picture is never kept.
+                AppDiagnostics.LogWarning("capture.stream-duplication", ex.Message, ex);
+                _duplication?.Dispose();
+                _duplication = null;
+                HasPicture = false;
+            }
+        }
+
+        private static IDXGIOutput1 FindOutput(ID3D11Device device, IntPtr monitor)
+        {
+            using var dxgi = device.QueryInterface<IDXGIDevice>();
+            using var adapter = dxgi.GetAdapter();
+            for (uint index = 0; adapter.EnumOutputs(index, out IDXGIOutput output).Success; index++)
+            {
+                using (output)
+                {
+                    if (output.Description.Monitor == monitor)
+                        return output.QueryInterface<IDXGIOutput1>();
+                }
+            }
+
+            throw new InvalidOperationException("The monitor is not on the graphics card used for recording.");
+        }
 
         private unsafe void Read(ID3D11Texture2D frame)
         {
@@ -192,6 +268,8 @@ internal sealed class ScreenRegionStream : IDisposable
         public void Dispose()
         {
             _stream?.Dispose();
+            _duplication?.Dispose();
+            _output?.Dispose();
             _toneMapper?.Dispose();
             _readable?.Dispose();
         }
