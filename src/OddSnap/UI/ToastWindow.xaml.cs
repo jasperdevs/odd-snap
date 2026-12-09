@@ -914,7 +914,10 @@ public partial class ToastWindow : Window
                         _ => Models.CaptureImageFormat.Png
                     };
                     using var previewToSave = new Bitmap(_previewBitmap);
-                    await Task.Run(() => CaptureOutputService.SaveBitmap(previewToSave, outputPath, format, jpegQuality: 92));
+                    if (dlg.FilterIndex == 4)
+                        await Task.Run(() => PdfWriter.Save(previewToSave, outputPath));
+                    else
+                        await Task.Run(() => CaptureOutputService.SaveBitmap(previewToSave, outputPath, format, jpegQuality: 92));
                 }
                 if (_isClosed)
                     return;
@@ -953,7 +956,7 @@ public partial class ToastWindow : Window
         if (IsRecordingFile(path))
             return ($"{extension![1..].ToUpperInvariant()}|*{extension}", 1);
 
-        return ("PNG|*.png|JPEG|*.jpg;*.jpeg|BMP|*.bmp", extension switch { ".jpg" or ".jpeg" => 2, ".bmp" => 3, _ => 1 });
+        return ("PNG|*.png|JPEG|*.jpg;*.jpeg|BMP|*.bmp|PDF|*.pdf", extension switch { ".jpg" or ".jpeg" => 2, ".bmp" => 3, _ => 1 });
     }
 
     private double PauseToastAutoDismiss()

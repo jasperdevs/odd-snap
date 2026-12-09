@@ -10,9 +10,9 @@ namespace OddSnap.Capture;
 /// <summary>The strip at the bottom of the editor: changes to the whole picture on the left, then zoom, and everything you can do with the result.</summary>
 internal sealed class EditorBar : Panel
 {
-    private readonly BarButton _undo, _redo, _turn, _resize, _addImage, _backdrop, _pin, _zoomOut, _zoom, _zoomIn, _copy, _print, _saveCopy, _save;
+    private readonly BarButton _undo, _redo, _turn, _resize, _addImage, _backdrop, _pin, _zoomOut, _zoom, _zoomIn, _copy, _print, _pdf, _saveCopy, _save;
 
-    public event Action? UndoClicked, RedoClicked, ZoomOutClicked, FitClicked, ZoomInClicked, CopyClicked, PrintClicked, SaveCopyClicked, SaveClicked, ResizeClicked, BackdropClicked, PinClicked;
+    public event Action? UndoClicked, RedoClicked, ZoomOutClicked, FitClicked, ZoomInClicked, CopyClicked, PrintClicked, PdfClicked, SaveCopyClicked, SaveClicked, ResizeClicked, BackdropClicked, PinClicked;
     public event Action<Control>? TurnClicked, AddImageClicked;
 
     public static int BarHeight => UiChrome.ScaleInt(64);
@@ -36,6 +36,7 @@ internal sealed class EditorBar : Panel
         _zoomIn = Add(new BarButton("Zoom in", "plus", "Ctrl++"), () => ZoomInClicked?.Invoke());
         _copy = Add(new BarButton("Copy", "copy", "Ctrl+C"), () => CopyClicked?.Invoke());
         _print = Add(new BarButton("Print", "print", "Ctrl+P"), () => PrintClicked?.Invoke());
+        _pdf = Add(new BarButton("Save as PDF", "export", ""), () => PdfClicked?.Invoke());
         _saveCopy = Add(new BarButton("Save as new", null, "Ctrl+Shift+S") { Visible = false }, () => SaveCopyClicked?.Invoke());
         _save = Add(new BarButton("Save", null, "Ctrl+S") { Primary = true }, () => SaveClicked?.Invoke());
     }
@@ -94,7 +95,8 @@ internal sealed class EditorBar : Panel
         _save.Bounds = new Rectangle(Width - edge - width, y, width, height);
         _saveCopy.Bounds = new Rectangle(_save.Left - gap - copyWidth, y, copyWidth, height);
         _pin.Bounds = new Rectangle((_showsSaveCopy ? _saveCopy : _save).Left - group - icon, y, icon, height);
-        _print.Bounds = new Rectangle(_pin.Left - gap / 2 - icon, y, icon, height);
+        _pdf.Bounds = new Rectangle(_pin.Left - gap / 2 - icon, y, icon, height);
+        _print.Bounds = new Rectangle(_pdf.Left - gap / 2 - icon, y, icon, height);
         _copy.Bounds = new Rectangle(_print.Left - gap / 2 - icon, y, icon, height);
         // Everything about the picture on the left, everything to do with the result on the right.
         int zoomWidth = UiChrome.ScaleInt(48);

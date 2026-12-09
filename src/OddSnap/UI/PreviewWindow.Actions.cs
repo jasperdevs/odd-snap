@@ -617,7 +617,7 @@ public partial class PreviewWindow
             {
                 var dlg = new SaveFileDialog
                 {
-                    Filter = "PNG|*.png|JPEG|*.jpg",
+                    Filter = "PNG|*.png|JPEG|*.jpg|PDF|*.pdf",
                     FileName = $"oddsnap_{DateTime.Now:yyyyMMdd_HHmmss}.png",
                     DefaultExt = ".png"
                 };
@@ -637,7 +637,10 @@ public partial class PreviewWindow
                             {
                                 using (imageToSave)
                                 {
-                                    CaptureOutputService.SaveBitmap(imageToSave, outputPath, format, jpegQuality: 92);
+                                    if (outputPath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+                                        PdfWriter.Save(imageToSave, outputPath);
+                                    else
+                                        CaptureOutputService.SaveBitmap(imageToSave, outputPath, format, jpegQuality: 92);
                                 }
                             });
                         });

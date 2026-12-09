@@ -33,6 +33,10 @@ public sealed partial class RegionOverlayForm
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action<Bitmap>? PrintRequested { get; set; }
 
+    /// <inheritdoc cref="CopyRequested"/>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Action<Bitmap>? PdfRequested { get; set; }
+
     /// <summary>True for a capture that is already a file: saving replaces it, and there is a button to keep both.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool CanSaveCopy
@@ -137,6 +141,11 @@ public sealed partial class RegionOverlayForm
         AllowDrop = true;
         _editorBar.CopyClicked += () => AfterEditorButton(CopyEditorImage);
         _editorBar.PrintClicked += () => AfterEditorButton(PrintEditorImage);
+        _editorBar.PdfClicked += () => AfterEditorButton(() =>
+        {
+            FinishTyping();
+            PdfRequested?.Invoke(RenderEditorImage());
+        });
         _editorBar.SaveCopyClicked += () => SaveEditor(asCopy: true);
         _editorBar.SaveClicked += () => SaveEditor();
         Controls.Add(_editorBar);

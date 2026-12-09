@@ -12,9 +12,9 @@ public sealed class RecordingChoiceTests
     [InlineData("clip.webm", "WEBM|*.webm", 1)]
     [InlineData("clip.MKV", "MKV|*.mkv", 1)]
     [InlineData("clip.gif", "GIF|*.gif", 1)]
-    [InlineData("shot.png", "PNG|*.png|JPEG|*.jpg;*.jpeg|BMP|*.bmp", 1)]
-    [InlineData("shot.jpg", "PNG|*.png|JPEG|*.jpg;*.jpeg|BMP|*.bmp", 2)]
-    [InlineData(null, "PNG|*.png|JPEG|*.jpg;*.jpeg|BMP|*.bmp", 1)]
+    [InlineData("shot.png", "PNG|*.png|JPEG|*.jpg;*.jpeg|BMP|*.bmp|PDF|*.pdf", 1)]
+    [InlineData("shot.jpg", "PNG|*.png|JPEG|*.jpg;*.jpeg|BMP|*.bmp|PDF|*.pdf", 2)]
+    [InlineData(null, "PNG|*.png|JPEG|*.jpg;*.jpeg|BMP|*.bmp|PDF|*.pdf", 1)]
     public void Issue94_SavingOffersTheTypeTheCaptureHas(string? path, string filter, int index)
     {
         Assert.Equal((filter, index), ToastWindow.GetSaveDialogFilter(path));

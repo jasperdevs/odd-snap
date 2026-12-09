@@ -91,6 +91,12 @@ public partial class App
                 if (!TryPostToAppDispatcher(() => CopyFromEditor(picture), DispatcherPriority.Normal, "editor.copy-post"))
                     picture.Dispose();
             };
+            editor.PdfRequested = picture =>
+            {
+                // On this thread, so the dialog belongs to the editor.
+                using (picture)
+                    SaveAsPdf(picture, originalPath, opened);
+            };
             editor.PrintRequested = picture =>
             {
                 // On this thread, so the Windows dialog can belong to the editor.
@@ -188,6 +194,35 @@ public partial class App
         {
             AppDiagnostics.LogError("editor.restore-original", ex);
             ToastWindow.ShowError("Restore failed", ex.Message);
+        }
+    }
+
+    /// <param name="name">A file it came from, for the suggested name.</param>
+    private void SaveAsPdf(Bitmap picture, string? name, System.Windows.Forms.IWin32Window owner)
+    {
+        var settings = _settingsService!.Settings;
+        using var dialog = new System.Windows.Forms.SaveFileDialog
+        {
+            Filter = "PDF|*.pdf",
+            InitialDirectory = name is null ? settings.SaveDirectory : System.IO.Path.GetDirectoryName(name),
+            FileName = name is null
+                ? Helpers.FileNameTemplate.Format(settings.FileNameTemplate, picture.Width, picture.Height, null) + ".pdf"
+                : System.IO.Path.GetFileNameWithoutExtension(name) + ".pdf",
+            OverwritePrompt = true,
+        };
+        if (dialog.ShowDialog(owner) != System.Windows.Forms.DialogResult.OK)
+            return;
+
+        try
+        {
+            PdfWriter.Save(picture, dialog.FileName);
+            var saved = dialog.FileName;
+            TryPostToAppDispatcher(() => ToastWindow.Show("Saved", System.IO.Path.GetFileName(saved), saved), DispatcherPriority.Normal, "editor.pdf-saved-post");
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogError("editor.pdf", ex);
+            TryPostToAppDispatcher(() => ToastWindow.ShowError("Save failed", ex.Message), DispatcherPriority.Normal, "editor.pdf-failed-post");
         }
     }
 
