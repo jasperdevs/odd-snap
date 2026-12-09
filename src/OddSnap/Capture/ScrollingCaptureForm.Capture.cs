@@ -16,6 +16,11 @@ public sealed partial class ScrollingCaptureForm
     private int _frameCount;
     private bool _lostTrack;
     private Thread? _holdScroll;
+    private long _stillSince;
+    private volatile bool _holdDone;
+
+    /// <summary>How long the page has to stand still while Down is held before that counts as its end. Long enough for more of it to load.</summary>
+    private static readonly TimeSpan EndOfPageWait = TimeSpan.FromSeconds(1.2);
 
     /// <summary>
     /// Takes a picture of the area and adds it next to the screen, so the bar and scrolling stay smooth.
@@ -71,8 +76,17 @@ public sealed partial class ScrollingCaptureForm
             return;
 
         _frameCount = frames;
+        if (result != ScrollStitcher.Result.NoChange || _holdScroll is not { IsAlive: true })
+            _stillSince = 0;
         switch (result)
         {
+            case ScrollStitcher.Result.NoChange when frames > 1 && _holdScroll is { IsAlive: true }:
+                // OddSnap is scrolling and the page no longer moves: that was the end of it.
+                if (_stillSince == 0)
+                    _stillSince = System.Diagnostics.Stopwatch.GetTimestamp();
+                else if (System.Diagnostics.Stopwatch.GetElapsedTime(_stillSince) >= EndOfPageWait)
+                    StopCapturing();
+                break;
             case ScrollStitcher.Result.Added:
                 _lostTrack = false;
                 _controlBar?.SetStatus(FormatCaptureStatus(_captureMode, _frameCount));
@@ -117,7 +131,7 @@ public sealed partial class ScrollingCaptureForm
             _ = Native.Winmm.timeBeginPeriod(1);
             try
             {
-                while (!token.IsCancellationRequested && Native.User32.GetAsyncKeyState((int)Keys.Down) < 0)
+                while (!_holdDone && !token.IsCancellationRequested && Native.User32.GetAsyncKeyState((int)Keys.Down) < 0)
                 {
                     Native.User32.ScrollWheel(-HoldScrollStep);
                     Thread.Sleep(16);
@@ -132,7 +146,12 @@ public sealed partial class ScrollingCaptureForm
         _holdScroll.Start();
     }
 
-    private void StopHoldScrolling() => _holdScroll?.Join(100);
+    /// <summary>Also with Down still held: the capture is over.</summary>
+    private void StopHoldScrolling()
+    {
+        _holdDone = true;
+        _holdScroll?.Join(100);
+    }
 
     private void FinishCapture()
     {

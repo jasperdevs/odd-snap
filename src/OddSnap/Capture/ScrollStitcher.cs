@@ -12,7 +12,20 @@ namespace OddSnap.Capture;
 internal sealed class ScrollStitcher : IDisposable
 {
     /// <summary>Taller than this, pictures get too big to save and open.</summary>
-    public const int MaxHeight = 50_000;
+    public const int LongestPage = 50_000;
+
+    /// <summary>
+    /// How many pixels a page may have. Putting it together needs it in memory twice, which a 32-bit
+    /// program has far less room for.
+    /// </summary>
+    private static readonly long MostPixels = Environment.Is64BitProcess ? 100_000_000 : 24_000_000;
+
+    /// <summary>How tall a page this wide may get: a wide one reaches the memory it may use sooner.</summary>
+    internal static int MaxHeightFor(int width, int viewHeight) =>
+        (int)Math.Clamp(MostPixels / Math.Max(1, width), viewHeight, LongestPage);
+
+    /// <summary>How tall this page may get.</summary>
+    public int MaxHeight { get; }
 
     private const int Buckets = 48;
     private const int SampleRows = 160;
@@ -41,6 +54,7 @@ internal sealed class ScrollStitcher : IDisposable
         _last = first;
         _lastPrints = RowPrints.Of(first);
         _height = first.Height;
+        MaxHeight = MaxHeightFor(first.Width, first.Height);
     }
 
     /// <summary>How tall the result is so far.</summary>
@@ -123,8 +137,11 @@ internal sealed class ScrollStitcher : IDisposable
         {
             g.DrawImageUnscaled(piece, 0, top);
             top += piece.Height;
+            piece.Dispose(); // so the page is never in memory twice for long
         }
 
+        _strips.Clear();
+        _footer = null;
         return page;
     }
 

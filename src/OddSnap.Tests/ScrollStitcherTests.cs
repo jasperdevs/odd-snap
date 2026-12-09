@@ -14,8 +14,39 @@ public sealed class ScrollStitcherTests : IDisposable
     private const int Width = 700, View = 420, Header = 50, Footer = 30;
     private static readonly Rectangle Video = new(420, 140, 160, 120); // stays on the screen while the page moves
     private static readonly Rectangle Caret = new(200, 300, 2, 18);
-    private readonly Bitmap _page = MakePage(5_000);
+    private Bitmap _page = MakePage(5_000);
     private readonly Random _noise = new(7);
+
+    [Fact]
+    public void ADarkPageIsPutTogetherToo()
+    {
+        _page.Dispose();
+        _page = MakePage(3_000, Color.FromArgb(24, 24, 27), Brushes.Gainsboro);
+        var (result, _) = Stitch(Enumerable.Range(0, 150).Select(i => i * 14));
+        using (result)
+            AssertIsThePage(result, lastScroll: 149 * 14);
+    }
+
+    [Fact]
+    public void AWidePageMayNotGetAsTallAsANarrowOne()
+    {
+        Assert.Equal(ScrollStitcher.LongestPage, ScrollStitcher.MaxHeightFor(800, 600));
+        Assert.True(ScrollStitcher.MaxHeightFor(7_680, 1_000) < ScrollStitcher.LongestPage);
+        // Never less than what is on the screen already.
+        Assert.Equal(4_000, ScrollStitcher.MaxHeightFor(200_000, 4_000));
+    }
+
+    [Fact]
+    public void ThePageIsAsTallAsWasCounted()
+    {
+        using var stitcher = new ScrollStitcher(Frame(0));
+        var last = ScrollStitcher.Result.Added;
+        for (int scroll = 12; scroll < 4_000 && last != ScrollStitcher.Result.Full && stitcher.Height < 2_000; scroll += 12)
+            last = stitcher.Add(Frame(scroll));
+        using var page = stitcher.Finish();
+        Assert.Equal(stitcher.Height, page.Height);
+        Assert.True(page.Height <= stitcher.MaxHeight);
+    }
 
     [Fact]
     public void HoldingToScrollMakesThePage()
@@ -90,11 +121,12 @@ public sealed class ScrollStitcherTests : IDisposable
         return frame;
     }
 
-    private static Bitmap MakePage(int height)
+    private static Bitmap MakePage(int height, Color? paper = null, Brush? ink = null)
     {
         var page = new Bitmap(Width, height, PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(page);
-        g.Clear(Color.White);
+        g.Clear(paper ?? Color.White);
+        ink ??= Brushes.Black;
         var words = "the quick brown fox jumps over a lazy dog while seven bright purple zebras quietly juggle".Split(' ');
         var random = new Random(3);
         using var font = new Font("Segoe UI", 11);
@@ -120,7 +152,7 @@ public sealed class ScrollStitcherTests : IDisposable
             else
             {
                 string line = string.Join(" ", Enumerable.Range(0, 6 + random.Next(6)).Select(_ => words[random.Next(words.Length)]));
-                g.DrawString($"{y}: {line}", font, Brushes.Black, 20 + random.Next(30), y);
+                g.DrawString($"{y}: {line}", font, ink, 20 + random.Next(30), y);
                 y += 22;
             }
         }
