@@ -190,11 +190,13 @@ public partial class SettingsWindow
         string action = !downloaded ? "Download model" : !runtimeReady ? "Set up model" : "Remove model";
         StickerLocalEngineStatusText.Text = LocalizationService.Translate(!string.IsNullOrWhiteSpace(stickerFailure)
             ? "Sticker setup failed. Try again or select Copy details."
+            : !downloaded && RembgRuntimeService.RunsInside(executionProvider) ? "Download a model to create stickers."
             : !downloaded ? "Download a model to create stickers. OddSnap also installs the required runtime."
             : !runtimeReady ? "The model is downloaded. Select Set up model to finish setup."
             : "Ready to create stickers.");
         StickerInstallDriversBtn.Content = LocalizationService.Translate("Uninstall rembg");
-        StickerInstallDriversBtn.Visibility = runtimeReady ? Visibility.Visible : Visibility.Collapsed;
+        // Only Python can be uninstalled. Where OddSnap runs the model itself, an older Python runtime can still go.
+        StickerInstallDriversBtn.Visibility = runtimeReady && RembgRuntimeService.HasInstalledRuntime(executionProvider) ? Visibility.Visible : Visibility.Collapsed;
         StickerDownloadRembgBtn.Visibility = Visibility.Visible;
         StickerOpenLocalEngineRepoBtn.Content = LocalizationService.Translate("Open engine project");
         StickerDownloadRembgBtn.Content = LocalizationService.Translate(action);

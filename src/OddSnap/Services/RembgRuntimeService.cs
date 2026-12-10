@@ -27,6 +27,7 @@ public static class RembgRuntimeService
 
     public static string GetRuntimeSummary(StickerExecutionProvider provider) => provider == StickerExecutionProvider.Gpu
         ? "GPU uses rembg's CUDA backend when available and falls back to CPU otherwise."
+        : RunsInside(provider) ? "OddSnap runs the model itself. Nothing else has to be installed."
         : "CPU uses the local rembg package and downloads models automatically.";
 
     public static string GetSetupTargetName(StickerExecutionProvider provider) => provider == StickerExecutionProvider.Gpu
@@ -97,6 +98,15 @@ public static class RembgRuntimeService
         }
     }
 
+    /// <summary>
+    /// Whether OddSnap runs the model itself. Then there is nothing to install: only the graphics card option
+    /// still needs Python and the rembg package.
+    /// </summary>
+    public static bool RunsInside(StickerExecutionProvider provider) => provider == StickerExecutionProvider.Cpu && StickerModel.IsSupported;
+
+    /// <summary>Whether the Python runtime is on this PC, from now or from before OddSnap ran models itself.</summary>
+    public static bool HasInstalledRuntime(StickerExecutionProvider provider) => File.Exists(GetRuntimePythonPath(provider));
+
     public static async Task EnsureInstalledAsync(StickerExecutionProvider provider, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
         if (await IsRuntimeReadyAsync(provider, cancellationToken).ConfigureAwait(false))
@@ -163,6 +173,12 @@ public static class RembgRuntimeService
 
     public static bool TryGetCachedStatus(StickerExecutionProvider provider, out bool isReady, out string status)
     {
+        if (RunsInside(provider))
+        {
+            (isReady, status) = (true, "Installed");
+            return true;
+        }
+
         var pythonPath = GetRuntimePythonPath(provider);
         if (File.Exists(pythonPath) && IsRuntimeMarkerCurrent(provider))
         {
@@ -196,6 +212,12 @@ public static class RembgRuntimeService
             TryDeleteRuntimeTempFile(preferredModelPath, "incomplete sticker model");
 
         progress?.Report($"Preparing {LocalStickerEngineService.GetEngineLabel(engine)}...");
+        if (RunsInside(provider))
+        {
+            await StickerModel.DownloadAsync(engine, preferredModelPath, progress, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         var result = await RunRuntimePythonAsync(provider, new[]
         {
             "-c",
@@ -212,6 +234,13 @@ public static class RembgRuntimeService
 
     public static async Task<Bitmap> RemoveBackgroundAsync(Bitmap input, LocalStickerEngine engine, StickerExecutionProvider provider, CancellationToken cancellationToken = default)
     {
+        if (RunsInside(provider))
+        {
+            var modelPath = ResolveExistingModelPath(engine)
+                ?? throw new InvalidOperationException("The sticker model is not downloaded yet.");
+            return await Task.Run(() => StickerModel.RemoveBackground(input, engine, modelPath), cancellationToken).ConfigureAwait(false);
+        }
+
         await EnsureInstalledAsync(provider, null, cancellationToken).ConfigureAwait(false);
 
         var tempInput = CaptureOutputService.SaveBitmapToTempPng(input, "oddsnap_rembg");
