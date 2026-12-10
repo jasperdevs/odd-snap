@@ -23,28 +23,10 @@ public partial class SettingsWindow
 {
     private ToolRowDrag? _toolRowDrag;
 
-    private bool _toolbarLayoutDesignerPending;
-
-    /// <summary>
-    /// The tool rows take long to build, so they are built when the Tools page is first shown, when search needs
-    /// them, or once the window has nothing else to do, not while it opens.
-    /// </summary>
-    private void LoadToolbarLayoutDesigner()
-    {
-        _toolbarLayoutDesignerPending = true;
-        if (HotkeysTab.IsChecked == true)
-            EnsureToolbarLayoutDesigner();
-    }
-
-    private void EnsureToolbarLayoutDesigner()
-    {
-        if (_toolbarLayoutDesignerPending)
-            RefreshToolbarLayoutDesigner();
-    }
+    private void LoadToolbarLayoutDesigner() => RefreshToolbarLayoutDesigner();
 
     private void RefreshToolbarLayoutDesigner(string? focusToolId = null)
     {
-        _toolbarLayoutDesignerPending = false;
         _toolRowDrag ??= new ToolRowDrag(
             HotkeysPanel,
             [ToolbarPinnedList, ToolbarMoreList],

@@ -17,6 +17,9 @@ public partial class SettingsWindow
 
     private void SaveHistoryCheck_Changed(object sender, RoutedEventArgs e)
     {
+        // Recent captures come from the history, so they need it.
+        if (CapturePanelPage.Page is not null)
+            ShowRecentCapturesCheck.IsEnabled = SaveHistoryCheck.IsChecked == true;
         if (!IsLoaded || _suppressHistoryPreferenceChange) return;
 
         var previous = _settingsService.Settings.SaveHistory;

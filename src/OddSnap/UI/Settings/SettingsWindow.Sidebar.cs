@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using OddSnap.Services;
+using OddSnap.UI.Controls;
 
 namespace OddSnap.UI;
 
@@ -24,7 +25,18 @@ public partial class SettingsWindow
         if (_appliedCompact != compact)
             ApplySidebarMode(compact);
 
-        foreach (var page in PageHost.Children.OfType<ScrollViewer>())
+        FitPagesToWidth();
+    }
+
+    /// <summary>Pages are as wide as the window allows, up to a comfortable reading width.</summary>
+    private void FitPagesToWidth()
+    {
+        if (PageHost.ActualWidth <= 0)
+            return; // laid out later, and this runs again then
+
+        foreach (var page in PageHost.Children.OfType<FrameworkElement>()
+                     .Select(child => child is LazyPage lazy ? lazy.Page : child)
+                     .OfType<ScrollViewer>())
         {
             if (page.Content is not FrameworkElement content)
                 continue;

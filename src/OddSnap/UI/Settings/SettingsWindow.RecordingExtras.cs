@@ -25,7 +25,6 @@ public partial class SettingsWindow
         CaptionRecordingsCheck.IsChecked = s.CaptionRecordings;
         SelectComboByTag(CaptionModelCombo, s.CaptionModel.ToString());
         SelectComboByTag(MaxRecordingCombo, s.MaxRecordingMegabytes.ToString(CultureInfo.InvariantCulture));
-        SelectComboByTag(MaxScreenshotCombo, s.MaxScreenshotMegabytes.ToString(CultureInfo.InvariantCulture));
     }
 
     private void ShowClicksCheck_Changed(object sender, RoutedEventArgs e)

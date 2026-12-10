@@ -360,7 +360,8 @@ public partial class SettingsWindow
         _searchFilterCts?.Cancel();
         _searchFilterCts?.Dispose();
         _searchFilterCts = null;
-        SetImageSearchLoading(false, forceIndexed: true);
+        if (HistoryPanelPage.Page is not null) // nothing is shown on a page that was never built
+            SetImageSearchLoading(false, forceIndexed: true);
     }
 
     private bool CanReuseImmediateSearchScope(string normalizedQuery, ImageSearchSourceOptions sources, bool exactMatch)

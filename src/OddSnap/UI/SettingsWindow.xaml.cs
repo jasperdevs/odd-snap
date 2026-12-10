@@ -122,6 +122,7 @@ public partial class SettingsWindow : Window
         _historyService = historyService;
         _imageSearchIndexService = imageSearchIndexService;
         InitializeComponent();
+        HookSettingsPages();
         OddSnapUiCaptureVisibility.Track(this);
         OddSnapWindowChrome.BlendTitleBar(this, "ThemeWindowBackgroundBrush");
         SourceInitialized += (_, _) => ApplyNativeSettingsFrame();
@@ -129,9 +130,8 @@ public partial class SettingsWindow : Window
         ApplyThemeColors();
         Theme.Changed += ApplyThemeColors;
         LoadStaticFluentIcons();
-        LoadFileNameTokenButtons();
         _ = new Controls.SlidingIndicator(NavIndicator, NavItems, System.Windows.Controls.Orientation.Vertical);
-        _ = new Controls.SlidingIndicator(HistoryTabIndicator, HistoryTabs, System.Windows.Controls.Orientation.Horizontal);
+        WhenPageBuilt(HistoryPanelPage, "tabs", () => _ = new Controls.SlidingIndicator(HistoryTabIndicator, HistoryTabs, System.Windows.Controls.Orientation.Horizontal));
         InitializeSidebarIdentity();
         ApplySidebarMode(_settingsService.Settings.SettingsSidebarCompact);
         LoadSettings();
@@ -141,7 +141,6 @@ public partial class SettingsWindow : Window
         PageHost.SizeChanged += (_, _) => UpdateResponsiveLayout();
         Loaded += async (_, _) => await RefreshUpdateStatusAsync(false);
         ContentRendered += (_, _) => TryProcessPendingTrayHistoryOpen();
-        ContentRendered += (_, _) => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, EnsureToolbarLayoutDesigner);
         _historyService.Changed += HistoryService_Changed;
         _imageSearchIndexService.Changed += ImageSearchIndexService_Changed;
         _imageSearchIndexService.StatusChanged += ImageSearchIndexService_StatusChanged;

@@ -29,13 +29,14 @@ public partial class SettingsWindow
         OuterBorder.SetResourceReference(Border.BackgroundProperty, "ThemeWindowBackgroundBrush");
         ApplyNativeSettingsFrame();
         Icon = AppLogo.Icon;
-        SidebarLogo.Source = AboutLogo.Source = AppLogo.Picture;
+        SidebarLogo.Source = AppLogo.Picture;
+        WhenPageBuilt(AboutPanelPage, "logo", () => AboutLogo.Source = AppLogo.Picture);
         SetResourceReference(ForegroundProperty, "ThemeTextPrimaryBrush");
         UiScale.ApplyToWindow(this, OuterBorder, scaleWindowBounds: true);
 
         ApplyThemeToVisualTree(OuterBorder);
         UpdateSectionIcons();
-        RefreshToastButtonLayoutDesigner();
+        WhenPageBuilt(ToastPanelPage, "theme", RefreshToastButtonLayoutDesigner);
     }
 
     private void UpdateSectionIcons()
@@ -66,6 +67,9 @@ public partial class SettingsWindow
         }
     }
 
+    /// <summary>The settings as they are now, for a page that is filled in later.</summary>
+    private AppSettings Settings => _settingsService.Settings;
+
     private void LoadSettings()
     {
         var s = _settingsService.Settings;
@@ -76,129 +80,162 @@ public partial class SettingsWindow
             _settingsService.Save();
         }
 
-        TryLoadSettingsSection("settings.load-ocr-languages", LoadOcrLanguageOptions);
-
+        // General is always built; every other page is filled in once it is (see SettingsWindow.PageFill.cs).
         PopulateInterfaceLanguageOptions();
         SelectInterfaceLanguage(s.InterfaceLanguage);
-        DefaultCaptureModeCombo.SelectedIndex = s.DefaultCaptureMode switch
-        {
-            CaptureMode.Center => 1,
-            CaptureMode.Freeform => 2,
-            _ => 0
-        };
-        CenterAspectRatioCombo.SelectedIndex = Enum.IsDefined(typeof(CenterSelectionAspectRatio), s.CenterSelectionAspectRatio)
-            ? (int)s.CenterSelectionAspectRatio
-            : 0;
-        var afterCapture = Enum.IsDefined(typeof(AfterCaptureAction), s.AfterCapture)
-            ? s.AfterCapture
-            : AfterCaptureAction.PreviewAndCopy;
-        AfterCaptureCombo.SelectedIndex = afterCapture switch
-        {
-            AfterCaptureAction.CopyToClipboard => 0,
-            AfterCaptureAction.PreviewOnly => 2,
-            _ => 1
-        };
-        SaveToFileCheck.IsChecked = s.SaveToFile;
-        CaptureFormatCombo.SelectedIndex = (int)s.CaptureImageFormat;
-        JpegQualityCombo.SelectedIndex = s.JpegQuality switch
-        {
-            >= 95 => 0,
-            >= 90 => 1,
-            >= 85 => 2,
-            >= 75 => 3,
-            _ => 4
-        };
-        CaptureSizeCombo.SelectedIndex = s.CaptureMaxLongEdge switch
-        {
-            2160 => 1,
-            1440 => 2,
-            1080 => 3,
-            720 => 4,
-            480 => 5,
-            _ => 0
-        };
-        SetSaveDirectoryPath(s.SaveDirectory);
-        SaveDirPanel.Visibility = s.SaveToFile ? Visibility.Visible : Visibility.Collapsed;
         StartWithWindowsCheck.IsChecked = s.StartWithWindows;
         CreateStartMenuShortcutCheck.IsChecked = s.CreateStartMenuShortcut;
-        TrayLeftClickActionCombo.SelectedIndex = Enum.IsDefined(typeof(TrayIconAction), s.TrayLeftClickAction)
-            ? (int)s.TrayLeftClickAction
-            : 0;
-        AutoUpdateCheck.IsChecked = s.AutoCheckForUpdates;
-        SaveHistoryCheck.IsChecked = s.SaveHistory;
-        ShowRecentCapturesCheck.IsChecked = s.ShowRecentCapturesAfterCapture;
-        OpenEditorAfterCaptureCheck.IsChecked = s.OpenEditorAfterCapture;
-        KeepDrawingsCheck.IsChecked = s.KeepDrawingsChangeable;
-        WriteDiagnosticLogsCheck.IsChecked = s.WriteDiagnosticLogs;
-        FastCaptureCheck.IsChecked = s.FastCapture;
-        LoadPrivateInfoSettings();
-        HistoryRetentionCombo.SelectedIndex = (int)s.HistoryRetention;
-        ImageSearchFileNameCheck.IsChecked = (s.ImageSearchSources & ImageSearchSourceOptions.FileName) != 0;
-        ImageSearchOcrCheck.IsChecked = (s.ImageSearchSources & ImageSearchSourceOptions.OcrText) != 0;
-        ImageSearchExactMatchCheck.IsChecked = s.ImageSearchExactMatch;
-        ShowImageSearchBarCheck.IsChecked = s.ShowImageSearchBar;
-        ShowImageSearchDiagnosticsCheck.IsChecked = s.ShowImageSearchDiagnostics;
-        AutoIndexImagesCheck.IsChecked = s.AutoIndexImages;
         MuteSoundsCheck.IsChecked = s.MuteSounds;
         DisableAnimationsCheck.IsChecked = s.DisableAnimations;
         SelectUiScale(s.UiScale);
-        OcrAutoCopyCheck.IsChecked = s.OcrAutoCopyToClipboard;
-        CrosshairGuidesCheck.IsChecked = s.ShowCrosshairGuides;
-        ShowCaptureMagnifierCheck.IsChecked = s.ShowCaptureMagnifier;
-        OverlayAllMonitorsCheck.IsChecked = s.OverlayCaptureAllMonitors;
-        HdrCaptureCompatibleModeCheck.IsChecked = s.HdrCaptureCompatibleMode;
-        ShowToolNumberBadgesCheck.IsChecked = s.ShowToolNumberBadges;
-        AskFileNameCheck.IsChecked = s.AskForFileNameOnSave;
-        MonthlyFoldersCheck.IsChecked = s.SaveInMonthlyFolders;
-        LoadFileNameTemplate(s.FileNameTemplate);
-        ToastPositionCombo.SelectedIndex = (int)s.ToastPosition;
-        CaptureDockSideCombo.SelectedIndex = (int)s.CaptureDockSide;
-        ScrollingCaptureModeCombo.SelectedIndex = Enum.IsDefined(typeof(ScrollingCaptureMode), s.ScrollingCaptureMode)
-            ? (int)s.ScrollingCaptureMode
-            : 0;
-        WindowDetectionCombo.SelectedIndex = (int)s.WindowDetection;
-        ShowCursorCheck.IsChecked = s.ShowCursor;
-        ShowOddSnapUiInScreenshotsCheck.IsChecked = s.ShowOddSnapUiInScreenshots;
-        AnnotationStrokeShadowCheck.IsChecked = s.AnnotationStrokeShadow;
-        CaptureDelayCombo.SelectedIndex = s.CaptureDelaySeconds switch { 3 => 1, 5 => 2, 10 => 3, _ => 0 };
-        AutoPinPreviewsCheck.IsChecked = s.AutoPinPreviews;
-        ClosePreviewAfterCopyCheck.IsChecked = s.ClosePreviewAfterCopy;
         SelectSoundPackInCombo(s.SoundPack);
         UpdateSoundPackUi();
-        RecordingFormatCombo.SelectedIndex = (int)s.RecordingFormat;
-        RecordingQualityCombo.SelectedIndex = (int)s.RecordingQuality;
-        SelectRecordingFps(s.RecordingFormat == RecordingFormat.GIF ? s.GifFps : s.RecordingFps);
-        RecordMicCheck.IsChecked = s.RecordMicrophone;
-        RecordDesktopAudioCheck.IsChecked = s.RecordDesktopAudio;
+
+        WhenPageBuilt(CapturePanelPage, "settings", () =>
+        {
+            DefaultCaptureModeCombo.SelectedIndex = Settings.DefaultCaptureMode switch
+            {
+                CaptureMode.Center => 1,
+                CaptureMode.Freeform => 2,
+                _ => 0
+            };
+            CenterAspectRatioCombo.SelectedIndex = Enum.IsDefined(typeof(CenterSelectionAspectRatio), Settings.CenterSelectionAspectRatio)
+                ? (int)Settings.CenterSelectionAspectRatio
+                : 0;
+            var afterCapture = Enum.IsDefined(typeof(AfterCaptureAction), Settings.AfterCapture)
+                ? Settings.AfterCapture
+                : AfterCaptureAction.PreviewAndCopy;
+            AfterCaptureCombo.SelectedIndex = afterCapture switch
+            {
+                AfterCaptureAction.CopyToClipboard => 0,
+                AfterCaptureAction.PreviewOnly => 2,
+                _ => 1
+            };
+            SaveToFileCheck.IsChecked = Settings.SaveToFile;
+            CaptureFormatCombo.SelectedIndex = (int)Settings.CaptureImageFormat;
+            JpegQualityCombo.SelectedIndex = Settings.JpegQuality switch
+            {
+                >= 95 => 0,
+                >= 90 => 1,
+                >= 85 => 2,
+                >= 75 => 3,
+                _ => 4
+            };
+            CaptureSizeCombo.SelectedIndex = Settings.CaptureMaxLongEdge switch
+            {
+                2160 => 1,
+                1440 => 2,
+                1080 => 3,
+                720 => 4,
+                480 => 5,
+                _ => 0
+            };
+            SetSaveDirectoryPath(Settings.SaveDirectory);
+            SaveDirPanel.Visibility = Settings.SaveToFile ? Visibility.Visible : Visibility.Collapsed;
+            ShowRecentCapturesCheck.IsChecked = Settings.ShowRecentCapturesAfterCapture;
+            ShowRecentCapturesCheck.IsEnabled = Settings.SaveHistory;
+            OpenEditorAfterCaptureCheck.IsChecked = Settings.OpenEditorAfterCapture;
+            KeepDrawingsCheck.IsChecked = Settings.KeepDrawingsChangeable;
+            FastCaptureCheck.IsChecked = Settings.FastCapture;
+            LoadPrivateInfoSettings();
+            CrosshairGuidesCheck.IsChecked = Settings.ShowCrosshairGuides;
+            ShowCaptureMagnifierCheck.IsChecked = Settings.ShowCaptureMagnifier;
+            OverlayAllMonitorsCheck.IsChecked = Settings.OverlayCaptureAllMonitors;
+            HdrCaptureCompatibleModeCheck.IsChecked = Settings.HdrCaptureCompatibleMode;
+            AskFileNameCheck.IsChecked = Settings.AskForFileNameOnSave;
+            MonthlyFoldersCheck.IsChecked = Settings.SaveInMonthlyFolders;
+            LoadFileNameTokenButtons();
+            LoadFileNameTemplate(Settings.FileNameTemplate);
+            CaptureDockSideCombo.SelectedIndex = (int)Settings.CaptureDockSide;
+            ScrollingCaptureModeCombo.SelectedIndex = Enum.IsDefined(typeof(ScrollingCaptureMode), Settings.ScrollingCaptureMode)
+                ? (int)Settings.ScrollingCaptureMode
+                : 0;
+            WindowDetectionCombo.SelectedIndex = (int)Settings.WindowDetection;
+            ShowCursorCheck.IsChecked = Settings.ShowCursor;
+            ShowOddSnapUiInScreenshotsCheck.IsChecked = Settings.ShowOddSnapUiInScreenshots;
+            AnnotationStrokeShadowCheck.IsChecked = Settings.AnnotationStrokeShadow;
+            CaptureDelayCombo.SelectedIndex = Settings.CaptureDelaySeconds switch { 3 => 1, 5 => 2, 10 => 3, _ => 0 };
+            SelectComboByTag(MaxScreenshotCombo, Settings.MaxScreenshotMegabytes.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            TryLoadSettingsSection("settings.load-backdrop", LoadBackdropSettings);
+            TryLoadSettingsSection("settings.update-capture-format-controls", UpdateCaptureFormatControls);
+        });
+
+        WhenPageBuilt(AboutPanelPage, "settings", () =>
+        {
+            TrayLeftClickActionCombo.SelectedIndex = Enum.IsDefined(typeof(TrayIconAction), Settings.TrayLeftClickAction)
+                ? (int)Settings.TrayLeftClickAction
+                : 0;
+            AutoUpdateCheck.IsChecked = Settings.AutoCheckForUpdates;
+            WriteDiagnosticLogsCheck.IsChecked = Settings.WriteDiagnosticLogs;
+            VersionText.Text = $"OddSnap {UpdateService.GetCurrentVersionLabel()}";
+        });
+
+        WhenPageBuilt(HistoryPanelPage, "settings", () =>
+        {
+            SaveHistoryCheck.IsChecked = Settings.SaveHistory;
+            HistoryRetentionCombo.SelectedIndex = (int)Settings.HistoryRetention;
+            ImageSearchFileNameCheck.IsChecked = (Settings.ImageSearchSources & ImageSearchSourceOptions.FileName) != 0;
+            ImageSearchOcrCheck.IsChecked = (Settings.ImageSearchSources & ImageSearchSourceOptions.OcrText) != 0;
+            ImageSearchExactMatchCheck.IsChecked = Settings.ImageSearchExactMatch;
+            ShowImageSearchBarCheck.IsChecked = Settings.ShowImageSearchBar;
+            ShowImageSearchDiagnosticsCheck.IsChecked = Settings.ShowImageSearchDiagnostics;
+            AutoIndexImagesCheck.IsChecked = Settings.AutoIndexImages;
+        });
+
+        WhenPageBuilt(OcrPanelPage, "settings", () =>
+        {
+            TryLoadSettingsSection("settings.load-ocr-languages", LoadOcrLanguageOptions);
+            OcrAutoCopyCheck.IsChecked = Settings.OcrAutoCopyToClipboard;
+        });
+
+        WhenPageBuilt(HotkeysPanelPage, "settings", () =>
+        {
+            ShowToolNumberBadgesCheck.IsChecked = Settings.ShowToolNumberBadges;
+            LoadToolbarLayoutDesigner();
+        });
+
+        WhenPageBuilt(ToastPanelPage, "settings", () =>
+        {
+            ToastPositionCombo.SelectedIndex = (int)Settings.ToastPosition;
+            AutoPinPreviewsCheck.IsChecked = Settings.AutoPinPreviews;
+            ClosePreviewAfterCopyCheck.IsChecked = Settings.ClosePreviewAfterCopy;
+            double dur = Settings.ToastDurationSeconds;
+            ToastDurationCombo.SelectedIndex = dur switch { 1.5 => 0, 2.0 => 1, 2.5 => 2, 3.0 => 3, 4.0 => 4, 5.0 => 5, _ => 2 };
+            ToastFadeOutCheck.IsChecked = Settings.ToastFadeOutEnabled;
+            double fadeDur = Settings.ToastFadeOutSeconds;
+            ToastFadeDurationCombo.SelectedIndex = fadeDur switch { 1.0 => 0, 2.0 => 1, 3.0 => 2, 5.0 => 3, _ => 2 };
+            var fadeDurationVisibility = Settings.ToastFadeOutEnabled ? Visibility.Visible : Visibility.Collapsed;
+            ToastFadeDurationSeparator.Visibility = fadeDurationVisibility;
+            ToastFadeDurationRow.Visibility = fadeDurationVisibility;
+            LoadToastButtonLayoutDesigner();
+        });
+
         _recordingDevicesListed = false; // listed when the Recording page is shown
-        TryLoadSettingsSection("settings.load-webcam", LoadWebcamSettings);
-        TryLoadSettingsSection("settings.load-recording-extras", LoadRecordingExtras);
-        TryLoadSettingsSection("settings.load-backdrop", LoadBackdropSettings);
+        WhenPageBuilt(RecordingPanelPage, "settings", () =>
+        {
+            RecordingFormatCombo.SelectedIndex = (int)Settings.RecordingFormat;
+            RecordingQualityCombo.SelectedIndex = (int)Settings.RecordingQuality;
+            SelectRecordingFps(Settings.RecordingFormat == RecordingFormat.GIF ? Settings.GifFps : Settings.RecordingFps);
+            RecordMicCheck.IsChecked = Settings.RecordMicrophone;
+            RecordDesktopAudioCheck.IsChecked = Settings.RecordDesktopAudio;
+            TryLoadSettingsSection("settings.load-webcam", LoadWebcamSettings);
+            TryLoadSettingsSection("settings.load-recording-extras", LoadRecordingExtras);
+            TryLoadSettingsSection("settings.update-recording-format-visibility", UpdateRecordingFormatVisibility);
+        });
 
-        double dur = s.ToastDurationSeconds;
-        int durIdx = dur switch { 1.5 => 0, 2.0 => 1, 2.5 => 2, 3.0 => 3, 4.0 => 4, 5.0 => 5, _ => 2 };
-        ToastDurationCombo.SelectedIndex = durIdx;
-        ToastFadeOutCheck.IsChecked = s.ToastFadeOutEnabled;
-        double fadeDur = s.ToastFadeOutSeconds;
-        int fadeDurIdx = fadeDur switch { 1.0 => 0, 2.0 => 1, 3.0 => 2, 5.0 => 3, _ => 2 };
-        ToastFadeDurationCombo.SelectedIndex = fadeDurIdx;
-        var fadeDurationVisibility = s.ToastFadeOutEnabled ? Visibility.Visible : Visibility.Collapsed;
-        ToastFadeDurationSeparator.Visibility = fadeDurationVisibility;
-        ToastFadeDurationRow.Visibility = fadeDurationVisibility;
-        LoadToastButtonLayoutDesigner();
-        LoadToolbarLayoutDesigner();
+        WhenPageBuilt(UploadsPanelPage, "settings", () =>
+        {
+            SelectUploadDestByTag((int)Settings.ImageUploadDestination);
+            AutoUploadScreenshotsCheck.IsChecked = Settings.AutoUploadScreenshots;
+            AutoUploadGifsCheck.IsChecked = Settings.AutoUploadGifs;
+            AutoUploadVideosCheck.IsChecked = Settings.AutoUploadVideos;
+            TryLoadSettingsSection("settings.load-upload-settings", () => LoadUploadSettingsIntoUi(Settings.ImageUploadSettings));
+            UpdateUploadSettingsVisibility();
+            UpdateUploadDestinationList();
+        });
 
-        SelectUploadDestByTag((int)s.ImageUploadDestination);
-        AutoUploadScreenshotsCheck.IsChecked = s.AutoUploadScreenshots;
-        AutoUploadGifsCheck.IsChecked = s.AutoUploadGifs;
-        AutoUploadVideosCheck.IsChecked = s.AutoUploadVideos;
-        TryLoadSettingsSection("settings.load-upload-settings", () => LoadUploadSettingsIntoUi(s.ImageUploadSettings));
-        TryLoadSettingsSection("settings.load-sticker-settings", () => LoadStickerSettingsIntoUi(s.StickerUploadSettings));
-        UpdateUploadSettingsVisibility();
-        UpdateUploadDestinationList();
-        VersionText.Text = $"OddSnap {UpdateService.GetCurrentVersionLabel()}";
-        TryLoadSettingsSection("settings.update-capture-format-controls", UpdateCaptureFormatControls);
-        TryLoadSettingsSection("settings.update-recording-format-visibility", UpdateRecordingFormatVisibility);
+        WhenPageBuilt(StickerSettingsPanelPage, "settings", () =>
+            TryLoadSettingsSection("settings.load-sticker-settings", () => LoadStickerSettingsIntoUi(Settings.StickerUploadSettings)));
 
         if (HistoryTab.IsChecked == true)
         {
@@ -388,9 +425,11 @@ public partial class SettingsWindow
     /// strings are produced by <c>string.Format</c> and therefore cannot be
     /// matched against the translation table.
     /// </summary>
-    private void RefreshComboItemLocalization()
+    private void RefreshComboItemLocalization() => RefreshComboItemLocalization(this);
+
+    private void RefreshComboItemLocalization(DependencyObject root)
     {
-        foreach (var item in EnumerateComboItemsWithSource(this))
+        foreach (var item in EnumerateComboItemsWithSource(root))
         {
             if (SettingsComboSource.Get(item) is not { } source)
                 continue;
@@ -491,17 +530,15 @@ public partial class SettingsWindow
     private void ApplyMainTabSelectionCore()
     {
         SettingsPanel.Visibility = SettingsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        ToastPanel.Visibility = ToastTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        if (HotkeysTab.IsChecked == true)
-            EnsureToolbarLayoutDesigner();
-        HotkeysPanel.Visibility = HotkeysTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        CapturePanel.Visibility = CaptureTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        RecordingPanel.Visibility = RecordingTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        OcrPanel.Visibility = OcrTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        StickerSettingsPanel.Visibility = StickersTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        HistoryPanel.Visibility = HistoryTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        UploadsPanel.Visibility = UploadsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        AboutPanel.Visibility = AboutTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        ToastPanelPage.Visibility = ToastTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        HotkeysPanelPage.Visibility = HotkeysTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        CapturePanelPage.Visibility = CaptureTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        RecordingPanelPage.Visibility = RecordingTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        OcrPanelPage.Visibility = OcrTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        StickerSettingsPanelPage.Visibility = StickersTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        HistoryPanelPage.Visibility = HistoryTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        UploadsPanelPage.Visibility = UploadsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        AboutPanelPage.Visibility = AboutTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         // The page title is a plain TextBlock.Text assignment, so the value
         // watcher cannot follow it. Translate here and again on language change
         // (see RefreshPageTitle).
@@ -546,10 +583,9 @@ public partial class SettingsWindow
 
     private FrameworkElement? GetSelectedSettingsPanel()
     {
-        foreach (var panel in new FrameworkElement[] { SettingsPanel, ToastPanel, HotkeysPanel, CapturePanel, RecordingPanel, OcrPanel, StickerSettingsPanel, HistoryPanel, UploadsPanel, AboutPanel })
-            if (panel.Visibility == Visibility.Visible)
-                return panel;
-        return null;
+        if (SettingsPanel.Visibility == Visibility.Visible)
+            return SettingsPanel;
+        return SettingsPages.FirstOrDefault(page => page.Visibility == Visibility.Visible)?.Realize();
     }
 
     private string GetSelectedSettingsPageTitle()

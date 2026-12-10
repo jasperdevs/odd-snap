@@ -400,7 +400,7 @@ public partial class SettingsWindow
             return;
 
         LocalizationService.ApplyTo(
-            HistoryPanel.Visibility == Visibility.Visible ? HistoryPanel : (DependencyObject)HistoryStack,
+            HistoryPanelPage.Visibility == Visibility.Visible ? HistoryPanel : (DependencyObject)HistoryStack,
             _settingsService.Settings.InterfaceLanguage);
     }
 
