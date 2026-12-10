@@ -23,21 +23,33 @@ public partial class SettingsWindow
 {
     private ToolRowDrag? _toolRowDrag;
 
+    private bool _toolbarLayoutDesignerPending;
+
+    /// <summary>
+    /// The tool rows take long to build, so they are built when the Tools page is first shown, when search needs
+    /// them, or once the window has nothing else to do, not while it opens.
+    /// </summary>
     private void LoadToolbarLayoutDesigner()
     {
+        _toolbarLayoutDesignerPending = true;
+        if (HotkeysTab.IsChecked == true)
+            EnsureToolbarLayoutDesigner();
+    }
+
+    private void EnsureToolbarLayoutDesigner()
+    {
+        if (_toolbarLayoutDesignerPending)
+            RefreshToolbarLayoutDesigner();
+    }
+
+    private void RefreshToolbarLayoutDesigner(string? focusToolId = null)
+    {
+        _toolbarLayoutDesignerPending = false;
         _toolRowDrag ??= new ToolRowDrag(
             HotkeysPanel,
             [ToolbarPinnedList, ToolbarMoreList],
             _ => PersistToolbarLayout(GetRowIds(ToolbarPinnedList), GetRowIds(ToolbarMoreList)),
             () => RefreshToolbarLayoutDesigner());
-        RefreshToolbarLayoutDesigner();
-
-        static List<string> GetRowIds(System.Windows.Controls.Panel list)
-            => list.Children.OfType<Border>().Select(row => (string)row.Tag).ToList();
-    }
-
-    private void RefreshToolbarLayoutDesigner(string? focusToolId = null)
-    {
         var (pinnedIds, moreIds) = GetToolbarSectionIds();
         var known = ToolDef.AllToolbarItems().ToDictionary(tool => tool.Id, StringComparer.OrdinalIgnoreCase);
 
@@ -61,6 +73,9 @@ public partial class SettingsWindow
                 Dispatcher.BeginInvoke(() => grid.Children.OfType<Wpf.Ui.Controls.Button>().LastOrDefault()?.Focus(), System.Windows.Threading.DispatcherPriority.Loaded);
         }
     }
+
+    private static List<string> GetRowIds(System.Windows.Controls.Panel list)
+        => list.Children.OfType<Border>().Select(row => (string)row.Tag).ToList();
 
     /// <summary>
     /// One tool: name, shortcut, on/off and a menu with everything else. The rows of a section share one

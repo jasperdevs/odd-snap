@@ -141,6 +141,7 @@ public partial class SettingsWindow : Window
         PageHost.SizeChanged += (_, _) => UpdateResponsiveLayout();
         Loaded += async (_, _) => await RefreshUpdateStatusAsync(false);
         ContentRendered += (_, _) => TryProcessPendingTrayHistoryOpen();
+        ContentRendered += (_, _) => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, EnsureToolbarLayoutDesigner);
         _historyService.Changed += HistoryService_Changed;
         _imageSearchIndexService.Changed += ImageSearchIndexService_Changed;
         _imageSearchIndexService.StatusChanged += ImageSearchIndexService_StatusChanged;

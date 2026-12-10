@@ -840,10 +840,20 @@ public static class LocalizationService
 
         if (element is FrameworkElement frameworkElement)
         {
-            frameworkElement.FlowDirection = ShouldPreserveLeftToRight(frameworkElement)
+            // Both are passed down to children, and parents come first, so most elements already have the
+            // right value. Writing it anyway made every element re-check everything below it.
+            var direction = ShouldPreserveLeftToRight(frameworkElement)
                 ? System.Windows.FlowDirection.LeftToRight
                 : flowDirection;
-            try { frameworkElement.Language = XmlLanguage.GetLanguage(languageCode); } catch { }
+            if (frameworkElement.FlowDirection != direction)
+                frameworkElement.FlowDirection = direction;
+            try
+            {
+                var language = XmlLanguage.GetLanguage(languageCode);
+                if (!string.Equals(frameworkElement.Language?.IetfLanguageTag, language.IetfLanguageTag, StringComparison.OrdinalIgnoreCase))
+                    frameworkElement.Language = language;
+            }
+            catch { }
         }
 
         if (element is Window window)

@@ -304,17 +304,7 @@ public partial class SettingsWindow
             return;
 
         _recordingDevicesListed = true;
-        var wasSuppressed = _suppressRecordingPreferenceChange;
-        _suppressRecordingPreferenceChange = true;
-        try
-        {
-            TryLoadSettingsSection("settings.populate-audio-devices", PopulateAudioDevices);
-        }
-        finally
-        {
-            _suppressRecordingPreferenceChange = wasSuppressed;
-        }
-
+        _ = PopulateAudioDevicesAsync();
         _ = PopulateWebcamDevicesAsync();
         _ = RefreshFfmpegCardAsync();
     }
@@ -347,12 +337,39 @@ public partial class SettingsWindow
             _ = FfmpegInstaller.InstallAsync();
     }
 
-    private void PopulateAudioDevices()
+    /// <summary>
+    /// Windows takes around a tenth of a second for the name of each device, so they are read in the
+    /// background; the page shows at once and the lists fill in when they are known.
+    /// </summary>
+    private async Task PopulateAudioDevicesAsync()
+    {
+        // Both lists at once: each name is a separate wait on Windows.
+        var micsTask = Task.Run(AudioService.GetMicrophones);
+        var outputsTask = Task.Run(AudioService.GetDesktopAudioDevices);
+        var defaultMicTask = Task.Run(AudioService.GetDefaultMicrophoneId);
+        var defaultOutputTask = Task.Run(AudioService.GetDefaultDesktopAudioId);
+        await Task.WhenAll(micsTask, outputsTask, defaultMicTask, defaultOutputTask);
+        var (mics, outputs, defaultMicId, defaultOutputId) = (micsTask.Result, outputsTask.Result, defaultMicTask.Result, defaultOutputTask.Result);
+        if (_isClosed)
+            return;
+
+        var wasSuppressed = _suppressRecordingPreferenceChange;
+        _suppressRecordingPreferenceChange = true;
+        try
+        {
+            TryLoadSettingsSection("settings.populate-audio-devices", () => PopulateAudioDevices(mics, outputs, defaultMicId, defaultOutputId));
+        }
+        finally
+        {
+            _suppressRecordingPreferenceChange = wasSuppressed;
+        }
+    }
+
+    private void PopulateAudioDevices(
+        List<AudioService.AudioDevice> mics, List<AudioService.AudioDevice> outputs, string? defaultMicId, string? defaultOutputId)
     {
         MicDeviceCombo.Items.Clear();
-        var mics = AudioService.GetMicrophones();
-        var preferredMicId = _settingsService.Settings.MicrophoneDeviceId
-            ?? AudioService.GetDefaultMicrophoneId();
+        var preferredMicId = _settingsService.Settings.MicrophoneDeviceId ?? defaultMicId;
         foreach (var mic in mics)
         {
             var item = CreateAudioDeviceItem(mic.Name, mic.Id, "MicrophoneDevice");
@@ -364,9 +381,7 @@ public partial class SettingsWindow
             MicDeviceCombo.SelectedIndex = 0;
 
         DesktopAudioDeviceCombo.Items.Clear();
-        var outputs = AudioService.GetDesktopAudioDevices();
-        var preferredDesktopAudioId = _settingsService.Settings.DesktopAudioDeviceId
-            ?? AudioService.GetDefaultDesktopAudioId();
+        var preferredDesktopAudioId = _settingsService.Settings.DesktopAudioDeviceId ?? defaultOutputId;
         foreach (var dev in outputs)
         {
             var item = CreateAudioDeviceItem(dev.Name, dev.Id, "DesktopAudioDevice");

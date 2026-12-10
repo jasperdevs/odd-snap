@@ -117,6 +117,7 @@ public partial class SettingsWindow
         }
 
         // Tool rows are built in code, each tagged with its tool.
+        EnsureToolbarLayoutDesigner();
         var tools = ToolDef.AllToolbarItems().Concat(ToolDef.HotkeyOnlyActions).ToDictionary(tool => tool.Id, StringComparer.OrdinalIgnoreCase);
         foreach (var row in new[] { ToolbarPinnedList, ToolbarMoreList, OtherShortcutsList }.SelectMany(list => list.Children.OfType<Border>()))
         {
