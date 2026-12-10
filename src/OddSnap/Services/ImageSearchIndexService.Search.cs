@@ -21,9 +21,33 @@ public sealed partial class ImageSearchIndexService
             var allowed = allowedPaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
             var results = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             using var connection = OpenConnection();
+            bool useFileName = sources.HasFlag(ImageSearchSourceOptions.FileName), useText = sources.HasFlag(ImageSearchSourceOptions.Ocr);
+
+            // Which pictures have the words next to each other, in this order. The index knows that: reading the
+            // whole text of every match to look for them took three times as long as the search itself.
+            var together = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (useText)
+            {
+                using var phrase = connection.CreateCommand();
+                phrase.CommandText = "SELECT filePath FROM image_search_fts WHERE image_search_fts MATCH $query LIMIT 5000;";
+                phrase.Parameters.AddWithValue("$query", BuildPhraseQuery(normalizedQuery, exactMatch));
+                try
+                {
+                    using var found = phrase.ExecuteReader();
+                    while (found.Read())
+                        together.Add(found.GetString(0));
+                }
+                catch (SqliteException ex)
+                {
+                    // Then the order is only what the index makes of it.
+                    AppDiagnostics.LogWarning("history.search-phrase", ex.Message);
+                }
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
             using var command = connection.CreateCommand();
             command.CommandText = """
-                SELECT filePath, fileName, ocrText, bm25(image_search_fts, 2.0, 1.2) AS rank
+                SELECT filePath, fileName, bm25(image_search_fts, 2.0, 1.2) AS rank
                 FROM image_search_fts
                 WHERE image_search_fts MATCH $query
                 ORDER BY rank
@@ -32,7 +56,6 @@ public sealed partial class ImageSearchIndexService
             command.Parameters.AddWithValue("$query", BuildFtsQuery(normalizedQuery, sources, exactMatch, GetVocabulary(connection)));
 
             using var reader = command.ExecuteReader();
-            bool useFileName = sources.HasFlag(ImageSearchSourceOptions.FileName), useText = sources.HasFlag(ImageSearchSourceOptions.Ocr);
             while (reader.Read())
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -41,13 +64,12 @@ public sealed partial class ImageSearchIndexService
                     continue;
 
                 var fileName = reader.IsDBNull(1) ? "" : reader.GetString(1);
-                var ocrText = reader.IsDBNull(2) ? "" : reader.GetString(2);
-                var ftsRank = reader.IsDBNull(3) ? 0d : reader.GetDouble(3);
+                var ftsRank = reader.IsDBNull(2) ? 0d : reader.GetDouble(2);
                 // The index has matched and ranked it. Put matching names first, then the words next to each other.
                 var score = 1 + ConvertFtsRankToScore(ftsRank, exactMatch);
                 if (useFileName)
                     score += ImageSearchQueryMatcher.ScoreNormalized(normalizedQuery, "", fileName, exactMatch);
-                if (useText && ocrText.Contains(normalizedQuery, StringComparison.OrdinalIgnoreCase))
+                if (together.Contains(filePath))
                     score += 650;
                 results[filePath] = score;
             }
@@ -85,6 +107,10 @@ public sealed partial class ImageSearchIndexService
         });
         return $"{{{columns}}} : ({string.Join(" AND ", words)})";
     }
+
+    /// <summary>The words as typed, next to each other in the text of a picture. The last one may still be unfinished.</summary>
+    internal static string BuildPhraseQuery(string normalizedQuery, bool exactMatch) =>
+        $"{{ocrText}} : \"{normalizedQuery}\"{(exactMatch ? "" : "*")}";
 
     /// <summary>One typo is forgiven from four letters, two from eight. Numbers have to be right.</summary>
     private static List<string> FindSimilarWords(string word, IReadOnlyList<string> vocabulary)
@@ -132,6 +158,22 @@ public sealed partial class ImageSearchIndexService
         }
 
         return previous[b.Length];
+    }
+
+    /// <summary>
+    /// Does one search that finds nothing, in no pictures. The first search opens the index, reads its words and
+    /// gets the code for all of it ready, which took a third of a second: this way that is over before someone types.
+    /// </summary>
+    public void WarmSearch()
+    {
+        try
+        {
+            SearchAsync([], "a", ImageSearchSourceOptions.All).GetAwaiter().GetResult();
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException or ObjectDisposedException or InvalidOperationException or OperationCanceledException)
+        {
+            AppDiagnostics.LogWarning("history.search-warm", ex.Message);
+        }
     }
 
     private (int Version, IReadOnlyList<string> Words)? _vocabulary;

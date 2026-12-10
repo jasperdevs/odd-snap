@@ -819,16 +819,7 @@ public partial class SettingsWindow
             return;
         }
 
-        if (TryLoadCachedThumbnailSource(cacheKey, path, sourcePath, vm.Entry.Kind, out var cachedDisk) && cachedDisk is not null)
-        {
-            vm.ThumbnailSource = cachedDisk;
-            vm.ThumbnailLoaded = true;
-            img.Source = cachedDisk;
-            img.Opacity = 1;
-            ApplyThumbnailToWaiters(cacheKey, cachedDisk, animate: false);
-            return;
-        }
-
+        // Also when it is on disk already, it is read next to the window: see PrimeThumbLoad.
         if (!SettingsMediaCache.TryBeginInflight(cacheKey))
             return;
 
@@ -837,6 +828,7 @@ public partial class SettingsWindow
             try
             {
                 var loadPath = path;
+                DiscardUnusableVideoThumbnail(loadPath, vm.Entry.Kind);
                 if (vm.Entry.Kind == HistoryKind.Video && sourcePath != null && !File.Exists(loadPath))
                     loadPath = await EnsureVideoThumbnailAsync(sourcePath, path);
                 else if (vm.Entry.Kind is HistoryKind.Image or HistoryKind.Gif or HistoryKind.Sticker && sourcePath != null)
@@ -899,15 +891,8 @@ public partial class SettingsWindow
             return;
         }
 
-        if (TryLoadCachedThumbnailSource(cacheKey, thumbPath, cacheKey, kind, out var cachedDisk))
-        {
-            if (onReady is not null)
-                InvokeThumbnailCallback(() => onReady(cachedDisk!), "settings.thumbnail-ready-post");
-            ApplyThumbnailToWaiters(cacheKey, cachedDisk!, animate: false);
-            InvokeThumbnailCallback(onLoaded, "settings.thumbnail-loaded-post");
-            return;
-        }
-
+        // A thumbnail that is already on disk is read next to the window as well, not on its own thread: reading
+        // and unpacking a page of them there made the list stop for a moment with every page that scrolled in.
         if (!SettingsMediaCache.TryBeginInflight(cacheKey))
             return;
 
@@ -916,6 +901,7 @@ public partial class SettingsWindow
             try
             {
                 var loadPath = thumbPath;
+                DiscardUnusableVideoThumbnail(loadPath, kind);
                 if (kind == HistoryKind.Video && !File.Exists(loadPath))
                     loadPath = await EnsureVideoThumbnailAsync(cacheKey, thumbPath);
                 else if (kind is HistoryKind.Gif or HistoryKind.Image or HistoryKind.Sticker)

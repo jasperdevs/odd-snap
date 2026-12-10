@@ -42,6 +42,8 @@ public partial class SettingsWindow
         }
     }
 
+    private static readonly System.Windows.Media.FontFamily CardGlyphFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+
     private MediaCardShell BuildMediaCardShell(HistoryItemVM vm, Action copyAction)
     {
         bool suppressOpenAction = false;
@@ -74,7 +76,7 @@ public partial class SettingsWindow
         var moreGlyph = new TextBlock
         {
             Text = "\uE712",
-            FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+            FontFamily = CardGlyphFont,
             FontSize = 16,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
@@ -103,108 +105,124 @@ public partial class SettingsWindow
         AutomationProperties.SetName(actionMenuBtn, $"{kindLabel} actions");
         AutomationProperties.SetHelpText(actionMenuBtn, "Press Enter or Space to open this history item's actions.");
 
-        var actionMenu = CreateCardActionMenu();
-        var hasUploadUrl = !string.IsNullOrWhiteSpace(vm.Entry.UploadUrl);
-        actionMenu.Items.Add(CreateCardActionMenuItem(GetHistoryCopyMenuLabel(vm.Entry), () =>
+        // A menu with a dozen entries for every card is most of what drawing a card costs, and nearly all of
+        // them are never opened. So it is made when it is first asked for.
+        ContextMenu? openedMenu = null;
+        var buttonPlacement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        ContextMenu ActionMenu() => openedMenu ??= BuildActionMenu();
+        ContextMenu BuildActionMenu()
         {
-            suppressOpenAction = true;
-            copyAction();
-        }, GetHistoryCopyMenuHelpText(vm.Entry, kindLabel)));
-        if (hasUploadUrl)
-        {
-            actionMenu.Items.Add(CreateCardActionMenuItem(GetHistoryOpenUrlMenuLabel(vm.Entry), () =>
+            var actionMenu = CreateCardActionMenu();
+            var hasUploadUrl = !string.IsNullOrWhiteSpace(vm.Entry.UploadUrl);
+            actionMenu.Items.Add(CreateCardActionMenuItem(GetHistoryCopyMenuLabel(vm.Entry), () =>
             {
                 suppressOpenAction = true;
-                OpenExternal(vm.Entry.UploadUrl!);
-            }, GetHistoryOpenUrlMenuHelpText(vm.Entry)));
-        }
-        if (IsDraggableFile(vm.Entry.FilePath))
-        {
-            var uploadInProgress = IsHistoryUploadInProgress(vm.Entry.FilePath);
-            var uploadHelpText = GetHistoryUploadMenuHelpText(vm.Entry, uploadInProgress);
-            MenuItem? uploadItem = null;
-            uploadItem = CreateCardActionMenuItem(GetHistoryUploadMenuLabel(vm.Entry, uploadInProgress), () =>
+                copyAction();
+            }, GetHistoryCopyMenuHelpText(vm.Entry, kindLabel)));
+            if (hasUploadUrl)
             {
-                suppressOpenAction = true;
-                _ = RunHistoryUploadFromMenuAsync(vm, uploadItem!);
-            }, uploadHelpText);
-            uploadItem.IsEnabled = !uploadInProgress;
-            if (uploadInProgress)
-            {
-                AutomationProperties.SetName(uploadItem, "Uploading history item");
-                AutomationProperties.SetHelpText(uploadItem, uploadHelpText);
+                actionMenu.Items.Add(CreateCardActionMenuItem(GetHistoryOpenUrlMenuLabel(vm.Entry), () =>
+                {
+                    suppressOpenAction = true;
+                    OpenExternal(vm.Entry.UploadUrl!);
+                }, GetHistoryOpenUrlMenuHelpText(vm.Entry)));
             }
-            actionMenu.Items.Add(uploadItem);
-        }
-        if (vm.Entry.Kind == HistoryKind.Image && HasHistoryFilePath(vm.Entry.FilePath))
-        {
-            actionMenu.Items.Add(OpenInAiMenu.Create(vm.Entry));
-            actionMenu.Items.Add(CreateCardActionMenuItem("Edit", () =>
+            if (IsDraggableFile(vm.Entry.FilePath))
+            {
+                var uploadInProgress = IsHistoryUploadInProgress(vm.Entry.FilePath);
+                var uploadHelpText = GetHistoryUploadMenuHelpText(vm.Entry, uploadInProgress);
+                MenuItem? uploadItem = null;
+                uploadItem = CreateCardActionMenuItem(GetHistoryUploadMenuLabel(vm.Entry, uploadInProgress), () =>
+                {
+                    suppressOpenAction = true;
+                    _ = RunHistoryUploadFromMenuAsync(vm, uploadItem!);
+                }, uploadHelpText);
+                uploadItem.IsEnabled = !uploadInProgress;
+                if (uploadInProgress)
+                {
+                    AutomationProperties.SetName(uploadItem, "Uploading history item");
+                    AutomationProperties.SetHelpText(uploadItem, uploadHelpText);
+                }
+                actionMenu.Items.Add(uploadItem);
+            }
+            if (vm.Entry.Kind == HistoryKind.Image && HasHistoryFilePath(vm.Entry.FilePath))
+            {
+                actionMenu.Items.Add(OpenInAiMenu.Create(vm.Entry));
+                actionMenu.Items.Add(CreateCardActionMenuItem("Edit", () =>
+                {
+                    suppressOpenAction = true;
+                    (System.Windows.Application.Current as App)?.OpenImageEditor(vm.Entry.FilePath);
+                }, "Draw on this capture, or change what is already drawn on it."));
+                actionMenu.Items.Add(CreateCardActionMenuItem("Pin on top", () =>
+                {
+                    suppressOpenAction = true;
+                    (System.Windows.Application.Current as App)?.PinCapture(vm.Entry.FilePath);
+                }, "Keep this capture above other windows at full size."));
+                actionMenu.Items.Add(CreateCardActionMenuItem("Print", () =>
+                {
+                    suppressOpenAction = true;
+                    App.PrintCapture(vm.Entry.FilePath);
+                }, "Print this capture."));
+            }
+            if (vm.Entry.Kind == HistoryKind.Sticker && HasHistoryFilePath(vm.Entry.FilePath))
+            {
+                actionMenu.Items.Add(CreateCardActionMenuItem("Edit", () =>
+                {
+                    suppressOpenAction = true;
+                    (System.Windows.Application.Current as App)?.OpenStickerEditor(vm.Entry.FilePath);
+                }, "Bring back or erase parts of this sticker."));
+            }
+            if (vm.Entry.Kind is HistoryKind.Video or HistoryKind.Gif && HasHistoryFilePath(vm.Entry.FilePath))
+            {
+                actionMenu.Items.Add(CreateCardActionMenuItem("Edit", () =>
+                {
+                    suppressOpenAction = true;
+                    (System.Windows.Application.Current as App)?.OpenRecordingEditor(vm.Entry.FilePath);
+                }, "Cut this recording, change its speed, or add captions."));
+            }
+            if (vm.Entry.Kind is HistoryKind.Image or HistoryKind.Video or HistoryKind.Gif && HasHistoryFilePath(vm.Entry.FilePath))
+            {
+                actionMenu.Items.Add(CreateCardActionMenuItem("Make smaller", () =>
+                {
+                    suppressOpenAction = true;
+                    (System.Windows.Application.Current as App)?.MakeSmaller(vm.Entry.FilePath);
+                }, "Save a copy that fits into the size you choose."));
+            }
+            if (HasHistoryFilePath(vm.Entry.FilePath))
+            {
+                actionMenu.Items.Add(CreateCardActionMenuItem("Open in default app", () =>
+                {
+                    suppressOpenAction = true;
+                    OpenFileWithDefaultApp(vm.Entry.FilePath);
+                }, "Open this file outside of OddSnap."));
+                actionMenu.Items.Add(CreateCardActionMenuItem("Show in folder", () =>
+                {
+                    suppressOpenAction = true;
+                    ShowFileInFolder(vm.Entry.FilePath);
+                }, "Show this file in File Explorer."));
+            }
+            actionMenu.Items.Add(new Separator());
+            actionMenu.Items.Add(CreateCardActionMenuItem("Delete", () =>
             {
                 suppressOpenAction = true;
-                (System.Windows.Application.Current as App)?.OpenImageEditor(vm.Entry.FilePath);
-            }, "Draw on this capture, or change what is already drawn on it."));
-            actionMenu.Items.Add(CreateCardActionMenuItem("Pin on top", () =>
-            {
-                suppressOpenAction = true;
-                (System.Windows.Application.Current as App)?.PinCapture(vm.Entry.FilePath);
-            }, "Keep this capture above other windows at full size."));
-            actionMenu.Items.Add(CreateCardActionMenuItem("Print", () =>
-            {
-                suppressOpenAction = true;
-                App.PrintCapture(vm.Entry.FilePath);
-            }, "Print this capture."));
-        }
-        if (vm.Entry.Kind == HistoryKind.Sticker && HasHistoryFilePath(vm.Entry.FilePath))
-        {
-            actionMenu.Items.Add(CreateCardActionMenuItem("Edit", () =>
-            {
-                suppressOpenAction = true;
-                (System.Windows.Application.Current as App)?.OpenStickerEditor(vm.Entry.FilePath);
-            }, "Bring back or erase parts of this sticker."));
-        }
-        if (vm.Entry.Kind is HistoryKind.Video or HistoryKind.Gif && HasHistoryFilePath(vm.Entry.FilePath))
-        {
-            actionMenu.Items.Add(CreateCardActionMenuItem("Edit", () =>
-            {
-                suppressOpenAction = true;
-                (System.Windows.Application.Current as App)?.OpenRecordingEditor(vm.Entry.FilePath);
-            }, "Cut this recording, change its speed, or add captions."));
-        }
-        if (vm.Entry.Kind is HistoryKind.Image or HistoryKind.Video or HistoryKind.Gif && HasHistoryFilePath(vm.Entry.FilePath))
-        {
-            actionMenu.Items.Add(CreateCardActionMenuItem("Make smaller", () =>
-            {
-                suppressOpenAction = true;
-                (System.Windows.Application.Current as App)?.MakeSmaller(vm.Entry.FilePath);
-            }, "Save a copy that fits into the size you choose."));
-        }
-        if (HasHistoryFilePath(vm.Entry.FilePath))
-        {
-            actionMenu.Items.Add(CreateCardActionMenuItem("Open in default app", () =>
-            {
-                suppressOpenAction = true;
-                OpenFileWithDefaultApp(vm.Entry.FilePath);
-            }, "Open this file outside of OddSnap."));
-            actionMenu.Items.Add(CreateCardActionMenuItem("Show in folder", () =>
-            {
-                suppressOpenAction = true;
-                ShowFileInFolder(vm.Entry.FilePath);
-            }, "Show this file in File Explorer."));
-        }
-        actionMenu.Items.Add(new Separator());
-        actionMenu.Items.Add(CreateCardActionMenuItem("Delete", () =>
-        {
-            suppressOpenAction = true;
-            DeleteHistoryItem(vm);
-        }, "Delete"));
+                DeleteHistoryItem(vm);
+            }, "Delete"));
 
-        actionMenuBtn.ContextMenu = actionMenu;
-        var buttonPlacement = actionMenu.Placement;
+            actionMenuBtn.ContextMenu = actionMenu;
+            buttonPlacement = actionMenu.Placement;
+            actionMenu.Closed += (_, _) =>
+            {
+                if (!actionMenuBtn.IsKeyboardFocusWithin && !actionMenuBtn.IsMouseOver)
+                    actionMenuBtn.BeginAnimation(OpacityProperty, Motion.To(0, 120, Motion.SmoothOut));
+            };
+            return actionMenu;
+        }
+
         void OpenActionMenu()
         {
             suppressOpenAction = true;
             actionMenuBtn.BeginAnimation(OpacityProperty, Motion.To(1, 100, Motion.SmoothOut));
+            var actionMenu = ActionMenu();
             actionMenu.PlacementTarget = actionMenuBtn;
             actionMenu.Placement = buttonPlacement;
             actionMenu.IsOpen = true;
@@ -229,12 +247,7 @@ public partial class SettingsWindow
         };
         actionMenuBtn.LostKeyboardFocus += (_, _) =>
         {
-            if (!actionMenu.IsOpen)
-                actionMenuBtn.BeginAnimation(OpacityProperty, Motion.To(0, 120, Motion.SmoothOut));
-        };
-        actionMenu.Closed += (_, _) =>
-        {
-            if (!actionMenuBtn.IsKeyboardFocusWithin && !actionMenuBtn.IsMouseOver)
+            if (openedMenu?.IsOpen != true)
                 actionMenuBtn.BeginAnimation(OpacityProperty, Motion.To(0, 120, Motion.SmoothOut));
         };
 
@@ -308,7 +321,7 @@ public partial class SettingsWindow
             if (!card.IsKeyboardFocusWithin)
                 SetCardHot(false);
 
-            if (!card.IsKeyboardFocusWithin && !actionMenu.IsOpen)
+            if (!card.IsKeyboardFocusWithin && openedMenu?.IsOpen != true)
             {
                 actionMenuBtn.BeginAnimation(OpacityProperty,
                     Motion.To(0, 150, Motion.SmoothOut));
@@ -321,7 +334,7 @@ public partial class SettingsWindow
         };
         card.LostKeyboardFocus += (_, _) =>
         {
-            if (card.IsKeyboardFocusWithin || actionMenu.IsOpen)
+            if (card.IsKeyboardFocusWithin || openedMenu?.IsOpen == true)
                 return;
 
             SetCardHot(false);
@@ -355,6 +368,7 @@ public partial class SettingsWindow
         card.MouseLeftButtonUp += (_, e) => ActivateCard(e);
         card.MouseRightButtonUp += (_, e) =>
         {
+            var actionMenu = ActionMenu();
             actionMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
             actionMenu.IsOpen = true;
             e.Handled = true;

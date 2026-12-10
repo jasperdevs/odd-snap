@@ -4,6 +4,8 @@
 - PDFs can be searched: the text of the picture is written into the PDF, so it can be found, selected and copied. They are also much smaller
 - Save as WebP: nothing is lost, and files are smaller than PNG. Pick it as the default format or in any save window. WebP pictures also open in the editor and history on every PC
 - Command line: `OddSnap.exe fullscreen`, `window`, `text`, `record` and the rest do what their shortcuts do, for scripts and shortcut tools
+- History is smoother: scrolling through it and typing in the search box no longer stutter, and a search answers about three times faster
+- Preview button settings: the buttons that are not on the preview are now under "More buttons", with a line that says how to add one
 - Scrolling capture: hold the Down key and OddSnap scrolls the page for you, smoothly, and finishes by itself at the end of the page
 - Scrolling capture puts pictures together much more reliably: a playing video, an animation or a blinking caret no longer breaks it, and fixed headers and footers appear once
 - When it can't tell where a picture fits, it says so and waits, instead of guessing and repeating or skipping parts

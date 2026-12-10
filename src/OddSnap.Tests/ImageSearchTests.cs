@@ -37,4 +37,12 @@ public sealed class ImageSearchTests
     [Fact]
     public void OnlySearchesTheChosenSources()
         => Assert.StartsWith("{fileName} :", ImageSearchIndexService.BuildFtsQuery("invoice", ImageSearchSourceOptions.FileName, exactMatch: false, Words));
+
+    [Fact]
+    public void WordsNextToEachOtherAreLookedUpInTheIndex()
+    {
+        // The last word may still be unfinished while typing, but not when the match has to be exact.
+        Assert.Equal("{ocrText} : \"unpaid invo\"*", ImageSearchIndexService.BuildPhraseQuery("unpaid invo", exactMatch: false));
+        Assert.Equal("{ocrText} : \"unpaid invoice\"", ImageSearchIndexService.BuildPhraseQuery("unpaid invoice", exactMatch: true));
+    }
 }

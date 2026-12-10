@@ -343,6 +343,9 @@ public partial class SettingsWindow
             AppDiagnostics.LogInfo(
                 "history.load-images",
                 $"loaded={_allHistoryItems.Count}/{_allImageHistoryEntries.Count} elapsedMs={loadSw.ElapsedMilliseconds}");
+            // So the first letter typed into the search box is answered as fast as the ones after it.
+            if (_settingsService.Settings.ShowImageSearchBar)
+                _ = Task.Run(_imageSearchIndexService.WarmSearch);
             if (version == _historyLoadVersion)
             {
                 _historyLoadInProgress = false;

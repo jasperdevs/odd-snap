@@ -88,25 +88,6 @@ public partial class SettingsWindow
         }
     }
 
-    private static bool TryLoadCachedThumbnailSource(string cacheKey, string thumbPath, string? sourcePath, HistoryKind kind, out BitmapSource? image)
-    {
-        image = null;
-        var diskPath = GetExistingCachedThumbnailPath(thumbPath, sourcePath ?? cacheKey, kind);
-        if (string.IsNullOrWhiteSpace(diskPath))
-            return false;
-
-        image = LoadThumbSource(diskPath);
-        if (image is null)
-        {
-            AppDiagnostics.LogWarning("history.thumb-cache.read", $"Discarding unreadable thumbnail cache file {Path.GetFileName(diskPath)}.");
-            TryDeleteThumbnailCacheFile(diskPath);
-            return false;
-        }
-
-        StoreThumbInCache(cacheKey, image);
-        return true;
-    }
-
     private static BitmapSource? LoadOrCreateThumbnailSource(string loadPath, string sourcePath, HistoryKind kind)
     {
         var persistentPath = GetPersistentThumbnailPath(sourcePath, kind);
@@ -127,24 +108,11 @@ public partial class SettingsWindow
         return bitmap;
     }
 
-    private static string? GetExistingCachedThumbnailPath(string thumbPath, string sourcePath, HistoryKind kind)
+    /// <summary>A picture of a recording that shows nothing is thrown away, so a new one is made.</summary>
+    private static void DiscardUnusableVideoThumbnail(string thumbPath, HistoryKind kind)
     {
-        if (kind == HistoryKind.Video)
-        {
-            if (!File.Exists(thumbPath))
-                return null;
-
-            if (IsUsableVideoThumbnail(thumbPath))
-                return thumbPath;
-
+        if (kind == HistoryKind.Video && File.Exists(thumbPath) && !IsUsableVideoThumbnail(thumbPath))
             TryDeleteVideoThumbnailFile(thumbPath, "cached unusable video thumbnail");
-            return null;
-        }
-
-        var persistentPath = GetPersistentThumbnailPath(sourcePath, kind);
-        return !string.IsNullOrWhiteSpace(persistentPath) && File.Exists(persistentPath)
-            ? persistentPath
-            : null;
     }
 
     private static string? GetPersistentThumbnailPath(string sourcePath, HistoryKind kind)

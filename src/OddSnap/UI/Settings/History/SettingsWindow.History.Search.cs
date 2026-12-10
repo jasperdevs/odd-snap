@@ -197,6 +197,7 @@ public partial class SettingsWindow
                 return;
 
             var entries = _historyService.ImageEntries;
+            var searchStarted = System.Diagnostics.Stopwatch.StartNew();
             var rankedEntries = await Task.Run(
                 () => _imageSearchIndexService.SearchAsync(
                     entries,
@@ -209,6 +210,8 @@ public partial class SettingsWindow
             if (_isClosed || !IsLoaded || version != _searchFilterVersion || cancellationToken.IsCancellationRequested)
                 return;
 
+            long indexMs = searchStarted.ElapsedMilliseconds;
+            searchStarted.Restart();
             EnsureAllImageHistoryItemsMaterialized();
             var filtered = new List<HistoryItemVM>(rankedEntries.Count);
             foreach (var entry in rankedEntries)
@@ -253,6 +256,10 @@ public partial class SettingsWindow
             SetImageSearchLoading(false, forceIndexed: true);
             UpdateImageSearchActionButtons();
             UpdateHistoryActionButtons();
+            // What was typed is not written down, only how long it was.
+            AppDiagnostics.LogInfo(
+                "history.search-images",
+                $"letters={query.Length} found={filteredItems.Count}/{entries.Count} indexMs={indexMs} elapsedMs={searchStarted.ElapsedMilliseconds}");
         }
         catch (OperationCanceledException)
         {
