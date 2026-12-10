@@ -148,30 +148,11 @@ public static class ScreenCapture
 
     private static (Bitmap Bitmap, Rectangle Bounds) CaptureAllScreensGdi(bool includeCursor, Rectangle bounds)
     {
-        int left = bounds.Left;
-        int top = bounds.Top;
-        int width = bounds.Width;
-        int height = bounds.Height;
-        var bitmap = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        var bitmap = new Bitmap(bounds.Width, bounds.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
 
         try
         {
-            using var graphics = Graphics.FromImage(bitmap);
-            IntPtr hdcScreen = User32.GetDC(IntPtr.Zero);
-            IntPtr hdcDest = IntPtr.Zero;
-            try
-            {
-                hdcDest = graphics.GetHdc();
-                bool ok = Gdi32.BitBlt(hdcDest, 0, 0, width, height, hdcScreen, left, top, DefaultBitBltRasterOperation);
-                if (!ok)
-                    throw new InvalidOperationException("Screen capture failed (BitBlt returned false).");
-            }
-            finally
-            {
-                if (hdcDest != IntPtr.Zero)
-                    graphics.ReleaseHdc(hdcDest);
-                User32.ReleaseDC(IntPtr.Zero, hdcScreen);
-            }
+            ReadScreen(bitmap, bounds.Location, DefaultBitBltRasterOperation);
 
             if (!HdrCaptureCompatibleMode)
                 DxgiScreenCapture.CopyHdrOutputs(bitmap, bounds);
@@ -196,22 +177,7 @@ public static class ScreenCapture
         var bmp = new Bitmap(region.Width, region.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
         try
         {
-            using var g = Graphics.FromImage(bmp);
-            IntPtr hdcScreen = User32.GetDC(IntPtr.Zero);
-            IntPtr hdcDest = IntPtr.Zero;
-            try
-            {
-                hdcDest = g.GetHdc();
-                bool ok = Gdi32.BitBlt(hdcDest, 0, 0, region.Width, region.Height, hdcScreen, region.X, region.Y, rasterOperation);
-                if (!ok)
-                    throw new InvalidOperationException("Screen capture failed (BitBlt returned false).");
-            }
-            finally
-            {
-                if (hdcDest != IntPtr.Zero)
-                    g.ReleaseHdc(hdcDest);
-                User32.ReleaseDC(IntPtr.Zero, hdcScreen);
-            }
+            ReadScreen(bmp, region.Location, rasterOperation);
 
             if (convertHdr)
                 DxgiScreenCapture.CopyHdrOutputs(bmp, region);
@@ -225,6 +191,15 @@ public static class ScreenCapture
             bmp.Dispose();
             throw;
         }
+    }
+
+    private static void ReadScreen(Bitmap bitmap, Point from, int rasterOperation)
+    {
+        using var reader = new GdiScreenReader(bitmap.Size);
+        IntPtr screen = User32.GetDC(IntPtr.Zero);
+        try { reader.Read(screen, from, rasterOperation); }
+        finally { User32.ReleaseDC(IntPtr.Zero, screen); }
+        reader.CopyTo(bitmap);
     }
 
     public static Bitmap CropRegion(Bitmap fullScreenshot, Rectangle selection)
@@ -363,6 +338,7 @@ public static class ScreenCapture
         private readonly Graphics _graphics;
         private readonly IntPtr _hdcScreen;
         private readonly ScreenRegionStream _stream;
+        private readonly GdiScreenReader _reader;
         private readonly RecordingInputOverlay? _input;
         private bool _disposed;
 
@@ -378,10 +354,12 @@ public static class ScreenCapture
                 _hdcScreen = User32.GetDC(IntPtr.Zero);
                 if (_hdcScreen == IntPtr.Zero)
                     throw new InvalidOperationException("Screen capture failed (GetDC returned null).");
+                _reader = new GdiScreenReader(region.Size);
                 _stream = new ScreenRegionStream(region);
             }
             catch
             {
+                _reader?.Dispose();
                 if (_hdcScreen != IntPtr.Zero)
                     User32.ReleaseDC(IntPtr.Zero, _hdcScreen);
                 _graphics?.Dispose();
@@ -419,11 +397,10 @@ public static class ScreenCapture
         private void CaptureCurrentFrame()
         {
             if (!_stream.CoversRegion)
-                Draw(hdc =>
-                {
-                    if (!Gdi32.BitBlt(hdc, 0, 0, _region.Width, _region.Height, _hdcScreen, _region.X, _region.Y, RecordingBitBltRasterOperation))
-                        throw new InvalidOperationException("Screen capture failed (BitBlt returned false).");
-                });
+            {
+                _reader.Read(_hdcScreen, _region.Location, RecordingBitBltRasterOperation);
+                _reader.CopyTo(_bitmap);
+            }
 
             _stream.CopyTo(_bitmap);
             // Below the pointer, so a click never hides what is being pointed at.
@@ -459,6 +436,7 @@ public static class ScreenCapture
 
             _disposed = true;
             _stream.Dispose();
+            _reader.Dispose();
             if (_hdcScreen != IntPtr.Zero)
                 User32.ReleaseDC(IntPtr.Zero, _hdcScreen);
             _graphics.Dispose();
