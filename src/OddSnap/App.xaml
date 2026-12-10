@@ -29,6 +29,11 @@
         <!-- Keyboard focus ring: the Windows 11 one from WPF-UI. -->
         <Style x:Key="OddSnapFocusVisual" BasedOn="{StaticResource DefaultControlFocusVisualStyle}"/>
 
+        <!-- A scrolling area is never what is being used: what is inside it shows the ring. -->
+        <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        </Style>
+
         <!-- Shared button style: the Windows 11 button at standard metrics. -->
         <Style x:Key="ChromeButtonBase" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="FontSize" Value="14"/>

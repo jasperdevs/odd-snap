@@ -8,6 +8,7 @@
         Width="552" Height="704" Topmost="True"
         FontFamily="{DynamicResource UiFontFamily}"
         Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+        FocusVisualStyle="{x:Null}"
         SourceInitialized="OnSourceInit"
         MouseLeftButtonDown="Window_MouseDown">
 
