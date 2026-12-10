@@ -39,28 +39,6 @@ winget install --id JasperDevs.OddSnap -e
 
 Works on Windows 10 (version 2004 or newer) and Windows 11, on x64, ARM64 and x86. GIF recording works right away. MP4, WebM and MKV need [FFmpeg](https://ffmpeg.org/download.html), which OddSnap can install for you.
 
-## Command line
-
-Everything with a shortcut can also be started from a script, a Stream Deck, or AutoHotkey. If OddSnap is not running yet, it starts first.
-
-```powershell
-OddSnap.exe capture      # choose an area
-OddSnap.exe fullscreen   # the whole screen
-OddSnap.exe window       # the window you are in
-OddSnap.exe last         # the same area as last time
-OddSnap.exe copy         # choose an area, only copy it
-OddSnap.exe text         # copy text from the screen
-OddSnap.exe color        # pick a color
-OddSnap.exe scan         # read a QR code or barcode
-OddSnap.exe sticker      # cut out a sticker
-OddSnap.exe scroll       # scrolling capture
-OddSnap.exe record       # start or stop recording
-OddSnap.exe gif          # start or stop a GIF
-OddSnap.exe pin          # pin the last capture on top
-OddSnap.exe history      # open the history
-OddSnap.exe settings     # open the settings
-```
-
 ## Features
 
 <details>
@@ -308,6 +286,32 @@ OddSnap.exe settings     # open the settings
     </td>
   </tr>
 </table>
+</details>
+
+<details>
+<summary><strong>Command line</strong></summary>
+<br />
+
+Everything with a shortcut can also be started from a script, a Stream Deck, or AutoHotkey. If OddSnap is not running yet, it starts first.
+
+```powershell
+OddSnap.exe capture      # choose an area
+OddSnap.exe fullscreen   # the whole screen
+OddSnap.exe window       # the window you are in
+OddSnap.exe last         # the same area as last time
+OddSnap.exe copy         # choose an area, only copy it
+OddSnap.exe text         # copy text from the screen
+OddSnap.exe color        # pick a color
+OddSnap.exe scan         # read a QR code or barcode
+OddSnap.exe sticker      # cut out a sticker
+OddSnap.exe scroll       # scrolling capture
+OddSnap.exe record       # start or stop recording
+OddSnap.exe gif          # start or stop a GIF
+OddSnap.exe pin          # pin the last capture on top
+OddSnap.exe history      # open the history
+OddSnap.exe settings     # open the settings
+```
+
 </details>
 
 ## Star history
