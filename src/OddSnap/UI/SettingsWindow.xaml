@@ -559,12 +559,12 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Window detection" Style="{StaticResource SettingTitle}"/>
-                            <TextBlock Text="Highlight the window under the pointer, so one click captures it." Style="{StaticResource SettingDescription}"/>
+                            <TextBlock Text="Highlight the window under the pointer, so one click captures it. Turn the mouse wheel to capture a part of it." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
                         <ComboBox x:Name="WindowDetectionCombo" Grid.Column="2"
                                   VerticalAlignment="Center"
                                   AutomationProperties.Name="Window detection"
-                                  ToolTip="Highlight the window under the pointer, so one click captures it."
+                                  ToolTip="Highlight the window under the pointer, so one click captures it. Turn the mouse wheel to capture a part of it."
                                   SelectionChanged="WindowDetectionCombo_SelectionChanged">
                             <ComboBoxItem Content="Off"
                                           ToolTip="Ignore windows while selecting."
@@ -1225,7 +1225,7 @@
                             <ComboBoxItem Content="WebP"
                                           ToolTip="Save lossless images that are smaller than PNG."
                                           AutomationProperties.Name="WebP image format"
-                                          AutomationProperties.HelpText="Save captures as lossless WebP files, which are smaller than PNG and keep transparency."/>
+                                          AutomationProperties.HelpText="Save lossless images that are smaller than PNG."/>
                         </ComboBox>
                     </Grid>
                     </Border>
