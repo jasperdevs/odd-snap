@@ -39,7 +39,7 @@ public sealed record ToolDef(string Id, string Label, char Icon, CaptureMode? Mo
     /// <summary>Tools that do similar things are next to each other, with a line between these sections.</summary>
     public int Section => Id switch
     {
-        "select" => 10,
+        "select" => 0, // first: it is how everything else gets changed
         "arrow" or "curvedArrow" or "line" or "rectShape" or "circleShape" or "draw" => 11,
         "text" or "step" or "emoji" or "highlight" => 12,
         "blackout" or "blur" or "spotlight" or "magnifier" => 13,
@@ -104,7 +104,7 @@ new("rect",        "Rectangle select", '\uE257', CaptureMode.Rectangle, 0),
 
     /// <summary>What most people use most. The rest is one click away, under More tools.</summary>
     public static List<string> DefaultPinnedToolbarIds() =>
-        ["rect", "free", "_scrollCapture", "_record", "ocr", "picker", "scan", "sticker", "arrow", "rectShape", "text", "blackout"];
+["select", "rect", "free", "_scrollCapture", "_record", "ocr", "picker", "scan", "sticker", "arrow", "rectShape", "text", "blackout"];
 
     public static bool IsCaptureTool(CaptureMode mode) =>
         AllTools.Any(t => t.Mode == mode && t.Group == 0);

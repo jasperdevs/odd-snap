@@ -74,7 +74,20 @@ public sealed partial class RegionOverlayForm
     private static bool StaysAtHand(Annotation drawing) =>
         drawing is not (DrawStroke or StepNumberAnnotation or EmojiAnnotation or MagnifierAnnotation or EraserFill);
 
-    /// <summary>Where a drawing can be taken hold of: the ends of a line, the corners of everything else.</summary>
+    /// <summary>How far above a drawing the handle is that turns it.</summary>
+    private const int TurnHandleReach = 24;
+
+    /// <summary>Which of the handles turns the drawing. The four before it are the corners.</summary>
+    private const int TurnHandle = 4;
+
+    /// <summary>
+    /// What can be turned. Lines and arrows turn by dragging an end. What works on the picture below it, like blur,
+    /// black out and the magnifier, stays upright, and so does a step number.
+    /// </summary>
+    private static bool CanTurn(Annotation drawing) =>
+        drawing is TextAnnotation or EmojiAnnotation or ImageAnnotation or RectShapeAnnotation or CircleShapeAnnotation or HighlightAnnotation or DrawStroke;
+
+    /// <summary>Where a drawing can be taken hold of: the ends of a line, the corners of everything else, and a handle above it to turn it.</summary>
     private PointF[] GetHandles(Annotation drawing)
     {
         switch (drawing)
@@ -85,8 +98,12 @@ public sealed partial class RegionOverlayForm
             case CurvedArrowAnnotation { Points.Count: > 1 } a: return [a.Points[0], a.Points[^1]];
         }
 
-        var frame = Rectangle.Inflate(GetAnnotationBounds(drawing), 4, 4);
-        return [new(frame.X, frame.Y), new(frame.Right - 1, frame.Y), new(frame.X, frame.Bottom - 1), new(frame.Right - 1, frame.Bottom - 1)];
+        var frame = Rectangle.Inflate(GetUnturnedBounds(drawing), 4, 4);
+        var middle = DrawingTurn.Middle(GetUnturnedBounds(drawing));
+        PointF[] handles = [new(frame.X, frame.Y), new(frame.Right - 1, frame.Y), new(frame.X, frame.Bottom - 1), new(frame.Right - 1, frame.Bottom - 1)];
+        if (CanTurn(drawing))
+            handles = [.. handles, new(middle.X, frame.Y - TurnHandleReach)];
+        return handles.Select(handle => DrawingTurn.Turn(handle, middle, drawing.Rotation)).ToArray();
     }
 
     private static bool HasEnds(Annotation drawing) => drawing is ArrowAnnotation or LineAnnotation or RulerAnnotation or CurvedArrowAnnotation;
@@ -97,10 +114,62 @@ public sealed partial class RegionOverlayForm
             return;
 
         var drawing = _selectPreviewAnnotation ?? selected;
-        if (!HasEnds(drawing) && GetAnnotationBounds(drawing) is { Width: > 0, Height: > 0 } bounds)
-            SelectionFrameRenderer.DrawRectangle(g, Rectangle.Inflate(bounds, 4, 4), fill: false);
-        foreach (var handle in GetHandles(drawing))
+        var handles = GetHandles(drawing);
+        if (!HasEnds(drawing) && GetUnturnedBounds(drawing) is { Width: > 0, Height: > 0 } bounds)
+        {
+            var state = g.Save();
+            TurnAround(g, drawing);
+            var frame = Rectangle.Inflate(bounds, 4, 4);
+            SelectionFrameRenderer.DrawRectangle(g, frame, fill: false);
+            g.Restore(state);
+            if (handles.Length > TurnHandle)
+            {
+                // A stem, so it is clear what the handle above belongs to.
+                var top = DrawingTurn.Turn(new PointF(frame.X + frame.Width / 2f, frame.Y), DrawingTurn.Middle(bounds), drawing.Rotation);
+                var smoothing = g.SmoothingMode;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using var stem = new Pen(UiChrome.SystemAccent, 1.5f);
+                g.DrawLine(stem, top, handles[TurnHandle]);
+                g.SmoothingMode = smoothing;
+            }
+        }
+
+        foreach (var handle in handles)
             WindowsHandleRenderer.Paint(g, WindowsHandleRenderer.CenteredAt(handle));
+    }
+
+    private static Cursor? _turnCursor;
+
+    /// <summary>Windows has no cursor for turning, so this one is drawn: the rotate icon, outlined to show on anything.</summary>
+    private static Cursor TurnCursor
+    {
+        get
+        {
+            if (_turnCursor is not null)
+                return _turnCursor;
+
+            using var picture = new Bitmap(32, 32, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(picture))
+            using (var font = new Font(UiChrome.IconFont(1f).FontFamily, 18f, GraphicsUnit.Pixel))
+            using (var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+            {
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+                foreach (var (dx, dy) in ((int, int)[])[(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1)])
+                    g.DrawString("\uE7AD", font, Brushes.White, new RectangleF(dx, dy, 32, 32), format);
+                g.DrawString("\uE7AD", font, Brushes.Black, new RectangleF(0, 0, 32, 32), format);
+            }
+
+            // An icon's hot spot is its middle.
+            return _turnCursor = new Cursor(picture.GetHicon());
+        }
+    }
+
+    /// <summary>The arrows point the way the corner can be pulled, also on something that is turned.</summary>
+    private static Cursor CornerCursor(PointF middle, PointF corner)
+    {
+        double angle = Math.Atan2(corner.Y - middle.Y, corner.X - middle.X) * 180 / Math.PI;
+        angle = (angle % 180 + 180) % 180;
+        return angle is < 22.5 or >= 157.5 ? Cursors.SizeWE : angle < 67.5 ? Cursors.SizeNWSE : angle < 112.5 ? Cursors.SizeNS : Cursors.SizeNESW;
     }
 
     private int GetSelectHandle(Point p)
@@ -123,7 +192,9 @@ public sealed partial class RegionOverlayForm
     {
         int handle = GetSelectHandle(p);
         if (handle >= 0)
-            return HasEnds(SelectedDrawing!) ? Cursors.SizeAll : handle is 0 or 3 ? Cursors.SizeNWSE : Cursors.SizeNESW;
+            return HasEnds(SelectedDrawing!) ? Cursors.SizeAll
+                : handle == TurnHandle ? TurnCursor
+                : CornerCursor(DrawingTurn.Middle(GetUnturnedBounds(SelectedDrawing!)), GetHandles(SelectedDrawing!)[handle]);
         if (SelectedDrawing is { } selected && IsOnDrawing(selected, p))
             return Cursors.SizeAll;
         if (_mode == CaptureMode.Select)
@@ -142,7 +213,7 @@ public sealed partial class RegionOverlayForm
         {
             _isSelectResizing = true;
             _selectResizeHandle = handle;
-            _selectHandleBounds = GetAnnotationBounds(SelectedDrawing!);
+            _selectHandleBounds = GetUnturnedBounds(SelectedDrawing!);
             BeginChange(p);
             return true;
         }
@@ -205,7 +276,9 @@ public sealed partial class RegionOverlayForm
         if (_isSelectResizing)
         {
             SetSnapGuides(false, false);
-            next = HasEnds(original) ? MoveEnd(original, _selectResizeHandle, p) : ResizeFromCorner(original, p);
+            next = HasEnds(original) ? MoveEnd(original, _selectResizeHandle, p)
+                : _selectResizeHandle == TurnHandle ? Turned(original, p)
+                : ResizeFromCorner(original, p);
         }
         else
         {
@@ -220,7 +293,8 @@ public sealed partial class RegionOverlayForm
         if (!ReferenceEquals(next, current))
         {
             _selectPreviewAnnotation = next;
-            InvalidateLiveTransform(before, GetAnnotationBounds(next));
+            // With room for the handle above it.
+            InvalidateLiveTransform(Rectangle.Inflate(before, TurnHandleReach, TurnHandleReach), Rectangle.Inflate(GetAnnotationBounds(next), TurnHandleReach, TurnHandleReach));
         }
 
         return true;
@@ -296,18 +370,20 @@ public sealed partial class RegionOverlayForm
         if (old.Width < 1 || old.Height < 1)
             return original;
 
-        int dx = p.X - _selectDragStart.X, dy = p.Y - _selectDragStart.Y;
-        bool left = _selectResizeHandle is 0 or 2, top = _selectResizeHandle is 0 or 1;
-        int width = Math.Max(6, old.Width + (left ? -dx : dx)), height = Math.Max(6, old.Height + (top ? -dy : dy));
-        if ((ModifierKeys & Keys.Shift) != 0 || original is ImageAnnotation or EmojiAnnotation or TextAnnotation or StepNumberAnnotation or MagnifierAnnotation)
-        {
-            double scale = Math.Max((double)width / old.Width, (double)height / old.Height);
-            width = Math.Max(1, (int)Math.Round(old.Width * scale));
-            height = Math.Max(1, (int)Math.Round(old.Height * scale));
-        }
-
+        bool keepShape = (ModifierKeys & Keys.Shift) != 0 || original is ImageAnnotation or EmojiAnnotation or TextAnnotation or StepNumberAnnotation or MagnifierAnnotation;
         // The opposite corner stays where it is.
-        return ScaleAnnotation(original, old, new Rectangle(left ? old.Right - width : old.X, top ? old.Bottom - height : old.Y, width, height));
+        return ScaleAnnotation(original, old, DrawingTurn.Resize(old, original.Rotation, _selectResizeHandle is 0 or 2, _selectResizeHandle is 0 or 1, _selectDragStart, p, keepShape));
+    }
+
+    /// <summary>Turned so that its handle points at the mouse. Shift goes in steps of 15 degrees.</summary>
+    private Annotation Turned(Annotation original, Point p)
+    {
+        var middle = DrawingTurn.Middle(_selectHandleBounds);
+        float angle = DrawingTurn.Angle(middle, p, (ModifierKeys & Keys.Shift) != 0);
+        // A pen stroke is only points: they are what turns, and its handle starts upright again next time.
+        return original is DrawStroke stroke
+            ? stroke with { Points = stroke.Points.Select(point => Point.Round(DrawingTurn.Turn(point, middle, angle))).ToList() }
+            : original with { Rotation = angle };
     }
 
     private static Annotation ScaleAnnotation(Annotation drawing, Rectangle old, Rectangle next)

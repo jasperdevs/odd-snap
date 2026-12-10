@@ -20,7 +20,7 @@ public sealed partial class RegionOverlayForm
         if (wasTyping)
             FinishText(_textBuffer.Length == 0
                 ? null
-                : new TextAnnotation(_textPos, _textBuffer, _textFontSize, _toolColor, _textBold, _textItalic, _textStroke, _textShadow, _textBackground, _textFontFamily, _textStrokeWidth, _textBackgroundStyle));
+                : new TextAnnotation(_textPos, _textBuffer, _textFontSize, _toolColor, _textBold, _textItalic, _textStroke, _textShadow, _textBackground, _textFontFamily, _textStrokeWidth, _textBackgroundStyle) { Rotation = _editedText?.Rotation ?? 0 });
         SetSnapGuides(false, false);
         _textBuffer = "";
         InvalidateActiveTextLayout();

@@ -13,7 +13,14 @@ public sealed partial class RegionOverlayForm
     private const int ToolGrabReach = 5;
 
     /// <summary>What a drawing covers.</summary>
-    private Rectangle GetAnnotationBounds(Annotation drawing) => drawing switch
+    private Rectangle GetAnnotationBounds(Annotation drawing) => DrawingTurn.BoundsOf(GetUnturnedBounds(drawing), drawing.Rotation);
+
+    /// <summary>The pointer as a turned drawing sees it, so the rest can go on as if it were upright.</summary>
+    private Point Local(Annotation drawing, Point p) =>
+        drawing.Rotation == 0 ? p : Point.Round(DrawingTurn.Turn(p, DrawingTurn.Middle(GetUnturnedBounds(drawing)), -drawing.Rotation));
+
+    /// <summary>The box of a drawing before it is turned.</summary>
+    private Rectangle GetUnturnedBounds(Annotation drawing) => drawing switch
     {
         ArrowAnnotation a => RectFromPoints(a.From, a.To, 8 + (int)(6 * a.Thickness)),
         CurvedArrowAnnotation a => BoundsOfPoints(a.Points, 8 + (int)(6 * a.Thickness)),
@@ -77,9 +84,9 @@ public sealed partial class RegionOverlayForm
         {
             if (_drawings[i] is not (RectShapeAnnotation or CircleShapeAnnotation))
                 continue;
-            var bounds = GetAnnotationBounds(_drawings[i]);
+            var bounds = GetUnturnedBounds(_drawings[i]);
             long size = (long)bounds.Width * bounds.Height;
-            if (size < smallest && bounds.Contains(p))
+            if (size < smallest && bounds.Contains(Local(_drawings[i], p)))
                 (best, smallest) = (i, size);
         }
 
@@ -107,7 +114,7 @@ public sealed partial class RegionOverlayForm
                 _ when stamping => false,
                 ArrowAnnotation or CurvedArrowAnnotation or LineAnnotation or RulerAnnotation or DrawStroke => IsOnDrawing(drawing, p, ToolGrabReach),
                 CircleShapeAnnotation circle => IsOnDrawing(circle with { Filled = false }, p, ToolGrabReach),
-                _ => IsOnEdge(GetAnnotationBounds(drawing), p, ToolGrabReach),
+                _ => IsOnEdge(GetUnturnedBounds(drawing), Local(drawing, p), ToolGrabReach),
             };
             if (hit)
                 return i;
@@ -124,6 +131,7 @@ public sealed partial class RegionOverlayForm
 
     private bool IsOnDrawing(Annotation drawing, Point p, int grab = GrabReach)
     {
+        p = Local(drawing, p);
         switch (drawing)
         {
             case ArrowAnnotation a: return IsNear(p, a.From, a.To, grab + 3 * a.Thickness);
@@ -138,7 +146,7 @@ public sealed partial class RegionOverlayForm
                 double x = (p.X - a.Rect.X - rx) / rx, y = (p.Y - a.Rect.Y - ry) / ry, away = Math.Sqrt(x * x + y * y), reach = grab / Math.Min(rx, ry);
                 return away <= 1 + reach && (a.Filled || away >= 1 - reach);
             default:
-                return GetAnnotationBounds(drawing).Contains(p);
+                return GetUnturnedBounds(drawing).Contains(p);
         }
     }
 

@@ -343,7 +343,7 @@ public sealed partial class RegionOverlayForm
         _rulerLinePen = new Pen(text, 1.8f) { StartCap = LineCap.Flat, EndCap = LineCap.Flat };
         _rulerTickPen = new Pen(text, 1.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
         _rulerFgBrush = new SolidBrush(text);
-        _rulerFont ??= UiChrome.ChromeFont(9.5f);
+        _rulerFont ??= UiChrome.PointFont(9.5f);
         _rulerThemeKey = key;
     }
 

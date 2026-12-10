@@ -32,24 +32,10 @@ public sealed partial class RegionOverlayForm
     private RectangleF _textSizeDownBtnRect;
     private RectangleF _textSizeUpBtnRect;
 
-    private static Font? _textToolbarFont, _textToolbarGlyphFont, _textToolbarLetterFont, _textToolbarChevronFont;
-
-    private static double _textToolbarFontScale;
-
     private static (Font label, Font glyph, Font letter, Font chevron) GetTextToolbarFonts()
     {
-        if (_textToolbarFontScale != UiChrome.UiScale)
-        {
-            _textToolbarFont = _textToolbarGlyphFont = _textToolbarLetterFont = _textToolbarChevronFont = null;
-            _textToolbarFontScale = UiChrome.UiScale;
-        }
-
-        _textToolbarFont ??= UiChrome.ChromeFont(10.5f);
         // Segoe Fluent glyphs, like the Windows formatting toolbars.
-        _textToolbarGlyphFont ??= UiChrome.IconFont(12f);
-        _textToolbarLetterFont ??= UiChrome.ChromeFont(10.5f, FontStyle.Bold);
-        _textToolbarChevronFont ??= UiChrome.IconFont(7.5f);
-        return (_textToolbarFont, _textToolbarGlyphFont, _textToolbarLetterFont, _textToolbarChevronFont);
+        return (UiChrome.SharedFont(10.5f), UiChrome.SharedFont(12f, icons: true), UiChrome.SharedFont(10.5f, FontStyle.Bold), UiChrome.SharedFont(7.5f, icons: true));
     }
 
     private string GetTextToolbarFontLabel()

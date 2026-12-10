@@ -87,6 +87,34 @@ public sealed partial class RegionOverlayForm
 
     private void RenderAnnotationTo(Graphics g, Annotation entry)
     {
+        if (entry.Rotation == 0)
+        {
+            RenderUpright(g, entry);
+            return;
+        }
+
+        var state = g.Save();
+        try
+        {
+            TurnAround(g, entry);
+            RenderUpright(g, entry);
+        }
+        finally
+        {
+            g.Restore(state);
+        }
+    }
+
+    private void TurnAround(Graphics g, Annotation drawing)
+    {
+        var middle = DrawingTurn.Middle(GetUnturnedBounds(drawing));
+        g.TranslateTransform(middle.X, middle.Y);
+        g.RotateTransform(drawing.Rotation);
+        g.TranslateTransform(-middle.X, -middle.Y);
+    }
+
+    private void RenderUpright(Graphics g, Annotation entry)
+    {
         switch (entry)
         {
             case EraserFill ef:
@@ -181,6 +209,13 @@ public sealed partial class RegionOverlayForm
             }
 
             using var path = SketchRenderer.RoundedRect(highlight.Rect, 5);
+            if (highlight.Rotation != 0)
+            {
+                using var turn = new Matrix();
+                turn.RotateAt(highlight.Rotation, DrawingTurn.Middle(highlight.Rect));
+                path.Transform(turn);
+            }
+
             region.Union(path);
         }
         return regions;

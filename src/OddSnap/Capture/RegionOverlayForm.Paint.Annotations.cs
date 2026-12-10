@@ -194,7 +194,7 @@ public sealed partial class RegionOverlayForm
         if (_isTyping)
             r = U(r, InflateForRepaint(Rectangle.Round(GetActiveTextRect()), 16));
         if (_selectPreviewAnnotation is not null)
-            r = U(r, GetAnnotationBounds(_selectPreviewAnnotation));
+            r = U(r, Rectangle.Inflate(GetAnnotationBounds(_selectPreviewAnnotation), TurnHandleReach + 12, TurnHandleReach + 12));
 
         return r.Width > 0 && r.Height > 0 ? InflateForRepaint(r, 8) : Rectangle.Empty;
     }
@@ -379,9 +379,9 @@ public sealed partial class RegionOverlayForm
 
     private static Font GetStepFont(float scale)
     {
-        var key = ("step number", UiChrome.ScaleFloat(StepFontSize * scale), FontStyle.Bold);
+        var key = ("step number", (float)(StepFontSize * scale * UiChrome.UiScale), FontStyle.Bold);
         if (!_annotationFontCache.TryGetValue(key, out var font))
-            _annotationFontCache[key] = font = UiChrome.ChromeFont(StepFontSize * scale, FontStyle.Bold);
+            _annotationFontCache[key] = font = UiChrome.PointFont(StepFontSize * scale, FontStyle.Bold);
         return font;
     }
 
@@ -507,7 +507,7 @@ public sealed partial class RegionOverlayForm
             return cached;
         Font font;
         try { font = new Font(family, size, style); }
-        catch { font = UiChrome.ChromeFont(size, style); }
+        catch { font = UiChrome.PointFont(size, style); }
         _annotationFontCache[key] = font;
         return font;
     }

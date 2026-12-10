@@ -12,7 +12,7 @@ public sealed class WindowsToolTip : Form
     private static int PadX => UiChrome.ScaleInt(9);
     private static int PadY => UiChrome.ScaleInt(6);
     private static bool WindowsRoundsCorners => OddSnap.Native.Dwm.IsWindows11;
-    private readonly Font _font = UiChrome.ChromeFont(9f);
+    private static Font _font => UiChrome.SharedFont(9f);
     // Like Windows: a short delay for the first tooltip, none when moving between neighbors.
     private readonly System.Windows.Forms.Timer _showTimer = new() { Interval = UiChrome.ToolTipDelay };
     private IWin32Window? _pendingOwner;
@@ -140,7 +140,6 @@ public sealed class WindowsToolTip : Form
                 CaptureWindowExclusion.Unregister(Handle);
             _showTimer.Dispose();
             Region?.Dispose();
-            _font.Dispose();
         }
         base.Dispose(disposing);
     }

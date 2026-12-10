@@ -32,7 +32,7 @@ public static class WindowsMenuRenderer
             ShowImageMargin = showImages,
             ShowCheckMargin = false,
             Padding = new Padding(0, 4, 0, 4),
-            Font = UiChrome.ChromeFont(10.5f),
+            Font = UiChrome.PointFont(10.5f),
             DropShadowEnabled = true,
             MinimumSize = new Size(minWidth, 0),
             Renderer = new Renderer(bg, fg, hover, active, muted, sep, stroke, showImages)

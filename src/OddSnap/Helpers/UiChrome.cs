@@ -38,14 +38,60 @@ public static class UiChrome
 
     public static double UiScale { get; private set; } = 1.0;
 
+    /// <summary>Called when a capture or the editor starts, on its thread. The mouse is on the screen it is for.</summary>
     public static void SetUiScale(double scale)
-        => UiScale = Math.Clamp(double.IsFinite(scale) ? scale : 1.0, 0.8, 1.4);
+    {
+        UiScale = Math.Clamp(double.IsFinite(scale) ? scale : 1.0, 0.8, 1.4);
+        UseScreenAt(System.Windows.Forms.Cursor.Position);
+    }
+
+    /// <summary>
+    /// How much larger than 100% the screen with the capture chrome shows things. The chrome is painted in real
+    /// pixels, so without this it is tiny on a screen set to 150% or 200%. Per thread: every overlay and editor has
+    /// its own, and they can be on different screens.
+    /// </summary>
+    public static double DpiScale => _dpiScale > 0 ? _dpiScale : 1.0;
+
+    [ThreadStatic] private static double _dpiScale;
+
+    /// <summary>The size setting and the screen together.</summary>
+    public static double Scale => UiScale * DpiScale;
+
+    public static void SetDpiScale(double scale)
+        => _dpiScale = Math.Clamp(double.IsFinite(scale) ? scale : 1.0, 1.0, 5.0);
+
+    /// <summary>Sizes the chrome of this thread for the screen that has this point. True when that changed something.</summary>
+    public static bool UseScreenAt(Point screenPoint)
+    {
+        double before = DpiScale;
+        SetDpiScale(DpiScaleAt(screenPoint));
+        return before != DpiScale;
+    }
+
+    private static double DpiScaleAt(Point screenPoint)
+    {
+        try
+        {
+            using var perMonitor = new Native.PerMonitorDpiScope();
+            var monitor = MonitorFromPoint(screenPoint, 2 /* MONITOR_DEFAULTTONEAREST */);
+            return monitor != IntPtr.Zero && Native.Shcore.GetDpiForMonitor(monitor, Native.Shcore.MonitorDpiType.EffectiveDpi, out uint dpi, out _) == 0 && dpi > 0
+                ? dpi / 96.0
+                : 1.0;
+        }
+        catch
+        {
+            return 1.0; // before Windows 8.1
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromPoint(Point point, uint flags);
 
     public static int ScaleInt(int value)
-        => Math.Max(1, (int)Math.Round(value * UiScale, MidpointRounding.AwayFromZero));
+        => Math.Max(1, (int)Math.Round(value * Scale, MidpointRounding.AwayFromZero));
 
     public static float ScaleFloat(float value)
-        => (float)(value * UiScale);
+        => (float)(value * Scale);
 
     public static int ScaledSurfacePadding => ScaleInt(SurfacePadding);
     public static int ScaledSurfaceGap => ScaleInt(SurfaceGap);
@@ -76,14 +122,41 @@ public static class UiChrome
     }
 
     /// <summary>Windows 11 UI font. Bold requests use the semibold face, the heaviest Windows UI text weight.</summary>
+    /// <remarks>In pixels, so it follows <see cref="Scale"/> like the boxes around it, and not the main screen's setting.</remarks>
     public static Font ChromeFont(float size = ChromeBodySize, FontStyle style = FontStyle.Regular)
     {
         bool strong = (style & FontStyle.Bold) != 0;
-        return new Font(strong ? StrongFamilyName.Value : TextFamilyName.Value, ScaleFloat(size), style & ~FontStyle.Bold);
+        return new Font(strong ? StrongFamilyName.Value : TextFamilyName.Value, Pixels(size), style & ~FontStyle.Bold, GraphicsUnit.Pixel);
     }
 
     /// <summary>Segoe Fluent Icons, or the Windows 10 icon font with the same glyph codes.</summary>
-    public static Font IconFont(float size) => new(IconFamilyName.Value, ScaleFloat(size), GraphicsUnit.Point);
+    public static Font IconFont(float size) => new(IconFamilyName.Value, Pixels(size), GraphicsUnit.Pixel);
+
+    private static float Pixels(float points) => ScaleFloat(points) * 96f / 72f;
+
+    /// <summary>
+    /// The same font for what becomes part of the picture, and for Windows menus. Not sized for the screen: a step
+    /// number has to look the same wherever the toolbar is, and menus are sized by Windows.
+    /// </summary>
+    public static Font PointFont(float size, FontStyle style = FontStyle.Regular)
+    {
+        bool strong = (style & FontStyle.Bold) != 0;
+        return new Font(strong ? StrongFamilyName.Value : TextFamilyName.Value, (float)(size * UiScale), style & ~FontStyle.Bold);
+    }
+
+    /// <summary>A chrome font that is kept, and made again when the scale changes. Not to be disposed.</summary>
+    public static Font SharedFont(float size, FontStyle style = FontStyle.Regular, bool icons = false)
+    {
+        var key = (size, style, icons, Scale);
+        lock (SharedFonts)
+        {
+            if (!SharedFonts.TryGetValue(key, out var font))
+                SharedFonts[key] = font = icons ? IconFont(size) : ChromeFont(size, style);
+            return font;
+        }
+    }
+
+    private static readonly Dictionary<(float, FontStyle, bool, double), Font> SharedFonts = [];
 
     private static readonly Lazy<string> IconFamilyName = new(() => FirstInstalledFamily("Segoe Fluent Icons", "Segoe MDL2 Assets"));
 

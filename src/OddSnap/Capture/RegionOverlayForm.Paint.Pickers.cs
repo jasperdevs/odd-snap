@@ -18,7 +18,6 @@ public sealed partial class RegionOverlayForm
     private static SolidBrush? _emojiPlaceholderBrush;
     private static Pen? _pickerFocusBorder, _pickerActiveBorder, _pickerCursorPen;
     private static Pen? _pickerSeparatorPen, _emojiPlaceholderPen;
-    private static Font? _pickerSearchFont, _pickerSearchHintFont;
     private static int _pickerChromeKey;
 
     private static void EnsurePickerChrome()
@@ -67,8 +66,8 @@ public sealed partial class RegionOverlayForm
         g.Restore(state);
     }
 
-    private static Font GetPickerSearchFont() => _pickerSearchFont ??= UiChrome.ChromeFont(10.5f);
-    private static Font GetPickerSearchHintFont() => _pickerSearchHintFont ??= UiChrome.ChromeFont(8f);
+    private static Font GetPickerSearchFont() => UiChrome.SharedFont(10.5f);
+    private static Font GetPickerSearchHintFont() => UiChrome.SharedFont(8f);
 
     private static void DisposePickerChromeResources()
     {
@@ -81,8 +80,6 @@ public sealed partial class RegionOverlayForm
         _pickerCursorPen?.Dispose();
         _pickerSeparatorPen?.Dispose();
         _emojiPlaceholderPen?.Dispose();
-        _pickerSearchFont?.Dispose();
-        _pickerSearchHintFont?.Dispose();
 
         _pickerSearchBg = null;
         _pickerSearchHintBrush = null;
@@ -93,8 +90,6 @@ public sealed partial class RegionOverlayForm
         _pickerCursorPen = null;
         _pickerSeparatorPen = null;
         _emojiPlaceholderPen = null;
-        _pickerSearchFont = null;
-        _pickerSearchHintFont = null;
         _pickerChromeKey = 0;
     }
 

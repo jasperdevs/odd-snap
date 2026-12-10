@@ -58,6 +58,14 @@ internal static class DrawingTransform
             _ => drawing,
         };
 
+        // Mirrored, it turns the other way.
+        if (moved.Rotation != 0)
+        {
+            PointF origin = map(PointF.Empty), across = map(new PointF(1, 0)), down = map(new PointF(0, 1));
+            if ((across.X - origin.X) * (down.Y - origin.Y) - (across.Y - origin.Y) * (down.X - origin.X) < 0)
+                moved = moved with { Rotation = -moved.Rotation };
+        }
+
         // Emoji, text and magnifiers carry their size themselves.
         if (moved is not (EmojiAnnotation or TextAnnotation or MagnifierAnnotation) && scale != 1f)
             moved = moved with { Scale = moved.Scale * scale };

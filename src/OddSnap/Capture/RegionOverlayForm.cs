@@ -95,8 +95,8 @@ public sealed partial class RegionOverlayForm : Form
     private readonly Bitmap _magBitmap;
     private readonly int[] _magPixels;
     private readonly Graphics _magGfx;
-    private readonly Font _hexFont = UiChrome.ChromeFont(11f, FontStyle.Bold);
-    private readonly Font _rgbFont = UiChrome.ChromeFont(9f);
+    private static Font _hexFont => UiChrome.SharedFont(11f, FontStyle.Bold);
+    private static Font _rgbFont => UiChrome.SharedFont(9f);
     private readonly Font _readoutFont = new(FontFamily.GenericMonospace, 9f, FontStyle.Bold, GraphicsUnit.Point);
     private readonly SolidBrush _mutedBrush = new(Color.FromArgb(140, 255, 255, 255));
     private readonly Pen _crossPen = new(Color.FromArgb(210, 255, 255, 255), 1f);
@@ -507,10 +507,6 @@ public sealed partial class RegionOverlayForm : Form
 
     private void CalcToolbar()
     {
-        int pad = UiChrome.ScaledToolbarInnerPadding;
-        int buttonSize = UiChrome.ScaledToolbarButtonSize;
-        int buttonSpacing = UiChrome.ScaledToolbarButtonSpacing;
-        int toolbarHeight = UiChrome.ScaledToolbarHeight;
         Point? cursorScreenPoint = null;
         try
         {
@@ -527,6 +523,13 @@ public sealed partial class RegionOverlayForm : Form
             _toolbarAnchorArea,
             screenWorkingAreas);
         Rectangle screenBounds = _toolbarAnchorArea.IsEmpty ? _virtualBounds : _toolbarAnchorArea;
+
+        // Screens can be set to different sizes. The toolbar is as large as the one it is on wants it.
+        UiChrome.UseScreenAt(new Point(screenBounds.X + screenBounds.Width / 2, screenBounds.Y + screenBounds.Height / 2));
+        int pad = UiChrome.ScaledToolbarInnerPadding;
+        int buttonSize = UiChrome.ScaledToolbarButtonSize;
+        int buttonSpacing = UiChrome.ScaledToolbarButtonSpacing;
+        int toolbarHeight = UiChrome.ScaledToolbarHeight;
 
         BuildToolbarToolSplit(screenBounds, buttonSize, buttonSpacing, pad);
         bool hasMore = _flyoutTools.Length > 0;
@@ -616,6 +619,7 @@ public sealed partial class RegionOverlayForm : Form
     {
         var availableTools = GetOrderedAvailableToolbarItems();
         var pinnedIds = GetPinnedToolbarIds();
+        pinnedIds.Add("select");
         var mainBarTools = availableTools.Where(t => pinnedIds.Contains(t.Id)).ToList();
         var flyoutTools = availableTools.Where(t => !pinnedIds.Contains(t.Id)).ToList();
 
@@ -670,7 +674,8 @@ public sealed partial class RegionOverlayForm : Form
                 result.Add(tool);
         }
 
-        return result.ToArray();
+        // Select comes first, wherever it was put: it is how everything that is already drawn gets changed.
+        return result.OrderBy(tool => tool.Id == "select" ? 0 : 1).ToArray();
     }
 
     private HashSet<string> GetPinnedToolbarIds() =>

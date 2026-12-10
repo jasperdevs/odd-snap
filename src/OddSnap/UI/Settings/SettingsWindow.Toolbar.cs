@@ -241,6 +241,9 @@ public partial class SettingsWindow
         var order = NormalizeToolbarOrderForUi(_settingsService.Settings.ToolbarToolOrderIds);
         var pinned = NormalizeToolbarPinnedForUi(_settingsService.Settings.ToolbarPinnedToolIds);
 
+        // Select is always on the toolbar, and first. The toolbar does the same.
+        pinned.Add("select");
+        order = order.OrderBy(id => id == "select" ? 0 : 1).ToList();
         var pinnedIds = order.Where(id => pinned.Contains(id)).ToList();
         var moreIds = order.Where(id => !pinned.Contains(id)).ToList();
         return (pinnedIds, moreIds);
