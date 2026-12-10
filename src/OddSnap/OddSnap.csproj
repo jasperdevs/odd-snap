@@ -109,6 +109,8 @@
     <!-- The picture library brings 100 MB of information only its own developers need. -->
     <ItemGroup>
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'libSkiaSharp.pdb'" />
+      <!-- And the model runner brings 22 MB that only programs built against it in C++ need. In a single file, they are packed in before RemovePublishImportLibraries could delete them. -->
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.lib'" />
     </ItemGroup>
     <!-- The speech recognizer brings its files for every processor. -->
     <ItemGroup Condition="'$(RuntimeIdentifier)' != ''">

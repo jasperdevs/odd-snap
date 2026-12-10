@@ -9,7 +9,7 @@ const apps = ["oddsnap", "snipping tool", "sharex"];
 
 // checked december 2026 against each project's own pages
 const rows: [string, Cell, Cell, Cell][] = [
-  ["download size", [null, "89 mb"], [null, "comes with windows"], [null, "168 mb"]],
+  ["download size", [null, "98 mb"], [null, "comes with windows"], [null, "168 mb"]],
   ["scrolling capture", ["yes"], ["no"], ["yes"]],
   ["modern windows 11 design", ["yes"], ["yes"], ["partly", "its own look"]],
   ["records video and gifs, with an editor", ["yes"], ["partly", "trims only"], ["partly", "trims only"]],
