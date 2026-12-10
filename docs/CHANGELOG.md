@@ -1,4 +1,2 @@
-- Turn what you drew: a selected text, emoji, picture, rectangle, circle, highlight or pen stroke has a handle above it. Drag it to turn; hold Shift for steps of 15 degrees
-- Something that is turned can still be resized by its corners
-- Select is always the first tool on the toolbar: click anything already drawn to move it, resize it, turn it or delete it
-- The toolbar is the right size on every screen: with screens set to different sizes, such as 100% next to 150% or 200%, it was tiny on the larger one
+- Dark pictures no longer get light dots: one shade of near-black came out see-through, so it showed as light grey dots while selecting and white dots when pasted. Recordings had the same problem
+- The website is in all 40 languages of the app
