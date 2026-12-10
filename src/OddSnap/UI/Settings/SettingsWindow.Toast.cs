@@ -384,7 +384,7 @@ public partial class SettingsWindow
     {
         ToastHiddenShelf.Focusable = true;
         ToastHiddenShelf.ToolTip = LocalizationService.Translate("Drag a button here to take it off the preview.");
-        AutomationProperties.SetName(ToastHiddenShelf, LocalizationService.Translate("Not on the preview"));
+        AutomationProperties.SetName(ToastHiddenShelf, LocalizationService.Translate("More buttons"));
         AutomationProperties.SetHelpText(ToastHiddenShelf, LocalizationService.Translate("Press Enter or Space to take the selected button off the preview."));
         ToastHiddenShelf.KeyDown -= ToastHiddenShelf_KeyDown;
         ToastHiddenShelf.KeyDown += ToastHiddenShelf_KeyDown;

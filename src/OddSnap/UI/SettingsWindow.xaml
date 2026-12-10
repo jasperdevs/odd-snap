@@ -2984,8 +2984,9 @@
                                     </Border>
 
                                     <StackPanel Width="220" Margin="24,0,0,0" VerticalAlignment="Top">
-                                            <TextBlock Text="Not on the preview" FontSize="14" FontWeight="SemiBold"
+                                            <TextBlock Text="More buttons" FontSize="14" FontWeight="SemiBold"
                                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                            <TextBlock Text="Drag one onto the preview to add it." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
                                             <Border Height="8"/>
 
                                             <Border x:Name="ToastHiddenShelf"
