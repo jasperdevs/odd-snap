@@ -210,11 +210,25 @@ public partial class App
             if (_settingsService is null || Volatile.Read(ref _isShuttingDown) != 0)
                 return;
 
+            // The same as pressing its shortcut.
             switch (request)
             {
-                case SingleInstanceActivationRequest.OpenSettings:
-                    ShowSettings();
-                    break;
+                case SingleInstanceActivationRequest.OpenSettings: ShowSettings(); break;
+                case SingleInstanceActivationRequest.History: ShowHistory(); break;
+                case SingleInstanceActivationRequest.Capture: OnHotkeyPressed(); break;
+                case SingleInstanceActivationRequest.Fullscreen: OnFullscreenHotkeyPressed(); break;
+                case SingleInstanceActivationRequest.ActiveWindow: OnActiveWindowHotkeyPressed(); break;
+                case SingleInstanceActivationRequest.LastRegion: OnLastRegionHotkeyPressed(); break;
+                case SingleInstanceActivationRequest.CopyOnly: OnCopyOnlyHotkeyPressed(); break;
+                case SingleInstanceActivationRequest.Text: OnOcrHotkeyPressed(); break;
+                case SingleInstanceActivationRequest.Color: OnPickerHotkeyPressed(); break;
+                case SingleInstanceActivationRequest.Scan: OnToolHotkeyPressed(Models.CaptureMode.Scan); break;
+                case SingleInstanceActivationRequest.Sticker: OnToolHotkeyPressed(Models.CaptureMode.Sticker); break;
+                case SingleInstanceActivationRequest.Scroll: OnScrollCaptureHotkeyPressed(); break;
+                case SingleInstanceActivationRequest.Record: OnRecordHotkeyPressed(); break;
+                case SingleInstanceActivationRequest.RecordGif: ToggleRecording(Models.RecordingFormat.GIF); break;
+                case SingleInstanceActivationRequest.PinLast: PinLastCapture(); break;
+                case SingleInstanceActivationRequest.Toolbar: ToggleCaptureToolbar(); break;
             }
         }, DispatcherPriority.Normal, "lifecycle.single-instance-post");
     }

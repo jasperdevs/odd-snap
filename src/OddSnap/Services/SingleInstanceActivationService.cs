@@ -5,9 +5,25 @@ using System.Text;
 
 namespace OddSnap.Services;
 
+/// <summary>What OddSnap can be told to do from the command line, like "OddSnap.exe fullscreen".</summary>
 public enum SingleInstanceActivationRequest
 {
     OpenSettings,
+    Capture,
+    Fullscreen,
+    ActiveWindow,
+    LastRegion,
+    CopyOnly,
+    Text,
+    Color,
+    Scan,
+    Sticker,
+    Scroll,
+    Record,
+    RecordGif,
+    PinLast,
+    Toolbar,
+    History,
 }
 
 public static class SingleInstanceActivationService
@@ -124,15 +140,57 @@ public static class SingleInstanceActivationService
         }
     }
 
-    private static string ToMessage(SingleInstanceActivationRequest request) => request switch
-    {
-        SingleInstanceActivationRequest.OpenSettings => "open-settings",
-        _ => "open-settings",
-    };
+    /// <summary>The words that can be typed after OddSnap.exe. The first of each is what the running OddSnap is told.</summary>
+    private static readonly (SingleInstanceActivationRequest Request, string[] Words)[] Commands =
+    [
+        (SingleInstanceActivationRequest.OpenSettings, ["open-settings", "settings"]),
+        (SingleInstanceActivationRequest.Capture, ["capture", "area"]),
+        (SingleInstanceActivationRequest.Fullscreen, ["fullscreen", "screen"]),
+        (SingleInstanceActivationRequest.ActiveWindow, ["window"]),
+        (SingleInstanceActivationRequest.LastRegion, ["last"]),
+        (SingleInstanceActivationRequest.CopyOnly, ["copy"]),
+        (SingleInstanceActivationRequest.Text, ["text", "ocr"]),
+        (SingleInstanceActivationRequest.Color, ["color", "colour"]),
+        (SingleInstanceActivationRequest.Scan, ["scan", "qr"]),
+        (SingleInstanceActivationRequest.Sticker, ["sticker"]),
+        (SingleInstanceActivationRequest.Scroll, ["scroll"]),
+        (SingleInstanceActivationRequest.Record, ["record"]),
+        (SingleInstanceActivationRequest.RecordGif, ["gif"]),
+        (SingleInstanceActivationRequest.PinLast, ["pin"]),
+        (SingleInstanceActivationRequest.Toolbar, ["toolbar"]),
+        (SingleInstanceActivationRequest.History, ["history"]),
+    ];
 
-    private static bool TryParse(string? message, out SingleInstanceActivationRequest request)
+    /// <summary>
+    /// What the command line asks for: the first word that is a command, written plain, or as --word or /word.
+    /// Null when there is none.
+    /// </summary>
+    public static SingleInstanceActivationRequest? FromArguments(IEnumerable<string> arguments)
     {
+        foreach (var argument in arguments)
+        {
+            if (TryParse(argument.TrimStart('-', '/'), out var request))
+                return request;
+        }
+
+        return null;
+    }
+
+    internal static string ToMessage(SingleInstanceActivationRequest request) =>
+        Commands.First(command => command.Request == request).Words[0];
+
+    internal static bool TryParse(string? message, out SingleInstanceActivationRequest request)
+    {
+        foreach (var command in Commands)
+        {
+            if (command.Words.Contains(message, StringComparer.OrdinalIgnoreCase))
+            {
+                request = command.Request;
+                return true;
+            }
+        }
+
         request = SingleInstanceActivationRequest.OpenSettings;
-        return string.Equals(message, "open-settings", StringComparison.OrdinalIgnoreCase);
+        return false;
     }
 }

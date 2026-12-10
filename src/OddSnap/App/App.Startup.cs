@@ -24,7 +24,9 @@ public partial class App
         }
 
         bool isPostInstall = e.Args.Any(a => a.Equals("--post-install", StringComparison.OrdinalIgnoreCase));
-        bool openSettingsOnStartup = e.Args.Any(a => a.Equals("--settings", StringComparison.OrdinalIgnoreCase) || a.Equals("/settings", StringComparison.OrdinalIgnoreCase));
+        // "OddSnap.exe fullscreen" and the like, for scripts and shortcut tools.
+        var command = SingleInstanceActivationService.FromArguments(e.Args);
+        bool openSettingsOnStartup = command == SingleInstanceActivationRequest.OpenSettings;
 
         _mutex = new Mutex(false, "OddSnapScreenshotTool_SingleInstance");
         bool acquired;
@@ -40,8 +42,9 @@ public partial class App
         _ownsMutex = acquired;
         if (!acquired)
         {
+            // OddSnap is running already: it does what was asked. Started again without a command, it opens.
             SingleInstanceActivationService.TryActivateExisting(
-                SingleInstanceActivationRequest.OpenSettings,
+                command ?? SingleInstanceActivationRequest.OpenSettings,
                 TimeSpan.FromMilliseconds(800));
             base.OnStartup(e);
             Shutdown();
@@ -122,6 +125,8 @@ public partial class App
 
         if (openSettingsAfterWizard || openSettingsOnStartup)
             ShowSettings();
+        else if (command is { } asked)
+            HandleSingleInstanceActivation(asked); // OddSnap was not running yet: now it is
     }
 
     private void BackgroundRuntimeJobService_NotificationRequested(BackgroundRuntimeJobNotification notification)
