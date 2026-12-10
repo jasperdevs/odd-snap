@@ -726,6 +726,10 @@ public sealed partial class RegionOverlayForm
         {
             ZoomEditor(e.Delta > 0 ? EditorZoomStep : 1 / EditorZoomStep, e.Location);
         }
+        else
+        {
+            StepThroughParts(e.Delta, e.Location);
+        }
         base.OnMouseWheel(e);
     }
 }

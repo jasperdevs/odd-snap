@@ -350,6 +350,7 @@ public sealed partial class RegionOverlayForm
                 _windowDetectionMode);
         }
 
+        detected = PartOrWindow(detected, location);
         var oldDetect = _autoDetectRect;
         _autoDetectRect = detected;
         _autoDetectActive = detected.Width > 0 && detected.Height > 0;
