@@ -124,13 +124,13 @@ public partial class App
             }
 
             DrawingStore.Delete(window.Path);
-            CaptureOutputService.SavePng(result, window.Path);
+            var png = CaptureOutputService.SavePng(result, window.Path);
             if (_settingsService!.Settings.KeepDrawingsChangeable)
                 DrawingStore.SaveSticker(window.Path, window.Sticker);
             SettingsMediaCache.ForgetThumb(window.Path);
             if (_settingsService.Settings.SaveHistory)
                 EnsureHistoryService().TrackExistingCapture(window.Path, result.Width, result.Height, HistoryKind.Sticker, provider);
-            TryCopyCaptureOutputToClipboard(result, window.Path);
+            TryCopyCaptureOutputToClipboard(result, window.Path, ClipboardService.PrepareImageClipboardPayload(result, window.Path, png));
             ToastWindow.ShowImagePreview(result, window.Path, _settingsService.Settings.AutoPinPreviews);
         }
         catch (Exception ex)

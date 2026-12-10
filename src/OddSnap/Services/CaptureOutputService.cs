@@ -11,6 +11,9 @@ public static class CaptureOutputService
     private static readonly ImageCodecInfo? PngEncoder =
         ImageCodecInfo.GetImageEncoders().FirstOrDefault(e => e.MimeType == "image/png");
 
+    internal static readonly ImageCodecInfo JpegEncoder =
+        ImageCodecInfo.GetImageEncoders().First(e => e.MimeType == "image/jpeg");
+
     public static Bitmap PrepareBitmap(Bitmap source, int maxLongEdge)
     {
         if (maxLongEdge <= 0)
@@ -68,10 +71,9 @@ public static class CaptureOutputService
         {
             case CaptureImageFormat.Jpeg:
                 {
-                    var encoder = ImageCodecInfo.GetImageEncoders().First(e => e.MimeType == "image/jpeg");
                     using var parameters = new EncoderParameters(1);
                     parameters.Param[0] = new EncoderParameter(Encoder.Quality, (long)Math.Clamp(jpegQuality, 1, 100));
-                    SaveWithAtomicWrite(bitmap, filePath, (bmp, path) => bmp.Save(path, encoder, parameters));
+                    SaveWithAtomicWrite(bitmap, filePath, (bmp, path) => bmp.Save(path, JpegEncoder, parameters));
                     break;
                 }
             case CaptureImageFormat.Bmp:
@@ -90,16 +92,25 @@ public static class CaptureOutputService
         }
     }
 
-    public static void SavePng(Bitmap bitmap, string filePath)
+    public static void WritePng(Bitmap bitmap, Stream stream) => SavePngCore(bitmap, stream);
+
+    /// <summary>Saves <paramref name="bitmap"/> as a PNG file and returns its bytes, so the clipboard needs no second one.</summary>
+    public static ArraySegment<byte> SavePng(Bitmap bitmap, string filePath)
     {
         var dir = Path.GetDirectoryName(filePath);
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
 
-        SaveWithAtomicWrite(bitmap, filePath, SavePngCore);
+        using var stream = new MemoryStream();
+        SavePngCore(bitmap, stream);
+        var png = stream.TryGetBuffer(out var buffer) ? buffer : new ArraySegment<byte>(stream.ToArray());
+        SaveWithAtomicWrite(bitmap, filePath, (_, path) =>
+        {
+            using var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16);
+            file.Write(png);
+        });
+        return png;
     }
-
-    public static void WritePng(Bitmap bitmap, Stream stream) => SavePngCore(bitmap, stream);
 
     public static string SaveBitmapToTempPng(Bitmap bitmap, string fileNamePrefix)
     {

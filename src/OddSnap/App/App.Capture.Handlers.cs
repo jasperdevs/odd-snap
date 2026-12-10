@@ -58,7 +58,7 @@ public partial class App
                 var persisted = task.Result;
                 var action = NormalizeAfterCaptureAction(settings.AfterCapture);
                 var copyRequested = copyOnly || ShouldCopyAfterCapture(action);
-                var clipboardPayload = PrepareCaptureClipboardPayload(persisted.Output, persisted.FilePath, copyRequested, out var clipboardPrepareError);
+                var clipboardPayload = PrepareCaptureClipboardPayload(persisted, copyRequested, out var clipboardPrepareError);
                 if (!TryPostToAppDispatcher(() =>
                 {
                     if (copyRequested)
@@ -154,7 +154,7 @@ public partial class App
                 var persisted = task.Result;
                 var action = NormalizeAfterCaptureAction(settings.AfterCapture);
                 var copyRequested = ShouldCopyAfterCapture(action);
-                var clipboardPayload = PrepareCaptureClipboardPayload(persisted.Output, persisted.FilePath, copyRequested, out var clipboardPrepareError);
+                var clipboardPayload = PrepareCaptureClipboardPayload(persisted, copyRequested, out var clipboardPrepareError);
                 if (!TryPostToAppDispatcher(() =>
                 {
                     var copySucceeded = copyRequested && TryCopyCaptureOutputToClipboard(persisted.Output, persisted.FilePath, clipboardPayload, clipboardPrepareError);
@@ -323,6 +323,7 @@ public partial class App
                 }
 
                 string? filePath = requestedPath;
+                ArraySegment<byte>? png = null;
                 Services.HistoryEntry? historyEntry = null;
                 var historyService = saveHistory ? EnsureHistoryService() : null;
 
@@ -335,14 +336,15 @@ public partial class App
                     Directory.CreateDirectory(directory);
                     if (replacing)
                         DrawingStore.Delete(requestedPath);
-                    if (isSticker)
-                        CaptureOutputService.SaveBitmap(output, requestedPath, CaptureImageFormat.Png, jpegQuality);
+                    if (isSticker || captureFormat == CaptureImageFormat.Png)
+                        png = CaptureOutputService.SavePng(output, requestedPath);
                     else
                         CaptureOutputService.SaveBitmap(output, requestedPath, captureFormat, jpegQuality);
 
                     filePath = requestedPath;
                     if (new FileInfo(requestedPath).Length > maxBytes)
                     {
+                        png = null; // the file is not this picture any more
                         var (smaller, extension) = ImageFitter.Fit(output, maxBytes);
                         File.Delete(requestedPath);
                         filePath = Helpers.CaptureSavePath.GetAvailablePath(Path.ChangeExtension(requestedPath, extension));
@@ -414,7 +416,8 @@ public partial class App
                     Output = output,
                     PrivateInfoCheckFailed = privateInfoCheckFailed,
                     FilePath = filePath,
-                    HistoryEntry = historyEntry
+                    HistoryEntry = historyEntry,
+                    Png = png
                 };
                 output = null;
                 return result;
@@ -445,8 +448,7 @@ public partial class App
         action is AfterCaptureAction.PreviewAndCopy or AfterCaptureAction.PreviewOnly;
 
     private static ClipboardService.ImageClipboardPayload? PrepareCaptureClipboardPayload(
-        Bitmap output,
-        string? filePath,
+        PersistedCaptureResult persisted,
         bool copyRequested,
         out Exception? prepareError)
     {
@@ -456,7 +458,7 @@ public partial class App
 
         try
         {
-            return ClipboardService.PrepareImageClipboardPayload(output, filePath);
+            return ClipboardService.PrepareImageClipboardPayload(persisted.Output, persisted.FilePath, persisted.Png);
         }
         catch (Exception ex)
         {

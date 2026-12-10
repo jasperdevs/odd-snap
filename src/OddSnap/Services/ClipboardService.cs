@@ -23,10 +23,15 @@ public static class ClipboardService
     public static void CopyToClipboard(Bitmap bitmap, string? filePath = null)
         => CopyPreparedImageToClipboard(bitmap, PrepareImageClipboardPayload(bitmap, filePath));
 
-    public static ImageClipboardPayload PrepareImageClipboardPayload(Bitmap bitmap, string? filePath = null)
+    /// <param name="png">The picture already as a PNG, when there is one, so it is not made twice.</param>
+    public static ImageClipboardPayload PrepareImageClipboardPayload(Bitmap bitmap, string? filePath = null, ArraySegment<byte>? png = null)
     {
         ArraySegment<byte>? pngBytes = null;
-        if (ShouldIncludePngClipboardPayload(bitmap))
+        if (ShouldIncludePngClipboardPayload(bitmap) && png is not null)
+        {
+            pngBytes = png;
+        }
+        else if (ShouldIncludePngClipboardPayload(bitmap))
         {
             using var pngStream = new MemoryStream();
             CaptureOutputService.WritePng(bitmap, pngStream);

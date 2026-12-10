@@ -62,6 +62,8 @@ public partial class App
         public required Bitmap Output { get; init; }
         public string? FilePath { get; init; }
         public Services.HistoryEntry? HistoryEntry { get; init; }
+        /// <summary>The saved file's bytes when it is a PNG of exactly <see cref="Output"/>, so the clipboard needs no second one.</summary>
+        public ArraySegment<byte>? Png { get; init; }
     }
 
     /// <summary>What a recording in one format uses: its file, frame rate, sound and camera.</summary>

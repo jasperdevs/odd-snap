@@ -46,7 +46,7 @@ internal static class ImageFitter
         using var stream = new MemoryStream();
         using var parameters = new EncoderParameters(1);
         parameters.Param[0] = new EncoderParameter(Encoder.Quality, (long)quality);
-        picture.Save(stream, ImageCodecInfo.GetImageEncoders().First(encoder => encoder.MimeType == "image/jpeg"), parameters);
+        picture.Save(stream, CaptureOutputService.JpegEncoder, parameters);
         return stream.ToArray();
     }
 }

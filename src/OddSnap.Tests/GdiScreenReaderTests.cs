@@ -47,6 +47,38 @@ public class GdiScreenReaderTests
         }
     }
 
+    // The selection screen paints from the memory the screen was read into: it must hold the same, opaque, picture.
+    [Fact]
+    public void KeptMemoryHoldsThePicture()
+    {
+        const int side = 64;
+        var colors = new int[side * side];
+        for (int i = 0; i < colors.Length; i++)
+            colors[i] = i * 977 & 0xFFFFFF; // no alpha, like the screen hands it over
+        using var screen = new GdiScreenReader(new Size(side, side));
+        var header = new Gdi32.BITMAPINFOHEADER { biSize = Marshal.SizeOf<Gdi32.BITMAPINFOHEADER>(), biWidth = side, biHeight = -side, biPlanes = 1, biBitCount = 32 };
+        var handle = GCHandle.Alloc(colors, GCHandleType.Pinned);
+        try { Assert.NotEqual(0, SetDIBitsToDevice(screen.Dc, 0, 0, side, side, 0, 0, 0, side, handle.AddrOfPinnedObject(), ref header, 0)); }
+        finally { handle.Free(); }
+
+        var reader = new GdiScreenReader(new Size(side, side));
+        reader.Read(screen.Dc, Point.Empty, SrcCopy);
+        using var picture = new Bitmap(side, side, PixelFormat.Format32bppArgb);
+        reader.CopyTo(picture);
+        GdiScreenReader.KeepWith(picture, reader);
+
+        Assert.True(GdiScreenReader.TryTake(picture, out var kept));
+        Assert.False(GdiScreenReader.TryTake(picture, out _));
+        using (kept)
+        {
+            using var check = new GdiScreenReader(new Size(side, side));
+            check.Read(kept.Dc, Point.Empty, SrcCopy);
+            using var painted = new Bitmap(side, side, PixelFormat.Format32bppArgb);
+            check.CopyTo(painted);
+            Assert.Equal(Read(picture), Read(painted));
+        }
+    }
+
     private static void Write(Bitmap bitmap, int[] pixels)
     {
         var data = bitmap.LockBits(new Rectangle(Point.Empty, bitmap.Size), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);

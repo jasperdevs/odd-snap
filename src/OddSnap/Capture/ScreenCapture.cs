@@ -34,7 +34,7 @@ public static class ScreenCapture
     public static (Bitmap Bitmap, Rectangle Bounds) CaptureAllScreensLowLatency(bool includeCursor = false)
     {
         var bounds = GetVirtualScreenBounds();
-        return CaptureWindowExclusion.RunWithoutIntersectingWindows(bounds, () => CaptureAllScreensGdi(includeCursor, bounds));
+        return CaptureWindowExclusion.RunWithoutIntersectingWindows(bounds, () => CaptureAllScreensGdi(includeCursor, bounds, keepForPainting: true));
     }
 
     public static void WarmLowLatencyCapture()
@@ -101,7 +101,8 @@ public static class ScreenCapture
         catch { screen = Screen.PrimaryScreen ?? Screen.AllScreens[0]; }
 
         var bounds = screen.Bounds;
-        var bmp = CaptureWindowExclusion.RunWithoutIntersectingWindows(bounds, () => CaptureRegionGdi(bounds, includeCursor));
+        var bmp = CaptureWindowExclusion.RunWithoutIntersectingWindows(bounds, () =>
+            CaptureGdi(bounds, includeCursor, DefaultBitBltRasterOperation, convertHdr: !HdrCaptureCompatibleMode, keepForPainting: true));
         return (bmp, bounds);
     }
 
@@ -146,60 +147,58 @@ public static class ScreenCapture
     internal static RecordingFrameCapturer CreateRecordingFrameCapturer(Rectangle region, bool includeCursor = false, RecordingInputOverlay? input = null)
         => new(region, includeCursor, input);
 
-    private static (Bitmap Bitmap, Rectangle Bounds) CaptureAllScreensGdi(bool includeCursor, Rectangle bounds)
-    {
-        var bitmap = new Bitmap(bounds.Width, bounds.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+    private static (Bitmap Bitmap, Rectangle Bounds) CaptureAllScreensGdi(bool includeCursor, Rectangle bounds, bool keepForPainting = false)
+        => (CaptureGdi(bounds, includeCursor, DefaultBitBltRasterOperation, convertHdr: !HdrCaptureCompatibleMode, keepForPainting), bounds);
 
+    /// <summary>Captures a specific screen region directly via BitBlt. Used by GIF recorder.</summary>
+    private static Bitmap CaptureRegionGdi(Rectangle region, bool includeCursor)
+        => CaptureGdi(region, includeCursor, DefaultBitBltRasterOperation, convertHdr: !HdrCaptureCompatibleMode);
+
+    private static Bitmap CaptureRegionGdi(Rectangle region, bool includeCursor, int rasterOperation, bool convertHdr)
+        => CaptureGdi(region, includeCursor, rasterOperation, convertHdr);
+
+    /// <param name="keepForPainting">
+    /// The selection screen paints the picture with GDI, which needs it in GDI's own memory. The screen is read
+    /// into exactly that, so it is kept with the bitmap instead of being copied again on the first paint.
+    /// </param>
+    private static Bitmap CaptureGdi(Rectangle region, bool includeCursor, int rasterOperation, bool convertHdr, bool keepForPainting = false)
+    {
+        var bitmap = new Bitmap(region.Width, region.Height, PixelFormat.Format32bppArgb);
+        var reader = new GdiScreenReader(region.Size);
         try
         {
-            ReadScreen(bitmap, bounds.Location, DefaultBitBltRasterOperation);
+            IntPtr screen = User32.GetDC(IntPtr.Zero);
+            try { reader.Read(screen, region.Location, rasterOperation); }
+            finally { User32.ReleaseDC(IntPtr.Zero, screen); }
 
-            if (!HdrCaptureCompatibleMode)
-                DxgiScreenCapture.CopyHdrOutputs(bitmap, bounds);
-            if (includeCursor)
-                DrawCursor(bitmap, bounds);
+            // HDR monitors are painted over afterwards, and the pointer must stay on top of them.
+            bool hdr = convertHdr && DxgiScreenCapture.UsesAdvancedColor(region);
+            if (includeCursor && !hdr)
+                DrawCursor(reader.Dc, region);
+            reader.CopyTo(bitmap);
+            if (hdr)
+            {
+                DxgiScreenCapture.CopyHdrOutputs(bitmap, region);
+                if (includeCursor)
+                    DrawCursor(bitmap, region);
+            }
+            else if (keepForPainting)
+            {
+                GdiScreenReader.KeepWith(bitmap, reader);
+                reader = null;
+            }
 
-            return (bitmap, bounds);
+            return bitmap;
         }
         catch
         {
             bitmap.Dispose();
             throw;
         }
-    }
-
-    /// <summary>Captures a specific screen region directly via BitBlt. Used by GIF recorder.</summary>
-    private static Bitmap CaptureRegionGdi(Rectangle region, bool includeCursor)
-        => CaptureRegionGdi(region, includeCursor, DefaultBitBltRasterOperation, convertHdr: !HdrCaptureCompatibleMode);
-
-    private static Bitmap CaptureRegionGdi(Rectangle region, bool includeCursor, int rasterOperation, bool convertHdr)
-    {
-        var bmp = new Bitmap(region.Width, region.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-        try
+        finally
         {
-            ReadScreen(bmp, region.Location, rasterOperation);
-
-            if (convertHdr)
-                DxgiScreenCapture.CopyHdrOutputs(bmp, region);
-            if (includeCursor)
-                DrawCursor(bmp, region);
-
-            return bmp;
+            reader?.Dispose();
         }
-        catch
-        {
-            bmp.Dispose();
-            throw;
-        }
-    }
-
-    private static void ReadScreen(Bitmap bitmap, Point from, int rasterOperation)
-    {
-        using var reader = new GdiScreenReader(bitmap.Size);
-        IntPtr screen = User32.GetDC(IntPtr.Zero);
-        try { reader.Read(screen, from, rasterOperation); }
-        finally { User32.ReleaseDC(IntPtr.Zero, screen); }
-        reader.CopyTo(bitmap);
     }
 
     public static Bitmap CropRegion(Bitmap fullScreenshot, Rectangle selection)

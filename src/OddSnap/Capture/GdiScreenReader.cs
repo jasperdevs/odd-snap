@@ -1,6 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using OddSnap.Native;
 
@@ -14,10 +16,13 @@ namespace OddSnap.Capture;
 /// </summary>
 internal sealed class GdiScreenReader : IDisposable
 {
+    // A picture of the screen, and the GDI memory it was read into, until something paints it.
+    private static readonly ConditionalWeakTable<Bitmap, GdiScreenReader> Kept = new();
+
     private readonly Size _size;
-    private readonly IntPtr _dc;
-    private readonly IntPtr _picture;
-    private readonly IntPtr _previous;
+    private IntPtr _dc;
+    private IntPtr _picture;
+    private IntPtr _previous;
     private readonly IntPtr _pixels;
 
     public GdiScreenReader(Size size)
@@ -53,7 +58,10 @@ internal sealed class GdiScreenReader : IDisposable
             throw new InvalidOperationException("Screen capture failed (BitBlt returned false).");
     }
 
-    /// <summary>Every pixel as it was read, and none of them see-through: the screen has no transparency.</summary>
+    /// <summary>
+    /// Every pixel as it was read, and none of them see-through: the screen has no transparency.
+    /// The memory here is made opaque too, since it may be painted later.
+    /// </summary>
     public unsafe void CopyTo(Bitmap bitmap)
     {
         var data = bitmap.LockBits(new Rectangle(Point.Empty, _size), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
@@ -61,7 +69,7 @@ internal sealed class GdiScreenReader : IDisposable
         {
             for (int row = 0; row < _size.Height; row++)
             {
-                var from = new ReadOnlySpan<uint>((uint*)_pixels + (long)row * _size.Width, _size.Width);
+                var from = new Span<uint>((uint*)_pixels + (long)row * _size.Width, _size.Width);
                 var to = new Span<uint>((byte*)data.Scan0 + (long)row * data.Stride, _size.Width);
                 MakeOpaque(from, to);
             }
@@ -72,26 +80,55 @@ internal sealed class GdiScreenReader : IDisposable
         }
     }
 
-    private static void MakeOpaque(ReadOnlySpan<uint> from, Span<uint> to)
+    private static void MakeOpaque(Span<uint> from, Span<uint> to)
     {
         var opaque = new Vector<uint>(0xFF000000);
         int x = 0;
         for (; x <= from.Length - Vector<uint>.Count; x += Vector<uint>.Count)
-            (new Vector<uint>(from[x..]) | opaque).CopyTo(to[x..]);
+        {
+            var pixels = new Vector<uint>(from[x..]) | opaque;
+            pixels.CopyTo(from[x..]);
+            pixels.CopyTo(to[x..]);
+        }
         for (; x < from.Length; x++)
-            to[x] = from[x] | 0xFF000000;
+            to[x] = from[x] |= 0xFF000000;
     }
 
+    /// <summary>Keeps this reader, which holds the same pixels as <paramref name="bitmap"/>, for painting it.</summary>
+    public static void KeepWith(Bitmap bitmap, GdiScreenReader reader) => Kept.AddOrUpdate(bitmap, reader);
+
+    /// <summary>The reader kept with <paramref name="bitmap"/>, which is then the caller's to dispose.</summary>
+    public static bool TryTake(Bitmap bitmap, [NotNullWhen(true)] out GdiScreenReader? reader)
+    {
+        if (!Kept.TryGetValue(bitmap, out reader))
+            return false;
+
+        Kept.Remove(bitmap);
+        return true;
+    }
+
+    ~GdiScreenReader() => Release();
+
     public void Dispose()
+    {
+        Release();
+        GC.SuppressFinalize(this);
+    }
+
+    private void Release()
     {
         if (_dc != IntPtr.Zero)
         {
             if (_previous != IntPtr.Zero)
                 Gdi32.SelectObject(_dc, _previous);
             Gdi32.DeleteDC(_dc);
+            _dc = IntPtr.Zero;
         }
 
         if (_picture != IntPtr.Zero)
+        {
             Gdi32.DeleteObject(_picture);
+            _picture = IntPtr.Zero;
+        }
     }
 }

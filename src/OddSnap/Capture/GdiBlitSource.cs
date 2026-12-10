@@ -17,6 +17,7 @@ internal sealed class GdiBlitSource : IDisposable
     private IntPtr _hBitmap;
     private IntPtr _memDc;
     private IntPtr _previousObject;
+    private GdiScreenReader? _screen;
 
     /// <summary>Copies <paramref name="rect"/> of <paramref name="source"/> onto <paramref name="g"/>.</summary>
     public void Blit(Graphics g, Bitmap source, Rectangle rect)
@@ -41,6 +42,15 @@ internal sealed class GdiBlitSource : IDisposable
     private void Rebuild(Bitmap source)
     {
         Release();
+        // A fresh picture of the screen is still in the GDI memory it was read into.
+        if (GdiScreenReader.TryTake(source, out var screen))
+        {
+            _screen = screen;
+            _memDc = screen.Dc;
+            _source = source;
+            return;
+        }
+
         _hBitmap = source.GetHbitmap();
         _memDc = Gdi32.CreateCompatibleDC(IntPtr.Zero);
         _previousObject = Gdi32.SelectObject(_memDc, _hBitmap);
@@ -49,6 +59,13 @@ internal sealed class GdiBlitSource : IDisposable
 
     private void Release()
     {
+        if (_screen is not null)
+        {
+            _screen.Dispose();
+            _screen = null;
+            _memDc = IntPtr.Zero;
+        }
+
         if (_memDc != IntPtr.Zero)
         {
             Gdi32.SelectObject(_memDc, _previousObject);
