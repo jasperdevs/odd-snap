@@ -1,2 +1,4 @@
-- Dark pictures no longer get light dots: one shade of near-black came out see-through, so it showed as light grey dots while selecting and white dots when pasted. Recordings had the same problem
-- The website is in all 40 languages of the app
+- Settings opens about five times faster: each page is built when it is first needed, and the rest while the window is idle
+- The Recording page no longer freezes while it lists your microphones and speakers
+- Screenshots are copied and saved sooner: a PNG is compressed once instead of twice, and the selection screen paints its first picture without an extra copy
+- No stray outlines around the welcome window and scrolling areas
