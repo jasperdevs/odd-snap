@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { captureBar, closeIcon } from "../data/captureBar";
 import HeroSky from "./HeroSky";
+import { direction } from "../i18n";
 
 // Animated hero. A fixed stage (3200x1504) is scaled to fit the window; the
 // centred 1920px "core" always stays visible and the wide art fills the sides.
@@ -296,12 +297,12 @@ export default function HeroCapture({ children }: { children?: ReactNode }) {
   const emojiFont = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
 
   return (
-    <div ref={wrap} className="relative w-full overflow-hidden bg-[#081536]">
+    <div ref={wrap} dir="ltr" className="relative w-full overflow-hidden bg-[#081536]">
       <div ref={stage} className="absolute left-0 top-0 origin-top-left" style={{ width: W, height: H }}>
         <img src={scene} alt="" width={W} height={H} className="absolute inset-0 h-full w-full" fetchPriority="high" />
         {!gif && <HeroSky />}
 
-        <div ref={content} className={`absolute left-1/2 origin-top ${gif ? "invisible" : ""}`}>{children}</div>
+        <div ref={content} dir={direction} className={`absolute left-1/2 origin-top ${gif ? "invisible" : ""}`}>{children}</div>
 
         {/* Annotations, drawn live */}
         <div ref={art} aria-hidden="true" className="pointer-events-none absolute inset-0">

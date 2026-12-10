@@ -248,8 +248,9 @@ body::before {
 @keyframes slide-clock { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 
 /* The correction above "everything it does". It wobbles between two poses, like a drawing that was drawn twice. */
-.almost { position: absolute; left: 6px; bottom: 100%; display: flex; align-items: flex-start; gap: 8px; color: #E5352B; font-size: 24px; line-height: 1; }
+.almost { position: absolute; inset-inline-start: 6px; bottom: 100%; display: flex; align-items: flex-start; gap: 8px; color: #E5352B; font-size: 24px; line-height: 1; }
 .almost svg { margin-top: 10px; margin-bottom: -4px; }
+[dir=rtl] .almost svg { transform: scaleX(-1); }
 .almost > span { transform: rotate(-5deg); animation: almost 0.9s step-end infinite; }
 @keyframes almost { 50% { transform: rotate(-2deg) translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .almost > span { animation: none; } }
@@ -270,3 +271,10 @@ label[for],
 select {
   cursor: pointer;
 }
+
+/* Languages whose letters the site's two fonts do not have. */
+.system-font body,
+.system-font :is(.font-pixel, .pixel-btn, .section-title, .demo-pause) {
+  font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+}
+.system-font :is(.font-pixel, .pixel-btn, .section-title, .demo-pause) { font-weight: 600; letter-spacing: 0; }

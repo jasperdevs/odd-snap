@@ -11,13 +11,16 @@ import Downloads from "./pages/Downloads";
 import Donate from "./pages/Donate";
 import Privacy from "./pages/Privacy";
 import NotFound from "./pages/NotFound";
+import { loadLanguage } from "./i18n";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {
   throw new Error("OddSnap site root element was not found.");
 }
 
-createRoot(rootElement).render(
+const root = createRoot(rootElement);
+
+loadLanguage().finally(() => root.render(
   <StrictMode>
     <HashRouter>
       <ScrollToTop />
@@ -32,4 +35,4 @@ createRoot(rootElement).render(
       </Routes>
     </HashRouter>
   </StrictMode>
-);
+));

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import PrivateDemo, { PRIVATE_DEMO_MS } from "./PrivateDemo";
-import { allFeatures, featureGroups } from "../data/features";
+import { allFeatures, featureGroups, featureText } from "../data/features";
+import { t } from "../i18n";
 
 const base = import.meta.env.BASE_URL + "assets/site/";
 
@@ -94,7 +95,7 @@ export default function FeatureSlides() {
     <div
       ref={root}
       role="group"
-      aria-label="features"
+      aria-label={t("s.label")}
       aria-roledescription="slideshow"
       onKeyDown={onKeyDown}
       onPointerEnter={(e) => setBusy(e.pointerType === "mouse")}
@@ -102,32 +103,32 @@ export default function FeatureSlides() {
       onFocus={(e) => e.target.matches(":focus-visible") && setBusy(true)}
       onBlur={() => setBusy(false)}
     >
-      <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:gap-3">
+      <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
         {featureGroups.map((item) => (
           <button
-            key={item.name}
+            key={t(item.name)}
             type="button"
             onClick={() => show(allFeatures.indexOf(item.features[0]))}
             aria-pressed={item === group}
-            className="font-pixel h-10 border-2 max-sm:last:odd:col-span-2 border-[#0D0D0D] bg-white px-2 text-[17px] sm:px-4 hover:bg-[#E8E8E8] aria-pressed:bg-[#0D0D0D] aria-pressed:text-white"
+            className="font-pixel min-h-10 border-2 py-1 leading-tight max-sm:last:odd:col-span-2 border-[#0D0D0D] bg-white px-2 text-[17px] sm:px-4 hover:bg-[#E8E8E8] aria-pressed:bg-[#0D0D0D] aria-pressed:text-white"
           >
-            {item.name}
+            {t(item.name)}
           </button>
         ))}
       </div>
 
       <div className="mt-5 grid gap-x-8 gap-y-5 md:grid-cols-[minmax(0,1fr)_16rem]">
         <div className="pixel-card relative self-start bg-[#1d55c9]">
-          <div ref={track} onScroll={onScroll} className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto" tabIndex={0} role="region" aria-label="feature pictures">
+          <div ref={track} onScroll={onScroll} className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto" tabIndex={0} role="region" aria-label={t("s.pictures")} dir="ltr">
             {allFeatures.map((item, i) => (
-              <div key={item.title} data-index={i} className="relative aspect-[3/2] w-full shrink-0 snap-center">
+              <div key={item.id} data-index={i} className="relative aspect-[3/2] w-full shrink-0 snap-center">
                 {item.demo ? (
-                  <PrivateDemo label={item.alt} paused={paused} />
+                  <PrivateDemo label={featureText(item, "a")} paused={paused} />
                 ) : (
                   // Only the slide on screen moves, so every animation starts at its beginning.
                   <img
                     src={`${base}${item.still && (i !== current || paused) ? item.still : item.img}.webp`}
-                    alt={item.alt}
+                    alt={featureText(item, "a")}
                     width={1800}
                     height={1200}
                     loading={Math.abs(i - current) <= 1 ? "eager" : "lazy"}
@@ -139,7 +140,7 @@ export default function FeatureSlides() {
             ))}
           </div>
           <button type="button" className="demo-pause" onClick={() => setPaused(!paused)}>
-            {paused ? "play" : "pause"}
+            {paused ? t("s.play") : t("s.pause")}
           </button>
           {/* The bar is also the clock: when it is full, the next one comes. */}
           {!paused && (
@@ -155,14 +156,14 @@ export default function FeatureSlides() {
 
         <ul className="hidden md:block">
           {group.features.map((item) => (
-            <li key={item.title}>
+            <li key={item.id}>
               <button
                 type="button"
                 onClick={() => show(allFeatures.indexOf(item))}
                 aria-current={item === feature}
                 className="w-full border-l-4 border-[#0D0D0D]/15 px-4 py-2.5 text-left text-[16px] leading-snug hover:border-[#0D0D0D]/50 aria-[current=true]:border-[#0D0D0D] aria-[current=true]:bg-[#0D0D0D]/6"
               >
-                {item.title}
+                {featureText(item, "t")}
               </button>
             </li>
           ))}
@@ -170,15 +171,15 @@ export default function FeatureSlides() {
 
         <div className="relative min-h-[8.5rem] sm:min-h-[6.5rem]">
           <div aria-live={paused || busy ? "polite" : "off"}>
-            <h3 className="font-pixel pr-28 text-[20px] leading-10">{feature.title}</h3>
-            <p className="text-[14px] text-[#0D0D0D]/70 md:hidden">{group.features.indexOf(feature) + 1} of {group.features.length} in {group.name}</p>
-            <p className="mt-1 text-[16px] leading-relaxed text-[#0D0D0D]/75 sm:pr-32">{feature.desc}</p>
+            <h3 className="font-pixel pr-28 text-[20px] leading-10">{featureText(feature, "t")}</h3>
+            <p className="text-[14px] text-[#0D0D0D]/70 md:hidden">{t("s.count", { n: group.features.indexOf(feature) + 1, total: group.features.length, group: t(group.name) })}</p>
+            <p className="mt-1 text-[16px] leading-relaxed text-[#0D0D0D]/75 sm:pr-32">{featureText(feature, "d")}</p>
           </div>
           <div className="absolute right-0 top-0 flex gap-3">
-            <button type="button" className="pixel-btn pixel-btn-sm pixel-btn-icon bg-white" onClick={() => show(shown.current - 1)} aria-label="previous feature">
+            <button type="button" className="pixel-btn pixel-btn-sm pixel-btn-icon bg-white" onClick={() => show(shown.current - 1)} aria-label={t("s.prev")}>
               <Arrow flip />
             </button>
-            <button type="button" className="pixel-btn pixel-btn-sm pixel-btn-icon bg-white" onClick={() => show(shown.current + 1)} aria-label="next feature">
+            <button type="button" className="pixel-btn pixel-btn-sm pixel-btn-icon bg-white" onClick={() => show(shown.current + 1)} aria-label={t("s.next")}>
               <Arrow />
             </button>
           </div>

@@ -1,26 +1,28 @@
+import type { ReactNode } from "react";
 import { PageHeader } from "../components/Page";
 import { GitHubIcon, KofiIcon, PayPalIcon } from "../components/PixelIcons";
+import { t, type Key } from "../i18n";
 
-const options = [
+const options: { title: Key | "ko-fi" | "paypal"; description: Key; url: string; buttonText: Key; logo: ReactNode }[] = [
   {
     title: "ko-fi",
-    description: "buy me a coffee to support development.",
+    description: "dn.kofi.d",
     url: "https://ko-fi.com/T6T71X9ZAM",
-    buttonText: "open ko-fi",
+    buttonText: "dn.kofi.b",
     logo: <KofiIcon />,
   },
   {
     title: "paypal",
-    description: "send a one-time donation via paypal.",
+    description: "dn.paypal.d",
     url: "https://www.paypal.com/paypalme/9KGFX",
-    buttonText: "open paypal",
+    buttonText: "dn.paypal.b",
     logo: <PayPalIcon />,
   },
   {
-    title: "github star",
-    description: "star the repo to help others find oddsnap.",
+    title: "dn.star.t",
+    description: "dn.star.d",
     url: "https://github.com/jasperdevs/odd-snap",
-    buttonText: "open github",
+    buttonText: "dn.star.b",
     logo: <GitHubIcon size={48} />,
   },
 ];
@@ -28,16 +30,16 @@ const options = [
 export default function Donate() {
   return (
     <div>
-      <PageHeader title="donate">oddsnap is free and always will be. if it saves you time, you can help keep it going.</PageHeader>
+      <PageHeader title={t("nav.donate")}>{t("dn.intro")}</PageHeader>
 
       <ul className="grid gap-8 py-12 md:grid-cols-3">
         {options.map((option) => (
           <li key={option.title} className="pixel-card flex flex-col bg-white p-6">
             <div className="flex h-12 items-center">{option.logo}</div>
-            <h2 className="font-pixel mt-4 text-[22px]">{option.title}</h2>
-            <p className="mt-1 mb-6 flex-1 text-[16px] leading-relaxed text-[#0D0D0D]/75">{option.description}</p>
+            <h2 className="font-pixel mt-4 text-[22px]">{option.title === "ko-fi" || option.title === "paypal" ? option.title : t(option.title)}</h2>
+            <p className="mt-1 mb-6 flex-1 text-[16px] leading-relaxed text-[#0D0D0D]/75">{t(option.description)}</p>
             <a href={option.url} target="_blank" rel="noopener noreferrer" className="pixel-btn pixel-btn-sm self-start bg-white">
-              {option.buttonText}
+              {t(option.buttonText)}
             </a>
           </li>
         ))}

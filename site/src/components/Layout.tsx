@@ -1,15 +1,16 @@
 import { useEffect } from "react";
 import { Outlet, Link, useLocation } from "react-router";
 import SiteNav from "./SiteNav";
+import { addressIn, language, languages, t, type Key } from "../i18n";
 
-const titles: Record<string, string> = { "/downloads": "Downloads", "/donate": "Donate", "/privacy": "Privacy" };
+const titles: Record<string, Key> = { "/downloads": "nav.downloads", "/donate": "nav.donate", "/privacy": "foot.privacy" };
 
 export default function Layout() {
   const location = useLocation();
 
   useEffect(() => {
     const title = titles[location.pathname];
-    document.title = title ? `${title} - OddSnap` : "OddSnap - a free screenshot tool for Windows";
+    document.title = title ? `${t(title)} - OddSnap` : t("meta.title");
   }, [location.pathname]);
 
   return (
@@ -18,7 +19,7 @@ export default function Layout() {
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:border-2 focus:border-[#0D0D0D] focus:bg-[#FFFFFF] focus:px-4 focus:py-2 focus:text-[14px] focus:text-[#0D0D0D]"
       >
-        skip to content
+        {t("nav.skip")}
       </a>
       <SiteNav />
 
@@ -38,13 +39,23 @@ export default function Layout() {
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <div className="mx-auto max-w-[1080px] px-6 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[15px] text-[#0D0D0D]/70">
-          <span>oddsnap is open source under gpl-3.0.</span>
+          <span>{t("foot.license")}</span>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <a href="https://github.com/jasperdevs/odd-snap" target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">github</a>
             <a href="https://ko-fi.com/jasperdevs" target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">ko-fi</a>
-            <a href="https://github.com/jasperdevs/odd-snap/releases" target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">changelog</a>
-            <Link to="/downloads" className="underline-offset-4 hover:underline">downloads</Link>
-            <Link to="/privacy" className="underline-offset-4 hover:underline">privacy</Link>
+            <a href="https://github.com/jasperdevs/odd-snap/releases" target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">{t("foot.changelog")}</a>
+            <Link to="/downloads" className="underline-offset-4 hover:underline">{t("nav.downloads")}</Link>
+            <Link to="/privacy" className="underline-offset-4 hover:underline">{t("foot.privacy")}</Link>
+            <select
+              aria-label={t("nav.language")}
+              value={language}
+              onChange={(e) => window.location.assign(addressIn(e.target.value))}
+              className="h-8 border-2 border-[#0D0D0D] bg-white px-2 text-[#0D0D0D]"
+            >
+              {languages.map((item) => (
+                <option key={item.code} value={item.code} lang={item.code}>{item.name}</option>
+              ))}
+            </select>
           </div>
         </div>
       </footer>

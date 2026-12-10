@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
+import { t } from "../i18n";
+
 const base = import.meta.env.BASE_URL + "assets/site/";
 const words = ["jane doe", "*@example.com", "555-0134", "maple street", "sk-*"];
 
@@ -52,7 +54,7 @@ export default function PrivateDemo({ label, paused }: { label: string; paused: 
     >
       <div role="img" aria-label={label}>
         <p className="demo-words">
-          <span className="text-[#0D0D0D]/60">words to hide: </span>
+          <span className="text-[#0D0D0D]/60">{t("demo.words")} </span>
           {words.map((word, i) => (
             <span key={word} className="demo-word" style={{ "--i": i } as CSSProperties}>
               {word}{i < words.length - 1 && ", "}

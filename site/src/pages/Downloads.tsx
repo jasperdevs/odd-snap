@@ -9,6 +9,7 @@ import { useReleases } from "../hooks/useReleases";
 import type { Release, ReleaseAsset } from "../hooks/useReleases";
 import { CopyCommand, PageHeader } from "../components/Page";
 import { GitHubIcon } from "../components/PixelIcons";
+import { language, linked, t } from "../i18n";
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return bytes + " B";
@@ -17,7 +18,7 @@ function formatSize(bytes: number): string {
 }
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", {
+  return new Date(iso).toLocaleDateString(language, {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -115,12 +116,10 @@ function isWindowsAsset(asset: ReleaseAsset): boolean {
 function getArchLabel(name: string): string {
   const arch = getAssetArch(name);
   const lower = name.toLowerCase();
-  const flavor = lower.includes("setup") ? "installer" : lower.includes("portable") ? "portable" : "";
-  const suffix = flavor ? ` ${flavor}` : "";
-  if (arch === "arm64") return "windows (arm64)" + suffix;
-  if (arch === "x64") return "windows (x64)" + suffix;
-  if (arch === "x86") return "windows (x86)" + suffix;
-  return "windows" + suffix;
+  const windows = arch === "unknown" ? "windows" : `windows (${arch})`;
+  if (lower.includes("setup")) return t("dl.installer", { windows });
+  if (lower.includes("portable")) return t("dl.portable", { windows });
+  return windows;
 }
 
 function PrimaryBtn({ href, children }: { href: string; children: React.ReactNode }) {
@@ -249,7 +248,7 @@ function ReleaseCard({
       <h2 className="font-pixel mb-5 flex flex-wrap items-baseline gap-x-4 text-[22px]">
         {release.tag_name}
         <span className="text-[16px] text-[#0D0D0D]/65">{formatDate(release.published_at)}</span>
-        {isLatest && <span className="bg-[#0D0D0D] px-2 py-0.5 text-[16px] text-white">latest</span>}
+        {isLatest && <span className="bg-[#0D0D0D] px-2 py-0.5 text-[16px] text-white">{t("dl.latest")}</span>}
       </h2>
 
       <div className="flex flex-col gap-4">
@@ -262,9 +261,9 @@ function ReleaseCard({
               <span className="min-w-0 flex-1 text-[16px]">
                 {getArchLabel(asset.name)}
                 <span className="ml-2 text-[14px] text-[#0D0D0D]/65">{formatSize(asset.size)}</span>
-                {isRecommended && <span className="ml-2 text-[14px] text-[#0D0D0D]/65">(recommended)</span>}
+                {isRecommended && <span className="ml-2 text-[14px] text-[#0D0D0D]/65">{t("dl.recommended")}</span>}
               </span>
-              <PrimaryBtn href={asset.browser_download_url}>download</PrimaryBtn>
+              <PrimaryBtn href={asset.browser_download_url}>{t("home.download")}</PrimaryBtn>
             </div>
           );
         })}
@@ -289,15 +288,15 @@ function ReleaseCard({
                     <span className="min-w-0 flex-1 text-[16px]">
                       {getArchLabel(asset.name)} (.zip)
                       <span className="ml-2 text-[14px] text-[#0D0D0D]/65">{formatSize(asset.size)}</span>
-                      {isRecommended && <span className="ml-2 text-[14px] text-[#0D0D0D]/65">(recommended)</span>}
+                      {isRecommended && <span className="ml-2 text-[14px] text-[#0D0D0D]/65">{t("dl.recommended")}</span>}
                     </span>
-                    <OutlineDownloadBtn href={asset.browser_download_url}>download</OutlineDownloadBtn>
+                    <OutlineDownloadBtn href={asset.browser_download_url}>{t("home.download")}</OutlineDownloadBtn>
                   </div>
                 );
               })}
               <div className="flex items-center gap-3 flex-wrap">
-                <span className="min-w-0 flex-1 text-[16px]">source code</span>
-                <GitHubBtn href={release.html_url}>view on github</GitHubBtn>
+                <span className="min-w-0 flex-1 text-[16px]">{t("dl.source")}</span>
+                <GitHubBtn href={release.html_url}>{t("dl.viewGithub")}</GitHubBtn>
               </div>
             </div>
           </div>
@@ -307,7 +306,7 @@ function ReleaseCard({
             aria-expanded={extrasOpen}
             className="font-pixel flex items-center gap-2 text-[17px] underline-offset-4 hover:underline"
           >
-            {extrasOpen ? "fewer downloads" : "portable and source"}
+            {extrasOpen ? t("dl.fewer") : t("dl.extras")}
             <ChevronDown open={extrasOpen} />
           </button>
         </div>
@@ -318,7 +317,7 @@ function ReleaseCard({
         const collapsed = isLong && !changelogExpanded;
         return (
           <div className="mt-5">
-            <h3 className="font-pixel mb-2 text-[19px]">what changed</h3>
+            <h3 className="font-pixel mb-2 text-[19px]">{t("dl.changed")}</h3>
             <div className="overflow-hidden border-2 border-[#0D0D0D] bg-white">
               <div className="relative">
                 <div
@@ -352,7 +351,7 @@ function ReleaseCard({
             aria-expanded={changelogExpanded}
             className="font-pixel mt-3 flex items-center gap-2 text-[17px] underline-offset-4 hover:underline"
           >
-            {changelogExpanded ? "show less" : "show everything"}
+            {changelogExpanded ? t("dl.less") : t("dl.all")}
             <ChevronDown open={changelogExpanded} />
           </button>
             )}
@@ -372,14 +371,15 @@ export default function Downloads() {
 
   const windowsReleases = releases.filter((r) => r.assets.some(isWindowsAsset));
   const more = windowsReleases.length - shown;
+  const [beforeLink, link, afterLink] = linked("dl.failed");
 
   return (
     <div>
-      <PageHeader title="downloads">for windows 10 (version 2004 or newer) and windows 11. it tells you when there is an update.</PageHeader>
+      <PageHeader title={t("nav.downloads")}>{t("dl.intro")}</PageHeader>
 
       <div className="grid gap-6 py-10 sm:grid-cols-2">
-        <CopyCommand label="install with winget" command="winget install --id JasperDevs.OddSnap -e" />
-        <CopyCommand label="update with winget" command="winget upgrade --id JasperDevs.OddSnap -e" />
+        <CopyCommand label={t("dl.install")} command="winget install --id JasperDevs.OddSnap -e" />
+        <CopyCommand label={t("dl.update")} command="winget upgrade --id JasperDevs.OddSnap -e" />
       </div>
 
       {loading ? (
@@ -397,7 +397,7 @@ export default function Downloads() {
         </div>
       ) : windowsReleases.length === 0 ? (
         <p className="border-t-2 border-[#0D0D0D] py-10 text-[16px]">
-          github did not answer. get it from <a href="https://github.com/jasperdevs/odd-snap/releases/latest" className="underline underline-offset-4 hover:no-underline">the release page</a> instead.
+          {beforeLink}<a href="https://github.com/jasperdevs/odd-snap/releases/latest" className="underline underline-offset-4 hover:no-underline">{link}</a>{afterLink}
         </p>
       ) : (
         <>
@@ -410,7 +410,7 @@ export default function Downloads() {
           {more > 0 && (
             <div className="border-t-2 border-[#0D0D0D] pt-8 text-center">
               <button type="button" onClick={() => setShown((n) => n + PAGE_SIZE)} className="pixel-btn pixel-btn-sm bg-white">
-                {shown === 1 ? "show older versions" : "show more"}
+                {shown === 1 ? t("dl.older") : t("dl.more")}
               </button>
             </div>
           )}

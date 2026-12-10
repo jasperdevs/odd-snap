@@ -1,148 +1,73 @@
 import { PageHeader, PageSection } from "../components/Page";
+import { language, linked, t, type Key } from "../i18n";
 
-const updatedAt = "December 6, 2026";
+const updatedAt = new Date(2026, 11, 6);
 
-const thirdPartyServices = [
-  "GitHub, for release checks, downloads, repository information, and optional GitHub uploads.",
-  "Imgur, ImgBB, Catbox, Litterbox, Gyazo, file.io, Uguu, tmpfiles.org, Gofile, ImgPile, Dropbox, Google Drive, OneDrive, Azure Blob, Immich, FTP, SFTP, WebDAV, S3-compatible storage, and custom HTTP endpoints when you choose one of those upload destinations.",
-  "ChatGPT, Claude, Gemini, and Google Lens when you open a capture in one of them.",
-  "Google Translate when you choose Google translation and provide an API key.",
-  "Remove.bg and Photoroom when you choose those cloud providers for sticker processing.",
-  "The Windows Package Manager and the sites it downloads from, when you choose to install FFmpeg.",
-  "Hugging Face and Python package repositories when you install optional local translation or sticker models.",
+// Each section's paragraphs. The third-party one has a list in the middle, and the contact one a link.
+const sections: [Key, Key[]][] = [
+  ["pv.collect.t", ["pv.collect.1", "pv.collect.2"]],
+  ["pv.files.t", ["pv.files.1", "pv.files.2"]],
+  ["pv.secrets.t", ["pv.secrets.1", "pv.secrets.2"]],
+  ["pv.cloud.t", ["pv.cloud.1", "pv.cloud.2"]],
+  ["pv.ocr.t", ["pv.ocr.1", "pv.ocr.2"]],
+  ["pv.updates.t", ["pv.updates.1"]],
+];
+
+const thirdPartyServices: Key[] = ["pv.third.s1", "pv.third.s2", "pv.third.s3", "pv.third.s4", "pv.third.s5", "pv.third.s6", "pv.third.s7"];
+
+const closing: [Key, Key][] = [
+  ["pv.children.t", "pv.children.1"],
+  ["pv.changes.t", "pv.changes.1"],
 ];
 
 export default function Privacy() {
+  const [beforeLink, link, afterLink] = linked("pv.contact.1");
+
   return (
     <div className="pb-6">
-      <PageHeader title="privacy">your captures stay on your pc unless you send them somewhere. there is no account, no ads, and no tracking.</PageHeader>
+      <PageHeader title={t("foot.privacy")}>{t("pv.intro")}</PageHeader>
 
       <div className="max-w-[46rem]">
-      <p className="py-6 text-[15px] text-[#0D0D0D]/65">last updated: {updatedAt}</p>
-      <PageSection title="what oddsnap collects">
-        <p>
-          The OddSnap desktop app does not collect personal information for us.
-          Captures, recordings, OCR text, color history, settings, logs, and
-          search indexes are stored locally on your device when the related
-          features are enabled.
-        </p>
-        <p>
-          The website does not use its own analytics. It loads release and star
-          information from GitHub so the downloads page and repository count can
-          stay current. GitHub may receive normal request information such as
-          your IP address and browser details when those requests are made.
-        </p>
-      </PageSection>
+      <p className="py-6 text-[15px] text-[#0D0D0D]/65">
+        {t("pv.updated", { date: updatedAt.toLocaleDateString(language, { year: "numeric", month: "long", day: "numeric" }) })}
+      </p>
 
-      <PageSection title="local files and history">
-        <p>
-          OddSnap can save screenshots, stickers, GIFs, videos, OCR history,
-          color history, thumbnails, and image-search indexes on your computer.
-          By default, saved captures and history are kept in local user folders
-          such as Pictures/OddSnap and Pictures/OddSnap History.
-        </p>
-        <p>
-          You control local retention in the app. Deleting history in OddSnap is
-          intended to remove the local entries and their managed files.
-        </p>
-      </PageSection>
+      {sections.map(([title, paragraphs]) => (
+        <PageSection key={title} title={t(title)}>
+          {paragraphs.map((paragraph) => (
+            <p key={paragraph}>{t(paragraph)}</p>
+          ))}
+        </PageSection>
+      ))}
 
-      <PageSection title="settings and secrets">
-        <p>
-          OddSnap stores app settings locally. If you add API keys, access
-          tokens, passwords, or upload credentials, OddSnap stores them in the
-          local settings file and protects supported secrets with Windows DPAPI
-          for the current Windows user. Exported settings are redacted.
-        </p>
-        <p>
-          Diagnostic logs are written locally and attempt to redact common
-          secrets such as API keys, passwords, tokens, and authorization headers.
-        </p>
-      </PageSection>
-
-      <PageSection title="uploads and cloud features">
-        <p>
-          Screenshots, recordings, stickers, or other files leave your device
-          only when you choose an upload destination, enable auto-upload, use a
-          cloud processing provider, or use a feature that opens a third-party
-          service with your content.
-        </p>
-        <p>
-          When you use an upload destination, the selected file and any required
-          credentials are sent to that provider. The provider's own privacy
-          policy and retention rules apply. Public or temporary hosting services
-          may make uploaded files accessible to anyone with the resulting link.
-        </p>
-      </PageSection>
-
-      <PageSection title="ocr, translation, and stickers">
-        <p>
-          OCR uses the Windows OCR engine locally. Local translation and
-          sticker background removal run on your device after their
-          optional runtimes or models are installed.
-        </p>
-        <p>
-          If you choose Google Translate, Remove.bg, or Photoroom,
-          OddSnap sends the text or image needed for that operation to the
-          selected service. If you install optional local models or runtimes,
-          OddSnap may download model files or Python packages from their
-          upstream hosts.
-        </p>
-      </PageSection>
-
-      <PageSection title="updates and downloads">
-        <p>
-          OddSnap can check GitHub for new releases and can download updates
-          from GitHub when you choose to install them. Installed builds may also
-          use the app's update system to retrieve release metadata and update
-          packages from the configured GitHub release channel.
-        </p>
-      </PageSection>
-
-      <PageSection title="third-party services">
-        <p>
-          Depending on what you choose to use, OddSnap may interact with these
-          third-party services:
-        </p>
-        <ul className="space-y-2 list-disc pl-5">
+      <PageSection title={t("pv.third.t")}>
+        <p>{t("pv.third.1")}</p>
+        <ul className="space-y-2 list-disc ps-5">
           {thirdPartyServices.map((service) => (
-            <li key={service}>{service}</li>
+            <li key={service}>{t(service)}</li>
           ))}
         </ul>
-        <p>
-          Review the privacy policy of any service you configure or open from
-          OddSnap. We do not control how those services process uploaded files,
-          text, account tokens, or request metadata.
-        </p>
+        <p>{t("pv.third.2")}</p>
       </PageSection>
 
-      <PageSection title="children">
-        <p>
-          OddSnap is not directed to children, and we do not knowingly collect
-          personal information from children through the desktop app or website.
-        </p>
-      </PageSection>
+      {closing.map(([title, paragraph]) => (
+        <PageSection key={title} title={t(title)}>
+          <p>{t(paragraph)}</p>
+        </PageSection>
+      ))}
 
-      <PageSection title="changes">
+      <PageSection title={t("pv.contact.t")}>
         <p>
-          We may update this policy as OddSnap changes. The current version will
-          be posted on this page with the latest update date.
-        </p>
-      </PageSection>
-
-      <PageSection title="contact">
-        <p>
-          For privacy questions, open an issue or discussion on the OddSnap
-          GitHub repository at{" "}
+          {beforeLink}
           <a
             href="https://github.com/jasperdevs/odd-snap"
             target="_blank"
             rel="noopener noreferrer"
             className="underline underline-offset-4 hover:no-underline"
           >
-            github.com/jasperdevs/odd-snap
+            {link}
           </a>
-          .
+          {afterLink}
         </p>
       </PageSection>
       </div>

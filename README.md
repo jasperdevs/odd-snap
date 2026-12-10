@@ -19,6 +19,50 @@
 </h3>
 
 <p align="center">
+  Read in your language:
+  <a href="https://jasperdevs.github.io/odd-snap/en/">English</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/ar/">العربية</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/bg/">Български</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/ca/">Català</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/cs/">Čeština</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/da/">Dansk</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/de/">Deutsch</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/el/">Ελληνικά</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/es/">Español</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/et/">Eesti</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/fi/">Suomi</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/fr/">Français</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/he/">עברית</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/hi/">हिन्दी</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/hr/">Hrvatski</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/hu/">Magyar</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/id/">Bahasa Indonesia</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/it/">Italiano</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/ja/">日本語</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/ko/">한국어</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/lt/">Lietuvių</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/lv/">Latviešu</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/ms/">Bahasa Melayu</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/nb/">Norsk bokmål</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/nl/">Nederlands</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/pl/">Polski</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/pt-br/">Português (Brasil)</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/pt-pt/">Português (Portugal)</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/ro/">Română</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/ru/">Русский</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/sk/">Slovenčina</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/sl/">Slovenščina</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/sr-latn/">Srpski</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/sv/">Svenska</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/th/">ไทย</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/tr/">Türkçe</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/uk/">Українська</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/vi/">Tiếng Việt</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/zh-hans/">简体中文</a> •
+  <a href="https://jasperdevs.github.io/odd-snap/zh-hant/">繁體中文</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/jasperdevs/odd-snap/releases/latest"><img src="https://img.shields.io/github/v/release/jasperdevs/odd-snap?style=flat&label=version&color=1d55c9" alt="Latest version" /></a>
   <a href="https://github.com/jasperdevs/odd-snap/releases"><img src="https://img.shields.io/github/downloads/jasperdevs/odd-snap/total?style=flat&label=downloads&color=1d55c9" alt="Downloads" /></a>
   <a href="https://github.com/jasperdevs/odd-snap/stargazers"><img src="https://img.shields.io/github/stars/jasperdevs/odd-snap?style=flat&label=stars&color=1d55c9" alt="Stars" /></a>

@@ -4,10 +4,11 @@ import { useStarCount } from "../hooks/useStarCount";
 import { Odd } from "./HeroLogo";
 import { GitHubIcon, Pixels } from "./PixelIcons";
 import { dawn, dissolve, fade } from "./sky";
+import { t, type Key } from "../i18n";
 
-const links = [
-  { to: "/downloads", label: "downloads" },
-  { to: "/donate", label: "donate" },
+const links: { to: string; label: Key }[] = [
+  { to: "/downloads", label: "nav.downloads" },
+  { to: "/donate", label: "nav.donate" },
 ];
 
 const LAST = dawn.length - 2;
@@ -53,7 +54,7 @@ export default function SiteNav() {
   const { pathname } = useLocation();
   const time = useTimeOfDay(pathname);
   const day = time >= DAY;
-  const item = `flex h-8 items-center px-2.5 sm:px-3.5 ${
+  const item = `flex h-8 items-center whitespace-nowrap px-2.5 max-[420px]:px-1.5 max-[420px]:text-[15px] sm:px-3.5 ${
     day
       ? "hover:bg-white/70 aria-[current=page]:bg-[#081536] aria-[current=page]:text-white"
       : "hover:bg-white/15 aria-[current=page]:bg-white aria-[current=page]:text-[#081536]"
@@ -70,17 +71,17 @@ export default function SiteNav() {
       </div>
       {time === LAST && <div className="pointer-events-none absolute inset-x-0" style={whiteFade} aria-hidden="true" />}
       <div className="font-pixel relative mx-auto flex h-12 max-w-[1080px] items-center justify-between gap-2 px-6 text-[16px] sm:text-[17px]">
-        <Link to="/" className="flex shrink-0 items-center gap-2.5 text-[20px]" aria-label="oddsnap home">
+        <Link to="/" className="flex shrink-0 items-center gap-2.5 text-[20px]" aria-label={t("nav.home")}>
           <Odd dark={day} />
           <span className="max-[400px]:hidden">oddsnap</span>
         </Link>
-        <nav className="-mr-2.5 flex items-center gap-1 sm:-mr-3.5" aria-label="Primary navigation">
+        <nav className="-mr-2.5 flex items-center gap-1 sm:-mr-3.5" aria-label={t("nav.primary")}>
           {links.map((link) => (
             <Link key={link.to} to={link.to} aria-current={pathname === link.to ? "page" : undefined} className={item}>
-              {link.label}
+              {t(link.label)}
             </Link>
           ))}
-          <a href="https://github.com/jasperdevs/odd-snap" target="_blank" rel="noopener noreferrer" aria-label="oddsnap on github, star count" className={`${item} gap-2`}>
+          <a href="https://github.com/jasperdevs/odd-snap" target="_blank" rel="noopener noreferrer" aria-label={t("nav.stars")} className={`${item} gap-2`}>
             <GitHubIcon />
             {stars !== null ? stars.toLocaleString() : "github"}
           </a>
