@@ -1,12 +1,4 @@
-- Stickers no longer need Python: OddSnap runs the model itself, and a sticker is ready in under a second instead of fifteen. Only the NVIDIA graphics card option still installs it
-- Capture a part of a window: turn the mouse wheel while a window is outlined to step into it, down to a pane, a list or a single button
-- A captured window keeps its rounded corners: they are see-through instead of showing a bit of what was behind the window
-- PDFs can be searched: the text of the picture is written into the PDF, so it can be found, selected and copied. They are also much smaller
-- Save as WebP: nothing is lost, and files are smaller than PNG. Pick it as the default format or in any save window. WebP pictures also open in the editor and history on every PC
-- Command line: `OddSnap.exe fullscreen`, `window`, `text`, `record` and the rest do what their shortcuts do, for scripts and shortcut tools
-- History is smoother: scrolling through it and typing in the search box no longer stutter, and a search answers about three times faster
-- Preview button settings: the buttons that are not on the preview are now under "More buttons", with a line that says how to add one
-- Scrolling capture: hold the Down key and OddSnap scrolls the page for you, smoothly, and finishes by itself at the end of the page
-- Scrolling capture puts pictures together much more reliably: a playing video, an animation or a blinking caret no longer breaks it, and fixed headers and footers appear once
-- When it can't tell where a picture fits, it says so and waits, instead of guessing and repeating or skipping parts
-- Long pages are no longer cut off at 32,000 pixels without a word: the limit is 50,000, less for very wide ones so they can't run out of memory, and OddSnap tells you when it's reached
+- Turn what you drew: a selected text, emoji, picture, rectangle, circle, highlight or pen stroke has a handle above it. Drag it to turn; hold Shift for steps of 15 degrees
+- Something that is turned can still be resized by its corners
+- Select is always the first tool on the toolbar: click anything already drawn to move it, resize it, turn it or delete it
+- The toolbar is the right size on every screen: with screens set to different sizes, such as 100% next to 150% or 200%, it was tiny on the larger one
