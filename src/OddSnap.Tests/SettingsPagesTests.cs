@@ -1,4 +1,7 @@
+using System.Reflection;
 using System.Text.RegularExpressions;
+using OddSnap.Services;
+using OddSnap.UI;
 using Xunit;
 
 namespace OddSnap.Tests;
@@ -29,6 +32,60 @@ public class SettingsPagesTests
 
         Assert.NotEmpty(inLayout);
         Assert.Equal(inLayout, inCode);
+    }
+
+    // A page built after the window has loaded raised its own handlers while it was still being made, and one of them crashed the app.
+    [Fact]
+    public void EveryPageBuildsInALoadedWindowWithoutChangingSettings()
+    {
+        var failures = new List<string>();
+        string? before = null, after = null;
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                // The test runner is the entry assembly, so point WPF at the app's own resources.
+                typeof(System.Windows.Application).GetField("_resourceAssembly", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, typeof(App).Assembly);
+                var app = new App();
+                app.InitializeComponent();
+                var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"oddsnap-pages-{Guid.NewGuid():N}")).FullName;
+                var path = Path.Combine(folder, "settings.json");
+                using var settings = new SettingsService(path, TimeSpan.FromHours(1));
+                settings.Load();
+                settings.Save();
+                settings.FlushPendingWritesOrThrow();
+                before = File.ReadAllText(path);
+                var history = new HistoryService();
+                var index = new ImageSearchIndexService();
+                var window = new SettingsWindow(settings, history, index);
+
+                // Shown windows are loaded; this one is not shown, so it is marked loaded the way WPF does it.
+                typeof(System.Windows.FrameworkElement).GetProperty("IsLoadedCache", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(window, true);
+                var pages = (Array)typeof(SettingsWindow).GetProperty("SettingsPages", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window)!;
+                foreach (System.Windows.FrameworkElement page in pages)
+                {
+                    try { page.GetType().GetMethod("Realize")!.Invoke(page, null); }
+                    catch (TargetInvocationException ex) { failures.Add($"{page.Name}: {ex.GetBaseException().Message}"); }
+                }
+
+                settings.FlushPendingWritesOrThrow();
+                after = File.ReadAllText(path);
+                window.Close();
+                index.Dispose();
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(error);
+        Assert.Empty(failures);
+        Assert.Equal(before, after);
     }
 
     private static string FindRepositoryRoot()

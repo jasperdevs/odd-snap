@@ -25,6 +25,9 @@ public sealed class LazyPage : ContentPresenter
     /// <summary>The page itself, once it is built.</summary>
     public FrameworkElement? Page { get; private set; }
 
+    /// <summary>True while the page is being built, when the handlers of its controls can already fire.</summary>
+    public bool IsBuilding => _realizing;
+
     /// <summary>Raised once, right after the page is built, to fill it in.</summary>
     public event EventHandler? Realized;
 

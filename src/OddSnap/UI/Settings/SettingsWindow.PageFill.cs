@@ -14,12 +14,25 @@ public partial class SettingsWindow
 
     /// <summary>
     /// The handlers of every setting ignore what changes while the window is loading, which is when the pages
-    /// used to be filled in. A page built later is filled in while the window is already loaded, so this also
-    /// says "not loaded" then, and the handlers stay out of it the same way.
+    /// used to be built and filled in. A page built later is built and filled in while the window is already
+    /// loaded, so this also says "not loaded" then, and the handlers stay out of it the same way.
     /// </summary>
-    private new bool IsLoaded => base.IsLoaded && _fillingPage == 0;
+    private new bool IsLoaded => base.IsLoaded && _fillingPage == 0 && !IsBuildingAPage();
 
-    private LazyPage[] SettingsPages =>
+    private bool IsBuildingAPage()
+    {
+        foreach (var page in SettingsPages)
+        {
+            if (page.IsBuilding)
+                return true;
+        }
+
+        return false;
+    }
+
+    private LazyPage[]? _settingsPages;
+
+    private LazyPage[] SettingsPages => _settingsPages ??=
     [
         ToastPanelPage, HotkeysPanelPage, CapturePanelPage, RecordingPanelPage, OcrPanelPage,
         StickerSettingsPanelPage, HistoryPanelPage, UploadsPanelPage, AboutPanelPage,
@@ -48,7 +61,17 @@ public partial class SettingsWindow
             if (byUse.FirstOrDefault(page => page.Page is null) is not { } next)
                 return;
 
-            next.Realize();
+            try
+            {
+                next.Realize();
+            }
+            catch (Exception ex)
+            {
+                // Building ahead only saves time later, so a page that fails here must not take the app down.
+                AppDiagnostics.LogError("settings.build-page-ahead", ex);
+                return;
+            }
+
             BuildNextPageWhenIdle();
         });
     }
