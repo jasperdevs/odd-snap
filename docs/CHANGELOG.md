@@ -1,4 +1,6 @@
-- Settings opens about five times faster: each page is built when it is first needed, and the rest while the window is idle
-- The Recording page no longer freezes while it lists your microphones and speakers
-- Screenshots are copied and saved sooner: a PNG is compressed once instead of twice, and the selection screen paints its first picture without an extra copy
-- No stray outlines around the welcome window and scrolling areas
+- Recording: resize the area by its edges and corners before you start, then a 3-2-1 countdown gives you time to get ready. Both can be turned off in Settings (#103)
+- The recording controls are a small bar that can be dragged out of the way, and the editor has a Delete button for recordings you don't want (#103)
+- Screenshots can be resized before they are taken too, if you turn it on in Settings (#103)
+- Text keeps its own color, separate from arrows and shapes. The color menu has thinner lines and turns the shadow on and off (#104)
+- Save as PDF can be added to the preview as a button, and puts the PDF next to the picture without asking (#102)
+- Icons are larger and sharp on every screen (#105)
