@@ -144,7 +144,7 @@ public partial class App
             {
                 if (originalPath is not null)
                     _openImageEditors.TryRemove(new(originalPath, opened));
-                SaveAnnotationPreferences(opened.GetAnnotationPreferences());
+                SaveAnnotationPreferences(opened);
                 _ = TryPostToAppDispatcher(ScheduleIdleMemoryTrim, DispatcherPriority.Background, "editor.closed-post");
             };
             editor.Show();
@@ -223,6 +223,36 @@ public partial class App
         {
             AppDiagnostics.LogError("editor.pdf", ex);
             TryPostToAppDispatcher(() => ToastWindow.ShowError("Save failed", ex.Message), DispatcherPriority.Normal, "editor.pdf-failed-post");
+        }
+    }
+
+    /// <summary>From the preview, where nothing has to be asked: the PDF goes next to the picture.</summary>
+    /// <param name="picture">Is disposed here.</param>
+    internal async Task SaveCaptureAsPdfAsync(Bitmap picture, string? savedPath)
+    {
+        using (picture)
+        {
+            try
+            {
+                var settings = _settingsService!.Settings;
+                string name = savedPath is null
+                    ? FileNameTemplate.Format(settings.FileNameTemplate, picture.Width, picture.Height, null)
+                    : System.IO.Path.GetFileNameWithoutExtension(savedPath);
+                string path = savedPath is null
+                    ? CaptureSavePath.BuildAvailablePath(settings.SaveDirectory, name + ".pdf", settings.SaveInMonthlyFolders)
+                    : CaptureSavePath.GetAvailablePath(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(savedPath)!, name + ".pdf"));
+                await Task.Run(() =>
+                {
+                    System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+                    PdfWriter.Save(picture, path);
+                });
+                ToastWindow.Show("Saved", System.IO.Path.GetFileName(path), path);
+            }
+            catch (Exception ex)
+            {
+                AppDiagnostics.LogError("toast.pdf", ex);
+                ToastWindow.ShowError("Save failed", ex.Message);
+            }
         }
     }
 

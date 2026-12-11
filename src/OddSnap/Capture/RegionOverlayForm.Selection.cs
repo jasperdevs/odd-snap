@@ -19,10 +19,27 @@ public sealed partial class RegionOverlayForm
 
     private Annotation? PickedDrawing => _pickedByHand ? SelectedDrawing : null;
 
+    /// <summary>Whether the color that is shown and chosen is the one for text.</summary>
+    private bool ChoosesTextColor => _isTyping || (PickedDrawing is { } picked ? picked is TextAnnotation : _mode == CaptureMode.Text);
+
+    private Color ChosenColor => ChoosesTextColor ? _textColor : _toolColor;
+
+    private void SetChosenColor(Color color)
+    {
+        if (ChoosesTextColor)
+            _textColor = color;
+        else
+            SetToolColor(color);
+    }
+
     private void Deselect()
     {
+        var shown = ChosenColor;
         _selectedAnnotationIndex = -1;
         _pickedByHand = false;
+        // The color button showed the color of what was selected.
+        if (shown != ChosenColor)
+            RefreshToolbar();
     }
 
     private void Pick(int index)
@@ -34,7 +51,7 @@ public sealed partial class RegionOverlayForm
 
         // The color button and the thickness row show, and change, what is selected.
         if (ColorOf(drawing) is { } color)
-            SetToolColor(color);
+            SetChosenColor(color);
         if (TakesLineStyle(drawing) || drawing is StepNumberAnnotation)
             _lineWeight = drawing.Weight;
         if (CanBeHandDrawn(drawing))

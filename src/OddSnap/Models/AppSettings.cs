@@ -330,6 +330,11 @@ public sealed class AppSettings
     public bool AddBackdrop { get; set; }
     /// <summary>The look used last, also for the automatic background.</summary>
     public BackdropStyle Backdrop { get; set; } = new();
+    /// <summary>The area can be resized before it is recorded.</summary>
+    public bool AdjustRecordingArea { get; set; } = true;
+    public int RecordingCountdownSeconds { get; set; } = 3;
+    /// <summary>The same for screenshots.</summary>
+    public bool AdjustScreenshotArea { get; set; }
     /// <summary>Cut a fixed amount off the start and end of every recording.</summary>
     public bool TrimRecordings { get; set; }
     public double TrimRecordingStartSeconds { get; set; } = 1;

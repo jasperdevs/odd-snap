@@ -149,6 +149,23 @@ public class SettingsServiceTests
     }
 
     [Theory]
+    [InlineData(0, 0)]
+    [InlineData(5, 5)]
+    [InlineData(-2, 3)]
+    [InlineData(99, 3)]
+    public void TryDeserialize_RecordingCountdown_OnlyAllowsKnownValues(int input, int expected)
+    {
+        Assert.Equal(expected, Deserialize($"{{\"RecordingCountdownSeconds\": {input}}}").RecordingCountdownSeconds);
+    }
+
+    [Fact]
+    public void SettingsFromBefore_GetTheNewStepsOnlyForRecordings()
+    {
+        var settings = Deserialize("{}");
+        Assert.Equal((true, 3, false), (settings.AdjustRecordingArea, settings.RecordingCountdownSeconds, settings.AdjustScreenshotArea));
+    }
+
+    [Theory]
     [InlineData("100", 30.0)]
     [InlineData("0.1", 0.75)]
     [InlineData("2.5", 2.5)]

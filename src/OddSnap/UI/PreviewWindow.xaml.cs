@@ -298,7 +298,7 @@ public partial class PreviewWindow : Window
         var iconColor = Theme.IsDark
             ? System.Drawing.Color.FromArgb(255, 255, 255, 255)
             : System.Drawing.Color.FromArgb(255, 24, 24, 24);
-        icon.Source = FluentIcons.RenderWpf(iconId, iconColor, 22, active);
+        icon.Source = FluentIcons.GetImage(iconId, iconColor, active);
     }
 
     private void HookOverlayHover(System.Windows.Controls.Border button, System.Windows.Controls.Image icon, string iconId)

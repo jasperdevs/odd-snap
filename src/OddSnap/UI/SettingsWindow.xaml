@@ -708,6 +708,25 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource SettingIconFrame}">
+                                    <TextBlock Text="&#xE7A8;" Style="{StaticResource SettingIconGlyph}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="Resize the area before capturing" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Text="Drag its edges and corners until it fits, then press Enter." Style="{StaticResource SettingDescription}"/>
+                                </StackPanel>
+                                <ui:ToggleSwitch x:Name="AdjustScreenshotAreaCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                          AutomationProperties.Name="Resize the area before capturing"
+                                          Checked="AdjustScreenshotAreaCheck_Changed" Unchecked="AdjustScreenshotAreaCheck_Changed"/>
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource SettingIconFrame}">
                                     <TextBlock Text="&#xE945;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
@@ -1565,6 +1584,55 @@
                                                   Checked="RecordDesktopAudioCheck_Changed" Unchecked="RecordDesktopAudioCheck_Changed"/>
                                         </StackPanel>
                                     </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="Before recording" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <Border Style="{StaticResource SettingCard}">
+                                        <Grid Style="{StaticResource SettingRow}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Style="{StaticResource SettingIconFrame}">
+                                            <TextBlock Text="&#xE7A8;" Style="{StaticResource SettingIconGlyph}"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                            <TextBlock Text="Resize the area first" Style="{StaticResource SettingTitle}"/>
+                                            <TextBlock Text="Drag its edges and corners until it fits, then start recording." Style="{StaticResource SettingDescription}"/>
+                                        </StackPanel>
+                                        <ui:ToggleSwitch x:Name="AdjustRecordingAreaCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="Resize the area first"
+                                                  Checked="AdjustRecordingAreaCheck_Changed" Unchecked="AdjustRecordingAreaCheck_Changed"/>
+                                        </Grid>
+                                    </Border>
+                                    <Border Style="{StaticResource SettingCard}">
+                                        <Grid Style="{StaticResource SettingRow}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Style="{StaticResource SettingIconFrame}">
+                                            <TextBlock Text="&#xE916;" Style="{StaticResource SettingIconGlyph}"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                            <TextBlock Text="Countdown" Style="{StaticResource SettingTitle}"/>
+                                            <TextBlock Text="Time to get ready before recording starts." Style="{StaticResource SettingDescription}"/>
+                                        </StackPanel>
+                                        <ComboBox x:Name="RecordingCountdownCombo" Grid.Column="2" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="Countdown"
+                                                  SelectionChanged="RecordingCountdownCombo_Changed">
+                                            <ComboBoxItem Content="None" Tag="0"/>
+                                            <ComboBoxItem Content="3 seconds" Tag="3"/>
+                                            <ComboBoxItem Content="5 seconds" Tag="5"/>
+                                            <ComboBoxItem Content="10 seconds" Tag="10"/>
+                                        </ComboBox>
+                                        </Grid>
                                     </Border>
                                 </StackPanel>
                             </Border>
@@ -2858,7 +2926,7 @@
                                                                     DragEnter="ToastLayoutButton_DragEnter"
                                                                     Drop="ToastLayoutButton_Drop"
                                                                     Tag="Close">
-                                                                <Image x:Name="ToastLayoutCloseIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                                                                <Image x:Name="ToastLayoutCloseIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                                                        RenderOptions.BitmapScalingMode="HighQuality"
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                             </Border>
@@ -2874,7 +2942,7 @@
                                                                     DragEnter="ToastLayoutButton_DragEnter"
                                                                     Drop="ToastLayoutButton_Drop"
                                                                     Tag="Pin">
-                                                                <Image x:Name="ToastLayoutPinIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                                                                <Image x:Name="ToastLayoutPinIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                                                        RenderOptions.BitmapScalingMode="HighQuality"
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                             </Border>
@@ -2890,7 +2958,7 @@
                                                                     DragEnter="ToastLayoutButton_DragEnter"
                                                                     Drop="ToastLayoutButton_Drop"
                                                                     Tag="Save">
-                                                                <Image x:Name="ToastLayoutSaveIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                                                                <Image x:Name="ToastLayoutSaveIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                                                        RenderOptions.BitmapScalingMode="HighQuality"
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                             </Border>
@@ -2906,7 +2974,7 @@
                                                                     DragEnter="ToastLayoutButton_DragEnter"
                                                                     Drop="ToastLayoutButton_Drop"
                                                                     Tag="Copy">
-                                                                <Image x:Name="ToastLayoutCopyIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                                                                <Image x:Name="ToastLayoutCopyIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                                                        RenderOptions.BitmapScalingMode="HighQuality"
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                             </Border>
@@ -2922,7 +2990,7 @@
                                                                     DragEnter="ToastLayoutButton_DragEnter"
                                                                     Drop="ToastLayoutButton_Drop"
                                                                     Tag="Office">
-                                                                <Image x:Name="ToastLayoutOfficeIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                                                                <Image x:Name="ToastLayoutOfficeIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                                                        RenderOptions.BitmapScalingMode="HighQuality"
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                             </Border>
@@ -2938,7 +3006,7 @@
                                                                     DragEnter="ToastLayoutButton_DragEnter"
                                                                     Drop="ToastLayoutButton_Drop"
                                                                     Tag="Share">
-                                                                <Image x:Name="ToastLayoutShareIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                                                                <Image x:Name="ToastLayoutShareIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                                                        RenderOptions.BitmapScalingMode="HighQuality"
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                             </Border>
@@ -2954,7 +3022,7 @@
                                                                     DragEnter="ToastLayoutButton_DragEnter"
                                                                     Drop="ToastLayoutButton_Drop"
                                                                     Tag="Edit">
-                                                                <Image x:Name="ToastLayoutEditIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                                                                <Image x:Name="ToastLayoutEditIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                                                        RenderOptions.BitmapScalingMode="HighQuality"
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                             </Border>
@@ -2970,7 +3038,7 @@
                                                                     DragEnter="ToastLayoutButton_DragEnter"
                                                                     Drop="ToastLayoutButton_Drop"
                                                                     Tag="Float">
-                                                                <Image x:Name="ToastLayoutFloatIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                                                                <Image x:Name="ToastLayoutFloatIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                                                        RenderOptions.BitmapScalingMode="HighQuality"
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                             </Border>
@@ -2986,7 +3054,7 @@
                                                                     DragEnter="ToastLayoutButton_DragEnter"
                                                                     Drop="ToastLayoutButton_Drop"
                                                                     Tag="AiRedirect">
-                                                                <Image x:Name="ToastLayoutAiRedirectIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                                                                <Image x:Name="ToastLayoutAiRedirectIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                                                        RenderOptions.BitmapScalingMode="HighQuality"
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                             </Border>
@@ -3002,7 +3070,7 @@
                                                                     DragEnter="ToastLayoutButton_DragEnter"
                                                                     Drop="ToastLayoutButton_Drop"
                                                                     Tag="Delete">
-                                                                <Image x:Name="ToastLayoutDeleteIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                                                                <Image x:Name="ToastLayoutDeleteIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                                                        RenderOptions.BitmapScalingMode="HighQuality"
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                             </Border>

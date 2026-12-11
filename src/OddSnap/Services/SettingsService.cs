@@ -535,6 +535,7 @@ public sealed class SettingsService : IDisposable
         settings.GifFps = NormalizeFps(settings.GifFps, defaultValue: 15, min: 5, max: 30);
         settings.RecordingFps = NormalizeFps(settings.RecordingFps, defaultValue: 60, min: 5, max: 60);
         settings.CaptureDelaySeconds = settings.CaptureDelaySeconds switch { 3 or 5 or 10 => settings.CaptureDelaySeconds, _ => 0 };
+        settings.RecordingCountdownSeconds = settings.RecordingCountdownSeconds switch { 0 or 5 or 10 => settings.RecordingCountdownSeconds, _ => 3 };
         settings.ToastDurationSeconds = NormalizeSeconds(settings.ToastDurationSeconds, defaultValue: 2.5, min: 0.75, max: 30.0);
         settings.ToastFadeOutSeconds = NormalizeSeconds(settings.ToastFadeOutSeconds, defaultValue: 1.0, min: 0.25, max: 10.0);
     }

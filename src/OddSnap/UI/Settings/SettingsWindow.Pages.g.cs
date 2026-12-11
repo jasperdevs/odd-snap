@@ -21,6 +21,7 @@ public partial class SettingsWindow
     private System.Windows.Controls.ComboBox WindowDetectionCombo => CapturePanelPage.Find<System.Windows.Controls.ComboBox>(nameof(WindowDetectionCombo));
     private System.Windows.Controls.ComboBox CenterAspectRatioCombo => CapturePanelPage.Find<System.Windows.Controls.ComboBox>(nameof(CenterAspectRatioCombo));
     private System.Windows.Controls.ComboBox ScrollingCaptureModeCombo => CapturePanelPage.Find<System.Windows.Controls.ComboBox>(nameof(ScrollingCaptureModeCombo));
+    private Wpf.Ui.Controls.ToggleSwitch AdjustScreenshotAreaCheck => CapturePanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(AdjustScreenshotAreaCheck));
     private System.Windows.Controls.ComboBox CaptureDelayCombo => CapturePanelPage.Find<System.Windows.Controls.ComboBox>(nameof(CaptureDelayCombo));
     private Wpf.Ui.Controls.ToggleSwitch FastCaptureCheck => CapturePanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(FastCaptureCheck));
     private Wpf.Ui.Controls.ToggleSwitch AddBackdropCheck => CapturePanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(AddBackdropCheck));
@@ -77,6 +78,8 @@ public partial class SettingsWindow
     private Wpf.Ui.Controls.ToggleSwitch ShowClicksCheck => RecordingPanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(ShowClicksCheck));
     private System.Windows.Controls.ComboBox RecordingKeysCombo => RecordingPanelPage.Find<System.Windows.Controls.ComboBox>(nameof(RecordingKeysCombo));
     private Wpf.Ui.Controls.ToggleSwitch ShowKeysCheck => RecordingPanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(ShowKeysCheck));
+    private Wpf.Ui.Controls.ToggleSwitch AdjustRecordingAreaCheck => RecordingPanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(AdjustRecordingAreaCheck));
+    private System.Windows.Controls.ComboBox RecordingCountdownCombo => RecordingPanelPage.Find<System.Windows.Controls.ComboBox>(nameof(RecordingCountdownCombo));
     private Wpf.Ui.Controls.ToggleSwitch TrimRecordingsCheck => RecordingPanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(TrimRecordingsCheck));
     private System.Windows.Controls.Border TrimAmountCard => RecordingPanelPage.Find<System.Windows.Controls.Border>(nameof(TrimAmountCard));
     private System.Windows.Controls.ComboBox TrimStartCombo => RecordingPanelPage.Find<System.Windows.Controls.ComboBox>(nameof(TrimStartCombo));

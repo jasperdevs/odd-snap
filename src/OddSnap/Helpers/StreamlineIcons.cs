@@ -95,9 +95,7 @@ public static class StreamlineIcons
 
     public static void DrawIcon(DrawingGraphics g, string id, RectangleF bounds, DrawingColor color, float iconInset = 7f, bool active = false)
     {
-        int width = Math.Max(1, (int)Math.Ceiling(bounds.Width - iconInset * 2f));
-        int height = Math.Max(1, (int)Math.Ceiling(bounds.Height - iconInset * 2f));
-        int size = Math.Max(width, height);
+        int size = Math.Max(1, (int)Math.Round(Math.Min(bounds.Width, bounds.Height) - iconInset * 2f));
         // Eviction must not dispose an icon while another UI thread is drawing it.
         lock (GdiBitmapCacheLock)
         {
@@ -105,13 +103,17 @@ public static class StreamlineIcons
             if (bitmap is null)
                 return;
 
-            var dest = new RectangleF(
-                bounds.X + iconInset,
-                bounds.Y + iconInset,
-                bounds.Width - iconInset * 2f,
-                bounds.Height - iconInset * 2f);
+            // On whole pixels and at its own size, or it would be blurred by being resampled.
+            var dest = new DrawingRectangle(
+                (int)Math.Round(bounds.X + (bounds.Width - size) / 2f),
+                (int)Math.Round(bounds.Y + (bounds.Height - size) / 2f),
+                size,
+                size);
+            var offset = g.PixelOffsetMode;
             g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
             g.DrawImage(bitmap, dest);
+            g.PixelOffsetMode = offset;
         }
     }
 
@@ -124,37 +126,43 @@ public static class StreamlineIcons
         return WpfCache.GetOrAdd(key, _ => RenderWpfUncached(id, color, size, active));
     }
 
-    private static BitmapSource? RenderWpfUncached(string id, DrawingColor color, int size, bool active)
+    /// <summary>For showing in a window: sharp at any size and on any screen.</summary>
+    public static ImageSource? GetImage(string id, DrawingColor color, bool active = false)
+    {
+        if (CreateDrawing(id, color, active) is not { } drawing)
+            return null;
+
+        // Keeps the margin of the icon, which an image of only its outline would lose.
+        var group = new DrawingGroup();
+        group.Children.Add(new GeometryDrawing(MediaBrushes.Transparent, null, new RectangleGeometry(new MediaRect(0, 0, ViewBoxSize, ViewBoxSize))));
+        group.Children.Add(drawing);
+        var image = new DrawingImage(group);
+        image.Freeze();
+        return image;
+    }
+
+    private static GeometryDrawing? CreateDrawing(string id, DrawingColor color, bool active)
     {
         if (!FluentIconData.Icons.TryGetValue(id, out var icon))
             return null;
 
         var pathData = active ? icon.Filled : icon.Regular;
-        if (string.IsNullOrWhiteSpace(pathData))
-            return null;
-
-        var geometryKey = $"{id}|{active}";
-        var geometry = GeometryCache.GetOrAdd(geometryKey, _ => ParseGeometry(pathData));
-        if (geometry is null)
+        if (string.IsNullOrWhiteSpace(pathData) || GeometryCache.GetOrAdd($"{id}|{active}", _ => ParseGeometry(pathData)) is not { } geometry)
             return null;
 
         var brush = new SolidColorBrush(MediaColor.FromArgb(color.A, color.R, color.G, color.B));
         brush.Freeze();
+        return new GeometryDrawing(brush, null, geometry);
+    }
 
-        var drawing = new GeometryDrawing(brush, null, geometry);
-        var group = new DrawingGroup();
+    private static BitmapSource? RenderWpfUncached(string id, DrawingColor color, int size, bool active)
+    {
+        if (CreateDrawing(id, color, active) is not { } drawing)
+            return null;
+
+        // The icons have their own margin, and are drawn for this grid: an extra margin takes their lines off the pixels.
+        var group = new DrawingGroup { Transform = new ScaleTransform((double)size / ViewBoxSize, (double)size / ViewBoxSize) };
         group.Children.Add(drawing);
-
-        double inset = Math.Max(1.0, size * 0.06);
-        double scale = (size - inset * 2) / ViewBoxSize;
-        group.Transform = new TransformGroup
-        {
-            Children =
-            {
-                new ScaleTransform(scale, scale),
-                new TranslateTransform(inset, inset)
-            }
-        };
         group.Freeze();
 
         var visual = new DrawingVisual();

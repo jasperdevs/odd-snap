@@ -20,7 +20,7 @@ public sealed partial class RegionOverlayForm
         if (wasTyping)
             FinishText(_textBuffer.Length == 0
                 ? null
-                : new TextAnnotation(_textPos, _textBuffer, _textFontSize, _toolColor, _textBold, _textItalic, _textStroke, _textShadow, _textBackground, _textFontFamily, _textStrokeWidth, _textBackgroundStyle) { Rotation = _editedText?.Rotation ?? 0 });
+                : new TextAnnotation(_textPos, _textBuffer, _textFontSize, _textColor, _textBold, _textItalic, _textStroke, _textShadow, _textBackground, _textFontFamily, _textStrokeWidth, _textBackgroundStyle) { Rotation = _editedText?.Rotation ?? 0 });
         SetSnapGuides(false, false);
         _textBuffer = "";
         InvalidateActiveTextLayout();
@@ -168,7 +168,7 @@ public sealed partial class RegionOverlayForm
         _textPos = annotation.Pos;
         _textBuffer = annotation.Text;
         _textFontSize = annotation.FontSize;
-        _toolColor = annotation.Color;
+        _textColor = annotation.Color;
         _textBold = annotation.Bold;
         _textItalic = annotation.Italic;
         _textStroke = annotation.Stroke;

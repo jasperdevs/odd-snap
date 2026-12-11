@@ -110,6 +110,13 @@ public sealed partial class RegionOverlayForm
             case CaptureMode.Scan when _hasSelection && !_isSelecting:
             case CaptureMode.Sticker when _hasSelection && !_isSelecting:
                 SelectionFrameRenderer.DrawRectangle(g, _selectionRect);
+                _lastSelectionRect = _selectionRect;
+                if (_resizer is not null)
+                {
+                    _resizer.PaintHandles(g);
+                    break;
+                }
+
                 var rectangleCursor = GetReadoutCursorPoint();
                 SelectionSizeReadout.Draw(
                     g,
@@ -118,7 +125,6 @@ public sealed partial class RegionOverlayForm
                     _readoutFont,
                     ClientRectangle,
                     GetSelectionReadoutDetails(rectangleCursor));
-                _lastSelectionRect = _selectionRect;
                 break;
 
             case CaptureMode.Freeform when _freeformPoints.Count >= 2:

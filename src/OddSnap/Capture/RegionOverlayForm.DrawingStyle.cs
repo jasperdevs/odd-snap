@@ -7,10 +7,10 @@ using OddSnap.Models;
 
 namespace OddSnap.Capture;
 
-/// <summary>Line thickness and filled shapes, spotlights, added pictures, and keys for the selected drawing.</summary>
+/// <summary>Line thickness, filled shapes and shadows, spotlights, added pictures, and keys for the selected drawing.</summary>
 public sealed partial class RegionOverlayForm
 {
-    private static readonly float[] LineWeights = [0.5f, 1f, 2f];
+    private static readonly float[] LineWeights = [0.25f, 0.5f, 1f, 2f];
     private static readonly Color SpotlightShade = Color.FromArgb(150, 0, 0, 0);
     private float _lineWeight = 1f;
     private bool _fillShapes;
@@ -48,13 +48,21 @@ public sealed partial class RegionOverlayForm
     private Rectangle GetDrawingInProgressExtent(Point cursor) =>
         GetDrawingInProgress(cursor) is { } drawing ? Rectangle.Inflate(GetAnnotationBounds(drawing), 16 + (int)(6 * drawing.Thickness), 16 + (int)(6 * drawing.Thickness)) : Rectangle.Empty;
 
-    private static int LineRowCount => LineWeights.Length + 2;
+    private static int FillButton => LineWeights.Length;
+    private static int HandDrawnButton => LineWeights.Length + 1;
+    private static int ShadowButton => LineWeights.Length + 2;
+    private static int LineRowCount => LineWeights.Length + 3;
+    private int _hoveredLineButton = -1;
+
+    /// <summary>The shadow setting, if it was changed here.</summary>
+    public bool? ChosenStrokeShadow { get; private set; }
+
     private static int LineRowHeight => UiChrome.ScaleInt(32);
 
     /// <summary>Text has its own thickness and background settings.</summary>
-    private bool ShowsLineRow => !(_colorPickerForText && _isTyping);
+    private bool ShowsLineRow => !ChoosesTextColor;
 
-    /// <summary>The thickness buttons, then filled shapes and the hand-drawn style.</summary>
+    /// <summary>The thickness buttons, then filled shapes, the hand-drawn style, and the shadow.</summary>
     private Rectangle GetLineRowButton(int index)
     {
         int gap = UiChrome.ScaleInt(4), count = LineRowCount;
@@ -69,10 +77,8 @@ public sealed partial class RegionOverlayForm
         for (int i = 0; i < LineRowCount; i++)
         {
             var button = GetLineRowButton(i);
-            bool fill = i == LineWeights.Length, hand = i > LineWeights.Length;
-            bool active = hand ? _handDrawn : fill ? _fillShapes : LineWeights[i] == _lineWeight;
-            WindowsDockRenderer.PaintButton(g, button, active, hovered: false, pressed: false);
-            if (fill)
+            WindowsDockRenderer.PaintButton(g, button, IsLineButtonOn(i), hovered: i == _hoveredLineButton, pressed: false);
+            if (i == FillButton)
             {
                 float size = UiChrome.ScaleInt(16);
                 var shape = new RectangleF(button.X + (button.Width - size) / 2, button.Y + (button.Height - size) / 2, size, size);
@@ -80,18 +86,61 @@ public sealed partial class RegionOverlayForm
                 g.FillPath(SketchRenderer.GetToolColorBrush(_fillShapes ? UiChrome.SurfaceTextPrimary : Color.FromArgb(70, UiChrome.SurfaceTextPrimary)), path);
                 g.DrawPath(SketchRenderer.GetRoundJoinPen(UiChrome.SurfaceTextPrimary, 1.5f), path);
             }
-            else if (hand)
+            else if (i == HandDrawnButton)
             {
-                float inset = UiChrome.ScaleFloat(10), middle = button.Y + button.Height / 2f, swing = UiChrome.ScaleFloat(5);
+                float inset = UiChrome.ScaleFloat(7), middle = button.Y + button.Height / 2f, swing = UiChrome.ScaleFloat(5);
                 PointF[] wave = [new(button.Left + inset, middle + swing / 2), new(button.Left + button.Width * 0.38f, middle - swing), new(button.Left + button.Width * 0.6f, middle + swing), new(button.Right - inset, middle - swing / 2)];
                 g.DrawCurve(SketchRenderer.GetRoundCapPen(UiChrome.SurfaceTextPrimary, UiChrome.ScaleFloat(1.8f)), wave, 0.6f);
             }
+            else if (i == ShadowButton)
+            {
+                float size = UiChrome.ScaleFloat(12), shift = UiChrome.ScaleFloat(3.5f);
+                var shape = new RectangleF(button.X + (button.Width - size - shift) / 2, button.Y + (button.Height - size - shift) / 2, size, size);
+                using var below = RRect(new RectangleF(shape.X + shift, shape.Y + shift, size, size), 3);
+                using var above = RRect(shape, 3);
+                g.FillPath(SketchRenderer.GetToolColorBrush(Color.FromArgb(AnnotationStrokeShadow ? 150 : 60, UiChrome.SurfaceTextPrimary)), below);
+                g.FillPath(SketchRenderer.GetToolColorBrush(UiChrome.SurfacePill), above);
+                g.DrawPath(SketchRenderer.GetRoundJoinPen(UiChrome.SurfaceTextPrimary, 1.5f), above);
+            }
             else
             {
-                int inset = UiChrome.ScaleInt(11), y = button.Y + button.Height / 2;
+                int inset = UiChrome.ScaleInt(8), y = button.Y + button.Height / 2;
                 g.DrawLine(SketchRenderer.GetRoundCapPen(UiChrome.SurfaceTextPrimary, UiChrome.ScaleFloat(3.5f) * LineWeights[i]), button.Left + inset, y, button.Right - inset, y);
             }
         }
+    }
+
+    private bool IsLineButtonOn(int index) =>
+        index == ShadowButton ? AnnotationStrokeShadow
+        : index == HandDrawnButton ? _handDrawn
+        : index == FillButton ? _fillShapes
+        : LineWeights[index] == _lineWeight;
+
+    private static string GetLineButtonName(int index) =>
+        index == ShadowButton ? "Outline and shadow on drawings"
+        : index == HandDrawnButton ? "Hand-drawn style"
+        : index == FillButton ? "Fill shapes"
+        : LineWeights[index] switch { < 0.5f => "Very thin lines", < 1f => "Thin lines", > 1f => "Thick lines", _ => "Normal lines" };
+
+    /// <summary>These are only symbols, so each says what it does.</summary>
+    private void UpdateLineRowHover(Point p)
+    {
+        int hovered = _colorPickerOpen && ShowsLineRow ? GetLineRowButtonAt(p) : -1;
+        if (hovered == _hoveredLineButton)
+            return;
+
+        _hoveredLineButton = hovered;
+        UpdateToolbarSurfaceOnly();
+        if (hovered < 0)
+        {
+            HideToolbarTooltip();
+            return;
+        }
+
+        var button = GetLineRowButton(hovered);
+        button.Offset(_virtualBounds.Location);
+        _toolbarToolTip ??= new WindowsToolTip();
+        _toolbarToolTip.ShowNear(this, Services.LocalizationService.Translate(GetLineButtonName(hovered)), button, above: IsBottomDock);
     }
 
     private bool HandleLineRowClick(Point p)
@@ -102,13 +151,19 @@ public sealed partial class RegionOverlayForm
 
         // Also changes the drawing that is selected.
         var picked = PickedDrawing;
-        if (index > LineWeights.Length)
+        if (index == ShadowButton)
+        {
+            AnnotationStrokeShadow = !AnnotationStrokeShadow;
+            ChosenStrokeShadow = AnnotationStrokeShadow;
+            DrawingsChanged();
+        }
+        else if (index == HandDrawnButton)
         {
             _handDrawn = !_handDrawn;
             if (picked is not null && CanBeHandDrawn(picked))
                 ReplaceSelectedDrawing(picked with { HandDrawn = _handDrawn });
         }
-        else if (index == LineWeights.Length)
+        else if (index == FillButton)
         {
             _fillShapes = !_fillShapes;
             if (picked is RectShapeAnnotation rect)

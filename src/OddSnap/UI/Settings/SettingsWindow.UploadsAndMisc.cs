@@ -1813,8 +1813,8 @@ public partial class SettingsWindow
         var color = Theme.IsDark
             ? System.Drawing.Color.FromArgb(220, 255, 255, 255)
             : System.Drawing.Color.FromArgb(210, 24, 24, 24);
-        return Helpers.FluentIcons.RenderWpf(iconId, color, 18)
-            ?? Helpers.FluentIcons.RenderWpf("folder", color, 18)!;
+        return Helpers.FluentIcons.GetImage(iconId, color)
+            ?? Helpers.FluentIcons.GetImage("folder", color)!;
     }
 
     private (ImageSource Source, bool IsBrand) GetUploadDestinationIcon(Services.UploadDestination destination)

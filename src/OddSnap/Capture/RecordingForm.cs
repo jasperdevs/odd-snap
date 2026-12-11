@@ -15,7 +15,7 @@ public sealed record RecordingTarget(
     RecordingFormat Format, int Fps, string SavePath, bool RecordMicrophone, bool RecordDesktopAudio, WebcamOptions? Webcam);
 
 /// <summary>
-/// Two-phase form: first shows fullscreen overlay for region selection,
+/// Two-phase form: first shows fullscreen overlay for region selection (RecordingForm.Area.cs is the end of that),
 /// then stays fullscreen but transparent during recording while a separate
 /// capture-excluded toolbar window provides recording controls.
 /// </summary>
@@ -32,7 +32,7 @@ public sealed partial class RecordingForm : Form
     /// <summary>Static reference to the current recording form for external stop control.</summary>
     public static RecordingForm? Current { get; private set; }
 
-    private enum State { Selecting, Recording, Encoding }
+    private enum State { Selecting, Adjusting, CountingDown, Recording, Encoding }
 
     private Bitmap? _screenshot;
     private readonly Rectangle _virtualBounds;
@@ -86,9 +86,6 @@ public sealed partial class RecordingForm : Form
     public (double Start, double End) Trim { get; init; }
 
     private RecordingInputOverlay? _inputOverlay;
-
-    // Screen-relative selection (stays valid after phase change)
-    private Rectangle _recordRegion; // in form coords, persisted
 
     private CaptureControlBar? _controlBar;
     private RecordingBorderForm? _recordingBorderForm;
@@ -191,6 +188,8 @@ public sealed partial class RecordingForm : Form
             CancelFromEscape();
             return true;
         }
+        if (HandleAreaKey(keyData))
+            return true;
         if (_state == State.Selecting && TargetForFormat is not null && keyData is Keys.Tab or (Keys.Tab | Keys.Shift))
         {
             int count = RecordingFormatBar.Formats.Length;
@@ -264,6 +263,13 @@ public sealed partial class RecordingForm : Form
             return;
         }
 
+        if (_state == State.Adjusting && e.Button == MouseButtons.Left)
+        {
+            if (_resizer?.Begin(e.Location) == true)
+                return;
+            ChooseAgain();
+        }
+
         if (_state == State.Selecting && e.Button == MouseButtons.Left)
         {
             _clickAutoDetectRect = _autoDetectRect.Contains(e.Location)
@@ -323,14 +329,27 @@ public sealed partial class RecordingForm : Form
             _magHelper?.Update(e.Location, this, _virtualBounds, _isDragging ? GetMagnifierAvoidBounds() : Rectangle.Empty);
             return;
         }
-        if (_state == State.Recording)
-        {
+        if (_state == State.Adjusting)
+            DragArea(e.Location);
+        else
             Cursor = Cursors.Default;
-        }
+    }
+
+    protected override void OnMouseDoubleClick(MouseEventArgs e)
+    {
+        base.OnMouseDoubleClick(e);
+        if (_state == State.Adjusting && e.Button == MouseButtons.Left && _selection.Contains(e.Location))
+            StartCountdown();
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
     {
+        if (_state == State.Adjusting)
+        {
+            EndDraggingArea();
+            return;
+        }
+
         if (_state == State.Selecting && _isDragging && e.Button == MouseButtons.Left)
         {
             _isDragging = false;
@@ -345,7 +364,7 @@ public sealed partial class RecordingForm : Form
             _selectionCursor = e.Location;
             UpdateLiveSelectionAdorner();
             if (_selection.Width > 10 && _selection.Height > 10)
-                StartRecording();
+                AreaChosen();
             else
             {
                 Invalidate();
@@ -359,7 +378,7 @@ public sealed partial class RecordingForm : Form
     {
         var g = e.Graphics;
 
-        if (_state == State.Selecting)
+        if (_state is State.Selecting or State.Adjusting)
             PaintSelectionPhase(g);
         else
             g.Clear(TransKey);
@@ -385,6 +404,12 @@ public sealed partial class RecordingForm : Form
         if (_selection.Width > 2 && _selection.Height > 2)
         {
             SelectionFrameRenderer.DrawRectangle(g, _selection);
+            if (_resizer is not null)
+            {
+                _resizer.PaintHandles(g);
+                return;
+            }
+
             SelectionSizeReadout.Draw(
                 g,
                 PointToClient(Cursor.Position),
@@ -501,7 +526,8 @@ public sealed partial class RecordingForm : Form
     private string GetRecordingStatus()
     {
         var elapsed = _recorder?.Elapsed ?? _videoRecorder?.Elapsed ?? TimeSpan.Zero;
-        return $"{LocalizationService.Translate(IsPaused ? "Paused" : "Recording")}  {(int)elapsed.TotalMinutes:D2}:{elapsed.Seconds:D2}";
+        string time = $"{(int)elapsed.TotalMinutes:D2}:{elapsed.Seconds:D2}";
+        return IsPaused ? $"{LocalizationService.Translate("Paused")}  {time}" : time;
     }
 
     private static Rectangle NormRect(Point a, Point b)
@@ -588,6 +614,7 @@ public sealed partial class RecordingForm : Form
             _escapeHook?.Dispose();
             _escapeHook = null;
             _tickTimer?.Dispose();
+            EndCountdown();
             _controlBar?.Dispose();
             _controlBar = null;
             _recordingBorderForm?.Dispose();

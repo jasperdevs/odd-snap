@@ -18,21 +18,13 @@ public sealed partial class RecordingForm
 
     private void StartRecording()
     {
-        var startStarted = PerformanceTrace.Timestamp();
-        _windowSnapshotCts.Cancel();
-        WindowDetector.ClearSnapshot();
-        _recordingStopRequested = 0;
-        _magHelper?.Close();
-        _selectionAdorner?.Close();
-        _selectionAdorner?.Dispose();
-        _selectionAdorner = null;
-        _recordRegion = _selection;
+        if (_state is State.Recording or State.Encoding)
+            return;
 
-        // Convert selection from form coords to screen coords
-        var screenRegion = new Rectangle(
-            _selection.X + _virtualBounds.X,
-            _selection.Y + _virtualBounds.Y,
-            _selection.Width, _selection.Height);
+        var startStarted = PerformanceTrace.Timestamp();
+        EndCountdown();
+        _recordingStopRequested = 0;
+        var screenRegion = ScreenSelection;
 
         if (ShowClicks || ShownKeys is not null)
             _inputOverlay = new RecordingInputOverlay(ShowClicks, ShownKeys);
@@ -53,9 +45,15 @@ public sealed partial class RecordingForm
                 _showCursor, _recordMic, _micDeviceId, _recordDesktop, _desktopDeviceId, _webcam, _inputOverlay);
         }
         _state = State.Recording;
-        Cursor = Cursors.Default;
-
-        TransitionToRecordingSurface(screenRegion);
+        LeaveSelection();
+        ShowControlBar(
+            GetRecordingStatus(),
+            [
+                new CaptureBarButton("stopSquare", "Stop", null, Primary: true, StopRecording, Labeled: false),
+                PauseButton,
+                new CaptureBarButton("trash", "Discard", "Esc", Primary: false, DiscardRecording, Labeled: false)
+            ],
+            UiChrome.RecordingRed);
 
         Current = this;
         _desktopAudioSoundSuppression = _recordDesktop ? SoundService.SuppressPlayback() : null;
@@ -222,7 +220,6 @@ public sealed partial class RecordingForm
         BackColor = TransKey;
         TransparencyKey = TransKey;
         EnsureRecordingBorderForm(screenRegion);
-        ShowControlBar(screenRegion);
         Invalidate();
         Visible = true;
     }
@@ -238,23 +235,19 @@ public sealed partial class RecordingForm
         _recordingBorderForm.UpdateSurface();
     }
 
-    private void ShowControlBar(Rectangle screenRegion)
+    /// <summary>One bar for resizing the area, the countdown and the recording, so it stays where it was dragged.</summary>
+    private void ShowControlBar(string status, CaptureBarButton[] buttons, Color? indicator)
     {
-        _controlBar ??= new CaptureControlBar(
-            screenRegion,
-            GetRecordingStatus(),
-            [
-                new CaptureBarButton("stopSquare", "Stop", null, Primary: true, StopRecording),
-                PauseButton,
-                new CaptureBarButton("trash", "Discard", "Esc", Primary: false, DiscardRecording)
-            ],
-            indicator: UiChrome.RecordingRed);
+        if (_controlBar is null)
+            _controlBar = new CaptureControlBar(ScreenSelection, status, buttons, indicator);
+        else
+            _controlBar.SetContent(status, buttons, indicator);
         if (!_controlBar.Visible)
             _controlBar.Show(this);
     }
 
-    private CaptureBarButton PauseButton => new("pause", "Pause", null, Primary: false, TogglePause);
-    private CaptureBarButton ResumeButton => new("play", "Resume", null, Primary: false, TogglePause);
+    private CaptureBarButton PauseButton => new("pause", "Pause", null, Primary: false, TogglePause, Labeled: false);
+    private CaptureBarButton ResumeButton => new("play", "Resume", null, Primary: false, TogglePause, Labeled: false);
 
     public bool IsPaused => _recorder?.IsPaused ?? _videoRecorder?.IsPaused ?? false;
 

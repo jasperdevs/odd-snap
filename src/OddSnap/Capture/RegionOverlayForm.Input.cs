@@ -42,6 +42,7 @@ public sealed partial class RegionOverlayForm
         if (_cancelOnRightUp) return;
         if (e.Button == MouseButtons.Right) { Cancel(); return; }
         if (e.Button != MouseButtons.Left) return;
+        if (BeginAdjusting(e.Location)) return;
 
         int btn = GetToolbarButtonAt(e.Location);
         if (btn >= 0)

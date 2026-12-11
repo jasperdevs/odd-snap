@@ -13,6 +13,8 @@ public partial class SettingsWindow
     private void LoadRecordingExtras()
     {
         var s = _settingsService.Settings;
+        AdjustRecordingAreaCheck.IsChecked = s.AdjustRecordingArea;
+        SelectComboByTag(RecordingCountdownCombo, s.RecordingCountdownSeconds.ToString(CultureInfo.InvariantCulture));
         ShowClicksCheck.IsChecked = s.ShowClicksInRecordings;
         ShowKeysCheck.IsChecked = s.ShowKeysInRecordings;
         RecordingKeysCombo.Visibility = s.ShowKeysInRecordings ? Visibility.Visible : Visibility.Collapsed;
@@ -25,6 +27,33 @@ public partial class SettingsWindow
         CaptionRecordingsCheck.IsChecked = s.CaptionRecordings;
         SelectComboByTag(CaptionModelCombo, s.CaptionModel.ToString());
         SelectComboByTag(MaxRecordingCombo, s.MaxRecordingMegabytes.ToString(CultureInfo.InvariantCulture));
+    }
+
+    private void AdjustRecordingAreaCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _suppressRecordingPreferenceChange) return;
+
+        UpdateRecordingPreference(
+            "settings.recording-area",
+            "Resize the area first",
+            _settingsService.Settings.AdjustRecordingArea,
+            AdjustRecordingAreaCheck.IsChecked == true,
+            value => _settingsService.Settings.AdjustRecordingArea = value,
+            value => AdjustRecordingAreaCheck.IsChecked = value);
+    }
+
+    private void RecordingCountdownCombo_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || _suppressRecordingPreferenceChange) return;
+        if (RecordingCountdownCombo.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+
+        UpdateRecordingPreference(
+            "settings.recording-countdown",
+            "Countdown",
+            _settingsService.Settings.RecordingCountdownSeconds,
+            int.Parse(tag, CultureInfo.InvariantCulture),
+            value => _settingsService.Settings.RecordingCountdownSeconds = value,
+            value => SelectComboByTag(RecordingCountdownCombo, value.ToString(CultureInfo.InvariantCulture)));
     }
 
     private void ShowClicksCheck_Changed(object sender, RoutedEventArgs e)

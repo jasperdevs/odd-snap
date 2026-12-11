@@ -54,7 +54,7 @@ public sealed partial class RegionOverlayForm
 
     private void SyncColorPickerFromToolColor()
     {
-        RgbToHsv(_toolColor, out _pickerHue, out _pickerSat, out _pickerVal);
+        RgbToHsv(ChosenColor, out _pickerHue, out _pickerSat, out _pickerVal);
     }
 
     private void PaintColorPicker(Graphics g)
@@ -102,16 +102,17 @@ public sealed partial class RegionOverlayForm
         DrawColorHandle(g, hue.X + _pickerHue / 360f * hue.Width, hue.Y + hue.Height / 2f, 8f);
 
         // Current color and its hex value.
+        var chosen = ChosenColor;
         var row = ColorValueRowRect;
         var preview = new Rectangle(row.X, row.Y, ColorRowHeight, ColorRowHeight);
         using (var previewPath = RRect(preview, 4))
         {
-            g.FillPath(SketchRenderer.GetToolColorBrush(_toolColor), previewPath);
+            g.FillPath(SketchRenderer.GetToolColorBrush(chosen), previewPath);
             using var outline = new Pen(UiChrome.SurfaceBorderStrong, 1f);
             g.DrawPath(outline, previewPath);
         }
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-        string hex = $"#{_toolColor.R:X2}{_toolColor.G:X2}{_toolColor.B:X2}";
+        string hex = $"#{chosen.R:X2}{chosen.G:X2}{chosen.B:X2}";
         var hexFont = GetPickerSearchFont();
         var hexSize = g.MeasureString(hex, hexFont);
         g.DrawString(hex, hexFont, SketchRenderer.GetToolColorBrush(UiChrome.SurfaceTextPrimary),
@@ -126,7 +127,7 @@ public sealed partial class RegionOverlayForm
             g.FillPath(SketchRenderer.GetToolColorBrush(_savedColors[i]), swatchPath);
             using var outline = new Pen(UiChrome.SurfaceBorderStrong, 1f);
             g.DrawPath(outline, swatchPath);
-            if (_savedColors[i].ToArgb() == _toolColor.ToArgb())
+            if (_savedColors[i].ToArgb() == chosen.ToArgb())
             {
                 var ring = RectangleF.Inflate(swatchRect, 2.5f, 2.5f);
                 using var ringPath = RRect(ring, 6);
@@ -224,7 +225,7 @@ public sealed partial class RegionOverlayForm
             if (!GetColorPickerSwatchRect(i).Contains(p))
                 continue;
 
-            SetToolColor(_savedColors[i]);
+            SetChosenColor(_savedColors[i]);
             SyncColorPickerFromToolColor();
             if (!_isTyping)
                 _activeToolId = _visibleTools.FirstOrDefault(t => t.Mode == _mode)?.Id ?? _activeToolId;
@@ -289,7 +290,7 @@ public sealed partial class RegionOverlayForm
             _pickerHue = Math.Clamp((p.X - hue.X) / (float)hue.Width, 0f, 1f) * 360f;
         }
 
-        SetToolColor(HsvToColor(_pickerHue, _pickerSat, _pickerVal));
+        SetChosenColor(HsvToColor(_pickerHue, _pickerSat, _pickerVal));
         OnPickerColorChanged();
     }
 
@@ -303,7 +304,7 @@ public sealed partial class RegionOverlayForm
         }
         else if (PickedDrawing is { } picked)
         {
-            ReplaceSelectedDrawing(WithColor(picked, _toolColor), "color");
+            ReplaceSelectedDrawing(WithColor(picked, ChosenColor), "color");
         }
 
         Invalidate(InflateForRepaint(GetColorPickerBounds(), 12));

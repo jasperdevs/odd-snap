@@ -359,8 +359,9 @@ public sealed partial class RegionOverlayForm : Form
         ("\U0001F64A", "speak no evil"), ("\U0001F4F0", "newspaper"), ("\U0001F5DE", "rolled newspaper"),
     };
 
-    // Tool color (shared across draw, arrow, text)
+    // Shared by everything that is drawn, except for text, which keeps its own
     private Color _toolColor = Color.Red;
+    private Color _textColor = Color.Red;
     private static readonly Color[] ToolColors = {
         Color.Red, Color.FromArgb(255, 136, 0), Color.FromArgb(255, 220, 0),
         Color.FromArgb(0, 200, 0), Color.FromArgb(0, 136, 255), Color.White

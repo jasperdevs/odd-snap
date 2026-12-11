@@ -10,8 +10,8 @@ namespace OddSnap;
 public partial class App
 {
     /// <summary>Shown before a new recording is copied, uploaded or added to History.</summary>
-    /// <returns>The file to go on with, and whether it was changed.</returns>
-    private async Task<(string Path, bool Changed)> EditNewRecordingAsync(string path)
+    /// <returns>The file to go on with, or none when it was deleted, and whether it was changed.</returns>
+    private async Task<(string? Path, bool Changed)> EditNewRecordingAsync(string path)
     {
         if (await Task.Run(() => RecordingExporter.Read(path)) is not { } info)
             return (path, false); // without FFmpeg there is nothing to edit with
@@ -23,6 +23,8 @@ public partial class App
         window.Show();
         window.Activate();
         await closed.Task;
+        if (window.Deleted && await DeleteRecordingAsync(path))
+            return (null, false);
         return (window.ResultPath, window.Saved);
     }
 
@@ -73,9 +75,30 @@ public partial class App
         {
             if (window.Saved)
                 AddChangedRecording(window.ResultPath);
+            else if (window.Deleted)
+                _ = DeleteRecordingAsync(path);
         };
         window.Show();
         window.Activate();
+    }
+
+    private async Task<bool> DeleteRecordingAsync(string path)
+    {
+        try
+        {
+            await RecordingDeletion.DeleteAsync(path);
+            var history = EnsureHistoryService();
+            if (history.MediaEntries.FirstOrDefault(entry => string.Equals(entry.FilePath, path, StringComparison.OrdinalIgnoreCase)) is { } entry)
+                history.DeleteEntry(entry);
+            ToastWindow.Show("Deleted", Path.GetFileName(path));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("recording-editor.delete", ex.Message, ex);
+            ToastWindow.ShowError("Delete failed", ex.Message);
+            return false;
+        }
     }
 
     /// <summary>Asks how large a capture may be, and saves a smaller copy.</summary>

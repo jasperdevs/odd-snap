@@ -145,7 +145,7 @@ public sealed partial class RegionOverlayForm
 
         // Text color: opens the same color picker as the main toolbar
         _textColorBtnRect = Button(TextBarButton, TextBtnColor, _colorPickerOpen && _colorPickerForText);
-        PaintColorDot(g, _textColorBtnRect, _toolColor);
+        PaintColorDot(g, _textColorBtnRect, _textColor);
         Separator();
 
         // Font size stepper

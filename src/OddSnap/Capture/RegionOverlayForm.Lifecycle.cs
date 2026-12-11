@@ -627,6 +627,7 @@ public sealed partial class RegionOverlayForm
 
         _cancelRequested = true;
         _allowDeactivation = true;
+        try { StopAdjusting(); } catch { }
         try { CancelActivePointerInteraction(); } catch { }
         try { Hide(); } catch { }
         try { HideToolbarImmediately(); } catch { }
@@ -670,6 +671,7 @@ public sealed partial class RegionOverlayForm
             StopMoreToolsMenuMonitor();
             CloseMagWindow();
             CloseCaptureMagnifier();
+            StopAdjusting();
             _toolbarForm?.Close();
             _toolbarForm?.Dispose();
             _toolbarToolTip?.Dispose();

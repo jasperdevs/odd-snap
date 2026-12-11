@@ -41,7 +41,7 @@ internal sealed class RecordingEditorWindow : Window
     private readonly CaptionPanel _captions;
     private readonly Border _captionSide;
     private readonly TextBlock _status = new() { FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button _play, _undo, _redo, _split, _remove, _speed, _captionButton, _size, _save, _saveCopy;
+    private readonly Button _play, _undo, _redo, _split, _remove, _speed, _captionButton, _delete, _size, _save, _saveCopy;
     private readonly DispatcherTimer _loading = new() { Interval = TimeSpan.FromMilliseconds(120) };
     private readonly DispatcherTimer _playing = new() { Interval = TimeSpan.FromMilliseconds(33) };
     private readonly Stopwatch _played = new();
@@ -60,6 +60,9 @@ internal sealed class RecordingEditorWindow : Window
     public string ResultPath { get; private set; }
 
     public bool Saved { get; private set; }
+
+    /// <summary>The recording is to be thrown away. The caller does that, once this window no longer needs the file.</summary>
+    public bool Deleted { get; private set; }
 
     /// <summary>The file that was opened.</summary>
     public string Path => _path;
@@ -120,12 +123,14 @@ internal sealed class RecordingEditorWindow : Window
         _saveCopy.Click += async (_, _) => await SaveAsync(copy: true);
         var cancel = new Button { Content = T(isNew ? "Keep as is" : "Cancel"), MinWidth = 88, IsCancel = true };
         cancel.Click += (_, _) => Close();
+        _delete = new Button { Icon = new SymbolIcon(SymbolRegular.Delete24), Content = T("Delete"), Margin = new Thickness(0, 0, 8, 0), ToolTip = T("Move this recording to the Recycle Bin") };
+        _delete.Click += (_, _) => Delete();
         _size = new Button { Icon = new SymbolIcon(SymbolRegular.ArrowMinimize24), Margin = new Thickness(0, 0, 16, 0), ToolTip = T("How large the file may get") };
         _size.Click += (_, _) => ShowSizes();
         _status.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
 
-        var left = new StackPanel { Orientation = Orientation.Horizontal, Children = { _size, _status } };
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Children = { _delete, _size, _status } };
         var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, _saveCopy, _save } };
         var footer = new Border { Padding = new Thickness(24, 16, 24, 16), Margin = new Thickness(0, 12, 0, 0), BorderThickness = new Thickness(0, 1, 0, 0), Child = new Grid { Children = { left, right } } };
         footer.SetResourceReference(Border.BorderBrushProperty, "DividerStrokeColorDefaultBrush");
@@ -340,7 +345,7 @@ internal sealed class RecordingEditorWindow : Window
         _remove.IsEnabled = !_busy && timeline.Parts.Count > 1 && (part.Removed || timeline.WithPart(_bar.SelectedPart, removed: true) != timeline);
         _remove.Content = part.Removed ? T("Put part back") : T("Remove part");
         _size.Content = _maxMegabytes is { } size ? string.Format(T("Up to {0} MB"), size) : T("Any size");
-        _size.IsEnabled = !_busy;
+        _size.IsEnabled = _delete.IsEnabled = !_busy;
 
         bool changed = !timeline.IsWhole || UsedCaptions.Any(caption => caption.Text.Trim().Length > 0) || _fileSize > MaxBytes;
         _save.IsEnabled = _saveCopy.IsEnabled = changed && !_busy;
@@ -429,6 +434,15 @@ internal sealed class RecordingEditorWindow : Window
         _bar.MoveTo(time);
         _bar.SelectPart(_bar.Timeline.IndexAt(_bar.Position));
         ShowAt(_bar.Position);
+    }
+
+    internal void Delete()
+    {
+        if (_busy)
+            return;
+
+        Deleted = true;
+        Close();
     }
 
     private async Task SaveAsync(bool copy)

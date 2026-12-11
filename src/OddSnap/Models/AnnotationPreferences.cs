@@ -7,6 +7,8 @@ namespace OddSnap.Models;
 public sealed class AnnotationPreferences
 {
     public int? ToolColorArgb { get; set; }
+    /// <summary>Text keeps its own color.</summary>
+    public int? TextColorArgb { get; set; }
     public float? LineWeight { get; set; }
     public bool? FillShapes { get; set; }
     public bool? HandDrawn { get; set; }

@@ -20,14 +20,15 @@ public enum ToastButtonKind
     CopyText,
     Print,
     Smaller,
-    CopyPath
+    CopyPath,
+    Pdf
 }
 
 public static class ToastButtonLayout
 {
     /// <summary>The buttons that only have a spot while they are shown.</summary>
     public static readonly ToastButtonKind[] Extras =
-        [ToastButtonKind.Upload, ToastButtonKind.Folder, ToastButtonKind.CopyText, ToastButtonKind.Print, ToastButtonKind.Smaller, ToastButtonKind.CopyPath];
+        [ToastButtonKind.Upload, ToastButtonKind.Folder, ToastButtonKind.CopyText, ToastButtonKind.Print, ToastButtonKind.Smaller, ToastButtonKind.CopyPath, ToastButtonKind.Pdf];
 
     /// <summary>The same symbols as in Windows' own Snipping Tool where it has one.</summary>
     public static string GetIcon(ToastButtonKind button) => button switch
@@ -47,6 +48,7 @@ public static class ToastButtonLayout
         ToastButtonKind.Print => "print",
         ToastButtonKind.Smaller => "smaller",
         ToastButtonKind.CopyPath => "copyPath",
+        ToastButtonKind.Pdf => "pdf",
         _ => "trash"
     };
 

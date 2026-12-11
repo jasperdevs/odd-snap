@@ -20,7 +20,7 @@ public partial class ToastWindow
         var area = (System.Windows.Controls.Panel)DeleteBtn.Parent;
         _extraButtons = ToastButtonLayout.Extras.Select(kind =>
         {
-            var icon = new System.Windows.Controls.Image { Width = 16, Height = 16, Stretch = System.Windows.Media.Stretch.Uniform, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var icon = new System.Windows.Controls.Image { Width = 20, Height = 20, Stretch = System.Windows.Media.Stretch.Uniform, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             System.Windows.Media.RenderOptions.SetBitmapScalingMode(icon, System.Windows.Media.BitmapScalingMode.HighQuality);
             var button = new Controls.ButtonBorder { Width = 32, Height = 32, CornerRadius = new CornerRadius(4), Focusable = true, Opacity = 0, Visibility = Visibility.Collapsed, Child = icon };
             button.MouseLeftButtonDown += (sender, e) =>
@@ -44,7 +44,7 @@ public partial class ToastWindow
     private bool CanUseExtraButton(ToastButtonKind kind) => kind switch
     {
         ToastButtonKind.Upload or ToastButtonKind.Folder or ToastButtonKind.Smaller or ToastButtonKind.CopyPath => HasSavedFileOnDisk(),
-        ToastButtonKind.CopyText or ToastButtonKind.Print => !IsRecordingFile(_savedFilePath),
+        ToastButtonKind.CopyText or ToastButtonKind.Print or ToastButtonKind.Pdf => !IsRecordingFile(_savedFilePath),
         _ => true,
     };
 
@@ -67,6 +67,9 @@ public partial class ToastWindow
                 break;
             case ToastButtonKind.Print:
                 PrintService.Print(LoadFullSize());
+                break;
+            case ToastButtonKind.Pdf:
+                _ = app.SaveCaptureAsPdfAsync(LoadFullSize(), HasSavedFileOnDisk() ? _savedFilePath : null);
                 break;
             case ToastButtonKind.Smaller:
                 app.MakeSmaller(_savedFilePath!);

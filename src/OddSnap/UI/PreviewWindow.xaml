@@ -56,7 +56,7 @@
                             ToolTip="Close preview"
                             AutomationProperties.Name="Close preview"
                             AutomationProperties.HelpText="Close this preview.">
-                        <Image x:Name="CloseIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="CloseIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </controls:ButtonBorder>
@@ -71,7 +71,7 @@
                             ToolTip="Keep open"
                             AutomationProperties.Name="Keep open"
                             AutomationProperties.HelpText="Keep this preview open.">
-                        <Image x:Name="PinIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="PinIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </controls:ButtonBorder>
@@ -86,7 +86,7 @@
                             ToolTip="Save preview"
                             AutomationProperties.Name="Save preview"
                             AutomationProperties.HelpText="Save this preview image.">
-                        <Image x:Name="SaveIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="SaveIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </controls:ButtonBorder>

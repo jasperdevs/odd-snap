@@ -36,7 +36,7 @@ internal sealed class EditorBar : Panel
         _zoomIn = Add(new BarButton("Zoom in", "plus", "Ctrl++"), () => ZoomInClicked?.Invoke());
         _copy = Add(new BarButton("Copy", "copy", "Ctrl+C"), () => CopyClicked?.Invoke());
         _print = Add(new BarButton("Print", "print", "Ctrl+P"), () => PrintClicked?.Invoke());
-        _pdf = Add(new BarButton("Save as PDF", "export", ""), () => PdfClicked?.Invoke());
+        _pdf = Add(new BarButton("Save as PDF", "pdf", ""), () => PdfClicked?.Invoke());
         _saveCopy = Add(new BarButton("Save as new", null, "Ctrl+Shift+S") { Visible = false }, () => SaveCopyClicked?.Invoke());
         _save = Add(new BarButton("Save", null, "Ctrl+S") { Primary = true }, () => SaveClicked?.Invoke());
     }
@@ -89,7 +89,7 @@ internal sealed class EditorBar : Panel
         _turn.Bounds = new Rectangle(_redo.Right + group, y, icon, height);
         _resize.Bounds = new Rectangle(_turn.Right + gap / 2, y, icon, height);
         _addImage.Bounds = new Rectangle(_resize.Right + gap / 2, y, icon, height);
-        _backdrop.Bounds = new Rectangle(_addImage.Right + gap / 2, y, _backdrop.TextWidth + UiChrome.ScaleInt(46), height);
+        _backdrop.Bounds = new Rectangle(_addImage.Right + gap / 2, y, _backdrop.TextWidth + UiChrome.ScaleInt(48), height);
 
         int width = Math.Max(UiChrome.ScaleInt(88), _save.TextWidth + UiChrome.ScaleInt(28)), copyWidth = _saveCopy.TextWidth + UiChrome.ScaleInt(28);
         _save.Bounds = new Rectangle(Width - edge - width, y, width, height);

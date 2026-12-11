@@ -11,6 +11,14 @@ public sealed partial class RegionOverlayForm
     {
         if (e.Button != MouseButtons.Left || MapEditorMouse(e) is not { } mapped) return;
         e = mapped;
+        if (_resizer is not null)
+        {
+            // Not right away: the mouse is still to be released on this window, which capturing closes.
+            if (_selectionRect.Contains(e.Location))
+                BeginInvoke(FinishAdjusting);
+            return;
+        }
+
         // Double-click inside the text being edited selects a word.
         if (_isTyping && GetActiveTextRect().Contains(e.Location))
         {
@@ -32,7 +40,7 @@ public sealed partial class RegionOverlayForm
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        if (HandleColorPickerDrag(e.Location) || HandleTextStyleSliderDrag(e.Location) || TryContinueEditorPan(e))
+        if (HandleColorPickerDrag(e.Location) || HandleTextStyleSliderDrag(e.Location) || TryContinueEditorPan(e) || ContinueAdjusting(e.Location))
             return;
 
         e = MapEditorMouse(e) ?? e;
@@ -162,6 +170,8 @@ public sealed partial class RegionOverlayForm
             UpdateTextToolbarTooltip();
             needsRepaint = true;
         }
+
+        UpdateLineRowHover(e.Location);
 
         if (ContinueChangingDrawing(e.Location))
             return;
@@ -487,7 +497,7 @@ public sealed partial class RegionOverlayForm
         }
 
         if (TryEndEditorPan() || e.Button != MouseButtons.Left) return;
-        if (EndColorPickerDrag() || EndTextStyleSliderDrag()) return;
+        if (EndColorPickerDrag() || EndTextStyleSliderDrag() || EndAdjusting()) return;
         e = MapEditorMouse(e) ?? e;
         if (_isSelecting && IsRegionSelectionDragMode(_mode))
         {
@@ -625,7 +635,7 @@ public sealed partial class RegionOverlayForm
                 {
                     _autoDetectRect = Rectangle.Empty;
                     _autoDetectActive = false;
-                    RegionSelected?.Invoke(_selectionRect);
+                    ChooseRegion(_selectionRect);
                 }
                 else if (isCenter)
                 {
@@ -643,7 +653,7 @@ public sealed partial class RegionOverlayForm
                     if (isOcr) OcrRegionSelected?.Invoke(clickRect);
                     else if (isScan) ScanRegionSelected?.Invoke(clickRect);
                     else if (isSticker) StickerRegionSelected?.Invoke(clickRect);
-                    else RegionSelected?.Invoke(clickRect);
+                    else ChooseRegion(clickRect);
                 }
                 else if (_selectionRect.Width > 2 && _selectionRect.Height > 2)
                 {
@@ -652,7 +662,7 @@ public sealed partial class RegionOverlayForm
                     if (isOcr) OcrRegionSelected?.Invoke(_selectionRect);
                     else if (isScan) ScanRegionSelected?.Invoke(_selectionRect);
                     else if (isSticker) StickerRegionSelected?.Invoke(_selectionRect);
-                    else RegionSelected?.Invoke(_selectionRect);
+                    else ChooseRegion(_selectionRect);
                 }
                 else { _hasSelection = false; Invalidate(); }
                 break;

@@ -34,7 +34,7 @@ public sealed partial class RegionOverlayForm
             return;
         }
 
-        if (HandleEditorViewKey(e) || HandleEditorImageKey(e))
+        if (HandleAdjustingKey(e) || HandleEditorViewKey(e) || HandleEditorImageKey(e))
             return;
 
         if (IsEditor && e is { KeyCode: Keys.S, Control: true })

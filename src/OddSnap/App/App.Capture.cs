@@ -121,6 +121,8 @@ public partial class App
                 {
                     Trim = s.TrimRecordings ? (s.TrimRecordingStartSeconds, s.TrimRecordingEndSeconds) : default,
                     ShowClicks = s.ShowClicksInRecordings,
+                    AdjustsArea = s.AdjustRecordingArea,
+                    CountdownSeconds = s.RecordingCountdownSeconds,
                     ShownKeys = s.ShowKeysInRecordings ? s.RecordingKeys : null,
                     // Every other format needs FFmpeg, so without it there is nothing to switch to.
                     TargetForFormat = hasFfmpeg ? choice => CreateRecordingTarget(s, choice) : null
@@ -150,7 +152,18 @@ public partial class App
                         _trayIcon?.UpdateRecordingState(false);
                         bool edited = false;
                         if (s.OpenEditorAfterRecording)
-                            (path, edited) = await EditNewRecordingAsync(path);
+                        {
+                            (var kept, edited) = await EditNewRecordingAsync(path);
+                            if (kept is null)
+                            {
+                                firstFrame?.Dispose();
+                                ScheduleIdleMemoryTrim();
+                                return;
+                            }
+
+                            path = kept;
+                        }
+
                         if (!edited)
                             await FinishRecordingAsync(path);
 
@@ -515,6 +528,7 @@ public partial class App
                 DetectWindows = _settingsService.Settings.DetectWindows,
                 ShowCaptureMagnifier = _settingsService.Settings.ShowCaptureMagnifier,
                 AnnotationStrokeShadow = _settingsService.Settings.AnnotationStrokeShadow,
+                AdjustsArea = _settingsService.Settings.AdjustScreenshotArea,
                 CaptureDockSide = _settingsService.Settings.CaptureDockSide,
                 UiScale = _settingsService.Settings.UiScale
             };
@@ -524,7 +538,7 @@ public partial class App
                 _settingsService.Settings.ToolbarPinnedToolIds);
             overlay.SetShowToolNumberBadges(_settingsService.Settings.ShowToolNumberBadges);
             overlay.ApplyAnnotationPreferences(_settingsService.Settings.Annotation);
-            overlay.FormClosed += (_, _) => SaveAnnotationPreferences(overlay.GetAnnotationPreferences());
+            overlay.FormClosed += (_, _) => SaveAnnotationPreferences(overlay);
             overlay.Shown += (_, _) =>
             {
                 PerformanceTrace.LogElapsed(
@@ -880,19 +894,22 @@ public partial class App
         }
     }
 
-    /// <summary>Remembers the last color, text style, font, saved colors and starred fonts.</summary>
-    private void SaveAnnotationPreferences(Models.AnnotationPreferences prefs)
+    /// <summary>Remembers the last colors, text style, font, shadow, saved colors and starred fonts.</summary>
+    private void SaveAnnotationPreferences(RegionOverlayForm overlay)
     {
         if (_settingsService is null)
             return;
 
+        var prefs = overlay.GetAnnotationPreferences();
+        bool shadow = overlay.ChosenStrokeShadow ?? _settingsService.Settings.AnnotationStrokeShadow;
         var current = System.Text.Json.JsonSerializer.Serialize(_settingsService.Settings.Annotation);
-        if (current == System.Text.Json.JsonSerializer.Serialize(prefs))
+        if (shadow == _settingsService.Settings.AnnotationStrokeShadow && current == System.Text.Json.JsonSerializer.Serialize(prefs))
             return;
 
         try
         {
             _settingsService.Settings.Annotation = prefs;
+            _settingsService.Settings.AnnotationStrokeShadow = shadow;
             _settingsService.Save();
         }
         catch (Exception ex)

@@ -896,6 +896,19 @@ public partial class SettingsWindow
             () => WindowDetectionCombo.SelectedIndex = (int)mode);
     }
 
+    private void AdjustScreenshotAreaCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _suppressCaptureSavePreferenceChange) return;
+
+        UpdateCaptureSavePreference(
+            "settings.adjust-screenshot-area",
+            "Resize the area before capturing",
+            _settingsService.Settings.AdjustScreenshotArea,
+            AdjustScreenshotAreaCheck.IsChecked == true,
+            value => _settingsService.Settings.AdjustScreenshotArea = value,
+            value => AdjustScreenshotAreaCheck.IsChecked = value);
+    }
+
     private void CaptureDelayCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!IsLoaded || _suppressCaptureSavePreferenceChange) return;

@@ -93,7 +93,7 @@ internal sealed class CaptureToolbarWindow : Window
 
         var text = new TextBlock { Text = label, FontSize = 14, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         var content = new StackPanel { Orientation = Orientation.Horizontal };
-        content.Children.Add(ToolIcons.CreateToolIconElement(tool.Id, 16));
+        content.Children.Add(ToolIcons.CreateToolIconElement(tool.Id, 20));
         content.Children.Add(text);
 
         var button = new UiButton

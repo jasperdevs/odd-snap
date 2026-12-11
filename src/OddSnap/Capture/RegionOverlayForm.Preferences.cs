@@ -30,6 +30,9 @@ public sealed partial class RegionOverlayForm
 
         if (prefs.ToolColorArgb is int color)
             SetToolColor(Color.FromArgb(255, Color.FromArgb(color)));
+        // It used to be the color of text too.
+        if ((prefs.TextColorArgb ?? prefs.ToolColorArgb) is int textColor)
+            _textColor = Color.FromArgb(255, Color.FromArgb(textColor));
         if (prefs.LineWeight is float weight && LineWeights.Contains(weight))
             _lineWeight = weight;
         _fillShapes = prefs.FillShapes ?? _fillShapes;
@@ -53,6 +56,7 @@ public sealed partial class RegionOverlayForm
     public AnnotationPreferences GetAnnotationPreferences() => new()
     {
         ToolColorArgb = _toolColor.ToArgb(),
+        TextColorArgb = _textColor.ToArgb(),
         LineWeight = _lineWeight,
         FillShapes = _fillShapes,
         HandDrawn = _handDrawn,
@@ -71,9 +75,9 @@ public sealed partial class RegionOverlayForm
 
     private void SaveCurrentColor()
     {
-        int argb = _toolColor.ToArgb();
+        int argb = ChosenColor.ToArgb();
         _savedColors.RemoveAll(c => c.ToArgb() == argb);
-        _savedColors.Insert(0, _toolColor);
+        _savedColors.Insert(0, ChosenColor);
         if (_savedColors.Count > MaxSavedColors)
             _savedColors.RemoveRange(MaxSavedColors, _savedColors.Count - MaxSavedColors);
     }

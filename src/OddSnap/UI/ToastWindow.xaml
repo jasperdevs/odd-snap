@@ -59,7 +59,7 @@
                             KeyDown="CloseBtn_KeyDown"
                             HorizontalAlignment="Right" VerticalAlignment="Top"
                             Margin="0,8,8,0" Opacity="0" Visibility="Collapsed">
-                        <Image x:Name="CloseIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="CloseIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </controls:ButtonBorder>
@@ -72,7 +72,7 @@
                             KeyDown="PinBtn_KeyDown"
                             HorizontalAlignment="Left" VerticalAlignment="Top"
                             Margin="8,8,0,0" Opacity="0" Visibility="Collapsed">
-                        <Image x:Name="PinIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="PinIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </controls:ButtonBorder>
@@ -85,7 +85,7 @@
                             KeyDown="SaveBtn_KeyDown"
                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
                             Margin="0,0,8,8" Opacity="0" Visibility="Collapsed">
-                        <Image x:Name="SaveIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="SaveIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </controls:ButtonBorder>
@@ -98,7 +98,7 @@
                             KeyDown="CopyBtn_KeyDown"
                             HorizontalAlignment="Left" VerticalAlignment="Bottom"
                             Margin="48,0,0,8" Opacity="0" Visibility="Collapsed">
-                        <Image x:Name="CopyIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="CopyIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </controls:ButtonBorder>
@@ -111,7 +111,7 @@
                             KeyDown="OfficeBtn_KeyDown"
                             HorizontalAlignment="Left" VerticalAlignment="Top"
                             Margin="48,8,0,0" Opacity="0" Visibility="Collapsed">
-                        <Image x:Name="OfficeIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="OfficeIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </controls:ButtonBorder>
@@ -124,7 +124,7 @@
                             KeyDown="ShareBtn_KeyDown"
                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
                             Margin="0,0,48,8" Opacity="0" Visibility="Collapsed">
-                        <Image x:Name="ShareIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="ShareIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </controls:ButtonBorder>
@@ -137,7 +137,7 @@
                             KeyDown="EditBtn_KeyDown"
                             HorizontalAlignment="Center" VerticalAlignment="Bottom"
                             Margin="0,0,0,8" Opacity="0" Visibility="Collapsed">
-                        <Image x:Name="EditIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="EditIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </controls:ButtonBorder>
@@ -150,7 +150,7 @@
                             KeyDown="FloatBtn_KeyDown"
                             HorizontalAlignment="Center" VerticalAlignment="Top"
                             Margin="0,0,0,8" Opacity="0" Visibility="Collapsed">
-                        <Image x:Name="FloatIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="FloatIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </controls:ButtonBorder>
@@ -163,7 +163,7 @@
                             KeyDown="AiRedirectBtn_KeyDown"
                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
                             Margin="0,0,48,8" Opacity="0" Visibility="Collapsed">
-                        <Image x:Name="AiRedirectIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="AiRedirectIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </controls:ButtonBorder>
@@ -176,7 +176,7 @@
                             KeyDown="DeleteBtn_KeyDown"
                             HorizontalAlignment="Left" VerticalAlignment="Bottom"
                             Margin="8,0,0,8" Opacity="0" Visibility="Collapsed">
-                        <Image x:Name="DeleteIcon" Width="16" Height="16" Stretch="Uniform" Opacity="1"
+                        <Image x:Name="DeleteIcon" Width="20" Height="20" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </controls:ButtonBorder>

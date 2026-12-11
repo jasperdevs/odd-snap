@@ -154,6 +154,7 @@ public partial class SettingsWindow
             ShowCursorCheck.IsChecked = Settings.ShowCursor;
             ShowOddSnapUiInScreenshotsCheck.IsChecked = Settings.ShowOddSnapUiInScreenshots;
             AnnotationStrokeShadowCheck.IsChecked = Settings.AnnotationStrokeShadow;
+            AdjustScreenshotAreaCheck.IsChecked = Settings.AdjustScreenshotArea;
             CaptureDelayCombo.SelectedIndex = Settings.CaptureDelaySeconds switch { 3 => 1, 5 => 2, 10 => 3, _ => 0 };
             SelectComboByTag(MaxScreenshotCombo, Settings.MaxScreenshotMegabytes.ToString(System.Globalization.CultureInfo.InvariantCulture));
             TryLoadSettingsSection("settings.load-backdrop", LoadBackdropSettings);

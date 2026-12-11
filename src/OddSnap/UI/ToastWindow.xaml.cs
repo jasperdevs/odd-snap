@@ -531,7 +531,7 @@ public partial class ToastWindow : Window
         var iconColor = Theme.IsDark
             ? System.Drawing.Color.FromArgb(active ? 255 : 200, 255, 255, 255)
             : System.Drawing.Color.FromArgb(active ? 255 : 180, 24, 24, 24);
-        TextCloseIcon.Source = FluentIcons.RenderWpf("close", iconColor, 14);
+        TextCloseIcon.Source = FluentIcons.GetImage("close", iconColor);
         TextCloseIcon.Opacity = 1.0;
         if (active)
             TextCloseBtn.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
@@ -556,7 +556,7 @@ public partial class ToastWindow : Window
     private static void ApplyToastOverlayButtonVisual(System.Windows.Controls.Border btn, System.Windows.Controls.Image icon, string iconId, bool active)
     {
         ApplyOverlayButtonSurface(btn, active);
-        icon.Source = FluentIcons.RenderWpf(iconId, OverlayIconColor, 22, active);
+        icon.Source = FluentIcons.GetImage(iconId, OverlayIconColor, active);
     }
 
     private static System.Drawing.Color OverlayIconColor => Theme.IsDark
@@ -687,6 +687,7 @@ public partial class ToastWindow : Window
             Helpers.ToastButtonKind.Folder => ("Show in folder", "Show this file in File Explorer."),
             Helpers.ToastButtonKind.CopyText => ("Copy text", "Copy the text in this capture."),
             Helpers.ToastButtonKind.Print => ("Print", "Print this capture."),
+            Helpers.ToastButtonKind.Pdf => ("Save as PDF", "Save a PDF of this capture next to it."),
             Helpers.ToastButtonKind.Smaller => ("Make smaller", "Save a copy that fits into the size you choose."),
             Helpers.ToastButtonKind.CopyPath => ("Copy file path", "Copy where this file is saved."),
             Helpers.ToastButtonKind.Share => ("Share", "Share this capture with a person or another app."),
@@ -833,7 +834,7 @@ public partial class ToastWindow : Window
             ? ("Copied", "Image copied to clipboard.", "check")
             : ("Copy failed", "Could not copy the image. Try again.", "warning");
         SetToastElementAccessibility(CopyBtn, name, helpText);
-        CopyIcon.Source = FluentIcons.RenderWpf(iconId, OverlayIconColor, 22, active: succeeded);
+        CopyIcon.Source = FluentIcons.GetImage(iconId, OverlayIconColor, active: succeeded);
         ApplyOverlayButtonSurface(CopyBtn, active: true);
         _copyFeedbackTimer.Start();
     }

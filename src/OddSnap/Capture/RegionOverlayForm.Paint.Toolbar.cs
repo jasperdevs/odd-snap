@@ -58,7 +58,7 @@ public sealed partial class RegionOverlayForm
 
             WindowsDockRenderer.PaintButton(g, btn, isCurrentTool || isOpen, _hoveredButton == i);
             if (isColor)
-                PaintColorDot(g, btn, _toolColor);
+                PaintColorDot(g, btn, ChosenColor);
             else
                 DrawIcon(g, _toolbarIcons[i], btn, UiChrome.SurfaceTextPrimary, isCurrentTool);
             if (isCurrentTool)

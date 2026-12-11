@@ -59,7 +59,7 @@ public partial class SettingsWindow
 
     private (Border, System.Windows.Controls.Image, ToastButtonKind) CreateToastLayoutButton(ToastButtonKind kind)
     {
-        var icon = new System.Windows.Controls.Image { Width = 16, Height = 16, Stretch = Stretch.Uniform, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var icon = new System.Windows.Controls.Image { Width = 20, Height = 20, Stretch = Stretch.Uniform, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
         var button = new Border { Width = 32, Height = 32, AllowDrop = true, Tag = kind.ToString(), Child = icon };
         button.MouseLeftButtonDown += ToastLayoutButton_MouseLeftButtonDown;
@@ -121,7 +121,7 @@ public partial class SettingsWindow
         border.Opacity = ToastButtonLayout.IsVisible(ToastButtons, button)
             ? (_toastButtonDragActive && button == _toastDragButton ? 0.18 : 1)
             : 0.45;
-        icon.Source = Helpers.FluentIcons.RenderWpf(ToastButtonLayout.GetIcon(button), GetToastLayoutIconColor(), 22, selected);
+        icon.Source = Helpers.FluentIcons.GetImage(ToastButtonLayout.GetIcon(button), GetToastLayoutIconColor(), selected);
     }
 
     private void UpdateToastLayoutSlot(Border slotBorder, ToastButtonSlot slot)
@@ -639,6 +639,7 @@ public partial class SettingsWindow
         ToastButtonKind.CopyText => "Copy text",
         ToastButtonKind.Print => "Print",
         ToastButtonKind.Smaller => "Make smaller",
+        ToastButtonKind.Pdf => "Save as PDF",
         ToastButtonKind.CopyPath => "Copy file path",
         _ => "toast"
     };
@@ -662,9 +663,9 @@ public partial class SettingsWindow
     {
         var icon = new System.Windows.Controls.Image
         {
-            Source = Helpers.FluentIcons.RenderWpf(ToastButtonLayout.GetIcon(button), GetToastLayoutIconColor(), 22),
-            Width = 16,
-            Height = 16,
+            Source = Helpers.FluentIcons.GetImage(ToastButtonLayout.GetIcon(button), GetToastLayoutIconColor()),
+            Width = 20,
+            Height = 20,
             Stretch = Stretch.Uniform,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
             VerticalAlignment = System.Windows.VerticalAlignment.Center

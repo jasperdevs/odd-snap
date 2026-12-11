@@ -188,6 +188,7 @@ public sealed partial class RegionOverlayForm
     private void SetMode(CaptureMode m, string? toolId = null)
     {
         if (_isTyping) CommitText();
+        StopAdjusting();
         CancelActivePointerInteraction();
         bool wasEmoji = _mode == CaptureMode.Emoji && _emojiPickerOpen;
         if (_flyoutOpen)

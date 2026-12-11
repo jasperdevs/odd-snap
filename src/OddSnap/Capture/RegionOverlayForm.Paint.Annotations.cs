@@ -82,7 +82,7 @@ public sealed partial class RegionOverlayForm
             // Render text with stroke/shadow
             if (_textBuffer.Length > 0)
             {
-                PaintExcalidrawText(g, _textPos, _textBuffer, _textFontSize, _toolColor,
+                PaintExcalidrawText(g, _textPos, _textBuffer, _textFontSize, _textColor,
                     _textBold, _textItalic, _textStroke, _textShadow, _textBackground, _textFontFamily,
                     _textStrokeWidth, _textBackgroundStyle);
             }
@@ -92,7 +92,7 @@ public sealed partial class RegionOverlayForm
                 {
                     var bgRect = GetActiveTextRect();
                     using var bgPath = SketchRenderer.RoundedRect(bgRect, 8f);
-                    g.FillPath(SketchRenderer.GetToolColorBrush(_toolColor), bgPath);
+                    g.FillPath(SketchRenderer.GetToolColorBrush(_textColor), bgPath);
                     g.DrawPath(TextBackgroundStrokePen, bgPath);
                 }
                 g.DrawString(display, font, GetPlaceholderBrush(), _textPos.X, _textPos.Y);

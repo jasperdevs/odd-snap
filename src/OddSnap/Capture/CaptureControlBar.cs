@@ -11,22 +11,23 @@ namespace OddSnap.Capture;
 /// <param name="Label">English label; translated when drawn.</param>
 /// <param name="Shortcut">Key shown in the tooltip, such as "Esc".</param>
 /// <param name="Primary">The one action drawn as an accent button.</param>
-internal sealed record CaptureBarButton(string Icon, string Label, string? Shortcut, bool Primary, Action Invoke);
+/// <param name="Labeled">False for a symbol that is clear enough; the label is in its tooltip.</param>
+internal sealed record CaptureBarButton(string Icon, string Label, string? Shortcut, bool Primary, Action Invoke, bool Labeled = true);
 
 /// <summary>
 /// Floating status and controls for a capture in progress. Recording and scrolling capture both use
-/// this bar, so they look and behave the same.
+/// this bar, so they look and behave the same. It can be dragged out of the way.
 /// </summary>
 internal sealed class CaptureControlBar : Form
 {
-    private readonly CaptureBarButton[] _buttons;
-    private readonly Rectangle _captureRegion;
-    private readonly Rectangle _screenArea;
+    private CaptureBarButton[] _buttons;
+    private Rectangle _captureRegion;
+    private Rectangle _screenArea;
     private Color? _indicator;
     private readonly bool _activates;
     private readonly Font _statusFont = UiChrome.ChromeFont(10.5f, FontStyle.Bold);
     private readonly Font _labelFont = UiChrome.ChromeFont(10.5f);
-    private readonly Rectangle[] _buttonRects;
+    private Rectangle[] _buttonRects;
     private readonly WindowsToolTip _toolTip = new();
     private Rectangle _barRect;
     private Rectangle _statusRect;
@@ -35,6 +36,8 @@ internal sealed class CaptureControlBar : Form
     private int _hovered = -1;
     private int _pressed = -1;
     private int _focused = -1;
+    private Point? _dragOffset;
+    private bool _wasDragged;
     private Bitmap? _surface;
     private Graphics? _surfaceGraphics;
 
@@ -134,6 +137,35 @@ internal sealed class CaptureControlBar : Form
         UpdateSurface();
     }
 
+    /// <summary>Goes on to the next step of the same capture.</summary>
+    public void SetContent(string status, IReadOnlyList<CaptureBarButton> buttons, Color? indicator)
+    {
+        if (IsDisposed || Disposing)
+            return;
+
+        _toolTip.Hide();
+        _status = status;
+        _buttons = [.. buttons];
+        _buttonRects = new Rectangle[buttons.Count];
+        _indicator = indicator;
+        _hovered = _pressed = _focused = -1;
+        LayoutBar();
+        UpdateSurface();
+    }
+
+    /// <summary>The area changed. A bar that was dragged somewhere stays there.</summary>
+    public void MoveBeside(Rectangle captureRegion)
+    {
+        if (IsDisposed || Disposing)
+            return;
+
+        _captureRegion = captureRegion;
+        if (!_wasDragged)
+            _screenArea = Screen.FromRectangle(captureRegion).Bounds;
+        LayoutBar();
+        UpdateSurface();
+    }
+
     private static int MeasureText(string text, Font font)
         => TextRenderer.MeasureText(text, font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width + 6;
 
@@ -144,22 +176,29 @@ internal sealed class CaptureControlBar : Form
         if (width > maxWidth)
             width = LayoutContent(labels: false);
 
-        var bar = GetPlacement(
-            _captureRegion,
-            _screenArea,
-            new Size(width, WindowsDockRenderer.SurfaceHeight),
-            UiChrome.ScaleInt(14),
-            UiChrome.ScaleInt(12));
+        var size = new Size(width, BarHeight);
+        var bar = _wasDragged
+            ? KeepInside(new Rectangle(Left + (Width - width) / 2, Top + WindowsDockRenderer.ShadowExtent, size.Width, size.Height), _screenArea)
+            : GetPlacement(_captureRegion, _screenArea, size, UiChrome.ScaleInt(14), UiChrome.ScaleInt(12));
         Bounds = Rectangle.Inflate(bar, WindowsDockRenderer.ShadowExtent, WindowsDockRenderer.ShadowExtent);
     }
+
+    private static int BarHeight => UiChrome.ScaleInt(40);
+
+    internal static Rectangle KeepInside(Rectangle bar, Rectangle area) => new(
+        Math.Clamp(bar.X, area.Left, Math.Max(area.Left, area.Right - bar.Width)),
+        Math.Clamp(bar.Y, area.Top, Math.Max(area.Top, area.Bottom - bar.Height)),
+        bar.Width, bar.Height);
+
+    private bool ShowsLabel(CaptureBarButton button) => _showLabels && button.Labeled;
 
     /// <summary>Positions everything inside the window and returns the bar width.</summary>
     private int LayoutContent(bool labels)
     {
         _showLabels = labels;
         int origin = WindowsDockRenderer.ShadowExtent;
-        int height = WindowsDockRenderer.SurfaceHeight;
-        int buttonHeight = UiChrome.ScaleInt(32);
+        int height = BarHeight;
+        int buttonHeight = UiChrome.ScaleInt(30), edge = (height - buttonHeight) / 2;
         int x = origin + UiChrome.ScaleInt(16);
         if (_indicator is not null)
             x += UiChrome.ScaleInt(18);
@@ -168,15 +207,15 @@ internal sealed class CaptureControlBar : Form
         int step = UiChrome.ScaleInt(16);
         int statusWidth = (MeasureText(_status, _statusFont) + step - 1) / step * step;
         _statusRect = new Rectangle(x, origin, statusWidth, height);
-        x = _statusRect.Right + UiChrome.ScaleInt(16);
+        x = _statusRect.Right + UiChrome.ScaleInt(8);
 
         for (int i = 0; i < _buttons.Length; i++)
         {
-            int buttonWidth = labels
-                ? UiChrome.ScaleInt(11 + 16 + 8 + 11) + MeasureText(LocalizationService.Translate(_buttons[i].Label), _labelFont)
+            int buttonWidth = ShowsLabel(_buttons[i])
+                ? UiChrome.ScaleInt(9 + 20 + 6 + 13) + MeasureText(LocalizationService.Translate(_buttons[i].Label), _labelFont)
                 : buttonHeight;
             _buttonRects[i] = new Rectangle(x, origin + (height - buttonHeight) / 2, buttonWidth, buttonHeight);
-            x += buttonWidth + UiChrome.ScaleInt(i == _buttons.Length - 1 ? 8 : 4);
+            x += buttonWidth + (i == _buttons.Length - 1 ? edge : UiChrome.ScaleInt(4));
         }
 
         _barRect = new Rectangle(origin, origin, x - origin, height);
@@ -249,7 +288,7 @@ internal sealed class CaptureControlBar : Form
 
     private void PaintBar(Graphics g)
     {
-        WindowsDockRenderer.PaintSurface(g, _barRect);
+        WindowsDockRenderer.PaintSurface(g, _barRect, _barRect.Height / 2f);
 
         if (_indicator is { } indicator)
         {
@@ -264,25 +303,26 @@ internal sealed class CaptureControlBar : Form
         {
             var button = _buttons[i];
             var rect = _buttonRects[i];
-            bool pressed = _pressed == i, hovered = _hovered == i;
+            bool pressed = _pressed == i, hovered = _hovered == i, labeled = ShowsLabel(button);
+            float radius = rect.Height / 2f;
             if (button.Primary)
-                WindowsDockRenderer.PaintAccentButton(g, rect, hovered, pressed);
+                WindowsDockRenderer.PaintAccentButton(g, rect, hovered, pressed, radius);
             else
-                WindowsDockRenderer.PaintButton(g, rect, active: false, hovered, pressed);
+                WindowsDockRenderer.PaintButton(g, rect, active: false, hovered, pressed, radius);
 
             var color = button.Primary ? UiChrome.TextOnAccent : UiChrome.SurfaceTextPrimary;
-            int icon = UiChrome.ScaleInt(16);
-            int iconX = _showLabels ? rect.X + UiChrome.ScaleInt(11) : rect.X + (rect.Width - icon) / 2;
+            int icon = UiChrome.ScaleInt(20);
+            int iconX = labeled ? rect.X + UiChrome.ScaleInt(9) : rect.X + (rect.Width - icon) / 2;
             FluentIcons.DrawIcon(g, button.Icon, new RectangleF(iconX, rect.Y + (rect.Height - icon) / 2f, icon, icon), color, 0f, active: button.Primary);
-            if (_showLabels)
+            if (labeled)
             {
-                int textX = iconX + icon + UiChrome.ScaleInt(8);
+                int textX = iconX + icon + UiChrome.ScaleInt(6);
                 g.DrawString(LocalizationService.Translate(button.Label), _labelFont, SketchRenderer.GetToolColorBrush(color),
                     new RectangleF(textX, rect.Y, rect.Right - textX, rect.Height), TextFormat);
             }
 
             if (_focused == i)
-                WindowsDockRenderer.PaintFocusRing(g, rect);
+                WindowsDockRenderer.PaintFocusRing(g, rect, radius);
         }
     }
 
@@ -291,7 +331,19 @@ internal sealed class CaptureControlBar : Form
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if (_dragOffset is { } offset)
+        {
+            var mouse = Cursor.Position;
+            _wasDragged = true;
+            _screenArea = Screen.FromPoint(mouse).Bounds;
+            var bar = Rectangle.Inflate(new Rectangle(mouse.X - offset.X, mouse.Y - offset.Y, Width, Height), -WindowsDockRenderer.ShadowExtent, -WindowsDockRenderer.ShadowExtent);
+            bar = KeepInside(bar, _screenArea);
+            Location = new Point(bar.X - WindowsDockRenderer.ShadowExtent, bar.Y - WindowsDockRenderer.ShadowExtent);
+            return;
+        }
+
         SetHovered(ButtonAt(e.Location));
+        Cursor = _hovered >= 0 ? Cursors.Hand : _barRect.Contains(e.Location) ? Cursors.SizeAll : Cursors.Default;
     }
 
     protected override void OnMouseLeave(EventArgs e)
@@ -307,7 +359,6 @@ internal sealed class CaptureControlBar : Form
             return;
 
         _hovered = index;
-        Cursor = index >= 0 ? Cursors.Hand : Cursors.Default;
         UpdateSurface();
         if (index < 0)
         {
@@ -330,6 +381,8 @@ internal sealed class CaptureControlBar : Form
 
         _focused = -1;
         _pressed = ButtonAt(e.Location);
+        if (_pressed < 0 && _barRect.Contains(e.Location))
+            _dragOffset = e.Location;
         _toolTip.Hide();
         UpdateSurface();
     }
@@ -337,6 +390,7 @@ internal sealed class CaptureControlBar : Form
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
+        _dragOffset = null;
         int pressed = _pressed;
         _pressed = -1;
         if (e.Button != MouseButtons.Left || pressed < 0)

@@ -56,13 +56,14 @@ public static class WindowsDockRenderer
     }
 
     /// <summary>Subtle button background for the rest, hover, pressed and selected states.</summary>
-    public static void PaintButton(Graphics g, RectangleF rect, bool active, bool hovered, bool pressed = false)
+    /// <param name="radius">Of the corners, or the usual one.</param>
+    public static void PaintButton(Graphics g, RectangleF rect, bool active, bool hovered, bool pressed = false, float? radius = null)
     {
         if (!active && !hovered && !pressed)
             return;
 
         var color = active ? UiChrome.SurfaceSelected : pressed ? UiChrome.SurfacePressed : UiChrome.SurfaceHover;
-        using var path = RoundedRect(rect, UiChrome.ScaleFloat(4f));
+        using var path = RoundedRect(rect, radius ?? UiChrome.ScaleFloat(4f));
         if (Theme.Contrast is not null)
         {
             // Contrast themes have no subtle fills, so outline the button instead.
@@ -90,22 +91,22 @@ public static class WindowsDockRenderer
     }
 
     /// <summary>Accent button, for the one primary action on a surface.</summary>
-    public static void PaintAccentButton(Graphics g, RectangleF rect, bool hovered, bool pressed)
+    public static void PaintAccentButton(Graphics g, RectangleF rect, bool hovered, bool pressed, float? radius = null)
     {
         // Same opacity steps as AccentFillColorSecondary / Tertiary.
         int alpha = pressed ? 204 : hovered ? 230 : 255;
-        using var path = RoundedRect(rect, UiChrome.ScaleFloat(4f));
+        using var path = RoundedRect(rect, radius ?? UiChrome.ScaleFloat(4f));
         using var brush = new SolidBrush(Color.FromArgb(alpha, UiChrome.SystemAccent));
         g.FillPath(brush, path);
     }
 
     /// <summary>Keyboard focus rectangle: a contrasting outer ring and a thin inner ring.</summary>
-    public static void PaintFocusRing(Graphics g, RectangleF rect)
+    public static void PaintFocusRing(Graphics g, RectangleF rect, float? radius = null)
     {
         using var outer = new Pen(UiChrome.SurfaceTextPrimary, 2f);
         using var inner = new Pen(UiChrome.SurfacePill, 1f);
-        using var outerPath = RoundedRect(RectangleF.Inflate(rect, 1f, 1f), UiChrome.ScaleFloat(5f));
-        using var innerPath = RoundedRect(RectangleF.Inflate(rect, -0.5f, -0.5f), UiChrome.ScaleFloat(4f));
+        using var outerPath = RoundedRect(RectangleF.Inflate(rect, 1f, 1f), radius + 1f ?? UiChrome.ScaleFloat(5f));
+        using var innerPath = RoundedRect(RectangleF.Inflate(rect, -0.5f, -0.5f), radius - 0.5f ?? UiChrome.ScaleFloat(4f));
         g.DrawPath(outer, outerPath);
         g.DrawPath(inner, innerPath);
     }
