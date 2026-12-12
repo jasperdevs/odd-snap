@@ -9,6 +9,8 @@ public sealed class ToolColorTests
 {
     private static AnnotationPreferences RoundTrip(AnnotationPreferences before)
     {
+        // The editor shows pictures from the app (pack:// addresses), which WPF only understands once it is loaded.
+        _ = System.IO.Packaging.PackUriHelper.UriSchemePack;
         AnnotationPreferences? after = null;
         Exception? error = null;
         var thread = new Thread(() =>
