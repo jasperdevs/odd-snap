@@ -1,6 +1,1 @@
-- Recording: resize the area by its edges and corners before you start, then a 3-2-1 countdown gives you time to get ready. Both can be turned off in Settings (#103)
-- The recording controls are a small bar that can be dragged out of the way, and the editor has a Delete button for recordings you don't want (#103)
-- Screenshots can be resized before they are taken too, if you turn it on in Settings (#103)
-- Text keeps its own color, separate from arrows and shapes. The color menu has thinner lines and turns the shadow on and off (#104)
-- Save as PDF can be added to the preview as a button, and puts the PDF next to the picture without asking (#102)
-- Icons are larger and sharp on every screen (#105)
+- Portable copies updated from a version before 0.10 get their settings and history back. Nothing was deleted: since 0.10 they looked for it in a new place
