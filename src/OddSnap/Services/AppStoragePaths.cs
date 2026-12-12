@@ -69,6 +69,11 @@ internal static class AppStoragePaths
                 if (!locator.IsPortable)
                     return new StorageLayout(false, RoamingOddSnapDirectory, runningDirectory);
 
+                // Before 0.10 a portable copy kept everything where an installed one does. Moving it
+                // here started those people over, so they keep using what is already there.
+                if (HasDataFromEarlierVersions(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)))
+                    return new StorageLayout(false, RoamingOddSnapDirectory, runningDirectory);
+
                 // The portable app runs from <folder>\current, which updates replace, so keep
                 // data in <folder> itself.
                 var root = locator.RootAppDir ?? runningDirectory;
@@ -88,6 +93,11 @@ internal static class AppStoragePaths
             ResolveStorageDirectory(runningDirectory, installed),
             runningDirectory);
     }
+
+    /// <summary>Settings left in AppData by any earlier OddSnap or Yoink, installed or portable.</summary>
+    internal static bool HasDataFromEarlierVersions(string appData) =>
+        File.Exists(Path.Combine(appData, DataFolderName, "settings.json")) ||
+        File.Exists(Path.Combine(appData, "Yoink", "settings.json"));
 
     /// <summary>Older portable builds kept data inside the update folder; move it out once.</summary>
     private static void MoveDataOutOfUpdateFolder(string oldDirectory, string newDirectory)
