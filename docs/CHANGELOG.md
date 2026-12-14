@@ -1,1 +1,1 @@
-- Portable copies updated from a version before 0.10 get their settings and history back. Nothing was deleted: since 0.10 they looked for it in a new place
+- The original OddSnap logo is back: in the app, the tray, the installer, the website and the README. The tray icon matches a light or dark taskbar again (#106)
