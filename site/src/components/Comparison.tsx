@@ -1,4 +1,3 @@
-import { Odd } from "./HeroLogo";
 import { dissolve } from "./sky";
 import { t, type Key } from "../i18n";
 
@@ -42,10 +41,6 @@ const { height: skyHeight, ...sky } = dissolve([{ color: "#081536", rows: 10 }, 
 export default function Comparison() {
   return (
     <div className="relative mt-16">
-      {/* Standing on top of its own column. */}
-      <span className="absolute bottom-full start-[47%] -translate-x-1/2 sm:start-[42%] rtl:translate-x-1/2">
-        <Odd dark size={64} />
-      </span>
       <div className="pixel-card bg-white">
         <table className="w-full table-fixed border-collapse text-[14px] leading-snug sm:text-[16px]">
           <thead>

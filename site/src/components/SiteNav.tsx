@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useStarCount } from "../hooks/useStarCount";
-import { Odd } from "./HeroLogo";
+import { Logo } from "./HeroLogo";
 import { GitHubIcon, Pixels } from "./PixelIcons";
 import { dawn, dissolve, fade } from "./sky";
 import { t, type Key } from "../i18n";
@@ -72,7 +72,7 @@ export default function SiteNav() {
       {time === LAST && <div className="pointer-events-none absolute inset-x-0" style={whiteFade} aria-hidden="true" />}
       <div className="font-pixel relative mx-auto flex h-12 max-w-[1080px] items-center justify-between gap-2 px-6 text-[16px] sm:text-[17px]">
         <Link to="/" className="flex shrink-0 items-center gap-2.5 text-[20px]" aria-label={t("nav.home")}>
-          <Odd dark={day} />
+          <Logo dark={day} />
           <span className="max-[400px]:hidden">oddsnap</span>
         </Link>
         <nav className="-mr-2.5 flex items-center gap-1 sm:-mr-3.5" aria-label={t("nav.primary")}>
