@@ -1,1 +1,3 @@
-- The original OddSnap logo is back: in the app, the tray, the installer, the website and the README. The tray icon matches a light or dark taskbar again (#106)
+- Fullscreen now keeps the screen as it looked when you opened the capture overlay, including Start and open menus (#108).
+- Turn off the OddSnap ready notification in Settings > Previews without losing capture previews or shortcut warnings (#107).
+- Region captures and recordings make fewer full-screen copies. Scrolling captures, text recognition and history search reuse memory.
