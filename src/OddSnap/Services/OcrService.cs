@@ -150,6 +150,7 @@ public static class OcrService
             var engine = CreateEngine(languageTag) ?? throw new InvalidOperationException("Windows has no text recognition language installed.");
             float scale = Math.Min(preferredScale, (OcrEngine.MaxImageDimension - 1f) / (bitmap.Width + border * 2));
             var lines = new List<IReadOnlyList<PrivateInfoHider.Word>>();
+            byte[] pixels = [];
             for (int top = shiftStrips ? -stripHeight / 2 : 0; top < bitmap.Height; top += stripHeight)
             {
                 int from = Math.Max(0, top), to = Math.Min(bitmap.Height, top + stripHeight + overlap);
@@ -169,7 +170,7 @@ public static class OcrService
                         GraphicsUnit.Pixel);
                 }
 
-                using var input = ToSoftwareBitmap(strip);
+                using var input = ToSoftwareBitmap(strip, ref pixels);
                 var result = await engine.RecognizeAsync(input);
                 foreach (var line in result.Lines)
                 {
@@ -190,14 +191,17 @@ public static class OcrService
         }
     }
 
-    private static SoftwareBitmap ToSoftwareBitmap(Bitmap bitmap)
+    private static SoftwareBitmap ToSoftwareBitmap(Bitmap bitmap, ref byte[] pixels)
     {
         var data = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
         try
         {
-            var pixels = new byte[data.Stride * data.Height];
-            Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
-            return SoftwareBitmap.CreateCopyFromBuffer(pixels.AsBuffer(), BitmapPixelFormat.Bgra8, bitmap.Width, bitmap.Height, BitmapAlphaMode.Premultiplied);
+            // The software bitmap owns its copy, so the next strip can reuse this staging buffer.
+            int length = checked(data.Stride * data.Height);
+            if (pixels.Length < length)
+                pixels = new byte[length];
+            Marshal.Copy(data.Scan0, pixels, 0, length);
+            return SoftwareBitmap.CreateCopyFromBuffer(pixels.AsBuffer(0, length), BitmapPixelFormat.Bgra8, bitmap.Width, bitmap.Height, BitmapAlphaMode.Premultiplied);
         }
         finally
         {

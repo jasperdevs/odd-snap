@@ -17,6 +17,15 @@ public sealed class ImageSearchTests
     public void CountsTypos(string typed, string meant, int expected)
         => Assert.Equal(expected, ImageSearchIndexService.TypoDistance(typed, meant, 2));
 
+    [Theory]
+    [InlineData(125)]
+    [InlineData(126)]
+    public void AdjacentSwapWorksAcrossTheStackBufferLimit(int length)
+    {
+        var prefix = new string('x', length);
+        Assert.Equal(1, ImageSearchIndexService.TypoDistance(prefix + "ab", prefix + "ba", 2));
+    }
+
     [Fact]
     public void MisspelledWordAlsoSearchesTheClosestKnownWords()
     {

@@ -132,9 +132,11 @@ public sealed partial class ImageSearchIndexService
     /// <summary>Letters added, left out, replaced or swapped with their neighbor. Stops counting past the limit.</summary>
     internal static int TypoDistance(string a, string b, int limit)
     {
-        var beforePrevious = new int[b.Length + 1];
-        var previous = new int[b.Length + 1];
-        var current = new int[b.Length + 1];
+        int width = b.Length + 1;
+        Span<int> rows = width <= 128 ? stackalloc int[3 * width] : new int[3 * width];
+        var beforePrevious = rows[..width];
+        var previous = rows.Slice(width, width);
+        var current = rows[(2 * width)..];
         for (int j = 0; j <= b.Length; j++)
             previous[j] = j;
 
@@ -154,7 +156,10 @@ public sealed partial class ImageSearchIndexService
 
             if (best > limit)
                 return limit + 1;
-            (beforePrevious, previous, current) = (previous, current, beforePrevious);
+            var spare = beforePrevious;
+            beforePrevious = previous;
+            previous = current;
+            current = spare;
         }
 
         return previous[b.Length];

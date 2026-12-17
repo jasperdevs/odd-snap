@@ -41,6 +41,7 @@ internal sealed class ScrollStitcher : IDisposable
     private readonly List<Bitmap> _strips = [];
     private Bitmap _last;
     private RowPrints _lastPrints;
+    private RowPrints? _scratch;
     private Bitmap? _footer;
     private int _bottom; // where the part that is added ended in the last picture
     private int _height;
@@ -52,7 +53,8 @@ internal sealed class ScrollStitcher : IDisposable
     public ScrollStitcher(Bitmap first)
     {
         _last = first;
-        _lastPrints = RowPrints.Of(first);
+        _lastPrints = new RowPrints(first.Size);
+        _lastPrints.Read(first);
         _height = first.Height;
         MaxHeight = MaxHeightFor(first.Width, first.Height);
     }
@@ -72,7 +74,8 @@ internal sealed class ScrollStitcher : IDisposable
             return Result.NoMatch;
         }
 
-        var prints = RowPrints.Of(frame);
+        var prints = _scratch ??= new RowPrints(frame.Size);
+        prints.Read(frame);
         var match = FindShift(_lastPrints, prints, _lastShift);
         if (match is not { } found)
         {
@@ -117,6 +120,7 @@ internal sealed class ScrollStitcher : IDisposable
         _height = _strips.Sum(strip => strip.Height) + (_footer?.Height ?? 0);
 
         _last.Dispose();
+        _scratch = _lastPrints;
         (_last, _lastPrints, _lastShift) = (frame, prints, found.Shift);
         Added++;
         return _height >= MaxHeight ? Result.Full : Result.Added;
@@ -313,43 +317,60 @@ internal sealed class ScrollStitcher : IDisposable
         private readonly byte[] _pixels;
         private readonly int _stride, _left, _width, _bucket;
 
-        private RowPrints(int height, byte[] pixels, int stride, int left, int width)
+        public RowPrints(Size size)
         {
-            Height = height;
-            (_pixels, _stride, _left, _width) = (pixels, stride, left, width);
-            _bucket = Math.Max(1, width / Buckets);
-            _light = new int[height * Buckets];
-            _detail = new int[height * Buckets];
-            for (int y = 0; y < height; y++)
-            {
-                int row = y * stride + left * 4;
-                int previous = Light(row);
-                for (int x = 0; x < width; x++)
-                {
-                    int light = Light(row + x * 4);
-                    int bucket = Math.Min(Buckets - 1, x / _bucket);
-                    _light[y * Buckets + bucket] += light;
-                    _detail[y * Buckets + bucket] += Math.Abs(light - previous);
-                    previous = light;
-                }
-            }
+            Height = size.Height;
+            _stride = checked(size.Width * 4);
+            _pixels = new byte[checked(_stride * Height)];
+            _left = Math.Min(size.Width / 5, Math.Max(2, size.Width / 40)); // scroll bars
+            _width = size.Width - _left * 2;
+            _bucket = Math.Max(1, _width / Buckets);
+            _light = new int[Height * Buckets];
+            _detail = new int[Height * Buckets];
         }
 
         public int Height { get; }
 
-        public static RowPrints Of(Bitmap bitmap)
+        public void Read(Bitmap bitmap)
         {
-            var data = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            if (bitmap.Width != _stride / 4 || bitmap.Height != Height)
+                throw new ArgumentException("Frame size changed.", nameof(bitmap));
+
+            var data = bitmap.LockBits(new Rectangle(Point.Empty, bitmap.Size), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
             try
             {
-                var pixels = new byte[data.Stride * bitmap.Height];
-                System.Runtime.InteropServices.Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
-                int edge = Math.Min(bitmap.Width / 5, Math.Max(2, bitmap.Width / 40)); // scroll bars
-                return new RowPrints(bitmap.Height, pixels, data.Stride, edge, bitmap.Width - edge * 2);
+                if (data.Stride == _stride)
+                    System.Runtime.InteropServices.Marshal.Copy(data.Scan0, _pixels, 0, _pixels.Length);
+                else
+                    for (int y = 0; y < Height; y++)
+                        System.Runtime.InteropServices.Marshal.Copy(data.Scan0 + y * data.Stride, _pixels, y * _stride, _stride);
             }
             finally
             {
                 bitmap.UnlockBits(data);
+            }
+
+            for (int y = 0; y < Height; y++)
+            {
+                int row = y * _stride + _left * 4;
+                int previous = Light(row);
+                int x = 0;
+                for (int b = 0; b < Buckets; b++)
+                {
+                    // The last bucket also holds any remainder. Keep differences across boundaries.
+                    int end = b == Buckets - 1 ? _width : Math.Min(_width, (b + 1) * _bucket);
+                    int sum = 0, detail = 0;
+                    for (; x < end; x++)
+                    {
+                        int light = Light(row + x * 4);
+                        sum += light;
+                        detail += Math.Abs(light - previous);
+                        previous = light;
+                    }
+
+                    _light[y * Buckets + b] = sum;
+                    _detail[y * Buckets + b] = detail;
+                }
             }
         }
 
