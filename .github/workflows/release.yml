@@ -71,21 +71,6 @@ jobs:
         shell: pwsh
         run: dotnet tool install -g vpk --version 0.0.1298
 
-      - name: Prepare code signing
-        id: signing
-        shell: pwsh
-        env:
-          WINDOWS_SIGN_PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
-          WINDOWS_SIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGN_PFX_PASSWORD }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGN_PFX_BASE64) -or [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGN_PFX_PASSWORD)) {
-            exit 0
-          }
-          $pfxPath = Join-Path $env:RUNNER_TEMP "oddsnap-signing-cert.pfx"
-          [System.IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_SIGN_PFX_BASE64))
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "pfx_path=$pfxPath" -Encoding utf8
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "sign_params=/fd SHA256 /f `"$pfxPath`" /p `"$env:WINDOWS_SIGN_PFX_PASSWORD`" /tr `"https://timestamp.digicert.com`" /td SHA256" -Encoding utf8
-
       - name: Restore dependencies
         run: dotnet restore src/OddSnap/OddSnap.csproj -r ${{ matrix.rid }}
 
@@ -108,6 +93,10 @@ jobs:
 
       - name: Build Velopack package
         shell: pwsh
+        env:
+          WINDOWS_SIGN_PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
+          WINDOWS_SIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGN_PFX_PASSWORD }}
+          REQUIRE_WINDOWS_SIGNING: ${{ vars.REQUIRE_WINDOWS_SIGNING }}
         run: |
           $env:PATH += ";$env:USERPROFILE\.dotnet\tools"
           $outDir = Join-Path $PWD "vpk-${{ matrix.rid }}"
@@ -125,11 +114,31 @@ jobs:
             '--runtime', '${{ matrix.rid }}',
             '--releaseNotes', 'docs/CHANGELOG.md'
           )
-          if (-not [string]::IsNullOrWhiteSpace('${{ steps.signing.outputs.sign_params }}')) {
-            $packArgs += @('--signParams', '${{ steps.signing.outputs.sign_params }}')
+          $hasCert = -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGN_PFX_BASE64)
+          $hasPassword = -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGN_PFX_PASSWORD)
+          if ($hasCert -ne $hasPassword -or (!$hasCert -and $env:REQUIRE_WINDOWS_SIGNING -eq 'true')) {
+            throw 'Signing requires both WINDOWS_SIGN_PFX_BASE64 and WINDOWS_SIGN_PFX_PASSWORD.'
           }
           $packArgs += @('--outputDir', $outDir)
+          if ($hasCert) {
+            $pfxPath = Join-Path $env:RUNNER_TEMP "oddsnap-signing-cert.pfx"
+            try {
+              [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_SIGN_PFX_BASE64))
+              $password = ConvertTo-SecureString $env:WINDOWS_SIGN_PFX_PASSWORD -AsPlainText -Force
+              $cert = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation Cert:\CurrentUser\My -Password $password
+              $signer = @($cert | Where-Object HasPrivateKey)
+              if ($signer.Count -ne 1) { throw 'Expected one signing identity.' }
+              $thumbprint = $signer[0].Thumbprint
+              $packArgs += @('--signParams', "/fd SHA256 /sha1 $thumbprint /tr https://timestamp.digicert.com /td SHA256")
+            } finally {
+              Remove-Item -LiteralPath $pfxPath -Force -ErrorAction SilentlyContinue
+            }
+          } else {
+            Write-Warning 'Packaging unsigned binaries. Set REQUIRE_WINDOWS_SIGNING=true to require a publisher signature.'
+          }
+          Remove-Item Env:WINDOWS_SIGN_PFX_BASE64, Env:WINDOWS_SIGN_PFX_PASSWORD -ErrorAction SilentlyContinue
           & vpk @packArgs
+          if ($LASTEXITCODE -ne 0) { throw "Velopack failed ($LASTEXITCODE)." }
 
           $rid = "${{ matrix.rid }}"
           $version = "${{ steps.version.outputs.version }}"
@@ -156,6 +165,9 @@ jobs:
           $setup = Get-ChildItem $outDir -Filter '*-Setup.exe' | Select-Object -First 1
           $portable = Get-ChildItem $outDir -Filter '*-Portable.zip' | Select-Object -First 1
           $full = Get-ChildItem $outDir -Filter '*-full.nupkg' | Select-Object -First 1
+          if ($hasCert) {
+            ./scripts/Verify-ReleaseSignatures.ps1 -Setup $setup.FullName -Archives @($portable.FullName, $full.FullName) -Thumbprint $thumbprint
+          }
           $setupOldName = $setup.Name
           $portableOldName = $portable.Name
           $fullOldName = $full.Name

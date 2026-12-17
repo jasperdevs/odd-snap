@@ -123,3 +123,18 @@ committed GitHub Pages artifact — after editing `site/src`, run
 `npm run build` in `site/` and commit the regenerated `docs/`. CI type-checks
 and builds the site on every push (`build.yml`, `site` job) but does not
 deploy; deployment remains the committed `docs/` folder.
+
+## 6. Signing Windows releases
+
+The release workflow uses Velopack on GitHub-hosted Windows runners. Configure
+the repository secrets `WINDOWS_SIGN_PFX_BASE64` (a base64-encoded PFX with one
+code-signing private key) and `WINDOWS_SIGN_PFX_PASSWORD`. Set the Actions
+variable `REQUIRE_WINDOWS_SIGNING` to `true` to block releases if either secret
+is missing. Without that variable, omitting both secrets allows unsigned builds.
+Providing only one secret always fails packaging.
+
+For signed builds, each architecture must pass publisher verification before
+upload. The installer and the copies of `OddSnap.exe` in the portable ZIP and
+full update package must have valid signatures from the configured certificate.
+The certificate is imported into the disposable runner's current-user store.
+See [Velopack code signing](https://docs.velopack.io/packaging/signing).
