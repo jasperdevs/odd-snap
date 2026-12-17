@@ -377,12 +377,25 @@ public partial class App
         thread.Start();
     }
 
-    private void CaptureFullscreenNow(bool copyOnly)
+    private void CaptureFullscreenNow(bool copyOnly, Bitmap? frozen = null, Rectangle frozenBounds = default)
     {
         Bitmap? bmp = null;
         try
         {
-            (bmp, _) = ScreenCapture.CaptureAllScreens(_settingsService!.Settings.ShowCursor);
+            if (frozen is not null && frozenBounds == ScreenCapture.GetVirtualScreenBounds())
+            {
+                bmp = frozen;
+                frozen = null;
+            }
+            else
+            {
+                var capture = ScreenCapture.CaptureAllScreens(_settingsService!.Settings.ShowCursor);
+                bmp = capture.Bitmap;
+                // A single-monitor overlay froze only that monitor. Preserve it within the full desktop.
+                if (frozen is not null)
+                    ScreenCapture.RestoreFrozenMonitor(bmp, capture.Bounds, frozen, frozenBounds);
+            }
+
             HandleCaptureResult(bmp, copyOnly: copyOnly);
             bmp = null;
         }
@@ -394,6 +407,10 @@ public partial class App
                 "Capture error",
                 "OddSnap could not capture the screen. Try again, or choose another capture mode.",
                 ex.Message);
+        }
+        finally
+        {
+            frozen?.Dispose();
         }
     }
 
@@ -550,8 +567,7 @@ public partial class App
             overlay.RegionSelected += sel =>
             {
                 overlay.Hide();
-                using var annotated = overlay.RenderAnnotatedBitmap();
-                var cropped = ScreenCapture.CropRegion(annotated, sel);
+                var cropped = overlay.RenderSelection(sel);
                 var document = overlay.CreateDocument(sel);
                 // The window is still there below the overlay, in the shape the picture should have.
                 if (sel == overlay.ClickedWindowBounds && KeepsSeeThrough(_settingsService.Settings.CaptureImageFormat) &&
@@ -585,8 +601,7 @@ public partial class App
             overlay.OcrRegionSelected += sel =>
             {
                 overlay.Hide();
-                using var annotated = overlay.RenderAnnotatedBitmap();
-                var cropped = ScreenCapture.CropRegion(annotated, sel);
+                var cropped = overlay.RenderSelection(sel);
                 overlay.Close();
                 HandleOcrResult(cropped);
             };
@@ -595,8 +610,7 @@ public partial class App
             {
                 overlay.Hide();
                 SoundService.PlayScanSound();
-                using var annotated = overlay.RenderAnnotatedBitmap();
-                var scanned = ScreenCapture.CropRegion(annotated, sel);
+                var scanned = overlay.RenderSelection(sel);
                 overlay.Close();
                 if (!TryPostToAppDispatcherAsync(async () =>
                 {
@@ -653,8 +667,7 @@ public partial class App
             overlay.StickerRegionSelected += sel =>
             {
                 overlay.Hide();
-                using var annotated = overlay.RenderAnnotatedBitmap();
-                var sticker = ScreenCapture.CropRegion(annotated, sel);
+                var sticker = overlay.RenderSelection(sel);
                 overlay.Close();
 
                 if (!TryPostToAppDispatcherAsync(async () =>
@@ -732,13 +745,27 @@ public partial class App
 
             overlay.ToolbarActionRequested += actionId =>
             {
+                // The delay already ran before opening the overlay. Closing it dismisses Start and flyouts.
+                Bitmap? frozen = null;
+                if (actionId == "_fullscreen")
+                {
+                    if (overlay.HasAnnotations)
+                        frozen = overlay.RenderAnnotatedBitmap();
+                    else
+                    {
+                        frozen = screenshot;
+                        screenshot = null; // Transfer ownership before FormClosed releases the frame.
+                    }
+                }
+
                 overlay.Hide();
                 overlay.Close();
                 if (!TryPostToAppDispatcher(
-                        () => LaunchToolbarActionFromOverlay(actionId, copyOnly),
+                        () => LaunchToolbarActionFromOverlay(actionId, copyOnly, frozen, bounds),
                         DispatcherPriority.Background,
                         "capture.toolbar-action-post"))
                 {
+                    frozen?.Dispose();
                     ResetCapturingWithoutUiRestore();
                 }
             };
@@ -810,14 +837,14 @@ public partial class App
             HandleCaptureResult(result, useAiRedirect, document: document);
     }
 
-    private void LaunchToolbarActionFromOverlay(string actionId, bool copyOnly)
+    private void LaunchToolbarActionFromOverlay(string actionId, bool copyOnly, Bitmap? frozen, Rectangle bounds)
     {
         Volatile.Write(ref _isCapturing, 1);
 
         switch (actionId)
         {
             case "_fullscreen":
-                LaunchWithDelay(() => CaptureFullscreenNow(copyOnly));
+                CaptureFullscreenNow(copyOnly, frozen, bounds);
                 break;
             case "_activeWindow":
                 LaunchWithDelay(() => CaptureActiveWindowNow(copyOnly));

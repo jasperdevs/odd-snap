@@ -1,5 +1,6 @@
 using OddSnap.Capture;
 using OddSnap.Models;
+using OddSnap.Services;
 using OddSnap.UI;
 
 namespace OddSnap;
@@ -18,15 +19,44 @@ public partial class App
         if (_settingsService is null || Volatile.Read(ref _isCapturing) != 0 || Volatile.Read(ref _isShuttingDown) != 0)
             return;
 
-        var toolbar = new CaptureToolbarWindow(_settingsService.Settings);
+        var settings = _settingsService.Settings;
+        var toolbar = new CaptureToolbarWindow(settings);
+        // The quick toolbar takes focus. Freeze transient menus before it appears, unless a timer was requested.
+        System.Drawing.Bitmap? frozen = null;
+        System.Drawing.Rectangle bounds = default;
+        if (settings.CaptureDelaySeconds == 0)
+        {
+            try { (frozen, bounds) = ScreenCapture.CaptureAllScreens(settings.ShowCursor); }
+            catch (Exception ex) { AppDiagnostics.LogWarning("capture.toolbar-freeze", ex.Message, ex); }
+        }
+
         _captureToolbarWindow = toolbar;
-        toolbar.ToolRequested += OnTrayToolRequested;
         toolbar.Closed += (_, _) =>
         {
             if (ReferenceEquals(_captureToolbarWindow, toolbar))
                 _captureToolbarWindow = null;
+
+            if (toolbar.SelectedTool == "_fullscreen" && frozen is not null &&
+                Volatile.Read(ref _isShuttingDown) == 0 && Interlocked.CompareExchange(ref _isCapturing, 1, 0) == 0)
+            {
+                HideSettingsForCapture();
+                CaptureFullscreenNow(false, frozen, bounds);
+                frozen = null;
+                return;
+            }
+
+            frozen?.Dispose();
+            frozen = null;
+            if (toolbar.SelectedTool is { } id && Volatile.Read(ref _isShuttingDown) == 0)
+                OnTrayToolRequested(id);
         };
-        toolbar.Show();
+        try { toolbar.Show(); }
+        catch
+        {
+            frozen?.Dispose();
+            _captureToolbarWindow = null;
+            throw;
+        }
     }
 
     private void OnTrayToolRequested(string id)

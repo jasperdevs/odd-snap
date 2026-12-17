@@ -530,10 +530,9 @@ public sealed class VideoRecorder : IDisposable
                 frame = GetFrameNumber(_pause.GetActiveTime(startTicks), frame, _fps);
                 try
                 {
-                    pixels = frameCapturer.CaptureToBuffer(pixels);
+                    pixels = frameCapturer.CaptureToBuffer(pixels, _firstFramePreview is null ? CapturePreviewFrame : null);
                     if (_webcamOptions is not null && _webcamStart is { IsCompletedSuccessfully: true } webcamStart)
                         webcamStart.Result.DrawInto(pixels, _region.Width, _region.Height, _webcamOptions);
-                    CapturePreviewFrame(frameCapturer);
                 }
                 catch
                 {
@@ -673,7 +672,7 @@ public sealed class VideoRecorder : IDisposable
         }
     }
 
-    private void CapturePreviewFrame(ScreenCapture.RecordingFrameCapturer frameCapturer)
+    private void CapturePreviewFrame(Bitmap frame)
     {
         if (_firstFramePreview is not null)
             return;
@@ -682,7 +681,6 @@ public sealed class VideoRecorder : IDisposable
         {
             if (_firstFramePreview is null)
             {
-                using var frame = frameCapturer.CloneCurrentFrame();
                 _firstFramePreview = CaptureOutputService.PrepareBitmap(frame, MaxPreviewLongEdge);
             }
         }

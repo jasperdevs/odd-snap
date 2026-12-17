@@ -60,9 +60,9 @@ internal sealed class GdiScreenReader : IDisposable
 
     /// <summary>
     /// Every pixel as it was read, and none of them see-through: the screen has no transparency.
-    /// The memory here is made opaque too, since it may be painted later.
+    /// Make the source opaque too only when it will be painted later.
     /// </summary>
-    public unsafe void CopyTo(Bitmap bitmap)
+    public unsafe void CopyTo(Bitmap bitmap, bool keepOpaque = true)
     {
         var data = bitmap.LockBits(new Rectangle(Point.Empty, _size), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
         try
@@ -71,7 +71,7 @@ internal sealed class GdiScreenReader : IDisposable
             {
                 var from = new Span<uint>((uint*)_pixels + (long)row * _size.Width, _size.Width);
                 var to = new Span<uint>((byte*)data.Scan0 + (long)row * data.Stride, _size.Width);
-                MakeOpaque(from, to);
+                MakeOpaque(from, to, keepOpaque);
             }
         }
         finally
@@ -80,18 +80,23 @@ internal sealed class GdiScreenReader : IDisposable
         }
     }
 
-    private static void MakeOpaque(Span<uint> from, Span<uint> to)
+    private static void MakeOpaque(Span<uint> from, Span<uint> to, bool keepOpaque)
     {
         var opaque = new Vector<uint>(0xFF000000);
         int x = 0;
         for (; x <= from.Length - Vector<uint>.Count; x += Vector<uint>.Count)
         {
             var pixels = new Vector<uint>(from[x..]) | opaque;
-            pixels.CopyTo(from[x..]);
+            if (keepOpaque)
+                pixels.CopyTo(from[x..]);
             pixels.CopyTo(to[x..]);
         }
         for (; x < from.Length; x++)
-            to[x] = from[x] |= 0xFF000000;
+        {
+            to[x] = from[x] | 0xFF000000;
+            if (keepOpaque)
+                from[x] = to[x];
+        }
     }
 
     /// <summary>Keeps this reader, which holds the same pixels as <paramref name="bitmap"/>, for painting it.</summary>

@@ -26,6 +26,9 @@ public sealed partial class RegionOverlayForm
     /// <summary>The selected part of the screen with its drawings, or null when nothing was drawn there.</summary>
     internal DrawingDocument? CreateDocument(Rectangle selection)
     {
+        if (_drawings.Count == 0)
+            return null;
+
         selection = Rectangle.Intersect(selection, new Rectangle(0, 0, _bmpW, _bmpH));
         var drawings = DrawingsWithin(selection).Select(drawing => MoveAnnotation(drawing, -selection.X, -selection.Y)).ToList();
         // The magnifier also has to know where to look.

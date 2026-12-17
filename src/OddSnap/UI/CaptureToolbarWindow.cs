@@ -20,7 +20,7 @@ internal sealed class CaptureToolbarWindow : Window
 
     private bool _isClosing;
 
-    public event Action<string>? ToolRequested;
+    public string? SelectedTool { get; private set; }
 
     public CaptureToolbarWindow(AppSettings settings)
     {
@@ -110,8 +110,8 @@ internal sealed class CaptureToolbarWindow : Window
         AutomationProperties.SetName(button, label);
         button.Click += (_, _) =>
         {
+            SelectedTool = tool.Id;
             CloseOnce();
-            ToolRequested?.Invoke(tool.Id);
         };
         return button;
     }

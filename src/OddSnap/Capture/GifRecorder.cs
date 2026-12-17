@@ -104,13 +104,16 @@ public sealed class GifRecorder : IDisposable
                 try
                 {
                     Bitmap? frame = frameCapturer.CaptureBitmap();
-                    if (_frameQueue.TryAdd((frame, index), 100, ct))
+                    try
                     {
-                        Interlocked.Increment(ref _frameCount);
-                        index++;
-                        frame = null;
+                        if (_frameQueue.TryAdd((frame, index), 100, ct))
+                        {
+                            Interlocked.Increment(ref _frameCount);
+                            index++;
+                            frame = null;
+                        }
                     }
-                    frame?.Dispose();
+                    finally { frame?.Dispose(); }
                 }
                 catch (OperationCanceledException) { break; }
                 catch { /* skip frame on capture error */ }

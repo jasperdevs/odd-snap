@@ -323,8 +323,9 @@ public sealed partial class RegionOverlayForm
         var image = _editorImage!;
         if (EditorBounds.Size == image.Size)
         {
-            using var annotated = RenderAnnotatedBitmap();
-            return annotated.Clone(EditorBounds, PixelFormat.Format32bppArgb);
+            var source = SelectionSource(out var temporary);
+            using (temporary)
+                return source.Clone(EditorBounds, PixelFormat.Format32bppArgb);
         }
 
         var result = new Bitmap(image.Width, image.Height, PixelFormat.Format32bppArgb);

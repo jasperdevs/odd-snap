@@ -16,7 +16,8 @@ public sealed partial class RegionOverlayForm
         var bb = new Rectangle(minX, minY, maxX - minX, maxY - minY);
         if (bb.Width < 3 || bb.Height < 3) return;
 
-        var annotated = RenderAnnotatedBitmap();
+        var annotated = SelectionSource(out var temporary);
+        using var owned = temporary;
         var r = new Bitmap(bb.Width, bb.Height, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(r))
         {
@@ -24,8 +25,27 @@ public sealed partial class RegionOverlayForm
             using var cp = new GraphicsPath(); cp.AddPolygon(pts); g.SetClip(cp);
             g.DrawImage(annotated, new Rectangle(0, 0, bb.Width, bb.Height), bb, GraphicsUnit.Pixel);
         }
-        annotated.Dispose();
         FreeformSelected?.Invoke(r);
+    }
+
+    internal bool HasAnnotations => _drawings.Count != 0;
+
+    // Borrow the original or cached frame only until the crop has its own pixels.
+    private Bitmap SelectionSource(out Bitmap? temporary)
+    {
+        temporary = null;
+        if (_drawings.Count == 0 && _renderSkipIndex < 0)
+            return _screenshot;
+        if (ShouldCacheCommittedAnnotationsBitmap())
+            return GetCommittedAnnotationsBitmap();
+        return temporary = CreateCommittedAnnotationsBitmap();
+    }
+
+    internal Bitmap RenderSelection(Rectangle selection)
+    {
+        var source = SelectionSource(out var temporary);
+        using (temporary)
+            return ScreenCapture.CropRegion(source, selection);
     }
 
     /// <summary>
@@ -33,13 +53,8 @@ public sealed partial class RegionOverlayForm
     /// </summary>
     public Bitmap RenderAnnotatedBitmap()
     {
-        if (_drawings.Count == 0 && _renderSkipIndex < 0)
-            return new Bitmap(_screenshot);
-
-        if (!ShouldCacheCommittedAnnotationsBitmap())
-            return CreateCommittedAnnotationsBitmap();
-
-        return new Bitmap(GetCommittedAnnotationsBitmap());
+        var source = SelectionSource(out var temporary);
+        return temporary ?? new Bitmap(source);
     }
 
     /// <summary>

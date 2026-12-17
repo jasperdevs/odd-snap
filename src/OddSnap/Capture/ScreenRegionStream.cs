@@ -30,22 +30,26 @@ internal sealed class ScreenRegionStream : IDisposable
         Refresh();
     }
 
-    /// <summary>True when every pixel of the region comes from here, so reading the screen the normal way is wasted.</summary>
-    public bool CoversRegion { get; private set; }
-
-    /// <summary>Writes the newest pictures over the matching parts of <paramref name="bitmap"/>.</summary>
-    public void CopyTo(Bitmap bitmap)
+    /// <summary>Check coverage after updating. A lost monitor needs the fallback in this same frame.</summary>
+    public bool Update()
     {
         if (Stopwatch.GetElapsedTime(_lastRefresh) >= RefreshInterval)
             Refresh();
 
+        long covered = 0;
         foreach (var source in _sources)
         {
             source.Update();
-            source.CopyTo(bitmap, _region);
+            if (source.HasPicture)
+                covered += (long)source.Part.Width * source.Part.Height;
         }
+        return covered == (long)_region.Width * _region.Height;
+    }
 
-        UpdateCoverage();
+    public void CopyTo(Bitmap bitmap)
+    {
+        foreach (var source in _sources)
+            source.CopyTo(bitmap, _region);
     }
 
     private void Refresh()
@@ -79,8 +83,6 @@ internal sealed class ScreenRegionStream : IDisposable
                 AppDiagnostics.LogWarning("capture.stream", ex.Message, ex);
             }
         }
-
-        UpdateCoverage();
     }
 
     /// <summary>
@@ -90,10 +92,6 @@ internal sealed class ScreenRegionStream : IDisposable
     internal static bool CaptureServiceWithoutBorder { get; set; } = MonitorFrameStream.CanHideBorder;
 
     private static bool UsesCaptureService(DesktopMonitor monitor) => monitor.IsHdr || CaptureServiceWithoutBorder;
-
-    private void UpdateCoverage() =>
-        CoversRegion = _sources.Sum(source => source.HasPicture ? (long)source.Part.Width * source.Part.Height : 0) ==
-            (long)_region.Width * _region.Height;
 
     public void Dispose()
     {
@@ -259,8 +257,11 @@ internal sealed class ScreenRegionStream : IDisposable
             try
             {
                 int rowBytes = Part.Width * 4;
-                for (int row = 0; row < Part.Height; row++)
-                    Marshal.Copy(_pixels, row * rowBytes, data.Scan0 + row * data.Stride, rowBytes);
+                if (rowBytes == data.Stride)
+                    Marshal.Copy(_pixels, 0, data.Scan0, _pixels.Length);
+                else
+                    for (int row = 0; row < Part.Height; row++)
+                        Marshal.Copy(_pixels, row * rowBytes, data.Scan0 + row * data.Stride, rowBytes);
             }
             finally { bitmap.UnlockBits(data); }
         }

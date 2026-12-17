@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
@@ -175,7 +174,7 @@ public static class ScreenCapture
             bool hdr = convertHdr && DxgiScreenCapture.UsesAdvancedColor(region);
             if (includeCursor && !hdr)
                 DrawCursor(reader.Dc, region);
-            reader.CopyTo(bitmap);
+            reader.CopyTo(bitmap, keepOpaque: keepForPainting && !hdr);
             if (hdr)
             {
                 DxgiScreenCapture.CopyHdrOutputs(bitmap, region);
@@ -201,6 +200,12 @@ public static class ScreenCapture
         }
     }
 
+    internal static void RestoreFrozenMonitor(Bitmap desktop, Rectangle desktopBounds, Bitmap frozen, Rectangle monitor)
+    {
+        using var graphics = Graphics.FromImage(desktop);
+        graphics.DrawImageUnscaled(frozen, monitor.X - desktopBounds.X, monitor.Y - desktopBounds.Y);
+    }
+
     public static Bitmap CropRegion(Bitmap fullScreenshot, Rectangle selection)
     {
         // Clamp to bitmap bounds
@@ -216,7 +221,7 @@ public static class ScreenCapture
         return fullScreenshot.Clone(cropRect, fullScreenshot.PixelFormat);
     }
 
-    private static bool IsLikelyInvalidCapture(Bitmap bitmap)
+    private static unsafe bool IsLikelyInvalidCapture(Bitmap bitmap)
     {
         if (bitmap.Width <= 0 || bitmap.Height <= 0)
             return true;
@@ -226,18 +231,16 @@ public static class ScreenCapture
 
         var rect = new Rectangle(0, 0, bitmap.Width, bitmap.Height);
         var data = bitmap.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-        int rowLength = bitmap.Width * 4;
-        var row = ArrayPool<byte>.Shared.Rent(rowLength);
         try
         {
             int stride = data.Stride;
             int samples = 0;
             int darkSamples = 0;
 
-            for (int y = 0; y < bitmap.Height; y += stepY)
+            for (int y = 0; y < data.Height; y += stepY)
             {
-                Marshal.Copy(IntPtr.Add(data.Scan0, y * stride), row, 0, rowLength);
-                for (int x = 0; x < bitmap.Width; x += stepX)
+                var row = new ReadOnlySpan<byte>((byte*)data.Scan0 + (long)y * stride, data.Width * 4);
+                for (int x = 0; x < data.Width; x += stepX)
                 {
                     int i = x * 4;
                     byte b = row[i], g = row[i + 1], r = row[i + 2], a = row[i + 3];
@@ -251,7 +254,6 @@ public static class ScreenCapture
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(row);
             bitmap.UnlockBits(data);
         }
     }
@@ -333,11 +335,9 @@ public static class ScreenCapture
     {
         private readonly Rectangle _region;
         private readonly bool _includeCursor;
-        private readonly Bitmap _bitmap;
-        private readonly Graphics _graphics;
         private readonly IntPtr _hdcScreen;
         private readonly ScreenRegionStream _stream;
-        private readonly GdiScreenReader _reader;
+        private GdiScreenReader? _reader;
         private readonly RecordingInputOverlay? _input;
         private bool _disposed;
 
@@ -346,86 +346,77 @@ public static class ScreenCapture
             _input = input;
             _region = region;
             _includeCursor = includeCursor;
-            _bitmap = new Bitmap(region.Width, region.Height, PixelFormat.Format32bppArgb);
             try
             {
-                _graphics = Graphics.FromImage(_bitmap);
                 _hdcScreen = User32.GetDC(IntPtr.Zero);
                 if (_hdcScreen == IntPtr.Zero)
                     throw new InvalidOperationException("Screen capture failed (GetDC returned null).");
-                _reader = new GdiScreenReader(region.Size);
                 _stream = new ScreenRegionStream(region);
             }
             catch
             {
-                _reader?.Dispose();
                 if (_hdcScreen != IntPtr.Zero)
                     User32.ReleaseDC(IntPtr.Zero, _hdcScreen);
-                _graphics?.Dispose();
-                _bitmap.Dispose();
                 throw;
             }
         }
 
-        public int BufferByteCount => _region.Width * _region.Height * 4;
-
-        public byte[] CaptureToBuffer(byte[]? buffer)
+        public unsafe byte[] CaptureToBuffer(byte[] buffer, Action<Bitmap>? preview)
         {
             ThrowIfDisposed();
-            if (buffer is null || buffer.Length != BufferByteCount)
-                buffer = new byte[BufferByteCount];
+            int stride = checked(_region.Width * 4);
+            int length = checked(stride * _region.Height);
+            if (buffer.Length != length)
+                buffer = new byte[length];
 
-            CaptureCurrentFrame();
-
-            var rect = new Rectangle(0, 0, _bitmap.Width, _bitmap.Height);
-            var data = _bitmap.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-            try
+            // Draw directly into the encoder's reusable buffer. Neither the bitmap nor its
+            // graphics may outlive the pin. The preview callback makes its own scaled copy.
+            fixed (byte* pixels = buffer)
             {
-                int byteCount = data.Stride * data.Height;
-                if (buffer.Length != byteCount)
-                    buffer = new byte[byteCount];
-                Marshal.Copy(data.Scan0, buffer, 0, byteCount);
-                return buffer;
+                using var frame = new Bitmap(_region.Width, _region.Height, stride, PixelFormat.Format32bppArgb, (IntPtr)pixels);
+                CaptureCurrentFrame(frame);
+                preview?.Invoke(frame);
             }
-            finally
-            {
-                _bitmap.UnlockBits(data);
-            }
+            return buffer;
         }
 
-        private void CaptureCurrentFrame()
+        private void CaptureCurrentFrame(Bitmap frame)
         {
-            if (!_stream.CoversRegion)
+            if (!_stream.Update())
             {
+                _reader ??= new GdiScreenReader(_region.Size);
                 _reader.Read(_hdcScreen, _region.Location, RecordingBitBltRasterOperation);
-                _reader.CopyTo(_bitmap);
+                _reader.CopyTo(frame, keepOpaque: false);
             }
 
-            _stream.CopyTo(_bitmap);
-            // Below the pointer, so a click never hides what is being pointed at.
-            _input?.Draw(_graphics, _region);
+            _stream.CopyTo(frame);
+            if (_input is null && !_includeCursor)
+                return;
+
+            using var graphics = Graphics.FromImage(frame);
+            _input?.Draw(graphics, _region);
             if (_includeCursor)
-                Draw(hdc => DrawCursor(hdc, _region));
-        }
-
-        private void Draw(Action<IntPtr> draw)
-        {
-            IntPtr hdc = _graphics.GetHdc();
-            try { draw(hdc); }
-            finally { _graphics.ReleaseHdc(hdc); }
-        }
-
-        public Bitmap CloneCurrentFrame()
-        {
-            ThrowIfDisposed();
-            return new Bitmap(_bitmap);
+            {
+                IntPtr hdc = graphics.GetHdc();
+                try { DrawCursor(hdc, _region); }
+                finally { graphics.ReleaseHdc(hdc); }
+            }
         }
 
         public Bitmap CaptureBitmap()
         {
             ThrowIfDisposed();
-            CaptureCurrentFrame();
-            return new Bitmap(_bitmap);
+            var frame = new Bitmap(_region.Width, _region.Height, PixelFormat.Format32bppArgb);
+            try
+            {
+                CaptureCurrentFrame(frame);
+                return frame;
+            }
+            catch
+            {
+                frame.Dispose();
+                throw;
+            }
         }
 
         public void Dispose()
@@ -435,11 +426,9 @@ public static class ScreenCapture
 
             _disposed = true;
             _stream.Dispose();
-            _reader.Dispose();
+            _reader?.Dispose();
             if (_hdcScreen != IntPtr.Zero)
                 User32.ReleaseDC(IntPtr.Zero, _hdcScreen);
-            _graphics.Dispose();
-            _bitmap.Dispose();
         }
 
         private void ThrowIfDisposed()

@@ -12,6 +12,11 @@ namespace OddSnap.Tests;
 /// </summary>
 public class SettingsPagesTests
 {
+    // Set this before any parallel editor or overlay test can cache the runner as the resource assembly.
+    [System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void InitializeResources() =>
+        typeof(System.Windows.Application).GetField("_resourceAssembly", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, typeof(App).Assembly);
+
     [Fact]
     public void EveryNamedElementOnALazyPageHasItsProperty()
     {
@@ -45,8 +50,6 @@ public class SettingsPagesTests
         {
             try
             {
-                // The test runner is the entry assembly, so point WPF at the app's own resources.
-                typeof(System.Windows.Application).GetField("_resourceAssembly", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, typeof(App).Assembly);
                 var app = new App();
                 app.InitializeComponent();
                 var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"oddsnap-pages-{Guid.NewGuid():N}")).FullName;
