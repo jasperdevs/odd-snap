@@ -71,7 +71,8 @@ public partial class App
         else if (!_readyToastShown)
         {
             _readyToastShown = true;
-            ToastWindow.Show("OddSnap ready", BuildReadyToastDetail(s));
+            if (s.ShowStartupNotification)
+                ToastWindow.Show("OddSnap ready", BuildReadyToastDetail(s));
         }
     }
 

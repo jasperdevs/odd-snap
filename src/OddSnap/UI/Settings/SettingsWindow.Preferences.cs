@@ -520,6 +520,19 @@ public partial class SettingsWindow
             value => AutoPinPreviewsCheck.IsChecked = value);
     }
 
+    private void ShowStartupNotificationCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _suppressToastPreferenceChange) return;
+
+        UpdateToastPreference(
+            "settings.startup-notification",
+            "Show startup notification",
+            _settingsService.Settings.ShowStartupNotification,
+            ShowStartupNotificationCheck.IsChecked == true,
+            value => _settingsService.Settings.ShowStartupNotification = value,
+            value => ShowStartupNotificationCheck.IsChecked = value);
+    }
+
     private void ClosePreviewAfterCopyCheck_Changed(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded || _suppressToastPreferenceChange) return;

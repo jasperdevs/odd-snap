@@ -2708,6 +2708,26 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <Border Style="{StaticResource SettingIconFrame}">
+                                            <TextBlock Text="&#xEA8F;" Style="{StaticResource SettingIconGlyph}"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                            <TextBlock Text="Show startup notification" Style="{StaticResource SettingTitle}"/>
+                                            <TextBlock Text="Show “OddSnap ready” when the app starts." Style="{StaticResource SettingDescription}"/>
+                                        </StackPanel>
+                                        <ui:ToggleSwitch x:Name="ShowStartupNotificationCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                              AutomationProperties.Name="Show startup notification"
+                                              ToolTip="Show “OddSnap ready” when the app starts."
+                                              Checked="ShowStartupNotificationCheck_Changed" Unchecked="ShowStartupNotificationCheck_Changed"/>
+                                    </Grid>
+                                    </Border>
+                                    <Border Style="{StaticResource SettingCard}">
+                                        <Grid Style="{StaticResource SettingRow}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Style="{StaticResource SettingIconFrame}">
                                             <TextBlock Text="&#xE711;" Style="{StaticResource SettingIconGlyph}"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">

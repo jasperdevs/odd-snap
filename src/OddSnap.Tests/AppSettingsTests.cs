@@ -12,6 +12,17 @@ public class AppSettingsTests
     private const uint ModShift = 0x0004;
 
     [Fact]
+    public void StartupNotificationDefaultsOnAndCanBeDisabledIndependently()
+    {
+        Assert.True(OddSnap.Services.SettingsService.TryDeserialize("{}", out var defaults));
+        Assert.True(defaults.ShowStartupNotification);
+        Assert.True(OddSnap.Services.SettingsService.TryDeserialize(
+            """{"ShowStartupNotification":false,"ClosePreviewAfterCopy":true}""", out var saved));
+        Assert.False(saved.ShowStartupNotification);
+        Assert.True(saved.ClosePreviewAfterCopy);
+    }
+
+    [Fact]
     public void SavedShortcutsStayWhenTheDefaultsChange()
     {
         // What every version so far wrote for someone who never touched their shortcuts.

@@ -291,6 +291,7 @@ public sealed class AppSettings
     public bool ToastFadeOutEnabled { get; set; }
     public double ToastFadeOutSeconds { get; set; } = 1.0;
     public bool AutoPinPreviews { get; set; }
+    public bool ShowStartupNotification { get; set; } = true;
     public bool ClosePreviewAfterCopy { get; set; }
     public ToastButtonLayoutSettings ToastButtons { get; set; } = new();
     public Dictionary<string, string> OpenWithApps { get; set; } = new(StringComparer.OrdinalIgnoreCase);
