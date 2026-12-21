@@ -201,6 +201,69 @@ internal static partial class DxgiScreenCapture
         return (device, context);
     }
 
+    /// <summary>
+    /// Lets go of a device. Asked to first, the graphics driver frees the memory it read pictures into; otherwise
+    /// it keeps that for as long as OddSnap runs.
+    /// </summary>
+    internal static void Release(ID3D11Device device, ID3D11DeviceContext context)
+    {
+        try
+        {
+            context.ClearState();
+            context.Flush();
+            using var dxgi = device.QueryInterface<IDXGIDevice3>();
+            dxgi.Trim();
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("capture.device-trim", ex.Message, ex);
+        }
+
+        context.Dispose();
+        device.Dispose();
+    }
+
+    /// <summary>A window as Windows draws it, alone. Null when no picture came in time.</summary>
+    public static Bitmap? ReadWindow(IntPtr window, TimeSpan timeout)
+    {
+        lock (CacheLock)
+        {
+            // Not a device of its own: making one for every window takes longer than reading the window.
+            var bundle = GetOrCreateDeviceBundle();
+            using var stream = MonitorFrameStream.OfWindow(bundle.Device, window);
+            if (!stream.WaitForFrame(timeout))
+                return null;
+
+            Bitmap? result = null;
+            stream.TryUseNewest(frame => result = CopyWithTransparency(bundle, frame));
+            return result;
+        }
+    }
+
+    private static unsafe Bitmap CopyWithTransparency(DeviceBundle bundle, ID3D11Texture2D picture)
+    {
+        int width = (int)picture.Description.Width, height = (int)picture.Description.Height;
+        var readable = bundle.GetOrCreateStagingTexture(width, height);
+        bundle.Context.CopySubresourceRegion(readable, 0, 0, 0, 0, picture, 0);
+        var map = bundle.Context.Map(readable, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
+        try
+        {
+            var result = new Bitmap(width, height, PixelFormat.Format32bppArgb);
+            var data = result.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+            try
+            {
+                for (int y = 0; y < height; y++)
+                    Buffer.MemoryCopy((byte*)map.DataPointer + y * (long)map.RowPitch, (byte*)data.Scan0 + y * data.Stride, width * 4, width * 4);
+            }
+            finally { result.UnlockBits(data); }
+            return result;
+        }
+        finally
+        {
+            bundle.Context.Unmap(readable, 0);
+        }
+    }
+
     private static List<OutputBundle> EnumerateOutputs(IDXGIAdapter adapter)
     {
         var outputs = new List<OutputBundle>();
@@ -393,8 +456,7 @@ internal static partial class DxgiScreenCapture
             _toneMapper?.Dispose();
             _factory.Dispose();
             Adapter.Dispose();
-            Context.Dispose();
-            Device.Dispose();
+            Release(Device, Context);
         }
     }
 

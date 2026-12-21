@@ -1,8 +1,6 @@
 using System.Drawing;
 using System.Drawing.Imaging;
-using System.Runtime.InteropServices;
 using OddSnap.Services;
-using Vortice.Direct3D11;
 
 namespace OddSnap.Capture;
 
@@ -33,7 +31,7 @@ internal static class WindowShape
 
         try
         {
-            using var alone = Read(window);
+            using var alone = DxgiScreenCapture.ReadWindow(window, FirstPictureTimeout);
             return alone is not null && ApplyCorners(picture, alone);
         }
         catch (Exception ex)
@@ -157,45 +155,6 @@ internal static class WindowShape
         finally
         {
             picture.UnlockBits(data);
-        }
-    }
-
-    /// <summary>The window as Windows draws it, alone. Null when no picture came in time.</summary>
-    private static unsafe Bitmap? Read(IntPtr window)
-    {
-        var (device, context) = DxgiScreenCapture.CreateDevice();
-        try
-        {
-            using var stream = MonitorFrameStream.OfWindow(device, window);
-            if (!stream.WaitForFrame(FirstPictureTimeout))
-                return null;
-
-            Bitmap? result = null;
-            stream.TryUseNewest(frame =>
-            {
-                int width = (int)frame.Description.Width, height = (int)frame.Description.Height;
-                using var readable = DxgiScreenCapture.CreateStagingTexture(device, width, height);
-                context.CopyResource(readable, frame);
-                var map = context.Map(readable, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
-                try
-                {
-                    result = new Bitmap(width, height, PixelFormat.Format32bppArgb);
-                    var data = result.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
-                    try
-                    {
-                        for (int y = 0; y < height; y++)
-                            Buffer.MemoryCopy((byte*)map.DataPointer + y * (long)map.RowPitch, (byte*)data.Scan0 + y * data.Stride, width * 4, width * 4);
-                    }
-                    finally { result.UnlockBits(data); }
-                }
-                finally { context.Unmap(readable, 0); }
-            });
-            return result;
-        }
-        finally
-        {
-            context.Dispose();
-            device.Dispose();
         }
     }
 }
