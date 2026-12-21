@@ -89,6 +89,20 @@ public sealed class DataSafetyTests : IDisposable
     public void Recycling_LeavesNetworkFilesAlone()
         => Assert.False(RecordingDeletion.HasRecycleBin(@"\\server\share\shot.png"));
 
+    [Theory]
+    [InlineData(0, true)] // Windows reports success after a cancel, but the file is still there
+    [InlineData(0x75, true)]
+    [InlineData(0x4C7, true)]
+    public void CancellingADelete_IsNotTakenForADeletedFile(int error, bool stillThere)
+        => Assert.Throws<OperationCanceledException>(() => OddSnap.Native.RecycleBin.ThrowIfNotGone("recording.mp4", error, stillThere));
+
+    [Fact]
+    public void ADeletedFile_IsTheOnlySuccess()
+    {
+        OddSnap.Native.RecycleBin.ThrowIfNotGone("recording.mp4", 0, stillThere: false);
+        Assert.Throws<IOException>(() => OddSnap.Native.RecycleBin.ThrowIfNotGone("recording.mp4", 0x20, stillThere: true));
+    }
+
     [Fact]
     public void History_DriveThatIsNotConnected_KeepsItsCaptures()
     {

@@ -8,6 +8,7 @@ internal static class RecycleBin
 {
     private const uint Delete = 3;
     private const ushort Silent = 0x4, NoConfirmation = 0x10, AllowUndo = 0x40, WarnBeforeDeletingForGood = 0x4000;
+    private const int Cancelled = 0x75, CancelledByUser = 0x4C7;
 
     // On 32-bit Windows the fields after Flags sit two bytes earlier. They are not read, and passed as nothing.
     [StructLayout(LayoutKind.Sequential)]
@@ -26,6 +27,7 @@ internal static class RecycleBin
     [DllImport("shell32.dll", ExactSpelling = true)]
     private static extern int SHFileOperationW(ref FileOperation operation);
 
+    /// <exception cref="OperationCanceledException">Windows asked before deleting for good, and the answer was no.</exception>
     public static void Send(string path)
     {
         // The list of files ends with an empty one.
@@ -38,13 +40,20 @@ internal static class RecycleBin
                 From = from,
                 Flags = Silent | NoConfirmation | AllowUndo | WarnBeforeDeletingForGood,
             };
-            int error = SHFileOperationW(ref operation);
-            if (error != 0)
-                throw new IOException($"Windows could not move {Path.GetFileName(path)} to the Recycle Bin (error 0x{error:X}).");
+            ThrowIfNotGone(path, SHFileOperationW(ref operation), File.Exists(path));
         }
         finally
         {
             Marshal.FreeHGlobal(from);
         }
+    }
+
+    /// <summary>Windows can report success after a cancel, so the file itself is what counts.</summary>
+    internal static void ThrowIfNotGone(string path, int error, bool stillThere)
+    {
+        if (error is Cancelled or CancelledByUser || (error == 0 && stillThere))
+            throw new OperationCanceledException($"{Path.GetFileName(path)} was not deleted.");
+        if (error != 0)
+            throw new IOException($"Windows could not move {Path.GetFileName(path)} to the Recycle Bin (error 0x{error:X}).");
     }
 }
