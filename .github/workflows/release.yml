@@ -91,6 +91,24 @@ jobs:
           $version = ($csproj.Project.PropertyGroup.Version | Select-Object -First 1).Trim()
           Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version" -Encoding utf8
 
+      # With the last release next to it, Velopack also makes a small package of what changed since. Apps on that
+      # version only download this one. Without it, or on older versions, they download everything as before.
+      - name: Get the last release to compare with
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $outDir = Join-Path $PWD "vpk-${{ matrix.rid }}"
+          New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+          $last = gh release view --repo '${{ github.repository }}' --json tagName --jq .tagName
+          if ($LASTEXITCODE -ne 0 -or $last -eq 'v${{ steps.version.outputs.version }}') {
+            Write-Warning 'There is no earlier release to compare with, so this one has no small update.'
+          } else {
+            gh release download $last --repo '${{ github.repository }}' --pattern 'OddSnap-Update-*-${{ matrix.rid }}-full.nupkg' --dir $outDir
+            if ($LASTEXITCODE -ne 0) { Write-Warning "The package of $last could not be downloaded, so this release has no small update." }
+          }
+          exit 0
+
       - name: Build Velopack package
         shell: pwsh
         env:
@@ -142,6 +160,8 @@ jobs:
 
           $rid = "${{ matrix.rid }}"
           $version = "${{ steps.version.outputs.version }}"
+          # The last release was only needed to compare with. It is not part of this one.
+          Get-ChildItem $outDir -Filter '*-full.nupkg' | Where-Object Name -notlike "*-$version-*" | Remove-Item
           $required = @(
             '*-Setup.exe',
             '*-Portable.zip',
@@ -161,30 +181,38 @@ jobs:
           $setupName = "App-OddSnap-Setup-$archLabel.exe"
           $portableName = "App-OddSnap-Portable-$archLabel.zip"
           $fullName = "OddSnap-Update-$version-$rid-full.nupkg"
+          $deltaName = "OddSnap-Update-$version-$rid-delta.nupkg"
 
           $setup = Get-ChildItem $outDir -Filter '*-Setup.exe' | Select-Object -First 1
           $portable = Get-ChildItem $outDir -Filter '*-Portable.zip' | Select-Object -First 1
           $full = Get-ChildItem $outDir -Filter '*-full.nupkg' | Select-Object -First 1
+          $delta = Get-ChildItem $outDir -Filter '*-delta.nupkg' | Select-Object -First 1
           if ($hasCert) {
             ./scripts/Verify-ReleaseSignatures.ps1 -Setup $setup.FullName -Archives @($portable.FullName, $full.FullName) -Thumbprint $thumbprint
           }
           $setupOldName = $setup.Name
           $portableOldName = $portable.Name
           $fullOldName = $full.Name
+          $deltaOldName = $delta.Name
 
           Move-Item -LiteralPath $setup.FullName -Destination (Join-Path $outDir $setupName) -Force
           Move-Item -LiteralPath $portable.FullName -Destination (Join-Path $outDir $portableName) -Force
           Move-Item -LiteralPath $full.FullName -Destination (Join-Path $outDir $fullName) -Force
+          if ($delta) { Move-Item -LiteralPath $delta.FullName -Destination (Join-Path $outDir $deltaName) -Force }
 
           foreach ($releasesFile in Get-ChildItem $outDir -Filter 'RELEASES-*') {
-            $content = Get-Content -LiteralPath $releasesFile.FullName -Raw
-            Set-Content -LiteralPath $releasesFile.FullName -Value ($content.Replace($fullOldName, $fullName)) -NoNewline -Encoding utf8
+            $lines = @(Get-Content -LiteralPath $releasesFile.FullName | Where-Object { $_ -like "*-$version-*" })
+            $content = ($lines -join "`n").Replace($fullOldName, $fullName)
+            if ($delta) { $content = $content.Replace($deltaOldName, $deltaName) }
+            Set-Content -LiteralPath $releasesFile.FullName -Value $content -NoNewline -Encoding utf8
           }
 
           foreach ($releaseJsonFile in Get-ChildItem $outDir -Filter 'releases.*.json') {
             $releaseJson = Get-Content -LiteralPath $releaseJsonFile.FullName -Raw | ConvertFrom-Json
-            foreach ($asset in @($releaseJson.Assets)) {
+            $releaseJson.Assets = @($releaseJson.Assets | Where-Object Version -eq $version)
+            foreach ($asset in $releaseJson.Assets) {
               if ($asset.FileName -eq $fullOldName) { $asset.FileName = $fullName }
+              if ($delta -and $asset.FileName -eq $deltaOldName) { $asset.FileName = $deltaName }
             }
             $releaseJson | ConvertTo-Json -Depth 20 -Compress | Set-Content -LiteralPath $releaseJsonFile.FullName -NoNewline -Encoding utf8
           }
@@ -195,6 +223,7 @@ jobs:
               if ($asset.RelativeFileName -eq $setupOldName) { $asset.RelativeFileName = $setupName }
               if ($asset.RelativeFileName -eq $portableOldName) { $asset.RelativeFileName = $portableName }
               if ($asset.RelativeFileName -eq $fullOldName) { $asset.RelativeFileName = $fullName }
+              if ($delta -and $asset.RelativeFileName -eq $deltaOldName) { $asset.RelativeFileName = $deltaName }
             }
             $assetsJson | ConvertTo-Json -Depth 20 -Compress | Set-Content -LiteralPath $assetsJsonFile.FullName -NoNewline -Encoding utf8
           }

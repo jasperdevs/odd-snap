@@ -1,5 +1,5 @@
 using System.IO;
-using Microsoft.VisualBasic.FileIO;
+using OddSnap.Native;
 
 namespace OddSnap.Services;
 
@@ -20,7 +20,7 @@ internal static class RecordingDeletion
         if (IsInUse(path))
             throw new IOException(LocalizationService.Translate("Another app is still using this recording."));
 
-        await Task.Run(() => FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin)).ConfigureAwait(false);
+        await Task.Run(() => RecycleBin.Send(path)).ConfigureAwait(false);
     }
 
     /// <summary>Only for drives with a Recycle Bin: on others, Windows would delete the files for good.</summary>
@@ -31,7 +31,7 @@ internal static class RecordingDeletion
             try
             {
                 if (File.Exists(path) && HasRecycleBin(path))
-                    FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+                    RecycleBin.Send(path);
             }
             catch (Exception ex)
             {
