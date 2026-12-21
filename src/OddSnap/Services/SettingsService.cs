@@ -28,6 +28,8 @@ public sealed class SettingsService : IDisposable
     private readonly object _gate = new();
     private AppSettings? _pendingSettingsSnapshot;
     private bool _settingsDirty;
+    // The settings file could not be used. It is set aside before anything is written over it.
+    private bool _keepUnusedFile;
     private bool _disposed;
 
     public AppSettings Settings { get; internal set; } = new();
@@ -107,15 +109,88 @@ public sealed class SettingsService : IDisposable
 
         try
         {
-            var json = File.ReadAllText(_settingsPath);
-            Settings = DeserializeSettings(json);
-            IntroduceNewTools(Settings);
-            CacheSettings(_settingsPath, Settings);
+            var json = ReadSettingsFile(_settingsPath);
+            Use(json);
+            KeepBackup(json);
         }
         catch (Exception ex)
         {
-            AppDiagnostics.LogError("settings.load", ex, $"Failed to load settings from {_settingsPath}. Using defaults.");
+            AppDiagnostics.LogError("settings.load", ex, $"Failed to load settings from {_settingsPath}. Using the last good copy, or defaults.");
+            _keepUnusedFile = true;
+            LoadBackup();
         }
+
+        void Use(string json)
+        {
+            var loaded = DeserializeSettings(json);
+            IntroduceNewTools(loaded);
+            Settings = loaded;
+            CacheSettings(_settingsPath, Settings);
+        }
+
+        void LoadBackup()
+        {
+            if (!File.Exists(BackupPath))
+                return;
+
+            try { Use(File.ReadAllText(BackupPath)); }
+            catch (Exception ex) { AppDiagnostics.LogError("settings.load-backup", ex, $"Failed to load settings from {BackupPath}. Using defaults."); }
+        }
+    }
+
+    /// <summary>The settings as they were when OddSnap last started without a problem.</summary>
+    private string BackupPath => _settingsPath + ".bak";
+
+    /// <summary>Backup and antivirus programs can hold the file for a moment.</summary>
+    private static string ReadSettingsFile(string path)
+    {
+        const int attempts = 10;
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return File.ReadAllText(path);
+            }
+            catch (Exception ex) when (attempt < attempts && ex is (IOException or UnauthorizedAccessException) and not FileNotFoundException)
+            {
+                Thread.Sleep(100);
+            }
+        }
+    }
+
+    private void KeepBackup(string json)
+    {
+        try
+        {
+            WriteWholeFile(BackupPath, json);
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("settings.backup", $"Failed to back up settings: {ex.Message}", ex);
+        }
+    }
+
+    /// <summary>Replaces a file at once, so a crash or power cut leaves the old one or the new one, never half of it.</summary>
+    private static void WriteWholeFile(string path, string text)
+    {
+        var temporaryPath = path + ".tmp";
+        using (var stream = new FileStream(temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            stream.Write(System.Text.Encoding.UTF8.GetBytes(text));
+            stream.Flush(flushToDisk: true);
+        }
+
+        File.Move(temporaryPath, path, overwrite: true);
+    }
+
+    private void SetUnusedFileAside_NoLock()
+    {
+        if (!_keepUnusedFile)
+            return;
+
+        if (File.Exists(_settingsPath))
+            File.Copy(_settingsPath, $"{_settingsPath}.unused-{DateTime.Now:yyyyMMdd-HHmmss-fff}", overwrite: false);
+        _keepUnusedFile = false;
     }
 
     /// <summary>
@@ -216,6 +291,7 @@ public sealed class SettingsService : IDisposable
         try
         {
             Directory.CreateDirectory(_settingsDir);
+            SetUnusedFileAside_NoLock();
             var storedSettings = SensitiveSettingsProtection.ProtectForStorage(settingsToWrite, JsonOptions);
             json = JsonSerializer.Serialize(storedSettings, JsonOptions);
         }
@@ -228,8 +304,7 @@ public sealed class SettingsService : IDisposable
 
         try
         {
-            File.WriteAllText(tmpPath, json);
-            File.Move(tmpPath, _settingsPath, overwrite: true);
+            WriteWholeFile(_settingsPath, json);
             wrote = true;
         }
         catch (IOException ex)

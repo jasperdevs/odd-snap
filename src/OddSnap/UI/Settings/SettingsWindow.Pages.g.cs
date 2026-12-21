@@ -237,6 +237,7 @@ public partial class SettingsWindow
     private System.Windows.Controls.ScrollViewer HistorySettingsView => HistoryPanelPage.Find<System.Windows.Controls.ScrollViewer>(nameof(HistorySettingsView));
     private Wpf.Ui.Controls.ToggleSwitch SaveHistoryCheck => HistoryPanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(SaveHistoryCheck));
     private System.Windows.Controls.ComboBox HistoryRetentionCombo => HistoryPanelPage.Find<System.Windows.Controls.ComboBox>(nameof(HistoryRetentionCombo));
+    private Wpf.Ui.Controls.ToggleSwitch RecycleClearedFilesCheck => HistoryPanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(RecycleClearedFilesCheck));
     private System.Windows.Controls.TextBlock HistoryPreferenceStatusText => HistoryPanelPage.Find<System.Windows.Controls.TextBlock>(nameof(HistoryPreferenceStatusText));
     private Wpf.Ui.Controls.ToggleSwitch ShowImageSearchBarCheck => HistoryPanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(ShowImageSearchBarCheck));
     private Wpf.Ui.Controls.ToggleSwitch AutoIndexImagesCheck => HistoryPanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(AutoIndexImagesCheck));

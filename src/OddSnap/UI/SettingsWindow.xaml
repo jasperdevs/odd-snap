@@ -3775,12 +3775,12 @@
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                         <TextBlock Text="Auto-clear history" Style="{StaticResource SettingTitle}"/>
-                                        <TextBlock Text="Automatically prune old capture entries." Style="{StaticResource SettingDescription}"/>
+                                        <TextBlock Text="Old captures leave History. Files you saved stay where they are." Style="{StaticResource SettingDescription}"/>
                                     </StackPanel>
                                     <ComboBox x:Name="HistoryRetentionCombo" Grid.Column="2"
                                               VerticalAlignment="Center"
                                               AutomationProperties.Name="Auto-clear history"
-                                              ToolTip="Automatically prune old capture entries."
+                                              ToolTip="Old captures leave History. Files you saved stay where they are."
                                               SelectionChanged="HistoryRetentionCombo_SelectionChanged">
                                         <ComboBoxItem Content="Never"
                                                       ToolTip="Keep history until manually cleared"
@@ -3803,6 +3803,26 @@
                                                       AutomationProperties.Name="Keep history for 3 months"
                                                       AutomationProperties.HelpText="Automatically remove capture history older than 3 months."/>
                                     </ComboBox>
+                                </Grid>
+                                </Border>
+                                <Border Style="{StaticResource SettingCard}">
+                                    <Grid Style="{StaticResource SettingRow}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource SettingIconFrame}">
+                                        <TextBlock Text="&#xE74D;" Style="{StaticResource SettingIconGlyph}"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                        <TextBlock Text="Also delete the saved files" Style="{StaticResource SettingTitle}"/>
+                                        <TextBlock Text="Auto-clear moves them to the Recycle Bin." Style="{StaticResource SettingDescription}"/>
+                                    </StackPanel>
+                                    <ui:ToggleSwitch x:Name="RecycleClearedFilesCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                              ToolTip="Auto-clear moves them to the Recycle Bin."
+                                              AutomationProperties.Name="Also delete the saved files"
+                                              Checked="RecycleClearedFilesCheck_Changed" Unchecked="RecycleClearedFilesCheck_Changed"/>
                                 </Grid>
                                 </Border>
                                 <TextBlock x:Name="HistoryPreferenceStatusText"

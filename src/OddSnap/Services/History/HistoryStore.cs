@@ -93,6 +93,7 @@ internal static class HistoryStore
         var pendingUpserts = new List<HistoryEntry>();
 
         using var connection = OpenConnection(databasePath);
+        var files = new CaptureFiles();
 
         using (var entriesCommand = connection.CreateCommand())
         {
@@ -118,7 +119,7 @@ internal static class HistoryStore
                     UploadError = reader.IsDBNull(9) ? null : reader.GetString(9)
                 };
 
-                if (!File.Exists(entry.FilePath))
+                if (files.IsDeleted(entry.FilePath))
                 {
                     pendingDeletes.Add(entry.FilePath);
                     continue;
@@ -243,6 +244,9 @@ internal static class HistoryStore
                 UpsertEntry(upsertEntry, entry);
         }
 
+        if (wroteEntryRewrite || request.PendingEntryDeletes.Count > 0)
+            RemoveSearchTextWithoutCapture(connection, transaction);
+
         if (wroteOcr)
         {
             using var clearOcr = connection.CreateCommand();
@@ -318,13 +322,43 @@ internal static class HistoryStore
         return new HistoryFlushResult(wroteEntryRewrite, wroteEntryDelta, wroteOcr, wroteColor, wroteCode);
     }
 
+    /// <summary>Removes the text that was read from captures that are not in history any more.</summary>
+    public static int RemoveSearchTextWithoutCapture(string databasePath)
+    {
+        using var connection = OpenConnection(databasePath);
+        using var transaction = connection.BeginTransaction();
+        int removed = RemoveSearchTextWithoutCapture(connection, transaction);
+        transaction.Commit();
+        return removed;
+    }
+
+    private static int RemoveSearchTextWithoutCapture(SqliteConnection connection, SqliteTransaction transaction)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        // Image search makes its tables when it is first used.
+        command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE name IN ('image_search_records', 'image_search_fts');";
+        if (Convert.ToInt32(command.ExecuteScalar()) < 2)
+            return 0;
+
+        command.CommandText = "DELETE FROM image_search_records WHERE filePath NOT IN (SELECT file_path FROM history_entries);";
+        int removed = command.ExecuteNonQuery();
+        if (removed > 0)
+        {
+            command.CommandText = "DELETE FROM image_search_fts WHERE filePath NOT IN (SELECT file_path FROM history_entries);";
+            command.ExecuteNonQuery();
+        }
+
+        return removed;
+    }
+
     private static SqliteConnection OpenConnection(string databasePath)
     {
         SQLitePCL.Batteries_V2.Init();
         var connection = new SqliteConnection($"Data Source={databasePath};Pooling=True;Cache=Shared");
         connection.Open();
         using var pragma = connection.CreateCommand();
-        pragma.CommandText = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;";
+        pragma.CommandText = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA secure_delete=ON;";
         pragma.ExecuteNonQuery();
         return connection;
     }

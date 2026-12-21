@@ -169,6 +169,7 @@ public partial class SettingsWindow
         {
             SaveHistoryCheck.IsChecked = Settings.SaveHistory;
             HistoryRetentionCombo.SelectedIndex = (int)Settings.HistoryRetention;
+            RecycleClearedFilesCheck.IsChecked = Settings.HistoryRetentionRecyclesFiles;
             ImageSearchFileNameCheck.IsChecked = (Settings.ImageSearchSources & ImageSearchSourceOptions.FileName) != 0;
             ImageSearchOcrCheck.IsChecked = (Settings.ImageSearchSources & ImageSearchSourceOptions.OcrText) != 0;
             ImageSearchExactMatchCheck.IsChecked = Settings.ImageSearchExactMatch;

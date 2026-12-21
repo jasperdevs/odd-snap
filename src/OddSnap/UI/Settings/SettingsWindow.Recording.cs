@@ -71,6 +71,19 @@ public partial class SettingsWindow
             _ = Task.Run(DrawingStore.Clear);
     }
 
+    private void RecycleClearedFilesCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _suppressHistoryPreferenceChange) return;
+        UpdateHistoryPreference(
+            "settings.recycle-cleared-files",
+            "Also delete the saved files",
+            _settingsService.Settings.HistoryRetentionRecyclesFiles,
+            RecycleClearedFilesCheck.IsChecked == true,
+            value => _settingsService.Settings.HistoryRetentionRecyclesFiles = value,
+            value => RecycleClearedFilesCheck.IsChecked = value,
+            value => _historyService.RecycleClearedFiles = value);
+    }
+
     private void HistoryRetentionCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!IsLoaded || _suppressHistoryPreferenceChange) return;
