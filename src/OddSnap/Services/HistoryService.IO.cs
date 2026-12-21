@@ -28,11 +28,12 @@ public sealed partial class HistoryService
     public void PruneMissingFiles()
     {
         bool changed;
+        var files = new CaptureFiles();
         lock (_gate)
         {
             changed = _entries.RemoveAll(entry =>
             {
-                if (File.Exists(entry.FilePath))
+                if (!files.IsDeleted(entry.FilePath))
                     return false;
 
                 _entriesByPath.Remove(entry.FilePath);
@@ -54,6 +55,7 @@ public sealed partial class HistoryService
 
     public void PruneByRetention(HistoryRetentionPeriod retention)
     {
+        var filesToRecycle = new List<string>();
         lock (_gate)
         {
             RetentionPeriod = retention;
@@ -71,7 +73,11 @@ public sealed partial class HistoryService
             PruneExpiredEntries(_entries, cutoff, e =>
             {
                 _entriesByPath.Remove(e.FilePath);
-                TryDeleteHistoryFile_NoLock(e.FilePath, "retention cleanup");
+                switch (HistoryEntryUtilities.GetClearedFileAction(e.FilePath, HistoryDir, RecycleClearedFiles))
+                {
+                    case ClearedFileAction.Delete: TryDeleteHistoryFile_NoLock(e.FilePath, "retention cleanup"); break;
+                    case ClearedFileAction.Recycle: filesToRecycle.Add(e.FilePath); break;
+                }
                 TryDeleteManagedThumbnail_NoLock(e.FilePath);
             });
             InvalidateFilteredCache();
@@ -84,6 +90,9 @@ public sealed partial class HistoryService
             _codeDirty = true;
             ScheduleFlush_NoLock();
         }
+
+        if (filesToRecycle.Count > 0)
+            _ = Task.Run(() => RecordingDeletion.RecycleAll(filesToRecycle));
         NotifyChanged();
     }
 

@@ -194,7 +194,11 @@ public partial class App
         ToastWindow.SetButtonLayout(settings.ToastButtons);
         ToastWindow.SetFadeOutBehavior(settings.ToastFadeOutEnabled, settings.ToastFadeOutSeconds);
         ToastWindow.SetClosePreviewAfterCopy(settings.ClosePreviewAfterCopy);
-        if (_historyService is not null) _historyService.RetentionPeriod = settings.HistoryRetention;
+        if (_historyService is not null)
+        {
+            _historyService.RetentionPeriod = settings.HistoryRetention;
+            _historyService.RecycleClearedFiles = settings.HistoryRetentionRecyclesFiles;
+        }
         SyncStartupRegistry(settings.StartWithWindows);
         _trayIcon?.RefreshLocalization();
         ApplyRuntimeSettings();
@@ -302,6 +306,7 @@ public partial class App
 
             _historyService.CompressHistory = _settingsService!.Settings.CompressHistory;
             _historyService.JpegQuality = _settingsService.Settings.JpegQuality;
+            _historyService.RecycleClearedFiles = _settingsService.Settings.HistoryRetentionRecyclesFiles;
             _historyService.CaptureImageFormat = _settingsService.Settings.CaptureImageFormat;
             QueueHistoryMaintenance();
             return _historyService;
