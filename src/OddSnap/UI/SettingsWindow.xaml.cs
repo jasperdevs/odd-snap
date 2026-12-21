@@ -780,30 +780,31 @@ public partial class SettingsWindow : Window
         OddSnapWindowChrome.RefreshTitleBar(this, "ThemeWindowBackgroundBrush");
     }
 
-    private void AfterCaptureCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void SetAfterCaptureChecks(AfterCaptureAction action)
+    {
+        CopyAfterCaptureCheck.IsChecked = App.ShouldCopyAfterCapture(action);
+        PreviewAfterCaptureCheck.IsChecked = App.WantsPreview(action);
+    }
+
+    private void AfterCaptureCheck_Changed(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded || _suppressCaptureSavePreferenceChange) return;
 
-        var previous = _settingsService.Settings.AfterCapture;
-        var selected = AfterCaptureCombo.SelectedIndex switch
+        var selected = (CopyAfterCaptureCheck.IsChecked == true, PreviewAfterCaptureCheck.IsChecked == true) switch
         {
-            0 => AfterCaptureAction.CopyToClipboard,
-            2 => AfterCaptureAction.PreviewOnly,
-            _ => AfterCaptureAction.PreviewAndCopy
+            (true, true) => AfterCaptureAction.PreviewAndCopy,
+            (true, false) => AfterCaptureAction.CopyToClipboard,
+            (false, true) => AfterCaptureAction.PreviewOnly,
+            _ => AfterCaptureAction.Neither
         };
 
         UpdateCaptureSavePreference(
             "settings.after-capture",
             "After capture",
-            previous,
+            _settingsService.Settings.AfterCapture,
             selected,
             value => _settingsService.Settings.AfterCapture = value,
-            value => AfterCaptureCombo.SelectedIndex = value switch
-            {
-                AfterCaptureAction.CopyToClipboard => 0,
-                AfterCaptureAction.PreviewOnly => 2,
-                _ => 1
-            });
+            SetAfterCaptureChecks);
     }
 
     private void DefaultCaptureModeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)

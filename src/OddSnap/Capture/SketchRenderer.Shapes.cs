@@ -5,19 +5,22 @@ namespace OddSnap.Capture;
 
 public static partial class SketchRenderer
 {
-    /// <summary>
-    /// Draw a freehand stroke as a variable-width filled outline (like perfect-freehand).
-    /// </summary>
-    public static void DrawFreehandStroke(Graphics g, List<Point> points, Color color, float size, bool strokeShadow = false)
+    public static void DrawFreehandStroke(Graphics g, List<Point> points, Color color, float size, bool strokeShadow = false, bool preservePoints = false)
     {
+        if (points.Count == 0) return;
+        if (preservePoints && points.TrueForAll(p => p == points[0]))
+        {
+            float diameter = Math.Max(2f, size);
+            var previous = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.FillEllipse(GetToolColorBrush(color), points[0].X - diameter / 2, points[0].Y - diameter / 2, diameter, diameter);
+            g.SmoothingMode = previous;
+            return;
+        }
         if (points.Count < 2) return;
-        points = SimplifyPoints(points, 2.0f);
-        if (points.Count < 2) return;
-        var floatPts = SmoothStrokePoints(points, minDistance: 0.8f);
-        if (floatPts.Count < 2) return;
-
+        using var path = FreehandPath(points, preservePoints);
+        if (path.PointCount == 0) return;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using var path = BuildSmoothStrokePath(floatPts);
 
         if (strokeShadow)
         {
@@ -26,6 +29,21 @@ public static partial class SketchRenderer
 
         g.DrawPath(GetRoundCapPen(color, Math.Max(2f, size)), path);
         g.SmoothingMode = SmoothingMode.Default;
+    }
+
+    private static GraphicsPath FreehandPath(List<Point> points, bool preservePoints)
+    {
+        if (preservePoints)
+        {
+            var path = new GraphicsPath();
+            path.AddLines(points.ToArray());
+            return path;
+        }
+
+        var simplified = SimplifyPoints(points, 2.0f);
+        if (simplified.Count < 2) return new GraphicsPath();
+        var smoothed = SmoothStrokePoints(simplified, minDistance: 0.8f);
+        return smoothed.Count < 2 ? new GraphicsPath() : BuildSmoothStrokePath(smoothed);
     }
 
     /// <summary>

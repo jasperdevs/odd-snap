@@ -42,7 +42,10 @@ public abstract record Annotation
     public float Thickness => Weight * Scale;
 }
 
-public sealed record DrawStroke(List<Point> Points, Color Color) : Annotation;
+public sealed record DrawStroke(List<Point> Points, Color Color) : Annotation
+{
+    public bool PreservePoints { get; init; }
+}
 public sealed record BlurRect(Rectangle Rect) : Annotation;
 public sealed record BlackoutRect(Rectangle Rect) : Annotation;
 /// <summary>Everything outside the spotlights is darkened.</summary>

@@ -102,15 +102,9 @@ public partial class SettingsWindow
             CenterAspectRatioCombo.SelectedIndex = Enum.IsDefined(typeof(CenterSelectionAspectRatio), Settings.CenterSelectionAspectRatio)
                 ? (int)Settings.CenterSelectionAspectRatio
                 : 0;
-            var afterCapture = Enum.IsDefined(typeof(AfterCaptureAction), Settings.AfterCapture)
-                ? Settings.AfterCapture
-                : AfterCaptureAction.PreviewAndCopy;
-            AfterCaptureCombo.SelectedIndex = afterCapture switch
-            {
-                AfterCaptureAction.CopyToClipboard => 0,
-                AfterCaptureAction.PreviewOnly => 2,
-                _ => 1
-            };
+            SetAfterCaptureChecks(Settings.AfterCapture);
+            RevealAfterCaptureCheck.IsChecked = Settings.RevealAfterCapture;
+            SmoothFreehandCheck.IsChecked = Settings.SmoothFreehand;
             SaveToFileCheck.IsChecked = Settings.SaveToFile;
             CaptureFormatCombo.SelectedIndex = (int)Settings.CaptureImageFormat;
             JpegQualityCombo.SelectedIndex = Settings.JpegQuality switch

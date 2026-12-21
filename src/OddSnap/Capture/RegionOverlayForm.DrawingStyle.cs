@@ -38,7 +38,7 @@ public sealed partial class RegionOverlayForm
             CaptureMode.Line when _isLineDragging => new LineAnnotation(_lineStart, Straighten(_lineStart, cursor), _toolColor),
             CaptureMode.Arrow when _isArrowDragging => new ArrowAnnotation(_arrowStart, Straighten(_arrowStart, cursor), _toolColor),
             CaptureMode.CurvedArrow when _isCurvedArrowDragging && _currentCurvedArrow is { Count: >= 2 } curve => new CurvedArrowAnnotation(curve, _toolColor),
-            CaptureMode.Draw when _isSelecting && _currentStroke is { Count: >= 2 } stroke => new DrawStroke(stroke, _toolColor),
+            CaptureMode.Draw when _isSelecting && _currentStroke is { Count: >= 2 } stroke => new DrawStroke(stroke, _toolColor) { PreservePoints = _preserveStrokePoints },
             _ => null,
         };
         return drawing is null ? null : WithToolStyle(drawing);

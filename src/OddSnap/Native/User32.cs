@@ -4,6 +4,20 @@ namespace OddSnap.Native;
 
 internal static partial class User32
 {
+    [StructLayout(LayoutKind.Sequential)]
+    private struct InputMessageSource
+    {
+        public int DeviceType;
+        public int OriginId;
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetCurrentInputMessageSource(out InputMessageSource source);
+
+    public static bool IsPenInput() =>
+        GetCurrentInputMessageSource(out var source) && source.DeviceType == 8; // IMDT_PEN
+
     public const int WM_HOTKEY = 0x0312;
 
     public const uint MOD_ALT = 0x0001;

@@ -40,7 +40,10 @@ public partial class SettingsWindow
     private Wpf.Ui.Controls.ToggleSwitch ShowCursorCheck => CapturePanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(ShowCursorCheck));
     private Wpf.Ui.Controls.ToggleSwitch ShowOddSnapUiInScreenshotsCheck => CapturePanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(ShowOddSnapUiInScreenshotsCheck));
     private Wpf.Ui.Controls.ToggleSwitch HdrCaptureCompatibleModeCheck => CapturePanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(HdrCaptureCompatibleModeCheck));
-    private System.Windows.Controls.ComboBox AfterCaptureCombo => CapturePanelPage.Find<System.Windows.Controls.ComboBox>(nameof(AfterCaptureCombo));
+    private Wpf.Ui.Controls.ToggleSwitch SmoothFreehandCheck => CapturePanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(SmoothFreehandCheck));
+    private Wpf.Ui.Controls.ToggleSwitch RevealAfterCaptureCheck => CapturePanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(RevealAfterCaptureCheck));
+    private Wpf.Ui.Controls.ToggleSwitch CopyAfterCaptureCheck => CapturePanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(CopyAfterCaptureCheck));
+    private Wpf.Ui.Controls.ToggleSwitch PreviewAfterCaptureCheck => CapturePanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(PreviewAfterCaptureCheck));
     private Wpf.Ui.Controls.ToggleSwitch OpenEditorAfterCaptureCheck => CapturePanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(OpenEditorAfterCaptureCheck));
     private Wpf.Ui.Controls.ToggleSwitch KeepDrawingsCheck => CapturePanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(KeepDrawingsCheck));
     private Wpf.Ui.Controls.ToggleSwitch ShowRecentCapturesCheck => CapturePanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(ShowRecentCapturesCheck));

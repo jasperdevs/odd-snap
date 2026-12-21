@@ -164,7 +164,7 @@ public partial class ToastWindow
             clickActionLabel));
     }
 
-    private static bool OpenFileLocation(string? filePath)
+    internal static bool OpenFileLocation(string? filePath)
     {
         if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath))
             return false;

@@ -1,3 +1,4 @@
-- Fullscreen now keeps the screen as it looked when you opened the capture overlay, including Start and open menus (#108).
-- Turn off the OddSnap ready notification in Settings > Previews without losing capture previews or shortcut warnings (#107).
-- Region captures and recordings make fewer full-screen copies. Scrolling captures, text recognition and history search reuse memory.
+- Scrolling Capture now respects "Select across all monitors" and keeps the selection within the chosen screen when that option is off (#111).
+- Draw keeps handwriting and dots intact for Windows pen input. Turn off "Smooth freehand strokes" in Capture settings to use the same behavior with a mouse or tablet (#109).
+- Choose clipboard copy, image preview and showing the saved file in Explorer independently. OddSnap still previews a capture if it was neither saved nor copied (#110).
+- Updated System.Text.Json to 10.0.16.

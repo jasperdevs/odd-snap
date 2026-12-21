@@ -286,6 +286,8 @@ public sealed partial class RegionOverlayForm
             case CaptureMode.Draw:
                 HideToolbarForCaptureTool();
                 _isSelecting = true;
+                _preserveStrokePoints = !SmoothFreehand || Native.User32.IsPenInput();
+                if (_preserveStrokePoints) ClearCrosshairGuides();
                 _currentStroke = new List<Point> { e.Location };
                 break;
             case CaptureMode.Line:

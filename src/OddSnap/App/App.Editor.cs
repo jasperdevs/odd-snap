@@ -67,6 +67,7 @@ public partial class App
             var workingArea = System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position).WorkingArea;
             editor = document is null ? RegionOverlayForm.CreateEditor(image, workingArea) : RegionOverlayForm.CreateEditor(document, workingArea);
             editor.CanSaveCopy = originalPath is not null && CaptureOutputService.CanReplace(originalPath);
+            editor.SmoothFreehand = settings.SmoothFreehand;
             editor.AnnotationStrokeShadow = settings.AnnotationStrokeShadow;
             editor.SetEnabledTools(settings.EnabledTools);
             editor.SetShowToolNumberBadges(settings.ShowToolNumberBadges);

@@ -301,13 +301,16 @@ public partial class App
             try
             {
                 Theme.Refresh();
-                bool showCursor = _settingsService!.Settings.ShowCursor;
-                var capture = ScreenCapture.CaptureAllScreens(showCursor);
+                var settings = _settingsService!.Settings;
+                bool showCursor = settings.ShowCursor;
+                var capture = settings.OverlayCaptureAllMonitors
+                    ? ScreenCapture.CaptureAllScreens(showCursor)
+                    : ScreenCapture.CaptureCurrentScreen(showCursor);
                 selectionScreenshot = capture.Bitmap;
                 var bounds = capture.Bounds;
                 form = new ScrollingCaptureForm(selectionScreenshot, bounds, showCursor,
-                    _settingsService!.Settings.ShowCaptureMagnifier,
-                    _settingsService!.Settings.ScrollingCaptureMode);
+                    settings.ShowCaptureMagnifier,
+                    settings.ScrollingCaptureMode);
                 selectionScreenshot = null;
 
                 form.CaptureCompleted += result =>
@@ -544,6 +547,7 @@ public partial class App
                 ShowCrosshairGuides = _settingsService!.Settings.ShowCrosshairGuides,
                 DetectWindows = _settingsService.Settings.DetectWindows,
                 ShowCaptureMagnifier = _settingsService.Settings.ShowCaptureMagnifier,
+                SmoothFreehand = _settingsService.Settings.SmoothFreehand,
                 AnnotationStrokeShadow = _settingsService.Settings.AnnotationStrokeShadow,
                 AdjustsArea = _settingsService.Settings.AdjustScreenshotArea,
                 CaptureDockSide = _settingsService.Settings.CaptureDockSide,

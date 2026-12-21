@@ -210,7 +210,7 @@ public sealed partial class ScrollingCaptureForm : Form
             {
                 var oldSelection = _selection;
                 var oldCursor = _selectionCursor;
-                _selection = NormRect(_dragStart, e.Location);
+                _selection = SelectionWithin(_dragStart, e.Location, ClientRectangle);
                 _selectionCursor = e.Location;
                 UpdateLiveSelectionAdorner();
                 InvalidateSelectionChrome(oldSelection, oldCursor, _selection, e.Location);
@@ -224,7 +224,7 @@ public sealed partial class ScrollingCaptureForm : Form
         if (_state == State.Selecting && _isDragging && e.Button == MouseButtons.Left)
         {
             _isDragging = false;
-            _selection = NormRect(_dragStart, e.Location);
+            _selection = SelectionWithin(_dragStart, e.Location, ClientRectangle);
             _selectionCursor = e.Location;
             UpdateLiveSelectionAdorner();
             if (_selection.Width > 20 && _selection.Height > 20)
@@ -456,6 +456,9 @@ public sealed partial class ScrollingCaptureForm : Form
 
         return dirty;
     }
+
+    internal static Rectangle SelectionWithin(Point start, Point end, Rectangle client) =>
+        Rectangle.Intersect(client, NormRect(start, end));
 
     private static Rectangle NormRect(Point a, Point b)
     {

@@ -152,6 +152,9 @@ public sealed partial class RegionOverlayForm
 
     private static bool IsNear(Point p, List<Point> line, double reach)
     {
+        if (line.Count == 1)
+            return IsNear(p, line[0], line[0], reach);
+
         for (int i = 1; i < line.Count; i++)
         {
             if (IsNear(p, line[i - 1], line[i], reach))

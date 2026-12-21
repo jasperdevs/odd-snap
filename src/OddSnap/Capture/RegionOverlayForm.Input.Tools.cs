@@ -206,6 +206,8 @@ public sealed partial class RegionOverlayForm
             else if (IsOnActiveTextMoveFrame(e.Location)) target = Cursors.SizeAll;
             else target = Cursors.Default;
         }
+        else if (_mode == CaptureMode.Draw && (_isSelecting ? _preserveStrokePoints : !SmoothFreehand || Native.User32.IsPenInput()))
+            target = Cursors.Default;
         else if (GetSelectionCursor(e.Location) is { } forDrawing)
             target = forDrawing;
         else if (_mode == CaptureMode.Text && !_isTyping)
@@ -336,7 +338,8 @@ public sealed partial class RegionOverlayForm
             if (newHover != _emojiHovered) { _emojiHovered = newHover; toolbarDirty = true; }
         }
 
-        if (_textSelecting || _textDragging || _textResizing || _isSelectDragging || _isSelectResizing)
+        if (_textSelecting || _textDragging || _textResizing || _isSelectDragging || _isSelectResizing
+            || (_mode == CaptureMode.Draw && target == Cursors.Default))
             ClearCrosshairGuides();
         else
             UpdateCrosshairGuides(_lastCursorPos);
@@ -543,7 +546,9 @@ public sealed partial class RegionOverlayForm
                 break;
             case CaptureMode.Draw when _isSelecting:
                 _isSelecting = false;
-                if (_currentStroke is { Count: >= 2 })
+                if (_preserveStrokePoints && _currentStroke is { Count: > 0 } points && points[^1] != e.Location)
+                    points.Add(e.Location);
+                if (_currentStroke is not null && _currentStroke.Count >= (_preserveStrokePoints ? 1 : 2))
                 {
                     if ((ModifierKeys & Keys.Shift) != 0)
                     {
@@ -553,7 +558,7 @@ public sealed partial class RegionOverlayForm
                         _currentStroke.Add(start);
                         _currentStroke.Add(constrainedEnd);
                     }
-                    AddAnnotation(new DrawStroke(_currentStroke, _toolColor));
+                    AddAnnotation(new DrawStroke(_currentStroke, _toolColor) { PreservePoints = _preserveStrokePoints });
                     Invalidate(InflateForRepaint(BoundsOfPoints(_currentStroke, 6)));
                 }
                 _currentStroke = null;

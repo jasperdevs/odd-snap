@@ -151,7 +151,7 @@ public sealed partial class RegionOverlayForm
                 PaintImageAnnotation(g, im);
                 break;
             case DrawStroke ds:
-                SketchRenderer.DrawFreehandStroke(g, ds.Points, ds.Color, 6f * ds.Thickness, AnnotationStrokeShadow);
+                SketchRenderer.DrawFreehandStroke(g, ds.Points, ds.Color, 6f * ds.Thickness, AnnotationStrokeShadow, ds.PreservePoints);
                 break;
             case HighlightAnnotation h:
                 using (var path = SketchRenderer.RoundedRect(h.Rect, 5))

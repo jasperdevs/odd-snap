@@ -948,6 +948,26 @@
                                           Checked="AnnotationStrokeShadowCheck_Changed" Unchecked="AnnotationStrokeShadowCheck_Changed"/>
                             </Grid>
                             </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource SettingIconFrame}">
+                                    <TextBlock Text="&#xE70F;" Style="{StaticResource SettingIconGlyph}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="Smooth freehand strokes" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Text="Turn off smoothing for handwriting. Windows pen input always keeps the original points." Style="{StaticResource SettingDescription}"/>
+                                </StackPanel>
+                                <ui:ToggleSwitch x:Name="SmoothFreehandCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                          ToolTip="Turn off smoothing for handwriting. Windows pen input always keeps the original points."
+                                          AutomationProperties.Name="Smooth freehand strokes"
+                                          Checked="SmoothFreehandCheck_Changed" Unchecked="SmoothFreehandCheck_Changed"/>
+                            </Grid>
+                            </Border>
                             <TextBlock Text="Output" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                             <Border Style="{StaticResource SettingCard}">
                                 <Grid Style="{StaticResource SettingRow}">
@@ -1019,30 +1039,56 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource SettingIconFrame}">
-                                    <TextBlock Text="&#xE930;" Style="{StaticResource SettingIconGlyph}"/>
+                                    <TextBlock Text="&#xE8C8;" Style="{StaticResource SettingIconGlyph}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                                    <TextBlock Text="After capture" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Choose what OddSnap does after saving the selection." Style="{StaticResource SettingDescription}"/>
+                                    <TextBlock Text="Copy to clipboard" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Text="Copy the image to the clipboard." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ComboBox x:Name="AfterCaptureCombo" Grid.Column="2"
-                                          VerticalAlignment="Center"
-                                          AutomationProperties.Name="After capture"
-                                          ToolTip="Choose what OddSnap does after saving the selection."
-                                          SelectionChanged="AfterCaptureCombo_SelectionChanged">
-                                    <ComboBoxItem Content="Copy to clipboard"
-                                                  ToolTip="Copy the capture without opening a preview."
-                                                  AutomationProperties.Name="Copy after capture"
-                                                  AutomationProperties.HelpText="Copy the saved capture to the clipboard and skip the preview window."/>
-                                    <ComboBoxItem Content="Preview + Copy"
-                                                  ToolTip="Open a preview and copy the capture."
-                                                  AutomationProperties.Name="Preview and copy after capture"
-                                                  AutomationProperties.HelpText="Open the preview window and also copy the saved capture to the clipboard."/>
-                                    <ComboBoxItem Content="Preview only"
-                                                  ToolTip="Open a preview without copying."
-                                                  AutomationProperties.Name="Preview only after capture"
-                                                  AutomationProperties.HelpText="Open the preview window without copying the saved capture to the clipboard."/>
-                                </ComboBox>
+                                <ui:ToggleSwitch x:Name="CopyAfterCaptureCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                          ToolTip="Copy the image to the clipboard."
+                                          AutomationProperties.Name="Copy to clipboard"
+                                          Checked="AfterCaptureCheck_Changed" Unchecked="AfterCaptureCheck_Changed"/>
+                            </Grid>
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource SettingIconFrame}">
+                                    <TextBlock Text="&#xE890;" Style="{StaticResource SettingIconGlyph}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="Show image preview" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Text="Preview the image. Unsaved images still appear if copying is off." Style="{StaticResource SettingDescription}"/>
+                                </StackPanel>
+                                <ui:ToggleSwitch x:Name="PreviewAfterCaptureCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                          ToolTip="Preview the image. Unsaved images still appear if copying is off."
+                                          AutomationProperties.Name="Show image preview"
+                                          Checked="AfterCaptureCheck_Changed" Unchecked="AfterCaptureCheck_Changed"/>
+                            </Grid>
+                            </Border>
+                            <Border Style="{StaticResource SettingCard}">
+                                <Grid Style="{StaticResource SettingRow}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource SettingIconFrame}">
+                                    <TextBlock Text="&#xE8B7;" Style="{StaticResource SettingIconGlyph}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="Show saved file in Explorer" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Text="Select the screenshot or sticker in its folder when saved to disk." Style="{StaticResource SettingDescription}"/>
+                                </StackPanel>
+                                <ui:ToggleSwitch x:Name="RevealAfterCaptureCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                          ToolTip="Select the screenshot or sticker in its folder when saved to disk."
+                                          AutomationProperties.Name="Show saved file in Explorer"
+                                          Checked="RevealAfterCaptureCheck_Changed" Unchecked="RevealAfterCaptureCheck_Changed"/>
                             </Grid>
                             </Border>
                             <Border Style="{StaticResource SettingCard}">

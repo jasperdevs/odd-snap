@@ -19,6 +19,43 @@ public sealed class ReportedIssueRegressionTests : IDisposable
     public ReportedIssueRegressionTests() => Directory.CreateDirectory(_tempDirectory);
 
     [Fact]
+    public void Issue111_ScrollingDragStopsAtSelectedMonitorEdges()
+    {
+        var client = new Rectangle(0, 0, 1920, 1080);
+        Assert.Equal(new Rectangle(0, 120, 700, 960),
+            ScrollingCaptureForm.SelectionWithin(new Point(700, 120), new Point(-250, 1240), client));
+        Assert.Equal(new Rectangle(500, 0, 1420, 700),
+            ScrollingCaptureForm.SelectionWithin(new Point(500, 700), new Point(2500, -200), client));
+    }
+
+    [Theory]
+    [InlineData(AfterCaptureAction.CopyToClipboard, true, false)]
+    [InlineData(AfterCaptureAction.PreviewAndCopy, true, true)]
+    [InlineData(AfterCaptureAction.PreviewOnly, false, true)]
+    [InlineData(AfterCaptureAction.Neither, false, false)]
+    public void Issue110_CopyAndPreviewAreIndependent(AfterCaptureAction action, bool copy, bool preview)
+    {
+        Assert.Equal(copy, App.ShouldCopyAfterCapture(action));
+        Assert.Equal(preview, App.ShouldPreviewAfterCapture(action, "capture.png", copy));
+        Assert.Equal(preview || !copy, App.ShouldPreviewAfterCapture(action, null, copy));
+        Assert.True(App.ShouldPreviewAfterCapture(action, null, false));
+    }
+
+    [Fact]
+    public void Issue109_PenPreservesTapsAndTightCorners()
+    {
+        using var bitmap = new Bitmap(40, 40);
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            SketchRenderer.DrawFreehandStroke(graphics, [new Point(5, 5)], Color.Red, 4, preservePoints: true);
+            SketchRenderer.DrawFreehandStroke(graphics, [new(10, 30), new(15, 10), new(20, 30)], Color.Red, 2, preservePoints: true);
+        }
+        Assert.True(bitmap.GetPixel(5, 5).A > 0);
+        Assert.True(bitmap.GetPixel(15, 10).A > 0);
+        Assert.Equal(0, bitmap.GetPixel(15, 25).A);
+    }
+
+    [Fact]
     public void Issue56_RetentionDeletesOnlyExpiredTrackedFiles()
     {
         var trackedExpired = CreateFile("tracked-expired.png");

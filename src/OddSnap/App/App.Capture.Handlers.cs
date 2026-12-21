@@ -61,9 +61,11 @@ public partial class App
                 var clipboardPayload = PrepareCaptureClipboardPayload(persisted, copyRequested, out var clipboardPrepareError);
                 if (!TryPostToAppDispatcher(() =>
                 {
-                    if (copyRequested)
-                        TryCopyCaptureOutputToClipboard(persisted.Output, persisted.FilePath, clipboardPayload, clipboardPrepareError);
+                    var copySucceeded = copyRequested && TryCopyCaptureOutputToClipboard(persisted.Output, persisted.FilePath, clipboardPayload, clipboardPrepareError);
                     ResetCapturing();
+
+                    if (!copyOnly && settings.RevealAfterCapture && persisted.FilePath != null)
+                        ToastWindow.OpenFileLocation(persisted.FilePath);
 
                     if (persisted.PrivateInfoCheckFailed)
                     {
@@ -91,7 +93,7 @@ public partial class App
                     }
                     else
                     {
-                        if (ShouldPreviewAfterCapture(action))
+                        if (ShouldPreviewAfterCapture(action, persisted.FilePath, copySucceeded))
                         {
                             ToastWindow.ShowImagePreview(persisted.Output, persisted.FilePath, settings.AutoPinPreviews);
                         }
@@ -160,7 +162,10 @@ public partial class App
                     var copySucceeded = copyRequested && TryCopyCaptureOutputToClipboard(persisted.Output, persisted.FilePath, clipboardPayload, clipboardPrepareError);
                     ResetCapturing();
 
-                    if (ShouldPreviewAfterCapture(action))
+                    if (settings.RevealAfterCapture && persisted.FilePath != null)
+                        ToastWindow.OpenFileLocation(persisted.FilePath);
+
+                    if (ShouldPreviewAfterCapture(action, persisted.FilePath, copySucceeded))
                     {
                         ToastWindow.ShowImagePreview(persisted.Output, persisted.FilePath, settings.AutoPinPreviews);
                     }
@@ -441,10 +446,13 @@ public partial class App
             ? action
             : AfterCaptureAction.PreviewAndCopy;
 
-    private static bool ShouldCopyAfterCapture(AfterCaptureAction action) =>
+    internal static bool ShouldCopyAfterCapture(AfterCaptureAction action) =>
         action is AfterCaptureAction.CopyToClipboard or AfterCaptureAction.PreviewAndCopy;
 
-    private static bool ShouldPreviewAfterCapture(AfterCaptureAction action) =>
+    internal static bool ShouldPreviewAfterCapture(AfterCaptureAction action, string? filePath, bool copied) =>
+        WantsPreview(action) || (filePath is null && !copied);
+
+    internal static bool WantsPreview(AfterCaptureAction action) =>
         action is AfterCaptureAction.PreviewAndCopy or AfterCaptureAction.PreviewOnly;
 
     private static ClipboardService.ImageClipboardPayload? PrepareCaptureClipboardPayload(

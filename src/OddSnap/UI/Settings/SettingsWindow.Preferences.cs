@@ -367,6 +367,36 @@ public partial class SettingsWindow
             value => AnnotationStrokeShadowCheck.IsChecked = value);
     }
 
+    private void SmoothFreehandCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _suppressCaptureSavePreferenceChange) return;
+
+        var previous = _settingsService.Settings.SmoothFreehand;
+        var selected = SmoothFreehandCheck.IsChecked == true;
+        UpdateCaptureSavePreference(
+            "settings.smooth-freehand",
+            "Smooth freehand strokes",
+            previous,
+            selected,
+            value => _settingsService.Settings.SmoothFreehand = value,
+            value => SmoothFreehandCheck.IsChecked = value);
+    }
+
+    private void RevealAfterCaptureCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _suppressCaptureSavePreferenceChange) return;
+
+        var previous = _settingsService.Settings.RevealAfterCapture;
+        var selected = RevealAfterCaptureCheck.IsChecked == true;
+        UpdateCaptureSavePreference(
+            "settings.reveal-after-capture",
+            "Show saved file in Explorer",
+            previous,
+            selected,
+            value => _settingsService.Settings.RevealAfterCapture = value,
+            value => RevealAfterCaptureCheck.IsChecked = value);
+    }
+
     private void ToastPositionCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!IsLoaded || _suppressToastPreferenceChange) return;

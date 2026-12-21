@@ -120,6 +120,7 @@ public sealed partial class RegionOverlayForm : Form
 
     // Draw / Blur / Arrow state
     private List<Point>? _currentStroke;
+    private bool _preserveStrokePoints;
     private Point _blurStart;
     private bool _isBlurring;
     private Bitmap? _blurPreviewBitmap;

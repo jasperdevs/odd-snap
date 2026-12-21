@@ -74,6 +74,22 @@ public class SettingsPagesTests
 
                 settings.FlushPendingWritesOrThrow();
                 after = File.ReadAllText(path);
+
+                // Exercise the live event handlers after lazy initialization has finished.
+                Wpf.Ui.Controls.ToggleSwitch Toggle(string name) =>
+                    (Wpf.Ui.Controls.ToggleSwitch)typeof(SettingsWindow)
+                        .GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window)!;
+
+                Toggle("CopyAfterCaptureCheck").IsChecked = false;
+                Assert.Equal(Models.AfterCaptureAction.PreviewOnly, settings.Settings.AfterCapture);
+                Toggle("PreviewAfterCaptureCheck").IsChecked = false;
+                Toggle("SmoothFreehandCheck").IsChecked = false;
+                Toggle("RevealAfterCaptureCheck").IsChecked = true;
+                settings.FlushPendingWritesOrThrow();
+                Assert.True(SettingsService.TryDeserialize(File.ReadAllText(path), out var saved));
+                Assert.Equal(Models.AfterCaptureAction.Neither, saved.AfterCapture);
+                Assert.False(saved.SmoothFreehand);
+                Assert.True(saved.RevealAfterCapture);
                 window.Close();
                 index.Dispose();
             }

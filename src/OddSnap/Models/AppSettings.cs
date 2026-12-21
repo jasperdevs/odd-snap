@@ -4,7 +4,8 @@ public enum AfterCaptureAction
 {
     CopyToClipboard,
     PreviewAndCopy,
-    PreviewOnly
+    PreviewOnly,
+    Neither
 }
 
 public enum ToastPosition
@@ -196,6 +197,8 @@ public sealed class AppSettings
     public string? GoogleTranslateApiKey { get; set; }
     public bool TranslationRuntimeInstalled { get; set; }
     public int TranslationModel { get; set; } = 2; // 0 = Argos, 1 = Google, 2 = Open-source local
+    public bool SmoothFreehand { get; set; } = true;
+    public bool RevealAfterCapture { get; set; }
     public bool AnnotationStrokeShadow { get; set; } = true;
 
     public uint PickerHotkeyModifiers { get; set; } = DefaultHotkeyModifiers;
