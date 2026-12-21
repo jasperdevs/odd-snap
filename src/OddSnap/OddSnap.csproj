@@ -88,7 +88,6 @@
     <PackageReference Include="Whisper.net" Version="1.9.1" />
     <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
-    <ProjectReference Include="..\OddSnap.AppModel\OddSnap.AppModel.csproj" />
     <PackageReference Include="AnimatedGif" Version="1.0.5" />
     <PackageReference Include="FluentFTP" Version="52.1.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.10" />

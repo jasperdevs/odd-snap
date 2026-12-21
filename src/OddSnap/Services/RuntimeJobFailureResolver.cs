@@ -1,5 +1,3 @@
-using OddSnap.AppModel.Jobs;
-
 namespace OddSnap.Services;
 
 internal static class RuntimeJobFailureResolver

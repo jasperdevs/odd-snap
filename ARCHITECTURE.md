@@ -1,17 +1,13 @@
-# OddSnap Architecture & Modernization Plan
+# OddSnap Architecture
 
-This document records how the app is put together today, the design-system
-rules every UI change must follow, and the staged plan for evolving the shell
-toward a fully native Windows 11 experience without destabilizing the working
-capture engines.
+This document records how the app is put together today and the design-system
+rules every UI change must follow.
 
 ## 1. Current architecture
 
 ```
 OddSnap.sln
 ├── src/OddSnap          WPF + WinForms production app (ships to users)
-├── src/OddSnap.AppModel UI-agnostic contracts (net9.0, zero dependencies)
-├── src/OddSnap.WinUI    WinUI 3 shell prototype (schema-driven, not shipped)
 └── src/OddSnap.Tests    xUnit suite for pure, non-UI logic
 ```
 
@@ -52,7 +48,7 @@ Single source of truth for color/typography/motion:
 | Concern | Source of truth | Notes |
 |---|---|---|
 | WPF palette | `Presentation/Theme.cs` | Semantic tokens only (`BgCard`, `TextSecondary`, …). Never hardcode hex in XAML or code-behind; use `DynamicResource` keys published by `Theme.ApplyTo`. |
-| WinForms/GDI palette | `Helpers/UiChrome.cs` | Must mirror `Theme` values; when adding a token add it to both (or derive it — see Stage 1). |
+| WinForms/GDI palette | `Helpers/UiChrome.cs` | Must mirror `Theme` values; when adding a token add it to both (or derive it). |
 | Motion | `UI/Motion.cs` | All durations/easings; respects the reduced-motion setting via `Motion.Disabled`. |
 | Window chrome | `UI/OddSnapWindowChrome.cs` | Rounded corners + DWM dark mode + pre-Win11 fallback. Every top-level window goes through it. |
 | Spacing/control metrics | `SettingsControlHeight/Padding/FontSize/MinWidth` resources | Reuse; do not invent per-view sizes. |
@@ -84,39 +80,7 @@ Hard rules for new/modified UI:
   without disturbing the desktop. Never trigger real capture hotkeys during
   automated checks.
 
-## 4. Staged Windows 11 native migration
-
-The WinUI 3 shell (`src/OddSnap.WinUI`) is a schema-driven prototype: it
-renders `OddSnap.AppModel.SettingsSchemaCatalog` generically but is not bound
-to live application state. The WPF app remains the production shell. The
-staged path:
-
-- **Stage 0 — stop the rot (done):** build the whole solution (including
-  WinUI + AppModel + tests) in CI so the prototype can no longer silently
-  break.
-- **Stage 1 — one palette:** derive `UiChrome` colors from `Theme` so the
-  WPF and GDI palettes cannot drift (done — `UiChrome` converts `Theme`
-  tokens instead of duplicating hex values).
-- **Stage 2 — extract view-independent state:** move settings-page state and
-  validation out of `UI/Settings/*` code-behind into plain classes in
-  `OddSnap.AppModel` (grow `SettingsSchemaCatalog` binding paths into real
-  binding). Cover with tests as it moves.
-- **Stage 3 — bridge real data into the WinUI shell:** feed
-  `BackgroundRuntimeJobService.GetSnapshots()` and live settings values into
-  `OddSnap.WinUI` via a thin IPC or shared-process host, replacing the
-  hardcoded placeholders. The shell becomes a real (optional) settings
-  front-end.
-- **Stage 4 — window-by-window swap:** replace WPF windows with WinUI
-  equivalents one at a time (Settings first, then result windows, toasts
-  last), keeping the WinForms capture overlays untouched — they are
-  framework-agnostic and already native-feeling.
-- **Stage 5 — retire the WPF shell** once every window has a WinUI
-  equivalent and a release has soaked.
-
-Non-goals at every stage: rewriting `RegionOverlayForm`, the recorders, DXGI
-capture, or the upload engine for UI reasons; introducing web-based UI.
-
-## 5. Website
+## 4. Website
 
 `site/` (React 19 + Vite + Tailwind v4) builds into `docs/`, which is the
 committed GitHub Pages artifact — after editing `site/src`, run
@@ -124,7 +88,7 @@ committed GitHub Pages artifact — after editing `site/src`, run
 and builds the site on every push (`build.yml`, `site` job) but does not
 deploy; deployment remains the committed `docs/` folder.
 
-## 6. Signing Windows releases
+## 5. Signing Windows releases
 
 The release workflow uses Velopack on GitHub-hosted Windows runners. Configure
 the repository secrets `WINDOWS_SIGN_PFX_BASE64` (a base64-encoded PFX with one

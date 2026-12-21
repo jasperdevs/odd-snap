@@ -1,4 +1,3 @@
-using OddSnap.AppModel.Jobs;
 using OddSnap.Services;
 using Xunit;
 

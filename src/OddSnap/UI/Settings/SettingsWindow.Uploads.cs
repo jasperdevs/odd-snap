@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using OddSnap.AppModel.Jobs;
 using OddSnap.Helpers;
 using OddSnap.Models;
 using OddSnap.Services;
