@@ -1,4 +1,7 @@
-- Scrolling Capture now respects "Select across all monitors" and keeps the selection within the chosen screen when that option is off (#111).
-- Draw keeps handwriting and dots intact for Windows pen input. Turn off "Smooth freehand strokes" in Capture settings to use the same behavior with a mouse or tablet (#109).
-- Choose clipboard copy, image preview and showing the saved file in Explorer independently. OddSnap still previews a capture if it was neither saved nor copied (#110).
-- Updated System.Text.Json to 10.0.16.
+- Clearing old history no longer deletes screenshots you saved to a folder. If you want them gone too, a new switch, off by default, moves them to the Recycle Bin.
+- If your settings file is damaged or locked, OddSnap restores the last good copy instead of starting over with defaults.
+- Deleting a capture also removes the text that image search read from it, including text left behind by earlier versions.
+- Captures on a drive that is not connected stay in history.
+- Moving recordings to the Recycle Bin works again.
+- Window captures and recordings no longer keep filling up memory, and window captures are about twice as fast.
+- The installer is about 14% smaller. Updating from the version just before only downloads what changed.
