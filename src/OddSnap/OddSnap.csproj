@@ -31,6 +31,12 @@
          into memory at every start, which tripled idle memory. The download is zipped either way. -->
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- Only the two libraries in TrimOnlyWhatIsSafe are trimmed; WPF and the rest ship as they are. -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <_SuppressWpfTrimError>true</_SuppressWpfTrimError>
+    <_SuppressWinFormsTrimError>true</_SuppressWinFormsTrimError>
   </PropertyGroup>
 
   <ItemGroup>
@@ -86,7 +92,8 @@
     <PackageReference Include="AnimatedGif" Version="1.0.5" />
     <PackageReference Include="FluentFTP" Version="52.1.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.10" />
-    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
     <PackageReference Include="SSH.NET" Version="2026.0.0" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.12" />
     <!-- Override the older transitive version from SharpGen.Runtime. -->
@@ -99,16 +106,38 @@
     <PackageReference Include="ZXing.Net.Bindings.Windows.Compatibility" Version="0.16.10" />
   </ItemGroup>
 
+  <!-- These two make up 29 MB, of which OddSnap uses a few classes: Windows' own features, and the encryption
+       behind SFTP. Neither looks up its own code by name, so what nothing refers to can go. -->
+  <Target Name="TrimOnlyWhatIsSafe" AfterTargets="_ComputeManagedAssemblyToLink">
+    <ItemGroup>
+      <ManagedAssemblyToLink IsTrimmable="false" />
+      <ManagedAssemblyToLink Condition="'%(Filename)' == 'Microsoft.Windows.SDK.NET' Or '%(Filename)' == 'BouncyCastle.Cryptography'" IsTrimmable="true" />
+    </ItemGroup>
+  </Target>
 
-  <!-- Parts of the .NET runtime that only designers, debuggers or Visual Basic apps use, and their
-       translated messages. (The Ribbon assembly has to stay: WPF loads it while reading XAML.
-       So does Microsoft.VisualBasic.Core: it moves files to the Recycle Bin.) -->
+  <!-- Asking for trimming also turns off parts of .NET that OddSnap needs, like COM and reading settings by
+       their names. They stay as they are in any other app. -->
+  <Target Name="KeepRuntimeFeatures" BeforeTargets="GenerateBuildRuntimeConfigurationFiles;GeneratePublishRuntimeConfigurationFile;PrepareForILLink" Condition="'$(PublishTrimmed)' == 'true'">
+    <ItemGroup>
+      <_WantedRuntimeOption Include="@(RuntimeHostConfigurationOption)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Identity)', '^(System\.GC\.|System\.Runtime\.TieredCompilation|CSWINRT_|Microsoft\.Windows\.|System\.Runtime\.Serialization\.EnableUnsafeBinaryFormatterSerialization|System\.Reflection\.Metadata|System\.Reflection\.NullabilityInfo)'))" />
+      <RuntimeHostConfigurationOption Remove="@(RuntimeHostConfigurationOption)" />
+      <RuntimeHostConfigurationOption Include="@(_WantedRuntimeOption)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Parts of the .NET runtime that OddSnap never loads: for designers, debuggers, Visual Basic and the looks of
+       Windows XP to 7. (The Ribbon and WindowsFormsIntegration assemblies have to stay: WPF loads them while reading XAML. So does
+       UIAutomationClientSideProviders: it finds the parts of older windows.) -->
   <Target Name="RemoveUnusedRuntimeFiles" AfterTargets="ComputeResolvedFilesToPublishList">
     <PropertyGroup>
-      <UnusedRuntimeFiles>^(System\.Windows\.Forms\.Design|Microsoft\.VisualBasic(\.Forms)?|Microsoft\.DiaSymReader\.Native\..+|mscordaccore.*|mscordbi|createdump)(\.resources)?$</UnusedRuntimeFiles>
+      <UnusedRuntimeFiles>^(System\.Windows\.Forms\.Design(\.Editors)?|System\.Design|System\.Drawing\.Design|Microsoft\.VisualBasic(\.Core|\.Forms)?|PresentationFramework\.(Luna|Royale|Aero|Fluent)|System\.Diagnostics\.EventLog\.Messages|Microsoft\.DiaSymReader\.Native\..+|mscordaccore.*|mscordbi|createdump)(\.resources)?$</UnusedRuntimeFiles>
     </PropertyGroup>
     <ItemGroup>
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '$(UnusedRuntimeFiles)'))" />
+    </ItemGroup>
+    <!-- The runtime's own translated messages. OddSnap has its own, and Windows translates its dialogs. -->
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(Filename)%(Extension)').EndsWith('.resources.dll'))" />
     </ItemGroup>
     <!-- The picture library brings 100 MB of information only its own developers need. -->
     <ItemGroup>
