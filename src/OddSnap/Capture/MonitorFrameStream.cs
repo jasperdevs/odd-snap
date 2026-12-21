@@ -34,9 +34,12 @@ internal sealed class MonitorFrameStream : IDisposable
         var item = CreateItem(handle, window);
         _pool = Direct3D11CaptureFramePool.CreateFreeThreaded(_direct3D, hdr ? DirectXPixelFormat.R16G16B16A16Float : DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, item.Size);
         _session = _pool.CreateCaptureSession(item);
+        // Windows holds on to this handler. If it held this object in turn, neither would ever be freed, and every
+        // captured window would keep a picture of the screen in memory.
+        var arrived = _arrived;
         _pool.FrameArrived += (_, _) =>
         {
-            try { _arrived.Set(); }
+            try { arrived.Set(); }
             catch (ObjectDisposedException) { } // a late frame while closing
         };
 

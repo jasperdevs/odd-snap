@@ -480,11 +480,11 @@ public partial class App
                 // Heavier caches (search index, OCR engines, capture device) are released when
                 // idle unless Fast capture keeps them ready; then only when memory is high.
                 bool keepCaptureReady = _settingsService?.Settings.FastCapture == true;
-                if (!keepCaptureReady || privateBytes >= IdleTrimPrivateBytesThreshold)
+                bool releaseCaptureDevice = !keepCaptureReady || privateBytes >= IdleTrimPrivateBytesThreshold;
+                if (releaseCaptureDevice)
                 {
                     try { _imageSearchIndexService?.TrimMemory(); } catch (Exception ex) { AppDiagnostics.LogError("lifecycle.trim-idle-memory.image-search", ex); }
                     try { OcrService.TrimMemory(); } catch (Exception ex) { AppDiagnostics.LogError("lifecycle.trim-idle-memory.ocr", ex); }
-                    try { DxgiScreenCapture.ResetCache(); } catch (Exception ex) { AppDiagnostics.LogError("lifecycle.trim-idle-memory.dxgi", ex); }
                 }
 
                 // Always: compact the managed heap and hand unused pages back to Windows, so an
@@ -494,6 +494,13 @@ public partial class App
                 // The finalizers of closed windows free bitmaps and handles, and what they held goes in the second pass.
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
+                // After the leftovers of Windows' capture service are gone: until then they keep the device alive,
+                // and the driver keeps its memory.
+                if (releaseCaptureDevice)
+                {
+                    try { DxgiScreenCapture.ResetCache(); } catch (Exception ex) { AppDiagnostics.LogError("lifecycle.trim-idle-memory.dxgi", ex); }
+                }
+
                 GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
                 // Fast capture keeps everything resident so the overlay opens instantly.
                 if (!keepCaptureReady)
