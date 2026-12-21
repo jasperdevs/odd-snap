@@ -33,8 +33,6 @@ jobs:
           dotnet format style OddSnap.sln --verify-no-changes --severity warn --no-restore
           dotnet format analyzers OddSnap.sln --verify-no-changes --severity warn --no-restore
 
-      # Builds every project in the solution (WPF app, AppModel, WinUI shell,
-      # tests) so compile regressions in non-released projects surface in PRs.
       - name: Build solution (Debug)
         run: dotnet build OddSnap.sln -c Debug --no-restore -warnaserror
 

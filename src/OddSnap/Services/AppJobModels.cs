@@ -1,4 +1,4 @@
-namespace OddSnap.AppModel.Jobs;
+namespace OddSnap.Services;
 
 public enum AppJobArea
 {
