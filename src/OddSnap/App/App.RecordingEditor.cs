@@ -93,6 +93,10 @@ public partial class App
             ToastWindow.Show("Deleted", Path.GetFileName(path));
             return true;
         }
+        catch (OperationCanceledException)
+        {
+            return false; // the recording stays, in history too
+        }
         catch (Exception ex)
         {
             AppDiagnostics.LogWarning("recording-editor.delete", ex.Message, ex);
