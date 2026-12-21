@@ -98,8 +98,9 @@ internal sealed class ScreenRegionStream : IDisposable
         foreach (var source in _sources)
             source.Dispose();
         _sources.Clear();
-        _context?.Dispose();
-        _device?.Dispose();
+        if (_device is not null && _context is not null)
+            DxgiScreenCapture.Release(_device, _context);
+        (_device, _context) = (null, null);
     }
 
     /// <summary>One monitor. Windows only sends a picture when something changed, so the last one is kept.</summary>
