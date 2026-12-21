@@ -271,6 +271,7 @@ public sealed class AppSettings
     public CenterSelectionAspectRatio CenterSelectionAspectRatio { get; set; } = CenterSelectionAspectRatio.Free;
     public bool ShowToolNumberBadges { get; set; } = true;
     public HistoryRetentionPeriod HistoryRetention { get; set; } = HistoryRetentionPeriod.Never;
+    public bool HistoryRetentionRecyclesFiles { get; set; } // off: files the user saved are never touched
     public ImageSearchSourceOptions ImageSearchSources { get; set; } = ImageSearchSourceOptions.All;
     public bool ShowImageSearchBar { get; set; } = true;
     public bool ImageSearchExactMatch { get; set; }

@@ -4,8 +4,51 @@ using System.Text;
 
 namespace OddSnap.Services;
 
+/// <summary>What happens to the file of a capture that is cleared from history by its age.</summary>
+internal enum ClearedFileAction
+{
+    Keep,
+    Delete,
+    Recycle
+}
+
+/// <summary>Tells captures that were deleted from those on a drive that is not connected right now.</summary>
+internal sealed class CaptureFiles
+{
+    // Asking an offline network drive about every file on it would take minutes.
+    private readonly HashSet<string> _disconnected = new(StringComparer.OrdinalIgnoreCase);
+
+    public bool Exists(string path) => !_disconnected.Contains(RootOf(path)) && File.Exists(path);
+
+    public bool IsDeleted(string path)
+    {
+        if (Exists(path))
+            return false;
+
+        var root = RootOf(path);
+        if (root.Length == 0)
+            return true;
+        if (!_disconnected.Contains(root) && Directory.Exists(root))
+            return true;
+
+        _disconnected.Add(root);
+        return false;
+    }
+
+    private static string RootOf(string path) => Path.GetPathRoot(path) ?? "";
+}
+
 internal static class HistoryEntryUtilities
 {
+    /// <summary>
+    /// Pictures that were only kept in history go with it. Those saved to a folder belong to the user, who can
+    /// ask for them to be moved to the Recycle Bin as well.
+    /// </summary>
+    public static ClearedFileAction GetClearedFileAction(string path, string historyDirectory, bool recycleSavedFiles)
+        => IsPathWithinDirectory(path, historyDirectory) ? ClearedFileAction.Delete
+            : recycleSavedFiles ? ClearedFileAction.Recycle
+            : ClearedFileAction.Keep;
+
     public static string GetStablePathKey(string path)
     {
         var normalizedPath = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);

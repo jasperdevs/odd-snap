@@ -183,8 +183,12 @@ public sealed partial class HistoryService : IDisposable
         hash.Add(ocrCount);
         hash.Add(colorCount);
         hash.Add(codeCount);
+        var files = new CaptureFiles();
         foreach (var path in trackedPaths)
-            AddFileSignature(hash, path);
+        {
+            if (!files.IsDeleted(path) && files.Exists(path))
+                AddFileSignature(hash, path);
+        }
 
         return hash.ToHashCode().ToString("X8");
     }
@@ -245,6 +249,7 @@ public sealed partial class HistoryService : IDisposable
                 CleanupLegacyThumbnailDirectories_NoLock();
                 PruneByRetention(HistoryRetentionPeriod.Never);
                 FlushPendingWrites_NoLock();
+                RemoveLeftoverSearchText_NoLock();
                 migration.Commit();
             }
             catch
@@ -252,6 +257,18 @@ public sealed partial class HistoryService : IDisposable
                 migration.Rollback();
                 throw;
             }
+        }
+    }
+
+    private static void RemoveLeftoverSearchText_NoLock()
+    {
+        try
+        {
+            HistoryStore.RemoveSearchTextWithoutCapture(DatabasePath);
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("history.search-text-cleanup", "Failed to remove the text of deleted captures.", ex);
         }
     }
 
@@ -280,6 +297,8 @@ public sealed partial class HistoryService : IDisposable
     public bool CompressHistory { get; set; }
     public int JpegQuality { get; set; } = 85;
     public CaptureImageFormat CaptureImageFormat { get; set; } = CaptureImageFormat.Png;
+    /// <summary>Clearing by age also moves files saved outside of history to the Recycle Bin.</summary>
+    public bool RecycleClearedFiles { get; set; }
     public HistoryRetentionPeriod RetentionPeriod { get; set; } = HistoryRetentionPeriod.Never;
 
     public HistoryEntry SaveGifEntry(string gifPath)
