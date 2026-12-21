@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
-using OddSnap.AppModel.Jobs;
 using OddSnap.Models;
 using OddSnap.Services;
 using Button = System.Windows.Controls.Button;
