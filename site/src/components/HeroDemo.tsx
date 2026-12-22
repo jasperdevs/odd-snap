@@ -1,27 +1,56 @@
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { PlaybackButton, usePlayback } from "./Playback";
+import { useTrySnap } from "./useTrySnap";
 import { t } from "../i18n";
 
 const base = import.meta.env.BASE_URL + "assets/site/";
+const LARGEST = { w: 380, h: 260 };
 
-/** Takes a screenshot of part of a window, over and over. The window and the preview are pictures of the real thing. */
-export default function HeroDemo() {
+/**
+ * A desktop where a screenshot of part of a window is taken, over and over. The window and the preview are pictures of
+ * the real thing. Dragging over it with the mouse takes one of the page itself.
+ */
+export default function HeroDemo({ children }: { children: ReactNode }) {
   const { playing, toggle } = usePlayback();
+  const { dragged, taken, handlers } = useTrySnap();
+  const scene = useRef<HTMLDivElement>(null);
+  const shot = useRef<HTMLDivElement>(null);
   const about = t("f.select.t");
 
+  // The screenshot is a smaller copy of the page, moved so only the chosen area shows.
+  useLayoutEffect(() => {
+    if (!taken || !scene.current || !shot.current) return;
+    const { width, height } = scene.current.getBoundingClientRect();
+    const scale = Math.min(LARGEST.w / taken.w, LARGEST.h / taken.h, 1.5);
+    const copy = scene.current.cloneNode(true) as HTMLElement;
+    copy.inert = true;
+    Object.assign(copy.style, {
+      position: "absolute", left: "0", top: "0", width: `${width}px`, height: `${height}px`,
+      transformOrigin: "0 0", transform: `scale(${scale}) translate(${-taken.x}px, ${-taken.y}px)`,
+    });
+    Object.assign(shot.current.style, { width: `${taken.w * scale}px`, height: `${taken.h * scale}px` });
+    shot.current.replaceChildren(copy);
+  }, [taken]);
+
   return (
-    <div className={`desktop ${playing ? "" : "paused"}`} style={{ backgroundImage: `url(${base}wallpaper.webp)` }} dir="ltr">
-      <div className="desktop-screen" role="img" aria-label={about}>
-        <div className="desktop-window">
-          <img src={base + "hero-window.webp"} alt="" width={1600} height={1020} />
-          <span className="desktop-selection" />
-          <span className="desktop-flash" />
-          <svg className="desktop-cursor" viewBox="0 0 14 21" aria-hidden="true">
-            <path d="M1 1v16l3.800-3.600 2.500 5.900 2.500-1.100-2.500-5.700h5.200z" fill="#fff" stroke="#000" strokeWidth="1.200" strokeLinejoin="round" />
-          </svg>
+    <section className={`desktop ${playing ? "" : "paused"} ${dragged || taken ? "manual" : ""}`} {...handlers}>
+      <div ref={scene} className="desktop-scene">
+        <div className="desktop-text">{children}</div>
+        <div className="desktop-screen" role="img" aria-label={about} dir="ltr">
+          <div className="desktop-window">
+            <img src={base + "hero-window.webp"} alt="" width={1600} height={609} draggable={false} />
+            <span className="desktop-selection" />
+            <span className="desktop-flash" />
+            <svg className="desktop-cursor" viewBox="0 0 14 21" aria-hidden="true">
+              <path d="M1 1v16l3.800-3.600 2.500 5.900 2.500-1.100-2.500-5.700h5.200z" fill="#fff" stroke="#000" strokeWidth="1.200" strokeLinejoin="round" />
+            </svg>
+          </div>
+          <img className="desktop-preview" src={base + "hero-preview.webp"} alt="" width={900} height={711} draggable={false} />
         </div>
-        <img className="desktop-preview" src={base + "hero-preview.webp"} alt="" width={900} height={711} />
       </div>
+      {dragged && <span className="try-selection" style={{ left: dragged.x, top: dragged.y, width: dragged.w, height: dragged.h }} />}
+      {taken && <div ref={shot} key={`${taken.x} ${taken.y} ${taken.w} ${taken.h}`} className="try-shot" aria-hidden="true" />}
       <PlaybackButton playing={playing} toggle={toggle} about={about} />
-    </div>
+    </section>
   );
 }

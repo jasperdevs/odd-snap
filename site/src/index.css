@@ -94,29 +94,46 @@ button, summary, select { cursor: pointer; }
 select { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); }
 
 /* Home */
-.hero { display: grid; gap: 28px; padding-block: 64px 56px; }
-.hero h1 { max-width: 12em; }
-.hero p { max-width: 34em; margin-bottom: 28px; color: var(--quiet); font-size: 1.1875rem; }
-
-.desktop { position: relative; overflow: hidden; background: #3f74d6 center 40% / cover; container-type: inline-size; }
-.desktop-screen { position: relative; width: min(100%, 1216px); margin-inline: auto; padding: clamp(28px, 6vw, 72px) clamp(20px, 11vw, 190px) clamp(56px, 9vw, 120px) clamp(14px, 3vw, 40px); }
+.desktop { position: relative; overflow: hidden; }
+.desktop-scene {
+  container-type: inline-size;
+  padding: clamp(40px, 5vw, 64px) 20px clamp(48px, 5vw, 72px);
+  background: url(/assets/site/wallpaper.webp) center / cover #1a5ac2;
+}
+.desktop-text { position: relative; isolation: isolate; max-width: 860px; margin-inline: auto; text-align: center; color: #fff; }
+/* A deeper blue, exactly as far down as the text goes, so it can be read in front of the clouds. */
+.desktop-text::before { content: ""; position: absolute; inset: -100px -100vw -110px; z-index: -1; background: linear-gradient(rgb(16 66 172 / 0.86) calc(100% - 210px), transparent); }
+.desktop-text p { max-width: 34em; margin: 20px auto 28px; font-size: 1.1875rem; text-wrap: balance; }
+.desktop-text .get { justify-content: center; }
+.desktop-text .button { border-color: rgb(255 255 255 / 0.55); background: rgb(12 50 134 / 0.9); color: #fff; }
+.desktop-text .button:hover { background: rgb(10 40 110 / 0.95); border-color: #fff; }
+.desktop-text .button.primary { background: #fff; border-color: #fff; color: #134fb2; }
+.desktop-text .button.primary:hover { background: #e3edff; }
+.desktop-text :focus-visible { outline-color: #fff; }
+.desktop-screen { position: relative; width: min(100%, 1000px); margin: clamp(32px, 4vw, 48px) auto 0; padding: 0 clamp(16px, 8cqw, 90px) clamp(20px, 3cqw, 36px) 0; }
 .desktop-window { position: relative; }
-.desktop-window > img { width: 100%; border-radius: 1.1cqw; box-shadow: 0 24px 60px rgb(8 25 60 / 0.4); }
-.desktop-selection { position: absolute; left: 1.9%; top: 37.1%; width: 57%; height: 51.3%; border: 2px solid #1a5fd0; background: rgb(26 95 208 / 0.14); opacity: 0; animation: select 9s linear infinite; }
-.desktop-flash { position: absolute; left: 1.9%; top: 37.1%; width: 57%; height: 51.3%; background: #fff; opacity: 0; animation: flash 9s linear infinite; }
-.desktop-cursor { position: absolute; left: 58.9%; top: 88.4%; width: clamp(14px, 2cqw, 26px); filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.35)); animation: point 9s linear infinite; }
-.desktop-preview { position: absolute; right: clamp(12px, 3cqw, 32px); bottom: clamp(12px, 3cqw, 32px); width: clamp(190px, 38%, 440px); border-radius: 10px; box-shadow: 0 20px 50px rgb(0 0 0 / 0.45); animation: arrive 9s var(--slow) infinite; }
+.desktop-window > img { width: 100%; border-radius: clamp(6px, 1cqw, 10px); box-shadow: 0 24px 60px rgb(8 25 60 / 0.4); }
+.desktop-selection { position: absolute; left: 1.9%; top: 11.8%; width: 57%; height: 85.9%; border: 2px solid #1a5fd0; background: rgb(26 95 208 / 0.14); opacity: 0; animation: select 9s linear infinite; }
+.desktop-flash { position: absolute; left: 1.9%; top: 11.8%; width: 57%; height: 85.9%; background: #fff; opacity: 0; animation: flash 9s linear infinite; }
+.desktop-cursor { position: absolute; left: 58.9%; top: 97.7%; width: clamp(14px, 2cqw, 26px); filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.35)); animation: point 9s linear infinite; }
+.desktop-preview { position: absolute; right: 0; bottom: 0; width: clamp(150px, 38%, 360px); border-radius: 10px; box-shadow: 0 20px 50px rgb(0 0 0 / 0.45); animation: arrive 9s var(--slow) infinite; }
 .paused :is(.desktop-selection, .desktop-flash, .desktop-cursor, .desktop-preview) { animation: none; }
+.manual :is(.desktop-selection, .desktop-flash, .desktop-cursor, .desktop-preview), .try-shot :is(.desktop-selection, .desktop-flash, .desktop-cursor, .desktop-preview) { animation: none; visibility: hidden; }
+@media (hover: hover) { .desktop { cursor: crosshair; } }
+.try-selection { position: absolute; border: 2px solid #1a5fd0; background: rgb(26 95 208 / 0.14); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7); }
+.try-shot { position: fixed; z-index: 11; right: 24px; bottom: 24px; overflow: hidden; border-radius: 10px; box-shadow: 0 0 0 3px #fff, 0 20px 50px rgb(0 0 0 / 0.5); animation: try-arrive 0.45s var(--slow); }
+@keyframes try-arrive { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .try-shot { animation: none; } }
 @keyframes point {
-  0%, 4% { left: 80%; top: 24%; }
-  12%, 15% { left: 1.9%; top: 37.1%; animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1); }
-  32%, 100% { left: 58.9%; top: 88.4%; }
+  0%, 4% { left: 80%; top: 60%; }
+  12%, 15% { left: 1.9%; top: 11.8%; animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1); }
+  32%, 100% { left: 58.9%; top: 97.7%; }
 }
 @keyframes select {
   0%, 14.9% { width: 0; height: 0; opacity: 0; }
   15% { width: 0; height: 0; opacity: 1; animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1); }
-  32%, 36% { width: 57%; height: 51.3%; opacity: 1; }
-  36.5%, 100% { width: 57%; height: 51.3%; opacity: 0; }
+  32%, 36% { width: 57%; height: 85.9%; opacity: 1; }
+  36.5%, 100% { width: 57%; height: 85.9%; opacity: 0; }
 }
 @keyframes flash {
   0%, 36% { opacity: 0; }
@@ -137,9 +154,9 @@ select { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 1px solid
 .picture img { width: 100%; }
 .picture::after { content: ""; position: absolute; inset: 0; border: 1px solid rgb(128 140 155 / 0.35); border-radius: inherit; pointer-events: none; }
 
-.highlights { display: grid; gap: clamp(64px, 9vw, 120px); padding-top: clamp(64px, 9vw, 120px); }
-.highlights article { display: grid; gap: 24px; align-items: center; }
-.highlights p { margin-top: 14px; color: var(--quiet); max-width: 36em; }
+.highlights { display: grid; gap: clamp(48px, 6vw, 72px) 40px; padding-top: clamp(64px, 9vw, 120px); }
+.highlights h2 { margin-top: 24px; font-size: clamp(1.5rem, 2.6vw, 1.875rem); }
+.highlights p { margin-top: 8px; color: var(--quiet); max-width: 36em; }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .highlights .picture { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
@@ -170,11 +187,11 @@ select { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 1px solid
 .facts dd { margin-top: 4px; color: var(--quiet); }
 
 .comparison { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 20px; line-height: 1.35; }
-.comparison :is(th, td) { padding: 13px 8px; text-align: start; vertical-align: middle; }
+.comparison :is(th, td) { padding: 13px 16px; text-align: start; vertical-align: middle; }
 .comparison tr > :first-child { width: 34%; padding-inline-start: 0; font-weight: 400; hyphens: auto; }
 .comparison thead th { font-weight: 600; }
 .comparison tbody tr { border-top: 1px solid var(--line); }
-.comparison :is(th, td):nth-child(2) { background: var(--raised); padding-inline: 16px; }
+.comparison :is(th, td):nth-child(2) { background: var(--raised); }
 .comparison thead th:nth-child(2) { border-radius: 10px 10px 0 0; }
 .comparison tbody tr:last-child td:nth-child(2) { border-radius: 0 0 10px 10px; }
 .comparison td > span { display: flex; align-items: center; gap: 10px; }
@@ -232,8 +249,7 @@ details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
 .prose ul { margin-top: 12px; padding-inline-start: 1.2em; list-style: disc; }
 
 @media (min-width: 900px) {
-  .hero { grid-template-columns: 1.25fr 1fr; align-items: end; gap: 56px; padding-block: 88px 72px; }
-  .highlights article { grid-template-columns: 5fr 9fr; gap: 56px; }
+  .highlights { grid-template-columns: 1fr 1fr; }
   .browser { grid-template-columns: 240px 1fr; gap: 24px 40px; align-items: start; }
   .groups { grid-column: 1 / -1; }
   .feature-list { display: block; overflow: visible; margin: 0 0 0 -14px; padding: 0; }
@@ -251,3 +267,5 @@ details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
   .comparison .note { font-size: 0.8125rem; }
 }
 @media (max-width: 400px) { .brand span { display: none; } }
+/* On a phone the text is tall, so the hills move down to keep it in the sky. */
+@media (max-width: 640px) { .desktop-scene { background-size: auto 135%; background-position: 55% 0; } }

@@ -32,23 +32,18 @@ export default function Home() {
 
   return (
     <>
-      <section className="hero wrap">
+      <HeroDemo>
         <h1>{t("home.tagline")}</h1>
-        <div>
-          <p>{t("meta.desc")}</p>
-          <GetButtons href={download} />
-        </div>
-      </section>
-      <HeroDemo />
+        <p>{t("meta.desc")}</p>
+        <GetButtons href={download} />
+      </HeroDemo>
 
       <section className="wrap highlights">
         {highlights.map((feature) => (
           <article key={feature.id}>
-            <div>
-              <h2>{featureText(feature, "t")}</h2>
-              <p>{featureText(feature, "d")}</p>
-            </div>
             <FeaturePicture feature={feature} />
+            <h2>{featureText(feature, "t")}</h2>
+            <p>{featureText(feature, "d")}</p>
           </article>
         ))}
       </section>
