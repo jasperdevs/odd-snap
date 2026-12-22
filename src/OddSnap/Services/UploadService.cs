@@ -72,12 +72,13 @@ public static partial class UploadService
 {
     private const long MaxUploadTextResponseBytes = 1L * 1024 * 1024;
     private const long MaxUploadErrorResponseBytes = 64L * 1024;
-    private const int TemporaryHostsTotalUploadTimeoutSeconds = 90;
-    private const int TemporaryHostUploadTimeoutSeconds = 25;
+
+    /// <summary>A long recording on a slow connection needs more time than a screenshot.</summary>
+    internal static int UploadTimeoutSeconds(int forSmallFiles, long bytes) => forSmallFiles + (int)(bytes / 64_000);
 
     private static readonly HttpClient Http = new()
     {
-        Timeout = TimeSpan.FromSeconds(120),
+        Timeout = Timeout.InfiniteTimeSpan, // UploadAsync sets one that fits the file
         DefaultRequestHeaders = { { "User-Agent", "OddSnap/1.0" } }
     };
 
@@ -97,16 +98,24 @@ public static partial class UploadService
         catch { return null; }
     }
 
-    private static string BuildHttpError(string service, HttpResponseMessage resp, string body, JsonNode? node = null)
+    private static JsonNode? Field(JsonNode? node, string name) => (node as JsonObject)?[name];
+
+    private static string? TextOf(JsonNode? node)
+        => node is JsonValue value && value.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text) ? text : null;
+
+    internal static string BuildHttpError(string service, HttpResponseMessage resp, string body, JsonNode? node = null)
     {
         if ((int)resp.StatusCode == 429)
             return $"{service} rate limit reached";
 
         string? nodeMsg =
-            node?["error"]?["message"]?.GetValue<string>() ??
-            node?["data"]?["error"]?.GetValue<string>() ??
-            node?["meta"]?["msg"]?.GetValue<string>() ??
-            node?["message"]?.GetValue<string>();
+            TextOf(Field(Field(node, "error"), "message")) ??
+            TextOf(Field(Field(node, "data"), "error")) ??
+            TextOf(Field(Field(Field(node, "data"), "error"), "message")) ??
+            TextOf(Field(Field(node, "meta"), "msg")) ??
+            TextOf(Field(node, "message")) ??
+            TextOf(Field(node, "error_summary")) ??
+            TextOf(Field(node, "error"));
 
         if (!string.IsNullOrWhiteSpace(nodeMsg))
             return nodeMsg;
@@ -437,20 +446,22 @@ public static partial class UploadService
     private static async Task<UploadResult> UploadTemporaryHostsAsync(string filePath, UploadSettings settings, CancellationToken cancellationToken)
     {
         var errors = new List<string>();
+        long bytes = new FileInfo(filePath).Length;
+        int hostSeconds = UploadTimeoutSeconds(25, bytes), totalSeconds = UploadTimeoutSeconds(90, bytes * 2);
         using var totalTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        totalTimeout.CancelAfter(TimeSpan.FromSeconds(TemporaryHostsTotalUploadTimeoutSeconds));
+        totalTimeout.CancelAfter(TimeSpan.FromSeconds(totalSeconds));
 
         foreach (var destination in TemporaryHostFallbacks)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (totalTimeout.IsCancellationRequested)
             {
-                errors.Add(BuildTemporaryHostsTotalTimeoutMessage());
+                errors.Add(BuildTemporaryHostsTotalTimeoutMessage(totalSeconds));
                 break;
             }
 
             using var hostTimeout = CancellationTokenSource.CreateLinkedTokenSource(totalTimeout.Token);
-            hostTimeout.CancelAfter(TimeSpan.FromSeconds(TemporaryHostUploadTimeoutSeconds));
+            hostTimeout.CancelAfter(TimeSpan.FromSeconds(hostSeconds));
 
             var result = await UploadAsync(filePath, destination, settings, hostTimeout.Token);
             cancellationToken.ThrowIfCancellationRequested();
@@ -469,8 +480,8 @@ public static partial class UploadService
             if (hostTimeout.IsCancellationRequested)
             {
                 errors.Add(totalTimeout.IsCancellationRequested
-                    ? BuildTemporaryHostsTotalTimeoutMessage()
-                    : LocalizationService.Format("{0}: timed out after {1} seconds.", GetName(destination), TemporaryHostUploadTimeoutSeconds));
+                    ? BuildTemporaryHostsTotalTimeoutMessage(totalSeconds)
+                    : LocalizationService.Format("{0}: timed out after {1} seconds.", GetName(destination), hostSeconds));
 
                 if (totalTimeout.IsCancellationRequested)
                     break;
@@ -486,8 +497,8 @@ public static partial class UploadService
         };
     }
 
-    private static string BuildTemporaryHostsTotalTimeoutMessage()
-        => LocalizationService.Format("Temp Hosts timed out after {0} seconds. Check your connection or choose a specific upload destination in Settings -> Uploads.", TemporaryHostsTotalUploadTimeoutSeconds);
+    private static string BuildTemporaryHostsTotalTimeoutMessage(int seconds)
+        => LocalizationService.Format("Temp Hosts timed out after {0} seconds. Check your connection or choose a specific upload destination in Settings -> Uploads.", seconds);
 
     public static async Task<UploadResult> UploadAsync(
         string filePath, UploadDestination dest, UploadSettings settings, CancellationToken cancellationToken = default)
@@ -540,29 +551,33 @@ public static partial class UploadService
             if (!string.IsNullOrWhiteSpace(transportSecurityError))
                 return new UploadResult { Error = transportSecurityError };
 
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(UploadTimeoutSeconds(120, fileSize)));
+            var token = timeout.Token;
+
             var result = dest switch
             {
-                UploadDestination.Imgur => await UploadImgur(filePath, settings, cancellationToken),
-                UploadDestination.ImgBB => await UploadImgBB(filePath, settings, cancellationToken),
-                UploadDestination.Catbox => await UploadCatbox(filePath, cancellationToken),
-                UploadDestination.Litterbox => await UploadLitterbox(filePath, cancellationToken),
-                UploadDestination.Gyazo => await UploadGyazo(filePath, settings, cancellationToken),
-                UploadDestination.FileIo => await UploadFileIo(filePath, cancellationToken),
-                UploadDestination.Uguu => await UploadUguu(filePath, cancellationToken),
-                UploadDestination.TmpFiles => await UploadTmpFiles(filePath, cancellationToken),
-                UploadDestination.Gofile => await UploadGofile(filePath, cancellationToken),
-                UploadDestination.ImgPile => await UploadImgPile(filePath, settings, cancellationToken),
-                UploadDestination.Dropbox => await UploadDropbox(filePath, settings, cancellationToken),
-                UploadDestination.GoogleDrive => await UploadGoogleDrive(filePath, settings, cancellationToken),
-                UploadDestination.OneDrive => await UploadOneDrive(filePath, settings, cancellationToken),
-                UploadDestination.AzureBlob => await UploadAzureBlob(filePath, settings, cancellationToken),
-                UploadDestination.GitHub => await UploadGitHub(filePath, settings, cancellationToken),
-                UploadDestination.Immich => await UploadImmich(filePath, settings, cancellationToken),
-                UploadDestination.Ftp => await UploadFtp(filePath, settings, cancellationToken),
-                UploadDestination.Sftp => await UploadSftp(filePath, settings, cancellationToken),
-                UploadDestination.WebDav => await UploadWebDav(filePath, settings, cancellationToken),
-                UploadDestination.S3Compatible => await UploadS3(filePath, settings, cancellationToken),
-                UploadDestination.CustomHttp => await UploadCustom(filePath, settings, cancellationToken),
+                UploadDestination.Imgur => await UploadImgur(filePath, settings, token),
+                UploadDestination.ImgBB => await UploadImgBB(filePath, settings, token),
+                UploadDestination.Catbox => await UploadCatbox(filePath, token),
+                UploadDestination.Litterbox => await UploadLitterbox(filePath, token),
+                UploadDestination.Gyazo => await UploadGyazo(filePath, settings, token),
+                UploadDestination.FileIo => await UploadFileIo(filePath, token),
+                UploadDestination.Uguu => await UploadUguu(filePath, token),
+                UploadDestination.TmpFiles => await UploadTmpFiles(filePath, token),
+                UploadDestination.Gofile => await UploadGofile(filePath, token),
+                UploadDestination.ImgPile => await UploadImgPile(filePath, settings, token),
+                UploadDestination.Dropbox => await UploadDropbox(filePath, settings, token),
+                UploadDestination.GoogleDrive => await UploadGoogleDrive(filePath, settings, token),
+                UploadDestination.OneDrive => await UploadOneDrive(filePath, settings, token),
+                UploadDestination.AzureBlob => await UploadAzureBlob(filePath, settings, token),
+                UploadDestination.GitHub => await UploadGitHub(filePath, settings, token),
+                UploadDestination.Immich => await UploadImmich(filePath, settings, token),
+                UploadDestination.Ftp => await UploadFtp(filePath, settings, token),
+                UploadDestination.Sftp => await UploadSftp(filePath, settings, token),
+                UploadDestination.WebDav => await UploadWebDav(filePath, settings, token),
+                UploadDestination.S3Compatible => await UploadS3(filePath, settings, token),
+                UploadDestination.CustomHttp => await UploadCustom(filePath, settings, token),
                 UploadDestination.TempHosts => await UploadTemporaryHostsAsync(filePath, settings, cancellationToken),
                 _ => new UploadResult { Error = "No upload destination configured" }
             };
@@ -603,7 +618,7 @@ public static partial class UploadService
 
         return ex switch
         {
-            TaskCanceledException => LocalizationService.Format("{0} upload timed out. Check your connection and try again.", provider),
+            OperationCanceledException => LocalizationService.Format("{0} upload timed out. Check your connection and try again.", provider),
             HttpRequestException => LocalizationService.Format("{0} could not be reached. Check your connection and try again.", provider),
             FileNotFoundException => "The file to upload is missing. Save the capture again or choose an existing file.",
             DirectoryNotFoundException => "The upload file folder no longer exists. Save the capture again or choose another folder.",

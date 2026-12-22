@@ -34,6 +34,10 @@ public static partial class UploadService
             return new UploadResult { Error = BuildHttpError("Dropbox upload", uploadResp, uploadBody, TryParseJson(uploadBody)) };
         }
 
+        // Dropbox renames a file when there already is one with that name. The link has to be for the new one.
+        var uploaded = TryParseJson(await ReadUploadResponseTextAsync(uploadResp, cancellationToken));
+        remotePath = TextOf(Field(uploaded, "path_lower")) ?? TextOf(Field(uploaded, "id")) ?? remotePath;
+
         using var shareReq = new HttpRequestMessage(HttpMethod.Post, "https://api.dropboxapi.com/2/sharing/create_shared_link_with_settings");
         shareReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", s.DropboxAccessToken);
         shareReq.Content = new StringContent(JsonSerializer.Serialize(new { path = remotePath }), Encoding.UTF8, "application/json");
@@ -214,7 +218,7 @@ public static partial class UploadService
 
         using var req = new HttpRequestMessage(HttpMethod.Put, url);
         req.Headers.TryAddWithoutValidation("x-ms-blob-type", "BlockBlob");
-        req.Content = CreateFileStreamContent(filePath);
+        req.Content = CreateFileStreamContent(filePath, GetUploadContentType(filePath));
         using var resp = await SendUploadRequestAsync(req, cancellationToken);
         if (!resp.IsSuccessStatusCode)
         {
@@ -258,33 +262,58 @@ public static partial class UploadService
         string path = string.IsNullOrWhiteSpace(s.GitHubPathPrefix)
             ? Path.GetFileName(filePath)
             : $"{s.GitHubPathPrefix.Trim('/')}/{Path.GetFileName(filePath)}";
+        path = string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
         string apiUrl = $"https://api.github.com/repos/{s.GitHubRepo}/contents/{path}";
         string branch = string.IsNullOrWhiteSpace(s.GitHubBranch) ? "main" : s.GitHubBranch;
 
-        using var req = new HttpRequestMessage(HttpMethod.Put, apiUrl);
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", s.GitHubToken);
-        req.Headers.TryAddWithoutValidation("X-GitHub-Api-Version", "2022-11-28");
-        req.Content = new GitHubContentsUploadContent(filePath, $"Upload {Path.GetFileName(filePath)}", branch);
+        HttpRequestMessage Request(HttpMethod method, string url)
+        {
+            var request = new HttpRequestMessage(method, url);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", s.GitHubToken);
+            request.Headers.TryAddWithoutValidation("X-GitHub-Api-Version", "2022-11-28");
+            return request;
+        }
 
-        using var resp = await SendUploadRequestAsync(req, cancellationToken);
-        var body = await ReadUploadResponseTextAsync(resp, cancellationToken);
-        if (!resp.IsSuccessStatusCode)
-            return new UploadResult { Error = $"GitHub upload failed: {resp.StatusCode}" };
+        string? replacedSha = null;
+        while (true)
+        {
+            using var req = Request(HttpMethod.Put, apiUrl);
+            req.Content = new GitHubContentsUploadContent(filePath, $"Upload {Path.GetFileName(filePath)}", branch, replacedSha);
+            using var resp = await SendUploadRequestAsync(req, cancellationToken);
+            if (resp.IsSuccessStatusCode)
+                return new UploadResult { Success = true, Url = $"https://raw.githubusercontent.com/{s.GitHubRepo}/{branch}/{path}" };
 
-        return new UploadResult { Success = true, Url = $"https://raw.githubusercontent.com/{s.GitHubRepo}/{branch}/{path}" };
+            var body = await ReadUploadResponseTextAsync(resp, cancellationToken);
+            if (resp.StatusCode == HttpStatusCode.UnprocessableEntity && replacedSha is null)
+            {
+                // It was uploaded before, and edited since. GitHub wants to know which version is replaced.
+                using var lookup = Request(HttpMethod.Get, $"{apiUrl}?ref={Uri.EscapeDataString(branch)}");
+                using var existing = await SendUploadRequestAsync(lookup, cancellationToken);
+                if (existing.IsSuccessStatusCode)
+                    replacedSha = TextOf(Field(TryParseJson(await HttpContentReader.ReadLimitedStringAsync(existing.Content, MaxGitHubFileResponseBytes, cancellationToken)), "sha"));
+                if (replacedSha is not null)
+                    continue;
+            }
+
+            return new UploadResult { Error = BuildHttpError("GitHub", resp, body, TryParseJson(body)) };
+        }
     }
 
-    private sealed class GitHubContentsUploadContent : HttpContent
+    // Files up to 1 MB come with their content, in base64.
+    private const long MaxGitHubFileResponseBytes = 4L * 1024 * 1024;
+
+    internal sealed class GitHubContentsUploadContent : HttpContent
     {
         private readonly string _filePath;
         private readonly string _prefix;
         private readonly string _suffix;
 
-        public GitHubContentsUploadContent(string filePath, string message, string branch)
+        public GitHubContentsUploadContent(string filePath, string message, string branch, string? replacedSha)
         {
             _filePath = filePath;
             _prefix = "{\"message\":" + JsonSerializer.Serialize(message) + ",\"content\":\"";
-            _suffix = "\",\"branch\":" + JsonSerializer.Serialize(branch) + "}";
+            _suffix = "\",\"branch\":" + JsonSerializer.Serialize(branch) +
+                (replacedSha is null ? "" : ",\"sha\":" + JsonSerializer.Serialize(replacedSha)) + "}";
             Headers.ContentType = MediaTypeHeaderValue.Parse("application/json");
         }
 
@@ -487,14 +516,7 @@ public static partial class UploadService
             string.IsNullOrWhiteSpace(s.S3AccessKey) || string.IsNullOrWhiteSpace(s.S3SecretKey))
             return new UploadResult { Error = "S3 configuration incomplete (endpoint, bucket, access key, secret key required)" };
 
-        string ext = Path.GetExtension(filePath).ToLowerInvariant();
-        string contentType = ext switch
-        {
-            ".png" => "image/png",
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".gif" => "image/gif",
-            _ => "application/octet-stream"
-        };
+        string contentType = GetUploadContentType(filePath);
 
         string key = BuildS3ObjectKey(filePath, s);
 
@@ -621,7 +643,7 @@ public static partial class UploadService
         request.Content = content;
         if (!string.IsNullOrWhiteSpace(s.CustomHeaders))
         {
-            foreach (var line in s.CustomHeaders.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            foreach (var line in SplitCustomHeaders(s.CustomHeaders))
             {
                 if (!TryApplyCustomUploadHeader(request, line, out var error))
                     return new UploadResult { Error = error };
@@ -680,6 +702,10 @@ public static partial class UploadService
         "Transfer-Encoding",
         "Upgrade"
     };
+
+    /// <summary>The text box ends lines with both characters.</summary>
+    internal static string[] SplitCustomHeaders(string headers)
+        => headers.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     internal static bool TryValidateCustomUploadHeader(string line, out string name, out string value, out string error)
     {
