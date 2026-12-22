@@ -2247,5 +2247,7 @@
   "Edit copied image": "Upraviť skopírovaný obrázok",
   "Pin copied image": "Pripnúť skopírovaný obrázok",
   "No image copied": "Žiadny obrázok nie je skopírovaný",
-  "Copy an image first, then try again.": "Najprv skopírujte obrázok a skúste to znova."
+  "Copy an image first, then try again.": "Najprv skopírujte obrázok a skúste to znova.",
+  "No microphone found": "Nenašiel sa žiadny mikrofón",
+  "No audio output found": "Nenašiel sa žiadny zvukový výstup"
 }

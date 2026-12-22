@@ -635,7 +635,7 @@
   "Filter matched 0 saved screenshots.": "Filteret matchede 0 gemte skærmbilleder.",
   "Filters": "Filtre",
   "Final Confirmation": "Endelig bekræftelse",
-  "Find a setting": "Find en indstilling",
+  "Find a setting": "Søg i indstillinger",
   "Finish and save (Enter)": "Afslut og gem (Enter)",
   "Finish selecting {0}": "Afslut valg af {0}",
   "Finishing translation...": "Færdiggør oversættelse...",
@@ -2247,5 +2247,7 @@
   "Edit copied image": "Rediger kopieret billede",
   "Pin copied image": "Fastgør kopieret billede",
   "No image copied": "Intet billede kopieret",
-  "Copy an image first, then try again.": "Kopiér først et billede, og prøv igen."
+  "Copy an image first, then try again.": "Kopiér først et billede, og prøv igen.",
+  "No microphone found": "Ingen mikrofon fundet",
+  "No audio output found": "Ingen lydudgang fundet"
 }

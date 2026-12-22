@@ -2247,5 +2247,7 @@
   "Edit copied image": "Muokkaa kopioitua kuvaa",
   "Pin copied image": "Kiinnitä kopioitu kuva",
   "No image copied": "Kuvaa ei ole kopioitu",
-  "Copy an image first, then try again.": "Kopioi ensin kuva ja yritä sitten uudelleen."
+  "Copy an image first, then try again.": "Kopioi ensin kuva ja yritä sitten uudelleen.",
+  "No microphone found": "Mikrofonia ei löytynyt",
+  "No audio output found": "Äänilähtöä ei löytynyt"
 }

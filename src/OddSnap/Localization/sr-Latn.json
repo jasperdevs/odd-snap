@@ -2247,5 +2247,7 @@
   "Edit copied image": "Izmeni kopiranu sliku",
   "Pin copied image": "Zakači kopiranu sliku",
   "No image copied": "Nijedna slika nije kopirana",
-  "Copy an image first, then try again.": "Prvo kopirajte sliku, pa pokušajte ponovo."
+  "Copy an image first, then try again.": "Prvo kopirajte sliku, pa pokušajte ponovo.",
+  "No microphone found": "Mikrofon nije pronađen",
+  "No audio output found": "Audio izlaz nije pronađen"
 }

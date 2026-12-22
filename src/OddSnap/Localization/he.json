@@ -2247,5 +2247,7 @@
   "Edit copied image": "עריכת התמונה שהועתקה",
   "Pin copied image": "הצמדת התמונה שהועתקה",
   "No image copied": "לא הועתקה תמונה",
-  "Copy an image first, then try again.": "יש להעתיק תמונה תחילה ואז לנסות שוב."
+  "Copy an image first, then try again.": "יש להעתיק תמונה תחילה ואז לנסות שוב.",
+  "No microphone found": "לא נמצא מיקרופון",
+  "No audio output found": "לא נמצא פלט שמע"
 }

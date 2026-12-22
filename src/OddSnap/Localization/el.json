@@ -2247,5 +2247,7 @@
   "Edit copied image": "Επεξεργασία αντιγραμμένης εικόνας",
   "Pin copied image": "Καρφίτσωμα αντιγραμμένης εικόνας",
   "No image copied": "Δεν έχει αντιγραφεί εικόνα",
-  "Copy an image first, then try again.": "Αντιγράψτε πρώτα μια εικόνα και δοκιμάστε ξανά."
+  "Copy an image first, then try again.": "Αντιγράψτε πρώτα μια εικόνα και δοκιμάστε ξανά.",
+  "No microphone found": "Δεν βρέθηκε μικρόφωνο",
+  "No audio output found": "Δεν βρέθηκε έξοδος ήχου"
 }

@@ -2247,5 +2247,7 @@
   "Edit copied image": "Edit copied image",
   "Pin copied image": "Pin copied image",
   "No image copied": "No image copied",
-  "Copy an image first, then try again.": "Copy an image first, then try again."
+  "Copy an image first, then try again.": "Copy an image first, then try again.",
+  "No microphone found": "No microphone found",
+  "No audio output found": "No audio output found"
 }

@@ -2247,5 +2247,7 @@
   "Edit copied image": "Kopyalanan resmi düzenle",
   "Pin copied image": "Kopyalanan resmi sabitle",
   "No image copied": "Kopyalanmış resim yok",
-  "Copy an image first, then try again.": "Önce bir resim kopyalayın, sonra tekrar deneyin."
+  "Copy an image first, then try again.": "Önce bir resim kopyalayın, sonra tekrar deneyin.",
+  "No microphone found": "Mikrofon bulunamadı",
+  "No audio output found": "Ses çıkışı bulunamadı"
 }

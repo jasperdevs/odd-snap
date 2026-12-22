@@ -2247,5 +2247,7 @@
   "Edit copied image": "Изменить скопированное изображение",
   "Pin copied image": "Закрепить скопированное изображение",
   "No image copied": "Нет скопированного изображения",
-  "Copy an image first, then try again.": "Сначала скопируйте изображение, затем повторите попытку."
+  "Copy an image first, then try again.": "Сначала скопируйте изображение, затем повторите попытку.",
+  "No microphone found": "Микрофон не найден",
+  "No audio output found": "Аудиовыход не найден"
 }

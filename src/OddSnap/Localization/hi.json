@@ -2247,5 +2247,7 @@
   "Edit copied image": "कॉपी की गई छवि संपादित करें",
   "Pin copied image": "कॉपी की गई छवि पिन करें",
   "No image copied": "कोई छवि कॉपी नहीं की गई",
-  "Copy an image first, then try again.": "पहले कोई छवि कॉपी करें, फिर दोबारा कोशिश करें।"
+  "Copy an image first, then try again.": "पहले कोई छवि कॉपी करें, फिर दोबारा कोशिश करें।",
+  "No microphone found": "कोई माइक्रोफ़ोन नहीं मिला",
+  "No audio output found": "कोई ऑडियो आउटपुट नहीं मिला"
 }

@@ -2247,5 +2247,7 @@
   "Edit copied image": "Edit gambar yang disalin",
   "Pin copied image": "Sematkan gambar yang disalin",
   "No image copied": "Tidak ada gambar yang disalin",
-  "Copy an image first, then try again.": "Salin gambar terlebih dahulu, lalu coba lagi."
+  "Copy an image first, then try again.": "Salin gambar terlebih dahulu, lalu coba lagi.",
+  "No microphone found": "Mikrofon tidak ditemukan",
+  "No audio output found": "Output audio tidak ditemukan"
 }

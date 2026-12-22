@@ -2247,5 +2247,7 @@
   "Edit copied image": "Muuda kopeeritud pilti",
   "Pin copied image": "Kinnita kopeeritud pilt",
   "No image copied": "Ühtegi pilti pole kopeeritud",
-  "Copy an image first, then try again.": "Kopeeri esmalt pilt ja proovi siis uuesti."
+  "Copy an image first, then try again.": "Kopeeri esmalt pilt ja proovi siis uuesti.",
+  "No microphone found": "Mikrofoni ei leitud",
+  "No audio output found": "Heliväljundit ei leitud"
 }

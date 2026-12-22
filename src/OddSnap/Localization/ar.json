@@ -2247,5 +2247,7 @@
   "Edit copied image": "تحرير الصورة المنسوخة",
   "Pin copied image": "تثبيت الصورة المنسوخة",
   "No image copied": "لا توجد صورة منسوخة",
-  "Copy an image first, then try again.": "انسخ صورة أولاً، ثم حاول مرة أخرى."
+  "Copy an image first, then try again.": "انسخ صورة أولاً، ثم حاول مرة أخرى.",
+  "No microphone found": "لم يتم العثور على ميكروفون",
+  "No audio output found": "لم يتم العثور على مخرج صوت"
 }

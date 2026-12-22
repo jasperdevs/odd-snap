@@ -2247,5 +2247,7 @@
   "Edit copied image": "Editează imaginea copiată",
   "Pin copied image": "Fixează imaginea copiată",
   "No image copied": "Nicio imagine copiată",
-  "Copy an image first, then try again.": "Copiază mai întâi o imagine, apoi încearcă din nou."
+  "Copy an image first, then try again.": "Copiază mai întâi o imagine, apoi încearcă din nou.",
+  "No microphone found": "Nu s-a găsit niciun microfon",
+  "No audio output found": "Nu s-a găsit nicio ieșire audio"
 }

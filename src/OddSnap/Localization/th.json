@@ -2247,5 +2247,7 @@
   "Edit copied image": "แก้ไขรูปภาพที่คัดลอก",
   "Pin copied image": "ปักหมุดรูปภาพที่คัดลอก",
   "No image copied": "ไม่มีรูปภาพที่คัดลอก",
-  "Copy an image first, then try again.": "คัดลอกรูปภาพก่อน แล้วลองอีกครั้ง"
+  "Copy an image first, then try again.": "คัดลอกรูปภาพก่อน แล้วลองอีกครั้ง",
+  "No microphone found": "ไม่พบไมโครโฟน",
+  "No audio output found": "ไม่พบเอาต์พุตเสียง"
 }

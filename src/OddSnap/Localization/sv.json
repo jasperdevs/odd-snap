@@ -635,7 +635,7 @@
   "Filter matched 0 saved screenshots.": "Filtret matchade 0 sparade skärmdumpar.",
   "Filters": "Filter",
   "Final Confirmation": "Slutlig bekräftelse",
-  "Find a setting": "Hitta en inställning",
+  "Find a setting": "Sök inställning",
   "Finish and save (Enter)": "Slutför och spara (Enter)",
   "Finish selecting {0}": "Slutför markeringen av {0}",
   "Finishing translation...": "Slutför översättning...",
@@ -2247,5 +2247,7 @@
   "Edit copied image": "Redigera kopierad bild",
   "Pin copied image": "Fäst kopierad bild",
   "No image copied": "Ingen bild har kopierats",
-  "Copy an image first, then try again.": "Kopiera en bild först och försök sedan igen."
+  "Copy an image first, then try again.": "Kopiera en bild först och försök sedan igen.",
+  "No microphone found": "Ingen mikrofon hittades",
+  "No audio output found": "Ingen ljudutgång hittades"
 }

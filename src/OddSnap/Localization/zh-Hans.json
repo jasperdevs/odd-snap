@@ -2247,5 +2247,7 @@
   "Edit copied image": "编辑已复制的图片",
   "Pin copied image": "固定已复制的图片",
   "No image copied": "没有已复制的图片",
-  "Copy an image first, then try again.": "请先复制一张图片，然后重试。"
+  "Copy an image first, then try again.": "请先复制一张图片，然后重试。",
+  "No microphone found": "未找到麦克风",
+  "No audio output found": "未找到音频输出"
 }

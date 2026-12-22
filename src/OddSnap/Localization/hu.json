@@ -2247,5 +2247,7 @@
   "Edit copied image": "Másolt kép szerkesztése",
   "Pin copied image": "Másolt kép kitűzése",
   "No image copied": "Nincs másolt kép",
-  "Copy an image first, then try again.": "Előbb másolj egy képet, majd próbáld újra."
+  "Copy an image first, then try again.": "Előbb másolj egy képet, majd próbáld újra.",
+  "No microphone found": "Nem található mikrofon",
+  "No audio output found": "Nem található hangkimenet"
 }

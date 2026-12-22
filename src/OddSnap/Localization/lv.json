@@ -2247,5 +2247,7 @@
   "Edit copied image": "Rediģēt nokopēto attēlu",
   "Pin copied image": "Piespraust nokopēto attēlu",
   "No image copied": "Nav nokopēta attēla",
-  "Copy an image first, then try again.": "Vispirms nokopējiet attēlu un pēc tam mēģiniet vēlreiz."
+  "Copy an image first, then try again.": "Vispirms nokopējiet attēlu un pēc tam mēģiniet vēlreiz.",
+  "No microphone found": "Mikrofons nav atrasts",
+  "No audio output found": "Audio izvade nav atrasta"
 }

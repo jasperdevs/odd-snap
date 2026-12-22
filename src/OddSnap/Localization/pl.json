@@ -2247,5 +2247,7 @@
   "Edit copied image": "Edytuj skopiowany obraz",
   "Pin copied image": "Przypnij skopiowany obraz",
   "No image copied": "Nie skopiowano obrazu",
-  "Copy an image first, then try again.": "Najpierw skopiuj obraz, a potem spróbuj ponownie."
+  "Copy an image first, then try again.": "Najpierw skopiuj obraz, a potem spróbuj ponownie.",
+  "No microphone found": "Nie znaleziono mikrofonu",
+  "No audio output found": "Nie znaleziono wyjścia audio"
 }

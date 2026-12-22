@@ -2247,5 +2247,7 @@
   "Edit copied image": "Rediger kopiert bilde",
   "Pin copied image": "Fest kopiert bilde",
   "No image copied": "Ingen bilder er kopiert",
-  "Copy an image first, then try again.": "Kopier et bilde først, og prøv igjen."
+  "Copy an image first, then try again.": "Kopier et bilde først, og prøv igjen.",
+  "No microphone found": "Fant ingen mikrofon",
+  "No audio output found": "Fant ingen lydutgang"
 }

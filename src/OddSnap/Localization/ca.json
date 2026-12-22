@@ -635,7 +635,7 @@
   "Filter matched 0 saved screenshots.": "El filtre ha coincidit amb 0 captures de pantalla desades.",
   "Filters": "Filtres",
   "Final Confirmation": "Confirmació final",
-  "Find a setting": "Troba una configuració",
+  "Find a setting": "Cerca un ajust",
   "Finish and save (Enter)": "Acaba i desa (Enter)",
   "Finish selecting {0}": "Acaba de seleccionar {0}",
   "Finishing translation...": "Finalitzant la traducció...",
@@ -2247,5 +2247,7 @@
   "Edit copied image": "Edita la imatge copiada",
   "Pin copied image": "Fixa la imatge copiada",
   "No image copied": "No hi ha cap imatge copiada",
-  "Copy an image first, then try again.": "Primer copia una imatge i torna-ho a provar."
+  "Copy an image first, then try again.": "Primer copia una imatge i torna-ho a provar.",
+  "No microphone found": "No s’ha trobat cap micròfon",
+  "No audio output found": "No s’ha trobat cap sortida d’àudio"
 }

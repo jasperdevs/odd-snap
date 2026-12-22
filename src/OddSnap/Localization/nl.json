@@ -635,7 +635,7 @@
   "Filter matched 0 saved screenshots.": "Filter heeft 0 opgeslagen schermafbeeldingen gevonden.",
   "Filters": "Filters",
   "Final Confirmation": "Laatste bevestiging",
-  "Find a setting": "Een instelling zoeken",
+  "Find a setting": "Zoek een instelling",
   "Finish and save (Enter)": "Voltooien en opslaan (Enter)",
   "Finish selecting {0}": "Selectie van {0} voltooien",
   "Finishing translation...": "Vertaling afronden...",
@@ -1326,7 +1326,7 @@
   "Record at the selected area's original pixel size for the sharpest output.": "Neem op met de oorspronkelijke pixelgrootte van het geselecteerde gebied voor de scherpste uitvoer.",
   "Record desktop audio": "Desktopaudio opnemen",
   "Record microphone": "Microfoon opnemen",
-  "Recording": "Opnemen",
+  "Recording": "Opname",
   "Recording cursor": "Aanwijzer opnemen",
   "Recording error": "Opnamefout",
   "Recording format": "Opnameformaat",
@@ -2247,5 +2247,7 @@
   "Edit copied image": "Gekopieerde afbeelding bewerken",
   "Pin copied image": "Gekopieerde afbeelding vastmaken",
   "No image copied": "Geen afbeelding gekopieerd",
-  "Copy an image first, then try again.": "Kopieer eerst een afbeelding en probeer het opnieuw."
+  "Copy an image first, then try again.": "Kopieer eerst een afbeelding en probeer het opnieuw.",
+  "No microphone found": "Geen microfoon gevonden",
+  "No audio output found": "Geen audio-uitvoer gevonden"
 }

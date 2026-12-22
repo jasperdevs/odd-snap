@@ -2247,5 +2247,7 @@
   "Edit copied image": "Chỉnh sửa hình ảnh đã sao chép",
   "Pin copied image": "Ghim hình ảnh đã sao chép",
   "No image copied": "Chưa sao chép hình ảnh nào",
-  "Copy an image first, then try again.": "Hãy sao chép một hình ảnh trước rồi thử lại."
+  "Copy an image first, then try again.": "Hãy sao chép một hình ảnh trước rồi thử lại.",
+  "No microphone found": "Không tìm thấy micrô",
+  "No audio output found": "Không tìm thấy đầu ra âm thanh"
 }

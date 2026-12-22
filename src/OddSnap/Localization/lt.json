@@ -2247,5 +2247,7 @@
   "Edit copied image": "Redaguoti nukopijuotą vaizdą",
   "Pin copied image": "Prisegti nukopijuotą vaizdą",
   "No image copied": "Nėra nukopijuoto vaizdo",
-  "Copy an image first, then try again.": "Pirmiausia nukopijuokite vaizdą, tada bandykite dar kartą."
+  "Copy an image first, then try again.": "Pirmiausia nukopijuokite vaizdą, tada bandykite dar kartą.",
+  "No microphone found": "Mikrofonas nerastas",
+  "No audio output found": "Garso išvestis nerasta"
 }

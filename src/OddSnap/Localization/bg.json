@@ -635,7 +635,7 @@
   "Filter matched 0 saved screenshots.": "Филтърът не намери 0 запазени екранни снимки.",
   "Filters": "Филтри",
   "Final Confirmation": "Окончателно потвърждение",
-  "Find a setting": "Намиране на настройка",
+  "Find a setting": "Търсене",
   "Finish and save (Enter)": "Завършване и запазване (Enter)",
   "Finish selecting {0}": "Завършване на избора на {0}",
   "Finishing translation...": "Завършване на превода...",
@@ -2247,5 +2247,7 @@
   "Edit copied image": "Редактиране на копираното изображение",
   "Pin copied image": "Закачане на копираното изображение",
   "No image copied": "Няма копирано изображение",
-  "Copy an image first, then try again.": "Първо копирайте изображение, след това опитайте отново."
+  "Copy an image first, then try again.": "Първо копирайте изображение, след това опитайте отново.",
+  "No microphone found": "Не е намерен микрофон",
+  "No audio output found": "Не е намерен аудио изход"
 }

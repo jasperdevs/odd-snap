@@ -2247,5 +2247,7 @@
   "Edit copied image": "コピーした画像を編集",
   "Pin copied image": "コピーした画像をピン留め",
   "No image copied": "コピーされた画像がありません",
-  "Copy an image first, then try again.": "先に画像をコピーしてから、もう一度お試しください。"
+  "Copy an image first, then try again.": "先に画像をコピーしてから、もう一度お試しください。",
+  "No microphone found": "マイクが見つかりません",
+  "No audio output found": "音声出力が見つかりません"
 }

@@ -635,7 +635,7 @@
   "Filter matched 0 saved screenshots.": "O filtro correspondeu a 0 capturas de tela salvas.",
   "Filters": "Filtros",
   "Final Confirmation": "Confirmação final",
-  "Find a setting": "Encontrar uma configuração",
+  "Find a setting": "Buscar um ajuste",
   "Finish and save (Enter)": "Concluir e salvar (Enter)",
   "Finish selecting {0}": "Concluir a seleção de {0}",
   "Finishing translation...": "Concluindo a tradução...",
@@ -2247,5 +2247,7 @@
   "Edit copied image": "Editar imagem copiada",
   "Pin copied image": "Fixar imagem copiada",
   "No image copied": "Nenhuma imagem copiada",
-  "Copy an image first, then try again.": "Copie uma imagem primeiro e tente novamente."
+  "Copy an image first, then try again.": "Copie uma imagem primeiro e tente novamente.",
+  "No microphone found": "Nenhum microfone encontrado",
+  "No audio output found": "Nenhuma saída de áudio encontrada"
 }
