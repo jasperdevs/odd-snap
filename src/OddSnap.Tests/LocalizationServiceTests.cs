@@ -235,6 +235,49 @@ public class LocalizationServiceTests
     }
 
     [Fact]
+    public void TextTranslatedInCode_HasATranslationKey()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "OddSnap.sln")))
+            root = root.Parent;
+        Assert.NotNull(root);
+
+        var source = Path.Combine(root.FullName, "src", "OddSnap");
+        var english = ReadCatalog(Path.Combine(source, "Localization", "en.json"));
+        var call = new Regex("""LocalizationService\.(?:Translate|Format)\((?:count == 1 \? )?("(?:[^"\\]|\\.)*")(?: : ("(?:[^"\\]|\\.)*"))?""");
+        var details = new Regex("""\$"([^"{}\\]+)\\n\{ex\.Message\}""");
+
+        var missing = new SortedSet<string>();
+        foreach (var file in Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
+                     .Where(path => !Path.GetRelativePath(source, path).StartsWith("obj", StringComparison.Ordinal) &&
+                                    !Path.GetRelativePath(source, path).StartsWith("bin", StringComparison.Ordinal)))
+        {
+            var code = File.ReadAllText(file);
+            var texts = call.Matches(code)
+                .SelectMany(match => new[] { match.Groups[1].Value, match.Groups[2].Value })
+                .Where(literal => literal.Length > 0)
+                .Select(literal => JsonSerializer.Deserialize<string>(literal)!)
+                .Concat(details.Matches(code).Select(match => match.Groups[1].Value));
+            foreach (var text in texts.Where(text => text.Any(char.IsLetter) && !english.ContainsKey(text)))
+                missing.Add($"{Path.GetFileName(file)}: {text}");
+        }
+
+        Assert.Empty(missing);
+    }
+
+    [Fact]
+    public void Translate_ExplanationWithDetails_TranslatesOnlyTheExplanation()
+    {
+        const string explanation = "OddSnap could not open this image.";
+        var translated = LocalizationService.Translate("de", explanation);
+
+        Assert.NotEqual(explanation, translated);
+        Assert.Equal(translated + "\nAccess denied (0x5)", LocalizationService.Translate("de", explanation + "\nAccess denied (0x5)"));
+        // Words in somebody's own text stay as they are, even when a button is called the same.
+        Assert.Equal("Save\nDelete", LocalizationService.Translate("de", "Save\nDelete"));
+    }
+
+    [Fact]
     public void Translate_EnglishTarget_ReturnsSourceText()
     {
         Assert.Equal("History", LocalizationService.Translate("en", "History"));

@@ -1,3 +1,4 @@
+using OddSnap.Services;
 using System.Windows;
 using OddSnap.Helpers;
 
@@ -14,7 +15,7 @@ internal static class ModifierlessHotkeyConfirmation
         return ThemedConfirmDialog.Confirm(
             Window.GetWindow(owner),
             "Use a function key by itself?",
-            $"{hotkey} may already be used by Windows, a game, or another app. OddSnap can only capture it while no other app has reserved it.\n\nUse it anyway?",
+            LocalizationService.Format("{0} may already be used by Windows, a game, or another app. OddSnap can only capture it while no other app has reserved it.", hotkey) + "\n\nUse it anyway?",
             "Use hotkey",
             "Cancel",
             danger: false);

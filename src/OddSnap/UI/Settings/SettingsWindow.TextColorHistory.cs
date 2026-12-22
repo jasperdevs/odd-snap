@@ -503,8 +503,8 @@ public partial class SettingsWindow
             ToolTip = hasValidColor ? $"Color preview {displayHex}" : "Invalid color preview"
         };
         var swatchHelpText = hasValidColor
-            ? $"Preview of saved color {displayHex}."
-            : $"Saved color value {entry.Hex} could not be parsed.";
+            ? LocalizationService.Format("Preview of saved color {0}.", displayHex)
+            : LocalizationService.Format("Saved color value {0} could not be parsed.", entry.Hex);
         AutomationProperties.SetName(swatch, $"Color swatch {displayHex}");
         AutomationProperties.SetHelpText(swatch, swatchHelpText);
         Grid.SetColumn(swatch, 0);
@@ -794,7 +794,8 @@ public partial class SettingsWindow
         if (text.Length <= TextHistoryTooltipPreviewChars)
             return text;
 
-        return $"{BuildTextHistoryPreview(text, TextHistoryTooltipPreviewChars)}\n\nFull text is {text.Length:N0} characters. Use Copy all to copy it.";
+        return BuildTextHistoryPreview(text, TextHistoryTooltipPreviewChars) + "\n\n" +
+            LocalizationService.Format("Full text is {0:N0} characters. Use Copy all to copy it.", text.Length);
     }
 
     private static string BuildTextHistoryHelpText(string text)
@@ -805,7 +806,7 @@ public partial class SettingsWindow
         if (text.Length <= TextHistoryTooltipPreviewChars)
             return text;
 
-        return $"Long recognized text, {text.Length:N0} characters. Use Show more to expand it or Copy all to copy the full text.";
+        return LocalizationService.Format("Long recognized text, {0:N0} characters. Use Show more to expand it or Copy all to copy the full text.", text.Length);
     }
 
     private static string FormatColorHexForDisplay(string hex)

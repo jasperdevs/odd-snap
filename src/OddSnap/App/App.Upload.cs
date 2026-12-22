@@ -53,11 +53,11 @@ public partial class App
         var detail = $"{providerLabel}: {error}";
         var recovery = isRateLimit
             ? "Try another upload destination or wait before retrying."
-            : $"Check {providerLabel} settings or try another upload destination.";
+            : LocalizationService.Format("Check {0} settings or try another upload destination.", providerLabel);
 
         return string.IsNullOrWhiteSpace(savedFileName)
             ? $"{detail}\n{recovery}"
-            : $"Saved to {savedFileName}\n{detail}\n{recovery}";
+            : LocalizationService.Format("Saved to {0}", savedFileName) + $"\n{detail}\n{recovery}";
     }
 
     private static string BuildUploadUnexpectedErrorToastBody(string? savedFileName, string error)
@@ -67,7 +67,7 @@ public partial class App
 
         return string.IsNullOrWhiteSpace(savedFileName)
             ? $"{detail}\n{recovery}"
-            : $"Saved to {savedFileName}\n{detail}\n{recovery}";
+            : LocalizationService.Format("Saved to {0}", savedFileName) + $"\n{detail}\n{recovery}";
     }
 
     private async Task UploadFileAsync(string filePath, string label, Services.HistoryEntry? historyEntry = null)
@@ -88,7 +88,7 @@ public partial class App
             if (!string.IsNullOrWhiteSpace(configurationError))
             {
                 var saved = filePath != null ? Path.GetFileName(filePath) : null;
-                var body = saved != null ? $"Saved to {saved}\n{configurationError}" : configurationError;
+                var body = saved != null ? LocalizationService.Format("Saved to {0}", saved) + $"\n{configurationError}" : configurationError;
                 SaveUploadFailure(filePath, historyEntry, UploadService.GetName(dest), configurationError);
                 ToastWindow.ShowActionable("Upload setup needed", body, "Open Upload Settings",
                     () => ShowSettings(navigate: window => window.OpenUploads(stickers: false)), warning: true, filePath);
@@ -304,8 +304,8 @@ public partial class App
                     previewBitmap,
                     "AI Redirect Ready",
                     copySucceeded
-                        ? $"Opened {providerName}. This toast is pinned so you can drag the image in or press Ctrl+V."
-                        : $"Opened {providerName}. Clipboard copy failed; drag the image from this pinned toast.",
+                        ? LocalizationService.Format("Opened {0}. This toast is pinned so you can drag the image in or press Ctrl+V.", providerName)
+                        : LocalizationService.Format("Opened {0}. Clipboard copy failed; drag the image from this pinned toast.", providerName),
                     filePath,
                     autoPin: true,
                     transparentShell: false,
@@ -482,7 +482,7 @@ public partial class App
             {
                 errors.Add(totalTimeout.IsCancellationRequested
                     ? BuildGoogleLensTotalTimeoutMessage()
-                    : $"{UploadService.GetName(candidate)}: timed out after {GoogleLensPerHostUploadTimeoutSeconds} seconds.");
+                    : LocalizationService.Format("{0}: timed out after {1} seconds.", UploadService.GetName(candidate), GoogleLensPerHostUploadTimeoutSeconds));
 
                 if (totalTimeout.IsCancellationRequested)
                     break;
@@ -500,7 +500,7 @@ public partial class App
     }
 
     private static string BuildGoogleLensTotalTimeoutMessage()
-        => $"Google Lens upload timed out after {GoogleLensTotalUploadTimeoutSeconds} seconds. Check your connection or choose another Lens upload destination in Settings -> Uploads.";
+        => LocalizationService.Format("Google Lens upload timed out after {0} seconds. Check your connection or choose another Lens upload destination in Settings -> Uploads.", GoogleLensTotalUploadTimeoutSeconds);
 
     private sealed class GoogleLensUploadAttempt
     {

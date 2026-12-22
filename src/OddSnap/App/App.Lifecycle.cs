@@ -285,7 +285,7 @@ public partial class App
                 return;
 
             _ = TryPostToAppDispatcher(
-                () => ToastWindow.Show("Update available", $"{result.LatestVersionLabel} is ready. Update in Settings -> About."),
+                () => ToastWindow.Show("Update available", LocalizationService.Format("{0} is ready. Update in Settings -> About.", result.LatestVersionLabel)),
                 DispatcherPriority.Background,
                 "lifecycle.update-available-post");
         }

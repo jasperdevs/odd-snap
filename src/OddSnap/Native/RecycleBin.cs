@@ -1,3 +1,4 @@
+using OddSnap.Services;
 using System.IO;
 using System.Runtime.InteropServices;
 
@@ -52,8 +53,8 @@ internal static class RecycleBin
     internal static void ThrowIfNotGone(string path, int error, bool stillThere)
     {
         if (error is Cancelled or CancelledByUser || (error == 0 && stillThere))
-            throw new OperationCanceledException($"{Path.GetFileName(path)} was not deleted.");
+            throw new OperationCanceledException(LocalizationService.Format("{0} was not deleted.", Path.GetFileName(path)));
         if (error != 0)
-            throw new IOException($"Windows could not move {Path.GetFileName(path)} to the Recycle Bin (error 0x{error:X}).");
+            throw new IOException(LocalizationService.Format("Windows could not move {0} to the Recycle Bin (error 0x{1:X}).", Path.GetFileName(path), error));
     }
 }

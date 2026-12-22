@@ -50,7 +50,7 @@ public partial class SettingsWindow
             SetLoadingTextShimmer(UpdateStatusText, false, isTitle: true);
             ToastWindow.ShowError(
                 LocalizationService.Translate("Update failed"),
-                LocalizationService.Translate("OddSnap could not finish the update. Try checking again, or open the release manually from Settings -> Updates.") + "\n" + ex.Message);
+                LocalizationService.Translate("OddSnap could not finish the update. Try checking again, or open the release manually from Settings -> About.") + "\n" + ex.Message);
         }
         finally
         {
@@ -161,7 +161,7 @@ public partial class SettingsWindow
             {
                 ToastWindow.ShowError(
                     LocalizationService.Translate("Open failed"),
-                    LocalizationService.Translate("Windows did not open the update link. Copy the link from Settings -> Updates and open it manually."));
+                    LocalizationService.Translate("Windows did not open the update link. Copy the link from Settings -> About and open it manually."));
                 return false;
             }
 
@@ -171,7 +171,7 @@ public partial class SettingsWindow
         {
             ToastWindow.ShowError(
                 LocalizationService.Translate("Open failed"),
-                LocalizationService.Translate("OddSnap could not open the update link. Copy the link from Settings -> Updates and open it manually.") + "\n" + ex.Message);
+                LocalizationService.Translate("OddSnap could not open the update link. Copy the link from Settings -> About and open it manually.") + "\n" + ex.Message);
             return false;
         }
     }
@@ -213,7 +213,7 @@ public partial class SettingsWindow
             var update = await WaitForUpdateOperationAsync(
                 manager.CheckForUpdatesAsync(),
                 TimeSpan.FromSeconds(VelopackUpdateCheckTimeoutSeconds),
-                $"Automatic update check timed out after {VelopackUpdateCheckTimeoutSeconds} seconds.");
+                LocalizationService.Format("Automatic update check timed out after {0} seconds.", VelopackUpdateCheckTimeoutSeconds));
             if (_isClosed)
                 return;
 

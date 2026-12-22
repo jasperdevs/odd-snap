@@ -997,16 +997,15 @@ public partial class SettingsWindow
     private string GetCurrentHistoryCategoryLabel(int count)
         => HistoryCategoryCombo.SelectedIndex switch
         {
-            // Chinese has no plural, so the same word serves both counts.
             // Each word is returned already translated - callers embed it in
             // a format string, never concatenate English grammar around it.
-            0 => LocalizationService.Translate("screenshot"),
-            1 => LocalizationService.Translate("text capture"),
-            2 => LocalizationService.Translate("video/GIF"),
-            3 => LocalizationService.Translate("color"),
-            4 => LocalizationService.Translate("sticker"),
-            5 => LocalizationService.Translate("QR/barcode scan"),
-            _ => LocalizationService.Translate("history item")
+            0 => LocalizationService.Translate(count == 1 ? "screenshot" : "screenshots"),
+            1 => LocalizationService.Translate(count == 1 ? "text capture" : "text captures"),
+            2 => LocalizationService.Translate(count == 1 ? "video/GIF" : "videos/GIFs"),
+            3 => LocalizationService.Translate(count == 1 ? "color" : "colors"),
+            4 => LocalizationService.Translate(count == 1 ? "sticker" : "stickers"),
+            5 => LocalizationService.Translate(count == 1 ? "QR/barcode scan" : "QR/barcode scans"),
+            _ => LocalizationService.Translate(count == 1 ? "history item" : "history items")
         };
 
     private int GetCurrentVisibleHistoryItemCount()

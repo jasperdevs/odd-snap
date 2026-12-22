@@ -624,7 +624,7 @@ public partial class SettingsWindow
             SetToastPreferenceStatus(FormatSettingReverted(label));
             ToastWindow.ShowError(
                 string.Format(LocalizationService.Translate("{0} failed"), LocalizationService.Translate(label)),
-                LocalizationService.Translate("The previous toast setting was restored. Check Settings -> Toasts and try again.") + "\n" + ex.Message);
+                LocalizationService.Translate("The previous toast setting was restored. Check Settings -> Previews and try again.") + "\n" + ex.Message);
         }
     }
 

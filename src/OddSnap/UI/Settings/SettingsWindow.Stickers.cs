@@ -98,7 +98,7 @@ public partial class SettingsWindow
             if (!ThemedConfirmDialog.Confirm(
                     this,
                     "Uninstall rembg",
-                    $"Uninstall the {RembgRuntimeService.GetSetupTargetName(executionProvider)} runtime?\n\nDownloaded models stay available, but this runtime will need to be installed again before local sticker captures can use it.",
+                    LocalizationService.Format("Uninstall the {0} runtime?", RembgRuntimeService.GetSetupTargetName(executionProvider).Replace(" runtime", "")) + "\n\nDownloaded models stay available, but this runtime will need to be installed again before local sticker captures can use it.",
                     "Uninstall",
                     "Cancel",
                     danger: true))
@@ -126,9 +126,9 @@ public partial class SettingsWindow
             new BackgroundRuntimeJobOptions(
                 GetStickerRuntimeJobKey(executionProvider),
                 RembgRuntimeService.GetSetupTargetName(executionProvider),
-                $"Installing {RembgRuntimeService.GetSetupTargetName(executionProvider)}...",
+                LocalizationService.Format("Installing {0}...", RembgRuntimeService.GetSetupTargetName(executionProvider)),
                 "Sticker runtime ready",
-                $"{RembgRuntimeService.GetSetupTargetName(executionProvider)} finished installing.",
+                LocalizationService.Format("{0} finished installing.", RembgRuntimeService.GetSetupTargetName(executionProvider)),
                 "Sticker runtime setup failed")
             { CanCancel = true },
             (progress, cancellationToken) => RembgRuntimeService.EnsureInstalledAsync(executionProvider, progress, cancellationToken));
@@ -313,7 +313,7 @@ public partial class SettingsWindow
             if (!ThemedConfirmDialog.Confirm(
                     this,
                     "Remove sticker model",
-                    $"Remove the downloaded {engineLabel} sticker model?\n\nIt will need to be downloaded again before local sticker captures can use it.",
+                    LocalizationService.Format("Remove the downloaded {0} sticker model?", engineLabel) + "\n\nIt will need to be downloaded again before local sticker captures can use it.",
                     "Remove",
                     "Cancel"))
             {
@@ -336,9 +336,9 @@ public partial class SettingsWindow
             new BackgroundRuntimeJobOptions(
                 GetStickerModelJobKey(engine),
                 LocalStickerEngineService.GetEngineLabel(engine),
-                $"Preparing {LocalStickerEngineService.GetEngineLabel(engine)}...",
+                LocalizationService.Format("Preparing {0}...", LocalStickerEngineService.GetEngineLabel(engine)),
                 "Sticker model ready",
-                $"Downloaded {LocalStickerEngineService.GetEngineLabel(engine)}.",
+                LocalizationService.Format("Downloaded {0}.", LocalStickerEngineService.GetEngineLabel(engine)),
                 "Sticker model setup failed")
             { CanCancel = true },
             async (progress, cancellationToken) =>

@@ -237,7 +237,7 @@ public partial class SettingsWindow
             : isPath
                 ? Path.GetFileNameWithoutExtension(providerOrPath)
                 : providerOrPath.Trim();
-        var helpText = $"Uploaded with {providerName}.";
+        var helpText = LocalizationService.Format("Uploaded with {0}.", providerName);
         var logoSource = LoadPackImage(logoPath);
         if (logoSource == null)
         {

@@ -459,10 +459,41 @@ public static class LocalizationService
         if (TryLookupIgnoringPadding(translations, text, out var translated))
             return translated;
 
+        if (text.Contains('\n') && TryTranslateLines(translations, text, out var lines))
+            return lines;
+
         // No entry for an explicit Translate() call: the string will show in
         // English inside a translated UI, so record where it came from.
         NoteMiss("Translate", resolved, text);
         return text;
+    }
+
+    /// <summary>Translates <paramref name="template"/>, then fills in its {0}, {1}... in the interface language.</summary>
+    public static string Format(string template, params object?[] args) =>
+        string.Format(CurrentCulture, Translate(template), args);
+
+    /// <summary>
+    /// Error messages are an explanation with the technical details on the next line, and only the
+    /// explanation has a translation. Only whole sentences are looked up, so a word in somebody's
+    /// recognized text that happens to be a button name stays as it is.
+    /// </summary>
+    private static bool TryTranslateLines(IReadOnlyDictionary<string, string> translations, string text, out string result)
+    {
+        var lines = text.Split('\n');
+        bool any = false;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i].Trim();
+            if (line.Length == 0 || line[^1] is not ('.' or '?' or '!') || !line.Contains(' '))
+                continue;
+            if (!TryLookupIgnoringPadding(translations, lines[i], out var translated))
+                continue;
+            lines[i] = translated;
+            any = true;
+        }
+
+        result = any ? string.Join('\n', lines) : text;
+        return any;
     }
 
     /// <summary>

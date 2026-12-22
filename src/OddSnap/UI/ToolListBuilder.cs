@@ -68,7 +68,7 @@ public static class ToolListBuilder
                 AppDiagnostics.LogError("settings.tool-hotkey-clear-rollback", rollbackEx);
             }
 
-            ShowToolHotkeySaveFailed("clear", restoredConflict: false, ex);
+            ShowToolHotkeySaveFailed(restoredConflict: false, ex);
             return false;
         }
     }
@@ -216,7 +216,7 @@ public static class ToolListBuilder
                 if (!ThemedConfirmDialog.Confirm(
                         Window.GetWindow(owner),
                         "Hotkey conflict",
-                        $"{combo} is already used by \"{conflict.Label}\".\n\nReplace it?",
+                        LocalizationService.Format("{0} is already used by \"{1}\".", combo, LocalizationService.Translate(conflict.Label)) + "\n\nReplace it?",
                         "Replace",
                         "Cancel",
                         danger: false))
@@ -255,7 +255,7 @@ public static class ToolListBuilder
 
                 RestoreHotkeyText();
                 StopRecording();
-                ShowToolHotkeySaveFailed("change", clearedConflict.HasValue, ex);
+                ShowToolHotkeySaveFailed(clearedConflict.HasValue, ex);
             }
         }
 
@@ -278,14 +278,15 @@ public static class ToolListBuilder
         };
     }
 
-    private static void ShowToolHotkeySaveFailed(string action, bool restoredConflict, Exception ex)
+    private static void ShowToolHotkeySaveFailed(bool restoredConflict, Exception ex)
     {
         var conflictCopy = restoredConflict
-            ? " Any replaced hotkey was restored."
+            ? " " + LocalizationService.Translate("Any replaced hotkey was restored.")
             : string.Empty;
         ToastWindow.ShowError(
             "Hotkey failed",
-            $"The previous hotkey was restored after the failed {action}.{conflictCopy} Check Settings -> Tools and try again.\n{ex.Message}");
+            LocalizationService.Translate("The previous hotkey was restored.") + conflictCopy + " " +
+                LocalizationService.Translate("Check Settings -> Tools and try again.") + "\n" + ex.Message);
     }
 
     private static bool IsModifierOnly(Key key) =>
