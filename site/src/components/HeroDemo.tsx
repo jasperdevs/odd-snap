@@ -48,11 +48,16 @@ export default function HeroDemo({ children }: { children: ReactNode }) {
               <path d="M1 1v16l3.800-3.600 2.500 5.900 2.500-1.100-2.500-5.700h5.200z" fill="#fff" stroke="#000" strokeWidth="1.200" strokeLinejoin="round" />
             </svg>
           </div>
-          <img className="desktop-preview" src={base + "hero-preview.webp"} alt="" width={900} height={711} draggable={false} />
+        </div>
+        {/* As in the app: only the picture, in the corner of the screen, and pointing at it shows its buttons and keeps it open. */}
+        <div className="desktop-preview" aria-hidden="true">
+          <img src={base + "hero-preview.webp"} alt="" width={996} height={586} draggable={false} />
+          <img className="desktop-preview-buttons" src={base + "hero-preview-buttons.webp"} alt="" width={996} height={586} loading="lazy" draggable={false} />
+          <span className="time-left" />
         </div>
       </div>
       {dragged && <span className="try-selection" style={{ left: dragged.x, top: dragged.y, width: dragged.w, height: dragged.h }} />}
-      {taken && <div ref={shot} key={`${taken.x} ${taken.y} ${taken.w} ${taken.h}`} className="try-shot" aria-hidden="true" />}
+      {taken && <div key={`${taken.x} ${taken.y} ${taken.w} ${taken.h}`} className="try-shot" aria-hidden="true"><div ref={shot} /><span className="time-left" /></div>}
       <PlaybackButton playing={playing} toggle={toggle} about={about} />
     </section>
   );

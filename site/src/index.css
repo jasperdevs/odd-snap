@@ -117,14 +117,22 @@ select { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 1px solid
 .desktop-selection { position: absolute; left: var(--from); top: 11.8%; width: var(--wide); height: 85.9%; border: 2px solid #1a5fd0; background: rgb(26 95 208 / 0.14); opacity: 0; animation: select 9s linear infinite; }
 .desktop-flash { position: absolute; left: var(--from); top: 11.8%; width: var(--wide); height: 85.9%; background: #fff; opacity: 0; animation: flash 9s linear infinite; }
 .desktop-cursor { position: absolute; left: calc(var(--from) + var(--wide)); top: 97.7%; width: clamp(14px, 2cqw, 26px); filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.35)); animation: point 9s linear infinite; }
-.desktop-preview { position: absolute; right: clamp(-90px, calc((940px - 100cqw) / 2 + 24px), 0px); bottom: 0; width: 37%; border-radius: 10px; box-shadow: 0 20px 50px rgb(0 0 0 / 0.45); animation: arrive 9s var(--slow) infinite; }
-.paused :is(.desktop-selection, .desktop-flash, .desktop-cursor, .desktop-preview) { animation: none; }
+.desktop-preview { position: absolute; right: 8px; bottom: 8px; width: clamp(200px, 35cqw, 332px); overflow: hidden; border-radius: 8px; animation: arrive 9s var(--slow) infinite; }
+.desktop-preview img { width: 100%; }
+.desktop-preview-buttons { position: absolute; inset: 0; opacity: 0; transition: opacity 0.15s; }
+.desktop-preview:hover .desktop-preview-buttons { opacity: 1; }
+.time-left { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: #4cc2ff; transform-origin: 0 0; }
+.desktop-preview .time-left { animation: run-out 9s linear infinite; }
+.desktop:has(.desktop-preview:hover) .desktop-scene * { animation-play-state: paused; }
+.paused :is(.desktop-selection, .desktop-flash, .desktop-cursor, .desktop-preview, .time-left) { animation: none; }
 .manual :is(.desktop-selection, .desktop-flash, .desktop-cursor, .desktop-preview), .try-shot :is(.desktop-selection, .desktop-flash, .desktop-cursor, .desktop-preview) { animation: none; visibility: hidden; }
 @media (hover: hover) { .desktop { cursor: crosshair; } }
 .try-selection { position: absolute; border: 2px solid #1a5fd0; background: rgb(26 95 208 / 0.14); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7); }
-.try-shot { position: fixed; z-index: 11; right: 24px; bottom: 24px; overflow: hidden; border-radius: 10px; box-shadow: 0 0 0 3px #fff, 0 20px 50px rgb(0 0 0 / 0.5); animation: try-arrive 0.45s var(--slow); }
-@keyframes try-arrive { from { transform: translateY(24px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .try-shot { animation: none; } }
+.try-shot { position: fixed; z-index: 11; right: 8px; bottom: 8px; overflow: hidden; border-radius: 8px; animation: slide-in 0.3s var(--slow); }
+.try-shot > .time-left { animation: run-out-once 6s linear forwards; }
+@keyframes slide-in { from { transform: translateX(56px); opacity: 0; } }
+@keyframes run-out-once { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .try-shot, .try-shot > .time-left { animation: none; } }
 @keyframes point {
   0%, 4% { left: 80%; top: 60%; }
   12%, 15% { left: var(--from); top: 11.8%; animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1); }
@@ -142,9 +150,13 @@ select { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 1px solid
   42%, 100% { opacity: 0; }
 }
 @keyframes arrive {
-  0%, 39% { transform: translateY(24px); opacity: 0; }
-  46%, 94% { transform: none; opacity: 1; }
-  98%, 100% { transform: none; opacity: 0; }
+  0%, 39% { transform: translateX(56px); opacity: 0; visibility: hidden; }
+  42%, 90% { transform: none; opacity: 1; visibility: visible; }
+  93%, 100% { transform: translateX(56px); opacity: 0; visibility: hidden; }
+}
+@keyframes run-out {
+  0%, 42% { transform: none; }
+  90%, 100% { transform: scaleX(0); }
 }
 
 .playback { position: absolute; right: 12px; bottom: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgb(16 18 20 / 0.72); color: #fff; transition: opacity 0.15s; }
@@ -265,7 +277,7 @@ details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
   .nav nav { margin-inline-end: -8px; gap: 0; }
   .desktop-text h1 { font-size: min(2.5rem, 9.2vw); }
   .desktop-window { --from: 3.1%; --wide: 93.1%; }
-  .desktop-preview { width: 58%; }
+  .desktop-preview { width: 54cqw; }
   .comparison { font-size: 0.875rem; }
   .comparison tr > :first-child { width: 37%; }
   .comparison :is(th, td):nth-child(n + 2) { padding-inline: 4px; text-align: center; }
