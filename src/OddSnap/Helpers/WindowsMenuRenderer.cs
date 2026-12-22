@@ -10,6 +10,7 @@ public static class WindowsMenuRenderer
     public const int DefaultWidth = 240;
     // WinUI MenuFlyoutItem: 14px text in a ~34px row.
     public const int RowHeight = 34;
+    private const int IconSize = 20;
 
     /// <summary>
     /// For every item, instead of the menu's own: WinForms sizes that one for the monitor by itself, but nothing else
@@ -82,7 +83,7 @@ public static class WindowsMenuRenderer
             Width = DefaultWidth,
             Font = ItemFont,
             ForeColor = color,
-            Image = iconId is null ? null : FluentIcons.RenderBitmap(iconId, imageColor, 32, active),
+            Image = iconId is null ? null : FluentIcons.RenderBitmap(iconId, imageColor, ScaleForScreen(IconSize), active),
             ImageScaling = ToolStripItemImageScaling.None,
             ShortcutKeyDisplayString = shortcut ?? string.Empty,
             Tag = active
@@ -255,12 +256,8 @@ public static class WindowsMenuRenderer
             if (e.Image is null)
                 return;
 
-            int iconBox = ScaleForScreen(20);
-            int size = Math.Min(ScaleForScreen(16), Math.Min(e.Item.Height - ScaleForScreen(9), e.Image.Width));
-            int x = ScaleForScreen(14) + (iconBox - size) / 2;
-            int y = e.Item.ContentRectangle.Y + (e.Item.Height - size) / 2;
-            e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            e.Graphics.DrawImage(e.Image, new Rectangle(x, y, size, size));
+            // At the size it was drawn for: scaling it would blur it.
+            e.Graphics.DrawImageUnscaled(e.Image, ScaleForScreen(12), (e.Item.Height - e.Image.Height) / 2);
         }
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)

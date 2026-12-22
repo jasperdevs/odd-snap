@@ -231,7 +231,9 @@ internal sealed class CaptureDemo : FrameworkElement
     {
         var end = Lerp(Selection.TopLeft, Selection.BottomRight, Progress(t, DragStart, DragEnd));
         var rect = new Rect(Selection.TopLeft, end);
-        dc.DrawRectangle(Theme.Brush(Color.FromArgb(34, 0, 0, 0)), new Pen(Theme.Brush(Theme.AccentFill), 2), rect);
+        var around = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(0, 0, SceneWidth, SceneHeight)), new RectangleGeometry(rect));
+        dc.DrawGeometry(Theme.Brush(Color.FromArgb(Capture.SelectionFrameRenderer.DimAlpha, 0, 0, 0)), null, around);
+        dc.DrawRectangle(null, new Pen(Theme.Brush(Theme.AccentFill), 2), Rect.Inflate(rect, 1, 1));
 
         // Shutter flash the moment the button is released.
         double flash = t < DragEnd ? 0 : 1 - Progress(t, DragEnd, DragEnd + 0.4);

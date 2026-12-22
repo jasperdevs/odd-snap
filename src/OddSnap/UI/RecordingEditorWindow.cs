@@ -93,13 +93,13 @@ internal sealed class RecordingEditorWindow : Window
         _bar.Changing += (timeline, change) => Change(timeline, change);
         _bar.PartSelected += UpdateButtons;
 
-        _play = Tool(SymbolRegular.Play24, "Play", "Space", TogglePlaying);
-        _split = Tool(SymbolRegular.SplitVertical24, "Split", "S", Split, showText: true);
-        _remove = Tool(SymbolRegular.Delete24, "Remove part", "Del", RemoveOrRestore, showText: true);
-        _speed = Tool(SymbolRegular.TopSpeed24, "Speed", null, ShowSpeeds, showText: true);
-        _captionButton = Tool(SymbolRegular.ClosedCaption24, "Captions", null, ToggleCaptions, showText: true);
-        _undo = Tool(SymbolRegular.ArrowUndo24, "Undo", "Ctrl+Z", () => Travel(_past, _future));
-        _redo = Tool(SymbolRegular.ArrowRedo24, "Redo", "Ctrl+Y", () => Travel(_future, _past));
+        _play = Tool(SymbolRegular.Play20, "Play", "Space", TogglePlaying);
+        _split = Tool(SymbolRegular.SplitVertical20, "Split", "S", Split, showText: true);
+        _remove = Tool(SymbolRegular.Delete20, "Remove part", "Del", RemoveOrRestore, showText: true);
+        _speed = Tool(SymbolRegular.TopSpeed20, "Speed", null, ShowSpeeds, showText: true);
+        _captionButton = Tool(SymbolRegular.ClosedCaption20, "Captions", null, ToggleCaptions, showText: true);
+        _undo = Tool(SymbolRegular.ArrowUndo20, "Undo", "Ctrl+Z", () => Travel(_past, _future));
+        _redo = Tool(SymbolRegular.ArrowRedo20, "Redo", "Ctrl+Y", () => Travel(_future, _past));
         if (!info.HasSound)
         {
             _captionButton.IsEnabled = false;
@@ -123,9 +123,9 @@ internal sealed class RecordingEditorWindow : Window
         _saveCopy.Click += async (_, _) => await SaveAsync(copy: true);
         var cancel = new Button { Content = T(isNew ? "Keep as is" : "Cancel"), MinWidth = 88, IsCancel = true };
         cancel.Click += (_, _) => Close();
-        _delete = new Button { Icon = new SymbolIcon(SymbolRegular.Delete24), Content = T("Delete"), Margin = new Thickness(0, 0, 8, 0), ToolTip = T("Move this recording to the Recycle Bin") };
+        _delete = new Button { Icon = new SymbolIcon(SymbolRegular.Delete20, 20), Content = T("Delete"), Margin = new Thickness(0, 0, 8, 0), ToolTip = T("Move this recording to the Recycle Bin") };
         _delete.Click += (_, _) => Delete();
-        _size = new Button { Icon = new SymbolIcon(SymbolRegular.ArrowMinimize24), Margin = new Thickness(0, 0, 16, 0), ToolTip = T("How large the file may get") };
+        _size = new Button { Icon = new SymbolIcon(SymbolRegular.ArrowMinimize20, 20), Margin = new Thickness(0, 0, 16, 0), ToolTip = T("How large the file may get") };
         _size.Click += (_, _) => ShowSizes();
         _status.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
@@ -165,7 +165,7 @@ internal sealed class RecordingEditorWindow : Window
 
     private static Button Tool(SymbolRegular icon, string name, string? key, Action clicked, bool showText = false)
     {
-        var button = new Button { Icon = new SymbolIcon(icon), MinWidth = 40, Margin = new Thickness(0, 0, 6, 0), Content = showText ? T(name) : null, ToolTip = key is null ? T(name) : $"{T(name)} ({key})" };
+        var button = new Button { Icon = new SymbolIcon(icon, 20), MinWidth = 40, Margin = new Thickness(0, 0, 6, 0), Content = showText ? T(name) : null, ToolTip = key is null ? T(name) : $"{T(name)} ({key})" };
         AutomationProperties.SetName(button, T(name));
         button.Click += (_, _) => clicked();
         return button;
@@ -363,7 +363,7 @@ internal sealed class RecordingEditorWindow : Window
             _bar.MoveTo(first.Time);
         _played.Restart();
         _playing.Start();
-        _play.Icon = new SymbolIcon(SymbolRegular.Pause24);
+        _play.Icon = new SymbolIcon(SymbolRegular.Pause20, 20);
         AutomationProperties.SetName(_play, T("Pause"));
     }
 
@@ -373,7 +373,7 @@ internal sealed class RecordingEditorWindow : Window
         if (!_playing.IsEnabled)
             return;
         _playing.Stop();
-        _play.Icon = new SymbolIcon(SymbolRegular.Play24);
+        _play.Icon = new SymbolIcon(SymbolRegular.Play20, 20);
         AutomationProperties.SetName(_play, T("Play"));
     }
 

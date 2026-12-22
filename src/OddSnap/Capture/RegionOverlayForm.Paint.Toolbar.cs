@@ -47,8 +47,6 @@ public sealed partial class RegionOverlayForm
                 DrawIcon(g, _toolbarIcons[i], btn, ink, isCurrentTool);
         }
 
-        g.SmoothingMode = SmoothingMode.Default;
-        g.PixelOffsetMode = PixelOffsetMode.Default;
     }
 
     /// <summary>

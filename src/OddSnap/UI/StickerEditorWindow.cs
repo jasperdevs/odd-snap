@@ -54,8 +54,8 @@ internal sealed class StickerEditorWindow : Window
         _canvas.Changed += Update;
         _canvas.BrushSizeWanted += size => _size.Value = size;
 
-        _bringBack = Tool(SymbolRegular.PaintBrush24, "Bring back", "B", () => Choose(bringBack: true), showText: true);
-        _erase = Tool(SymbolRegular.Eraser24, "Erase", "E", () => Choose(bringBack: false), showText: true);
+        _bringBack = Tool(SymbolRegular.PaintBrush20, "Bring back", "B", () => Choose(bringBack: true), showText: true);
+        _erase = Tool(SymbolRegular.Eraser20, "Erase", "E", () => Choose(bringBack: false), showText: true);
         if (!sticker.HasSource)
         {
             _bringBack.IsEnabled = false;
@@ -66,9 +66,9 @@ internal sealed class StickerEditorWindow : Window
         _size.Value = 44;
         AutomationProperties.SetName(_size, T("Brush size"));
         _size.ToolTip = T("Ctrl and scroll");
-        _undo = Tool(SymbolRegular.ArrowUndo24, "Undo", "Ctrl+Z", _canvas.Undo);
-        _redo = Tool(SymbolRegular.ArrowRedo24, "Redo", "Ctrl+Y", _canvas.Redo);
-        var fit = Tool(SymbolRegular.ZoomFit24, "Fit to window", "Ctrl+0", _canvas.Fit);
+        _undo = Tool(SymbolRegular.ArrowUndo20, "Undo", "Ctrl+Z", _canvas.Undo);
+        _redo = Tool(SymbolRegular.ArrowRedo20, "Redo", "Ctrl+Y", _canvas.Redo);
+        var fit = Tool(SymbolRegular.ZoomFit20, "Fit to window", "Ctrl+0", _canvas.Fit);
         var tools = new Grid
         {
             Margin = new Thickness(24, 12, 24, 12),
@@ -130,7 +130,7 @@ internal sealed class StickerEditorWindow : Window
 
     private static Button Tool(SymbolRegular icon, string name, string key, Action clicked, bool showText = false)
     {
-        var button = new Button { Icon = new SymbolIcon(icon), MinWidth = 40, Margin = new Thickness(0, 0, 6, 0), Content = showText ? T(name) : null, ToolTip = $"{T(name)} ({key})" };
+        var button = new Button { Icon = new SymbolIcon(icon, 20), MinWidth = 40, Margin = new Thickness(0, 0, 6, 0), Content = showText ? T(name) : null, ToolTip = $"{T(name)} ({key})" };
         AutomationProperties.SetName(button, T(name));
         button.Click += (_, _) => clicked();
         return button;

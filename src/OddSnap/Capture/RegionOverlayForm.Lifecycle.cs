@@ -170,7 +170,9 @@ public sealed partial class RegionOverlayForm
                 PickerMagnifierForm.TotalW,
                 PickerMagnifierForm.GetTotalHeight(showInfo: false));
 
-            SelectionFrameRenderer.DrawRectangle(g, warmSelection);
+            var warmArea = new Rectangle(0, 0, warmSurface.Width, warmSurface.Height);
+            SelectionFrameRenderer.DimAround(g, warmSelection, warmArea);
+            SelectionFrameRenderer.DrawFrame(g, warmSelection, warmArea);
             SelectionSizeReadout.Draw(
                 g,
                 warmCursor,

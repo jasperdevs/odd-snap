@@ -701,7 +701,6 @@ public sealed partial class RegionOverlayForm
             ClearCrosshairGuides();
             _prevCursorPos = _lastCursorPos;
             _lastCursorPos = Point.Empty;
-            _lastAutoDetectRect = Rectangle.Empty;
             _autoDetectRect = Rectangle.Empty;
             _autoDetectActive = false;
             Invalidate();

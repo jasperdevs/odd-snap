@@ -376,7 +376,7 @@
                                     TextChanged="SettingsSearchBox_TextChanged"
                                     PreviewKeyDown="SettingsSearchBox_PreviewKeyDown">
                             <ui:TextBox.Icon>
-                                <ui:SymbolIcon Symbol="Search24"/>
+                                <ui:SymbolIcon Symbol="Search16"/>
                             </ui:TextBox.Icon>
                         </ui:TextBox>
                         <Popup x:Name="SettingsSearchPopup" PlacementTarget="{Binding ElementName=SettingsSearchBox}"
@@ -2434,7 +2434,7 @@
                                    Margin="0,0,8,0" ToolTip="Play the capture sound"
                                    AutomationProperties.Name="Play the capture sound"
                                    Click="PreviewCaptureSoundButton_Click">
-                            <ui:SymbolIcon Symbol="Play24" FontSize="16"/>
+                            <ui:SymbolIcon Symbol="Play16" FontSize="16"/>
                         </ui:Button>
                         <Button x:Name="ChooseCaptureSoundButton" Content="Change file" Margin="0,0,8,0" Visibility="Collapsed"
                                 ToolTip="Choose the audio file (WAV, MP3, M4A, WMA, FLAC) played when you capture"
@@ -3605,7 +3605,7 @@
                                                                 GotKeyboardFocus="ImageSearchBox_FocusChanged"
                                                                 LostKeyboardFocus="ImageSearchBox_FocusChanged">
                                                         <ui:TextBox.Icon>
-                                                            <ui:SymbolIcon Symbol="Search24"/>
+                                                            <ui:SymbolIcon Symbol="Search16"/>
                                                         </ui:TextBox.Icon>
                                                     </ui:TextBox>
                                                 </Grid>

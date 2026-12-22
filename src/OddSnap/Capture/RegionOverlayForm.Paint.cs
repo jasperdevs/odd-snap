@@ -67,9 +67,7 @@ public sealed partial class RegionOverlayForm
         if (IsEditor)
             PaintAroundEditorImage(g);
 
-        bool isOcr = _mode == CaptureMode.Ocr;
-        bool isScan = _mode == CaptureMode.Scan;
-        bool isSelectionMode = _mode is CaptureMode.Rectangle or CaptureMode.Center or CaptureMode.Ocr or CaptureMode.Scan or CaptureMode.Sticker;
+        bool isSelectionMode = IsSelectionCaptureMode();
 
         g.SmoothingMode = SmoothingMode.AntiAlias;
 
@@ -81,19 +79,14 @@ public sealed partial class RegionOverlayForm
         if (_mode == CaptureMode.ColorPicker)
             return; // magnifier is its own layered window, overlay stays static
 
-        if (isSelectionMode && !_isSelecting && !_hasSelection && _autoDetectActive && _autoDetectRect.Width > 0)
+        if (isSelectionMode)
         {
-            // Clamp the rect so dashes stay within the visible client area
-            var drawRect = ClampRectToClient(_autoDetectRect);
-            if (drawRect.Width > 0 && drawRect.Height > 0)
-            {
-                SelectionFrameRenderer.DrawRectangle(g, drawRect);
-            }
-            _lastAutoDetectRect = _autoDetectRect;
-        }
-        else if (isSelectionMode && !_hasSelection && !_isSelecting)
-        {
-            _lastAutoDetectRect = Rectangle.Empty;
+            bool detected = !_hasSelection && !_isSelecting && _autoDetectActive && _autoDetectRect.Width > 0;
+            var chosen = _hasSelection ? _selectionRect : detected ? _autoDetectRect : Rectangle.Empty;
+            // In the editor a picture that is only being looked at stays as it is.
+            if (!IsEditor || !chosen.IsEmpty)
+                SelectionFrameRenderer.DimAround(g, chosen, clip);
+            SelectionFrameRenderer.DrawFrame(g, chosen, ClientRectangle);
         }
 
         // Selection borders (on top of everything)
@@ -109,8 +102,6 @@ public sealed partial class RegionOverlayForm
             case CaptureMode.Ocr when _hasSelection && !_isSelecting:
             case CaptureMode.Scan when _hasSelection && !_isSelecting:
             case CaptureMode.Sticker when _hasSelection && !_isSelecting:
-                SelectionFrameRenderer.DrawRectangle(g, _selectionRect);
-                _lastSelectionRect = _selectionRect;
                 if (_resizer is not null)
                 {
                     _resizer.PaintHandles(g);
@@ -127,8 +118,8 @@ public sealed partial class RegionOverlayForm
                     GetSelectionReadoutDetails(rectangleCursor));
                 break;
 
-            case CaptureMode.Freeform when _freeformPoints.Count >= 2:
-                DrawFreeformSelectionPreview(g, _freeformPoints);
+            case CaptureMode.Freeform when !IsEditor || _freeformPoints.Count >= 2:
+                SelectionFrameRenderer.DrawFreeform(g, _freeformPoints, closed: ShouldFillFreeformPreview(_freeformPoints), clip);
                 if (ShouldFillFreeformPreview(_freeformPoints))
                 {
                     var freeformCursor = GetReadoutCursorPoint();
@@ -145,9 +136,6 @@ public sealed partial class RegionOverlayForm
 
         DrawCrosshairGuides(g);
         DrawCaptureMagnifier(g);
-
-        if (!_hasSelection)
-            _lastSelectionRect = Rectangle.Empty;
 
         g.SmoothingMode = SmoothingMode.Default;
 
@@ -172,26 +160,6 @@ public sealed partial class RegionOverlayForm
                     $"{elapsed.TotalMilliseconds:F1} ms · selection={_selectionRect.Width}x{_selectionRect.Height} clip={e.ClipRectangle.Width}x{e.ClipRectangle.Height}");
             }
         }
-    }
-
-    /// <summary>Clamp a rectangle so it stays 2px inside the client area (prevents dashes from being cut off at screen edges).</summary>
-    private Rectangle ClampRectToClient(Rectangle rect)
-    {
-        const int pad = 2;
-        int x = Math.Max(pad, rect.X);
-        int y = Math.Max(pad, rect.Y);
-        int right = Math.Min(ClientSize.Width - pad - 1, rect.Right);
-        int bottom = Math.Min(ClientSize.Height - pad - 1, rect.Bottom);
-        return new Rectangle(x, y, Math.Max(0, right - x), Math.Max(0, bottom - y));
-    }
-
-    private static void DrawFreeformSelectionPreview(Graphics g, List<Point> pts)
-    {
-        if (pts.Count < 2)
-            return;
-
-        bool fillPreview = ShouldFillFreeformPreview(pts);
-        SelectionFrameRenderer.DrawPath(g, pts, closed: fillPreview, fill: fillPreview);
     }
 
     private Rectangle GetFreeformRepaintBounds(IReadOnlyList<Point> points)

@@ -4,58 +4,107 @@ using OddSnap.Helpers;
 
 namespace OddSnap.Capture;
 
+/// <summary>How every selection looks: what is chosen stays as it is, and everything around it gets darker.</summary>
 internal static class SelectionFrameRenderer
 {
-    private static readonly SolidBrush FillBrush = new(Color.FromArgb(34, 0, 0, 0));
+    /// <summary>How dark it gets around a selection, from 0 to 255.</summary>
+    public const int DimAlpha = 110;
 
-    private static Pen Line => SketchRenderer.GetRoundJoinPen(UiChrome.SystemAccent, 2f);
+    private static readonly SolidBrush DimBrush = new(Color.FromArgb(DimAlpha, 0, 0, 0));
 
-    public static void DrawRectangle(Graphics g, Rectangle rect, bool fill = true)
+    private static int LineWidth => Math.Max(1, UiChrome.ScaleInt(2));
+
+    /// <summary>Darkens everything but the selection. An empty one darkens everything.</summary>
+    /// <param name="clip">What is being repainted. Nothing else is touched, which keeps dragging fast.</param>
+    public static void DimAround(Graphics g, Rectangle selection, Rectangle clip)
     {
-        if (rect.Width <= 0 || rect.Height <= 0)
-            return;
-
-        var oldSmoothing = g.SmoothingMode;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-
-        if (fill)
-            g.FillRectangle(FillBrush, rect);
-
-        var outline = rect;
-        outline.Width = Math.Max(1, outline.Width - 1);
-        outline.Height = Math.Max(1, outline.Height - 1);
-
-        g.DrawRectangle(Line, outline);
-
-        g.SmoothingMode = oldSmoothing;
+        var smoothing = g.SmoothingMode;
+        g.SmoothingMode = SmoothingMode.None;
+        foreach (var part in Around(selection, clip))
+            g.FillRectangle(DimBrush, part);
+        g.SmoothingMode = smoothing;
     }
 
-    public static void DrawPath(Graphics g, IReadOnlyList<Point> points, bool closed, bool fill = true)
+    /// <summary>The parts of an area around a hole in it: above, below, left and right.</summary>
+    internal static IEnumerable<Rectangle> Around(Rectangle hole, Rectangle area)
     {
-        if (points.Count < 2)
+        if (area.Width <= 0 || area.Height <= 0)
+            yield break;
+
+        hole.Intersect(area);
+        if (hole.Width <= 0 || hole.Height <= 0)
+        {
+            yield return area;
+            yield break;
+        }
+
+        if (hole.Top > area.Top)
+            yield return Rectangle.FromLTRB(area.Left, area.Top, area.Right, hole.Top);
+        if (hole.Bottom < area.Bottom)
+            yield return Rectangle.FromLTRB(area.Left, hole.Bottom, area.Right, area.Bottom);
+        if (hole.Left > area.Left)
+            yield return Rectangle.FromLTRB(area.Left, hole.Top, hole.Left, hole.Bottom);
+        if (hole.Right < area.Right)
+            yield return Rectangle.FromLTRB(hole.Right, hole.Top, area.Right, hole.Bottom);
+    }
+
+    /// <summary>
+    /// A frame of whole pixels just outside the selection, so it is sharp and covers nothing that is captured.
+    /// Along the edge of the screen it moves inside, where it can still be seen.
+    /// </summary>
+    public static void DrawFrame(Graphics g, Rectangle selection, Rectangle limits)
+    {
+        if (selection.Width <= 0 || selection.Height <= 0)
             return;
 
+        int line = LineWidth;
+        var outer = Rectangle.Intersect(Rectangle.Inflate(selection, line, line), limits);
+        var inner = Rectangle.Inflate(outer, -line, -line);
+        var smoothing = g.SmoothingMode;
+        g.SmoothingMode = SmoothingMode.None;
+        var brush = SketchRenderer.GetToolColorBrush(UiChrome.SystemAccent);
+        foreach (var side in Around(inner, outer))
+            g.FillRectangle(brush, side);
+        g.SmoothingMode = smoothing;
+    }
+
+    /// <summary>The frame around a drawing that is selected.</summary>
+    public static void DrawOutline(Graphics g, Rectangle rect)
+    {
+        var (smoothing, offset) = (g.SmoothingMode, g.PixelOffsetMode);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.Half; // or the line lies on half pixels and gets blurred
+        g.DrawRectangle(Line, rect);
+        g.PixelOffsetMode = offset;
+        g.SmoothingMode = smoothing;
+    }
+
+    /// <summary>A selection drawn by hand. Until it encloses something, everything is dark.</summary>
+    public static void DrawFreeform(Graphics g, IReadOnlyList<Point> points, bool closed, Rectangle clip)
+    {
         using var path = new GraphicsPath();
-        path.StartFigure();
-        path.AddLine(points[0], points[1]);
-        for (int i = 2; i < points.Count; i++)
-            path.AddLine(points[i - 1], points[i]);
-        if (closed && points.Count >= 3)
+        if (points.Count >= 2)
+            path.AddLines([.. points]);
+        if (closed)
             path.CloseFigure();
 
-        DrawPath(g, path, fill && closed);
-    }
-
-    public static void DrawPath(Graphics g, GraphicsPath path, bool fill = true)
-    {
-        var oldSmoothing = g.SmoothingMode;
+        var smoothing = g.SmoothingMode;
         g.SmoothingMode = SmoothingMode.AntiAlias;
+        if (closed)
+        {
+            using var around = new Region(clip);
+            around.Exclude(path);
+            g.FillRegion(DimBrush, around);
+        }
+        else
+        {
+            DimAround(g, Rectangle.Empty, clip);
+        }
 
-        if (fill)
-            g.FillPath(FillBrush, path);
-
-        g.DrawPath(Line, path);
-
-        g.SmoothingMode = oldSmoothing;
+        if (points.Count >= 2)
+            g.DrawPath(Line, path);
+        g.SmoothingMode = smoothing;
     }
+
+    private static Pen Line => SketchRenderer.GetRoundJoinPen(UiChrome.SystemAccent, LineWidth);
 }

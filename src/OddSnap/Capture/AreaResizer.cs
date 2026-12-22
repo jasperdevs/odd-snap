@@ -13,7 +13,7 @@ internal sealed class AreaResizer
     private const int SmallestSide = 16;
 
     /// <summary>How far beyond the area its handles are painted.</summary>
-    public const int PaintReach = WindowsHandleRenderer.Size;
+    public static int PaintReach => WindowsHandleRenderer.Size;
 
     private readonly Rectangle _limits;
     private readonly Size _smallest;

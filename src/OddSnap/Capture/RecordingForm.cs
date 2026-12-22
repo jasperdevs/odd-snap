@@ -91,6 +91,7 @@ public sealed partial class RecordingForm : ScreenPixelForm
 
     private CaptureControlBar? _controlBar;
     private RecordingBorderForm? _recordingBorderForm;
+    private RecordingSurroundings? _surroundings;
 
     // TransparencyKey color - any color that won't appear in UI
     private static readonly Color TransKey = Color.FromArgb(1, 2, 3);
@@ -384,12 +385,12 @@ public sealed partial class RecordingForm : ScreenPixelForm
         var g = e.Graphics;
 
         if (_state is State.Selecting or State.Adjusting)
-            PaintSelectionPhase(g);
+            PaintSelectionPhase(g, e.ClipRectangle);
         else
             g.Clear(TransKey);
     }
 
-    private void PaintSelectionPhase(Graphics g)
+    private void PaintSelectionPhase(Graphics g, Rectangle clip)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.CompositingMode = CompositingMode.SourceOver;
@@ -406,9 +407,11 @@ public sealed partial class RecordingForm : ScreenPixelForm
                 new Rectangle(0, 0, screenshot.Width, screenshot.Height),
                 GraphicsUnit.Pixel);
 
+        var chosen = _selection is { Width: > 2, Height: > 2 } ? _selection : _autoDetectRect;
+        SelectionFrameRenderer.DimAround(g, chosen, clip);
+        SelectionFrameRenderer.DrawFrame(g, chosen, ClientRectangle);
         if (_selection.Width > 2 && _selection.Height > 2)
         {
-            SelectionFrameRenderer.DrawRectangle(g, _selection);
             if (_resizer is not null)
             {
                 _resizer.PaintHandles(g);
@@ -425,7 +428,6 @@ public sealed partial class RecordingForm : ScreenPixelForm
         }
         else if (!_autoDetectRect.IsEmpty)
         {
-            SelectionFrameRenderer.DrawRectangle(g, _autoDetectRect);
             SelectionSizeReadout.Draw(
                 g,
                 PointToClient(Cursor.Position),
@@ -621,6 +623,7 @@ public sealed partial class RecordingForm : ScreenPixelForm
             _tickTimer?.Dispose();
             _stayOnTopTimer?.Dispose();
             EndCountdown();
+            _surroundings?.Dispose();
             _controlBar?.Dispose();
             _controlBar = null;
             _recordingBorderForm?.Dispose();

@@ -27,13 +27,24 @@ public static class WindowsDockRenderer
     public static void PaintSurface(Graphics g, RectangleF rect, float radius = -1f)
     {
         using var path = RoundedRect(rect, radius < 0 ? SurfaceRadius : radius);
-        g.FillPath(Capture.SketchRenderer.GetToolColorBrush(UiChrome.SurfacePill), path);
+        FillSharp(g, UiChrome.SurfacePill, path);
         if (Theme.Contrast is null)
             return;
 
         // Contrast themes tell surfaces apart by their outline.
         using var outline = new Pen(UiChrome.SurfaceStroke, 1f);
         g.DrawPath(outline, path);
+    }
+
+    /// <summary>With its edges between the pixels, not on them, where they would be blurred. Whatever the caller had set.</summary>
+    public static void FillSharp(Graphics g, Color color, GraphicsPath path)
+    {
+        var (smoothing, offset) = (g.SmoothingMode, g.PixelOffsetMode);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.Half;
+        g.FillPath(Capture.SketchRenderer.GetToolColorBrush(color), path);
+        g.SmoothingMode = smoothing;
+        g.PixelOffsetMode = offset;
     }
 
     /// <summary>Subtle button background for the rest, hover, pressed and selected states.</summary>
@@ -52,13 +63,9 @@ public static class WindowsDockRenderer
             return;
         }
 
-        using var brush = new SolidBrush(color);
-        g.FillPath(brush, path);
+        FillSharp(g, color, path);
         if (active && hovered)
-        {
-            brush.Color = UiChrome.SurfaceHover;
-            g.FillPath(brush, path);
-        }
+            FillSharp(g, UiChrome.SurfaceHover, path);
     }
 
     /// <summary>One of several choices, such as a tool. Returns the color for what goes on it.</summary>
@@ -80,8 +87,7 @@ public static class WindowsDockRenderer
         // Same opacity steps as AccentFillColorSecondary / Tertiary.
         int alpha = pressed ? 204 : hovered ? 230 : 255;
         using var path = RoundedRect(rect, UiChrome.ScaledControlRadius);
-        using var brush = new SolidBrush(Color.FromArgb(alpha, UiChrome.SystemAccent));
-        g.FillPath(brush, path);
+        FillSharp(g, Color.FromArgb(alpha, UiChrome.SystemAccent), path);
     }
 
     /// <summary>Keyboard focus rectangle: a contrasting outer ring and a thin inner ring.</summary>
@@ -93,12 +99,6 @@ public static class WindowsDockRenderer
         using var innerPath = RoundedRect(RectangleF.Inflate(rect, -0.5f, -0.5f), UiChrome.ScaledControlRadius - 0.5f);
         g.DrawPath(outer, outerPath);
         g.DrawPath(inner, innerPath);
-    }
-
-    public static void PaintDivider(Graphics g, Point a, Point b)
-    {
-        using var pen = new Pen(UiChrome.SurfaceBorderSubtle, Math.Max(1f, UiChrome.ScaleFloat(1f)));
-        g.DrawLine(pen, a, b);
     }
 
     public static void PaintIcon(Graphics g, string iconId, Rectangle bounds, Color color, bool active = false)

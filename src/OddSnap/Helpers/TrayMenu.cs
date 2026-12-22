@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 
 namespace OddSnap.Helpers;
 
@@ -14,11 +13,11 @@ internal sealed class TrayMenu
 {
     private readonly ContextMenu _menu = new();
 
-    public void Add(string text, string? shortcut, BitmapSource? icon, Action onClick)
+    public void Add(string text, string? shortcut, ImageSource? icon, Action onClick)
     {
         var item = new MenuItem { Header = text, InputGestureText = shortcut ?? string.Empty };
         if (icon is not null)
-            item.Icon = new System.Windows.Controls.Image { Source = icon, Width = 16, Height = 16 };
+            item.Icon = new System.Windows.Controls.Image { Source = icon, Width = 20, Height = 20 };
         item.Click += (_, _) => onClick();
         _menu.Items.Add(item);
     }

@@ -50,11 +50,12 @@ public sealed partial class RegionOverlayForm
            + fontWidth;
 
     private float MeasureTextToolbarFontWidth(Graphics g)
-        => g.MeasureString(GetTextToolbarFontLabel(), GetTextToolbarFonts().label).Width + 40;
+        => g.MeasureString(GetTextToolbarFontLabel(), GetTextToolbarFonts().label).Width + UiChrome.ScaleFloat(40f);
 
     private void PaintTextToolbar(Graphics g, RectangleF textRect)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         EnsurePickerChrome();
 
@@ -158,14 +159,15 @@ public sealed partial class RegionOverlayForm
 
         // Font dropdown: name on the left, chevron on the right, like a Windows combo box
         _textFontBtnRect = Button(fontW, TextBtnFont, _fontPickerOpen);
-        var nameRect = new RectangleF(_textFontBtnRect.X + 8, _textFontBtnRect.Y, _textFontBtnRect.Width - 28, _textFontBtnRect.Height);
+        var nameRect = new RectangleF(_textFontBtnRect.X + UiChrome.ScaleFloat(8f), _textFontBtnRect.Y, _textFontBtnRect.Width - UiChrome.ScaleFloat(28f), _textFontBtnRect.Height);
         using (var leftFmt = new StringFormat(_iconFmt) { Alignment = StringAlignment.Near })
             g.DrawString(GetTextToolbarFontLabel(), labelFont, textBrush, nameRect, leftFmt);
-        Glyph(new RectangleF(_textFontBtnRect.Right - 22, _textFontBtnRect.Y, 16, _textFontBtnRect.Height), "", chevronFont,
+        Glyph(new RectangleF(_textFontBtnRect.Right - UiChrome.ScaleFloat(22f), _textFontBtnRect.Y, UiChrome.ScaleFloat(16f), _textFontBtnRect.Height), "", chevronFont,
             SketchRenderer.GetToolColorBrush(UiChrome.SurfaceTextSecondary));
 
         g.TextRenderingHint = TextRenderingHint.SystemDefault;
         g.SmoothingMode = SmoothingMode.Default;
+        g.PixelOffsetMode = PixelOffsetMode.None;
     }
 
     private int GetTextToolbarButtonAt(Point p)
@@ -331,8 +333,8 @@ public sealed partial class RegionOverlayForm
     private RectangleF GetTextToolbarBounds(RectangleF textRect, float totalW, float totalH)
     {
         float tx = textRect.X;
-        float ty = textRect.Y - totalH - 8;
-        if (ty < 4) ty = textRect.Bottom + 8;
+        float ty = textRect.Y - totalH - UiChrome.ScaleFloat(8f);
+        if (ty < 4) ty = textRect.Bottom + UiChrome.ScaleFloat(8f);
         tx = Math.Clamp(tx, 4f, Math.Max(4f, ClientSize.Width - totalW - 4f));
         ty = Math.Clamp(ty, 4f, Math.Max(4f, ClientSize.Height - totalH - 4f));
         return new RectangleF(tx, ty, totalW, totalH);

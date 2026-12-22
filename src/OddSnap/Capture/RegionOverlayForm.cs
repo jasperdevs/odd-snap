@@ -61,8 +61,6 @@ public sealed partial class RegionOverlayForm : ScreenPixelForm
     private float _toolbarAnim;
     private Point _lastCursorPos;
     private Point _prevCursorPos; // crosshair ghosting fix
-    private Rectangle _lastSelectionRect;
-    private Rectangle _lastAutoDetectRect;
     private CaptureEscapeKeyHook? _escapeHook;
     private readonly System.Windows.Forms.Timer _animTimer;
     private readonly System.Windows.Forms.Timer _autoDetectTimer;

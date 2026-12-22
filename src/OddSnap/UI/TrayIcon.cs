@@ -103,7 +103,7 @@ public sealed class TrayIcon : IDisposable
         var menu = new TrayMenu();
         bool isRec = Capture.RecordingForm.Current != null;
         var iconColor = Theme.IsDark ? Color.FromArgb(235, 255, 255, 255) : Color.FromArgb(230, 0, 0, 0);
-        System.Windows.Media.Imaging.BitmapSource? Icon(string id) => FluentIcons.RenderWpf(id, iconColor, 32);
+        System.Windows.Media.ImageSource? Icon(string id) => FluentIcons.GetImage(id, iconColor);
 
         foreach (var tool in Helpers.ToolbarLayout.GetOrderedCaptureActions(_settings ?? new AppSettings()))
         {

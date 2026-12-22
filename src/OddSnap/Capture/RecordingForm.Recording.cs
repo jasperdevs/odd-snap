@@ -246,6 +246,7 @@ public sealed partial class RecordingForm
         EnsureRecordingBorderForm(screenRegion);
         Invalidate();
         Visible = true;
+        _surroundings ??= new RecordingSurroundings(screenRegion, below: Handle);
     }
 
     private void EnsureRecordingBorderForm(Rectangle screenRegion)

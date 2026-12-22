@@ -31,7 +31,7 @@ internal sealed class EditorBar : Panel
         _addImage = Add(new BarButton("Add a picture", "addImage", "Ctrl+V"), () => AddImageClicked?.Invoke(_addImage!));
         _backdrop = Add(new BarButton("Background", "backdrop", "Ctrl+B") { ShowText = true }, () => BackdropClicked?.Invoke());
         _pin = Add(new BarButton("Pin on top", "pin", ""), () => PinClicked?.Invoke());
-        _zoomOut = Add(new BarButton("Zoom out", "line", "Ctrl+-"), () => ZoomOutClicked?.Invoke());
+        _zoomOut = Add(new BarButton("Zoom out", "minimize", "Ctrl+-"), () => ZoomOutClicked?.Invoke());
         _zoom = Add(new BarButton("Fit to window", null, "Ctrl+0") { Quiet = true }, () => FitClicked?.Invoke());
         _zoomIn = Add(new BarButton("Zoom in", "plus", "Ctrl++"), () => ZoomInClicked?.Invoke());
         _copy = Add(new BarButton("Copy", "copy", "Ctrl+C"), () => CopyClicked?.Invoke());
@@ -108,7 +108,6 @@ internal sealed class EditorBar : Panel
     protected override void OnPaint(PaintEventArgs e)
     {
         e.Graphics.Clear(UiChrome.SurfaceWindowBackground);
-        WindowsDockRenderer.PaintDivider(e.Graphics, new Point(0, 0), new Point(Width, 0));
     }
 
     /// <summary>A real button (focus, Space, screen readers) with the look of the capture bars.</summary>

@@ -52,6 +52,7 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
     // Control bar
     private CaptureControlBar? _controlBar;
     private RecordingBorderForm? _captureBorder;
+    private RecordingSurroundings? _surroundings;
     private System.Windows.Forms.Timer? _captureTimer;
     private CaptureEscapeKeyHook? _escapeHook;
 
@@ -256,6 +257,8 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
         BackColor = TransKey;
         TransparencyKey = TransKey;
 
+        // Before the bar, which has to stay above it.
+        _surroundings = new RecordingSurroundings(_screenRegion, below: IntPtr.Zero);
         var buttons = new List<CaptureBarButton>
         {
             new("check", "Finish", "Enter", Primary: true, StopCapturing),
@@ -371,12 +374,12 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
     protected override void OnPaint(PaintEventArgs e)
     {
         if (_state == State.Selecting)
-            PaintSelectionPhase(e.Graphics);
+            PaintSelectionPhase(e.Graphics, e.ClipRectangle);
         else
             e.Graphics.Clear(TransKey);
     }
 
-    private void PaintSelectionPhase(Graphics g)
+    private void PaintSelectionPhase(Graphics g, Rectangle clip)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.CompositingMode = CompositingMode.SourceOver;
@@ -392,9 +395,11 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
                 new Rectangle(0, 0, _screenshot.Width, _screenshot.Height),
                 GraphicsUnit.Pixel);
 
-        if (_selection.Width > 2 && _selection.Height > 2)
+        var chosen = _selection is { Width: > 2, Height: > 2 } ? _selection : Rectangle.Empty;
+        SelectionFrameRenderer.DimAround(g, chosen, clip);
+        SelectionFrameRenderer.DrawFrame(g, chosen, ClientRectangle);
+        if (!chosen.IsEmpty)
         {
-            SelectionFrameRenderer.DrawRectangle(g, _selection);
             SelectionSizeReadout.Draw(g, PointToClient(Cursor.Position), _selection, _readoutFont, ClientRectangle);
         }
         else
@@ -509,5 +514,7 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
         var border = _captureBorder;
         _captureBorder = null;
         border?.Dispose();
+        _surroundings?.Dispose();
+        _surroundings = null;
     }
 }

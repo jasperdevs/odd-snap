@@ -20,7 +20,7 @@ public static class ToolIcons
         ["_record"] = "record",
         ["_copyOnly"] = "copy",
         ["_recordGif"] = "record",
-        ["_lastRegion"] = "select",
+        ["_lastRegion"] = "lastRegion",
         ["_pinLast"] = "pin",
         ["_toolbar"] = "more",
     };

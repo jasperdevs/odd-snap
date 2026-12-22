@@ -4,8 +4,8 @@ namespace OddSnap.Helpers;
 
 public static class WindowsHandleRenderer
 {
-    public const int Size = 9;
-    public const int HitSize = 22;
+    public static int Size => UiChrome.ScaleInt(9);
+    public static int HitSize => UiChrome.ScaleInt(22);
 
     public static RectangleF CenteredAt(PointF point) =>
         new(point.X - Size / 2f, point.Y - Size / 2f, Size, Size);

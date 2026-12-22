@@ -137,7 +137,7 @@ public sealed partial class RegionOverlayForm
             var state = g.Save();
             TurnAround(g, drawing);
             var frame = Rectangle.Inflate(bounds, 4, 4);
-            SelectionFrameRenderer.DrawRectangle(g, frame, fill: false);
+            SelectionFrameRenderer.DrawOutline(g, frame);
             g.Restore(state);
             if (handles.Length > TurnHandle)
             {

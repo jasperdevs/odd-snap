@@ -175,7 +175,7 @@ internal sealed class LiveSelectionAdornerForm : ScreenPixelForm
 
     private void DrawSelection(Graphics g)
     {
-        SelectionFrameRenderer.DrawRectangle(g, _selection);
+        SelectionFrameRenderer.DrawFrame(g, _selection, _contentBounds);
         SelectionSizeReadout.Draw(
             g,
             _cursor,

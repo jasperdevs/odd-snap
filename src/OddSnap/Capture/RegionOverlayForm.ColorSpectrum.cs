@@ -61,26 +61,24 @@ public sealed partial class RegionOverlayForm
     {
         _colorPickerRect = GetColorPickerBounds();
         g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         WindowsDockRenderer.PaintSurface(g, _colorPickerRect);
 
         // Spectrum: hue at full strength, white to the left, black toward the bottom.
         var spectrum = ColorSpectrumRect;
         using (var clip = RRect(spectrum, UiChrome.ScaledControlRadius))
         {
-            var state = g.Save();
-            g.SetClip(clip);
-            using (var hueBrush = new SolidBrush(HsvToColor(_pickerHue, 1f, 1f)))
-                g.FillRectangle(hueBrush, spectrum);
-            using (var white = new LinearGradientBrush(spectrum, Color.White, Color.FromArgb(0, Color.White), LinearGradientMode.Horizontal))
-                g.FillRectangle(white, spectrum);
-            using (var black = new LinearGradientBrush(spectrum, Color.FromArgb(0, Color.Black), Color.Black, LinearGradientMode.Vertical))
-                g.FillRectangle(black, spectrum);
-            g.Restore(state);
+            g.FillPath(SketchRenderer.GetToolColorBrush(HsvToColor(_pickerHue, 1f, 1f)), clip);
+            // A gradient starts over at its last pixel, which would leave a line along the edge.
+            using (var white = new LinearGradientBrush(spectrum, Color.White, Color.FromArgb(0, Color.White), LinearGradientMode.Horizontal) { WrapMode = WrapMode.TileFlipXY })
+                g.FillPath(white, clip);
+            using (var black = new LinearGradientBrush(spectrum, Color.FromArgb(0, Color.Black), Color.Black, LinearGradientMode.Vertical) { WrapMode = WrapMode.TileFlipXY })
+                g.FillPath(black, clip);
         }
 
         float sx = spectrum.X + _pickerSat * spectrum.Width;
         float sy = spectrum.Y + (1f - _pickerVal) * spectrum.Height;
-        DrawColorHandle(g, sx, sy, UiChrome.ScaleFloat(8f));
+        DrawColorHandle(g, sx, sy, HsvToColor(_pickerHue, _pickerSat, _pickerVal));
 
         // Hue slider.
         var hue = ColorHueRect;
@@ -99,7 +97,7 @@ public sealed partial class RegionOverlayForm
             };
             g.FillPath(hueBrush, path);
         }
-        DrawColorHandle(g, hue.X + _pickerHue / 360f * hue.Width, hue.Y + hue.Height / 2f, UiChrome.ScaleFloat(8f));
+        DrawColorHandle(g, hue.X + _pickerHue / 360f * hue.Width, hue.Y + hue.Height / 2f, HsvToColor(_pickerHue, 1f, 1f));
 
         // Current color and its hex value.
         var chosen = ChosenColor;
@@ -146,14 +144,14 @@ public sealed partial class RegionOverlayForm
         g.SmoothingMode = SmoothingMode.Default;
     }
 
-    private static void DrawColorHandle(Graphics g, float cx, float cy, float radius)
+    /// <summary>A dot of the color it points at, with a white rim to show on every color.</summary>
+    private static void DrawColorHandle(Graphics g, float cx, float cy, Color color)
     {
-        using var dark = new Pen(Color.FromArgb(140, 0, 0, 0), 1f);
-        using var light = new Pen(Color.White, 2.5f);
-        var outer = new RectangleF(cx - radius, cy - radius, radius * 2, radius * 2);
-        g.DrawEllipse(light, outer);
-        outer.Inflate(1.5f, 1.5f);
-        g.DrawEllipse(dark, outer);
+        void Fill(Color fill, float radius) =>
+            g.FillEllipse(SketchRenderer.GetToolColorBrush(fill), cx - radius, cy - radius, radius * 2, radius * 2);
+        Fill(Color.FromArgb(110, 0, 0, 0), UiChrome.ScaleFloat(9f));
+        Fill(Color.White, UiChrome.ScaleFloat(8f));
+        Fill(color, UiChrome.ScaleFloat(6f));
     }
 
     private Rectangle GetColorPickerBounds()

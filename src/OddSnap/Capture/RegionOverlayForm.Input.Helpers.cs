@@ -134,13 +134,14 @@ public sealed partial class RegionOverlayForm
             dirty = dirty.IsEmpty ? _lastLivePreviewPaintExtent : Rectangle.Union(dirty, _lastLivePreviewPaintExtent);
 
         bool hadSelectPreview = _selectPreviewAnnotation is not null || _renderSkipIndex >= 0;
+        if (_hasSelection || _freeformPoints.Count > 0)
+            dirty = ClientRectangle; // what was selected gets dark again
 
         ResetSelectionDragMoveQueue();
         _isSelecting = false;
         _hasSelection = false;
         _hasDragged = false;
         _selectionRect = Rectangle.Empty;
-        _lastSelectionRect = Rectangle.Empty;
         _selectionEnd = Point.Empty;
         _freeformPoints.Clear();
         _clickAutoDetectRect = Rectangle.Empty;
@@ -209,11 +210,9 @@ public sealed partial class RegionOverlayForm
         _hasSelection = false;
         _hasDragged = false;
         _selectionRect = Rectangle.Empty;
-        _lastSelectionRect = Rectangle.Empty;
         _freeformPoints.Clear();
         _autoDetectActive = false;
         _autoDetectRect = Rectangle.Empty;
-        _lastAutoDetectRect = Rectangle.Empty;
         _clickAutoDetectRect = Rectangle.Empty;
 
         if (m == CaptureMode.ColorPicker)
@@ -262,7 +261,8 @@ public sealed partial class RegionOverlayForm
             HideEmojiSearchBox();
         }
 
-        Invalidate(Rectangle.Union(InflateForRepaint(GetEmojiPickerBounds(), 12), InflateForRepaint(GetColorPickerBounds(), 12)));
+        // All of it: the screen is dark while selecting, and not while drawing.
+        Invalidate();
         RefreshToolbar();
     }
 
