@@ -503,6 +503,7 @@ public sealed class VideoRecorder : IDisposable
 
     private void CaptureLoop()
     {
+        using var screenPixels = new Native.PerMonitorDpiScope();
         var ct = _cts.Token;
         using var frameCapturer = CreateFrameCapturer();
 

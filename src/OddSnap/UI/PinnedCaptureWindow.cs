@@ -93,8 +93,9 @@ internal sealed class PinnedCaptureWindow : Window
     /// <summary>Real size, unless that does not fit the screen the pointer is on.</summary>
     private void Place()
     {
-        var dpi = VisualTreeHelper.GetDpi(this);
-        _actualSize = new System.Windows.Size(_bitmap.Width / dpi.DpiScaleX, _bitmap.Height / dpi.DpiScaleY);
+        // Not WPF's own scale: that is the main screen's, and Windows stretches the window on one that differs.
+        double scale = Helpers.UiChrome.ScaleUnderMouse();
+        _actualSize = new System.Windows.Size(_bitmap.Width / scale, _bitmap.Height / scale);
         var area = PopupWindowHelper.GetCurrentWorkArea();
         SetZoom(Math.Min(1, Math.Min(area.Width * 0.9 / _actualSize.Width, area.Height * 0.9 / _actualSize.Height)));
         Left = area.Left + (area.Width - Width) / 2;

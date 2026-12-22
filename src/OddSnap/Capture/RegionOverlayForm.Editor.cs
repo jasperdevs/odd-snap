@@ -18,6 +18,7 @@ public sealed partial class RegionOverlayForm
     private Bitmap? _editorImage;
     private EditorBar? _editorBar;
     private bool _editorClosing;
+    private Size _editorClient;
 
     /// <summary>What saving hands over. The receiver owns the picture and the document.</summary>
     internal sealed record EditorResult(Bitmap Picture, DrawingDocument Document, bool BlackedOut, bool AsCopy);
@@ -152,7 +153,7 @@ public sealed partial class RegionOverlayForm
         if (!Native.Dwm.IsWindows11)
             Controls.Add(new EditorTitleBar());
 
-        var client = new Size(_virtualBounds.Width, _virtualBounds.Height + EditorBar.BarHeight);
+        var client = _editorClient = new Size(_virtualBounds.Width, _virtualBounds.Height + EditorBar.BarHeight);
         if (Native.Dwm.IsWindows11)
         {
             ClientSize = client;
@@ -183,7 +184,30 @@ public sealed partial class RegionOverlayForm
             : null);
         if (!Native.Dwm.IsWindows11)
             Native.Dwm.TryAddShadow(Handle);
+        KeepEditorClientSize();
         FollowEditorWindow();
+    }
+
+    protected override void OnMonitorScaleChanged()
+    {
+        if (!IsEditor)
+            return;
+
+        Native.User32.SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0,
+            Native.User32.SWP_NOMOVE | Native.User32.SWP_NOSIZE | Native.User32.SWP_NOZORDER | Native.User32.SWP_NOACTIVATE | Native.User32.SWP_FRAMECHANGED);
+        KeepEditorClientSize();
+        FollowEditorWindow();
+    }
+
+    /// <summary>The title bar is as high as the monitor wants it. That must not come out of the picture's room.</summary>
+    private void KeepEditorClientSize()
+    {
+        if (_editorClient.IsEmpty || WindowState == FormWindowState.Minimized)
+            return;
+
+        var missing = _editorClient - ClientSize;
+        if (!missing.IsEmpty)
+            Size += missing;
     }
 
     protected override void WndProc(ref Message m)

@@ -53,6 +53,7 @@ public sealed class RecordingInputOverlay : IDisposable
 
     private void Watch(ManualResetEventSlim ready)
     {
+        using var screenPixels = new Native.PerMonitorDpiScope();
         IntPtr module = Kernel32.GetModuleHandle(null);
         IntPtr mouse = _clicks ? User32.SetWindowsHookEx(User32.WH_MOUSE_LL, _mouseProc, module, 0) : IntPtr.Zero;
         IntPtr keyboard = _keys is not null ? User32.SetWindowsHookEx(User32.WH_KEYBOARD_LL, _keyboardProc, module, 0) : IntPtr.Zero;

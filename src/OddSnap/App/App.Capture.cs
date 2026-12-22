@@ -101,6 +101,7 @@ public partial class App
 
         var thread = new Thread(() =>
         {
+            using var pixels = new PerMonitorDpiScope();
             Bitmap? selectionScreenshot = null;
             RecordingForm? form = null;
             try
@@ -296,6 +297,7 @@ public partial class App
     {
         var thread = new Thread(() =>
         {
+            using var pixels = new PerMonitorDpiScope();
             Bitmap? selectionScreenshot = null;
             ScrollingCaptureForm? form = null;
             try

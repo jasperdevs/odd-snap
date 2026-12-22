@@ -7,7 +7,7 @@ using OddSnap.Helpers;
 
 namespace OddSnap.Capture;
 
-public sealed class PickerMagnifierForm : Form
+public sealed class PickerMagnifierForm : ScreenPixelForm
 {
     public const int LensSize = 110;
     public const int Pad = 10; // room for the shadow

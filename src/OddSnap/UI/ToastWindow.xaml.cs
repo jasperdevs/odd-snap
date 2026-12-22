@@ -1195,16 +1195,16 @@ public partial class ToastWindow : Window
         => (User32.GetAsyncKeyState(0x01) & 0x8000) != 0 ||
            (User32.GetAsyncKeyState(0x02) & 0x8000) != 0;
 
-    private static bool IsScreenPointOver(FrameworkElement element, User32.POINT point)
+    internal static bool IsScreenPointOver(FrameworkElement element, User32.POINT point)
     {
         if (!element.IsVisible || element.ActualWidth <= 0 || element.ActualHeight <= 0)
             return false;
 
-        var topLeft = element.PointToScreen(new System.Windows.Point(0, 0));
-        return point.X >= topLeft.X &&
-               point.X <= topLeft.X + element.ActualWidth &&
-               point.Y >= topLeft.Y &&
-               point.Y <= topLeft.Y + element.ActualHeight;
+        // Both corners: the size of an element is not in screen pixels, unless the screen is at 100%.
+        return new Rect(
+            element.PointToScreen(new System.Windows.Point(0, 0)),
+            element.PointToScreen(new System.Windows.Point(element.ActualWidth, element.ActualHeight)))
+            .Contains(point.X, point.Y);
     }
 
     private void AddOpenWithMenuItem(System.Windows.Controls.ContextMenu menu, Action onInvoked)
@@ -2453,7 +2453,7 @@ public partial class ToastWindow : Window
         var dpi = VisualTreeHelper.GetDpi(this);
         var destination = rect.ToRectangle();
         destination.Offset((int)(travelX * dpi.DpiScaleX), (int)(travelY * dpi.DpiScaleY));
-        return !System.Windows.Forms.Screen.AllScreens.Any(screen => screen.Bounds.IntersectsWith(destination));
+        return !MonitorAreas.All().Any(monitor => monitor.Bounds.IntersectsWith(destination));
     }
 
     internal static (double X, double Y) ComputeDismissTravel(

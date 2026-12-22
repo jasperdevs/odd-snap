@@ -19,7 +19,7 @@ public sealed record RecordingTarget(
 /// then stays fullscreen but transparent during recording while a separate
 /// capture-excluded toolbar window provides recording controls.
 /// </summary>
-public sealed partial class RecordingForm : Form
+public sealed partial class RecordingForm : ScreenPixelForm
 {
     private const int RecordingWarmupDelayMs = 260;
 

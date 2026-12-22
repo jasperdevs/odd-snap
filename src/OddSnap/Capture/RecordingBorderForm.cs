@@ -6,7 +6,7 @@ using OddSnap.Native;
 
 namespace OddSnap.Capture;
 
-internal sealed class RecordingBorderForm : Form
+internal sealed class RecordingBorderForm : ScreenPixelForm
 {
     private readonly Rectangle _recordingScreenBounds;
     private readonly int _pad;

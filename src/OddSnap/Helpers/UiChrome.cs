@@ -68,6 +68,13 @@ public static class UiChrome
         return before != DpiScale;
     }
 
+    /// <summary>How much larger than 100% the screen with the mouse shows things. From any thread.</summary>
+    public static double ScaleUnderMouse()
+    {
+        using var pixels = new Native.PerMonitorDpiScope();
+        return DpiScaleAt(System.Windows.Forms.Cursor.Position);
+    }
+
     private static double DpiScaleAt(Point screenPoint)
     {
         try
@@ -135,8 +142,8 @@ public static class UiChrome
     private static float Pixels(float points) => ScaleFloat(points) * 96f / 72f;
 
     /// <summary>
-    /// The same font for what becomes part of the picture, and for Windows menus. Not sized for the screen: a step
-    /// number has to look the same wherever the toolbar is, and menus are sized by Windows.
+    /// The same font for what becomes part of the picture. Not sized for the screen: a step number has to look the
+    /// same wherever the toolbar is.
     /// </summary>
     public static Font PointFont(float size, FontStyle style = FontStyle.Regular)
     {

@@ -8,7 +8,7 @@ using OddSnap.Native;
 namespace OddSnap.Capture;
 
 /// <summary>The seconds left until recording starts, in the middle of the area. Clicks go through it.</summary>
-internal sealed class RecordingCountdownForm : Form
+internal sealed class RecordingCountdownForm : ScreenPixelForm
 {
     private int _seconds;
 
