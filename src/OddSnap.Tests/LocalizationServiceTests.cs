@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using OddSnap.Services;
 using Xunit;
 
@@ -174,6 +176,62 @@ public class LocalizationServiceTests
                     $"{Path.GetFileName(catalogPath)} changes the arguments of '{pair.Key}'.");
             }
         }
+    }
+
+    // Names, formats and samples that read the same in every language.
+    private static readonly HashSet<string> UntranslatedXamlText = new(StringComparer.Ordinal)
+    {
+        "OddSnap", "Argos Translate", "ChatGPT", "GitHub", "GPL-3.0", "Ko-fi", "PayPal", "Remove.bg",
+        "BMP", "JPG", "PNG", "WebP", "MKV", "MP4", "WebM", "FPS",
+        "FTP", "OneDrive", "SFTP", "WebDAV",
+        "Catbox", "file.io", "Gofile", "Gyazo", "ImgBB", "imgpile", "Litterbox", "tmpfiles.org", "Uguu",
+        // Values and examples inside text boxes.
+        "auto", "file", "url",
+        "Jane Doe, *@gmail.com, 555-0134",
+        "e.g. https://s3.us-east-1.amazonaws.com or https://your-id.r2.cloudflarestorage.com",
+    };
+
+    [Fact]
+    public void VisibleXamlText_HasATranslationKey()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "OddSnap.sln")))
+            root = root.Parent;
+        Assert.NotNull(root);
+
+        var english = ReadCatalog(Path.Combine(AppContext.BaseDirectory, "Localization", "en.json"));
+        var files = Directory.GetFiles(Path.Combine(root.FullName, "src", "OddSnap", "UI"), "*.xaml", SearchOption.AllDirectories);
+        Assert.NotEmpty(files);
+
+        var missing = files
+            .SelectMany(file => VisibleText(XDocument.Load(file)).Select(text => (File: Path.GetFileName(file), Text: text.Trim())))
+            .Where(item => item.Text.Any(char.IsLetter) &&
+                           !item.Text.StartsWith('{') &&
+                           // Links, and sizes such as "1080p", "25 MB" and "60 FPS".
+                           !Regex.IsMatch(item.Text, @"^(https?://\S+|\d+(p| MB| FPS))$") &&
+                           !UntranslatedXamlText.Contains(item.Text) &&
+                           !english.ContainsKey(item.Text))
+            .Select(item => $"{item.File}: {item.Text}")
+            .Distinct()
+            .ToList();
+
+        Assert.True(missing.Count == 0,
+            $"Add these to every file in src/OddSnap/Localization:{Environment.NewLine}{string.Join(Environment.NewLine, missing)}");
+    }
+
+    private static IEnumerable<string> VisibleText(XDocument xaml)
+    {
+        string[] visible = ["Text", "Content", "Header", "ToolTip", "PlaceholderText", "Title", "AutomationProperties.Name", "AutomationProperties.HelpText"];
+        var attributes = xaml.Descendants().Attributes()
+            .Where(attribute => visible.Contains(attribute.Name.LocalName))
+            .Select(attribute => attribute.Value);
+        var setters = xaml.Descendants()
+            .Where(element => element.Name.LocalName == "Setter" && visible.Contains(element.Attribute("Property")?.Value))
+            .Select(element => element.Attribute("Value")?.Value ?? "");
+        var written = xaml.DescendantNodes().OfType<XText>()
+            .Where(text => text.Parent?.Name.LocalName is "TextBlock" or "Run" or "Hyperlink" or "Button")
+            .Select(text => text.Value);
+        return attributes.Concat(setters).Concat(written);
     }
 
     [Fact]
