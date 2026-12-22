@@ -49,6 +49,10 @@ public class WheelScrollingTests
                 viewer.UpdateLayout();
                 Turn(-120);
                 Assert.Equal(500 + notch, Offset(), 3);
+                viewer.ScrollToVerticalOffset(500); // and back to where the last turn began
+                viewer.UpdateLayout();
+                Turn(-120);
+                Assert.Equal(500 + notch, Offset(), 3);
             }
             catch (Exception ex) { error = ex; }
         });

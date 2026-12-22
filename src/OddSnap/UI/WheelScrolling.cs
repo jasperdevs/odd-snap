@@ -17,9 +17,10 @@ internal static class WheelScrolling
     private static readonly ConditionalWeakTable<ScrollViewer, Target> Targets = [];
     private static bool s_registered;
 
+    /// <summary>Where a page is going until its next layout.</summary>
     private sealed class Target
     {
-        public double From, To;
+        public double? Offset;
     }
 
     public static void Register()
@@ -41,12 +42,16 @@ internal static class WheelScrolling
         double notch = NotchDistance(SystemParameters.WheelScrollLines, viewer.ViewportHeight);
 
         // The offset only changes with the next layout. Turns that arrive before it add up.
-        var target = Targets.GetOrCreateValue(viewer);
-        double offset = viewer.VerticalOffset;
-        double start = target.From == offset ? target.To : offset;
-        target.From = offset;
-        target.To = Math.Clamp(start - e.Delta / (double)Mouse.MouseWheelDeltaForOneLine * notch, 0, viewer.ScrollableHeight);
-        viewer.ScrollToVerticalOffset(target.To);
+        var target = Targets.GetValue(viewer, static v =>
+        {
+            var created = new Target();
+            v.ScrollChanged += (_, _) => created.Offset = null;
+            return created;
+        });
+        double start = target.Offset ?? viewer.VerticalOffset;
+        double end = Math.Clamp(start - e.Delta / (double)Mouse.MouseWheelDeltaForOneLine * notch, 0, viewer.ScrollableHeight);
+        target.Offset = end == viewer.VerticalOffset ? null : end;
+        viewer.ScrollToVerticalOffset(end);
         e.Handled = true;
     }
 
