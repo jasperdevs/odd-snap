@@ -136,6 +136,7 @@ public static class ToolListBuilder
         }
 
         ShowShortcut(mod0, key0);
+        WindowsShortcutRecording.Attach(box);
 
         void StartRecording()
         {

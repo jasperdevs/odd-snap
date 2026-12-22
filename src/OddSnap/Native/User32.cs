@@ -34,6 +34,7 @@ internal static partial class User32
     public const int VK_MENU = 0x12;
     public const int VK_LWIN = 0x5B;
     public const int VK_RWIN = 0x5C;
+    public const uint VK_UNASSIGNED = 0xE8;
     public const int SW_HIDE = 0;
     public const int SW_SHOWNOACTIVATE = 4;
 
@@ -100,6 +101,19 @@ internal static partial class User32
 
     [LibraryImport("user32.dll")]
     public static partial short GetAsyncKeyState(int vKey);
+
+    [LibraryImport("user32.dll")]
+    private static partial void keybd_event(byte key, byte scanCode, uint flags, nint extraInfo);
+
+    public static void PressKey(uint key)
+    {
+        keybd_event((byte)key, 0, 0, 0);
+        keybd_event((byte)key, 0, 2, 0); // KEYEVENTF_KEYUP
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool PostMessage(IntPtr hWnd, int message, IntPtr wParam, IntPtr lParam);
 
     [LibraryImport("user32.dll")]
     private static partial void mouse_event(uint flags, int x, int y, int data, nint extraInfo);

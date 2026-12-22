@@ -132,6 +132,7 @@ public partial class SettingsWindow : Window
         LoadStaticFluentIcons();
         _ = new Controls.SlidingIndicator(NavIndicator, NavItems, System.Windows.Controls.Orientation.Vertical);
         WhenPageBuilt(HistoryPanelPage, "tabs", () => _ = new Controls.SlidingIndicator(HistoryTabIndicator, HistoryTabs, System.Windows.Controls.Orientation.Horizontal));
+        WhenPageBuilt(UploadsPanelPage, "shortcut", () => WindowsShortcutRecording.Attach(AiRedirectPanelHotkeyBox));
         InitializeSidebarIdentity();
         ApplySidebarMode(_settingsService.Settings.SettingsSidebarCompact);
         LoadSettings();

@@ -42,6 +42,12 @@ public sealed class HotkeyService : IDisposable
     private bool _copyOnlyRegistered;
     private bool _registered;
 
+    // Keys that no keyboard has. One stands in for each shortcut that Windows or another app holds.
+    private static readonly uint[] StandInKeys = [0x97, 0x98, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E, 0x9F];
+    private readonly HashSet<(uint Modifiers, uint Key)> _own = [];
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(uint Modifiers, uint Key), uint> _standIns = new();
+    private WindowsShortcutHook? _windowsShortcuts;
+
     public event Action? HotkeyPressed;
     public event Action? OcrHotkeyPressed;
     public event Action? PickerHotkeyPressed;
@@ -84,7 +90,41 @@ public sealed class HotkeyService : IDisposable
 
         registeredFlag = User32.RegisterHotKey(
             IntPtr.Zero, id, modifiers | User32.MOD_NOREPEAT, key);
+        if (!registeredFlag && (modifiers & User32.MOD_WIN) != 0 && !_own.Contains((modifiers, key)))
+            registeredFlag = TakeFromWindows(id, modifiers, key);
+        if (registeredFlag)
+            _own.Add((modifiers, key));
         return registeredFlag;
+    }
+
+    /// <summary>
+    /// Windows holds many shortcuts with the Windows key itself, such as Win+Shift+S. A key hook exchanges the
+    /// key for one that is free and registered here, so the rest works as for every other shortcut: the
+    /// capture may come to the front, and letting go of the Windows key does not open Start.
+    /// </summary>
+    private bool TakeFromWindows(int id, uint modifiers, uint key)
+    {
+        _windowsShortcuts ??= WindowsShortcutHook.Install((pressedModifiers, pressedKey) =>
+        {
+            if (!_standIns.TryGetValue((pressedModifiers, pressedKey), out uint standIn))
+                return false;
+
+            User32.PressKey(standIn);
+            return true;
+        });
+        if (_windowsShortcuts is null)
+            return false;
+
+        foreach (uint standIn in StandInKeys)
+        {
+            if (!User32.RegisterHotKey(IntPtr.Zero, id, modifiers | User32.MOD_NOREPEAT, standIn))
+                continue;
+
+            _standIns[(modifiers, key)] = standIn;
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>Force-unregister all hotkey IDs to clear any stale registrations from previous instances.</summary>
@@ -205,6 +245,10 @@ public sealed class HotkeyService : IDisposable
 
     public void Unregister()
     {
+        _windowsShortcuts?.Dispose();
+        _windowsShortcuts = null;
+        _standIns.Clear();
+        _own.Clear();
         if (_captureRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_CAPTURE); _captureRegistered = false; }
         if (_ocrRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_OCR); _ocrRegistered = false; }
         if (_pickerRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_PICKER); _pickerRegistered = false; }
