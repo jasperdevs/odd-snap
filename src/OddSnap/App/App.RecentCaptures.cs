@@ -122,7 +122,7 @@ public partial class App
                 {
                     using var bitmap = await Task.Run(() => BitmapPerf.LoadDetached(entry.FilePath));
                     var payload = await Task.Run(() => ClipboardService.PrepareImageClipboardPayload(bitmap, entry.FilePath));
-                    ClipboardService.CopyPreparedImageToClipboard(bitmap, payload);
+                    ClipboardService.CopyPreparedImageToClipboard(payload);
                 }
                 break;
         }

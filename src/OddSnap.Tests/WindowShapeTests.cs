@@ -43,19 +43,6 @@ public sealed class WindowShapeTests
         Assert.Equal(255, picture.GetPixel(0, 0).A);
     }
 
-    [Fact]
-    public void WhatIsSeeThroughIsCopiedOnWhiteForProgramsThatShowItBlack()
-    {
-        using var window = Solid(60, 40, Color.Blue);
-        Assert.False(ClipboardService.HasSeeThroughCorner(window));
-        window.SetPixel(59, 39, Color.Transparent);
-        Assert.True(ClipboardService.HasSeeThroughCorner(window));
-
-        using var copied = ClipboardService.OnWhite(window);
-        Assert.Equal(Color.White.ToArgb(), copied.GetPixel(59, 39).ToArgb());
-        Assert.Equal(Color.Blue.ToArgb(), copied.GetPixel(10, 10).ToArgb());
-    }
-
     private static Bitmap Solid(int width, int height, Color color)
     {
         var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb);
