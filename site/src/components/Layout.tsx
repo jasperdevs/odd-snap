@@ -31,7 +31,7 @@ export default function Layout() {
           <nav aria-label={t("nav.primary")}>
             <NavLink to="/downloads">{t("nav.downloads")}</NavLink>
             <NavLink to="/donate">{t("nav.donate")}</NavLink>
-            <a href={repo} target="_blank" rel="noopener noreferrer" aria-label={t("nav.stars")}>
+            <a href={repo} target="_blank" rel="noopener noreferrer" aria-label={stars === null ? "GitHub" : `${t("nav.stars")}: ${stars.toLocaleString(language)}`}>
               <GitHubIcon />
               {stars !== null && <span>{stars.toLocaleString(language)}</span>}
             </a>

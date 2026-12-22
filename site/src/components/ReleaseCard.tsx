@@ -48,14 +48,14 @@ const escapeHtml = (text: string) =>
 /** The few kinds of formatting the release notes use. */
 function toHtml(notes: string) {
   return escapeHtml(notes)
-    .replace(/^#{1,3} (.+)$/gm, "<h4>$1</h4>")
+    .replace(/^#{1,3} (.+)$/gm, "<h3>$1</h3>")
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/^[*-] (.+)$/gm, "<li>$1</li>")
     .replace(/(<li>.*<\/li>\r?\n?)+/g, (items) => `<ul>${items}</ul>`)
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
     .split("\n")
-    .map((line) => (!line.trim() || /^<\/?(h4|ul|li)/.test(line.trim()) ? line : `<p>${line.trim()}</p>`))
+    .map((line) => (!line.trim() || /^<\/?(h3|ul|li)/.test(line.trim()) ? line : `<p>${line.trim()}</p>`))
     .join("\n");
 }
 

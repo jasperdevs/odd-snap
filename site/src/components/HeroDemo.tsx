@@ -38,7 +38,10 @@ export default function HeroDemo({ children }: { children: ReactNode }) {
         <div className="desktop-text">{children}</div>
         <div className="desktop-screen" role="img" aria-label={about} dir="ltr">
           <div className="desktop-window">
-            <img src={base + "hero-window.webp"} alt="" width={1600} height={609} draggable={false} />
+            <picture>
+              <source media="(max-width: 640px)" srcSet={base + "hero-window-small.webp"} width={1000} height={621} />
+              <img src={base + "hero-window.webp"} alt="" width={1600} height={609} draggable={false} />
+            </picture>
             <span className="desktop-selection" />
             <span className="desktop-flash" />
             <svg className="desktop-cursor" viewBox="0 0 14 21" aria-hidden="true">

@@ -25,7 +25,7 @@ export default function FeatureBrowser() {
           </button>
         ))}
       </div>
-      <ul className="feature-list" aria-label={t(group.name)}>
+      <ul key={group.name} className="feature-list" aria-label={t(group.name)}>
         {group.features.map((item) => (
           <li key={item.id}>
             <button type="button" aria-pressed={item === feature} onClick={() => setFeature(item)}>{featureText(item, "t")}</button>

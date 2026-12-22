@@ -33,7 +33,8 @@ export default function Home() {
   return (
     <>
       <HeroDemo>
-        <h1>{t("home.tagline")}</h1>
+        {/* A hyphen that does not break, so "Screenshot-Tool" stays on one line. */}
+        <h1>{t("home.tagline").replace(/-/g, "\u2011")}</h1>
         <p>{t("meta.desc")}</p>
         <GetButtons href={download} />
       </HeroDemo>
