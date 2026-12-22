@@ -329,6 +329,7 @@ public partial class App
             {
                 Theme.Refresh();
                 var settings = _settingsService!.Settings;
+                Helpers.UiChrome.SetUiScale(settings.UiScale);
                 bool showCursor = settings.ShowCursor;
                 var capture = settings.OverlayCaptureAllMonitors
                     ? ScreenCapture.CaptureAllScreens(showCursor)
