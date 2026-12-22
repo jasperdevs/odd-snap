@@ -46,6 +46,8 @@
   <ItemGroup>
     <Content Include="Localization\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <!-- The packager takes text files over 320 KB for programs and packs them into the .exe, where OddSnap does not look: Hindi and Thai went missing. -->
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
     </Content>
     <ApplicationDefinition Remove="App.xaml" />
     <Page Include="App.xaml" />
