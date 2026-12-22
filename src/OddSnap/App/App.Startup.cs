@@ -118,7 +118,7 @@ public partial class App
         // Fast capture prepares everything up front; otherwise it is set up on first use.
         if (_settingsService.Settings.FastCapture)
         {
-            CaptureOverlayThread.Post(CaptureOverlayHotPathWarmup.Warm);
+            CaptureOverlayThread.Post(() => CaptureOverlayHotPathWarmup.Warm(_settingsService.Settings));
             WarmLowLatencyCapture();
             WarmDxgiCapture();
             Helpers.FluentIcons.Preload();
