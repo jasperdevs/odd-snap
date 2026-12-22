@@ -1,8 +1,3 @@
-- Captures start faster: the frozen screen shows in less than half the time, and the first capture after a start no longer waits for the toolbar when Fast capture is on.
-- Screenshots are saved as PNG two to three times as fast, so copying and previews are quicker. Photo-like pictures come out at about half the size, and plain windows about a fifth larger. No quality is lost.
-- Copied screenshots no longer stay in memory until OddSnap is closed.
-- After a capture, image search only looks at new and recent files instead of all of your history.
-- Settings switches to a page faster the first time, and long names have room in every language.
-- Open or pin any picture, from a file or copied in another app, from the tray menu.
-- All 39 translations were read and corrected, and messages that stayed English in every language are translated.
-- Settings says when there is no microphone.
+- Use Win+Shift+S for OddSnap: shortcuts that Windows keeps for itself can now be chosen in Settings and in setup.
+- Scrolling follows how far you move the wheel or touchpad, so pages no longer fly by. It also uses the number of lines set in Windows.
+- The setup window no longer has a stray border around it, and its pages change smoothly.
