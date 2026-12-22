@@ -95,7 +95,7 @@ button, summary, select { cursor: pointer; }
 select { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); }
 
 /* Home */
-.desktop { position: relative; overflow: hidden; }
+.desktop { position: relative; overflow: clip; }
 .desktop-scene {
   container-type: inline-size;
   padding: clamp(40px, 5vw, 64px) 20px clamp(48px, 5vw, 72px);
@@ -117,22 +117,36 @@ select { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 1px solid
 .desktop-selection { position: absolute; left: var(--from); top: 11.8%; width: var(--wide); height: 85.9%; border: 2px solid #1a5fd0; background: rgb(26 95 208 / 0.14); opacity: 0; animation: select 9s linear infinite; }
 .desktop-flash { position: absolute; left: var(--from); top: 11.8%; width: var(--wide); height: 85.9%; background: #fff; opacity: 0; animation: flash 9s linear infinite; }
 .desktop-cursor { position: absolute; left: calc(var(--from) + var(--wide)); top: 97.7%; width: clamp(14px, 2cqw, 26px); filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.35)); animation: point 9s linear infinite; }
-.desktop-preview { position: absolute; right: 8px; bottom: 8px; width: clamp(200px, 35cqw, 332px); overflow: hidden; border-radius: 8px; animation: arrive 9s var(--slow) infinite; }
-.desktop-preview img { width: 100%; }
-.desktop-preview-buttons { position: absolute; inset: 0; opacity: 0; transition: opacity 0.15s; }
-.desktop-preview:hover .desktop-preview-buttons { opacity: 1; }
-.time-left { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: #4cc2ff; transform-origin: 0 0; }
-.desktop-preview .time-left { animation: run-out 9s linear infinite; }
-.desktop:has(.desktop-preview:hover) .desktop-scene * { animation-play-state: paused; }
-.paused :is(.desktop-selection, .desktop-flash, .desktop-cursor, .desktop-preview, .time-left) { animation: none; }
-.manual :is(.desktop-selection, .desktop-flash, .desktop-cursor, .desktop-preview), .try-shot :is(.desktop-selection, .desktop-flash, .desktop-cursor, .desktop-preview) { animation: none; visibility: hidden; }
+/* The app's preview, which stays in the corner of what you can see. */
+.toast-place { position: absolute; inset: 0; z-index: 2; display: flex; align-items: flex-end; justify-content: flex-end; padding: 8px; pointer-events: none; }
+.toast { --slide: 56px; position: sticky; bottom: 8px; padding: 1px 1px 4px; overflow: hidden; border-radius: 8px; background: #2c2c2c; cursor: default; pointer-events: auto; }
+.toast-picture { overflow: hidden; border-radius: 7px; }
+.toast.demo { width: clamp(200px, 35vw, 332px); animation: arrive 9s var(--slow) infinite; }
+.toast.demo img { width: 100%; }
+.toast.taken { animation: toast-in 0.27s var(--slow), toast-out 0.27s var(--slow) 4.59s forwards; }
+.toast-button { position: absolute; width: 32px; height: 32px; background: url(/assets/site/toast-buttons.webp) 0 0 / 192px 32px; opacity: 0; transition: opacity 0.15s; }
+.toast:hover .toast-button { opacity: 1; }
+.toast-button:is(.keep, .pin, .close) { top: 8px; }
+.toast-button:is(.ai, .share, .save) { bottom: 13px; }
+.toast-button:is(.keep, .ai) { left: 8px; }
+.toast-button:is(.close, .save) { right: 8px; }
+.toast-button.pin { left: calc(50% - 16px); background-position-x: -32px; }
+.toast-button.close { background-position-x: -64px; }
+.toast-button.ai { background-position-x: -96px; }
+.toast-button.share { right: 48px; background-position-x: -128px; }
+.toast-button.save { background-position-x: -160px; }
+.time-left { position: absolute; left: 0; bottom: 0; width: 100%; height: 4px; background: #4cc2ff; transform-origin: 0 0; }
+.demo .time-left { animation: run-out 9s linear infinite; }
+.taken .time-left { animation: run-out-once 4.32s linear 0.27s forwards; }
+.desktop:has(.toast:hover) * { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .toast { --slide: 0px; } }
+.paused :is(.desktop-selection, .desktop-flash, .desktop-cursor, .toast.demo, .demo .time-left) { animation: none; }
+.manual :is(.desktop-selection, .desktop-flash, .desktop-cursor, .toast.demo) { animation: none; visibility: hidden; }
 @media (hover: hover) { .desktop { cursor: crosshair; } }
 .try-selection { position: absolute; border: 2px solid #1a5fd0; background: rgb(26 95 208 / 0.14); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7); }
-.try-shot { position: fixed; z-index: 11; right: 8px; bottom: 8px; overflow: hidden; border-radius: 8px; animation: slide-in 0.3s var(--slow); }
-.try-shot > .time-left { animation: run-out-once 6s linear forwards; }
-@keyframes slide-in { from { transform: translateX(56px); opacity: 0; } }
+@keyframes toast-in { from { transform: translateX(var(--slide)); opacity: 0; } }
+@keyframes toast-out { to { transform: translateX(var(--slide)); opacity: 0; } }
 @keyframes run-out-once { to { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { .try-shot, .try-shot > .time-left { animation: none; } }
 @keyframes point {
   0%, 4% { left: 80%; top: 60%; }
   12%, 15% { left: var(--from); top: 11.8%; animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1); }
@@ -150,9 +164,9 @@ select { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 1px solid
   42%, 100% { opacity: 0; }
 }
 @keyframes arrive {
-  0%, 39% { transform: translateX(56px); opacity: 0; visibility: hidden; }
+  0%, 39% { transform: translateX(var(--slide)); opacity: 0; visibility: hidden; }
   42%, 90% { transform: none; opacity: 1; visibility: visible; }
-  93%, 100% { transform: translateX(56px); opacity: 0; visibility: hidden; }
+  93%, 100% { transform: translateX(var(--slide)); opacity: 0; visibility: hidden; }
 }
 @keyframes run-out {
   0%, 42% { transform: none; }
@@ -190,10 +204,20 @@ select { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 1px solid
 .feature-list { --fade: to right; mask-image: linear-gradient(var(--fade), #000 calc(100% - 72px), transparent); display: flex; gap: 4px; min-width: 0; overflow-x: auto; margin-inline: -20px; padding: 4px 72px 4px 20px; scrollbar-width: none; }
 [dir="rtl"] .feature-list { --fade: to left; padding: 4px 20px 4px 72px; }
 .feature-list button { white-space: nowrap; }
+/* How long until the next feature. It waits for someone who is using the keyboard here. */
+.browser .feature-list button { position: relative; overflow: hidden; }
+.until-next { position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background: var(--blue); transform-origin: 0 0; animation: fill linear both; }
+[dir="rtl"] .until-next { transform-origin: 100% 0; }
+.browser:has(:focus-visible) .until-next, .until-next.waiting { animation-play-state: paused; }
+@keyframes fill { from { transform: scaleX(0); } }
 .feature-shown { min-width: 0; }
+/* Every text takes up room, so the page below stays where it is when the next one comes. */
+.feature-texts { display: grid; }
+.feature-texts > div { grid-area: 1 / 1; visibility: hidden; }
+.feature-texts > .current { visibility: visible; }
 .feature-shown h3 { margin-top: 20px; }
 .feature-shown p { margin-top: 6px; color: var(--quiet); max-width: 46em; }
-@media (prefers-reduced-motion: no-preference) { .feature-shown { animation: show 0.35s var(--slow); } }
+@media (prefers-reduced-motion: no-preference) { .feature-shown .picture, .feature-texts > .current { animation: show 0.35s var(--slow); } }
 @keyframes show { from { opacity: 0; transform: translateY(8px); } }
 
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0 40px; }
@@ -277,7 +301,7 @@ details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
   .nav nav { margin-inline-end: -8px; gap: 0; }
   .desktop-text h1 { font-size: min(2.5rem, 9.2vw); }
   .desktop-window { --from: 3.1%; --wide: 93.1%; }
-  .desktop-preview { width: 54cqw; }
+  .toast.demo { width: 54vw; }
   .comparison { font-size: 0.875rem; }
   .comparison tr > :first-child { width: 37%; }
   .comparison :is(th, td):nth-child(n + 2) { padding-inline: 4px; text-align: center; }

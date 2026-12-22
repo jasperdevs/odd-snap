@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useRef, useState, type PointerEvent } from "react";
 
 type Area = { x: number; y: number; w: number; h: number };
 const SMALLEST = 24;
-const SHOWN_MS = 6000;
 
 const between = (a: { x: number; y: number }, b: { x: number; y: number }): Area => ({
   x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y),
@@ -13,12 +12,6 @@ export function useTrySnap() {
   const start = useRef<{ x: number; y: number } | null>(null);
   const [dragged, setDragged] = useState<Area | null>(null);
   const [taken, setTaken] = useState<Area | null>(null);
-
-  useEffect(() => {
-    if (!taken) return;
-    const timer = setTimeout(() => setTaken(null), SHOWN_MS);
-    return () => clearTimeout(timer);
-  }, [taken]);
 
   const point = (e: PointerEvent<HTMLElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -31,7 +24,7 @@ export function useTrySnap() {
 
   const handlers = {
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
-      if (e.pointerType !== "mouse" || e.button !== 0 || (e.target as Element).closest("a, button")) return;
+      if (e.pointerType !== "mouse" || e.button !== 0 || (e.target as Element).closest("a, button, .toast")) return;
       e.preventDefault();
       e.currentTarget.setPointerCapture(e.pointerId);
       start.current = point(e);
@@ -48,5 +41,5 @@ export function useTrySnap() {
     },
     onPointerCancel: stop,
   };
-  return { dragged, taken, handlers };
+  return { dragged, taken, clear: () => setTaken(null), handlers };
 }

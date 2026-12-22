@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { PlaybackButton, usePlayback } from "./Playback";
+import Toast from "./Toast";
 import { useTrySnap } from "./useTrySnap";
 import { t } from "../i18n";
 
 const base = import.meta.env.BASE_URL + "assets/site/";
-const LARGEST = { w: 380, h: 260 };
+// The app fits a preview in 332 by 220, makes it at most twice as big, and leaves room for its buttons.
+const TALLEST = 220 / 332, MOST = 2, ROOM = { w: 152, h: 100 };
 
 /**
  * A desktop where a screenshot of part of a window is taken, over and over. The window and the preview are pictures of
@@ -12,23 +14,29 @@ const LARGEST = { w: 380, h: 260 };
  */
 export default function HeroDemo({ children }: { children: ReactNode }) {
   const { playing, toggle } = usePlayback();
-  const { dragged, taken, handlers } = useTrySnap();
+  const { dragged, taken, clear, handlers } = useTrySnap();
   const scene = useRef<HTMLDivElement>(null);
   const shot = useRef<HTMLDivElement>(null);
+  const demo = useRef<HTMLImageElement>(null);
   const about = t("f.select.t");
 
   // The screenshot is a smaller copy of the page, moved so only the chosen area shows.
   useLayoutEffect(() => {
-    if (!taken || !scene.current || !shot.current) return;
+    if (!taken || !scene.current || !shot.current || !demo.current) return;
     const { width, height } = scene.current.getBoundingClientRect();
-    const scale = Math.min(LARGEST.w / taken.w, LARGEST.h / taken.h, 1.5);
+    const widest = demo.current.offsetWidth;
+    const scale = Math.min(widest / taken.w, (widest * TALLEST) / taken.h, MOST);
+    const w = taken.w * scale, h = taken.h * scale;
     const copy = scene.current.cloneNode(true) as HTMLElement;
     copy.inert = true;
     Object.assign(copy.style, {
       position: "absolute", left: "0", top: "0", width: `${width}px`, height: `${height}px`,
       transformOrigin: "0 0", transform: `scale(${scale}) translate(${-taken.x}px, ${-taken.y}px)`,
     });
-    Object.assign(shot.current.style, { width: `${taken.w * scale}px`, height: `${taken.h * scale}px` });
+    Object.assign(shot.current.style, {
+      position: "relative", overflow: "hidden", width: `${w}px`, height: `${h}px`,
+      margin: `${Math.max(0, ROOM.h - h) / 2}px ${Math.max(0, ROOM.w - w) / 2}px`,
+    });
     shot.current.replaceChildren(copy);
   }, [taken]);
 
@@ -49,15 +57,10 @@ export default function HeroDemo({ children }: { children: ReactNode }) {
             </svg>
           </div>
         </div>
-        {/* As in the app: only the picture, in the corner of the screen, and pointing at it shows its buttons and keeps it open. */}
-        <div className="desktop-preview" aria-hidden="true">
-          <img src={base + "hero-preview.webp"} alt="" width={996} height={586} draggable={false} />
-          <img className="desktop-preview-buttons" src={base + "hero-preview-buttons.webp"} alt="" width={996} height={586} loading="lazy" draggable={false} />
-          <span className="time-left" />
-        </div>
       </div>
       {dragged && <span className="try-selection" style={{ left: dragged.x, top: dragged.y, width: dragged.w, height: dragged.h }} />}
-      {taken && <div key={`${taken.x} ${taken.y} ${taken.w} ${taken.h}`} className="try-shot" aria-hidden="true"><div ref={shot} /><span className="time-left" /></div>}
+      <Toast kind="demo"><img ref={demo} src={base + "hero-shot.webp"} alt="" width={990} height={568} draggable={false} /></Toast>
+      {taken && <Toast key={`${taken.x} ${taken.y} ${taken.w} ${taken.h}`} kind="taken" onGone={clear}><div ref={shot} /></Toast>}
       <PlaybackButton playing={playing} toggle={toggle} about={about} />
     </section>
   );
