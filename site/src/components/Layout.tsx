@@ -1,64 +1,61 @@
-import { useEffect } from "react";
-import { Outlet, Link, useLocation } from "react-router";
-import SiteNav from "./SiteNav";
+import { useEffect, useRef } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { GitHubIcon } from "./Icons";
+import { useStarCount } from "../hooks/useStarCount";
 import { addressIn, language, languages, t, type Key } from "../i18n";
 
 const titles: Record<string, Key> = { "/downloads": "nav.downloads", "/donate": "nav.donate", "/privacy": "foot.privacy" };
+const repo = "https://github.com/jasperdevs/odd-snap";
 
 export default function Layout() {
-  const location = useLocation();
+  const { pathname } = useLocation();
+  const stars = useStarCount();
+  const main = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const title = titles[location.pathname];
+    const title = titles[pathname];
     document.title = title ? `${t(title)} - OddSnap` : t("meta.title");
-  }, [location.pathname]);
+  }, [pathname]);
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-transparent text-[#0D0D0D]">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:border-2 focus:border-[#0D0D0D] focus:bg-[#FFFFFF] focus:px-4 focus:py-2 focus:text-[14px] focus:text-[#0D0D0D]"
-      >
-        {t("nav.skip")}
-      </a>
-      <SiteNav />
+    <>
+      {/* A button, because the page's address already uses the part after #. */}
+      <button type="button" className="skip" onClick={() => main.current?.focus()}>{t("nav.skip")}</button>
 
-      <main
-        id="main-content"
-        className="flex-1 mx-auto w-full max-w-[1080px] px-6"
-        style={{
-          paddingLeft: "max(1.5rem, env(safe-area-inset-left))",
-          paddingRight: "max(1.5rem, env(safe-area-inset-right))",
-        }}
-      >
+      <header className="nav">
+        <div className="wrap">
+          <Link to="/" className="brand" aria-label={t("nav.home")}>
+            <img src={import.meta.env.BASE_URL + "assets/site/icon-192.png"} alt="" width={28} height={28} />
+            <span>OddSnap</span>
+          </Link>
+          <nav aria-label={t("nav.primary")}>
+            <NavLink to="/downloads">{t("nav.downloads")}</NavLink>
+            <NavLink to="/donate">{t("nav.donate")}</NavLink>
+            <a href={repo} target="_blank" rel="noopener noreferrer" aria-label={t("nav.stars")}>
+              <GitHubIcon />
+              {stars !== null && <span>{stars.toLocaleString(language)}</span>}
+            </a>
+          </nav>
+        </div>
+      </header>
+
+      <main ref={main} tabIndex={-1}>
         <Outlet />
       </main>
 
-      <footer
-        className="mt-14 border-t-2 border-[#0D0D0D] bg-white"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-      >
-        <div className="mx-auto max-w-[1080px] px-6 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[15px] text-[#0D0D0D]/70">
+      <footer className="footer">
+        <div className="wrap">
           <span>{t("foot.license")}</span>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <a href="https://github.com/jasperdevs/odd-snap" target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">github</a>
-            <a href="https://ko-fi.com/jasperdevs" target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">ko-fi</a>
-            <a href="https://github.com/jasperdevs/odd-snap/releases" target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">{t("foot.changelog")}</a>
-            <Link to="/downloads" className="underline-offset-4 hover:underline">{t("nav.downloads")}</Link>
-            <Link to="/privacy" className="underline-offset-4 hover:underline">{t("foot.privacy")}</Link>
-            <select
-              aria-label={t("nav.language")}
-              value={language}
-              onChange={(e) => window.location.assign(addressIn(e.target.value))}
-              className="h-8 border-2 border-[#0D0D0D] bg-white px-2 text-[#0D0D0D]"
-            >
-              {languages.map((item) => (
-                <option key={item.code} value={item.code} lang={item.code}>{item.name}</option>
-              ))}
+          <div>
+            <a href={repo} target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href={`${repo}/releases`} target="_blank" rel="noopener noreferrer">{t("foot.changelog")}</a>
+            <Link to="/privacy">{t("foot.privacy")}</Link>
+            <select aria-label={t("nav.language")} value={language} onChange={(e) => window.location.assign(addressIn(e.target.value))}>
+              {languages.map((item) => <option key={item.code} value={item.code} lang={item.code}>{item.name}</option>)}
             </select>
           </div>
         </div>
       </footer>
-    </div>
+    </>
   );
 }

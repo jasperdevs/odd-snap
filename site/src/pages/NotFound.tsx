@@ -4,9 +4,9 @@ import { t } from "../i18n";
 
 export default function NotFound() {
   return (
-    <div>
+    <div className="wrap">
       <PageHeader title="404">{t("nf.text")}</PageHeader>
-      <Link to="/" className="pixel-btn my-12 bg-white">{t("nf.back")}</Link>
+      <Link to="/" className="button">{t("nf.back")}</Link>
     </div>
   );
 }

@@ -1,129 +1,99 @@
-import { useEffect, useState } from "react";
 import { useReleases } from "../hooks/useReleases";
 import Comparison from "../components/Comparison";
-import FeatureSlides from "../components/FeatureSlides";
-import HeroCapture from "../components/HeroCapture";
-import HeroLogo from "../components/HeroLogo";
-import { GitHubIcon, Pixels, WindowsIcon } from "../components/PixelIcons";
+import FeatureBrowser from "../components/FeatureBrowser";
+import FeaturePicture from "../components/FeaturePicture";
+import HeroDemo from "../components/HeroDemo";
+import { DownloadIcon, GitHubIcon } from "../components/Icons";
+import { featureText, highlights } from "../data/features";
 import { t } from "../i18n";
 
-const arrow = [
-  "...xxxx",
-  "..x....",
-  ".x.....",
-  ".x.....",
-  "xxx....",
-  ".x.....",
-];
-
 const facts = [1, 2, 3, 4, 5, 6] as const;
-const faq = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const;
+const questions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const;
 
-function detectArch(): "arm64" | "x64" {
-  const ua = navigator.userAgent.toLowerCase();
-  if (ua.includes("arm64") || ua.includes("aarch64")) return "arm64";
-  return "x64";
-}
-
-function pickInstaller(release: { assets: { name: string; browser_download_url: string }[] }, arch: "arm64" | "x64") {
-  const exes = release.assets.filter((a) => a.name.toLowerCase().endsWith(".exe"));
-  const match = exes.find((a) => a.name.toLowerCase().includes(arch));
-  const installer = exes.find((a) => a.name.toLowerCase().includes("setup"));
-  return (match ?? installer ?? exes[0])?.browser_download_url ?? null;
+function pickInstaller(assets: { name: string; browser_download_url: string }[]) {
+  const arch = /arm64|aarch64/i.test(navigator.userAgent) ? "arm64" : "x64";
+  const programs = assets.filter((asset) => asset.name.toLowerCase().endsWith(".exe"));
+  const pick = programs.find((asset) => asset.name.toLowerCase().includes(arch)) ?? programs.find((asset) => /setup/i.test(asset.name)) ?? programs[0];
+  return pick?.browser_download_url;
 }
 
 function GetButtons({ href }: { href: string }) {
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-center gap-4 text-[#0D0D0D]">
-      <a href={href} className="pixel-btn bg-white">
-        <WindowsIcon />
-        {t("home.download")}
-      </a>
-      <a href="https://github.com/jasperdevs/odd-snap" target="_blank" rel="noopener noreferrer" className="pixel-btn bg-white">
-        <GitHubIcon />
-        github
-      </a>
+    <div className="get">
+      <a href={href} className="button primary"><DownloadIcon />{t("home.download")}</a>
+      <a href="https://github.com/jasperdevs/odd-snap" target="_blank" rel="noopener noreferrer" className="button"><GitHubIcon />GitHub</a>
     </div>
   );
 }
 
 export default function Home() {
   const { releases } = useReleases();
-  const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (releases.length === 0) return;
-    setDownloadUrl(pickInstaller(releases[0], detectArch()));
-  }, [releases]);
+  const download = (releases[0] && pickInstaller(releases[0].assets)) ?? "#/downloads";
 
   return (
-    <div>
-      <section className="relative ms-[calc(50%-50vw)] w-screen" data-sky>
-        <HeroCapture>
-          <div className="flex flex-col items-center px-6 pb-8 pt-10 text-center text-white">
-            <HeroLogo />
-            <p className="font-pixel mt-4 text-[18px] [text-shadow:2px_2px_0_#081536] sm:text-[24px]">{t("home.tagline")}</p>
-            <GetButtons href={downloadUrl ?? "#/downloads"} />
-            <p className="mt-6 bg-[#081536] px-3 py-1.5 text-[14px]">
-              {t("home.or")}{" "}
-              <code className="ml-1 select-all">winget install JasperDevs.OddSnap</code>
-            </p>
-          </div>
-        </HeroCapture>
+    <>
+      <section className="hero wrap">
+        <h1>{t("home.tagline")}</h1>
+        <div>
+          <p>{t("meta.desc")}</p>
+          <GetButtons href={download} />
+        </div>
+      </section>
+      <HeroDemo />
+
+      <section className="wrap highlights">
+        {highlights.map((feature) => (
+          <article key={feature.id}>
+            <div>
+              <h2>{featureText(feature, "t")}</h2>
+              <p>{featureText(feature, "d")}</p>
+            </div>
+            <FeaturePicture feature={feature} />
+          </article>
+        ))}
       </section>
 
-      <section className="pb-14 pt-20">
-        <h2 className="section-title relative">
-          {/* Corrected with a red pen, like you would in the app. */}
-          <span className="almost">
-            <Pixels rows={arrow} size={28} />
-            <span>{t("home.almost")}</span>
-          </span>{" "}
-          {t("home.everything")}
-        </h2>
-        <FeatureSlides />
+      <section className="wrap section">
+        <h2>{t("home.everything")}</h2>
+        <FeatureBrowser />
       </section>
 
-      <section className="border-t-2 border-[#0D0D0D] py-14">
-        <h2 className="section-title">{t("home.good")}</h2>
-        <dl className="mt-6 grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="wrap section">
+        <h2>{t("home.good")}</h2>
+        <dl className="facts">
           {facts.map((n) => (
             <div key={n}>
-              <dt className="font-pixel text-[20px]">{t(`fact.${n}.t`)}</dt>
-              <dd className="mt-1 text-[16px] leading-relaxed text-[#0D0D0D]/75">{t(`fact.${n}.d`)}</dd>
+              <dt>{t(`fact.${n}.t`)}</dt>
+              <dd>{t(`fact.${n}.d`)}</dd>
             </div>
           ))}
         </dl>
       </section>
 
-      <section className="border-t-2 border-[#0D0D0D] py-14">
-        <h2 className="section-title">{t("home.compare")}</h2>
+      <section className="wrap section">
+        <h2>{t("home.compare")}</h2>
         <Comparison />
-        <p className="mt-6 text-[15px] leading-relaxed text-[#0D0D0D]/70">
-          {t("home.compareNote")}
-        </p>
+        <p className="quiet">{t("home.compareNote")}</p>
       </section>
 
-      <section className="border-t-2 border-[#0D0D0D] py-14">
-        <h2 className="section-title">{t("home.questions")}</h2>
-        <div className="mt-4">
-          {faq.map((n) => (
-            <details key={n} className="group border-b border-[#0D0D0D]/20 py-3">
-              <summary className="flex list-none items-center justify-between gap-4 text-[16px] [&::-webkit-details-marker]:hidden">
-                {t(`q.${n}.q`)}
-                <span className="font-pixel text-[20px] leading-none group-open:hidden" aria-hidden="true">+</span>
-                <span className="font-pixel hidden text-[20px] leading-none group-open:inline" aria-hidden="true">-</span>
-              </summary>
-              <p className="mt-2 max-w-[44rem] text-[15px] leading-relaxed text-[#0D0D0D]/70">{t(`q.${n}.a`)}</p>
+      <section className="wrap section split">
+        <h2>{t("home.questions")}</h2>
+        <div className="questions">
+          {questions.map((n) => (
+            <details key={n}>
+              <summary>{t(`q.${n}.q`)}</summary>
+              <p>{t(`q.${n}.a`)}</p>
             </details>
           ))}
         </div>
       </section>
 
-      <section className="border-t-2 border-[#0D0D0D] pt-14 text-center">
-        <h2 className="section-title">{t("home.first")}</h2>
-        <GetButtons href={downloadUrl ?? "#/downloads"} />
+      <section className="last" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}assets/site/wallpaper.webp)` }}>
+        <div>
+          <h2>{t("home.first")}</h2>
+          <GetButtons href={download} />
+        </div>
       </section>
-    </div>
+    </>
   );
 }

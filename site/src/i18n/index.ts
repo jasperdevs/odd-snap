@@ -37,7 +37,7 @@ function fromBrowser() {
 
 export const language = fromAddress() ?? fromBrowser() ?? "en";
 
-export const direction = rightToLeft.includes(language) ? "rtl" : "ltr";
+const direction = rightToLeft.includes(language) ? "rtl" : "ltr";
 
 let strings: Record<string, string> = en;
 

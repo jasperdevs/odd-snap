@@ -1,4 +1,4 @@
-import { PageHeader, PageSection } from "../components/Page";
+import { PageHeader } from "../components/Page";
 import { language, linked, t, type Key } from "../i18n";
 
 const updatedAt = new Date(2026, 11, 6);
@@ -24,53 +24,54 @@ export default function Privacy() {
   const [beforeLink, link, afterLink] = linked("pv.contact.1");
 
   return (
-    <div className="pb-6">
+    <div className="wrap prose">
       <PageHeader title={t("foot.privacy")}>{t("pv.intro")}</PageHeader>
 
-      <div className="max-w-[46rem]">
-      <p className="py-6 text-[15px] text-[#0D0D0D]/65">
+      <p className="quiet">
         {t("pv.updated", { date: updatedAt.toLocaleDateString(language, { year: "numeric", month: "long", day: "numeric" }) })}
       </p>
 
       {sections.map(([title, paragraphs]) => (
-        <PageSection key={title} title={t(title)}>
+        <section key={title}>
+          <h2>{t(title)}</h2>
           {paragraphs.map((paragraph) => (
             <p key={paragraph}>{t(paragraph)}</p>
           ))}
-        </PageSection>
+        </section>
       ))}
 
-      <PageSection title={t("pv.third.t")}>
+      <section>
+        <h2>{t("pv.third.t")}</h2>
         <p>{t("pv.third.1")}</p>
-        <ul className="space-y-2 list-disc ps-5">
+        <ul>
           {thirdPartyServices.map((service) => (
             <li key={service}>{t(service)}</li>
           ))}
         </ul>
         <p>{t("pv.third.2")}</p>
-      </PageSection>
+      </section>
 
       {closing.map(([title, paragraph]) => (
-        <PageSection key={title} title={t(title)}>
+        <section key={title}>
+          <h2>{t(title)}</h2>
           <p>{t(paragraph)}</p>
-        </PageSection>
+        </section>
       ))}
 
-      <PageSection title={t("pv.contact.t")}>
+      <section>
+        <h2>{t("pv.contact.t")}</h2>
         <p>
           {beforeLink}
           <a
             href="https://github.com/jasperdevs/odd-snap"
             target="_blank"
             rel="noopener noreferrer"
-            className="underline underline-offset-4 hover:no-underline"
           >
             {link}
           </a>
           {afterLink}
         </p>
-      </PageSection>
-      </div>
+      </section>
     </div>
   );
 }
