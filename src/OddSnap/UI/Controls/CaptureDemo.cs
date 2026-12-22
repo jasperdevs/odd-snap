@@ -132,7 +132,6 @@ internal sealed class CaptureDemo : FrameworkElement
 
         // A document with a picture worth pointing at.
         var page = new Rect(112, 62, 300, 200);
-        dc.DrawRoundedRectangle(Theme.Brush(Color.FromArgb(50, 0, 0, 0)), null, new Rect(page.X, page.Y + 4, page.Width, page.Height), 8, 8);
         dc.DrawRoundedRectangle(Brushes.White, null, page, 8, 8);
         var line = Theme.Brush(Color.FromRgb(0xD5, 0xD9, 0xE0));
         dc.DrawRoundedRectangle(Theme.Brush(Color.FromRgb(0x9A, 0xA3, 0xB2)), null, new Rect(132, 78, 92, 7), 3, 3);
@@ -174,8 +173,7 @@ internal sealed class CaptureDemo : FrameworkElement
 
     private static void DrawSurface(DrawingContext dc, Rect rect)
     {
-        dc.DrawRoundedRectangle(Theme.Brush(Color.FromArgb(46, 0, 0, 0)), null, Rect.Offset(Rect.Inflate(rect, 2, 2), 0, 3), 10, 10);
-        dc.DrawRoundedRectangle(Theme.Brush(Theme.SurfacePill), new Pen(Theme.Brush(Theme.SurfaceStroke), 1), rect, 8, 8);
+        dc.DrawRoundedRectangle(Theme.Brush(Theme.SurfacePill), null, rect, 8, 8);
     }
 
     private static void DrawIcon(DrawingContext dc, string id, Point center, double size, Color color)
@@ -202,14 +200,12 @@ internal sealed class CaptureDemo : FrameworkElement
             var button = new Rect(center.X - 15, center.Y - 15, 30, 30);
             bool menuOpen = i == 3 && t >= MoreClicked && t < DrawClicked;
             if (i == selected || menuOpen)
-                dc.DrawRoundedRectangle(Theme.Brush(Theme.SurfaceSelected), null, button, 4, 4);
-            if (i == selected)
-                dc.DrawRoundedRectangle(Theme.Brush(Theme.AccentFill), null, new Rect(center.X - 7, button.Bottom - 3, 14, 3), 1.5, 1.5);
+                dc.DrawRoundedRectangle(Theme.Brush(i == selected ? Theme.AccentFill : Theme.SurfaceSelected), null, button, 4, 4);
 
             if (ToolbarIcons[i] == "color")
                 dc.DrawEllipse(Theme.Brush(PenColor), null, center, 7, 7);
             else
-                DrawIcon(dc, ToolbarIcons[i], center, 17, Theme.SurfaceTextPrimary);
+                DrawIcon(dc, ToolbarIcons[i], center, 17, i == selected ? Theme.TextOnAccent : Theme.SurfaceTextPrimary);
         }
 
         dc.Pop();
@@ -225,7 +221,7 @@ internal sealed class CaptureDemo : FrameworkElement
             if (i == 0 && t > MoreClicked + 0.5)
                 dc.DrawRoundedRectangle(Theme.Brush(Theme.SurfaceSelected), null, Rect.Inflate(row, 0, -1), 4, 4);
             DrawIcon(dc, MenuItems[i].Icon, new Point(row.X + 18, row.Y + 16), 15, Theme.SurfaceTextPrimary);
-            DrawText(dc, LocalizationService.Translate(MenuItems[i].Label), new Point(row.X + 34, row.Y + 16), 12.5, Theme.SurfaceTextPrimary, maxWidth: row.Width - 38);
+            DrawText(dc, LocalizationService.Translate(MenuItems[i].Label), new Point(row.X + 34, row.Y + 16), 12, Theme.SurfaceTextPrimary, maxWidth: row.Width - 38);
         }
 
         dc.Pop();
@@ -235,8 +231,7 @@ internal sealed class CaptureDemo : FrameworkElement
     {
         var end = Lerp(Selection.TopLeft, Selection.BottomRight, Progress(t, DragStart, DragEnd));
         var rect = new Rect(Selection.TopLeft, end);
-        dc.DrawRectangle(null, new Pen(Theme.Brush(Color.FromArgb(90, 0, 0, 0)), 4), rect);
-        dc.DrawRectangle(Theme.Brush(Color.FromArgb(34, 0, 0, 0)), new Pen(Brushes.White, 2), rect);
+        dc.DrawRectangle(Theme.Brush(Color.FromArgb(34, 0, 0, 0)), new Pen(Theme.Brush(Theme.AccentFill), 2), rect);
 
         // Shutter flash the moment the button is released.
         double flash = t < DragEnd ? 0 : 1 - Progress(t, DragEnd, DragEnd + 0.4);
@@ -260,7 +255,7 @@ internal sealed class CaptureDemo : FrameworkElement
         DrawStroke(dc, StrokeEnd);
         dc.Pop();
         dc.Pop();
-        DrawText(dc, LocalizationService.Translate("Copied to clipboard"), new Point(toast.X + 12, toast.Bottom - 17), 12.5, Theme.SurfaceTextPrimary, strong: true, maxWidth: toast.Width - 24);
+        DrawText(dc, LocalizationService.Translate("Copied to clipboard"), new Point(toast.X + 12, toast.Bottom - 17), 12, Theme.SurfaceTextPrimary, strong: true, maxWidth: toast.Width - 24);
         dc.Pop();
     }
 
@@ -281,9 +276,8 @@ internal sealed class CaptureDemo : FrameworkElement
         for (int i = 0; i < keys.Length; i++)
         {
             var cap = new Rect(x, y + (pressed ? 4 : 0), widths[i], 44);
-            dc.DrawRoundedRectangle(Theme.Brush(Color.FromArgb(110, 0, 0, 0)), null, new Rect(x, y + 5, widths[i], 44), 7, 7);
-            dc.DrawRoundedRectangle(Theme.Brush(pressed ? Theme.AccentFill : Theme.SurfacePill), new Pen(Theme.Brush(Theme.SurfaceStroke), 1), cap, 7, 7);
-            DrawText(dc, keys[i], new Point(cap.X + cap.Width / 2, cap.Y + cap.Height / 2), 18,
+            dc.DrawRoundedRectangle(Theme.Brush(pressed ? Theme.AccentFill : Theme.SurfacePill), null, cap, 8, 8);
+            DrawText(dc, keys[i], new Point(cap.X + cap.Width / 2, cap.Y + cap.Height / 2), 20,
                 pressed ? Theme.TextOnAccent : Theme.SurfaceTextPrimary, strong: true, centered: true);
             x += widths[i] + 10;
         }

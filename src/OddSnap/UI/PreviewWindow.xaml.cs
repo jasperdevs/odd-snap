@@ -19,7 +19,7 @@ namespace OddSnap.UI;
 
 public partial class PreviewWindow : Window
 {
-    private const double PreviewCornerRadius = 7;
+    private const double PreviewCornerRadius = Look.SurfaceRadius;
     private const int PreviewTargetOpenCooldownMs = 900;
     private const int PreviewThumbnailMaxLongEdge = 640;
     private const long MaxInlineDragPngPixels = 4_000_000;
@@ -294,7 +294,7 @@ public partial class PreviewWindow : Window
         button.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty,
             active ? "SolidBackgroundFillColorTertiaryBrush" : "SolidBackgroundFillColorQuarternaryBrush");
         button.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
-        button.BorderThickness = new Thickness(1);
+        button.BorderThickness = Look.Outline;
         var iconColor = Theme.IsDark
             ? System.Drawing.Color.FromArgb(255, 255, 255, 255)
             : System.Drawing.Color.FromArgb(255, 24, 24, 24);

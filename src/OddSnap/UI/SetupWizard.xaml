@@ -5,7 +5,7 @@
         xmlns:controls="clr-namespace:OddSnap.UI.Controls"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
-        Width="552" Height="704" Topmost="True"
+        Width="520" Height="672" Topmost="True"
         FontFamily="{DynamicResource UiFontFamily}"
         Foreground="{DynamicResource TextFillColorPrimaryBrush}"
         FocusVisualStyle="{x:Null}"
@@ -52,21 +52,10 @@
     </Window.Resources>
 
     <Grid>
-    <!-- The shadow is kept as a picture. As an effect on the content it was blurred again for every frame of a page change. -->
-    <Grid IsHitTestVisible="False">
-        <Grid.CacheMode>
-            <BitmapCache/>
-        </Grid.CacheMode>
-        <Border Margin="16" CornerRadius="8" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="32" ShadowDepth="8" Direction="270" Opacity="0.45" Color="Black"/>
-            </Border.Effect>
-        </Border>
-    </Grid>
-    <Border Margin="16" CornerRadius="8">
+    <Border CornerRadius="8">
     <Border x:Name="WizardBorder" CornerRadius="8" ClipToBounds="True"
             Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-            BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1">
+            BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="{DynamicResource SurfaceOutlineThickness}">
     <Grid ClipToBounds="True">
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
@@ -83,7 +72,7 @@
                    AutomationProperties.Name="Skip setup"
                    AutomationProperties.HelpText="Skip setup and keep OddSnap running in the system tray."
                    Click="Skip_Click">
-            <ui:SymbolIcon Symbol="Dismiss24" FontSize="14"/>
+            <TextBlock Text="&#xE8BB;" Style="{StaticResource OddSnapTitleButtonIcon}"/>
         </ui:Button>
 
         <Grid x:Name="ShortcutsPage" Grid.Row="0" Margin="32,28,12,0">
@@ -205,9 +194,7 @@
         </Grid>
 
         <!-- Footer, like a Windows 11 dialog's button bar. -->
-        <Border Grid.Row="1" Padding="24" Margin="0,16,0,0" CornerRadius="0,0,7,7" BorderThickness="0,1,0,0"
-                Background="{DynamicResource LayerFillColorAltBrush}"
-                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+        <Border Grid.Row="1" Padding="32,16,32,24">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>

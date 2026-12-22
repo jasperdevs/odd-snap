@@ -11,10 +11,6 @@ public static class WindowsDockRenderer
     public static int SurfacePadding => UiChrome.ScaledToolbarInnerPadding;
     public static int SurfaceRadius => UiChrome.ScaledSurfaceRadius;
 
-    /// <summary>Room a window needs around a surface so its shadow is not cut off.</summary>
-    public const int ShadowExtent = 10;
-    private const int ShadowLayers = 8;
-
     public static GraphicsPath RoundedRect(RectangleF rect, float radius)
     {
         var path = new GraphicsPath();
@@ -27,43 +23,27 @@ public static class WindowsDockRenderer
         return path;
     }
 
-    /// <summary>Windows 11 flyout surface: soft shadow, solid fill and a hairline stroke.</summary>
+    /// <summary>What every bar, picker and label stands on: one flat fill.</summary>
     public static void PaintSurface(Graphics g, RectangleF rect, float radius = -1f)
     {
-        if (radius < 0)
-            radius = SurfaceRadius;
-        PaintShadow(g, rect, radius);
+        using var path = RoundedRect(rect, radius < 0 ? SurfaceRadius : radius);
+        g.FillPath(Capture.SketchRenderer.GetToolColorBrush(UiChrome.SurfacePill), path);
+        if (Theme.Contrast is null)
+            return;
 
-        using (var path = RoundedRect(rect, radius))
-            g.FillPath(Capture.SketchRenderer.GetToolColorBrush(UiChrome.SurfacePill), path);
-
-        using var strokePath = RoundedRect(RectangleF.Inflate(rect, -0.5f, -0.5f), Math.Max(1f, radius - 0.5f));
-        using var stroke = new Pen(UiChrome.SurfaceStroke, 1f);
-        g.DrawPath(stroke, strokePath);
-    }
-
-    /// <summary>Stacked translucent outlines that fade outward, so the edge looks blurred instead of banded.</summary>
-    public static void PaintShadow(Graphics g, RectangleF rect, float radius)
-    {
-        using var brush = new SolidBrush(Color.FromArgb(UiChrome.IsDark ? 9 : 5, 0, 0, 0));
-        for (int spread = ShadowLayers; spread >= 1; spread--)
-        {
-            var layer = RectangleF.Inflate(rect, spread, spread);
-            layer.Offset(0, 2f);
-            using var path = RoundedRect(layer, radius + spread);
-            g.FillPath(brush, path);
-        }
+        // Contrast themes tell surfaces apart by their outline.
+        using var outline = new Pen(UiChrome.SurfaceStroke, 1f);
+        g.DrawPath(outline, path);
     }
 
     /// <summary>Subtle button background for the rest, hover, pressed and selected states.</summary>
-    /// <param name="radius">Of the corners, or the usual one.</param>
-    public static void PaintButton(Graphics g, RectangleF rect, bool active, bool hovered, bool pressed = false, float? radius = null)
+    public static void PaintButton(Graphics g, RectangleF rect, bool active, bool hovered, bool pressed = false)
     {
         if (!active && !hovered && !pressed)
             return;
 
         var color = active ? UiChrome.SurfaceSelected : pressed ? UiChrome.SurfacePressed : UiChrome.SurfaceHover;
-        using var path = RoundedRect(rect, radius ?? UiChrome.ScaleFloat(4f));
+        using var path = RoundedRect(rect, UiChrome.ScaledControlRadius);
         if (Theme.Contrast is not null)
         {
             // Contrast themes have no subtle fills, so outline the button instead.
@@ -81,32 +61,36 @@ public static class WindowsDockRenderer
         }
     }
 
-    /// <summary>The accent pill Windows draws under the selected item of a toolbar or selector.</summary>
-    public static void PaintSelectionIndicator(Graphics g, RectangleF rect)
+    /// <summary>One of several choices, such as a tool. Returns the color for what goes on it.</summary>
+    public static Color PaintChoice(Graphics g, RectangleF rect, bool selected, bool hovered)
     {
-        float width = UiChrome.ScaleFloat(16f), height = UiChrome.ScaleFloat(3f);
-        using var pill = RoundedRect(new RectangleF(rect.X + (rect.Width - width) / 2f, rect.Bottom - height, width, height), height / 2f);
-        using var accent = new SolidBrush(UiChrome.SystemAccent);
-        g.FillPath(accent, pill);
+        if (!selected)
+        {
+            PaintButton(g, rect, active: false, hovered);
+            return UiChrome.SurfaceTextPrimary;
+        }
+
+        PaintAccentButton(g, rect, hovered, pressed: false);
+        return UiChrome.TextOnAccent;
     }
 
     /// <summary>Accent button, for the one primary action on a surface.</summary>
-    public static void PaintAccentButton(Graphics g, RectangleF rect, bool hovered, bool pressed, float? radius = null)
+    public static void PaintAccentButton(Graphics g, RectangleF rect, bool hovered, bool pressed)
     {
         // Same opacity steps as AccentFillColorSecondary / Tertiary.
         int alpha = pressed ? 204 : hovered ? 230 : 255;
-        using var path = RoundedRect(rect, radius ?? UiChrome.ScaleFloat(4f));
+        using var path = RoundedRect(rect, UiChrome.ScaledControlRadius);
         using var brush = new SolidBrush(Color.FromArgb(alpha, UiChrome.SystemAccent));
         g.FillPath(brush, path);
     }
 
     /// <summary>Keyboard focus rectangle: a contrasting outer ring and a thin inner ring.</summary>
-    public static void PaintFocusRing(Graphics g, RectangleF rect, float? radius = null)
+    public static void PaintFocusRing(Graphics g, RectangleF rect)
     {
         using var outer = new Pen(UiChrome.SurfaceTextPrimary, 2f);
         using var inner = new Pen(UiChrome.SurfacePill, 1f);
-        using var outerPath = RoundedRect(RectangleF.Inflate(rect, 1f, 1f), radius + 1f ?? UiChrome.ScaleFloat(5f));
-        using var innerPath = RoundedRect(RectangleF.Inflate(rect, -0.5f, -0.5f), radius - 0.5f ?? UiChrome.ScaleFloat(4f));
+        using var outerPath = RoundedRect(RectangleF.Inflate(rect, 1f, 1f), UiChrome.ScaledControlRadius + 1f);
+        using var innerPath = RoundedRect(RectangleF.Inflate(rect, -0.5f, -0.5f), UiChrome.ScaledControlRadius - 0.5f);
         g.DrawPath(outer, outerPath);
         g.DrawPath(inner, innerPath);
     }

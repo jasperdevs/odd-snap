@@ -16,10 +16,7 @@
     <Border x:Name="ImageBorder" MinWidth="120" MinHeight="80"
             CornerRadius="8"
             Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}"
-            BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="32" ShadowDepth="8" Direction="270" Opacity="0.35" Color="Black"/>
-        </Border.Effect>
+            BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="{DynamicResource SurfaceOutlineThickness}">
         <Border.RenderTransform>
             <TransformGroup>
                 <ScaleTransform x:Name="DragScale" ScaleX="1" ScaleY="1"/>
@@ -35,9 +32,9 @@
 
             <Border x:Name="PreviewFrame" Grid.Row="0"
                     Margin="0"
-                    CornerRadius="7" ClipToBounds="True">
+                    CornerRadius="8" ClipToBounds="True">
                 <Border.Clip>
-                    <RectangleGeometry x:Name="ImageClip" RadiusX="7" RadiusY="7"/>
+                    <RectangleGeometry x:Name="ImageClip" RadiusX="8" RadiusY="8"/>
                 </Border.Clip>
                 <Grid>
                     <Image x:Name="ThumbnailImage" Stretch="Uniform"
@@ -95,7 +92,7 @@
 
             <Border x:Name="ProgressBar" Grid.Row="1" Height="2"
                     Margin="0"
-                    Background="{DynamicResource AccentFillColorDefaultBrush}" CornerRadius="0,0,7,7"
+                    Background="{DynamicResource AccentFillColorDefaultBrush}" CornerRadius="0,0,8,8"
                     HorizontalAlignment="Stretch"
                     RenderTransformOrigin="0,0.5">
                 <Border.RenderTransform>

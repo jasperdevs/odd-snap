@@ -13,7 +13,7 @@ public static class UiChrome
 {
     public const int SurfacePadding = 10;
     public const int SurfaceGap = 8;
-    public const int SurfaceRadius = 8;
+    public const int SurfaceRadius = Look.SurfaceRadius;
 
     public const int ToolbarHeight = 48;
     public const int ToolbarButtonSize = 36;
@@ -22,18 +22,15 @@ public static class UiChrome
     public const int ToolbarGroupGap = 10;
     public const int ToolbarInnerPadding = 8;
     public const int ToolbarFlyoutPadding = 7;
-    public const float ToolbarCornerRadius = 8f;
 
     public const int PopupMargin = 20;
     public const int PopupGap = 8;
-    public const int PopupRadius = 8;
 
-    public const float IconGlyphSize = 15f;
-    public const float ChromeBodySize = 9.5f;
-    public const float ChromeBodyBoldSize = 10f;
-    public const float ChromeSmallSize = 8.25f;
-    public const float ChromeTitleSize = 11f;
-    public const float ChromeHintSize = 13f;
+    // Windows' text sizes, in points: 14 pixels for text, 12 for small text, 16 for icons and 10 for the ones in title bars.
+    public const float BodyText = 10.5f;
+    public const float SmallText = 9f;
+    public const float IconText = 12f;
+    public const float SmallIconText = 7.5f;
     public const string DefaultFontFamily = "Segoe UI";
 
     public static double UiScale { get; private set; } = 1.0;
@@ -103,6 +100,7 @@ public static class UiChrome
     public static int ScaledSurfacePadding => ScaleInt(SurfacePadding);
     public static int ScaledSurfaceGap => ScaleInt(SurfaceGap);
     public static int ScaledSurfaceRadius => ScaleInt(SurfaceRadius);
+    public static float ScaledControlRadius => ScaleFloat(Look.ControlRadius);
     public static int ScaledToolbarHeight => ScaleInt(ToolbarHeight);
     public static int ScaledToolbarButtonSize => ScaleInt(ToolbarButtonSize);
     public static int ScaledToolbarButtonSpacing => ScaleInt(ToolbarButtonSpacing);
@@ -110,10 +108,8 @@ public static class UiChrome
     public static int ScaledToolbarGroupGap => ScaleInt(ToolbarGroupGap);
     public static int ScaledToolbarInnerPadding => ScaleInt(ToolbarInnerPadding);
     public static int ScaledToolbarFlyoutPadding => ScaleInt(ToolbarFlyoutPadding);
-    public static float ScaledToolbarCornerRadius => ScaleFloat(ToolbarCornerRadius);
     public static int ScaledPopupMargin => ScaleInt(PopupMargin);
     public static int ScaledPopupGap => ScaleInt(PopupGap);
-    public static int ScaledPopupRadius => ScaleInt(PopupRadius);
 
     /// <summary>Milliseconds until a button says what it does. Only long enough to not flicker when sweeping across.</summary>
     public const int ToolTipDelay = 80;
@@ -130,7 +126,7 @@ public static class UiChrome
 
     /// <summary>Windows 11 UI font. Bold requests use the semibold face, the heaviest Windows UI text weight.</summary>
     /// <remarks>In pixels, so it follows <see cref="Scale"/> like the boxes around it, and not the main screen's setting.</remarks>
-    public static Font ChromeFont(float size = ChromeBodySize, FontStyle style = FontStyle.Regular)
+    public static Font ChromeFont(float size = BodyText, FontStyle style = FontStyle.Regular)
     {
         bool strong = (style & FontStyle.Bold) != 0;
         return new Font(strong ? StrongFamilyName.Value : TextFamilyName.Value, Pixels(size), style & ~FontStyle.Bold, GraphicsUnit.Pixel);
@@ -239,7 +235,6 @@ public static class UiChrome
     public static System.Drawing.Color TextOnAccent => Gdi(Theme.TextOnAccent);
     public static System.Drawing.Color SurfacePill => Gdi(Theme.SurfacePill);
     public static System.Drawing.Color SurfaceTooltip => Gdi(Theme.SurfaceTooltip);
-    public static System.Drawing.Color SurfaceShadow => Gdi(Theme.SurfaceShadow);
     public static System.Drawing.Color SurfaceDimOverlay => Gdi(Theme.SurfaceDimOverlay);
     public static System.Drawing.Color SurfaceSelectionOverlay => Gdi(Theme.SurfaceSelectionOverlay);
 

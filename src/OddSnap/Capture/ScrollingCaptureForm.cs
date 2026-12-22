@@ -63,7 +63,7 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
     private LiveSelectionAdornerForm? _selectionAdorner;
 
     // Cached GDI objects for selection overlay
-    private readonly Font _readoutFont = UiChrome.ChromeFont(9f, FontStyle.Bold);
+    private readonly Font _readoutFont = UiChrome.ChromeFont(UiChrome.SmallText, FontStyle.Bold);
     private readonly Font _hintFont = CaptureHint.CreateFont();
 
     public ScrollingCaptureForm(Bitmap? screenshot, Rectangle virtualBounds, bool showCursor = false,

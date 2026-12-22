@@ -19,7 +19,7 @@ internal sealed class ShrinkWindow : Window
     private readonly bool _recording;
     private readonly long _size;
     private readonly Wpf.Ui.Controls.TextBox _limit = new() { ClearButtonEnabled = false, MaxLength = 6, Width = 96 };
-    private readonly TextBlock _status = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(24, 12, 24, 0), MinHeight = 36 };
+    private readonly TextBlock _status = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(24, 12, 24, 0), MinHeight = 36 };
     private readonly Button _save;
     private readonly StackPanel _choices;
     private readonly CancellationTokenSource _closing = new();
@@ -65,10 +65,8 @@ internal sealed class ShrinkWindow : Window
         {
             Padding = new Thickness(24, 16, 24, 16),
             Margin = new Thickness(0, 8, 0, 0),
-            BorderThickness = new Thickness(0, 1, 0, 0),
             Child = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, _save } },
         };
-        footer.SetResourceReference(Border.BorderBrushProperty, "DividerStrokeColorDefaultBrush");
         var layout = new StackPanel { Children = { now, _choices, _status, footer } };
         Content = layout;
 

@@ -18,7 +18,7 @@ internal static class CaptureHint
         FormatFlags = StringFormatFlags.NoWrap
     };
 
-    public static Font CreateFont() => UiChrome.ChromeFont(10.5f);
+    public static Font CreateFont() => UiChrome.ChromeFont(UiChrome.BodyText);
 
     /// <param name="virtualBounds">Screen area covered by the overlay; the result is relative to it.</param>
     public static Rectangle GetBounds(string hint, Font font, Rectangle virtualBounds)
@@ -33,7 +33,7 @@ internal static class CaptureHint
         int height = UiChrome.ScaleInt(40);
         return new Rectangle(
             monitor.X - virtualBounds.X + (monitor.Width - width) / 2,
-            monitor.Y - virtualBounds.Y + UiChrome.ScaledToolbarTopMargin + WindowsDockRenderer.ShadowExtent,
+            monitor.Y - virtualBounds.Y + UiChrome.ScaledToolbarTopMargin,
             width,
             height);
     }

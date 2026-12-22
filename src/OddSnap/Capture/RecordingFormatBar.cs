@@ -41,7 +41,7 @@ internal sealed class RecordingFormatBar
         int width = padding * 2 + hintWidth + widths.Sum() + gap * (widths.Length - 1);
         Bounds = new Rectangle(
             monitor.X - virtualBounds.X + (monitor.Width - width) / 2,
-            monitor.Y - virtualBounds.Y + UiChrome.ScaledToolbarTopMargin + WindowsDockRenderer.ShadowExtent,
+            monitor.Y - virtualBounds.Y + UiChrome.ScaledToolbarTopMargin,
             width,
             height + padding * 2);
 
@@ -74,10 +74,8 @@ internal sealed class RecordingFormatBar
         for (int i = 0; i < _buttons.Length; i++)
         {
             bool active = Formats[i].Format == selected;
-            WindowsDockRenderer.PaintButton(g, _buttons[i], active, Hovered == Formats[i].Format);
-            if (active)
-                WindowsDockRenderer.PaintSelectionIndicator(g, _buttons[i]);
-            g.DrawString(Formats[i].Label, _font, text, _buttons[i], Centered);
+            var ink = WindowsDockRenderer.PaintChoice(g, _buttons[i], active, Hovered == Formats[i].Format);
+            g.DrawString(Formats[i].Label, _font, SketchRenderer.GetToolColorBrush(ink), _buttons[i], Centered);
         }
     }
 

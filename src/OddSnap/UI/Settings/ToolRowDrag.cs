@@ -283,9 +283,8 @@ internal sealed class ToolRowDrag
                 Width = row.ActualWidth,
                 Height = row.ActualHeight,
                 CornerRadius = new CornerRadius(4),
-                BorderThickness = new Thickness(1),
+                BorderThickness = Look.Outline,
                 Child = new System.Windows.Controls.Image { Source = Picture(row), Stretch = Stretch.Fill, Margin = new Thickness(-1) },
-                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 6, Direction = 270, Opacity = 0.35 },
                 RenderTransform = _position,
             };
             _card.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");

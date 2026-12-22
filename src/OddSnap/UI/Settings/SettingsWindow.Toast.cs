@@ -117,7 +117,7 @@ public partial class SettingsWindow
         border.CornerRadius = new CornerRadius(4);
         border.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");
         border.SetResourceReference(Border.BorderBrushProperty, selected ? "AccentFillColorDefaultBrush" : "ControlStrokeColorDefaultBrush");
-        border.BorderThickness = new Thickness(selected ? 2 : 1);
+        border.BorderThickness = selected ? new Thickness(2) : Look.Outline;
         border.Opacity = ToastButtonLayout.IsVisible(ToastButtons, button)
             ? (_toastButtonDragActive && button == _toastDragButton ? 0.18 : 1)
             : 0.45;
@@ -416,7 +416,7 @@ public partial class SettingsWindow
             Height = 32,
             CornerRadius = new CornerRadius(4),
             Margin = new Thickness(0, 0, 8, 8),
-            BorderThickness = new Thickness(1),
+            BorderThickness = Look.Outline,
             Focusable = true,
             ToolTip = string.Format(LocalizationService.Translate("{0}: drag it onto the preview to add it"), translatedLabel),
             Tag = button.ToString()

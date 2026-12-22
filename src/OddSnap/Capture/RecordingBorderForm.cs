@@ -66,12 +66,11 @@ internal sealed class RecordingBorderForm : ScreenPixelForm
         g.Clear(Color.Transparent);
         g.CompositingMode = CompositingMode.SourceOver;
 
-        // Whole-pixel frames outside the captured area, so the color stays solid.
+        // A whole-pixel frame outside the captured area, so the color stays solid.
         int line = UiChrome.ScaleInt(2);
         var region = new Rectangle(_pad, _pad, _recordingScreenBounds.Width, _recordingScreenBounds.Height);
         g.SmoothingMode = SmoothingMode.None;
         g.PixelOffsetMode = PixelOffsetMode.None;
-        FillFrame(g, Rectangle.Inflate(region, line + 2, line + 2), line + 2, Color.FromArgb(70, 0, 0, 0));
         FillFrame(g, Rectangle.Inflate(region, line + 1, line + 1), line, _color);
 
         g.Flush(FlushIntention.Sync);

@@ -197,12 +197,10 @@ public sealed class RecordingInputOverlay : IDisposable
         graphics.TranslateTransform(region.Width / 2f, region.Height - 28 * scale - height * fit);
         graphics.ScaleTransform(fit, fit);
 
-        using var path = WindowsDockRenderer.RoundedRect(new RectangleF(-width / 2, 0, width, height), 8 * scale);
+        using var path = WindowsDockRenderer.RoundedRect(new RectangleF(-width / 2, 0, width, height), Look.SurfaceRadius * scale);
         using var back = new SolidBrush(Color.FromArgb((int)(225 * opacity), 24, 24, 24));
-        using var edge = new Pen(Color.FromArgb((int)(60 * opacity), 255, 255, 255), Math.Max(1, scale));
         using var ink = new SolidBrush(Color.FromArgb((int)(255 * opacity), 255, 255, 255));
         graphics.FillPath(back, path);
-        graphics.DrawPath(edge, path);
         graphics.DrawString(keys, font, ink, -size.Width / 2, padY, format);
     }
 

@@ -9,10 +9,10 @@ public sealed class WindowsToolTip : ScreenPixelForm
 {
     // WinUI ToolTip: 12px text, 9,6,9,8 padding, 320 max width, 4px corners.
     private static int MaxWidth => UiChrome.ScaleInt(320);
-    private static int PadX => UiChrome.ScaleInt(9);
+    private static int PadX => UiChrome.ScaleInt(8);
     private static int PadY => UiChrome.ScaleInt(6);
     private static bool WindowsRoundsCorners => OddSnap.Native.Dwm.IsWindows11;
-    private static Font _font => UiChrome.SharedFont(9f);
+    private static Font _font => UiChrome.SharedFont(UiChrome.SmallText);
     // Like Windows: a short delay for the first tooltip, none when moving between neighbors.
     private readonly System.Windows.Forms.Timer _showTimer = new() { Interval = UiChrome.ToolTipDelay };
     private IWin32Window? _pendingOwner;
@@ -92,10 +92,10 @@ public sealed class WindowsToolTip : ScreenPixelForm
         y = Math.Clamp(y, screen.Top + 4, Math.Max(screen.Top + 4, screen.Bottom - height - 4));
 
         Bounds = new Rectangle(x, y, width, height);
-        if (!WindowsRoundsCorners)
+        if (!WindowsRoundsCorners && Theme.Contrast is not null)
         {
             Region?.Dispose();
-            using var path = WindowsDockRenderer.RoundedRect(new RectangleF(0, 0, width, height), 4f);
+            using var path = WindowsDockRenderer.RoundedRect(new RectangleF(0, 0, width, height), UiChrome.ScaledControlRadius);
             Region = new Region(path);
         }
 
@@ -114,10 +114,10 @@ public sealed class WindowsToolTip : ScreenPixelForm
     {
         var g = e.Graphics;
         g.Clear(UiChrome.SurfaceTooltip);
-        if (!WindowsRoundsCorners)
+        if (!WindowsRoundsCorners && Theme.Contrast is not null)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using var path = WindowsDockRenderer.RoundedRect(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), 4f);
+            using var path = WindowsDockRenderer.RoundedRect(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), UiChrome.ScaledControlRadius);
             using var stroke = new Pen(UiChrome.SurfaceStroke);
             g.DrawPath(stroke, path);
         }

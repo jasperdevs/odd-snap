@@ -33,7 +33,7 @@ internal sealed class EditorTitleBar : Panel
 
     private sealed class TitleButton : Button
     {
-        private readonly Font _font = UiChrome.IconFont(7.5f);
+        private readonly Font _font = UiChrome.IconFont(UiChrome.SmallIconText);
         private readonly string _glyph;
         private readonly bool _closes;
         private bool _hovered;

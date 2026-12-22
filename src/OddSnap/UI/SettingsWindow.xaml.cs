@@ -1019,9 +1019,7 @@ public partial class SettingsWindow : Window
             {
                 Content = token,
                 ToolTip = $"Insert {label} token",
-                // Compact Windows 11 buttons sized to their token.
-                FontSize = 12,
-                Height = 28,
+                Height = 32,
                 MinWidth = 0,
                 Padding = new Thickness(10, 0, 10, 0),
                 Margin = new Thickness(0, 0, 6, 6),

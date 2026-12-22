@@ -61,7 +61,7 @@ internal sealed class StickerEditorWindow : Window
             _bringBack.IsEnabled = false;
         }
 
-        var sizeLabel = new TextBlock { Text = T("Brush size"), FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 10, 0) };
+        var sizeLabel = new TextBlock { Text = T("Brush size"), FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0) };
         _size.ValueChanged += (_, _) => _canvas.BrushSize = _size.Value;
         _size.Value = 44;
         AutomationProperties.SetName(_size, T("Brush size"));
@@ -71,7 +71,7 @@ internal sealed class StickerEditorWindow : Window
         var fit = Tool(SymbolRegular.ZoomFit24, "Fit to window", "Ctrl+0", _canvas.Fit);
         var tools = new Grid
         {
-            Margin = new Thickness(24, 12, 18, 12),
+            Margin = new Thickness(24, 12, 24, 12),
             Children =
             {
                 new StackPanel { Orientation = Orientation.Horizontal, Children = { _bringBack, _erase, sizeLabel, _size } },
@@ -79,9 +79,9 @@ internal sealed class StickerEditorWindow : Window
             },
         };
 
-        _save = new Button { Content = T("Save"), Appearance = ControlAppearance.Primary, MinWidth = 104, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Ctrl+S" };
+        _save = new Button { Content = T("Save"), Appearance = ControlAppearance.Primary, MinWidth = 112, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Ctrl+S" };
         _save.Click += (_, _) => Save(copy: false);
-        _saveCopy = new Button { Content = T("Save as new"), MinWidth = 104, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Ctrl+Shift+S" };
+        _saveCopy = new Button { Content = T("Save as new"), MinWidth = 112, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Ctrl+Shift+S" };
         _saveCopy.Click += (_, _) => Save(copy: true);
         var cancel = new Button { Content = T("Cancel"), MinWidth = 88, IsCancel = true };
         cancel.Click += (_, _) => Close();
@@ -102,10 +102,8 @@ internal sealed class StickerEditorWindow : Window
         var footer = new Border
         {
             Padding = new Thickness(24, 16, 24, 16),
-            BorderThickness = new Thickness(0, 1, 0, 0),
             Child = new Grid { Children = { looks, new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, _saveCopy, _save } } } },
         };
-        footer.SetResourceReference(Border.BorderBrushProperty, "DividerStrokeColorDefaultBrush");
         DockPanel.SetDock(footer, Dock.Bottom);
         DockPanel.SetDock(tools, Dock.Top);
         var layout = new DockPanel { Children = { footer, tools, _canvas } };

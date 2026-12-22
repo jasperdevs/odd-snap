@@ -95,9 +95,9 @@ public sealed partial class RegionOverlayForm : ScreenPixelForm
     private readonly Bitmap _magBitmap;
     private readonly int[] _magPixels;
     private readonly Graphics _magGfx;
-    private static Font _hexFont => UiChrome.SharedFont(11f, FontStyle.Bold);
-    private static Font _rgbFont => UiChrome.SharedFont(9f);
-    private readonly Font _readoutFont = new(FontFamily.GenericMonospace, 9f, FontStyle.Bold, GraphicsUnit.Point);
+    private static Font _hexFont => UiChrome.SharedFont(UiChrome.BodyText, FontStyle.Bold);
+    private static Font _rgbFont => UiChrome.SharedFont(UiChrome.SmallText);
+    private readonly Font _readoutFont = UiChrome.ChromeFont(UiChrome.SmallText, FontStyle.Bold);
     private readonly SolidBrush _mutedBrush = new(Color.FromArgb(140, 255, 255, 255));
     private readonly Pen _crossPen = new(Color.FromArgb(210, 255, 255, 255), 1f);
     private Point _pickerCursorPos;

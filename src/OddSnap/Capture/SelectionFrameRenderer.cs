@@ -1,24 +1,14 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using OddSnap.Helpers;
 
 namespace OddSnap.Capture;
 
 internal static class SelectionFrameRenderer
 {
-    private static readonly Color FillTint = Color.FromArgb(34, 0, 0, 0);
-    private static readonly Color Stroke = Color.FromArgb(248, 255, 255, 255);
-    private static readonly SolidBrush FillBrush = new(FillTint);
-    // Keeps the white outline visible over white windows and documents.
-    private static readonly Color Halo = Color.FromArgb(90, 0, 0, 0);
-    private static readonly Pen RectangleHaloPen = new(Halo, 4f) { LineJoin = LineJoin.Miter };
-    private static readonly Pen PathHaloPen = new(Halo, 4f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round };
-    private static readonly Pen RectangleStrokePen = new(Stroke, 2f) { LineJoin = LineJoin.Miter };
-    private static readonly Pen PathStrokePen = new(Stroke, 2f)
-    {
-        LineJoin = LineJoin.Round,
-        StartCap = LineCap.Round,
-        EndCap = LineCap.Round
-    };
+    private static readonly SolidBrush FillBrush = new(Color.FromArgb(34, 0, 0, 0));
+
+    private static Pen Line => SketchRenderer.GetRoundJoinPen(UiChrome.SystemAccent, 2f);
 
     public static void DrawRectangle(Graphics g, Rectangle rect, bool fill = true)
     {
@@ -35,8 +25,7 @@ internal static class SelectionFrameRenderer
         outline.Width = Math.Max(1, outline.Width - 1);
         outline.Height = Math.Max(1, outline.Height - 1);
 
-        g.DrawRectangle(RectangleHaloPen, outline);
-        g.DrawRectangle(RectangleStrokePen, outline);
+        g.DrawRectangle(Line, outline);
 
         g.SmoothingMode = oldSmoothing;
     }
@@ -65,8 +54,7 @@ internal static class SelectionFrameRenderer
         if (fill)
             g.FillPath(FillBrush, path);
 
-        g.DrawPath(PathHaloPen, path);
-        g.DrawPath(PathStrokePen, path);
+        g.DrawPath(Line, path);
 
         g.SmoothingMode = oldSmoothing;
     }

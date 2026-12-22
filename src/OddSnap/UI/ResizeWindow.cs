@@ -43,7 +43,7 @@ internal sealed class ResizeWindow : Window
         fields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
         fields.ColumnDefinitions.Add(new ColumnDefinition());
         var left = new StackPanel { Children = { Caption("Width"), _width } };
-        var times = new TextBlock { Text = "×", FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 6) };
+        var times = new TextBlock { Text = "×", FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 6) };
         var right = new StackPanel { Children = { Caption("Height"), _height } };
         Grid.SetColumn(times, 1);
         Grid.SetColumn(right, 2);
@@ -66,10 +66,8 @@ internal sealed class ResizeWindow : Window
         var footer = new Border
         {
             Padding = new Thickness(24, 16, 24, 16),
-            BorderThickness = new Thickness(0, 1, 0, 0),
             Child = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, _accept } },
         };
-        footer.SetResourceReference(Border.BorderBrushProperty, "DividerStrokeColorDefaultBrush");
         var layout = new StackPanel { Children = { fields, presets, footer } };
         Content = layout;
 
@@ -85,7 +83,7 @@ internal sealed class ResizeWindow : Window
 
     private static string T(string text) => LocalizationService.Translate(text);
 
-    private static TextBlock Caption(string text) => new() { Text = T(text), FontSize = 13, Margin = new Thickness(0, 0, 0, 6) };
+    private static TextBlock Caption(string text) => new() { Text = T(text), FontSize = 14, Margin = new Thickness(0, 0, 0, 6) };
 
     private static Wpf.Ui.Controls.TextBox Field(string name)
     {

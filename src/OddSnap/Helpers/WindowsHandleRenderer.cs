@@ -16,8 +16,6 @@ public static class WindowsHandleRenderer
     public static void Paint(Graphics g, RectangleF rect)
     {
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        using var ring = new Pen(Color.FromArgb(150, 0, 0, 0), 1.5f);
-        g.FillEllipse(Brushes.White, rect);
-        g.DrawEllipse(ring, rect);
+        g.FillEllipse(Capture.SketchRenderer.GetToolColorBrush(UiChrome.SystemAccent), rect);
     }
 }

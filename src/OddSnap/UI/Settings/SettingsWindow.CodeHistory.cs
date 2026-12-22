@@ -133,12 +133,11 @@ public partial class SettingsWindow
     {
         var card = new Border
         {
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(12),
-            Margin = new Thickness(0, 0, 0, 6),
-            Background = HistoryCardIdleBrush,
+            CornerRadius = new CornerRadius(Look.ControlRadius),
+            Padding = new Thickness(10),
+            Margin = new Thickness(0, 0, 0, 4),
             BorderBrush = Brushes.Transparent,
-            BorderThickness = new Thickness(1),
+            BorderThickness = new Thickness(2),
             Focusable = true,
             ToolTip = "Copy this QR/barcode text",
             DataContext = entry

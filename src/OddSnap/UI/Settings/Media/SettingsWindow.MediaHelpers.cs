@@ -173,12 +173,9 @@ public partial class SettingsWindow
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(System.Drawing.Color.FromArgb(30, 30, 30));
 
-            using var border = new System.Drawing.Pen(System.Drawing.Color.FromArgb(70, 255, 255, 255), 2f);
-            g.DrawRectangle(border, 1, 1, bmp.Width - 3, bmp.Height - 3);
-
             using var badgeBg = new SolidBrush(System.Drawing.Color.FromArgb(180, 0, 0, 0));
             var badgeRect = new RectangleF(bmp.Width / 2f - 46, bmp.Height / 2f - 22, 92, 44);
-            g.FillRoundedRectangle(badgeBg, badgeRect, 10);
+            g.FillRoundedRectangle(badgeBg, badgeRect, Look.SurfaceRadius);
 
             using var badgeText = new SolidBrush(System.Drawing.Color.FromArgb(235, 255, 255, 255));
             using var font = new System.Drawing.Font(System.Drawing.SystemFonts.DefaultFont.FontFamily, 13f, System.Drawing.FontStyle.Bold, GraphicsUnit.Point);
@@ -259,10 +256,8 @@ public partial class SettingsWindow
             {
                 MinWidth = 24,
                 Height = 24,
-                CornerRadius = new CornerRadius(7),
+                CornerRadius = new CornerRadius(Look.ControlRadius),
                 Background = Theme.Brush(Theme.SectionIconBg),
-                BorderBrush = Theme.StrokeBrush(),
-                BorderThickness = new Thickness(1),
                 Margin = new Thickness(6, 0, 0, 6),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Bottom,
@@ -287,10 +282,8 @@ public partial class SettingsWindow
         {
             Width = 24,
             Height = 24,
-            CornerRadius = new CornerRadius(7),
+            CornerRadius = new CornerRadius(Look.ControlRadius),
             Background = Theme.Brush(Theme.SectionIconBg),
-            BorderBrush = Theme.StrokeBrush(),
-            BorderThickness = new Thickness(1),
             Margin = new Thickness(6, 0, 0, 6),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Bottom,

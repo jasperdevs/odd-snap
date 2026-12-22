@@ -87,7 +87,7 @@ public partial class SettingsWindow
             Width = 32,
             Height = 32,
             CornerRadius = new CornerRadius(4),
-            BorderThickness = new Thickness(1),
+            BorderThickness = Look.Outline,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 8, 8, 0),
@@ -275,8 +275,8 @@ public partial class SettingsWindow
             MinWidth = HistoryCardMinWidth,
             MaxWidth = HistoryCardMaxWidth,
             Margin = new Thickness(HistoryCardMargin),
-            CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(Look.ControlRadius),
+            BorderThickness = Look.Outline,
             FocusVisualStyle = null,
             Focusable = true,
             Child = root,
@@ -293,8 +293,8 @@ public partial class SettingsWindow
 
         var cardClip = new System.Windows.Media.RectangleGeometry
         {
-            RadiusX = 8,
-            RadiusY = 8
+            RadiusX = Look.ControlRadius,
+            RadiusY = Look.ControlRadius
         };
         card.Clip = cardClip;
         card.SizeChanged += (s, e) =>

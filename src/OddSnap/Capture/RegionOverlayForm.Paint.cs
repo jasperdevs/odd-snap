@@ -279,36 +279,27 @@ public sealed partial class RegionOverlayForm
 
         var point = _crosshairPoint;
         int gap = 5;
-        var shadow = SketchRenderer.GetToolColorBrush(Color.FromArgb(30, 0, 0, 0));
-        var line = SketchRenderer.GetToolColorBrush(Color.FromArgb(
-            72,
-            UiChrome.SurfaceTextPrimary.R,
-            UiChrome.SurfaceTextPrimary.G,
-            UiChrome.SurfaceTextPrimary.B));
+        var line = SketchRenderer.GetToolColorBrush(Color.FromArgb(150, UiChrome.SystemAccent));
 
         if (point.X - gap > 0)
         {
-            g.FillRectangle(shadow, 0, point.Y - 1, point.X - gap, 3);
             g.FillRectangle(line, 0, point.Y, point.X - gap, 1);
         }
 
         if (point.X + gap < ClientSize.Width)
         {
             int x = point.X + gap;
-            g.FillRectangle(shadow, x, point.Y - 1, ClientSize.Width - x, 3);
             g.FillRectangle(line, x, point.Y, ClientSize.Width - x, 1);
         }
 
         if (point.Y - gap > 0)
         {
-            g.FillRectangle(shadow, point.X - 1, 0, 3, point.Y - gap);
             g.FillRectangle(line, point.X, 0, 1, point.Y - gap);
         }
 
         if (point.Y + gap < ClientSize.Height)
         {
             int y = point.Y + gap;
-            g.FillRectangle(shadow, point.X - 1, y, 3, ClientSize.Height - y);
             g.FillRectangle(line, point.X, y, 1, ClientSize.Height - y);
         }
     }
@@ -328,8 +319,6 @@ public sealed partial class RegionOverlayForm
         PickerMagnifierForm.DrawLens(g, lensRect, _magBitmap);
     }
 
-    private static readonly Pen RulerShadowPen = new(Color.FromArgb(70, 0, 0, 0), 3f)
-    { StartCap = LineCap.Flat, EndCap = LineCap.Flat };
     private static Pen? _rulerLinePen;
     private static Pen? _rulerTickPen;
     private static SolidBrush? _rulerFgBrush;
@@ -339,15 +328,16 @@ public sealed partial class RegionOverlayForm
     private static void EnsureRulerChrome()
     {
         var text = UiChrome.SurfaceTextPrimary;
-        int key = text.ToArgb();
+        var line = UiChrome.SystemAccent;
+        int key = HashCode.Combine(text, line);
         if (_rulerLinePen != null && _rulerThemeKey == key) return;
 
         _rulerLinePen?.Dispose();
         _rulerTickPen?.Dispose();
         _rulerFgBrush?.Dispose();
 
-        _rulerLinePen = new Pen(text, 1.8f) { StartCap = LineCap.Flat, EndCap = LineCap.Flat };
-        _rulerTickPen = new Pen(text, 1.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        _rulerLinePen = new Pen(line, 2f) { StartCap = LineCap.Flat, EndCap = LineCap.Flat };
+        _rulerTickPen = new Pen(line, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
         _rulerFgBrush = new SolidBrush(text);
         _rulerFont ??= UiChrome.PointFont(9.5f);
         _rulerThemeKey = key;
@@ -369,7 +359,6 @@ public sealed partial class RegionOverlayForm
 
         EnsureRulerChrome();
 
-        g.DrawLine(RulerShadowPen, from.X + 1, from.Y + 1, to.X + 1, to.Y + 1);
         g.DrawLine(_rulerLinePen!, from, to);
         g.DrawLine(_rulerTickPen!, from.X - nx * tickHalf, from.Y - ny * tickHalf,
                             from.X + nx * tickHalf, from.Y + ny * tickHalf);
@@ -382,7 +371,7 @@ public sealed partial class RegionOverlayForm
         var sz = g.MeasureString(text, _rulerFont!);
         var mid = new PointF((from.X + to.X) / 2f, (from.Y + to.Y) / 2f);
         var label = new RectangleF(mid.X - sz.Width / 2f - 10, mid.Y - sz.Height - 14, sz.Width + 20, sz.Height + 10);
-        WindowsDockRenderer.PaintSurface(g, label);
+        WindowsDockRenderer.PaintSurface(g, label, UiChrome.ScaledControlRadius);
         g.DrawString(text, _rulerFont!, _rulerFgBrush!, label.X + 10, label.Y + 5);
 
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SystemDefault;

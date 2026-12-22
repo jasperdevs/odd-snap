@@ -15,7 +15,7 @@ public static class WindowsMenuRenderer
     /// For every item, instead of the menu's own: WinForms sizes that one for the monitor by itself, but nothing else
     /// about the menu. Everything here follows <see cref="UiChrome.DpiScale"/>, like the toolbar the menu belongs to.
     /// </summary>
-    private static Font ItemFont => UiChrome.SharedFont(10.5f);
+    private static Font ItemFont => UiChrome.SharedFont(UiChrome.BodyText);
 
     public static ContextMenuStrip Create(bool showImages = true, int minWidth = DefaultWidth)
     {
@@ -37,7 +37,7 @@ public static class WindowsMenuRenderer
             ShowImageMargin = showImages,
             ShowCheckMargin = false,
             Padding = new Padding(0, 4, 0, 4),
-            DropShadowEnabled = true,
+            DropShadowEnabled = false,
             MinimumSize = new Size(minWidth, 0),
             Renderer = new Renderer(bg, fg, hover, active, muted, sep, stroke, showImages)
         };
@@ -160,7 +160,7 @@ public static class WindowsMenuRenderer
         if (menu.Width <= 0 || menu.Height <= 0 || OddSnap.Native.Dwm.IsWindows11)
             return;
 
-        using var path = Renderer.RoundedRect(new Rectangle(0, 0, menu.Width, menu.Height), 8);
+        using var path = Renderer.RoundedRect(new Rectangle(0, 0, menu.Width, menu.Height), ScaleForScreen(Look.SurfaceRadius));
         var previous = menu.Region;
         menu.Region = new Region(path);
         previous?.Dispose();
@@ -204,11 +204,11 @@ public static class WindowsMenuRenderer
 
         protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
         {
-            if (OddSnap.Native.Dwm.IsWindows11)
-                return; // drawn by Windows around the rounded window
+            if (Theme.Contrast is null || OddSnap.Native.Dwm.IsWindows11)
+                return;
 
             using var pen = new Pen(_stroke);
-            using var path = RoundedRect(new Rectangle(0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1), 8);
+            using var path = RoundedRect(new Rectangle(0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1), ScaleForScreen(Look.SurfaceRadius));
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             e.Graphics.DrawPath(pen, path);
         }
@@ -229,7 +229,7 @@ public static class WindowsMenuRenderer
             int insetY = ScaleForScreen(2);
             var rect = new Rectangle(insetX, insetY, e.Item.Width - (insetX * 2), e.Item.Height - (insetY * 2));
             using var brush = new SolidBrush(active ? _active : _hover);
-            using var path = RoundedRect(rect, ScaleForScreen(4));
+            using var path = RoundedRect(rect, ScaleForScreen(Look.ControlRadius));
             e.Graphics.FillPath(brush, path);
             if (Theme.Contrast is not null && e.Item.Selected)
             {

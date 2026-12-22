@@ -38,12 +38,9 @@
         </Style>
     </Window.Resources>
 
-    <Border x:Name="RootBorder" CornerRadius="8" ClipToBounds="True" BorderThickness="1"
+    <Border x:Name="RootBorder" CornerRadius="8" ClipToBounds="True" BorderThickness="{DynamicResource SurfaceOutlineThickness}"
             Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
             BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="24" ShadowDepth="2" Opacity="0.4" Color="Black"/>
-        </Border.Effect>
 
         <Grid>
             <Grid.RowDefinitions>
@@ -120,7 +117,7 @@
                     <Grid>
                         <Rectangle x:Name="TranslationShimmerRect" Fill="{DynamicResource TranslationShimmerBrush}" RadiusX="4" RadiusY="4"/>
                         <StackPanel Margin="12,8,12,8" VerticalAlignment="Center">
-                            <Border Height="10" Width="150" CornerRadius="5" Background="{DynamicResource TranslationShimmerBrush}" HorizontalAlignment="Left"/>
+                            <Border Height="10" Width="150" CornerRadius="4" Background="{DynamicResource TranslationShimmerBrush}" HorizontalAlignment="Left"/>
                             <Border Height="8" Margin="0,8,0,0" CornerRadius="4" Background="{DynamicResource TranslationShimmerBrush}"/>
                             <Border Height="8" Margin="0,6,42,0" CornerRadius="4" Background="{DynamicResource TranslationShimmerBrush}"/>
                             <ProgressBar x:Name="TranslateProgressBar"
@@ -138,10 +135,7 @@
             </Grid>
 
             <!-- Footer, like a Windows 11 dialog's button bar. -->
-            <Border Grid.Row="4" Margin="0,16,0,0" Padding="16" CornerRadius="0,0,7,7"
-                    BorderThickness="0,1,0,0"
-                    Background="{DynamicResource LayerFillColorAltBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+            <Border Grid.Row="4" Margin="0,16,0,0" Padding="16">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
                         <ui:Button x:Name="CopyTranslationBtn" Content="Copy result"

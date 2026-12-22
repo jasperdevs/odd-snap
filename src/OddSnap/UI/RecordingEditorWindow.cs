@@ -40,7 +40,7 @@ internal sealed class RecordingEditorWindow : Window
     private readonly TimelineBar _bar;
     private readonly CaptionPanel _captions;
     private readonly Border _captionSide;
-    private readonly TextBlock _status = new() { FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _status = new() { FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _play, _undo, _redo, _split, _remove, _speed, _captionButton, _delete, _size, _save, _saveCopy;
     private readonly DispatcherTimer _loading = new() { Interval = TimeSpan.FromMilliseconds(120) };
     private readonly DispatcherTimer _playing = new() { Interval = TimeSpan.FromMilliseconds(33) };
@@ -117,9 +117,9 @@ internal sealed class RecordingEditorWindow : Window
             },
         };
 
-        _save = new Button { Content = T("Save"), Appearance = ControlAppearance.Primary, MinWidth = 104, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Ctrl+S" };
+        _save = new Button { Content = T("Save"), Appearance = ControlAppearance.Primary, MinWidth = 112, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Ctrl+S" };
         _save.Click += async (_, _) => await SaveAsync(copy: false);
-        _saveCopy = new Button { Content = T("Save as new"), MinWidth = 104, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Ctrl+Shift+S" };
+        _saveCopy = new Button { Content = T("Save as new"), MinWidth = 112, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Ctrl+Shift+S" };
         _saveCopy.Click += async (_, _) => await SaveAsync(copy: true);
         var cancel = new Button { Content = T(isNew ? "Keep as is" : "Cancel"), MinWidth = 88, IsCancel = true };
         cancel.Click += (_, _) => Close();
@@ -132,14 +132,12 @@ internal sealed class RecordingEditorWindow : Window
 
         var left = new StackPanel { Orientation = Orientation.Horizontal, Children = { _delete, _size, _status } };
         var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, _saveCopy, _save } };
-        var footer = new Border { Padding = new Thickness(24, 16, 24, 16), Margin = new Thickness(0, 12, 0, 0), BorderThickness = new Thickness(0, 1, 0, 0), Child = new Grid { Children = { left, right } } };
-        footer.SetResourceReference(Border.BorderBrushProperty, "DividerStrokeColorDefaultBrush");
+        var footer = new Border { Padding = new Thickness(24, 16, 24, 16), Margin = new Thickness(0, 12, 0, 0), Child = new Grid { Children = { left, right } } };
 
         _captions = new CaptionPanel(path, settings.CaptionModel, _closing.Token) { Margin = new Thickness(20, 16, 20, 16), ForResult = () => CaptionTrack.ForResult(UsedCaptions, _bar.Timeline) };
         _captions.Changed += () => { ShowCaption(); UpdateButtons(); };
         _captions.MomentChosen += time => { StopPlaying(); _bar.MoveTo(time); ShowAt(time); };
-        _captionSide = new Border { Width = 300, BorderThickness = new Thickness(1, 0, 0, 0), Child = _captions, Visibility = Visibility.Collapsed };
-        _captionSide.SetResourceReference(Border.BorderBrushProperty, "DividerStrokeColorDefaultBrush");
+        _captionSide = new Border { Width = 300, Child = _captions, Visibility = Visibility.Collapsed };
 
         _caption = new CaptionPreview { Video = info.Size };
         var stage = new Border { Margin = new Thickness(24, 12, 24, 0), CornerRadius = new CornerRadius(4), Background = System.Windows.Media.Brushes.Black, Child = new Grid { Children = { _picture, _caption } } };

@@ -14,7 +14,7 @@ internal sealed class LiveSelectionAdornerForm : ScreenPixelForm
     private readonly System.Diagnostics.Stopwatch _renderStopwatch = System.Diagnostics.Stopwatch.StartNew();
     private readonly System.Windows.Forms.Timer _renderTimer = new() { Interval = UiChrome.FrameIntervalMs };
 
-    private readonly Font _readoutFont = UiChrome.ChromeFont(9f, FontStyle.Bold);
+    private readonly Font _readoutFont = UiChrome.ChromeFont(UiChrome.SmallText, FontStyle.Bold);
     private readonly Font _hintFont = CaptureHint.CreateFont();
 
     private Bitmap? _surface;
@@ -142,7 +142,7 @@ internal sealed class LiveSelectionAdornerForm : ScreenPixelForm
     private Rectangle GetHintContentBounds()
     {
         var bounds = CaptureHint.GetBounds(_hint, _hintFont, _virtualBounds);
-        bounds.Inflate(WindowsDockRenderer.ShadowExtent, WindowsDockRenderer.ShadowExtent);
+        bounds.Inflate(1, 1);
         return ClampToVirtualClient(bounds);
     }
 
@@ -171,7 +171,7 @@ internal sealed class LiveSelectionAdornerForm : ScreenPixelForm
 
     private void DrawHint(Graphics g)
         => CaptureHint.Draw(g, _hint, _hintFont,
-            Rectangle.Inflate(_contentBounds, -WindowsDockRenderer.ShadowExtent, -WindowsDockRenderer.ShadowExtent));
+            Rectangle.Inflate(_contentBounds, -1, -1));
 
     private void DrawSelection(Graphics g)
     {

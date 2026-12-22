@@ -65,7 +65,7 @@ public sealed partial class RegionOverlayForm
 
         // Spectrum: hue at full strength, white to the left, black toward the bottom.
         var spectrum = ColorSpectrumRect;
-        using (var clip = RRect(spectrum, 4))
+        using (var clip = RRect(spectrum, UiChrome.ScaledControlRadius))
         {
             var state = g.Save();
             g.SetClip(clip);
@@ -80,7 +80,7 @@ public sealed partial class RegionOverlayForm
 
         float sx = spectrum.X + _pickerSat * spectrum.Width;
         float sy = spectrum.Y + (1f - _pickerVal) * spectrum.Height;
-        DrawColorHandle(g, sx, sy, 7f);
+        DrawColorHandle(g, sx, sy, UiChrome.ScaleFloat(8f));
 
         // Hue slider.
         var hue = ColorHueRect;
@@ -99,51 +99,46 @@ public sealed partial class RegionOverlayForm
             };
             g.FillPath(hueBrush, path);
         }
-        DrawColorHandle(g, hue.X + _pickerHue / 360f * hue.Width, hue.Y + hue.Height / 2f, 8f);
+        DrawColorHandle(g, hue.X + _pickerHue / 360f * hue.Width, hue.Y + hue.Height / 2f, UiChrome.ScaleFloat(8f));
 
         // Current color and its hex value.
         var chosen = ChosenColor;
         var row = ColorValueRowRect;
         var preview = new Rectangle(row.X, row.Y, ColorRowHeight, ColorRowHeight);
-        using (var previewPath = RRect(preview, 4))
+        using (var previewPath = RRect(preview, UiChrome.ScaledControlRadius))
         {
             g.FillPath(SketchRenderer.GetToolColorBrush(chosen), previewPath);
-            using var outline = new Pen(UiChrome.SurfaceBorderStrong, 1f);
-            g.DrawPath(outline, previewPath);
         }
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         string hex = $"#{chosen.R:X2}{chosen.G:X2}{chosen.B:X2}";
         var hexFont = GetPickerSearchFont();
         var hexSize = g.MeasureString(hex, hexFont);
         g.DrawString(hex, hexFont, SketchRenderer.GetToolColorBrush(UiChrome.SurfaceTextPrimary),
-            preview.Right + 10, row.Y + (row.Height - hexSize.Height) / 2f);
+            preview.Right + UiChrome.ScaleInt(8), row.Y + (row.Height - hexSize.Height) / 2f);
         g.TextRenderingHint = TextRenderingHint.SystemDefault;
 
         // Saved colors, then the "+" button that saves the current color.
         for (int i = 0; i < _savedColors.Count; i++)
         {
             var swatchRect = GetColorPickerSwatchRect(i);
-            using var swatchPath = RRect(swatchRect, 4);
+            using var swatchPath = RRect(swatchRect, UiChrome.ScaledControlRadius);
             g.FillPath(SketchRenderer.GetToolColorBrush(_savedColors[i]), swatchPath);
-            using var outline = new Pen(UiChrome.SurfaceBorderStrong, 1f);
-            g.DrawPath(outline, swatchPath);
             if (_savedColors[i].ToArgb() == chosen.ToArgb())
             {
-                var ring = RectangleF.Inflate(swatchRect, 2.5f, 2.5f);
-                using var ringPath = RRect(ring, 6);
-                using var accent = new Pen(UiChrome.SystemAccent, 2f);
+                float reach = UiChrome.ScaleFloat(2.5f);
+                var ring = RectangleF.Inflate(swatchRect, reach, reach);
+                using var ringPath = RRect(ring, UiChrome.ScaledControlRadius + reach);
+                using var accent = new Pen(UiChrome.SystemAccent, UiChrome.ScaleFloat(2f));
                 g.DrawPath(accent, ringPath);
             }
         }
 
         var saveRect = GetSaveColorButtonRect();
-        using (var savePath = RRect(saveRect, 4))
+        using (var savePath = RRect(saveRect, UiChrome.ScaledControlRadius))
         {
             g.FillPath(SketchRenderer.GetToolColorBrush(UiChrome.SurfaceHover), savePath);
-            using var outline = new Pen(UiChrome.SurfaceBorderStrong, 1f);
-            g.DrawPath(outline, savePath);
         }
-        using (var glyphFont = UiChrome.IconFont(9f))
+        using (var glyphFont = UiChrome.IconFont(UiChrome.IconText))
             g.DrawString("", glyphFont, SketchRenderer.GetToolColorBrush(UiChrome.SurfaceTextPrimary), saveRect, _iconFmt);
 
         if (ShowsLineRow)

@@ -54,7 +54,7 @@
         </Style>
 
         <Style x:Key="OddSnapTitleCloseButton" TargetType="Border" BasedOn="{StaticResource OddSnapTitleButton}">
-            <Setter Property="CornerRadius" Value="0,7,0,0"/>
+            <Setter Property="CornerRadius" Value="0,8,0,0"/>
         </Style>
 
         <Style x:Key="OddSnapTitleButtonIcon" TargetType="TextBlock">
@@ -165,7 +165,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
-                        <Border x:Name="Pill" MinWidth="28" Height="26" Padding="9,0" CornerRadius="4" BorderThickness="1"
+                        <Border x:Name="Pill" MinWidth="28" Height="24" Padding="8,0" CornerRadius="4" BorderThickness="1"
                                 Background="{DynamicResource ControlFillColorDefaultBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
                             <TextBlock Text="{TemplateBinding Text}" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
                         </Border>

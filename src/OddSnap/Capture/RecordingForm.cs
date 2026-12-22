@@ -96,7 +96,7 @@ public sealed partial class RecordingForm : ScreenPixelForm
     private static readonly Color TransKey = Color.FromArgb(1, 2, 3);
 
     // Cached GDI objects for paint
-    private readonly Font _readoutFont = UiChrome.ChromeFont(9f, FontStyle.Bold);
+    private readonly Font _readoutFont = UiChrome.ChromeFont(UiChrome.SmallText, FontStyle.Bold);
     private readonly Font _hintFont = CaptureHint.CreateFont();
     private RecordingFormatBar? _formatBar;
 
@@ -288,7 +288,7 @@ public sealed partial class RecordingForm : ScreenPixelForm
             _selectionCursor = e.Location;
             _selection = Rectangle.Empty;
             if (_formatBar is not null) // out of the way while dragging
-                Invalidate(InflateForRepaint(_formatBar.Bounds, WindowsDockRenderer.ShadowExtent * 2));
+                Invalidate(InflateForRepaint(_formatBar.Bounds, 4));
             UpdateLiveSelectionAdorner();
             if (!oldAutoDetectRect.IsEmpty)
                 Invalidate(InflateForRepaint(oldAutoDetectRect, 16));

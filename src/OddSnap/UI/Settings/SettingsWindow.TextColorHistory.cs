@@ -16,45 +16,18 @@ public partial class SettingsWindow
 {
     private const int TextHistoryCollapsedPreviewChars = 1200;
     private const int TextHistoryTooltipPreviewChars = 1800;
-    private static readonly System.Windows.Media.Brush HistoryCardIdleBrush = CreateFrozenHistoryBrush(System.Windows.Media.Color.FromArgb(12, 255, 255, 255));
-    private static readonly System.Windows.Media.Brush HistoryCardHoverBrush = CreateFrozenHistoryBrush(System.Windows.Media.Color.FromArgb(24, 255, 255, 255));
-    private static readonly System.Windows.Media.Brush HistoryCardFocusBrush = CreateFrozenHistoryBrush(System.Windows.Media.Color.FromArgb(150, 255, 255, 255));
-
-    private static System.Windows.Media.Brush CreateFrozenHistoryBrush(System.Windows.Media.Color color)
-    {
-        var brush = new SolidColorBrush(color);
-        brush.Freeze();
-        return brush;
-    }
-
+    /// <summary>The card of a saved text, code or color, filled like every other card. Its outline shows that it is selected.</summary>
     private static void WireHistoryCardChrome(Border card)
     {
-        card.MouseEnter += (_, _) =>
-        {
-            card.Background = HistoryCardHoverBrush;
-            card.BorderBrush = HistoryCardFocusBrush;
-        };
-        card.MouseLeave += (_, _) =>
-        {
-            if (!card.IsKeyboardFocusWithin)
-            {
-                card.Background = HistoryCardIdleBrush;
-                card.BorderBrush = Brushes.Transparent;
-            }
-        };
-        card.GotKeyboardFocus += (_, _) =>
-        {
-            card.Background = HistoryCardHoverBrush;
-            card.BorderBrush = HistoryCardFocusBrush;
-        };
-        card.LostKeyboardFocus += (_, _) =>
-        {
-            if (card.IsMouseOver)
-                return;
+        void Fill(bool hot) => card.SetResourceReference(Border.BackgroundProperty,
+            hot ? "CardBackgroundFillColorSecondaryBrush" : "CardBackgroundFillColorDefaultBrush");
 
-            card.Background = HistoryCardIdleBrush;
-            card.BorderBrush = Brushes.Transparent;
-        };
+        Fill(false);
+        card.SetResourceReference(FocusVisualStyleProperty, "DefaultControlFocusVisualStyle");
+        card.MouseEnter += (_, _) => Fill(true);
+        card.MouseLeave += (_, _) => Fill(card.IsKeyboardFocusWithin);
+        card.GotKeyboardFocus += (_, _) => Fill(true);
+        card.LostKeyboardFocus += (_, _) => Fill(card.IsMouseOver);
     }
 
     private string _ocrSearchQuery = "";
@@ -257,12 +230,11 @@ public partial class SettingsWindow
     {
         var card = new Border
         {
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(12),
-            Margin = new Thickness(0, 0, 0, 6),
-            Background = HistoryCardIdleBrush,
+            CornerRadius = new CornerRadius(Look.ControlRadius),
+            Padding = new Thickness(10),
+            Margin = new Thickness(0, 0, 0, 4),
             BorderBrush = Brushes.Transparent,
-            BorderThickness = new Thickness(1),
+            BorderThickness = new Thickness(2),
             Focusable = true,
             ToolTip = "Copy this text history item",
             DataContext = entry
@@ -471,12 +443,11 @@ public partial class SettingsWindow
             : System.Windows.Media.Color.FromArgb(0, 0, 0, 0);
         var card = new Border
         {
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(10, 8, 12, 8),
-            Margin = new Thickness(0, 0, 0, 3),
-            Background = HistoryCardIdleBrush,
+            CornerRadius = new CornerRadius(Look.ControlRadius),
+            Padding = new Thickness(10),
+            Margin = new Thickness(0, 0, 0, 4),
             BorderBrush = Brushes.Transparent,
-            BorderThickness = new Thickness(1),
+            BorderThickness = new Thickness(2),
             Focusable = true,
             ToolTip = "Copy this color value",
             DataContext = entry
@@ -496,8 +467,6 @@ public partial class SettingsWindow
             Height = 36,
             CornerRadius = new CornerRadius(18),
             Background = new SolidColorBrush(swatchColor),
-            BorderThickness = new Thickness(1),
-            BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(30, 255, 255, 255)),
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 12, 0),
             ToolTip = hasValidColor ? $"Color preview {displayHex}" : "Invalid color preview"
@@ -514,8 +483,8 @@ public partial class SettingsWindow
         var hexBlock = new TextBlock
         {
             Text = displayHex,
-            FontSize = 13,
-            FontWeight = FontWeights.Medium,
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
             FontFamily = new System.Windows.Media.FontFamily("Cascadia Code, Consolas, Microsoft YaHei UI, Microsoft JhengHei UI, Malgun Gothic, Yu Gothic UI, Segoe UI Variable Text"),
             ToolTip = displayHex
         };
@@ -629,17 +598,17 @@ public partial class SettingsWindow
             {
                 Height = 1,
                 Background = Theme.Brush(Theme.BorderSubtle),
-                Margin = new Thickness(6, 14, 6, 0)
+                Margin = new Thickness(0, 14, 0, 0)
             });
         }
 
         var label = new TextBlock
         {
             Text = FormatHistoryGroupLabel(date),
-            FontSize = 12,
+            FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             FontFamily = new System.Windows.Media.FontFamily(LocalizationService.UiFontStack()),
-            Margin = new Thickness(6, 12, 0, 6)
+            Margin = new Thickness(0, 12, 0, 6)
         };
         label.SetResourceReference(TextBlock.ForegroundProperty, "ThemeTextPrimaryBrush");
         target.Children.Add(label);
@@ -919,8 +888,10 @@ public partial class SettingsWindow
 
     private void UpdateSelectableCardSelection(Border card, Border badge, bool selected)
     {
-        card.BorderThickness = new Thickness(selected ? Theme.StrokeThickness : 0);
-        card.BorderBrush = selected ? Theme.StrokeBrush() : System.Windows.Media.Brushes.Transparent;
+        if (selected)
+            card.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush");
+        else
+            card.BorderBrush = Brushes.Transparent;
         badge.Visibility = _selectMode || selected ? Visibility.Visible : Visibility.Collapsed;
         badge.Opacity = selected ? 1 : 0.45;
         UpdateSelectionBadgeAccessibility(badge, selected);

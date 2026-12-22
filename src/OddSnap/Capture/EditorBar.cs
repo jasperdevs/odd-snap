@@ -115,7 +115,7 @@ internal sealed class EditorBar : Panel
     private sealed class BarButton : Button
     {
         private readonly string? _icon;
-        private readonly Font _font = UiChrome.ChromeFont(10.5f);
+        private readonly Font _font = UiChrome.ChromeFont(UiChrome.BodyText);
         private readonly ToolTip _toolTip = new() { InitialDelay = UiChrome.ToolTipDelay, ReshowDelay = UiChrome.ToolTipDelay };
         private bool _hovered, _pressed;
 
@@ -172,7 +172,7 @@ internal sealed class EditorBar : Panel
                 color = Color.FromArgb(90, color);
             if (_icon is not null)
             {
-                float size = UiChrome.ScaleInt(18);
+                float size = UiChrome.ScaleInt(20);
                 float x = ShowText ? UiChrome.ScaleInt(12) : (Width - size) / 2;
                 FluentIcons.DrawIcon(g, _icon, new RectangleF(x, (Height - size) / 2, size, size), color, 0f);
                 if (ShowText)

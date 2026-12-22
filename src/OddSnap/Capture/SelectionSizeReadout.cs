@@ -1,17 +1,16 @@
 using System.Drawing;
 using System.Drawing.Text;
 using System.Windows.Forms;
+using OddSnap.Helpers;
 
 namespace OddSnap.Capture;
 
 internal static class SelectionSizeReadout
 {
-    private const int CursorOffsetX = 11;
-    private const int CursorOffsetY = 7;
+    private static int Offset => UiChrome.ScaleInt(12);
+    private static int PadX => UiChrome.ScaleInt(8);
+    private static int PadY => UiChrome.ScaleInt(4);
     private const int Gap = 3;
-
-    private static readonly SolidBrush HaloBrush = new(Color.FromArgb(160, 0, 0, 0));
-    private static readonly SolidBrush TextBrush = new(Color.FromArgb(245, 255, 255, 255));
 
     public static Rectangle GetBounds(Point cursor, Rectangle selection, Font font, Rectangle clientBounds, IReadOnlyList<string>? details = null)
     {
@@ -32,35 +31,21 @@ internal static class SelectionSizeReadout
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
         var lines = BuildLines(selection, details);
-        var size = Measure(lines, font);
-        var textRect = GetTextBounds(cursor, size, clientBounds);
+        var label = GetTextBounds(cursor, Measure(lines, font), clientBounds);
+        WindowsDockRenderer.PaintSurface(g, label, UiChrome.ScaledControlRadius);
 
         int lineHeight = GetLineHeight(font);
         for (int i = 0; i < lines.Length; i++)
-        {
-            var point = new PointF(textRect.X, textRect.Y + (lineHeight - 1) * i);
-            DrawReadableLine(g, lines[i], font, HaloBrush, TextBrush, point);
-        }
+            g.DrawString(lines[i], font,
+                SketchRenderer.GetToolColorBrush(i == 0 ? UiChrome.SurfaceTextPrimary : UiChrome.SurfaceTextSecondary),
+                label.X + PadX, label.Y + PadY + lineHeight * i, StringFormat.GenericTypographic);
 
         g.TextRenderingHint = oldTextHint;
         g.SmoothingMode = oldSmoothing;
     }
 
     private static string[] BuildLines(Rectangle selection, IReadOnlyList<string>? details)
-    {
-        if (details is null || details.Count == 0)
-            return [selection.Width.ToString(), selection.Height.ToString()];
-
-        var lines = new List<string>(details.Count + 2);
-        foreach (var detail in details)
-        {
-            if (!string.IsNullOrWhiteSpace(detail))
-                lines.Add(detail);
-        }
-        lines.Add(selection.Width.ToString());
-        lines.Add(selection.Height.ToString());
-        return lines.ToArray();
-    }
+        => [$"{selection.Width} × {selection.Height}", .. details?.Where(detail => !string.IsNullOrWhiteSpace(detail)) ?? []];
 
     private static Size Measure(IReadOnlyList<string> lines, Font font)
     {
@@ -72,18 +57,18 @@ internal static class SelectionSizeReadout
             width = Math.Max(width, size.Width);
         }
 
-        return new Size(width, GetLineHeight(font) * lines.Count - 1);
+        return new Size(width + PadX * 2, GetLineHeight(font) * lines.Count + PadY * 2);
     }
 
     private static Rectangle GetTextBounds(Point cursor, Size size, Rectangle clientBounds)
     {
-        int x = cursor.X + CursorOffsetX;
-        int y = cursor.Y + CursorOffsetY;
+        int x = cursor.X + Offset;
+        int y = cursor.Y + Offset;
 
         if (x + size.Width > clientBounds.Right - Gap)
-            x = cursor.X - CursorOffsetX - size.Width;
+            x = cursor.X - Offset - size.Width;
         if (y + size.Height > clientBounds.Bottom - Gap)
-            y = cursor.Y - CursorOffsetY - size.Height;
+            y = cursor.Y - Offset - size.Height;
 
         x = Math.Clamp(x, clientBounds.Left + Gap, Math.Max(clientBounds.Left + Gap, clientBounds.Right - size.Width - Gap));
         y = Math.Clamp(y, clientBounds.Top + Gap, Math.Max(clientBounds.Top + Gap, clientBounds.Bottom - size.Height - Gap));
@@ -93,13 +78,4 @@ internal static class SelectionSizeReadout
     private static int GetLineHeight(Font font)
         => Math.Max(1, TextRenderer.MeasureText("0", font, Size.Empty,
             TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Height - 1);
-
-    private static void DrawReadableLine(Graphics g, string text, Font font, Brush haloBrush, Brush textBrush, PointF point)
-    {
-        g.DrawString(text, font, haloBrush, point.X + 1, point.Y);
-        g.DrawString(text, font, haloBrush, point.X - 1, point.Y);
-        g.DrawString(text, font, haloBrush, point.X, point.Y + 1);
-        g.DrawString(text, font, haloBrush, point.X, point.Y - 1);
-        g.DrawString(text, font, textBrush, point);
-    }
 }

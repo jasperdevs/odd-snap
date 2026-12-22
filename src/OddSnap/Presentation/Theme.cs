@@ -77,7 +77,7 @@ public static class Theme
     // Helpers.UiChrome converts these to System.Drawing colors — add new surface
     // tokens here, not there, so the WPF and GDI palettes cannot drift.
     public static Color SurfaceWindowBackground => Contrast?.Window ?? (IsDark ? C(28, 28, 28) : C(245, 245, 245));
-    public static Color SurfaceBackground => Contrast?.Window ?? (IsDark ? C(44, 44, 44) : C(249, 249, 249)); // Windows 11 flyout
+    public static Color SurfaceBackground => SurfacePill;
     public static Color SurfaceElevated => Contrast?.Window ?? (IsDark ? C(56, 56, 56) : C(255, 255, 255));
     public static Color SurfaceBorder => Contrast?.WindowText ?? (IsDark ? CA(255, 255, 255, 24) : CA(0, 0, 0, 24));
     public static Color SurfaceBorderStrong => Contrast?.WindowText ?? (IsDark ? CA(255, 255, 255, 34) : CA(0, 0, 0, 36));
@@ -89,9 +89,8 @@ public static class Theme
     public static Color SurfaceTextSecondary => Contrast?.WindowText ?? (IsDark ? CA(255, 255, 255, 197) : CA(0, 0, 0, 158));
     public static Color SurfaceTextMuted => Contrast?.WindowText ?? (IsDark ? CA(255, 255, 255, 135) : CA(0, 0, 0, 114));
     public static Color SurfaceHover => Contrast?.Window ?? (IsDark ? CA(255, 255, 255, 15) : CA(0, 0, 0, 9)); // SubtleFillColorSecondary
-    public static Color SurfacePill => Contrast?.Window ?? (IsDark ? C(44, 44, 44) : C(249, 249, 249));
-    public static Color SurfaceTooltip => Contrast?.Window ?? (IsDark ? C(44, 44, 44) : C(249, 249, 249));
-    public static Color SurfaceShadow => CA(0, 0, 0, IsDark ? (byte)60 : (byte)34);
+    public static Color SurfacePill => Contrast?.Window ?? Look.Surface(IsDark);
+    public static Color SurfaceTooltip => SurfacePill;
     public static Color SurfaceDimOverlay => CA(0, 0, 0, IsDark ? (byte)35 : (byte)18);
     public static Color SurfaceSelectionOverlay => CA(0, 0, 0, IsDark ? (byte)100 : (byte)72);
 

@@ -25,8 +25,8 @@ internal sealed class CaptureControlBar : ScreenPixelForm
     private Rectangle _screenArea;
     private Color? _indicator;
     private readonly bool _activates;
-    private readonly Font _statusFont = UiChrome.ChromeFont(10.5f, FontStyle.Bold);
-    private readonly Font _labelFont = UiChrome.ChromeFont(10.5f);
+    private readonly Font _statusFont = UiChrome.ChromeFont(UiChrome.BodyText, FontStyle.Bold);
+    private readonly Font _labelFont = UiChrome.ChromeFont(UiChrome.BodyText);
     private Rectangle[] _buttonRects;
     private readonly WindowsToolTip _toolTip = new();
     private Rectangle _barRect;
@@ -169,18 +169,21 @@ internal sealed class CaptureControlBar : ScreenPixelForm
     private static int MeasureText(string text, Font font)
         => TextRenderer.MeasureText(text, font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width + 6;
 
+    /// <summary>Around the bar, for its smooth edge.</summary>
+    private const int Edge = 1;
+
     private void LayoutBar()
     {
-        int maxWidth = _screenArea.Width - WindowsDockRenderer.ShadowExtent * 2;
+        int maxWidth = _screenArea.Width - Edge * 2;
         int width = LayoutContent(labels: true);
         if (width > maxWidth)
             width = LayoutContent(labels: false);
 
         var size = new Size(width, BarHeight);
         var bar = _wasDragged
-            ? KeepInside(new Rectangle(Left + (Width - width) / 2, Top + WindowsDockRenderer.ShadowExtent, size.Width, size.Height), _screenArea)
+            ? KeepInside(new Rectangle(Left + (Width - width) / 2, Top + Edge, size.Width, size.Height), _screenArea)
             : GetPlacement(_captureRegion, _screenArea, size, UiChrome.ScaleInt(14), UiChrome.ScaleInt(12));
-        Bounds = Rectangle.Inflate(bar, WindowsDockRenderer.ShadowExtent, WindowsDockRenderer.ShadowExtent);
+        Bounds = Rectangle.Inflate(bar, Edge, Edge);
     }
 
     private static int BarHeight => UiChrome.ScaleInt(40);
@@ -196,9 +199,9 @@ internal sealed class CaptureControlBar : ScreenPixelForm
     private int LayoutContent(bool labels)
     {
         _showLabels = labels;
-        int origin = WindowsDockRenderer.ShadowExtent;
+        int origin = Edge;
         int height = BarHeight;
-        int buttonHeight = UiChrome.ScaleInt(30), edge = (height - buttonHeight) / 2;
+        int buttonHeight = UiChrome.ScaleInt(32), edge = (height - buttonHeight) / 2;
         int x = origin + UiChrome.ScaleInt(16);
         if (_indicator is not null)
             x += UiChrome.ScaleInt(18);
@@ -212,7 +215,7 @@ internal sealed class CaptureControlBar : ScreenPixelForm
         for (int i = 0; i < _buttons.Length; i++)
         {
             int buttonWidth = ShowsLabel(_buttons[i])
-                ? UiChrome.ScaleInt(9 + 20 + 6 + 13) + MeasureText(LocalizationService.Translate(_buttons[i].Label), _labelFont)
+                ? UiChrome.ScaleInt(8 + 20 + 6 + 12) + MeasureText(LocalizationService.Translate(_buttons[i].Label), _labelFont)
                 : buttonHeight;
             _buttonRects[i] = new Rectangle(x, origin + (height - buttonHeight) / 2, buttonWidth, buttonHeight);
             x += buttonWidth + (i == _buttons.Length - 1 ? edge : UiChrome.ScaleInt(4));
@@ -288,7 +291,7 @@ internal sealed class CaptureControlBar : ScreenPixelForm
 
     private void PaintBar(Graphics g)
     {
-        WindowsDockRenderer.PaintSurface(g, _barRect, _barRect.Height / 2f);
+        WindowsDockRenderer.PaintSurface(g, _barRect);
 
         if (_indicator is { } indicator)
         {
@@ -304,15 +307,14 @@ internal sealed class CaptureControlBar : ScreenPixelForm
             var button = _buttons[i];
             var rect = _buttonRects[i];
             bool pressed = _pressed == i, hovered = _hovered == i, labeled = ShowsLabel(button);
-            float radius = rect.Height / 2f;
             if (button.Primary)
-                WindowsDockRenderer.PaintAccentButton(g, rect, hovered, pressed, radius);
+                WindowsDockRenderer.PaintAccentButton(g, rect, hovered, pressed);
             else
-                WindowsDockRenderer.PaintButton(g, rect, active: false, hovered, pressed, radius);
+                WindowsDockRenderer.PaintButton(g, rect, active: false, hovered, pressed);
 
             var color = button.Primary ? UiChrome.TextOnAccent : UiChrome.SurfaceTextPrimary;
             int icon = UiChrome.ScaleInt(20);
-            int iconX = labeled ? rect.X + UiChrome.ScaleInt(9) : rect.X + (rect.Width - icon) / 2;
+            int iconX = labeled ? rect.X + UiChrome.ScaleInt(8) : rect.X + (rect.Width - icon) / 2;
             FluentIcons.DrawIcon(g, button.Icon, new RectangleF(iconX, rect.Y + (rect.Height - icon) / 2f, icon, icon), color, 0f, active: button.Primary);
             if (labeled)
             {
@@ -322,7 +324,7 @@ internal sealed class CaptureControlBar : ScreenPixelForm
             }
 
             if (_focused == i)
-                WindowsDockRenderer.PaintFocusRing(g, rect, radius);
+                WindowsDockRenderer.PaintFocusRing(g, rect);
         }
     }
 
@@ -336,9 +338,9 @@ internal sealed class CaptureControlBar : ScreenPixelForm
             var mouse = Cursor.Position;
             _wasDragged = true;
             _screenArea = Screen.FromPoint(mouse).Bounds;
-            var bar = Rectangle.Inflate(new Rectangle(mouse.X - offset.X, mouse.Y - offset.Y, Width, Height), -WindowsDockRenderer.ShadowExtent, -WindowsDockRenderer.ShadowExtent);
+            var bar = Rectangle.Inflate(new Rectangle(mouse.X - offset.X, mouse.Y - offset.Y, Width, Height), -Edge, -Edge);
             bar = KeepInside(bar, _screenArea);
-            Location = new Point(bar.X - WindowsDockRenderer.ShadowExtent, bar.Y - WindowsDockRenderer.ShadowExtent);
+            Location = new Point(bar.X - Edge, bar.Y - Edge);
             return;
         }
 

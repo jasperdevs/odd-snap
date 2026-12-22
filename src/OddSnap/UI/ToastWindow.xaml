@@ -30,13 +30,7 @@
         <Border x:Name="Root" CornerRadius="8" ClipToBounds="True"
                 MaxWidth="360" MinWidth="196"
                 SnapsToDevicePixels="True">
-            <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="3"/>
-            </Grid.RowDefinitions>
-
-            <Grid x:Name="ContentGrid" Grid.Row="0">
+            <Grid x:Name="ContentGrid">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
@@ -234,31 +228,6 @@
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </controls:ButtonBorder>
                 </Grid>
-            </Grid>
-
-            <Grid Grid.Row="1" ClipToBounds="True">
-                <Border x:Name="ProgressTrack"
-                        Background="Transparent"
-                        HorizontalAlignment="Stretch"/>
-                <Border x:Name="ProgressBar"
-                        Background="#8CFFFFFF"
-                        HorizontalAlignment="Stretch"
-                        RenderTransformOrigin="0,0.5">
-                    <Border.RenderTransform>
-                        <ScaleTransform x:Name="ProgressScale" ScaleX="1" ScaleY="1"/>
-                    </Border.RenderTransform>
-                </Border>
-            </Grid>
-
-            <Border x:Name="ShellStroke"
-                    Grid.RowSpan="2"
-                    Margin="0"
-                    CornerRadius="8"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    SnapsToDevicePixels="True"
-                    Visibility="Collapsed"
-                    IsHitTestVisible="False"/>
             </Grid>
         </Border>
     </Border>

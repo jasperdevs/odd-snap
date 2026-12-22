@@ -22,27 +22,7 @@ public sealed partial class RegionOverlayForm
         var r = new Rectangle(_toolbarRect.X, _toolbarRect.Y,
             _toolbarRect.Width, _toolbarRect.Height);
 
-        float cr = UiChrome.ScaledToolbarCornerRadius;
-
-        WindowsDockRenderer.PaintSurface(g, r, cr);
-
-        // Separator lines at group boundaries
-        foreach (int idx in _sepAfter)
-        {
-            if (idx < 0 || idx >= _toolbarButtons.Length - 1) continue;
-            if (IsVerticalDock)
-            {
-                int sy = _toolbarButtons[idx].Bottom + (UiChrome.ScaledToolbarButtonSpacing + GroupGap) / 2;
-                var inset = UiChrome.ScaleInt(10);
-                WindowsDockRenderer.PaintDivider(g, new Point(r.X + inset, sy), new Point(r.Right - inset, sy));
-            }
-            else
-            {
-                int sx = _toolbarButtons[idx].Right + (UiChrome.ScaledToolbarButtonSpacing + GroupGap) / 2;
-                var inset = UiChrome.ScaleInt(12);
-                WindowsDockRenderer.PaintDivider(g, new Point(sx, r.Y + inset), new Point(sx, r.Bottom - inset));
-            }
-        }
+        WindowsDockRenderer.PaintSurface(g, r);
 
         // Check if active mode is a flyout tool (to highlight the "more" button)
         bool flyoutToolActive = _flyoutTools.Any(t => string.Equals(t.Id, _activeToolId, StringComparison.OrdinalIgnoreCase));
@@ -56,13 +36,15 @@ public sealed partial class RegionOverlayForm
                 ? flyoutToolActive
                 : _toolbarModes[i] is not null && string.Equals(_toolbarToolIds[i], _activeToolId, StringComparison.OrdinalIgnoreCase);
 
-            WindowsDockRenderer.PaintButton(g, btn, isCurrentTool || isOpen, _hoveredButton == i);
+            var ink = UiChrome.SurfaceTextPrimary;
+            if (isCurrentTool)
+                ink = WindowsDockRenderer.PaintChoice(g, btn, selected: true, _hoveredButton == i);
+            else
+                WindowsDockRenderer.PaintButton(g, btn, isOpen, _hoveredButton == i);
             if (isColor)
                 PaintColorDot(g, btn, ChosenColor);
             else
-                DrawIcon(g, _toolbarIcons[i], btn, UiChrome.SurfaceTextPrimary, isCurrentTool);
-            if (isCurrentTool)
-                WindowsDockRenderer.PaintSelectionIndicator(g, btn);
+                DrawIcon(g, _toolbarIcons[i], btn, ink, isCurrentTool);
         }
 
         g.SmoothingMode = SmoothingMode.Default;
@@ -93,13 +75,16 @@ public sealed partial class RegionOverlayForm
         FormatFlags = StringFormatFlags.NoClip
     };
 
-    /// <summary>The current color, ringed so it stays visible when it matches the toolbar.</summary>
+    /// <summary>The current color. Only one that is nearly the same as the toolbar gets a ring, or it would not be there.</summary>
     private static void PaintColorDot(Graphics g, RectangleF button, Color color)
     {
         float size = UiChrome.ScaleFloat(16f);
         var dot = new RectangleF(button.X + (button.Width - size) / 2f, button.Y + (button.Height - size) / 2f, size, size);
         g.FillEllipse(SketchRenderer.GetToolColorBrush(color), dot);
-        using var ring = new Pen(UiChrome.SurfaceStroke, 1f);
+        var surface = UiChrome.SurfacePill;
+        if (Math.Abs(color.R - surface.R) + Math.Abs(color.G - surface.G) + Math.Abs(color.B - surface.B) > 90)
+            return;
+        using var ring = new Pen(UiChrome.SurfaceTextMuted, 1f);
         g.DrawEllipse(ring, dot);
     }
 

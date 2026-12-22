@@ -1419,18 +1419,18 @@ public partial class SettingsWindow
                     {
                         Height = 1,
                         Background = Theme.Brush(Theme.BorderSubtle),
-                        Margin = new Thickness(6, 14, 6, 0)
+                        Margin = new Thickness(0, 14, 0, 0)
                     });
                 }
 
                 target.Children.Add(new TextBlock
                 {
                     Text = FormatHistoryGroupLabel(itemDate),
-                    FontSize = 12,
+                    FontSize = 14,
                     FontWeight = FontWeights.SemiBold,
                     FontFamily = UiChrome.UiFontFamily,
                     Foreground = Theme.Brush(Theme.TextPrimary),
-                    Margin = new Thickness(6, 12, 0, 6)
+                    Margin = new Thickness(0, 12, 0, 6)
                 });
 
                 currentWrap = CreateHistoryWrapPanel(itemDate);
@@ -1451,6 +1451,8 @@ public partial class SettingsWindow
         var wrap = new WrapPanel
         {
             Tag = itemDate,
+            // The cards have room around them. This lines the outer ones up with the rest of the page.
+            Margin = new Thickness(-HistoryCardMargin, 0, -HistoryCardMargin, 0),
             HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch
         };
         wrap.Loaded += (_, _) => UpdateHistoryWrapPanelCardWidths(wrap);

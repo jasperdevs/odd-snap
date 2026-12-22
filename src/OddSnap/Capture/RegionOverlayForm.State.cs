@@ -98,8 +98,7 @@ public sealed partial class RegionOverlayForm
 
     private string[] GetSelectionReadoutDetails(Point cursor) =>
     [
-        $"X {_virtualBounds.X + cursor.X}",
-        $"Y {_virtualBounds.Y + cursor.Y}",
+        $"X {_virtualBounds.X + cursor.X}  Y {_virtualBounds.Y + cursor.Y}",
     ];
 
     // All system fonts, cached once

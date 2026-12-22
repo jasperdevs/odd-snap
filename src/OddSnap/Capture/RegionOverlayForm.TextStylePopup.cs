@@ -85,11 +85,9 @@ public sealed partial class RegionOverlayForm
             g.FillPath(SketchRenderer.GetToolColorBrush(UiChrome.SurfaceBorderStrong), rest);
         using (var filled = RRect(new RectangleF(slider.X + 9, trackY - 2, Math.Max(4, thumbX - slider.X - 9), 4), 2))
             g.FillPath(SketchRenderer.GetToolColorBrush(_textStroke ? accent : UiChrome.SurfaceTextMuted), filled);
-        // Windows 11 slider thumb: light ring with an accent center
+        // Windows 11 slider thumb: light disc with an accent center
         var thumb = new RectangleF(thumbX - 10, trackY - 10, 20, 20);
         g.FillEllipse(SketchRenderer.GetToolColorBrush(UiChrome.SurfaceElevated), thumb);
-        using (var ring = new Pen(UiChrome.SurfaceBorderStrong, 1f))
-            g.DrawEllipse(ring, thumb);
         g.FillEllipse(SketchRenderer.GetToolColorBrush(_textStroke ? accent : UiChrome.SurfaceTextMuted), RectangleF.Inflate(thumb, -5, -5));
 
         // Background style
@@ -99,10 +97,8 @@ public sealed partial class RegionOverlayForm
             var seg = GetBackgroundSegmentRect(i);
             var inner = RectangleF.Inflate(seg, -2, 0);
             bool selected = _textBackgroundStyle == BackgroundStyleOptions[i].Style;
-            WindowsDockRenderer.PaintButton(g, inner, selected, false);
-            if (selected)
-                WindowsDockRenderer.PaintSelectionIndicator(g, inner);
-            g.DrawString(LocalizationService.Translate(BackgroundStyleOptions[i].Label), font, primary, inner, _iconFmt);
+            var ink = WindowsDockRenderer.PaintChoice(g, inner, selected, hovered: false);
+            g.DrawString(LocalizationService.Translate(BackgroundStyleOptions[i].Label), font, SketchRenderer.GetToolColorBrush(ink), inner, _iconFmt);
         }
 
         g.TextRenderingHint = TextRenderingHint.SystemDefault;

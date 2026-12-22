@@ -122,7 +122,7 @@ internal sealed class RecentCapturesWindow : Window
         footer.Children.Add(history);
         Grid.SetRow(footer, 4);
         layout.Children.Add(footer);
-        var border = new Border { Child = layout, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
+        var border = new Border { Child = layout, CornerRadius = new CornerRadius(8), BorderThickness = Look.Outline };
         border.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
         border.SetResourceReference(Border.BorderBrushProperty, "SurfaceStrokeColorFlyoutBrush");
         Content = border;

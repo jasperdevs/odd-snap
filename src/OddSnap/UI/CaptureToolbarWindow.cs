@@ -16,7 +16,6 @@ namespace OddSnap.UI;
 internal sealed class CaptureToolbarWindow : Window
 {
     // Room around the card for its drop shadow (the window itself is transparent).
-    private const double ShadowMargin = 24;
 
     private bool _isClosing;
 
@@ -46,17 +45,8 @@ internal sealed class CaptureToolbarWindow : Window
         {
             Child = panel,
             Padding = new Thickness(4),
-            Margin = new Thickness(ShadowMargin),
             CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(1),
-            Effect = new System.Windows.Media.Effects.DropShadowEffect
-            {
-                Color = Colors.Black,
-                BlurRadius = 24,
-                ShadowDepth = 6,
-                Direction = 270,
-                Opacity = Theme.IsDark ? 0.4 : 0.18
-            }
+            BorderThickness = Look.Outline
         };
         card.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");
         card.SetResourceReference(Border.BorderBrushProperty, "SurfaceStrokeColorDefaultBrush");
@@ -66,7 +56,7 @@ internal sealed class CaptureToolbarWindow : Window
         Loaded += (_, _) =>
         {
             Left = area.Left + Math.Max(0, (area.Width - ActualWidth) / 2);
-            Top = area.Top + 12 - ShadowMargin;
+            Top = area.Top + 12;
             panel.Children.OfType<UiButton>().FirstOrDefault()?.Focus();
         };
         // Closing a focused window deactivates it, and calling Close again then throws.

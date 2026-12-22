@@ -38,8 +38,7 @@ internal sealed class TutorialWindow : Window
         done.Click += (_, _) => Close();
 
         // Buttons sit on their own strip at the bottom, like in Windows dialogs.
-        var footer = new Border { Padding = new Thickness(24, 16, 24, 16), BorderThickness = new Thickness(0, 1, 0, 0), Child = done };
-        footer.SetResourceReference(Border.BorderBrushProperty, "DividerStrokeColorDefaultBrush");
+        var footer = new Border { Padding = new Thickness(24, 16, 24, 16), Child = done };
         var layout = new DockPanel();
         DockPanel.SetDock(footer, Dock.Bottom);
         layout.Children.Add(footer);

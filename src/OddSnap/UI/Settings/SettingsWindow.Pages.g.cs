@@ -133,7 +133,7 @@ public partial class SettingsWindow
     private System.Windows.Controls.TextBlock ToastLayoutSelectionText => ToastPanelPage.Find<System.Windows.Controls.TextBlock>(nameof(ToastLayoutSelectionText));
     private System.Windows.Controls.Button ResetToastButtonsBtn => ToastPanelPage.Find<System.Windows.Controls.Button>(nameof(ResetToastButtonsBtn));
     private System.Windows.Controls.Grid ToastLayoutSurfaceRoot => ToastPanelPage.Find<System.Windows.Controls.Grid>(nameof(ToastLayoutSurfaceRoot));
-    private System.Windows.Controls.StackPanel ToastLayoutStack => ToastPanelPage.Find<System.Windows.Controls.StackPanel>(nameof(ToastLayoutStack));
+    private System.Windows.Controls.WrapPanel ToastLayoutStack => ToastPanelPage.Find<System.Windows.Controls.WrapPanel>(nameof(ToastLayoutStack));
     private System.Windows.Controls.Grid ToastLayoutPreviewSurface => ToastPanelPage.Find<System.Windows.Controls.Grid>(nameof(ToastLayoutPreviewSurface));
     private System.Windows.Controls.Border ToastSlotTopLeft => ToastPanelPage.Find<System.Windows.Controls.Border>(nameof(ToastSlotTopLeft));
     private System.Windows.Controls.Border ToastSlotTopInnerLeft => ToastPanelPage.Find<System.Windows.Controls.Border>(nameof(ToastSlotTopInnerLeft));

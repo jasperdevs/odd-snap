@@ -76,8 +76,7 @@ internal sealed class BackdropWindow : Window
         options.Children.Add(Amount("Round corners", 40, look.Corners, value => Change(Look with { Corners = value })));
         options.Children.Add(Amount("Shadow", 100, look.Shadow, value => Change(Look with { Shadow = value })));
 
-        var side = new Border { Width = 304, BorderThickness = new Thickness(1, 0, 0, 0), Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = options } };
-        side.SetResourceReference(Border.BorderBrushProperty, "DividerStrokeColorDefaultBrush");
+        var side = new Border { Width = 304, Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = options } };
         var accept = new Button { Content = T(action), Appearance = ControlAppearance.Primary, MinWidth = 112, IsDefault = true, Margin = new Thickness(8, 0, 0, 0) };
         accept.Click += (_, _) => { Accepted = true; Close(); };
         var cancel = new Button { Content = T("Cancel"), MinWidth = 112, IsCancel = true };
@@ -87,10 +86,8 @@ internal sealed class BackdropWindow : Window
         var footer = new Border
         {
             Padding = new Thickness(24, 16, 24, 16),
-            BorderThickness = new Thickness(0, 1, 0, 0),
             Child = new Grid { Children = { remove, new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, accept } } } },
         };
-        footer.SetResourceReference(Border.BorderBrushProperty, "DividerStrokeColorDefaultBrush");
 
         // A checkerboard, so "no background" looks like one.
         var stage = new Border { Background = Checkerboard(), Child = _preview, ClipToBounds = true };
@@ -125,7 +122,7 @@ internal sealed class BackdropWindow : Window
     }
 
     private static TextBlock Label(string text, bool first = false) =>
-        new() { Text = T(text), FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, first ? 0 : 16, 0, 8) };
+        new() { Text = T(text), FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, first ? 0 : 16, 0, 8) };
 
     private static System.Windows.Controls.ComboBox Choice<TValue>(string name, TValue current, Action<TValue> changed, params (string Label, TValue Value)[] items)
         where TValue : struct
@@ -224,8 +221,8 @@ internal sealed class BackdropWindow : Window
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="RadioButton">
             <Grid Width="40" Height="40">
                 <Border x:Name="Ring" CornerRadius="8" BorderThickness="2" BorderBrush="Transparent"/>
-                <Border Margin="4" CornerRadius="5" Background="{TemplateBinding Background}" BorderThickness="1" BorderBrush="#40808080"/>
-                <TextBlock Text="{TemplateBinding Content}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                <Border Margin="4" CornerRadius="4" Background="{TemplateBinding Background}"/>
+                <TextBlock Text="{TemplateBinding Content}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
             </Grid>
             <ControlTemplate.Triggers>
                 <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}"/></Trigger>

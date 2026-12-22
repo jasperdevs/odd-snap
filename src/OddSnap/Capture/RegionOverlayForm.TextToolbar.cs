@@ -35,7 +35,7 @@ public sealed partial class RegionOverlayForm
     private static (Font label, Font glyph, Font letter, Font chevron) GetTextToolbarFonts()
     {
         // Segoe Fluent glyphs, like the Windows formatting toolbars.
-        return (UiChrome.SharedFont(10.5f), UiChrome.SharedFont(12f, icons: true), UiChrome.SharedFont(10.5f, FontStyle.Bold), UiChrome.SharedFont(7.5f, icons: true));
+        return (UiChrome.SharedFont(UiChrome.BodyText), UiChrome.SharedFont(UiChrome.IconText, icons: true), UiChrome.SharedFont(UiChrome.BodyText, FontStyle.Bold), UiChrome.SharedFont(UiChrome.SmallIconText, icons: true));
     }
 
     private string GetTextToolbarFontLabel()
@@ -77,10 +77,8 @@ public sealed partial class RegionOverlayForm
             return rect;
         }
 
-        void Separator()
+        void Space()
         {
-            float x = cx + TextBarSeparator / 2f;
-            g.DrawLine(_pickerSeparatorPen!, x, cy + 6, x, cy + TextBarButton - 6);
             cx += TextBarSeparator;
         }
 
@@ -128,7 +126,7 @@ public sealed partial class RegionOverlayForm
         cx += TextBarGap;
         _textItalicBtnRect = Button(TextBarButton, TextBtnItalic, _textItalic);
         Glyph(_textItalicBtnRect, "", glyphFont);
-        Separator();
+        Space();
 
         // Outline / shadow / background, plus the style dropdown
         _textStrokeBtnRect = Button(TextBarButton, TextBtnStroke, _textStroke);
@@ -141,12 +139,12 @@ public sealed partial class RegionOverlayForm
         LetterA(_textBackgroundBtnRect, outline: false, shadow: false, highlight: true);
         _textStyleBtnRect = Button(TextBarStyleWidth, TextBtnStyle, _textStylePopupOpen);
         Glyph(_textStyleBtnRect, "", chevronFont, SketchRenderer.GetToolColorBrush(UiChrome.SurfaceTextSecondary));
-        Separator();
+        Space();
 
         // Text color: opens the same color picker as the main toolbar
         _textColorBtnRect = Button(TextBarButton, TextBtnColor, _colorPickerOpen && _colorPickerForText);
         PaintColorDot(g, _textColorBtnRect, _textColor);
-        Separator();
+        Space();
 
         // Font size stepper
         _textSizeDownBtnRect = Button(TextBarSizeButton, TextBtnSizeDown, false);
@@ -156,7 +154,7 @@ public sealed partial class RegionOverlayForm
         cx += TextBarSizeLabel;
         _textSizeUpBtnRect = Button(TextBarSizeButton, TextBtnSizeUp, false);
         Glyph(_textSizeUpBtnRect, "", chevronFont);
-        Separator();
+        Space();
 
         // Font dropdown: name on the left, chevron on the right, like a Windows combo box
         _textFontBtnRect = Button(fontW, TextBtnFont, _fontPickerOpen);

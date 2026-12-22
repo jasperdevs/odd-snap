@@ -18,7 +18,6 @@ namespace OddSnap.UI;
 internal sealed class ThemedConfirmDialog : Window
 {
     // Room around the card for its drop shadow (the window itself is transparent).
-    private const double ShadowMargin = 24;
 
     public bool Confirmed { get; private set; }
 
@@ -31,7 +30,7 @@ internal sealed class ThemedConfirmDialog : Window
         secondaryText = Services.LocalizationService.Translate(secondaryText);
 
         Title = title;
-        Width = 448 + ShadowMargin * 2;
+        Width = 448;
         SizeToContent = SizeToContent.Height;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
@@ -110,16 +109,7 @@ internal sealed class ThemedConfirmDialog : Window
         var card = new Border
         {
             CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(1),
-            Margin = new Thickness(ShadowMargin),
-            Effect = new System.Windows.Media.Effects.DropShadowEffect
-            {
-                Color = Colors.Black,
-                BlurRadius = 32,
-                ShadowDepth = 8,
-                Direction = 270,
-                Opacity = Theme.IsDark ? 0.5 : 0.22
-            }
+            BorderThickness = Look.Outline,
         };
         card.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
         card.SetResourceReference(Border.BorderBrushProperty, "SurfaceStrokeColorFlyoutBrush");
@@ -169,7 +159,6 @@ internal sealed class ThemedConfirmDialog : Window
         // Footer: equal-width buttons, primary first, separated by a top stroke.
         var footer = new Border
         {
-            BorderThickness = new Thickness(0, 1, 0, 0),
             CornerRadius = new CornerRadius(0, 0, 8, 8),
             Padding = new Thickness(24)
         };

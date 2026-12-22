@@ -17,7 +17,7 @@ public static class ToolListBuilder
 
     /// <summary>
     /// Row icon for a tool, sized and colored like the Segoe Fluent glyphs on every other
-    /// settings row (18px, primary text color) so all rows read the same.
+    /// settings row (20px, primary text color) so all rows read the same.
     /// </summary>
     public static FrameworkElement CreateRowIcon(string toolId, char glyph)
     {

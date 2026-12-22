@@ -57,10 +57,10 @@ internal sealed class PinnedCaptureWindow : Window
         };
         _closeButton = new Border
         {
-            Width = 26,
-            Height = 26,
-            Margin = new Thickness(6),
-            CornerRadius = new CornerRadius(4),
+            Width = 32,
+            Height = 32,
+            Margin = new Thickness(8),
+            CornerRadius = new CornerRadius(Look.ControlRadius),
             Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(200, 32, 32, 32)),
             HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
@@ -71,9 +71,7 @@ internal sealed class PinnedCaptureWindow : Window
         };
         _closeButton.MouseLeftButtonDown += (_, e) => e.Handled = true;
         _closeButton.MouseLeftButtonUp += (_, e) => { e.Handled = true; Close(); };
-        // A thin edge keeps a white capture visible on a white page.
-        var edge = new Border { BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(110, 128, 128, 128)), IsHitTestVisible = false };
-        Content = new Grid { Children = { _image, edge, _closeButton } };
+        Content = new Grid { Children = { _image, _closeButton } };
         ContextMenu = BuildMenu();
 
         SourceInitialized += (_, _) => Place();

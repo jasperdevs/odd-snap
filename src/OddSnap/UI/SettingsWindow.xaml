@@ -212,7 +212,7 @@
 
         <Style x:Key="SettingIconGlyph" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
-            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontSize" Value="20"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -232,7 +232,7 @@
         </Style>
 
         <Style x:Key="InlineTagChip" TargetType="Border">
-            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="CornerRadius" Value="4"/>
             <Setter Property="Background" Value="{DynamicResource ThemeTabActiveBrush}"/>
             <Setter Property="Padding" Value="5,2"/>
             <Setter Property="Margin" Value="0,0,4,0"/>
@@ -264,7 +264,7 @@
         <Style x:Key="ProviderIconFrame" TargetType="Border">
             <Setter Property="Width" Value="24"/>
             <Setter Property="Height" Value="24"/>
-            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="CornerRadius" Value="4"/>
             <Setter Property="Background" Value="{DynamicResource ThemeTabActiveBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeInputBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
@@ -359,7 +359,7 @@
                         <Image x:Name="SidebarLogo" Grid.Column="1" Width="28" Height="24" Margin="7,0,1,0" VerticalAlignment="Center"
                                RenderOptions.BitmapScalingMode="HighQuality"/>
                         <StackPanel x:Name="SidebarIdentityText" Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="OddSnap" FontSize="13.5" FontWeight="SemiBold"
+                            <TextBlock Text="OddSnap" FontSize="14" FontWeight="SemiBold"
                                        FontFamily="{DynamicResource UiFontFamily}"
                                        Foreground="{DynamicResource ThemeTextPrimaryBrush}"/>
                             <TextBlock x:Name="SidebarVersionText" Text="" FontSize="12"
@@ -384,7 +384,7 @@
                                StaysOpen="True" AllowsTransparency="True">
                             <Border Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}"
                                     BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}"
-                                    BorderThickness="1" CornerRadius="8" Padding="4"
+                                    BorderThickness="{DynamicResource SurfaceOutlineThickness}" CornerRadius="8" Padding="4"
                                     MinWidth="260" MaxWidth="320" MaxHeight="340">
                                 <ListBox x:Name="SettingsSearchResults" Background="Transparent" BorderThickness="0"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -396,7 +396,7 @@
                                             <Setter Property="Template">
                                                 <Setter.Value>
                                                     <ControlTemplate TargetType="ListBoxItem">
-                                                        <Border x:Name="ItemBd" CornerRadius="5" Padding="10,7" Margin="0,1"
+                                                        <Border x:Name="ItemBd" CornerRadius="4" Padding="10,7" Margin="0,1"
                                                                 Background="Transparent">
                                                             <ContentPresenter/>
                                                         </Border>
@@ -715,7 +715,7 @@
                                     <TextBlock Text="Resize the area before capturing" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Drag its edges and corners until it fits, then press Enter." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="AdjustScreenshotAreaCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="AdjustScreenshotAreaCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                           AutomationProperties.Name="Resize the area before capturing"
                                           Checked="AdjustScreenshotAreaCheck_Changed" Unchecked="AdjustScreenshotAreaCheck_Changed"/>
                                 </Grid>
@@ -755,7 +755,7 @@
                                     <TextBlock Text="Add a background to screenshots" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Puts every screenshot on a background, with a frame if you like. You can also add one in the editor." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="AddBackdropCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="AddBackdropCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                                  AutomationProperties.Name="Add a background to screenshots"
                                                  Checked="AddBackdropCheck_Changed" Unchecked="AddBackdropCheck_Changed"/>
                                 </Grid>
@@ -795,7 +795,7 @@
                                     <TextBlock Text="Blacks out your words in screenshots before they are copied, saved or uploaded. It can miss very small text, so check before you share."
                                                Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="HidePrivateInfoCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="HidePrivateInfoCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                                  AutomationProperties.Name="Hide private info"
                                                  Checked="HidePrivateInfoCheck_Changed" Unchecked="HidePrivateInfoCheck_Changed"/>
                                 </Grid>
@@ -814,7 +814,7 @@
                                     <TextBlock Text="Find private info by itself" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Email addresses, phone, card and bank numbers, IP addresses, passwords and keys. Names and street addresses still need to be typed below." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="FindPrivateInfoCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="FindPrivateInfoCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                                  AutomationProperties.Name="Find private info by itself"
                                                  Checked="FindPrivateInfoCheck_Changed" Unchecked="FindPrivateInfoCheck_Changed"/>
                                 </Grid>
@@ -883,7 +883,7 @@
                                     <TextBlock Text="Show pixel magnifier while selecting" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Zoom in around the pointer for exact edges." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="ShowCaptureMagnifierCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="ShowCaptureMagnifierCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                           ToolTip="Zoom the cursor area during selection"
                                           AutomationProperties.Name="Show pixel magnifier while selecting"
                                           Checked="ShowCaptureMagnifierCheck_Changed" Unchecked="ShowCaptureMagnifierCheck_Changed"/>
@@ -903,7 +903,7 @@
                                     <TextBlock Text="Show crosshair guides" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Lines across the screen that follow the pointer." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="CrosshairGuidesCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="CrosshairGuidesCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                           ToolTip="Show alignment guides while selecting"
                                           AutomationProperties.Name="Show crosshair guides"
                                           Checked="CrosshairGuidesCheck_Changed" Unchecked="CrosshairGuidesCheck_Changed"/>
@@ -923,7 +923,7 @@
                                     <TextBlock Text="Select across all monitors" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Drag a selection across every screen at once." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="OverlayAllMonitorsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="OverlayAllMonitorsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                           ToolTip="Use one overlay across the full virtual desktop"
                                           AutomationProperties.Name="Select across all monitors"
                                           Checked="OverlayAllMonitorsCheck_Changed" Unchecked="OverlayAllMonitorsCheck_Changed"/>
@@ -943,7 +943,7 @@
                                     <TextBlock Text="Outline and shadow on drawings" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Keeps drawings easy to see on any background." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="AnnotationStrokeShadowCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="AnnotationStrokeShadowCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                           ToolTip="Keep annotations readable on mixed backgrounds"
                                           AutomationProperties.Name="Outline and shadow on drawings"
                                           Checked="AnnotationStrokeShadowCheck_Changed" Unchecked="AnnotationStrokeShadowCheck_Changed"/>
@@ -963,7 +963,7 @@
                                     <TextBlock Text="Smooth freehand strokes" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Turn off smoothing for handwriting. Windows pen input always keeps the original points." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="SmoothFreehandCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="SmoothFreehandCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                           ToolTip="Turn off smoothing for handwriting. Windows pen input always keeps the original points."
                                           AutomationProperties.Name="Smooth freehand strokes"
                                           Checked="SmoothFreehandCheck_Changed" Unchecked="SmoothFreehandCheck_Changed"/>
@@ -984,7 +984,7 @@
                                     <TextBlock Text="Show cursor in captures and recordings" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Include the mouse pointer." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="ShowCursorCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="ShowCursorCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                           ToolTip="Include the pointer in saved media"
                                           AutomationProperties.Name="Show cursor in captures and recordings"
                                           Checked="ShowCursorCheck_Changed" Unchecked="ShowCursorCheck_Changed"/>
@@ -1004,7 +1004,7 @@
                                     <TextBlock Text="Show OddSnap in screenshots" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Include OddSnap windows, previews, and notifications in screenshots." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="ShowOddSnapUiInScreenshotsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="ShowOddSnapUiInScreenshotsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                           ToolTip="Include OddSnap windows, previews, and notifications in screenshots"
                                           AutomationProperties.Name="Show OddSnap in screenshots"
                                           AutomationProperties.HelpText="Turn this off to keep OddSnap windows, previews, and notifications out of screenshots."
@@ -1025,7 +1025,7 @@
                                     <TextBlock Text="Older HDR capture method" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Only turn this on if screenshots look wrong on an HDR screen." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="HdrCaptureCompatibleModeCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="HdrCaptureCompatibleModeCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                           ToolTip="Use the Windows color-managed capture path on HDR displays"
                                           AutomationProperties.Name="Older HDR capture method"
                                           Checked="HdrCaptureCompatibleModeCheck_Changed" Unchecked="HdrCaptureCompatibleModeCheck_Changed"/>
@@ -1046,7 +1046,7 @@
                                     <TextBlock Text="Copy to clipboard" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Copy the image to the clipboard." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="CopyAfterCaptureCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="CopyAfterCaptureCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                           ToolTip="Copy the image to the clipboard."
                                           AutomationProperties.Name="Copy to clipboard"
                                           Checked="AfterCaptureCheck_Changed" Unchecked="AfterCaptureCheck_Changed"/>
@@ -1066,7 +1066,7 @@
                                     <TextBlock Text="Show image preview" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Preview the image. Unsaved images still appear if copying is off." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="PreviewAfterCaptureCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="PreviewAfterCaptureCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                           ToolTip="Preview the image. Unsaved images still appear if copying is off."
                                           AutomationProperties.Name="Show image preview"
                                           Checked="AfterCaptureCheck_Changed" Unchecked="AfterCaptureCheck_Changed"/>
@@ -1086,7 +1086,7 @@
                                     <TextBlock Text="Show saved file in Explorer" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Select the screenshot or sticker in its folder when saved to disk." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="RevealAfterCaptureCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="RevealAfterCaptureCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                           ToolTip="Select the screenshot or sticker in its folder when saved to disk."
                                           AutomationProperties.Name="Show saved file in Explorer"
                                           Checked="RevealAfterCaptureCheck_Changed" Unchecked="RevealAfterCaptureCheck_Changed"/>
@@ -1164,7 +1164,7 @@
                                     <TextBlock Text="Save screenshots to file" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Keep every screenshot as a file in the folder below." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="SaveToFileCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="SaveToFileCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                           ToolTip="Write screenshots to the configured save folder"
                                           AutomationProperties.Name="Save screenshots to file"
                                           Checked="SaveToFileCheck_Changed" Unchecked="SaveToFileCheck_Changed"/>
@@ -1208,7 +1208,7 @@
                                     <TextBlock Text="Create monthly subfolders" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Start a new folder each month." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="MonthlyFoldersCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="MonthlyFoldersCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                           ToolTip="Organize captures into year-month folders"
                                           AutomationProperties.Name="Create monthly subfolders"
                                           Checked="MonthlyFoldersCheck_Changed" Unchecked="MonthlyFoldersCheck_Changed"/>
@@ -1259,7 +1259,7 @@
                                     <TextBlock Text="Ask for file name every time" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Choose a name before each capture is saved." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="AskFileNameCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="AskFileNameCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                           ToolTip="Prompt for a file name before each saved capture"
                                           AutomationProperties.Name="Ask for file name every time"
                                           Checked="AskFileNameCheck_Changed" Unchecked="AskFileNameCheck_Changed"/>
@@ -1593,11 +1593,11 @@
                                             <TextBlock Text="Capture audio from the selected input device." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ComboBox x:Name="MicDeviceCombo" MinWidth="220" Margin="0,0,16,0" VerticalAlignment="Center"
+                                            <ComboBox x:Name="MicDeviceCombo" MinWidth="160" MaxWidth="200" Margin="0,0,16,0" VerticalAlignment="Center"
                                                       ToolTip="Choose the microphone input device"
                                                       AutomationProperties.Name="Microphone input device"
                                                       SelectionChanged="MicDeviceCombo_Changed"/>
-                                            <ui:ToggleSwitch x:Name="RecordMicCheck" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                            <ui:ToggleSwitch x:Name="RecordMicCheck" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                                   AutomationProperties.Name="Record microphone"
                                                   ToolTip="Capture audio from the selected input device."
                                                   Checked="RecordMicCheck_Changed" Unchecked="RecordMicCheck_Changed"/>
@@ -1621,11 +1621,11 @@
                                             <TextBlock Text="Capture system audio from the selected output device." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ComboBox x:Name="DesktopAudioDeviceCombo" MinWidth="220" Margin="0,0,16,0" VerticalAlignment="Center"
+                                            <ComboBox x:Name="DesktopAudioDeviceCombo" MinWidth="160" MaxWidth="200" Margin="0,0,16,0" VerticalAlignment="Center"
                                                       ToolTip="Choose the desktop audio output device"
                                                       AutomationProperties.Name="Desktop audio output device"
                                                       SelectionChanged="DesktopAudioDeviceCombo_Changed"/>
-                                            <ui:ToggleSwitch x:Name="RecordDesktopAudioCheck" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                            <ui:ToggleSwitch x:Name="RecordDesktopAudioCheck" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                                   AutomationProperties.Name="Record desktop audio"
                                                   ToolTip="Capture system audio from the selected output device."
                                                   Checked="RecordDesktopAudioCheck_Changed" Unchecked="RecordDesktopAudioCheck_Changed"/>
@@ -1652,7 +1652,7 @@
                                             <TextBlock Text="Resize the area first" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Drag its edges and corners until it fits, then start recording." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ui:ToggleSwitch x:Name="AdjustRecordingAreaCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                        <ui:ToggleSwitch x:Name="AdjustRecordingAreaCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                                   AutomationProperties.Name="Resize the area first"
                                                   Checked="AdjustRecordingAreaCheck_Changed" Unchecked="AdjustRecordingAreaCheck_Changed"/>
                                         </Grid>
@@ -1702,7 +1702,7 @@
                                             <TextBlock Text="Draws a ring around every click." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:ToggleSwitch x:Name="ShowClicksCheck" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                            <ui:ToggleSwitch x:Name="ShowClicksCheck" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                                   AutomationProperties.Name="Show clicks"
                                                   Checked="ShowClicksCheck_Changed" Unchecked="ShowClicksCheck_Changed"/>
                                         </StackPanel>
@@ -1729,7 +1729,7 @@
                                                 <ComboBoxItem Content="Shortcuts only" Tag="Shortcuts"/>
                                                 <ComboBoxItem Content="All keys" Tag="All"/>
                                             </ComboBox>
-                                            <ui:ToggleSwitch x:Name="ShowKeysCheck" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                            <ui:ToggleSwitch x:Name="ShowKeysCheck" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                                   AutomationProperties.Name="Show keys"
                                                   Checked="ShowKeysCheck_Changed" Unchecked="ShowKeysCheck_Changed"/>
                                         </StackPanel>
@@ -1756,7 +1756,7 @@
                                             <TextBlock Text="Cuts the same amount off every recording." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:ToggleSwitch x:Name="TrimRecordingsCheck" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                            <ui:ToggleSwitch x:Name="TrimRecordingsCheck" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                                   AutomationProperties.Name="Trim automatically"
                                                   Checked="TrimRecordingsCheck_Changed" Unchecked="TrimRecordingsCheck_Changed"/>
                                         </StackPanel>
@@ -1819,7 +1819,7 @@
                                             <TextBlock Text="Opens the editor when you stop recording, to cut it, change its speed or add captions." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:ToggleSwitch x:Name="OpenTrimCheck" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                            <ui:ToggleSwitch x:Name="OpenTrimCheck" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                                   AutomationProperties.Name="Edit after recording"
                                                   Checked="OpenTrimCheck_Changed" Unchecked="OpenTrimCheck_Changed"/>
                                         </StackPanel>
@@ -1845,7 +1845,7 @@
                                             <TextBlock Text="Add captions automatically" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock x:Name="CaptionStatusText" Text="Writes what is said into every video. Made on this PC, nothing is uploaded." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
                                         </StackPanel>
-                                        <ui:ToggleSwitch x:Name="CaptionRecordingsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                        <ui:ToggleSwitch x:Name="CaptionRecordingsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                                          AutomationProperties.Name="Add captions automatically"
                                                          Checked="CaptionRecordingsCheck_Changed" Unchecked="CaptionRecordingsCheck_Changed"/>
                                     </Grid>
@@ -1927,11 +1927,11 @@
                                             <TextBlock x:Name="WebcamStatusText" Text="Add your webcam to a corner of video recordings." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ComboBox x:Name="WebcamDeviceCombo" MinWidth="220" Margin="0,0,16,0" VerticalAlignment="Center"
+                                            <ComboBox x:Name="WebcamDeviceCombo" MinWidth="160" MaxWidth="200" Margin="0,0,16,0" VerticalAlignment="Center"
                                                       ToolTip="Choose the camera"
                                                       AutomationProperties.Name="Camera"
                                                       SelectionChanged="WebcamDeviceCombo_Changed"/>
-                                            <ui:ToggleSwitch x:Name="RecordWebcamCheck" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                            <ui:ToggleSwitch x:Name="RecordWebcamCheck" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                                   AutomationProperties.Name="Show camera in recordings"
                                                   Checked="RecordWebcamCheck_Changed" Unchecked="RecordWebcamCheck_Changed"/>
                                         </StackPanel>
@@ -2028,7 +2028,7 @@
                                         <TextBlock Text="Copy text right away" Style="{StaticResource SettingTitle}"/>
                                         <TextBlock Text="Copy recognized text without opening the result window." Style="{StaticResource SettingDescription}"/>
                                     </StackPanel>
-                                    <ui:ToggleSwitch x:Name="OcrAutoCopyCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                    <ui:ToggleSwitch x:Name="OcrAutoCopyCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                               AutomationProperties.Name="Auto-copy OCR text"
                                               ToolTip="Copy recognized text without opening the result window."
                                               Checked="OcrAutoCopyCheck_Changed" Unchecked="OcrAutoCopyCheck_Changed"/>
@@ -2189,7 +2189,7 @@
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                             <TextBlock Style="{StaticResource SettingTitle}">
                                                 <Hyperlink NavigateUri="https://github.com/argosopentech/argos-translate" RequestNavigate="Hyperlink_Navigate"
-                                                           Foreground="{DynamicResource ThemeAccentBrush}" FontSize="13">Argos Translate</Hyperlink>
+                                                           Foreground="{DynamicResource ThemeAccentBrush}" FontSize="14">Argos Translate</Hyperlink>
                                             </TextBlock>
                                             <TextBlock x:Name="ArgosStatusText" Text="Checking install state..." Style="{StaticResource SettingDescription}"
                                                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
@@ -2256,7 +2256,7 @@
                                 <TextBlock Text="Launch on startup" Style="{StaticResource SettingTitle}"/>
                                 <TextBlock Text="Start OddSnap automatically when Windows starts." Style="{StaticResource SettingDescription}"/>
                             </StackPanel>
-                            <ui:ToggleSwitch x:Name="StartWithWindowsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
+                            <ui:ToggleSwitch x:Name="StartWithWindowsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left"
                                       AutomationProperties.Name="Launch on startup"
                                       ToolTip="Start OddSnap automatically when Windows starts."
                                       VerticalAlignment="Center"
@@ -2277,7 +2277,7 @@
                                 <TextBlock Text="Create Start Menu shortcut" Style="{StaticResource SettingTitle}"/>
                                 <TextBlock Text="Show OddSnap in the Start menu." Style="{StaticResource SettingDescription}"/>
                             </StackPanel>
-                            <ui:ToggleSwitch x:Name="CreateStartMenuShortcutCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
+                            <ui:ToggleSwitch x:Name="CreateStartMenuShortcutCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left"
                                       AutomationProperties.Name="Create Start Menu shortcut"
                                       ToolTip="Show OddSnap in the Start menu."
                                       VerticalAlignment="Center"
@@ -2406,7 +2406,7 @@
                             <TextBlock Text="Disable animations" Style="{StaticResource SettingTitle}"/>
                             <TextBlock Text="Turn off movement and fades." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
-                        <ui:ToggleSwitch x:Name="DisableAnimationsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                        <ui:ToggleSwitch x:Name="DisableAnimationsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                   AutomationProperties.Name="Disable animations"
                                   ToolTip="Turn off movement and fades."
                                   Checked="DisableAnimationsCheck_Changed" Unchecked="DisableAnimationsCheck_Changed"/>
@@ -2493,7 +2493,7 @@
                             <TextBlock Text="Mute capture sounds" Style="{StaticResource SettingTitle}"/>
                             <TextBlock Text="Silence the sound played when capturing." Style="{StaticResource SettingDescription}"/>
                         </StackPanel>
-                        <ui:ToggleSwitch x:Name="MuteSoundsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                        <ui:ToggleSwitch x:Name="MuteSoundsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                   AutomationProperties.Name="Mute capture sounds"
                                   ToolTip="Silence the sound played when capturing."
                                   Checked="MuteSoundsCheck_Changed" Unchecked="MuteSoundsCheck_Changed"/>
@@ -2683,7 +2683,7 @@
                                             <TextBlock Text="Auto-pin screenshot previews" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Keep new previews open until dismissed." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ui:ToggleSwitch x:Name="AutoPinPreviewsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                        <ui:ToggleSwitch x:Name="AutoPinPreviewsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                               AutomationProperties.Name="Auto-pin screenshot previews"
                                               ToolTip="Keep new previews open until dismissed."
                                               Checked="AutoPinPreviewsCheck_Changed" Unchecked="AutoPinPreviewsCheck_Changed"/>
@@ -2703,7 +2703,7 @@
                                             <TextBlock Text="Fade out instead of sliding away" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Previews fade away in place." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ui:ToggleSwitch x:Name="ToastFadeOutCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                        <ui:ToggleSwitch x:Name="ToastFadeOutCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                               AutomationProperties.Name="Fade out instead of sliding away"
                                               ToolTip="Previews fade away in place."
                                               Checked="ToastFadeOutCheck_Changed" Unchecked="ToastFadeOutCheck_Changed"/>
@@ -2762,7 +2762,7 @@
                                             <TextBlock Text="Show startup notification" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Show “OddSnap ready” when the app starts." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ui:ToggleSwitch x:Name="ShowStartupNotificationCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                        <ui:ToggleSwitch x:Name="ShowStartupNotificationCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                               AutomationProperties.Name="Show startup notification"
                                               ToolTip="Show “OddSnap ready” when the app starts."
                                               Checked="ShowStartupNotificationCheck_Changed" Unchecked="ShowStartupNotificationCheck_Changed"/>
@@ -2782,7 +2782,7 @@
                                             <TextBlock Text="Close preview after copying" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Closes the preview when you press Copy." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ui:ToggleSwitch x:Name="ClosePreviewAfterCopyCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                        <ui:ToggleSwitch x:Name="ClosePreviewAfterCopyCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                               AutomationProperties.Name="Close preview after copying"
                                               ToolTip="Closes the preview when you press Copy."
                                               Checked="ClosePreviewAfterCopyCheck_Changed" Unchecked="ClosePreviewAfterCopyCheck_Changed"/>
@@ -2821,12 +2821,12 @@
                                     </Grid>
                                     </Border>
 
-                                    <Border Style="{StaticResource SettingCard}" Padding="16,24">
+                                    <Border Style="{StaticResource SettingCard}" Padding="16">
                                         <Grid x:Name="ToastLayoutSurfaceRoot">
-                                            <StackPanel x:Name="ToastLayoutStack" Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <WrapPanel x:Name="ToastLayoutStack" HorizontalAlignment="Center">
                                             <!-- The preview as it looks on screen: a screenshot with its buttons on top. -->
-                                            <Border Width="300" Height="188" CornerRadius="8" RenderOptions.BitmapScalingMode="NearestNeighbor"
-                                                    BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1">
+                                            <Border Width="300" Height="188" Margin="0,8,24,8" CornerRadius="8" RenderOptions.BitmapScalingMode="NearestNeighbor"
+                                                    BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="{DynamicResource SurfaceOutlineThickness}">
                                                 <Border.Background>
                                                     <ImageBrush ImageSource="pack://application:,,,/Assets/pixel_hills.png" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
                                                 </Border.Background>
@@ -3145,7 +3145,7 @@
                                                 </Grid>
                                             </Border>
 
-                                            <StackPanel Width="220" Margin="24,0,0,0" VerticalAlignment="Top">
+                                            <StackPanel Width="200" Margin="0,8,0,8" VerticalAlignment="Top">
                                                     <TextBlock Text="More buttons" FontSize="14" FontWeight="SemiBold"
                                                                Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                                                     <TextBlock Text="Drag one onto the preview to add it." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
@@ -3186,17 +3186,17 @@
                                                         </Grid>
                                                     </Border>
                                             </StackPanel>
-                                            </StackPanel>
+                                            </WrapPanel>
 
                                             <Canvas x:Name="ToastDragLayer" IsHitTestVisible="False" Panel.ZIndex="50">
                                                 <Border x:Name="ToastDragGhost"
-                                                        Width="30" Height="30" CornerRadius="4"
+                                                        Width="32" Height="32" CornerRadius="4"
                                                         Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}"
                                                         BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
                                                         BorderThickness="2"
                                                         Visibility="Collapsed"
                                                         Opacity="0.92">
-                                                    <Viewbox Width="14" Height="14" Stretch="Uniform">
+                                                    <Viewbox Width="20" Height="20" Stretch="Uniform">
                                                         <Grid x:Name="ToastDragGhostGlyphHost"/>
                                                     </Viewbox>
                                                 </Border>
@@ -3264,7 +3264,7 @@
                                     <TextBlock Text="Automatically check for updates" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Notify when a newer OddSnap release is available." Style="{StaticResource SettingDescription}"/>
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="AutoUpdateCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                <ui:ToggleSwitch x:Name="AutoUpdateCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                           AutomationProperties.Name="Automatically check for updates"
                                           ToolTip="Notify when a newer OddSnap release is available."
                                           Checked="AutoUpdateCheck_Changed" Unchecked="AutoUpdateCheck_Changed"/>
@@ -3658,13 +3658,13 @@
                             </Border>
 
                             <!-- Images history -->
-                            <ScrollViewer x:Name="ImagesPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="10,2,10,4"
+                            <ScrollViewer x:Name="ImagesPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,2,10,14"
                                           ScrollChanged="HistoryPanel_ScrollChanged">
                                 <StackPanel x:Name="HistoryStack"/>
                             </ScrollViewer>
 
                             <!-- Videos / GIF history -->
-                            <ScrollViewer x:Name="GifsPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="10,2,10,4"
+                            <ScrollViewer x:Name="GifsPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,2,10,14"
                                           ScrollChanged="GifPanel_ScrollChanged"
                                           Visibility="Collapsed">
                                 <StackPanel x:Name="GifStack"/>
@@ -3672,28 +3672,28 @@
 
                             <!-- Text history -->
                             <ScrollViewer x:Name="TextPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                                          Padding="10,2,10,14" Visibility="Collapsed"
+                                          Padding="0,2,10,14" Visibility="Collapsed"
                                           ScrollChanged="OcrPanel_ScrollChanged">
                                 <StackPanel x:Name="OcrStack"/>
                             </ScrollViewer>
 
                             <!-- Color history -->
                             <ScrollViewer x:Name="ColorsPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                                          Padding="10,2,10,14" Visibility="Collapsed"
+                                          Padding="0,2,10,14" Visibility="Collapsed"
                                           ScrollChanged="ColorsPanel_ScrollChanged">
                                 <StackPanel x:Name="ColorStack"/>
                             </ScrollViewer>
 
                             <!-- Sticker history -->
                             <ScrollViewer x:Name="StickersPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                                          Padding="10,2,10,4" Visibility="Collapsed"
+                                          Padding="0,2,10,14" Visibility="Collapsed"
                                           ScrollChanged="StickerPanel_ScrollChanged">
                                 <StackPanel x:Name="StickerStack"/>
                             </ScrollViewer>
 
                             <!-- Code/QR history -->
                             <ScrollViewer x:Name="CodesPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                                          Padding="10,2,10,14" Visibility="Collapsed"
+                                          Padding="0,2,10,14" Visibility="Collapsed"
                                           ScrollChanged="CodesPanel_ScrollChanged">
                                 <StackPanel x:Name="CodeStack"/>
                             </ScrollViewer>
@@ -3709,7 +3709,7 @@
                                            AutomationProperties.Name="History empty state title"
                                            AutomationProperties.HelpText="{Binding Text, RelativeSource={RelativeSource Self}}"
                                            AutomationProperties.LiveSetting="Polite"/>
-                                <TextBlock x:Name="HistoryEmptyLabel" Text="Screenshots will appear here after capture." FontSize="12.5"
+                                <TextBlock x:Name="HistoryEmptyLabel" Text="Screenshots will appear here after capture." FontSize="14"
                                            FontFamily="{DynamicResource UiFontFamily}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" TextAlignment="Center"
                                            TextWrapping="Wrap" Margin="0,7,0,0"
                                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
@@ -3725,7 +3725,7 @@
                             </StackPanel>
 
                             <!-- Bottom bar -->
-                            <Border Grid.Row="2" Padding="14,4,14,8">
+                            <Border Grid.Row="2" Padding="0,4,14,8">
                                 <DockPanel LastChildFill="False">
                                     <TextBlock x:Name="HistoryCountText" FontSize="12" VerticalAlignment="Center"
                                                DockPanel.Dock="Left"
@@ -3759,7 +3759,7 @@
                                         <TextBlock Text="Save capture history" Style="{StaticResource SettingTitle}"/>
                                         <TextBlock Text="Keep captures available in the History page." Style="{StaticResource SettingDescription}"/>
                                     </StackPanel>
-                                    <ui:ToggleSwitch x:Name="SaveHistoryCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                    <ui:ToggleSwitch x:Name="SaveHistoryCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                               ToolTip="Keep captures available in the History page"
                                               AutomationProperties.Name="Save capture history"
                                               Checked="SaveHistoryCheck_Changed" Unchecked="SaveHistoryCheck_Changed"/>
@@ -3821,7 +3821,7 @@
                                         <TextBlock Text="Also delete the saved files" Style="{StaticResource SettingTitle}"/>
                                         <TextBlock Text="Auto-clear moves them to the Recycle Bin." Style="{StaticResource SettingDescription}"/>
                                     </StackPanel>
-                                    <ui:ToggleSwitch x:Name="RecycleClearedFilesCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                    <ui:ToggleSwitch x:Name="RecycleClearedFilesCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                               ToolTip="Auto-clear moves them to the Recycle Bin."
                                               AutomationProperties.Name="Also delete the saved files"
                                               Checked="RecycleClearedFilesCheck_Changed" Unchecked="RecycleClearedFilesCheck_Changed"/>
@@ -3846,7 +3846,7 @@
                                         <TextBlock Text="Show image search bar" Style="{StaticResource SettingTitle}"/>
                                         <TextBlock Text="Display the search bar in the image browser." Style="{StaticResource SettingDescription}"/>
                                     </StackPanel>
-                                    <ui:ToggleSwitch x:Name="ShowImageSearchBarCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                    <ui:ToggleSwitch x:Name="ShowImageSearchBarCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                               AutomationProperties.Name="Show image search bar"
                                               ToolTip="Display the search bar in the image browser."
                                               Checked="ShowImageSearchBarCheck_Changed" Unchecked="ShowImageSearchBarCheck_Changed"/>
@@ -3866,7 +3866,7 @@
                                         <TextBlock Text="Find screenshots by their text" Style="{StaticResource SettingTitle}"/>
                                         <TextBlock Text="Windows reads the text in new screenshots, in the background on this PC." Style="{StaticResource SettingDescription}"/>
                                     </StackPanel>
-                                    <ui:ToggleSwitch x:Name="AutoIndexImagesCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                    <ui:ToggleSwitch x:Name="AutoIndexImagesCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                               AutomationProperties.Name="Find screenshots by their text"
                                               ToolTip="Windows reads the text in new screenshots, in the background on this PC."
                                               Checked="AutoIndexImagesCheck_Changed" Unchecked="AutoIndexImagesCheck_Changed"/>
@@ -3914,7 +3914,7 @@
                                         <TextBlock Text="Show search diagnostics" Style="{StaticResource SettingTitle}"/>
                                         <TextBlock Text="Show diagnostics and performance info in search." Style="{StaticResource SettingDescription}"/>
                                     </StackPanel>
-                                    <ui:ToggleSwitch x:Name="ShowImageSearchDiagnosticsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13" VerticalAlignment="Center"
+                                    <ui:ToggleSwitch x:Name="ShowImageSearchDiagnosticsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
                                               AutomationProperties.Name="Show search diagnostics"
                                               ToolTip="Show diagnostics and performance info in search."
                                               Checked="ShowImageSearchDiagnosticsCheck_Changed" Unchecked="ShowImageSearchDiagnosticsCheck_Changed"/>
@@ -4151,7 +4151,7 @@
                                                     <TextBlock Text="Add drop shadow" Style="{StaticResource SettingTitle}"/>
                                                     <TextBlock Text="Give generated stickers a subtle shadow." Style="{StaticResource SettingDescription}"/>
                                                 </StackPanel>
-                                                <ui:ToggleSwitch x:Name="StickerShadowCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
+                                                <ui:ToggleSwitch x:Name="StickerShadowCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left"
                                                           AutomationProperties.Name="Add drop shadow"
                                                           ToolTip="Give generated stickers a subtle shadow."
                                                           Checked="StickerShadowCheck_Changed" Unchecked="StickerShadowCheck_Changed"/>
@@ -4171,7 +4171,7 @@
                                                     <TextBlock Text="Add white outline" Style="{StaticResource SettingTitle}"/>
                                                     <TextBlock Text="Add a clean border around generated stickers." Style="{StaticResource SettingDescription}"/>
                                                 </StackPanel>
-                                                <ui:ToggleSwitch x:Name="StickerStrokeCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
+                                                <ui:ToggleSwitch x:Name="StickerStrokeCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left"
                                                           AutomationProperties.Name="Add white outline"
                                                           ToolTip="Add a clean border around generated stickers."
                                                           Checked="StickerStrokeCheck_Changed" Unchecked="StickerStrokeCheck_Changed"/>
@@ -4644,7 +4644,7 @@
                             <!-- Custom HTTP settings -->
                             <controls:ProviderSection x:Name="CustomUploadSettings" Header="Custom HTTP" Visibility="Collapsed">
                                 <controls:ProviderSection.HeaderExtras>
-                                    <Border Width="16" Height="16" CornerRadius="3" Background="#5865F2" Margin="0,0,6,0" VerticalAlignment="Center">
+                                    <Border Width="16" Height="16" CornerRadius="4" Background="#5865F2" Margin="0,0,6,0" VerticalAlignment="Center">
                                         <TextBlock Text="&#x2B06;" FontSize="12" Foreground="White"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0"/>
                                     </Border>
@@ -4705,7 +4705,7 @@
                                             <TextBlock Text="Auto-upload screenshots" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Upload images immediately after capture." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ui:ToggleSwitch x:Name="AutoUploadScreenshotsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
+                                        <ui:ToggleSwitch x:Name="AutoUploadScreenshotsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left"
                                                   ToolTip="Uploads screenshots after capture"
                                                   AutomationProperties.Name="Auto-upload screenshots"
                                                   Checked="AutoUploadScreenshotsCheck_Changed" Unchecked="AutoUploadScreenshotsCheck_Changed"/>
@@ -4725,7 +4725,7 @@
                                             <TextBlock Text="Auto-upload GIFs" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Upload animated GIF captures after recording." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ui:ToggleSwitch x:Name="AutoUploadGifsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
+                                        <ui:ToggleSwitch x:Name="AutoUploadGifsCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left"
                                                   ToolTip="Uploads GIF captures after recording"
                                                   AutomationProperties.Name="Auto-upload GIFs"
                                                   Checked="AutoUploadGifsCheck_Changed" Unchecked="AutoUploadGifsCheck_Changed"/>
@@ -4745,7 +4745,7 @@
                                             <TextBlock Text="Auto-upload videos" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Upload video captures when recording completes." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ui:ToggleSwitch x:Name="AutoUploadVideosCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" FontSize="13"
+                                        <ui:ToggleSwitch x:Name="AutoUploadVideosCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left"
                                                   ToolTip="Uploads video captures when recording completes"
                                                   AutomationProperties.Name="Auto-upload videos"
                                                   Checked="AutoUploadVideosCheck_Changed" Unchecked="AutoUploadVideosCheck_Changed"/>
@@ -4922,7 +4922,6 @@
                                                 </StackPanel>
                                                 <ui:ToggleSwitch x:Name="AiRedirectLensUploadSyncCheck" Grid.Column="2"
                                                           OffContent="Off" OnContent="On" LabelPosition="Left"
-                                                          FontSize="13"
                                                           AutomationProperties.Name="Synced with Images uploads"
                                                           ToolTip="Use the same image host for Google Lens redirects."
                                                           Checked="AiRedirectLensUploadSyncCheck_Changed"

@@ -9,12 +9,12 @@ namespace OddSnap.Capture;
 
 public sealed class PickerMagnifierForm : ScreenPixelForm
 {
-    public const int LensSize = 110;
-    public const int Pad = 10; // room for the shadow
-    public const int TotalW = LensSize + Pad * 2;
+    public static int LensSize => UiChrome.ScaleInt(112);
+    public const int Pad = 2; // for the smooth edge
+    public static int TotalW => LensSize + Pad * 2;
 
-    private const int InfoGap = 10;
-    private const int InfoH = 42;
+    private static int InfoGap => UiChrome.ScaleInt(8);
+    private static int InfoH => UiChrome.ScaleInt(48);
 
     private Bitmap? _surface;
     private Graphics? _surfaceGraphics;
@@ -33,8 +33,8 @@ public sealed class PickerMagnifierForm : ScreenPixelForm
     private int _lastPickedArgb;
 
     // Cached GDI objects
-    private readonly Font _hexFont = UiChrome.ChromeFont(9.5f, FontStyle.Bold);
-    private readonly Font _rgbFont = UiChrome.ChromeFont(8.5f);
+    private static Font _hexFont => UiChrome.SharedFont(UiChrome.BodyText, FontStyle.Bold);
+    private static Font _rgbFont => UiChrome.SharedFont(UiChrome.SmallText);
     private readonly SolidBrush _labelBrush = new(UiChrome.SurfaceTextPrimary);
 
     /// <summary>Magnified pixels on the standard capture surface, with a crosshair in the middle.</summary>
@@ -55,23 +55,19 @@ public sealed class PickerMagnifierForm : ScreenPixelForm
 
         // Cover the clip's hard edge with the surface color.
         using var framePath = WindowsDockRenderer.RoundedRect(RectangleF.Inflate(lensRect, -1f, -1f), radius - 1f);
-        using var frame = new Pen(UiChrome.SurfacePill, 2f);
+        using var frame = new Pen(UiChrome.SurfacePill, 3f);
         g.DrawPath(frame, framePath);
         DrawMagnifierCrosshair(g, lensRect.X + lensRect.Width / 2, lensRect.Y + lensRect.Height / 2);
     }
 
     internal static void DrawMagnifierCrosshair(Graphics graphics, float x, float y)
     {
-        Draw(SketchRenderer.GetRoundCapPen(Color.Black, 3));
-        Draw(SketchRenderer.GetRoundCapPen(Color.White, 1));
-
-        void Draw(Pen pen)
-        {
-            graphics.DrawLine(pen, x - 10, y, x - 3, y);
-            graphics.DrawLine(pen, x + 3, y, x + 10, y);
-            graphics.DrawLine(pen, x, y - 10, x, y - 3);
-            graphics.DrawLine(pen, x, y + 3, x, y + 10);
-        }
+        var pen = SketchRenderer.GetRoundCapPen(UiChrome.SystemAccent, UiChrome.ScaleFloat(2f));
+        float near = UiChrome.ScaleFloat(3f), far = UiChrome.ScaleFloat(10f);
+        graphics.DrawLine(pen, x - far, y, x - near, y);
+        graphics.DrawLine(pen, x + near, y, x + far, y);
+        graphics.DrawLine(pen, x, y - far, x, y - near);
+        graphics.DrawLine(pen, x, y + near, x, y + far);
     }
 
     public PickerMagnifierForm()
@@ -209,8 +205,8 @@ public sealed class PickerMagnifierForm : ScreenPixelForm
             var info = new RectangleF(lensRect.X, lensRect.Bottom + InfoGap, lensRect.Width, InfoH);
             WindowsDockRenderer.PaintSurface(g, info);
             using var centered = new StringFormat { Alignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap };
-            g.DrawString(hexLabel, _hexFont, _labelBrush, new RectangleF(info.X, info.Y + 4, info.Width, 18), centered);
-            g.DrawString(_rgb, _rgbFont, _labelBrush, new RectangleF(info.X, info.Y + 21, info.Width, 18), centered);
+            g.DrawString(hexLabel, _hexFont, _labelBrush, new RectangleF(info.X, info.Y + UiChrome.ScaleInt(5), info.Width, UiChrome.ScaleInt(20)), centered);
+            g.DrawString(_rgb, _rgbFont, _labelBrush, new RectangleF(info.X, info.Y + UiChrome.ScaleInt(25), info.Width, UiChrome.ScaleInt(18)), centered);
         }
 
         g.Flush(FlushIntention.Sync);
@@ -230,8 +226,6 @@ public sealed class PickerMagnifierForm : ScreenPixelForm
             _lastMagnifier = null;
             _surfaceGraphics?.Dispose();
             _surface?.Dispose();
-            _hexFont.Dispose();
-            _rgbFont.Dispose();
             _labelBrush.Dispose();
         }
         base.Dispose(disposing);
