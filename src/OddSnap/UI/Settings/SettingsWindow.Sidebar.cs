@@ -7,7 +7,7 @@ namespace OddSnap.UI;
 
 public partial class SettingsWindow
 {
-    private const double SidebarExpandedWidth = 208;
+    private const double SidebarExpandedWidth = 220;
     private const double SidebarCompactWidth = 68;
 
     // Windows Settings does the same: icons only when narrow, and cards that stop growing at 1000.

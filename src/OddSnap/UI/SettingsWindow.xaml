@@ -176,6 +176,7 @@
         </Style>
 
         <Style x:Key="SettingTitle" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
@@ -332,7 +333,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- Sidebar navigation -->
-            <Border x:Name="SidebarPane" Grid.Column="0" Width="208" ClipToBounds="True"
+            <Border x:Name="SidebarPane" Grid.Column="0" Width="220" ClipToBounds="True"
                     Padding="12,2,10,0">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -2517,16 +2518,17 @@
                                 <TextBlock Text="Back up settings" Style="{StaticResource SettingTitle}"/>
                                 <TextBlock Text="Export your settings to a file, or import them on another PC." Style="{StaticResource SettingDescription}"/>
                             </StackPanel>
-                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <!-- One above the other where the names are long, so the text keeps its room. -->
+                            <WrapPanel Grid.Column="2" MaxWidth="270" VerticalAlignment="Center">
                                 <Button x:Name="ExportSettingsBtn" Content="Export settings"
-                                        Margin="8,0,0,0" ToolTip="Export redacted settings to a JSON file"
+                                        Margin="8,2,0,2" HorizontalAlignment="Stretch" ToolTip="Export redacted settings to a JSON file"
                                         AutomationProperties.Name="Export settings"
                                         Click="ExportSettingsButton_Click"/>
                                 <Button x:Name="ImportSettingsBtn" Content="Import settings"
-                                        Margin="8,0,0,0" ToolTip="Import settings from a JSON file"
+                                        Margin="8,2,0,2" HorizontalAlignment="Stretch" ToolTip="Import settings from a JSON file"
                                         AutomationProperties.Name="Import settings"
                                         Click="ImportSettingsButton_Click"/>
-                            </StackPanel>
+                            </WrapPanel>
                         </Grid>
                     </Border>
                     <TextBlock x:Name="SettingsImportExportStatusText" Style="{StaticResource SettingsHelperText}"
@@ -3485,6 +3487,26 @@
                             </WrapPanel>
                             <Rectangle x:Name="HistoryTabIndicator" Width="16" Height="3" RadiusX="1.5" RadiusY="1.5" IsHitTestVisible="False"
                                        HorizontalAlignment="Left" VerticalAlignment="Top" Fill="{DynamicResource ThemeAccentBrush}"/>
+                            <!-- Up here, so that the filters below have the whole row: their names are long in many languages. -->
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                        Visibility="{Binding Visibility, ElementName=HistoryCapturesView}">
+                                <Button x:Name="SelectBtn" Content="Select" Style="{StaticResource HistoryActionButton}"
+                                         Margin="0,0,6,0" ToolTip="Select history items"
+                                         AutomationProperties.Name="Select history items"
+                                         AutomationProperties.HelpText="Select history items"
+                                         Click="ToggleSelectMode"/>
+                                <Button x:Name="DeleteAllBtn" Content="Clear all" Style="{StaticResource DangerButton}"
+                                        ToolTip="Delete all items in the current history tab"
+                                        AutomationProperties.Name="Clear current history tab"
+                                        AutomationProperties.HelpText="Delete all items in the current history tab"
+                                        Click="DeleteAllClick"/>
+                                <Button x:Name="DeleteSelectedBtn" Content="Delete selected" Style="{StaticResource DangerButton}"
+                                         Margin="0" Visibility="Collapsed"
+                                         ToolTip="Delete selected history items"
+                                         AutomationProperties.Name="Delete selected history items"
+                                         AutomationProperties.HelpText="Delete selected history items"
+                                         Click="DeleteSelectedClick"/>
+                            </StackPanel>
                         </Grid>
                         <Grid x:Name="HistoryCapturesView" Grid.Row="1" Margin="0,0,0,12">
                             <Grid.RowDefinitions>
@@ -3496,89 +3518,69 @@
                             <!-- Category dropdown + actions -->
                             <Border Grid.Row="0" Padding="0,0,0,6">
                                 <StackPanel>
-                                    <DockPanel>
-                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button x:Name="SelectBtn" Content="Select" Style="{StaticResource HistoryActionButton}"
-                                                     Margin="0,0,6,0" ToolTip="Select history items"
-                                                     AutomationProperties.Name="Select history items"
-                                                     AutomationProperties.HelpText="Select history items"
-                                                     Click="ToggleSelectMode"/>
-                                            <Button x:Name="DeleteAllBtn" Content="Clear all" Style="{StaticResource DangerButton}"
-                                                    ToolTip="Delete all items in the current history tab"
-                                                    AutomationProperties.Name="Clear current history tab"
-                                                    AutomationProperties.HelpText="Delete all items in the current history tab"
-                                                    Click="DeleteAllClick"/>
-                                            <Button x:Name="DeleteSelectedBtn" Content="Delete selected" Style="{StaticResource DangerButton}"
-                                                     Margin="0" Visibility="Collapsed"
-                                                     ToolTip="Delete selected history items"
-                                                     AutomationProperties.Name="Delete selected history items"
-                                                     AutomationProperties.HelpText="Delete selected history items"
-                                                     Click="DeleteSelectedClick"/>
-                                        </StackPanel>
-                                        <!-- The filters share the space that is left, up to a comfortable width. -->
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" MaxWidth="220"/>
-                                                <ColumnDefinition Width="*" MaxWidth="220"/>
-                                                <ColumnDefinition Width="*" MaxWidth="220"/>
-                                            </Grid.ColumnDefinitions>
-                                            <ComboBox x:Name="HistoryCategoryCombo" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Center"
-                                                      ToolTip="Choose the history category"
-                                                      AutomationProperties.Name="History category"
-                                                      SelectionChanged="HistoryCategoryCombo_Changed"
-                                                      PreviewMouseLeftButtonDown="HistoryCategoryCombo_PreviewMouseLeftButtonDown">
-                                                <ComboBoxItem Content="Images" IsSelected="True"
-                                                              ToolTip="Show screenshot history"
-                                                              AutomationProperties.Name="Image history"
-                                                              AutomationProperties.HelpText="Show saved screenshot captures."/>
-                                                <ComboBoxItem Content="Text"
-                                                              ToolTip="Show OCR text history"
-                                                              AutomationProperties.Name="Text history"
-                                                              AutomationProperties.HelpText="Show saved OCR text captures."/>
-                                                <ComboBoxItem Content="Videos/GIFs"
-                                                              ToolTip="Show video and GIF history"
-                                                              AutomationProperties.Name="Video and GIF history"
-                                                              AutomationProperties.HelpText="Show saved video recordings and GIF captures."/>
-                                                <ComboBoxItem Content="Colors"
-                                                              ToolTip="Show color history"
-                                                              AutomationProperties.Name="Color history"
-                                                              AutomationProperties.HelpText="Show saved color picks."/>
-                                                <ComboBoxItem Content="Stickers"
-                                                              ToolTip="Show sticker history"
-                                                              AutomationProperties.Name="Sticker history"
-                                                              AutomationProperties.HelpText="Show saved sticker captures."/>
-                                                <ComboBoxItem Content="Codes"
-                                                              ToolTip="Show QR and barcode history"
-                                                              AutomationProperties.Name="Code history"
-                                                              AutomationProperties.HelpText="Show saved QR and barcode scans."/>
-                                            </ComboBox>
-                                            <ComboBox x:Name="HistoryUploadFilterCombo" Grid.Column="1" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Center"
-                                                      ToolTip="Filter history by upload state"
-                                                      AutomationProperties.Name="Upload state filter"
-                                                      SelectionChanged="HistoryUploadFilterCombo_Changed">
-                                                <ComboBoxItem Content="All uploads" Tag="All" IsSelected="True"
-                                                              ToolTip="Show all upload states"
-                                                              AutomationProperties.Name="All uploads"
-                                                              AutomationProperties.HelpText="Show uploaded, not uploaded, and failed history items."/>
-                                                <ComboBoxItem Content="Uploaded" Tag="Uploaded"
-                                                              ToolTip="Show uploaded history items"
-                                                              AutomationProperties.Name="Uploaded history items"
-                                                              AutomationProperties.HelpText="Show items with a successful upload URL."/>
-                                                <ComboBoxItem Content="Not uploaded" Tag="NotUploaded"
-                                                              ToolTip="Show history items that have not uploaded"
-                                                              AutomationProperties.Name="Not uploaded history items"
-                                                              AutomationProperties.HelpText="Show items without an upload URL or upload error."/>
-                                                <ComboBoxItem Content="Failed" Tag="Failed"
-                                                              ToolTip="Show history items with upload errors"
-                                                              AutomationProperties.Name="Failed upload history items"
-                                                              AutomationProperties.HelpText="Show items with an upload error."/>
-                                            </ComboBox>
-                                            <ComboBox x:Name="HistoryUploadProviderCombo" Grid.Column="2" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Center"
-                                                      ToolTip="Filter history by upload provider"
-                                                      AutomationProperties.Name="Upload provider filter"
-                                                      SelectionChanged="HistoryUploadProviderCombo_Changed"/>
-                                        </Grid>
-                                    </DockPanel>
+                                    <!-- The filters share the row, up to a comfortable width. -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="4*" MaxWidth="220"/>
+                                            <ColumnDefinition Width="5*" MaxWidth="220"/>
+                                            <ColumnDefinition Width="5*" MaxWidth="220"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox x:Name="HistoryCategoryCombo" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                  ToolTip="Choose the history category"
+                                                  AutomationProperties.Name="History category"
+                                                  SelectionChanged="HistoryCategoryCombo_Changed"
+                                                  PreviewMouseLeftButtonDown="HistoryCategoryCombo_PreviewMouseLeftButtonDown">
+                                            <ComboBoxItem Content="Images" IsSelected="True"
+                                                          ToolTip="Show screenshot history"
+                                                          AutomationProperties.Name="Image history"
+                                                          AutomationProperties.HelpText="Show saved screenshot captures."/>
+                                            <ComboBoxItem Content="Text"
+                                                          ToolTip="Show OCR text history"
+                                                          AutomationProperties.Name="Text history"
+                                                          AutomationProperties.HelpText="Show saved OCR text captures."/>
+                                            <ComboBoxItem Content="Videos/GIFs"
+                                                          ToolTip="Show video and GIF history"
+                                                          AutomationProperties.Name="Video and GIF history"
+                                                          AutomationProperties.HelpText="Show saved video recordings and GIF captures."/>
+                                            <ComboBoxItem Content="Colors"
+                                                          ToolTip="Show color history"
+                                                          AutomationProperties.Name="Color history"
+                                                          AutomationProperties.HelpText="Show saved color picks."/>
+                                            <ComboBoxItem Content="Stickers"
+                                                          ToolTip="Show sticker history"
+                                                          AutomationProperties.Name="Sticker history"
+                                                          AutomationProperties.HelpText="Show saved sticker captures."/>
+                                            <ComboBoxItem Content="Codes"
+                                                          ToolTip="Show QR and barcode history"
+                                                          AutomationProperties.Name="Code history"
+                                                          AutomationProperties.HelpText="Show saved QR and barcode scans."/>
+                                        </ComboBox>
+                                        <ComboBox x:Name="HistoryUploadFilterCombo" Grid.Column="1" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                  ToolTip="Filter history by upload state"
+                                                  AutomationProperties.Name="Upload state filter"
+                                                  SelectionChanged="HistoryUploadFilterCombo_Changed">
+                                            <ComboBoxItem Content="All uploads" Tag="All" IsSelected="True"
+                                                          ToolTip="Show all upload states"
+                                                          AutomationProperties.Name="All uploads"
+                                                          AutomationProperties.HelpText="Show uploaded, not uploaded, and failed history items."/>
+                                            <ComboBoxItem Content="Uploaded" Tag="Uploaded"
+                                                          ToolTip="Show uploaded history items"
+                                                          AutomationProperties.Name="Uploaded history items"
+                                                          AutomationProperties.HelpText="Show items with a successful upload URL."/>
+                                            <ComboBoxItem Content="Not uploaded" Tag="NotUploaded"
+                                                          ToolTip="Show history items that have not uploaded"
+                                                          AutomationProperties.Name="Not uploaded history items"
+                                                          AutomationProperties.HelpText="Show items without an upload URL or upload error."/>
+                                            <ComboBoxItem Content="Failed" Tag="Failed"
+                                                          ToolTip="Show history items with upload errors"
+                                                          AutomationProperties.Name="Failed upload history items"
+                                                          AutomationProperties.HelpText="Show items with an upload error."/>
+                                        </ComboBox>
+                                        <ComboBox x:Name="HistoryUploadProviderCombo" Grid.Column="2" MinWidth="0" VerticalAlignment="Center"
+                                                  ToolTip="Filter history by upload provider"
+                                                  AutomationProperties.Name="Upload provider filter"
+                                                  SelectionChanged="HistoryUploadProviderCombo_Changed"/>
+                                    </Grid>
 
                                     <Grid x:Name="ImageSearchRow" Margin="0,8,0,0" Visibility="Visible">
                                         <Grid.ColumnDefinitions>

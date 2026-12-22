@@ -113,8 +113,8 @@ public partial class SettingsWindow
         {
             Text = name,
             FontSize = 14,
+            TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
         };
         Place(label, 2);
 
