@@ -206,7 +206,7 @@ public partial class App
         ApplyRuntimeSettings();
     }
 
-    private void HandleSingleInstanceActivation(SingleInstanceActivationRequest request)
+    private void HandleSingleInstanceActivation(SingleInstanceActivationRequest request, string? picture)
     {
         if (Volatile.Read(ref _isShuttingDown) != 0)
             return;
@@ -233,7 +233,11 @@ public partial class App
                 case SingleInstanceActivationRequest.Scroll: OnScrollCaptureHotkeyPressed(); break;
                 case SingleInstanceActivationRequest.Record: OnRecordHotkeyPressed(); break;
                 case SingleInstanceActivationRequest.RecordGif: ToggleRecording(Models.RecordingFormat.GIF); break;
+                case SingleInstanceActivationRequest.PinLast when picture is not null: PinPicture(picture); break;
                 case SingleInstanceActivationRequest.PinLast: PinLastCapture(); break;
+                case SingleInstanceActivationRequest.OpenPicture: OpenPicture(picture); break;
+                case SingleInstanceActivationRequest.EditCopied: EditCopiedPicture(); break;
+                case SingleInstanceActivationRequest.PinCopied: PinCopiedPicture(); break;
                 case SingleInstanceActivationRequest.Toolbar: ToggleCaptureToolbar(); break;
             }
         }, DispatcherPriority.Normal, "lifecycle.single-instance-post");

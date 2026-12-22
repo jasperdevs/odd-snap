@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Masa untuk bersedia sebelum rakaman bermula.",
   "Resize the area before capturing": "Laraskan kawasan sebelum menangkap",
   "Drag its edges and corners until it fits, then press Enter.": "Seret tepi dan bucunya sehingga sesuai, kemudian tekan Enter.",
-  "Save a PDF of this capture next to it.": "Simpan PDF tangkapan ini di sebelahnya."
+  "Save a PDF of this capture next to it.": "Simpan PDF tangkapan ini di sebelahnya.",
+  "Open image...": "Buka imej...",
+  "Edit copied image": "Edit imej yang disalin",
+  "Pin copied image": "Pin imej yang disalin",
+  "No image copied": "Tiada imej disalin",
+  "Copy an image first, then try again.": "Salin imej dahulu, kemudian cuba lagi."
 }

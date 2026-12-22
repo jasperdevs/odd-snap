@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "录制开始前的准备时间。",
   "Resize the area before capturing": "截图前调整区域",
   "Drag its edges and corners until it fits, then press Enter.": "拖动边缘和角直到合适，然后按 Enter。",
-  "Save a PDF of this capture next to it.": "将此截图的 PDF 保存在它旁边。"
+  "Save a PDF of this capture next to it.": "将此截图的 PDF 保存在它旁边。",
+  "Open image...": "打开图片...",
+  "Edit copied image": "编辑已复制的图片",
+  "Pin copied image": "固定已复制的图片",
+  "No image copied": "没有已复制的图片",
+  "Copy an image first, then try again.": "请先复制一张图片，然后重试。"
 }

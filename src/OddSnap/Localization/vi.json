@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Thời gian chuẩn bị trước khi bắt đầu ghi.",
   "Resize the area before capturing": "Chỉnh vùng trước khi chụp",
   "Drag its edges and corners until it fits, then press Enter.": "Kéo các cạnh và góc cho vừa, rồi nhấn Enter.",
-  "Save a PDF of this capture next to it.": "Lưu bản PDF của ảnh chụp này ngay bên cạnh."
+  "Save a PDF of this capture next to it.": "Lưu bản PDF của ảnh chụp này ngay bên cạnh.",
+  "Open image...": "Mở hình ảnh...",
+  "Edit copied image": "Chỉnh sửa hình ảnh đã sao chép",
+  "Pin copied image": "Ghim hình ảnh đã sao chép",
+  "No image copied": "Chưa sao chép hình ảnh nào",
+  "Copy an image first, then try again.": "Hãy sao chép một hình ảnh trước rồi thử lại."
 }

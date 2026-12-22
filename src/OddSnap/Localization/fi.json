@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Aikaa valmistautua ennen tallennuksen alkua.",
   "Resize the area before capturing": "Säädä aluetta ennen kaappausta",
   "Drag its edges and corners until it fits, then press Enter.": "Vedä reunoista ja kulmista, kunnes alue sopii, ja paina sitten Enter.",
-  "Save a PDF of this capture next to it.": "Tallenna tästä kaappauksesta PDF sen viereen."
+  "Save a PDF of this capture next to it.": "Tallenna tästä kaappauksesta PDF sen viereen.",
+  "Open image...": "Avaa kuva...",
+  "Edit copied image": "Muokkaa kopioitua kuvaa",
+  "Pin copied image": "Kiinnitä kopioitu kuva",
+  "No image copied": "Kuvaa ei ole kopioitu",
+  "Copy an image first, then try again.": "Kopioi ensin kuva ja yritä sitten uudelleen."
 }

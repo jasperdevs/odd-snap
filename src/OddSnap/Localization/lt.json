@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Laikas pasiruošti prieš prasidedant įrašymui.",
   "Resize the area before capturing": "Koreguoti sritį prieš fiksuojant",
   "Drag its edges and corners until it fits, then press Enter.": "Vilkite kraštus ir kampus, kol tiks, tada paspauskite „Enter“.",
-  "Save a PDF of this capture next to it.": "Įrašyti šio vaizdo PDF šalia jo."
+  "Save a PDF of this capture next to it.": "Įrašyti šio vaizdo PDF šalia jo.",
+  "Open image...": "Atidaryti vaizdą...",
+  "Edit copied image": "Redaguoti nukopijuotą vaizdą",
+  "Pin copied image": "Prisegti nukopijuotą vaizdą",
+  "No image copied": "Nėra nukopijuoto vaizdo",
+  "Copy an image first, then try again.": "Pirmiausia nukopijuokite vaizdą, tada bandykite dar kartą."
 }

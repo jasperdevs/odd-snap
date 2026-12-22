@@ -58,6 +58,11 @@ public static class CaptureOutputService
         _ => null
     };
 
+    /// <summary>The file types that can be opened as a picture.</summary>
+    public static readonly string[] PictureExtensions = [".png", ".jpg", ".jpeg", ".bmp", ".webp", ".gif"];
+
+    public static bool IsPicture(string path) => PictureExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The file types a picture can be saved as, for a save window. <see cref="FormatOf"/> tells which was chosen.</summary>
     public const string SaveFilter = "PNG|*.png|JPEG|*.jpg;*.jpeg|WebP|*.webp|BMP|*.bmp";
 

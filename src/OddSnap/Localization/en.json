@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Time to get ready before recording starts.",
   "Resize the area before capturing": "Resize the area before capturing",
   "Drag its edges and corners until it fits, then press Enter.": "Drag its edges and corners until it fits, then press Enter.",
-  "Save a PDF of this capture next to it.": "Save a PDF of this capture next to it."
+  "Save a PDF of this capture next to it.": "Save a PDF of this capture next to it.",
+  "Open image...": "Open image...",
+  "Edit copied image": "Edit copied image",
+  "Pin copied image": "Pin copied image",
+  "No image copied": "No image copied",
+  "Copy an image first, then try again.": "Copy an image first, then try again."
 }

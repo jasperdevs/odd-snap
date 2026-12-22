@@ -33,6 +33,9 @@ public sealed class TrayIcon : IDisposable
     public event Action? OnQuit;
     public event Action<string>? OnToolRequested;
     public event Action? OnRecentCaptures;
+    public event Action? OnOpenPicture;
+    public event Action? OnEditCopied;
+    public event Action? OnPinCopied;
 
     public TrayIcon(AppSettings? settings = null)
     {
@@ -113,6 +116,13 @@ public sealed class TrayIcon : IDisposable
             }
             else
                 menu.Add(T(tool.Label), HotkeyHint(id), Icon(Helpers.ToolbarLayout.GetActionIcon(id)), () => RequestTool(id));
+        }
+        menu.AddSeparator();
+        menu.Add(T("Open image..."), null, Icon("addImage"), () => OnOpenPicture?.Invoke());
+        if (ClipboardService.HasPicture())
+        {
+            menu.Add(T("Edit copied image"), null, Icon("edit"), () => OnEditCopied?.Invoke());
+            menu.Add(T("Pin copied image"), null, Icon("pin"), () => OnPinCopied?.Invoke());
         }
         menu.AddSeparator();
         menu.Add(T("Settings"), null, Icon("gear"), () => OnSettings?.Invoke());

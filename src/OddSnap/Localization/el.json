@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Χρόνος προετοιμασίας πριν ξεκινήσει η εγγραφή.",
   "Resize the area before capturing": "Προσαρμογή της περιοχής πριν από τη λήψη",
   "Drag its edges and corners until it fits, then press Enter.": "Σύρετε τις άκρες και τις γωνίες μέχρι να ταιριάζει και μετά πατήστε Enter.",
-  "Save a PDF of this capture next to it.": "Αποθήκευση ενός PDF αυτής της λήψης δίπλα της."
+  "Save a PDF of this capture next to it.": "Αποθήκευση ενός PDF αυτής της λήψης δίπλα της.",
+  "Open image...": "Άνοιγμα εικόνας...",
+  "Edit copied image": "Επεξεργασία αντιγραμμένης εικόνας",
+  "Pin copied image": "Καρφίτσωμα αντιγραμμένης εικόνας",
+  "No image copied": "Δεν έχει αντιγραφεί εικόνα",
+  "Copy an image first, then try again.": "Αντιγράψτε πρώτα μια εικόνα και δοκιμάστε ξανά."
 }

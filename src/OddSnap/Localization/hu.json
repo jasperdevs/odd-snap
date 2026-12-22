@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Idő a felkészülésre a felvétel kezdete előtt.",
   "Resize the area before capturing": "Terület igazítása a képernyőkép előtt",
   "Drag its edges and corners until it fits, then press Enter.": "Húzd az éleket és a sarkokat, amíg jó nem lesz, majd nyomd meg az Entert.",
-  "Save a PDF of this capture next to it.": "PDF mentése erről a képről mellé."
+  "Save a PDF of this capture next to it.": "PDF mentése erről a képről mellé.",
+  "Open image...": "Kép megnyitása...",
+  "Edit copied image": "Másolt kép szerkesztése",
+  "Pin copied image": "Másolt kép kitűzése",
+  "No image copied": "Nincs másolt kép",
+  "Copy an image first, then try again.": "Előbb másolj egy képet, majd próbáld újra."
 }

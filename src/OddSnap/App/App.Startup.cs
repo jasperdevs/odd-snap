@@ -25,7 +25,10 @@ public partial class App
 
         bool isPostInstall = e.Args.Any(a => a.Equals("--post-install", StringComparison.OrdinalIgnoreCase));
         // "OddSnap.exe fullscreen" and the like, for scripts and shortcut tools.
-        var command = SingleInstanceActivationService.FromArguments(e.Args);
+        var picture = SingleInstanceActivationService.PictureFromArguments(e.Args);
+        // A picture alone, as from "Open with" in Windows, is opened.
+        var command = SingleInstanceActivationService.FromArguments(e.Args)
+            ?? (picture is null ? null : SingleInstanceActivationRequest.OpenPicture);
         bool openSettingsOnStartup = command == SingleInstanceActivationRequest.OpenSettings;
 
         _mutex = new Mutex(false, "OddSnapScreenshotTool_SingleInstance");
@@ -45,6 +48,7 @@ public partial class App
             // OddSnap is running already: it does what was asked. Started again without a command, it opens.
             SingleInstanceActivationService.TryActivateExisting(
                 command ?? SingleInstanceActivationRequest.OpenSettings,
+                picture,
                 TimeSpan.FromMilliseconds(800));
             base.OnStartup(e);
             Shutdown();
@@ -126,7 +130,7 @@ public partial class App
         if (openSettingsAfterWizard || openSettingsOnStartup)
             ShowSettings();
         else if (command is { } asked)
-            HandleSingleInstanceActivation(asked); // OddSnap was not running yet: now it is
+            HandleSingleInstanceActivation(asked, picture); // OddSnap was not running yet: now it is
     }
 
     private void BackgroundRuntimeJobService_NotificationRequested(BackgroundRuntimeJobNotification notification)
@@ -197,6 +201,9 @@ public partial class App
         _trayIcon.OnQuit += () => Shutdown();
         _trayIcon.OnToolRequested += OnTrayToolRequested;
         _trayIcon.OnRecentCaptures += () => ShowRecentCaptures();
+        _trayIcon.OnOpenPicture += () => OpenPicture(null);
+        _trayIcon.OnEditCopied += EditCopiedPicture;
+        _trayIcon.OnPinCopied += PinCopiedPicture;
     }
 
     private static void WarmDxgiCapture()

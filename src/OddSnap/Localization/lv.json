@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Laiks sagatavoties, pirms sākas ierakstīšana.",
   "Resize the area before capturing": "Pielāgot apgabalu pirms uzņemšanas",
   "Drag its edges and corners until it fits, then press Enter.": "Velciet malas un stūrus, līdz tas der, pēc tam nospiediet Enter.",
-  "Save a PDF of this capture next to it.": "Saglabāt šī uzņēmuma PDF tam blakus."
+  "Save a PDF of this capture next to it.": "Saglabāt šī uzņēmuma PDF tam blakus.",
+  "Open image...": "Atvērt attēlu...",
+  "Edit copied image": "Rediģēt nokopēto attēlu",
+  "Pin copied image": "Piespraust nokopēto attēlu",
+  "No image copied": "Nav nokopēta attēla",
+  "Copy an image first, then try again.": "Vispirms nokopējiet attēlu un pēc tam mēģiniet vēlreiz."
 }

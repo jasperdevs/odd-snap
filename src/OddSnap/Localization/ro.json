@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Timp de pregătire înainte să înceapă înregistrarea.",
   "Resize the area before capturing": "Ajustează zona înainte de captură",
   "Drag its edges and corners until it fits, then press Enter.": "Trage de margini și colțuri până se potrivește, apoi apasă Enter.",
-  "Save a PDF of this capture next to it.": "Salvează un PDF al acestei capturi lângă ea."
+  "Save a PDF of this capture next to it.": "Salvează un PDF al acestei capturi lângă ea.",
+  "Open image...": "Deschide o imagine...",
+  "Edit copied image": "Editează imaginea copiată",
+  "Pin copied image": "Fixează imaginea copiată",
+  "No image copied": "Nicio imagine copiată",
+  "Copy an image first, then try again.": "Copiază mai întâi o imagine, apoi încearcă din nou."
 }

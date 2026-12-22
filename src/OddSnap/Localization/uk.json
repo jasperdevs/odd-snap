@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Час підготуватися до початку запису.",
   "Resize the area before capturing": "Підігнати область перед знімком",
   "Drag its edges and corners until it fits, then press Enter.": "Перетягуйте краї та кути, доки область не підійде, а потім натисніть Enter.",
-  "Save a PDF of this capture next to it.": "Зберегти PDF цього знімка поруч із ним."
+  "Save a PDF of this capture next to it.": "Зберегти PDF цього знімка поруч із ним.",
+  "Open image...": "Відкрити зображення...",
+  "Edit copied image": "Редагувати скопійоване зображення",
+  "Pin copied image": "Закріпити скопійоване зображення",
+  "No image copied": "Немає скопійованого зображення",
+  "Copy an image first, then try again.": "Спочатку скопіюйте зображення, а потім спробуйте ще раз."
 }

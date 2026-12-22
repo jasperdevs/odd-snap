@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Čas za pripravo pred začetkom snemanja.",
   "Resize the area before capturing": "Prilagodi območje pred zajemom",
   "Drag its edges and corners until it fits, then press Enter.": "Povlecite robove in vogale, dokler ne ustreza, nato pritisnite Enter.",
-  "Save a PDF of this capture next to it.": "Shrani PDF tega zajema poleg njega."
+  "Save a PDF of this capture next to it.": "Shrani PDF tega zajema poleg njega.",
+  "Open image...": "Odpri sliko...",
+  "Edit copied image": "Uredi kopirano sliko",
+  "Pin copied image": "Pripni kopirano sliko",
+  "No image copied": "Nobena slika ni kopirana",
+  "Copy an image first, then try again.": "Najprej kopirajte sliko, nato poskusite znova."
 }

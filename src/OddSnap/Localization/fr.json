@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Le temps de vous préparer avant le début de l'enregistrement.",
   "Resize the area before capturing": "Ajuster la zone avant la capture",
   "Drag its edges and corners until it fits, then press Enter.": "Faites glisser les bords et les coins jusqu'à ce qu'elle convienne, puis appuyez sur Entrée.",
-  "Save a PDF of this capture next to it.": "Enregistre un PDF de cette capture à côté d'elle."
+  "Save a PDF of this capture next to it.": "Enregistre un PDF de cette capture à côté d'elle.",
+  "Open image...": "Ouvrir une image...",
+  "Edit copied image": "Modifier l’image copiée",
+  "Pin copied image": "Épingler l’image copiée",
+  "No image copied": "Aucune image copiée",
+  "Copy an image first, then try again.": "Copiez d’abord une image, puis réessayez."
 }

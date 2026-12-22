@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Tijd om je klaar te maken voordat de opname begint.",
   "Resize the area before capturing": "Gebied aanpassen vóór het vastleggen",
   "Drag its edges and corners until it fits, then press Enter.": "Sleep de randen en hoeken tot het past en druk dan op Enter.",
-  "Save a PDF of this capture next to it.": "Een pdf van deze opname ernaast opslaan."
+  "Save a PDF of this capture next to it.": "Een pdf van deze opname ernaast opslaan.",
+  "Open image...": "Afbeelding openen...",
+  "Edit copied image": "Gekopieerde afbeelding bewerken",
+  "Pin copied image": "Gekopieerde afbeelding vastmaken",
+  "No image copied": "Geen afbeelding gekopieerd",
+  "Copy an image first, then try again.": "Kopieer eerst een afbeelding en probeer het opnieuw."
 }

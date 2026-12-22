@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Aeg valmistumiseks enne salvestamise algust.",
   "Resize the area before capturing": "Kohanda ala enne jäädvustamist",
   "Drag its edges and corners until it fits, then press Enter.": "Lohista servi ja nurki, kuni see sobib, ja vajuta siis Enter.",
-  "Save a PDF of this capture next to it.": "Salvesta sellest jäädvustusest PDF selle kõrvale."
+  "Save a PDF of this capture next to it.": "Salvesta sellest jäädvustusest PDF selle kõrvale.",
+  "Open image...": "Ava pilt...",
+  "Edit copied image": "Muuda kopeeritud pilti",
+  "Pin copied image": "Kinnita kopeeritud pilt",
+  "No image copied": "Ühtegi pilti pole kopeeritud",
+  "Copy an image first, then try again.": "Kopeeri esmalt pilt ja proovi siis uuesti."
 }

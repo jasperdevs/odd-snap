@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Čas na přípravu před začátkem nahrávání.",
   "Resize the area before capturing": "Upravit oblast před snímáním",
   "Drag its edges and corners until it fits, then press Enter.": "Táhněte za okraje a rohy, dokud nesedí, a pak stiskněte Enter.",
-  "Save a PDF of this capture next to it.": "Uloží PDF tohoto snímku vedle něj."
+  "Save a PDF of this capture next to it.": "Uloží PDF tohoto snímku vedle něj.",
+  "Open image...": "Otevřít obrázek...",
+  "Edit copied image": "Upravit zkopírovaný obrázek",
+  "Pin copied image": "Připnout zkopírovaný obrázek",
+  "No image copied": "Žádný obrázek není zkopírován",
+  "Copy an image first, then try again.": "Nejprve zkopírujte obrázek a zkuste to znovu."
 }

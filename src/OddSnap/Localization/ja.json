@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "録画が始まる前の準備時間です。",
   "Resize the area before capturing": "キャプチャ前に範囲を調整する",
   "Drag its edges and corners until it fits, then press Enter.": "端や角をドラッグして範囲を合わせてから、Enter キーを押します。",
-  "Save a PDF of this capture next to it.": "このキャプチャの PDF を同じ場所に保存します。"
+  "Save a PDF of this capture next to it.": "このキャプチャの PDF を同じ場所に保存します。",
+  "Open image...": "画像を開く...",
+  "Edit copied image": "コピーした画像を編集",
+  "Pin copied image": "コピーした画像をピン留め",
+  "No image copied": "コピーされた画像がありません",
+  "Copy an image first, then try again.": "先に画像をコピーしてから、もう一度お試しください。"
 }

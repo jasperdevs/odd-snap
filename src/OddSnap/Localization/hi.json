@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "रिकॉर्डिंग शुरू होने से पहले तैयार होने का समय।",
   "Resize the area before capturing": "कैप्चर से पहले क्षेत्र का आकार बदलें",
   "Drag its edges and corners until it fits, then press Enter.": "किनारों और कोनों को तब तक खींचें जब तक वह सही न बैठे, फिर Enter दबाएँ।",
-  "Save a PDF of this capture next to it.": "इस कैप्चर की PDF इसके पास ही सहेजें।"
+  "Save a PDF of this capture next to it.": "इस कैप्चर की PDF इसके पास ही सहेजें।",
+  "Open image...": "छवि खोलें...",
+  "Edit copied image": "कॉपी की गई छवि संपादित करें",
+  "Pin copied image": "कॉपी की गई छवि पिन करें",
+  "No image copied": "कोई छवि कॉपी नहीं की गई",
+  "Copy an image first, then try again.": "पहले कोई छवि कॉपी करें, फिर दोबारा कोशिश करें।"
 }

@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "وقت للاستعداد قبل بدء التسجيل.",
   "Resize the area before capturing": "تغيير حجم المنطقة قبل الالتقاط",
   "Drag its edges and corners until it fits, then press Enter.": "اسحب حوافها وزواياها حتى تصبح مناسبة، ثم اضغط على Enter.",
-  "Save a PDF of this capture next to it.": "حفظ ملف PDF لهذه اللقطة بجانبها."
+  "Save a PDF of this capture next to it.": "حفظ ملف PDF لهذه اللقطة بجانبها.",
+  "Open image...": "فتح صورة...",
+  "Edit copied image": "تحرير الصورة المنسوخة",
+  "Pin copied image": "تثبيت الصورة المنسوخة",
+  "No image copied": "لا توجد صورة منسوخة",
+  "Copy an image first, then try again.": "انسخ صورة أولاً، ثم حاول مرة أخرى."
 }

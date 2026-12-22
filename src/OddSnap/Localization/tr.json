@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Kayıt başlamadan önce hazırlanma süresi.",
   "Resize the area before capturing": "Yakalamadan önce alanı ayarla",
   "Drag its edges and corners until it fits, then press Enter.": "Uygun olana kadar kenarlarını ve köşelerini sürükle, sonra Enter'a bas.",
-  "Save a PDF of this capture next to it.": "Bu yakalamanın PDF'ini yanına kaydet."
+  "Save a PDF of this capture next to it.": "Bu yakalamanın PDF'ini yanına kaydet.",
+  "Open image...": "Resim aç...",
+  "Edit copied image": "Kopyalanan resmi düzenle",
+  "Pin copied image": "Kopyalanan resmi sabitle",
+  "No image copied": "Kopyalanmış resim yok",
+  "Copy an image first, then try again.": "Önce bir resim kopyalayın, sonra tekrar deneyin."
 }

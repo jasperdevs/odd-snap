@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using OddSnap.Helpers;
 
 namespace OddSnap.Services;
 
@@ -200,4 +201,52 @@ public static class ClipboardService
             throw new InvalidOperationException("Windows clipboard is busy or unavailable. Try again in a moment.", lastError);
         }
     }
+
+    /// <summary>Whether <see cref="ReadPicture"/> has something to read, without reading it.</summary>
+    public static bool HasPicture()
+    {
+        try
+        {
+            return Clipboard.ContainsData("PNG") || Clipboard.ContainsImage() || CopiedPictureFile() is not null;
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("clipboard.has-picture", ex.Message, ex);
+            return false;
+        }
+    }
+
+    /// <summary>The copied picture or picture file. Null when there is none. Needs a thread that may use the clipboard.</summary>
+    public static Bitmap? ReadPicture()
+    {
+        try
+        {
+            // As a PNG first: it is the only one that keeps see-through parts.
+            if (Clipboard.GetData("PNG") is Stream png)
+            {
+                using (png)
+                using (var loaded = new Bitmap(png))
+                    return new Bitmap(loaded);
+            }
+
+            if (CopiedPictureFile() is { } path)
+                return BitmapPerf.LoadDetached(path);
+            if (Clipboard.GetImage() is { } image)
+            {
+                using (image)
+                    return new Bitmap(image);
+            }
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("clipboard.read-picture", ex.Message, ex);
+        }
+
+        return null;
+    }
+
+    private static string? CopiedPictureFile()
+        => Clipboard.ContainsFileDropList()
+            ? Clipboard.GetFileDropList().Cast<string>().FirstOrDefault(CaptureOutputService.IsPicture)
+            : null;
 }

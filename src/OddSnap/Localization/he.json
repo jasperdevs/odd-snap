@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "זמן להתכונן לפני תחילת ההקלטה.",
   "Resize the area before capturing": "שינוי גודל האזור לפני הצילום",
   "Drag its edges and corners until it fits, then press Enter.": "יש לגרור את הקצוות והפינות עד שהאזור מתאים, ואז ללחוץ על Enter.",
-  "Save a PDF of this capture next to it.": "שמירת PDF של הצילום הזה לידו."
+  "Save a PDF of this capture next to it.": "שמירת PDF של הצילום הזה לידו.",
+  "Open image...": "פתיחת תמונה...",
+  "Edit copied image": "עריכת התמונה שהועתקה",
+  "Pin copied image": "הצמדת התמונה שהועתקה",
+  "No image copied": "לא הועתקה תמונה",
+  "Copy an image first, then try again.": "יש להעתיק תמונה תחילה ואז לנסות שוב."
 }

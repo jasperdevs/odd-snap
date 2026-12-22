@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Temps per preparar-se abans de començar l'enregistrament.",
   "Resize the area before capturing": "Ajusta l'àrea abans de capturar",
   "Drag its edges and corners until it fits, then press Enter.": "Arrossegueu les vores i les cantonades fins que encaixi i premeu Retorn.",
-  "Save a PDF of this capture next to it.": "Desa un PDF d'aquesta captura al seu costat."
+  "Save a PDF of this capture next to it.": "Desa un PDF d'aquesta captura al seu costat.",
+  "Open image...": "Obre una imatge...",
+  "Edit copied image": "Edita la imatge copiada",
+  "Pin copied image": "Fixa la imatge copiada",
+  "No image copied": "No hi ha cap imatge copiada",
+  "Copy an image first, then try again.": "Primer copia una imatge i torna-ho a provar."
 }

@@ -2242,5 +2242,10 @@
   "Time to get ready before recording starts.": "Tid til å gjøre seg klar før opptaket starter.",
   "Resize the area before capturing": "Tilpass området før skjermbildet",
   "Drag its edges and corners until it fits, then press Enter.": "Dra i kantene og hjørnene til det passer, og trykk deretter på Enter.",
-  "Save a PDF of this capture next to it.": "Lagre en PDF av dette bildet ved siden av det."
+  "Save a PDF of this capture next to it.": "Lagre en PDF av dette bildet ved siden av det.",
+  "Open image...": "Åpne bilde...",
+  "Edit copied image": "Rediger kopiert bilde",
+  "Pin copied image": "Fest kopiert bilde",
+  "No image copied": "Ingen bilder er kopiert",
+  "Copy an image first, then try again.": "Kopier et bilde først, og prøv igjen."
 }
