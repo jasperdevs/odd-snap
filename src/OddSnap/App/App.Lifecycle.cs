@@ -15,6 +15,7 @@ public partial class App
 {
     private const long IdleTrimPrivateBytesThreshold = 384L * 1024 * 1024;
     private static readonly TimeSpan MinimumIdleTrimInterval = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan HistoryMaintenanceInterval = TimeSpan.FromMinutes(10);
 
     private static void SyncStartupRegistry(bool enabled)
     {
@@ -58,6 +59,7 @@ public partial class App
 
                 var historyService = EnsureHistoryService();
                 var imageSearchIndexService = EnsureImageSearchIndexService();
+                QueueHistoryMaintenance(now: true);
                 if (!TryPostToAppDispatcher(() =>
                 {
                     try
@@ -204,7 +206,7 @@ public partial class App
         ApplyRuntimeSettings();
     }
 
-    private void HandleSingleInstanceActivation(SingleInstanceActivationRequest request)
+    private void HandleSingleInstanceActivation(SingleInstanceActivationRequest request, string? picture)
     {
         if (Volatile.Read(ref _isShuttingDown) != 0)
             return;
@@ -231,7 +233,11 @@ public partial class App
                 case SingleInstanceActivationRequest.Scroll: OnScrollCaptureHotkeyPressed(); break;
                 case SingleInstanceActivationRequest.Record: OnRecordHotkeyPressed(); break;
                 case SingleInstanceActivationRequest.RecordGif: ToggleRecording(Models.RecordingFormat.GIF); break;
+                case SingleInstanceActivationRequest.PinLast when picture is not null: PinPicture(picture); break;
                 case SingleInstanceActivationRequest.PinLast: PinLastCapture(); break;
+                case SingleInstanceActivationRequest.OpenPicture: OpenPicture(picture); break;
+                case SingleInstanceActivationRequest.EditCopied: EditCopiedPicture(); break;
+                case SingleInstanceActivationRequest.PinCopied: PinCopiedPicture(); break;
                 case SingleInstanceActivationRequest.Toolbar: ToggleCaptureToolbar(); break;
             }
         }, DispatcherPriority.Normal, "lifecycle.single-instance-post");
@@ -279,7 +285,7 @@ public partial class App
                 return;
 
             _ = TryPostToAppDispatcher(
-                () => ToastWindow.Show("Update available", $"{result.LatestVersionLabel} is ready. Update in Settings -> About."),
+                () => ToastWindow.Show("Update available", LocalizationService.Format("{0} is ready. Update in Settings -> About.", result.LatestVersionLabel)),
                 DispatcherPriority.Background,
                 "lifecycle.update-available-post");
         }
@@ -330,7 +336,11 @@ public partial class App
         }
     }
 
-    private void QueueHistoryMaintenance()
+    /// <summary>
+    /// Looks at every file in history, which takes a while with thousands of them. Each capture asks for the history,
+    /// so that alone only does it once in a while. Opening Settings, which shows History, always does.
+    /// </summary>
+    private void QueueHistoryMaintenance(bool now = false)
     {
         if (Volatile.Read(ref _isShuttingDown) != 0)
             return;
@@ -346,7 +356,11 @@ public partial class App
             if (_historyMaintenanceScheduled || _historyService is null || _settingsService is null)
                 return;
 
+            if (!now && _lastHistoryMaintenance is { } last && Stopwatch.GetElapsedTime(last) < HistoryMaintenanceInterval)
+                return;
+
             _historyMaintenanceScheduled = true;
+            _lastHistoryMaintenance = Stopwatch.GetTimestamp();
             historyService = _historyService;
             imageSearchIndexService = _imageSearchIndexService;
             retention = _settingsService.Settings.HistoryRetention;
@@ -418,7 +432,7 @@ public partial class App
                     return;
                 }
 
-                imageSearchIndexService.RequestSync(historyService.ImageEntries, settingsService.Settings.OcrLanguageTag);
+                imageSearchIndexService.RequestSync(historyService.ImageEntries, settingsService.Settings.OcrLanguageTag, onlyChanged: true);
             }
             catch (Exception ex)
             {

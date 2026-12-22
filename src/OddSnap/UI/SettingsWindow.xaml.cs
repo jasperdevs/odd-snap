@@ -987,7 +987,7 @@ public partial class SettingsWindow : Window
 
     private void ShowCaptureSavePreferenceFailed(string label, Exception ex)
     {
-        SetCaptureSavePreferenceStatus($"{label} change was not saved. Previous setting restored.");
+        SetCaptureSavePreferenceStatus(LocalizationService.Format("{0} change was not saved. Previous setting restored.", label));
         ToastWindow.ShowError(
             $"{label} failed",
             $"The previous capture setting was restored. Check Settings -> Capture and try again.\n{ex.Message}");
@@ -1195,7 +1195,7 @@ public partial class SettingsWindow : Window
         SetStartupPreferenceStatus("Startup setting change was not saved. Previous setting restored.");
         ToastWindow.ShowError(
             "Startup setting failed",
-            $"The previous startup setting was restored. Check Settings -> About and try again.\n{ex.Message}");
+            $"The previous startup setting was restored. Check Settings -> General and try again.\n{ex.Message}");
     }
 
     private void CreateStartMenuShortcutCheck_Changed(object sender, RoutedEventArgs e)
@@ -1288,7 +1288,7 @@ public partial class SettingsWindow : Window
 
     private void ShowUpdatePreferenceFailed(string label, Exception ex)
     {
-        SetUpdatePreferenceStatus($"{label} change was not saved. Previous setting restored.");
+        SetUpdatePreferenceStatus(LocalizationService.Format("{0} change was not saved. Previous setting restored.", label));
         ToastWindow.ShowError(
             $"{label} failed",
             $"The previous update setting was restored. Check Settings -> About and try again.\n{ex.Message}");

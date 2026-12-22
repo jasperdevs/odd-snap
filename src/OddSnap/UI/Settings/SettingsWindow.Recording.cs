@@ -395,6 +395,7 @@ public partial class SettingsWindow
         }
         if (MicDeviceCombo.SelectedIndex < 0 && MicDeviceCombo.Items.Count > 0)
             MicDeviceCombo.SelectedIndex = 0;
+        ShowWhenNoDevice(MicDeviceCombo, "No microphone found");
 
         DesktopAudioDeviceCombo.Items.Clear();
         var preferredDesktopAudioId = _settingsService.Settings.DesktopAudioDeviceId ?? defaultOutputId;
@@ -407,6 +408,15 @@ public partial class SettingsWindow
         }
         if (DesktopAudioDeviceCombo.SelectedIndex < 0 && DesktopAudioDeviceCombo.Items.Count > 0)
             DesktopAudioDeviceCombo.SelectedIndex = 0;
+        ShowWhenNoDevice(DesktopAudioDeviceCombo, "No audio output found");
+    }
+
+    /// <summary>Says that there is nothing to choose, instead of showing an empty box.</summary>
+    private static void ShowWhenNoDevice(System.Windows.Controls.ComboBox combo, string text)
+    {
+        combo.IsEnabled = combo.Items.Count > 0;
+        if (!combo.IsEnabled)
+            combo.SelectedIndex = combo.Items.Add(new ComboBoxItem { Content = LocalizationService.Translate(text) });
     }
 
     private static ComboBoxItem CreateAudioDeviceItem(string name, string id, string kind)

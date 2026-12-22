@@ -28,6 +28,9 @@ public sealed class LazyPage : ContentPresenter
     /// <summary>True while the page is being built, when the handlers of its controls can already fire.</summary>
     public bool IsBuilding => _realizing;
 
+    /// <summary>Whether the page has been laid out, which makes the inside of its controls and takes longer than building it.</summary>
+    public bool IsLaidOut { get; private set; }
+
     /// <summary>Raised once, right after the page is built, to fill it in.</summary>
     public event EventHandler? Realized;
 
@@ -55,6 +58,22 @@ public sealed class LazyPage : ContentPresenter
         return Page;
     }
 
+    /// <summary>
+    /// Lays out the page while it stays out of sight. Windows skips what is collapsed, so without this
+    /// the page would only be laid out when somebody switches to it, and they would wait for it.
+    /// </summary>
+    public void LayOutAhead()
+    {
+        if (Visibility == Visibility.Collapsed)
+        {
+            Visibility = Visibility.Hidden;
+            UpdateLayout();
+            Visibility = Visibility.Collapsed;
+        }
+
+        IsLaidOut = true;
+    }
+
     /// <summary>A named element of the page, which is built first if need be.</summary>
     public T Find<T>(string name) where T : class
     {
@@ -74,6 +93,7 @@ public sealed class LazyPage : ContentPresenter
         // Shown without anyone asking for it first.
         if (Page is null)
             Realize();
+        IsLaidOut = true;
         return base.MeasureOverride(constraint);
     }
 }

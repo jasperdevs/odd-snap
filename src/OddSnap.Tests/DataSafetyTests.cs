@@ -42,15 +42,17 @@ public sealed class DataSafetyTests : IDisposable
     }
 
     [Fact]
-    public async Task Settings_FileHeldForAMoment_IsReadOnceItIsFree()
+    public void Settings_FileHeldForAMoment_IsReadOnceItIsFree()
     {
         File.WriteAllText(SettingsPath, "{\"JpegQuality\": 42}");
         var held = new FileStream(SettingsPath, FileMode.Open, FileAccess.Read, FileShare.None);
-        var release = Task.Run(async () => { await Task.Delay(250, TestContext.Current.CancellationToken); held.Dispose(); }, TestContext.Current.CancellationToken);
+        // A thread of its own: on a busy build machine, a pool task can start after the app has stopped waiting.
+        var release = new Thread(() => { Thread.Sleep(250); held.Dispose(); });
+        release.Start();
 
         LoadChangeAndSave(service => Assert.Equal(42, service.Settings.JpegQuality));
 
-        await release;
+        release.Join();
         Assert.Empty(SetAside());
     }
 

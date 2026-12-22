@@ -679,7 +679,7 @@ public partial class SettingsWindow
             }
 
             AiRedirectPanelHotkeyBox.Text = HotkeyFormatter.Format(previousModifiers, previousKey);
-            ShowAiRedirectHotkeySaveFailed("clear", ex);
+            ShowAiRedirectHotkeySaveFailed(ex);
         }
     }
 
@@ -716,7 +716,7 @@ public partial class SettingsWindow
             if (!ThemedConfirmDialog.Confirm(
                     this,
                     "Hotkey conflict",
-                    $"{combo} is already used by \"{conflict}\".\n\nReplace it?",
+                    LocalizationService.Format("{0} is already used by \"{1}\".", combo, LocalizationService.Translate(conflict)) + "\n\nReplace it?",
                     "Replace",
                     "Cancel",
                     danger: false))
@@ -758,14 +758,14 @@ public partial class SettingsWindow
 
             AiRedirectPanelHotkeyBox.Text = HotkeyFormatter.Format(previousModifiers, previousKey);
             Keyboard.ClearFocus();
-            ShowAiRedirectHotkeySaveFailed("change", ex);
+            ShowAiRedirectHotkeySaveFailed(ex);
         }
     }
 
-    private void ShowAiRedirectHotkeySaveFailed(string action, Exception ex)
+    private void ShowAiRedirectHotkeySaveFailed(Exception ex)
     {
         SetAiRedirectTestStatus(
-            new LocalizedTextSegment("AI redirect hotkey {0} was not saved. Previous hotkey restored.", action));
+            new LocalizedTextSegment("The AI redirect hotkey was not saved. Previous hotkey restored."));
         ToastWindow.ShowError(
             "AI redirect hotkey failed",
             $"The previous AI redirect hotkey was restored. Check Settings -> Uploads and try again.\n{ex.Message}");
@@ -1349,7 +1349,7 @@ public partial class SettingsWindow
     }
 
     private static string BuildUploadTestTimeoutMessage()
-        => $"Timed out after {SettingsUploadTestTimeoutSeconds} seconds. Check your connection or try another upload destination.";
+        => LocalizationService.Format("Timed out after {0} seconds. Check your connection or try another upload destination.", SettingsUploadTestTimeoutSeconds);
 
     private static CancellationTokenSource BeginUploadTestTimeout(ref CancellationTokenSource? activeCts)
     {
@@ -1380,8 +1380,8 @@ public partial class SettingsWindow
     {
         var providerLabel = string.IsNullOrWhiteSpace(providerName) ? "Upload" : providerName;
         var recovery = isRateLimit
-            ? $"{providerLabel} may be rate-limiting requests. Try another upload destination or wait before retrying."
-            : $"Check Settings -> Uploads for {providerLabel}, then try another upload destination.";
+            ? LocalizationService.Format("{0} may be rate-limiting requests. Try another upload destination or wait before retrying.", providerLabel)
+            : LocalizationService.Format("Check Settings -> Uploads for {0}, then try another upload destination.", providerLabel);
 
         return $"{providerLabel}: {error}\n{recovery}";
     }
@@ -1389,7 +1389,7 @@ public partial class SettingsWindow
     private static string BuildAiRedirectTestFailureToastBody(string providerName, string details)
     {
         var providerLabel = string.IsNullOrWhiteSpace(providerName) ? "AI redirect" : providerName;
-        var recovery = $"OddSnap could not complete the {providerLabel} redirect test. Check Settings -> Uploads and try again.";
+        var recovery = LocalizationService.Format("OddSnap could not complete the {0} redirect test. Check Settings -> Uploads and try again.", providerLabel);
         return string.IsNullOrWhiteSpace(details) ? recovery : $"{recovery}\n{details}";
     }
 

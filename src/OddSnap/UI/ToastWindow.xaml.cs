@@ -1242,7 +1242,7 @@ public partial class ToastWindow : Window
             {
                 if (isTemporary)
                     Services.OfficeExportService.ScheduleTemporaryOpenWithCleanup(openPath);
-                Show(ToastSpec.Standard("Open with", $"Opened {configuredAppName}.", GetExistingSavedFilePathOrNull()) with { SuppressSound = true });
+                Show(ToastSpec.Standard("Open with", LocalizationService.Format("Opened {0}.", configuredAppName), GetExistingSavedFilePathOrNull()) with { SuppressSound = true });
                 return;
             }
 
@@ -1474,7 +1474,7 @@ public partial class ToastWindow : Window
                 if (!OpenExternalUrl(UploadService.BuildGoogleLensUrl(result.Url), GetExistingSavedFilePathOrNull()))
                     return;
 
-                Show(ToastSpec.Standard("AI Redirect Ready", $"Opened {providerName}.", GetExistingSavedFilePathOrNull()) with { SuppressSound = true });
+                Show(ToastSpec.Standard("AI Redirect Ready", LocalizationService.Format("Opened {0}.", providerName), GetExistingSavedFilePathOrNull()) with { SuppressSound = true });
                 return;
             }
 
@@ -1535,7 +1535,7 @@ public partial class ToastWindow : Window
         var details = string.IsNullOrWhiteSpace(error) ? "Upload returned no link." : error;
         var recovery = isRateLimit
             ? "Try another upload destination or wait before retrying Google Lens."
-            : $"Check {providerLabel} settings or try another upload destination for Google Lens.";
+            : LocalizationService.Format("Check {0} settings or try another upload destination for Google Lens.", providerLabel);
 
         return $"{providerLabel}: {details}\n{recovery}";
     }
@@ -1545,7 +1545,7 @@ public partial class ToastWindow : Window
         if (uploadTimeout.IsCancellationRequested &&
             string.Equals(result.Error, "Upload canceled.", StringComparison.OrdinalIgnoreCase))
         {
-            return $"Timed out after {ToastGoogleLensUploadTimeoutSeconds} seconds.";
+            return LocalizationService.Format("Timed out after {0} seconds.", ToastGoogleLensUploadTimeoutSeconds);
         }
 
         return result.Error;

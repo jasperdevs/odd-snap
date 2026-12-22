@@ -119,9 +119,9 @@ public static class UpdateService
                     HttpStatusCode.NotFound => "GitHub did not return a latest OddSnap release.",
                     HttpStatusCode.ServiceUnavailable => "GitHub Releases is temporarily unavailable.",
                     HttpStatusCode.GatewayTimeout => "GitHub Releases timed out.",
-                    _ => $"GitHub returned HTTP {(int)response.StatusCode}."
+                    _ => LocalizationService.Format("GitHub returned HTTP {0}.", (int)response.StatusCode)
                 };
-                throw new InvalidOperationException($"{detail} Try again later or open GitHub Releases manually.");
+                throw new InvalidOperationException(LocalizationService.Translate(detail) + " " + LocalizationService.Translate("Try again later or open GitHub Releases manually."));
             }
 
             var bytes = await HttpContentReader.ReadLimitedBytesAsync(response.Content, MaxFeedBytes, cancellationToken).ConfigureAwait(false);

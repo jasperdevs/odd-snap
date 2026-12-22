@@ -352,6 +352,11 @@ OddSnap.exe scroll       # scrolling capture
 OddSnap.exe record       # start or stop recording
 OddSnap.exe gif          # start or stop a GIF
 OddSnap.exe pin          # pin the last capture on top
+OddSnap.exe pin a.png    # pin a picture on top
+OddSnap.exe pin-copied   # pin the copied picture on top
+OddSnap.exe open         # choose a picture to edit
+OddSnap.exe open a.png   # edit a picture
+OddSnap.exe paste        # edit the copied picture
 OddSnap.exe history      # open the history
 OddSnap.exe settings     # open the settings
 ```

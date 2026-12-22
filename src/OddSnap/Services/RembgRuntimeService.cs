@@ -211,7 +211,7 @@ public static class RembgRuntimeService
         if (File.Exists(preferredModelPath) && !IsUsableModelFile(preferredModelPath))
             TryDeleteRuntimeTempFile(preferredModelPath, "incomplete sticker model");
 
-        progress?.Report($"Preparing {LocalStickerEngineService.GetEngineLabel(engine)}...");
+        progress?.Report(LocalizationService.Format("Preparing {0}...", LocalStickerEngineService.GetEngineLabel(engine)));
         if (RunsInside(provider))
         {
             await StickerModel.DownloadAsync(engine, preferredModelPath, progress, cancellationToken).ConfigureAwait(false);

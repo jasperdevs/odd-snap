@@ -48,15 +48,17 @@ public sealed partial class ImageSearchIndexService
                 cancellationToken.ThrowIfCancellationRequested();
                 IReadOnlyList<HistoryEntry> snapshot;
                 string? languageTag;
+                int total;
 
                 lock (_gate)
                 {
                     snapshot = _pendingEntries;
                     languageTag = _pendingOcrLanguageTag;
+                    total = _pendingTotal;
                     _syncRequested = false;
                 }
 
-                await SyncSnapshotAsync(snapshot, languageTag, cancellationToken).ConfigureAwait(false);
+                await SyncSnapshotAsync(snapshot, total, languageTag, cancellationToken).ConfigureAwait(false);
 
                 lock (_gate)
                 {
@@ -85,14 +87,11 @@ public sealed partial class ImageSearchIndexService
             _syncLoopTask = Task.Run(() => RunSyncLoopSafelyAsync(_lifetimeCts.Token), _lifetimeCts.Token);
     }
 
-    private async Task SyncSnapshotAsync(IReadOnlyList<HistoryEntry> entries, string? ocrLanguageTag, CancellationToken cancellationToken)
+    private async Task SyncSnapshotAsync(IReadOnlyList<HistoryEntry> entries, int totalCount, string? ocrLanguageTag, CancellationToken cancellationToken)
     {
         var syncStarted = PerformanceTrace.Timestamp();
         cancellationToken.ThrowIfCancellationRequested();
-        var totalCount = entries.Count;
-        List<HistoryEntry> pending;
-        lock (_gate)
-            pending = entries.Where(entry => NeedsRefresh_NoLock(entry, ocrLanguageTag)).ToList();
+        var pending = FindEntriesToRefresh(entries, ocrLanguageTag);
 
         if (pending.Count == 0)
         {
@@ -233,27 +232,45 @@ public sealed partial class ImageSearchIndexService
         return record;
     }
 
-    private bool NeedsRefresh_NoLock(HistoryEntry entry, string? ocrLanguageTag)
+    /// <summary>The files are looked at after the lock is released, so a search never has to wait for the disk.</summary>
+    private List<HistoryEntry> FindEntriesToRefresh(IReadOnlyList<HistoryEntry> entries, string? ocrLanguageTag)
     {
-        if (!_records.TryGetValue(entry.FilePath, out var record))
-            return true;
+        var known = new List<(HistoryEntry Entry, ImageSearchIndexRecord? Record)>(entries.Count);
+        lock (_gate)
+        {
+            foreach (var entry in entries)
+                known.Add((entry, _records.GetValueOrDefault(entry.FilePath)));
+        }
 
-        if (record.FileLengthBytes != TryGetFileLength(entry.FilePath))
-            return true;
+        return known
+            .Where(item => item.Record is null ||
+                           NeedsReading(item.Record, ocrLanguageTag, OcrService.EngineId) ||
+                           HasFileChanged(item.Record, item.Entry.FilePath))
+            .Select(item => item.Entry)
+            .ToList();
+    }
 
-        if (record.LastWriteTimeUtcTicks != TryGetLastWriteTicks(entry.FilePath))
-            return true;
+    private static bool HasFileChanged(ImageSearchIndexRecord record, string filePath)
+    {
+        try
+        {
+            // One look at the disk for both.
+            var file = new FileInfo(filePath);
+            return record.FileLengthBytes != file.Length || record.LastWriteTimeUtcTicks != file.LastWriteTimeUtc.Ticks;
+        }
+        catch
+        {
+            return record.FileLengthBytes != 0 || record.LastWriteTimeUtcTicks != 0;
+        }
+    }
 
+    /// <summary>Whether the text has to be read, or read again, going by the index alone.</summary>
+    private static bool NeedsReading(ImageSearchIndexRecord record, string? ocrLanguageTag, string ocrEngineId)
+    {
         if (!record.OcrCompleted || !string.Equals(record.OcrLanguageTag ?? "", ocrLanguageTag ?? "", StringComparison.OrdinalIgnoreCase))
             return true;
 
-        if (!string.Equals(record.OcrEngineId ?? "", OcrService.EngineId, StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        if (NeedsOcrRetry(record))
-            return true;
-
-        return false;
+        return !string.Equals(record.OcrEngineId ?? "", ocrEngineId, StringComparison.OrdinalIgnoreCase) || NeedsOcrRetry(record);
     }
 
     private static ImageSearchIndexRecord MergeRetryState(ImageSearchIndexRecord current, ImageSearchIndexRecord? previous)

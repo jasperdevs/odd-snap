@@ -388,7 +388,7 @@ public static partial class UploadService
     }
 
     private static string MissingUploadSetting(string settingName)
-        => $"{settingName} not configured. Add or update it in Settings -> Uploads.";
+        => LocalizationService.Format("{0} not configured. Add or update it in Settings -> Uploads.", settingName);
 
     /// <summary>Check if the destination has the required upload configuration.</summary>
     public static bool HasCredentials(UploadDestination dest, UploadSettings settings)
@@ -470,7 +470,7 @@ public static partial class UploadService
             {
                 errors.Add(totalTimeout.IsCancellationRequested
                     ? BuildTemporaryHostsTotalTimeoutMessage()
-                    : $"{GetName(destination)}: timed out after {TemporaryHostUploadTimeoutSeconds} seconds.");
+                    : LocalizationService.Format("{0}: timed out after {1} seconds.", GetName(destination), TemporaryHostUploadTimeoutSeconds));
 
                 if (totalTimeout.IsCancellationRequested)
                     break;
@@ -487,7 +487,7 @@ public static partial class UploadService
     }
 
     private static string BuildTemporaryHostsTotalTimeoutMessage()
-        => $"Temp Hosts timed out after {TemporaryHostsTotalUploadTimeoutSeconds} seconds. Check your connection or choose a specific upload destination in Settings -> Uploads.";
+        => LocalizationService.Format("Temp Hosts timed out after {0} seconds. Check your connection or choose a specific upload destination in Settings -> Uploads.", TemporaryHostsTotalUploadTimeoutSeconds);
 
     public static async Task<UploadResult> UploadAsync(
         string filePath, UploadDestination dest, UploadSettings settings, CancellationToken cancellationToken = default)
@@ -520,7 +520,7 @@ public static partial class UploadService
                 string maxStr = maxSize >= 1024 * 1024
                     ? $"{maxSize / (1024 * 1024)}MB"
                     : $"{maxSize / 1024}KB";
-                return new UploadResult { Error = $"File too large ({fileSize / (1024 * 1024)}MB). {GetName(dest)} limit is {maxStr}." };
+                return new UploadResult { Error = LocalizationService.Format("File too large ({0}MB). {1} limit is {2}.", fileSize / (1024 * 1024), GetName(dest), maxStr) };
             }
 
             if (IsAiChatDestination(dest))
@@ -603,13 +603,13 @@ public static partial class UploadService
 
         return ex switch
         {
-            TaskCanceledException => $"{provider} upload timed out. Check your connection and try again.",
-            HttpRequestException => $"{provider} could not be reached. Check your connection and try again.",
+            TaskCanceledException => LocalizationService.Format("{0} upload timed out. Check your connection and try again.", provider),
+            HttpRequestException => LocalizationService.Format("{0} could not be reached. Check your connection and try again.", provider),
             FileNotFoundException => "The file to upload is missing. Save the capture again or choose an existing file.",
             DirectoryNotFoundException => "The upload file folder no longer exists. Save the capture again or choose another folder.",
             IOException => "OddSnap could not read the file for upload. Make sure it is not locked by another app and retry.",
             UnauthorizedAccessException => "OddSnap does not have permission to read the file for upload.",
-            _ => string.IsNullOrWhiteSpace(ex.Message) ? $"{provider} upload failed." : ex.Message
+            _ => string.IsNullOrWhiteSpace(ex.Message) ? LocalizationService.Format("{0} upload failed.", provider) : ex.Message
         };
     }
 

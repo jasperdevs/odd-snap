@@ -287,8 +287,8 @@ public static class BackgroundRuntimeJobService
     {
         var details = BuildRuntimeJobToastDetail(errorMessage);
         var recovery = options.FailureTitle.Contains("uninstall", StringComparison.OrdinalIgnoreCase)
-            ? $"Close anything using {options.Label}, then retry from Settings."
-            : $"Check Settings and retry {options.Label}.";
+            ? LocalizationService.Format("Close anything using {0}, then retry from Settings.", options.Label)
+            : LocalizationService.Format("Check Settings and retry {0}.", options.Label);
 
         return $"{recovery}\n{details}";
     }
@@ -414,7 +414,7 @@ public static class BackgroundRuntimeJobService
     private static string BuildInterruptedRuntimeJobMessage(string label)
     {
         var jobLabel = string.IsNullOrWhiteSpace(label) ? "runtime setup" : label;
-        return $"{jobLabel} was interrupted because OddSnap closed before it finished. Retry from Settings.";
+        return LocalizationService.Format("{0} was interrupted because OddSnap closed before it finished. Retry from Settings.", jobLabel);
     }
 
     private static void Persist_NoLock()

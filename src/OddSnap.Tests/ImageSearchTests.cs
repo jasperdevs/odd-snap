@@ -48,6 +48,26 @@ public sealed class ImageSearchTests
         => Assert.StartsWith("{fileName} :", ImageSearchIndexService.BuildFtsQuery("invoice", ImageSearchSourceOptions.FileName, exactMatch: false, Words));
 
     [Fact]
+    public void AfterACaptureOnlyNewAndRecentPicturesAreLookedAt()
+    {
+        var images = Enumerable.Range(0, 3000).Select(i => new HistoryEntry { FilePath = $@"C:\shots\{i}.png" }).ToList();
+        var records = images.ToDictionary(e => e.FilePath, e => Record(e.FilePath), StringComparer.OrdinalIgnoreCase);
+
+        // Edited pictures move to the front, so the first ones are checked although they are in the index.
+        Assert.Equal(images.Take(32), Select());
+
+        records.Remove(images[2000].FilePath); // never read
+        records[images[2001].FilePath].OcrCompleted = false; // could not be read
+        records[images[2002].FilePath].OcrEngineId = "older";
+        records[images[2003].FilePath].OcrLanguageTag = "de";
+        Assert.Equal(images.Take(32).Concat(images.Skip(2000).Take(4)), Select());
+
+        List<HistoryEntry> Select() => ImageSearchIndexService.SelectChanged(images, records, "en-US", "engine");
+        static ImageSearchIndexRecord Record(string path) =>
+            new() { FilePath = path, OcrCompleted = true, OcrState = ImageSearchOcrState.Indexed, OcrLanguageTag = "en-US", OcrEngineId = "engine" };
+    }
+
+    [Fact]
     public void WordsNextToEachOtherAreLookedUpInTheIndex()
     {
         // The last word may still be unfinished while typing, but not when the match has to be exact.

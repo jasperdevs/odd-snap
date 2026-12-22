@@ -259,12 +259,12 @@ public partial class PreviewWindow : Window
         {
             var provider = string.IsNullOrWhiteSpace(_uploadProvider) ? "upload provider" : _uploadProvider;
             return string.IsNullOrWhiteSpace(fileName)
-                ? $"Preview with {provider} upload link."
-                : $"Preview for {fileName} with {provider} upload link.";
+                ? LocalizationService.Format("Preview with {0} upload link.", provider)
+                : LocalizationService.Format("Preview for {0} with {1} upload link.", fileName, provider);
         }
 
         if (!string.IsNullOrWhiteSpace(fileName))
-            return _isGif ? $"GIF preview for {fileName}." : $"Screenshot preview for {fileName}.";
+            return _isGif ? LocalizationService.Format("GIF preview for {0}.", fileName) : LocalizationService.Format("Screenshot preview for {0}.", fileName);
 
         return _isGif ? "GIF preview." : "Screenshot preview.";
     }

@@ -236,33 +236,6 @@ public sealed partial class RegionOverlayForm
         }
     }
 
-    private static Bitmap? ReadClipboardPicture()
-    {
-        try
-        {
-            if (Clipboard.GetData("PNG") is Stream png)
-            {
-                using (png)
-                using (var loaded = new Bitmap(png))
-                    return new Bitmap(loaded);
-            }
-
-            if (Clipboard.ContainsFileDropList() && Clipboard.GetFileDropList() is { Count: > 0 } files && files[0] is { } path)
-                return LoadPicture(path);
-            if (Clipboard.GetImage() is { } image)
-            {
-                using (image)
-                    return new Bitmap(image);
-            }
-        }
-        catch (Exception ex)
-        {
-            AppDiagnostics.LogWarning("editor.paste", ex.Message, ex);
-        }
-
-        return null;
-    }
-
     private static Bitmap? LoadPicture(string path)
     {
         try
@@ -284,14 +257,14 @@ public sealed partial class RegionOverlayForm
 
     private void PastePicture()
     {
-        if (ReadClipboardPicture() is { } picture)
+        if (ClipboardService.ReadPicture() is { } picture)
             AddImageOnTop(picture);
     }
 
     private void ShowAddImageMenu(Control button) => ShowEditorMenu(button,
         ("Paste on top", "Ctrl+V", () => PastePicture()),
         ("File on top...", null, () => Add(AskForPicture(), AddImageOnTop)),
-        ("Paste beside", null, () => Add(ReadClipboardPicture(), AddImageBeside)),
+        ("Paste beside", null, () => Add(ClipboardService.ReadPicture(), AddImageBeside)),
         ("File beside...", null, () => Add(AskForPicture(), AddImageBeside)),
         ("See-through", null, ToggleSeeThrough));
 

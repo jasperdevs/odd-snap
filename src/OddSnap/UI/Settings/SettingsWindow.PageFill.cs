@@ -46,7 +46,7 @@ public partial class SettingsWindow
     }
 
     /// <summary>
-    /// Once the window is up, the other pages are built one at a time whenever it has nothing else to do, so
+    /// Once the window is up, the other pages are built and laid out one at a time whenever it has nothing else to do, so
     /// switching to them is instant again. The ones opened most come first.
     /// </summary>
     private void BuildNextPageWhenIdle()
@@ -58,12 +58,16 @@ public partial class SettingsWindow
 
             LazyPage[] byUse = [CapturePanelPage, RecordingPanelPage, HotkeysPanelPage, HistoryPanelPage, UploadsPanelPage,
                 ToastPanelPage, OcrPanelPage, StickerSettingsPanelPage, AboutPanelPage];
-            if (byUse.FirstOrDefault(page => page.Page is null) is not { } next)
+            if (byUse.FirstOrDefault(page => page.Page is null || !page.IsLaidOut) is not { } next)
                 return;
 
             try
             {
-                next.Realize();
+                // One step at a time, so that the window reacts in between.
+                if (next.Page is null)
+                    next.Realize();
+                else
+                    next.LayOutAhead();
             }
             catch (Exception ex)
             {

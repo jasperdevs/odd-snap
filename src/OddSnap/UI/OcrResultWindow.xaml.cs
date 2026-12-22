@@ -374,7 +374,7 @@ public partial class OcrResultWindow : Window
                 _suppressTranslationPreferenceChange = false;
             }
 
-            SetTranslationPreferenceStatus($"{label} failed. Previous option restored.");
+            SetTranslationPreferenceStatus(LocalizationService.Format("{0} failed. Previous option restored.", label));
             ToastWindow.ShowError(
                 $"{label} failed",
                 $"The previous translation preference was restored. Keep the result window open and try again.\n{ex.Message}");

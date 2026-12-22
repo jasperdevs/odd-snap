@@ -113,8 +113,8 @@ public partial class SettingsWindow
         {
             Text = name,
             FontSize = 14,
+            TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
         };
         Place(label, 2);
 
@@ -344,7 +344,7 @@ public partial class SettingsWindow
             SetToolbarLayoutStatus("Toolbar layout was not saved. Previous layout restored.");
             ToastWindow.ShowError(
                 "Toolbar layout failed",
-                $"The previous toolbar layout was restored. Check Settings -> Toolbar and try again.\n{ex.Message}");
+                $"The previous toolbar layout was restored. Check Settings -> Tools and try again.\n{ex.Message}");
             RefreshToolbarLayoutDesigner();
         }
     }
@@ -379,7 +379,7 @@ public partial class SettingsWindow
             SetToolbarLayoutStatus("Toolbar layout reset failed. Previous layout restored.");
             ToastWindow.ShowError(
                 "Toolbar reset failed",
-                $"The previous toolbar layout was restored. Check Settings -> Toolbar and try again.\n{ex.Message}");
+                $"The previous toolbar layout was restored. Check Settings -> Tools and try again.\n{ex.Message}");
             RefreshToolbarLayoutDesigner();
         }
     }

@@ -26,6 +26,8 @@ public sealed partial class RegionOverlayForm
     {
         base.OnShown(e);
         _toolbarAnim = 1f;
+        // The picture first: Windows only paints once nothing else is waiting, and making the toolbar takes longer.
+        Update();
         if (IsEditor)
         {
             FollowEditorWindow();
@@ -136,6 +138,15 @@ public sealed partial class RegionOverlayForm
         {
             OddSnap.Services.AppDiagnostics.LogError("capture.overlay.prepare-first-move-chrome", ex);
         }
+    }
+
+    /// <summary>Draws the toolbar without showing it, so that its icons are ready for the first capture.</summary>
+    internal void PrepareToolbar()
+    {
+        _toolbarForm ??= new ToolbarForm(this);
+        PositionToolbarForm();
+        MarkToolbarRenderDirty();
+        _toolbarForm.UpdateSurface();
     }
 
     private void WarmSelectionChromeForFirstMove()

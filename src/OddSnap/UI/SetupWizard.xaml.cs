@@ -148,7 +148,7 @@ public partial class SetupWizard : Window
                 if (!ThemedConfirmDialog.Confirm(
                         this,
                         "Hotkey conflict",
-                        $"{combo} is already used by \"{conflict.Label}\".\n\nReplace it?",
+                        LocalizationService.Format("{0} is already used by \"{1}\".", combo, LocalizationService.Translate(conflict.Label)) + "\n\nReplace it?",
                         "Replace",
                         "Cancel",
                         danger: false))
@@ -215,11 +215,12 @@ public partial class SetupWizard : Window
     private static void ShowSetupHotkeySaveFailed(bool restoredConflict, Exception ex)
     {
         var conflictCopy = restoredConflict
-            ? " Any replaced hotkey was restored."
+            ? " " + LocalizationService.Translate("Any replaced hotkey was restored.")
             : string.Empty;
         ToastWindow.ShowError(
             "Hotkey failed",
-            $"The previous hotkey was restored.{conflictCopy} Try this setup step again, or change it later in Settings -> Tools.\n{ex.Message}");
+            LocalizationService.Translate("The previous hotkey was restored.") + conflictCopy + " " +
+                LocalizationService.Translate("Try this setup step again, or change it later in Settings -> Tools.") + "\n" + ex.Message);
     }
 
     private void LoadDefaults()

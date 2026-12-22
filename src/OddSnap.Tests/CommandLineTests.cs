@@ -25,6 +25,28 @@ public sealed class CommandLineTests
     }
 
     [Fact]
+    public void APictureIsPassedOnWithItsFullPath()
+    {
+        var picture = SingleInstanceActivationService.PictureFromArguments(["pin", "my shot.PNG"]);
+        Assert.Equal(Path.GetFullPath("my shot.PNG"), picture);
+
+        var message = SingleInstanceActivationService.ToMessage(SingleInstanceActivationRequest.PinLast, picture);
+        Assert.True(SingleInstanceActivationService.TryReadMessage(message, out var request, out var received));
+        Assert.Equal(SingleInstanceActivationRequest.PinLast, request);
+        Assert.Equal(picture, received);
+    }
+
+    [Fact]
+    public void WithoutAPictureNoneIsPassedOn()
+    {
+        Assert.Null(SingleInstanceActivationService.PictureFromArguments(["fullscreen", "--post-install", "notes.txt"]));
+        Assert.True(SingleInstanceActivationService.TryReadMessage("fullscreen", out var request, out var picture));
+        Assert.Equal(SingleInstanceActivationRequest.Fullscreen, request);
+        Assert.Null(picture);
+        Assert.False(SingleInstanceActivationService.TryReadMessage(null, out _, out _));
+    }
+
+    [Fact]
     public void EveryCommandReachesTheRunningOddSnapAsItself()
     {
         foreach (var request in Enum.GetValues<SingleInstanceActivationRequest>())

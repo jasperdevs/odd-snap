@@ -1,6 +1,9 @@
-using System.Drawing;
-using System.IO;
+using System.Buffers.Binary;
 using System.Collections.Specialized;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using OddSnap.Helpers;
 
 namespace OddSnap.Services;
 
@@ -10,18 +13,20 @@ public static class ClipboardService
 
     public sealed class ImageClipboardPayload
     {
-        public ImageClipboardPayload(ArraySegment<byte>? pngBytes, string? filePath)
+        public ImageClipboardPayload(byte[] dibBytes, ArraySegment<byte>? pngBytes, string? filePath)
         {
+            DibBytes = dibBytes;
             PngBytes = pngBytes;
             FilePath = filePath;
         }
 
+        public byte[] DibBytes { get; }
         public ArraySegment<byte>? PngBytes { get; }
         public string? FilePath { get; }
     }
 
     public static void CopyToClipboard(Bitmap bitmap, string? filePath = null)
-        => CopyPreparedImageToClipboard(bitmap, PrepareImageClipboardPayload(bitmap, filePath));
+        => CopyPreparedImageToClipboard(PrepareImageClipboardPayload(bitmap, filePath));
 
     /// <param name="png">The picture already as a PNG, when there is one, so it is not made twice.</param>
     public static ImageClipboardPayload PrepareImageClipboardPayload(Bitmap bitmap, string? filePath = null, ArraySegment<byte>? png = null)
@@ -44,17 +49,20 @@ public static class ClipboardService
             ? filePath
             : null;
 
-        return new ImageClipboardPayload(pngBytes, existingFilePath);
+        return new ImageClipboardPayload(CreateDib(bitmap), pngBytes, existingFilePath);
     }
 
-    public static void CopyPreparedImageToClipboard(Bitmap bitmap, ImageClipboardPayload payload)
+    public static void CopyPreparedImageToClipboard(ImageClipboardPayload payload)
+        => SetClipboardWithRetry(CreateImageDataObject(payload));
+
+    internal static System.Windows.Forms.DataObject CreateImageDataObject(ImageClipboardPayload payload)
     {
         var dataObject = new System.Windows.Forms.DataObject();
 
-        // Programs that take the plain bitmap show what is see-through as black. On white, a sticker or a
-        // window with rounded corners looks right on a page. The PNG next to it keeps what is see-through.
-        using var onWhite = HasSeeThroughCorner(bitmap) ? OnWhite(bitmap) : null;
-        dataObject.SetData(System.Windows.Forms.DataFormats.Bitmap, onWhite ?? bitmap);
+        // Not as DataFormats.Bitmap: for that, WinForms makes a second bitmap of the whole picture and never
+        // frees it, so every copied screenshot stayed in memory until OddSnap was closed. Windows makes the other
+        // bitmap formats from this one when a program asks for them.
+        dataObject.SetData(System.Windows.Forms.DataFormats.Dib, false, new MemoryStream(payload.DibBytes, writable: false));
 
         if (payload.PngBytes is { } pngBytes && pngBytes.Array is not null && pngBytes.Count > 0)
         {
@@ -69,21 +77,64 @@ public static class ClipboardService
             dataObject.SetFileDropList(new StringCollection { payload.FilePath });
         }
 
-        SetClipboardWithRetry(dataObject);
+        return dataObject;
     }
 
-    internal static bool HasSeeThroughCorner(Bitmap bitmap) =>
-        Image.IsAlphaPixelFormat(bitmap.PixelFormat) && bitmap.Width > 0 && bitmap.Height > 0 &&
-        (bitmap.GetPixel(0, 0).A < 255 || bitmap.GetPixel(bitmap.Width - 1, 0).A < 255 ||
-         bitmap.GetPixel(0, bitmap.Height - 1).A < 255 || bitmap.GetPixel(bitmap.Width - 1, bitmap.Height - 1).A < 255);
-
-    internal static Bitmap OnWhite(Bitmap bitmap)
+    /// <summary>
+    /// The picture as a device-independent bitmap: a header, then the rows from the bottom up, without transparency.
+    /// Programs that take the plain bitmap show what is see-through as black. On white, a sticker or a window with
+    /// rounded corners looks right on a page. The PNG next to it keeps what is see-through.
+    /// </summary>
+    internal static unsafe byte[] CreateDib(Bitmap bitmap)
     {
-        var solid = new Bitmap(bitmap.Width, bitmap.Height, System.Drawing.Imaging.PixelFormat.Format24bppRgb);
-        using var g = Graphics.FromImage(solid);
-        g.Clear(Color.White);
-        g.DrawImageUnscaled(bitmap, 0, 0);
-        return solid;
+        const int headerSize = 40;
+        int width = bitmap.Width, height = bitmap.Height;
+        int stride = checked((width * 3 + 3) & ~3);
+        int imageSize = checked(stride * height);
+        var dib = new byte[checked(headerSize + imageSize)];
+
+        var header = dib.AsSpan(0, headerSize); // BITMAPINFOHEADER; what is not set stays 0
+        BinaryPrimitives.WriteInt32LittleEndian(header, headerSize);
+        BinaryPrimitives.WriteInt32LittleEndian(header[4..], width);
+        BinaryPrimitives.WriteInt32LittleEndian(header[8..], height);
+        BinaryPrimitives.WriteInt16LittleEndian(header[12..], 1); // planes
+        BinaryPrimitives.WriteInt16LittleEndian(header[14..], 24); // bits per pixel
+        BinaryPrimitives.WriteInt32LittleEndian(header[20..], imageSize);
+
+        var data = bitmap.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            fixed (byte* pixels = dib)
+            {
+                for (int y = 0; y < height; y++)
+                {
+                    byte* from = (byte*)data.Scan0 + (long)y * data.Stride;
+                    byte* to = pixels + headerSize + (long)(height - 1 - y) * stride;
+                    for (int x = 0; x < width; x++, from += 4, to += 3)
+                    {
+                        int alpha = from[3];
+                        if (alpha == 255)
+                        {
+                            to[0] = from[0];
+                            to[1] = from[1];
+                            to[2] = from[2];
+                            continue;
+                        }
+
+                        int white = 255 * (255 - alpha) + 127;
+                        to[0] = (byte)((from[0] * alpha + white) / 255);
+                        to[1] = (byte)((from[1] * alpha + white) / 255);
+                        to[2] = (byte)((from[2] * alpha + white) / 255);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            bitmap.UnlockBits(data);
+        }
+
+        return dib;
     }
 
     public static void CopyTextToClipboard(string text)
@@ -150,4 +201,52 @@ public static class ClipboardService
             throw new InvalidOperationException("Windows clipboard is busy or unavailable. Try again in a moment.", lastError);
         }
     }
+
+    /// <summary>Whether <see cref="ReadPicture"/> has something to read, without reading it.</summary>
+    public static bool HasPicture()
+    {
+        try
+        {
+            return Clipboard.ContainsData("PNG") || Clipboard.ContainsImage() || CopiedPictureFile() is not null;
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("clipboard.has-picture", ex.Message, ex);
+            return false;
+        }
+    }
+
+    /// <summary>The copied picture or picture file. Null when there is none. Needs a thread that may use the clipboard.</summary>
+    public static Bitmap? ReadPicture()
+    {
+        try
+        {
+            // As a PNG first: it is the only one that keeps see-through parts.
+            if (Clipboard.GetData("PNG") is Stream png)
+            {
+                using (png)
+                using (var loaded = new Bitmap(png))
+                    return new Bitmap(loaded);
+            }
+
+            if (CopiedPictureFile() is { } path)
+                return BitmapPerf.LoadDetached(path);
+            if (Clipboard.GetImage() is { } image)
+            {
+                using (image)
+                    return new Bitmap(image);
+            }
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("clipboard.read-picture", ex.Message, ex);
+        }
+
+        return null;
+    }
+
+    private static string? CopiedPictureFile()
+        => Clipboard.ContainsFileDropList()
+            ? Clipboard.GetFileDropList().Cast<string>().FirstOrDefault(CaptureOutputService.IsPicture)
+            : null;
 }

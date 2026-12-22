@@ -255,7 +255,7 @@ public partial class SettingsWindow
                     : "Try again from Settings -> History, or open the saved GIF manually.";
                 ToastWindow.ShowError(
                     "Copy failed",
-                    $"OddSnap could not copy this GIF history item. {recovery}\n{ex.Message}",
+                    LocalizationService.Translate("OddSnap could not copy this GIF history item.") + " " + LocalizationService.Translate(recovery) + "\n" + ex.Message,
                     filePath);
             }
         });
@@ -321,7 +321,7 @@ public partial class SettingsWindow
                     : "Try again from Settings -> History, or open the saved video manually.";
                 ToastWindow.ShowError(
                     "Copy failed",
-                    $"OddSnap could not copy this video history item. {recovery}\n{ex.Message}",
+                    LocalizationService.Translate("OddSnap could not copy this video history item.") + " " + LocalizationService.Translate(recovery) + "\n" + ex.Message,
                     filePath);
             }
         });

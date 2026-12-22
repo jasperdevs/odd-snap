@@ -492,7 +492,7 @@ public partial class App
             }
 
             if (preparedPayload is not null)
-                ClipboardService.CopyPreparedImageToClipboard(output, preparedPayload);
+                ClipboardService.CopyPreparedImageToClipboard(preparedPayload);
             else
                 ClipboardService.CopyToClipboard(output, filePath);
 

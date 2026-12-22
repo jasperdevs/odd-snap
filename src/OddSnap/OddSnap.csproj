@@ -12,7 +12,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>Assets\oddsnap.ico</ApplicationIcon>
-    <Version>0.10.18</Version>
+    <Version>0.10.19</Version>
     <RuntimeIdentifiers>win-x64;win-x86;win-arm64</RuntimeIdentifiers>
     <Authors>jasperdevs</Authors>
     <AssemblyName>OddSnap</AssemblyName>
@@ -31,6 +31,10 @@
          into memory at every start, which tripled idle memory. The download is zipped either way. -->
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- Compiled ahead of time, so the first capture and window after a start do not wait for the compiler.
+         Not as one image with .NET, which adds 40 MB; PrecompileOnlyWhatStartsOften leaves out the rest. -->
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <PublishReadyToRunComposite>false</PublishReadyToRunComposite>
     <!-- Only the two libraries in TrimOnlyWhatIsSafe are trimmed; WPF and the rest ship as they are. -->
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>partial</TrimMode>
@@ -111,6 +115,13 @@
     <ItemGroup>
       <ManagedAssemblyToLink IsTrimmable="false" />
       <ManagedAssemblyToLink Condition="'%(Filename)' == 'Microsoft.Windows.SDK.NET' Or '%(Filename)' == 'BouncyCastle.Cryptography'" IsTrimmable="true" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="PrecompileOnlyWhatStartsOften" BeforeTargets="PrepareReadyToRunFiles;_PrepareForReadyToRunCompilation">
+    <ItemGroup>
+      <PublishReadyToRunExclude Include="@(ResolvedFileToPublish->'%(Filename)%(Extension)')"
+                                Condition="'%(Extension)' == '.dll' And !$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^(OddSnap|Wpf\.Ui.*|WinRT\.Runtime|Vortice\..+|SharpGen\..+|Microsoft\.Data\.Sqlite|SQLitePCLRaw\..+)$'))" />
     </ItemGroup>
   </Target>
 

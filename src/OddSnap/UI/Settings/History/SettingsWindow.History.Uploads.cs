@@ -190,7 +190,7 @@ public partial class SettingsWindow
     {
         var helpText = string.IsNullOrWhiteSpace(provider)
             ? "Show history items from every upload provider."
-            : $"Show history items uploaded with {provider}.";
+            : LocalizationService.Format("Show history items uploaded with {0}.", provider);
         var item = new ComboBoxItem
         {
             Content = label,
@@ -330,7 +330,7 @@ public partial class SettingsWindow
         var providerLabel = string.IsNullOrWhiteSpace(providerName) ? "Upload" : providerName;
         var recovery = isRateLimit
             ? "Try another upload destination or wait before retrying."
-            : $"Check {providerLabel} settings or try another upload destination.";
+            : LocalizationService.Format("Check {0} settings or try another upload destination.", providerLabel);
 
         return $"{providerLabel}: {error}\n{recovery}";
     }
@@ -352,7 +352,7 @@ public partial class SettingsWindow
         var fileName = Path.GetFileName(filePath);
         var detail = string.IsNullOrWhiteSpace(fileName)
             ? "The saved file is no longer on disk."
-            : $"The saved file is no longer on disk: {fileName}";
+            : LocalizationService.Format("The saved file is no longer on disk: {0}", fileName);
         const string recovery = "Restore the file or capture it again, then retry the upload from History.";
 
         return $"{detail}\n{recovery}";

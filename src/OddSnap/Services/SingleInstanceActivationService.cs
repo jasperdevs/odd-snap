@@ -24,6 +24,9 @@ public enum SingleInstanceActivationRequest
     PinLast,
     Toolbar,
     History,
+    OpenPicture,
+    EditCopied,
+    PinCopied,
 }
 
 public static class SingleInstanceActivationService
@@ -43,7 +46,7 @@ public static class SingleInstanceActivationService
         }
     }
 
-    public static void Start(Action<SingleInstanceActivationRequest> onActivated)
+    public static void Start(Action<SingleInstanceActivationRequest, string?> onActivated)
     {
         lock (Gate)
         {
@@ -66,7 +69,7 @@ public static class SingleInstanceActivationService
         }
     }
 
-    public static bool TryActivateExisting(SingleInstanceActivationRequest request, TimeSpan timeout)
+    public static bool TryActivateExisting(SingleInstanceActivationRequest request, string? picture, TimeSpan timeout)
     {
         try
         {
@@ -80,7 +83,7 @@ public static class SingleInstanceActivationService
             {
                 AutoFlush = true
             };
-            writer.WriteLine(ToMessage(request));
+            writer.WriteLine(ToMessage(request, picture));
             return true;
         }
         catch (TimeoutException ex)
@@ -105,7 +108,7 @@ public static class SingleInstanceActivationService
         }
     }
 
-    private static async Task RunServerAsync(Action<SingleInstanceActivationRequest> onActivated, CancellationToken token)
+    private static async Task RunServerAsync(Action<SingleInstanceActivationRequest, string?> onActivated, CancellationToken token)
     {
         while (!token.IsCancellationRequested)
         {
@@ -121,8 +124,8 @@ public static class SingleInstanceActivationService
                 await server.WaitForConnectionAsync(token).ConfigureAwait(false);
                 using var reader = new StreamReader(server, Utf8NoBom, detectEncodingFromByteOrderMarks: false, bufferSize: 128, leaveOpen: false);
                 var message = await reader.ReadLineAsync(token).ConfigureAwait(false);
-                if (TryParse(message, out var request))
-                    onActivated(request);
+                if (TryReadMessage(message, out var request, out var picture))
+                    onActivated(request, picture);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -159,6 +162,9 @@ public static class SingleInstanceActivationService
         (SingleInstanceActivationRequest.PinLast, ["pin"]),
         (SingleInstanceActivationRequest.Toolbar, ["toolbar"]),
         (SingleInstanceActivationRequest.History, ["history"]),
+        (SingleInstanceActivationRequest.OpenPicture, ["open", "edit"]),
+        (SingleInstanceActivationRequest.EditCopied, ["paste"]),
+        (SingleInstanceActivationRequest.PinCopied, ["pin-copied"]),
     ];
 
     /// <summary>
@@ -176,8 +182,28 @@ public static class SingleInstanceActivationService
         return null;
     }
 
-    internal static string ToMessage(SingleInstanceActivationRequest request) =>
-        Commands.First(command => command.Request == request).Words[0];
+    /// <summary>
+    /// The first picture file on the command line, as a full path: the running OddSnap has another current folder.
+    /// </summary>
+    public static string? PictureFromArguments(IEnumerable<string> arguments)
+        => arguments.FirstOrDefault(CaptureOutputService.IsPicture) is { } picture ? Path.GetFullPath(picture) : null;
+
+    /// <param name="picture">The file to do it with, if any.</param>
+    internal static string ToMessage(SingleInstanceActivationRequest request, string? picture = null)
+    {
+        var word = Commands.First(command => command.Request == request).Words[0];
+        return picture is null ? word : $"{word}{FileSeparator}{picture}";
+    }
+
+    /// <summary>Cannot be in the name of a file.</summary>
+    private const char FileSeparator = '|';
+
+    internal static bool TryReadMessage(string? message, out SingleInstanceActivationRequest request, out string? picture)
+    {
+        var parts = message?.Split(FileSeparator, 2);
+        picture = parts is [_, var file] ? file : null;
+        return TryParse(parts?[0], out request);
+    }
 
     internal static bool TryParse(string? message, out SingleInstanceActivationRequest request)
     {
