@@ -11,6 +11,7 @@ public partial class App
     protected override void OnStartup(StartupEventArgs e)
     {
         Helpers.UiChrome.UseQuickToolTips();
+        WheelScrolling.Register();
         if (e.Args.Any(a => a.Equals("--uninstall", StringComparison.OrdinalIgnoreCase) || a.Equals("/uninstall", StringComparison.OrdinalIgnoreCase)))
         {
             base.OnStartup(e);
