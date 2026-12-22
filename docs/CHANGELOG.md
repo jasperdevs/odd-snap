@@ -1,5 +1,4 @@
-- Full-screen games: a game that would come out black is read straight from the graphics card, the recording controls stay above it, and it gets the keyboard back when recording starts.
-- Recordings are safer: they are kept when the disk fills up or OddSnap closes, they use the microphone you chose, and Esc no longer throws them away.
-- Captures and edits are no longer lost when saving fails or OddSnap closes. Deleted captures go to the Recycle Bin.
-- Uploads: Dropbox links are right, edited files can be uploaded to GitHub again, and large files get enough time.
-- Dragging a preview always copies the file, and Tab moves on from a shortcut box.
+- Monitors with different scaling: the capture screen, window outlines, recording and scrolling capture line up on every monitor.
+- Toolbar and editor menus are sized for the monitor they are on, and pinned captures open at their real size.
+- Previews notice correctly when the mouse is over them on a scaled screen.
+- The scrolling capture controls follow the interface size from Settings.
