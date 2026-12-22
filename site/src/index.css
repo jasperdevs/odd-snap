@@ -80,8 +80,8 @@ button, summary, select { cursor: pointer; }
 .nav { position: sticky; top: 0; z-index: 10; background: var(--paper); border-bottom: 1px solid var(--line); }
 .nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; }
 .nav a { color: inherit; text-decoration: none; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.125rem; }
-.brand img { border-radius: 7px; box-shadow: 0 0 0 1px var(--line); }
+.brand { display: flex; flex-shrink: 0; align-items: center; gap: 10px; font-weight: 600; font-size: 1.125rem; }
+.brand img { flex-shrink: 0; border-radius: 7px; box-shadow: 0 0 0 1px var(--line); }
 .nav nav { display: flex; align-items: center; gap: 4px; margin-inline-end: -12px; }
 .nav nav a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px; border-radius: 8px; font-size: 0.9688rem; white-space: nowrap; }
 .nav nav a:hover { background: var(--raised); }
@@ -273,6 +273,10 @@ details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
   .comparison span:not(.fact) > .note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .comparison .note { font-size: 0.8125rem; }
 }
-@media (max-width: 400px) { .brand span { display: none; } }
+@media (max-width: 480px) { .brand span { display: none; } }
+@media (max-width: 370px) {
+  .nav nav a { padding-inline: 6px; font-size: 0.875rem; }
+  .nav nav a span { display: none; }
+}
 /* On a phone the text is tall, so the hills move down to keep it in the sky. */
 @media (max-width: 640px) { .desktop-scene { background-size: auto 135%; background-position: 55% 0; } }
