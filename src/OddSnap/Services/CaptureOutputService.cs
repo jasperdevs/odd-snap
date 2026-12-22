@@ -8,9 +8,6 @@ namespace OddSnap.Services;
 
 public static class CaptureOutputService
 {
-    private static readonly ImageCodecInfo? PngEncoder =
-        ImageCodecInfo.GetImageEncoders().FirstOrDefault(e => e.MimeType == "image/png");
-
     internal static readonly ImageCodecInfo JpegEncoder =
         ImageCodecInfo.GetImageEncoders().First(e => e.MimeType == "image/jpeg");
 
@@ -97,7 +94,7 @@ public static class CaptureOutputService
         }
     }
 
-    public static void WritePng(Bitmap bitmap, Stream stream) => SavePngCore(bitmap, stream);
+    public static void WritePng(Bitmap bitmap, Stream stream) => PngCodec.Write(bitmap, stream);
 
     /// <summary>Saves <paramref name="bitmap"/> as a PNG file and returns its bytes, so the clipboard needs no second one.</summary>
     public static ArraySegment<byte> SavePng(Bitmap bitmap, string filePath)
@@ -107,7 +104,7 @@ public static class CaptureOutputService
             Directory.CreateDirectory(dir);
 
         using var stream = new MemoryStream();
-        SavePngCore(bitmap, stream);
+        PngCodec.Write(bitmap, stream);
         var png = stream.TryGetBuffer(out var buffer) ? buffer : new ArraySegment<byte>(stream.ToArray());
         SaveWithAtomicWrite(bitmap, filePath, (_, path) =>
         {
@@ -165,26 +162,7 @@ public static class CaptureOutputService
 
     private static void SavePngCore(Bitmap bitmap, string filePath)
     {
-        if (PngEncoder is null)
-            throw new InvalidOperationException("PNG encoder is not available.");
-
-        using var parameters = CreatePngEncoderParameters();
-        bitmap.Save(filePath, PngEncoder, parameters);
-    }
-
-    private static void SavePngCore(Bitmap bitmap, Stream stream)
-    {
-        if (PngEncoder is null)
-            throw new InvalidOperationException("PNG encoder is not available.");
-
-        using var parameters = CreatePngEncoderParameters();
-        bitmap.Save(stream, PngEncoder, parameters);
-    }
-
-    private static EncoderParameters CreatePngEncoderParameters()
-    {
-        var parameters = new EncoderParameters(1);
-        parameters.Param[0] = new EncoderParameter(Encoder.Compression, 6L);
-        return parameters;
+        using var file = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16);
+        PngCodec.Write(bitmap, file);
     }
 }
