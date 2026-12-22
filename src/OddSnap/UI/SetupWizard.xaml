@@ -51,10 +51,19 @@
         </Style>
     </Window.Resources>
 
+    <Grid>
+    <!-- The shadow is kept as a picture. As an effect on the content it was blurred again for every frame of a page change. -->
+    <Grid IsHitTestVisible="False">
+        <Grid.CacheMode>
+            <BitmapCache/>
+        </Grid.CacheMode>
+        <Border Margin="16" CornerRadius="8" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="32" ShadowDepth="8" Direction="270" Opacity="0.45" Color="Black"/>
+            </Border.Effect>
+        </Border>
+    </Grid>
     <Border Margin="16" CornerRadius="8">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="32" ShadowDepth="8" Direction="270" Opacity="0.45" Color="Black"/>
-        </Border.Effect>
     <Border x:Name="WizardBorder" CornerRadius="8" ClipToBounds="True"
             Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
             BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1">
@@ -223,4 +232,5 @@
     </Grid>
     </Border>
     </Border>
+    </Grid>
 </Window>

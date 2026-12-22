@@ -33,7 +33,7 @@ public partial class SetupWizard : Window
         _settingsService = settingsService;
         Theme.Refresh();
         InitializeComponent();
-        OddSnapWindowChrome.ApplyRoundedCorners(this);
+        OddSnapWindowChrome.ApplyRoundedCorners(this, systemBorder: false);
         UiScale.Set(settingsService.Settings.UiScale);
         UiScale.ApplyToWindow(this, WizardBorder, scaleWindowBounds: true);
         ApplyTheme();
@@ -99,6 +99,7 @@ public partial class SetupWizard : Window
             box.Text = HotkeyFormatter.Format(m, k);
         }
 
+        WindowsShortcutRecording.Attach(box);
         box.GotFocus += (_, _) => { recording = true; box.Text = LocalizationService.Translate("Press keys..."); };
         box.LostFocus += (_, _) =>
         {

@@ -30,13 +30,17 @@ public static class OddSnapWindowChrome
     /// For transparent windows that draw their own rounded corners. Windows 11 rounds the window as well;
     /// on Windows 10 what the window draws is all there is.
     /// </summary>
-    public static void ApplyRoundedCorners(Window window)
+    /// <param name="systemBorder">
+    /// False for a window with room around it for its shadow: rounding it also gives it Windows' own border,
+    /// which then shows as a frame around that room.
+    /// </param>
+    public static void ApplyRoundedCorners(Window window, bool systemBorder = true)
     {
         OddSnapUiCaptureVisibility.Track(window);
         window.SourceInitialized += (_, _) =>
         {
             var hwnd = new WindowInteropHelper(window).Handle;
-            Dwm.TrySetWindowCornerPreference(hwnd, Dwm.DWMWCP_ROUND);
+            Dwm.TrySetWindowCornerPreference(hwnd, systemBorder ? Dwm.DWMWCP_ROUND : Dwm.DWMWCP_DONOTROUND);
             Dwm.TrySetImmersiveDarkMode(hwnd, Theme.IsDark);
         };
     }
