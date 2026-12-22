@@ -16,6 +16,7 @@ public static class ScreenCapture
 
     public static Rectangle GetVirtualScreenBounds()
     {
+        using var pixels = new PerMonitorDpiScope();
         int left = User32.GetSystemMetrics(User32.SM_XVIRTUALSCREEN);
         int top = User32.GetSystemMetrics(User32.SM_YVIRTUALSCREEN);
         int width = User32.GetSystemMetrics(User32.SM_CXVIRTUALSCREEN);
@@ -26,18 +27,21 @@ public static class ScreenCapture
 
     public static (Bitmap Bitmap, Rectangle Bounds) CaptureAllScreens(bool includeCursor = false)
     {
+        using var pixels = new PerMonitorDpiScope();
         var bounds = GetVirtualScreenBounds();
         return CaptureWindowExclusion.RunWithoutIntersectingWindows(bounds, () => CaptureAllScreensCore(includeCursor, bounds));
     }
 
     public static (Bitmap Bitmap, Rectangle Bounds) CaptureAllScreensLowLatency(bool includeCursor = false)
     {
+        using var pixels = new PerMonitorDpiScope();
         var bounds = GetVirtualScreenBounds();
         return CaptureWindowExclusion.RunWithoutIntersectingWindows(bounds, () => CaptureAllScreensGdi(includeCursor, bounds, keepForPainting: true));
     }
 
     public static void WarmLowLatencyCapture()
     {
+        using var pixels = new PerMonitorDpiScope();
         var bounds = GetVirtualScreenBounds();
         if (bounds.Width <= 0 || bounds.Height <= 0)
             return;
@@ -84,6 +88,7 @@ public static class ScreenCapture
     /// <summary>Captures only the monitor that currently contains the cursor.</summary>
     public static (Bitmap Bitmap, Rectangle Bounds) CaptureCurrentScreen(bool includeCursor = false)
     {
+        using var pixels = new PerMonitorDpiScope();
         Screen screen;
         try { screen = Screen.FromPoint(System.Windows.Forms.Cursor.Position); }
         catch { screen = Screen.PrimaryScreen ?? Screen.AllScreens[0]; }
@@ -95,6 +100,7 @@ public static class ScreenCapture
 
     public static (Bitmap Bitmap, Rectangle Bounds) CaptureCurrentScreenLowLatency(bool includeCursor = false)
     {
+        using var pixels = new PerMonitorDpiScope();
         Screen screen;
         try { screen = Screen.FromPoint(System.Windows.Forms.Cursor.Position); }
         catch { screen = Screen.PrimaryScreen ?? Screen.AllScreens[0]; }
@@ -106,7 +112,10 @@ public static class ScreenCapture
     }
 
     public static Bitmap CaptureRegion(Rectangle region, bool includeCursor = false)
-        => CaptureWindowExclusion.RunWithoutIntersectingWindows(region, () => CaptureRegionCore(region, includeCursor));
+    {
+        using var pixels = new PerMonitorDpiScope();
+        return CaptureWindowExclusion.RunWithoutIntersectingWindows(region, () => CaptureRegionCore(region, includeCursor));
+    }
 
     private static Bitmap CaptureRegionCore(Rectangle region, bool includeCursor)
     {

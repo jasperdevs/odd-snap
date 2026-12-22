@@ -56,6 +56,7 @@ public sealed partial class RegionOverlayForm
         var bounds = _virtualBounds;
         _ = Task.Run(() =>
         {
+            using var pixels = new Native.PerMonitorDpiScope();
             var parts = new List<Rectangle>();
             try
             {

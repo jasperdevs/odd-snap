@@ -139,6 +139,7 @@ internal static class CaptureOverlayThread
 
     private static void ThreadMain(ManualResetEventSlim ready)
     {
+        using var screenPixels = new Native.PerMonitorDpiScope();
         Control? invoker = null;
         try
         {

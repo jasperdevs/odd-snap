@@ -77,6 +77,7 @@ public sealed class GifRecorder : IDisposable
 
     private void CaptureLoop()
     {
+        using var screenPixels = new Native.PerMonitorDpiScope();
         var ct = _cts.Token;
         int index = 0;
         long firstFrameTicks = 0;

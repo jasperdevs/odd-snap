@@ -12,7 +12,7 @@ namespace OddSnap.Capture;
 /// Owned by RegionOverlayForm and positioned over it.
 /// Having its own HWND means DWM composites it independently -- no tearing.
 /// </summary>
-public sealed class ToolbarForm : Form
+public sealed class ToolbarForm : ScreenPixelForm
 {
     private readonly RegionOverlayForm _owner;
     private Bitmap? _surface;

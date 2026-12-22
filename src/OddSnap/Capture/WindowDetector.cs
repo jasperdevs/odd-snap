@@ -6,7 +6,7 @@ namespace OddSnap.Capture;
 
 /// <summary>
 /// Provides point lookup for window-only snapping.
-/// Resolves the top-most snappable top-level window at the pointer.
+/// Resolves the top-most snappable top-level window at the pointer. All in real screen pixels.
 /// </summary>
 public static class WindowDetector
 {
@@ -230,6 +230,7 @@ public static class WindowDetector
     /// <summary>Secondary live fallback when z-order enumeration doesn't resolve a hit.</summary>
     private static Rectangle GetTopLevelWindowRectFallbackFromPoint(User32.POINT pt, Rectangle virtualBounds)
     {
+        using var pixels = new PerMonitorDpiScope();
         IntPtr rawHwnd = User32.WindowFromPoint(pt);
 
         Span<IntPtr> visited = stackalloc IntPtr[32];
@@ -373,6 +374,8 @@ public static class WindowDetector
 
     private static Rectangle GetSnappableBounds(IntPtr hwnd)
     {
+        // The first of these is always in real pixels, the second only in here.
+        using var pixels = new PerMonitorDpiScope();
         var dwmRect = Dwm.GetExtendedFrameBounds(hwnd);
         if (!User32.GetWindowRect(hwnd, out var rawRect))
             return dwmRect;

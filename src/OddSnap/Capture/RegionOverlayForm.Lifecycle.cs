@@ -243,12 +243,10 @@ public sealed partial class RegionOverlayForm
         if (IsEditor)
             return [EditorArea];
 
-        var screens = Screen.AllScreens;
-        var workingAreas = new Rectangle[screens.Length];
-        for (int i = 0; i < screens.Length; i++)
-            workingAreas[i] = screens[i].WorkingArea;
-        return workingAreas;
+        return _screenWorkingAreas ??= [.. Native.MonitorAreas.All().Select(monitor => monitor.WorkingArea)];
     }
+
+    private Rectangle[]? _screenWorkingAreas; // asked for on every mouse move
 
     private bool UpdateToolbarAnchorForClientPoint(Point clientPoint)
     {

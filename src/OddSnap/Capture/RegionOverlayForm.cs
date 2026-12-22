@@ -9,7 +9,7 @@ using OddSnap.Services;
 
 namespace OddSnap.Capture;
 
-public sealed partial class RegionOverlayForm : Form
+public sealed partial class RegionOverlayForm : ScreenPixelForm
 {
     private Bitmap _screenshot; // replaced by the cut out tool
     private readonly int _bmpW, _bmpH;

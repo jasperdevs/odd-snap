@@ -7,7 +7,7 @@ using OddSnap.Helpers;
 
 namespace OddSnap.Capture;
 
-internal sealed class LiveSelectionAdornerForm : Form
+internal sealed class LiveSelectionAdornerForm : ScreenPixelForm
 {
     private readonly Rectangle _virtualBounds;
     private readonly string _hint;

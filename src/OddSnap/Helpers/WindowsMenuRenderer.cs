@@ -10,7 +10,12 @@ public static class WindowsMenuRenderer
     public const int DefaultWidth = 240;
     // WinUI MenuFlyoutItem: 14px text in a ~34px row.
     public const int RowHeight = 34;
-    private const int BaseDpi = 96;
+
+    /// <summary>
+    /// For every item, instead of the menu's own: WinForms sizes that one for the monitor by itself, but nothing else
+    /// about the menu. Everything here follows <see cref="UiChrome.DpiScale"/>, like the toolbar the menu belongs to.
+    /// </summary>
+    private static Font ItemFont => UiChrome.SharedFont(10.5f);
 
     public static ContextMenuStrip Create(bool showImages = true, int minWidth = DefaultWidth)
     {
@@ -32,20 +37,19 @@ public static class WindowsMenuRenderer
             ShowImageMargin = showImages,
             ShowCheckMargin = false,
             Padding = new Padding(0, 4, 0, 4),
-            Font = UiChrome.PointFont(10.5f),
             DropShadowEnabled = true,
             MinimumSize = new Size(minWidth, 0),
             Renderer = new Renderer(bg, fg, hover, active, muted, sep, stroke, showImages)
         };
 
-        ApplyMenuMetricsForCurrentDpi(menu, minWidth);
-        menu.Opening += (_, _) => ApplyMenuMetricsForCurrentDpi(menu, minWidth);
+        ApplyMenuMetrics(menu, minWidth);
+        menu.Opening += (_, _) => ApplyMenuMetrics(menu, minWidth);
         menu.HandleCreated += (s, _) =>
         {
             try
             {
                 var strip = (ContextMenuStrip)s!;
-                ApplyMenuMetricsForCurrentDpi(strip, minWidth);
+                ApplyMenuMetrics(strip, minWidth);
                 var handle = strip.Handle;
                 OddSnap.Native.Dwm.TrySetWindowCornerPreference(handle, OddSnap.Native.Dwm.DWMWCP_ROUND);
                 OddSnap.Native.Dwm.TrySetImmersiveDarkMode(handle, UiChrome.IsDark);
@@ -76,6 +80,7 @@ public static class WindowsMenuRenderer
             AutoSize = false,
             Height = RowHeight,
             Width = DefaultWidth,
+            Font = ItemFont,
             ForeColor = color,
             Image = iconId is null ? null : FluentIcons.RenderBitmap(iconId, imageColor, 32, active),
             ImageScaling = ToolStripItemImageScaling.None,
@@ -86,11 +91,10 @@ public static class WindowsMenuRenderer
 
     public static int NormalizeItemWidths(ContextMenuStrip menu, int minWidth = DefaultWidth)
     {
-        ApplyMenuMetricsForCurrentDpi(menu, minWidth);
+        ApplyMenuMetrics(menu, minWidth);
 
-        int dpi = GetDeviceDpi(menu);
-        int width = ScaleForDpi(minWidth, dpi);
-        int textPadding = ScaleForDpi(menu.ShowImageMargin ? 124 : 76, dpi);
+        int width = ScaleForScreen(minWidth);
+        int textPadding = ScaleForScreen(menu.ShowImageMargin ? 124 : 76);
         using var g = Graphics.FromHwnd(IntPtr.Zero);
         foreach (ToolStripItem item in menu.Items)
         {
@@ -110,10 +114,9 @@ public static class WindowsMenuRenderer
 
     public static void SetMenuWidth(ContextMenuStrip menu, int width)
     {
-        int dpi = GetDeviceDpi(menu);
-        int rowHeight = GetScaledRowHeight(menu);
+        int rowHeight = GetScaledRowHeight();
 
-        width = Math.Max(ScaleForDpi(120, dpi), width);
+        width = Math.Max(ScaleForScreen(120), width);
         menu.MinimumSize = new Size(width, 0);
         menu.Width = width;
         foreach (ToolStripItem item in menu.Items)
@@ -127,40 +130,28 @@ public static class WindowsMenuRenderer
         }
     }
 
-    public static int GetScaledRowHeight(ContextMenuStrip? menu)
+    private static int GetScaledRowHeight()
     {
-        int dpi = GetDeviceDpi(menu);
-        int scaledMinimum = ScaleForDpi(RowHeight, dpi);
-        if (menu is null)
-            return scaledMinimum;
-
-        int measuredText = TextRenderer.MeasureText("Ag", menu.Font).Height + ScaleForDpi(12, dpi);
-        return Math.Max(scaledMinimum, measuredText);
+        int measuredText = TextRenderer.MeasureText("Ag", ItemFont).Height + ScaleForScreen(12);
+        return Math.Max(ScaleForScreen(RowHeight), measuredText);
     }
 
-    public static int EstimateMenuHeight(ContextMenuStrip? menu, int itemCount)
-    {
-        int dpi = GetDeviceDpi(menu);
-        return GetScaledRowHeight(menu) * Math.Max(1, itemCount) + ScaleForDpi(12, dpi);
-    }
+    public static int EstimateMenuHeight(int itemCount)
+        => GetScaledRowHeight() * Math.Max(1, itemCount) + ScaleForScreen(12);
 
-    private static void ApplyMenuMetricsForCurrentDpi(ContextMenuStrip menu, int minWidth)
+    private static void ApplyMenuMetrics(ContextMenuStrip menu, int minWidth)
     {
-        int dpi = GetDeviceDpi(menu);
         menu.Padding = new Padding(
             0,
-            ScaleForDpi(4, dpi),
+            ScaleForScreen(4),
             0,
-            ScaleForDpi(4, dpi));
+            ScaleForScreen(4));
 
-        SetMenuWidth(menu, Math.Max(menu.Width, ScaleForDpi(minWidth, dpi)));
+        SetMenuWidth(menu, Math.Max(menu.Width, ScaleForScreen(minWidth)));
     }
 
-    private static int GetDeviceDpi(Control? control)
-        => Math.Max(BaseDpi, control?.DeviceDpi ?? BaseDpi);
-
-    private static int ScaleForDpi(int value, int dpi)
-        => Math.Max(1, (int)Math.Round(value * (dpi / (double)BaseDpi), MidpointRounding.AwayFromZero));
+    private static int ScaleForScreen(int value)
+        => Math.Max(1, (int)Math.Round(value * UiChrome.DpiScale, MidpointRounding.AwayFromZero));
 
     private static void ApplyRoundedRegion(ContextMenuStrip menu)
     {
@@ -234,11 +225,11 @@ public static class WindowsMenuRenderer
                 return;
 
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            int insetX = ScaleForDpi(e.ToolStrip, 4);
-            int insetY = ScaleForDpi(e.ToolStrip, 2);
+            int insetX = ScaleForScreen(4);
+            int insetY = ScaleForScreen(2);
             var rect = new Rectangle(insetX, insetY, e.Item.Width - (insetX * 2), e.Item.Height - (insetY * 2));
             using var brush = new SolidBrush(active ? _active : _hover);
-            using var path = RoundedRect(rect, ScaleForDpi(e.ToolStrip, 4));
+            using var path = RoundedRect(rect, ScaleForScreen(4));
             e.Graphics.FillPath(brush, path);
             if (Theme.Contrast is not null && e.Item.Selected)
             {
@@ -251,10 +242,10 @@ public static class WindowsMenuRenderer
                 return;
 
             // Same accent pill as the selected item in Windows lists.
-            float pillHeight = ScaleForDpi(e.ToolStrip, 16);
+            float pillHeight = ScaleForScreen(16);
             using var pill = WindowsDockRenderer.RoundedRect(
-                new RectangleF(rect.X, rect.Y + (rect.Height - pillHeight) / 2f, ScaleForDpi(e.ToolStrip, 3), pillHeight),
-                ScaleForDpi(e.ToolStrip, 3) / 2f);
+                new RectangleF(rect.X, rect.Y + (rect.Height - pillHeight) / 2f, ScaleForScreen(3), pillHeight),
+                ScaleForScreen(3) / 2f);
             using var accent = new SolidBrush(UiChrome.SystemAccent);
             e.Graphics.FillPath(accent, pill);
         }
@@ -264,9 +255,9 @@ public static class WindowsMenuRenderer
             if (e.Image is null)
                 return;
 
-            int iconBox = ScaleForDpi(e.ToolStrip, 20);
-            int size = Math.Min(ScaleForDpi(e.ToolStrip, 16), Math.Min(e.Item.Height - ScaleForDpi(e.ToolStrip, 9), e.Image.Width));
-            int x = ScaleForDpi(e.ToolStrip, 14) + (iconBox - size) / 2;
+            int iconBox = ScaleForScreen(20);
+            int size = Math.Min(ScaleForScreen(16), Math.Min(e.Item.Height - ScaleForScreen(9), e.Image.Width));
+            int x = ScaleForScreen(14) + (iconBox - size) / 2;
             int y = e.Item.ContentRectangle.Y + (e.Item.Height - size) / 2;
             e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
             e.Graphics.DrawImage(e.Image, new Rectangle(x, y, size, size));
@@ -282,15 +273,15 @@ public static class WindowsMenuRenderer
 
             e.Graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             string shortcut = item.ShortcutKeyDisplayString ?? string.Empty;
-            int left = ScaleForDpi(e.ToolStrip, _showImages ? 43 : 14);
+            int left = ScaleForScreen(_showImages ? 43 : 14);
             int shortcutWidth = string.IsNullOrEmpty(shortcut)
                 ? 0
-                : TextRenderer.MeasureText(e.Graphics, shortcut, item.Font).Width + ScaleForDpi(e.ToolStrip, 18);
+                : TextRenderer.MeasureText(e.Graphics, shortcut, item.Font).Width + ScaleForScreen(18);
 
             var labelRect = new Rectangle(
                 left,
                 0,
-                Math.Max(ScaleForDpi(e.ToolStrip, 24), item.Width - left - shortcutWidth - ScaleForDpi(e.ToolStrip, 12)),
+                Math.Max(ScaleForScreen(24), item.Width - left - shortcutWidth - ScaleForScreen(12)),
                 item.Height);
             TextRenderer.DrawText(
                 e.Graphics,
@@ -303,7 +294,7 @@ public static class WindowsMenuRenderer
             if (shortcut.Length == 0)
                 return;
 
-            var shortcutRect = new Rectangle(item.Width - shortcutWidth - ScaleForDpi(e.ToolStrip, 12), 0, shortcutWidth, item.Height);
+            var shortcutRect = new Rectangle(item.Width - shortcutWidth - ScaleForScreen(12), 0, shortcutWidth, item.Height);
             TextRenderer.DrawText(
                 e.Graphics,
                 shortcut,
@@ -315,14 +306,11 @@ public static class WindowsMenuRenderer
 
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
         {
-            int left = ScaleForDpi(e.ToolStrip, _showImages ? 42 : 10);
+            int left = ScaleForScreen(_showImages ? 42 : 10);
             int y = e.Item.Height / 2;
             using var pen = new Pen(_sep);
-            e.Graphics.DrawLine(pen, left, y, e.Item.Width - ScaleForDpi(e.ToolStrip, 10), y);
+            e.Graphics.DrawLine(pen, left, y, e.Item.Width - ScaleForScreen(10), y);
         }
-
-        private static int ScaleForDpi(ToolStrip? toolStrip, int value)
-            => WindowsMenuRenderer.ScaleForDpi(value, GetDeviceDpi(toolStrip));
 
         public static GraphicsPath RoundedRect(Rectangle rect, int radius)
         {

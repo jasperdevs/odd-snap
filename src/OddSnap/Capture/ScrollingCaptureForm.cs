@@ -20,7 +20,7 @@ namespace OddSnap.Capture;
 ///    frame button. User clicks Finish (or presses Enter) when done. Escape always cancels.
 /// 3. Each picture is added where it fits, see <see cref="ScrollStitcher"/>.
 /// </summary>
-public sealed partial class ScrollingCaptureForm : Form
+public sealed partial class ScrollingCaptureForm : ScreenPixelForm
 {
     internal enum CaptureCommand { None, Finish, Cancel, CaptureFrame, ScrollDown }
 

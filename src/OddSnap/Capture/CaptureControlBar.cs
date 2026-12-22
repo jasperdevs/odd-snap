@@ -18,7 +18,7 @@ internal sealed record CaptureBarButton(string Icon, string Label, string? Short
 /// Floating status and controls for a capture in progress. Recording and scrolling capture both use
 /// this bar, so they look and behave the same. It can be dragged out of the way.
 /// </summary>
-internal sealed class CaptureControlBar : Form
+internal sealed class CaptureControlBar : ScreenPixelForm
 {
     private CaptureBarButton[] _buttons;
     private Rectangle _captureRegion;

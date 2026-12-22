@@ -5,7 +5,7 @@ using OddSnap.Capture;
 
 namespace OddSnap.Helpers;
 
-public sealed class WindowsToolTip : Form
+public sealed class WindowsToolTip : ScreenPixelForm
 {
     // WinUI ToolTip: 12px text, 9,6,9,8 padding, 320 max width, 4px corners.
     private static int MaxWidth => UiChrome.ScaleInt(320);

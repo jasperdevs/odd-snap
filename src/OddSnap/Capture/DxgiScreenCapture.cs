@@ -44,7 +44,7 @@ internal static partial class DxgiScreenCapture
             lock (deviceBundle.CaptureSyncRoot)
             {
                 var outputs = deviceBundle.GetOutputs();
-                if (!IsRegionFullyCoveredByOutputs(region, outputs.Select(output => ToRectangle(output.Description.DesktopCoordinates))))
+                if (!IsRegionFullyCoveredByOutputs(region, outputs.Select(output => output.Bounds)))
                     throw new InvalidOperationException("DXGI capture outputs do not cover the requested screen region.");
 
                 result = new Bitmap(region.Width, region.Height, PixelFormat.Format32bppArgb);
@@ -54,7 +54,7 @@ internal static partial class DxgiScreenCapture
 
                 foreach (var output in outputs)
                 {
-                    var outputBounds = ToRectangle(output.Description.DesktopCoordinates);
+                    var outputBounds = output.Bounds;
                     var overlap = Rectangle.Intersect(region, outputBounds);
                     if (overlap.Width <= 0 || overlap.Height <= 0)
                         continue;
@@ -121,7 +121,7 @@ internal static partial class DxgiScreenCapture
             {
                 try
                 {
-                    var outputBounds = ToRectangle(output.Description.DesktopCoordinates);
+                    var outputBounds = output.Bounds;
                     if (outputBounds.Width <= 0 || outputBounds.Height <= 0)
                         continue;
                     if (UsesAdvancedColor(outputBounds))
@@ -343,8 +343,6 @@ internal static partial class DxgiScreenCapture
         }
     }
 
-    private static Rectangle ToRectangle(Vortice.RawRect rect) => rect;
-
     internal static bool IsRegionFullyCoveredByOutputs(Rectangle region, IEnumerable<Rectangle> outputBounds)
     {
         if (region.Width <= 0 || region.Height <= 0)
@@ -470,10 +468,14 @@ internal static partial class DxgiScreenCapture
         public IDXGIOutput1 Output { get; }
         public OutputDescription Description { get; }
 
+        /// <summary>In real pixels. What DXGI says depends on the DPI setting it was asked with.</summary>
+        public Rectangle Bounds { get; }
+
         public OutputBundle(IDXGIOutput1 output, OutputDescription description)
         {
             Output = output;
             Description = description;
+            Bounds = MonitorAreas.PixelBoundsOf(description.Monitor) ?? description.DesktopCoordinates;
         }
 
         public IDXGIOutputDuplication GetOrCreateDuplication(ID3D11Device device)

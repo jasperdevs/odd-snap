@@ -7,7 +7,7 @@ using static Vortice.DXGI.DXGI;
 namespace OddSnap.Capture;
 
 /// <param name="Handle">Windows' handle for the monitor.</param>
-/// <param name="Bounds">Where it is on the desktop.</param>
+/// <param name="Bounds">Where it is on the desktop, in real pixels.</param>
 /// <param name="IsHdr">Whether its picture has more range than a normal image and needs converting.</param>
 internal sealed record DesktopMonitor(IntPtr Handle, string DeviceName, Rectangle Bounds, bool IsHdr)
 {
@@ -82,8 +82,8 @@ internal static class DesktopMonitors
                             continue;
 
                         var description = output6.Description1;
-                        var r = description.DesktopCoordinates;
-                        monitors.Add(new DesktopMonitor(description.Monitor, description.DeviceName, Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom),
+                        Rectangle bounds = MonitorAreas.PixelBoundsOf(description.Monitor) ?? description.DesktopCoordinates;
+                        monitors.Add(new DesktopMonitor(description.Monitor, description.DeviceName, bounds,
                             TreatEveryMonitorAsHdr || IsHdr(description.ColorSpace)));
                     }
                 }

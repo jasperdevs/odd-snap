@@ -514,6 +514,7 @@ public sealed class VideoRecorder : IDisposable
 
     private void CaptureLoop()
     {
+        using var screenPixels = new Native.PerMonitorDpiScope();
         var ct = _cts.Token;
         using var awake = Native.Kernel32.KeepAwake();
         using var frameCapturer = CreateFrameCapturer();
