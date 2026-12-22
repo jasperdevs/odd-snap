@@ -7,6 +7,15 @@ import { addressIn, language, languages, t, type Key } from "../i18n";
 const titles: Record<string, Key> = { "/downloads": "nav.downloads", "/donate": "nav.donate", "/privacy": "foot.privacy" };
 const repo = "https://github.com/jasperdevs/odd-snap";
 
+function Brand() {
+  return (
+    <Link to="/" className="brand" aria-label={t("nav.home")}>
+      <img src={import.meta.env.BASE_URL + "assets/site/icon-192.png"} alt="" width={28} height={28} />
+      <span>OddSnap</span>
+    </Link>
+  );
+}
+
 export default function Layout() {
   const { pathname } = useLocation();
   const stars = useStarCount();
@@ -24,16 +33,13 @@ export default function Layout() {
 
       <header className="nav">
         <div className="wrap">
-          <Link to="/" className="brand" aria-label={t("nav.home")}>
-            <img src={import.meta.env.BASE_URL + "assets/site/icon-192.png"} alt="" width={28} height={28} />
-            <span>OddSnap</span>
-          </Link>
+          <Brand />
           <nav aria-label={t("nav.primary")}>
             <NavLink to="/downloads">{t("nav.downloads")}</NavLink>
             <NavLink to="/donate">{t("nav.donate")}</NavLink>
-            <a href={repo} target="_blank" rel="noopener noreferrer" aria-label={stars === null ? "GitHub" : `${t("nav.stars")}: ${stars.toLocaleString(language)}`}>
+            <a href={repo} target="_blank" rel="noopener noreferrer" aria-label={`${t("nav.stars")}: ${stars.toLocaleString(language)}`}>
               <GitHubIcon />
-              {stars !== null && <span>{stars.toLocaleString(language)}</span>}
+              <span>{stars.toLocaleString(language)}</span>
             </a>
           </nav>
         </div>
@@ -45,7 +51,10 @@ export default function Layout() {
 
       <footer className="footer">
         <div className="wrap">
-          <span>{t("foot.license")}</span>
+          <div>
+            <Brand />
+            <span>{t("foot.license")}</span>
+          </div>
           <div>
             <a href={repo} target="_blank" rel="noopener noreferrer">GitHub</a>
             <a href={`${repo}/releases`} target="_blank" rel="noopener noreferrer">{t("foot.changelog")}</a>

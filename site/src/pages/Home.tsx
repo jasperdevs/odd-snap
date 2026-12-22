@@ -33,6 +33,7 @@ export default function Home() {
   return (
     <>
       <HeroDemo>
+        <div className="hero-name" dir="ltr"><img src={import.meta.env.BASE_URL + "assets/site/icon-192.png"} alt="" width={192} height={192} />OddSnap</div>
         {/* A hyphen that does not break, so "Screenshot-Tool" stays on one line. */}
         <h1>{t("home.tagline").replace(/-/g, "\u2011")}</h1>
         <p>{t("meta.desc")}</p>

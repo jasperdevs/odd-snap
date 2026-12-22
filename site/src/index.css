@@ -88,6 +88,7 @@ button, summary, select { cursor: pointer; }
 .nav nav a.active { color: var(--blue); font-weight: 550; }
 .footer { margin-top: 96px; border-top: 1px solid var(--line); color: var(--quiet); font-size: 0.9375rem; }
 .last ~ .footer, main:has(.last) + .footer { margin-top: 0; }
+.footer .brand { color: var(--ink); }
 .footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding-block: 28px; }
 .footer .wrap > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
 .footer a { color: inherit; text-decoration: none; padding-block: 8px; }
@@ -104,6 +105,8 @@ select { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 1px solid
 .desktop-text { position: relative; isolation: isolate; max-width: 1100px; margin-inline: auto; text-align: center; color: #fff; }
 /* A deeper blue, exactly as far down as the text goes, so it can be read in front of the clouds. */
 .desktop-text::before { content: ""; position: absolute; inset: -100px -100vw -110px; z-index: -1; background: linear-gradient(rgb(16 66 172 / 0.86) calc(100% - 210px), transparent); }
+.hero-name { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 20px; font-size: clamp(1.625rem, 3vw, 2.125rem); font-weight: 650; letter-spacing: -0.03em; line-height: 1; }
+.hero-name img { width: 1.5em; border-radius: 22%; }
 .desktop-text p { max-width: 34em; margin: 20px auto 28px; font-size: 1.1875rem; text-wrap: balance; }
 .desktop-text .get { justify-content: center; }
 .desktop-text .button { border-color: rgb(255 255 255 / 0.55); background: rgb(12 50 134 / 0.9); color: #fff; }
@@ -114,8 +117,9 @@ select { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 1px solid
 .desktop-screen { position: relative; width: min(100%, 940px); margin: clamp(32px, 4vw, 48px) auto 0; padding-bottom: clamp(20px, 3cqw, 36px); }
 .desktop-window { --from: 1.9%; --wide: 57%; position: relative; }
 .desktop-window img { width: 100%; border-radius: clamp(6px, 1cqw, 10px); box-shadow: 0 24px 60px rgb(8 25 60 / 0.4); }
-.desktop-selection { position: absolute; left: var(--from); top: 11.8%; width: var(--wide); height: 85.9%; border: 2px solid #1a5fd0; background: rgb(26 95 208 / 0.14); opacity: 0; animation: select 9s linear infinite; }
-.desktop-flash { position: absolute; left: var(--from); top: 11.8%; width: var(--wide); height: 85.9%; background: #fff; opacity: 0; animation: flash 9s linear infinite; }
+/* Everything around a selection gets dark, like in the app. */
+.desktop-selection, .try-selection { position: absolute; outline: 2px solid #4cc2ff; box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.43); }
+.desktop-selection { left: var(--from); top: 11.8%; width: var(--wide); height: 85.9%; opacity: 0; animation: select 9s linear infinite; }
 .desktop-cursor { position: absolute; left: calc(var(--from) + var(--wide)); top: 97.7%; width: clamp(14px, 2cqw, 26px); filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.35)); animation: point 9s linear infinite; }
 /* The app's preview, which stays in the corner of what you can see. */
 .toast-place { position: absolute; inset: 0; z-index: 2; display: flex; align-items: flex-end; justify-content: flex-end; padding: 8px; pointer-events: none; }
@@ -140,10 +144,9 @@ select { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 1px solid
 .taken .time-left { animation: run-out-once 4.32s linear 0.27s forwards; }
 .desktop:has(.toast:hover) * { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .toast { --slide: 0px; } }
-.paused :is(.desktop-selection, .desktop-flash, .desktop-cursor, .toast.demo, .demo .time-left) { animation: none; }
-.manual :is(.desktop-selection, .desktop-flash, .desktop-cursor, .toast.demo) { animation: none; visibility: hidden; }
+.paused :is(.desktop-selection, .desktop-cursor, .toast.demo, .demo .time-left) { animation: none; }
+.manual :is(.desktop-selection, .desktop-cursor, .toast.demo) { animation: none; visibility: hidden; }
 @media (hover: hover) { .desktop { cursor: crosshair; } }
-.try-selection { position: absolute; border: 2px solid #1a5fd0; background: rgb(26 95 208 / 0.14); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7); }
 @keyframes toast-in { from { transform: translateX(var(--slide)); opacity: 0; } }
 @keyframes toast-out { to { transform: translateX(var(--slide)); opacity: 0; } }
 @keyframes run-out-once { to { transform: scaleX(0); } }
@@ -157,11 +160,6 @@ select { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 1px solid
   15% { width: 0; height: 0; opacity: 1; animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1); }
   32%, 36% { width: var(--wide); height: 85.9%; opacity: 1; }
   36.5%, 100% { width: var(--wide); height: 85.9%; opacity: 0; }
-}
-@keyframes flash {
-  0%, 36% { opacity: 0; }
-  36.5% { opacity: 0.85; }
-  42%, 100% { opacity: 0; }
 }
 @keyframes arrive {
   0%, 39% { transform: translateX(var(--slide)); opacity: 0; visibility: hidden; }

@@ -51,7 +51,6 @@ export default function HeroDemo({ children }: { children: ReactNode }) {
               <img src={base + "hero-window.webp"} alt="" width={1600} height={609} draggable={false} />
             </picture>
             <span className="desktop-selection" />
-            <span className="desktop-flash" />
             <svg className="desktop-cursor" viewBox="0 0 14 21" aria-hidden="true">
               <path d="M1 1v16l3.800-3.600 2.500 5.900 2.500-1.100-2.500-5.700h5.200z" fill="#fff" stroke="#000" strokeWidth="1.200" strokeLinejoin="round" />
             </svg>
