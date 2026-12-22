@@ -12,16 +12,29 @@ internal sealed class RecordingSurroundings : IDisposable
 {
     private readonly Pane[] _panes;
 
-    /// <param name="below">The window to stay under, so the panes never cover the controls. Zero for the top.</param>
-    public RecordingSurroundings(Rectangle area, IntPtr below)
+    /// <summary>Makes them without showing them yet.</summary>
+    public RecordingSurroundings(Rectangle area)
     {
         _panes = PanesAround(area, Screen.AllScreens.Select(screen => screen.Bounds)).Select(bounds => new Pane(bounds)).ToArray();
         foreach (var pane in _panes)
         {
+            Dwm.TrySetCloak(pane.Handle, true);
             pane.Show();
-            if (below != IntPtr.Zero)
-                User32.SetWindowPos(pane.Handle, below, 0, 0, 0, 0, User32.SWP_NOMOVE | User32.SWP_NOSIZE | User32.SWP_NOACTIVATE);
+            pane.Update();
         }
+    }
+
+    public void Appear()
+    {
+        foreach (var pane in _panes)
+            Dwm.TrySetCloak(pane.Handle, false);
+    }
+
+    /// <summary>Under this window and its controls, which the panes would cover otherwise.</summary>
+    public void StayBelow(IntPtr window)
+    {
+        foreach (var pane in _panes)
+            User32.SetWindowPos(pane.Handle, window, 0, 0, 0, 0, User32.SWP_NOMOVE | User32.SWP_NOSIZE | User32.SWP_NOACTIVATE);
     }
 
     /// <summary>Other monitors stay as they are, because people keep working there.</summary>

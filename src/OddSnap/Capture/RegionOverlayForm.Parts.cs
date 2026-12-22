@@ -32,7 +32,7 @@ public sealed partial class RegionOverlayForm
     /// <returns>False when the wheel has nothing to do with windows right now.</returns>
     private bool StepThroughParts(int wheelDelta, Point location)
     {
-        if (IsEditor || _isSelecting || !_autoDetectActive || _windowDetectionMode == Models.WindowDetectionMode.Off ||
+        if (IsEditor || _isSelecting || !_autoDetectActive || IsPointInOverlayUi(location) || _windowDetectionMode == Models.WindowDetectionMode.Off ||
             _mode is not (Models.CaptureMode.Rectangle or Models.CaptureMode.Ocr or Models.CaptureMode.Scan or Models.CaptureMode.Sticker))
             return false;
 

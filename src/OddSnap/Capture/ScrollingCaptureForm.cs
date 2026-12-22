@@ -110,8 +110,16 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
         }
     }
 
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        Dwm.TrySetCloak(Handle, true); // not on the screen before it has a picture
+    }
+
     protected override void OnShown(EventArgs e)
     {
+        Update();
+        Dwm.TrySetCloak(Handle, false);
         base.OnShown(e);
         CaptureWindowExclusion.Apply(this);
         User32.SetWindowPos(Handle, User32.HWND_TOPMOST, 0, 0, 0, 0,
@@ -241,24 +249,25 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
 
     private void ShowControlBar()
     {
+        _screenRegion = new Rectangle(
+            _selection.X + _virtualBounds.X,
+            _selection.Y + _virtualBounds.Y,
+            _selection.Width, _selection.Height);
+        // Ready before the picture goes, so the screen does not get light in between. And before the bar, which has to stay above it.
+        _surroundings = new RecordingSurroundings(_screenRegion);
         Visible = false;
+        _surroundings.Appear();
         _magHelper?.Close();
         _selectionAdorner?.Close();
         _selectionAdorner?.Dispose();
         _selectionAdorner = null;
         ReleaseSelectionPreview();
-        _screenRegion = new Rectangle(
-            _selection.X + _virtualBounds.X,
-            _selection.Y + _virtualBounds.Y,
-            _selection.Width, _selection.Height);
 
         // Keep the fullscreen selector hidden while capturing so it cannot flash over the page.
         Opacity = 1;
         BackColor = TransKey;
         TransparencyKey = TransKey;
 
-        // Before the bar, which has to stay above it.
-        _surroundings = new RecordingSurroundings(_screenRegion, below: IntPtr.Zero);
         var buttons = new List<CaptureBarButton>
         {
             new("check", "Finish", "Enter", Primary: true, StopCapturing),
@@ -396,10 +405,10 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
                 GraphicsUnit.Pixel);
 
         var chosen = _selection is { Width: > 2, Height: > 2 } ? _selection : Rectangle.Empty;
-        SelectionFrameRenderer.DimAround(g, chosen, clip);
-        SelectionFrameRenderer.DrawFrame(g, chosen, ClientRectangle);
         if (!chosen.IsEmpty)
         {
+            SelectionFrameRenderer.DimAround(g, chosen, clip);
+            SelectionFrameRenderer.DrawFrame(g, chosen, ClientRectangle);
             SelectionSizeReadout.Draw(g, PointToClient(Cursor.Position), _selection, _readoutFont, ClientRectangle);
         }
         else
@@ -434,6 +443,13 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
 
     private void InvalidateSelectionChrome(Rectangle oldSelection, Point oldCursor, Rectangle newSelection, Point newCursor)
     {
+        // The first or last bit of a selection changes the whole screen: it gets dark around it, or light again.
+        if (SelectionFrameRenderer.IsShown(oldSelection) != SelectionFrameRenderer.IsShown(newSelection))
+        {
+            Invalidate();
+            return;
+        }
+
         var oldDirty = GetSelectionChromeBounds(oldSelection, oldCursor);
         var newDirty = GetSelectionChromeBounds(newSelection, newCursor);
 
@@ -488,6 +504,8 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
     {
         if (disposing)
         {
+            if (IsHandleCreated)
+                User32.ShowWindow(Handle, User32.SW_HIDE); // before its picture is gone
             CloseCaptureBorder();
             if (IsHandleCreated)
                 CaptureWindowExclusion.Unregister(Handle);

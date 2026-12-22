@@ -62,10 +62,14 @@ public sealed partial class RegionOverlayForm
                 if ((dx * dx) + (dy * dy) >= 9)
                 {
                     var oldDirty = GetFreeformRepaintBounds(_freeformPoints);
+                    bool wasFilled = ShouldFillFreeformPreview(_freeformPoints);
                     _freeformPoints.Add(e.Location);
                     _hasDragged = true;
                     var newDirty = GetFreeformRepaintBounds(_freeformPoints);
-                    Invalidate(Rectangle.Union(oldDirty, newDirty));
+                    if (ShouldFillFreeformPreview(_freeformPoints) != wasFilled)
+                        Invalidate(); // dark around it from here on
+                    else
+                        Invalidate(Rectangle.Union(oldDirty, newDirty));
                 }
             }
             return;
@@ -250,11 +254,8 @@ public sealed partial class RegionOverlayForm
                 }
                 else if (IsPointInOverlayUi(e.Location))
                 {
-                    var oldDetect = _autoDetectRect;
+                    // The screen stays as it is on the way to a button, instead of getting light and dark again.
                     ResetAutoDetectUpdateQueue();
-                    _autoDetectRect = Rectangle.Empty;
-                    _autoDetectActive = false;
-                    InvalidateAutoDetectChrome(oldDetect, Rectangle.Empty);
                 }
                 else
                 {

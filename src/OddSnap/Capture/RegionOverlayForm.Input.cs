@@ -209,13 +209,9 @@ public sealed partial class RegionOverlayForm
             case CaptureMode.Scan:
             case CaptureMode.Sticker:
                 HideToolbarForCaptureTool();
-                var previousSelectionRect = _selectionRect;
-                var previousAutoDetectRect = _autoDetectRect;
-                bool previousSelectionVisible = _hasSelection;
-                bool previousAutoDetectVisible = _autoDetectActive;
-                _clickAutoDetectRect = previousAutoDetectVisible && previousAutoDetectRect.Contains(e.Location)
-                    ? previousAutoDetectRect
-                    : Rectangle.Empty;
+                bool selectsAgain = _hasSelection;
+                var detectedRect = _autoDetectActive ? _autoDetectRect : Rectangle.Empty;
+                _clickAutoDetectRect = detectedRect.Contains(e.Location) ? detectedRect : Rectangle.Empty;
                 ResetAutoDetectUpdateQueue();
                 _autoDetectRect = Rectangle.Empty;
                 _autoDetectActive = false;
@@ -225,10 +221,8 @@ public sealed partial class RegionOverlayForm
                 _selectionRect = Rectangle.Empty;
                 _hasSelection = false;
                 ResetCaptureMagnifierDragPlacement();
-                if (previousSelectionVisible || previousAutoDetectVisible)
-                    Invalidate(Rectangle.Union(
-                        InflateForRepaint(previousSelectionRect),
-                        InflateForRepaint(previousAutoDetectRect)));
+                if (selectsAgain || _clickAutoDetectRect != detectedRect)
+                    Invalidate();
                 break;
             case CaptureMode.Freeform:
                 HideToolbarForCaptureTool();

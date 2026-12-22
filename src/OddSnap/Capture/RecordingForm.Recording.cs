@@ -233,7 +233,10 @@ public sealed partial class RecordingForm
     {
         // Hide the style flip into transparent mode so the user does not see
         // the fullscreen surface blink before the recording chrome repaints.
+        // The darkness around the area is ready before the picture goes, so the screen does not get light in between.
+        _surroundings ??= new RecordingSurroundings(screenRegion);
         Visible = false;
+        _surroundings.Appear();
         _selectionAdorner?.Hide();
         Opacity = 1;
 
@@ -246,7 +249,7 @@ public sealed partial class RecordingForm
         EnsureRecordingBorderForm(screenRegion);
         Invalidate();
         Visible = true;
-        _surroundings ??= new RecordingSurroundings(screenRegion, below: Handle);
+        _surroundings.StayBelow(Handle);
     }
 
     private void EnsureRecordingBorderForm(Rectangle screenRegion)

@@ -254,6 +254,12 @@ public sealed partial class RegionOverlayForm
         if (!IsSelectionCaptureMode() || _isSelecting || _hasSelection)
             return;
 
+        if (oldDetect.IsEmpty != newDetect.IsEmpty)
+        {
+            Invalidate(); // dark around it, or light again
+            return;
+        }
+
         // Invalidate the two highlights separately: their union can span the whole
         // screen when the cursor moves between distant windows.
         var oldDirty = InflateForRepaint(oldDetect);

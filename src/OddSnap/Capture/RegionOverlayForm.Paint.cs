@@ -81,12 +81,16 @@ public sealed partial class RegionOverlayForm
 
         if (isSelectionMode)
         {
-            bool detected = !_hasSelection && !_isSelecting && _autoDetectActive && _autoDetectRect.Width > 0;
-            var chosen = _hasSelection ? _selectionRect : detected ? _autoDetectRect : Rectangle.Empty;
-            // In the editor a picture that is only being looked at stays as it is.
-            if (!IsEditor || !chosen.IsEmpty)
+            // What a click would take stays lit when the button goes down, until dragging selects something else.
+            var chosen = _hasSelection ? _selectionRect
+                : _isSelecting ? _clickAutoDetectRect
+                : _autoDetectActive ? _autoDetectRect : Rectangle.Empty;
+            // With nothing chosen a click takes the whole screen, so none of it is dark.
+            if (!chosen.IsEmpty)
+            {
                 SelectionFrameRenderer.DimAround(g, chosen, clip);
-            SelectionFrameRenderer.DrawFrame(g, chosen, ClientRectangle);
+                SelectionFrameRenderer.DrawFrame(g, chosen, ClientRectangle);
+            }
         }
 
         // Selection borders (on top of everything)
@@ -118,7 +122,7 @@ public sealed partial class RegionOverlayForm
                     GetSelectionReadoutDetails(rectangleCursor));
                 break;
 
-            case CaptureMode.Freeform when !IsEditor || _freeformPoints.Count >= 2:
+            case CaptureMode.Freeform when _freeformPoints.Count >= 2:
                 SelectionFrameRenderer.DrawFreeform(g, _freeformPoints, closed: ShouldFillFreeformPreview(_freeformPoints), clip);
                 if (ShouldFillFreeformPreview(_freeformPoints))
                 {
@@ -188,6 +192,13 @@ public sealed partial class RegionOverlayForm
 
     private void InvalidateSelectionChrome(Rectangle oldSelection, Point oldCursor, Rectangle newSelection, Point newCursor)
     {
+        // The first or last bit of a selection changes the whole screen: it gets dark around it, or light again.
+        if (SelectionFrameRenderer.IsShown(oldSelection) != SelectionFrameRenderer.IsShown(newSelection))
+        {
+            Invalidate();
+            return;
+        }
+
         InvalidateSelectionChromePart(oldSelection, oldCursor);
         InvalidateSelectionChromePart(newSelection, newCursor);
     }

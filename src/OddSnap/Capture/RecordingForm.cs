@@ -161,14 +161,23 @@ public sealed partial class RecordingForm : ScreenPixelForm
         }
     }
 
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        Dwm.TrySetCloak(Handle, true); // not on the screen before it has a picture
+        if (TargetForFormat is not null)
+            _formatBar = new RecordingFormatBar(SelectionHint, _hintFont, _virtualBounds);
+        WindowDetector.RegisterIgnoredWindow(Handle);
+        var pointer = PointToClient(Cursor.Position);
+        if (ClientRectangle.Contains(pointer) && !IsOnFormatBar(pointer))
+            UpdateAutoDetectRect(pointer);
+    }
+
     protected override void OnShown(EventArgs e)
     {
+        Update();
+        Dwm.TrySetCloak(Handle, false);
         base.OnShown(e);
-        if (TargetForFormat is not null)
-        {
-            _formatBar = new RecordingFormatBar(SelectionHint, _hintFont, _virtualBounds);
-            Invalidate();
-        }
         // Do not apply WDA_EXCLUDEFROMCAPTURE to this full-screen surface.
         // On some Windows 10 hybrid/HDR systems it blanks the whole recording region.
         User32.SetWindowPos(Handle, User32.HWND_TOPMOST, 0, 0, 0, 0,
@@ -176,7 +185,6 @@ public sealed partial class RecordingForm : ScreenPixelForm
         User32.SetForegroundWindow(Handle);
         Activate();
         Focus();
-        WindowDetector.RegisterIgnoredWindow(Handle);
         _escapeHook = CaptureEscapeKeyHook.Install(this, CancelFromEscape);
         // The area, the bar and the border belong to this window, so they come along.
         _stayOnTopTimer = new System.Windows.Forms.Timer { Interval = 100 };
@@ -281,7 +289,6 @@ public sealed partial class RecordingForm : ScreenPixelForm
             _clickAutoDetectRect = _autoDetectRect.Contains(e.Location)
                 ? _autoDetectRect
                 : Rectangle.Empty;
-            var oldAutoDetectRect = _autoDetectRect;
             _autoDetectRect = Rectangle.Empty;
             _isDragging = true;
             _hasDragged = false;
@@ -291,8 +298,6 @@ public sealed partial class RecordingForm : ScreenPixelForm
             if (_formatBar is not null) // out of the way while dragging
                 Invalidate(InflateForRepaint(_formatBar.Bounds, 4));
             UpdateLiveSelectionAdorner();
-            if (!oldAutoDetectRect.IsEmpty)
-                Invalidate(InflateForRepaint(oldAutoDetectRect, 16));
         }
         else if (_state == State.Recording && e.Button == MouseButtons.Left)
         {
@@ -308,7 +313,6 @@ public sealed partial class RecordingForm : ScreenPixelForm
             UpdateFormatBarHover(e.Location);
             if (IsOnFormatBar(e.Location))
             {
-                ClearAutoDetectRect();
                 _magHelper?.Close();
                 return;
             }
@@ -407,9 +411,13 @@ public sealed partial class RecordingForm : ScreenPixelForm
                 new Rectangle(0, 0, screenshot.Width, screenshot.Height),
                 GraphicsUnit.Pixel);
 
-        var chosen = _selection is { Width: > 2, Height: > 2 } ? _selection : _autoDetectRect;
-        SelectionFrameRenderer.DimAround(g, chosen, clip);
-        SelectionFrameRenderer.DrawFrame(g, chosen, ClientRectangle);
+        var chosen = SelectionFrameRenderer.IsShown(_selection) ? _selection : _isDragging ? _clickAutoDetectRect : _autoDetectRect;
+        if (!chosen.IsEmpty)
+        {
+            SelectionFrameRenderer.DimAround(g, chosen, clip);
+            SelectionFrameRenderer.DrawFrame(g, chosen, ClientRectangle);
+        }
+
         if (_selection.Width > 2 && _selection.Height > 2)
         {
             if (_resizer is not null)
@@ -482,8 +490,6 @@ public sealed partial class RecordingForm : ScreenPixelForm
         });
     }
 
-    private void ClearAutoDetectRect() => SetAutoDetectRect(Rectangle.Empty);
-
     private void UpdateAutoDetectRect(Point location) => SetAutoDetectRect(ResolveWindowRect(location));
 
     private void SetAutoDetectRect(Rectangle detected)
@@ -493,6 +499,12 @@ public sealed partial class RecordingForm : ScreenPixelForm
 
         var previous = _autoDetectRect;
         _autoDetectRect = detected;
+        if (previous.IsEmpty != detected.IsEmpty)
+        {
+            Invalidate(); // dark around it, or light again
+            return;
+        }
+
         var previousDirty = InflateForRepaint(previous, 16);
         var detectedDirty = InflateForRepaint(detected, 16);
         var dirty = previousDirty.IsEmpty
@@ -576,6 +588,13 @@ public sealed partial class RecordingForm : ScreenPixelForm
 
     private void InvalidateSelectionChrome(Rectangle oldSelection, Point oldCursor, Rectangle newSelection, Point newCursor)
     {
+        // The first or last bit of a selection changes the whole screen: it gets dark around it, or light again.
+        if (SelectionFrameRenderer.IsShown(oldSelection) != SelectionFrameRenderer.IsShown(newSelection))
+        {
+            Invalidate();
+            return;
+        }
+
         var oldDirty = GetSelectionChromeBounds(oldSelection, oldCursor);
         var newDirty = GetSelectionChromeBounds(newSelection, newCursor);
 
@@ -610,6 +629,8 @@ public sealed partial class RecordingForm : ScreenPixelForm
         if (disposing)
         {
             Current = null;
+            if (IsHandleCreated)
+                User32.ShowWindow(Handle, User32.SW_HIDE); // before its picture is gone
             if (IsHandleCreated)
             {
                 CaptureWindowExclusion.Unregister(Handle);

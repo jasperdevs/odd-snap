@@ -14,6 +14,9 @@ internal static class SelectionFrameRenderer
 
     private static int LineWidth => Math.Max(1, UiChrome.ScaleInt(2));
 
+    /// <summary>Whether a selection is big enough to be drawn.</summary>
+    public static bool IsShown(Rectangle selection) => selection is { Width: > 2, Height: > 2 };
+
     /// <summary>Darkens everything but the selection. An empty one darkens everything.</summary>
     /// <param name="clip">What is being repainted. Nothing else is touched, which keeps dragging fast.</param>
     public static void DimAround(Graphics g, Rectangle selection, Rectangle clip)
@@ -79,7 +82,7 @@ internal static class SelectionFrameRenderer
         g.SmoothingMode = smoothing;
     }
 
-    /// <summary>A selection drawn by hand. Until it encloses something, everything is dark.</summary>
+    /// <summary>A selection drawn by hand. It gets dark around it once it encloses something.</summary>
     public static void DrawFreeform(Graphics g, IReadOnlyList<Point> points, bool closed, Rectangle clip)
     {
         using var path = new GraphicsPath();
@@ -95,10 +98,6 @@ internal static class SelectionFrameRenderer
             using var around = new Region(clip);
             around.Exclude(path);
             g.FillRegion(DimBrush, around);
-        }
-        else
-        {
-            DimAround(g, Rectangle.Empty, clip);
         }
 
         if (points.Count >= 2)

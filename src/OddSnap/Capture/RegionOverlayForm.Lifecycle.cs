@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using OddSnap.Helpers;
 using OddSnap.Models;
+using OddSnap.Native;
 
 namespace OddSnap.Capture;
 
@@ -22,12 +23,30 @@ public sealed partial class RegionOverlayForm
         try { current.CloseCaptureMagnifier(); } catch { }
     }
 
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        if (IsEditor)
+            return;
+
+        // Not on the screen before it has a picture, or it would show up black.
+        Dwm.TrySetCloak(Handle, true);
+        // The window under the pointer is lit from the start, not only once the pointer moves.
+        WindowDetector.ClearSnapshot();
+        WindowDetector.RegisterIgnoredWindow(Handle);
+        var pointer = PointToClient(System.Windows.Forms.Cursor.Position);
+        if (IsSelectionCaptureMode() && _mode != CaptureMode.Center && ClientRectangle.Contains(pointer) && !IsPointInOverlayUi(pointer))
+            UpdateAutoDetectRect(pointer);
+    }
+
     protected override void OnShown(EventArgs e)
     {
-        base.OnShown(e);
         _toolbarAnim = 1f;
         // The picture first: Windows only paints once nothing else is waiting, and making the toolbar takes longer.
         Update();
+        if (!IsEditor)
+            Dwm.TrySetCloak(Handle, false);
+        base.OnShown(e);
         if (IsEditor)
         {
             FollowEditorWindow();
@@ -37,7 +56,6 @@ public sealed partial class RegionOverlayForm
         }
 
         CaptureWindowExclusion.Apply(this);
-        WindowDetector.RegisterIgnoredWindow(Handle);
         Native.User32.SetWindowPos(Handle, Native.User32.HWND_TOPMOST,
             0, 0, 0, 0,
             Native.User32.SWP_NOMOVE | Native.User32.SWP_NOSIZE | Native.User32.SWP_SHOWWINDOW);
@@ -648,7 +666,9 @@ public sealed partial class RegionOverlayForm
     {
         if (disposing && !_released)
         {
-            // Closing the windows that belong to this one can still ask it to paint, without its pictures.
+            // Closing the windows that belong to this one can still ask it to paint, which would be black without its pictures.
+            if (IsHandleCreated)
+                Native.User32.ShowWindow(Handle, Native.User32.SW_HIDE);
             _released = true;
             DisposeOwnedPictures();
             DisposeRedactedScreenshot();
