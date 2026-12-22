@@ -42,6 +42,7 @@ public partial class App : Application
     private int _isCapturing;
     private bool _historyChangedHooked;
     private bool _historyMaintenanceScheduled;
+    private long? _lastHistoryMaintenance;
     private int _historyIndexRefreshScheduled;
     private int _settingsWindowOpening;
     private int _settingsHiddenForCapture;

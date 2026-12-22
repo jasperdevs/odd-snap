@@ -15,6 +15,7 @@ public partial class App
 {
     private const long IdleTrimPrivateBytesThreshold = 384L * 1024 * 1024;
     private static readonly TimeSpan MinimumIdleTrimInterval = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan HistoryMaintenanceInterval = TimeSpan.FromMinutes(10);
 
     private static void SyncStartupRegistry(bool enabled)
     {
@@ -58,6 +59,7 @@ public partial class App
 
                 var historyService = EnsureHistoryService();
                 var imageSearchIndexService = EnsureImageSearchIndexService();
+                QueueHistoryMaintenance(now: true);
                 if (!TryPostToAppDispatcher(() =>
                 {
                     try
@@ -330,7 +332,11 @@ public partial class App
         }
     }
 
-    private void QueueHistoryMaintenance()
+    /// <summary>
+    /// Looks at every file in history, which takes a while with thousands of them. Each capture asks for the history,
+    /// so that alone only does it once in a while. Opening Settings, which shows History, always does.
+    /// </summary>
+    private void QueueHistoryMaintenance(bool now = false)
     {
         if (Volatile.Read(ref _isShuttingDown) != 0)
             return;
@@ -346,7 +352,11 @@ public partial class App
             if (_historyMaintenanceScheduled || _historyService is null || _settingsService is null)
                 return;
 
+            if (!now && _lastHistoryMaintenance is { } last && Stopwatch.GetElapsedTime(last) < HistoryMaintenanceInterval)
+                return;
+
             _historyMaintenanceScheduled = true;
+            _lastHistoryMaintenance = Stopwatch.GetTimestamp();
             historyService = _historyService;
             imageSearchIndexService = _imageSearchIndexService;
             retention = _settingsService.Settings.HistoryRetention;
@@ -418,7 +428,7 @@ public partial class App
                     return;
                 }
 
-                imageSearchIndexService.RequestSync(historyService.ImageEntries, settingsService.Settings.OcrLanguageTag);
+                imageSearchIndexService.RequestSync(historyService.ImageEntries, settingsService.Settings.OcrLanguageTag, onlyChanged: true);
             }
             catch (Exception ex)
             {

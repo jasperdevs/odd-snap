@@ -248,6 +248,7 @@ public sealed partial class ImageSearchIndexService : IDisposable
     private const int SearchDatabaseSchemaVersion = 3;
     private const int MaxOcrRetryCount = 4;
     private const int MaxConcurrentIndexTasks = 2;
+    private const int RecentEntriesToCheck = 32;
     private static readonly string LegacyAppDataIndexPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OddSnap", "history", "image_search_index.json");
     private static readonly string LegacyDbPath = Path.Combine(
@@ -265,6 +266,7 @@ public sealed partial class ImageSearchIndexService : IDisposable
     private readonly LinkedList<string> _textScoreCacheOrder = new();
     private readonly Dictionary<string, LinkedListNode<string>> _textScoreCacheNodes = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<HistoryEntry> _pendingEntries = Array.Empty<HistoryEntry>();
+    private int _pendingTotal;
     private string? _pendingOcrLanguageTag;
     private bool _syncRequested;
     private bool _syncLoopRunning;
@@ -338,17 +340,7 @@ public sealed partial class ImageSearchIndexService : IDisposable
             .Where(entry => entry.Kind == HistoryKind.Image && File.Exists(entry.FilePath))
             .ToList();
 
-        lock (_gate)
-        {
-            int count = 0;
-            foreach (var entry in existingEntries)
-            {
-                if (!NeedsRefresh_NoLock(entry, ocrLanguageTag))
-                    count++;
-            }
-
-            return count;
-        }
+        return existingEntries.Count - FindEntriesToRefresh(existingEntries, ocrLanguageTag).Count;
     }
 
     public int CountPendingEntries(IReadOnlyList<HistoryEntry> entries, string? ocrLanguageTag)
@@ -357,8 +349,7 @@ public sealed partial class ImageSearchIndexService : IDisposable
             .Where(entry => entry.Kind == HistoryKind.Image && File.Exists(entry.FilePath))
             .ToList();
 
-        lock (_gate)
-            return existingEntries.Count(entry => NeedsRefresh_NoLock(entry, ocrLanguageTag));
+        return FindEntriesToRefresh(existingEntries, ocrLanguageTag).Count;
     }
 
     public void ReindexAll(IReadOnlyList<HistoryEntry> entries, string? ocrLanguageTag)
@@ -413,19 +404,31 @@ public sealed partial class ImageSearchIndexService : IDisposable
         RequestSync(filteredEntries, ocrLanguageTag);
     }
 
-    public void RequestSync(IReadOnlyList<HistoryEntry> entries, string? ocrLanguageTag)
+    /// <param name="onlyChanged">
+    /// History has just changed, for a new capture for example. Only the latest entries and those that are not in the
+    /// index yet can need anything, so the files of the others, which can be thousands, are left alone.
+    /// </param>
+    public void RequestSync(IReadOnlyList<HistoryEntry> entries, string? ocrLanguageTag, bool onlyChanged = false)
     {
         if (_disposed)
             return;
 
         // Checking thousands of files would freeze the window that asked.
-        _ = Task.Run(() => QueueSync(entries, ocrLanguageTag));
+        _ = Task.Run(() => QueueSync(entries, ocrLanguageTag, onlyChanged));
     }
 
-    private void QueueSync(IReadOnlyList<HistoryEntry> entries, string? ocrLanguageTag)
+    private void QueueSync(IReadOnlyList<HistoryEntry> entries, string? ocrLanguageTag, bool onlyChanged)
     {
-        var pendingEntries = entries
-            .Where(e => e.Kind == HistoryKind.Image && File.Exists(e.FilePath))
+        var images = entries.Where(e => e.Kind == HistoryKind.Image).ToList();
+        IEnumerable<HistoryEntry> candidates = images;
+        if (onlyChanged)
+        {
+            lock (_gate)
+                candidates = SelectChanged(images, _records, ocrLanguageTag, OcrService.EngineId);
+        }
+
+        var pendingEntries = candidates
+            .Where(e => File.Exists(e.FilePath))
             .OrderByDescending(e => e.CapturedAt)
             .ThenBy(e => e.FilePath, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -435,13 +438,31 @@ public sealed partial class ImageSearchIndexService : IDisposable
             if (_disposed)
                 return;
 
-            _pendingEntries = pendingEntries;
+            // Do not lose a check of everything that is still waiting.
+            _pendingEntries = onlyChanged && _syncRequested
+                ? pendingEntries.Concat(_pendingEntries).DistinctBy(e => e.FilePath, StringComparer.OrdinalIgnoreCase).ToList()
+                : pendingEntries;
+            _pendingTotal = onlyChanged ? images.Count : pendingEntries.Count;
             _pendingOcrLanguageTag = ocrLanguageTag;
             _syncRequested = true;
         }
 
         StartSyncLoopIfNeeded();
     }
+
+    /// <summary>
+    /// The entries worth looking at after a change. A picture that was edited moves to the front of history, so the
+    /// first ones are always included, even when they are in the index.
+    /// </summary>
+    internal static List<HistoryEntry> SelectChanged(
+        IReadOnlyList<HistoryEntry> images,
+        IReadOnlyDictionary<string, ImageSearchIndexRecord> records,
+        string? ocrLanguageTag,
+        string ocrEngineId) =>
+        images.Where((entry, position) =>
+            position < RecentEntriesToCheck ||
+            !records.TryGetValue(entry.FilePath, out var record) ||
+            NeedsReading(record, ocrLanguageTag, ocrEngineId)).ToList();
 
     public async Task<IReadOnlyList<HistoryEntry>> SearchAsync(IReadOnlyList<HistoryEntry> entries, string query, ImageSearchSourceOptions sources, bool exactMatch = false, CancellationToken cancellationToken = default)
     {
