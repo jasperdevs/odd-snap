@@ -2749,5 +2749,12 @@
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "Lokale vertaling vereist Python 3.11, 3.12, 3.13 of 3.14. Installeer het via python.org en probeer het opnieuw.",
   "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap heeft een geïnstalleerde versie van Python 3.11, 3.12, 3.13 of 3.14 nodig om de lokale stickerruntime in te stellen.",
   "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "De opname is voortijdig gestopt, bijvoorbeeld omdat de schijf vol is. Wat tot dan toe is opgenomen, is opgeslagen.",
-  "The files are moved to the Recycle Bin, if their drive has one.": "De bestanden gaan naar de Prullenbak, als hun schijf er een heeft."
+  "The files are moved to the Recycle Bin, if their drive has one.": "De bestanden gaan naar de Prullenbak, als hun schijf er een heeft.",
+  "Edit picture": "Afbeelding bewerken",
+  "Maximize": "Maximaliseren",
+  "Restore": "Vorig formaat",
+  "White edge": "Witte rand",
+  "Stack": "Stapel",
+  "Even margins": "Gelijke marges",
+  "Waves": "Golven"
 }

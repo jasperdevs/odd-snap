@@ -74,10 +74,6 @@ internal static partial class Dwm
 
         int color = background is { } c ? c.R | c.G << 8 | c.B << 16 : DWMWA_COLOR_DEFAULT;
         DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ref color, sizeof(int));
-
-        const uint hideTextAndIcon = 0x1 | 0x2; // WTNCA_NODRAWCAPTION, WTNCA_NODRAWICON
-        var options = new WindowThemeOptions { Flags = background is null ? 0 : hideTextAndIcon, Mask = hideTextAndIcon };
-        SetWindowThemeAttribute(hwnd, 1, ref options, Marshal.SizeOf<WindowThemeOptions>()); // WTA_NONCLIENT
     }
 
     /// <summary>Gives a window without a system title bar its shadow back.</summary>
@@ -95,16 +91,6 @@ internal static partial class Dwm
 
     [LibraryImport("dwmapi.dll")]
     private static partial int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct WindowThemeOptions
-    {
-        public uint Flags;
-        public uint Mask;
-    }
-
-    [LibraryImport("uxtheme.dll")]
-    private static partial int SetWindowThemeAttribute(IntPtr hwnd, int attribute, ref WindowThemeOptions options, int size);
 
     [LibraryImport("dwmapi.dll")]
     public static partial int DwmSetWindowAttribute(

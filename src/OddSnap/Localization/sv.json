@@ -2749,5 +2749,12 @@
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "Lokal översättning kräver Python 3.11, 3.12, 3.13 eller 3.14. Installera det från python.org och försök igen.",
   "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap kräver att Python 3.11, 3.12, 3.13 eller 3.14 är installerat för att konfigurera den lokala körmiljön för klistermärken.",
   "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "Inspelningen avslutades i förtid, till exempel för att disken är full. Det som hade spelats in fram till dess är sparat.",
-  "The files are moved to the Recycle Bin, if their drive has one.": "Filerna flyttas till Papperskorgen, om deras enhet har en."
+  "The files are moved to the Recycle Bin, if their drive has one.": "Filerna flyttas till Papperskorgen, om deras enhet har en.",
+  "Edit picture": "Redigera bild",
+  "Maximize": "Maximera",
+  "Restore": "Återställ",
+  "White edge": "Vit kant",
+  "Stack": "Stapel",
+  "Even margins": "Jämna marginaler",
+  "Waves": "Vågor"
 }

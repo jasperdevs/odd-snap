@@ -2825,10 +2825,10 @@
                                         <Grid x:Name="ToastLayoutSurfaceRoot">
                                             <WrapPanel x:Name="ToastLayoutStack" HorizontalAlignment="Center">
                                             <!-- The preview as it looks on screen: a screenshot with its buttons on top. -->
-                                            <Border Width="300" Height="188" Margin="0,8,24,8" CornerRadius="8" RenderOptions.BitmapScalingMode="NearestNeighbor"
+                                            <Border Width="300" Height="188" Margin="0,8,24,8" CornerRadius="8"
                                                     BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="{DynamicResource SurfaceOutlineThickness}">
                                                 <Border.Background>
-                                                    <ImageBrush ImageSource="pack://application:,,,/Assets/pixel_hills.png" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                                    <ImageBrush ImageSource="pack://application:,,,/Assets/hills.jpg" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
                                                 </Border.Background>
                                                 <Grid x:Name="ToastLayoutPreviewSurface">
                                                             <Border x:Name="ToastSlotTopLeft"

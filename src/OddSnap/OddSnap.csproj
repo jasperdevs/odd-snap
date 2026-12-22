@@ -56,8 +56,7 @@
     <EmbeddedResource Include="Assets\shutter*.wav" LogicalName="%(Filename)%(Extension)" />
     <Resource Include="Assets\oddsnap_square.png" />
     <Resource Include="Assets\oddsnap_on_*.png" />
-    <Resource Include="Assets\pixel_hills.png" />
-    <Resource Include="Assets\pixel_sun.png" />
+    <Resource Include="Assets\hills.jpg" />
     <Resource Include="Assets\aws_sq.png" />
     <Resource Include="Assets\azure_sq.png" />
     <Resource Include="Assets\chatgpt_sq.png" />

@@ -27,6 +27,7 @@ internal sealed class BackdropWindow : Window
     private readonly Bitmap _sample;
     private readonly Image _preview = new() { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(24) };
     private readonly WrapPanel _swatches = new() { Margin = new Thickness(0, 0, -8, 0) };
+    private readonly WrapPanel _frames = new() { Margin = new Thickness(0, 0, -8, 0) };
     private readonly Wpf.Ui.Controls.TextBox _ownColors = new() { ClearButtonEnabled = false, MaxLength = 60 };
     private readonly DispatcherTimer _redraw = new() { Interval = TimeSpan.FromMilliseconds(25) };
 
@@ -65,13 +66,18 @@ internal sealed class BackdropWindow : Window
         options.Children.Add(_ownColors);
         ShowOwnColors();
         options.Children.Add(Label("Frame"));
-        options.Children.Add(Choice("Frame", look.Frame, value => Change(Look with { Frame = value }),
-            ("None", BackdropFrame.None), ("Glass edge", BackdropFrame.Glass), ("Windows window", BackdropFrame.Window),
-            ("Window with dots", BackdropFrame.Dots), ("Browser", BackdropFrame.Browser), ("Instant photo", BackdropFrame.Photo)));
+        options.Children.Add(_frames);
         options.Children.Add(Label("Shape"));
         options.Children.Add(Choice("Shape", look.Shape, value => Change(Look with { Shape = value }),
             ("Same as the screenshot", BackdropShape.Auto), ("Square", BackdropShape.Square), ("Wide, 16:9", BackdropShape.Widescreen16x9),
             ("Wide, 4:3", BackdropShape.Landscape4x3), ("Tall, 4:5", BackdropShape.Portrait4x5), ("Tall, 9:16", BackdropShape.Portrait9x16)));
+        options.Children.Add(Label("Placement"));
+        options.Children.Add(Choice("Placement", look.Placement, value => Change(Look with { Placement = value }),
+            ("Center", BackdropPlacement.Center), ("Top", BackdropPlacement.Top), ("Bottom", BackdropPlacement.Bottom),
+            ("Left", BackdropPlacement.Left), ("Right", BackdropPlacement.Right)));
+        var even = new System.Windows.Controls.CheckBox { Content = T("Even margins"), IsChecked = look.EvenMargins, Margin = new Thickness(0, 12, 0, 0) };
+        even.Click += (_, _) => Change(Look with { EvenMargins = even.IsChecked == true });
+        options.Children.Add(even);
         options.Children.Add(Amount("Space around it", 20, look.Padding, value => Change(Look with { Padding = value })));
         options.Children.Add(Amount("Round corners", 40, look.Corners, value => Change(Look with { Corners = value })));
         options.Children.Add(Amount("Shadow", 100, look.Shadow, value => Change(Look with { Shadow = value })));
@@ -97,6 +103,7 @@ internal sealed class BackdropWindow : Window
         Content = layout;
 
         AddSwatches();
+        AddFrames();
         _redraw.Tick += (_, _) => { _redraw.Stop(); Draw(); };
         Draw();
         Closed += (_, _) => { _redraw.Stop(); _sample.Dispose(); };
@@ -152,6 +159,8 @@ internal sealed class BackdropWindow : Window
     {
         AddSwatch(BackdropStyle.Match, "Match the screenshot", Picture(BackdropStyle.Match), "\uE790");
         AddSwatch(BackdropStyle.Blur, "Blurred screenshot", Picture(BackdropStyle.Blur));
+        for (int i = 0; i < BackdropWaves.All.Count; i++)
+            AddSwatch(BackdropWaves.All[i].Name, "Waves", Picture(BackdropWaves.All[i].Name));
         foreach (var (name, _) in BackdropRenderer.Presets)
             AddSwatch(name, char.ToUpperInvariant(name[0]) + name[1..], Picture(name));
 
@@ -199,6 +208,42 @@ internal sealed class BackdropWindow : Window
         _swatches.Children.Add(swatch);
     }
 
+    /// <summary>Every frame as it looks, instead of only its name.</summary>
+    private void AddFrames()
+    {
+        using var small = SampleScreenshot();
+        foreach (var (label, frame) in ((string, BackdropFrame)[])[("None", BackdropFrame.None), ("Glass edge", BackdropFrame.Glass), ("White edge", BackdropFrame.Edge), ("Stack", BackdropFrame.Stack),
+            ("Windows window", BackdropFrame.Window), ("Window with dots", BackdropFrame.Dots), ("Browser", BackdropFrame.Browser), ("Instant photo", BackdropFrame.Photo)])
+        {
+            using var tile = BackdropRenderer.Render(small, new BackdropStyle { Background = "ocean", Frame = frame, Padding = 16, Corners = 30, Shadow = 30 });
+            var choice = new RadioButton
+            {
+                GroupName = "Frame",
+                IsChecked = Look.Frame == frame,
+                ToolTip = T(label),
+                Margin = new Thickness(0, 0, 4, 4),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                Template = FrameTemplate.Value,
+                Background = new ImageBrush(BitmapPerf.ToBitmapSource(tile)) { Stretch = Stretch.UniformToFill },
+                MinWidth = 0,
+                MinHeight = 0,
+                Padding = default,
+            };
+            AutomationProperties.SetName(choice, T(label));
+            choice.Click += (_, _) => Change(Look with { Frame = frame });
+            _frames.Children.Add(choice);
+        }
+    }
+
+    /// <summary>A plain picture, small enough that a frame on it is still seen on a tile.</summary>
+    private static Bitmap SampleScreenshot()
+    {
+        var picture = new Bitmap(190, 118);
+        using var g = Graphics.FromImage(picture);
+        g.Clear(System.Drawing.Color.FromArgb(203, 214, 232));
+        return picture;
+    }
+
     private void ShowOwnColors()
     {
         bool chosen = Look.Background == BackdropStyle.OwnColors;
@@ -217,9 +262,11 @@ internal sealed class BackdropWindow : Window
     }
 
     /// <summary>A round-cornered square with a ring around the chosen one.</summary>
-    private static readonly Lazy<ControlTemplate> SwatchTemplate = new(() => (ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
+    private static readonly Lazy<ControlTemplate> SwatchTemplate = new(() => TileTemplate(40, 40)), FrameTemplate = new(() => TileTemplate(60, 46));
+
+    private static ControlTemplate TileTemplate(int width, int height) => (ControlTemplate)System.Windows.Markup.XamlReader.Parse($$"""
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="RadioButton">
-            <Grid Width="40" Height="40">
+            <Grid Width="{{width}}" Height="{{height}}">
                 <Border x:Name="Ring" CornerRadius="8" BorderThickness="2" BorderBrush="Transparent"/>
                 <Border Margin="4" CornerRadius="4" Background="{TemplateBinding Background}"/>
                 <TextBlock Text="{TemplateBinding Content}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
@@ -230,7 +277,7 @@ internal sealed class BackdropWindow : Window
                 <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource FocusStrokeColorOuterBrush}"/></Trigger>
             </ControlTemplate.Triggers>
         </ControlTemplate>
-        """));
+        """);
 
     private ImageBrush Picture(string background)
     {

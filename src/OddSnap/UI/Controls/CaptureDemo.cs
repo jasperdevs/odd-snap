@@ -29,8 +29,10 @@ internal sealed class CaptureDemo : FrameworkElement
 
     private static readonly Rect Toolbar = new(150, 12, 220, 38);
     private static readonly Rect Menu = new(236, 58, 118, 104);
-    private static readonly Lazy<ImageSource> HillsArt = new(() => LoadArt("pixel_hills.png")), SunArt = new(() => LoadArt("pixel_sun.png"));
+    private static readonly Lazy<ImageSource> Hills = new(() => LoadArt("hills.jpg"));
     private static readonly Rect Picture = new(196, 110, 150, 104);
+    private static readonly double[] Bars = [0.42, 0.52, 0.48, 0.63, 0.58, 0.72, 0.96, 0.78];
+    private const int HighestBar = 6;
     private static readonly Rect Selection = new(158, 84, 226, 152);
     private static readonly string[] ToolbarIcons = ["rect", "ocr", "picker", "more", "color", "close"];
     private static readonly (string Icon, string Label)[] MenuItems = [("draw", "Draw"), ("arrow", "Arrow"), ("text", "Text")];
@@ -69,7 +71,7 @@ internal sealed class CaptureDemo : FrameworkElement
         _ => 11.5
     };
 
-    public CaptureDemo() => RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.NearestNeighbor);
+    public CaptureDemo() => RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
 
     private static ImageSource LoadArt(string name)
     {
@@ -126,11 +128,11 @@ internal sealed class CaptureDemo : FrameworkElement
 
     private static void DrawDesktop(DrawingContext dc, Rect scene)
     {
-        // The same size of pixels both ways; the scene's own edge cuts off what is left over.
-        double hillsHeight = scene.Width * HillsArt.Value.Height / HillsArt.Value.Width;
-        dc.DrawImage(HillsArt.Value, new Rect(0, scene.Height - hillsHeight, scene.Width, hillsHeight));
+        // The scene's own edge cuts off what is left over.
+        double hillsHeight = scene.Width * Hills.Value.Height / Hills.Value.Width;
+        dc.DrawImage(Hills.Value, new Rect(0, (scene.Height - hillsHeight) / 2, scene.Width, hillsHeight));
 
-        // A document with a picture worth pointing at.
+        // A report with a chart worth pointing at.
         var page = new Rect(112, 62, 300, 200);
         dc.DrawRoundedRectangle(Brushes.White, null, page, 8, 8);
         var line = Theme.Brush(Color.FromRgb(0xD5, 0xD9, 0xE0));
@@ -139,12 +141,17 @@ internal sealed class CaptureDemo : FrameworkElement
         dc.DrawRoundedRectangle(line, null, new Rect(132, 226, 258, 5), 2, 2);
         dc.DrawRoundedRectangle(line, null, new Rect(132, 238, 200, 5), 2, 2);
 
-        dc.PushClip(new RectangleGeometry(Picture, 4, 4));
-        dc.DrawImage(SunArt.Value, new Rect(Picture.X, Picture.Y, Picture.Width, Picture.Width * SunArt.Value.Height / SunArt.Value.Width));
-        dc.Pop();
+        for (int i = 0; i < Bars.Length; i++)
+        {
+            double step = Picture.Width / Bars.Length, height = Picture.Height * Bars[i];
+            dc.DrawRoundedRectangle(Theme.Brush(i == HighestBar ? Color.FromRgb(0x1D, 0x5F, 0xD0) : Color.FromRgb(0xB5, 0xCA, 0xF2)), null,
+                new Rect(Picture.X + i * step + 2, Picture.Bottom - height, step - 4, height), 2, 2);
+        }
+
+        dc.DrawRectangle(line, null, new Rect(Picture.X, Picture.Bottom, Picture.Width, 1));
     }
 
-    /// <summary>A hand-drawn circle around the sun, revealed as the pointer moves.</summary>
+    /// <summary>A hand-drawn circle around the highest bar, revealed as the pointer moves.</summary>
     private static void DrawStroke(DrawingContext dc, double t)
     {
         double amount = Progress(t, StrokeStart, StrokeEnd);
@@ -168,7 +175,7 @@ internal sealed class CaptureDemo : FrameworkElement
     {
         double angle = -1.9 + t * Math.PI * 2.08;
         double radius = 24 + 2.5 * Math.Sin(angle * 2);
-        return new Point(306 + Math.Cos(angle) * radius * 1.12, 140 + Math.Sin(angle) * radius);
+        return new Point(318 + Math.Cos(angle) * radius * 1.12, 140 + Math.Sin(angle) * radius);
     }
 
     private static void DrawSurface(DrawingContext dc, Rect rect)
@@ -234,11 +241,6 @@ internal sealed class CaptureDemo : FrameworkElement
         var around = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(0, 0, SceneWidth, SceneHeight)), new RectangleGeometry(rect));
         dc.DrawGeometry(Theme.Brush(Color.FromArgb(Capture.SelectionFrameRenderer.DimAlpha, 0, 0, 0)), null, around);
         dc.DrawRectangle(null, new Pen(Theme.Brush(Theme.AccentFill), 2), Rect.Inflate(rect, 1, 1));
-
-        // Shutter flash the moment the button is released.
-        double flash = t < DragEnd ? 0 : 1 - Progress(t, DragEnd, DragEnd + 0.4);
-        if (flash > 0)
-            dc.DrawRectangle(Theme.Brush(Color.FromArgb((byte)(170 * flash), 255, 255, 255)), null, rect);
     }
 
     private void DrawToast(DrawingContext dc, double t)

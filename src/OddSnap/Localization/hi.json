@@ -2749,5 +2749,12 @@
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "स्थानीय अनुवाद के लिए Python 3.11, 3.12, 3.13 या 3.14 चाहिए। इसे python.org से इंस्टॉल करें और पुनः प्रयास करें।",
   "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "स्थानीय स्टिकर रनटाइम सेट अप करने के लिए OddSnap को Python 3.11, 3.12, 3.13 या 3.14 इंस्टॉल चाहिए।",
   "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "रिकॉर्डिंग समय से पहले रुक गई, जैसे डिस्क भर जाने के कारण। तब तक जो रिकॉर्ड हुआ, वह सहेज लिया गया है।",
-  "The files are moved to the Recycle Bin, if their drive has one.": "फ़ाइलें रीसायकल बिन में भेजी जाती हैं, अगर उनकी ड्राइव में वह है।"
+  "The files are moved to the Recycle Bin, if their drive has one.": "फ़ाइलें रीसायकल बिन में भेजी जाती हैं, अगर उनकी ड्राइव में वह है।",
+  "Edit picture": "तस्वीर संपादित करें",
+  "Maximize": "बड़ा करें",
+  "Restore": "पहले जैसा करें",
+  "White edge": "सफ़ेद किनारा",
+  "Stack": "ढेर",
+  "Even margins": "बराबर हाशिये",
+  "Waves": "लहरें"
 }

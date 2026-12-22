@@ -2749,5 +2749,12 @@
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "Za lokalni prijevod potreban je Python 3.11, 3.12, 3.13 ili 3.14. Instalirajte ga s python.org i pokušajte ponovno.",
   "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "Za postavljanje lokalnog okruženja za naljepnice OddSnap treba instalirani Python 3.11, 3.12, 3.13 ili 3.14.",
   "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "Snimanje je prekinuto prije vremena, na primjer jer je disk pun. Spremljeno je ono što je dotad snimljeno.",
-  "The files are moved to the Recycle Bin, if their drive has one.": "Datoteke se premještaju u Koš za smeće, ako ga njihov pogon ima."
+  "The files are moved to the Recycle Bin, if their drive has one.": "Datoteke se premještaju u Koš za smeće, ako ga njihov pogon ima.",
+  "Edit picture": "Uredi sliku",
+  "Maximize": "Maksimiziraj",
+  "Restore": "Vrati",
+  "White edge": "Bijeli rub",
+  "Stack": "Hrpa",
+  "Even margins": "Jednake margine",
+  "Waves": "Valovi"
 }

@@ -131,7 +131,7 @@ public sealed partial class RegionOverlayForm
         // Backgrounds that are made from the picture must not show what was blacked out.
         var (plain, rest) = BakeBlackouts(before?.Picture ?? _editorImage!, PictureArea, _drawings, GetAnnotationBounds);
         _ownedPictures.Add(plain);
-        var placement = BackdropRenderer.Place(plain.Size, look);
+        var placement = BackdropRenderer.Place(plain, look);
         ChangePicture(BackdropRenderer.Render(plain, look), p => new PointF(p.X - from.X + placement.X, p.Y - from.Y + placement.Y),
             drawings: rest, backdrop: new AddedBackdrop(plain, look, placement));
     }

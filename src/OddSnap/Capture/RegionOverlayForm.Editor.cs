@@ -18,7 +18,6 @@ public sealed partial class RegionOverlayForm
     private Bitmap? _editorImage;
     private EditorBar? _editorBar;
     private bool _editorClosing;
-    private Size _editorClient;
 
     /// <summary>What saving hands over. The receiver owns the picture and the document.</summary>
     internal sealed record EditorResult(Bitmap Picture, DrawingDocument Document, bool BlackedOut, bool AsCopy);
@@ -43,7 +42,11 @@ public sealed partial class RegionOverlayForm
     public bool CanSaveCopy
     {
         get => _editorBar!.ShowsSaveCopy;
-        set => _editorBar!.ShowsSaveCopy = value;
+        set
+        {
+            _editorBar!.ShowsSaveCopy = value;
+            MinimumSize = EditorMinimumSize();
+        }
     }
 
     /// <summary>Asks whether unsaved changes may be thrown away, then calls back (from any thread).</summary>
@@ -117,11 +120,11 @@ public sealed partial class RegionOverlayForm
 
     private void SetupEditorWindow()
     {
-        FormBorderStyle = FormBorderStyle.FixedSingle;
-        MinimizeBox = true;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MinimizeBox = MaximizeBox = true;
         ShowInTaskbar = true;
         TopMost = false;
-        Text = LocalizationService.Translate("Edit");
+        Text = LocalizationService.Translate("Edit picture");
         if (System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/OddSnap;component/Assets/oddsnap.ico")) is { } icon)
         {
             using (icon.Stream)
@@ -151,7 +154,7 @@ public sealed partial class RegionOverlayForm
         _editorBar.SaveClicked += () => SaveEditor();
         Controls.Add(_editorBar);
         if (!Native.Dwm.IsWindows11)
-            Controls.Add(new EditorTitleBar());
+            Controls.Add(new EditorTitleBar(this));
 
         var client = _editorClient = new Size(_virtualBounds.Width, _virtualBounds.Height + EditorBar.BarHeight);
         if (Native.Dwm.IsWindows11)
@@ -166,97 +169,8 @@ public sealed partial class RegionOverlayForm
             Bounds = new Rectangle(_virtualBounds.Location, client);
         }
 
+        MinimumSize = EditorMinimumSize();
         RefreshEditorBar();
-    }
-
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        if (!IsEditor)
-            return;
-
-        RefreshEditorBar();
-
-        var background = UiChrome.SurfaceWindowBackground;
-        Native.Dwm.TrySetImmersiveDarkMode(Handle, Theme.IsDark);
-        Native.Dwm.TryBlendTitleBar(Handle, Theme.Contrast is null
-            ? System.Windows.Media.Color.FromRgb(background.R, background.G, background.B)
-            : null);
-        if (!Native.Dwm.IsWindows11)
-            Native.Dwm.TryAddShadow(Handle);
-        KeepEditorClientSize();
-        FollowEditorWindow();
-    }
-
-    protected override void OnMonitorScaleChanged()
-    {
-        if (!IsEditor)
-            return;
-
-        Native.User32.SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0,
-            Native.User32.SWP_NOMOVE | Native.User32.SWP_NOSIZE | Native.User32.SWP_NOZORDER | Native.User32.SWP_NOACTIVATE | Native.User32.SWP_FRAMECHANGED);
-        KeepEditorClientSize();
-        FollowEditorWindow();
-    }
-
-    /// <summary>The title bar is as high as the monitor wants it. That must not come out of the picture's room.</summary>
-    private void KeepEditorClientSize()
-    {
-        if (_editorClient.IsEmpty || WindowState == FormWindowState.Minimized)
-            return;
-
-        var missing = _editorClient - ClientSize;
-        if (!missing.IsEmpty)
-            Size += missing;
-    }
-
-    protected override void WndProc(ref Message m)
-    {
-        const int WM_NCCALCSIZE = 0x0083, WM_NCHITTEST = 0x0084, HTCLIENT = 1, HTCAPTION = 2;
-        if (IsEditor && !Native.Dwm.IsWindows11)
-        {
-            if (m.Msg == WM_NCCALCSIZE)
-            {
-                m.Result = IntPtr.Zero; // no frame: the whole window is ours
-                return;
-            }
-
-            if (m.Msg == WM_NCHITTEST)
-            {
-                // Windows moves the window and shows its menu.
-                var point = PointToClient(new Point(unchecked((int)m.LParam.ToInt64())));
-                m.Result = point.Y < EditorTitleHeight ? HTCAPTION : HTCLIENT;
-                return;
-            }
-        }
-
-        base.WndProc(ref m);
-    }
-
-    protected override void OnLocationChanged(EventArgs e)
-    {
-        base.OnLocationChanged(e);
-        FollowEditorWindow();
-    }
-
-    /// <summary>Keeps the floating toolbar and menus on the editor window when it is dragged around.</summary>
-    private void FollowEditorWindow()
-    {
-        if (!IsEditor || !IsHandleCreated || WindowState == FormWindowState.Minimized)
-            return;
-
-        var origin = PointToScreen(Point.Empty);
-        if (origin == _virtualBounds.Location)
-            return;
-
-        _virtualBounds.Location = origin;
-        _toolbarAnchorArea = EditorArea;
-        if (_toolbarForm is null)
-            return;
-
-        CloseMoreToolsDropdown();
-        PositionToolbarForm();
-        _toolbarForm.UpdateSurface();
     }
 
     private void AfterEditorButton(Action action)
@@ -275,7 +189,7 @@ public sealed partial class RegionOverlayForm
 
         _editorBar.SetHistory(_past.Count > 0, _future.Count > 0);
         if (!EditorBounds.IsEmpty)
-            _editorBar.SetZoom(EditorZoomPercent, canZoomOut: IsEditorZoomed, canZoomIn: _editorZoom < MaxEditorZoom);
+            _editorBar.SetZoom(EditorZoomPercent, canZoomOut: _editorZoom > _editorFitZoom, canZoomIn: _editorZoom < MaxEditorZoom);
     }
 
     internal void SaveEditor(bool asCopy = false)

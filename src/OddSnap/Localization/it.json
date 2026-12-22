@@ -2749,5 +2749,12 @@
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "La traduzione locale richiede Python 3.11, 3.12, 3.13 o 3.14. Installalo da python.org e riprova.",
   "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "Per configurare il runtime sticker locale, OddSnap richiede che sia installato Python 3.11, 3.12, 3.13 o 3.14.",
   "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "La registrazione si è interrotta in anticipo, ad esempio perché il disco è pieno. Ciò che era stato registrato fino a quel momento è salvato.",
-  "The files are moved to the Recycle Bin, if their drive has one.": "I file vengono spostati nel Cestino, se la loro unità ne ha uno."
+  "The files are moved to the Recycle Bin, if their drive has one.": "I file vengono spostati nel Cestino, se la loro unità ne ha uno.",
+  "Edit picture": "Modifica immagine",
+  "Maximize": "Ingrandisci",
+  "Restore": "Ripristina",
+  "White edge": "Bordo bianco",
+  "Stack": "Pila",
+  "Even margins": "Margini uguali",
+  "Waves": "Onde"
 }

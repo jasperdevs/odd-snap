@@ -96,10 +96,23 @@ public sealed partial class RegionOverlayForm
     private (uint Modifiers, uint Key) GetCachedToolHotkey(string toolId)
         => _toolHotkeysById.TryGetValue(toolId, out var hotkey) ? hotkey : (0u, 0u);
 
-    private string[] GetSelectionReadoutDetails(Point cursor) =>
-    [
-        $"X {_virtualBounds.X + cursor.X}  Y {_virtualBounds.Y + cursor.Y}",
-    ];
+    private string[] GetSelectionReadoutDetails(Point cursor)
+    {
+        // In the editor, places on the picture mean more than places on the screen.
+        var at = IsEditor ? InPicturePixels(new Rectangle(cursor, Size.Empty)).Location : new Point(_virtualBounds.X + cursor.X, _virtualBounds.Y + cursor.Y);
+        return [$"X {at.X}  Y {at.Y}"];
+    }
+
+    /// <summary>The editor shows large pictures smaller. This is what something on the canvas measures in the picture itself.</summary>
+    private Rectangle InPicturePixels(Rectangle canvas)
+    {
+        if (!IsEditor || EditorBounds.IsEmpty)
+            return canvas;
+
+        double scale = (double)_editorImage!.Width / EditorBounds.Width;
+        return new Rectangle((int)Math.Round((canvas.X - EditorBounds.X) * scale), (int)Math.Round((canvas.Y - EditorBounds.Y) * scale),
+            (int)Math.Round(canvas.Width * scale), (int)Math.Round(canvas.Height * scale));
+    }
 
     // All system fonts, cached once
     private static string[]? _allSystemFonts;

@@ -2749,5 +2749,12 @@
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "Lokálny preklad vyžaduje Python 3.11, 3.12, 3.13 alebo 3.14. Nainštalujte ho z python.org a skúste znova.",
   "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "Na nastavenie lokálneho runtime nálepiek potrebuje OddSnap nainštalovaný Python 3.11, 3.12, 3.13 alebo 3.14.",
   "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "Nahrávanie sa skončilo predčasne, napríklad preto, že je disk plný. Čo sa dovtedy nahralo, je uložené.",
-  "The files are moved to the Recycle Bin, if their drive has one.": "Súbory sa presunú do Koša, ak ho ich jednotka má."
+  "The files are moved to the Recycle Bin, if their drive has one.": "Súbory sa presunú do Koša, ak ho ich jednotka má.",
+  "Edit picture": "Upraviť obrázok",
+  "Maximize": "Maximalizovať",
+  "Restore": "Obnoviť",
+  "White edge": "Biely okraj",
+  "Stack": "Na sebe",
+  "Even margins": "Rovnaké okraje",
+  "Waves": "Vlny"
 }

@@ -48,7 +48,7 @@
         <!-- Caption buttons: Windows 11 metrics (46 wide) and Segoe Fluent Icons glyphs. -->
         <Style x:Key="OddSnapTitleButton" TargetType="Border">
             <Setter Property="Width" Value="46"/>
-            <Setter Property="Height" Value="40"/>
+            <Setter Property="Height" Value="32"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="SnapsToDevicePixels" Value="True"/>
         </Style>
@@ -108,7 +108,8 @@
             <Grid Background="{TemplateBinding Background}">
                 <AdornerDecorator x:Name="Inside">
                     <DockPanel>
-                        <StackPanel DockPanel.Dock="Top" Height="32" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <DockPanel DockPanel.Dock="Top" Height="32">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                             <Button x:Name="Minimize" Style="{StaticResource OwnTitleBarButton}" Content="&#xE921;" AutomationProperties.Name="Minimize"
                                     Command="{x:Static SystemCommands.MinimizeWindowCommand}"/>
                             <Button x:Name="Maximize" Style="{StaticResource OwnTitleBarButton}" Content="&#xE922;" AutomationProperties.Name="Maximize"
@@ -116,6 +117,10 @@
                             <Button Style="{StaticResource OwnTitleBarButton}" Content="&#xE8BB;" Tag="Close" AutomationProperties.Name="Close"
                                     Command="{x:Static SystemCommands.CloseWindowCommand}"/>
                         </StackPanel>
+                        <Image Source="pack://application:,,,/Assets/oddsnap.ico" Width="16" Height="16" Margin="8,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{TemplateBinding Title}" FontFamily="{DynamicResource UiFontFamily}" FontSize="12" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        </DockPanel>
                         <ContentPresenter/>
                     </DockPanel>
                 </AdornerDecorator>

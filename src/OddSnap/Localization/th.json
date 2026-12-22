@@ -2749,5 +2749,12 @@
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "การแปลในเครื่องต้องใช้ Python 3.11, 3.12, 3.13 หรือ 3.14 ติดตั้งจาก python.org แล้วลองอีกครั้ง",
   "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap ต้องมี Python 3.11, 3.12, 3.13 หรือ 3.14 ติดตั้งอยู่เพื่อตั้งค่ารันไทม์สติกเกอร์ในเครื่อง",
   "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "การบันทึกหยุดก่อนกำหนด เช่น เพราะดิสก์เต็ม สิ่งที่บันทึกไว้ถึงตอนนั้นถูกเก็บไว้แล้ว",
-  "The files are moved to the Recycle Bin, if their drive has one.": "ไฟล์จะถูกย้ายไปยังถังรีไซเคิล หากไดรฟ์ของไฟล์มีถังรีไซเคิล"
+  "The files are moved to the Recycle Bin, if their drive has one.": "ไฟล์จะถูกย้ายไปยังถังรีไซเคิล หากไดรฟ์ของไฟล์มีถังรีไซเคิล",
+  "Edit picture": "แก้ไขรูปภาพ",
+  "Maximize": "ขยายใหญ่สุด",
+  "Restore": "คืนค่าขนาด",
+  "White edge": "ขอบสีขาว",
+  "Stack": "การ์ดซ้อนกัน",
+  "Even margins": "ระยะขอบเท่ากัน",
+  "Waves": "คลื่น"
 }

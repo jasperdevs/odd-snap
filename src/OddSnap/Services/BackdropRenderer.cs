@@ -59,36 +59,32 @@ internal static class BackdropRenderer
             height = width / ratio;
 
         var canvas = new Size((int)Math.Round(width), (int)Math.Round(height));
-        return (canvas, new Rectangle((canvas.Width - framed.Width) / 2, (canvas.Height - framed.Height) / 2, framed.Width, framed.Height));
+        int right = canvas.Width - framed.Width, bottom = canvas.Height - framed.Height;
+        var at = style.Placement switch
+        {
+            BackdropPlacement.Top => new Point(right / 2, 0),
+            BackdropPlacement.Bottom => new Point(right / 2, bottom),
+            BackdropPlacement.Left => new Point(0, bottom / 2),
+            BackdropPlacement.Right => new Point(right, bottom / 2),
+            _ => new Point(right / 2, bottom / 2),
+        };
+        return (canvas, new Rectangle(at, framed));
     }
 
     /// <summary>Where the screenshot itself ends up, inside its frame.</summary>
-    public static Rectangle Place(Size source, BackdropStyle style)
+    public static Rectangle Place(Bitmap source, BackdropStyle style)
     {
-        var (left, top, right, bottom) = MeasureFrame(source, style.Frame);
-        var (_, picture) = Measure(new Size(source.Width + left + right, source.Height + top + bottom), style);
-        return new Rectangle(picture.X + left, picture.Y + top, source.Width, source.Height);
-    }
-
-    /// <summary>How much a frame adds on each side.</summary>
-    private static (int Left, int Top, int Right, int Bottom) MeasureFrame(Size source, BackdropFrame frame)
-    {
-        float longest = Math.Max(source.Width, source.Height);
-        switch (frame)
-        {
-            case BackdropFrame.None or BackdropFrame.Glass:
-                return default;
-            case BackdropFrame.Photo:
-                int edge = (int)Math.Round(Math.Clamp(longest * 0.035f, 10, 90));
-                return (edge, edge, edge, edge * 4);
-            default:
-                return (0, (int)Math.Round(Math.Clamp(longest * (frame == BackdropFrame.Browser ? 0.045f : 0.035f), 28, 110)), 0, 0);
-        }
+        var (part, margin) = BackdropBalance.Measure(source, style);
+        var shown = new Size(part.Width + margin * 2, part.Height + margin * 2);
+        var (left, top, right, bottom) = BackdropFrames.Measure(shown, style.Frame);
+        var (_, picture) = Measure(new Size(shown.Width + left + right, shown.Height + top + bottom), style);
+        return new Rectangle(picture.X + left + margin - part.X, picture.Y + top + margin - part.Y, source.Width, source.Height);
     }
 
     public static Bitmap Render(Bitmap source, BackdropStyle style)
     {
-        using var framed = AddFrame(source, style.Frame);
+        using var balanced = BackdropBalance.Apply(source, style);
+        using var framed = BackdropFrames.Add(balanced ?? source, style.Frame);
         var (canvas, picture) = Measure(framed.Size, style);
         var result = new Bitmap(canvas.Width, canvas.Height, PixelFormat.Format32bppArgb);
         try
@@ -101,18 +97,12 @@ internal static class BackdropRenderer
 
             float unit = Math.Max(framed.Width, framed.Height) / 1000f;
             float radius = Math.Min((float)Math.Clamp(style.Corners, 0, MaxCorners) * unit, Math.Min(framed.Width, framed.Height) / 2f);
+            // Against an edge, the corners there are outside the picture.
+            var body = Reach(picture, style.Placement, (int)Math.Ceiling(Math.Max(radius, 0) + 60 * unit));
             if (style.Shadow > 0)
-                PaintShadow(g, canvas, picture, radius, unit, (float)Math.Clamp(style.Shadow / 100, 0, 1));
+                PaintShadow(g, canvas, body, radius, unit, (float)Math.Clamp(style.Shadow / 100, 0, 1));
 
-            if (style.Frame == BackdropFrame.Glass)
-            {
-                float edge = Math.Max(3, 9 * unit);
-                using var glass = Rounded(RectangleF.Inflate(picture, edge, edge), radius + edge);
-                using var fill = new SolidBrush(Color.FromArgb(80, 255, 255, 255));
-                using var rim = new Pen(Color.FromArgb(110, 255, 255, 255), Math.Max(1, unit));
-                g.FillPath(fill, glass);
-                g.DrawPath(rim, glass);
-            }
+            BackdropFrames.PaintAround(g, style.Frame, body, radius, unit);
 
             if (radius < 0.5f)
             {
@@ -123,17 +113,17 @@ internal static class BackdropRenderer
                 // Filling a shape with the picture gives smooth corners; clipping would not.
                 using var brush = new TextureBrush(framed, WrapMode.Clamp);
                 brush.TranslateTransform(picture.X, picture.Y);
-                using var shape = Rounded(picture, radius);
+                using var shape = Rounded(body, radius);
                 g.InterpolationMode = InterpolationMode.NearestNeighbor;
                 g.FillPath(brush, shape);
             }
 
-            if (style.Background != BackdropStyle.Transparent && IsDark(source))
+            if (style.Background != BackdropStyle.Transparent && style.Frame != BackdropFrame.Edge && IsDark(source))
             {
                 // A faint light edge, like Windows draws, or a dark screenshot melts into a dark background.
                 float line = Math.Max(1, unit);
                 using var rim = new Pen(Color.FromArgb(46, 255, 255, 255), line);
-                using var outline = Rounded(RectangleF.Inflate(picture, line / 2, line / 2), radius + line / 2);
+                using var outline = Rounded(RectangleF.Inflate(body, line / 2, line / 2), radius + line / 2);
                 g.DrawPath(rim, outline);
             }
 
@@ -145,6 +135,15 @@ internal static class BackdropRenderer
             throw;
         }
     }
+
+    private static Rectangle Reach(Rectangle picture, BackdropPlacement placement, int by) => placement switch
+    {
+        BackdropPlacement.Top => Rectangle.FromLTRB(picture.Left, picture.Top - by, picture.Right, picture.Bottom),
+        BackdropPlacement.Bottom => Rectangle.FromLTRB(picture.Left, picture.Top, picture.Right, picture.Bottom + by),
+        BackdropPlacement.Left => Rectangle.FromLTRB(picture.Left - by, picture.Top, picture.Right, picture.Bottom),
+        BackdropPlacement.Right => Rectangle.FromLTRB(picture.Left, picture.Top, picture.Right + by, picture.Bottom),
+        _ => picture,
+    };
 
     /// <summary>Just the background, for showing what can be chosen.</summary>
     public static Bitmap RenderBackground(Bitmap source, BackdropStyle style, Size size)
@@ -173,7 +172,7 @@ internal static class BackdropRenderer
                         BackdropPainter.Recolor(hills, Hex(0x2C1B5A, 0x6E3A8C, 0xD95F86, 0xFF9D6E, 0xFFE3A8), Hex(0x160F2E, 0x35204F, 0x6A3566, 0xA94F6B, 0xF0936B));
                     else if (style.Background == BackdropStyle.HillsNight)
                         BackdropPainter.Recolor(hills, Hex(0x04061A, 0x0C1440, 0x1C2F78, 0x3F62B5, 0xC3D8FF), Hex(0x04101C, 0x0B2A33, 0x154848, 0x2A6E5E, 0x58A083));
-                    PaintPixelArt(g, hills, canvas);
+                    Cover(g, hills, canvas);
                 }
 
                 return;
@@ -181,6 +180,14 @@ internal static class BackdropRenderer
                 using (picture)
                     Cover(g, picture, canvas);
                 return;
+        }
+
+        using var painted = new Bitmap(canvas.Width, canvas.Height, PixelFormat.Format32bppArgb);
+        if (BackdropWaves.All.FirstOrDefault(waves => waves.Name == style.Background).Look is { } waves)
+        {
+            BackdropPainter.Paint(painted, waves);
+            PutExactly(g, painted);
+            return;
         }
 
         int layout = 0;
@@ -200,11 +207,15 @@ internal static class BackdropRenderer
             colors = Presets[layout].Colors;
         }
 
-        using var painted = new Bitmap(canvas.Width, canvas.Height, PixelFormat.Format32bppArgb);
         BackdropPainter.Paint(painted, colors, layout);
+        PutExactly(g, painted);
+    }
+
+    private static void PutExactly(Graphics g, Bitmap painted)
+    {
         var state = g.Save();
         g.InterpolationMode = InterpolationMode.NearestNeighbor;
-        g.DrawImage(painted, new Rectangle(Point.Empty, canvas), 0, 0, canvas.Width, canvas.Height, GraphicsUnit.Pixel);
+        g.DrawImage(painted, new Rectangle(Point.Empty, painted.Size), 0, 0, painted.Width, painted.Height, GraphicsUnit.Pixel);
         g.Restore(state);
     }
 
@@ -216,18 +227,6 @@ internal static class BackdropRenderer
         .SelectMany(part => Hex(Convert.ToInt32(part, 16)))
         .Take(5)
         .ToArray();
-
-    /// <summary>Whole-number scaling keeps every pixel square.</summary>
-    private static void PaintPixelArt(Graphics g, Bitmap art, Size canvas)
-    {
-        int scale = (int)Math.Ceiling(Math.Max((double)canvas.Width / art.Width, (double)canvas.Height / art.Height));
-        var state = g.Save();
-        g.InterpolationMode = InterpolationMode.NearestNeighbor;
-        // The horizon stays in view: the bottom is always visible, the sky is cut.
-        g.DrawImage(art, new Rectangle((canvas.Width - art.Width * scale) / 2, (int)((canvas.Height - art.Height * scale) * 0.75), art.Width * scale, art.Height * scale),
-            0, 0, art.Width, art.Height, GraphicsUnit.Pixel);
-        g.Restore(state);
-    }
 
     private static void Cover(Graphics g, Image picture, Size canvas)
     {
@@ -282,73 +281,6 @@ internal static class BackdropRenderer
             0, 0, small.Width, small.Height, GraphicsUnit.Pixel, attributes);
     }
 
-    /// <summary>The screenshot with a title bar, browser bar or photo edge around it.</summary>
-    internal static Bitmap AddFrame(Bitmap source, BackdropFrame frame)
-    {
-        if (frame is BackdropFrame.None or BackdropFrame.Glass)
-            return source.Clone(new Rectangle(Point.Empty, source.Size), PixelFormat.Format32bppArgb);
-
-        var (edge, bar, _, bottom) = MeasureFrame(source.Size, frame);
-        if (frame == BackdropFrame.Photo)
-        {
-            var photo = new Bitmap(source.Width + edge * 2, source.Height + edge + bottom, PixelFormat.Format32bppArgb);
-            using var p = Graphics.FromImage(photo);
-            p.Clear(Color.FromArgb(250, 249, 246));
-            CopyExactly(p, source, edge, edge);
-            return photo;
-        }
-
-        bool dark = IsDark(source);
-        var ink = dark ? Color.FromArgb(210, 210, 210) : Color.FromArgb(80, 80, 84);
-        var result = new Bitmap(source.Width, source.Height + bar, PixelFormat.Format32bppArgb);
-        using var g = Graphics.FromImage(result);
-        g.Clear(dark ? Color.FromArgb(43, 43, 43) : Color.FromArgb(238, 238, 240));
-        CopyExactly(g, source, 0, bar);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-
-        if (frame == BackdropFrame.Window)
-        {
-            float size = bar * 0.28f, step = bar * 1.35f, y = bar / 2f, x = source.Width - step / 2;
-            using var pen = new Pen(ink, Math.Max(1, bar * 0.035f));
-            g.DrawLine(pen, x - size / 2, y - size / 2, x + size / 2, y + size / 2);
-            g.DrawLine(pen, x + size / 2, y - size / 2, x - size / 2, y + size / 2);
-            g.DrawRectangle(pen, x - step - size / 2, y - size / 2, size, size);
-            g.DrawLine(pen, x - step * 2 - size / 2, y, x - step * 2 + size / 2, y);
-            return result;
-        }
-
-        float dot = bar * 0.3f, left = bar * 0.5f;
-        foreach (var color in Hex(0xFF5F57, 0xFEBC2E, 0x28C840))
-        {
-            using var brush = new SolidBrush(color);
-            g.FillEllipse(brush, left, (bar - dot) / 2, dot, dot);
-            left += dot * 1.65f;
-        }
-
-        if (frame == BackdropFrame.Browser)
-        {
-            float height = bar * 0.58f, x = left + bar * 0.35f, width = source.Width - x * 2;
-            if (width > bar)
-            {
-                using var field = Rounded(new RectangleF(x, (bar - height) / 2, width, height), height / 2);
-                using var fill = new SolidBrush(dark ? Color.FromArgb(28, 28, 28) : Color.White);
-                g.FillPath(fill, field);
-            }
-        }
-
-        return result;
-    }
-
-    /// <summary>Pixel for pixel, without softening the edges.</summary>
-    private static void CopyExactly(Graphics g, Bitmap source, int x, int y)
-    {
-        var state = g.Save();
-        g.InterpolationMode = InterpolationMode.NearestNeighbor;
-        g.PixelOffsetMode = PixelOffsetMode.Half;
-        g.DrawImage(source, new Rectangle(x, y, source.Width, source.Height), 0, 0, source.Width, source.Height, GraphicsUnit.Pixel);
-        g.Restore(state);
-    }
-
     /// <summary>The title bar follows what is right below it.</summary>
     internal static bool IsDark(Bitmap source)
     {
@@ -371,7 +303,7 @@ internal static class BackdropRenderer
 
     private static Bitmap? LoadHills()
     {
-        if (System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/OddSnap;component/Assets/pixel_hills.png")) is not { } resource)
+        if (System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/OddSnap;component/Assets/hills.jpg")) is not { } resource)
             return null;
         using (resource.Stream)
         using (var loaded = new Bitmap(resource.Stream))

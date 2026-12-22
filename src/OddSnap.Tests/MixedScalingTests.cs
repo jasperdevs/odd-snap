@@ -117,10 +117,12 @@ public sealed class MixedScalingTests
         SendScaling(editor, 144);
         Assert.Equal(room, editor.ClientSize);
 
-        // As if a higher title bar had taken some of it.
+        // Someone who made it smaller keeps that size on the other monitor.
         editor.Height -= 16;
+        var smaller = editor.ClientSize;
+        Assert.Equal(room.Height - 16, smaller.Height);
         SendScaling(editor, 192);
-        Assert.Equal(room, editor.ClientSize);
+        Assert.Equal(smaller, editor.ClientSize);
     });
 
     [Theory]

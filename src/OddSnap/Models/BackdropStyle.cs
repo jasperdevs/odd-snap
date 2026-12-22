@@ -13,7 +13,11 @@ public enum BackdropFrame
     /// <summary>A browser's address bar.</summary>
     Browser,
     /// <summary>An instant photo.</summary>
-    Photo
+    Photo,
+    /// <summary>A solid white edge.</summary>
+    Edge,
+    /// <summary>More cards peeking out from behind.</summary>
+    Stack
 }
 
 /// <summary>The shape of the whole picture, background included.</summary>
@@ -25,6 +29,16 @@ public enum BackdropShape
     Widescreen16x9,
     Portrait4x5,
     Portrait9x16
+}
+
+/// <summary>Where the screenshot sits: in the middle, or against an edge.</summary>
+public enum BackdropPlacement
+{
+    Center,
+    Top,
+    Bottom,
+    Left,
+    Right
 }
 
 /// <summary>How a screenshot is put on a background. Sizes are relative, so a look fits small and large screenshots.</summary>
@@ -48,6 +62,11 @@ public sealed record BackdropStyle
     public BackdropFrame Frame { get; init; } = BackdropFrame.None;
 
     public BackdropShape Shape { get; init; } = BackdropShape.Auto;
+
+    public BackdropPlacement Placement { get; init; } = BackdropPlacement.Center;
+
+    /// <summary>Gives what is in the screenshot the same space on every side.</summary>
+    public bool EvenMargins { get; init; }
 
     /// <summary>Space around the screenshot, in percent of its longer edge.</summary>
     public double Padding { get; init; } = 7;

@@ -2749,5 +2749,12 @@
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "本地翻译需要 Python 3.11、3.12、3.13 或 3.14。请从 python.org 安装后重试。",
   "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap 需要安装 Python 3.11、3.12、3.13 或 3.14，才能设置本地贴纸运行时。",
   "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "录制提前停止，例如因为磁盘已满。在此之前录制的内容已保存。",
-  "The files are moved to the Recycle Bin, if their drive has one.": "如果文件所在的驱动器有回收站，文件会移到回收站。"
+  "The files are moved to the Recycle Bin, if their drive has one.": "如果文件所在的驱动器有回收站，文件会移到回收站。",
+  "Edit picture": "编辑图片",
+  "Maximize": "最大化",
+  "Restore": "还原",
+  "White edge": "白色边缘",
+  "Stack": "堆叠",
+  "Even margins": "均匀边距",
+  "Waves": "波浪"
 }

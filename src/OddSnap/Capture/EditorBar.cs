@@ -76,6 +76,26 @@ internal sealed class EditorBar : Panel
         return button;
     }
 
+    /// <summary>The narrowest the bar can be with none of its buttons on top of each other.</summary>
+    public int NeededWidth
+    {
+        get
+        {
+            PerformLayout(); // the buttons are placed from both ends, so what is between them says nothing
+            return _zoomIn.Right + UiChrome.ScaleInt(24) + Width - _copy.Left;
+        }
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        const int WM_NCHITTEST = 0x0084, HTCLIENT = 1, HTTRANSPARENT = -1;
+        base.WndProc(ref m);
+        // On Windows 10 the edges of the window are under this bar.
+        if (m.Msg == WM_NCHITTEST && !Native.Dwm.IsWindows11 && FindForm() is { WindowState: FormWindowState.Normal } form
+            && RegionOverlayForm.HitTestFrame(form.PointToClient(new Point(unchecked((int)m.LParam.ToInt64()))), form.ClientSize, RegionOverlayForm.FrameGrip, 0) != HTCLIENT)
+            m.Result = HTTRANSPARENT;
+    }
+
     protected override void OnLayout(LayoutEventArgs e)
     {
         base.OnLayout(e);

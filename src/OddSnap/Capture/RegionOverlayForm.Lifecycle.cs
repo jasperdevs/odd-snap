@@ -704,6 +704,7 @@ public sealed partial class RegionOverlayForm
             _magBitmap.Dispose();
             _backgroundBlit.Dispose();
             _committedAnnotationsBitmap?.Dispose();
+            _editorFitted?.Dispose();
             _emojiRenderer.Dispose();
             _readoutFont.Dispose();
             _mutedBrush.Dispose();

@@ -38,7 +38,13 @@ internal static class BackdropPainter
             return;
         }
 
-        Fill(target, grid);
+        Fill(target, grid, GridSize, GridSize);
+    }
+
+    public static void Paint(Bitmap target, BackdropWaves.Look waves)
+    {
+        var (grid, width, height) = BackdropWaves.Paint(waves, target.Size);
+        Fill(target, grid, width, height);
     }
 
     /// <summary>Light values on a small grid. The blend is so smooth that everything in between can be interpolated.</summary>
@@ -72,7 +78,7 @@ internal static class BackdropPainter
         return grid;
     }
 
-    private static unsafe void Fill(Bitmap target, float[] grid)
+    private static unsafe void Fill(Bitmap target, float[] grid, int columns, int rows)
     {
         int width = target.Width, height = target.Height;
         var data = target.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
@@ -83,16 +89,16 @@ internal static class BackdropPainter
             Parallel.For(0, height, y =>
             {
                 byte* pixel = (byte*)origin + y * (long)stride;
-                float v = (y + 0.5f) / height * (GridSize - 1);
-                int row = Math.Min(GridSize - 2, (int)v);
+                float v = (y + 0.5f) / height * (rows - 1);
+                int row = Math.Min(rows - 2, (int)v);
                 float down = v - row;
                 uint noise = (uint)y * 2654435761u + 12345u;
                 for (int x = 0; x < width; x++, pixel += 4)
                 {
-                    float u = (x + 0.5f) / width * (GridSize - 1);
-                    int column = Math.Min(GridSize - 2, (int)u);
+                    float u = (x + 0.5f) / width * (columns - 1);
+                    int column = Math.Min(columns - 2, (int)u);
                     float right = u - column;
-                    int a = (row * GridSize + column) * 3, b = a + 3, c = a + GridSize * 3, d = c + 3;
+                    int a = (row * columns + column) * 3, b = a + 3, c = a + columns * 3, d = c + 3;
                     noise ^= noise << 13;
                     noise ^= noise >> 17;
                     noise ^= noise << 5;
@@ -171,7 +177,7 @@ internal static class BackdropPainter
         }
     }
 
-    /// <summary>The pixel hills at another time of day: sky and grass each get their own colors, from dark to light.</summary>
+    /// <summary>The hills at another time of day: sky and grass each get their own colors, from dark to light.</summary>
     public static unsafe void Recolor(Bitmap hills, Color[] sky, Color[] grass)
     {
         var skyShades = Shades(sky);
@@ -185,13 +191,20 @@ internal static class BackdropPainter
                 for (int x = 0; x < data.Width; x++, pixel += 4)
                 {
                     int light = (pixel[2] * 299 + pixel[1] * 587 + pixel[0] * 114) / 1000;
-                    bool isGrass = pixel[1] > pixel[0] + 12 && pixel[1] > pixel[2];
-                    *(int*)pixel = (isGrass ? grassShades : skyShades)[light];
+                    // Grass has little blue in it. Blending instead of choosing keeps the horizon and the shadows smooth.
+                    int isGrass = Math.Clamp((pixel[1] - pixel[0] - 4) * 8, 0, 256);
+                    int above = skyShades[light], below = grassShades[light];
+                    pixel[0] = Mix(above, below, isGrass, 0);
+                    pixel[1] = Mix(above, below, isGrass, 8);
+                    pixel[2] = Mix(above, below, isGrass, 16);
                 }
             }
         }
         finally { hills.UnlockBits(data); }
     }
+
+    private static byte Mix(int from, int to, int amount, int channel) =>
+        (byte)(((from >> channel & 0xFF) * (256 - amount) + (to >> channel & 0xFF) * amount) >> 8);
 
     private static int[] Shades(Color[] colors)
     {
@@ -222,7 +235,7 @@ internal static class BackdropPainter
             0.0259040371f * l + 0.7827717662f * m - 0.8086757660f * s);
     }
 
-    private static (float R, float G, float B) ToEncoded(Lab color)
+    internal static (float R, float G, float B) ToEncoded(Lab color)
     {
         static float Encode(float c)
         {

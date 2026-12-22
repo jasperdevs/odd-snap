@@ -42,7 +42,7 @@ public static class OddSnapWindowChrome
     }
 
     /// <summary>
-    /// Makes the title bar part of the window: same color, no repeated icon and name. Windows 10 can't color
+    /// Makes the title bar part of the window: the same color, with the icon and name in it. Windows 10 can't color
     /// its title bar, so there the window gets one of its own. Call it after setting the resize mode.
     /// </summary>
     public static void BlendTitleBar(Window window, string backgroundKey = "SolidBackgroundFillColorBaseBrush")

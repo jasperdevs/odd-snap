@@ -97,7 +97,7 @@ internal sealed class DrawingDocument : IDisposable
     /// <summary>The same drawings with another background around the picture.</summary>
     public DrawingDocument WithBackdrop(BackdropStyle look, Bitmap rendered)
     {
-        var placement = BackdropRenderer.Place(Picture.Size, look);
+        var placement = BackdropRenderer.Place(Picture, look);
         float shown = (float)Shown.Width / Picture.Width;
         var moved = new Rectangle(Shown.X - (int)Math.Round(placement.X * shown), Shown.Y - (int)Math.Round(placement.Y * shown), (int)Math.Round(rendered.Width * shown), (int)Math.Round(rendered.Height * shown));
         return new DrawingDocument

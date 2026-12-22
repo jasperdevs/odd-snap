@@ -2749,5 +2749,12 @@
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "Lokālajai tulkošanai nepieciešams Python 3.11, 3.12, 3.13 vai 3.14. Instalējiet to no python.org un mēģiniet vēlreiz.",
   "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "Lai iestatītu lokālo uzlīmju izpildvidi, OddSnap nepieciešams instalēts Python 3.11, 3.12, 3.13 vai 3.14.",
   "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "Ierakstīšana beidzās priekšlaikus, piemēram, tāpēc, ka disks ir pilns. Līdz tam ierakstītais ir saglabāts.",
-  "The files are moved to the Recycle Bin, if their drive has one.": "Faili tiek pārvietoti uz atkritni, ja to diskā tāda ir."
+  "The files are moved to the Recycle Bin, if their drive has one.": "Faili tiek pārvietoti uz atkritni, ja to diskā tāda ir.",
+  "Edit picture": "Rediģēt attēlu",
+  "Maximize": "Maksimizēt",
+  "Restore": "Atjaunot",
+  "White edge": "Balta mala",
+  "Stack": "Kaudze",
+  "Even margins": "Vienādas piemales",
+  "Waves": "Viļņi"
 }

@@ -61,19 +61,14 @@ internal sealed class RecentCapturesWindow : Window
         var layout = new Grid();
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition());
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var titleBar = new OddSnapTitleBar { Title = "OddSnap" };
+        var titleBar = new OddSnapTitleBar { Title = "Recent captures" };
         titleBar.MinimizeRequested += (_, _) => Hide();
         titleBar.CloseRequested += (_, _) => Close();
         layout.Children.Add(titleBar);
-        var heading = new TextBlock { Text = T("Recent captures"), FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(16, 4, 16, 12) };
-        heading.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
-        Grid.SetRow(heading, 1);
-        layout.Children.Add(heading);
         var commands = BuildCommandBar();
-        Grid.SetRow(commands, 2);
+        Grid.SetRow(commands, 1);
         layout.Children.Add(commands);
 
         _items.Background = Brushes.Transparent;
@@ -104,7 +99,7 @@ internal sealed class RecentCapturesWindow : Window
         body.Children.Add(_items);
         _empty.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         body.Children.Add(_empty);
-        Grid.SetRow(body, 3);
+        Grid.SetRow(body, 2);
         layout.Children.Add(body);
 
         _status.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
@@ -120,7 +115,7 @@ internal sealed class RecentCapturesWindow : Window
         history.Click += (_, _) => CommandRequested?.Invoke("history");
         Grid.SetColumn(history, 1);
         footer.Children.Add(history);
-        Grid.SetRow(footer, 4);
+        Grid.SetRow(footer, 3);
         layout.Children.Add(footer);
         var border = new Border { Child = layout, CornerRadius = new CornerRadius(8), BorderThickness = Look.Outline };
         border.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
@@ -152,7 +147,7 @@ internal sealed class RecentCapturesWindow : Window
 
     private Grid BuildCommandBar()
     {
-        var bar = new Grid { Margin = new Thickness(16, 0, 12, 12) };
+        var bar = new Grid { Margin = new Thickness(16, 8, 12, 12) };
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         bar.ColumnDefinitions.Add(new ColumnDefinition());

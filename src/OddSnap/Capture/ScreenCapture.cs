@@ -182,7 +182,7 @@ public static class ScreenCapture
             // HDR monitors are painted over afterwards, and the pointer must stay on top of them.
             bool hdr = convertHdr && DxgiScreenCapture.UsesAdvancedColor(region);
             if (includeCursor && !hdr)
-                DrawCursor(reader.Dc, region);
+                ScreenPointer.Draw(reader.Dc, region);
             reader.CopyTo(bitmap, keepOpaque: keepForPainting && !hdr);
             bool replaced = hdr;
             if (hdr)
@@ -298,75 +298,10 @@ public static class ScreenCapture
 
     private static void DrawCursor(Bitmap bitmap, Rectangle captureBounds)
     {
-        var cursorInfo = new User32.CURSORINFO
-        {
-            cbSize = Marshal.SizeOf<User32.CURSORINFO>()
-        };
-
-        if (!User32.GetCursorInfo(ref cursorInfo))
-            return;
-
-        if ((cursorInfo.flags & User32.CURSOR_SHOWING) == 0 || cursorInfo.hCursor == IntPtr.Zero)
-            return;
-
-        if (cursorInfo.ptScreenPos.X < captureBounds.Left || cursorInfo.ptScreenPos.X >= captureBounds.Right ||
-            cursorInfo.ptScreenPos.Y < captureBounds.Top || cursorInfo.ptScreenPos.Y >= captureBounds.Bottom)
-            return;
-
-        if (!User32.GetIconInfo(cursorInfo.hCursor, out var iconInfo))
-            return;
-
-        try
-        {
-            using var cursorIcon = (System.Drawing.Icon)System.Drawing.Icon.FromHandle(cursorInfo.hCursor).Clone();
-            using var cursorBmp = cursorIcon.ToBitmap();
-            using var g = Graphics.FromImage(bitmap);
-            int x = cursorInfo.ptScreenPos.X - captureBounds.X - (int)iconInfo.xHotspot;
-            int y = cursorInfo.ptScreenPos.Y - captureBounds.Y - (int)iconInfo.yHotspot;
-            g.DrawImageUnscaled(cursorBmp, x, y);
-        }
-        finally
-        {
-            if (iconInfo.hbmMask != IntPtr.Zero)
-                Gdi32.DeleteObject(iconInfo.hbmMask);
-            if (iconInfo.hbmColor != IntPtr.Zero)
-                Gdi32.DeleteObject(iconInfo.hbmColor);
-        }
-    }
-
-    private static void DrawCursor(IntPtr hdc, Rectangle captureBounds)
-    {
-        var cursorInfo = new User32.CURSORINFO
-        {
-            cbSize = Marshal.SizeOf<User32.CURSORINFO>()
-        };
-
-        if (!User32.GetCursorInfo(ref cursorInfo))
-            return;
-
-        if ((cursorInfo.flags & User32.CURSOR_SHOWING) == 0 || cursorInfo.hCursor == IntPtr.Zero)
-            return;
-
-        if (cursorInfo.ptScreenPos.X < captureBounds.Left || cursorInfo.ptScreenPos.X >= captureBounds.Right ||
-            cursorInfo.ptScreenPos.Y < captureBounds.Top || cursorInfo.ptScreenPos.Y >= captureBounds.Bottom)
-            return;
-
-        if (!User32.GetIconInfo(cursorInfo.hCursor, out var iconInfo))
-            return;
-
-        try
-        {
-            int x = cursorInfo.ptScreenPos.X - captureBounds.X - (int)iconInfo.xHotspot;
-            int y = cursorInfo.ptScreenPos.Y - captureBounds.Y - (int)iconInfo.yHotspot;
-            User32.DrawIconEx(hdc, x, y, cursorInfo.hCursor, 0, 0, 0, IntPtr.Zero, User32.DI_NORMAL);
-        }
-        finally
-        {
-            if (iconInfo.hbmMask != IntPtr.Zero)
-                Gdi32.DeleteObject(iconInfo.hbmMask);
-            if (iconInfo.hbmColor != IntPtr.Zero)
-                Gdi32.DeleteObject(iconInfo.hbmColor);
-        }
+        using var g = Graphics.FromImage(bitmap);
+        IntPtr hdc = g.GetHdc();
+        try { ScreenPointer.Draw(hdc, captureBounds); }
+        finally { g.ReleaseHdc(hdc); }
     }
 
     internal sealed class RecordingFrameCapturer : IDisposable
@@ -436,7 +371,7 @@ public static class ScreenCapture
             if (_includeCursor)
             {
                 IntPtr hdc = graphics.GetHdc();
-                try { DrawCursor(hdc, _region); }
+                try { ScreenPointer.Draw(hdc, _region); }
                 finally { graphics.ReleaseHdc(hdc); }
             }
         }

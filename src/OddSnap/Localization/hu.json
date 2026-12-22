@@ -2749,5 +2749,12 @@
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "A helyi fordításhoz Python 3.11, 3.12, 3.13 vagy 3.14 szükséges. Telepítse a python.org webhelyről, és próbálja újra.",
   "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "Az OddSnapnak telepített Python 3.11, 3.12, 3.13 vagy 3.14 szükséges a helyi matrica-futtatókörnyezet beállításához.",
   "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "A felvétel idő előtt leállt, például mert megtelt a lemez. Az addig felvett rész mentve van.",
-  "The files are moved to the Recycle Bin, if their drive has one.": "A fájlok a Lomtárba kerülnek, ha a meghajtójukon van."
+  "The files are moved to the Recycle Bin, if their drive has one.": "A fájlok a Lomtárba kerülnek, ha a meghajtójukon van.",
+  "Edit picture": "Kép szerkesztése",
+  "Maximize": "Teljes méret",
+  "Restore": "Előző méret",
+  "White edge": "Fehér szegély",
+  "Stack": "Köteg",
+  "Even margins": "Egyenlő margók",
+  "Waves": "Hullámok"
 }

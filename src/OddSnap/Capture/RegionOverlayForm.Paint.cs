@@ -68,6 +68,8 @@ public sealed partial class RegionOverlayForm
             PaintAroundEditorImage(g);
 
         bool isSelectionMode = IsSelectionCaptureMode();
+        // Zoomed in, what is chosen is still shown on the window: dark around all of it, and with a label that can be read.
+        bool showsZoomedCrop = isSelectionMode && IsEditorZoomed;
 
         g.SmoothingMode = SmoothingMode.AntiAlias;
 
@@ -88,8 +90,16 @@ public sealed partial class RegionOverlayForm
             // With nothing chosen a click takes the whole screen, so none of it is dark.
             if (!chosen.IsEmpty)
             {
+                var state = g.Save();
+                if (showsZoomedCrop)
+                {
+                    g.ResetTransform();
+                    chosen = Rectangle.Round(ToView(chosen));
+                }
+
                 SelectionFrameRenderer.DimAround(g, chosen, clip);
                 SelectionFrameRenderer.DrawFrame(g, chosen, ClientRectangle);
+                g.Restore(state);
             }
         }
 
@@ -113,13 +123,17 @@ public sealed partial class RegionOverlayForm
                 }
 
                 var rectangleCursor = GetReadoutCursorPoint();
+                var labelState = g.Save();
+                if (showsZoomedCrop)
+                    g.ResetTransform();
                 SelectionSizeReadout.Draw(
                     g,
-                    rectangleCursor,
-                    _selectionRect,
+                    showsZoomedCrop ? Point.Round(ToView(new RectangleF(rectangleCursor, SizeF.Empty)).Location) : rectangleCursor,
+                    InPicturePixels(_selectionRect),
                     _readoutFont,
                     ClientRectangle,
                     GetSelectionReadoutDetails(rectangleCursor));
+                g.Restore(labelState);
                 break;
 
             case CaptureMode.Freeform when _freeformPoints.Count >= 2:

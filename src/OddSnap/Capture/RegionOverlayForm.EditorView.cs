@@ -16,13 +16,17 @@ public sealed partial class RegionOverlayForm
     private static TextureBrush? _editorBackdrop;
     private static bool _editorBackdropIsDark;
 
-    private float _editorZoom = 1f; // 1 shows the whole picture
+    private float _editorZoom = 1f, _editorFitZoom = 1f; // the second one shows the whole picture
     private PointF _editorOffset;
     private bool _editorPanning, _editorSpaceDown;
     private Point _editorPanFrom;
     private PointF _editorPanOffset;
 
-    private bool IsEditorZoomed => _editorZoom != 1f;
+    private Bitmap? _editorFitted; // the whole picture as large as it is shown, so painting it stays quick and sharp
+    private Bitmap? _editorFittedFrom;
+
+    /// <summary>True when the canvas is not shown as it is: zoomed in, or in a window with another size than it was made for.</summary>
+    private bool IsEditorZoomed => _editorZoom != 1f || !_editorOffset.IsEmpty;
 
     private Point ToCanvas(Point client) => !IsEditorZoomed
         ? client
@@ -38,10 +42,10 @@ public sealed partial class RegionOverlayForm
 
     internal void ZoomEditor(float factor, Point? around = null)
     {
-        var fixedPoint = around ?? new Point(_bmpW / 2, EditorToolbarSpace + (_bmpH - EditorToolbarSpace) / 2);
-        float zoom = Math.Clamp(_editorZoom * factor, 1f, MaxEditorZoom);
-        if (Math.Abs(zoom - 1f) < 0.02f)
-            zoom = 1f;
+        var fixedPoint = around ?? Point.Round(EditorViewCenter);
+        float zoom = Math.Clamp(_editorZoom * factor, _editorFitZoom, MaxEditorZoom);
+        if (Math.Abs(zoom / _editorFitZoom - 1f) < 0.02f)
+            zoom = _editorFitZoom;
         if (zoom == _editorZoom)
             return;
 
@@ -52,22 +56,40 @@ public sealed partial class RegionOverlayForm
         EditorViewChanged();
     }
 
+    /// <summary>The part of the window that shows the picture, between the tools and the bar at the bottom.</summary>
+    private RectangleF EditorRoom => RectangleF.FromLTRB(EditorPadding, EditorToolbarSpace,
+        _virtualBounds.Width - EditorPadding, _virtualBounds.Height - EditorPadding);
+
+    private PointF EditorViewCenter => new(EditorRoom.X + EditorRoom.Width / 2, EditorRoom.Y + EditorRoom.Height / 2);
+
     internal void FitEditor()
     {
-        _editorZoom = 1f;
+        _editorFitZoom = GetFitZoom(EditorBounds, _editorImage!.Size, EditorRoom.Size);
+        _editorZoom = _editorFitZoom;
         EditorViewChanged();
+    }
+
+    /// <summary>Shows the whole picture, but never larger than it is.</summary>
+    internal static float GetFitZoom(Rectangle shown, Size image, SizeF room)
+    {
+        float zoom = Math.Min(Math.Min(room.Width / shown.Width, room.Height / shown.Height), (float)image.Width / shown.Width);
+        // The size on the canvas is in whole pixels, so it can be just off.
+        return Math.Abs(zoom - 1f) * Math.Max(shown.Width, shown.Height) < 1.5f ? 1f : Math.Clamp(zoom, 0.02f, MaxEditorZoom);
     }
 
     private void EditorViewChanged()
     {
-        if (!IsEditorZoomed)
+        var center = EditorViewCenter;
+        if (_editorZoom <= _editorFitZoom)
         {
-            _editorOffset = PointF.Empty;
+            var offset = new PointF(
+                (float)Math.Round(center.X - (EditorBounds.X + EditorBounds.Width / 2f) * _editorZoom),
+                (float)Math.Round(center.Y - (EditorBounds.Y + EditorBounds.Height / 2f) * _editorZoom));
+            _editorOffset = _editorZoom == 1f && Math.Abs(offset.X) <= 1 && Math.Abs(offset.Y) <= 1 ? PointF.Empty : offset;
         }
         else
         {
             // Always keep part of the picture in the middle of the window.
-            var center = new PointF(_bmpW / 2f, EditorToolbarSpace + (_bmpH - EditorToolbarSpace) / 2f);
             _editorOffset = new PointF(
                 Math.Clamp(_editorOffset.X, center.X - EditorBounds.Right * _editorZoom, center.X - EditorBounds.Left * _editorZoom),
                 Math.Clamp(_editorOffset.Y, center.Y - EditorBounds.Bottom * _editorZoom, center.Y - EditorBounds.Top * _editorZoom));
@@ -76,6 +98,16 @@ public sealed partial class RegionOverlayForm
         RefreshEditorBar();
         RefreshOverlayUiChrome();
         base.Invalidate();
+    }
+
+    /// <summary>The window has another size: the picture follows, unless it was zoomed in on.</summary>
+    private void FitEditorToWindow()
+    {
+        bool showedAll = _editorZoom <= _editorFitZoom;
+        _editorFitZoom = GetFitZoom(EditorBounds, _editorImage!.Size, EditorRoom.Size);
+        if (showedAll || _editorZoom < _editorFitZoom)
+            _editorZoom = _editorFitZoom;
+        EditorViewChanged();
     }
 
     /// <summary>Repaints everything when a small change on the canvas shows elsewhere: zoomed in, or around a spotlight.</summary>
@@ -112,7 +144,7 @@ public sealed partial class RegionOverlayForm
 
     private bool TryStartEditorPan(MouseEventArgs e)
     {
-        if (!IsEditor || !IsEditorZoomed || !(e.Button == MouseButtons.Middle || e.Button == MouseButtons.Left && _editorSpaceDown))
+        if (!IsEditor || _editorZoom <= _editorFitZoom || !(e.Button == MouseButtons.Middle || e.Button == MouseButtons.Left && _editorSpaceDown))
             return false;
 
         _editorPanning = true;
@@ -172,15 +204,34 @@ public sealed partial class RegionOverlayForm
     /// <summary>The picture with its annotations, zoomed. Uses the full-size image, so zooming in shows real detail.</summary>
     private void PaintZoomedEditor(Graphics g)
     {
+        bool showsAll = _editorZoom <= _editorFitZoom;
+        if (showsAll)
+        {
+            var view = Rectangle.Round(ToView(EditorBounds));
+            g.DrawImageUnscaled(GetFittedPicture(view.Size), view.Location);
+        }
+
         g.TranslateTransform(_editorOffset.X, _editorOffset.Y);
         g.ScaleTransform(_editorZoom, _editorZoom);
         g.InterpolationMode = EditorZoomPercent >= 200 ? InterpolationMode.NearestNeighbor : InterpolationMode.HighQualityBilinear;
         g.PixelOffsetMode = PixelOffsetMode.Half;
         g.CompositingMode = CompositingMode.SourceOver;
-        g.DrawImage(_editorImage!, EditorBounds);
+        if (!showsAll)
+            g.DrawImage(_editorImage!, EditorBounds);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         RenderAnnotationsTo(g);
+    }
+
+    private Bitmap GetFittedPicture(Size size)
+    {
+        size = new Size(Math.Max(1, size.Width), Math.Max(1, size.Height));
+        if (_editorFitted?.Size == size && ReferenceEquals(_editorFittedFrom, _editorImage))
+            return _editorFitted;
+
+        _editorFitted?.Dispose();
+        _editorFittedFrom = _editorImage;
+        return _editorFitted = Scale(_editorImage!, size);
     }
 
     /// <summary>Everything around the picture: a checkerboard, so it is clear what will be saved and what will not.</summary>
