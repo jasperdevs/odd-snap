@@ -28,7 +28,8 @@ public sealed class GifRecorder : IDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly BlockingCollection<(Bitmap frame, int index)> _frameQueue = new(boundedCapacity: 12);
     private readonly string? _ffmpegPath;
-    private readonly string? _rawFramePath;
+    private const string TempFolderPrefix = "oddsnap_gif_";
+    private readonly string? _framesPath;
 
     private Thread? _captureThread;
     private Thread? _writerThread;
@@ -55,10 +56,10 @@ public sealed class GifRecorder : IDisposable
         _fps = Math.Clamp(fps, 5, 30);
         _maxDurationMs = maxDurationSeconds * 1000;
         _showCursor = showCursor;
-        _tempDir = Path.Combine(Path.GetTempPath(), $"oddsnap_gif_{Guid.NewGuid():N}");
+        _tempDir = Path.Combine(Path.GetTempPath(), $"{TempFolderPrefix}{Guid.NewGuid():N}");
         Directory.CreateDirectory(_tempDir);
         _ffmpegPath = VideoRecorder.FindFfmpeg();
-        _rawFramePath = _ffmpegPath is null ? null : Path.Combine(_tempDir, "frames.bgra");
+        _framesPath = _ffmpegPath is null ? null : Path.Combine(_tempDir, "frames.mkv");
     }
 
     public void Start(int initialCaptureDelayMs = DefaultInitialCaptureDelayMs)
@@ -82,6 +83,7 @@ public sealed class GifRecorder : IDisposable
 
         try
         {
+            using var awake = Native.Kernel32.KeepAwake();
             using var frameCapturer = ScreenCapture.CreateRecordingFrameCapturer(_region, _showCursor, _input);
 
             if (_initialCaptureDelayMs > 0)
@@ -150,9 +152,9 @@ public sealed class GifRecorder : IDisposable
     {
         try
         {
-            if (_rawFramePath is { } rawFramePath)
+            if (_framesPath is { } framesPath)
             {
-                WriteRawFrameStream(rawFramePath);
+                WriteFrameVideo(framesPath);
                 return;
             }
 
@@ -167,21 +169,100 @@ public sealed class GifRecorder : IDisposable
             }
         }
         catch (ObjectDisposedException) { }
-    }
-
-    private void WriteRawFrameStream(string rawFramePath)
-    {
-        using var stream = new BufferedStream(File.Create(rawFramePath), 1 << 20);
-        byte[]? frameBuffer = null;
-        foreach (var (frame, _) in _frameQueue.GetConsumingEnumerable())
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.ExternalException or InvalidOperationException)
         {
-            using (frame)
-            {
-                frameBuffer = WriteBitmapBgra(frame, stream, frameBuffer);
-            }
-            Interlocked.Increment(ref _writtenFrameCount);
+            // Usually a full disk. The recording stops, and what was written so far becomes the GIF.
+            AppDiagnostics.LogWarning("gif.frame-write", ex.Message, ex);
+            try { _cts.Cancel(); } catch (ObjectDisposedException) { }
+            while (_frameQueue.TryTake(out var pending))
+                pending.frame.Dispose();
         }
     }
+
+    /// <summary>
+    /// Keeps the frames in a lossless video until the recording stops. Uncompressed they take gigabytes a minute;
+    /// most of the screen stays the same from one frame to the next, so this is a small part of that.
+    /// </summary>
+    private void WriteFrameVideo(string framesPath)
+    {
+        using var ffmpeg = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = _ffmpegPath!,
+                Arguments = $"-y -f rawvideo -pix_fmt bgra -s {_region.Width}x{_region.Height} -framerate {_fps} -i pipe:0 -c:v libx264rgb -preset ultrafast -qp 0 -pix_fmt bgr24 \"{framesPath}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardError = true,
+            }
+        };
+        var stderr = new LimitedTextBuffer(32_768);
+        ffmpeg.ErrorDataReceived += (_, e) =>
+        {
+            if (!string.IsNullOrWhiteSpace(e.Data))
+                stderr.AppendLine(e.Data);
+        };
+        ffmpeg.Start();
+        ffmpeg.BeginErrorReadLine();
+
+        try
+        {
+            using (var stream = ffmpeg.StandardInput.BaseStream)
+            {
+                byte[]? frameBuffer = null;
+                foreach (var (frame, _) in _frameQueue.GetConsumingEnumerable())
+                {
+                    using (frame)
+                    {
+                        frameBuffer = WriteBitmapBgra(frame, stream, frameBuffer);
+                    }
+                    Interlocked.Increment(ref _writtenFrameCount);
+                }
+            }
+
+            if (!VideoRecorder.WaitWhileWorking(ffmpeg, ffmpeg.WaitForExit))
+                throw new IOException("FFmpeg stopped responding while keeping the frames.");
+            if (ffmpeg.ExitCode != 0)
+                throw new IOException($"FFmpeg could not keep the frames (exit code {ffmpeg.ExitCode}). {stderr}");
+        }
+        catch (IOException ex) when (ex.Message.Length > 0 && ffmpeg.WaitForExit(2_000) && stderr.ToString() is { Length: > 0 } reason && !ex.Message.Contains(reason))
+        {
+            throw new IOException($"{ex.Message} {reason}", ex);
+        }
+        finally
+        {
+            try
+            {
+                if (!ffmpeg.HasExited)
+                    ffmpeg.Kill(entireProcessTree: true);
+                ffmpeg.WaitForExit(2_000);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        }
+    }
+
+    /// <summary>Frees the space of recordings that were cut off by a crash or a power cut.</summary>
+    public static void DeleteAbandonedFrames()
+    {
+        try
+        {
+            foreach (var folder in Directory.EnumerateDirectories(Path.GetTempPath(), TempFolderPrefix + "*"))
+            {
+                if (IsAbandoned(folder))
+                    TryDeleteTempDirectory(folder);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppDiagnostics.LogWarning("gif.temp-cleanup", ex.Message, ex);
+        }
+    }
+
+    /// <summary>Another OddSnap, such as a portable one, may be recording right now.</summary>
+    internal static bool IsAbandoned(string folder)
+        => Directory.EnumerateFiles(folder).Select(File.GetLastWriteTimeUtc)
+            .Append(Directory.GetLastWriteTimeUtc(folder)).Max() < DateTime.UtcNow.AddDays(-1);
 
     /// <summary>Stops recording and encodes frames to GIF. Uses FFmpeg when available.</summary>
     public string StopAndEncode(string outputPath)
@@ -193,12 +274,12 @@ public sealed class GifRecorder : IDisposable
         // Wait for capture/writer threads to finish flushing frames to disk.
         if (_captureThread != null && !_captureThread.Join(10_000))
             throw new TimeoutException("GIF capture thread did not stop in time.");
-        if (_writerThread != null && !_writerThread.Join(30_000))
+        if (_writerThread != null && !_writerThread.Join(120_000))
             throw new TimeoutException("GIF writer thread did not flush frames in time.");
 
         try
         {
-            var frameFiles = _rawFramePath is null
+            var frameFiles = _framesPath is null
                 ? Directory.EnumerateFiles(_tempDir, "frame_*.bmp").ToArray()
                 : Array.Empty<string>();
             if (frameFiles.Length > 1)
@@ -225,10 +306,7 @@ public sealed class GifRecorder : IDisposable
             {
                 try
                 {
-                    if (_rawFramePath is { } rawFramePath && File.Exists(rawFramePath))
-                        EncodeFfmpegGifFromRaw(ffmpeg, rawFramePath, outputPath, firstFrame, frameCount, playbackFps);
-                    else
-                        EncodeFfmpegGifFromBmpSequence(ffmpeg, outputPath, firstFrame, frameCount, playbackFps);
+                    EncodeFfmpegGif(ffmpeg, _framesPath!, outputPath, firstFrame, frameCount, playbackFps);
                 }
                 catch (Exception ex)
                 {
@@ -270,44 +348,20 @@ public sealed class GifRecorder : IDisposable
         }
     }
 
-    private void EncodeFfmpegGifFromRaw(string ffmpegPath, string rawInput, string outputPath, int firstFrame, int frameCount, double fps)
+    private void EncodeFfmpegGif(string ffmpegPath, string framesPath, string outputPath, int firstFrame, int frameCount, double fps)
     {
         string paletteFile = Path.Combine(_tempDir, "palette.png");
-        string inputArgs = $"-f rawvideo -pix_fmt bgra -s {_region.Width}x{_region.Height} -framerate {FormatFps(fps)} -skip_initial_bytes {(long)firstFrame * _region.Width * _region.Height * 4} -t {FormatFps(frameCount / fps)} -i \"{rawInput}\"";
+        string input = $"-r {FormatFps(fps)} -i \"{framesPath}\"";
+        string kept = $"trim=start_frame={firstFrame}:end_frame={firstFrame + frameCount},setpts=PTS-STARTPTS";
 
-        RunFfmpegChecked(ffmpegPath,
-            $"-y {inputArgs} -vf \"palettegen=stats_mode=diff\" \"{paletteFile}\"",
-            timeoutMs: 120_000);
+        // Two passes: the colors that fit this recording best, then the GIF with them.
+        RunFfmpegChecked(ffmpegPath, $"-y {input} -vf \"{kept},palettegen=stats_mode=diff\" \"{paletteFile}\"");
 
         if (!File.Exists(paletteFile) || new FileInfo(paletteFile).Length == 0)
             throw new InvalidOperationException("FFmpeg palette generation failed — no palette file produced.");
 
         RunFfmpegChecked(ffmpegPath,
-            $"-y {inputArgs} -i \"{paletteFile}\" -lavfi \"paletteuse=dither=sierra2_4a:diff_mode=rectangle\" -frames:v {frameCount} \"{outputPath}\"",
-            timeoutMs: 120_000);
-
-        if (!IsValidOutputFile(outputPath))
-            throw new InvalidOperationException("FFmpeg GIF encoding failed — no output file produced.");
-    }
-
-    private void EncodeFfmpegGifFromBmpSequence(string ffmpegPath, string outputPath, int firstFrame, int frameCount, double fps)
-    {
-        // FFmpeg two-pass: generate palette then encode with it for best quality
-        string paletteFile = Path.Combine(_tempDir, "palette.png");
-        string inputArgs = $"-framerate {FormatFps(fps)} -start_number {firstFrame} -t {FormatFps(frameCount / fps)} -i \"{Path.Combine(_tempDir, "frame_%06d.bmp")}\"";
-
-        // Pass 1: generate palette
-        RunFfmpegChecked(ffmpegPath,
-            $"-y {inputArgs} -vf \"palettegen=stats_mode=diff\" \"{paletteFile}\"",
-            timeoutMs: 120_000);
-
-        if (!File.Exists(paletteFile) || new FileInfo(paletteFile).Length == 0)
-            throw new InvalidOperationException("FFmpeg palette generation failed — no palette file produced.");
-
-        // Pass 2: encode using palette
-        RunFfmpegChecked(ffmpegPath,
-            $"-y {inputArgs} -i \"{paletteFile}\" -lavfi \"paletteuse=dither=sierra2_4a:diff_mode=rectangle\" \"{outputPath}\"",
-            timeoutMs: 120_000);
+            $"-y {input} -i \"{paletteFile}\" -lavfi \"[0:v]{kept}[v];[v][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle\" \"{outputPath}\"");
 
         if (!IsValidOutputFile(outputPath))
             throw new InvalidOperationException("FFmpeg GIF encoding failed — no output file produced.");
@@ -316,7 +370,7 @@ public sealed class GifRecorder : IDisposable
     private static string FormatFps(double fps)
         => fps.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
 
-    private static void RunFfmpegChecked(string path, string args, int timeoutMs)
+    private static void RunFfmpegChecked(string path, string args)
     {
         using var proc = new Process
         {
@@ -340,7 +394,7 @@ public sealed class GifRecorder : IDisposable
         proc.Start();
         proc.BeginErrorReadLine();
 
-        if (!proc.WaitForExit(timeoutMs))
+        if (!VideoRecorder.WaitWhileWorking(proc, proc.WaitForExit))
         {
             try { proc.Kill(entireProcessTree: true); } catch { }
             try { proc.WaitForExit(2_000); } catch { }

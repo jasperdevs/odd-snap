@@ -14,6 +14,17 @@ public sealed partial class RecordingForm
     private const string VideoPreviewSeekOffset = "0.40";
     private IDisposable? _desktopAudioSoundSuppression;
 
+    private static TaskCompletionSource? _unfinished;
+
+    /// <summary>Done when no recording is running or still being saved.</summary>
+    public static Task Finished => Volatile.Read(ref _unfinished)?.Task ?? Task.CompletedTask;
+
+    /// <summary>Raised on any thread when a recording goes on without its sound. The text says which.</summary>
+    public event Action<string>? SoundLost;
+
+    /// <summary>Raised before <see cref="RecordingCompleted"/> when the end of the recording could not be kept.</summary>
+    public event Action? RecordingEndedEarly;
+
     // ─── Recording lifecycle ──────────────────────────────────────────
 
     private void StartRecording()
@@ -23,6 +34,9 @@ public sealed partial class RecordingForm
 
         var startStarted = PerformanceTrace.Timestamp();
         EndCountdown();
+        // Esc belongs to the app being recorded from here on. It used to throw the recording away.
+        _escapeHook?.Dispose();
+        _escapeHook = null;
         _recordingStopRequested = 0;
         var screenRegion = ScreenSelection;
 
@@ -41,8 +55,9 @@ public sealed partial class RecordingForm
                 Models.RecordingFormat.MKV => VideoRecorder.Format.MKV,
                 _ => VideoRecorder.Format.MP4
             };
-            _videoRecorder = new VideoRecorder(screenRegion, vfmt, _fps, _maxDuration, _maxHeight,
+            _videoRecorder = new VideoRecorder(screenRegion, vfmt, _fps, VideoRecorder.MaxDurationSeconds, _maxHeight,
                 _showCursor, _recordMic, _micDeviceId, _recordDesktop, _desktopDeviceId, _webcam, _inputOverlay);
+            _videoRecorder.SoundLost += message => SoundLost?.Invoke(message);
         }
         _state = State.Recording;
         LeaveSelection();
@@ -51,11 +66,12 @@ public sealed partial class RecordingForm
             [
                 new CaptureBarButton("stopSquare", "Stop", null, Primary: true, StopRecording, Labeled: false),
                 PauseButton,
-                new CaptureBarButton("trash", "Discard", "Esc", Primary: false, DiscardRecording, Labeled: false)
+                new CaptureBarButton("trash", "Discard", null, Primary: false, DiscardRecording, Labeled: false)
             ],
             UiChrome.RecordingRed);
 
         Current = this;
+        Volatile.Write(ref _unfinished, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
         _desktopAudioSoundSuppression = _recordDesktop ? SoundService.SuppressPlayback() : null;
         try
         {
@@ -74,6 +90,7 @@ public sealed partial class RecordingForm
             _videoRecorder?.Dispose();
             _videoRecorder = null;
             RecordingFailed?.Invoke(ex);
+            MarkFinished();
             Close();
             return;
         }
@@ -134,6 +151,8 @@ public sealed partial class RecordingForm
                 }
                 firstFrame ??= vidRec?.GetFirstFrame();
                 firstFrame ??= TryCreateToastPreviewFrame(_savePath);
+                if (vidRec?.EndedEarly == true)
+                    RecordingEndedEarly?.Invoke();
                 RecordingCompleted?.Invoke(_savePath, firstFrame);
                 PerformanceTrace.LogElapsed(
                     "perf.recording.stop",
@@ -157,6 +176,7 @@ public sealed partial class RecordingForm
                 _desktopAudioSoundSuppression = null;
                 gifRec?.Dispose();
                 vidRec?.Dispose();
+                MarkFinished();
             }
         });
     }
@@ -202,8 +222,11 @@ public sealed partial class RecordingForm
         _desktopAudioSoundSuppression?.Dispose();
         _desktopAudioSoundSuppression = null;
         RecordingCancelled?.Invoke();
+        MarkFinished();
         Close();
     }
+
+    private static void MarkFinished() => Interlocked.Exchange(ref _unfinished, null)?.TrySetResult();
 
     private void TransitionToRecordingSurface(Rectangle screenRegion)
     {

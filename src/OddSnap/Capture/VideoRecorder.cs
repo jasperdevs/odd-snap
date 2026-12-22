@@ -70,7 +70,7 @@ public sealed class VideoRecorder : IDisposable
     private Thread? _delayedAudioStartThread;
 
     // Audio capture
-    private WaveInEvent? _micCapture;
+    private WasapiCapture? _micCapture;
     private WasapiLoopbackCapture? _desktopCapture;
     private RecordedSound? _micWriter;
     private RecordedSound? _desktopWriter;
@@ -83,6 +83,22 @@ public sealed class VideoRecorder : IDisposable
     private Bitmap? _firstFramePreview;
 
     private string? _outputPath;
+
+    /// <summary>
+    /// The longest video, in seconds. Sound is kept as WAV until the recording stops, and that format ends at 4 GB:
+    /// a little over six hours of <see cref="DesktopSoundFormat"/>.
+    /// </summary>
+    public const int MaxDurationSeconds = 6 * 60 * 60;
+    internal static readonly WaveFormat DesktopSoundFormat = new(48000, 16, 2);
+    internal static readonly WaveFormat MicrophoneSoundFormat = new(48000, 16, 1);
+
+    /// <summary>Raised when the recording goes on without a sound it should have had. The text says which.</summary>
+    public event Action<string>? SoundLost;
+    private const string DesktopSoundLost = "Desktop audio could not be written. The recording may not contain desktop audio.";
+    private const string MicrophoneSoundLost = "Microphone audio could not be written. The recording may not contain microphone audio.";
+
+    /// <summary>True when FFmpeg stopped before the recording did, so only the first part was kept.</summary>
+    public bool EndedEarly { get; private set; }
 
     public int FrameCount => GetExpectedFrameCount(_recordedDuration, _fps);
     public int CapturedFrameCount => _capturedFrameCount;
@@ -344,15 +360,10 @@ public sealed class VideoRecorder : IDisposable
 
         try
         {
-            if (string.IsNullOrEmpty(_desktopDeviceId))
-            {
-                capture = new WasapiLoopbackCapture();
-            }
-            else
-            {
-                using var enumerator = new MMDeviceEnumerator();
-                capture = new WasapiLoopbackCapture(enumerator.GetDevice(_desktopDeviceId));
-            }
+            capture = AudioService.FindActiveDevice(_desktopDeviceId) is { } device
+                ? new WasapiLoopbackCapture(device)
+                : new WasapiLoopbackCapture();
+            capture.WaveFormat = DesktopSoundFormat;
 
             writer = new RecordedSound(wavPath, capture.WaveFormat);
             dataAvailableHandler = (_, e) =>
@@ -370,11 +381,12 @@ public sealed class VideoRecorder : IDisposable
                 {
                     LogAudioWriteFailureOnce(
                         ref _desktopWriteFailureLogged,
-                        "Desktop audio could not be written. The recording may not contain desktop audio.",
+                        DesktopSoundLost,
                         ex);
                 }
             };
             capture.DataAvailable += dataAvailableHandler;
+            capture.RecordingStopped += (_, e) => ReportIfUnexpected(e, ref _desktopWriteFailureLogged, DesktopSoundLost);
             capture.StartRecording();
 
             _desktopWavPath = wavPath;
@@ -389,6 +401,7 @@ public sealed class VideoRecorder : IDisposable
                 "recording.audio-start",
                 $"Desktop audio capture did not start: {ex.Message}",
                 ex);
+            SoundLost?.Invoke(DesktopSoundLost);
         }
         finally
         {
@@ -409,19 +422,17 @@ public sealed class VideoRecorder : IDisposable
     private void StartMicrophoneAudioCapture(string dir, string outputPath)
     {
         string wavPath = Path.Combine(dir, Path.GetFileNameWithoutExtension(outputPath) + "_mic.wav");
-        WaveInEvent? capture = null;
+        WasapiCapture? capture = null;
         RecordedSound? writer = null;
         EventHandler<WaveInEventArgs>? dataAvailableHandler = null;
         bool started = false;
 
         try
         {
-            int micDevice = ResolveMicDeviceNumber(_micDeviceId);
-            capture = new WaveInEvent
-            {
-                DeviceNumber = micDevice,
-                WaveFormat = new WaveFormat(44100, 16, 1)
-            };
+            capture = AudioService.FindActiveDevice(_micDeviceId) is { } device
+                ? new WasapiCapture(device)
+                : new WasapiCapture();
+            capture.WaveFormat = MicrophoneSoundFormat;
             writer = new RecordedSound(wavPath, capture.WaveFormat);
             dataAvailableHandler = (_, e) =>
             {
@@ -438,11 +449,12 @@ public sealed class VideoRecorder : IDisposable
                 {
                     LogAudioWriteFailureOnce(
                         ref _micWriteFailureLogged,
-                        "Microphone audio could not be written. The recording may not contain microphone audio.",
+                        MicrophoneSoundLost,
                         ex);
                 }
             };
             capture.DataAvailable += dataAvailableHandler;
+            capture.RecordingStopped += (_, e) => ReportIfUnexpected(e, ref _micWriteFailureLogged, MicrophoneSoundLost);
             capture.StartRecording();
 
             _micWavPath = wavPath;
@@ -457,6 +469,7 @@ public sealed class VideoRecorder : IDisposable
                 "recording.audio-start",
                 $"Microphone audio capture did not start: {ex.Message}",
                 ex);
+            SoundLost?.Invoke(MicrophoneSoundLost);
         }
         finally
         {
@@ -474,22 +487,20 @@ public sealed class VideoRecorder : IDisposable
         }
     }
 
-    private static int ResolveMicDeviceNumber(string? deviceId)
+    /// <summary>A device that is unplugged stops by itself, while the picture goes on.</summary>
+    private void ReportIfUnexpected(StoppedEventArgs e, ref int failureLogged, string message)
     {
-        if (string.IsNullOrEmpty(deviceId)) return 0;
-        for (int i = 0; i < WaveInEvent.DeviceCount; i++)
-        {
-            var caps = WaveInEvent.GetCapabilities(i);
-            if (caps.ProductName.Contains(deviceId, StringComparison.OrdinalIgnoreCase))
-                return i;
-        }
-        return 0;
+        if (!_cts.IsCancellationRequested)
+            LogAudioWriteFailureOnce(ref failureLogged, message, e.Exception ?? new IOException("The audio device stopped."));
     }
 
-    private static void LogAudioWriteFailureOnce(ref int failureLogged, string message, Exception exception)
+    private void LogAudioWriteFailureOnce(ref int failureLogged, string message, Exception exception)
     {
-        if (Interlocked.Exchange(ref failureLogged, 1) == 0)
-            AppDiagnostics.LogWarning("recording.audio-write", message, exception);
+        if (Interlocked.Exchange(ref failureLogged, 1) != 0)
+            return;
+
+        AppDiagnostics.LogWarning("recording.audio-write", message, exception);
+        SoundLost?.Invoke(message);
     }
 
     /// <summary>Stops taking frames and sound until resumed. The result has no gap.</summary>
@@ -504,6 +515,7 @@ public sealed class VideoRecorder : IDisposable
     private void CaptureLoop()
     {
         var ct = _cts.Token;
+        using var awake = Native.Kernel32.KeepAwake();
         using var frameCapturer = CreateFrameCapturer();
 
         if (_initialCaptureDelayMs > 0)
@@ -581,8 +593,9 @@ public sealed class VideoRecorder : IDisposable
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
         {
-            // FFmpeg is gone. Stopping the recording reports why.
+            // FFmpeg is gone, for example because the disk is full. Nothing more would be kept, so the recording stops.
             AppDiagnostics.LogWarning("recording.encoder-write", ex.Message, ex);
+            try { _cts.Cancel(); } catch (ObjectDisposedException) { }
             foreach (var (pixels, _) in _frames.GetConsumingEnumerable())
                 _freeBuffers.Add(pixels);
         }
@@ -633,17 +646,60 @@ public sealed class VideoRecorder : IDisposable
         try { _ffmpeg.WaitForExit(500); } catch { } // allow async stderr flush
 
         if (_ffmpeg.ExitCode != 0)
-            throw new InvalidOperationException($"Video encoding failed (exit code {_ffmpeg.ExitCode}). {_ffmpegStderr}");
+        {
+            // What was written until then can still be played.
+            if (!HasPlayableVideo(outputPath))
+                throw new InvalidOperationException($"Video encoding failed (exit code {_ffmpeg.ExitCode}). {_ffmpegStderr}");
+            AppDiagnostics.LogWarning("recording.ended-early", $"FFmpeg exit={_ffmpeg.ExitCode}. {_ffmpegStderr}");
+            EndedEarly = true;
+        }
 
         if (!File.Exists(outputPath) || new FileInfo(outputPath).Length == 0)
             throw new InvalidOperationException($"Video encoding failed — no output file produced. {_ffmpegStderr}");
 
         // Mux audio if we captured any
         bool hasAudioTrack = MuxAudio(outputPath);
-        ValidateAndRepairOutput(outputPath, hasAudioTrack);
+        if (!hasAudioTrack)
+            FinishMp4(outputPath);
+        if (!EndedEarly)
+            ValidateAndRepairOutput(outputPath, hasAudioTrack);
         LogRecordingStats(outputPath);
 
         return outputPath;
+    }
+
+    private static bool HasPlayableVideo(string path)
+        => HasNonEmptyFile(path) && FindFfmpeg() is { } ffmpeg &&
+           TryGetMediaDurationSeconds(ffmpeg, path, out double seconds) && seconds > 0.1;
+
+    /// <summary>
+    /// While recording, an MP4 is written in pieces so a crash or power cut costs a few seconds and not all of it.
+    /// Some players and editors only handle the usual layout, which joining the sound also makes.
+    /// </summary>
+    private void FinishMp4(string videoPath)
+    {
+        if (_format != Format.MP4 || FindFfmpeg() is not { } ffmpegPath)
+            return;
+
+        string tempOut = Path.Combine(Path.GetDirectoryName(videoPath)!, Path.GetFileNameWithoutExtension(videoPath) + "_finished.mp4");
+        try
+        {
+            var result = RunProcessWithLimitedOutput(ffmpegPath, $"-y -i \"{videoPath}\" -map 0:v -c copy -movflags +faststart \"{tempOut}\"");
+            if (!result.TimedOut && result.ExitCode == 0 && HasPlayableVideo(tempOut))
+            {
+                File.Move(tempOut, videoPath, overwrite: true);
+                return;
+            }
+
+            AppDiagnostics.LogWarning("recording.finish-mp4", $"FFmpeg exit={result.ExitCode}. {result.StdErr}");
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("recording.finish-mp4", ex.Message, ex);
+        }
+
+        // The recording itself is complete and plays.
+        TryDeleteRecordingTempFile(tempOut, "unfinished MP4");
     }
 
     private void StopAudioCapture()
@@ -727,8 +783,7 @@ public sealed class VideoRecorder : IDisposable
 
             if (!result.TimedOut && result.ExitCode == 0 && HasNonEmptyFile(tempOut))
             {
-                File.Delete(videoPath);
-                File.Move(tempOut, videoPath);
+                File.Move(tempOut, videoPath, overwrite: true);
                 return true;
             }
             else
@@ -809,7 +864,8 @@ public sealed class VideoRecorder : IDisposable
         }
 
         return $"-y -i \"{videoPath}\" -i \"{audioFiles[0]}\" -i \"{audioFiles[1]}\" " +
-               $"-filter_complex \"[1:a][2:a]amix=inputs=2:duration=longest:dropout_transition=0,apad,atrim=0:{duration}[a]\" " +
+               // Mixing halves both, so they are doubled again. Both last until the end, or the other would jump in volume.
+               $"-filter_complex \"[1:a]apad[d];[2:a]apad[m];[d][m]amix=inputs=2:dropout_transition=0,volume=2,alimiter=limit=0.95:level=disabled,atrim=0:{duration}[a]\" " +
                $"-c:v copy -c:a {audioCodec} -map 0:v -map \"[a]\"{muxerArgs} \"{tempOut}\"";
     }
 
@@ -1046,7 +1102,7 @@ public sealed class VideoRecorder : IDisposable
         {
             Format.WebM => $"{BuildVp9ScreenRecordingArguments(fps, live: true)}{filterArgs}",
             Format.MKV => $"{BuildH264ScreenRecordingArguments(fps, live: true)}{filterArgs}",
-            _ => $"{BuildH264ScreenRecordingArguments(fps, live: true)}{filterArgs} -movflags +faststart",
+            _ => $"{BuildH264ScreenRecordingArguments(fps, live: true)}{filterArgs} -movflags +frag_keyframe+empty_moov+default_base_moof",
         };
     }
 

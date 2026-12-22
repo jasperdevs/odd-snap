@@ -112,7 +112,7 @@ public sealed partial class RecordingForm : Form
         _screenshot = screenshot;
         _virtualBounds = virtualBounds;
         _fps = fps;
-        _maxDuration = 3600; // effectively unlimited - user stops manually
+        _maxDuration = 3600; // of a GIF, which is huge long before that
         _savePath = savePath;
         _format = format;
         _maxHeight = maxHeight;
@@ -241,13 +241,8 @@ public sealed partial class RecordingForm : Form
 
     private void CancelFromEscape()
     {
-        if (_state == State.Recording)
-        {
-            DiscardRecording();
-            return;
-        }
-
-        if (_state == State.Encoding)
+        // A recording is only thrown away with its own button.
+        if (_state is State.Recording or State.Encoding)
             return;
 
         RecordingCancelled?.Invoke();

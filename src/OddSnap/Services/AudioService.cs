@@ -48,6 +48,28 @@ public static class AudioService
         return list;
     }
 
+    /// <summary>The device with this ID, or null when it is not plugged in. The caller owns it.</summary>
+    public static MMDevice? FindActiveDevice(string? id)
+    {
+        if (string.IsNullOrEmpty(id))
+            return null;
+
+        try
+        {
+            using var enumerator = new MMDeviceEnumerator();
+            var device = enumerator.GetDevice(id);
+            if (device.State == DeviceState.Active)
+                return device;
+            device.Dispose();
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("audio.find-device", "A saved audio device was not found. Using the default one.", ex);
+        }
+
+        return null;
+    }
+
     /// <summary>Get the default microphone device ID, or null.</summary>
     public static string? GetDefaultMicrophoneId()
     {
