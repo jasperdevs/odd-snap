@@ -1,3 +1,5 @@
-- Use Win+Shift+S for OddSnap: shortcuts that Windows keeps for itself can now be chosen in Settings and in setup.
-- Scrolling follows how far you move the wheel or touchpad, so pages no longer fly by. It also uses the number of lines set in Windows.
-- The setup window no longer has a stray border around it, and its pages change smoothly.
+- Full-screen games: a game that would come out black is read straight from the graphics card, the recording controls stay above it, and it gets the keyboard back when recording starts.
+- Recordings are safer: they are kept when the disk fills up or OddSnap closes, they use the microphone you chose, and Esc no longer throws them away.
+- Captures and edits are no longer lost when saving fails or OddSnap closes. Deleted captures go to the Recycle Bin.
+- Uploads: Dropbox links are right, edited files can be uploaded to GitHub again, and large files get enough time.
+- Dragging a preview always copies the file, and Tab moves on from a shortcut box.
