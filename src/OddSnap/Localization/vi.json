@@ -2747,5 +2747,7 @@
   "The sticker model is not downloaded yet.": "Mô hình nhãn dán chưa được tải xuống.",
   "The audio file has no sound.": "Tệp âm thanh không có tiếng.",
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "Dịch cục bộ cần Python 3.11, 3.12, 3.13 hoặc 3.14. Cài đặt từ python.org và thử lại.",
-  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap cần cài đặt Python 3.11, 3.12, 3.13 hoặc 3.14 để thiết lập runtime nhãn dán cục bộ."
+  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap cần cài đặt Python 3.11, 3.12, 3.13 hoặc 3.14 để thiết lập runtime nhãn dán cục bộ.",
+  "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "Quá trình ghi đã dừng sớm, chẳng hạn vì ổ đĩa đầy. Phần đã ghi đến lúc đó đã được lưu.",
+  "The files are moved to the Recycle Bin, if their drive has one.": "Các tệp được chuyển vào Thùng rác nếu ổ đĩa của chúng có."
 }

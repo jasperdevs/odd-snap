@@ -2747,5 +2747,7 @@
   "The sticker model is not downloaded yet.": "O modelo de figurinhas ainda não foi baixado.",
   "The audio file has no sound.": "O arquivo de áudio não tem som.",
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "A tradução local precisa do Python 3.11, 3.12, 3.13 ou 3.14. Instale-o a partir de python.org e tente novamente.",
-  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "O OddSnap precisa do Python 3.11, 3.12, 3.13 ou 3.14 instalado para configurar o runtime local de figurinhas."
+  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "O OddSnap precisa do Python 3.11, 3.12, 3.13 ou 3.14 instalado para configurar o runtime local de figurinhas.",
+  "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "A gravação parou antes da hora, por exemplo porque o disco está cheio. O que foi gravado até então está salvo.",
+  "The files are moved to the Recycle Bin, if their drive has one.": "Os arquivos são movidos para a Lixeira, se a unidade deles tiver uma."
 }

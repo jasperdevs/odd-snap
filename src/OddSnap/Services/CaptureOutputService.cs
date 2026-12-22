@@ -129,6 +129,15 @@ public static class CaptureOutputService
         }
     }
 
+    /// <summary>JPEG and BMP show see-through pixels as black, so they become white first.</summary>
+    public static void FillSeeThrough(Bitmap bitmap)
+    {
+        using var copy = new Bitmap(bitmap);
+        using var g = Graphics.FromImage(bitmap);
+        g.Clear(Color.White);
+        g.DrawImage(copy, new Rectangle(0, 0, bitmap.Width, bitmap.Height));
+    }
+
     private static void SaveWithAtomicWrite(Bitmap bitmap, string filePath, Action<Bitmap, string> saveAction)
     {
         var tmpPath = filePath + ".tmp";
@@ -140,6 +149,9 @@ public static class CaptureOutputService
         catch (Exception) when (File.Exists(tmpPath))
         {
             TryDeleteTemporaryFile(tmpPath, "atomic write");
+            // Writing over a file and failing again would leave neither the old picture nor the new one.
+            if (File.Exists(filePath))
+                throw;
             saveAction(bitmap, filePath);
         }
     }

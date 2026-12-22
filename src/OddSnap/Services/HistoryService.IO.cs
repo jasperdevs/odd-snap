@@ -5,26 +5,6 @@ namespace OddSnap.Services;
 
 public sealed partial class HistoryService
 {
-    private static void AddDirectorySignature(HashCode hash, string path)
-    {
-        hash.Add(Directory.Exists(path));
-        if (!Directory.Exists(path))
-            return;
-
-        hash.Add(Directory.GetLastWriteTimeUtc(path).Ticks);
-    }
-
-    private static void AddFileSignature(HashCode hash, string path)
-    {
-        hash.Add(File.Exists(path));
-        if (!File.Exists(path))
-            return;
-
-        var info = new FileInfo(path);
-        hash.Add(info.Length);
-        hash.Add(info.LastWriteTimeUtc.Ticks);
-    }
-
     public void PruneMissingFiles()
     {
         bool changed;
@@ -58,6 +38,7 @@ public sealed partial class HistoryService
         var filesToRecycle = new List<string>();
         lock (_gate)
         {
+            // Nothing is rewritten unless something expired: this runs after every capture.
             RetentionPeriod = retention;
             var cutoff = retention switch
             {
@@ -70,7 +51,7 @@ public sealed partial class HistoryService
 
             if (retention == HistoryRetentionPeriod.Never) return;
 
-            PruneExpiredEntries(_entries, cutoff, e =>
+            bool pictures = PruneExpiredEntries(_entries, cutoff, e =>
             {
                 _entriesByPath.Remove(e.FilePath);
                 switch (HistoryEntryUtilities.GetClearedFileAction(e.FilePath, HistoryDir, RecycleClearedFiles))
@@ -79,15 +60,22 @@ public sealed partial class HistoryService
                     case ClearedFileAction.Recycle: filesToRecycle.Add(e.FilePath); break;
                 }
                 TryDeleteManagedThumbnail_NoLock(e.FilePath);
-            });
-            InvalidateFilteredCache();
-            _ocrEntries.RemoveAll(e => e.CapturedAt < cutoff);
-            _colorEntries.RemoveAll(e => e.CapturedAt < cutoff);
-            _codeEntries.RemoveAll(e => e.CapturedAt < cutoff);
-            MarkEntriesRewrite_NoLock();
-            _ocrDirty = true;
-            _colorDirty = true;
-            _codeDirty = true;
+            }) > 0;
+            bool texts = _ocrEntries.RemoveAll(e => e.CapturedAt < cutoff) > 0;
+            bool colors = _colorEntries.RemoveAll(e => e.CapturedAt < cutoff) > 0;
+            bool codes = _codeEntries.RemoveAll(e => e.CapturedAt < cutoff) > 0;
+            if (!pictures && !texts && !colors && !codes)
+                return;
+
+            if (pictures)
+            {
+                InvalidateFilteredCache();
+                MarkEntriesRewrite_NoLock();
+            }
+
+            _ocrDirty |= texts;
+            _colorDirty |= colors;
+            _codeDirty |= codes;
             ScheduleFlush_NoLock();
         }
 

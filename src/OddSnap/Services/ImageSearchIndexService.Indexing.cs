@@ -267,10 +267,12 @@ public sealed partial class ImageSearchIndexService
     /// <summary>Whether the text has to be read, or read again, going by the index alone.</summary>
     private static bool NeedsReading(ImageSearchIndexRecord record, string? ocrLanguageTag, string ocrEngineId)
     {
-        if (!record.OcrCompleted || !string.Equals(record.OcrLanguageTag ?? "", ocrLanguageTag ?? "", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(record.OcrLanguageTag ?? "", ocrLanguageTag ?? "", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(record.OcrEngineId ?? "", ocrEngineId, StringComparison.OrdinalIgnoreCase))
             return true;
 
-        return !string.Equals(record.OcrEngineId ?? "", ocrEngineId, StringComparison.OrdinalIgnoreCase) || NeedsOcrRetry(record);
+        // One that failed waits for its next try, and is left alone after the last one.
+        return NeedsOcrRetry(record) || (!record.OcrCompleted && record.OcrState == ImageSearchOcrState.Indexed);
     }
 
     private static ImageSearchIndexRecord MergeRetryState(ImageSearchIndexRecord current, ImageSearchIndexRecord? previous)
@@ -301,7 +303,8 @@ public sealed partial class ImageSearchIndexService
 
     private void PruneMissingEntries_NoLock()
     {
-        foreach (var key in _records.Keys.Where(path => !File.Exists(path)).ToList())
+        var files = new CaptureFiles();
+        foreach (var key in _records.Keys.Where(files.IsDeleted).ToList())
         {
             _records.Remove(key);
             DeleteFromDatabase_NoLock(key);
@@ -642,6 +645,7 @@ public sealed partial class ImageSearchIndexService
                 FROM image_search_records;
                 """;
         using var reader = command.ExecuteReader();
+        var files = new CaptureFiles();
         while (reader.Read())
         {
             var indexedAtText = reader.IsDBNull(2) ? null : reader.GetString(2);
@@ -669,7 +673,7 @@ public sealed partial class ImageSearchIndexService
                 record.OcrCompleted = record.OcrState == ImageSearchOcrState.Indexed;
             }
 
-            if (!File.Exists(record.FilePath))
+            if (files.IsDeleted(record.FilePath))
                 continue;
 
             _records[record.FilePath] = CreateResidentRecord(record);

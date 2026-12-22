@@ -2747,5 +2747,7 @@
   "The sticker model is not downloaded yet.": "貼紙模型尚未下載。",
   "The audio file has no sound.": "音訊檔案沒有聲音。",
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "本機翻譯需要 Python 3.11、3.12、3.13 或 3.14。請從 python.org 安裝，然後再試一次。",
-  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap 需要安裝 Python 3.11、3.12、3.13 或 3.14，才能設定本機貼紙執行階段。"
+  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap 需要安裝 Python 3.11、3.12、3.13 或 3.14，才能設定本機貼紙執行階段。",
+  "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "錄製提前停止，例如因為磁碟已滿。在此之前錄製的內容已儲存。",
+  "The files are moved to the Recycle Bin, if their drive has one.": "如果檔案所在的磁碟機有資源回收筒，檔案會移至資源回收筒。"
 }

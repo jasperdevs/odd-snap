@@ -2747,5 +2747,7 @@
   "The sticker model is not downloaded yet.": "Model nalepnica još nije preuzet.",
   "The audio file has no sound.": "Audio fajl ne sadrži zvuk.",
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "Za lokalno prevođenje potreban je Python 3.11, 3.12, 3.13 ili 3.14. Instaliraj ga sa python.org i pokušaj ponovo.",
-  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "Za podešavanje lokalnog okruženja za nalepnice OddSnap-u je potreban instaliran Python 3.11, 3.12, 3.13 ili 3.14."
+  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "Za podešavanje lokalnog okruženja za nalepnice OddSnap-u je potreban instaliran Python 3.11, 3.12, 3.13 ili 3.14.",
+  "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "Snimanje je prekinuto pre vremena, na primer zato što je disk pun. Sačuvano je ono što je do tada snimljeno.",
+  "The files are moved to the Recycle Bin, if their drive has one.": "Datoteke se premeštaju u korpu za otpatke, ako je njihov disk ima."
 }

@@ -2747,5 +2747,7 @@
   "The sticker model is not downloaded yet.": "Lipdukų modelis dar neatsisiųstas.",
   "The audio file has no sound.": "Garso faile nėra garso.",
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "Vietiniam vertimui reikia Python 3.11, 3.12, 3.13 arba 3.14. Įdiekite iš python.org ir bandykite dar kartą.",
-  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "Vietinei lipdukų vykdymo aplinkai nustatyti OddSnap reikia įdiegto Python 3.11, 3.12, 3.13 arba 3.14."
+  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "Vietinei lipdukų vykdymo aplinkai nustatyti OddSnap reikia įdiegto Python 3.11, 3.12, 3.13 arba 3.14.",
+  "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "Įrašymas baigėsi per anksti, pavyzdžiui, nes diskas pilnas. Kas iki tol įrašyta, yra išsaugota.",
+  "The files are moved to the Recycle Bin, if their drive has one.": "Failai perkeliami į šiukšlinę, jei jų diske ji yra."
 }

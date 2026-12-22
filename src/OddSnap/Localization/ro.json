@@ -2747,5 +2747,7 @@
   "The sticker model is not downloaded yet.": "Modelul de autocolante nu este încă descărcat.",
   "The audio file has no sound.": "Fișierul audio nu are sunet.",
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "Traducerea locală necesită Python 3.11, 3.12, 3.13 sau 3.14. Instalează-l de pe python.org și încearcă din nou.",
-  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap are nevoie de Python 3.11, 3.12, 3.13 sau 3.14 instalat pentru a configura mediul de execuție local pentru autocolante."
+  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap are nevoie de Python 3.11, 3.12, 3.13 sau 3.14 instalat pentru a configura mediul de execuție local pentru autocolante.",
+  "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "Înregistrarea s-a oprit mai devreme, de exemplu pentru că discul este plin. Ce s-a înregistrat până atunci este salvat.",
+  "The files are moved to the Recycle Bin, if their drive has one.": "Fișierele sunt mutate în Coșul de reciclare, dacă unitatea lor are unul."
 }

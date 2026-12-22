@@ -15,7 +15,8 @@ public partial class App
     /// <param name="document">The same picture with its drawings apart, to change them later. Owned by this from now on.</param>
     /// <param name="replace">The file to write to, instead of a new one.</param>
     /// <param name="copyOnly">Only copy it: no file, history or upload.</param>
-    private void HandleCaptureResult(Bitmap result, bool useAiRedirect = false, bool addBackdrop = true, DrawingDocument? document = null, string? replace = null, bool copyOnly = false)
+    /// <param name="finished">Told whether it was saved, for someone who still has what is needed to try again.</param>
+    private void HandleCaptureResult(Bitmap result, bool useAiRedirect = false, bool addBackdrop = true, DrawingDocument? document = null, string? replace = null, bool copyOnly = false, Action<bool>? finished = null)
     {
         var settings = _settingsService!.Settings;
         var ext = CaptureOutputService.GetExtension(settings.CaptureImageFormat);
@@ -29,6 +30,7 @@ public partial class App
         {
             document?.Dispose();
             result.Dispose();
+            finished?.Invoke(false);
             return;
         }
 
@@ -37,6 +39,7 @@ public partial class App
             {
                 if (task.IsFaulted)
                 {
+                    finished?.Invoke(false);
                     var error = task.Exception?.GetBaseException();
                     if (!TryPostToAppDispatcher(() =>
                     {
@@ -58,6 +61,20 @@ public partial class App
                 var persisted = task.Result;
                 var action = NormalizeAfterCaptureAction(settings.AfterCapture);
                 var copyRequested = copyOnly || ShouldCopyAfterCapture(action);
+                finished?.Invoke(persisted.SaveError is null);
+                if (persisted.SaveError is not null && finished is not null)
+                {
+                    // It is still open where it came from.
+                    persisted.Output.Dispose();
+                    if (!TryPostToAppDispatcher(() =>
+                    {
+                        ResetCapturing();
+                        ShowNotSaved(persisted.SaveError);
+                    }, DispatcherPriority.Normal, "capture.not-saved-post"))
+                        ResetCapturingWithoutUiRestore();
+                    return;
+                }
+
                 var clipboardPayload = PrepareCaptureClipboardPayload(persisted, copyRequested, out var clipboardPrepareError);
                 if (!TryPostToAppDispatcher(() =>
                 {
@@ -93,7 +110,13 @@ public partial class App
                     }
                     else
                     {
-                        if (ShouldPreviewAfterCapture(action, persisted.FilePath, copySucceeded))
+                        if (persisted.SaveError is not null)
+                        {
+                            // Stays until it is closed: there is no file to go back to.
+                            ToastWindow.ShowImagePreview(persisted.Output, null, autoPin: true);
+                            ShowNotSaved(persisted.SaveError);
+                        }
+                        else if (ShouldPreviewAfterCapture(action, persisted.FilePath, copySucceeded))
                         {
                             ToastWindow.ShowImagePreview(persisted.Output, persisted.FilePath, settings.AutoPinPreviews);
                         }
@@ -165,7 +188,12 @@ public partial class App
                     if (settings.RevealAfterCapture && persisted.FilePath != null)
                         ToastWindow.OpenFileLocation(persisted.FilePath);
 
-                    if (ShouldPreviewAfterCapture(action, persisted.FilePath, copySucceeded))
+                    if (persisted.SaveError is not null)
+                    {
+                        ToastWindow.ShowImagePreview(persisted.Output, null, autoPin: true);
+                        ShowNotSaved(persisted.SaveError);
+                    }
+                    else if (ShouldPreviewAfterCapture(action, persisted.FilePath, copySucceeded))
                     {
                         ToastWindow.ShowImagePreview(persisted.Output, persisted.FilePath, settings.AutoPinPreviews);
                     }
@@ -262,7 +290,9 @@ public partial class App
     {
         var settings = _settingsService!.Settings;
         int maxLongEdge = settings.CaptureMaxLongEdge;
-        var captureFormat = replacing ? CaptureOutputService.FormatOf(requestedPath!) ?? settings.CaptureImageFormat : settings.CaptureImageFormat;
+        // The file being replaced, or a type picked in the save window, can be another one than the setting.
+        var captureFormat = (requestedPath is null ? null : CaptureOutputService.FormatOf(requestedPath)) ?? settings.CaptureImageFormat;
+        bool fillSeeThrough = !isSticker && !KeepsSeeThrough(captureFormat) && KeepsSeeThrough(settings.CaptureImageFormat);
         bool keepDrawings = settings.KeepDrawingsChangeable;
         long maxBytes = settings.MaxScreenshotMegabytes > 0 && !replacing && !isSticker ? settings.MaxScreenshotMegabytes * 1_000_000L : long.MaxValue;
         int jpegQuality = settings.JpegQuality;
@@ -330,55 +360,79 @@ public partial class App
                 string? filePath = requestedPath;
                 ArraySegment<byte>? png = null;
                 Services.HistoryEntry? historyEntry = null;
-                var historyService = saveHistory ? EnsureHistoryService() : null;
+                Exception? saveError = null;
 
                 if (requestedPath != null)
                 {
-                    var directory = Path.GetDirectoryName(requestedPath);
-                    if (string.IsNullOrWhiteSpace(directory))
-                        throw new InvalidOperationException("Save path must include a directory.");
-
-                    Directory.CreateDirectory(directory);
-                    if (replacing)
-                        DrawingStore.Delete(requestedPath);
-                    if (isSticker || captureFormat == CaptureImageFormat.Png)
-                        png = CaptureOutputService.SavePng(output, requestedPath);
-                    else
-                        CaptureOutputService.SaveBitmap(output, requestedPath, captureFormat, jpegQuality);
-
-                    filePath = requestedPath;
-                    if (new FileInfo(requestedPath).Length > maxBytes)
+                    try
                     {
-                        png = null; // the file is not this picture any more
-                        var (smaller, extension) = ImageFitter.Fit(output, maxBytes);
-                        File.Delete(requestedPath);
-                        filePath = Helpers.CaptureSavePath.GetAvailablePath(Path.ChangeExtension(requestedPath, extension));
-                        File.WriteAllBytes(filePath, smaller);
+                        var directory = Path.GetDirectoryName(requestedPath);
+                        if (string.IsNullOrWhiteSpace(directory))
+                            throw new InvalidOperationException("Save path must include a directory.");
+
+                        Directory.CreateDirectory(directory);
+                        // Found by the old content of the file, and only gone once the new one is there.
+                        var replacedDrawings = replacing ? DrawingStore.FilesFor(requestedPath) : [];
+                        if (fillSeeThrough)
+                            CaptureOutputService.FillSeeThrough(output);
+                        if (isSticker || captureFormat == CaptureImageFormat.Png)
+                            png = CaptureOutputService.SavePng(output, requestedPath);
+                        else
+                            CaptureOutputService.SaveBitmap(output, requestedPath, captureFormat, jpegQuality);
+                        DrawingStore.DeleteFiles(replacedDrawings);
+
+                        filePath = requestedPath;
+                        if (new FileInfo(requestedPath).Length > maxBytes)
+                        {
+                            png = null; // the file is not this picture any more
+                            var (smaller, extension) = ImageFitter.Fit(output, maxBytes);
+                            File.Delete(requestedPath);
+                            filePath = Helpers.CaptureSavePath.GetAvailablePath(Path.ChangeExtension(requestedPath, extension));
+                            File.WriteAllBytes(filePath, smaller);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        // A full disk or a folder that is not there. The picture can still be copied and saved elsewhere.
+                        AppDiagnostics.LogError("capture.save", ex);
+                        saveError = ex;
+                        filePath = null;
+                        png = null;
                     }
                 }
 
-                if (historyService != null)
+                if (saveHistory && saveError is null)
                 {
-                    if (filePath != null && !isSticker)
+                    try
                     {
-                        historyEntry = historyService.TrackExistingCapture(
-                            filePath,
-                            output.Width,
-                            output.Height,
-                            isSticker ? HistoryKind.Sticker : HistoryKind.Image,
-                            providerName);
+                        var historyService = EnsureHistoryService();
+                        if (filePath != null && !isSticker)
+                        {
+                            historyEntry = historyService.TrackExistingCapture(
+                                filePath,
+                                output.Width,
+                                output.Height,
+                                isSticker ? HistoryKind.Sticker : HistoryKind.Image,
+                                providerName);
+                        }
+                        else
+                        {
+                            historyEntry = isSticker
+                                ? historyService.SaveStickerEntry(output, providerName)
+                                : historyService.SaveCapture(output);
+                            filePath = historyEntry.FilePath;
+                        }
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        historyEntry = isSticker
-                            ? historyService.SaveStickerEntry(output, providerName)
-                            : historyService.SaveCapture(output);
-                        filePath = historyEntry.FilePath;
+                        AppDiagnostics.LogError("capture.history", ex);
+                        if (filePath is null)
+                            saveError = ex; // history was the only place it would have been kept
                     }
                 }
 
-                if (replacing)
-                    SettingsMediaCache.ForgetThumb(filePath!);
+                if (replacing && filePath is not null)
+                    SettingsMediaCache.ForgetThumb(filePath);
                 if (keepDrawings && filePath is not null && sticker is not null)
                 {
                     try
@@ -422,6 +476,7 @@ public partial class App
                     PrivateInfoCheckFailed = privateInfoCheckFailed,
                     FilePath = filePath,
                     HistoryEntry = historyEntry,
+                    SaveError = saveError,
                     Png = png
                 };
                 output = null;
@@ -513,6 +568,11 @@ public partial class App
             title,
             LocalizationService.Translate(recoveryMessage) + "\n" + details);
     }
+
+    private static void ShowNotSaved(Exception error) => ShowCaptureProcessingFailed(
+        "Save failed",
+        "OddSnap could not save the preview. Choose another folder or check write permissions.",
+        error.Message);
 
     private void HandleOcrResult(Bitmap result)
     {

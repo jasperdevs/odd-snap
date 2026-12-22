@@ -2747,5 +2747,7 @@
   "The sticker model is not downloaded yet.": "Tarramallia ei ole vielä ladattu.",
   "The audio file has no sound.": "Äänitiedostossa ei ole ääntä.",
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "Paikallinen käännös vaatii Python-version 3.11, 3.12, 3.13 tai 3.14. Asenna se osoitteesta python.org ja yritä uudelleen.",
-  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap tarvitsee asennetun Python-version 3.11, 3.12, 3.13 tai 3.14 paikallisen tarrojen suoritusympäristön käyttöönottoon."
+  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap tarvitsee asennetun Python-version 3.11, 3.12, 3.13 tai 3.14 paikallisen tarrojen suoritusympäristön käyttöönottoon.",
+  "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "Tallennus päättyi ennenaikaisesti, esimerkiksi koska levy on täynnä. Siihen asti tallennettu osa on tallessa.",
+  "The files are moved to the Recycle Bin, if their drive has one.": "Tiedostot siirretään roskakoriin, jos niiden asemalla on sellainen."
 }

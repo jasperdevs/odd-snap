@@ -40,6 +40,17 @@ internal static class RecordingDeletion
         }
     }
 
+    /// <summary>For what the user deletes. A drive without a Recycle Bin, such as a network drive, deletes it for good.</summary>
+    public static void RecycleOrDelete(string path)
+    {
+        var drawings = DrawingStore.FilesFor(path);
+        if (HasRecycleBin(path))
+            RecycleBin.Send(path);
+        else
+            File.Delete(path);
+        DrawingStore.DeleteFiles(drawings);
+    }
+
     internal static bool HasRecycleBin(string path)
         => Path.GetPathRoot(path) is { Length: 3 } drive && new DriveInfo(drive).DriveType == DriveType.Fixed;
 

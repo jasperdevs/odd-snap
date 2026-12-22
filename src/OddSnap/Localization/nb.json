@@ -2747,5 +2747,7 @@
   "The sticker model is not downloaded yet.": "Klistremerkemodellen er ikke lastet ned ennå.",
   "The audio file has no sound.": "Lydfilen har ingen lyd.",
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "Lokal oversettelse krever Python 3.11, 3.12, 3.13 eller 3.14. Installer det fra python.org og prøv igjen.",
-  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap krever at Python 3.11, 3.12, 3.13 eller 3.14 er installert for å sette opp det lokale kjøretidsmiljøet for klistremerker."
+  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap krever at Python 3.11, 3.12, 3.13 eller 3.14 er installert for å sette opp det lokale kjøretidsmiljøet for klistremerker.",
+  "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "Opptaket stoppet for tidlig, for eksempel fordi disken er full. Det som var tatt opp til da, er lagret.",
+  "The files are moved to the Recycle Bin, if their drive has one.": "Filene flyttes til papirkurven, hvis stasjonen deres har en."
 }

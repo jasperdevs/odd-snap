@@ -2747,5 +2747,7 @@
   "The sticker model is not downloaded yet.": "Kleebise mudelit pole veel alla laaditud.",
   "The audio file has no sound.": "Helifailis pole heli.",
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "Kohalikuks tõlkimiseks on vaja Python 3.11, 3.12, 3.13 või 3.14. Installi see saidilt python.org ja proovi uuesti.",
-  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "Kohaliku kleebise käituskeskkonna seadistamiseks peab olema installitud Python 3.11, 3.12, 3.13 või 3.14."
+  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "Kohaliku kleebise käituskeskkonna seadistamiseks peab olema installitud Python 3.11, 3.12, 3.13 või 3.14.",
+  "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "Salvestamine lõppes enneaegselt, näiteks kuna ketas on täis. Seni salvestatu on alles.",
+  "The files are moved to the Recycle Bin, if their drive has one.": "Failid teisaldatakse prügikasti, kui nende kettal see on."
 }

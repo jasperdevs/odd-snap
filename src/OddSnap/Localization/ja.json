@@ -2747,5 +2747,7 @@
   "The sticker model is not downloaded yet.": "ステッカーモデルはまだダウンロードされていません。",
   "The audio file has no sound.": "音声ファイルに音が入っていません。",
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "ローカル翻訳には Python 3.11、3.12、3.13、3.14 のいずれかが必要です。python.org からインストールして再試行してください。",
-  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "ローカルステッカーランタイムをセットアップするには、Python 3.11、3.12、3.13、3.14 のいずれかのインストールが必要です。"
+  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "ローカルステッカーランタイムをセットアップするには、Python 3.11、3.12、3.13、3.14 のいずれかのインストールが必要です。",
+  "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "ディスクの空き容量不足などにより、録画が途中で停止しました。それまでに録画した内容は保存されています。",
+  "The files are moved to the Recycle Bin, if their drive has one.": "ドライブにごみ箱がある場合、ファイルはごみ箱に移動されます。"
 }

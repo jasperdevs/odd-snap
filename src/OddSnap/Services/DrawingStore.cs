@@ -76,21 +76,45 @@ internal static class DrawingStore
         }
     }
 
-    /// <summary>Call before deleting or replacing a capture: what was under its drawings goes with it.</summary>
-    public static void Delete(string capture)
+    /// <summary>Call before deleting a capture: what was under its drawings goes with it.</summary>
+    public static void Delete(string capture) => DeleteFiles(FilesFor(capture));
+
+    /// <summary>
+    /// What is kept for a capture as it is now. When it is replaced, get these before and delete them after: if
+    /// writing the new one fails, nothing is lost.
+    /// </summary>
+    public static string[] FilesFor(string capture)
     {
         lock (Gate)
         {
             try
             {
-                if (!Directory.Exists(Folder) || !File.Exists(capture))
-                    return;
-                File.Delete(PathFor(capture));
-                File.Delete(PathFor(capture, StickerExtension));
+                return Directory.Exists(Folder) && File.Exists(capture)
+                    ? new[] { PathFor(capture), PathFor(capture, StickerExtension) }.Where(File.Exists).ToArray()
+                    : [];
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                AppDiagnostics.LogWarning("drawings.delete", ex.Message, ex);
+                AppDiagnostics.LogWarning("drawings.find", ex.Message, ex);
+                return [];
+            }
+        }
+    }
+
+    public static void DeleteFiles(string[] files)
+    {
+        lock (Gate)
+        {
+            foreach (var file in files)
+            {
+                try
+                {
+                    File.Delete(file);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    AppDiagnostics.LogWarning("drawings.delete", ex.Message, ex);
+                }
             }
         }
     }

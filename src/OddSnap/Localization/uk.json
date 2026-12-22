@@ -2747,5 +2747,7 @@
   "The sticker model is not downloaded yet.": "Модель стікерів ще не завантажено.",
   "The audio file has no sound.": "В аудіофайлі немає звуку.",
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "Для локального перекладу потрібен Python 3.11, 3.12, 3.13 або 3.14. Установіть його з python.org і спробуйте знову.",
-  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "Для налаштування локального середовища стікерів OddSnap потрібен установлений Python 3.11, 3.12, 3.13 або 3.14."
+  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "Для налаштування локального середовища стікерів OddSnap потрібен установлений Python 3.11, 3.12, 3.13 або 3.14.",
+  "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "Запис зупинився передчасно, наприклад через те, що диск заповнений. Усе записане до того моменту збережено.",
+  "The files are moved to the Recycle Bin, if their drive has one.": "Файли переміщуються до кошика, якщо він є на їхньому диску."
 }

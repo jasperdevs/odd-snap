@@ -157,10 +157,6 @@ public sealed partial class HistoryService : IDisposable
     {
         var hash = new HashCode();
 
-        AddDirectorySignature(hash, HistoryDir);
-        AddDirectorySignature(hash, StickerDir);
-        AddFileSignature(hash, DatabasePath);
-
         int entryCount;
         int ocrCount;
         int colorCount;
@@ -186,8 +182,15 @@ public sealed partial class HistoryService : IDisposable
         var files = new CaptureFiles();
         foreach (var path in trackedPaths)
         {
-            if (!files.IsDeleted(path) && files.Exists(path))
-                AddFileSignature(hash, path);
+            // One look at the disk for each: this runs again and again while History is open.
+            var file = files.IsConnected(path) ? new FileInfo(path) : null;
+            bool exists = file?.Exists == true;
+            hash.Add(exists);
+            if (exists)
+            {
+                hash.Add(file!.Length);
+                hash.Add(file.LastWriteTimeUtc.Ticks);
+            }
         }
 
         return hash.ToHashCode().ToString("X8");
@@ -465,6 +468,7 @@ public sealed partial class HistoryService : IDisposable
         NotifyChanged();
     }
 
+    /// <summary>Deletes for good, for example what was blacked out in the capture made from it.</summary>
     public void DeleteEntry(HistoryEntry entry)
     {
         lock (_gate)
@@ -480,6 +484,7 @@ public sealed partial class HistoryService : IDisposable
         NotifyChanged();
     }
 
+    /// <summary>Deletes what the user picked. The files can still be taken out of the Recycle Bin.</summary>
     public void DeleteEntries(IEnumerable<HistoryEntry> entries)
     {
         var list = entries.Distinct().ToList();
@@ -491,7 +496,6 @@ public sealed partial class HistoryService : IDisposable
             var paths = list.Select(entry => entry.FilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in list)
             {
-                TryDeleteHistoryFile_NoLock(entry.FilePath, "delete entries");
                 TryDeleteManagedThumbnail_NoLock(entry.FilePath);
             }
             _entries.RemoveAll(entry => paths.Contains(entry.FilePath));
@@ -501,6 +505,22 @@ public sealed partial class HistoryService : IDisposable
             QueueEntryDeletes_NoLock(paths);
             ScheduleFlush_NoLock();
         }
+
+        // Windows takes a while for each, so nobody waits for it.
+        _ = Task.Run(() =>
+        {
+            foreach (var path in list.Select(entry => entry.FilePath).Where(File.Exists))
+            {
+                try
+                {
+                    RecordingDeletion.RecycleOrDelete(path);
+                }
+                catch (Exception ex)
+                {
+                    AppDiagnostics.LogWarning("history.file-delete", $"Failed to delete {Path.GetFileName(path)}: {ex.Message}", ex);
+                }
+            }
+        });
         NotifyChanged();
     }
 
@@ -730,6 +750,15 @@ public sealed partial class HistoryService : IDisposable
             ScheduleFlush_NoLock();
         }
         NotifyChanged();
+    }
+
+    /// <summary>Disposes without saving anything, for one that could not be loaded.</summary>
+    public void Abandon()
+    {
+        lock (_gate)
+            _disposed = true;
+        _flushTimer.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     public void Dispose()

@@ -12,6 +12,8 @@ namespace OddSnap;
 public partial class App
 {
     /// <summary>Picture editors by file, so opening the same one again goes to it. Null while one is being opened.</summary>
+    /// <summary>Every open editor, also of pictures that are not a file yet.</summary>
+    private readonly ConcurrentDictionary<RegionOverlayForm, bool> _editors = new();
     private readonly ConcurrentDictionary<string, RegionOverlayForm?> _openImageEditors = new(StringComparer.OrdinalIgnoreCase);
 
     /// <returns>False when there is no editor for it, for example without FFmpeg, or when the file is gone.</returns>

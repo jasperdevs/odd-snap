@@ -22,7 +22,7 @@ public sealed partial class RegionOverlayForm
     /// <summary>What saving hands over. The receiver owns the picture and the document.</summary>
     internal sealed record EditorResult(Bitmap Picture, DrawingDocument Document, bool BlackedOut, bool AsCopy);
 
-    /// <summary>Raised after the window has closed.</summary>
+    /// <summary>The window waits for <see cref="FinishSaving"/>, so nothing is lost when saving fails or is cancelled.</summary>
     internal event Action<EditorResult>? EditorSaved;
 
     /// <summary>Receives a copy of the finished picture.</summary>
@@ -254,21 +254,50 @@ public sealed partial class RegionOverlayForm
             _editorBar.SetZoom(EditorZoomPercent, canZoomOut: IsEditorZoomed, canZoomIn: _editorZoom < MaxEditorZoom);
     }
 
-    private void SaveEditor(bool asCopy = false)
+    internal void SaveEditor(bool asCopy = false)
     {
         FinishTyping();
+        if (EditorSaved is not { } saved)
+            return;
+
         var result = new EditorResult(RenderEditorImage(), CreateDocument(), HasBlackout, asCopy);
-        _editorClosing = true;
-        Close();
-        if (EditorSaved is { } saved)
+        SetEditorEnabled(false);
+        saved(result);
+    }
+
+    /// <summary>Closes the window, or gives it back to try again. Can be called from any thread.</summary>
+    internal void FinishSaving(bool saved)
+    {
+        try
         {
-            saved(result);
+            BeginInvoke(() =>
+            {
+                if (IsDisposed)
+                    return;
+
+                if (saved)
+                {
+                    _editorClosing = true;
+                    Close();
+                    return;
+                }
+
+                SetEditorEnabled(true);
+                Activate();
+            });
         }
-        else
+        catch (InvalidOperationException)
         {
-            result.Picture.Dispose();
-            result.Document.Dispose();
+            // Already closed, because OddSnap is closing.
         }
+    }
+
+    private void SetEditorEnabled(bool enabled)
+    {
+        CloseMoreToolsDropdown();
+        Enabled = enabled;
+        if (_toolbarForm is not null)
+            _toolbarForm.Enabled = enabled;
     }
 
     private void CopyEditorImage()

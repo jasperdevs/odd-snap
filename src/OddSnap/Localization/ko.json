@@ -2747,5 +2747,7 @@
   "The sticker model is not downloaded yet.": "스티커 모델이 아직 다운로드되지 않았습니다.",
   "The audio file has no sound.": "오디오 파일에 소리가 없습니다.",
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "로컬 번역에는 Python 3.11, 3.12, 3.13 또는 3.14가 필요합니다. python.org에서 설치하고 다시 시도하세요.",
-  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "로컬 스티커 런타임을 설정하려면 Python 3.11, 3.12, 3.13 또는 3.14가 설치되어 있어야 합니다."
+  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "로컬 스티커 런타임을 설정하려면 Python 3.11, 3.12, 3.13 또는 3.14가 설치되어 있어야 합니다.",
+  "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "디스크가 가득 차는 등의 이유로 녹화가 일찍 중지되었습니다. 그때까지 녹화된 내용은 저장되었습니다.",
+  "The files are moved to the Recycle Bin, if their drive has one.": "드라이브에 휴지통이 있으면 파일이 휴지통으로 이동됩니다."
 }

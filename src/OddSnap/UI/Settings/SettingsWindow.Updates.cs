@@ -260,6 +260,13 @@ public partial class SettingsWindow
             if (_isClosed)
                 return;
 
+            if (Application.Current is App app && !await app.PrepareToLeaveAsync())
+            {
+                ShowCurrentBuild(UpdateState.Available);
+                DownloadUpdateButton.Content = LocalizationService.Translate("Update");
+                return;
+            }
+
             ToastWindow.Show("Updating OddSnap", "OddSnap will close, update, and reopen.");
             manager.ApplyUpdatesAndRestart(update);
         }

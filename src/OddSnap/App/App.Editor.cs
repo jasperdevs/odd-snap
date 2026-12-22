@@ -130,19 +130,25 @@ public partial class App
                     bool replace = opened.CanSaveCopy && !saved.AsCopy;
                     saved.Document.Original = replace && !saved.BlackedOut ? document?.Original ?? ReadOriginal(originalPath!) : null;
                     // A saved capture already got its background, if it was meant to have one.
-                    HandleCaptureResult(saved.Picture, addBackdrop: originalPath is null && saved.Document.Backdrop is null, document: saved.Document, replace: replace ? originalPath : null);
-                    if (!replace && saved.BlackedOut && originalPath is not null)
-                        OfferToDeleteOriginal(originalPath);
+                    HandleCaptureResult(saved.Picture, addBackdrop: originalPath is null && saved.Document.Backdrop is null, document: saved.Document, replace: replace ? originalPath : null, finished: success =>
+                    {
+                        opened.FinishSaving(success);
+                        if (success && !replace && saved.BlackedOut && originalPath is not null)
+                            _ = TryPostToAppDispatcher(() => OfferToDeleteOriginal(originalPath), DispatcherPriority.Background, "editor.offer-delete-post");
+                    });
                 }, DispatcherPriority.Normal, "editor.saved-post"))
                 {
                     saved.Picture.Dispose();
                     saved.Document.Dispose();
+                    opened.FinishSaving(false);
                 }
             };
             if (originalPath is not null)
                 _openImageEditors[originalPath] = opened;
+            _editors[opened] = true;
             editor.FormClosed += (_, _) =>
             {
+                _editors.TryRemove(opened, out _);
                 if (originalPath is not null)
                     _openImageEditors.TryRemove(new(originalPath, opened));
                 SaveAnnotationPreferences(opened);
@@ -183,8 +189,10 @@ public partial class App
 
         try
         {
-            DrawingStore.Delete(path);
-            System.IO.File.WriteAllBytes(path, original.File);
+            var drawings = DrawingStore.FilesFor(path);
+            System.IO.File.WriteAllBytes(path + ".tmp", original.File);
+            System.IO.File.Move(path + ".tmp", path, overwrite: true);
+            DrawingStore.DeleteFiles(drawings);
             using var picture = BitmapPerf.LoadDetached(path);
             SettingsMediaCache.ForgetThumb(path);
             if (_settingsService!.Settings.SaveHistory)

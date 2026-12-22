@@ -61,6 +61,8 @@ public partial class App
         public bool PrivateInfoCheckFailed { get; init; }
         public required Bitmap Output { get; init; }
         public string? FilePath { get; init; }
+        /// <summary>Why there is no file, although there should be one.</summary>
+        public Exception? SaveError { get; init; }
         public Services.HistoryEntry? HistoryEntry { get; init; }
         /// <summary>The saved file's bytes when it is a PNG of exactly <see cref="Output"/>, so the clipboard needs no second one.</summary>
         public ArraySegment<byte>? Png { get; init; }
@@ -137,6 +139,17 @@ public partial class App
                         "capture.recording-shown-post");
                 };
 
+                form.SoundLost += message =>
+                {
+                    _ = TryPostToAppDispatcher(
+                        () => ToastWindow.ShowError("Recording", message),
+                        DispatcherPriority.Normal,
+                        "capture.recording-sound-lost-post");
+                };
+
+                bool endedEarly = false;
+                form.RecordingEndedEarly += () => endedEarly = true;
+
                 form.EncodingStarted += () =>
                 {
                     _ = TryPostToAppDispatcher(
@@ -150,6 +163,18 @@ public partial class App
                     if (!TryPostToAppDispatcherAsync(async () =>
                     {
                         _trayIcon?.UpdateRecordingState(false);
+                        if (_isLeaving)
+                        {
+                            // No time for the editor, a preview or an upload. It is saved, and in the history.
+                            firstFrame?.Dispose();
+                            if (s.SaveHistory)
+                                EnsureHistoryService().SaveMediaEntry(path);
+                            return;
+                        }
+
+                        if (endedEarly)
+                            ToastWindow.ShowError("Recording error", "The recording stopped early, for example because the disk is full. What was recorded until then is saved.");
+
                         bool edited = false;
                         if (s.OpenEditorAfterRecording)
                         {
@@ -317,7 +342,7 @@ public partial class App
                 {
                     if (!TryPostToAppDispatcher(() =>
                     {
-                        HandleCaptureResult(result, copyOnly: copyOnly);
+                        HandleCaptureOrOpenEditor(result, useAiRedirect: false, copyOnly);
                         ScheduleIdleMemoryTrim();
                     }, DispatcherPriority.Normal, "capture.scrolling-completed-post"))
                     {
@@ -399,7 +424,7 @@ public partial class App
                     ScreenCapture.RestoreFrozenMonitor(bmp, capture.Bounds, frozen, frozenBounds);
             }
 
-            HandleCaptureResult(bmp, copyOnly: copyOnly);
+            HandleCaptureOrOpenEditor(bmp, useAiRedirect: false, copyOnly);
             bmp = null;
         }
         catch (Exception ex)
@@ -449,7 +474,7 @@ public partial class App
             // Only a window that is on the screen completely has all four of its corners in the picture.
             if (captureRegion.Size == windowRect.Size && KeepsSeeThrough(_settingsService.Settings.CaptureImageFormat))
                 WindowShape.RoundCorners(bmp, hwnd);
-            HandleCaptureResult(bmp, copyOnly: copyOnly);
+            HandleCaptureOrOpenEditor(bmp, useAiRedirect: false, copyOnly);
             bmp = null;
         }
         catch (Exception ex)
@@ -482,7 +507,7 @@ public partial class App
             }
 
             bmp = ScreenCapture.CaptureRegion(region, settings.ShowCursor);
-            HandleCaptureResult(bmp);
+            HandleCaptureOrOpenEditor(bmp, useAiRedirect: false, copyOnly: false);
             bmp = null;
         }
         catch (Exception ex)
@@ -829,6 +854,7 @@ public partial class App
         // Runs after the overlay's own close handling has finished on the app thread.
         if (!TryPostToAppDispatcher(() =>
             {
+                ResetCapturing(); // the next capture can start while this one is edited
                 if (document is null)
                 {
                     OpenImageEditor(result);

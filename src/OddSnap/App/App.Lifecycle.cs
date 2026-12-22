@@ -301,8 +301,19 @@ public partial class App
         {
             if (_historyService is null)
             {
-                _historyService = new HistoryService();
-                _historyService.Load();
+                // Only kept once it is loaded. One that failed would look empty, and be saved like that.
+                var historyService = new HistoryService();
+                try
+                {
+                    historyService.Load();
+                }
+                catch
+                {
+                    historyService.Abandon();
+                    throw;
+                }
+
+                _historyService = historyService;
                 if (!_historyChangedHooked)
                 {
                     _historyService.Changed += HistoryService_Changed;

@@ -2747,5 +2747,7 @@
   "The sticker model is not downloaded yet.": "Model samolepek ještě není stažený.",
   "The audio file has no sound.": "Zvukový soubor neobsahuje žádný zvuk.",
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "Místní překlad vyžaduje Python 3.11, 3.12, 3.13 nebo 3.14. Nainstalujte jej z python.org a zkuste to znovu.",
-  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "K nastavení místního modulu runtime samolepek potřebuje OddSnap nainstalovaný Python 3.11, 3.12, 3.13 nebo 3.14."
+  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "K nastavení místního modulu runtime samolepek potřebuje OddSnap nainstalovaný Python 3.11, 3.12, 3.13 nebo 3.14.",
+  "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "Nahrávání skončilo předčasně, například protože je plný disk. Co se do té doby nahrálo, je uloženo.",
+  "The files are moved to the Recycle Bin, if their drive has one.": "Soubory se přesunou do Koše, pokud ho jejich jednotka má."
 }

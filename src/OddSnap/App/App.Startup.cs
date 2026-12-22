@@ -125,6 +125,8 @@ public partial class App
             Helpers.FluentIcons.Preload();
         }
 
+        _ = Task.Run(GifRecorder.DeleteAbandonedFrames);
+
         if (_settingsService.Settings.AutoCheckForUpdates)
             _ = CheckForUpdatesOnStartupAsync();
 
@@ -199,7 +201,7 @@ public partial class App
         _trayIcon.OnScrollCapture += OnScrollCaptureHotkeyPressed;
         _trayIcon.OnSettings += () => ShowSettings();
         _trayIcon.OnHistory += ShowHistory;
-        _trayIcon.OnQuit += () => Shutdown();
+        _trayIcon.OnQuit += () => _ = QuitAsync();
         _trayIcon.OnToolRequested += OnTrayToolRequested;
         _trayIcon.OnRecentCaptures += () => ShowRecentCaptures();
         _trayIcon.OnOpenPicture += () => OpenPicture(null);

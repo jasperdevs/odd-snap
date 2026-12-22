@@ -2747,5 +2747,7 @@
   "The sticker model is not downloaded yet.": "The sticker model is not downloaded yet.",
   "The audio file has no sound.": "The audio file has no sound.",
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.",
-  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime."
+  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.",
+  "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "The recording stopped early, for example because the disk is full. What was recorded until then is saved.",
+  "The files are moved to the Recycle Bin, if their drive has one.": "The files are moved to the Recycle Bin, if their drive has one."
 }

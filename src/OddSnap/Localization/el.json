@@ -2747,5 +2747,7 @@
   "The sticker model is not downloaded yet.": "Το μοντέλο αυτοκόλλητου δεν έχει ληφθεί ακόμη.",
   "The audio file has no sound.": "Το αρχείο ήχου δεν έχει ήχο.",
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "Η τοπική μετάφραση χρειάζεται Python 3.11, 3.12, 3.13 ή 3.14. Εγκαταστήστε την από το python.org και δοκιμάστε ξανά.",
-  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "Το OddSnap χρειάζεται εγκατεστημένη Python 3.11, 3.12, 3.13 ή 3.14 για να ρυθμίσει το τοπικό περιβάλλον αυτοκόλλητων."
+  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "Το OddSnap χρειάζεται εγκατεστημένη Python 3.11, 3.12, 3.13 ή 3.14 για να ρυθμίσει το τοπικό περιβάλλον αυτοκόλλητων.",
+  "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "Η εγγραφή σταμάτησε νωρίτερα, για παράδειγμα επειδή ο δίσκος είναι γεμάτος. Ό,τι είχε εγγραφεί ως τότε αποθηκεύτηκε.",
+  "The files are moved to the Recycle Bin, if their drive has one.": "Τα αρχεία μετακινούνται στον Κάδο Ανακύκλωσης, αν η μονάδα τους έχει."
 }

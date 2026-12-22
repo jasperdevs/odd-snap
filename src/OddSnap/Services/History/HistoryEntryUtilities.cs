@@ -18,6 +18,22 @@ internal sealed class CaptureFiles
     // Asking an offline network drive about every file on it would take minutes.
     private readonly HashSet<string> _disconnected = new(StringComparer.OrdinalIgnoreCase);
 
+    private readonly HashSet<string> _connected = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether the drive of the file is there. Asks about each drive once.</summary>
+    public bool IsConnected(string path)
+    {
+        var root = RootOf(path);
+        if (_disconnected.Contains(root))
+            return false;
+        if (_connected.Contains(root))
+            return true;
+
+        bool connected = root.Length == 0 || Directory.Exists(root);
+        (connected ? _connected : _disconnected).Add(root);
+        return connected;
+    }
+
     public bool Exists(string path) => !_disconnected.Contains(RootOf(path)) && File.Exists(path);
 
     public bool IsDeleted(string path)

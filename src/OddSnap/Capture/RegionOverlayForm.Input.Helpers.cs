@@ -109,6 +109,8 @@ public sealed partial class RegionOverlayForm
             return;
         }
 
+        if (_isTyping)
+            CommitText(); // what is being typed belongs in the picture too
         ToolbarActionRequested?.Invoke(tool.Id);
     }
 

@@ -2747,5 +2747,7 @@
   "The sticker model is not downloaded yet.": "Çıkartma modeli henüz indirilmedi.",
   "The audio file has no sound.": "Ses dosyasında ses yok.",
   "Local translation needs Python 3.11, 3.12, 3.13 or 3.14. Install it from python.org and try again.": "Yerel çeviri için Python 3.11, 3.12, 3.13 veya 3.14 gerekir. python.org adresinden kurup tekrar deneyin.",
-  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap'ın yerel çıkartma çalışma zamanını kurabilmesi için Python 3.11, 3.12, 3.13 veya 3.14 kurulu olmalıdır."
+  "OddSnap needs Python 3.11, 3.12, 3.13, or 3.14 installed to set up the local sticker runtime.": "OddSnap'ın yerel çıkartma çalışma zamanını kurabilmesi için Python 3.11, 3.12, 3.13 veya 3.14 kurulu olmalıdır.",
+  "The recording stopped early, for example because the disk is full. What was recorded until then is saved.": "Kayıt erken durdu; örneğin disk dolu olabilir. O ana kadar kaydedilenler saklandı.",
+  "The files are moved to the Recycle Bin, if their drive has one.": "Dosyalar, sürücülerinde varsa Geri Dönüşüm Kutusu'na taşınır."
 }
