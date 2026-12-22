@@ -79,9 +79,17 @@ public static class HotkeyFormatter
         modifiers == 0 && key is >= 0x70 and <= 0x87; // F1-F24
 
     public static bool IsUnsafeModifierlessGlobalHotkey(uint modifiers, uint key) =>
-        key != 0 && modifiers == 0 &&
+        IsTab(modifiers, key) ||
+        (key != 0 && modifiers == 0 &&
         key is not (Native.User32.VK_SNAPSHOT or Native.User32.VK_SCROLL or Native.User32.VK_PAUSE) &&
-        !IsModifierlessFunctionKey(modifiers, key);
+        !IsModifierlessFunctionKey(modifiers, key));
+
+    /// <summary>Tab and Shift+Tab move between controls, in shortcut boxes too.</summary>
+    public static bool IsTab(uint modifiers, uint key) =>
+        key == 0x09 && modifiers is (0 or Native.User32.MOD_SHIFT);
+
+    public static bool IsTab(System.Windows.Input.KeyEventArgs e) =>
+        NormalizeKey(e) == Key.Tab && IsTab(GetActiveModifiers(), 0x09);
 
     public static uint GetActiveModifiers(ModifierKeys modifiers, Func<int, short>? getKeyState = null)
     {

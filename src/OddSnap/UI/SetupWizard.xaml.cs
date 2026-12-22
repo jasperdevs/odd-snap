@@ -196,7 +196,7 @@ public partial class SetupWizard : Window
 
         box.PreviewKeyDown += (_, e) =>
         {
-            if (!recording) return;
+            if (!recording || HotkeyFormatter.IsTab(e)) return;
             e.Handled = true;
             HandleKey(HotkeyFormatter.NormalizeKey(e));
         };

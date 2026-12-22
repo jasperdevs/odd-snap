@@ -640,7 +640,8 @@ public partial class SettingsWindow
 
     private void AiRedirectPanelHotkeyBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        HandleAiRedirectHotkeyKeyInput(e, HotkeyFormatter.NormalizeKey(e));
+        if (!HotkeyFormatter.IsTab(e))
+            HandleAiRedirectHotkeyKeyInput(e, HotkeyFormatter.NormalizeKey(e));
     }
 
     private void AiRedirectPanelHotkeyBox_PreviewKeyUp(object sender, System.Windows.Input.KeyEventArgs e)

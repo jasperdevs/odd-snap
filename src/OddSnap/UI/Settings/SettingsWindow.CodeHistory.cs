@@ -189,8 +189,8 @@ public partial class SettingsWindow
             TextWrapping = TextWrapping.Wrap,
             MaxHeight = 36,
             ClipToBounds = true,
-            Foreground = Theme.Brush(Theme.TextPrimary),
         };
+        primary.SetResourceReference(TextBlock.ForegroundProperty, "ThemeTextPrimaryBrush");
         primary.ToolTip = BuildTextHistoryTooltip(capturedText);
         AutomationProperties.SetName(primary, $"{formatLabel} text");
         AutomationProperties.SetHelpText(primary, BuildTextHistoryHelpText(capturedText));
@@ -201,10 +201,10 @@ public partial class SettingsWindow
         {
             Text = metadataText,
             FontSize = 12,
-            Foreground = Theme.Brush(Theme.TextSecondary),
             Margin = new Thickness(0, 4, 0, 0),
             ToolTip = metadataText
         };
+        metadata.SetResourceReference(TextBlock.ForegroundProperty, "ThemeTextSecondaryBrush");
         AutomationProperties.SetName(metadata, "Code metadata");
         AutomationProperties.SetHelpText(metadata, metadataText);
         infoStack.Children.Add(metadata);

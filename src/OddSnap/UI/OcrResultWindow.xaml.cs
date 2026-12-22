@@ -22,6 +22,8 @@ public partial class OcrResultWindow : Window
     private readonly List<ComboBoxItem> _fromLanguageItems = new();
     private readonly List<ComboBoxItem> _toLanguageItems = new();
     private bool _suppressTranslationPreferenceChange;
+    /// <summary>Set once there is something to lose, such as an edit or a translation.</summary>
+    private bool _staysOpen;
 
     public OcrResultWindow(string ocrText, SettingsService settingsService)
     {
@@ -159,6 +161,7 @@ public partial class OcrResultWindow : Window
         if (!IsLoaded)
             return;
 
+        _staysOpen = true;
         ResetTranslationForSourceEdit();
     }
 
@@ -235,7 +238,7 @@ public partial class OcrResultWindow : Window
 
     private void Window_Deactivated(object? sender, EventArgs e)
     {
-        if (!_lifecycle.ShouldCloseOnDeactivate(IsLoaded, WindowState == WindowState.Minimized))
+        if (_staysOpen || !_lifecycle.ShouldCloseOnDeactivate(IsLoaded, WindowState == WindowState.Minimized))
             return;
 
         if (IsTranslationDropdownOpen())
@@ -579,6 +582,7 @@ public partial class OcrResultWindow : Window
 
     private void StartTranslationConfigurationCheck()
     {
+        _staysOpen = true;
         TranslatedTextBox.Text = string.Empty;
         TranslateStatus.Visibility = Visibility.Visible;
         TranslateStatus.Text = LocalizationService.Translate("Checking translation setup...");

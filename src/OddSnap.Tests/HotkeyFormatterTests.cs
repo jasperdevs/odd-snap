@@ -89,6 +89,8 @@ public class HotkeyFormatterTests
     [InlineData(0u, 0x88u, true)]
     [InlineData(ModControl, 0x41u, false)]
     [InlineData(0u, 0x41u, true)]
+    [InlineData(ModShift, 0x09u, true)] // Shift+Tab goes back to the previous control
+    [InlineData(ModControl, 0x09u, false)]
     public void IsUnsafeModifierlessGlobalHotkey_UsesSharedRegistrationPolicy(
         uint modifiers,
         uint key,

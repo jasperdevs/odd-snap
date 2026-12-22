@@ -414,7 +414,8 @@ public partial class SettingsWindow
         if (e.VerticalOffset + e.ViewportHeight < e.ExtentHeight - 360)
             return;
 
-        if (HistoryCategoryCombo.SelectedIndex == 0 && string.IsNullOrWhiteSpace(_imageSearchQuery))
+        // With a filter, what is shown is already complete, and only the rest of it is added.
+        if (HistoryCategoryCombo.SelectedIndex == 0 && string.IsNullOrWhiteSpace(_imageSearchQuery) && !IsHistoryUploadFilterActive())
         {
             AppendNextImageHistoryPage();
             return;

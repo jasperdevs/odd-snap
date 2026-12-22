@@ -283,8 +283,8 @@ public partial class SettingsWindow
             TextWrapping = TextWrapping.Wrap,
             MaxHeight = isLong ? 74 : double.PositiveInfinity,
             ClipToBounds = true,
-            Foreground = Theme.Brush(Theme.TextPrimary),
         };
+        textBlock.SetResourceReference(TextBlock.ForegroundProperty, "ThemeTextPrimaryBrush");
         textBlock.ToolTip = BuildTextHistoryTooltip(capturedText);
         AutomationProperties.SetName(textBlock, "Recognized text");
         AutomationProperties.SetHelpText(textBlock, BuildTextHistoryHelpText(capturedText));
@@ -297,9 +297,9 @@ public partial class SettingsWindow
         {
             Text = capturedTimeText,
             FontSize = 12,
-            Foreground = Theme.Brush(Theme.TextSecondary),
             VerticalAlignment = VerticalAlignment.Center,
         };
+        capturedBlock.SetResourceReference(TextBlock.ForegroundProperty, "ThemeTextSecondaryBrush");
         LocalizationService.SetLocalizedToolTip(capturedBlock, new LocalizedTextSegment("Captured {0}", capturedTimeText));
         AutomationProperties.SetName(capturedBlock, "Text capture time");
         AutomationProperties.SetHelpText(capturedBlock, capturedTimeText);
@@ -516,10 +516,10 @@ public partial class SettingsWindow
             Text = displayHex,
             FontSize = 13,
             FontWeight = FontWeights.Medium,
-            Foreground = Theme.Brush(Theme.TextPrimary),
             FontFamily = new System.Windows.Media.FontFamily("Cascadia Code, Consolas, Microsoft YaHei UI, Microsoft JhengHei UI, Malgun Gothic, Yu Gothic UI, Segoe UI Variable Text"),
             ToolTip = displayHex
         };
+        hexBlock.SetResourceReference(TextBlock.ForegroundProperty, "ThemeTextPrimaryBrush");
         AutomationProperties.SetName(hexBlock, "Color hex value");
         AutomationProperties.SetHelpText(hexBlock, displayHex);
         infoStack.Children.Add(hexBlock);
@@ -530,10 +530,10 @@ public partial class SettingsWindow
         {
             Text = colorMetadataText,
             FontSize = 12,
-            Foreground = Theme.Brush(Theme.TextSecondary),
             Margin = new Thickness(0, 1, 0, 0),
             ToolTip = colorMetadataText
         };
+        metadataBlock.SetResourceReference(TextBlock.ForegroundProperty, "ThemeTextSecondaryBrush");
         AutomationProperties.SetName(metadataBlock, "Color details");
         AutomationProperties.SetHelpText(metadataBlock, colorMetadataText);
         infoStack.Children.Add(metadataBlock);
@@ -633,15 +633,16 @@ public partial class SettingsWindow
             });
         }
 
-        target.Children.Add(new TextBlock
+        var label = new TextBlock
         {
             Text = FormatHistoryGroupLabel(date),
             FontSize = 12,
             FontWeight = FontWeights.SemiBold,
             FontFamily = new System.Windows.Media.FontFamily(LocalizationService.UiFontStack()),
-            Foreground = Theme.Brush(Theme.TextPrimary),
             Margin = new Thickness(6, 12, 0, 6)
-        });
+        };
+        label.SetResourceReference(TextBlock.ForegroundProperty, "ThemeTextPrimaryBrush");
+        target.Children.Add(label);
 
         lastRenderedDate = date;
     }

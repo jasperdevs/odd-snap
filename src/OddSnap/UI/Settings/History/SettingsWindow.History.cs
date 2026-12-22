@@ -1260,7 +1260,9 @@ public partial class SettingsWindow
         if (ThemedConfirmDialog.Confirm(
                 this,
                 string.Format(LocalizationService.Translate("Delete {0} selected {1}"), selectedCount, categoryLabel),
-                string.Format(LocalizationService.Translate("Delete {0} selected {1}? This cannot be undone."), selectedCount, categoryLabel),
+                HistoryCategoryCombo.SelectedIndex is 0 or 2 or 4
+                    ? LocalizationService.Translate("The files are moved to the Recycle Bin, if their drive has one.")
+                    : string.Format(LocalizationService.Translate("Delete {0} selected {1}? This cannot be undone."), selectedCount, categoryLabel),
                 LocalizationService.Translate("Delete"),
                 LocalizationService.Translate("Cancel")))
             return true;

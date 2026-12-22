@@ -382,6 +382,16 @@ public partial class SettingsWindow
                 return;
             }
 
+            if (e.Key == Key.Delete)
+            {
+                e.Handled = true;
+                if (_selectMode)
+                    DeleteSelectedClick(card, e);
+                else
+                    DeleteHistoryItem(vm);
+                return;
+            }
+
             if (!IsHistoryCardActivationKey(e))
                 return;
 
@@ -414,7 +424,7 @@ public partial class SettingsWindow
             suppressOpenAction = true;
             var data = new System.Windows.DataObject();
             data.SetFileDropList(new System.Collections.Specialized.StringCollection { filePath });
-            System.Windows.DragDrop.DoDragDrop(card, data, System.Windows.DragDropEffects.Copy | System.Windows.DragDropEffects.Move);
+            System.Windows.DragDrop.DoDragDrop(card, data, System.Windows.DragDropEffects.Copy);
         };
         card.PreviewMouseLeftButtonUp += (_, _) => { dragStart = null; };
 

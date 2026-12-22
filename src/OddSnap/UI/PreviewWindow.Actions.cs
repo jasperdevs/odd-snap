@@ -111,7 +111,7 @@ public partial class PreviewWindow
                     data.SetData("PNG", ms.ToArray());
                 }
 
-                var dragResult = DragDrop.DoDragDrop(this, data, DragDropEffects.Copy | DragDropEffects.Move);
+                var dragResult = DragDrop.DoDragDrop(this, data, DragDropEffects.Copy);
                 if (dragResult == DragDropEffects.None)
                     ResetPreviewDragFeedback();
                 else

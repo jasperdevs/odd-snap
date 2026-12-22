@@ -871,6 +871,12 @@ public partial class ToastWindow : Window
         RefreshOverlayButtonAccessibility(SaveBtn, Helpers.ToastButtonKind.Save);
         var wasPinnedBeforeSave = _isPinned;
         var remainingAutoDismissSeconds = PauseToastAutoDismiss();
+        void Unpin()
+        {
+            if (!wasPinnedBeforeSave)
+                ResumeToastAutoDismiss(remainingAutoDismissSeconds);
+        }
+
         try
         {
             ApplyPinnedState(true);
@@ -880,6 +886,7 @@ public partial class ToastWindow : Window
             var recordingPath = IsRecordingFile(_savedFilePath) ? _savedFilePath : null;
             if (recordingPath is not null && !File.Exists(recordingPath))
             {
+                Unpin();
                 ShowSavedFileMissingError(recordingPath);
                 return;
             }
@@ -893,8 +900,7 @@ public partial class ToastWindow : Window
             };
             if (dlg.ShowDialog(this) != true)
             {
-                if (!wasPinnedBeforeSave)
-                    ResumeToastAutoDismiss(remainingAutoDismissSeconds);
+                Unpin();
                 return;
             }
 
@@ -918,6 +924,7 @@ public partial class ToastWindow : Window
                 if (_isClosed)
                     return;
 
+                Unpin();
                 Show(ToastSpec.Standard("Saved", Path.GetFileName(dlg.FileName)));
             }
             catch (Exception ex)
@@ -925,6 +932,7 @@ public partial class ToastWindow : Window
                 if (_isClosed)
                     return;
 
+                Unpin();
                 Show(ToastSpec.Error(
                     "Save failed",
                     BuildToastActionFailureBody("OddSnap could not save the preview. Choose another folder or check write permissions.", ex.Message),
@@ -1655,7 +1663,7 @@ public partial class ToastWindow : Window
                 return;
             }
 
-            File.Delete(deletePath);
+            RecordingDeletion.RecycleOrDelete(deletePath);
             _isDeletingSavedFile = false;
             DeleteBtn.IsEnabled = true;
             RefreshOverlayButtonAccessibility(DeleteBtn, Helpers.ToastButtonKind.Delete);
@@ -1785,7 +1793,7 @@ public partial class ToastWindow : Window
                 args.Handled = true;
             };
             GiveFeedback += feedback;
-            var result = System.Windows.DragDrop.DoDragDrop(this, data, System.Windows.DragDropEffects.Copy | System.Windows.DragDropEffects.Move);
+            var result = System.Windows.DragDrop.DoDragDrop(this, data, System.Windows.DragDropEffects.Copy);
             if (result == System.Windows.DragDropEffects.None)
             {
                 EndDragFeedback(cancelled: true);

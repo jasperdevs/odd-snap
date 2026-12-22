@@ -262,7 +262,7 @@ public static class ToolListBuilder
 
         box.PreviewKeyDown += (_, e) =>
         {
-            if (!isRecording) return;
+            if (!isRecording || HotkeyFormatter.IsTab(e)) return;
             e.Handled = true;
             var key = HotkeyFormatter.NormalizeKey(e);
             AcceptKey(key);

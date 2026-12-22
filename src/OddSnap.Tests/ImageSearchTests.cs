@@ -62,6 +62,15 @@ public sealed class ImageSearchTests
         records[images[2003].FilePath].OcrLanguageTag = "de";
         Assert.Equal(images.Take(32).Concat(images.Skip(2000).Take(4)), Select());
 
+        // One that failed is read again when it is time, and not after the last try.
+        var failed = records[images[2500].FilePath];
+        (failed.OcrCompleted, failed.OcrState, failed.OcrRetryCount, failed.NextOcrRetryUtcTicks) = (false, ImageSearchOcrState.RetryableError, 1, DateTime.UtcNow.AddMinutes(5).Ticks);
+        Assert.DoesNotContain(images[2500], Select());
+        failed.NextOcrRetryUtcTicks = DateTime.UtcNow.AddMinutes(-1).Ticks;
+        Assert.Contains(images[2500], Select());
+        failed.OcrState = ImageSearchOcrState.Failed;
+        Assert.DoesNotContain(images[2500], Select());
+
         List<HistoryEntry> Select() => ImageSearchIndexService.SelectChanged(images, records, "en-US", "engine");
         static ImageSearchIndexRecord Record(string path) =>
             new() { FilePath = path, OcrCompleted = true, OcrState = ImageSearchOcrState.Indexed, OcrLanguageTag = "en-US", OcrEngineId = "engine" };
