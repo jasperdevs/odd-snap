@@ -74,7 +74,7 @@ public sealed partial class RegionOverlayForm : Form
     /// <summary>Closing when the button goes down would leave its release, and the menu it opens, to the window below.</summary>
     private bool _cancelOnRightUp;
     /// <summary>What was in use when the capture started, like a game.</summary>
-    private IntPtr _windowBehind;
+    private WindowBehind? _windowBehind;
     private System.Windows.Forms.Timer? _stayOnTopTimer;
     private Point _pendingAutoDetectPoint = Point.Empty;
     private bool _autoDetectQueued;
@@ -450,7 +450,7 @@ public sealed partial class RegionOverlayForm : Form
         if (!IsEditor)
         {
             _currentOverlay = this;
-            _windowBehind = Native.User32.GetForegroundWindow();
+            _windowBehind = new WindowBehind();
         }
     }
 

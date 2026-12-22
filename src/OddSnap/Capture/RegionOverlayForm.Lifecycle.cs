@@ -68,23 +68,10 @@ public sealed partial class RegionOverlayForm
         }
     }
 
-    /// <summary>Some fullscreen games put themselves back on top, which hides the overlay while it still takes the input.</summary>
     private void StayAboveWindowBehind()
     {
-        if (_allowDeactivation || _windowBehind == IntPtr.Zero || IsDisposed || Disposing || !Visible)
-            return;
-
-        for (var above = Native.User32.GetWindow(Handle, Native.User32.GW_HWNDPREV);
-             above != IntPtr.Zero;
-             above = Native.User32.GetWindow(above, Native.User32.GW_HWNDPREV))
-        {
-            if (above != _windowBehind)
-                continue;
-
-            Native.User32.SetWindowPos(Handle, Native.User32.HWND_TOPMOST, 0, 0, 0, 0,
-                Native.User32.SWP_NOMOVE | Native.User32.SWP_NOSIZE | Native.User32.SWP_NOACTIVATE);
-            return;
-        }
+        if (!_allowDeactivation && !IsDisposed && !Disposing && Visible)
+            _windowBehind?.KeepBelow(Handle);
     }
 
     private void QueueToolbarReady()

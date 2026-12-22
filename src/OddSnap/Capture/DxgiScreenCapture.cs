@@ -67,6 +67,9 @@ internal static partial class DxgiScreenCapture
                     if (frame.LastPresentTime == 0)
                         throw new StaleFrameException();
                     using var desktopTexture = frame.Resource.QueryInterface<ID3D11Texture2D>();
+                    // A turned monitor comes unturned, so this part of it would show something else.
+                    if (desktopTexture.Description.Width != outputBounds.Width || desktopTexture.Description.Height != outputBounds.Height)
+                        throw new InvalidOperationException("The monitor's picture is turned or has another size.");
                     var staging = deviceBundle.GetOrCreateStagingTexture(overlap.Width, overlap.Height);
 
                     int sourceX = overlap.Left - outputBounds.Left;

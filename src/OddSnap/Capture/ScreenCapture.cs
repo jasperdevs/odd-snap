@@ -175,9 +175,13 @@ public static class ScreenCapture
             if (includeCursor && !hdr)
                 DrawCursor(reader.Dc, region);
             reader.CopyTo(bitmap, keepOpaque: keepForPainting && !hdr);
+            bool replaced = hdr;
             if (hdr)
-            {
                 DxgiScreenCapture.CopyHdrOutputs(bitmap, region);
+            if (convertHdr)
+                replaced |= ReplaceFullscreenApp(bitmap, region);
+            if (replaced)
+            {
                 if (includeCursor)
                     DrawCursor(bitmap, region);
             }
@@ -198,6 +202,29 @@ public static class ScreenCapture
         {
             reader?.Dispose();
         }
+    }
+
+    /// <summary>
+    /// A game that has the screen to itself can be missing here: black, or the desktop below it. Then the graphics
+    /// card is asked for it.
+    /// </summary>
+    private static bool ReplaceFullscreenApp(Bitmap bitmap, Rectangle region)
+    {
+        // HDR monitors were already read from the graphics card.
+        if (FullscreenApp.FindMonitor(region) is not { IsHdr: false } monitor)
+            return false;
+
+        var part = Rectangle.Intersect(monitor.Bounds, region);
+        var inBitmap = new Rectangle(part.X - region.X, part.Y - region.Y, part.Width, part.Height);
+        if (!FullscreenApp.OwnsTheScreen() && !IsLikelyInvalidCapture(bitmap, inBitmap))
+            return false;
+
+        using var picture = DxgiScreenCapture.ReadMonitor(monitor, part);
+        if (picture is null || IsLikelyInvalidCapture(picture))
+            return false;
+
+        RestoreFrozenMonitor(bitmap, region, picture, part);
+        return true;
     }
 
     internal static void RestoreFrozenMonitor(Bitmap desktop, Rectangle desktopBounds, Bitmap frozen, Rectangle monitor)
@@ -221,15 +248,17 @@ public static class ScreenCapture
         return fullScreenshot.Clone(cropRect, fullScreenshot.PixelFormat);
     }
 
-    private static unsafe bool IsLikelyInvalidCapture(Bitmap bitmap)
+    private static bool IsLikelyInvalidCapture(Bitmap bitmap) =>
+        IsLikelyInvalidCapture(bitmap, new Rectangle(Point.Empty, bitmap.Size));
+
+    internal static unsafe bool IsLikelyInvalidCapture(Bitmap bitmap, Rectangle rect)
     {
-        if (bitmap.Width <= 0 || bitmap.Height <= 0)
+        if (rect.Width <= 0 || rect.Height <= 0)
             return true;
 
-        int stepX = Math.Max(1, bitmap.Width / 12);
-        int stepY = Math.Max(1, bitmap.Height / 12);
+        int stepX = Math.Max(1, rect.Width / 12);
+        int stepY = Math.Max(1, rect.Height / 12);
 
-        var rect = new Rectangle(0, 0, bitmap.Width, bitmap.Height);
         var data = bitmap.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
         try
         {

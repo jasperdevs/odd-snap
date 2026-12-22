@@ -68,6 +68,8 @@ public sealed partial class RecordingForm : Form
     private CaptureEscapeKeyHook? _escapeHook;
     private readonly CancellationTokenSource _windowSnapshotCts = new();
     private System.Windows.Forms.Timer? _tickTimer;
+    private readonly WindowBehind _windowBehind = new();
+    private System.Windows.Forms.Timer? _stayOnTopTimer;
     private string _savePath;
 
     /// <summary>Set when the format can still be changed while choosing the area.</summary>
@@ -175,6 +177,14 @@ public sealed partial class RecordingForm : Form
         Focus();
         WindowDetector.RegisterIgnoredWindow(Handle);
         _escapeHook = CaptureEscapeKeyHook.Install(this, CancelFromEscape);
+        // The area, the bar and the border belong to this window, so they come along.
+        _stayOnTopTimer = new System.Windows.Forms.Timer { Interval = 100 };
+        _stayOnTopTimer.Tick += (_, _) =>
+        {
+            if (Visible)
+                _windowBehind.KeepBelow(Handle);
+        };
+        _stayOnTopTimer.Start();
         _selectionAdorner?.Show(this);
         QueueWindowSnapshot();
     }
@@ -609,6 +619,7 @@ public sealed partial class RecordingForm : Form
             _escapeHook?.Dispose();
             _escapeHook = null;
             _tickTimer?.Dispose();
+            _stayOnTopTimer?.Dispose();
             EndCountdown();
             _controlBar?.Dispose();
             _controlBar = null;

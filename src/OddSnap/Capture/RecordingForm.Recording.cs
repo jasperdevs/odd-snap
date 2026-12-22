@@ -69,6 +69,7 @@ public sealed partial class RecordingForm
                 new CaptureBarButton("trash", "Discard", null, Primary: false, DiscardRecording, Labeled: false)
             ],
             UiChrome.RecordingRed);
+        _windowBehind.GiveFocusBack();
 
         Current = this;
         Volatile.Write(ref _unfinished, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));

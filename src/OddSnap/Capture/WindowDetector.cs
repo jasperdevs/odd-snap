@@ -105,6 +105,11 @@ public static class WindowDetector
         if (hit == WindowHitResult.Snappable && rect.Width > 1 && rect.Height > 1)
             return true;
 
+        // The window in use is meant, so it may do without a title, as some games do.
+        if (rect.Width > 2 && rect.Height > 2 && IsSnappableWindowCandidate(
+            User32.GetWindowLongA(hwnd, User32.GWL_STYLE), User32.GetWindowLongA(hwnd, User32.GWL_EXSTYLE), GetClassName(hwnd), "untitled"))
+            return true;
+
         failureMessage = "The active window is not a regular capturable window. Focus a visible app window or use region capture.";
         return false;
     }

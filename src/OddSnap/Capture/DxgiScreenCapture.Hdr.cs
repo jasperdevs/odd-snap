@@ -9,7 +9,7 @@ namespace OddSnap.Capture;
 
 internal static partial class DxgiScreenCapture
 {
-    private const int HdrFrameBudgetMs = 180;
+    private const int FirstPictureBudgetMs = 180;
 
     private static readonly TimeSpan HdrServiceTimeout = TimeSpan.FromMilliseconds(500);
 
@@ -83,10 +83,19 @@ internal static partial class DxgiScreenCapture
         output.ReleaseDuplication();
         using var duplication = DuplicateHdrOutput(output5, bundle.Device);
 
+        UseFirstPicture(duplication, (picture, rotation) =>
+        {
+            if (picture.Description.Format == Format.R16G16B16A16_Float)
+                use(picture, rotation);
+        });
+    }
+
+    private static void UseFirstPicture(IDXGIOutputDuplication duplication, Action<ID3D11Texture2D, ModeRotation> use)
+    {
         // The first frame can be a mere pointer update, without an image. That is common while a video
         // draws straight to the screen: Windows first has to go back to composing the desktop.
         var waited = System.Diagnostics.Stopwatch.StartNew();
-        while (waited.ElapsedMilliseconds < HdrFrameBudgetMs)
+        while (waited.ElapsedMilliseconds < FirstPictureBudgetMs)
         {
             if (duplication.AcquireNextFrame(CaptureFrameTimeoutMs, out var info, out IDXGIResource resource).Failure)
                 continue;
@@ -96,8 +105,7 @@ internal static partial class DxgiScreenCapture
                 continue;
 
             using var picture = frame.Resource.QueryInterface<ID3D11Texture2D>();
-            if (picture.Description.Format == Format.R16G16B16A16_Float)
-                use(picture, duplication.Description.Rotation);
+            use(picture, duplication.Description.Rotation);
             return;
         }
     }
