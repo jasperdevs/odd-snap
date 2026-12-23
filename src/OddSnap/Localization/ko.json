@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "모든 스크린샷에 사용",
   "Files you saved in other folders stay.": "다른 폴더에 저장한 파일은 그대로 남습니다.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "드라이브에 휴지통이 있으면 다른 폴더에 저장한 파일이 휴지통으로 이동됩니다.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "자동 지우기와 '모두 지우기'가 파일을 휴지통으로 이동합니다."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "자동 지우기와 '모두 지우기'가 파일을 휴지통으로 이동합니다.",
+  "What's new in OddSnap": "OddSnap의 새로운 기능",
+  "Don't show again": "다시 표시 안 함",
+  "Show what's new after an update": "업데이트 후 새로운 기능 표시",
+  "Show the changes once when a new version is installed.": "새 버전이 설치되면 변경 사항을 한 번 표시합니다."
 }

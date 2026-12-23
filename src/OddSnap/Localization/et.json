@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "Kasuta igal kuvatõmmisel",
   "Files you saved in other folders stay.": "Teistesse kaustadesse salvestatud failid jäävad alles.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Teistesse kaustadesse salvestatud failid teisaldatakse prügikasti, kui nende kettal see on.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "Automaatne tühjendamine ja „Tühjenda kõik“ teisaldavad need prügikasti."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Automaatne tühjendamine ja „Tühjenda kõik“ teisaldavad need prügikasti.",
+  "What's new in OddSnap": "Mis on OddSnapis uut",
+  "Don't show again": "Ära enam kuva",
+  "Show what's new after an update": "Kuva uuendused pärast värskendamist",
+  "Show the changes once when a new version is installed.": "Kuva muudatused üks kord, kui uus versioon on installitud."
 }

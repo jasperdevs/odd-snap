@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "Usar en todas las capturas",
   "Files you saved in other folders stay.": "Los archivos guardados en otras carpetas se conservan.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Los archivos guardados en otras carpetas se mueven a la Papelera de reciclaje, si su unidad tiene una.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "El borrado automático y «Borrar todo» los mueven a la papelera de reciclaje."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "El borrado automático y «Borrar todo» los mueven a la papelera de reciclaje.",
+  "What's new in OddSnap": "Novedades de OddSnap",
+  "Don't show again": "No volver a mostrar",
+  "Show what's new after an update": "Mostrar las novedades después de una actualización",
+  "Show the changes once when a new version is installed.": "Mostrar los cambios una vez cuando se instala una versión nueva."
 }

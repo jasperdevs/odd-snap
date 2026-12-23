@@ -214,6 +214,7 @@ public partial class SettingsWindow
             ToastPositionCombo.SelectedIndex = (int)Settings.ToastPosition;
             AutoPinPreviewsCheck.IsChecked = Settings.AutoPinPreviews;
             ShowStartupNotificationCheck.IsChecked = Settings.ShowStartupNotification;
+            ShowNewsAfterUpdateCheck.IsChecked = Settings.ShowNewsAfterUpdate;
             ClosePreviewAfterCopyCheck.IsChecked = Settings.ClosePreviewAfterCopy;
             double dur = Settings.ToastDurationSeconds;
             ToastDurationCombo.SelectedIndex = dur switch { 1.5 => 0, 2.0 => 1, 2.5 => 2, 3.0 => 3, 4.0 => 4, 5.0 => 5, _ => 2 };

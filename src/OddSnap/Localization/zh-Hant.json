@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "用於每張擷圖",
   "Files you saved in other folders stay.": "儲存在其他資料夾中的檔案會保留。",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "如果檔案所在的磁碟機有資源回收筒，儲存在其他資料夾中的檔案會移至資源回收筒。",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "自動清除和「全部清除」會將它們移至資源回收筒。"
+  "Auto-clear and Clear all move them to the Recycle Bin.": "自動清除和「全部清除」會將它們移至資源回收筒。",
+  "What's new in OddSnap": "OddSnap 新變化",
+  "Don't show again": "不再顯示",
+  "Show what's new after an update": "更新後顯示新變化",
+  "Show the changes once when a new version is installed.": "安裝新版本後顯示一次變更內容。"
 }

@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "Voor elke schermafbeelding gebruiken",
   "Files you saved in other folders stay.": "Bestanden die je in andere mappen hebt opgeslagen, blijven staan.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Bestanden die je in andere mappen hebt opgeslagen, gaan naar de Prullenbak, als hun schijf er een heeft.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "Automatisch wissen en 'Alles wissen' verplaatsen ze naar de Prullenbak."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Automatisch wissen en 'Alles wissen' verplaatsen ze naar de Prullenbak.",
+  "What's new in OddSnap": "Nieuw in OddSnap",
+  "Don't show again": "Niet meer weergeven",
+  "Show what's new after an update": "Nieuwe functies weergeven na een update",
+  "Show the changes once when a new version is installed.": "De wijzigingen één keer weergeven wanneer een nieuwe versie is geïnstalleerd."
 }

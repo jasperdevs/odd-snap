@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "Használat minden képernyőképhez",
   "Files you saved in other folders stay.": "A más mappákba mentett fájlok megmaradnak.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "A más mappákba mentett fájlok a Lomtárba kerülnek, ha a meghajtójukon van.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "Az automatikus törlés és az „Összes törlése” a Lomtárba helyezi őket."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Az automatikus törlés és az „Összes törlése” a Lomtárba helyezi őket.",
+  "What's new in OddSnap": "Az OddSnap újdonságai",
+  "Don't show again": "Ne jelenjen meg többé",
+  "Show what's new after an update": "Újdonságok megjelenítése frissítés után",
+  "Show the changes once when a new version is installed.": "Új verzió telepítése után egyszer megjeleníti a változásokat."
 }

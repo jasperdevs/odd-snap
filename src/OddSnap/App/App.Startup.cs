@@ -122,6 +122,7 @@ public partial class App
         ScheduleIdleMemoryTrim();
 
         bool openSettingsAfterWizard = false;
+        bool isNewHere = !_settingsService.Settings.HasCompletedSetup;
         if (!_settingsService.Settings.HasCompletedSetup)
         {
             var wizard = new SetupWizard(_settingsService);
@@ -130,6 +131,7 @@ public partial class App
         }
 
         ConfigureTrayIcon();
+        ShowNewsAfterUpdate(isNewHere);
         RegisterHotkeys();
         CaptureOverlayThread.Start();
         // Fast capture prepares everything up front; otherwise it is set up on first use.

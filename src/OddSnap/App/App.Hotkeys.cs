@@ -78,6 +78,21 @@ public partial class App
         }
     }
 
+    private void ShowNewsAfterUpdate(bool isNewHere)
+    {
+        var settings = _settingsService!;
+        var before = settings.Settings.LastNewsSeen;
+        var due = WhatsNewWindow.IsDue(settings.Settings, UpdateService.GetCurrentVersionLabel(), isNewHere, FullscreenApp.OwnsTheScreen());
+        if (settings.Settings.LastNewsSeen != before)
+            settings.Save();
+        if (!due || WhatsNewWindow.ReadNotes() is not { Count: > 0 } notes)
+            return;
+
+        // Windows would put "OddSnap ready" in the same corner.
+        _readyToastShown = true;
+        Dispatcher.BeginInvoke(() => new WhatsNewWindow(notes, settings).Show(), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+    }
+
     private static string BuildReadyToastDetail(AppSettings settings)
     {
         var captureHotkey = FormatConfiguredHotkey(settings.HotkeyModifiers, settings.HotkeyKey);

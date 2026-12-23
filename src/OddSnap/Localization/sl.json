@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "Uporabi za vsak posnetek zaslona",
   "Files you saved in other folders stay.": "Datoteke, shranjene v drugih mapah, ostanejo.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Datoteke, shranjene v drugih mapah, se premaknejo v koš, če ga njihov pogon ima.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "Samodejno čiščenje in »Počisti vse« jih premakneta v koš."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Samodejno čiščenje in »Počisti vse« jih premakneta v koš.",
+  "What's new in OddSnap": "Novosti v OddSnapu",
+  "Don't show again": "Ne prikaži več",
+  "Show what's new after an update": "Prikaži novosti po posodobitvi",
+  "Show the changes once when a new version is installed.": "Ko je nameščena nova različica, enkrat prikaže spremembe."
 }

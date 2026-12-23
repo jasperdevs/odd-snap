@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "استخدامه لكل لقطة شاشة",
   "Files you saved in other folders stay.": "تبقى الملفات التي حفظتها في مجلدات أخرى.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "تُنقل الملفات التي حفظتها في مجلدات أخرى إلى سلة المحذوفات إذا كان محرك الأقراص يدعمها.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "ينقلها المسح التلقائي و«مسح الكل» إلى سلة المحذوفات."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "ينقلها المسح التلقائي و«مسح الكل» إلى سلة المحذوفات.",
+  "What's new in OddSnap": "الجديد في OddSnap",
+  "Don't show again": "عدم الإظهار مجددًا",
+  "Show what's new after an update": "إظهار الجديد بعد التحديث",
+  "Show the changes once when a new version is installed.": "إظهار التغييرات مرة واحدة عند تثبيت إصدار جديد."
 }

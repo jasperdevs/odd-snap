@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "Використовувати для кожного скриншота",
   "Files you saved in other folders stay.": "Файли, збережені в інших папках, залишаються.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Файли, збережені в інших папках, переміщуються до кошика, якщо він є на їхньому диску.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "Автоматичне очищення та «Очистити все» переміщують їх до кошика."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Автоматичне очищення та «Очистити все» переміщують їх до кошика.",
+  "What's new in OddSnap": "Що нового в OddSnap",
+  "Don't show again": "Більше не показувати",
+  "Show what's new after an update": "Показувати нове після оновлення",
+  "Show the changes once when a new version is installed.": "Один раз показувати зміни після встановлення нової версії."
 }

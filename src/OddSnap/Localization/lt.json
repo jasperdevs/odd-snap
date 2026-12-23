@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "Naudoti kiekvienai ekrano kopijai",
   "Files you saved in other folders stay.": "Kituose aplankuose išsaugoti failai lieka.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Kituose aplankuose išsaugoti failai perkeliami į šiukšlinę, jei jų diske ji yra.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "Automatinis valymas ir „Išvalyti viską“ perkelia juos į šiukšlinę."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Automatinis valymas ir „Išvalyti viską“ perkelia juos į šiukšlinę.",
+  "What's new in OddSnap": "Kas naujo „OddSnap“",
+  "Don't show again": "Daugiau neberodyti",
+  "Show what's new after an update": "Rodyti naujienas po atnaujinimo",
+  "Show the changes once when a new version is installed.": "Įdiegus naują versiją vieną kartą parodyti pakeitimus."
 }

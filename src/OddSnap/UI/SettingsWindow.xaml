@@ -2803,6 +2803,26 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <Border Style="{StaticResource SettingIconFrame}">
+                                            <TextBlock Text="&#xE789;" Style="{StaticResource SettingIconGlyph}"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                            <TextBlock Text="Show what's new after an update" Style="{StaticResource SettingTitle}"/>
+                                            <TextBlock Text="Show the changes once when a new version is installed." Style="{StaticResource SettingDescription}"/>
+                                        </StackPanel>
+                                        <ui:ToggleSwitch x:Name="ShowNewsAfterUpdateCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
+                                              AutomationProperties.Name="Show what's new after an update"
+                                              ToolTip="Show the changes once when a new version is installed."
+                                              Checked="ShowNewsAfterUpdateCheck_Changed" Unchecked="ShowNewsAfterUpdateCheck_Changed"/>
+                                    </Grid>
+                                    </Border>
+                                    <Border Style="{StaticResource SettingCard}">
+                                        <Grid Style="{StaticResource SettingRow}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Style="{StaticResource SettingIconFrame}">
                                             <TextBlock Text="&#xE711;" Style="{StaticResource SettingIconGlyph}"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">

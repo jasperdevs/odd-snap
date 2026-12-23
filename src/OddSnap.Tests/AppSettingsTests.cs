@@ -12,12 +12,12 @@ public class AppSettingsTests
     private const uint ModShift = 0x0004;
 
     [Fact]
-    public void StartupNotificationDefaultsOnAndCanBeDisabledIndependently()
+    public void StartupNotificationDefaultsOffAlsoWhenItWasOnByDefaultBefore()
     {
         Assert.True(OddSnap.Services.SettingsService.TryDeserialize("{}", out var defaults));
-        Assert.True(defaults.ShowStartupNotification);
+        Assert.False(defaults.ShowStartupNotification);
         Assert.True(OddSnap.Services.SettingsService.TryDeserialize(
-            """{"ShowStartupNotification":false,"ClosePreviewAfterCopy":true}""", out var saved));
+            """{"ShowStartupNotification":true,"ClosePreviewAfterCopy":true}""", out var saved));
         Assert.False(saved.ShowStartupNotification);
         Assert.True(saved.ClosePreviewAfterCopy);
     }

@@ -1,3 +1,5 @@
+- A new logo and a new website, [getoddsnap.com](https://getoddsnap.com/).
+- Coming soon to the Microsoft Store.
 - A much smaller download: about 19 MB instead of 93. OddSnap now uses Microsoft's .NET 10, which setup installs if you don't have it. For the portable version, Windows shows you where to get it.
 - Less memory: about 23 MB instead of 63 while it waits in the tray. It also starts faster.
 - Faster captures on large and several monitors, faster PNG files, and lighter recordings.
@@ -6,3 +8,4 @@
 - Every window has the same title bar, shadow and corners, and buttons that delete something are red.
 - The first tooltip over a capture no longer makes the screen flash.
 - Making a recording with sound smaller works again.
+- After an update, OddSnap shows you what is new.

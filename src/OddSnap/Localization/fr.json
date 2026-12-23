@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "Utiliser pour chaque capture",
   "Files you saved in other folders stay.": "Les fichiers enregistrés dans d'autres dossiers sont conservés.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Les fichiers enregistrés dans d'autres dossiers sont placés dans la Corbeille, si leur lecteur en a une.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "L'effacement automatique et « Tout effacer » les mettent à la corbeille."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "L'effacement automatique et « Tout effacer » les mettent à la corbeille.",
+  "What's new in OddSnap": "Nouveautés d’OddSnap",
+  "Don't show again": "Ne plus afficher",
+  "Show what's new after an update": "Afficher les nouveautés après une mise à jour",
+  "Show the changes once when a new version is installed.": "Afficher les changements une fois lorsqu'une nouvelle version est installée."
 }

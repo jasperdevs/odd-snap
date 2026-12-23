@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "Folosește la fiecare captură",
   "Files you saved in other folders stay.": "Fișierele salvate în alte foldere rămân.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Fișierele salvate în alte foldere sunt mutate în Coșul de reciclare, dacă unitatea lor are unul.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "Ștergerea automată și „Șterge tot” le mută în Coșul de reciclare."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Ștergerea automată și „Șterge tot” le mută în Coșul de reciclare.",
+  "What's new in OddSnap": "Noutăți în OddSnap",
+  "Don't show again": "Nu mai afișa",
+  "Show what's new after an update": "Afișează noutățile după o actualizare",
+  "Show the changes once when a new version is installed.": "Afișează modificările o dată, când se instalează o versiune nouă."
 }

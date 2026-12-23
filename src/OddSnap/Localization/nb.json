@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "Bruk på alle skjermbilder",
   "Files you saved in other folders stay.": "Filer du har lagret i andre mapper, blir værende.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Filer du har lagret i andre mapper, flyttes til papirkurven, hvis stasjonen deres har en.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "Automatisk tømming og «Tøm alt» flytter dem til papirkurven."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Automatisk tømming og «Tøm alt» flytter dem til papirkurven.",
+  "What's new in OddSnap": "Nytt i OddSnap",
+  "Don't show again": "Ikke vis igjen",
+  "Show what's new after an update": "Vis nyheter etter en oppdatering",
+  "Show the changes once when a new version is installed.": "Vis endringene én gang når en ny versjon er installert."
 }

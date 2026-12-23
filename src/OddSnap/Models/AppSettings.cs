@@ -265,6 +265,8 @@ public sealed class AppSettings
     public bool CompressHistory { get; set; }
     public int JpegQuality { get; set; } = 85;
     public bool HasCompletedSetup { get; set; }
+    /// <summary>The version whose "What's new" message was last shown.</summary>
+    public string LastNewsSeen { get; set; } = "";
     public ToastPosition ToastPosition { get; set; } = ToastPosition.Right;
     public CaptureMode DefaultCaptureMode { get; set; } = CaptureMode.Rectangle;
     public CenterSelectionAspectRatio CenterSelectionAspectRatio { get; set; } = CenterSelectionAspectRatio.Free;
@@ -294,7 +296,10 @@ public sealed class AppSettings
     public bool ToastFadeOutEnabled { get; set; }
     public double ToastFadeOutSeconds { get; set; } = 1.0;
     public bool AutoPinPreviews { get; set; }
-    public bool ShowStartupNotification { get; set; } = true;
+    // Saved under a new name: it was on for everyone before, so an old "true" is not something anyone chose.
+    [System.Text.Json.Serialization.JsonPropertyName("ShowReadyNotification")]
+    public bool ShowStartupNotification { get; set; }
+    public bool ShowNewsAfterUpdate { get; set; } = true;
     public bool ClosePreviewAfterCopy { get; set; }
     public ToastButtonLayoutSettings ToastButtons { get; set; } = new();
     public Dictionary<string, string> OpenWithApps { get; set; } = new(StringComparer.OrdinalIgnoreCase);

@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "Fes-lo servir per a cada captura",
   "Files you saved in other folders stay.": "Els fitxers desats en altres carpetes es conserven.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Els fitxers desats en altres carpetes es mouen a la Paperera de reciclatge, si la seva unitat en té.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "La neteja automàtica i «Esborra-ho tot» els mouen a la paperera de reciclatge."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "La neteja automàtica i «Esborra-ho tot» els mouen a la paperera de reciclatge.",
+  "What's new in OddSnap": "Novetats de l'OddSnap",
+  "Don't show again": "No ho tornis a mostrar",
+  "Show what's new after an update": "Mostra les novetats després d'una actualització",
+  "Show the changes once when a new version is installed.": "Mostra els canvis una vegada quan s'instal·la una versió nova."
 }

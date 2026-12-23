@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "すべてのスクリーンショットに使う",
   "Files you saved in other folders stay.": "ほかのフォルダーに保存したファイルは残ります。",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "ほかのフォルダーに保存したファイルは、ドライブにごみ箱がある場合、ごみ箱に移動されます。",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "自動消去と「すべて消去」でごみ箱に移動します。"
+  "Auto-clear and Clear all move them to the Recycle Bin.": "自動消去と「すべて消去」でごみ箱に移動します。",
+  "What's new in OddSnap": "OddSnap の新機能",
+  "Don't show again": "今後表示しない",
+  "Show what's new after an update": "更新後に新機能を表示",
+  "Show the changes once when a new version is installed.": "新しいバージョンがインストールされたときに、変更点を一度だけ表示します。"
 }

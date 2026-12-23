@@ -563,6 +563,19 @@ public partial class SettingsWindow
             value => ShowStartupNotificationCheck.IsChecked = value);
     }
 
+    private void ShowNewsAfterUpdateCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _suppressToastPreferenceChange) return;
+
+        UpdateToastPreference(
+            "settings.news-after-update",
+            "Show what's new after an update",
+            _settingsService.Settings.ShowNewsAfterUpdate,
+            ShowNewsAfterUpdateCheck.IsChecked == true,
+            value => _settingsService.Settings.ShowNewsAfterUpdate = value,
+            value => ShowNewsAfterUpdateCheck.IsChecked = value);
+    }
+
     private void ClosePreviewAfterCopyCheck_Changed(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded || _suppressToastPreferenceChange) return;

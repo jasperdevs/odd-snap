@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "Izmantot katram ekrānuzņēmumam",
   "Files you saved in other folders stay.": "Citās mapēs saglabātie faili paliek.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Citās mapēs saglabātie faili tiek pārvietoti uz atkritni, ja to diskā tāda ir.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "Automātiskā notīrīšana un „Notīrīt visu” pārvieto tos uz atkritni."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Automātiskā notīrīšana un „Notīrīt visu” pārvieto tos uz atkritni.",
+  "What's new in OddSnap": "Kas jauns programmā OddSnap",
+  "Don't show again": "Vairs nerādīt",
+  "Show what's new after an update": "Rādīt jaunumus pēc atjaunināšanas",
+  "Show the changes once when a new version is installed.": "Vienreiz parādīt izmaiņas, kad ir instalēta jauna versija."
 }

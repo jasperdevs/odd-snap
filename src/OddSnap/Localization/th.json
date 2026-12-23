@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "ใช้กับภาพหน้าจอทุกภาพ",
   "Files you saved in other folders stay.": "ไฟล์ที่บันทึกไว้ในโฟลเดอร์อื่นจะยังคงอยู่",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "ไฟล์ที่บันทึกไว้ในโฟลเดอร์อื่นจะถูกย้ายไปยังถังรีไซเคิล หากไดรฟ์ของไฟล์มีถังรีไซเคิล",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "การล้างอัตโนมัติและ \"ล้างทั้งหมด\" จะย้ายไฟล์ไปที่ถังรีไซเคิล"
+  "Auto-clear and Clear all move them to the Recycle Bin.": "การล้างอัตโนมัติและ \"ล้างทั้งหมด\" จะย้ายไฟล์ไปที่ถังรีไซเคิล",
+  "What's new in OddSnap": "มีอะไรใหม่ใน OddSnap",
+  "Don't show again": "ไม่ต้องแสดงอีก",
+  "Show what's new after an update": "แสดงสิ่งใหม่หลังการอัปเดต",
+  "Show the changes once when a new version is installed.": "แสดงการเปลี่ยนแปลงหนึ่งครั้งเมื่อติดตั้งเวอร์ชันใหม่"
 }

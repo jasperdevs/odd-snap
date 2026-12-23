@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "Używaj na każdym zrzucie ekranu",
   "Files you saved in other folders stay.": "Pliki zapisane w innych folderach pozostają.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Pliki zapisane w innych folderach są przenoszone do Kosza, jeśli ich dysk go ma.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "Automatyczne czyszczenie i „Wyczyść wszystko” przenoszą je do Kosza."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Automatyczne czyszczenie i „Wyczyść wszystko” przenoszą je do Kosza.",
+  "What's new in OddSnap": "Co nowego w OddSnap",
+  "Don't show again": "Nie pokazuj ponownie",
+  "Show what's new after an update": "Pokazuj nowości po aktualizacji",
+  "Show the changes once when a new version is installed.": "Pokazuj zmiany jeden raz po zainstalowaniu nowej wersji."
 }

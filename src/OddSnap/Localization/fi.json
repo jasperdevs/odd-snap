@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "Käytä jokaisessa näyttökuvassa",
   "Files you saved in other folders stay.": "Muihin kansioihin tallennetut tiedostot säilyvät.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Muihin kansioihin tallennetut tiedostot siirretään roskakoriin, jos niiden asemalla on sellainen.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "Automaattinen tyhjennys ja ”Tyhjennä kaikki” siirtävät ne roskakoriin."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Automaattinen tyhjennys ja ”Tyhjennä kaikki” siirtävät ne roskakoriin.",
+  "What's new in OddSnap": "Mitä uutta OddSnapissa",
+  "Don't show again": "Älä näytä uudelleen",
+  "Show what's new after an update": "Näytä uudet ominaisuudet päivityksen jälkeen",
+  "Show the changes once when a new version is installed.": "Näytä muutokset kerran, kun uusi versio on asennettu."
 }

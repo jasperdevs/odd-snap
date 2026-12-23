@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "שימוש בכל צילום מסך",
   "Files you saved in other folders stay.": "קבצים ששמרת בתיקיות אחרות נשארים.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "קבצים ששמרת בתיקיות אחרות מועברים לסל המיחזור, אם יש כזה בכונן שלהם.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "הניקוי האוטומטי ו\"נקה הכל\" מעבירים אותם לסל המיחזור."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "הניקוי האוטומטי ו\"נקה הכל\" מעבירים אותם לסל המיחזור.",
+  "What's new in OddSnap": "מה חדש ב-OddSnap",
+  "Don't show again": "אל תציג שוב",
+  "Show what's new after an update": "הצג מה חדש לאחר עדכון",
+  "Show the changes once when a new version is installed.": "הצג את השינויים פעם אחת כשמותקנת גרסה חדשה."
 }

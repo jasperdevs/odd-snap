@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "Použít pro každý snímek",
   "Files you saved in other folders stay.": "Soubory uložené v jiných složkách zůstanou.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Soubory uložené v jiných složkách se přesunou do Koše, pokud ho jejich jednotka má.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "Automatické mazání a „Vymazat vše“ je přesunou do koše."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Automatické mazání a „Vymazat vše“ je přesunou do koše.",
+  "What's new in OddSnap": "Co je nového v OddSnapu",
+  "Don't show again": "Příště nezobrazovat",
+  "Show what's new after an update": "Zobrazit novinky po aktualizaci",
+  "Show the changes once when a new version is installed.": "Po instalaci nové verze jednou zobrazí změny."
 }

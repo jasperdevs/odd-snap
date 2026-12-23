@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "हर स्क्रीनशॉट के लिए इस्तेमाल करें",
   "Files you saved in other folders stay.": "दूसरे फ़ोल्डरों में सहेजी गई फ़ाइलें बनी रहती हैं।",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "दूसरे फ़ोल्डरों में सहेजी गई फ़ाइलें रीसायकल बिन में भेजी जाती हैं, अगर उनकी ड्राइव में वह है।",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "स्वतः सफ़ाई और \"सभी साफ़ करें\" उन्हें रीसायकल बिन में ले जाते हैं।"
+  "Auto-clear and Clear all move them to the Recycle Bin.": "स्वतः सफ़ाई और \"सभी साफ़ करें\" उन्हें रीसायकल बिन में ले जाते हैं।",
+  "What's new in OddSnap": "OddSnap में नया क्या है",
+  "Don't show again": "फिर न दिखाएँ",
+  "Show what's new after an update": "अपडेट के बाद नया क्या है दिखाएँ",
+  "Show the changes once when a new version is installed.": "नया संस्करण इंस्टॉल होने पर बदलाव एक बार दिखाएँ।"
 }

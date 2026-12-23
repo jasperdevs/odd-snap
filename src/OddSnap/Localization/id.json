@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "Gunakan untuk setiap cuplikan layar",
   "Files you saved in other folders stay.": "File yang disimpan di folder lain tetap ada.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "File yang disimpan di folder lain dipindahkan ke Keranjang Sampah, jika drive-nya memilikinya.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "Penghapusan otomatis dan \"Bersihkan semua\" memindahkannya ke Keranjang Sampah."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Penghapusan otomatis dan \"Bersihkan semua\" memindahkannya ke Keranjang Sampah.",
+  "What's new in OddSnap": "Yang baru di OddSnap",
+  "Don't show again": "Jangan tampilkan lagi",
+  "Show what's new after an update": "Tampilkan yang baru setelah pembaruan",
+  "Show the changes once when a new version is installed.": "Tampilkan perubahan sekali saat versi baru diinstal."
 }

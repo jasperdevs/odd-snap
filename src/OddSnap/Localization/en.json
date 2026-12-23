@@ -2760,5 +2760,9 @@
   "Use for every screenshot": "Use for every screenshot",
   "Files you saved in other folders stay.": "Files you saved in other folders stay.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.",
-  "Auto-clear and Clear all move them to the Recycle Bin.": "Auto-clear and Clear all move them to the Recycle Bin."
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Auto-clear and Clear all move them to the Recycle Bin.",
+  "What's new in OddSnap": "What's new in OddSnap",
+  "Don't show again": "Don't show again",
+  "Show what's new after an update": "Show what's new after an update",
+  "Show the changes once when a new version is installed.": "Show the changes once when a new version is installed."
 }

@@ -129,6 +129,7 @@ public partial class SettingsWindow
     private System.Windows.Controls.Grid ToastFadeDurationRow => ToastPanelPage.Find<System.Windows.Controls.Grid>(nameof(ToastFadeDurationRow));
     private System.Windows.Controls.ComboBox ToastFadeDurationCombo => ToastPanelPage.Find<System.Windows.Controls.ComboBox>(nameof(ToastFadeDurationCombo));
     private Wpf.Ui.Controls.ToggleSwitch ShowStartupNotificationCheck => ToastPanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(ShowStartupNotificationCheck));
+    private Wpf.Ui.Controls.ToggleSwitch ShowNewsAfterUpdateCheck => ToastPanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(ShowNewsAfterUpdateCheck));
     private Wpf.Ui.Controls.ToggleSwitch ClosePreviewAfterCopyCheck => ToastPanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(ClosePreviewAfterCopyCheck));
     private System.Windows.Controls.TextBlock ToastLayoutSelectionText => ToastPanelPage.Find<System.Windows.Controls.TextBlock>(nameof(ToastLayoutSelectionText));
     private System.Windows.Controls.Button ResetToastButtonsBtn => ToastPanelPage.Find<System.Windows.Controls.Button>(nameof(ResetToastButtonsBtn));
