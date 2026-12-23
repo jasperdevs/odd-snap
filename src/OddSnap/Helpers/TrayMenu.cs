@@ -26,17 +26,7 @@ internal sealed class TrayMenu
 
     public void ShowAtCursor()
     {
-        var host = new Window
-        {
-            WindowStyle = WindowStyle.None,
-            AllowsTransparency = true,
-            Background = System.Windows.Media.Brushes.Transparent,
-            ShowInTaskbar = false,
-            ShowActivated = true,
-            Topmost = true,
-            Width = 0,
-            Height = 0,
-        };
+        var host = new UI.UnseenWindow { Topmost = true };
         // The menu gets the scaling of the monitor its owner is on.
         UI.WindowPlacement.MoveTo(host, new System.Drawing.Rectangle(System.Windows.Forms.Cursor.Position, new System.Drawing.Size(1, 1)));
         host.Show();

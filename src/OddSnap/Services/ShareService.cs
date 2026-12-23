@@ -27,16 +27,7 @@ internal static class ShareService
     {
         // The share window belongs to whichever window asked for it. The preview goes away on its own,
         // so ask from an invisible one that stays until sharing is done.
-        var host = new Window
-        {
-            Width = 1,
-            Height = 1,
-            WindowStyle = WindowStyle.None,
-            AllowsTransparency = true,
-            Background = System.Windows.Media.Brushes.Transparent,
-            ShowInTaskbar = false,
-            Title = LocalizationService.Translate("Share"),
-        };
+        var host = new UI.UnseenWindow { Title = LocalizationService.Translate("Share") };
         var room = UI.WindowPlacement.MoveTo(host, monitor);
         host.Left = room.Left + room.Width / 2;
         host.Top = room.Top + room.Height / 2;

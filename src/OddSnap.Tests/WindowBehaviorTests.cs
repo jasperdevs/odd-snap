@@ -132,10 +132,33 @@ public sealed class WindowBehaviorTests
     });
 
     [Fact]
+    public void AWindowThatOnlyHoldsAMenuIsNeverSeen() => LargeCaptureTests.OnWindowThread(() =>
+    {
+        var window = new OddSnap.UI.UnseenWindow();
+        // The style that the app has for all windows, which once made this one 460 by 320.
+        var style = new System.Windows.Style(typeof(System.Windows.Window));
+        style.Setters.Add(new System.Windows.Setter(System.Windows.FrameworkElement.MinWidthProperty, 460d));
+        window.Resources.Add(typeof(System.Windows.Window), style);
+        window.Resources.Add(typeof(OddSnap.UI.UnseenWindow), style);
+        window.Show();
+        Pump(100);
+        var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+        Assert.True(OddSnap.Native.User32.GetWindowRect(handle, out var at));
+        Assert.True(at.Right - at.Left <= 4 && at.Bottom - at.Top <= 4, $"{at.Right - at.Left} by {at.Bottom - at.Top}");
+        Assert.Equal(0, GetWindowLong(handle, -16) & 0x00C70000); // no title, frame or buttons
+        Assert.Equal(0, window.Opacity);
+        window.Close();
+
+        // A plain window gets that style, so nothing else may make one.
+        Assert.DoesNotContain(Directory.EnumerateFiles(Source(), "*.cs", SearchOption.AllDirectories)
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")), file => Regex.IsMatch(File.ReadAllText(file), @"new Window\b"));
+    });
+
+    [Fact]
     public void OnlyWhatFadesOverYourWorkIsSeeThrough()
     {
-        // A see-through window has no shadow. The last two are never seen: they only hold a menu and Windows' share window.
-        string[] allowed = ["ToastWindow.xaml", "PreviewWindow.xaml", "PinnedCaptureWindow.cs", "TrayMenu.cs", "ShareService.cs"];
+        // A see-through window has no shadow. The last one is never seen: it only holds a menu or Windows' share window.
+        string[] allowed = ["ToastWindow.xaml", "PreviewWindow.xaml", "PinnedCaptureWindow.cs", "UnseenWindow.cs"];
         var found = Directory.EnumerateFiles(Source(), "*.*", SearchOption.AllDirectories)
             .Where(file => Path.GetExtension(file) is ".cs" or ".xaml" && !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .Where(file => Path.GetExtension(file) == ".cs"
