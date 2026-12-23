@@ -1,11 +1,21 @@
-- A new logo and a new website, [getoddsnap.com](https://getoddsnap.com/).
-- Coming soon to the Microsoft Store.
-- A much smaller download: about 19 MB instead of 93. OddSnap now uses Microsoft's .NET 10, which setup installs if you don't have it. For the portable version, Windows shows you where to get it.
-- Less memory: about 23 MB instead of 63 while it waits in the tray. It also starts faster.
-- Faster captures on large and several monitors, faster PNG files, and lighter recordings.
-- History stays quick with thousands of captures, also when you press Select.
-- Settings looks and works like Windows 11's own, and its menu makes room in a narrow window. All upload services are in one list, with sharper logos.
-- Every window has the same title bar, shadow and corners, and buttons that delete something are red.
-- No more flashes: not from the first tooltip over a capture, and not when Settings or another window opens.
-- Making a recording with sound smaller works again.
-- After an update, OddSnap shows you what is new.
+### New
+- **New design.** A redesigned logo, and one consistent Windows 11 style across every window.
+- **New Settings.** Organized like Windows 11 Settings, with all upload services in one list.
+- **New backgrounds and frames.** Pick a look in the editor and use it for every screenshot.
+- **Release notes in the app.** See what changed after each update, or turn it off in Settings.
+- **New website.** Visit [getoddsnap.com](https://getoddsnap.com/).
+
+### Performance
+- **80% smaller installer.** Down from 93 MB to 19 MB.
+- **Lower memory use.** About 23 MB while idle in the tray, down from 63 MB.
+- **Faster throughout.** Quicker startup, captures on large and multiple monitors, and PNG saving.
+- **Smoother History.** Stays responsive with thousands of captures.
+
+### Fixed
+- Settings and other windows no longer flash white when they open.
+- The first tooltip during a capture no longer flickers.
+- Windows stay sharp on monitors with different scaling.
+- Recordings with sound can be made smaller again.
+
+### Requirements
+- OddSnap now runs on Microsoft .NET 10. The installer adds it if needed. For the portable version, [install it first](https://dotnet.microsoft.com/download/dotnet/10.0).

@@ -8,28 +8,38 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $files = "https://github.com/$Repository/releases/download/v$Version"
+# The same buttons as in the README, as they were in this version.
+$pictures = "https://raw.githubusercontent.com/$Repository/v$Version/assets/readme"
 $changes = (Get-Content -LiteralPath $ChangelogPath -Raw).Trim()
 
 # The website shows only what comes after "What's new" (site/src/components/ReleaseCard.tsx).
 $body = @"
-### [Download OddSnap for Windows]($files/App-OddSnap-Setup-x64.exe)
+<p>
+  <a href="$files/App-OddSnap-Setup-x64.exe"><img src="$pictures/setup-x64.png" alt="Setup for most PCs (x64)" height="48" /></a>
+  &nbsp;
+  <a href="$files/App-OddSnap-Setup-arm64.exe"><img src="$pictures/setup-arm64.png" alt="Setup for Arm64" height="48" /></a>
+  &nbsp;
+  <a href="$files/App-OddSnap-Setup-x86.exe"><img src="$pictures/setup-x86.png" alt="Setup for x86" height="48" /></a>
+  &nbsp;
+  <a href="$files/App-OddSnap-Portable-x64.zip"><img src="$pictures/portable.png" alt="Portable ZIP (x64)" height="48" /></a>
+</p>
 
-Already have it? Open Settings and choose **Check for updates**.
+Already installed? Go to **Settings** and select **Check for updates**.
 
 ## What's new
 
 $changes
 
-Something not working? [Report a problem](https://github.com/$Repository/issues/new/choose).
+Found a bug? [Report it here](https://github.com/$Repository/issues/new/choose).
 
 ## Other downloads
 
-| Your PC | Installer | Portable, nothing to install |
+| Your PC | Installer | Portable |
 | --- | --- | --- |
 | Most PCs (x64) | [Download]($files/App-OddSnap-Setup-x64.exe) | [Download]($files/App-OddSnap-Portable-x64.zip) |
 | Windows on ARM | [Download]($files/App-OddSnap-Setup-arm64.exe) | [Download]($files/App-OddSnap-Portable-arm64.zip) |
 | Older 32-bit PCs | [Download]($files/App-OddSnap-Setup-x86.exe) | [Download]($files/App-OddSnap-Portable-x86.zip) |
 
-Or with winget: ``winget install --id JasperDevs.OddSnap -e``
+With winget: ``winget install --id JasperDevs.OddSnap -e``
 "@
 Set-Content -LiteralPath $OutputPath -Value $body -Encoding utf8
