@@ -93,7 +93,7 @@ button, summary, select { cursor: pointer; }
 .nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; }
 .nav a { color: inherit; text-decoration: none; }
 .brand { display: flex; flex-shrink: 0; align-items: center; }
-.name { display: block; height: 1.72rem; transform: translateY(0.12rem); }
+.name { display: block; overflow: visible; height: 1.72rem; transform: translateY(0.12rem); }
 .name .burst { transform-box: fill-box; transform-origin: center; }
 .logo { display: block; flex-shrink: 0; }
 /* On a phone there is room for its O only. */
@@ -397,8 +397,7 @@ details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
   .desktop-window li:nth-child(4) svg > * { animation-delay: 0.54s; }
   .desktop-window li:nth-child(5) svg > * { animation-delay: 0.72s; }
   :is(.paused, .manual) :is(.hero-name .burst, .desktop-window li svg > *) { animation: none; }
-  .brand :is(.logo, .burst) { transition: transform 0.5s var(--spring); }
-  .brand:hover :is(.logo, .burst) { transform: rotate(180deg); }
+  .brand:hover :is(.logo, .burst) { animation: turn 0.5s; }
   .button svg { transition: transform 0.4s var(--spring); }
   .button.primary:hover svg { transform: translateY(3px) scale(1.15); }
   .button:not(.primary):hover svg { transform: rotate(-14deg) scale(1.2); }
@@ -512,7 +511,9 @@ details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
 @keyframes pop { from { opacity: 0; transform: translateY(26px) scale(0.96); } }
 @keyframes rise { from { transform: translateY(56px) rotate(var(--lean, 0deg)) scale(0.96); } }
 @keyframes tick { from { transform: scale(0) rotate(-60deg); } 70% { transform: scale(1.35); } }
-@keyframes go-off { 0%, 35.5% { transform: none; } 36.5% { transform: scale(0.8); } 38.5% { transform: scale(1.08) rotate(45deg); } 42%, 100% { transform: rotate(180deg); } }
+/* Small while it turns, or its points would run into the next letter. */
+@keyframes go-off { 0%, 35.5% { transform: none; } 36.5% { transform: scale(0.74); } 40% { transform: scale(0.74) rotate(180deg); } 41.3% { transform: scale(1.06) rotate(180deg); } 42.5%, 100% { transform: rotate(180deg); } }
+@keyframes turn { 25% { transform: scale(0.74); } 70% { transform: scale(0.74) rotate(180deg); } to { transform: rotate(180deg); } }
 @keyframes draw-tool { 0%, 44% { stroke-dashoffset: 0; } 44.1% { stroke-dashoffset: 1; } 52%, 100% { stroke-dashoffset: 0; } }
 @keyframes select-title { from { inset: -10px calc(100% + 14px) calc(100% + 8px) -16px; } 40%, to { inset: -10px -16px; } }
 @keyframes drag-title { from { top: -12px; left: -18px; } 40%, to { top: calc(100% + 7px); left: calc(100% + 13px); } }
