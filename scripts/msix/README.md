@@ -28,15 +28,21 @@ The Store does not take versions that start with 0, so 0.10.22 becomes 1.10.22.0
 
 Only one OddSnap runs at a time, so uninstall the GitHub copy after changing to the one from the Store.
 
-## Before the first submission
+## Testing a package
 
-1. Test the installed package. Turn on Developer Mode in Windows Settings, close the other OddSnap and run
-   `Add-AppxPackage -Register artifacts/msix/layout-x64/AppxManifest.xml`. Check shortcuts (also Win+Shift+S), capture,
-   recording with microphone and camera, installing FFmpeg, starting with Windows, and "Open with".
-   `Get-AppxPackage *OddSnap* | Remove-AppxPackage` removes it.
-2. Run the certification kit in a terminal opened as administrator:
-   `& "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe" test -appxpackagepath <package> -reportoutputpath <report.xml>`.
-   It installs the package, so sign a copy of it with a test certificate that this PC trusts first.
+Last done on December 22, 2026, with 1.10.22.0 for x64: it installed, ran and uninstalled cleanly, and the certification kit
+ended with a warning and no failed required test. By hand, still to do: pressing the shortcuts, recording with microphone
+and camera, installing FFmpeg, signing in with the startup task on, and "Open with".
+
+1. Turn on Developer Mode in Windows Settings, close the other OddSnap and run
+   `Add-AppxPackage -Register artifacts/msix/layout-x64/AppxManifest.xml`. Start it from the Start menu or as `OddSnap.exe`
+   in Run: opened from the folder, it does not run as the package. `Get-AppxPackage *OddSnap* | Remove-AppxPackage` removes it.
+   It shares the history in Pictures with the other OddSnap, so back that up first.
+2. With it installed, run the certification kit in a terminal opened as administrator:
+   `& "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe" test -packagefullname <full name> -reportoutputpath <report.xml>`.
+   Two results are known. **Blocked executables** fails, but is optional: it finds short words like "cmd" and "reg" in .NET and
+   other libraries, and that OddSnap starts programs such as FFmpeg. **DPIAwarenessValidation** warns that `OddSnap.exe` does not
+   declare itself per-monitor DPI aware.
 
 ## In Partner Center
 
