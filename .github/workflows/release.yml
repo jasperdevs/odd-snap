@@ -322,6 +322,7 @@ jobs:
           ./scripts/github-release/New-ReleaseBody.ps1 -Version $version -Repository '${{ github.repository }}' -ChangelogPath docs/CHANGELOG.md -OutputPath dist/RELEASE_BODY.md
 
       - name: Publish GitHub release
+        id: release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.version }}
@@ -334,6 +335,17 @@ jobs:
             dist/release-winget-manifests/**/*.yaml
           append_body: false
           body_path: dist/RELEASE_BODY.md
+
+      # People click along sooner when the first reactions are already there. They show as github-actions.
+      - name: React to the release
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          foreach ($reaction in 'rocket', 'hooray', 'heart') {
+            gh api 'repos/${{ github.repository }}/releases/${{ steps.release.outputs.id }}/reactions' -f content=$reaction --silent
+          }
 
       - name: Name the files for people
         continue-on-error: true
