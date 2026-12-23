@@ -54,7 +54,7 @@ public partial class ToastWindow : Window
     private static readonly List<ToastWindow> _retainedPinnedToasts = [];
     private static bool _isReflowingStack;
     private static OddSnap.Models.ToastPosition _position = OddSnap.Models.ToastPosition.Right;
-    private static double _durationSeconds = 2.5;
+    private static double _durationSeconds = Models.AppSettings.DefaultToastDurationSeconds;
     private double ToastDuration => _spec.Action is null ? _durationSeconds : Math.Max(10, _durationSeconds);
     private static bool _fadeOutEnabled;
     private static double _fadeOutSeconds = 1.0;

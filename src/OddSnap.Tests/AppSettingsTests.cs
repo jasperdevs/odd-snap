@@ -35,6 +35,23 @@ public class AppSettingsTests
     }
 
     [Fact]
+    public void Defaults_PreviewsStayFourSeconds_AndASavedTimeIsKept()
+    {
+        Assert.Equal(4.0, new AppSettings().ToastDurationSeconds);
+        Assert.True(OddSnap.Services.SettingsService.TryDeserialize("""{"ToastDurationSeconds":2.5}""", out var saved));
+        Assert.Equal(2.5, saved.ToastDurationSeconds);
+    }
+
+    [Fact]
+    public void Defaults_NothingIsUploadedOrPaintedOverWithoutAsking()
+    {
+        var settings = new AppSettings();
+        Assert.Equal(OddSnap.Services.UploadDestination.None, settings.ImageUploadDestination);
+        Assert.False(OddSnap.Services.UploadService.ShouldUploadScreenshot(settings, hasFilePath: true, useAiRedirect: false));
+        Assert.Equal((false, false, false), (settings.RecordMicrophone, settings.RecordWebcam, settings.HidePrivateInfo));
+    }
+
+    [Fact]
     public void Defaults_OddSnapUiRemainsVisibleInScreenshotsForCompatibility()
     {
         Assert.True(new AppSettings().ShowOddSnapUiInScreenshots);

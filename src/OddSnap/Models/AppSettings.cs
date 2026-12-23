@@ -140,6 +140,8 @@ public sealed class AppSettings
 {
     public const string DefaultFileNameTemplate = "{year}-{month}-{day}-{hour}-{min}-{sec}-{rand}";
     public const double DefaultUiScale = 1.0;
+    /// <summary>Long enough to reach a button on the preview. It waits while the mouse is on it.</summary>
+    public const double DefaultToastDurationSeconds = 4.0;
     public const double MinUiScale = 0.8;
     public const double MaxUiScale = 1.4;
 
@@ -292,7 +294,7 @@ public sealed class AppSettings
     public Services.UploadSettings ImageUploadSettings { get; set; } = new();
     public Services.StickerSettings StickerUploadSettings { get; set; } = new();
 
-    public double ToastDurationSeconds { get; set; } = 2.5;
+    public double ToastDurationSeconds { get; set; } = DefaultToastDurationSeconds;
     public bool ToastFadeOutEnabled { get; set; }
     public double ToastFadeOutSeconds { get; set; } = 1.0;
     public bool AutoPinPreviews { get; set; }
