@@ -45,7 +45,7 @@ winget install --id JasperDevs.OddSnap -e
 
 ## Everything it does
 
-<details open>
+<details>
 <summary><strong>Capture</strong></summary>
 <br />
 <table>
