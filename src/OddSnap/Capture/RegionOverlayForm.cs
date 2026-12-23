@@ -106,7 +106,6 @@ public sealed partial class RegionOverlayForm : ScreenPixelForm
     private const int Grid = 11, Cell = 10, Mag = Grid * Cell;
     private const int InfoH = 0, PPad = 0;
     private const int PW = Mag, PH = Mag;
-    private const int MagOff = 8;
 
     // Typed undo stack: all annotations in creation order
     private readonly List<Annotation> _drawings = new();

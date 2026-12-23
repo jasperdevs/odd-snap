@@ -220,7 +220,7 @@ public sealed partial class RegionOverlayForm
                 _selectionStart = _selectionEnd = e.Location;
                 _selectionRect = Rectangle.Empty;
                 _hasSelection = false;
-                ResetCaptureMagnifierDragPlacement();
+                _lastRenderedCapturePickerPoint = Point.Empty;
                 if (selectsAgain || _clickAutoDetectRect != detectedRect)
                     Invalidate();
                 break;
@@ -231,7 +231,7 @@ public sealed partial class RegionOverlayForm
                 _selectionStart = _selectionEnd = e.Location;
                 _selectionRect = Rectangle.Empty;
                 _hasSelection = false;
-                ResetCaptureMagnifierDragPlacement();
+                _lastRenderedCapturePickerPoint = Point.Empty;
                 _freeformPoints.Clear();
                 _freeformPoints.Add(e.Location);
                 if (!oldFreeformDirty.IsEmpty)

@@ -156,10 +156,11 @@ public sealed partial class RegionOverlayForm
         // Line + tick marks (tickHalf=6 perpendicular) + safety pad
         var lineRect = Rectangle.FromLTRB(minX - 12, minY - 12, maxX + 12, maxY + 12);
 
-        // Distance label floats above the midpoint. Worst-case label is ~280×40 with shadow.
-        int midX = (from.X + to.X) / 2;
-        int midY = (from.Y + to.Y) / 2;
-        var labelRect = new Rectangle(midX - 170, midY - 64, 340, 80);
+        // The label is beside the middle, on either side when the screen ends there. Worst-case label is ~280×40.
+        var everywhere = new RectangleF(-1e6f, -1e6f, 2e6f, 2e6f);
+        var labelRect = Rectangle.Ceiling(RectangleF.Union(
+            CursorLabelPlacement.PlaceBesideLine(from, to, new SizeF(300, 48), everywhere),
+            CursorLabelPlacement.PlaceBesideLine(to, from, new SizeF(300, 48), everywhere)));
 
         return Rectangle.Union(lineRect, labelRect);
     }

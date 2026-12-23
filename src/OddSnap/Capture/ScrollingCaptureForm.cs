@@ -224,7 +224,7 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
                 UpdateLiveSelectionAdorner();
                 InvalidateSelectionChrome(oldSelection, oldCursor, _selection, e.Location);
             }
-            _magHelper?.Update(e.Location, this, _virtualBounds, _isDragging ? GetMagnifierAvoidBounds() : Rectangle.Empty);
+            _magHelper?.Update(e.Location, this, _virtualBounds, _isDragging ? _selection : Rectangle.Empty, _isDragging ? GetReadoutBounds(e.Location) : Rectangle.Empty);
         }
     }
 
@@ -426,20 +426,11 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
         _selectionAdorner.SetSelection(_selection, PointToClient(Cursor.Position));
     }
 
-    private Rectangle GetMagnifierAvoidBounds()
-    {
-        if (_selection.Width <= 2 || _selection.Height <= 2)
-            return Rectangle.Empty;
-
-        var readoutBounds = SelectionSizeReadout.GetBounds(
-            PointToClient(Cursor.Position),
+    private Rectangle GetReadoutBounds(Point cursor) => SelectionSizeReadout.GetBounds(
+            cursor,
             _selection,
             _readoutFont,
             ClientRectangle);
-        return readoutBounds.IsEmpty
-            ? _selection
-            : Rectangle.Union(_selection, InflateForRepaint(readoutBounds, 8));
-    }
 
     private void InvalidateSelectionChrome(Rectangle oldSelection, Point oldCursor, Rectangle newSelection, Point newCursor)
     {

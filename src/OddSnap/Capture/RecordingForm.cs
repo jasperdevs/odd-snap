@@ -336,7 +336,7 @@ public sealed partial class RecordingForm : ScreenPixelForm
             {
                 UpdateAutoDetectRect(e.Location);
             }
-            _magHelper?.Update(e.Location, this, _virtualBounds, _isDragging ? GetMagnifierAvoidBounds() : Rectangle.Empty);
+            _magHelper?.Update(e.Location, this, _virtualBounds, _isDragging ? _selection : Rectangle.Empty, _isDragging ? GetReadoutBounds(e.Location) : Rectangle.Empty);
             return;
         }
         if (_state == State.Adjusting)
@@ -442,7 +442,8 @@ public sealed partial class RecordingForm : ScreenPixelForm
                 _autoDetectRect,
                 _readoutFont,
                 ClientRectangle,
-                GetRecordingReadoutDetails());
+                GetRecordingReadoutDetails(),
+                onScreen: Rectangle.Empty);
         }
         else if (_formatBar is null)
         {
@@ -570,21 +571,12 @@ public sealed partial class RecordingForm : ScreenPixelForm
     private string[] GetRecordingReadoutDetails()
         => [$"{GetRecordingFormatLabel()}  {_fps} FPS"];
 
-    private Rectangle GetMagnifierAvoidBounds()
-    {
-        if (_selection.Width <= 2 || _selection.Height <= 2)
-            return Rectangle.Empty;
-
-        var readoutBounds = SelectionSizeReadout.GetBounds(
-            PointToClient(Cursor.Position),
+    private Rectangle GetReadoutBounds(Point cursor) => SelectionSizeReadout.GetBounds(
+            cursor,
             _selection,
             _readoutFont,
             ClientRectangle,
             GetRecordingReadoutDetails());
-        return readoutBounds.IsEmpty
-            ? _selection
-            : Rectangle.Union(_selection, InflateForRepaint(readoutBounds, 8));
-    }
 
     private void InvalidateSelectionChrome(Rectangle oldSelection, Point oldCursor, Rectangle newSelection, Point newCursor)
     {

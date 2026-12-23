@@ -34,40 +34,6 @@ public class SharedCleanupUtilitiesTests
     }
 
     [Fact]
-    public void OverlayPlacement_UsesFirstCandidateThatAvoidsBlockedArea()
-    {
-        Point[] candidates = [new(10, 10), new(50, 50)];
-
-        var result = OverlayPlacement.Resolve(
-            candidates,
-            new Size(100, 100),
-            new Size(20, 20),
-            margin: 5,
-            avoidRect: new Rectangle(5, 5, 30, 30),
-            preferredIndex: 0);
-
-        Assert.Equal(new Point(50, 50), result.Position);
-        Assert.Equal(1, result.Index);
-    }
-
-    [Fact]
-    public void OverlayPlacement_ClampsFallbackWithinClientArea()
-    {
-        Point[] candidates = [new(90, 90)];
-
-        var result = OverlayPlacement.Resolve(
-            candidates,
-            new Size(100, 100),
-            new Size(20, 20),
-            margin: 5,
-            avoidRect: new Rectangle(0, 0, 100, 100),
-            preferredIndex: 0);
-
-        Assert.Equal(new Point(75, 75), result.Position);
-        Assert.Equal(0, result.Index);
-    }
-
-    [Fact]
     public void HotkeyConflictResolver_ClearsAndRestoresToolConflict()
     {
         var settings = new AppSettings();

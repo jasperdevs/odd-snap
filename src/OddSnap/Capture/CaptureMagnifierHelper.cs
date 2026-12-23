@@ -26,7 +26,6 @@ internal sealed class CaptureMagnifierHelper : IDisposable
     private int _lastPickedArgb = ScreenshotPixelSampler.OpaqueBlack;
     private string _hexStr = "";
     private string _rgbStr = "";
-    private int _placementIndex;
 
     /// <summary>
     /// Stores the screenshot reference for small per-frame samples.
@@ -44,7 +43,7 @@ internal sealed class CaptureMagnifierHelper : IDisposable
     /// <summary>
     /// Shows or updates the magnifier at the given cursor position (in form/overlay coords).
     /// </summary>
-    public void Update(Point cursorInForm, Form owner, Rectangle virtualBounds, Rectangle avoidRect = default)
+    public void Update(Point cursorInForm, Form owner, Rectangle virtualBounds, Rectangle selection = default, Rectangle readout = default)
     {
         if (_screenshot is null) return;
         if (_throttle.ElapsedMilliseconds < UiChrome.FrameIntervalMs && _form?.Visible == true) return;
@@ -72,9 +71,10 @@ internal sealed class CaptureMagnifierHelper : IDisposable
         EnsureForm(owner);
         var form = _form!;
 
-        var (mx, my) = CalcPosition(cursorInForm, owner.ClientSize, avoidRect);
-        form.Left = mx + virtualBounds.X - 4;
-        form.Top = my + virtualBounds.Y - 4;
+        var size = new Size(PickerMagnifierForm.TotalW, PickerMagnifierForm.GetTotalHeight(showInfo: false));
+        var place = CursorLabelPlacement.Place(cursorInForm, selection, size, owner.ClientRectangle, 12, readout);
+        form.Left = place.X + virtualBounds.X;
+        form.Top = place.Y + virtualBounds.Y;
         if (!form.Visible)
             form.Show(owner);
         form.UpdateMagnifier(_magBitmap, cursorInForm, _pickedColor, _hexStr, _rgbStr, showInfo: false);
@@ -98,7 +98,6 @@ internal sealed class CaptureMagnifierHelper : IDisposable
         _bmpH = 0;
         _lastSamplePoint = new Point(-1, -1);
         _lastPickedArgb = ScreenshotPixelSampler.OpaqueBlack;
-        _placementIndex = 0;
     }
 
     public bool IsVisible => _form?.Visible == true;
@@ -193,36 +192,6 @@ internal sealed class CaptureMagnifierHelper : IDisposable
         int g = Math.Min(((c >> 8) & 0xFF) + amt, 255);
         int b = Math.Min((c & 0xFF) + amt, 255);
         return unchecked((int)0xFF000000) | (r << 16) | (g << 8) | b;
-    }
-
-    private (int x, int y) CalcPosition(Point cursor, Size clientSize, Rectangle avoidRect)
-    {
-        int formW = PickerMagnifierForm.TotalW;
-        int formH = PickerMagnifierForm.GetTotalHeight(showInfo: false);
-        int margin = 12, offset = 8;
-        int preferredIndex = avoidRect.IsEmpty ? 0 : _placementIndex;
-        var candidates = new[]
-        {
-            new Point(cursor.X + offset + 4, cursor.Y + offset + 4),
-            new Point(cursor.X - offset - formW, cursor.Y + offset + 4),
-            new Point(cursor.X + offset + 4, cursor.Y - offset - formH),
-            new Point(cursor.X - offset - formW, cursor.Y - offset - formH),
-            avoidRect.IsEmpty ? Point.Empty : new Point(avoidRect.Right + offset, cursor.Y - formH / 2),
-            avoidRect.IsEmpty ? Point.Empty : new Point(avoidRect.Left - offset - formW, cursor.Y - formH / 2),
-            avoidRect.IsEmpty ? Point.Empty : new Point(cursor.X - formW / 2, avoidRect.Bottom + offset),
-            avoidRect.IsEmpty ? Point.Empty : new Point(cursor.X - formW / 2, avoidRect.Top - offset - formH)
-        };
-
-        var (position, index) = OverlayPlacement.Resolve(
-            candidates,
-            clientSize,
-            new Size(formW, formH),
-            margin,
-            avoidRect,
-            preferredIndex);
-        if (!avoidRect.IsEmpty)
-            _placementIndex = index;
-        return (position.X, position.Y);
     }
 
     public void Dispose()

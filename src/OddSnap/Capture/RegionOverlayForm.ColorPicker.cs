@@ -25,8 +25,6 @@ public sealed partial class RegionOverlayForm
     private PickerMagnifierForm? _pickerForm;
     private Point _pendingCapturePickerPoint;
     private bool _capturePickerUpdateQueued;
-    private int _captureMagnifierPlacementIndex;
-    private int _captureMagnifierDragQuadrant;
     private readonly System.Diagnostics.Stopwatch _capturePickerStopwatch = System.Diagnostics.Stopwatch.StartNew();
 
     private void OnPickerTick(object? sender, EventArgs e)
@@ -106,9 +104,9 @@ public sealed partial class RegionOverlayForm
             if (pickerForm is null)
                 return;
 
-            var (mx, my) = MagPos(_pickerCursorPos, showInfo: true);
-            pickerForm.Left = mx + _virtualBounds.X - 4;
-            pickerForm.Top = my + _virtualBounds.Y - 4;
+            var place = PlaceMagnifier(_pickerCursorPos, showInfo: true);
+            pickerForm.Left = place.X + _virtualBounds.X;
+            pickerForm.Top = place.Y + _virtualBounds.Y;
             if (!pickerForm.Visible)
                 pickerForm.Show(this);
             pickerForm.UpdateMagnifier(_magBitmap, _pickerCursorPos, _pickedColor, _hexStr, _rgbStr);
@@ -134,9 +132,6 @@ public sealed partial class RegionOverlayForm
         _capturePickerUpdateQueued = true;
         bool isSelectingCapture = _isSelecting &&
             (_mode is CaptureMode.Rectangle or CaptureMode.Center or CaptureMode.Ocr or CaptureMode.Scan or CaptureMode.Sticker or CaptureMode.Freeform);
-
-        if (isSelectingCapture)
-            ResetCaptureMagnifierPlacementOnDragReversal(overlayPoint);
 
         if (!_pickerBusy && (!isSelectingCapture || _capturePickerStopwatch.ElapsedMilliseconds >= UiChrome.FrameIntervalMs))
         {
@@ -164,14 +159,8 @@ public sealed partial class RegionOverlayForm
         _pickerCursorPos = overlayPoint;
         BuildMagnifier();
 
-        var avoidRect = GetCaptureMagnifierAvoidBounds();
-        var (mx, my) = MagPos(_pickerCursorPos, showInfo: false, avoidRect);
         var oldBounds = _captureMagnifierBounds;
-        _captureMagnifierBounds = new Rectangle(
-            mx - 4,
-            my - 4,
-            PickerMagnifierForm.TotalW,
-            PickerMagnifierForm.GetTotalHeight(showInfo: false));
+        _captureMagnifierBounds = PlaceCaptureMagnifier(_pickerCursorPos);
         _captureMagnifierVisible = true;
         InvalidateCaptureMagnifier(oldBounds);
         InvalidateCaptureMagnifier(_captureMagnifierBounds);
@@ -205,8 +194,6 @@ public sealed partial class RegionOverlayForm
         _capturePickerUpdateQueued = false;
         _lastRenderedCapturePickerPoint = Point.Empty;
         _lastMagnifierSamplePoint = new Point(-1, -1);
-        _captureMagnifierPlacementIndex = 0;
-        _captureMagnifierDragQuadrant = 0;
         _capturePickerStopwatch.Reset();
         _capturePickerStopwatch.Start();
     }
@@ -219,61 +206,23 @@ public sealed partial class RegionOverlayForm
         Invalidate(InflateForRepaint(bounds, 10));
     }
 
-    private void ResetCaptureMagnifierDragPlacement()
-    {
-        _captureMagnifierPlacementIndex = 0;
-        _captureMagnifierDragQuadrant = 0;
-        _lastRenderedCapturePickerPoint = Point.Empty;
-    }
-
-    private void ResetCaptureMagnifierPlacementOnDragReversal(Point overlayPoint)
-    {
-        var quadrant = GetDragQuadrant(_selectionStart, overlayPoint);
-        if (quadrant == 0 || quadrant == _captureMagnifierDragQuadrant)
-            return;
-
-        _captureMagnifierPlacementIndex = 0;
-        _lastRenderedCapturePickerPoint = Point.Empty;
-        _captureMagnifierDragQuadrant = quadrant;
-    }
-
-    private static int GetDragQuadrant(Point start, Point current)
-    {
-        int dx = current.X - start.X;
-        int dy = current.Y - start.Y;
-        if (Math.Abs(dx) < 24 && Math.Abs(dy) < 24)
-            return 0;
-
-        int sx = dx < 0 ? -1 : 1;
-        int sy = dy < 0 ? -1 : 1;
-        return (sx < 0 ? 1 : 2) | (sy < 0 ? 4 : 8);
-    }
-
-    private Rectangle GetCaptureMagnifierAvoidBounds()
+    /// <summary>Behind the size label while selecting, so the two never cover each other or the selection.</summary>
+    private Rectangle PlaceCaptureMagnifier(Point cursor)
     {
         if (!_isSelecting)
-            return Rectangle.Empty;
+            return PlaceMagnifier(cursor, showInfo: false);
 
-        Rectangle selectionBounds = Rectangle.Empty;
-        if (_selectionRect.Width > 0 && _selectionRect.Height > 0)
-            selectionBounds = _selectionRect;
-        else if (_mode == CaptureMode.Freeform && ShouldFillFreeformPreview(_freeformPoints))
-            selectionBounds = GetFreeformBounds(_freeformPoints);
-
-        if (selectionBounds.IsEmpty)
-            return Rectangle.Empty;
-
-        var readoutCursor = GetReadoutCursorPoint();
-        var readoutBounds = SelectionSizeReadout.GetBounds(
-            readoutCursor,
-            selectionBounds,
-            _readoutFont,
-            ClientRectangle,
-            GetSelectionReadoutDetails(readoutCursor));
-        return readoutBounds.IsEmpty
-            ? selectionBounds
-            : Rectangle.Union(selectionBounds, InflateForRepaint(readoutBounds, 8));
+        bool freeform = _mode == CaptureMode.Freeform;
+        var selection = !freeform ? _selectionRect : ShouldFillFreeformPreview(_freeformPoints) ? GetFreeformBounds(_freeformPoints) : Rectangle.Empty;
+        // Drawing around something goes in every direction, so there the labels keep to one side.
+        var onScreen = freeform ? Rectangle.Empty : selection;
+        var readout = SelectionSizeReadout.GetBounds(GetReadoutCursorPoint(), selection, _readoutFont, ClientRectangle,
+            GetSelectionReadoutDetails(GetReadoutCursorPoint()), onScreen);
+        return PlaceMagnifier(cursor, showInfo: false, onScreen, readout);
     }
+
+    private Rectangle PlaceMagnifier(Point cursor, bool showInfo, Rectangle selection = default, Rectangle readout = default) =>
+        CursorLabelPlacement.Place(cursor, selection, new Size(PickerMagnifierForm.TotalW, PickerMagnifierForm.GetTotalHeight(showInfo)), ClientRectangle, 12, readout);
 
     private void BuildMagnifier()
     {
@@ -373,43 +322,5 @@ public sealed partial class RegionOverlayForm
         int gg = Math.Min(((c >> 8) & 0xFF) + amt, 255);
         int b = Math.Min((c & 0xFF) + amt, 255);
         return unchecked((int)0xFF000000) | (r << 16) | (gg << 8) | b;
-    }
-
-    private (int, int) MagPos(Point c, bool showInfo = true, Rectangle avoidRect = default)
-    {
-        int formW = PickerMagnifierForm.TotalW;
-        int formH = PickerMagnifierForm.GetTotalHeight(showInfo);
-        int margin = 12;
-        int preferredIndex = _captureMagnifierPlacementIndex;
-        var candidates = BuildMagnifierPositionCandidates(c, formW, formH, MagOff, avoidRect);
-        var (position, index) = OverlayPlacement.Resolve(
-            candidates,
-            ClientSize,
-            new Size(formW, formH),
-            margin,
-            avoidRect,
-            preferredIndex);
-        _captureMagnifierPlacementIndex = index;
-        return (position.X, position.Y);
-    }
-
-    private static Point[] BuildMagnifierPositionCandidates(
-        Point cursor,
-        int formW,
-        int formH,
-        int offset,
-        Rectangle avoidRect)
-    {
-        return
-        [
-            new Point(cursor.X + offset, cursor.Y + offset),
-            new Point(cursor.X - offset - formW, cursor.Y + offset),
-            new Point(cursor.X + offset, cursor.Y - offset - formH),
-            new Point(cursor.X - offset - formW, cursor.Y - offset - formH),
-            avoidRect.IsEmpty ? Point.Empty : new Point(avoidRect.Right + offset, cursor.Y - formH / 2),
-            avoidRect.IsEmpty ? Point.Empty : new Point(avoidRect.Left - offset - formW, cursor.Y - formH / 2),
-            avoidRect.IsEmpty ? Point.Empty : new Point(cursor.X - formW / 2, avoidRect.Bottom + offset),
-            avoidRect.IsEmpty ? Point.Empty : new Point(cursor.X - formW / 2, avoidRect.Top - offset - formH)
-        ];
     }
 }

@@ -7,20 +7,20 @@ namespace OddSnap.Capture;
 
 internal static class SelectionSizeReadout
 {
-    private static int Offset => UiChrome.ScaleInt(12);
     private static int PadX => UiChrome.ScaleInt(8);
     private static int PadY => UiChrome.ScaleInt(4);
     private const int Gap = 3;
 
-    public static Rectangle GetBounds(Point cursor, Rectangle selection, Font font, Rectangle clientBounds, IReadOnlyList<string>? details = null)
+    /// <param name="onScreen">The selection as it is on the screen, when that is not its size in the picture. Empty keeps the label at the bottom right.</param>
+    public static Rectangle GetBounds(Point cursor, Rectangle selection, Font font, Rectangle clientBounds, IReadOnlyList<string>? details = null, Rectangle? onScreen = null)
     {
         if (selection.Width <= 2 || selection.Height <= 2)
             return Rectangle.Empty;
 
-        return GetTextBounds(cursor, Measure(BuildLines(selection, details), font), clientBounds);
+        return CursorLabelPlacement.Place(cursor, onScreen ?? selection, Measure(BuildLines(selection, details), font), clientBounds, Gap);
     }
 
-    public static void Draw(Graphics g, Point cursor, Rectangle selection, Font font, Rectangle clientBounds, IReadOnlyList<string>? details = null)
+    public static void Draw(Graphics g, Point cursor, Rectangle selection, Font font, Rectangle clientBounds, IReadOnlyList<string>? details = null, Rectangle? onScreen = null)
     {
         if (selection.Width <= 2 || selection.Height <= 2)
             return;
@@ -31,7 +31,7 @@ internal static class SelectionSizeReadout
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
         var lines = BuildLines(selection, details);
-        var label = GetTextBounds(cursor, Measure(lines, font), clientBounds);
+        var label = CursorLabelPlacement.Place(cursor, onScreen ?? selection, Measure(lines, font), clientBounds, Gap);
         WindowsDockRenderer.PaintSurface(g, label, UiChrome.ScaledControlRadius);
 
         int lineHeight = GetLineHeight(font);
@@ -58,21 +58,6 @@ internal static class SelectionSizeReadout
         }
 
         return new Size(width + PadX * 2, GetLineHeight(font) * lines.Count + PadY * 2);
-    }
-
-    private static Rectangle GetTextBounds(Point cursor, Size size, Rectangle clientBounds)
-    {
-        int x = cursor.X + Offset;
-        int y = cursor.Y + Offset;
-
-        if (x + size.Width > clientBounds.Right - Gap)
-            x = cursor.X - Offset - size.Width;
-        if (y + size.Height > clientBounds.Bottom - Gap)
-            y = cursor.Y - Offset - size.Height;
-
-        x = Math.Clamp(x, clientBounds.Left + Gap, Math.Max(clientBounds.Left + Gap, clientBounds.Right - size.Width - Gap));
-        y = Math.Clamp(y, clientBounds.Top + Gap, Math.Max(clientBounds.Top + Gap, clientBounds.Bottom - size.Height - Gap));
-        return new Rectangle(x, y, size.Width, size.Height);
     }
 
     private static int GetLineHeight(Font font)

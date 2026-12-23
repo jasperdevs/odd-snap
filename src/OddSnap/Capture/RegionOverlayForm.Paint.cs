@@ -132,7 +132,8 @@ public sealed partial class RegionOverlayForm
                     InPicturePixels(_selectionRect),
                     _readoutFont,
                     ClientRectangle,
-                    GetSelectionReadoutDetails(rectangleCursor));
+                    GetSelectionReadoutDetails(rectangleCursor),
+                    showsZoomedCrop ? Rectangle.Round(ToView(_selectionRect)) : _selectionRect);
                 g.Restore(labelState);
                 break;
 
@@ -147,7 +148,8 @@ public sealed partial class RegionOverlayForm
                         GetFreeformBounds(_freeformPoints),
                         _readoutFont,
                         ClientRectangle,
-                        GetSelectionReadoutDetails(freeformCursor));
+                        GetSelectionReadoutDetails(freeformCursor),
+                        onScreen: Rectangle.Empty);
                 }
                 break;
         }
@@ -196,7 +198,8 @@ public sealed partial class RegionOverlayForm
                 bounds,
                 _readoutFont,
                 ClientRectangle,
-                GetSelectionReadoutDetails(cursor));
+                GetSelectionReadoutDetails(cursor),
+                onScreen: Rectangle.Empty);
             if (!readoutBounds.IsEmpty)
                 dirty = Rectangle.Union(dirty, InflateForRepaint(readoutBounds, 10));
         }
@@ -362,8 +365,7 @@ public sealed partial class RegionOverlayForm
         float scale = _editorImage is null ? 1f : (float)_editorImage.Width / EditorBounds.Width;
         string text = $"{(int)(dist * scale)}px  \u00b7  {Math.Abs(dx) * scale:0} \u00d7 {Math.Abs(dy) * scale:0}  \u00b7  {angle:0.0}\u00b0";
         var sz = g.MeasureString(text, _rulerFont!);
-        var mid = new PointF((from.X + to.X) / 2f, (from.Y + to.Y) / 2f);
-        var label = new RectangleF(mid.X - sz.Width / 2f - 10, mid.Y - sz.Height - 14, sz.Width + 20, sz.Height + 10);
+        var label = CursorLabelPlacement.PlaceBesideLine(from, to, new SizeF(sz.Width + 20, sz.Height + 10), new RectangleF(0, 0, _bmpW, _bmpH));
         WindowsDockRenderer.PaintSurface(g, label, UiChrome.ScaledControlRadius);
         g.DrawString(text, _rulerFont!, _rulerFgBrush!, label.X + 10, label.Y + 5);
 
