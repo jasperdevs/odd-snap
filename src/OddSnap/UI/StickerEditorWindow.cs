@@ -117,8 +117,8 @@ internal sealed class StickerEditorWindow : Window
         };
         Deactivated += (_, _) => _canvas.SetSpace(false);
         Loaded += (_, _) => _canvas.Focus();
-        OddSnapUiCaptureVisibility.Track(this);
         WindowReveal.ShowWhenDrawn(this);
+        OddSnapUiCaptureVisibility.Track(this);
         UiScale.ApplyToWindow(this, layout, scaleWindowBounds: true);
         OddSnapWindowChrome.BlendTitleBar(this);
         Closing += (_, e) => e.Cancel = !Saved && _save.IsEnabled && !ThemedConfirmDialog.Confirm(this, "Discard changes?", "Your changes to this image have not been saved.", "Discard", "Cancel");

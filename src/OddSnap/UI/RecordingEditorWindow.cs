@@ -157,8 +157,8 @@ internal sealed class RecordingEditorWindow : Window
         Loaded += (_, _) => Start();
         Closing += (_, _) => _closing.Cancel(); // also while a file is being written, which keeps the original
         Closed += (_, _) => Cleanup();
-        OddSnapUiCaptureVisibility.Track(this);
         WindowReveal.ShowWhenDrawn(this);
+        OddSnapUiCaptureVisibility.Track(this);
         UiScale.ApplyToWindow(this, layout, scaleWindowBounds: true);
         OddSnapWindowChrome.BlendTitleBar(this);
         UpdateButtons();

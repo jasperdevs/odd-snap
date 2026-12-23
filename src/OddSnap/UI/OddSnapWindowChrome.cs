@@ -19,6 +19,7 @@ public static class OddSnapWindowChrome
     /// </summary>
     public static void Apply(Window window, string backgroundKey = "SolidBackgroundFillColorBaseBrush")
     {
+        WindowReveal.ShowWhenDrawn(window);
         window.AllowsTransparency = false;
         window.WindowStyle = WindowStyle.SingleBorderWindow;
         window.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, backgroundKey);
@@ -41,7 +42,6 @@ public static class OddSnapWindowChrome
             if (window.SizeToContent != SizeToContent.Manual)
                 window.InvalidateMeasure();
         };
-        WindowReveal.ShowWhenDrawn(window);
     }
 
     /// <summary>

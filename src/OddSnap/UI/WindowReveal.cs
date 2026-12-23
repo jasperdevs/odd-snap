@@ -17,6 +17,10 @@ internal static class WindowReveal
 {
     private const int WM_ERASEBKGND = 0x14;
 
+    /// <summary>
+    /// Call this before anything else that waits for the window to be made. Giving it its frame and title bar takes
+    /// a tenth of a second, and Windows already plays its opening animation during that, with a white sheet.
+    /// </summary>
     public static void ShowWhenDrawn(Window window)
     {
         WindowPlacement.KeepCenteredWhileOpening(window);

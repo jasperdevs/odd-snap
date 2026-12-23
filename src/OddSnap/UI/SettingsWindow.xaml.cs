@@ -123,11 +123,11 @@ public partial class SettingsWindow : Window
         _historyService = historyService;
         _imageSearchIndexService = imageSearchIndexService;
         InitializeComponent();
+        WindowReveal.ShowWhenDrawn(this);
         HookSettingsPages();
         OddSnapUiCaptureVisibility.Track(this);
         OddSnapWindowChrome.ExtendIntoTitleBar(this);
         SourceInitialized += (_, _) => ApplyNativeSettingsFrame();
-        WindowReveal.ShowWhenDrawn(this);
         ApplyThemeColors();
         Theme.Changed += ApplyThemeColors;
         LoadStaticFluentIcons();

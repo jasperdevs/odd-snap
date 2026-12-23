@@ -75,8 +75,8 @@ internal sealed class ResizeWindow : Window
         _height.TextChanged += (_, _) => Follow(_height, _width, (double)_original.Width / _original.Height);
         SetSize(original.Width);
         Loaded += (_, _) => { _width.Focus(); _width.SelectAll(); };
-        OddSnapUiCaptureVisibility.Track(this);
         WindowReveal.ShowWhenDrawn(this);
+        OddSnapUiCaptureVisibility.Track(this);
         UiScale.ApplyToWindow(this, layout, scaleWindowBounds: false);
         OddSnapWindowChrome.BlendTitleBar(this);
     }

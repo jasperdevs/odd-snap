@@ -125,8 +125,8 @@ internal sealed class BackdropWindow : Window
         _redraw.Tick += (_, _) => { _redraw.Stop(); Draw(); };
         Draw();
         Closed += (_, _) => { _redraw.Stop(); _sample.Dispose(); };
-        OddSnapUiCaptureVisibility.Track(this);
         WindowReveal.ShowWhenDrawn(this);
+        OddSnapUiCaptureVisibility.Track(this);
         UiScale.ApplyToWindow(this, layout, scaleWindowBounds: true);
         OddSnapWindowChrome.BlendTitleBar(this);
     }

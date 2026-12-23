@@ -74,8 +74,8 @@ internal sealed class ShrinkWindow : Window
         _limit.Text = start.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
         Loaded += (_, _) => { _limit.Focus(); _limit.SelectAll(); };
         Closing += (_, _) => _closing.Cancel();
-        OddSnapUiCaptureVisibility.Track(this);
         WindowReveal.ShowWhenDrawn(this);
+        OddSnapUiCaptureVisibility.Track(this);
         UiScale.ApplyToWindow(this, layout, scaleWindowBounds: false);
         OddSnapWindowChrome.BlendTitleBar(this);
         Update();

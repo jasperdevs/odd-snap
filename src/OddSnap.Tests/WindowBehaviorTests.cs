@@ -96,12 +96,19 @@ public sealed class WindowBehaviorTests
     [Fact]
     public void NoWindowIsThereBeforeItsPicture()
     {
-        // It would flash white. OddSnapWindowChrome.Apply does this by itself.
+        // It would flash white. OddSnapWindowChrome.Apply does this by itself, as the first thing.
+        Assert.Matches(@"public static void Apply\([^)]*\)\s*\{\s*WindowReveal\.ShowWhenDrawn\(window\);", File.ReadAllText(Path.Combine(Source(), "UI", "OddSnapWindowChrome.cs")));
         foreach (var file in Directory.EnumerateFiles(Path.Combine(Source(), "UI"), "*.cs").Where(file => Path.GetFileName(file) != "OddSnapWindowChrome.cs"))
         {
             var text = File.ReadAllText(file);
             if (text.Contains("BlendTitleBar(this)") || text.Contains("ExtendIntoTitleBar(this)"))
                 Assert.True(text.Contains("WindowReveal.ShowWhenDrawn(this)"), Path.GetFileName(file));
+
+            // First, or Windows shows the window while the others are still at work.
+            int held = Regex.Match(text, @"WindowReveal\.ShowWhenDrawn\((this|window)\);|OddSnapWindowChrome\.Apply\(this").Index;
+            var others = Regex.Matches(text, @"SourceInitialized \+=|OddSnapUiCaptureVisibility\.Track\((this|window)\)|BlendTitleBar\(this\)|ExtendIntoTitleBar\(this\)");
+            if (held > 0 && others.Count > 0)
+                Assert.True(held < others[0].Index, Path.GetFileName(file));
         }
     }
 
