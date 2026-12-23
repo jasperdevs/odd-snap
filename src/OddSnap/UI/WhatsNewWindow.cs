@@ -21,6 +21,7 @@ namespace OddSnap.UI;
 internal sealed partial class WhatsNewWindow : Window
 {
     private const string Website = "https://getoddsnap.com/";
+    private const string Issues = "https://github.com/jasperdevs/odd-snap/issues/new/choose";
 
     internal WhatsNewWindow(IReadOnlyList<string> notes, SettingsService settings)
     {
@@ -57,6 +58,11 @@ internal sealed partial class WhatsNewWindow : Window
 
         layout.Children.Add(new ScrollViewer { MaxHeight = 260, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list });
 
+        var report = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(T("Report bugs or request features")));
+        report.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "TextFillColorPrimaryBrush");
+        report.Click += (_, _) => Open(Issues);
+        layout.Children.Add(new TextBlock(report) { FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 6, 0, 0) });
+
         var hide = new Button { Content = T("Don't show again"), Margin = new Thickness(8, 8, 0, 0) };
         hide.Click += (_, _) =>
         {
@@ -65,7 +71,7 @@ internal sealed partial class WhatsNewWindow : Window
             Close();
         };
         var website = new Button { Content = T("Website"), MinWidth = 84, Margin = new Thickness(8, 8, 0, 0) };
-        website.Click += (_, _) => { OpenWebsite(); Close(); };
+        website.Click += (_, _) => { Open(Website); Close(); };
         var close = new Button { Content = T("Close"), Appearance = ControlAppearance.Primary, MinWidth = 84, IsCancel = true, Margin = new Thickness(8, 8, 0, 0) };
         close.Click += (_, _) => Close();
         layout.Children.Add(new WrapPanel
@@ -120,15 +126,15 @@ internal sealed partial class WhatsNewWindow : Window
         WindowPlacement.Put(this, area.Right - ActualWidth - 16, area.Bottom - ActualHeight - 16);
     }
 
-    private static void OpenWebsite()
+    private static void Open(string address)
     {
         try
         {
-            using var _ = Process.Start(new ProcessStartInfo(Website) { UseShellExecute = true });
+            using var _ = Process.Start(new ProcessStartInfo(address) { UseShellExecute = true });
         }
         catch (Exception ex)
         {
-            AppDiagnostics.LogError("whats-new.open-website", ex);
+            AppDiagnostics.LogError("whats-new.open", ex);
         }
     }
 

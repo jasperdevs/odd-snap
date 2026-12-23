@@ -20,6 +20,8 @@ Already have it? Open Settings and choose **Check for updates**.
 
 $changes
 
+Something not working? [Report a problem](https://github.com/$Repository/issues/new/choose).
+
 ## Other downloads
 
 | Your PC | Installer | Portable, nothing to install |
