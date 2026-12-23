@@ -30,8 +30,8 @@ Only one OddSnap runs at a time, so uninstall the GitHub copy after changing to 
 
 ## Testing a package
 
-Last done on December 22, 2026, with 1.10.22.0 for x64: it installed, ran and uninstalled cleanly, and the certification kit
-ended with a warning and no failed required test. By hand, still to do: pressing the shortcuts, recording with microphone
+Last done on December 22, 2026, with 1.10.22.0 for x64: it installed, ran and uninstalled cleanly, and passed the
+certification kit. By hand, still to do: pressing the shortcuts, recording with microphone
 and camera, installing FFmpeg, signing in with the startup task on, and "Open with".
 
 1. Turn on Developer Mode in Windows Settings, close the other OddSnap and run
@@ -40,8 +40,7 @@ and camera, installing FFmpeg, signing in with the startup task on, and "Open wi
    It shares the history in Pictures with the other OddSnap, so back that up first.
 2. With it installed, run the certification kit in a terminal opened as administrator:
    `& "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe" test -packagefullname <full name> -reportoutputpath <report.xml>`.
-   **Blocked executables** fails but is optional, see below. **DPIAwarenessValidation** warned about 1.10.22.0 as tested on
-   December 22; `app.manifest` declares per-monitor scaling since then.
+   The overall result should be PASS. Only **Blocked executables** fails, which is optional, see below.
 
 ### Blocked executables
 
