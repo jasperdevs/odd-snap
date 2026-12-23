@@ -2756,5 +2756,6 @@
   "White edge": "Hvid kant",
   "Stack": "Stak",
   "Even margins": "Ens margener",
-  "Waves": "Bølger"
+  "Waves": "Bølger",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap er slået fra under Startprogrammer i Windows-indstillinger. Slå det til der."
 }

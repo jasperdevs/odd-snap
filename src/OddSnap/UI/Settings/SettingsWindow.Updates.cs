@@ -18,6 +18,12 @@ public partial class SettingsWindow
     private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
     {
         RefreshDependenciesIfShown(checkForUpdates: true);
+        if (PackagedApp.IsPackaged)
+        {
+            OpenStoreUpdates();
+            return;
+        }
+
         await RefreshUpdateStatusAsync(true);
     }
 
@@ -62,6 +68,13 @@ public partial class SettingsWindow
     {
         if (_updateCheckInFlight || _isClosed)
             return;
+
+        // The Microsoft Store updates the packaged app.
+        if (PackagedApp.IsPackaged)
+        {
+            UpdateDetailText.Text = $"{LocalizationService.Format("Version {0}", UpdateService.GetCurrentVersionLabel().TrimStart('v'))} · Microsoft Store";
+            return;
+        }
 
         _updateCheckInFlight = true;
         CheckUpdatesButton.IsEnabled = false;
@@ -116,6 +129,18 @@ public partial class SettingsWindow
                     DownloadUpdateButton.IsEnabled = true;
                 CheckUpdatesButton.Content = LocalizationService.Translate("Check now");
             }
+        }
+    }
+
+    private static void OpenStoreUpdates()
+    {
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo("ms-windows-store://downloadsandupdates") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ToastWindow.ShowError(LocalizationService.Translate("Open failed"), ex.Message);
         }
     }
 

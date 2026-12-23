@@ -2756,5 +2756,6 @@
   "White edge": "白い縁",
   "Stack": "重ねたカード",
   "Even margins": "余白をそろえる",
-  "Waves": "波"
+  "Waves": "波",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "Windows の設定の「スタートアップ アプリ」で OddSnap がオフになっています。そこでオンにしてください。"
 }

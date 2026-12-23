@@ -2756,5 +2756,6 @@
   "White edge": "Viền trắng",
   "Stack": "Xếp chồng",
   "Even margins": "Lề đều nhau",
-  "Waves": "Sóng"
+  "Waves": "Sóng",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap đang bị tắt trong mục Ứng dụng khởi động ở Cài đặt Windows. Hãy bật ứng dụng tại đó."
 }

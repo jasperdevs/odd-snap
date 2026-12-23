@@ -2756,5 +2756,6 @@
   "White edge": "Белая кромка",
   "Stack": "Стопка",
   "Even margins": "Равные поля",
-  "Waves": "Волны"
+  "Waves": "Волны",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap отключён в разделе «Автозагрузка» в параметрах Windows. Включите его там."
 }

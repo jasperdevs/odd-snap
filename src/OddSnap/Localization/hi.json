@@ -2756,5 +2756,6 @@
   "White edge": "सफ़ेद किनारा",
   "Stack": "ढेर",
   "Even margins": "बराबर हाशिये",
-  "Waves": "लहरें"
+  "Waves": "लहरें",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "Windows सेटिंग्स में स्टार्टअप ऐप्स के अंतर्गत OddSnap बंद है। इसे वहाँ चालू करें।"
 }

@@ -2756,5 +2756,6 @@
   "White edge": "Valkoinen reuna",
   "Stack": "Pino",
   "Even margins": "Tasaiset marginaalit",
-  "Waves": "Aallot"
+  "Waves": "Aallot",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap on poistettu käytöstä Windowsin asetusten käynnistyssovelluksissa. Ota se käyttöön siellä."
 }

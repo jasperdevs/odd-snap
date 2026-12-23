@@ -2756,5 +2756,6 @@
   "White edge": "Λευκό περίγραμμα",
   "Stack": "Στοίβα",
   "Even margins": "Ίσα περιθώρια",
-  "Waves": "Κύματα"
+  "Waves": "Κύματα",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "Το OddSnap είναι απενεργοποιημένο στις Εφαρμογές εκκίνησης, στις Ρυθμίσεις των Windows. Ενεργοποιήστε το εκεί."
 }

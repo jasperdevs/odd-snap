@@ -2756,5 +2756,6 @@
   "White edge": "Bel rob",
   "Stack": "Sklad",
   "Even margins": "Enaki robovi",
-  "Waves": "Valovi"
+  "Waves": "Valovi",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap je izklopljen v razdelku Zagonske aplikacije v nastavitvah sistema Windows. Vklopite ga tam."
 }

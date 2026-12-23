@@ -2756,5 +2756,6 @@
   "White edge": "Біла облямівка",
   "Stack": "Стос",
   "Even margins": "Рівні поля",
-  "Waves": "Хвилі"
+  "Waves": "Хвилі",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap вимкнено в розділі «Автозапуск» у параметрах Windows. Увімкніть його там."
 }

@@ -2756,5 +2756,6 @@
   "White edge": "حافة بيضاء",
   "Stack": "بطاقات متراكمة",
   "Even margins": "هوامش متساوية",
-  "Waves": "أمواج"
+  "Waves": "أمواج",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "تم إيقاف OddSnap ضمن «تطبيقات بدء التشغيل» في إعدادات Windows. شغّله من هناك."
 }

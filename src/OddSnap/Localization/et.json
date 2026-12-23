@@ -2756,5 +2756,6 @@
   "White edge": "Valge serv",
   "Stack": "Virn",
   "Even margins": "Võrdsed veerised",
-  "Waves": "Lained"
+  "Waves": "Lained",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap on Windowsi sätetes käivitusrakenduste all välja lülitatud. Lülitage see seal sisse."
 }

@@ -70,6 +70,20 @@ public partial class SettingsWindow
     /// <summary>The settings as they are now, for a page that is filled in later.</summary>
     private AppSettings Settings => _settingsService.Settings;
 
+    /// <summary>It can also be turned on and off in Windows Settings and Task Manager.</summary>
+    private void LoadPackagedStartup(AppSettings settings)
+    {
+        StartMenuShortcutCard.Visibility = Visibility.Collapsed;
+        try
+        {
+            settings.StartWithWindows = PackagedApp.StartsWithWindows();
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("settings.packaged-startup", ex.Message, ex);
+        }
+    }
+
     private void LoadSettings()
     {
         var s = _settingsService.Settings;
@@ -83,6 +97,8 @@ public partial class SettingsWindow
         // General is always built; every other page is filled in once it is (see SettingsWindow.PageFill.cs).
         PopulateInterfaceLanguageOptions();
         SelectInterfaceLanguage(s.InterfaceLanguage);
+        if (PackagedApp.IsPackaged)
+            LoadPackagedStartup(s);
         StartWithWindowsCheck.IsChecked = s.StartWithWindows;
         CreateStartMenuShortcutCheck.IsChecked = s.CreateStartMenuShortcut;
         MuteSoundsCheck.IsChecked = s.MuteSounds;
@@ -162,6 +178,8 @@ public partial class SettingsWindow
                 : 0;
             AutoUpdateCheck.IsChecked = Settings.AutoCheckForUpdates;
             WriteDiagnosticLogsCheck.IsChecked = Settings.WriteDiagnosticLogs;
+            if (PackagedApp.IsPackaged)
+                AutoUpdateCard.Visibility = ReleasesAction.Visibility = Visibility.Collapsed;
             VersionText.Text = $"OddSnap {UpdateService.GetCurrentVersionLabel()}";
         });
 

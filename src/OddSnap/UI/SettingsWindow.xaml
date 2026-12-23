@@ -2263,7 +2263,7 @@
                                       Checked="StartWithWindowsCheck_Changed" Unchecked="StartWithWindowsCheck_Changed"/>
                         </Grid>
                     </Border>
-                    <Border Style="{StaticResource SettingCard}">
+                    <Border x:Name="StartMenuShortcutCard" Style="{StaticResource SettingCard}">
                         <Grid Style="{StaticResource SettingRow}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -3250,7 +3250,7 @@
                             </Grid>
                             </Border>
                             <StackPanel x:Name="DependenciesList"/>
-                            <Border Style="{StaticResource SettingCard}">
+                            <Border x:Name="AutoUpdateCard" Style="{StaticResource SettingCard}">
                                 <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
@@ -3350,7 +3350,7 @@
                                     </StackPanel>
                                 </Grid>
                             </ui:CardAction>
-                            <ui:CardAction Style="{StaticResource SupportCardAction}" Tag="https://github.com/jasperdevs/odd-snap/releases/latest" ToolTip="https://github.com/jasperdevs/odd-snap/releases/latest"
+                            <ui:CardAction x:Name="ReleasesAction" Style="{StaticResource SupportCardAction}" Tag="https://github.com/jasperdevs/odd-snap/releases/latest" ToolTip="https://github.com/jasperdevs/odd-snap/releases/latest"
                                            AutomationProperties.Name="Releases" Click="AboutLink_Click">
                                 <Grid>
                                     <Grid.ColumnDefinitions>

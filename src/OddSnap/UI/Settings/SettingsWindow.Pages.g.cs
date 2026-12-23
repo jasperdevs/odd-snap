@@ -187,6 +187,8 @@ public partial class SettingsWindow
     private Wpf.Ui.Controls.ToggleSwitch WriteDiagnosticLogsCheck => AboutPanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(WriteDiagnosticLogsCheck));
     private Wpf.Ui.Controls.CardAction KoFiSupportAction => AboutPanelPage.Find<Wpf.Ui.Controls.CardAction>(nameof(KoFiSupportAction));
     private Wpf.Ui.Controls.CardAction PayPalSupportAction => AboutPanelPage.Find<Wpf.Ui.Controls.CardAction>(nameof(PayPalSupportAction));
+    private System.Windows.Controls.Border AutoUpdateCard => AboutPanelPage.Find<System.Windows.Controls.Border>(nameof(AutoUpdateCard));
+    private Wpf.Ui.Controls.CardAction ReleasesAction => AboutPanelPage.Find<Wpf.Ui.Controls.CardAction>(nameof(ReleasesAction));
     private System.Windows.Controls.Button UninstallOddSnapBtn => AboutPanelPage.Find<System.Windows.Controls.Button>(nameof(UninstallOddSnapBtn));
     private System.Windows.Controls.Image AboutLogo => AboutPanelPage.Find<System.Windows.Controls.Image>(nameof(AboutLogo));
     private System.Windows.Controls.TextBlock VersionText => AboutPanelPage.Find<System.Windows.Controls.TextBlock>(nameof(VersionText));

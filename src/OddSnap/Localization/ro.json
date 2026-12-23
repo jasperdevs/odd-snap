@@ -2756,5 +2756,6 @@
   "White edge": "Margine albă",
   "Stack": "Stivă",
   "Even margins": "Margini egale",
-  "Waves": "Valuri"
+  "Waves": "Valuri",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap este dezactivat la Aplicații de pornire, în Setările Windows. Activați-l acolo."
 }

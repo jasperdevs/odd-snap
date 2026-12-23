@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using OddSnap.Capture;
@@ -12,7 +13,7 @@ public partial class App
     {
         Helpers.UiChrome.UseQuickToolTips();
         WheelScrolling.Register();
-        if (e.Args.Any(a => a.Equals("--uninstall", StringComparison.OrdinalIgnoreCase) || a.Equals("/uninstall", StringComparison.OrdinalIgnoreCase)))
+        if (!PackagedApp.IsPackaged && e.Args.Any(a => a.Equals("--uninstall", StringComparison.OrdinalIgnoreCase) || a.Equals("/uninstall", StringComparison.OrdinalIgnoreCase)))
         {
             base.OnStartup(e);
             try { UninstallService.RemoveInstalledAppEntry(); } catch (Exception ex) { AppDiagnostics.LogError("startup.uninstall.remove-installed-entry", ex); }
@@ -47,10 +48,15 @@ public partial class App
         if (!acquired)
         {
             // OddSnap is running already: it does what was asked. Started again without a command, it opens.
-            SingleInstanceActivationService.TryActivateExisting(
-                command ?? SingleInstanceActivationRequest.OpenSettings,
-                picture,
-                TimeSpan.FromMilliseconds(800));
+            // Not when Windows started it: at sign-in, another copy of OddSnap can be there first.
+            if (!PackagedApp.StartedWithWindows)
+            {
+                SingleInstanceActivationService.TryActivateExisting(
+                    command ?? SingleInstanceActivationRequest.OpenSettings,
+                    picture,
+                    TimeSpan.FromMilliseconds(800));
+            }
+
             base.OnStartup(e);
             Shutdown();
             return;
@@ -61,6 +67,7 @@ public partial class App
 
         try { UninstallService.RegisterInstalledAppEntry(); } catch (Exception ex) { AppDiagnostics.LogError("startup.register-installed-entry", ex); }
 
+        bool isFirstStart = !File.Exists(AppStoragePaths.SettingsPath);
         _settingsService = new SettingsService();
         _settingsService.Load();
         AppDiagnostics.Enabled = _settingsService.Settings.WriteDiagnosticLogs;
@@ -81,7 +88,12 @@ public partial class App
         if (isPostInstall)
             _settingsService.Settings.HasCompletedSetup = false;
 
-        try { SyncStartupRegistry(_settingsService.Settings.StartWithWindows); } catch (Exception ex) { AppDiagnostics.LogError("startup.sync-startup-registry", ex); }
+        // The packaged app is also turned on and off in Windows Settings, so after the first start that decides.
+        if (!PackagedApp.IsPackaged || isFirstStart)
+        {
+            try { SyncStartupRegistry(_settingsService.Settings.StartWithWindows); } catch (Exception ex) { AppDiagnostics.LogError("startup.sync-startup-registry", ex); }
+        }
+
         System.Windows.Forms.Application.EnableVisualStyles();
         SoundService.Muted = _settingsService.Settings.MuteSounds;
         SoundService.SetPack(_settingsService.Settings.SoundPack);
@@ -127,7 +139,7 @@ public partial class App
 
         _ = Task.Run(GifRecorder.DeleteAbandonedFrames);
 
-        if (_settingsService.Settings.AutoCheckForUpdates)
+        if (_settingsService.Settings.AutoCheckForUpdates && !PackagedApp.IsPackaged)
             _ = CheckForUpdatesOnStartupAsync();
 
         if (openSettingsAfterWizard || openSettingsOnStartup)

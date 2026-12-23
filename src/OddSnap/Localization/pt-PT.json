@@ -2756,5 +2756,6 @@
   "White edge": "Margem branca",
   "Stack": "Pilha",
   "Even margins": "Margens iguais",
-  "Waves": "Ondas"
+  "Waves": "Ondas",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "O OddSnap está desativado em Aplicações de arranque, nas Definições do Windows. Ative-o aí."
 }

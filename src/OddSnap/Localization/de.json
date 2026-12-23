@@ -2756,5 +2756,6 @@
   "White edge": "Weißer Rand",
   "Stack": "Stapel",
   "Even margins": "Gleiche Ränder",
-  "Waves": "Wellen"
+  "Waves": "Wellen",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap ist in den Windows-Einstellungen unter „Autostart“ ausgeschaltet. Schalten Sie es dort ein."
 }

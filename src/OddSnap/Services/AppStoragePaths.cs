@@ -4,7 +4,8 @@ namespace OddSnap.Services;
 
 /// <summary>
 /// Where OddSnap keeps its files. An installed copy uses the usual Windows places (AppData,
-/// Pictures). A portable copy keeps everything next to itself and leaves no trace elsewhere.
+/// Pictures), and one from the Microsoft Store its package's own folder instead of AppData.
+/// A portable copy keeps everything next to itself and leaves no trace elsewhere.
 /// </summary>
 internal static class AppStoragePaths
 {
@@ -59,6 +60,8 @@ internal static class AppStoragePaths
     private static StorageLayout ResolveLayout()
     {
         var runningDirectory = InstallService.GetRunningAppDirectory();
+        if (PackagedApp.IsPackaged)
+            return new StorageLayout(false, PackagedApp.DataDirectory, runningDirectory);
 
         // Velopack knows whether this is the installed app or the portable zip.
         try

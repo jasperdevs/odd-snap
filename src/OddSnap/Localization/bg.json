@@ -2756,5 +2756,6 @@
   "White edge": "Бял ръб",
   "Stack": "Купчина",
   "Even margins": "Равни полета",
-  "Waves": "Вълни"
+  "Waves": "Вълни",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap е изключен в „Приложения при стартиране“ в настройките на Windows. Включете го там."
 }

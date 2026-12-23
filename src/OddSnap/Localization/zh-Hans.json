@@ -2756,5 +2756,6 @@
   "White edge": "白色边缘",
   "Stack": "堆叠",
   "Even margins": "均匀边距",
-  "Waves": "波浪"
+  "Waves": "波浪",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap 在 Windows 设置的“启动应用”中已关闭。请在那里将其打开。"
 }

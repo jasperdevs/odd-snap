@@ -2756,5 +2756,6 @@
   "White edge": "Biała krawędź",
   "Stack": "Stos",
   "Even margins": "Równe marginesy",
-  "Waves": "Fale"
+  "Waves": "Fale",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap jest wyłączony w sekcji Aplikacje startowe w Ustawieniach systemu Windows. Włącz go tam."
 }

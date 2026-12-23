@@ -2756,5 +2756,6 @@
   "White edge": "Beyaz kenar",
   "Stack": "Yığın",
   "Even margins": "Eşit kenar boşlukları",
-  "Waves": "Dalgalar"
+  "Waves": "Dalgalar",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap, Windows Ayarları'ndaki Başlangıç uygulamaları bölümünde kapalı. Oradan açın."
 }

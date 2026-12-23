@@ -2756,5 +2756,6 @@
   "White edge": "ขอบสีขาว",
   "Stack": "การ์ดซ้อนกัน",
   "Even margins": "ระยะขอบเท่ากัน",
-  "Waves": "คลื่น"
+  "Waves": "คลื่น",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap ถูกปิดอยู่ในแอปเริ่มต้นระบบในการตั้งค่า Windows เปิดใช้งานได้ที่นั่น"
 }

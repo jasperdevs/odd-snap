@@ -201,7 +201,7 @@ public partial class App
             _historyService.RetentionPeriod = settings.HistoryRetention;
             _historyService.RecycleClearedFiles = settings.HistoryRetentionRecyclesFiles;
         }
-        SyncStartupRegistry(settings.StartWithWindows);
+        try { SyncStartupRegistry(settings.StartWithWindows); } catch (Exception ex) { AppDiagnostics.LogError("lifecycle.sync-startup-registry", ex); }
         _trayIcon?.RefreshLocalization();
         ApplyRuntimeSettings();
     }
@@ -253,6 +253,13 @@ public partial class App
 
     private void BeginUninstall()
     {
+        // Windows removes the packaged app, with its data.
+        if (PackagedApp.IsPackaged)
+        {
+            using var _ = Process.Start(new ProcessStartInfo("ms-settings:appsfeatures") { UseShellExecute = true });
+            return;
+        }
+
         _ = TryPostToAppDispatcher(() =>
         {
             if (!ThemedConfirmDialog.Confirm(

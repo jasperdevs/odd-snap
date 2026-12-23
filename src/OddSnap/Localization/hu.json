@@ -2756,5 +2756,6 @@
   "White edge": "Fehér szegély",
   "Stack": "Köteg",
   "Even margins": "Egyenlő margók",
-  "Waves": "Hullámok"
+  "Waves": "Hullámok",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "Az OddSnap ki van kapcsolva a Windows gépházában, az Indítópult alatt. Ott kapcsolhatja be."
 }

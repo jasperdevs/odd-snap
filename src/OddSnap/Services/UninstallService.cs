@@ -58,6 +58,10 @@ public static class UninstallService
 
     public static void SetStartMenuShortcut(bool enabled)
     {
+        // Windows lists a packaged app in the Start menu itself.
+        if (PackagedApp.IsPackaged)
+            return;
+
         if (enabled)
         {
             EnsureStartMenuShortcut();
@@ -118,6 +122,10 @@ public static class UninstallService
 
     public static void RegisterInstalledAppEntry()
     {
+        // Windows lists a packaged app under Installed apps itself.
+        if (PackagedApp.IsPackaged)
+            return;
+
         var exe = Environment.ProcessPath;
         if (string.IsNullOrWhiteSpace(exe) || !File.Exists(exe))
             return;
@@ -238,6 +246,12 @@ public static class UninstallService
 
     public static void SetStartupEntry(bool enabled)
     {
+        if (PackagedApp.IsPackaged)
+        {
+            PackagedApp.SetStartWithWindows(enabled);
+            return;
+        }
+
         // A copy run from a build folder (development or testing) must not take over, or remove,
         // the startup entry that belongs to the installed app.
         var running = Environment.ProcessPath;
