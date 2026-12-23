@@ -3,9 +3,10 @@
 Builds the package for the Microsoft Store, in artifacts/msix. How to submit it is in README.md.
 
 .DESCRIPTION
-The package is not signed: the Store signs it. Needs the .NET 9 SDK and the Windows SDK.
+The package is not signed: the Store signs it. Needs PowerShell 7, the .NET 9 SDK and the Windows SDK.
 The name and publisher are in identity.json and have to be the ones from Partner Center.
 #>
+#requires -Version 7
 param(
     [ValidateSet('win-x64', 'win-arm64', 'win-x86')] [string] $Runtime = 'win-x64',
     [string] $OutputDirectory = (Join-Path $PSScriptRoot '..\..\artifacts\msix')
@@ -58,6 +59,11 @@ foreach ($folder in $layout, $work) {
 
 # Separate files rather than one: Windows can then load them where they are, and an update only downloads what changed.
 Invoke-Tool 'dotnet' @('publish', $project, '-c', 'Release', '-r', $Runtime, '--self-contained', 'true', '-p:PublishSingleFile=false', '-p:StorePackage=true', '-o', $layout)
+# The Store does not want an app to download its own code, so the parts that the other versions get later must be there.
+$parts = @('libSkiaSharp.dll') + @(if ($architecture -ne 'x86') { 'onnxruntime.dll' })
+foreach ($part in $parts) {
+    if (-not (Test-Path -LiteralPath (Join-Path $layout $part))) { throw "$part is missing from the package." }
+}
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $layout 'LICENSE.txt')
 Copy-Item (Join-Path $PSScriptRoot 'THIRD-PARTY-NOTICES.txt') $layout
 

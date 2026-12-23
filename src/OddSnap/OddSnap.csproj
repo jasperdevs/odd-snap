@@ -209,8 +209,8 @@
       <!-- And the model runner brings 22 MB that only programs built against it in C++ need. In a single file, they are packed in before RemovePublishImportLibraries could delete them. -->
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.lib'" />
     </ItemGroup>
-    <!-- Not everyone uses these. NativePart downloads them when they are needed. -->
-    <ItemGroup>
+    <!-- Not everyone uses these. NativePart downloads them when they are needed. The Store wants all code in the package. -->
+    <ItemGroup Condition="'$(StorePackage)' != 'true'">
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'onnxruntime.dll' Or '%(Filename)%(Extension)' == 'onnxruntime_providers_shared.dll' Or '%(Filename)%(Extension)' == 'libSkiaSharp.dll'" />
     </ItemGroup>
     <!-- Whisper can also be used through this library, which wants a newer JSON library than .NET 9's. OddSnap does not. -->

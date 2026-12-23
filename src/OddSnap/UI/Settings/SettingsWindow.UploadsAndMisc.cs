@@ -44,7 +44,6 @@ internal static class SettingsComboSource
 
 public partial class SettingsWindow
 {
-    private const double SettingsComboItemWidth = 300;
     private const double SettingsComboTextWidth = 256;
     private static DataTemplate? s_settingsComboItemTemplate;
 
@@ -1753,7 +1752,6 @@ public partial class SettingsWindow
 
         var root = new FrameworkElementFactory(typeof(StackPanel));
         root.SetValue(StackPanel.OrientationProperty, System.Windows.Controls.Orientation.Horizontal);
-        root.SetValue(FrameworkElement.WidthProperty, SettingsComboItemWidth);
         root.SetValue(FrameworkElement.HeightProperty, 22.0);
         root.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
         root.SetValue(UIElement.SnapsToDevicePixelsProperty, true);
@@ -1776,7 +1774,7 @@ public partial class SettingsWindow
         root.AppendChild(iconFrame);
 
         var label = new FrameworkElementFactory(typeof(TextBlock));
-        label.SetValue(FrameworkElement.WidthProperty, SettingsComboTextWidth);
+        label.SetValue(FrameworkElement.MaxWidthProperty, SettingsComboTextWidth); // the list is as wide as its box
         label.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
         label.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
         label.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(SettingsComboOption.Text)) { Mode = System.Windows.Data.BindingMode.OneWay });

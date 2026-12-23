@@ -4234,7 +4234,7 @@
                                             <TextBlock Text="Upload service" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Choose where screenshots and captures are uploaded." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ComboBox x:Name="UploadDestCombo" Grid.Column="2" MaxWidth="280" HorizontalAlignment="Stretch" MaxDropDownHeight="320"
+                                        <ComboBox x:Name="UploadDestCombo" Grid.Column="2" Width="280" MaxDropDownHeight="320"
                                                   AutomationProperties.Name="Upload service"
                                                   ToolTip="Choose where screenshots and captures are uploaded."
                                                   SelectionChanged="UploadDestCombo_Changed">

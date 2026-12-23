@@ -41,6 +41,8 @@ internal sealed class RecordingEditorWindow : Window
     private readonly CaptionPanel _captions;
     private readonly Border _captionSide;
     private readonly TextBlock _status = new() { FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
+    private const double NarrowestWidth = 760;
+    private readonly Grid _tools, _footer;
     private readonly Button _play, _undo, _redo, _split, _remove, _speed, _captionButton, _delete, _size, _save, _saveCopy;
     private readonly DispatcherTimer _loading = new() { Interval = TimeSpan.FromMilliseconds(120) };
     private readonly DispatcherTimer _playing = new() { Interval = TimeSpan.FromMilliseconds(33) };
@@ -80,7 +82,8 @@ internal sealed class RecordingEditorWindow : Window
         Title = T("Edit recording");
         Width = 1000;
         Height = 700;
-        MinWidth = 760;
+        MinWidth = NarrowestWidth;
+        Loaded += (_, _) => KeepRoomForTools();
         MinHeight = 480;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         FontFamily = UiChrome.UiFontFamily;
@@ -107,7 +110,7 @@ internal sealed class RecordingEditorWindow : Window
             ToolTipService.SetShowOnDisabled(_captionButton, true);
         }
 
-        var tools = new Grid
+        _tools = new Grid
         {
             Margin = new Thickness(24, 12, 24, 0),
             Children =
@@ -132,7 +135,7 @@ internal sealed class RecordingEditorWindow : Window
 
         var left = new StackPanel { Orientation = Orientation.Horizontal, Children = { _delete, _size, _status } };
         var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, _saveCopy, _save } };
-        var footer = new Border { Padding = new Thickness(24, 16, 24, 16), Margin = new Thickness(0, 12, 0, 0), Child = new Grid { Children = { left, right } } };
+        var footer = new Border { Padding = new Thickness(24, 16, 24, 16), Margin = new Thickness(0, 12, 0, 0), Child = _footer = new Grid { Children = { left, right } } };
 
         _captions = new CaptionPanel(path, settings.CaptionModel, _closing.Token) { Margin = new Thickness(20, 16, 20, 16), ForResult = () => CaptionTrack.ForResult(UsedCaptions, _bar.Timeline) };
         _captions.Changed += () => { ShowCaption(); UpdateButtons(); };
@@ -144,8 +147,8 @@ internal sealed class RecordingEditorWindow : Window
         DockPanel.SetDock(footer, Dock.Bottom);
         DockPanel.SetDock(_captionSide, Dock.Right);
         DockPanel.SetDock(_bar, Dock.Bottom);
-        DockPanel.SetDock(tools, Dock.Bottom);
-        var layout = new DockPanel { Children = { footer, _captionSide, _bar, tools, stage } };
+        DockPanel.SetDock(_tools, Dock.Bottom);
+        var layout = new DockPanel { Children = { footer, _captionSide, _bar, _tools, stage } };
         Content = layout;
 
         _loading.Tick += (_, _) => LoadPictures();
@@ -169,6 +172,15 @@ internal sealed class RecordingEditorWindow : Window
         AutomationProperties.SetName(button, T(name));
         button.Click += (_, _) => clicked();
         return button;
+    }
+
+    /// <summary>The window can't get so narrow that the two sides of a row lie on top of each other.</summary>
+    private void KeepRoomForTools()
+    {
+        UpdateLayout();
+        static double Row(Grid row) => 80 + row.Children.OfType<StackPanel>().Sum(side => side.Children.OfType<FrameworkElement>().Sum(item => item.DesiredSize.Width));
+        double needed = Math.Max(Row(_footer), Row(_tools) + (ShowsCaptions ? _captionSide.Width : 0));
+        MinWidth = Math.Min(SystemParameters.WorkArea.Width, Math.Max(NarrowestWidth, needed));
     }
 
     private bool ShowsCaptions => _captionSide.Visibility == Visibility.Visible;
@@ -327,6 +339,7 @@ internal sealed class RecordingEditorWindow : Window
         _captionButton.Appearance = ShowsCaptions ? ControlAppearance.Primary : ControlAppearance.Secondary;
         ShowCaption();
         UpdateButtons();
+        KeepRoomForTools();
         if (ShowsCaptions)
             _ = _captions.StartAsync();
     }

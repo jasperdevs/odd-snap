@@ -4,7 +4,7 @@
 'win-x64', 'win-arm64', 'win-x86' | ForEach-Object { ./scripts/msix/Build-Msix.ps1 -Runtime $_ }
 ```
 
-This makes `artifacts/msix/OddSnap-Store-<version>-<architecture>.msix`, one for each kind of PC. It needs the .NET 9 SDK and the Windows SDK. The package is
+This makes `artifacts/msix/OddSnap-Store-<version>-<architecture>.msix`, one for each kind of PC. It needs PowerShell 7, the .NET 9 SDK and the Windows SDK. The package is
 not signed: the Store signs it. The installer and portable copy on GitHub are built as before and do not use anything here.
 
 | File | What it is |
@@ -20,6 +20,7 @@ The Store does not take versions that start with 0, so 0.10.22 becomes 1.10.22.0
 
 `Services/PackagedApp.cs` finds out whether OddSnap runs from its own package. If so:
 
+- The parts for stickers and WebP pictures are in the package. The other versions download them when they are first used.
 - The Store updates it. OddSnap does not look for updates, and **Check now** opens the updates page of the Store.
 - Windows lists and removes it. **Uninstall** opens Installed apps, and the Start menu setting is hidden.
 - It starts with Windows through a startup task, which is also under **Settings > Apps > Startup**. When it was turned off there, only the user can turn it on again.
