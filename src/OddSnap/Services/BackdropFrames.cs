@@ -170,23 +170,23 @@ internal static class BackdropFrames
         switch (frame)
         {
             case BackdropFrame.Glass:
-            {
-                float edge = Math.Max(3, 9 * unit), line = Math.Max(1, unit);
-                using var fill = new SolidBrush(Color.FromArgb(80, 255, 255, 255));
-                using var glass = Rounded(RectangleF.Inflate(picture, edge, edge), radius + edge);
-                g.FillPath(fill, glass);
-                using var rim = new Pen(Color.FromArgb(110, 255, 255, 255), line);
-                using var outline = Rounded(RectangleF.Inflate(picture, edge - line / 2, edge - line / 2), radius + edge - line / 2);
-                g.DrawPath(rim, outline);
-                break;
-            }
+                {
+                    float edge = Math.Max(3, 9 * unit), line = Math.Max(1, unit);
+                    using var fill = new SolidBrush(Color.FromArgb(80, 255, 255, 255));
+                    using var glass = Rounded(RectangleF.Inflate(picture, edge, edge), radius + edge);
+                    g.FillPath(fill, glass);
+                    using var rim = new Pen(Color.FromArgb(110, 255, 255, 255), line);
+                    using var outline = Rounded(RectangleF.Inflate(picture, edge - line / 2, edge - line / 2), radius + edge - line / 2);
+                    g.DrawPath(rim, outline);
+                    break;
+                }
             case BackdropFrame.Edge:
-            {
-                float edge = Math.Max(4, 12 * unit);
-                using var card = Rounded(RectangleF.Inflate(picture, edge, edge), radius + edge);
-                g.FillPath(Brushes.White, card);
-                break;
-            }
+                {
+                    float edge = Math.Max(4, 12 * unit);
+                    using var card = Rounded(RectangleF.Inflate(picture, edge, edge), radius + edge);
+                    g.FillPath(Brushes.White, card);
+                    break;
+                }
             case BackdropFrame.Stack:
                 for (int i = 2; i > 0; i--)
                 {
