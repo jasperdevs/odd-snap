@@ -26,9 +26,9 @@ Something not working? [Report a problem](https://github.com/$Repository/issues/
 
 | Your PC | Installer | Portable, nothing to install |
 | --- | --- | --- |
-| Most PCs (x64) | [Download]($files/App-OddSnap-Setup-x64.exe) | [Download]($files/OddSnap-Portable-x64.zip) |
-| Windows on ARM | [Download]($files/App-OddSnap-Setup-arm64.exe) | [Download]($files/OddSnap-Portable-arm64.zip) |
-| Older 32-bit PCs | [Download]($files/App-OddSnap-Setup-x86.exe) | [Download]($files/OddSnap-Portable-x86.zip) |
+| Most PCs (x64) | [Download]($files/App-OddSnap-Setup-x64.exe) | [Download]($files/App-OddSnap-Portable-x64.zip) |
+| Windows on ARM | [Download]($files/App-OddSnap-Setup-arm64.exe) | [Download]($files/App-OddSnap-Portable-arm64.zip) |
+| Older 32-bit PCs | [Download]($files/App-OddSnap-Setup-x86.exe) | [Download]($files/App-OddSnap-Portable-x86.zip) |
 
 Or with winget: ``winget install --id JasperDevs.OddSnap -e``
 "@

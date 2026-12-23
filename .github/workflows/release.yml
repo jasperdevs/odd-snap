@@ -178,10 +178,10 @@ jobs:
           }
 
           $archLabel = $rid -replace '^win-', ''
-          # GitHub sorts files by name: installers, then portable copies, then the files for updates.
+          # These names stay the same: links to the newest installer or portable copy use them.
           # Installed copies of OddSnap link to the installer by this name (UpdateService.GetInstallerName).
           $setupName = "App-OddSnap-Setup-$archLabel.exe"
-          $portableName = "OddSnap-Portable-$archLabel.zip"
+          $portableName = "App-OddSnap-Portable-$archLabel.zip"
           $fullName = "OddSnap-Update-$version-$rid-full.nupkg"
           $deltaName = "OddSnap-Update-$version-$rid-delta.nupkg"
 
@@ -328,7 +328,7 @@ jobs:
           name: OddSnap v${{ steps.version.outputs.version }}
           files: |
             dist/App-OddSnap-Setup-*.exe
-            dist/OddSnap-Portable-*.zip
+            dist/App-OddSnap-Portable-*.zip
             dist/OddSnap-Update-*.nupkg
             dist/releases.*.json
             dist/release-winget-manifests/**/*.yaml

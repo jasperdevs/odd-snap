@@ -209,7 +209,7 @@ jobs:
           $archLabel = "${{ matrix.arch }}"
           # The same names as in release.yml.
           $setupName = "App-OddSnap-Setup-$archLabel.exe"
-          $portableName = "OddSnap-Portable-$archLabel.zip"
+          $portableName = "App-OddSnap-Portable-$archLabel.zip"
           $fullName = "OddSnap-Update-$version-$rid-full.nupkg"
 
           $setup = Get-ChildItem $outDir -Filter '*-Setup.exe' | Select-Object -First 1
