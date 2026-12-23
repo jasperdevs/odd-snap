@@ -2455,9 +2455,9 @@
   "Round corners": "Pyöristetyt kulmat",
   "Match the screenshot": "Sovita kuvakaappaukseen",
   "Blurred screenshot": "Sumennettu kuvakaappaus",
-  "OddSnap hills": "OddSnap-kukkulat",
-  "OddSnap hills at sunset": "OddSnap-kukkulat auringonlaskussa",
-  "OddSnap hills at night": "OddSnap-kukkulat yöllä",
+  "OddSnap blue": "OddSnap-sininen",
+  "OddSnap sunset": "OddSnap-auringonlasku",
+  "OddSnap night": "OddSnap-yö",
   "Desktop wallpaper": "Työpöydän taustakuva",
   "No background": "Ei taustaa",
   "Choose a picture...": "Valitse kuva...",
@@ -2756,5 +2756,6 @@
   "White edge": "Valkoinen reuna",
   "Stack": "Pino",
   "Even margins": "Tasaiset marginaalit",
-  "Waves": "Aallot"
+  "Waves": "Aallot",
+  "Use for every screenshot": "Käytä jokaisessa näyttökuvassa"
 }

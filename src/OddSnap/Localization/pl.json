@@ -2455,9 +2455,9 @@
   "Round corners": "Zaokrąglone rogi",
   "Match the screenshot": "Dopasowane do zrzutu",
   "Blurred screenshot": "Rozmyty zrzut ekranu",
-  "OddSnap hills": "Wzgórza OddSnap",
-  "OddSnap hills at sunset": "Wzgórza OddSnap o zachodzie słońca",
-  "OddSnap hills at night": "Wzgórza OddSnap nocą",
+  "OddSnap blue": "OddSnap: niebieski",
+  "OddSnap sunset": "OddSnap: zachód słońca",
+  "OddSnap night": "OddSnap: noc",
   "Desktop wallpaper": "Tapeta pulpitu",
   "No background": "Bez tła",
   "Choose a picture...": "Wybierz obraz...",
@@ -2756,5 +2756,6 @@
   "White edge": "Biała krawędź",
   "Stack": "Stos",
   "Even margins": "Równe marginesy",
-  "Waves": "Fale"
+  "Waves": "Fale",
+  "Use for every screenshot": "Używaj na każdym zrzucie ekranu"
 }

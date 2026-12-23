@@ -2455,9 +2455,9 @@
   "Round corners": "Zaoblené rohy",
   "Match the screenshot": "Sladit se snímkem",
   "Blurred screenshot": "Rozmazaný snímek",
-  "OddSnap hills": "Kopce OddSnap",
-  "OddSnap hills at sunset": "Kopce OddSnap při západu slunce",
-  "OddSnap hills at night": "Kopce OddSnap v noci",
+  "OddSnap blue": "OddSnap modrá",
+  "OddSnap sunset": "OddSnap západ slunce",
+  "OddSnap night": "OddSnap noc",
   "Desktop wallpaper": "Tapeta plochy",
   "No background": "Bez pozadí",
   "Choose a picture...": "Zvolit obrázek...",
@@ -2756,5 +2756,6 @@
   "White edge": "Bílý okraj",
   "Stack": "Na sobě",
   "Even margins": "Stejné okraje",
-  "Waves": "Vlny"
+  "Waves": "Vlny",
+  "Use for every screenshot": "Použít pro každý snímek"
 }

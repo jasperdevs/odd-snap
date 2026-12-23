@@ -9,8 +9,10 @@ internal static partial class Dwm
     public const int DWMWA_CLOAKED = 14;
     public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+    private const int DWMWA_BORDER_COLOR = 34;
     public const int DWMWA_CAPTION_COLOR = 35;
     public const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
+    private const int DWMWA_COLOR_NONE = unchecked((int)0xFFFFFFFE);
     private const int DWMWA_COLOR_DEFAULT = unchecked((int)0xFFFFFFFF);
 
     public const int DWMWCP_DEFAULT = 0;
@@ -45,6 +47,16 @@ internal static partial class Dwm
             return;
 
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref preference, sizeof(int));
+    }
+
+    /// <summary>Takes away the thin line Windows draws around a menu or tooltip. Contrast themes keep it.</summary>
+    public static void TryRemoveOutline(IntPtr hwnd)
+    {
+        if (!IsWindows11)
+            return;
+
+        int color = Theme.Contrast is null ? DWMWA_COLOR_NONE : DWMWA_COLOR_DEFAULT;
+        DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref color, sizeof(int));
     }
 
     /// <summary>Hides a window without closing or minimizing it; it keeps drawing meanwhile.</summary>

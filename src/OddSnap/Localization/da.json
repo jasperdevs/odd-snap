@@ -2455,9 +2455,9 @@
   "Round corners": "Runde hjørner",
   "Match the screenshot": "Match skærmbilledet",
   "Blurred screenshot": "Sløret skærmbillede",
-  "OddSnap hills": "OddSnap-bakker",
-  "OddSnap hills at sunset": "OddSnap-bakker ved solnedgang",
-  "OddSnap hills at night": "OddSnap-bakker om natten",
+  "OddSnap blue": "OddSnap-blå",
+  "OddSnap sunset": "OddSnap-solnedgang",
+  "OddSnap night": "OddSnap-nat",
   "Desktop wallpaper": "Skrivebordsbaggrund",
   "No background": "Ingen baggrund",
   "Choose a picture...": "Vælg et billede...",
@@ -2756,5 +2756,6 @@
   "White edge": "Hvid kant",
   "Stack": "Stak",
   "Even margins": "Ens margener",
-  "Waves": "Bølger"
+  "Waves": "Bølger",
+  "Use for every screenshot": "Brug til alle skærmbilleder"
 }

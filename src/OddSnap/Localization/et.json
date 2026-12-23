@@ -2455,9 +2455,9 @@
   "Round corners": "Ümarad nurgad",
   "Match the screenshot": "Sobita kuvatõmmisega",
   "Blurred screenshot": "Hägustatud kuvatõmmis",
-  "OddSnap hills": "OddSnapi mäed",
-  "OddSnap hills at sunset": "OddSnapi mäed loojangul",
-  "OddSnap hills at night": "OddSnapi mäed öösel",
+  "OddSnap blue": "OddSnapi sinine",
+  "OddSnap sunset": "OddSnapi loojang",
+  "OddSnap night": "OddSnapi öö",
   "Desktop wallpaper": "Töölaua taustpilt",
   "No background": "Taustata",
   "Choose a picture...": "Vali pilt...",
@@ -2756,5 +2756,6 @@
   "White edge": "Valge serv",
   "Stack": "Virn",
   "Even margins": "Võrdsed veerised",
-  "Waves": "Lained"
+  "Waves": "Lained",
+  "Use for every screenshot": "Kasuta igal kuvatõmmisel"
 }

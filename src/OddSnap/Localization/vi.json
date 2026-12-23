@@ -2455,9 +2455,9 @@
   "Round corners": "Bo tròn góc",
   "Match the screenshot": "Hợp với ảnh chụp màn hình",
   "Blurred screenshot": "Ảnh chụp màn hình làm mờ",
-  "OddSnap hills": "Đồi OddSnap",
-  "OddSnap hills at sunset": "Đồi OddSnap lúc hoàng hôn",
-  "OddSnap hills at night": "Đồi OddSnap ban đêm",
+  "OddSnap blue": "Xanh OddSnap",
+  "OddSnap sunset": "Hoàng hôn OddSnap",
+  "OddSnap night": "Đêm OddSnap",
   "Desktop wallpaper": "Hình nền máy tính",
   "No background": "Không có nền",
   "Choose a picture...": "Chọn ảnh...",
@@ -2756,5 +2756,6 @@
   "White edge": "Viền trắng",
   "Stack": "Xếp chồng",
   "Even margins": "Lề đều nhau",
-  "Waves": "Sóng"
+  "Waves": "Sóng",
+  "Use for every screenshot": "Dùng cho mọi ảnh chụp màn hình"
 }

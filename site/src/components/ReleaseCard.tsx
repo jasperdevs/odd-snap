@@ -59,8 +59,10 @@ function toHtml(notes: string) {
     .join("\n");
 }
 
-// Release notes start with a list of the same downloads this page already shows.
-const changesOnly = (notes: string) => notes.replace(/^## Downloads\r?\n[\s\S]*?(?=^## )/m, "").replace(/^## Changes\r?\n/m, "").trim();
+// Release notes also list the downloads this page already shows: before the changes, and in newer ones after them too.
+const changesOnly = (notes: string) => notes
+  .replace(/^[\s\S]*?^## What's new\r?\n/m, "").replace(/^## Other downloads\r?\n[\s\S]*/m, "")
+  .replace(/^## Downloads\r?\n[\s\S]*?(?=^## )/m, "").replace(/^## Changes\r?\n/m, "").trim();
 
 export default function ReleaseCard({ release, latest }: { release: Release; latest: boolean }) {
   const changes = changesOnly(release.body ?? "");

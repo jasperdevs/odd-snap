@@ -2455,9 +2455,9 @@
   "Round corners": "Sudut membulat",
   "Match the screenshot": "Cocokkan dengan tangkapan layar",
   "Blurred screenshot": "Tangkapan layar buram",
-  "OddSnap hills": "Perbukitan OddSnap",
-  "OddSnap hills at sunset": "Perbukitan OddSnap saat senja",
-  "OddSnap hills at night": "Perbukitan OddSnap di malam hari",
+  "OddSnap blue": "Biru OddSnap",
+  "OddSnap sunset": "Senja OddSnap",
+  "OddSnap night": "Malam OddSnap",
   "Desktop wallpaper": "Wallpaper desktop",
   "No background": "Tanpa latar belakang",
   "Choose a picture...": "Pilih gambar...",
@@ -2756,5 +2756,6 @@
   "White edge": "Tepi putih",
   "Stack": "Tumpukan",
   "Even margins": "Margin merata",
-  "Waves": "Gelombang"
+  "Waves": "Gelombang",
+  "Use for every screenshot": "Gunakan untuk setiap cuplikan layar"
 }

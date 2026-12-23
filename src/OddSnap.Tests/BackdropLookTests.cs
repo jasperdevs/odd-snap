@@ -17,6 +17,24 @@ public sealed class BackdropLookTests
     }
 
     [Theory]
+    // on before, asked for, was asked for -> on after, look replaced
+    [InlineData(false, true, false, true, true)]
+    [InlineData(true, false, true, false, true)]
+    [InlineData(true, false, false, true, false)]
+    [InlineData(false, false, false, false, true)]
+    public void RememberBackdrop_OnlyReplacesTheLookOfEveryScreenshotWhenAsked(bool on, bool every, bool was, bool onAfter, bool replaced)
+    {
+        var usual = new BackdropStyle { Background = BackdropStyle.Night };
+        var once = new BackdropStyle { Background = BackdropStyle.Sunset };
+        var settings = new AppSettings { AddBackdrop = on, Backdrop = usual };
+
+        settings.RememberBackdrop(once, every, was);
+
+        Assert.Equal(onAfter, settings.AddBackdrop);
+        Assert.Equal(replaced ? once : usual, settings.Backdrop);
+    }
+
+    [Theory]
     [InlineData(BackdropFrame.None)]
     [InlineData(BackdropFrame.Glass)]
     [InlineData(BackdropFrame.Window)]

@@ -44,14 +44,16 @@ public enum BackdropPlacement
 /// <summary>How a screenshot is put on a background. Sizes are relative, so a look fits small and large screenshots.</summary>
 public sealed record BackdropStyle
 {
-    public const string Wallpaper = "wallpaper", Blur = "blur", Transparent = "none", OwnImage = "image", OwnColors = "colors",
-        Hills = "hills", HillsSunset = "hills-sunset", HillsNight = "hills-night";
+    public const string Wallpaper = "wallpaper", Blur = "blur", Transparent = "none", OwnImage = "image", OwnColors = "colors";
+
+    /// <summary>OddSnap's own: a selected area, with dark around it. The names are from before, so saved looks keep working.</summary>
+    public const string Blue = "hills", Sunset = "hills-sunset", Night = "hills-night";
 
     /// <summary>Colors picked to go with the screenshot.</summary>
     public const string Match = "match";
 
     /// <summary>The name of a gradient or color the renderer knows, or one of the constants above.</summary>
-    public string Background { get; init; } = "sunset";
+    public string Background { get; init; } = Blue;
 
     /// <summary>The file for <see cref="OwnImage"/>.</summary>
     public string? ImagePath { get; init; }

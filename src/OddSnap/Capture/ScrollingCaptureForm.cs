@@ -285,7 +285,7 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
         };
         _controlBar.Show();
 
-        _captureBorder = new RecordingBorderForm(_screenRegion, UiChrome.SystemAccent);
+        _captureBorder = new RecordingBorderForm(_screenRegion, SelectionFrameRenderer.LineColor);
         _captureBorder.Show();
         _captureBorder.UpdateSurface();
 

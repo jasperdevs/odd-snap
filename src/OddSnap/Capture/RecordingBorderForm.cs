@@ -14,7 +14,7 @@ internal sealed class RecordingBorderForm : ScreenPixelForm
     private Bitmap? _surface;
     private Graphics? _surfaceGraphics;
 
-    /// <param name="color">Red while recording, the accent color while collecting scrolling frames.</param>
+    /// <param name="color">Red while recording, white while collecting scrolling frames.</param>
     public RecordingBorderForm(Rectangle recordingScreenBounds, Color color)
     {
         _color = color;
@@ -71,6 +71,7 @@ internal sealed class RecordingBorderForm : ScreenPixelForm
         var region = new Rectangle(_pad, _pad, _recordingScreenBounds.Width, _recordingScreenBounds.Height);
         g.SmoothingMode = SmoothingMode.None;
         g.PixelOffsetMode = PixelOffsetMode.None;
+        FillFrame(g, Rectangle.Inflate(region, line + 2, line + 2), 1, SelectionFrameRenderer.EdgeColor);
         FillFrame(g, Rectangle.Inflate(region, line + 1, line + 1), line, _color);
 
         g.Flush(FlushIntention.Sync);

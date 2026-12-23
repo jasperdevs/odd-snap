@@ -91,6 +91,7 @@ public partial class App
         Theme.Refresh();
         ApplyFluentControlTheme();
         Theme.Changed += ApplyFluentControlTheme;
+        Presentation.FlatPopup.Apply();
         OddSnapUiCaptureVisibility.SetShowInScreenshots(_settingsService.Settings.ShowOddSnapUiInScreenshots);
         Helpers.UiChrome.DetectRefreshRate();
         ToastWindow.SetPosition(_settingsService.Settings.ToastPosition);

@@ -332,8 +332,10 @@ public partial class App
     /// <summary>Takes ownership of <paramref name="picture"/>.</summary>
     private BackdropWindow CreateBackdropWindow(Bitmap picture, BackdropStyle? current)
     {
+        var settings = _settingsService!.Settings;
         using (picture)
-            return new BackdropWindow(picture, current ?? _settingsService!.Settings.Backdrop, "Apply", canRemove: current is not null);
+            return new BackdropWindow(picture, current ?? settings.Backdrop, "Apply", canRemove: current is not null,
+                forEveryScreenshot: settings.AddBackdrop && (current is null || current == settings.Backdrop));
     }
 
     private RegionOverlayForm.BackdropChoice ReadBackdropChoice(BackdropWindow window)
@@ -343,7 +345,7 @@ public partial class App
         if (!window.Accepted)
             return default;
 
-        _settingsService!.Settings.Backdrop = window.Look;
+        _settingsService!.Settings.RememberBackdrop(window.Look, window.ForEveryScreenshot, window.WasForEveryScreenshot);
         _settingsService.Save();
         return new(window.Look, Remove: false);
     }

@@ -2828,7 +2828,7 @@
                                             <Border Width="300" Height="188" Margin="0,8,24,8" CornerRadius="8"
                                                     BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="{DynamicResource SurfaceOutlineThickness}">
                                                 <Border.Background>
-                                                    <ImageBrush ImageSource="pack://application:,,,/Assets/hills.jpg" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                    <ImageBrush ImageSource="pack://application:,,,/Assets/wallpaper.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
                                                 </Border.Background>
                                                 <Grid x:Name="ToastLayoutPreviewSurface">
                                                             <Border x:Name="ToastSlotTopLeft"

@@ -2455,9 +2455,9 @@
   "Round corners": "Zaobljeni vogali",
   "Match the screenshot": "Po posnetku zaslona",
   "Blurred screenshot": "Zamegljen posnetek zaslona",
-  "OddSnap hills": "Griči OddSnap",
-  "OddSnap hills at sunset": "Griči OddSnap ob sončnem zahodu",
-  "OddSnap hills at night": "Griči OddSnap ponoči",
+  "OddSnap blue": "OddSnap modra",
+  "OddSnap sunset": "OddSnap sončni zahod",
+  "OddSnap night": "OddSnap noč",
   "Desktop wallpaper": "Ozadje namizja",
   "No background": "Brez ozadja",
   "Choose a picture...": "Izberi sliko ...",
@@ -2756,5 +2756,6 @@
   "White edge": "Bel rob",
   "Stack": "Sklad",
   "Even margins": "Enaki robovi",
-  "Waves": "Valovi"
+  "Waves": "Valovi",
+  "Use for every screenshot": "Uporabi za vsak posnetek zaslona"
 }

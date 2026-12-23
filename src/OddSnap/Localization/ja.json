@@ -2455,9 +2455,9 @@
   "Round corners": "角を丸くする",
   "Match the screenshot": "スクリーンショットに合わせる",
   "Blurred screenshot": "ぼかしたスクリーンショット",
-  "OddSnap hills": "OddSnap の丘",
-  "OddSnap hills at sunset": "夕暮れの OddSnap の丘",
-  "OddSnap hills at night": "夜の OddSnap の丘",
+  "OddSnap blue": "OddSnap ブルー",
+  "OddSnap sunset": "OddSnap 夕焼け",
+  "OddSnap night": "OddSnap 夜",
   "Desktop wallpaper": "デスクトップの壁紙",
   "No background": "背景なし",
   "Choose a picture...": "画像を選択…",
@@ -2756,5 +2756,6 @@
   "White edge": "白い縁",
   "Stack": "重ねたカード",
   "Even margins": "余白をそろえる",
-  "Waves": "波"
+  "Waves": "波",
+  "Use for every screenshot": "すべてのスクリーンショットに使う"
 }

@@ -2455,9 +2455,9 @@
   "Round corners": "圆角",
   "Match the screenshot": "匹配截图",
   "Blurred screenshot": "模糊的截图",
-  "OddSnap hills": "OddSnap 山丘",
-  "OddSnap hills at sunset": "日落时的 OddSnap 山丘",
-  "OddSnap hills at night": "夜晚的 OddSnap 山丘",
+  "OddSnap blue": "OddSnap 蓝",
+  "OddSnap sunset": "OddSnap 日落",
+  "OddSnap night": "OddSnap 夜晚",
   "Desktop wallpaper": "桌面壁纸",
   "No background": "无背景",
   "Choose a picture...": "选择图片…",
@@ -2756,5 +2756,6 @@
   "White edge": "白色边缘",
   "Stack": "堆叠",
   "Even margins": "均匀边距",
-  "Waves": "波浪"
+  "Waves": "波浪",
+  "Use for every screenshot": "用于每张截图"
 }

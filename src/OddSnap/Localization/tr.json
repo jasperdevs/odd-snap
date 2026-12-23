@@ -2455,9 +2455,9 @@
   "Round corners": "Yuvarlak köşeler",
   "Match the screenshot": "Ekran görüntüsüne uydur",
   "Blurred screenshot": "Bulanık ekran görüntüsü",
-  "OddSnap hills": "OddSnap tepeleri",
-  "OddSnap hills at sunset": "Gün batımında OddSnap tepeleri",
-  "OddSnap hills at night": "Gece OddSnap tepeleri",
+  "OddSnap blue": "OddSnap mavisi",
+  "OddSnap sunset": "OddSnap gün batımı",
+  "OddSnap night": "OddSnap gecesi",
   "Desktop wallpaper": "Masaüstü duvar kağıdı",
   "No background": "Arka plan yok",
   "Choose a picture...": "Resim seç...",
@@ -2756,5 +2756,6 @@
   "White edge": "Beyaz kenar",
   "Stack": "Yığın",
   "Even margins": "Eşit kenar boşlukları",
-  "Waves": "Dalgalar"
+  "Waves": "Dalgalar",
+  "Use for every screenshot": "Her ekran görüntüsünde kullan"
 }

@@ -2455,9 +2455,9 @@
   "Round corners": "Заокруглені кути",
   "Match the screenshot": "Під колір знімка",
   "Blurred screenshot": "Розмитий знімок",
-  "OddSnap hills": "Пагорби OddSnap",
-  "OddSnap hills at sunset": "Пагорби OddSnap на заході сонця",
-  "OddSnap hills at night": "Пагорби OddSnap уночі",
+  "OddSnap blue": "Синій OddSnap",
+  "OddSnap sunset": "Захід сонця OddSnap",
+  "OddSnap night": "Ніч OddSnap",
   "Desktop wallpaper": "Шпалери робочого столу",
   "No background": "Без тла",
   "Choose a picture...": "Вибрати зображення...",
@@ -2756,5 +2756,6 @@
   "White edge": "Біла облямівка",
   "Stack": "Стос",
   "Even margins": "Рівні поля",
-  "Waves": "Хвилі"
+  "Waves": "Хвилі",
+  "Use for every screenshot": "Використовувати для кожного скриншота"
 }

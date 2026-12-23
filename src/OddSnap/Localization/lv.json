@@ -2455,9 +2455,9 @@
   "Round corners": "Noapaļoti stūri",
   "Match the screenshot": "Pieskaņot ekrānuzņēmumam",
   "Blurred screenshot": "Aizmiglots ekrānuzņēmums",
-  "OddSnap hills": "OddSnap pakalni",
-  "OddSnap hills at sunset": "OddSnap pakalni saulrietā",
-  "OddSnap hills at night": "OddSnap pakalni naktī",
+  "OddSnap blue": "OddSnap zilā",
+  "OddSnap sunset": "OddSnap saulriets",
+  "OddSnap night": "OddSnap nakts",
   "Desktop wallpaper": "Darbvirsmas fona attēls",
   "No background": "Bez fona",
   "Choose a picture...": "Izvēlēties attēlu...",
@@ -2756,5 +2756,6 @@
   "White edge": "Balta mala",
   "Stack": "Kaudze",
   "Even margins": "Vienādas piemales",
-  "Waves": "Viļņi"
+  "Waves": "Viļņi",
+  "Use for every screenshot": "Izmantot katram ekrānuzņēmumam"
 }

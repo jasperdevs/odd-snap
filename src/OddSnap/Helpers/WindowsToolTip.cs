@@ -58,6 +58,7 @@ public sealed class WindowsToolTip : ScreenPixelForm
     {
         base.OnHandleCreated(e);
         OddSnap.Native.Dwm.TrySetWindowCornerPreference(Handle, OddSnap.Native.Dwm.DWMWCP_ROUNDSMALL);
+        OddSnap.Native.Dwm.TryRemoveOutline(Handle);
         CaptureWindowExclusion.Apply(this);
     }
 

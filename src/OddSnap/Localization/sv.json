@@ -2455,9 +2455,9 @@
   "Round corners": "Runda hörn",
   "Match the screenshot": "Matcha skärmdumpen",
   "Blurred screenshot": "Suddig skärmdump",
-  "OddSnap hills": "OddSnap-kullar",
-  "OddSnap hills at sunset": "OddSnap-kullar i solnedgång",
-  "OddSnap hills at night": "OddSnap-kullar på natten",
+  "OddSnap blue": "OddSnap-blå",
+  "OddSnap sunset": "OddSnap-solnedgång",
+  "OddSnap night": "OddSnap-natt",
   "Desktop wallpaper": "Skrivbordsbakgrund",
   "No background": "Ingen bakgrund",
   "Choose a picture...": "Välj en bild...",
@@ -2756,5 +2756,6 @@
   "White edge": "Vit kant",
   "Stack": "Stapel",
   "Even margins": "Jämna marginaler",
-  "Waves": "Vågor"
+  "Waves": "Vågor",
+  "Use for every screenshot": "Använd för varje skärmbild"
 }

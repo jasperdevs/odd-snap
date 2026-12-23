@@ -2455,9 +2455,9 @@
   "Round corners": "Colțuri rotunjite",
   "Match the screenshot": "Asortat cu captura",
   "Blurred screenshot": "Captură estompată",
-  "OddSnap hills": "Dealurile OddSnap",
-  "OddSnap hills at sunset": "Dealurile OddSnap la apus",
-  "OddSnap hills at night": "Dealurile OddSnap noaptea",
+  "OddSnap blue": "Albastru OddSnap",
+  "OddSnap sunset": "Apus OddSnap",
+  "OddSnap night": "Noapte OddSnap",
   "Desktop wallpaper": "Fundal de desktop",
   "No background": "Fără fundal",
   "Choose a picture...": "Alege o imagine...",
@@ -2756,5 +2756,6 @@
   "White edge": "Margine albă",
   "Stack": "Stivă",
   "Even margins": "Margini egale",
-  "Waves": "Valuri"
+  "Waves": "Valuri",
+  "Use for every screenshot": "Folosește la fiecare captură"
 }

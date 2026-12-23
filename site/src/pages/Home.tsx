@@ -1,9 +1,12 @@
+import { useEffect } from "react";
 import { useReleases } from "../hooks/useReleases";
 import Comparison from "../components/Comparison";
 import FeatureBrowser from "../components/FeatureBrowser";
 import FeaturePicture from "../components/FeaturePicture";
 import HeroDemo from "../components/HeroDemo";
 import { DownloadIcon, GitHubIcon } from "../components/Icons";
+import Logo, { Name } from "../components/Logo";
+import StickerPile from "../components/StickerPile";
 import { featureText, highlights } from "../data/features";
 import { t } from "../i18n";
 
@@ -30,13 +33,26 @@ export default function Home() {
   const { releases } = useReleases();
   const download = (releases[0] && pickInstaller(releases[0].assets)) ?? "#/downloads";
 
+  // Each heading gets selected once, when it is well in view.
+  useEffect(() => {
+    const watch = new IntersectionObserver((entries) => {
+      for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) continue;
+        target.classList.add("picked");
+        watch.unobserve(target);
+      }
+    }, { rootMargin: "0px 0px -22% 0px", threshold: 1 });
+    document.querySelectorAll(".section > h2").forEach((heading) => watch.observe(heading));
+    return () => watch.disconnect();
+  }, []);
+
   return (
     <>
       <HeroDemo>
-        <div className="hero-name" dir="ltr"><img src={import.meta.env.BASE_URL + "assets/site/icon-192.png"} alt="" width={192} height={192} />OddSnap</div>
+        <div className="hero-name" dir="ltr"><Logo /><Name /></div>
         {/* A hyphen that does not break, so "Screenshot-Tool" stays on one line. */}
         <h1>{t("home.tagline").replace(/-/g, "\u2011")}</h1>
-        <p>{t("meta.desc")}</p>
+        <p>{t("home.desc")}</p>
         <GetButtons href={download} />
       </HeroDemo>
 
@@ -91,7 +107,8 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="last on-sky" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}assets/site/wallpaper.webp)` }}>
+      <section className="last on-blue selected">
+        <StickerPile />
         <div>
           <h2>{t("home.first")}</h2>
           <GetButtons href={download} />

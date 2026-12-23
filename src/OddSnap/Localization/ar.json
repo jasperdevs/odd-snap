@@ -2455,9 +2455,9 @@
   "Round corners": "زوايا مستديرة",
   "Match the screenshot": "مطابقة لقطة الشاشة",
   "Blurred screenshot": "لقطة شاشة مموهة",
-  "OddSnap hills": "تلال OddSnap",
-  "OddSnap hills at sunset": "تلال OddSnap عند الغروب",
-  "OddSnap hills at night": "تلال OddSnap ليلًا",
+  "OddSnap blue": "أزرق OddSnap",
+  "OddSnap sunset": "غروب OddSnap",
+  "OddSnap night": "ليل OddSnap",
   "Desktop wallpaper": "خلفية سطح المكتب",
   "No background": "بلا خلفية",
   "Choose a picture...": "اختيار صورة...",
@@ -2756,5 +2756,6 @@
   "White edge": "حافة بيضاء",
   "Stack": "بطاقات متراكمة",
   "Even margins": "هوامش متساوية",
-  "Waves": "أمواج"
+  "Waves": "أمواج",
+  "Use for every screenshot": "استخدامه لكل لقطة شاشة"
 }

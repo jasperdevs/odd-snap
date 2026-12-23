@@ -2455,9 +2455,9 @@
   "Round corners": "Runde Ecken",
   "Match the screenshot": "Passend zum Screenshot",
   "Blurred screenshot": "Unscharfer Screenshot",
-  "OddSnap hills": "OddSnap-Hügel",
-  "OddSnap hills at sunset": "OddSnap-Hügel bei Sonnenuntergang",
-  "OddSnap hills at night": "OddSnap-Hügel bei Nacht",
+  "OddSnap blue": "OddSnap-Blau",
+  "OddSnap sunset": "OddSnap-Sonnenuntergang",
+  "OddSnap night": "OddSnap-Nacht",
   "Desktop wallpaper": "Desktophintergrund",
   "No background": "Kein Hintergrund",
   "Choose a picture...": "Bild auswählen...",
@@ -2756,5 +2756,6 @@
   "White edge": "Weißer Rand",
   "Stack": "Stapel",
   "Even margins": "Gleiche Ränder",
-  "Waves": "Wellen"
+  "Waves": "Wellen",
+  "Use for every screenshot": "Für jeden Screenshot verwenden"
 }

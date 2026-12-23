@@ -145,7 +145,9 @@ public sealed partial class RegionOverlayForm
                 var top = DrawingTurn.Turn(new PointF(frame.X + frame.Width / 2f, frame.Y), DrawingTurn.Middle(bounds), drawing.Rotation);
                 var smoothing = g.SmoothingMode;
                 g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                using var stem = new Pen(UiChrome.SystemAccent, 1.5f);
+                using var edge = new Pen(SelectionFrameRenderer.EdgeColor, 3.5f);
+                using var stem = new Pen(SelectionFrameRenderer.LineColor, 1.5f);
+                g.DrawLine(edge, top, handles[TurnHandle]);
                 g.DrawLine(stem, top, handles[TurnHandle]);
                 g.SmoothingMode = smoothing;
             }

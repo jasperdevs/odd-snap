@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Take screenshots, record your screen, draw on captures, copy text, and hide private info automatically.
+  Take, edit, and share screenshots, record your screen, and do a lot more.
   <br />
   Free and open source, with a modern Windows 11 design. No account, no ads.
 </p>
@@ -19,14 +19,14 @@
 </h3>
 
 <p align="center">
-  <a href="https://github.com/jasperdevs/odd-snap/releases/latest"><img src="https://img.shields.io/github/v/release/jasperdevs/odd-snap?style=flat&label=version&color=1d55c9" alt="Latest version" /></a>
-  <a href="https://github.com/jasperdevs/odd-snap/releases"><img src="https://img.shields.io/github/downloads/jasperdevs/odd-snap/total?style=flat&label=downloads&color=1d55c9" alt="Downloads" /></a>
-  <a href="https://github.com/jasperdevs/odd-snap/stargazers"><img src="https://img.shields.io/github/stars/jasperdevs/odd-snap?style=flat&label=stars&color=1d55c9" alt="Stars" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-1d55c9?style=flat" alt="GPL-3.0 license" /></a>
+  <a href="https://github.com/jasperdevs/odd-snap/releases/latest"><img src="https://img.shields.io/github/v/release/jasperdevs/odd-snap?style=flat&label=version&color=0b2fb8" alt="Latest version" /></a>
+  <a href="https://github.com/jasperdevs/odd-snap/releases"><img src="https://img.shields.io/github/downloads/jasperdevs/odd-snap/total?style=flat&label=downloads&color=0b2fb8" alt="Downloads" /></a>
+  <a href="https://github.com/jasperdevs/odd-snap/stargazers"><img src="https://img.shields.io/github/stars/jasperdevs/odd-snap?style=flat&label=stars&color=0b2fb8" alt="Stars" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-0b2fb8?style=flat" alt="GPL-3.0 license" /></a>
 </p>
 
 <p align="center">
-  <img src="assets/readme-demo.webp" alt="A chart being selected on the screen, and the preview of the screenshot appearing in the corner" width="100%" />
+  <img src="assets/readme-demo.webp" alt="Part of a window being selected on the screen, and the preview of the screenshot appearing in the corner" width="100%" />
 </p>
 
 ## Install
@@ -57,7 +57,7 @@ Works on Windows 10 (version 2004 or newer) and Windows 11, on x64, ARM64 and x8
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="site/public/assets/site/private.webp" alt="An account page before and after. In the screenshot, the name, email address, phone number, address, card and key are blacked out." width="100%" />
+      <img src="site/public/assets/site/private.webp" alt="An account page where the name, email address, phone number, address, card and key get blacked out" width="100%" />
       <p><strong>Hide private info</strong><br />Type the words you never want to show, or let it find emails, phone numbers, and keys by itself. They're blacked out before a screenshot is copied, saved, or uploaded. Very small text can be missed, so take a quick look.</p>
     </td>
     <td width="50%" valign="top">
@@ -129,7 +129,7 @@ Works on Windows 10 (version 2004 or newer) and Windows 11, on x64, ARM64 and x8
     </td>
     <td width="50%" valign="top">
       <img src="site/public/assets/site/backgrounds.webp" alt="The same screenshot on different backgrounds and in different frames" width="100%" />
-      <p><strong>Backgrounds and frames</strong><br />Soft colors, green hills, your wallpaper, or colors picked to match. Add a window, browser, or photo frame, by hand or on every screenshot.</p>
+      <p><strong>Backgrounds and frames</strong><br />Soft colors, OddSnap blue, your wallpaper, or colors picked to match. Add a window, browser, or photo frame, by hand or on every screenshot.</p>
     </td>
   </tr>
   <tr>

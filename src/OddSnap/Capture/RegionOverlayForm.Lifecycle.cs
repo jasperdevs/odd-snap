@@ -686,7 +686,6 @@ public sealed partial class RegionOverlayForm
             if (_toolbarForm != null)
                 WindowDetector.UnregisterIgnoredWindow(_toolbarForm.Handle);
             CloseMoreToolsDropdown();
-            StopMoreToolsMenuMonitor();
             CloseMagWindow();
             CloseCaptureMagnifier();
             StopAdjusting();

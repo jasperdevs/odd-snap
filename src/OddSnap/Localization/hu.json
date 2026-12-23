@@ -2455,9 +2455,9 @@
   "Round corners": "Lekerekített sarkok",
   "Match the screenshot": "Képernyőképhez illő",
   "Blurred screenshot": "Elmosott képernyőkép",
-  "OddSnap hills": "OddSnap-dombok",
-  "OddSnap hills at sunset": "OddSnap-dombok naplementében",
-  "OddSnap hills at night": "OddSnap-dombok éjjel",
+  "OddSnap blue": "OddSnap kék",
+  "OddSnap sunset": "OddSnap naplemente",
+  "OddSnap night": "OddSnap éjszaka",
   "Desktop wallpaper": "Asztali háttérkép",
   "No background": "Nincs háttér",
   "Choose a picture...": "Kép kiválasztása...",
@@ -2756,5 +2756,6 @@
   "White edge": "Fehér szegély",
   "Stack": "Köteg",
   "Even margins": "Egyenlő margók",
-  "Waves": "Hullámok"
+  "Waves": "Hullámok",
+  "Use for every screenshot": "Használat minden képernyőképhez"
 }

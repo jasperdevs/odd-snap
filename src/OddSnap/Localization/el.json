@@ -2455,9 +2455,9 @@
   "Round corners": "Στρογγυλεμένες γωνίες",
   "Match the screenshot": "Ταίριασμα με το στιγμιότυπο",
   "Blurred screenshot": "Θολωμένο στιγμιότυπο",
-  "OddSnap hills": "Λόφοι OddSnap",
-  "OddSnap hills at sunset": "Λόφοι OddSnap στο ηλιοβασίλεμα",
-  "OddSnap hills at night": "Λόφοι OddSnap τη νύχτα",
+  "OddSnap blue": "Μπλε OddSnap",
+  "OddSnap sunset": "Ηλιοβασίλεμα OddSnap",
+  "OddSnap night": "Νύχτα OddSnap",
   "Desktop wallpaper": "Φόντο επιφάνειας εργασίας",
   "No background": "Χωρίς φόντο",
   "Choose a picture...": "Επιλογή εικόνας...",
@@ -2756,5 +2756,6 @@
   "White edge": "Λευκό περίγραμμα",
   "Stack": "Στοίβα",
   "Even margins": "Ίσα περιθώρια",
-  "Waves": "Κύματα"
+  "Waves": "Κύματα",
+  "Use for every screenshot": "Χρήση σε κάθε στιγμιότυπο"
 }

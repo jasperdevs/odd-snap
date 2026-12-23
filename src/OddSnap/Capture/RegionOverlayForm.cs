@@ -51,8 +51,6 @@ public sealed partial class RegionOverlayForm : ScreenPixelForm
     // More-tools dropdown state
     private bool _flyoutOpen;
     private DateTime _suppressOverlayClickUntilUtc;
-    private System.Windows.Forms.Timer? _moreToolsMenuMonitorTimer;
-    private DateTime? _moreToolsPointerLeftUiUtc;
     private bool _showToolNumberBadges = true;
     private Rectangle _toolbarRect;
     private Rectangle _toolbarAnchorArea;

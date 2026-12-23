@@ -163,6 +163,10 @@ internal static partial class User32
     [LibraryImport("user32.dll")]
     public static partial IntPtr GetForegroundWindow();
 
+    /// <summary>The window in front if it is one of this thread's, otherwise zero.</summary>
+    [LibraryImport("user32.dll")]
+    public static partial IntPtr GetActiveWindow();
+
     [LibraryImport("user32.dll")]
     public static partial uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 

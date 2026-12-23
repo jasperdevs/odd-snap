@@ -165,16 +165,14 @@ internal static class BackdropRenderer
             case BackdropStyle.Blur:
                 PaintBlurred(g, source, canvas);
                 return;
-            case BackdropStyle.Hills or BackdropStyle.HillsSunset or BackdropStyle.HillsNight when LoadHills() is { } hills:
-                using (hills)
-                {
-                    if (style.Background == BackdropStyle.HillsSunset)
-                        BackdropPainter.Recolor(hills, Hex(0x2C1B5A, 0x6E3A8C, 0xD95F86, 0xFF9D6E, 0xFFE3A8), Hex(0x160F2E, 0x35204F, 0x6A3566, 0xA94F6B, 0xF0936B));
-                    else if (style.Background == BackdropStyle.HillsNight)
-                        BackdropPainter.Recolor(hills, Hex(0x04061A, 0x0C1440, 0x1C2F78, 0x3F62B5, 0xC3D8FF), Hex(0x04101C, 0x0B2A33, 0x154848, 0x2A6E5E, 0x58A083));
-                    Cover(g, hills, canvas);
-                }
-
+            case BackdropStyle.Blue:
+                PaintSelection(g, canvas, 0x08228A, 0x0B2FB8);
+                return;
+            case BackdropStyle.Sunset:
+                PaintSelection(g, canvas, 0xB5432F, 0xEC6C45);
+                return;
+            case BackdropStyle.Night:
+                PaintSelection(g, canvas, 0x060A20, 0x10183F);
                 return;
             case BackdropStyle.Wallpaper or BackdropStyle.OwnImage when LoadPicture(style) is { } picture:
                 using (picture)
@@ -301,13 +299,29 @@ internal static class BackdropRenderer
 
     private static GraphicsPath Rounded(RectangleF area, float radius) => WindowsDockRenderer.RoundedRect(area, Math.Max(0.1f, radius));
 
-    private static Bitmap? LoadHills()
+    /// <summary>Smaller than this, a line around the area would only look like a mistake.</summary>
+    private const float SmallestWithLine = 200;
+
+    /// <summary>A selected area that follows the edge of the canvas, dark on the outside, like while capturing.</summary>
+    private static void PaintSelection(Graphics g, Size canvas, int around, int inside)
     {
-        if (System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/OddSnap;component/Assets/hills.jpg")) is not { } resource)
-            return null;
-        using (resource.Stream)
-        using (var loaded = new Bitmap(resource.Stream))
-            return new Bitmap(loaded);
+        float shorter = Math.Min(canvas.Width, canvas.Height), inset = shorter * (shorter < SmallestWithLine ? 0.1f : 0.035f), line = Math.Max(1, shorter * 0.0025f), handle = shorter * 0.0075f;
+        var area = RectangleF.FromLTRB(inset, inset, canvas.Width - inset, canvas.Height - inset);
+        var before = g.SmoothingMode;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using var dark = new SolidBrush(Hex(around)[0]);
+        using var bright = new SolidBrush(Hex(inside)[0]);
+        using var pen = new Pen(Color.White, line);
+        g.FillRectangle(dark, 0, 0, canvas.Width, canvas.Height);
+        g.FillRectangle(bright, area);
+        if (shorter >= SmallestWithLine)
+        {
+            g.DrawRectangle(pen, area.X, area.Y, area.Width, area.Height);
+            foreach (var corner in (PointF[])[new(area.Left, area.Top), new(area.Right, area.Top), new(area.Right, area.Bottom), new(area.Left, area.Bottom)])
+                g.FillEllipse(Brushes.White, corner.X - handle, corner.Y - handle, handle * 2, handle * 2);
+        }
+
+        g.SmoothingMode = before;
     }
 
     private static Bitmap? LoadPicture(BackdropStyle style)

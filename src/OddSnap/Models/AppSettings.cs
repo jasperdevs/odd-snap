@@ -335,6 +335,17 @@ public sealed class AppSettings
     public bool AddBackdrop { get; set; }
     /// <summary>The look used last, also for the automatic background.</summary>
     public BackdropStyle Backdrop { get; set; } = new();
+
+    /// <summary>Remembers a look that was put on one screenshot. It does not replace the one every screenshot gets, unless that was asked for.</summary>
+    public void RememberBackdrop(BackdropStyle look, bool forEveryScreenshot, bool wasForEveryScreenshot)
+    {
+        if (forEveryScreenshot || wasForEveryScreenshot)
+            AddBackdrop = forEveryScreenshot;
+        else if (AddBackdrop)
+            return;
+        Backdrop = look;
+    }
+
     /// <summary>The area can be resized before it is recorded.</summary>
     public bool AdjustRecordingArea { get; set; } = true;
     public int RecordingCountdownSeconds { get; set; } = 3;

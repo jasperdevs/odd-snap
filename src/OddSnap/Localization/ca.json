@@ -2455,9 +2455,9 @@
   "Round corners": "Cantonades arrodonides",
   "Match the screenshot": "A joc amb la captura de pantalla",
   "Blurred screenshot": "Captura de pantalla difuminada",
-  "OddSnap hills": "Turons d'OddSnap",
-  "OddSnap hills at sunset": "Turons d'OddSnap a la posta de sol",
-  "OddSnap hills at night": "Turons d'OddSnap de nit",
+  "OddSnap blue": "Blau OddSnap",
+  "OddSnap sunset": "Posta de sol OddSnap",
+  "OddSnap night": "Nit OddSnap",
   "Desktop wallpaper": "Fons d'escriptori",
   "No background": "Sense fons",
   "Choose a picture...": "Tria una imatge...",
@@ -2756,5 +2756,6 @@
   "White edge": "Vora blanca",
   "Stack": "Pila",
   "Even margins": "Marges iguals",
-  "Waves": "Ones"
+  "Waves": "Ones",
+  "Use for every screenshot": "Fes-lo servir per a cada captura"
 }

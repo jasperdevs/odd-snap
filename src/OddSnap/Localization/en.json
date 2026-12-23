@@ -2455,9 +2455,9 @@
   "Round corners": "Round corners",
   "Match the screenshot": "Match the screenshot",
   "Blurred screenshot": "Blurred screenshot",
-  "OddSnap hills": "OddSnap hills",
-  "OddSnap hills at sunset": "OddSnap hills at sunset",
-  "OddSnap hills at night": "OddSnap hills at night",
+  "OddSnap blue": "OddSnap blue",
+  "OddSnap sunset": "OddSnap sunset",
+  "OddSnap night": "OddSnap night",
   "Desktop wallpaper": "Desktop wallpaper",
   "No background": "No background",
   "Choose a picture...": "Choose a picture...",
@@ -2756,5 +2756,6 @@
   "White edge": "White edge",
   "Stack": "Stack",
   "Even margins": "Even margins",
-  "Waves": "Waves"
+  "Waves": "Waves",
+  "Use for every screenshot": "Use for every screenshot"
 }

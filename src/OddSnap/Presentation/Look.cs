@@ -23,6 +23,9 @@ public static class Look
 
     public static Color Surface(bool dark) => dark ? Color.FromRgb(44, 44, 44) : Color.FromRgb(243, 243, 243);
 
+    /// <summary>Tooltips, menus and lists that open over a window.</summary>
+    public static Color Popup(bool dark) => dark ? Color.FromRgb(56, 56, 56) : Color.FromRgb(228, 228, 228);
+
     /// <summary>Brushes that Windows' own controls read by name.</summary>
     public static ResourceDictionary CreateControlBrushes(bool dark, System.Windows.Media.Brush accent)
     {
@@ -49,6 +52,10 @@ public static class Look
                      "BadgeBackground", "InfoBarInformationalSeverityIconBackground",
                  ])
             brushes[key] = accent;
+
+        // Without a shadow or an outline, what opens over a window needs a shade of its own to be seen.
+        foreach (var key in (string[])["ToolTipBackground", "ContextMenuBackground", "FlyoutBackground", "ComboBoxDropDownBackground"])
+            brushes[key] = Theme.Brush(Popup(dark));
 
         brushes["SolidBackgroundFillColorQuarternaryBrush"] = Theme.Brush(Surface(dark));
         if (!dark)

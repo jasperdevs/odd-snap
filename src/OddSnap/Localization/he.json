@@ -2455,9 +2455,9 @@
   "Round corners": "פינות מעוגלות",
   "Match the screenshot": "התאמה לצילום המסך",
   "Blurred screenshot": "צילום מסך מטושטש",
-  "OddSnap hills": "הגבעות של OddSnap",
-  "OddSnap hills at sunset": "הגבעות של OddSnap בשקיעה",
-  "OddSnap hills at night": "הגבעות של OddSnap בלילה",
+  "OddSnap blue": "כחול OddSnap",
+  "OddSnap sunset": "שקיעה OddSnap",
+  "OddSnap night": "לילה OddSnap",
   "Desktop wallpaper": "טפט שולחן העבודה",
   "No background": "ללא רקע",
   "Choose a picture...": "בחר תמונה...",
@@ -2756,5 +2756,6 @@
   "White edge": "קצה לבן",
   "Stack": "ערימה",
   "Even margins": "שוליים שווים",
-  "Waves": "גלים"
+  "Waves": "גלים",
+  "Use for every screenshot": "שימוש בכל צילום מסך"
 }

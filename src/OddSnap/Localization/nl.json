@@ -2455,9 +2455,9 @@
   "Round corners": "Ronde hoeken",
   "Match the screenshot": "Passend bij de schermafbeelding",
   "Blurred screenshot": "Vervaagde schermafbeelding",
-  "OddSnap hills": "OddSnap-heuvels",
-  "OddSnap hills at sunset": "OddSnap-heuvels bij zonsondergang",
-  "OddSnap hills at night": "OddSnap-heuvels bij nacht",
+  "OddSnap blue": "OddSnap-blauw",
+  "OddSnap sunset": "OddSnap-zonsondergang",
+  "OddSnap night": "OddSnap-nacht",
   "Desktop wallpaper": "Bureaubladachtergrond",
   "No background": "Geen achtergrond",
   "Choose a picture...": "Kies een afbeelding...",
@@ -2756,5 +2756,6 @@
   "White edge": "Witte rand",
   "Stack": "Stapel",
   "Even margins": "Gelijke marges",
-  "Waves": "Golven"
+  "Waves": "Golven",
+  "Use for every screenshot": "Voor elke schermafbeelding gebruiken"
 }

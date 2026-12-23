@@ -2455,9 +2455,9 @@
   "Round corners": "Скруглённые углы",
   "Match the screenshot": "Под цвет снимка",
   "Blurred screenshot": "Размытый снимок",
-  "OddSnap hills": "Холмы OddSnap",
-  "OddSnap hills at sunset": "Холмы OddSnap на закате",
-  "OddSnap hills at night": "Холмы OddSnap ночью",
+  "OddSnap blue": "Синий OddSnap",
+  "OddSnap sunset": "Закат OddSnap",
+  "OddSnap night": "Ночь OddSnap",
   "Desktop wallpaper": "Обои рабочего стола",
   "No background": "Без фона",
   "Choose a picture...": "Выбрать картинку...",
@@ -2756,5 +2756,6 @@
   "White edge": "Белая кромка",
   "Stack": "Стопка",
   "Even margins": "Равные поля",
-  "Waves": "Волны"
+  "Waves": "Волны",
+  "Use for every screenshot": "Использовать для каждого скриншота"
 }

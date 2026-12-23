@@ -2455,9 +2455,9 @@
   "Round corners": "Заоблени ъгли",
   "Match the screenshot": "В тон със снимката",
   "Blurred screenshot": "Размазана екранна снимка",
-  "OddSnap hills": "Хълмовете на OddSnap",
-  "OddSnap hills at sunset": "Хълмовете на OddSnap по залез",
-  "OddSnap hills at night": "Хълмовете на OddSnap през нощта",
+  "OddSnap blue": "Синьо OddSnap",
+  "OddSnap sunset": "Залез OddSnap",
+  "OddSnap night": "Нощ OddSnap",
   "Desktop wallpaper": "Тапет на работния плот",
   "No background": "Без фон",
   "Choose a picture...": "Избор на картина...",
@@ -2756,5 +2756,6 @@
   "White edge": "Бял ръб",
   "Stack": "Купчина",
   "Even margins": "Равни полета",
-  "Waves": "Вълни"
+  "Waves": "Вълни",
+  "Use for every screenshot": "Използвай за всяка екранна снимка"
 }

@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sys="clr-namespace:System;assembly=mscorlib"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:look="clr-namespace:OddSnap.Presentation"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
       <ResourceDictionary>
@@ -32,6 +33,11 @@
         <!-- A scrolling area is never what is being used: what is inside it shows the ring. -->
         <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        </Style>
+
+        <!-- Its dropdown list is as flat as the window. -->
+        <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
+            <Setter Property="look:FlatPopup.IsFlat" Value="True"/>
         </Style>
 
         <!-- Shared button style: the Windows 11 button at standard metrics. -->

@@ -135,7 +135,8 @@ internal sealed class EditorBar : Panel
     {
         private readonly string? _icon;
         private readonly Font _font = UiChrome.ChromeFont(UiChrome.BodyText);
-        private readonly ToolTip _toolTip = new() { InitialDelay = UiChrome.ToolTipDelay, ReshowDelay = UiChrome.ToolTipDelay };
+        private readonly string? _tip;
+        private WindowsToolTip? _toolTip;
         private bool _hovered, _pressed;
 
         public BarButton(string label, string? icon, string? shortcut)
@@ -146,7 +147,7 @@ internal sealed class EditorBar : Panel
             Cursor = Cursors.Hand;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
             if (shortcut is not null)
-                _toolTip.SetToolTip(this, shortcut.Length > 0 ? $"{Text} ({shortcut})" : Text);
+                _tip = shortcut.Length > 0 ? $"{Text} ({shortcut})" : Text;
         }
 
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -161,9 +162,25 @@ internal sealed class EditorBar : Panel
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool Quiet { get; init; }
 
-        protected override void OnMouseEnter(EventArgs e) => SetState(hovered: true, _pressed, () => base.OnMouseEnter(e));
-        protected override void OnMouseLeave(EventArgs e) => SetState(hovered: false, pressed: false, () => base.OnMouseLeave(e));
-        protected override void OnMouseDown(MouseEventArgs e) => SetState(_hovered, pressed: true, () => base.OnMouseDown(e));
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            SetState(hovered: true, _pressed, () => base.OnMouseEnter(e));
+            if (_tip is not null && FindForm() is { } form)
+                (_toolTip ??= new WindowsToolTip()).ShowNear(form, _tip, RectangleToScreen(ClientRectangle), above: true);
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            _toolTip?.Hide();
+            SetState(hovered: false, pressed: false, () => base.OnMouseLeave(e));
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            _toolTip?.Hide();
+            SetState(_hovered, pressed: true, () => base.OnMouseDown(e));
+        }
+
         protected override void OnMouseUp(MouseEventArgs e) => SetState(_hovered, pressed: false, () => base.OnMouseUp(e));
 
         private void SetState(bool hovered, bool pressed, Action raise)
@@ -213,7 +230,7 @@ internal sealed class EditorBar : Panel
             if (disposing)
             {
                 _font.Dispose();
-                _toolTip.Dispose();
+                _toolTip?.Dispose();
             }
             base.Dispose(disposing);
         }
