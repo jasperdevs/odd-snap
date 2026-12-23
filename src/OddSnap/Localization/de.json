@@ -2455,9 +2455,9 @@
   "Round corners": "Runde Ecken",
   "Match the screenshot": "Passend zum Screenshot",
   "Blurred screenshot": "Unscharfer Screenshot",
-  "OddSnap hills": "OddSnap-Hügel",
-  "OddSnap hills at sunset": "OddSnap-Hügel bei Sonnenuntergang",
-  "OddSnap hills at night": "OddSnap-Hügel bei Nacht",
+  "OddSnap blue": "OddSnap-Blau",
+  "OddSnap sunset": "OddSnap-Sonnenuntergang",
+  "OddSnap night": "OddSnap-Nacht",
   "Desktop wallpaper": "Desktophintergrund",
   "No background": "Kein Hintergrund",
   "Choose a picture...": "Bild auswählen...",
@@ -2757,5 +2757,6 @@
   "Stack": "Stapel",
   "Even margins": "Gleiche Ränder",
   "Waves": "Wellen",
-  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap ist in den Windows-Einstellungen unter „Autostart“ ausgeschaltet. Schalten Sie es dort ein."
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap ist in den Windows-Einstellungen unter „Autostart“ ausgeschaltet. Schalten Sie es dort ein.",
+  "Use for every screenshot": "Für jeden Screenshot verwenden"
 }

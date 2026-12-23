@@ -2455,9 +2455,9 @@
   "Round corners": "มุมมน",
   "Match the screenshot": "เข้ากับภาพหน้าจอ",
   "Blurred screenshot": "ภาพหน้าจอเบลอ",
-  "OddSnap hills": "เนินเขา OddSnap",
-  "OddSnap hills at sunset": "เนินเขา OddSnap ยามอาทิตย์ตก",
-  "OddSnap hills at night": "เนินเขา OddSnap ยามค่ำคืน",
+  "OddSnap blue": "สีน้ำเงิน OddSnap",
+  "OddSnap sunset": "พระอาทิตย์ตก OddSnap",
+  "OddSnap night": "กลางคืน OddSnap",
   "Desktop wallpaper": "วอลเปเปอร์เดสก์ท็อป",
   "No background": "ไม่มีพื้นหลัง",
   "Choose a picture...": "เลือกรูปภาพ...",
@@ -2757,5 +2757,6 @@
   "Stack": "การ์ดซ้อนกัน",
   "Even margins": "ระยะขอบเท่ากัน",
   "Waves": "คลื่น",
-  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap ถูกปิดอยู่ในแอปเริ่มต้นระบบในการตั้งค่า Windows เปิดใช้งานได้ที่นั่น"
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap ถูกปิดอยู่ในแอปเริ่มต้นระบบในการตั้งค่า Windows เปิดใช้งานได้ที่นั่น",
+  "Use for every screenshot": "ใช้กับภาพหน้าจอทุกภาพ"
 }

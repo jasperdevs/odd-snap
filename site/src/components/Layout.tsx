@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { GitHubIcon } from "./Icons";
+import Logo, { Name } from "./Logo";
 import { useStarCount } from "../hooks/useStarCount";
 import { addressIn, language, languages, t, type Key } from "../i18n";
 
@@ -10,8 +11,8 @@ const repo = "https://github.com/jasperdevs/odd-snap";
 function Brand() {
   return (
     <Link to="/" className="brand" aria-label={t("nav.home")}>
-      <img src={import.meta.env.BASE_URL + "assets/site/icon-192.png"} alt="" width={28} height={28} />
-      <span>OddSnap</span>
+      <Logo />
+      <Name />
     </Link>
   );
 }
@@ -38,7 +39,7 @@ export default function Layout() {
       {/* A button, because the page's address already uses the part after #. */}
       <button type="button" className="skip" onClick={() => main.current?.focus()}>{t("nav.skip")}</button>
 
-      {/* The home page starts with a sky that goes all the way up. */}
+      {/* The home page starts with blue that goes all the way up. */}
       <header className={`nav ${pathname === "/" ? "over" : ""} ${scrolled ? "scrolled" : ""}`}>
         <div className="wrap">
           <Brand />

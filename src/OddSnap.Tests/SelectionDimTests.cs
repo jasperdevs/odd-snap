@@ -44,7 +44,8 @@ public sealed class SelectionDimTests
         for (int py = selection.Top; py < selection.Bottom; py++)
             for (int px = selection.Left; px < selection.Right; px++)
                 Assert.Equal(Color.White.ToArgb(), picture.GetPixel(px, py).ToArgb());
-        Assert.NotEqual(Color.White.ToArgb(), picture.GetPixel(selection.Left - 1, selection.Top).ToArgb());
+        // The line is white, so on white its dark edge is what shows.
+        Assert.Contains(Enumerable.Range(0, selection.Left), px => picture.GetPixel(px, selection.Top).ToArgb() != Color.White.ToArgb());
     }
 
     [Fact]

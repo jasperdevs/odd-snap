@@ -2455,9 +2455,9 @@
   "Round corners": "Ümarad nurgad",
   "Match the screenshot": "Sobita kuvatõmmisega",
   "Blurred screenshot": "Hägustatud kuvatõmmis",
-  "OddSnap hills": "OddSnapi mäed",
-  "OddSnap hills at sunset": "OddSnapi mäed loojangul",
-  "OddSnap hills at night": "OddSnapi mäed öösel",
+  "OddSnap blue": "OddSnapi sinine",
+  "OddSnap sunset": "OddSnapi loojang",
+  "OddSnap night": "OddSnapi öö",
   "Desktop wallpaper": "Töölaua taustpilt",
   "No background": "Taustata",
   "Choose a picture...": "Vali pilt...",
@@ -2757,5 +2757,6 @@
   "Stack": "Virn",
   "Even margins": "Võrdsed veerised",
   "Waves": "Lained",
-  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap on Windowsi sätetes käivitusrakenduste all välja lülitatud. Lülitage see seal sisse."
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap on Windowsi sätetes käivitusrakenduste all välja lülitatud. Lülitage see seal sisse.",
+  "Use for every screenshot": "Kasuta igal kuvatõmmisel"
 }

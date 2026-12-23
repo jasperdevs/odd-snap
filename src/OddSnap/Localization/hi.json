@@ -2455,9 +2455,9 @@
   "Round corners": "गोल कोने",
   "Match the screenshot": "स्क्रीनशॉट से मेल",
   "Blurred screenshot": "धुंधला स्क्रीनशॉट",
-  "OddSnap hills": "OddSnap की पहाड़ियाँ",
-  "OddSnap hills at sunset": "सूर्यास्त में OddSnap की पहाड़ियाँ",
-  "OddSnap hills at night": "रात में OddSnap की पहाड़ियाँ",
+  "OddSnap blue": "OddSnap नीला",
+  "OddSnap sunset": "OddSnap सूर्यास्त",
+  "OddSnap night": "OddSnap रात",
   "Desktop wallpaper": "डेस्कटॉप वॉलपेपर",
   "No background": "कोई पृष्ठभूमि नहीं",
   "Choose a picture...": "छवि चुनें...",
@@ -2757,5 +2757,6 @@
   "Stack": "ढेर",
   "Even margins": "बराबर हाशिये",
   "Waves": "लहरें",
-  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "Windows सेटिंग्स में स्टार्टअप ऐप्स के अंतर्गत OddSnap बंद है। इसे वहाँ चालू करें।"
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "Windows सेटिंग्स में स्टार्टअप ऐप्स के अंतर्गत OddSnap बंद है। इसे वहाँ चालू करें।",
+  "Use for every screenshot": "हर स्क्रीनशॉट के लिए इस्तेमाल करें"
 }

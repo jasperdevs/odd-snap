@@ -39,10 +39,17 @@ internal sealed class BackdropWindow : Window
     /// <summary>The background the picture already has should go.</summary>
     public bool Removed { get; private set; }
 
+    /// <summary>Every new screenshot should get this look too.</summary>
+    public bool ForEveryScreenshot { get; private set; }
+
+    public bool WasForEveryScreenshot { get; }
+
     /// <param name="screenshot">Only used while this constructor runs.</param>
     /// <param name="action">The text of the button that accepts the look.</param>
-    public BackdropWindow(Bitmap screenshot, BackdropStyle look, string action, bool canRemove = false)
+    /// <param name="forEveryScreenshot">Null when there is nothing to choose, because it always is.</param>
+    public BackdropWindow(Bitmap screenshot, BackdropStyle look, string action, bool canRemove = false, bool? forEveryScreenshot = null)
     {
+        ForEveryScreenshot = WasForEveryScreenshot = forEveryScreenshot == true;
         Look = look;
         _sample = CaptureOutputService.PrepareBitmap(screenshot, PreviewEdge);
         Title = T("Background");
@@ -89,10 +96,21 @@ internal sealed class BackdropWindow : Window
         cancel.Click += (_, _) => Close();
         var remove = new Button { Content = T("Remove background"), HorizontalAlignment = HorizontalAlignment.Left, Visibility = canRemove ? Visibility.Visible : Visibility.Collapsed };
         remove.Click += (_, _) => { Removed = true; Close(); };
+        remove.Margin = new Thickness(0, 0, 16, 0);
+        var every = new System.Windows.Controls.CheckBox
+        {
+            Content = T("Use for every screenshot"),
+            IsChecked = ForEveryScreenshot,
+            Visibility = forEveryScreenshot is null ? Visibility.Collapsed : Visibility.Visible,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        every.Click += (_, _) => ForEveryScreenshot = every.IsChecked == true;
+        var answers = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancel, accept } };
+        DockPanel.SetDock(answers, Dock.Right);
         var footer = new Border
         {
             Padding = new Thickness(24, 16, 24, 16),
-            Child = new Grid { Children = { remove, new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, accept } } } },
+            Child = new DockPanel { Children = { answers, new WrapPanel { Children = { remove, every } } } },
         };
 
         // A checkerboard, so "no background" looks like one.
@@ -159,14 +177,14 @@ internal sealed class BackdropWindow : Window
     {
         AddSwatch(BackdropStyle.Match, "Match the screenshot", Picture(BackdropStyle.Match), "\uE790");
         AddSwatch(BackdropStyle.Blur, "Blurred screenshot", Picture(BackdropStyle.Blur));
+        AddSwatch(BackdropStyle.Blue, "OddSnap blue", Picture(BackdropStyle.Blue));
+        AddSwatch(BackdropStyle.Sunset, "OddSnap sunset", Picture(BackdropStyle.Sunset));
+        AddSwatch(BackdropStyle.Night, "OddSnap night", Picture(BackdropStyle.Night));
         for (int i = 0; i < BackdropWaves.All.Count; i++)
             AddSwatch(BackdropWaves.All[i].Name, "Waves", Picture(BackdropWaves.All[i].Name));
         foreach (var (name, _) in BackdropRenderer.Presets)
             AddSwatch(name, char.ToUpperInvariant(name[0]) + name[1..], Picture(name));
 
-        AddSwatch(BackdropStyle.Hills, "OddSnap hills", Picture(BackdropStyle.Hills));
-        AddSwatch(BackdropStyle.HillsSunset, "OddSnap hills at sunset", Picture(BackdropStyle.HillsSunset));
-        AddSwatch(BackdropStyle.HillsNight, "OddSnap hills at night", Picture(BackdropStyle.HillsNight));
         if (System.IO.File.Exists(Native.DesktopWallpaper.GetPath()))
             AddSwatch(BackdropStyle.Wallpaper, "Desktop wallpaper", Picture(BackdropStyle.Wallpaper));
         AddSwatch(BackdropStyle.Transparent, "No background", Checkerboard());
@@ -215,7 +233,7 @@ internal sealed class BackdropWindow : Window
         foreach (var (label, frame) in ((string, BackdropFrame)[])[("None", BackdropFrame.None), ("Glass edge", BackdropFrame.Glass), ("White edge", BackdropFrame.Edge), ("Stack", BackdropFrame.Stack),
             ("Windows window", BackdropFrame.Window), ("Window with dots", BackdropFrame.Dots), ("Browser", BackdropFrame.Browser), ("Instant photo", BackdropFrame.Photo)])
         {
-            using var tile = BackdropRenderer.Render(small, new BackdropStyle { Background = "ocean", Frame = frame, Padding = 16, Corners = 30, Shadow = 30 });
+            using var tile = BackdropRenderer.Render(small, new BackdropStyle { Background = BackdropStyle.Blue, Frame = frame, Padding = 16, Corners = 30, Shadow = 30 });
             var choice = new RadioButton
             {
                 GroupName = "Frame",

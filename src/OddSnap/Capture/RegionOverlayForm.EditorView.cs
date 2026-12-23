@@ -244,9 +244,8 @@ public sealed partial class RegionOverlayForm
         g.PixelOffsetMode = PixelOffsetMode.None;
         g.ExcludeClip(image);
         g.FillRectangle(GetEditorBackdrop(), ClientRectangle);
-        // Dark and light, so the edge shows on any picture.
-        g.DrawRectangle(Theme.IsDark ? Pens.Black : Pens.White, image.X - 2, image.Y - 2, image.Width + 3, image.Height + 3);
-        g.DrawRectangle(Theme.IsDark ? Pens.Gray : Pens.DimGray, image.X - 1, image.Y - 1, image.Width + 1, image.Height + 1);
+        if (Theme.Contrast is not null)
+            g.DrawRectangle(Theme.IsDark ? Pens.White : Pens.Black, image.X - 1, image.Y - 1, image.Width + 1, image.Height + 1);
         g.Restore(state);
     }
 

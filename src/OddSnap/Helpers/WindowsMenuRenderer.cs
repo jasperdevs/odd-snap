@@ -53,11 +53,14 @@ public static class WindowsMenuRenderer
                 ApplyMenuMetrics(strip, minWidth);
                 var handle = strip.Handle;
                 OddSnap.Native.Dwm.TrySetWindowCornerPreference(handle, OddSnap.Native.Dwm.DWMWCP_ROUND);
+                OddSnap.Native.Dwm.TryRemoveOutline(handle);
                 OddSnap.Native.Dwm.TrySetImmersiveDarkMode(handle, UiChrome.IsDark);
                 ApplyRoundedRegion(strip);
             }
             catch { }
         };
+        // The press that opens a menu can also move the focus to another part of OddSnap, which would close it right away.
+        menu.Closing += (_, e) => e.Cancel |= e.CloseReason == ToolStripDropDownCloseReason.AppFocusChange && Native.User32.GetActiveWindow() != 0;
         menu.SizeChanged += (_, _) => ApplyRoundedRegion(menu);
         menu.Disposed += (_, _) => menu.Region?.Dispose();
 

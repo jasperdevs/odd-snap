@@ -40,18 +40,17 @@ public sealed partial class RegionOverlayForm
             }
         };
         _flyoutOpen = true;
-        _moreToolsPointerLeftUiUtc = null;
         HideToolbarTooltip();
         _allowDeactivation = true;
 
         _moreToolsMenu.Closed += (_, args) =>
         {
-            StopMoreToolsMenuMonitor();
             _moreToolsMenu = null;
             _flyoutOpen = false;
-            _moreToolsPointerLeftUiUtc = null;
             _allowDeactivation = false;
-            if (args.CloseReason is ToolStripDropDownCloseReason.AppClicked or ToolStripDropDownCloseReason.AppFocusChange)
+            // The click that closed it does nothing else, unless it was on another tool: that one is chosen right away.
+            int pressed = GetToolbarButtonAt(PointToClient(Cursor.Position));
+            if (args.CloseReason == ToolStripDropDownCloseReason.AppClicked && (pressed < 0 || pressed == _moreButtonIndex))
                 _suppressOverlayClickUntilUtc = DateTime.UtcNow.AddMilliseconds(220);
 
             if (!IsDisposed && !Disposing && Visible)
@@ -70,7 +69,6 @@ public sealed partial class RegionOverlayForm
 
         var point = GetMoreToolsMenuPoint();
         _moreToolsMenu.Show(this, point);
-        StartMoreToolsMenuMonitor();
         RefreshToolbar();
     }
 
@@ -79,72 +77,7 @@ public sealed partial class RegionOverlayForm
         if (_moreToolsMenu is { IsDisposed: false })
             _moreToolsMenu.Close(ToolStripDropDownCloseReason.CloseCalled);
         else
-        {
             _flyoutOpen = false;
-            _moreToolsPointerLeftUiUtc = null;
-            StopMoreToolsMenuMonitor();
-        }
-    }
-
-    private void StartMoreToolsMenuMonitor()
-    {
-        _moreToolsMenuMonitorTimer?.Stop();
-        _moreToolsMenuMonitorTimer?.Dispose();
-        _moreToolsMenuMonitorTimer = new System.Windows.Forms.Timer { Interval = 50 };
-        _moreToolsMenuMonitorTimer.Tick += (_, _) => UpdateMoreToolsMenuHoverState();
-        _moreToolsMenuMonitorTimer.Start();
-    }
-
-    private void StopMoreToolsMenuMonitor()
-    {
-        _moreToolsMenuMonitorTimer?.Stop();
-        _moreToolsMenuMonitorTimer?.Dispose();
-        _moreToolsMenuMonitorTimer = null;
-    }
-
-    private void UpdateMoreToolsMenuHoverState()
-    {
-        if (_moreToolsMenu is null || _moreToolsMenu.IsDisposed || !_moreToolsMenu.Visible)
-        {
-            StopMoreToolsMenuMonitor();
-            return;
-        }
-
-        var screen = Cursor.Position;
-        var menuBounds = _moreToolsMenu.Bounds;
-        menuBounds.Inflate(4, 4);
-        if (menuBounds.Contains(screen))
-        {
-            _moreToolsPointerLeftUiUtc = null;
-            return;
-        }
-
-        var client = PointToClient(screen);
-        int button = GetToolbarButtonAt(client);
-        if (button >= 0 && button != _moreButtonIndex)
-        {
-            _hoveredButton = button;
-            Cursor = Cursors.Hand;
-            _moreToolsPointerLeftUiUtc = null;
-            CloseMoreToolsDropdown();
-            RefreshToolbar();
-            UpdateToolbarTooltip(client);
-            return;
-        }
-
-        if (button == _moreButtonIndex || IsPointInToolbarChrome(client))
-        {
-            _moreToolsPointerLeftUiUtc = null;
-            return;
-        }
-
-        _moreToolsPointerLeftUiUtc ??= DateTime.UtcNow;
-        if (DateTime.UtcNow - _moreToolsPointerLeftUiUtc.Value > TimeSpan.FromMilliseconds(180))
-        {
-            _suppressOverlayClickUntilUtc = DateTime.UtcNow.AddMilliseconds(220);
-            CloseMoreToolsDropdown();
-            RefreshToolbar();
-        }
     }
 
     private ContextMenuStrip CreateMoreToolsMenu()

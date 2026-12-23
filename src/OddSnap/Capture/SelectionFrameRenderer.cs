@@ -10,6 +10,10 @@ internal static class SelectionFrameRenderer
     /// <summary>How dark it gets around a selection, from 0 to 255.</summary>
     public const int DimAlpha = 110;
 
+    /// <summary>A line around what is chosen is white, with a thin dark edge so it also shows on white.</summary>
+    public static readonly Color LineColor = Color.White;
+    public static readonly Color EdgeColor = Color.FromArgb(120, 0, 0, 0);
+
     private static readonly SolidBrush DimBrush = new(Color.FromArgb(DimAlpha, 0, 0, 0));
 
     private static int LineWidth => Math.Max(1, UiChrome.ScaleInt(2));
@@ -61,13 +65,17 @@ internal static class SelectionFrameRenderer
             return;
 
         int line = LineWidth;
-        var outer = Rectangle.Intersect(Rectangle.Inflate(selection, line, line), limits);
-        var inner = Rectangle.Inflate(outer, -line, -line);
+        var outer = Rectangle.Intersect(Rectangle.Inflate(selection, line + 1, line + 1), limits);
+        var middle = Rectangle.Inflate(outer, -1, -1);
+        var inner = Rectangle.Inflate(middle, -line, -line);
         var smoothing = g.SmoothingMode;
         g.SmoothingMode = SmoothingMode.None;
-        var brush = SketchRenderer.GetToolColorBrush(UiChrome.SystemAccent);
-        foreach (var side in Around(inner, outer))
-            g.FillRectangle(brush, side);
+        var edge = SketchRenderer.GetToolColorBrush(EdgeColor);
+        foreach (var side in Around(middle, outer))
+            g.FillRectangle(edge, side);
+        var white = SketchRenderer.GetToolColorBrush(LineColor);
+        foreach (var side in Around(inner, middle))
+            g.FillRectangle(white, side);
         g.SmoothingMode = smoothing;
     }
 
@@ -77,6 +85,7 @@ internal static class SelectionFrameRenderer
         var (smoothing, offset) = (g.SmoothingMode, g.PixelOffsetMode);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.Half; // or the line lies on half pixels and gets blurred
+        g.DrawRectangle(Edge, rect);
         g.DrawRectangle(Line, rect);
         g.PixelOffsetMode = offset;
         g.SmoothingMode = smoothing;
@@ -101,9 +110,14 @@ internal static class SelectionFrameRenderer
         }
 
         if (points.Count >= 2)
+        {
+            g.DrawPath(Edge, path);
             g.DrawPath(Line, path);
+        }
+
         g.SmoothingMode = smoothing;
     }
 
-    private static Pen Line => SketchRenderer.GetRoundJoinPen(UiChrome.SystemAccent, LineWidth);
+    private static Pen Line => SketchRenderer.GetRoundJoinPen(LineColor, LineWidth);
+    private static Pen Edge => SketchRenderer.GetRoundJoinPen(EdgeColor, LineWidth + 2);
 }

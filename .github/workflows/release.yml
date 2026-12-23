@@ -177,9 +177,10 @@ jobs:
           }
 
           $archLabel = $rid -replace '^win-', ''
-          # Reminder: keep App-OddSnap downloads first in GitHub's alphabetical asset list.
+          # GitHub sorts files by name: installers, then portable copies, then the files for updates.
+          # Installed copies of OddSnap link to the installer by this name (UpdateService.GetInstallerName).
           $setupName = "App-OddSnap-Setup-$archLabel.exe"
-          $portableName = "App-OddSnap-Portable-$archLabel.zip"
+          $portableName = "OddSnap-Portable-$archLabel.zip"
           $fullName = "OddSnap-Update-$version-$rid-full.nupkg"
           $deltaName = "OddSnap-Update-$version-$rid-delta.nupkg"
 
@@ -317,30 +318,7 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ steps.version.outputs.version }}"
-          $bodyPath = Join-Path $PWD 'dist\RELEASE_BODY.md'
-          $changelog = if (Test-Path 'docs/CHANGELOG.md') { Get-Content 'docs/CHANGELOG.md' -Raw } else { '' }
-          $downloadNotes = @'
-          ## Downloads
-
-          Start here:
-
-          - **App-OddSnap-Setup-x64.exe** - recommended installer for most Windows PCs
-
-          Other downloads:
-
-          - **App-OddSnap-Portable-x64.zip** - portable copy for most Windows PCs
-          - **App-OddSnap-Setup-arm64.exe** - installer for Windows on ARM
-          - **App-OddSnap-Portable-arm64.zip** - portable copy for Windows on ARM
-          - **App-OddSnap-Setup-x86.exe** - installer for older 32-bit Windows
-          - **App-OddSnap-Portable-x86.zip** - portable copy for older 32-bit Windows
-
-          Files named `.nupkg`, `releases.*.json`, `assets.*.json`, `RELEASES-*`, or `.yaml` are for automatic updates and package managers. They are not the normal download.
-
-          ## Changes
-
-          '@
-          $body = $downloadNotes + $changelog
-          Set-Content -Path $bodyPath -Value ($body -replace "`r?`n          ", "`n") -Encoding utf8
+          ./scripts/github-release/New-ReleaseBody.ps1 -Version $version -Repository '${{ github.repository }}' -ChangelogPath docs/CHANGELOG.md -OutputPath dist/RELEASE_BODY.md
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
@@ -349,14 +327,19 @@ jobs:
           name: OddSnap v${{ steps.version.outputs.version }}
           files: |
             dist/App-OddSnap-Setup-*.exe
-            dist/App-OddSnap-Portable-*.zip
+            dist/OddSnap-Portable-*.zip
             dist/OddSnap-Update-*.nupkg
-            dist/RELEASES-*
             dist/releases.*.json
-            dist/assets.*.json
             dist/release-winget-manifests/**/*.yaml
           append_body: false
           body_path: dist/RELEASE_BODY.md
+
+      - name: Name the files for people
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/github-release/Set-ReleaseLabels.ps1 -Version '${{ steps.version.outputs.version }}' -Repository '${{ github.repository }}'
 
       - name: Submit release to WinGet
         continue-on-error: true

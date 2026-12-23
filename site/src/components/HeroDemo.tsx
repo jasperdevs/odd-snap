@@ -1,24 +1,27 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { PlaybackButton, usePlayback } from "./Playback";
+import { usePlayback } from "./Playback";
+import { toolIcons } from "./Icons";
+import HowTo from "./HowTo";
+import Logo from "./Logo";
 import Toast from "./Toast";
 import { useTrySnap } from "./useTrySnap";
 import { t } from "../i18n";
 
-const base = import.meta.env.BASE_URL + "assets/site/";
 // The app fits a preview in 332 by 220, makes it at most twice as big, and leaves room for its buttons.
 const TALLEST = 220 / 332, MOST = 2, ROOM = { w: 152, h: 100 };
 
+const tools = ["steps", "private", "scrolling", "ocr", "recording"] as const;
+
 /**
- * A desktop where a screenshot of part of a window is taken, over and over. The window and the preview are pictures of
- * the real thing. Dragging over it with the mouse takes one of the page itself.
+ * A desktop where a screenshot of part of a window is taken, over and over: the part that says how that
+ * works. Dragging over it with the mouse takes one of the page itself.
  */
 export default function HeroDemo({ children }: { children: ReactNode }) {
-  const { playing, toggle } = usePlayback();
+  const { playing } = usePlayback();
   const { dragged, taken, clear, handlers } = useTrySnap();
   const scene = useRef<HTMLDivElement>(null);
   const shot = useRef<HTMLDivElement>(null);
-  const demo = useRef<HTMLImageElement>(null);
-  const about = t("f.select.t");
+  const demo = useRef<HTMLDivElement>(null);
 
   // The screenshot is a smaller copy of the page, moved so only the chosen area shows.
   useLayoutEffect(() => {
@@ -42,14 +45,19 @@ export default function HeroDemo({ children }: { children: ReactNode }) {
 
   return (
     <section className={`desktop ${playing ? "" : "paused"} ${dragged || taken ? "manual" : ""}`} {...handlers}>
-      <div ref={scene} className="desktop-scene">
-        <div className="desktop-text on-sky">{children}</div>
-        <div className="desktop-screen" role="img" aria-label={about} dir="ltr">
+      <div ref={scene} className="desktop-scene selected">
+        <div className="desktop-text on-blue">{children}</div>
+        <div className="desktop-screen" role="img" aria-label={t("f.select.t")} dir="ltr">
           <div className="desktop-window">
-            <picture>
-              <source media="(max-width: 640px)" srcSet={base + "hero-window-small.webp"} width={1000} height={621} />
-              <img src={base + "hero-window.webp"} alt="" width={1600} height={609} draggable={false} />
-            </picture>
+            <div className="window-title">
+              <Logo />
+              OddSnap
+              <svg viewBox="0 0 92 12" fill="none" stroke="currentColor"><path d="M1 6h10M41.500 1.500h9v9h-9zM81 1l10 10M91 1 81 11" /></svg>
+            </div>
+            <HowTo />
+            <ul dir="auto">
+              {tools.map((id) => <li key={id}>{toolIcons[id]}{t(`f.${id}.t`)}</li>)}
+            </ul>
             <span className="desktop-selection" />
             <svg className="desktop-cursor" viewBox="0 0 14 21" aria-hidden="true">
               <path d="M1 1v16l3.800-3.600 2.500 5.900 2.500-1.100-2.500-5.700h5.200z" fill="#fff" stroke="#000" strokeWidth="1.200" strokeLinejoin="round" />
@@ -58,9 +66,8 @@ export default function HeroDemo({ children }: { children: ReactNode }) {
         </div>
       </div>
       {dragged && <span className="try-selection" style={{ left: dragged.x, top: dragged.y, width: dragged.w, height: dragged.h }} />}
-      <Toast kind="demo"><img ref={demo} src={base + "hero-shot.webp"} alt="" width={990} height={568} draggable={false} /></Toast>
+      <Toast kind="demo"><div ref={demo}><HowTo /></div></Toast>
       {taken && <Toast key={`${taken.x} ${taken.y} ${taken.w} ${taken.h}`} kind="taken" onGone={clear}><div ref={shot} /></Toast>}
-      <PlaybackButton playing={playing} toggle={toggle} about={about} />
     </section>
   );
 }

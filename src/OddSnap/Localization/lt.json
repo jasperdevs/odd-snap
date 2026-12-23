@@ -2455,9 +2455,9 @@
   "Round corners": "Apvalinti kampai",
   "Match the screenshot": "Derinti prie ekrano kopijos",
   "Blurred screenshot": "Sulieta ekrano kopija",
-  "OddSnap hills": "OddSnap kalvos",
-  "OddSnap hills at sunset": "OddSnap kalvos saulėlydyje",
-  "OddSnap hills at night": "OddSnap kalvos naktį",
+  "OddSnap blue": "OddSnap mėlyna",
+  "OddSnap sunset": "OddSnap saulėlydis",
+  "OddSnap night": "OddSnap naktis",
   "Desktop wallpaper": "Darbalaukio fonas",
   "No background": "Be fono",
   "Choose a picture...": "Pasirinkti paveikslėlį...",
@@ -2757,5 +2757,6 @@
   "Stack": "Krūva",
   "Even margins": "Vienodos paraštės",
   "Waves": "Bangos",
-  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "„OddSnap“ išjungta „Windows“ nustatymų skiltyje „Paleisties programos“. Įjunkite ją ten."
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "„OddSnap“ išjungta „Windows“ nustatymų skiltyje „Paleisties programos“. Įjunkite ją ten.",
+  "Use for every screenshot": "Naudoti kiekvienai ekrano kopijai"
 }

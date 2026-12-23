@@ -206,9 +206,9 @@ jobs:
           }
 
           $archLabel = "${{ matrix.arch }}"
-          # Reminder: keep App-OddSnap downloads first in GitHub's alphabetical asset list.
+          # The same names as in release.yml.
           $setupName = "App-OddSnap-Setup-$archLabel.exe"
-          $portableName = "App-OddSnap-Portable-$archLabel.zip"
+          $portableName = "OddSnap-Portable-$archLabel.zip"
           $fullName = "OddSnap-Update-$version-$rid-full.nupkg"
 
           $setup = Get-ChildItem $outDir -Filter '*-Setup.exe' | Select-Object -First 1

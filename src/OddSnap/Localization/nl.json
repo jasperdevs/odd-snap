@@ -2455,9 +2455,9 @@
   "Round corners": "Ronde hoeken",
   "Match the screenshot": "Passend bij de schermafbeelding",
   "Blurred screenshot": "Vervaagde schermafbeelding",
-  "OddSnap hills": "OddSnap-heuvels",
-  "OddSnap hills at sunset": "OddSnap-heuvels bij zonsondergang",
-  "OddSnap hills at night": "OddSnap-heuvels bij nacht",
+  "OddSnap blue": "OddSnap-blauw",
+  "OddSnap sunset": "OddSnap-zonsondergang",
+  "OddSnap night": "OddSnap-nacht",
   "Desktop wallpaper": "Bureaubladachtergrond",
   "No background": "Geen achtergrond",
   "Choose a picture...": "Kies een afbeelding...",
@@ -2757,5 +2757,6 @@
   "Stack": "Stapel",
   "Even margins": "Gelijke marges",
   "Waves": "Golven",
-  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap staat uit bij Opstart-apps in de Windows-instellingen. Zet het daar aan."
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap staat uit bij Opstart-apps in de Windows-instellingen. Zet het daar aan.",
+  "Use for every screenshot": "Voor elke schermafbeelding gebruiken"
 }

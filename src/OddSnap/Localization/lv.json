@@ -2455,9 +2455,9 @@
   "Round corners": "Noapaļoti stūri",
   "Match the screenshot": "Pieskaņot ekrānuzņēmumam",
   "Blurred screenshot": "Aizmiglots ekrānuzņēmums",
-  "OddSnap hills": "OddSnap pakalni",
-  "OddSnap hills at sunset": "OddSnap pakalni saulrietā",
-  "OddSnap hills at night": "OddSnap pakalni naktī",
+  "OddSnap blue": "OddSnap zilā",
+  "OddSnap sunset": "OddSnap saulriets",
+  "OddSnap night": "OddSnap nakts",
   "Desktop wallpaper": "Darbvirsmas fona attēls",
   "No background": "Bez fona",
   "Choose a picture...": "Izvēlēties attēlu...",
@@ -2757,5 +2757,6 @@
   "Stack": "Kaudze",
   "Even margins": "Vienādas piemales",
   "Waves": "Viļņi",
-  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap ir izslēgta Windows iestatījumu sadaļā “Startēšanas programmas”. Ieslēdziet to tur."
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap ir izslēgta Windows iestatījumu sadaļā “Startēšanas programmas”. Ieslēdziet to tur.",
+  "Use for every screenshot": "Izmantot katram ekrānuzņēmumam"
 }

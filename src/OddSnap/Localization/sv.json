@@ -2455,9 +2455,9 @@
   "Round corners": "Runda hörn",
   "Match the screenshot": "Matcha skärmdumpen",
   "Blurred screenshot": "Suddig skärmdump",
-  "OddSnap hills": "OddSnap-kullar",
-  "OddSnap hills at sunset": "OddSnap-kullar i solnedgång",
-  "OddSnap hills at night": "OddSnap-kullar på natten",
+  "OddSnap blue": "OddSnap-blå",
+  "OddSnap sunset": "OddSnap-solnedgång",
+  "OddSnap night": "OddSnap-natt",
   "Desktop wallpaper": "Skrivbordsbakgrund",
   "No background": "Ingen bakgrund",
   "Choose a picture...": "Välj en bild...",
@@ -2757,5 +2757,6 @@
   "Stack": "Stapel",
   "Even margins": "Jämna marginaler",
   "Waves": "Vågor",
-  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap är avstängt under Autostartappar i Windows-inställningarna. Slå på det där."
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap är avstängt under Autostartappar i Windows-inställningarna. Slå på det där.",
+  "Use for every screenshot": "Använd för varje skärmbild"
 }

@@ -2455,9 +2455,9 @@
   "Round corners": "Lekerekített sarkok",
   "Match the screenshot": "Képernyőképhez illő",
   "Blurred screenshot": "Elmosott képernyőkép",
-  "OddSnap hills": "OddSnap-dombok",
-  "OddSnap hills at sunset": "OddSnap-dombok naplementében",
-  "OddSnap hills at night": "OddSnap-dombok éjjel",
+  "OddSnap blue": "OddSnap kék",
+  "OddSnap sunset": "OddSnap naplemente",
+  "OddSnap night": "OddSnap éjszaka",
   "Desktop wallpaper": "Asztali háttérkép",
   "No background": "Nincs háttér",
   "Choose a picture...": "Kép kiválasztása...",
@@ -2757,5 +2757,6 @@
   "Stack": "Köteg",
   "Even margins": "Egyenlő margók",
   "Waves": "Hullámok",
-  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "Az OddSnap ki van kapcsolva a Windows gépházában, az Indítópult alatt. Ott kapcsolhatja be."
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "Az OddSnap ki van kapcsolva a Windows gépházában, az Indítópult alatt. Ott kapcsolhatja be.",
+  "Use for every screenshot": "Használat minden képernyőképhez"
 }

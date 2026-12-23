@@ -2455,9 +2455,9 @@
   "Round corners": "Angoli arrotondati",
   "Match the screenshot": "Abbina allo screenshot",
   "Blurred screenshot": "Screenshot sfocato",
-  "OddSnap hills": "Colline di OddSnap",
-  "OddSnap hills at sunset": "Colline di OddSnap al tramonto",
-  "OddSnap hills at night": "Colline di OddSnap di notte",
+  "OddSnap blue": "Blu OddSnap",
+  "OddSnap sunset": "Tramonto OddSnap",
+  "OddSnap night": "Notte OddSnap",
   "Desktop wallpaper": "Sfondo del desktop",
   "No background": "Nessuno sfondo",
   "Choose a picture...": "Scegli un'immagine...",
@@ -2757,5 +2757,6 @@
   "Stack": "Pila",
   "Even margins": "Margini uguali",
   "Waves": "Onde",
-  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap è disattivato in App di avvio, nelle impostazioni di Windows. Attivalo lì."
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap è disattivato in App di avvio, nelle impostazioni di Windows. Attivalo lì.",
+  "Use for every screenshot": "Usa per ogni screenshot"
 }

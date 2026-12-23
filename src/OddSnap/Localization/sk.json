@@ -2455,9 +2455,9 @@
   "Round corners": "Zaoblené rohy",
   "Match the screenshot": "Podľa snímky obrazovky",
   "Blurred screenshot": "Rozmazaná snímka obrazovky",
-  "OddSnap hills": "Kopce OddSnap",
-  "OddSnap hills at sunset": "Kopce OddSnap pri západe slnka",
-  "OddSnap hills at night": "Kopce OddSnap v noci",
+  "OddSnap blue": "OddSnap modrá",
+  "OddSnap sunset": "OddSnap západ slnka",
+  "OddSnap night": "OddSnap noc",
   "Desktop wallpaper": "Tapeta pracovnej plochy",
   "No background": "Bez pozadia",
   "Choose a picture...": "Vybrať obrázok...",
@@ -2757,5 +2757,6 @@
   "Stack": "Na sebe",
   "Even margins": "Rovnaké okraje",
   "Waves": "Vlny",
-  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap je vypnutý v časti Aplikácie pri spustení v Nastaveniach systému Windows. Zapnite ho tam."
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap je vypnutý v časti Aplikácie pri spustení v Nastaveniach systému Windows. Zapnite ho tam.",
+  "Use for every screenshot": "Použiť na každú snímku"
 }

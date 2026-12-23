@@ -2455,9 +2455,9 @@
   "Round corners": "Pyöristetyt kulmat",
   "Match the screenshot": "Sovita kuvakaappaukseen",
   "Blurred screenshot": "Sumennettu kuvakaappaus",
-  "OddSnap hills": "OddSnap-kukkulat",
-  "OddSnap hills at sunset": "OddSnap-kukkulat auringonlaskussa",
-  "OddSnap hills at night": "OddSnap-kukkulat yöllä",
+  "OddSnap blue": "OddSnap-sininen",
+  "OddSnap sunset": "OddSnap-auringonlasku",
+  "OddSnap night": "OddSnap-yö",
   "Desktop wallpaper": "Työpöydän taustakuva",
   "No background": "Ei taustaa",
   "Choose a picture...": "Valitse kuva...",
@@ -2757,5 +2757,6 @@
   "Stack": "Pino",
   "Even margins": "Tasaiset marginaalit",
   "Waves": "Aallot",
-  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap on poistettu käytöstä Windowsin asetusten käynnistyssovelluksissa. Ota se käyttöön siellä."
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap on poistettu käytöstä Windowsin asetusten käynnistyssovelluksissa. Ota se käyttöön siellä.",
+  "Use for every screenshot": "Käytä jokaisessa näyttökuvassa"
 }

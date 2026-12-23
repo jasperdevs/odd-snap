@@ -2455,9 +2455,9 @@
   "Round corners": "زوايا مستديرة",
   "Match the screenshot": "مطابقة لقطة الشاشة",
   "Blurred screenshot": "لقطة شاشة مموهة",
-  "OddSnap hills": "تلال OddSnap",
-  "OddSnap hills at sunset": "تلال OddSnap عند الغروب",
-  "OddSnap hills at night": "تلال OddSnap ليلًا",
+  "OddSnap blue": "أزرق OddSnap",
+  "OddSnap sunset": "غروب OddSnap",
+  "OddSnap night": "ليل OddSnap",
   "Desktop wallpaper": "خلفية سطح المكتب",
   "No background": "بلا خلفية",
   "Choose a picture...": "اختيار صورة...",
@@ -2757,5 +2757,6 @@
   "Stack": "بطاقات متراكمة",
   "Even margins": "هوامش متساوية",
   "Waves": "أمواج",
-  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "تم إيقاف OddSnap ضمن «تطبيقات بدء التشغيل» في إعدادات Windows. شغّله من هناك."
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "تم إيقاف OddSnap ضمن «تطبيقات بدء التشغيل» في إعدادات Windows. شغّله من هناك.",
+  "Use for every screenshot": "استخدامه لكل لقطة شاشة"
 }

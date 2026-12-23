@@ -2455,9 +2455,9 @@
   "Round corners": "Zaobljeni uglovi",
   "Match the screenshot": "Prema snimku ekrana",
   "Blurred screenshot": "Zamućen snimak ekrana",
-  "OddSnap hills": "OddSnap brda",
-  "OddSnap hills at sunset": "OddSnap brda u zalazak sunca",
-  "OddSnap hills at night": "OddSnap brda noću",
+  "OddSnap blue": "OddSnap plava",
+  "OddSnap sunset": "OddSnap zalazak sunca",
+  "OddSnap night": "OddSnap noć",
   "Desktop wallpaper": "Pozadina radne površine",
   "No background": "Bez pozadine",
   "Choose a picture...": "Izaberi sliku...",
@@ -2757,5 +2757,6 @@
   "Stack": "Naslagano",
   "Even margins": "Jednake margine",
   "Waves": "Talasi",
-  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap je isključen u okviru Aplikacije za pokretanje u postavkama operativnog sistema Windows. Uključite ga tamo."
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap je isključen u okviru Aplikacije za pokretanje u postavkama operativnog sistema Windows. Uključite ga tamo.",
+  "Use for every screenshot": "Koristi za svaki snimak ekrana"
 }

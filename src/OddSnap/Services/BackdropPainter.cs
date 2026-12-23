@@ -177,46 +177,6 @@ internal static class BackdropPainter
         }
     }
 
-    /// <summary>The hills at another time of day: sky and grass each get their own colors, from dark to light.</summary>
-    public static unsafe void Recolor(Bitmap hills, Color[] sky, Color[] grass)
-    {
-        var skyShades = Shades(sky);
-        var grassShades = Shades(grass);
-        var data = hills.LockBits(new Rectangle(0, 0, hills.Width, hills.Height), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
-        try
-        {
-            for (int y = 0; y < data.Height; y++)
-            {
-                byte* pixel = (byte*)data.Scan0 + y * (long)data.Stride;
-                for (int x = 0; x < data.Width; x++, pixel += 4)
-                {
-                    int light = (pixel[2] * 299 + pixel[1] * 587 + pixel[0] * 114) / 1000;
-                    // Grass has little blue in it. Blending instead of choosing keeps the horizon and the shadows smooth.
-                    int isGrass = Math.Clamp((pixel[1] - pixel[0] - 4) * 8, 0, 256);
-                    int above = skyShades[light], below = grassShades[light];
-                    pixel[0] = Mix(above, below, isGrass, 0);
-                    pixel[1] = Mix(above, below, isGrass, 8);
-                    pixel[2] = Mix(above, below, isGrass, 16);
-                }
-            }
-        }
-        finally { hills.UnlockBits(data); }
-    }
-
-    private static byte Mix(int from, int to, int amount, int channel) =>
-        (byte)(((from >> channel & 0xFF) * (256 - amount) + (to >> channel & 0xFF) * amount) >> 8);
-
-    private static int[] Shades(Color[] colors)
-    {
-        var labs = colors.Select(ToLab).ToArray();
-        return Enumerable.Range(0, 256).Select(light =>
-        {
-            float at = light / 255f * (labs.Length - 1);
-            int index = Math.Min(labs.Length - 2, (int)at);
-            return FromLab(labs[index] * (1 - (at - index)) + labs[index + 1] * (at - index)).ToArgb();
-        }).ToArray();
-    }
-
     internal static Lab ToLab(Color color)
     {
         static float Linear(byte value)

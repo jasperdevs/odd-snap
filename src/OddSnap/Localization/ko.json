@@ -2455,9 +2455,9 @@
   "Round corners": "둥근 모서리",
   "Match the screenshot": "스크린샷에 맞춤",
   "Blurred screenshot": "흐린 스크린샷",
-  "OddSnap hills": "OddSnap 언덕",
-  "OddSnap hills at sunset": "해 질 녘 OddSnap 언덕",
-  "OddSnap hills at night": "밤의 OddSnap 언덕",
+  "OddSnap blue": "OddSnap 파랑",
+  "OddSnap sunset": "OddSnap 노을",
+  "OddSnap night": "OddSnap 밤",
   "Desktop wallpaper": "바탕 화면 배경",
   "No background": "배경 없음",
   "Choose a picture...": "이미지 선택...",
@@ -2757,5 +2757,6 @@
   "Stack": "겹친 카드",
   "Even margins": "여백 고르게",
   "Waves": "물결",
-  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "Windows 설정의 시작 앱에서 OddSnap이 꺼져 있습니다. 거기에서 켜세요."
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "Windows 설정의 시작 앱에서 OddSnap이 꺼져 있습니다. 거기에서 켜세요.",
+  "Use for every screenshot": "모든 스크린샷에 사용"
 }

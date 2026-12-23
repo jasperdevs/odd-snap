@@ -29,7 +29,7 @@ internal sealed class CaptureDemo : FrameworkElement
 
     private static readonly Rect Toolbar = new(150, 12, 220, 38);
     private static readonly Rect Menu = new(236, 58, 118, 104);
-    private static readonly Lazy<ImageSource> Hills = new(() => LoadArt("hills.jpg"));
+    private static readonly Lazy<ImageSource> Wallpaper = new(() => LoadArt("wallpaper.png"));
     private static readonly Rect Picture = new(196, 110, 150, 104);
     private static readonly double[] Bars = [0.42, 0.52, 0.48, 0.63, 0.58, 0.72, 0.96, 0.78];
     private const int HighestBar = 6;
@@ -129,8 +129,8 @@ internal sealed class CaptureDemo : FrameworkElement
     private static void DrawDesktop(DrawingContext dc, Rect scene)
     {
         // The scene's own edge cuts off what is left over.
-        double hillsHeight = scene.Width * Hills.Value.Height / Hills.Value.Width;
-        dc.DrawImage(Hills.Value, new Rect(0, (scene.Height - hillsHeight) / 2, scene.Width, hillsHeight));
+        double artHeight = scene.Width * Wallpaper.Value.Height / Wallpaper.Value.Width;
+        dc.DrawImage(Wallpaper.Value, new Rect(0, (scene.Height - artHeight) / 2, scene.Width, artHeight));
 
         // A report with a chart worth pointing at.
         var page = new Rect(112, 62, 300, 200);
@@ -240,7 +240,7 @@ internal sealed class CaptureDemo : FrameworkElement
         var rect = new Rect(Selection.TopLeft, end);
         var around = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(0, 0, SceneWidth, SceneHeight)), new RectangleGeometry(rect));
         dc.DrawGeometry(Theme.Brush(Color.FromArgb(Capture.SelectionFrameRenderer.DimAlpha, 0, 0, 0)), null, around);
-        dc.DrawRectangle(null, new Pen(Theme.Brush(Theme.AccentFill), 2), Rect.Inflate(rect, 1, 1));
+        dc.DrawRectangle(null, new Pen(Brushes.White, 2), Rect.Inflate(rect, 1, 1));
     }
 
     private void DrawToast(DrawingContext dc, double t)

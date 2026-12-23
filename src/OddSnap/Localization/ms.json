@@ -2455,9 +2455,9 @@
   "Round corners": "Bucu bulat",
   "Match the screenshot": "Padankan dengan tangkapan skrin",
   "Blurred screenshot": "Tangkapan skrin kabur",
-  "OddSnap hills": "Bukit OddSnap",
-  "OddSnap hills at sunset": "Bukit OddSnap waktu senja",
-  "OddSnap hills at night": "Bukit OddSnap waktu malam",
+  "OddSnap blue": "Biru OddSnap",
+  "OddSnap sunset": "Matahari terbenam OddSnap",
+  "OddSnap night": "Malam OddSnap",
   "Desktop wallpaper": "Kertas dinding desktop",
   "No background": "Tiada latar belakang",
   "Choose a picture...": "Pilih gambar...",
@@ -2757,5 +2757,6 @@
   "Stack": "Tindanan",
   "Even margins": "Jidar sekata",
   "Waves": "Ombak",
-  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap dimatikan di bawah Apl permulaan dalam Tetapan Windows. Hidupkannya di sana."
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap dimatikan di bawah Apl permulaan dalam Tetapan Windows. Hidupkannya di sana.",
+  "Use for every screenshot": "Guna untuk setiap tangkapan skrin"
 }

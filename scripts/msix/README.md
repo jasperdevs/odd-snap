@@ -30,12 +30,11 @@ Only one OddSnap runs at a time, so uninstall the GitHub copy after changing to 
 
 ## Before the first submission
 
-1. Replace `Assets/hills.jpg` unless you have the rights to it. It looks like "Bliss", the Windows XP wallpaper, which belongs to Microsoft.
-2. Test the installed package. Turn on Developer Mode in Windows Settings, close the other OddSnap and run
+1. Test the installed package. Turn on Developer Mode in Windows Settings, close the other OddSnap and run
    `Add-AppxPackage -Register artifacts/msix/layout-x64/AppxManifest.xml`. Check shortcuts (also Win+Shift+S), capture,
    recording with microphone and camera, installing FFmpeg, starting with Windows, and "Open with".
    `Get-AppxPackage *OddSnap* | Remove-AppxPackage` removes it.
-3. Run the certification kit in a terminal opened as administrator:
+2. Run the certification kit in a terminal opened as administrator:
    `& "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe" test -appxpackagepath <package> -reportoutputpath <report.xml>`.
    It installs the package, so sign a copy of it with a test certificate that this PC trusts first.
 

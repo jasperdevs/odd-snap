@@ -1,4 +1,5 @@
 import type { AnimationEvent, ReactNode } from "react";
+import { t } from "../i18n";
 
 const BUTTONS = ["keep", "pin", "close", "ai", "share", "save"];
 
@@ -12,10 +13,12 @@ export default function Toast({ kind, onGone, children }: { kind: "demo" | "take
   };
   return (
     <div className="toast-place" aria-hidden="true">
-      <div className={`toast ${kind}`} onAnimationEnd={ended}>
-        <div className="toast-picture">{children}</div>
-        {BUTTONS.map((name) => <span key={name} className={`toast-button ${name}`} />)}
-        <span className="time-left" />
+      <div className="toast-corner">
+        <div className={`toast ${kind}`} onAnimationEnd={ended}>
+          {children}
+          {BUTTONS.map((name) => <span key={name} className={`toast-button ${name}`} />)}
+        </div>
+        <span className="toast-tip" dir="auto">{t("s.buttons")}</span>
       </div>
     </div>
   );
