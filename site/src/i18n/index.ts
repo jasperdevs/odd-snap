@@ -14,7 +14,7 @@ const systemFont = ["ar", "el", "he", "hi", "ja", "ko", "th", "vi", "zh-Hans", "
 
 const slug = (code: string) => code.toLowerCase();
 
-/** /odd-snap/de/ is German. Without a language in the address, it is the browser's. */
+/** /de/ is German. Without a language in the address, it is the browser's. */
 function fromAddress() {
   const first = location.pathname.slice(base.length).split("/")[0].toLowerCase();
   return languages.find((item) => slug(item.code) === first)?.code;

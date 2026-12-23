@@ -1,4 +1,4 @@
-// Gives every language its own address, like /odd-snap/de/, with its own title and description, so links and search
+// Gives every language its own address, like /de/, with its own title and description, so links and search
 // results open in that language.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const docsDir = path.resolve(scriptDir, "../../docs");
 const i18nDir = path.resolve(scriptDir, "../src/i18n");
-const site = "https://jasperdevs.github.io/odd-snap/";
+const site = "https://getoddsnap.com/";
 const rightToLeft = ["ar", "he"];
 
 const readJson = async (file) => JSON.parse(await readFile(path.join(i18nDir, file), "utf8"));

@@ -11,7 +11,7 @@
 <h3 align="center">
   <a href="https://github.com/jasperdevs/odd-snap/releases/latest">Download</a>
   <span> · </span>
-  <a href="https://jasperdevs.github.io/odd-snap/">Website</a>
+  <a href="https://getoddsnap.com/">Website</a>
   <span> · </span>
   <a href="#features">Features</a>
   <span> · </span>
