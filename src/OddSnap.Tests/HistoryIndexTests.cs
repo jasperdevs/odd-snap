@@ -74,6 +74,21 @@ public sealed class HistoryIndexTests : IDisposable
     }
 
     [Fact]
+    public async Task MisreadPicturesAreFound_AfterTheOnesWithTheWordAsTyped()
+    {
+        var (misread, right, other) = (Picture("a.png"), Picture("b.png"), Picture("c.png"));
+        // Newer pictures come first when nothing else decides.
+        misread.CapturedAt = right.CapturedAt.AddDays(1);
+        using var index = Load();
+        foreach (var (entry, text) in new[] { (misread, "leam rnore"), (right, "learn more"), (other, "lemon mare") })
+            index.UpsertDatabaseRecord_NoLock(new ImageSearchIndexRecord { FilePath = entry.FilePath, OcrText = text });
+
+        var found = await index.SearchAsync([misread, right, other], "learn", Models.ImageSearchSourceOptions.All, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal([right, misread], found);
+    }
+
+    [Fact]
     public void Reset_LeavesPicturesOnDrivesThatAreNotThere()
     {
         var here = Picture("here.png");

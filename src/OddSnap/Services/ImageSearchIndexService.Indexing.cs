@@ -113,11 +113,7 @@ public sealed partial class ImageSearchIndexService
                 try
                 {
                     itemCancellationToken.ThrowIfCancellationRequested();
-                    var workload = existingRecord is not null &&
-                                   existingRecord.OcrState is ImageSearchOcrState.RetryableEmpty or ImageSearchOcrState.RetryableError
-                        ? OcrWorkload.Full
-                        : OcrWorkload.Fast;
-                    var record = await BuildRecordAsync(entry, ocrLanguageTag, workload, itemCancellationToken).ConfigureAwait(false);
+                    var record = await BuildRecordAsync(entry, ocrLanguageTag, itemCancellationToken).ConfigureAwait(false);
                     itemCancellationToken.ThrowIfCancellationRequested();
                     record = MergeRetryState(record, existingRecord);
                     lock (_gate)
@@ -172,7 +168,7 @@ public sealed partial class ImageSearchIndexService
         NotifyChanged();
     }
 
-    private async Task<ImageSearchIndexRecord> BuildRecordAsync(HistoryEntry entry, string? ocrLanguageTag, OcrWorkload workload, CancellationToken cancellationToken)
+    private async Task<ImageSearchIndexRecord> BuildRecordAsync(HistoryEntry entry, string? ocrLanguageTag, CancellationToken cancellationToken)
     {
         var recordStarted = PerformanceTrace.Timestamp();
         cancellationToken.ThrowIfCancellationRequested();
@@ -182,7 +178,7 @@ public sealed partial class ImageSearchIndexService
 
         try
         {
-            ocrText = await OcrService.RecognizeAsync(bitmap, ocrLanguageTag, workload, cancellationToken).ConfigureAwait(false);
+            ocrText = await OcrService.RecognizeForSearchAsync(bitmap, ocrLanguageTag, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
         }
         catch (Exception ex)
@@ -223,7 +219,7 @@ public sealed partial class ImageSearchIndexService
             "perf.history.index-record",
             recordStarted,
             TimeSpan.FromMilliseconds(250),
-            $"{Path.GetFileName(entry.FilePath)} workload={workload}");
+            Path.GetFileName(entry.FilePath));
         return record;
     }
 

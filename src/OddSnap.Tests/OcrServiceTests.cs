@@ -85,15 +85,14 @@ public sealed class OcrServiceTests
     [InlineData("ko-KR")]
     public void Issue66_ShouldUpscaleEastAsian_UpscalesSmallFullWorkloadCaptures(string languageTag)
     {
-        Assert.True(OcrService.ShouldUpscaleEastAsian(551, 105, OcrWorkload.Full, languageTag));
+        Assert.True(OcrService.ShouldUpscaleEastAsian(551, 105, languageTag));
     }
 
     [Fact]
     public void Issue66_ShouldUpscaleEastAsian_DoesNotUpscaleFastOrLargeCaptures()
     {
-        Assert.False(OcrService.ShouldUpscaleEastAsian(551, 105, OcrWorkload.Fast, "ja-JP"));
-        Assert.False(OcrService.ShouldUpscaleEastAsian(4000, 2000, OcrWorkload.Full, "ja-JP"));
-        Assert.False(OcrService.ShouldUpscaleEastAsian(551, 105, OcrWorkload.Full, "en-US"));
+        Assert.False(OcrService.ShouldUpscaleEastAsian(4000, 2000, "ja-JP"));
+        Assert.False(OcrService.ShouldUpscaleEastAsian(551, 105, "en-US"));
     }
 }
 

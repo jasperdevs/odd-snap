@@ -81,11 +81,18 @@ public sealed partial class ImageSearchIndexService
         }, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>A word in the index, in how many pictures it is, and what it looks like when lookalike letters are the same.</summary>
+    internal readonly record struct KnownWord(string Text, int Pictures)
+    {
+        public string Look { get; } = FoldLookalikes(Text);
+    }
+
     /// <summary>
-    /// Every word has to match, in any order, and the last letters may still be missing. A word that appears
-    /// nowhere is probably misspelled, so the closest words that do appear are searched as well.
+    /// Every word has to match, in any order, and the last letters may still be missing. Text that was misread
+    /// ("rn" as "m", "l" as "1") is found too, and so are the closest words when hardly any picture has the word as typed.
+    /// Pictures with the words as typed still come first.
     /// </summary>
-    internal static string BuildFtsQuery(string normalizedQuery, ImageSearchSourceOptions sources, bool exactMatch, IReadOnlyList<string> vocabulary)
+    internal static string BuildFtsQuery(string normalizedQuery, ImageSearchSourceOptions sources, bool exactMatch, IReadOnlyList<KnownWord> vocabulary)
     {
         var columns = string.Join(' ', new[]
         {
@@ -98,9 +105,9 @@ public sealed partial class ImageSearchIndexService
 
         var words = normalizedQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word =>
         {
-            var similar = vocabulary.Any(known => known.StartsWith(word, StringComparison.Ordinal))
-                ? []
-                : FindSimilarWords(word, vocabulary);
+            var similar = FindMisreadWords(word, vocabulary);
+            if (vocabulary.Where(known => known.Text.StartsWith(word, StringComparison.Ordinal)).Sum(known => known.Pictures) < FewPictures)
+                similar = similar.Union(FindSimilarWords(word, vocabulary)).ToList();
             return similar.Count == 0
                 ? $"\"{word}\"*"
                 : $"({string.Join(" OR ", similar.Prepend(word).Select(value => $"\"{value}\"*"))})";
@@ -112,26 +119,63 @@ public sealed partial class ImageSearchIndexService
     internal static string BuildPhraseQuery(string normalizedQuery, bool exactMatch) =>
         $"{{ocrText}} : \"{normalizedQuery}\"{(exactMatch ? "" : "*")}";
 
-    /// <summary>One typo is forgiven from four letters, two from eight. Numbers have to be right.</summary>
-    private static List<string> FindSimilarWords(string word, IReadOnlyList<string> vocabulary)
+    // A typo can be in a screenshot too, so one or two pictures with the word don't prove it was typed right.
+    private const int FewPictures = 3;
+
+    /// <summary>Letters that text recognition mixes up become one letter.</summary>
+    internal static string FoldLookalikes(string word) =>
+        word.Replace("rn", "m").Replace("vv", "w").Replace('0', 'o').Replace('1', 'l').Replace('i', 'l').Replace('5', 's');
+
+    /// <summary>Words that look like the typed one, or start like it. They are the same word, read wrong.</summary>
+    private static List<string> FindMisreadWords(string word, IReadOnlyList<KnownWord> vocabulary)
+    {
+        if (word.Length < 3)
+            return [];
+
+        // A zero with a line through it is often read as an "e". Only for numbers: "feel" is not "fool".
+        bool number = word.Any(char.IsDigit);
+        var look = Fold(FoldLookalikes(word));
+        return vocabulary
+            .Where(known => Fold(known.Look).StartsWith(look, StringComparison.Ordinal) &&
+                            !known.Text.StartsWith(word, StringComparison.Ordinal) &&
+                            // "100" is not "look", and "look" is not "100".
+                            known.Text.Take(word.Length).Any(number ? char.IsDigit : char.IsLetter))
+            .OrderByDescending(known => known.Pictures)
+            .Take(16)
+            .Select(known => known.Text)
+            .ToList();
+
+        string Fold(string value) => number ? value.Replace('e', 'o') : value;
+    }
+
+    /// <summary>
+    /// One typo is forgiven from four letters, two from eight, also while the end is still missing. Numbers have to be right.
+    /// </summary>
+    private static List<string> FindSimilarWords(string word, IReadOnlyList<KnownWord> vocabulary)
     {
         if (word.Length < 4 || word.Any(char.IsDigit))
             return [];
 
         int allowed = word.Length >= 8 ? 2 : 1;
         return vocabulary
-            .Where(known => Math.Abs(known.Length - word.Length) <= allowed)
-            .Select(known => (Word: known, Distance: TypoDistance(word, known, allowed)))
+            .Where(known => known.Text.Length >= word.Length - allowed && !known.Text.StartsWith(word, StringComparison.Ordinal))
+            .Select(known => (Word: known, Distance: TypoDistance(word, known.Text, allowed, unfinished: true)))
             .Where(candidate => candidate.Distance <= allowed)
             .OrderBy(candidate => candidate.Distance)
+            .ThenBy(candidate => Math.Abs(candidate.Word.Text.Length - word.Length))
+            .ThenByDescending(candidate => candidate.Word.Pictures)
             .Take(8)
-            .Select(candidate => candidate.Word)
+            .Select(candidate => candidate.Word.Text)
             .ToList();
     }
 
     /// <summary>Letters added, left out, replaced or swapped with their neighbor. Stops counting past the limit.</summary>
-    internal static int TypoDistance(string a, string b, int limit)
+    /// <param name="unfinished">Compare with the start of the second word, wherever it fits best.</param>
+    internal static int TypoDistance(string a, string b, int limit, bool unfinished = false)
     {
+        // Nothing after this can be part of the best start.
+        if (unfinished && b.Length > a.Length + limit)
+            b = b[..(a.Length + limit)];
         int width = b.Length + 1;
         Span<int> rows = width <= 128 ? stackalloc int[3 * width] : new int[3 * width];
         var beforePrevious = rows[..width];
@@ -162,7 +206,12 @@ public sealed partial class ImageSearchIndexService
             current = spare;
         }
 
-        return previous[b.Length];
+        if (!unfinished)
+            return previous[b.Length];
+        int closest = previous[0];
+        foreach (int value in previous)
+            closest = Math.Min(closest, value);
+        return closest;
     }
 
     /// <summary>
@@ -181,10 +230,10 @@ public sealed partial class ImageSearchIndexService
         }
     }
 
-    private (int Version, IReadOnlyList<string> Words)? _vocabulary;
+    private (int Version, IReadOnlyList<KnownWord> Words)? _vocabulary;
 
     /// <summary>Every word in the index, reread only after it changed.</summary>
-    private IReadOnlyList<string> GetVocabulary(SqliteConnection connection)
+    private IReadOnlyList<KnownWord> GetVocabulary(SqliteConnection connection)
     {
         int version;
         lock (_gate)
@@ -194,16 +243,16 @@ public sealed partial class ImageSearchIndexService
                 return cached.Words;
         }
 
-        var words = new List<string>();
+        var words = new List<KnownWord>();
         using var command = connection.CreateCommand();
         command.CommandText = """
             CREATE VIRTUAL TABLE IF NOT EXISTS temp.image_search_words USING fts5vocab('main', 'image_search_fts', 'row');
-            SELECT term FROM temp.image_search_words WHERE length(term) < 32;
+            SELECT term, doc FROM temp.image_search_words WHERE length(term) < 32;
             """;
         using (var reader = command.ExecuteReader())
         {
             while (reader.Read())
-                words.Add(reader.GetString(0));
+                words.Add(new KnownWord(reader.GetString(0), reader.GetInt32(1)));
         }
 
         lock (_gate)

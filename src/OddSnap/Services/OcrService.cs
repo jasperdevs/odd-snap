@@ -11,16 +11,10 @@ using Windows.Media.Ocr;
 
 namespace OddSnap.Services;
 
-public enum OcrWorkload
-{
-    Fast = 0,
-    Full = 1
-}
-
 public static class OcrService
 {
-    public const string EngineId = "winocr-v1";
-    private const int FastWorkloadMaxLongEdge = 1600;
+    /// <summary>A new one makes History read every picture again, in the background.</summary>
+    public const string EngineId = "winocr-v2";
     private const int FullWorkloadMaxLongEdge = 6000;
     private const long FullWorkloadMaxPixels = 12_000_000;
     private const int EastAsianUpscaleMaxLongEdge = 1600;
@@ -71,7 +65,6 @@ public static class OcrService
     public static async Task<string> RecognizeAsync(
         Bitmap bitmap,
         string? languageTag = null,
-        OcrWorkload workload = OcrWorkload.Full,
         CancellationToken cancellationToken = default)
     {
         var started = PerformanceTrace.Timestamp();
@@ -88,7 +81,6 @@ public static class OcrService
                 var recognizerLanguage = engine.RecognizerLanguage;
                 using var workloadBitmap = CreateWorkloadBitmap(
                     bitmap,
-                    workload,
                     recognizerLanguage.LanguageTag);
                 var inputBitmap = workloadBitmap ?? bitmap;
 
@@ -119,8 +111,29 @@ public static class OcrService
                 "perf.ocr.recognize",
                 started,
                 TimeSpan.FromMilliseconds(250),
-                $"{bitmap.Width}x{bitmap.Height} workload={workload}");
+                $"{bitmap.Width}x{bitmap.Height}");
         }
+    }
+
+    /// <summary>
+    /// The text for History's search, always read at full size: small letters are lost when the picture is shrunk.
+    /// A long scrolling capture is read in strips for the same reason.
+    /// </summary>
+    internal static async Task<string> RecognizeForSearchAsync(Bitmap bitmap, string? languageTag, CancellationToken cancellationToken)
+    {
+        if ((long)bitmap.Width * bitmap.Height <= FullWorkloadMaxPixels && Math.Max(bitmap.Width, bitmap.Height) <= FullWorkloadMaxLongEdge)
+            return await RecognizeAsync(bitmap, languageTag, cancellationToken).ConfigureAwait(false);
+
+        var language = CreateEngine(languageTag)?.RecognizerLanguage;
+        if (language is null)
+            return "";
+
+        bool rightToLeft = language.LayoutDirection == LanguageLayoutDirection.Rtl;
+        var lines = await RecognizeWordsAsync(bitmap, languageTag, preferredScale: 1f, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var text = string.Join(Environment.NewLine, lines.Select(line => rightToLeft
+            ? OrderRightToLeftWords(line.Select(word => new OcrWordLayout(word.Text, word.Bounds.X)).ToList())
+            : string.Join(' ', line.Select(word => word.Text))));
+        return NormalizeLanguageSpacing(text, language.LanguageTag);
     }
 
     /// <summary>
@@ -129,12 +142,12 @@ public static class OcrService
     /// </summary>
     /// <param name="shiftStrips">Cut the strips elsewhere, for a second reading that doesn't repeat the same misses.</param>
     internal static async Task<IReadOnlyList<IReadOnlyList<PrivateInfoHider.Word>>> RecognizeWordsAsync(
-        Bitmap bitmap, string? languageTag, float preferredScale, bool shiftStrips = false)
+        Bitmap bitmap, string? languageTag, float preferredScale, bool shiftStrips = false, CancellationToken cancellationToken = default)
     {
         // Lines close to an edge are often skipped, so every strip gets a border.
         const int stripHeight = 700, overlap = 80, border = 40;
         var started = PerformanceTrace.Timestamp();
-        await RecognizeGate.WaitAsync().ConfigureAwait(false);
+        await RecognizeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var engine = CreateEngine(languageTag) ?? throw new InvalidOperationException("Windows has no text recognition language installed.");
@@ -146,6 +159,7 @@ public static class OcrService
                 int from = Math.Max(0, top), to = Math.Min(bitmap.Height, top + stripHeight + overlap);
                 if (to <= from)
                     continue;
+                cancellationToken.ThrowIfCancellationRequested();
 
                 using var strip = new Bitmap((int)((bitmap.Width + border * 2) * scale), (int)((to - from + border * 2) * scale), PixelFormat.Format32bppPArgb);
                 using (var graphics = Graphics.FromImage(strip))
@@ -462,18 +476,11 @@ public static class OcrService
         return engine;
     }
 
-    private static Bitmap? CreateWorkloadBitmap(Bitmap bitmap, OcrWorkload workload, string? languageTag)
+    private static Bitmap? CreateWorkloadBitmap(Bitmap bitmap, string? languageTag)
     {
         var longEdge = Math.Max(bitmap.Width, bitmap.Height);
-        if (workload == OcrWorkload.Fast)
-        {
-            return longEdge > FastWorkloadMaxLongEdge
-                ? CaptureOutputService.PrepareBitmap(bitmap, FastWorkloadMaxLongEdge)
-                : null;
-        }
-
         var pixelCount = (long)bitmap.Width * bitmap.Height;
-        if (ShouldUpscaleEastAsian(bitmap.Width, bitmap.Height, workload, languageTag))
+        if (ShouldUpscaleEastAsian(bitmap.Width, bitmap.Height, languageTag))
             return ResizeBitmap(bitmap, scale: 2);
 
         if (pixelCount <= FullWorkloadMaxPixels && longEdge <= FullWorkloadMaxLongEdge)
@@ -489,10 +496,9 @@ public static class OcrService
     internal static bool ShouldUpscaleEastAsian(
         int width,
         int height,
-        OcrWorkload workload,
         string? languageTag)
     {
-        if (workload != OcrWorkload.Full || width <= 0 || height <= 0 || !IsEastAsianLanguage(languageTag))
+        if (width <= 0 || height <= 0 || !IsEastAsianLanguage(languageTag))
             return false;
 
         var longEdge = Math.Max(width, height);

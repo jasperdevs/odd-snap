@@ -6,7 +6,8 @@ namespace OddSnap.Tests;
 
 public sealed class ImageSearchTests
 {
-    private static readonly string[] Words = ["receipt", "recipe", "password", "error", "invoice", "2026"];
+    private static readonly ImageSearchIndexService.KnownWord[] Words =
+        new[] { "receipt", "recipe", "password", "error", "invoice", "2026", "look" }.Select(word => new ImageSearchIndexService.KnownWord(word, 5)).ToArray();
 
     [Theory]
     [InlineData("recipt", "receipt", 1)]
@@ -42,6 +43,35 @@ public sealed class ImageSearchTests
     [InlineData("eror", true)]
     public void OnlyGuessesWhenNothingMatches(string typed, bool exact = false)
         => Assert.DoesNotContain(" OR ", ImageSearchIndexService.BuildFtsQuery(typed, ImageSearchSourceOptions.All, exact, Words));
+
+    [Theory]
+    [InlineData("learn", "leam")]
+    [InlineData("email", "emai1")]
+    [InlineData("network", "netvvork")]
+    [InlineData("2026", "2e26")]
+    [InlineData("video37", "vide037")]
+    public void FindsWordsThatWereMisread(string typed, string read)
+        => Assert.Contains($"\"{read}\"*", Query(typed, (typed, 9), (read, 1)));
+
+    [Theory]
+    [InlineData("100", "look")]
+    [InlineData("look", "1001")]
+    [InlineData("2026", "2025")]
+    [InlineData("feel", "fool")]
+    public void OtherWordsAreNotTakenForMisreadOnes(string typed, string other)
+        => Assert.DoesNotContain(other, Query(typed, (typed, 9), (other, 9)));
+
+    [Fact]
+    public void ATypoIsForgiven_WhileTypingAndWhenAPictureHasTheSameTypo()
+    {
+        Assert.Contains("\"receipt\"*", Query("recie", ("receipt", 9)));
+        Assert.Contains("\"receipt\"*", Query("reciept", ("receipt", 9), ("reciept", 1)));
+        Assert.DoesNotContain("from", Query("form", ("form", 9), ("from", 9)));
+    }
+
+    private static string Query(string typed, params (string Text, int Pictures)[] known) =>
+        ImageSearchIndexService.BuildFtsQuery(typed, ImageSearchSourceOptions.All, exactMatch: false,
+            known.Select(word => new ImageSearchIndexService.KnownWord(word.Text, word.Pictures)).ToArray());
 
     [Fact]
     public void OnlySearchesTheChosenSources()
