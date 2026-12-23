@@ -83,6 +83,8 @@ public sealed partial class RegionOverlayForm
         int buttons;
         using (var bar = new EditorBar { ShowsSaveCopy = true })
             buttons = bar.NeededWidth;
+        // On a small screen, long words on the buttons can need more than the usual part of it.
+        largest.Width = Math.Max(largest.Width, Math.Min(buttons, workingArea.Width));
         var canvas = new Size(
             Math.Min(largest.Width, Math.Max(shown.Width + EditorPadding * 2, Math.Max(buttons, UiChrome.ScaleInt(940)))),
             Math.Min(largest.Height, Math.Max(shown.Height, UiChrome.ScaleInt(260)) + EditorPadding + EditorToolbarSpace));

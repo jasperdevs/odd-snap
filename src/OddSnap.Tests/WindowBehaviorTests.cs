@@ -63,9 +63,16 @@ public sealed class WindowBehaviorTests
             foreach (var language in OddSnap.Services.LocalizationService.Languages)
             {
                 OddSnap.Services.LocalizationService.ApplyCurrentCulture(language.Code);
-                using var editor = RegionOverlayForm.CreateEditor(new Bitmap(320, 200), new Rectangle(0, 0, 1920, 1080));
+                UiChrome.UseScreenAt(new Point(960, 540));
                 using var bar = new EditorBar { ShowsSaveCopy = true };
-                Assert.True(editor.ClientSize.Width >= bar.NeededWidth, $"{language.Code}: {editor.ClientSize.Width} of {bar.NeededWidth}");
+                // A normal screen, and one that is only just wide enough.
+                foreach (int width in new[] { 1920, bar.NeededWidth })
+                {
+                    using var editor = RegionOverlayForm.CreateEditor(new Bitmap(320, 200), new Rectangle(0, 0, width, 1080));
+                    // Windows makes no window that is wider than all screens together, and the ones that build OddSnap have a small one.
+                    int possible = SystemInformation.MaxWindowTrackSize.Width - (editor.Width - editor.ClientSize.Width);
+                    Assert.True(editor.ClientSize.Width >= Math.Min(bar.NeededWidth, possible), $"{language.Code} on {width}: {editor.ClientSize.Width} of {bar.NeededWidth}");
+                }
             }
         }
         finally
