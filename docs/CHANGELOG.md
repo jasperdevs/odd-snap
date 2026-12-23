@@ -2,6 +2,7 @@
 - **New design.** A redesigned logo, and one consistent Windows 11 style across every window.
 - **New Settings.** Organized like Windows 11 Settings, with all upload services in one list.
 - **New backgrounds and frames.** Pick a look in the editor and use it for every screenshot.
+- **More accurate History search.** Finds about 90% of the words in wide screenshots, up from under 40%, and forgives more typos.
 - **Release notes in the app.** See what changed after each update, or turn it off in Settings.
 - **New website.** Visit [getoddsnap.com](https://getoddsnap.com/).
 

@@ -296,6 +296,25 @@ public sealed partial class ImageSearchIndexService : IDisposable
         SetStatus("Search index ready");
     }
 
+    /// <summary>Whether an earlier version read any of the pictures. Doesn't load the index.</summary>
+    internal static bool HasOlderReadings(string databasePath)
+    {
+        if (!File.Exists(databasePath))
+            return false;
+
+        using var connection = new SqliteConnection($"Data Source={databasePath};Mode=ReadOnly");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        // An index from before the engine was written down is brought up to date when History opens.
+        command.CommandText = "SELECT count(*) FROM pragma_table_info('image_search_records') WHERE name = 'ocrEngineId';";
+        if ((long)command.ExecuteScalar()! == 0)
+            return false;
+
+        command.CommandText = "SELECT EXISTS(SELECT 1 FROM image_search_records WHERE ocrEngineId <> $engine);";
+        command.Parameters.AddWithValue("$engine", OcrService.EngineId);
+        return (long)command.ExecuteScalar()! != 0;
+    }
+
     public bool TryGetRecord(string filePath, out ImageSearchIndexRecord record)
     {
         lock (_gate)

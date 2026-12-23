@@ -89,6 +89,19 @@ public sealed class HistoryIndexTests : IDisposable
     }
 
     [Fact]
+    public void ReadingsOfAnEarlierVersion_AreNoticedWithoutLoadingTheIndex()
+    {
+        Assert.False(ImageSearchIndexService.HasOlderReadings(DatabasePath)); // no history yet
+
+        using var index = Load();
+        Assert.False(ImageSearchIndexService.HasOlderReadings(DatabasePath));
+        index.UpsertDatabaseRecord_NoLock(new ImageSearchIndexRecord { FilePath = @"C:\shots\one.png", OcrEngineId = OcrService.EngineId });
+        Assert.False(ImageSearchIndexService.HasOlderReadings(DatabasePath));
+        index.UpsertDatabaseRecord_NoLock(new ImageSearchIndexRecord { FilePath = @"C:\shots\two.png", OcrEngineId = "winocr-v1" });
+        Assert.True(ImageSearchIndexService.HasOlderReadings(DatabasePath));
+    }
+
+    [Fact]
     public void Reset_LeavesPicturesOnDrivesThatAreNotThere()
     {
         var here = Picture("here.png");

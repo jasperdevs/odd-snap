@@ -209,6 +209,8 @@ public partial class App
 
     private void StartBackgroundPreloads()
     {
+        _ = RereadHistoryAfterUpdateAsync();
+
         // With history off, nothing is created on disk (no history folder, no thumbnails).
         // Without fast capture, history thumbnails load when History is opened instead.
         if (_settingsService?.Settings is not { SaveHistory: true, FastCapture: true })
@@ -226,6 +228,30 @@ public partial class App
                 AppDiagnostics.LogError("startup.preload-history-search", ex);
             }
         });
+    }
+
+    /// <summary>
+    /// A version that reads text better reads the pictures in History again. That starts by itself, so the search is
+    /// already better when History is opened. Any other time the index is only loaded when it is needed.
+    /// </summary>
+    private async Task RereadHistoryAfterUpdateAsync()
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(20)).ConfigureAwait(false);
+            if (Volatile.Read(ref _isShuttingDown) != 0 ||
+                _settingsService?.Settings is not { SaveHistory: true, AutoIndexImages: true } ||
+                !ImageSearchIndexService.HasOlderReadings(HistoryService.DatabasePath))
+                return;
+
+            EnsureHistoryService();
+            EnsureImageSearchIndexService();
+            QueueHistoryMaintenance(now: true);
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogError("startup.reread-history", ex);
+        }
     }
 
     private void ConfigureTrayIcon()
