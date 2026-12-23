@@ -5,7 +5,7 @@ import FeatureBrowser from "../components/FeatureBrowser";
 import FeaturePicture from "../components/FeaturePicture";
 import HeroDemo from "../components/HeroDemo";
 import { DownloadIcon, GitHubIcon } from "../components/Icons";
-import Logo, { Name } from "../components/Logo";
+import { Name } from "../components/Logo";
 import { BigLogo, FactPicture, OddOneOut, QuestionTiles, Rings, SnapLine } from "../components/Patterns";
 import Numbers from "../components/Numbers";
 import StickerPile from "../components/StickerPile";
@@ -67,7 +67,7 @@ export default function Home() {
   return (
     <>
       <HeroDemo>
-        <div className="hero-name" dir="ltr"><Logo /><Name /></div>
+        <div className="hero-name"><Name /></div>
         {/* A hyphen that does not break, so "Screenshot-Tool" stays on one line. */}
         <h1>{t("home.tagline").replace(/-/g, "\u2011")}</h1>
         <p>{t("home.desc")}</p>
