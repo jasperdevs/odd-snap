@@ -78,19 +78,35 @@ public partial class App
         }
     }
 
-    private void ShowNewsAfterUpdate(bool isNewHere)
+    private async void ShowNewsAfterUpdate(bool isNewHere)
     {
         var settings = _settingsService!;
+        var version = UpdateService.GetCurrentVersionLabel();
         var before = settings.Settings.LastNewsSeen;
-        var due = WhatsNewWindow.IsDue(settings.Settings, UpdateService.GetCurrentVersionLabel(), isNewHere, FullscreenApp.OwnsTheScreen());
+        var due = WhatsNewWindow.IsDue(settings.Settings, version, isNewHere, FullscreenApp.OwnsTheScreen());
         if (settings.Settings.LastNewsSeen != before)
             settings.Save();
-        if (!due || WhatsNewWindow.ReadNotes() is not { Count: > 0 } notes)
+        if (!due)
             return;
 
         // Windows would put "OddSnap ready" in the same corner.
         _readyToastShown = true;
-        Dispatcher.BeginInvoke(() => new WhatsNewWindow(notes, settings).Show(), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        try
+        {
+            var notes = await ReleaseNotes.LoadAsync(version);
+            if (Dispatcher.HasShutdownStarted || FullscreenApp.OwnsTheScreen())
+                return;
+
+            settings.Settings.LastNewsSeen = version;
+            settings.Save();
+            if (notes.Count > 0)
+                new WhatsNewWindow(notes, settings).Show();
+        }
+        catch (Exception ex)
+        {
+            // No internet, or GitHub is busy. The next start tries again.
+            AppDiagnostics.LogWarning("whats-new.load", "The release notes could not be loaded.", ex);
+        }
     }
 
     private static string BuildReadyToastDetail(AppSettings settings)

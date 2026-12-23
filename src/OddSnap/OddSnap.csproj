@@ -65,8 +65,6 @@
     <Resource Include="Assets\oddsnap.ico" />
     <!-- A Canon 5D Mark III, recorded by Polecatz, CC0: https://freesound.org/people/Polecatz/sounds/261007/ -->
     <EmbeddedResource Include="Assets\shutter*.wav" LogicalName="%(Filename)%(Extension)" />
-    <!-- What GitHub shows with a release, for the message after an update. -->
-    <EmbeddedResource Include="..\..\docs\CHANGELOG.md" LogicalName="CHANGELOG.md" />
     <Resource Include="Assets\oddsnap_square.png" />
     <Resource Include="Assets\oddsnap_on_*.png" />
     <Resource Include="Assets\wallpaper.png" />

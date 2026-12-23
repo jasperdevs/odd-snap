@@ -12,7 +12,7 @@ $files = "https://github.com/$Repository/releases/download/v$Version"
 $pictures = "https://raw.githubusercontent.com/$Repository/v$Version/assets/readme"
 $changes = (Get-Content -LiteralPath $ChangelogPath -Raw).Trim()
 
-# The website shows only what comes after "What's new" (site/src/components/ReleaseCard.tsx).
+# The website and the app show only what is under "What's new" (site/src/components/ReleaseCard.tsx, ReleaseNotes.cs).
 $body = @"
 <p>
   <a href="$files/App-OddSnap-Setup-x64.exe"><img src="$pictures/setup-x64.png" alt="Setup for most PCs (x64)" height="48" /></a>
