@@ -14,7 +14,7 @@ export default function Downloads() {
 
   return (
     <div className="wrap">
-      <PageHeader title={t("nav.downloads")}>{t("dl.intro")}</PageHeader>
+      <PageHeader pattern="lattice" title={t("nav.downloads")}>{t("dl.intro")}</PageHeader>
 
       {loading ? (
         <div className="release waiting" aria-busy="true" />

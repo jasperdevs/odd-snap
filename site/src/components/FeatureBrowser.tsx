@@ -60,6 +60,7 @@ export default function FeatureBrowser() {
             </button>
           </li>
         ))}
+        <li className="and-more">{t("home.more")}</li>
       </ul>
       <div ref={shown} className="feature-shown">
         <FeaturePicture key={feature.id} feature={feature} playback={playback} onLoad={ready} />

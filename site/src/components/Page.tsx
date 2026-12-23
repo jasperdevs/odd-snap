@@ -1,11 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { t } from "../i18n";
 
-export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+export function PageHeader({ title, pattern, children }: { title: string; pattern: string; children?: ReactNode }) {
   return (
     <header className="page-header">
-      <h1>{title}</h1>
-      {children && <p>{children}</p>}
+      <div>
+        <h1>{title}</h1>
+        {children && <p>{children}</p>}
+      </div>
+      <span style={{ backgroundImage: `url(${import.meta.env.BASE_URL}assets/site/pattern-${pattern}.svg)` }} />
     </header>
   );
 }

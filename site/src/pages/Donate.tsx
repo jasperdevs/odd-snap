@@ -10,7 +10,7 @@ const options = [
 export default function Donate() {
   return (
     <div className="wrap">
-      <PageHeader title={t("nav.donate")}>{t("dn.intro")}</PageHeader>
+      <PageHeader pattern="shrink" title={t("nav.donate")}>{t("dn.intro")}</PageHeader>
       <ul className="rows">
         {options.map((option) => (
           <li key={option.url}>

@@ -109,8 +109,9 @@ select { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 1px solid
 
 /* Home */
 /* An area that is being selected, with dark around it: the line first, and a dot in every corner on top. */
-.selected { --in: clamp(10px, 2vw, 28px); --top: var(--in); --dot: radial-gradient(circle, #fff 5px, transparent 5.6px); position: relative; isolation: isolate; background: #08228a; }
-.selected::before { content: ""; position: absolute; inset: var(--top) var(--in) var(--in); z-index: -1; border: 2px solid #fff; background: #0b2fb8; }
+/* Large logos in the empty room beside the text, cut off by the line. */
+.selected { --burst: clamp(180px, 38vw, 820px); --bursts: url(/assets/site/burst.svg) calc(100% + var(--burst) * 0.36) calc(var(--burst) * -0.3) / var(--burst) no-repeat, url(/assets/site/burst.svg) calc(var(--burst) * -0.36) calc(100% + var(--burst) * 0.3) / var(--burst) no-repeat; --in: clamp(10px, 2vw, 28px); --top: var(--in); --dot: radial-gradient(circle, #fff 5px, transparent 5.6px); position: relative; isolation: isolate; background: #08228a; }
+.selected::before { content: ""; position: absolute; inset: var(--top) var(--in) var(--in); z-index: -1; border: 2px solid #fff; background: var(--bursts) #0b2fb8; }
 .selected::after { content: ""; position: absolute; inset: calc(var(--top) - 5px) calc(var(--in) - 5px) calc(var(--in) - 5px); z-index: -1; pointer-events: none; background: var(--dot) 0 0, var(--dot) 100% 0, var(--dot) 0 100%, var(--dot) 100% 100%; background-size: 12px 12px; background-repeat: no-repeat; }
 .desktop-scene.selected { --top: 65px; }
 .desktop { position: relative; overflow: clip; }
@@ -201,6 +202,10 @@ select { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 1px solid
 .picture img { width: 100%; }
 .picture::after { content: ""; position: absolute; inset: 0; border: 1px solid rgb(128 140 155 / 0.35); border-radius: inherit; pointer-events: none; }
 
+/* Patterns made from the logo, each in one place and never behind text. */
+.ribbon { height: 120px; margin-top: clamp(72px, 9vw, 120px); background: #0b2fb8 url(/assets/site/pattern-turn.svg) 50% 50% / auto 100% repeat-x; }
+.ribbon + .band { margin-top: 0; }
+.mosaic { display: none; }
 .highlights { display: grid; gap: 20px; padding-top: clamp(56px, 7vw, 96px); }
 .highlights article { display: flex; flex-direction: column; overflow: hidden; border-radius: 16px; background: var(--band); }
 .highlights .picture { border-radius: 0; }
@@ -210,7 +215,7 @@ select { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 1px solid
 .highlights p { margin-top: 8px; color: var(--quiet); max-width: 36em; }
 
 .section { padding-top: clamp(80px, 11vw, 144px); }
-.section > h2 { margin-bottom: 32px; }
+.section > h2, .split h2 { margin-bottom: 32px; }
 /* Every other part has a color of its own, all the way across. What is raised has to stand out from that. */
 .band { --raised: #dce4fb; margin-top: clamp(72px, 9vw, 120px); background: var(--band); }
 .band > .section { padding-block: clamp(64px, 8vw, 104px); }
@@ -229,6 +234,7 @@ select { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 1px solid
 .feature-list { --fade: to right; mask-image: linear-gradient(var(--fade), #000 calc(100% - 72px), transparent); display: flex; gap: 4px; min-width: 0; overflow-x: auto; margin-inline: -20px; padding: 4px 72px 4px 20px; scrollbar-width: none; }
 [dir="rtl"] .feature-list { --fade: to left; padding: 4px 20px 4px 72px; }
 .feature-list button { white-space: nowrap; }
+.and-more { flex: none; padding: 10px 14px; color: var(--quiet); }
 /* How long until the next feature. It waits for someone who is using the keyboard here. */
 .browser .feature-list button { position: relative; overflow: hidden; }
 .until-next { position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background: var(--blue); transform-origin: 0 0; animation: fill linear both; }
@@ -312,12 +318,12 @@ details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
   .questions details::details-content { height: 0; overflow: clip; transition: height 0.3s var(--slow), content-visibility 0.3s allow-discrete; }
   .questions details[open]::details-content { height: auto; }
   /* Dragged out by a pointer from one corner to the other, around the whole heading. */
-  .section > h2 { position: relative; width: fit-content; }
-  .section > h2.picked::before {
+  :is(.section > h2, .split h2) { position: relative; width: fit-content; }
+  :is(.section > h2, .split h2).picked::before {
     content: ""; position: absolute; inset: -10px -16px; border: 2px solid; pointer-events: none;
     animation: select-title 2.6s var(--slow) both, let-go 2.6s linear both;
   }
-  .section > h2.picked::after {
+  :is(.section > h2, .split h2).picked::after {
     content: ""; position: absolute; top: calc(100% + 7px); left: calc(100% + 13px); width: 17px; height: 25px; pointer-events: none;
     background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 21"><path d="M1 1v16l3.800-3.600 2.500 5.900 2.500-1.100-2.500-5.700h5.200z" fill="white" stroke="black" stroke-width="1.200" stroke-linejoin="round"/></svg>') no-repeat;
     animation: drag-title 2.6s var(--slow) both, let-go 2.6s linear both;
@@ -344,6 +350,8 @@ details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
 
 /* Other pages */
 .page-header { padding-block: 64px 40px; }
+.page-header > span { display: none; }
+.last.selected { --bursts: url(/assets/site/pattern-rings.svg) 50% 100% / max(100%, 1600px) auto no-repeat; }
 .page-header h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); }
 .page-header p { margin-top: 16px; max-width: 38em; color: var(--quiet); font-size: 1.125rem; }
 .rows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding-block: 24px; border-top: 1px solid var(--line); }
@@ -388,7 +396,10 @@ details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
   .feature-list, [dir="rtl"] .feature-list { mask-image: none; display: block; overflow: visible; margin: 0; margin-inline-start: -14px; padding: 0; }
   .feature-list button { width: 100%; white-space: normal; }
   .split { display: grid; grid-template-columns: 5fr 9fr; gap: 56px; }
-  .split > h2 { position: sticky; top: 104px; align-self: start; }
+  .split > div:first-child { position: sticky; top: 104px; align-self: start; }
+  .mosaic { display: block; width: 300px; margin-top: 40px; aspect-ratio: 3 / 5; max-height: calc(100vh - 280px); border-radius: 16px; background: url(/assets/site/pattern-mosaic.svg) 0 0 / 300px; }
+  .page-header { display: grid; grid-template-columns: 1fr min(420px, 42%); gap: 56px; align-items: center; }
+  .page-header > span { display: block; height: 185px; border-radius: 16px; background: #0b2fb8 50% 50% / cover; }
 }
 @media (max-width: 640px) {
   .nav nav a { padding-inline: 8px; }

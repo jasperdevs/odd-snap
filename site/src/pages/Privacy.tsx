@@ -25,7 +25,7 @@ export default function Privacy() {
 
   return (
     <div className="wrap prose">
-      <PageHeader title={t("foot.privacy")}>{t("pv.intro")}</PageHeader>
+      <PageHeader pattern="screens" title={t("foot.privacy")}>{t("pv.intro")}</PageHeader>
 
       <p className="quiet">
         {t("pv.updated", { date: updatedAt.toLocaleDateString(language, { year: "numeric", month: "long", day: "numeric" }) })}

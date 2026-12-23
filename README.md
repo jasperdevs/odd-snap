@@ -95,6 +95,22 @@ Works on Windows 10 (version 2004 or newer) and Windows 11, on x64, ARM64 and x8
       <p><strong>Any shape</strong><br />Draw around something to capture just that, or grow a selection out from its center.</p>
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/full-screen.webp" alt="The whole screen captured at once, with its preview in the corner" width="100%" />
+      <p><strong>Whole screen</strong><br />One shortcut takes everything, on all your screens.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/last-area.webp" alt="The same part of a window captured again as its numbers go up" width="100%" />
+      <p><strong>Same area again</strong><br />Take the exact same spot again with one shortcut.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/delay.webp" alt="A countdown while a menu gets opened, and the screenshot with the open menu" width="100%" />
+      <p><strong>Delay</strong><br />Wait 3, 5, or 10 seconds, so you can open a menu first.</p>
+    </td>
+  </tr>
 </table>
 </details>
 
@@ -172,6 +188,12 @@ Works on Windows 10 (version 2004 or newer) and Windows 11, on x64, ARM64 and x8
       <p><strong>Ruler</strong><br />Measure anything in pixels.</p>
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/your-background.webp" alt="A background that is set once, and three screenshots that all get it" width="100%" />
+      <p><strong>Your own look</strong><br />Pick a background and frame once, and every screenshot gets it.</p>
+    </td>
+  </tr>
 </table>
 </details>
 
@@ -203,6 +225,10 @@ Works on Windows 10 (version 2004 or newer) and Windows 11, on x64, ARM64 and x8
     <td width="50%" valign="top">
       <img src="site/public/assets/site/format.webp" alt="Buttons for GIF, MP4, WebM and MKV above a window" width="100%" />
       <p><strong>Pick a format as you go</strong><br />Choose the format right before you record. GIF works right away, and FFmpeg for video installs in one click.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/webcam.webp" alt="A webcam picture in different corners and sizes of a recording" width="100%" />
+      <p><strong>Your webcam</strong><br />Show yourself in a corner of the video, in three sizes.</p>
     </td>
   </tr>
 </table>
@@ -257,6 +283,16 @@ Works on Windows 10 (version 2004 or newer) and Windows 11, on x64, ARM64 and x8
       <img src="site/public/assets/site/open-in.webp" alt="A menu with ChatGPT, Claude, Gemini and Google Lens" width="100%" />
       <p><strong>Open in AI tools</strong><br />Send a capture to ChatGPT, Claude, or Gemini. It's copied and ready to paste. Google Lens needs a link, so that one uploads it first.</p>
     </td>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/pdf.webp" alt="An invoice saved as a PDF, with its text being selected" width="100%" />
+      <p><strong>Save as PDF</strong><br />The text in it can still be selected and searched.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/office.webp" alt="The menu that puts a capture into Word, PowerPoint or Excel" width="100%" />
+      <p><strong>Send to Office</strong><br />Put a capture straight into Word, PowerPoint, or Excel, if you have them installed.</p>
+    </td>
   </tr>
 </table>
 </details>
@@ -283,6 +319,12 @@ Works on Windows 10 (version 2004 or newer) and Windows 11, on x64, ARM64 and x8
     <td width="50%" valign="top">
       <img src="site/public/assets/site/sounds.webp" alt="Settings for sounds, and for backing up settings" width="100%" />
       <p><strong>Sounds and backup</strong><br />Pick a sound pack or your own sounds, and move your settings to another PC.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="site/public/assets/site/win-shift-s.webp" alt="The shortcut for capturing being changed to Win+Shift+S" width="100%" />
+      <p><strong>Win+Shift+S</strong><br />Use the shortcut you already know to open OddSnap instead.</p>
     </td>
   </tr>
 </table>

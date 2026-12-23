@@ -42,7 +42,7 @@ export default function Home() {
         watch.unobserve(target);
       }
     }, { rootMargin: "0px 0px -22% 0px", threshold: 1 });
-    document.querySelectorAll(".section > h2").forEach((heading) => watch.observe(heading));
+    document.querySelectorAll(".section > h2, .split h2").forEach((heading) => watch.observe(heading));
     return () => watch.disconnect();
   }, []);
 
@@ -87,6 +87,8 @@ export default function Home() {
         </dl>
       </section>
 
+      <div className="ribbon" />
+
       <div className="band">
         <section className="wrap section">
           <h2>{t("home.compare")}</h2>
@@ -96,7 +98,10 @@ export default function Home() {
       </div>
 
       <section className="wrap section split">
-        <h2>{t("home.questions")}</h2>
+        <div>
+          <h2>{t("home.questions")}</h2>
+          <div className="mosaic" />
+        </div>
         <div className="questions">
           {questions.map((n) => (
             <details key={n}>
