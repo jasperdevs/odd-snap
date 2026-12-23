@@ -72,6 +72,31 @@ for (const { code } of languages) {
   await writeFile(path.join(folder, "index.html"), page.replace(root, () => `${root}\n    ${text}`));
 }
 
+// The privacy policy at an address of its own, because the Microsoft Store and other checks do not run the script that
+// draws the page, and to them everything after a # is the home page. Everybody else goes on to the real page.
+const policy = Object.keys(en).filter((key) => /^pv\.\w+\./.test(key))
+  .map((key) => key.endsWith(".t") ? `<h2>${escape(en[key])}</h2>` : `<p>${escape(en[key].replace(/[[\]]/g, ""))}</p>`).join("\n      ");
+await mkdir(path.join(docsDir, "privacy"), { recursive: true });
+await writeFile(path.join(docsDir, "privacy", "index.html"), `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="canonical" href="${site}privacy/" />
+    <title>Privacy - OddSnap</title>
+    <script>location.replace("/#/privacy");</script>
+  </head>
+  <body>
+    <noscript>
+      <h1>Privacy</h1>
+      <p>${escape(en["pv.intro"])}</p>
+      ${policy}
+    </noscript>
+  </body>
+</html>
+`);
+
 // An address that does not exist. The page's own addresses come after a #, so /downloads goes to /#/downloads, and
 // anything it does not know shows its own "This page doesn't exist".
 await writeFile(path.join(docsDir, "404.html"), `<!doctype html>
