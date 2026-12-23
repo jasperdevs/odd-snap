@@ -1,15 +1,15 @@
 # Microsoft Store package
 
 ```powershell
-./scripts/msix/Build-Msix.ps1
+'win-x64', 'win-arm64', 'win-x86' | ForEach-Object { ./scripts/msix/Build-Msix.ps1 -Runtime $_ }
 ```
 
-This makes `artifacts/msix/OddSnap-Store-<version>-x64.msix`. It needs the .NET 9 SDK and the Windows SDK. The package is
+This makes `artifacts/msix/OddSnap-Store-<version>-<architecture>.msix`, one for each kind of PC. It needs the .NET 9 SDK and the Windows SDK. The package is
 not signed: the Store signs it. The installer and portable copy on GitHub are built as before and do not use anything here.
 
 | File | What it is |
 | --- | --- |
-| `identity.json` | The name and publisher. **The only place they are written.** They come from Partner Center. |
+| `identity.json` | The name and publisher. **The only place they are written.** They come from **Product identity** in Partner Center. The package family name is `jasperdevs.OddSnap_yz4b4p9aytwsm`, the Store ID `9N2JBW0TWHP4`. |
 | `AppxManifest.xml` | What Windows is told about the app. The build fills in the parts in braces. |
 | `New-MsixImages.ps1` | Makes every picture from `src/OddSnap/Assets/oddsnap.ico`, and those over 256 pixels from `assets/oddsnap-square.png`. Runs in each build, so a new logo only has to replace those files. |
 | `THIRD-PARTY-NOTICES.txt` | The software in the package and its licenses. Add new dependencies here. |
@@ -40,30 +40,29 @@ Only one OddSnap runs at a time, so uninstall the GitHub copy after changing to 
 
 ## In Partner Center
 
-1. Register as an individual developer at <https://storedeveloper.microsoft.com>. It is free and asks for an ID and a selfie.
-   Starting anywhere else shows the old registration, which has a fee.
-2. Create an app and reserve the name **OddSnap**. An unused reservation ends after three months.
-3. Open **Product identity** and copy these to `identity.json`: Package/Identity/Name to `name`, Package/Identity/Publisher
-   to `publisher`, and Package/Properties/PublisherDisplayName to `publisherDisplayName`. If the reserved name is not
-   OddSnap, change `displayName` too. Build again.
-4. Start a submission: free, the countries, category **Photo + video**, and the age rating questions.
-   Say that people can share pictures through services they choose.
-5. Privacy policy: <https://getoddsnap.com/privacy>. It is required for every desktop app, so it has to be online first.
-6. Upload the `.msix` under **Packages**.
-7. Under **Submission options**, explain `runFullTrust`. For example: "OddSnap is a WPF desktop app. It needs full trust to
-   capture the screen and other windows, to use global keyboard shortcuts, and to run FFmpeg for recording." This is
-   part of the normal review and needs no approval beforehand, but it can take a little longer.
-8. Store listing: a description, at least one screenshot, and the license. Start the description with what needs other
-   software, which the Store requires: "Recording video needs FFmpeg, which OddSnap can install for you. Some optional
-   features install Python." Put "GPL-3.0, https://github.com/jasperdevs/odd-snap/blob/main/LICENSE" under additional license terms.
-9. In the notes for the testers: OddSnap runs in the notification area, and which shortcut takes a screenshot.
-10. Submit.
+The name is reserved and the identity is filled in. A name that is not used within three months is released again.
+Start a submission and go through its pages:
 
-For each update: raise the version in `OddSnap.csproj`, build, and upload the new package.
+1. **Pricing and availability**: all markets, public, free.
+2. **Properties**: category **Photo + video**, the privacy policy <https://getoddsnap.com/privacy>, the website and a support
+   contact. Every desktop app needs a privacy policy, so the page has to be online first.
+3. **Age ratings**: a utility, not a game. Say that people can share pictures through services they choose.
+4. **Packages**: upload all three `.msix` files. The Store gives each PC the right one.
+5. **Store listings**: a description, screenshots, the 300 x 300 logo, and the license. Start the description with what needs
+   other software, which the Store requires: "Recording, trimming, and captioning video needs FFmpeg, which OddSnap can
+   install for you. Some optional features need Python." Put "GPL-3.0,
+   https://github.com/jasperdevs/odd-snap/blob/main/LICENSE" under additional license terms.
+6. **Submission options**: explain `runFullTrust`. For example: "OddSnap is a WPF desktop app. It needs full trust to
+   capture the screen and other windows, to use global keyboard shortcuts, and to run FFmpeg for recording." This is
+   part of the normal review and needs no approval beforehand, but it can take a little longer. In the notes for the
+   testers, say that OddSnap runs in the notification area and which shortcut takes a screenshot.
+7. **Submit for certification**, on the overview page.
+
+For each update: raise the version in `OddSnap.csproj`, build, and upload the new packages.
 
 Sources: [package requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements),
 [restricted capabilities](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations),
 [Store policies 7.20](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies),
 [AppData in packages](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes),
-[registration](https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer),
+[submission pages](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/create-app-submission),
 [startup tasks](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.startuptask). Read in December 2026.
