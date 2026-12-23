@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/readme-demo.webp" alt="Part of a window being selected on the screen, and the preview of the screenshot appearing in the corner" width="100%" />
+  <img src="assets/readme-demo.webp" alt="A tour of OddSnap: taking a screenshot, capturing a whole page, drawing on it, hiding private info, adding a background, and recording the screen" width="100%" />
 </p>
 
 ## Install
