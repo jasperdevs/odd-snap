@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="light dark" />
+    <title>404 - OddSnap</title>
+    <script>
+      const parts = location.pathname.split("/").filter(Boolean);
+      const language = ["en","ar","bg","ca","cs","da","de","el","es","et","fi","fr","he","hi","hr","hu","id","it","ja","ko","lt","lv","ms","nb","nl","pl","pt-br","pt-pt","ro","ru","sk","sl","sr-latn","sv","th","tr","uk","vi","zh-hans","zh-hant"].includes(parts[0]?.toLowerCase()) ? parts.shift().toLowerCase() + "/" : "";
+      location.replace("/" + language + "#/" + (parts.join("/") || "404"));
+    </script>
+  </head>
+  <body>
+    <noscript><p>This page doesn't exist. <a href="/">Back to home</a></p></noscript>
+  </body>
+</html>

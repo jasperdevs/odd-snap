@@ -211,6 +211,7 @@
   "c.portable": "Pārnēsājamā versija",
   "c.open": "Atvērtais pirmkods",
   "dl.intro": "Sistēmai Windows 11 un Windows 10, sākot ar versiju 2004.",
+  "dl.dotnet": "OddSnap ir nepieciešams Microsoft .NET 10. Ja tā nav, instalētājs to pievieno, bet pārnēsājamajai versijai Windows parāda, kur to iegūt.",
   "dl.install": "Instalēt ar winget",
   "dl.update": "Atjaunināt ar winget",
   "dl.copy": "Kopēt",
@@ -263,6 +264,8 @@
   "pv.third.s5": "Remove.bg un Photoroom, ja izvēlies tos uzlīmēm.",
   "pv.third.s6": "Windows pakotņu pārvaldnieks un vietnes, no kurām tas lejupielādē, ja izvēlies instalēt FFmpeg.",
   "pv.third.s7": "Hugging Face un vietnes, kurās glabājas Python pakotnes, ja instalē subtitru, tulkošanas vai uzlīmju modeli.",
+  "pv.third.s8": "Microsoft, kad instalētājs lejupielādē .NET 10.",
+  "pv.third.s9": "Microsoft NuGet, kad OddSnap lejupielādē daļu, kas nepieciešama dažām funkcijām.",
   "pv.third.2": "Katram no tiem ir sava konfidencialitātes politika. Mēs nekontrolējam, ko tie dara ar to, ko tiem nosūti.",
   "pv.children.t": "Bērni",
   "pv.children.1": "OddSnap nav paredzēts bērniem, un mēs apzināti neapkopojam bērnu personas informāciju.",
@@ -271,7 +274,7 @@
   "pv.contact.t": "Saziņa",
   "pv.contact.1": "Vai tev ir jautājums par konfidencialitāti? Izveido pieteikumu (issue) vai diskusiju vietnē GitHub: [github.com/jasperdevs/odd-snap].",
   "s.buttons": "Tu izvēlies, kuras pogas šeit redzēt.",
-  "h.1": "Nospiediet īsinājumtaustiņu",
-  "h.2": "Velciet pāri vajadzīgajam",
-  "h.3": "Ielīmējiet jebkur"
+  "h.1": "Nospied īsinājumtaustiņu",
+  "h.2": "Velc pāri vajadzīgajam",
+  "h.3": "Ielīmē jebkur"
 }

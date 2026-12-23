@@ -1,7 +1,7 @@
 import { PageHeader } from "../components/Page";
 import { language, linked, t, type Key } from "../i18n";
 
-const updatedAt = new Date(2026, 11, 22);
+const updatedAt = new Date(2026, 11, 23);
 
 // Each section's paragraphs. The third-party one has a list in the middle, and the contact one a link.
 const sections: [Key, Key[]][] = [
@@ -13,7 +13,7 @@ const sections: [Key, Key[]][] = [
   ["pv.updates.t", ["pv.updates.1"]],
 ];
 
-const thirdPartyServices: Key[] = ["pv.third.s1", "pv.third.s2", "pv.third.s3", "pv.third.s4", "pv.third.s5", "pv.third.s6", "pv.third.s7"];
+const thirdPartyServices: Key[] = ["pv.third.s1", "pv.third.s8", "pv.third.s9", "pv.third.s2", "pv.third.s3", "pv.third.s4", "pv.third.s5", "pv.third.s6", "pv.third.s7"];
 
 const closing: [Key, Key][] = [
   ["pv.children.t", "pv.children.1"],

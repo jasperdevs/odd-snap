@@ -5,8 +5,7 @@ import { t } from "../i18n";
 export default function NotFound() {
   return (
     <div className="wrap">
-      <PageHeader pattern="missing" title="404">{t("nf.text")}</PageHeader>
-      <Link to="/" className="button">{t("nf.back")}</Link>
+      <PageHeader pattern="missing" title="404" action={<Link to="/" className="button">{t("nf.back")}</Link>}>{t("nf.text")}</PageHeader>
     </div>
   );
 }

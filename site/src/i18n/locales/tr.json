@@ -211,6 +211,7 @@
   "c.portable": "Taşınabilir sürüm",
   "c.open": "Açık kaynak",
   "dl.intro": "Windows 11 ve 2004 sürümünden itibaren Windows 10 için.",
+  "dl.dotnet": "OddSnap, Microsoft’un .NET 10 sürümüne ihtiyaç duyar. Eksikse yükleyici ekler; taşınabilir sürüm için nereden alacağını Windows gösterir.",
   "dl.install": "Winget ile kur",
   "dl.update": "Winget ile güncelle",
   "dl.copy": "Kopyala",
@@ -263,6 +264,8 @@
   "pv.third.s5": "Remove.bg ve Photoroom: çıkartmalar için onları seçtiğinde.",
   "pv.third.s6": "Windows Paket Yöneticisi ve indirme yaptığı siteler: FFmpeg'i kurmayı seçtiğinde.",
   "pv.third.s7": "Hugging Face ve Python paketlerini barındıran siteler: altyazı, çeviri veya çıkartmalar için bir model kurduğunda.",
+  "pv.third.s8": "Microsoft, yükleyici .NET 10'u indirdiğinde.",
+  "pv.third.s9": "OddSnap bazı özelliklerin ihtiyaç duyduğu bir parçayı indirdiğinde Microsoft'un NuGet hizmeti.",
   "pv.third.2": "Bunların her birinin kendi gizlilik politikası var. Onlara gönderdiklerinle ne yaptıkları bizim denetimimizde değildir.",
   "pv.children.t": "Çocuklar",
   "pv.children.1": "OddSnap çocuklara yönelik değildir ve çocuklardan bilerek kişisel bilgi toplamayız.",
@@ -271,7 +274,7 @@
   "pv.contact.t": "İletişim",
   "pv.contact.1": "Gizlilikle ilgili bir sorun mu var? GitHub'da bir issue veya tartışma aç: [github.com/jasperdevs/odd-snap].",
   "s.buttons": "Burada hangi düğmeleri göreceğini sen seçersin.",
-  "h.1": "Kısayolunuza basın",
-  "h.2": "İstediğiniz alanın üzerinde sürükleyin",
-  "h.3": "İstediğiniz yere yapıştırın"
+  "h.1": "Kısayoluna bas",
+  "h.2": "İstediğin alanın üzerinde sürükle",
+  "h.3": "İstediğin yere yapıştır"
 }

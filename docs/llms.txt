@@ -74,7 +74,7 @@
 
 | | OddSnap | Snipping Tool | ShareX |
 | --- | --- | --- | --- |
-| Download size | 93 MB | Comes with Windows | 168 MB |
+| Download size | 19 MB | Comes with Windows | 168 MB |
 | Scrolling capture | Yes | No | Yes |
 | Modern Windows 11 design | Yes | Yes | Partly: Its own look |
 | Records video and GIFs, with an editor | Yes | Partly: Trims only | Partly: Trims only |

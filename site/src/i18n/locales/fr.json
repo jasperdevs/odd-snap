@@ -211,6 +211,7 @@
   "c.portable": "Version portable",
   "c.open": "Open source",
   "dl.intro": "Pour Windows 11, et Windows 10 à partir de la version 2004.",
+  "dl.dotnet": "OddSnap a besoin de .NET 10 de Microsoft. Le programme d’installation l’ajoute s’il manque et, pour la version portable, Windows t’indique où l’obtenir.",
   "dl.install": "Installer avec winget",
   "dl.update": "Mettre à jour avec winget",
   "dl.copy": "Copier",
@@ -263,6 +264,8 @@
   "pv.third.s5": "Remove.bg et Photoroom, lorsque tu les choisis pour les stickers.",
   "pv.third.s6": "Le Gestionnaire de package Windows et les sites depuis lesquels il télécharge, lorsque tu choisis d'installer FFmpeg.",
   "pv.third.s7": "Hugging Face et les sites qui hébergent les paquets Python, lorsque tu installes un modèle pour les sous-titres, la traduction ou les stickers.",
+  "pv.third.s8": "Microsoft, quand le programme d’installation télécharge .NET 10.",
+  "pv.third.s9": "NuGet de Microsoft, quand OddSnap télécharge un élément nécessaire à certaines fonctions.",
   "pv.third.2": "Chacun a sa propre politique de confidentialité. Nous ne contrôlons pas ce qu'ils font de ce que tu leur envoies.",
   "pv.children.t": "Enfants",
   "pv.children.1": "OddSnap ne s'adresse pas aux enfants, et nous ne collectons pas sciemment d'informations personnelles les concernant.",
@@ -271,7 +274,7 @@
   "pv.contact.t": "Contact",
   "pv.contact.1": "Une question sur la confidentialité ? Ouvre une issue ou une discussion sur GitHub : [github.com/jasperdevs/odd-snap].",
   "s.buttons": "C'est toi qui choisis les boutons affichés ici.",
-  "h.1": "Appuyez sur votre raccourci",
-  "h.2": "Faites glisser sur ce que vous voulez",
-  "h.3": "Collez où vous voulez"
+  "h.1": "Appuie sur ton raccourci",
+  "h.2": "Fais glisser sur ce que tu veux",
+  "h.3": "Colle où tu veux"
 }

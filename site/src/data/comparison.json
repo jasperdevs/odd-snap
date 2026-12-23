@@ -1,5 +1,5 @@
 [
-  ["c.size", [null, "93 MB"], [null, "c.withWindows"], [null, "168 MB"]],
+  ["c.size", [null, "19 MB"], [null, "c.withWindows"], [null, "168 MB"]],
   ["c.scrolling", ["yes"], ["no"], ["yes"]],
   ["c.design", ["yes"], ["yes"], ["partly", "c.ownLook"]],
   ["c.records", ["yes"], ["partly", "c.trims"], ["partly", "c.trims"]],

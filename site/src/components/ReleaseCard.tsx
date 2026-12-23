@@ -18,7 +18,7 @@ export const isForWindows = (asset: ReleaseAsset) => isProgram(asset) || isZip(a
 
 function label(name: string) {
   const arch = archOf(name);
-  const windows = arch === "unknown" ? "Windows" : `Windows (${arch})`;
+  const windows = arch === "unknown" ? "Windows" : `Windows (${arch === "arm64" ? "Arm64" : arch})`;
   if (/setup/i.test(name)) return t("dl.installer", { windows });
   return /portable/i.test(name) ? t("dl.portable", { windows }) : windows;
 }
@@ -74,6 +74,7 @@ export default function ReleaseCard({ release, latest }: { release: Release; lat
         <span dir="ltr">{release.tag_name}</span> {latest && <small className="tag">{t("dl.latest")}</small>} <small>{date}</small>
       </h2>
       <ul className="downloads"><Downloads assets={release.assets.filter(isProgram)} /></ul>
+      {latest && <p className="quiet">{t("dl.dotnet")}</p>}
       <details>
         <summary>{t("dl.extras")}</summary>
         <ul className="downloads">

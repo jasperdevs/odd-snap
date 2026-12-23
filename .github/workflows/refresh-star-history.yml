@@ -3,6 +3,9 @@ name: Refresh the README numbers
 on:
   schedule:
     - cron: '17 5 * * *'
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -18,48 +21,22 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Update the star chart and the downloads in the README
-        shell: pwsh
+      - name: Draw the badges and the star chart
+        run: node scripts/readme-badges.mjs
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $path = "README.md"
-          $content = Get-Content -LiteralPath $path -Raw
-          $token = (Get-Date).ToUniversalTime().ToString("yyyyMMdd")
-          $updated = [regex]::Replace(
-            $content,
-            "v=\d{8}(?:-\d+)?",
-            "v=$token"
-          )
+          GITHUB_TOKEN: ${{ github.token }}
 
-          # Only installers and portable versions are downloads. GitHub's own total also counts every update check.
-          $counts = gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].assets[] | select(.name | test("\\.(exe|zip)$"; "i")) | .download_count'
-          if ($LASTEXITCODE -eq 0 -and $counts) {
-            $total = ($counts | Measure-Object -Sum).Sum
-            $short = if ($total -ge 1000) { ($total / 1000).ToString("0.0", [cultureinfo]::InvariantCulture) + "k" } else { "$total" }
-            $updated = [regex]::Replace($updated, "badge/downloads-[^-]+-", "badge/downloads-$short-")
-          }
-
-          if ($updated -eq $content) {
-            "changed=false" >> $env:GITHUB_OUTPUT
-            exit 0
-          }
-
-          Set-Content -LiteralPath $path -Value $updated -NoNewline
-          "changed=true" >> $env:GITHUB_OUTPUT
-        id: refresh
-
-      - name: Commit updated token
-        if: steps.refresh.outputs.changed == 'true'
+      - name: Commit what changed
         shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md
+          git add assets/readme
+          git diff --cached --quiet && exit 0
           cat > /tmp/star-history-commit-message.txt <<'EOF'
-          Refresh the README star chart and download count
+          Refresh the numbers and the star chart in the README
 
-          The star chart is cached by its address, so its token changes daily. The download count is installers and portable versions only.
+          The download count is installers and portable versions only.
           EOF
           git commit -F /tmp/star-history-commit-message.txt
           git push

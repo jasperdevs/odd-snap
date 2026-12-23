@@ -31,7 +31,7 @@ export default function Layout() {
 
   useEffect(() => {
     const title = titles[pathname];
-    document.title = title ? `${t(title)} - OddSnap` : t("meta.title");
+    document.title = pathname === "/" ? t("meta.title") : `${title ? t(title) : "404"} - OddSnap`;
   }, [pathname]);
 
   return (

@@ -211,6 +211,7 @@
   "c.portable": "Nešiojamoji versija",
   "c.open": "Atvirasis kodas",
   "dl.intro": "Skirta Windows 11 ir Windows 10 nuo 2004 versijos.",
+  "dl.dotnet": "„OddSnap“ reikia „Microsoft“ .NET 10. Jei jos nėra, diegimo programa ją prideda, o naudojant nešiojamąją versiją „Windows“ parodo, kur ją gauti.",
   "dl.install": "Įdiegti su winget",
   "dl.update": "Atnaujinti su winget",
   "dl.copy": "Kopijuoti",
@@ -263,6 +264,8 @@
   "pv.third.s5": "Remove.bg ir Photoroom, kai juos pasirenki lipdukams.",
   "pv.third.s6": "Windows paketų tvarkytuvas ir svetainės, iš kurių jis siunčiasi, kai nusprendi įdiegti FFmpeg.",
   "pv.third.s7": "Hugging Face ir svetaines, kuriose laikomi Python paketai, kai įdiegi subtitrų, vertimo ar lipdukų modelį.",
+  "pv.third.s8": "„Microsoft“, kai diegimo programa atsisiunčia .NET 10.",
+  "pv.third.s9": "„Microsoft“ „NuGet“, kai „OddSnap“ atsisiunčia dalį, kurios reikia kai kurioms funkcijoms.",
   "pv.third.2": "Kiekviena iš šių paslaugų turi savo privatumo politiką. Mes nekontroliuojame, ką jos daro su tuo, ką joms siunti.",
   "pv.children.t": "Vaikai",
   "pv.children.1": "OddSnap nėra skirta vaikams, ir mes sąmoningai nerenkame jų asmeninės informacijos.",
@@ -271,7 +274,7 @@
   "pv.contact.t": "Kontaktai",
   "pv.contact.1": "Turi klausimų apie privatumą? Sukurk problemos pranešimą (issue) arba diskusiją GitHub: [github.com/jasperdevs/odd-snap].",
   "s.buttons": "Tu renkiesi, kuriuos mygtukus čia matai.",
-  "h.1": "Paspauskite spartųjį klavišą",
-  "h.2": "Vilkite per norimą sritį",
-  "h.3": "Įklijuokite bet kur"
+  "h.1": "Paspausk spartųjį klavišą",
+  "h.2": "Vilk per norimą sritį",
+  "h.3": "Įklijuok bet kur"
 }

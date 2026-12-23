@@ -211,6 +211,7 @@
   "c.portable": "Versi portabel",
   "c.open": "Open source",
   "dl.intro": "Untuk Windows 11, dan Windows 10 mulai versi 2004.",
+  "dl.dotnet": "OddSnap memerlukan .NET 10 dari Microsoft. Penginstal menambahkannya jika belum ada, dan untuk versi portabel, Windows menunjukkan tempat mendapatkannya.",
   "dl.install": "Instal dengan winget",
   "dl.update": "Perbarui dengan winget",
   "dl.copy": "Salin",
@@ -263,6 +264,8 @@
   "pv.third.s5": "Remove.bg dan Photoroom, saat kamu memilihnya untuk stiker.",
   "pv.third.s6": "Windows Package Manager dan situs tempat ia mengunduh, saat kamu memilih untuk menginstal FFmpeg.",
   "pv.third.s7": "Hugging Face dan situs yang menyediakan paket Python, saat kamu menginstal model untuk subtitle, terjemahan, atau stiker.",
+  "pv.third.s8": "Microsoft, saat penginstal mengunduh .NET 10.",
+  "pv.third.s9": "NuGet dari Microsoft, saat OddSnap mengunduh bagian yang diperlukan beberapa fitur.",
   "pv.third.2": "Masing-masing punya kebijakan privasi sendiri. Kami tidak mengendalikan apa yang mereka lakukan dengan yang kamu kirim.",
   "pv.children.t": "Anak-anak",
   "pv.children.1": "OddSnap tidak ditujukan untuk anak-anak, dan kami tidak dengan sengaja mengumpulkan informasi pribadi dari mereka.",
@@ -271,7 +274,7 @@
   "pv.contact.t": "Kontak",
   "pv.contact.1": "Punya pertanyaan soal privasi? Buka issue atau diskusi di GitHub: [github.com/jasperdevs/odd-snap].",
   "s.buttons": "Kamu yang memilih tombol apa saja yang tampil di sini.",
-  "h.1": "Tekan pintasan Anda",
-  "h.2": "Seret di atas yang Anda inginkan",
+  "h.1": "Tekan pintasanmu",
+  "h.2": "Seret di atas yang kamu mau",
   "h.3": "Tempel di mana saja"
 }

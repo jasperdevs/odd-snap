@@ -27,7 +27,7 @@ function Count({ to }: { to: number }) {
 
   // The whole number keeps its room, and is what a screen reader says.
   return (
-    <span ref={ref} className="count">
+    <span ref={ref} className={part < 1 ? "count counting" : "count"}>
       <span>{to.toLocaleString(language)}</span>
       <span aria-hidden="true">{Math.round(to * part).toLocaleString(language)}</span>
     </span>

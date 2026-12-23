@@ -211,6 +211,7 @@
   "c.portable": "Přenosná verze",
   "c.open": "Open source",
   "dl.intro": "Pro Windows 11 a Windows 10 od verze 2004.",
+  "dl.dotnet": "OddSnap potřebuje .NET 10 od Microsoftu. Instalátor ho přidá, pokud chybí, a u přenosné verze ti Windows ukáže, kde ho získat.",
   "dl.install": "Instalace přes winget",
   "dl.update": "Aktualizace přes winget",
   "dl.copy": "Kopírovat",
@@ -263,6 +264,8 @@
   "pv.third.s5": "Remove.bg a Photoroom, když si je zvolíš pro nálepky.",
   "pv.third.s6": "Správce balíčků systému Windows a weby, ze kterých stahuje, když se rozhodneš nainstalovat FFmpeg.",
   "pv.third.s7": "Hugging Face a weby s balíčky pro Python, když nainstaluješ model pro titulky, překlad nebo nálepky.",
+  "pv.third.s8": "Microsoft, když instalátor stahuje .NET 10.",
+  "pv.third.s9": "NuGet od Microsoftu, když OddSnap stahuje část, kterou potřebuje pro některé funkce.",
   "pv.third.2": "Každá z těchto služeb má vlastní zásady ochrany osobních údajů. Nemáme vliv na to, co dělají s tím, co jim pošleš.",
   "pv.children.t": "Děti",
   "pv.children.1": "OddSnap není určen dětem a vědomě od nich neshromažďujeme osobní údaje.",
@@ -271,7 +274,7 @@
   "pv.contact.t": "Kontakt",
   "pv.contact.1": "Máš dotaz k ochraně soukromí? Založ issue nebo diskuzi na GitHubu: [github.com/jasperdevs/odd-snap].",
   "s.buttons": "Která tlačítka tu uvidíš, je na tobě.",
-  "h.1": "Stiskněte zkratku",
-  "h.2": "Táhněte přes to, co chcete",
-  "h.3": "Vložte kamkoli"
+  "h.1": "Stiskni zkratku",
+  "h.2": "Táhni přes to, co chceš",
+  "h.3": "Vlož kamkoli"
 }

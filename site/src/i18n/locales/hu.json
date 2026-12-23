@@ -211,6 +211,7 @@
   "c.portable": "Hordozható változat",
   "c.open": "Nyílt forráskód",
   "dl.intro": "Windows 11-hez, valamint Windows 10-hez a 2004-es verziótól.",
+  "dl.dotnet": "Az OddSnaphez a Microsoft .NET 10 szükséges. A telepítő hozzáadja, ha hiányzik, a hordozható változatnál pedig a Windows megmutatja, honnan szerezhető be.",
   "dl.install": "Telepítés wingettel",
   "dl.update": "Frissítés wingettel",
   "dl.copy": "Másolás",
@@ -263,6 +264,8 @@
   "pv.third.s5": "Remove.bg és Photoroom, ha ezeket választod a matricákhoz.",
   "pv.third.s6": "A Windows Csomagkezelő és azok a webhelyek, ahonnan letölt, ha az FFmpeg telepítése mellett döntesz.",
   "pv.third.s7": "Hugging Face és a Python-csomagokat tároló oldalak, ha feliratozáshoz, fordításhoz vagy matricákhoz telepítesz modellt.",
+  "pv.third.s8": "A Microsoft, amikor a telepítő letölti a .NET 10-et.",
+  "pv.third.s9": "A Microsoft NuGet szolgáltatása, amikor az OddSnap letölt egy részt, amely egyes funkciókhoz kell.",
   "pv.third.2": "Mindegyiknek saját adatvédelmi szabályzata van. Nincs ráhatásunk arra, mit kezdenek azzal, amit elküldesz nekik.",
   "pv.children.t": "Gyerekek",
   "pv.children.1": "Az OddSnap nem gyerekeknek szól, és nem gyűjtünk tudatosan személyes adatokat gyerekektől.",
@@ -271,7 +274,7 @@
   "pv.contact.t": "Kapcsolat",
   "pv.contact.1": "Kérdésed van az adatvédelemről? Nyiss egy issue-t vagy beszélgetést a GitHubon: [github.com/jasperdevs/odd-snap].",
   "s.buttons": "Te választod ki, mely gombok legyenek itt.",
-  "h.1": "Nyomja meg a gyorsbillentyűt",
-  "h.2": "Húzza végig a kívánt területen",
-  "h.3": "Illessze be bárhová"
+  "h.1": "Nyomd meg a gyorsbillentyűt",
+  "h.2": "Húzd végig a kívánt területen",
+  "h.3": "Illeszd be bárhová"
 }

@@ -1,6 +1,6 @@
 // Gives every language its own address, like /de/, with its own title and description, so links and search
 // results open in that language. Also writes the text of the home page into it, because search engines and AI
-// assistants often do not run the script that draws the page, and llms.txt, robots.txt and sitemap.xml.
+// assistants often do not run the script that draws the page, and 404.html, llms.txt, robots.txt and sitemap.xml.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -71,6 +71,28 @@ for (const { code } of languages) {
   await mkdir(folder, { recursive: true });
   await writeFile(path.join(folder, "index.html"), page.replace(root, () => `${root}\n    ${text}`));
 }
+
+// An address that does not exist. The page's own addresses come after a #, so /downloads goes to /#/downloads, and
+// anything it does not know shows its own "This page doesn't exist".
+await writeFile(path.join(docsDir, "404.html"), `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="light dark" />
+    <title>404 - OddSnap</title>
+    <script>
+      const parts = location.pathname.split("/").filter(Boolean);
+      const language = ${JSON.stringify(languages.map(({ code }) => code.toLowerCase()))}.includes(parts[0]?.toLowerCase()) ? parts.shift().toLowerCase() + "/" : "";
+      location.replace("/" + language + "#/" + (parts.join("/") || "404"));
+    </script>
+  </head>
+  <body>
+    <noscript><p>${escape(en["nf.text"])} <a href="/">${escape(en["nf.back"])}</a></p></noscript>
+  </body>
+</html>
+`);
 
 const { features, facts, questions, comparison } = contents(en);
 const items = (list) => list.map(([a, b]) => `- **${a}**: ${b}`).join("\n");

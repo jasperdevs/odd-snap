@@ -211,6 +211,7 @@
   "c.portable": "Prijenosna verzija",
   "c.open": "Otvoreni kod",
   "dl.intro": "Za Windows 11 i za Windows 10 od verzije 2004.",
+  "dl.dotnet": "OddSnap treba Microsoftov .NET 10. Instalacijski program dodaje ga ako nedostaje, a za prijenosnu verziju Windows ti pokazuje gdje ga možeš preuzeti.",
   "dl.install": "Instaliraj uz winget",
   "dl.update": "Ažuriraj uz winget",
   "dl.copy": "Kopiraj",
@@ -263,6 +264,8 @@
   "pv.third.s5": "Remove.bg i Photoroom, kad ih odabereš za naljepnice.",
   "pv.third.s6": "Upravitelj paketa za Windows i web-mjesta s kojih preuzima, kad odlučiš instalirati FFmpeg.",
   "pv.third.s7": "Hugging Face i stranice na kojima se nalaze Python paketi, kad instaliraš model za titlove, prevođenje ili naljepnice.",
+  "pv.third.s8": "Microsoft, kada instalacijski program preuzima .NET 10.",
+  "pv.third.s9": "Microsoftov NuGet, kada OddSnap preuzima dio koji je potreban za neke značajke.",
   "pv.third.2": "Svaka od njih ima vlastita pravila o privatnosti. Ne možemo utjecati na to što rade s onim što im pošalješ.",
   "pv.children.t": "Djeca",
   "pv.children.1": "OddSnap nije namijenjen djeci i ne prikupljamo svjesno njihove osobne podatke.",
@@ -271,7 +274,7 @@
   "pv.contact.t": "Kontakt",
   "pv.contact.1": "Imaš pitanje o privatnosti? Otvori issue ili raspravu na GitHubu: [github.com/jasperdevs/odd-snap].",
   "s.buttons": "Ti biraš koje gumbe ovdje vidiš.",
-  "h.1": "Pritisnite svoj prečac",
-  "h.2": "Povucite preko onoga što želite",
-  "h.3": "Zalijepite bilo gdje"
+  "h.1": "Pritisni svoj prečac",
+  "h.2": "Povuci preko onoga što želiš",
+  "h.3": "Zalijepi bilo gdje"
 }

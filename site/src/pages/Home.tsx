@@ -6,7 +6,7 @@ import FeaturePicture from "../components/FeaturePicture";
 import HeroDemo from "../components/HeroDemo";
 import { DownloadIcon, GitHubIcon } from "../components/Icons";
 import Logo, { Name } from "../components/Logo";
-import { BigLogo, OddOneOut, QuestionTiles, Rings, SnapLine } from "../components/Patterns";
+import { BigLogo, FactPicture, OddOneOut, QuestionTiles, Rings, SnapLine } from "../components/Patterns";
 import Numbers from "../components/Numbers";
 import StickerPile from "../components/StickerPile";
 import { featureText, highlights } from "../data/features";
@@ -44,9 +44,18 @@ export default function Home() {
 
   // Each heading gets selected once, when it is well in view.
   useEffect(() => {
+    const moves = matchMedia("(prefers-reduced-motion: no-preference)").matches;
+    const letGo = (event: Event) => { (event.currentTarget as HTMLElement).style.width = ""; };
     const watch = new IntersectionObserver((entries) => {
       for (const { isIntersecting, target } of entries) {
         if (!isIntersecting) continue;
+        // A heading in two lines is as wide as its column, so it gets the width of its text while it is selected.
+        if (moves) {
+          const text = document.createRange();
+          text.selectNodeContents(target);
+          (target as HTMLElement).style.width = `${Math.ceil(text.getBoundingClientRect().width) + 1}px`;
+          target.addEventListener("animationend", letGo, { once: true });
+        }
         target.classList.add("picked");
         watch.unobserve(target);
       }
@@ -92,6 +101,7 @@ export default function Home() {
         <dl className="facts">
           {facts.map((n) => (
             <div key={n}>
+              <FactPicture of={n} />
               <dt>{t(`fact.${n}.t`)}</dt>
               <dd>{t(`fact.${n}.d`)}</dd>
             </div>

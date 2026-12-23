@@ -156,6 +156,21 @@ const tiles: [string, ReactNode][] = [
   [DEEP, <>{range(9).map((i) => i !== 4 && <rect key={i} x={12 + (i % 3) * 29} y={12 + Math.floor(i / 3) * 29} width="18" height="18" rx="3" fill="#5b7cf2" />)}<Mark x={50} y={50} size={34} className="stand-out" /></>],
 ];
 
+/** What each fact is about, in the same order. */
+const factPictures: [string, ReactNode][] = [
+  [BLUE, <g className="heartbeat"><path d="M50 87C22 68 10 53 10 36a21 21 0 0 1 40-9 21 21 0 0 1 40 9c0 17-12 32-40 51z" fill={WHITE} /><Mark x={50} y={47} size={40} fill={BLUE} /></g>],
+  [PALE, <><path d="M50 18H20a8 8 0 0 0-8 8v48a8 8 0 0 0 8 8h30z" fill={WHITE} /><path d="M50 18h30a8 8 0 0 1 8 8v48a8 8 0 0 1-8 8H50z" fill={BLACK} /><Mark x={50} y={50} size={42} fill="#5b7cf2" className="half-turn" /></>],
+  [DEEP, <><rect x="10" y="17" width="80" height="54" rx="7" fill={WHITE} /><path d="M50 72v12m-17 0h34" {...stroke(WHITE, 6)} /><Mark x={50} y={44} size={42} fill={BLUE} className="stay-in" /></>],
+  [PALE, <><circle cx="50" cy="36" r="17" fill={BLUE} /><path d="M18 86a32 27 0 0 1 64 0z" fill={BLUE} /><path className="slash" pathLength={1} d="M18 16 82 88" {...stroke(RED, 7)} /></>],
+  [BLUE, <><text className="swap" x="50" y="52" fontSize="58" fill={WHITE} {...words}>A</text><text className="swap" style={wait(-2.5)} x="50" y="52" fontSize="54" fill={PALE} {...words}>文</text></>],
+  [MID, <g className="plug-in"><path d="M36 10h28v22H36z" fill={PALE} /><path d="M43 17h5v7h-5zM52 17h5v7h-5z" fill={MID} /><rect x="26" y="32" width="48" height="58" rx="9" fill={WHITE} /><Mark x={50} y={61} size={34} fill={BLUE} /></g>],
+];
+
+export const FactPicture = ({ of }: { of: number }) => {
+  const [color, picture] = factPictures[of - 1];
+  return <Moving name="fact-picture"><svg viewBox="0 0 100 100"><path fill={color} d="M0 0h100v100H0z" />{picture}</svg></Moving>;
+};
+
 /** Next to the questions: a tile for each, which opens it. The questions themselves do the same for a keyboard. */
 export function QuestionTiles({ open, choose }: { open: number; choose: (question: number) => void }) {
   return (

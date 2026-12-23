@@ -211,6 +211,7 @@
   "c.portable": "Versão portátil",
   "c.open": "Código aberto",
   "dl.intro": "Para Windows 11, e Windows 10 a partir da versão 2004.",
+  "dl.dotnet": "O OddSnap precisa do .NET 10 da Microsoft. O instalador adiciona-o se faltar e, para a versão portátil, o Windows mostra-te onde o obter.",
   "dl.install": "Instalar com o winget",
   "dl.update": "Atualizar com o winget",
   "dl.copy": "Copiar",
@@ -263,6 +264,8 @@
   "pv.third.s5": "Remove.bg e Photoroom, quando os escolhes para autocolantes.",
   "pv.third.s6": "O Gestor de Pacotes do Windows e os sites de onde ele transfere, quando decides instalar o FFmpeg.",
   "pv.third.s7": "Hugging Face e os sites que alojam pacotes Python, quando instalas um modelo para legendas, tradução ou autocolantes.",
+  "pv.third.s8": "Microsoft, quando o instalador transfere o .NET 10.",
+  "pv.third.s9": "NuGet da Microsoft, quando o OddSnap transfere uma parte de que algumas funcionalidades precisam.",
   "pv.third.2": "Cada um destes tem a sua própria política de privacidade. Não controlamos o que fazem com o que lhes envias.",
   "pv.children.t": "Crianças",
   "pv.children.1": "O OddSnap não se destina a crianças, e não recolhemos conscientemente informações pessoais delas.",
@@ -271,7 +274,7 @@
   "pv.contact.t": "Contacto",
   "pv.contact.1": "Tens alguma pergunta sobre privacidade? Abre um issue ou uma discussão no GitHub: [github.com/jasperdevs/odd-snap].",
   "s.buttons": "És tu que escolhes os botões que vês aqui.",
-  "h.1": "Prima o seu atalho",
-  "h.2": "Arraste sobre o que pretende",
-  "h.3": "Cole em qualquer lugar"
+  "h.1": "Prime o teu atalho",
+  "h.2": "Arrasta sobre o que queres",
+  "h.3": "Cola em qualquer lugar"
 }
