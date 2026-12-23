@@ -106,6 +106,32 @@ public sealed class WindowBehaviorTests
     }
 
     [Fact]
+    public void AWindowHoldsItsOwnColorUntilItsPictureIsThere() => LargeCaptureTests.OnWindowThread(() =>
+    {
+        // White, or what was left in the memory of the graphics card, would flash.
+        var window = new System.Windows.Window { Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(32, 40, 48)) };
+        OddSnap.UI.WindowReveal.ShowWhenDrawn(window);
+        var handle = new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle();
+        Assert.Equal(Color.FromArgb(32, 40, 48).ToArgb(), Erased());
+        Assert.Equal(Color.Red.ToArgb(), Erased()); // only once: later it would wipe out the picture
+        window.Close();
+
+        int Erased()
+        {
+            using var held = new Bitmap(8, 8);
+            using (var g = Graphics.FromImage(held))
+            {
+                g.Clear(Color.Red);
+                var dc = g.GetHdc();
+                SendMessage(handle, 0x14, dc, 0);
+                g.ReleaseHdc(dc);
+            }
+
+            return held.GetPixel(4, 4).ToArgb();
+        }
+    });
+
+    [Fact]
     public void OnlyWhatFadesOverYourWorkIsSeeThrough()
     {
         // A see-through window has no shadow. The last two are never seen: they only hold a menu and Windows' share window.

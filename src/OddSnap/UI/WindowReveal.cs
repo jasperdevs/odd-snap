@@ -1,5 +1,4 @@
 using System.Drawing;
-using System.Drawing.Imaging;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -10,25 +9,43 @@ namespace OddSnap.UI;
 
 /// <summary>
 /// Windows shows a window before its content is drawn, which flashes white. This keeps the window out of sight until
-/// its picture is there, when it opens and when it comes back after being hidden.
+/// its picture is there, when it opens and when it comes back after being hidden. Until then it also has its own
+/// background color: a new window holds white, or on a graphics card whatever was left in its memory. Reading the
+/// window to see whether its picture is there does not work, because those leftovers look like one.
 /// </summary>
 internal static class WindowReveal
 {
+    private const int WM_ERASEBKGND = 0x14;
+
     public static void ShowWhenDrawn(Window window)
     {
         WindowPlacement.KeepCenteredWhileOpening(window);
         // Should drawing ever fail to report back, the window must still appear.
         var fallback = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         var hwnd = IntPtr.Zero;
-        bool waiting = false;
+        bool waiting = false, colored = false;
+        int frames = 0;
 
         void Hold()
         {
+            colored = false;
             if (waiting || !Dwm.TrySetCloak(hwnd, true))
                 return;
 
             waiting = true;
             fallback.Start();
+        }
+
+        // Only the first time: after that it would wipe out the picture.
+        IntPtr Color(IntPtr h, int message, IntPtr dc, IntPtr l, ref bool handled)
+        {
+            if (message != WM_ERASEBKGND || colored || window.Background is not SolidColorBrush { Color: var color })
+                return IntPtr.Zero;
+
+            colored = handled = true;
+            using var g = Graphics.FromHdc(dc);
+            g.Clear(System.Drawing.Color.FromArgb(color.R, color.G, color.B));
+            return 1;
         }
 
         void Reveal()
@@ -42,24 +59,32 @@ internal static class WindowReveal
             Dwm.TrySetCloak(hwnd, false);
         }
 
-        // WPF saying that it has drawn only means that it asked to: another thread does it, and on a busy PC the window
-        // would be there first. So before every next frame, look whether the picture has arrived.
+        // WPF saying that it has drawn only means that it asked to: another thread does it. It starts on the next frame
+        // when that one is done.
         void Look(object? sender, EventArgs e)
         {
-            if (!HasPicture(hwnd))
+            if (++frames < 2)
                 return;
 
             Dwm.WaitForNextFrame();
             Reveal();
         }
 
+        void RevealSoon()
+        {
+            frames = 0;
+            CompositionTarget.Rendering -= Look;
+            CompositionTarget.Rendering += Look;
+        }
+
         fallback.Tick += (_, _) => Reveal();
         window.SourceInitialized += (_, _) =>
         {
             hwnd = new WindowInteropHelper(window).Handle;
+            HwndSource.FromHwnd(hwnd)?.AddHook(Color);
             Hold();
         };
-        window.ContentRendered += (_, _) => CompositionTarget.Rendering += Look;
+        window.ContentRendered += (_, _) => RevealSoon();
         window.IsVisibleChanged += (_, _) =>
         {
             // The first time there is no window yet, only when it comes back.
@@ -67,46 +92,12 @@ internal static class WindowReveal
                 return;
 
             Hold();
-            CompositionTarget.Rendering += Look;
+            RevealSoon();
         };
         window.Closed += (_, _) =>
         {
             waiting = false;
             Reveal();
         };
-    }
-
-    /// <summary>
-    /// Whether anything is drawn. Until then the window is a single color: white, black or gray, depending on the PC.
-    /// Its own background would not do as a sign, because an HDR screen or a color profile changes what can be read.
-    /// </summary>
-    private static bool HasPicture(IntPtr hwnd)
-    {
-        if (!User32.GetWindowRect(hwnd, out var bounds) || bounds.Right <= bounds.Left || bounds.Bottom <= bounds.Top)
-            return false;
-
-        using var picture = new Bitmap(bounds.Right - bounds.Left, bounds.Bottom - bounds.Top, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
-        using (var g = Graphics.FromImage(picture))
-        {
-            var to = g.GetHdc();
-            var from = User32.GetDC(hwnd);
-            bool copied = Gdi32.BitBlt(to, 0, 0, picture.Width, picture.Height, from, 0, 0, 0x00CC0020 /* SRCCOPY */);
-            _ = User32.ReleaseDC(hwnd, from);
-            g.ReleaseHdc(to);
-            if (!copied)
-                return false;
-        }
-
-        var data = picture.LockBits(new Rectangle(System.Drawing.Point.Empty, picture.Size), ImageLockMode.ReadOnly, picture.PixelFormat);
-        try
-        {
-            ReadOnlySpan<int> pixels;
-            unsafe { pixels = new ReadOnlySpan<int>((void*)data.Scan0, picture.Width * picture.Height); }
-            return pixels.ContainsAnyExcept(pixels[0]);
-        }
-        finally
-        {
-            picture.UnlockBits(data);
-        }
     }
 }
