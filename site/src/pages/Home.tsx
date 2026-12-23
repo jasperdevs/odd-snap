@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useReleases } from "../hooks/useReleases";
 import Comparison from "../components/Comparison";
 import FeatureBrowser from "../components/FeatureBrowser";
@@ -6,6 +6,7 @@ import FeaturePicture from "../components/FeaturePicture";
 import HeroDemo from "../components/HeroDemo";
 import { DownloadIcon, GitHubIcon } from "../components/Icons";
 import Logo, { Name } from "../components/Logo";
+import { QuestionTiles, Rings, SnapLine } from "../components/Patterns";
 import StickerPile from "../components/StickerPile";
 import { featureText, highlights } from "../data/features";
 import { t } from "../i18n";
@@ -32,6 +33,13 @@ function GetButtons({ href }: { href: string }) {
 export default function Home() {
   const { releases } = useReleases();
   const download = (releases[0] && pickInstaller(releases[0].assets)) ?? "#/downloads";
+
+  const [question, setQuestion] = useState(0);
+  const list = useRef<HTMLDivElement>(null);
+  const choose = (n: number) => {
+    list.current!.querySelectorAll("details").forEach((item, i) => { item.open = i === n - 1 && !item.open; });
+    list.current!.children[n - 1].scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
 
   // Each heading gets selected once, when it is well in view.
   useEffect(() => {
@@ -87,7 +95,7 @@ export default function Home() {
         </dl>
       </section>
 
-      <div className="ribbon" />
+      <SnapLine />
 
       <div className="band">
         <section className="wrap section">
@@ -100,11 +108,11 @@ export default function Home() {
       <section className="wrap section split">
         <div>
           <h2>{t("home.questions")}</h2>
-          <div className="mosaic" />
+          <QuestionTiles open={question} choose={choose} />
         </div>
-        <div className="questions">
+        <div ref={list} className="questions">
           {questions.map((n) => (
-            <details key={n}>
+            <details key={n} onToggle={(e) => { const { open } = e.currentTarget; setQuestion((now) => (open ? n : now === n ? 0 : now)); }}>
               <summary>{t(`q.${n}.q`)}</summary>
               <p>{t(`q.${n}.a`)}</p>
             </details>
@@ -113,6 +121,7 @@ export default function Home() {
       </section>
 
       <section className="last on-blue selected">
+        <Rings />
         <StickerPile />
         <div>
           <h2>{t("home.first")}</h2>

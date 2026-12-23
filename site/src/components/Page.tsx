@@ -1,14 +1,15 @@
 import { useState, type ReactNode } from "react";
+import { HeaderPicture, type HeaderPattern } from "./Patterns";
 import { t } from "../i18n";
 
-export function PageHeader({ title, pattern, children }: { title: string; pattern: string; children?: ReactNode }) {
+export function PageHeader({ title, pattern, children }: { title: string; pattern: HeaderPattern; children?: ReactNode }) {
   return (
     <header className="page-header">
       <div>
         <h1>{title}</h1>
         {children && <p>{children}</p>}
       </div>
-      <span style={{ backgroundImage: `url(${import.meta.env.BASE_URL}assets/site/pattern-${pattern}.svg)` }} />
+      <HeaderPicture of={pattern} />
     </header>
   );
 }

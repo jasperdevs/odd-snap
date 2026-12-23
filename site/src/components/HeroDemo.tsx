@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { usePlayback } from "./Playback";
 import { toolIcons } from "./Icons";
 import HowTo from "./HowTo";
+import { HeroBursts } from "./Patterns";
 import Logo from "./Logo";
 import Toast from "./Toast";
 import { useTrySnap } from "./useTrySnap";
@@ -46,6 +47,7 @@ export default function HeroDemo({ children }: { children: ReactNode }) {
   return (
     <section className={`desktop ${playing ? "" : "paused"} ${dragged || taken ? "manual" : ""}`} {...handlers}>
       <div ref={scene} className="desktop-scene selected">
+        <HeroBursts />
         <div className="desktop-text on-blue">{children}</div>
         <div className="desktop-screen" role="img" aria-label={t("f.select.t")} dir="ltr">
           <div className="desktop-window">
