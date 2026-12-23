@@ -35,7 +35,10 @@ function fromBrowser() {
   }
 }
 
-export const language = fromAddress() ?? fromBrowser() ?? "en";
+const chosen = fromAddress();
+export const language = chosen ?? fromBrowser() ?? "en";
+/** Where the pages of this address start: / or /de/. */
+export const start = chosen ? `${base}${slug(chosen)}/` : base;
 
 const direction = rightToLeft.includes(language) ? "rtl" : "ltr";
 
@@ -64,5 +67,5 @@ export function linked(key: Key): [string, string, string] {
 
 /** The same page in another language. */
 export function addressIn(code: string) {
-  return `${base}${slug(code)}/${location.hash}`;
+  return `${base}${slug(code)}/${location.pathname.slice(start.length)}`;
 }

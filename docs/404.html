@@ -2,17 +2,41 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/x-icon" href="/assets/site/favicon.ico" />
+    <link rel="shortcut icon" href="/assets/site/favicon.ico" />
+    <link rel="apple-touch-icon" href="/assets/site/oddsnap-square.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/site/icon-192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/assets/site/icon-512.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <meta name="robots" content="noindex" />
-    <meta name="color-scheme" content="light dark" />
+    <link rel="preconnect" href="https://api.github.com" crossorigin />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>404 - OddSnap</title>
-    <script>
-      const parts = location.pathname.split("/").filter(Boolean);
-      const language = ["en","ar","bg","ca","cs","da","de","el","es","et","fi","fr","he","hi","hr","hu","id","it","ja","ko","lt","lv","ms","nb","nl","pl","pt-br","pt-pt","ro","ru","sk","sl","sr-latn","sv","th","tr","uk","vi","zh-hans","zh-hant"].includes(parts[0]?.toLowerCase()) ? parts.shift().toLowerCase() + "/" : "";
-      location.replace("/" + language + "#/" + (parts.join("/") || "404"));
-    </script>
+    <meta name="description" content="Take screenshots, record your screen, draw on captures, copy text, and black out private info automatically. Free and open source, for Windows." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="404 - OddSnap" />
+    <meta property="og:description" content="Take screenshots, record your screen, draw on captures, copy text, and black out private info automatically. Free and open source, for Windows." />
+    <meta property="og:image" content="https://getoddsnap.com/assets/site/social.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="OddSnap, a free screenshot tool for Windows" />
+    <meta property="og:url" content="https://getoddsnap.com/" />
+    <meta property="og:site_name" content="OddSnap" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="404 - OddSnap" />
+    <meta name="twitter:description" content="Take screenshots, record your screen, draw on captures, copy text, and black out private info automatically. Free and open source, for Windows." />
+    <meta name="twitter:image" content="https://getoddsnap.com/assets/site/social.png" />
+    <meta name="twitter:image:alt" content="OddSnap, a free screenshot tool for Windows" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0b2fb8" />
+    <script type="module" crossorigin src="/assets/index-CRalmFI5.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/vendor-D-lPP46Z.js">
+    <link rel="modulepreload" crossorigin href="/assets/react-D_n3cXxL.js">
+    <link rel="stylesheet" crossorigin href="/assets/vendor-gEXZxVc2.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-D18px7f2.css">
   </head>
   <body>
+    <div id="root"></div>
     <noscript><p>This page doesn't exist. <a href="/">Back to home</a></p></noscript>
   </body>
 </html>

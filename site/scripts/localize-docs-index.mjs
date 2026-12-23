@@ -1,7 +1,7 @@
-// Gives every language its own address, like /de/, with its own title and description, so links and search
-// results open in that language. Also writes the text of the home page into it, because search engines and AI
+// Gives every page in every language its own address, like /de/downloads/, with its own title and description, so links
+// and search results open there. Also writes the text of the page into it, because search engines and AI
 // assistants often do not run the script that draws the page, and 404.html, llms.txt, robots.txt and sitemap.xml.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -39,85 +39,114 @@ function asHtml(s) {
   const { features, facts, questions, comparison } = contents(s);
   const list = (items) => `<dl>${items.map(([a, b]) => `<dt>${escape(a)}</dt><dd>${escape(b)}</dd>`).join("")}</dl>`;
   const row = (cells, tag) => `<tr>${cells.map((cell) => `<${tag}>${escape(cell)}</${tag}>`).join("")}</tr>`;
-  return `<noscript><h1>OddSnap: ${escape(s["home.tagline"])}</h1><p>${escape(s["home.desc"])}</p>`
+  return `<h1>OddSnap: ${escape(s["home.tagline"])}</h1><p>${escape(s["home.desc"])}</p>`
     + `<p><a href="${repo}/releases/latest">${escape(s["home.download"])}</a> <a href="${repo}">GitHub</a></p>`
     + `<h2>${escape(s["home.everything"])}</h2>${list(features)}<h2>${escape(s["home.good"])}</h2>${list(facts)}`
     + `<h2>${escape(s["home.compare"])}</h2><table>${row(["", "OddSnap", "Snipping Tool", "ShareX"], "th")}${comparison.map((cells) => row(cells, "td")).join("")}</table><p>${escape(s["home.compareNote"])}</p>`
-    + `<h2>${escape(s["home.questions"])}</h2>${list(questions)}</noscript>`;
+    + `<h2>${escape(s["home.questions"])}</h2>${list(questions)}`;
 }
 
-const address = (code) => `${site}${code.toLowerCase()}/`;
-const alternates = [
-  `<link rel="alternate" hreflang="x-default" href="${site}" />`,
-  ...languages.map(({ code }) => `<link rel="alternate" hreflang="${code}" href="${address(code)}" />`),
-].join("\n    ");
+const releases = JSON.parse(await readFile(path.resolve(scriptDir, "../src/data/releases.json"), "utf8"));
+const numbers = JSON.parse(await readFile(path.resolve(scriptDir, "../src/data/numbers.json"), "utf8"));
+
+/** Every page: its address, and what it says in a language. */
+const paragraphs = (texts) => texts.map((text) => `<p>${escape(text.replace(/[[\]]/g, ""))}</p>`).join("");
+const pages = [
+  { path: "", title: (s) => s["meta.title"], about: (s) => s["meta.desc"], text: asHtml },
+  {
+    path: "downloads/", title: (s) => `${s["nav.downloads"]} - OddSnap`, about: (s) => `${s["dl.intro"]} ${s["meta.desc"]}`,
+    text: (s) => `<h1>${escape(s["nav.downloads"])}</h1>${paragraphs([s["dl.intro"]])}<ul>${releases[0].assets.map(({ name, browser_download_url }) => `<li><a href="${browser_download_url}">${name}</a></li>`).join("")}</ul>`
+      + `<p>${escape(s["dl.install"])}: <code>winget install --id JasperDevs.OddSnap -e</code></p>`,
+  },
+  {
+    path: "donate/", title: (s) => `${s["nav.donate"]} - OddSnap`, about: (s) => s["dn.intro"],
+    text: (s) => `<h1>${escape(s["nav.donate"])}</h1>${paragraphs([s["dn.intro"], s["dn.kofi.d"], s["dn.paypal.d"], s["dn.star.d"]])}`,
+  },
+  {
+    // The Microsoft Store reads this one without running the script that draws the page.
+    path: "privacy/", title: (s) => `${s["foot.privacy"]} - OddSnap`, about: (s) => s["pv.intro"],
+    text: (s) => `<h1>${escape(s["foot.privacy"])}</h1>${paragraphs([s["pv.intro"]])}`
+      + Object.keys(en).filter((key) => /^pv\.\w+\./.test(key)).map((key) => key.endsWith(".t") ? `<h2>${escape(s[key])}</h2>` : paragraphs([s[key]])).join(""),
+  },
+];
+
+// English is at / and not at /en/ too, or search engines see the same page twice and split what they know about it.
+const address = (code, page) => `${site}${code === "en" ? "" : `${code.toLowerCase()}/`}${page}`;
+
+/** What the app is, in a form that search engines read. */
+function structured(code) {
+  const s = strings[code];
+  const { features, questions } = contents(s);
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "WebSite", "@id": `${site}#website`, name: "OddSnap", url: site, inLanguage: languages.map((language) => language.code) },
+      {
+        "@type": "SoftwareApplication", "@id": `${site}#app`, name: "OddSnap", url: address(code, ""), inLanguage: code, description: s["meta.desc"],
+        applicationCategory: "UtilitiesApplication", operatingSystem: "Windows 10, Windows 11",
+        softwareVersion: releases[0].tag_name.replace(/^v/, ""), datePublished: releases[0].published_at.slice(0, 10), releaseNotes: releases[0].html_url,
+        downloadUrl: `${repo}/releases/latest/download/App-OddSnap-Setup-x64.exe`, license: "https://www.gnu.org/licenses/gpl-3.0.html",
+        isAccessibleForFree: true, offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+        image: `${site}assets/site/icon-512.png`, screenshot: ["editor", "scrolling", "backgrounds"].map((name) => `${site}assets/site/${name}-still.webp`),
+        featureList: features.map(([name]) => name), sameAs: [repo], author: { "@type": "Person", name: "jasperdevs", url: "https://github.com/jasperdevs" },
+        interactionStatistic: { "@type": "InteractionCounter", interactionType: "https://schema.org/DownloadAction", userInteractionCount: numbers.downloads },
+      },
+      { "@type": "FAQPage", "@id": `${address(code, "")}#questions`, inLanguage: code, mainEntity: questions.map(([name, text]) => ({ "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text } })) },
+    ],
+  };
+}
 
 const indexPath = path.join(docsDir, "index.html");
-const canonical = `<link rel="canonical" href="${site}" />`;
-const html = (await readFile(indexPath, "utf8")).replace(/\r\n/g, "\n").replace(canonical, `${canonical}\n    ${alternates}`);
+const html = (await readFile(indexPath, "utf8")).replace(/\r\n/g, "\n");
+const swap = (text, from, to) => {
+  if (!text.includes(from)) throw new Error(`The page has no ${from}`);
+  return text.replaceAll(from, () => to);
+};
 const root = '<div id="root"></div>';
-if (!html.includes(root)) throw new Error("The page has no empty root to put its text next to");
+const canonical = `<link rel="canonical" href="${site}" />`;
+const openGraphUrl = `<meta property="og:url" content="${site}" />`;
+const attribute = (text) => escape(text).replace(/"/g, "&quot;");
 
-for (const { code } of languages) {
-  const page = html
-    .replace('<html lang="en">', `<html lang="${code}"${rightToLeft.includes(code) ? ' dir="rtl"' : ""}>`)
-    .replace(canonical, `<link rel="canonical" href="${address(code)}" />`)
-    .replace(`<meta property="og:url" content="${site}" />`, `<meta property="og:url" content="${address(code)}" />`)
-    .replaceAll(en["meta.title"], strings[code]["meta.title"])
-    .replaceAll(en["meta.desc"], strings[code]["meta.desc"]);
-  const text = asHtml(strings[code]);
-  if (code === "en") await writeFile(indexPath, html.replace(root, () => `${root}\n    ${text}`));
-  const folder = path.join(docsDir, code.toLowerCase());
-  await mkdir(folder, { recursive: true });
-  await writeFile(path.join(folder, "index.html"), page.replace(root, () => `${root}\n    ${text}`));
+// The files of the font and of the language are asked for right away, not after the script has found out it needs them.
+const built = await readdir(path.join(docsDir, "assets"));
+const font = built.find((name) => /^onest-latin-wght-normal-.*\.woff2$/.test(name));
+const systemFont = /const systemFont = \[([^\]]*)\]/.exec(await readFile(path.join(i18nDir, "index.ts"), "utf8"))[1];
+function early(code) {
+  const words = built.find((name) => name.startsWith(`${code}-`) && /^-[\w-]{8}\.js$/.test(name.slice(code.length)));
+  if (code !== "en" && !words) throw new Error(`The site has no file for ${code}`);
+  return [
+    systemFont.includes(`"${code}"`) || !font ? "" : `<link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin />`,
+    words ? `<link rel="modulepreload" crossorigin href="/assets/${words}" />` : "",
+  ].filter(Boolean);
 }
 
-// The privacy policy at an address of its own, because the Microsoft Store and other checks do not run the script that
-// draws the page, and to them everything after a # is the home page. Everybody else goes on to the real page.
-const policy = Object.keys(en).filter((key) => /^pv\.\w+\./.test(key))
-  .map((key) => key.endsWith(".t") ? `<h2>${escape(en[key])}</h2>` : `<p>${escape(en[key].replace(/[[\]]/g, ""))}</p>`).join("\n      ");
-await mkdir(path.join(docsDir, "privacy"), { recursive: true });
-await writeFile(path.join(docsDir, "privacy", "index.html"), `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light dark" />
-    <link rel="canonical" href="${site}privacy/" />
-    <title>Privacy - OddSnap</title>
-    <script>location.replace("/#/privacy");</script>
-  </head>
-  <body>
-    <noscript>
-      <h1>Privacy</h1>
-      <p>${escape(en["pv.intro"])}</p>
-      ${policy}
-    </noscript>
-  </body>
-</html>
-`);
+function write(code, { path: page, title, about, text }) {
+  const s = strings[code];
+  const alternates = [
+    `<link rel="alternate" hreflang="x-default" href="${address("en", page)}" />`,
+    ...languages.map((language) => `<link rel="alternate" hreflang="${language.code}" href="${address(language.code, page)}" />`),
+  ];
+  let out = swap(html, '<html lang="en">', `<html lang="${code}"${rightToLeft.includes(code) ? ' dir="rtl"' : ""}>`);
+  out = swap(out, canonical, [`<link rel="canonical" href="${address(code, page)}" />`, ...alternates, ...early(code)].join("\n    "));
+  out = swap(out, openGraphUrl, `<meta property="og:url" content="${address(code, page)}" />`);
+  out = swap(out, en["meta.title"], attribute(title(s)));
+  out = swap(out, en["meta.desc"], attribute(about(s)));
+  out = swap(out, "</head>", `${page ? "" : `  <script type="application/ld+json">${JSON.stringify(structured(code)).replace(/</g, "\\u003c")}</script>\n  `}</head>`);
+  return swap(out, root, `${root}\n    <noscript>${text(s)}</noscript>`);
+}
 
-// An address that does not exist. The page's own addresses come after a #, so /downloads goes to /#/downloads, and
-// anything it does not know shows its own "This page doesn't exist".
-await writeFile(path.join(docsDir, "404.html"), `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="robots" content="noindex" />
-    <meta name="color-scheme" content="light dark" />
-    <title>404 - OddSnap</title>
-    <script>
-      const parts = location.pathname.split("/").filter(Boolean);
-      const language = ${JSON.stringify(languages.map(({ code }) => code.toLowerCase()))}.includes(parts[0]?.toLowerCase()) ? parts.shift().toLowerCase() + "/" : "";
-      location.replace("/" + language + "#/" + (parts.join("/") || "404"));
-    </script>
-  </head>
-  <body>
-    <noscript><p>${escape(en["nf.text"])} <a href="/">${escape(en["nf.back"])}</a></p></noscript>
-  </body>
-</html>
-`);
+const save = async (folder, text) => {
+  await mkdir(path.join(docsDir, folder), { recursive: true });
+  await writeFile(path.join(docsDir, folder, "index.html"), text);
+};
+for (const page of pages) {
+  await save(page.path, write("en", page));
+  for (const { code } of languages) await save(`${code.toLowerCase()}/${page.path}`, write(code, page));
+}
+
+// An address that does not exist: the site itself says so, and search engines leave it out.
+const lost = swap(swap(html, canonical, '<meta name="robots" content="noindex" />'), en["meta.title"], "404 - OddSnap");
+await writeFile(path.join(docsDir, "404.html"), swap(lost, root, `${root}\n    <noscript><p>${escape(en["nf.text"])} <a href="/">${escape(en["nf.back"])}</a></p></noscript>`));
 
 const { features, facts, questions, comparison } = contents(en);
 const items = (list) => list.map(([a, b]) => `- **${a}**: ${b}`).join("\n");
@@ -125,10 +154,12 @@ await writeFile(path.join(docsDir, "llms.txt"), `# OddSnap
 
 > OddSnap is a free, open-source screenshot and screen recording app for Windows 10 and 11. ${en["home.desc"]} It is a simpler alternative to ShareX and does more than the Windows Snipping Tool.
 
-- Website: ${site}
-- Download: ${repo}/releases/latest
-- Install: winget install --id JasperDevs.OddSnap -e
-- Source code (GPL-3.0): ${repo}
+- [Website](${site})
+- [Downloads and what changed](${site}downloads/)
+- [Newest installer for most PCs](${repo}/releases/latest/download/App-OddSnap-Setup-x64.exe)
+- [Privacy](${site}privacy/)
+- [Source code, GPL-3.0](${repo})
+- Install with winget: winget install --id JasperDevs.OddSnap -e
 
 ## Features
 
@@ -151,6 +182,6 @@ ${questions.map(([q, a]) => `### ${q}\n\n${a}`).join("\n\n")}
 await writeFile(path.join(docsDir, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${site}sitemap.xml\n`);
 await writeFile(path.join(docsDir, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${[site, ...languages.map(({ code }) => address(code))].map((url) => `  <url><loc>${url}</loc></url>`).join("\n")}
+${pages.flatMap((page) => languages.map(({ code }) => address(code, page.path))).map((url) => `  <url><loc>${url}</loc></url>`).join("\n")}
 </urlset>
 `);

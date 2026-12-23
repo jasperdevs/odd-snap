@@ -2,10 +2,12 @@
 
 > OddSnap is a free, open-source screenshot and screen recording app for Windows 10 and 11. Simple to use, with over 50 features for taking, editing, and sharing screenshots and recordings. It is a simpler alternative to ShareX and does more than the Windows Snipping Tool.
 
-- Website: https://getoddsnap.com/
-- Download: https://github.com/jasperdevs/odd-snap/releases/latest
-- Install: winget install --id JasperDevs.OddSnap -e
-- Source code (GPL-3.0): https://github.com/jasperdevs/odd-snap
+- [Website](https://getoddsnap.com/)
+- [Downloads and what changed](https://getoddsnap.com/downloads/)
+- [Newest installer for most PCs](https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Setup-x64.exe)
+- [Privacy](https://getoddsnap.com/privacy/)
+- [Source code, GPL-3.0](https://github.com/jasperdevs/odd-snap)
+- Install with winget: winget install --id JasperDevs.OddSnap -e
 
 ## Features
 

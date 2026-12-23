@@ -18,7 +18,7 @@ function Brand() {
 }
 
 export default function Layout() {
-  const { pathname } = useLocation();
+  const pathname = useLocation().pathname.replace(/(.)\/$/, "$1");
   const stars = useStarCount();
   const main = useRef<HTMLElement>(null);
   const [scrolled, setScrolled] = useState(window.scrollY > 8);
@@ -36,7 +36,6 @@ export default function Layout() {
 
   return (
     <>
-      {/* A button, because the page's address already uses the part after #. */}
       <button type="button" className="skip" onClick={() => main.current?.focus()}>{t("nav.skip")}</button>
 
       {/* The home page starts with blue that goes all the way up. */}
@@ -44,8 +43,8 @@ export default function Layout() {
         <div className="wrap">
           <Brand />
           <nav aria-label={t("nav.primary")}>
-            <NavLink to="/downloads">{t("nav.downloads")}</NavLink>
-            <NavLink to="/donate">{t("nav.donate")}</NavLink>
+            <NavLink to="/downloads/">{t("nav.downloads")}</NavLink>
+            <NavLink to="/donate/">{t("nav.donate")}</NavLink>
             <a href={repo} target="_blank" rel="noopener noreferrer" aria-label={`${t("nav.stars")}: ${stars.toLocaleString(language)}`}>
               <GitHubIcon />
               <span>{stars.toLocaleString(language)}</span>
@@ -67,7 +66,7 @@ export default function Layout() {
           <div>
             <a href={repo} target="_blank" rel="noopener noreferrer">GitHub</a>
             <a href={`${repo}/releases`} target="_blank" rel="noopener noreferrer">{t("foot.changelog")}</a>
-            <Link to="/privacy">{t("foot.privacy")}</Link>
+            <Link to="/privacy/">{t("foot.privacy")}</Link>
             <select aria-label={t("nav.language")} value={language} onChange={(e) => window.location.assign(addressIn(e.target.value))}>
               {languages.map((item) => <option key={item.code} value={item.code} lang={item.code}>{item.name}</option>)}
             </select>

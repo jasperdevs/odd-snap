@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { HashRouter, Routes, Route } from "react-router";
+import { BrowserRouter, Routes, Route } from "react-router";
 import "@fontsource-variable/onest/index.css";
 import "./index.css";
 import Layout from "./components/Layout";
@@ -10,18 +10,21 @@ import Downloads from "./pages/Downloads";
 import Donate from "./pages/Donate";
 import Privacy from "./pages/Privacy";
 import NotFound from "./pages/NotFound";
-import { loadLanguage } from "./i18n";
+import { loadLanguage, start } from "./i18n";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {
   throw new Error("OddSnap site root element was not found.");
 }
 
+// The pages used to come after a #, like /#/downloads, and links to them are still around.
+if (location.hash.startsWith("#/")) history.replaceState(null, "", start + location.hash.slice(2).replace(/([^/])$/, "$1/"));
+
 const root = createRoot(rootElement);
 
 loadLanguage().finally(() => root.render(
   <StrictMode>
-    <HashRouter>
+    <BrowserRouter basename={start}>
       <ScrollToTop />
       <Routes>
         <Route element={<Layout />}>
@@ -32,6 +35,6 @@ loadLanguage().finally(() => root.render(
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
-    </HashRouter>
+    </BrowserRouter>
   </StrictMode>
 ));

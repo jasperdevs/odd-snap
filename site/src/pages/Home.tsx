@@ -10,7 +10,7 @@ import { BigLogo, FactPicture, OddOneOut, QuestionTiles, Rings, SnapLine } from 
 import Numbers from "../components/Numbers";
 import StickerPile from "../components/StickerPile";
 import { featureText, highlights } from "../data/features";
-import { t } from "../i18n";
+import { start, t } from "../i18n";
 
 const facts = [1, 2, 3, 4, 5, 6] as const;
 const questions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const;
@@ -33,7 +33,7 @@ function GetButtons({ href }: { href: string }) {
 
 export default function Home() {
   const releases = useReleases();
-  const download = (releases[0] && pickInstaller(releases[0].assets)) ?? "#/downloads";
+  const download = (releases[0] && pickInstaller(releases[0].assets)) ?? `${start}downloads/`;
 
   const [question, setQuestion] = useState(0);
   const list = useRef<HTMLDivElement>(null);
