@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Take, edit, and share screenshots, record your screen, and do a lot more.
+  Simple to use, with over 50 features for taking, editing, and sharing screenshots and recordings.
   <br />
   Free and open source, with a modern Windows 11 design. No account, no ads.
 </p>
@@ -20,8 +20,8 @@
 
 <p align="center">
   <a href="https://github.com/jasperdevs/odd-snap/releases/latest"><img src="https://img.shields.io/github/v/release/jasperdevs/odd-snap?style=flat&label=version&color=0b2fb8" alt="Latest version" /></a>
-  <a href="https://github.com/jasperdevs/odd-snap/releases"><img src="https://img.shields.io/github/downloads/jasperdevs/odd-snap/total?style=flat&label=downloads&color=0b2fb8" alt="Downloads" /></a>
-  <a href="https://github.com/jasperdevs/odd-snap/stargazers"><img src="https://img.shields.io/github/stars/jasperdevs/odd-snap?style=flat&label=stars&color=0b2fb8" alt="Stars" /></a>
+  <a href="https://github.com/jasperdevs/odd-snap/releases"><img src="https://img.shields.io/badge/downloads-25.9k-0b2fb8?style=flat" alt="Downloads" /></a>
+  <a href="https://github.com/jasperdevs/odd-snap"><img src="https://img.shields.io/github/stars/jasperdevs/odd-snap?style=flat&label=stars&color=0b2fb8" alt="Stars" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-0b2fb8?style=flat" alt="GPL-3.0 license" /></a>
 </p>
 

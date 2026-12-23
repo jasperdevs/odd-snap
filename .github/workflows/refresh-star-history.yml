@@ -1,4 +1,4 @@
-name: Refresh star history cache buster
+name: Refresh the README numbers
 
 on:
   schedule:
@@ -18,8 +18,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Update README star history token
+      - name: Update the star chart and the downloads in the README
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $path = "README.md"
           $content = Get-Content -LiteralPath $path -Raw
@@ -29,6 +31,14 @@ jobs:
             "v=\d{8}(?:-\d+)?",
             "v=$token"
           )
+
+          # Only installers and portable versions are downloads. GitHub's own total also counts every update check.
+          $counts = gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].assets[] | select(.name | test("\\.(exe|zip)$"; "i")) | .download_count'
+          if ($LASTEXITCODE -eq 0 -and $counts) {
+            $total = ($counts | Measure-Object -Sum).Sum
+            $short = if ($total -ge 1000) { ($total / 1000).ToString("0.0", [cultureinfo]::InvariantCulture) + "k" } else { "$total" }
+            $updated = [regex]::Replace($updated, "badge/downloads-[^-]+-", "badge/downloads-$short-")
+          }
 
           if ($updated -eq $content) {
             "changed=false" >> $env:GITHUB_OUTPUT
@@ -47,9 +57,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add README.md
           cat > /tmp/star-history-commit-message.txt <<'EOF'
-          Refresh the README star history cache token
+          Refresh the README star chart and download count
 
-          The star chart embed is cache-sensitive, so the README token is rotated on a daily schedule to keep the chart fresh without manual edits.
+          The star chart is cached by its address, so its token changes daily. The download count is installers and portable versions only.
           EOF
           git commit -F /tmp/star-history-commit-message.txt
           git push

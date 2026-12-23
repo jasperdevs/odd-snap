@@ -1,7 +1,7 @@
 import { PageHeader } from "../components/Page";
 import { language, linked, t, type Key } from "../i18n";
 
-const updatedAt = new Date(2026, 11, 6);
+const updatedAt = new Date(2026, 11, 22);
 
 // Each section's paragraphs. The third-party one has a list in the middle, and the contact one a link.
 const sections: [Key, Key[]][] = [

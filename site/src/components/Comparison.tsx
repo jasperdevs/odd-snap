@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import data from "../data/comparison.json";
+import Logo from "./Logo";
 import { NoIcon, PartlyIcon, YesIcon } from "./Icons";
 import { t, type Key } from "../i18n";
 
@@ -9,25 +11,8 @@ const isSize = (note: string): note is `${number} MB` => note.endsWith(" MB");
 
 const apps = ["OddSnap", "Snipping Tool", "ShareX"];
 
-// Checked in December 2026 against each project's own pages
-const rows: [Key, Cell, Cell, Cell][] = [
-  ["c.size", [null, "93 MB"], [null, "c.withWindows"], [null, "168 MB"]],
-  ["c.scrolling", ["yes"], ["no"], ["yes"]],
-  ["c.design", ["yes"], ["yes"], ["partly", "c.ownLook"]],
-  ["c.records", ["yes"], ["partly", "c.trims"], ["partly", "c.trims"]],
-  ["c.copies", ["yes"], ["yes"], ["yes"]],
-  ["c.blacks", ["yes", "c.byItself"], ["partly", "c.emails"], ["partly", "c.byHand"]],
-  ["c.finds", ["yes", "c.typos"], ["no"], ["partly", "c.byName"]],
-  ["c.captions", ["yes", "c.onPc"], ["partly", "c.clipchamp"], ["no"]],
-  ["c.pins", ["yes"], ["no"], ["yes"]],
-  ["c.removes", ["yes"], ["no"], ["yes"]],
-  ["c.picker", ["yes"], ["partly", "c.copilot"], ["yes"]],
-  ["c.qr", ["yes"], ["partly", "c.onlyQr"], ["yes"]],
-  ["c.uploads", ["yes", "c.21"], ["partly", "c.share"], ["yes", "c.many"]],
-  ["c.names", ["yes"], ["no"], ["yes"]],
-  ["c.portable", ["yes"], ["no"], ["yes"]],
-  ["c.open", ["yes"], ["no"], ["yes"]],
-];
+// Checked in December 2026 against each project's own pages. The build writes it out for search engines too.
+const rows = data as unknown as [Key, Cell, Cell, Cell][];
 
 const marks: Record<Mark, ReactNode> = { yes: <YesIcon />, partly: <PartlyIcon />, no: <NoIcon /> };
 
@@ -37,7 +22,7 @@ export default function Comparison() {
       <thead>
         <tr>
           <td />
-          {apps.map((name) => <th key={name} scope="col">{name}</th>)}
+          {apps.map((name) => <th key={name} scope="col">{name === "OddSnap" && <Logo />}{name}</th>)}
         </tr>
       </thead>
       <tbody>

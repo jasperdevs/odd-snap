@@ -1,10 +1,13 @@
 import { useState, type ReactNode } from "react";
-import { HeaderPicture, type HeaderPattern } from "./Patterns";
+import { Backdrop, HeaderPicture, type HeaderPattern } from "./Patterns";
 import { t } from "../i18n";
+
+const backdrops = { downloads: "low", donate: "left", privacy: "peek", missing: "roll" } as const;
 
 export function PageHeader({ title, pattern, children }: { title: string; pattern: HeaderPattern; children?: ReactNode }) {
   return (
     <header className="page-header">
+      <Backdrop of={backdrops[pattern]} />
       <div>
         <h1>{title}</h1>
         {children && <p>{children}</p>}

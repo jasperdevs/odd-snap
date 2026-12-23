@@ -6,7 +6,8 @@ import FeaturePicture from "../components/FeaturePicture";
 import HeroDemo from "../components/HeroDemo";
 import { DownloadIcon, GitHubIcon } from "../components/Icons";
 import Logo, { Name } from "../components/Logo";
-import { QuestionTiles, Rings, SnapLine } from "../components/Patterns";
+import { BigLogo, OddOneOut, QuestionTiles, Rings, SnapLine } from "../components/Patterns";
+import Numbers from "../components/Numbers";
 import StickerPile from "../components/StickerPile";
 import { featureText, highlights } from "../data/features";
 import { t } from "../i18n";
@@ -31,7 +32,7 @@ function GetButtons({ href }: { href: string }) {
 }
 
 export default function Home() {
-  const { releases } = useReleases();
+  const releases = useReleases();
   const download = (releases[0] && pickInstaller(releases[0].assets)) ?? "#/downloads";
 
   const [question, setQuestion] = useState(0);
@@ -50,7 +51,7 @@ export default function Home() {
         watch.unobserve(target);
       }
     }, { rootMargin: "0px 0px -22% 0px", threshold: 1 });
-    document.querySelectorAll(".section > h2, .split h2").forEach((heading) => watch.observe(heading));
+    document.querySelectorAll(".section > h2, .split h2, .about h2").forEach((heading) => watch.observe(heading));
     return () => watch.disconnect();
   }, []);
 
@@ -74,6 +75,8 @@ export default function Home() {
             </div>
           </article>
         ))}
+        <BigLogo at="start" />
+        <BigLogo at="into-features" />
       </section>
 
       <div className="band">
@@ -84,6 +87,7 @@ export default function Home() {
       </div>
 
       <section className="wrap section">
+        <BigLogo at="into-comparison" />
         <h2>{t("home.good")}</h2>
         <dl className="facts">
           {facts.map((n) => (
@@ -99,11 +103,21 @@ export default function Home() {
 
       <div className="band">
         <section className="wrap section">
+          <BigLogo at="into-about" />
           <h2>{t("home.compare")}</h2>
           <Comparison />
           <p className="quiet">{t("home.compareNote")}</p>
         </section>
       </div>
+
+      <section className="wrap section about">
+        <div>
+          <h2>{t("about.t")}</h2>
+          <p>{t("about.1")}</p>
+          <Numbers releases={releases} />
+        </div>
+        <OddOneOut />
+      </section>
 
       <section className="wrap section split">
         <div>

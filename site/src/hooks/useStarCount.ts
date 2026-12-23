@@ -1,10 +1,9 @@
 import { useState, useEffect } from "react";
+import numbers from "../data/numbers.json";
 
-/** Shown until GitHub answers, which it does only so often per hour. */
-const LAST_KNOWN = 163;
-
+/** The saved number is shown until GitHub answers, which it does only so often per hour. */
 export function useStarCount() {
-  const [stars, setStars] = useState(LAST_KNOWN);
+  const [stars, setStars] = useState(numbers.stars);
 
   useEffect(() => {
     fetch("https://api.github.com/repos/jasperdevs/odd-snap")

@@ -1,0 +1,150 @@
+# OddSnap
+
+> OddSnap is a free, open-source screenshot and screen recording app for Windows 10 and 11. Simple to use, with over 50 features for taking, editing, and sharing screenshots and recordings. It is a simpler alternative to ShareX and does more than the Windows Snipping Tool.
+
+- Website: https://getoddsnap.com/
+- Download: https://github.com/jasperdevs/odd-snap/releases/latest
+- Install: winget install --id JasperDevs.OddSnap -e
+- Source code (GPL-3.0): https://github.com/jasperdevs/odd-snap
+
+## Features
+
+- **Scrolling capture**: Select an area and scroll, or hold the down key and OddSnap scrolls for you until the page ends.
+- **Copy text**: Drag over anything on your screen to copy the words in it, or translate them.
+- **Hide private info**: Type the words you never want to show, or let it find emails, phone numbers, and keys by itself.
+- **Any area**: Drag over what you want.
+- **Any window**: Point at a window and click.
+- **Stickers**: Cut the subject out of its background on your own PC, with an outline and shadow.
+- **Sticker editor**: Did it miss a spot or keep too much? Open the sticker and brush parts back in, or erase them.
+- **Color picker**: Zoom in on any pixel and copy its color.
+- **QR codes**: Drag over a QR code or barcode to copy what's in it.
+- **Any shape**: Draw around something to capture just that, or grow a selection out from its center.
+- **Steps and arrows**: Number the steps and point at what to click.
+- **Black out and blur**: Cover anything you don't want others to see.
+- **Text**: Any font you have installed, with outline, shadow, and background.
+- **Editor**: Open any screenshot again to draw, crop, or zoom in.
+- **Change it later**: Open a saved screenshot again and everything you drew can still be moved, recolored, or removed.
+- **Backgrounds and frames**: Put a screenshot on a soft color, your wallpaper, or colors that match it.
+- **Spotlight**: Darken everything except what matters.
+- **Magnifier**: Enlarge a small detail so nobody misses it.
+- **Shapes and lines**: Boxes, circles, lines, curved arrows, and freehand drawing, with an eraser for mistakes.
+- **Cut out**: Drag over a part you don't need. It's removed, and the rest closes up.
+- **Hand-drawn style**: Arrows, lines, boxes, and circles that look like you drew them with a pen.
+- **Rotate and combine**: Turn or flip a picture, change its size, and put other pictures on top or next to it.
+- **Emoji**: Stamp any emoji, at any size.
+- **Ruler**: Measure anything in pixels.
+- **Record your screen**: GIF, MP4, WebM, or MKV, with your microphone, desktop sound, and webcam.
+- **Edit recordings**: Cut the ends, take out parts in the middle, and speed through the boring bits.
+- **Captions**: OddSnap turns what is said into subtitles, on your PC.
+- **Show clicks and keys**: Every click gets a ring, and your shortcuts show up at the bottom.
+- **Pick a format as you go**: Choose the format right before you record.
+- **Preview**: Every capture pops up in the corner, ready to copy, edit, or share.
+- **History**: Everything you capture stays here: pictures, text, recordings, colors, stickers, and QR codes.
+- **Smart search**: Type any words from a screenshot and find it again, even with typos.
+- **Pin on top**: Press the pin on a preview and it floats above your other windows.
+- **Uploads**: 21 places to upload to, from Imgur and Google Drive to your own server.
+- **File names**: Name files by date, app, or size, and sort them into a folder for each month.
+- **Fit a size limit**: Too big to send? Pick a size, like 10 MB, and get a copy that fits.
+- **Recent captures**: A small window with your latest captures, ready to copy again.
+- **Open in AI tools**: Send a capture to ChatGPT, Claude, or Gemini.
+- **Modern Windows 11 design**: Dark or light, in your accent color and your language.
+- **Tools and shortcuts**: Turn off what you don't use, drag the rest into order, and give anything a shortcut.
+- **Preview buttons**: Pick from 16 buttons, like upload, print, or copy text, and drag them where you want.
+- **Sounds and backup**: Pick a sound pack or your own sounds, and move your settings to another PC.
+- **Whole screen**: One shortcut takes everything, on all your screens.
+- **Same area again**: Take the exact same spot again with one shortcut.
+- **Delay**: Wait 3, 5, or 10 seconds, so you can open a menu first.
+- **Your own look**: Pick a background and frame once, and every screenshot gets it.
+- **Your webcam**: Show yourself in a corner of the video, in three sizes.
+- **Save as PDF**: The text in it can still be selected and searched.
+- **Send to Office**: Put a capture straight into Word, PowerPoint, or Excel.
+- **Win+Shift+S**: Use the shortcut you already know to open OddSnap instead.
+- **Commands**: Start any tool from a script, a Stream Deck, or AutoHotkey.
+
+## Good to know
+
+- **Free**: No ads and no paid version. The source code is public.
+- **Modern Windows 11 design**: Dark or light, in your accent color.
+- **Stays on your PC**: Nothing is uploaded unless you choose to.
+- **No account**: Install it and press a shortcut.
+- **40 languages**: It follows the language of your Windows.
+- **Portable**: Run it from a folder, without installing.
+
+## Compared with Snipping Tool and ShareX (December 2026)
+
+| | OddSnap | Snipping Tool | ShareX |
+| --- | --- | --- | --- |
+| Download size | 93 MB | Comes with Windows | 168 MB |
+| Scrolling capture | Yes | No | Yes |
+| Modern Windows 11 design | Yes | Yes | Partly: Its own look |
+| Records video and GIFs, with an editor | Yes | Partly: Trims only | Partly: Trims only |
+| Copies text from the screen | Yes | Yes | Yes |
+| Blacks out the words you choose | Yes: By itself | Partly: Emails and numbers | Partly: By hand |
+| Finds screenshots by their text | Yes: Even with typos | No | Partly: By name or app |
+| Captions for recordings | Yes: Made on your PC | Partly: In Clipchamp | No |
+| Pins screenshots on top | Yes | No | Yes |
+| Removes backgrounds | Yes | No | Yes |
+| Color picker | Yes | Partly: On Copilot+ PCs | Yes |
+| Reads QR codes and barcodes | Yes | Partly: Only QR codes | Yes |
+| Uploads for you | Yes: 21 services | Partly: In the share menu | Yes: Many services |
+| Your own file names | Yes | No | Yes |
+| Portable version | Yes | No | Yes |
+| Open source | Yes | No | Yes |
+
+## Questions
+
+### Which versions of Windows does it work on?
+
+Windows 11, and Windows 10 from version 2004. There are downloads for x64, Arm64, and x86.
+
+### Does OddSnap work offline?
+
+Yes. Screenshots, drawing, copying text, and GIF recordings all work offline. For video, OddSnap first needs to download FFmpeg once. Uploads, Google Translate, AI tools, and updates need the internet.
+
+### Can I change the shortcuts?
+
+Yes. In settings, under Tools, you can give every tool its own.
+
+### Where are screenshots saved?
+
+In your Pictures/OddSnap folder, unless you pick another one in settings. You can also choose how files are named, and save them as PNG, JPEG, BMP, or WebP.
+
+### How does hiding private info work?
+
+Turn it on in capture settings and type the words to hide, separated by commas. A * stands for anything, as in *@gmail.com. OddSnap can also find email addresses, phone, card, and bank numbers, passwords, and keys by itself, but not names or street addresses. It covers them before a screenshot is copied, saved, or uploaded. It can miss very small text, so check before you share. Recordings are not covered.
+
+### Can I start it from a script or a Stream Deck?
+
+Yes. Everything with a shortcut also has a command, like OddSnap.exe fullscreen or OddSnap.exe record. The full list is in the README on GitHub.
+
+### Do stickers need anything installed?
+
+No. Pick a model in settings under stickers and OddSnap downloads it and runs it on your PC. Only the option for NVIDIA graphics cards installs Python.
+
+### How does copying text work?
+
+OddSnap uses the text recognition built into Windows, so there is nothing to download. It can read every language you have installed in Windows.
+
+### How does it translate text?
+
+On your PC, with Argos Translate or an open-source model that OddSnap downloads when you ask for it. Or online with Google Translate, if you add your own API key.
+
+### Which formats can it record?
+
+GIF, MP4, WebM, and MKV. Videos can have sound from your microphone and your PC, and show your webcam. You can pause at any time.
+
+### Can I upload screenshots automatically?
+
+Yes, to 21 places: Imgur, ImgBB, Catbox, Litterbox, Gyazo, file.io, Uguu, tmpfiles, Gofile, ImgPile, Dropbox, Google Drive, OneDrive, Azure Blob, GitHub, Immich, FTP, SFTP, WebDAV, S3-compatible storage (AWS, Cloudflare R2, Backblaze B2), and your own HTTP address.
+
+### Does it work with multiple monitors?
+
+Yes. Drag across all of them at once, or keep the selection on the monitor you are on.
+
+### How do I update OddSnap?
+
+The installed version tells you when there is an update and installs it for you. For the portable one, download the new ZIP.
+
+### How is OddSnap different from ShareX?
+
+ShareX has more tools and settings. OddSnap is simpler and looks at home on Windows 11. It can also black out the words you choose by itself, and find old screenshots by the text inside them.

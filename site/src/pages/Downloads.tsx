@@ -2,24 +2,21 @@ import { useState } from "react";
 import { CopyCommand, PageHeader } from "../components/Page";
 import ReleaseCard, { isForWindows } from "../components/ReleaseCard";
 import { useReleases } from "../hooks/useReleases";
-import { linked, t } from "../i18n";
+import { t } from "../i18n";
 
 const PAGE_SIZE = 5;
 
 export default function Downloads() {
-  const { releases, loading } = useReleases();
+  const releases = useReleases();
   const [shown, setShown] = useState(1);
   const forWindows = releases.filter((release) => release.assets.some(isForWindows));
-  const [before, link, after] = linked("dl.failed");
 
   return (
     <div className="wrap">
       <PageHeader pattern="downloads" title={t("nav.downloads")}>{t("dl.intro")}</PageHeader>
 
-      {loading ? (
+      {forWindows.length === 0 ? (
         <div className="release waiting" aria-busy="true" />
-      ) : forWindows.length === 0 ? (
-        <p className="release">{before}<a href="https://github.com/jasperdevs/odd-snap/releases/latest">{link}</a>{after}</p>
       ) : (
         forWindows.slice(0, shown).map((release, i) => <ReleaseCard key={release.id} release={release} latest={i === 0} />)
       )}
