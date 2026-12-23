@@ -5,7 +5,8 @@ namespace OddSnap.Native;
 
 /// <summary>
 /// Where the monitors are. Not from <see cref="System.Windows.Forms.Screen.AllScreens"/>: that is one list for the
-/// whole program, while threads with and without <see cref="PerMonitorDpiScope"/> count screen pixels differently.
+/// whole program, while threads with and without <see cref="PerMonitorDpiScope"/> count screen pixels differently when
+/// per-monitor scaling is turned off for OddSnap in its compatibility settings.
 /// </summary>
 internal static class MonitorAreas
 {

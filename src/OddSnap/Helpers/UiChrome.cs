@@ -65,13 +65,6 @@ public static class UiChrome
         return before != DpiScale;
     }
 
-    /// <summary>How much larger than 100% the screen with the mouse shows things. From any thread.</summary>
-    public static double ScaleUnderMouse()
-    {
-        using var pixels = new Native.PerMonitorDpiScope();
-        return DpiScaleAt(System.Windows.Forms.Cursor.Position);
-    }
-
     private static double DpiScaleAt(Point screenPoint)
     {
         try

@@ -1,26 +1,42 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+#if !STORE
 using Velopack;
 using Velopack.Sources;
+#endif
 using OddSnap.Services;
 
 namespace OddSnap.UI;
 
 public partial class SettingsWindow
 {
+#if !STORE
     private const int VelopackUpdateCheckTimeoutSeconds = 20;
     private const int VelopackUpdateStallTimeoutSeconds = 60;
 
     private CancellationTokenSource? _updateDownload;
     private bool _updateDownloadCancelled;
+#endif
 
     private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
     {
         RefreshDependenciesIfShown(checkForUpdates: true);
+        if (PackagedApp.IsPackaged)
+        {
+            OpenStoreUpdates();
+            return;
+        }
+
         await RefreshUpdateStatusAsync(true);
     }
 
+#if STORE
+    // The button only shows for updates that OddSnap installs itself.
+    private void DownloadUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+    }
+#else
     private async void DownloadUpdateButton_Click(object sender, RoutedEventArgs e)
     {
         if (_updateDownload is { } download)
@@ -57,11 +73,19 @@ public partial class SettingsWindow
             ResetUpdateActionGuardAfterCooldown();
         }
     }
+#endif
 
     private async Task RefreshUpdateStatusAsync(bool isManualCheck)
     {
         if (_updateCheckInFlight || _isClosed)
             return;
+
+        // The Microsoft Store updates the packaged app.
+        if (PackagedApp.IsPackaged)
+        {
+            UpdateDetailText.Text = $"{LocalizationService.Format("Version {0}", UpdateService.GetCurrentVersionLabel().TrimStart('v'))} · Microsoft Store";
+            return;
+        }
 
         _updateCheckInFlight = true;
         CheckUpdatesButton.IsEnabled = false;
@@ -116,6 +140,18 @@ public partial class SettingsWindow
                     DownloadUpdateButton.IsEnabled = true;
                 CheckUpdatesButton.Content = LocalizationService.Translate("Check now");
             }
+        }
+    }
+
+    private static void OpenStoreUpdates()
+    {
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo("ms-windows-store://downloadsandupdates") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ToastWindow.ShowError(LocalizationService.Translate("Open failed"), ex.Message);
         }
     }
 
@@ -176,6 +212,7 @@ public partial class SettingsWindow
         }
     }
 
+#if !STORE
     private async Task InstallUpdateAsync()
     {
         if (_latestUpdate is null || _isClosed)
@@ -351,12 +388,14 @@ public partial class SettingsWindow
                 DownloadUpdateButton.IsEnabled = true;
         }, "settings.update-cooldown");
     }
+#endif
 
     private static bool CanInstallUpdate()
     {
         return !InstallService.LooksLikeBuildOutputPath(InstallService.GetRunningAppDirectory());
     }
 
+#if !STORE
     private static UpdateManager CreateVelopackUpdateManager()
     {
         return new UpdateManager(new SimpleWebSource(UpdateService.LatestFilesUrl), new UpdateOptions
@@ -364,4 +403,5 @@ public partial class SettingsWindow
             ExplicitChannel = UpdateService.GetRuntimeChannel()
         });
     }
+#endif
 }

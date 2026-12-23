@@ -2756,6 +2756,7 @@
   "Stack": "Купчина",
   "Even margins": "Равни полета",
   "Waves": "Вълни",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap е изключен в „Приложения при стартиране“ в настройките на Windows. Включете го там.",
   "Use for every screenshot": "Използвай за всяка екранна снимка",
   "Files you saved in other folders stay.": "Файловете, запазени в други папки, остават.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Файловете, запазени в други папки, се преместват в кошчето, ако устройството им има такова.",

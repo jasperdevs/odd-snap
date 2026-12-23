@@ -2756,6 +2756,7 @@
   "Stack": "겹친 카드",
   "Even margins": "여백 고르게",
   "Waves": "물결",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "Windows 설정의 시작 앱에서 OddSnap이 꺼져 있습니다. 거기에서 켜세요.",
   "Use for every screenshot": "모든 스크린샷에 사용",
   "Files you saved in other folders stay.": "다른 폴더에 저장한 파일은 그대로 남습니다.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "드라이브에 휴지통이 있으면 다른 폴더에 저장한 파일이 휴지통으로 이동됩니다.",

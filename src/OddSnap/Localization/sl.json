@@ -2756,6 +2756,7 @@
   "Stack": "Sklad",
   "Even margins": "Enaki robovi",
   "Waves": "Valovi",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap je izklopljen v razdelku Zagonske aplikacije v nastavitvah sistema Windows. Vklopite ga tam.",
   "Use for every screenshot": "Uporabi za vsak posnetek zaslona",
   "Files you saved in other folders stay.": "Datoteke, shranjene v drugih mapah, ostanejo.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Datoteke, shranjene v drugih mapah, se premaknejo v koš, če ga njihov pogon ima.",

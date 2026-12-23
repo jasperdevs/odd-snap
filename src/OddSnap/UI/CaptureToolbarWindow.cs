@@ -30,7 +30,8 @@ internal sealed class CaptureToolbarWindow : Window
         WindowStartupLocation = WindowStartupLocation.Manual;
         FontFamily = UiChrome.UiFontFamily;
 
-        var area = PopupWindowHelper.GetCurrentWorkArea();
+        var monitor = WindowPlacement.AreaUnderMouse();
+        var area = PopupWindowHelper.PhysicalPixelsToDips(monitor, monitor.Location);
         var panel = new WrapPanel { MaxWidth = Math.Min(760, Math.Max(180, area.Width / UiScale.Current - 80)) };
         KeyboardNavigation.SetDirectionalNavigation(panel, KeyboardNavigationMode.Cycle);
         KeyboardNavigation.SetTabNavigation(panel, KeyboardNavigationMode.Cycle);
@@ -47,12 +48,12 @@ internal sealed class CaptureToolbarWindow : Window
         card.SetResourceReference(Border.BorderBrushProperty, "SurfaceStrokeColorDefaultBrush");
         Content = card;
         UiScale.ApplyToWindow(this, card, scaleWindowBounds: false);
-        Loaded += (_, _) =>
+        WindowPlacement.PlaceWhileOpening(this, () =>
         {
-            Left = area.Left + Math.Max(0, (area.Width - ActualWidth) / 2);
-            Top = area.Top + 12;
-            panel.Children.OfType<UiButton>().FirstOrDefault()?.Focus();
-        };
+            var room = WindowPlacement.MoveTo(this, monitor);
+            WindowPlacement.Put(this, room.Left + Math.Max(0, (room.Width - ActualWidth) / 2), room.Top + 12);
+        });
+        Loaded += (_, _) => panel.Children.OfType<UiButton>().FirstOrDefault()?.Focus();
         // Closing a focused window deactivates it, and calling Close again then throws.
         Closing += (_, _) => _isClosing = true;
         Deactivated += (_, _) => CloseOnce();

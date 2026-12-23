@@ -2756,6 +2756,7 @@
   "Stack": "Pile",
   "Even margins": "Marges égales",
   "Waves": "Vagues",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap est désactivé dans Applications de démarrage, dans les paramètres Windows. Activez-le à cet endroit.",
   "Use for every screenshot": "Utiliser pour chaque capture",
   "Files you saved in other folders stay.": "Les fichiers enregistrés dans d'autres dossiers sont conservés.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Les fichiers enregistrés dans d'autres dossiers sont placés dans la Corbeille, si leur lecteur en a une.",

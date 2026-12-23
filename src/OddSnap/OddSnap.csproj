@@ -7,10 +7,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
-    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <!-- WFO0003 wants the scaling set by WinForms code, which only runs in programs that start with WinForms. -->
+    <NoWarn>$(NoWarn);WPF0001;WFO0003</NoWarn>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>Assets\oddsnap.ico</ApplicationIcon>
     <Version>0.10.23</Version>
     <RuntimeIdentifiers>win-x64;win-x86;win-arm64</RuntimeIdentifiers>
@@ -26,6 +26,12 @@
          That is .NET 10, which runs OddSnap where .NET 9 is not installed. -->
     <SelfContained>false</SelfContained>
     <RollForward>Major</RollForward>
+  </PropertyGroup>
+
+  <!-- Set by scripts/msix/Build-Msix.ps1. The Store updates and removes OddSnap itself, so its version comes without
+       the updater and without the command that deletes the installation folder. -->
+  <PropertyGroup Condition="'$(StorePackage)' == 'true'">
+    <DefineConstants>$(DefineConstants);STORE</DefineConstants>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
@@ -114,7 +120,7 @@
     <!-- Override the older transitive version from SharpGen.Runtime. Not newer than the one in .NET 9: then .NET's own
          is used, which is compiled already. A copy of our own takes a quarter of a second at every start. -->
     <PackageReference Include="System.Text.Json" Version="9.0.10" NoWarn="NU1605" />
-    <PackageReference Include="Velopack" Version="0.0.1298" />
+    <PackageReference Include="Velopack" Version="0.0.1298" Condition="'$(StorePackage)' != 'true'" />
     <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
     <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />

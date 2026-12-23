@@ -72,6 +72,31 @@ jobs:
         working-directory: site
         run: npm run build
 
+  # Only checks that the Microsoft Store package still builds. It is submitted by hand, see scripts/msix/README.md.
+  store:
+    runs-on: windows-latest
+    name: Microsoft Store package
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Build package
+        shell: pwsh
+        run: ./scripts/msix/Build-Msix.ps1
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Store-win-x64
+          path: artifacts/msix/*.msix
+          if-no-files-found: error
+
   build:
     strategy:
       fail-fast: false

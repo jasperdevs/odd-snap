@@ -41,14 +41,13 @@ internal sealed class RecentCapturesWindow : Window
     {
         _loadEntries = loadEntries;
         Title = T("Recent captures");
-        var area = PopupWindowHelper.GetCurrentWorkArea();
+        var monitor = WindowPlacement.AreaUnderMouse();
+        var area = PopupWindowHelper.PhysicalPixelsToDips(monitor, monitor.Location);
         Width = Math.Min(400, area.Width - 24);
         MinWidth = Math.Min(340, Width);
         MaxWidth = 520;
         Height = Math.Min(640, area.Height - 24);
         MinHeight = Math.Min(320, Height);
-        Left = area.Right - Width - 12;
-        Top = area.Top + 12;
         ShowInTaskbar = false;
         ShowActivated = false;
         Topmost = true;
@@ -121,13 +120,19 @@ internal sealed class RecentCapturesWindow : Window
         Content = border;
         OddSnapWindowChrome.Apply(this);
         StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) Hide(); };
+        void Place()
+        {
+            var room = WindowPlacement.MoveTo(this, monitor);
+            WindowPlacement.Put(this, room.Right - Width - 12, room.Top + 12);
+        }
+        WindowPlacement.PlaceWhileOpening(this, Place);
         // Colors come from the app-wide Windows 11 brushes, so theme changes apply on their own.
         void ApplyScale(double _)
         {
             MaxWidth = 520 * UiScale.Current;
             UiScale.ApplyToWindow(this, border, scaleWindowBounds: true);
-            Left = area.Right - Width - 12;
-            Top = area.Top + 12;
+            if (IsLoaded)
+                Place();
         }
         ApplyScale(UiScale.Current);
         UiScale.Changed += ApplyScale;

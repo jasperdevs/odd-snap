@@ -2756,6 +2756,7 @@
   "Stack": "Pila",
   "Even margins": "Marges iguals",
   "Waves": "Ones",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "L'OddSnap està desactivat a Aplicacions d'inici, a la configuració del Windows. Activeu-lo allà.",
   "Use for every screenshot": "Fes-lo servir per a cada captura",
   "Files you saved in other folders stay.": "Els fitxers desats en altres carpetes es conserven.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Els fitxers desats en altres carpetes es mouen a la Paperera de reciclatge, si la seva unitat en té.",

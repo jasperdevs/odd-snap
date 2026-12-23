@@ -2756,6 +2756,7 @@
   "Stack": "Pino",
   "Even margins": "Tasaiset marginaalit",
   "Waves": "Aallot",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap on poistettu käytöstä Windowsin asetusten käynnistyssovelluksissa. Ota se käyttöön siellä.",
   "Use for every screenshot": "Käytä jokaisessa näyttökuvassa",
   "Files you saved in other folders stay.": "Muihin kansioihin tallennetut tiedostot säilyvät.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Muihin kansioihin tallennetut tiedostot siirretään roskakoriin, jos niiden asemalla on sellainen.",

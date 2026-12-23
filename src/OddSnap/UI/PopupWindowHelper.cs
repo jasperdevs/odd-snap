@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Interop;
-using System.Windows.Forms;
 using OddSnap.Models;
 using OddSnap.Native;
 
@@ -8,19 +7,6 @@ namespace OddSnap.UI;
 
 internal static class PopupWindowHelper
 {
-    public static Rect GetCurrentWorkArea()
-    {
-        try
-        {
-            var cursor = Cursor.Position;
-            return PhysicalPixelsToDips(Screen.FromPoint(cursor).WorkingArea, cursor);
-        }
-        catch
-        {
-            return SystemParameters.WorkArea;
-        }
-    }
-
     public static void ApplyNoActivateChrome(Window window)
     {
         var hwnd = new WindowInteropHelper(window).Handle;
@@ -79,6 +65,7 @@ internal static class PopupWindowHelper
         };
     }
 
+    /// <summary>For a size on that monitor. To place a window, see <see cref="WindowPlacement"/>.</summary>
     internal static Rect PhysicalPixelsToDips(System.Drawing.Rectangle physicalRect, System.Drawing.Point monitorPoint)
     {
         var (scaleX, scaleY) = GetScaleForPoint(monitorPoint);

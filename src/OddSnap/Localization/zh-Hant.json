@@ -2756,6 +2756,7 @@
   "Stack": "堆疊",
   "Even margins": "均勻邊距",
   "Waves": "波浪",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap 在 Windows 設定的「啟動應用程式」中已關閉。請在那裡開啟。",
   "Use for every screenshot": "用於每張擷圖",
   "Files you saved in other folders stay.": "儲存在其他資料夾中的檔案會保留。",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "如果檔案所在的磁碟機有資源回收筒，儲存在其他資料夾中的檔案會移至資源回收筒。",

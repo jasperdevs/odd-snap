@@ -58,6 +58,10 @@ public static class UninstallService
 
     public static void SetStartMenuShortcut(bool enabled)
     {
+        // Windows lists a packaged app in the Start menu itself.
+        if (PackagedApp.IsPackaged)
+            return;
+
         if (enabled)
         {
             EnsureStartMenuShortcut();
@@ -118,6 +122,10 @@ public static class UninstallService
 
     public static void RegisterInstalledAppEntry()
     {
+        // Windows lists a packaged app under Installed apps itself.
+        if (PackagedApp.IsPackaged)
+            return;
+
         var exe = Environment.ProcessPath;
         if (string.IsNullOrWhiteSpace(exe) || !File.Exists(exe))
             return;
@@ -165,6 +173,9 @@ public static class UninstallService
 
     private static bool IsVelopackInstall()
     {
+#if STORE
+        return false;
+#else
         try
         {
             return Velopack.Locators.VelopackLocator.IsCurrentSet
@@ -175,6 +186,7 @@ public static class UninstallService
             AppDiagnostics.LogWarning("uninstall.velopack-detect", ex.Message, ex);
             return false;
         }
+#endif
     }
 
     public static void RemoveInstalledAppEntry()
@@ -238,6 +250,12 @@ public static class UninstallService
 
     public static void SetStartupEntry(bool enabled)
     {
+        if (PackagedApp.IsPackaged)
+        {
+            PackagedApp.SetStartWithWindows(enabled);
+            return;
+        }
+
         // A copy run from a build folder (development or testing) must not take over, or remove,
         // the startup entry that belongs to the installed app.
         var running = Environment.ProcessPath;
@@ -300,6 +318,7 @@ public static class UninstallService
 
     public static void ScheduleInstallFolderRemoval()
     {
+#if !STORE
         var dir = GetInstallDirectory();
         if (!IsSafeInstallDirectoryForRemoval(dir))
             return;
@@ -327,6 +346,7 @@ public static class UninstallService
                 $"Failed to schedule install folder removal for {Path.GetFileName(dir)}: {ex.Message}",
                 ex);
         }
+#endif
     }
 
     private static void TryDeleteDirectory(string path)

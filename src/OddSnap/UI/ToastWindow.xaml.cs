@@ -44,7 +44,9 @@ public partial class ToastWindow : Window
     private bool _entryStarted;
     private EventHandler? _entryRenderingHandler;
     private bool _isClosed;
-    private Rect _placementWorkArea = Rect.Empty;
+    /// <summary>The monitor it is on, in screen pixels.</summary>
+    private System.Drawing.Rectangle _placementMonitor;
+    private Rect PlacementArea => WindowPlacement.ToUnitsOf(this, _placementMonitor);
     private OddSnap.Models.ToastPosition _placementPosition;
     private double _stackOffset;
 
@@ -194,6 +196,8 @@ public partial class ToastWindow : Window
         Cursor = System.Windows.Input.Cursors.Hand;
         SourceInitialized += (_, _) => PopupWindowHelper.ApplyNoActivateChrome(this);
         SizeChanged += (_, _) => UpdateRootClip();
+        // Not inside of the event: the window gets its new size after it.
+        DpiChanged += (_, _) => TryPostToToastDispatcher(() => ApplyStackPlacement(_stackOffset), DispatcherPriority.Loaded, "toast.scaling-post");
         Loaded += OnLoaded;
     }
 
@@ -1058,7 +1062,7 @@ public partial class ToastWindow : Window
             if (_isClosed)
                 return;
 
-            ShareService.Show(path, PopupWindowHelper.GetCurrentWorkArea());
+            ShareService.Show(path, WindowPlacement.AreaUnderMouse());
         }
         catch (Exception ex)
         {
@@ -2085,24 +2089,24 @@ public partial class ToastWindow : Window
 
     internal void PrepareForShow()
     {
+        _placementMonitor = WindowPlacement.AreaUnderMouse();
+        WindowPlacement.MoveTo(this, _placementMonitor);
         UpdateLayout();
         UpdateRootClip();
 
         var width = GetPreparedWidth();
         var height = GetPreparedHeight();
-        _placementWorkArea = PopupWindowHelper.GetCurrentWorkArea();
         _placementPosition = _position;
         PrepareStackPlacement(this, height);
         var (targetLeft, targetTop, _, _, _) = PopupWindowHelper.GetPlacement(
-            _placementPosition, width, height, _placementWorkArea, Edge, _stackOffset);
+            _placementPosition, width, height, PlacementArea, Edge, _stackOffset);
 
         BeginAnimation(OpacityProperty, null);
         BeginAnimation(LeftProperty, null);
         BeginAnimation(TopProperty, null);
         SlideTransform.BeginAnimation(TranslateTransform.XProperty, null);
         SlideTransform.BeginAnimation(TranslateTransform.YProperty, null);
-        Left = targetLeft;
-        Top = targetTop;
+        WindowPlacement.Put(this, targetLeft, targetTop);
         SlideTransform.X = 0;
         SlideTransform.Y = 0;
         RevealPreviewFrame(animateEntry: false);
@@ -2231,15 +2235,14 @@ public partial class ToastWindow : Window
     {
         EnsurePlacementContext();
         var (targetLeft, targetTop, _, _, _) = PopupWindowHelper.GetPlacement(
-            _placementPosition, ActualWidth, ActualHeight, _placementWorkArea, Edge, _stackOffset);
+            _placementPosition, ActualWidth, ActualHeight, PlacementArea, Edge, _stackOffset);
 
         BeginAnimation(LeftProperty, null);
         BeginAnimation(TopProperty, null);
         SlideTransform.BeginAnimation(TranslateTransform.XProperty, null);
         SlideTransform.BeginAnimation(TranslateTransform.YProperty, null);
         OuterShell.BeginAnimation(UIElement.OpacityProperty, null);
-        Left = targetLeft;
-        Top = targetTop;
+        WindowPlacement.Put(this, targetLeft, targetTop);
         SlideTransform.X = 0;
         SlideTransform.Y = 0;
 
@@ -2269,15 +2272,15 @@ public partial class ToastWindow : Window
 
     private void EnsurePlacementContext()
     {
-        if (!_placementWorkArea.IsEmpty)
+        if (!_placementMonitor.IsEmpty)
             return;
 
-        _placementWorkArea = PopupWindowHelper.GetCurrentWorkArea();
+        _placementMonitor = WindowPlacement.AreaUnderMouse();
         _placementPosition = _position;
     }
 
-    private bool MatchesStack(Rect workArea, OddSnap.Models.ToastPosition position) =>
-        _placementPosition == position && _placementWorkArea == workArea;
+    private bool MatchesStack(System.Drawing.Rectangle monitor, OddSnap.Models.ToastPosition position) =>
+        _placementPosition == position && _placementMonitor == monitor;
 
     private void ApplyStackPlacement(double offset)
     {
@@ -2291,7 +2294,7 @@ public partial class ToastWindow : Window
             _placementPosition,
             GetPreparedWidth(),
             GetPreparedHeight(),
-            _placementWorkArea,
+            PlacementArea,
             Edge,
             _stackOffset);
 
@@ -2299,8 +2302,7 @@ public partial class ToastWindow : Window
         BeginAnimation(TopProperty, null);
         SlideTransform.BeginAnimation(TranslateTransform.XProperty, null);
         SlideTransform.BeginAnimation(TranslateTransform.YProperty, null);
-        Left = targetLeft;
-        Top = targetTop;
+        WindowPlacement.Put(this, targetLeft, targetTop);
         SlideTransform.X = 0;
         SlideTransform.Y = 0;
     }

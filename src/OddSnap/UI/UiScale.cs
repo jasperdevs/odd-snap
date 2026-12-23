@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using System.Windows;
-using System.Windows.Interop;
 using System.Windows.Media;
 using OddSnap.Models;
 
@@ -66,7 +65,7 @@ public static class UiScale
 
     private static void ClampToCurrentMonitor(Window window)
     {
-        var area = GetWindowWorkArea(window);
+        var area = WindowPlacement.WorkAreaOf(window);
         var maxWidth = Math.Max(window.MinWidth, area.Width - 24);
         var maxHeight = Math.Max(window.MinHeight, area.Height - 24);
 
@@ -79,24 +78,6 @@ public static class UiScale
             window.Left = Math.Max(area.Left + 12, area.Right - window.Width - 12);
         if (window.Top + window.Height > area.Bottom)
             window.Top = Math.Max(area.Top + 12, area.Bottom - window.Height - 12);
-    }
-
-    private static Rect GetWindowWorkArea(Window window)
-    {
-        try
-        {
-            var hwnd = new WindowInteropHelper(window).Handle;
-            var screen = hwnd != IntPtr.Zero
-                ? System.Windows.Forms.Screen.FromHandle(hwnd)
-                : System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position);
-            return PopupWindowHelper.PhysicalPixelsToDips(
-                screen.WorkingArea,
-                new System.Drawing.Point(screen.WorkingArea.Left, screen.WorkingArea.Top));
-        }
-        catch
-        {
-            return PopupWindowHelper.GetCurrentWorkArea();
-        }
     }
 
     private sealed record WindowScaleState(double Width, double Height, double MinWidth, double MinHeight)

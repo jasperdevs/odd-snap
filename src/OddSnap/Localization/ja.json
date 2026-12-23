@@ -2756,6 +2756,7 @@
   "Stack": "重ねたカード",
   "Even margins": "余白をそろえる",
   "Waves": "波",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "Windows の設定の「スタートアップ アプリ」で OddSnap がオフになっています。そこでオンにしてください。",
   "Use for every screenshot": "すべてのスクリーンショットに使う",
   "Files you saved in other folders stay.": "ほかのフォルダーに保存したファイルは残ります。",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "ほかのフォルダーに保存したファイルは、ドライブにごみ箱がある場合、ごみ箱に移動されます。",

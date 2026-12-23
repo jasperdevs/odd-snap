@@ -2756,6 +2756,7 @@
   "Stack": "การ์ดซ้อนกัน",
   "Even margins": "ระยะขอบเท่ากัน",
   "Waves": "คลื่น",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap ถูกปิดอยู่ในแอปเริ่มต้นระบบในการตั้งค่า Windows เปิดใช้งานได้ที่นั่น",
   "Use for every screenshot": "ใช้กับภาพหน้าจอทุกภาพ",
   "Files you saved in other folders stay.": "ไฟล์ที่บันทึกไว้ในโฟลเดอร์อื่นจะยังคงอยู่",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "ไฟล์ที่บันทึกไว้ในโฟลเดอร์อื่นจะถูกย้ายไปยังถังรีไซเคิล หากไดรฟ์ของไฟล์มีถังรีไซเคิล",

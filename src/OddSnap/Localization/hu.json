@@ -2756,6 +2756,7 @@
   "Stack": "Köteg",
   "Even margins": "Egyenlő margók",
   "Waves": "Hullámok",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "Az OddSnap ki van kapcsolva a Windows gépházában, az Indítópult alatt. Ott kapcsolhatja be.",
   "Use for every screenshot": "Használat minden képernyőképhez",
   "Files you saved in other folders stay.": "A más mappákba mentett fájlok megmaradnak.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "A más mappákba mentett fájlok a Lomtárba kerülnek, ha a meghajtójukon van.",

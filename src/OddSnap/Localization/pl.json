@@ -2756,6 +2756,7 @@
   "Stack": "Stos",
   "Even margins": "Równe marginesy",
   "Waves": "Fale",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap jest wyłączony w sekcji Aplikacje startowe w Ustawieniach systemu Windows. Włącz go tam.",
   "Use for every screenshot": "Używaj na każdym zrzucie ekranu",
   "Files you saved in other folders stay.": "Pliki zapisane w innych folderach pozostają.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Pliki zapisane w innych folderach są przenoszone do Kosza, jeśli ich dysk go ma.",

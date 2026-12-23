@@ -2756,6 +2756,7 @@
   "Stack": "堆叠",
   "Even margins": "均匀边距",
   "Waves": "波浪",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap 在 Windows 设置的“启动应用”中已关闭。请在那里将其打开。",
   "Use for every screenshot": "用于每张截图",
   "Files you saved in other folders stay.": "保存在其他文件夹中的文件会保留。",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "如果文件所在的驱动器有回收站，保存在其他文件夹中的文件会移到回收站。",

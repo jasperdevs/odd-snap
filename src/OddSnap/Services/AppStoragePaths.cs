@@ -4,7 +4,8 @@ namespace OddSnap.Services;
 
 /// <summary>
 /// Where OddSnap keeps its files. An installed copy uses the usual Windows places (AppData,
-/// Pictures). A portable copy keeps everything next to itself and leaves no trace elsewhere.
+/// Pictures), and one from the Microsoft Store its package's own folder instead of AppData.
+/// A portable copy keeps everything next to itself and leaves no trace elsewhere.
 /// </summary>
 internal static class AppStoragePaths
 {
@@ -59,7 +60,10 @@ internal static class AppStoragePaths
     private static StorageLayout ResolveLayout()
     {
         var runningDirectory = InstallService.GetRunningAppDirectory();
+        if (PackagedApp.IsPackaged)
+            return new StorageLayout(false, PackagedApp.DataDirectory, runningDirectory);
 
+#if !STORE
         // Velopack knows whether this is the installed app or the portable zip.
         try
         {
@@ -86,6 +90,7 @@ internal static class AppStoragePaths
         {
             // Not started through Velopack (tests, development builds): decide below.
         }
+#endif
 
         bool installed = InstallService.IsInstalled();
         return new StorageLayout(
@@ -99,6 +104,7 @@ internal static class AppStoragePaths
         File.Exists(Path.Combine(appData, DataFolderName, "settings.json")) ||
         File.Exists(Path.Combine(appData, "Yoink", "settings.json"));
 
+#if !STORE
     /// <summary>Older portable builds kept data inside the update folder; move it out once.</summary>
     private static void MoveDataOutOfUpdateFolder(string oldDirectory, string newDirectory)
     {
@@ -115,4 +121,5 @@ internal static class AppStoragePaths
             // Keep going with the new location; the old data stays where it was.
         }
     }
+#endif
 }

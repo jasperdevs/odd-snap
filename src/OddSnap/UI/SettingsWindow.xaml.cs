@@ -139,8 +139,8 @@ public partial class SettingsWindow : Window
         HookNavigationKeys();
         Loaded += (_, _) => RememberPage();
         LoadSettings();
-        Height = GetPreferredHeight(SystemParameters.WorkArea.Height);
-        Loaded += (_, _) => EnsureSettingsWindowFitsWorkArea();
+        Height = GetPreferredHeight(WindowPlacement.WorkAreaOf(this).Height);
+        WindowPlacement.PlaceWhileOpening(this, EnsureSettingsWindowFitsWorkArea);
         SizeChanged += (_, _) => UpdateResponsiveLayout();
         PageHost.SizeChanged += (_, _) => UpdateResponsiveLayout();
         Loaded += async (_, _) => await RefreshUpdateStatusAsync(false);
@@ -221,7 +221,7 @@ public partial class SettingsWindow : Window
 
     private void EnsureSettingsWindowFitsWorkArea()
     {
-        var workArea = SystemParameters.WorkArea;
+        var workArea = WindowPlacement.WorkAreaOf(this);
         const double screenMargin = 12d;
         var maxWidth = Math.Max(360d, workArea.Width - screenMargin * 2d);
         var maxHeight = Math.Max(360d, workArea.Height - screenMargin * 2d);
@@ -239,8 +239,10 @@ public partial class SettingsWindow : Window
         var maxLeft = workArea.Right - Width - screenMargin;
         var maxTop = workArea.Bottom - Height - screenMargin;
 
-        Left = Math.Min(Math.Max(Left, minLeft), Math.Max(minLeft, maxLeft));
-        Top = Math.Min(Math.Max(Top, minTop), Math.Max(minTop, maxTop));
+        WindowPlacement.Put(
+            this,
+            Math.Min(Math.Max(Left, minLeft), Math.Max(minLeft, maxLeft)),
+            Math.Min(Math.Max(Top, minTop), Math.Max(minTop, maxTop)));
     }
 
     private bool TryPostToSettingsDispatcher(

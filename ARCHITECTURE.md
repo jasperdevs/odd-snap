@@ -22,7 +22,9 @@ OddSnap.sln
   debounced atomic JSON writes + legacy migration + DPAPI protection of
   secrets), history (`HistoryService` + SQLite `HistoryStore`), search index,
   uploads (24 destinations), OCR/translation/sticker local runtimes,
-  hotkeys, sounds, install/update. Services are where business logic belongs —
+  hotkeys, sounds, install/update. `PackagedApp` tells the Microsoft Store
+  copy apart, where Windows does the updates, startup and uninstall
+  (`scripts/msix/README.md`). Services are where business logic belongs —
   views must not grow capture/OCR/upload logic.
 - **Capture engines (`Capture/`):** GDI + DXGI screen capture,
   `RegionOverlayForm` (annotation overlay, ~15 partials), recording

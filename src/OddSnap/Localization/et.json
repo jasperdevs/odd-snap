@@ -2756,6 +2756,7 @@
   "Stack": "Virn",
   "Even margins": "Võrdsed veerised",
   "Waves": "Lained",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap on Windowsi sätetes käivitusrakenduste all välja lülitatud. Lülitage see seal sisse.",
   "Use for every screenshot": "Kasuta igal kuvatõmmisel",
   "Files you saved in other folders stay.": "Teistesse kaustadesse salvestatud failid jäävad alles.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Teistesse kaustadesse salvestatud failid teisaldatakse prügikasti, kui nende kettal see on.",

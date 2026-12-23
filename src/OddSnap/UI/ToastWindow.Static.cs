@@ -210,12 +210,12 @@ public partial class ToastWindow
     private static void PrepareStackPlacement(ToastWindow incoming, double incomingHeight)
     {
         RemoveClosedRetainedToasts();
-        var matching = GetMatchingRetainedToasts(incoming._placementWorkArea, incoming._placementPosition);
+        var matching = GetMatchingRetainedToasts(incoming._placementMonitor, incoming._placementPosition);
         var heights = matching.Select(toast => toast.GetPreparedHeight()).ToArray();
         int evictionCount = ToastStackLayout.GetOldestEvictionCount(
             heights,
             incomingHeight,
-            Math.Max(0, incoming._placementWorkArea.Height - (Edge * 2)),
+            Math.Max(0, incoming.PlacementArea.Height - (Edge * 2)),
             StackGap);
 
         if (evictionCount > 0)
@@ -231,7 +231,7 @@ public partial class ToastWindow
                 _isReflowingStack = false;
             }
 
-            matching = GetMatchingRetainedToasts(incoming._placementWorkArea, incoming._placementPosition);
+            matching = GetMatchingRetainedToasts(incoming._placementMonitor, incoming._placementPosition);
         }
 
         incoming._stackOffset = ToastStackLayout.GetOffset(
@@ -242,31 +242,31 @@ public partial class ToastWindow
     private static void OnToastClosed(ToastWindow toast)
     {
         bool removed = _retainedPinnedToasts.Remove(toast);
-        if (!removed || _isReflowingStack || toast._placementWorkArea.IsEmpty)
+        if (!removed || _isReflowingStack || toast._placementMonitor.IsEmpty)
             return;
 
-        ReflowStack(toast._placementWorkArea, toast._placementPosition);
+        ReflowStack(toast._placementMonitor, toast._placementPosition);
     }
 
-    private static void ReflowStack(Rect workArea, OddSnap.Models.ToastPosition position)
+    private static void ReflowStack(Rectangle monitor, OddSnap.Models.ToastPosition position)
     {
         RemoveClosedRetainedToasts();
         double offset = 0;
-        foreach (var toast in GetMatchingRetainedToasts(workArea, position))
+        foreach (var toast in GetMatchingRetainedToasts(monitor, position))
         {
             toast.ApplyStackPlacement(offset);
             offset += toast.GetPreparedHeight() + StackGap;
         }
 
-        if (_current is { _isClosed: false } current && current.MatchesStack(workArea, position))
+        if (_current is { _isClosed: false } current && current.MatchesStack(monitor, position))
             current.ApplyStackPlacement(offset);
     }
 
     private static List<ToastWindow> GetMatchingRetainedToasts(
-        Rect workArea,
+        Rectangle monitor,
         OddSnap.Models.ToastPosition position) =>
         _retainedPinnedToasts
-            .Where(toast => !toast._isClosed && toast.MatchesStack(workArea, position))
+            .Where(toast => !toast._isClosed && toast.MatchesStack(monitor, position))
             .ToList();
 
     private static void RemoveClosedRetainedToasts() =>

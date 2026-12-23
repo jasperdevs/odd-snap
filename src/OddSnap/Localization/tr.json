@@ -2756,6 +2756,7 @@
   "Stack": "Yığın",
   "Even margins": "Eşit kenar boşlukları",
   "Waves": "Dalgalar",
+  "OddSnap is turned off under Startup apps in Windows Settings. Turn it on there.": "OddSnap, Windows Ayarları'ndaki Başlangıç uygulamaları bölümünde kapalı. Oradan açın.",
   "Use for every screenshot": "Her ekran görüntüsünde kullan",
   "Files you saved in other folders stay.": "Başka klasörlere kaydedilen dosyalar kalır.",
   "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Başka klasörlere kaydedilen dosyalar, sürücülerinde varsa Geri Dönüşüm Kutusu'na taşınır.",
