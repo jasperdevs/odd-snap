@@ -207,7 +207,37 @@ public sealed partial class HistoryService : IDisposable
     public void Load()
     {
         lock (_writeGate)
-            LoadAndMigrate();
+        {
+            if (HistoryRepair.IsNeeded(Database))
+                HistoryRepair.Run(Database);
+
+            try
+            {
+                LoadAndMigrate();
+            }
+            catch (Exception ex) when (HistoryRepair.IsDamage(ex))
+            {
+                AppDiagnostics.LogError("history.load-damaged", ex);
+                HistoryRepair.Run(Database);
+                LoadAndMigrate();
+            }
+        }
+    }
+
+    /// <summary>For damage in the part that belongs to the search. Everything in history is written again from memory.</summary>
+    public void RepairDatabase()
+    {
+        lock (_writeGate)
+        {
+            HistoryRepair.Run(Database);
+            lock (_gate)
+            {
+                MarkEntriesRewrite_NoLock();
+                _ocrDirty = _colorDirty = _codeDirty = true;
+            }
+
+            FlushPendingWrites();
+        }
     }
 
     private void LoadAndMigrate()

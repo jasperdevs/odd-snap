@@ -352,15 +352,24 @@ internal static class HistoryStore
         return removed;
     }
 
-    private static SqliteConnection OpenConnection(string databasePath)
+    internal static SqliteConnection OpenConnection(string databasePath)
     {
         SQLitePCL.Batteries_V2.Init();
         var connection = new SqliteConnection($"Data Source={databasePath};Pooling=True;Cache=Shared");
-        connection.Open();
-        using var pragma = connection.CreateCommand();
-        pragma.CommandText = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA secure_delete=ON;";
-        pragma.ExecuteNonQuery();
-        return connection;
+        try
+        {
+            connection.Open();
+            using var pragma = connection.CreateCommand();
+            pragma.CommandText = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA secure_delete=ON;";
+            pragma.ExecuteNonQuery();
+            return connection;
+        }
+        catch
+        {
+            // Left open, it would keep a damaged file from being replaced.
+            connection.Dispose();
+            throw;
+        }
     }
 
     private static SqliteCommand CreateUpsertEntryCommand(SqliteConnection connection, SqliteTransaction transaction)

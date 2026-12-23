@@ -490,9 +490,17 @@ public sealed partial class ImageSearchIndexService : IDisposable
             }
         }
 
-        var textScores = (sources.HasFlag(ImageSearchSourceOptions.FileName) || sources.HasFlag(ImageSearchSourceOptions.Ocr))
-            ? await SearchTextIndexAsync(entryMap.Keys, normalizedQuery, sources, exactMatch, cancellationToken).ConfigureAwait(false)
-            : new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var textScores = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            if (sources.HasFlag(ImageSearchSourceOptions.FileName) || sources.HasFlag(ImageSearchSourceOptions.Ocr))
+                textScores = await SearchTextIndexAsync(entryMap.Keys, normalizedQuery, sources, exactMatch, cancellationToken).ConfigureAwait(false);
+        }
+        catch (SqliteException ex)
+        {
+            HistoryRepair.RepairNextTime(_databasePath, ex);
+            throw;
+        }
 
         var entriesSnapshot = entries as HistoryEntry[] ?? entries.ToArray();
         var ranked = await Task.Run(() =>

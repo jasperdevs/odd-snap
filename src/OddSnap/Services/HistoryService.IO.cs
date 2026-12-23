@@ -161,8 +161,9 @@ public sealed partial class HistoryService
                 CreateDirectories();
                 HistoryStore.Flush(Database, request);
             }
-            catch
+            catch (Exception ex)
             {
+                HistoryRepair.RepairNextTime(Database, ex);
                 lock (_gate)
                     ReturnPendingWrites_NoLock(request);
                 throw;

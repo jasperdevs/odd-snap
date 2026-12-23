@@ -292,6 +292,125 @@ public sealed class HistoryIndexTests : IDisposable
         Assert.Equal("112233", Assert.Single(saved.ColorEntries).Hex);
     }
 
+    [Theory]
+    [InlineData("history_entries", true)] // the list itself
+    [InlineData("image_search_records", false)] // only the text for the search
+    [InlineData("image_search_fts_data", false)]
+    [InlineData("sqlite_master", true)] // nothing can be read
+    public async Task DamagedDatabase_IsRepaired_AndTheRestIsKept(string damagedTable, bool loses)
+    {
+        const int count = 600;
+        var history = Path.Combine(_directory, "history");
+        var database = Path.Combine(history, "history.db");
+        using (var service = new HistoryService(history))
+        {
+            service.Load();
+            for (int i = 0; i < count; i++)
+                service.TrackExistingCapture(Picture($"picture number {i:0000} with a long name {new string('x', 60)}.png").FilePath, 1, 1);
+            service.SaveColorEntry("112233");
+            service.FlushPendingWrites();
+            using var index = new ImageSearchIndexService(database);
+            index.Load();
+            foreach (var entry in service.Entries.Take(200))
+                index.UpsertDatabaseRecord_NoLock(new ImageSearchIndexRecord { FilePath = entry.FilePath, OcrText = string.Join(' ', Enumerable.Range(0, 80).Select(i => $"word{entry.FilePath.GetHashCode()}{i}")) });
+        }
+
+        Damage(database, damagedTable);
+
+        using var again = new HistoryService(history);
+        again.Load();
+        using var search = new ImageSearchIndexService(database);
+        try
+        {
+            search.Load();
+            await search.SearchAsync(again.Entries.ToList(), "word", Models.ImageSearchSourceOptions.All, cancellationToken: TestContext.Current.CancellationToken);
+        }
+        catch (SqliteException ex) when (HistoryRepair.IsDamage(ex))
+        {
+            again.RepairDatabase();
+            search.Load();
+        }
+
+        if (damagedTable == "history_entries")
+            Assert.InRange(again.Entries.Count, count / 2, count - 1);
+        else
+            Assert.Equal(loses ? 0 : count, again.Entries.Count);
+        Assert.Equal(damagedTable == "sqlite_master" ? 0 : 1, again.ColorEntries.Count);
+        Assert.Equal(count, Directory.GetFiles(_directory, "*.png").Length);
+        Assert.Equal(loses, File.Exists(Path.Combine(history, "history.damaged.db")));
+
+        // And it works as before.
+        again.TrackExistingCapture(Picture("new.png").FilePath, 1, 1);
+        again.FlushPendingWrites();
+        using var connection = new SqliteConnection($"Data Source={database}");
+        connection.Open();
+        using var check = connection.CreateCommand();
+        check.CommandText = "PRAGMA integrity_check;";
+        Assert.Equal("ok", check.ExecuteScalar());
+    }
+
+    [Fact]
+    public void DamageFoundWhileRunning_IsRepairedTheNextTime()
+    {
+        var history = Path.Combine(_directory, "history");
+        var database = Path.Combine(history, "history.db");
+        using (var service = new HistoryService(history))
+        {
+            service.Load();
+            service.TrackExistingCapture(Picture("one.png").FilePath, 1, 1);
+        }
+
+        HistoryRepair.RepairNextTime(database, new IOException());
+        Assert.False(HistoryRepair.IsNeeded(database));
+        HistoryRepair.RepairNextTime(database, new SqliteException("malformed", 11));
+        Assert.True(HistoryRepair.IsNeeded(database));
+
+        using var again = new HistoryService(history);
+        again.Load();
+        Assert.False(HistoryRepair.IsNeeded(database));
+        Assert.Single(again.Entries);
+    }
+
+    /// <summary>Overwrites one page of a table, or the start of the file.</summary>
+    private static void Damage(string database, string table)
+    {
+        long page = 1, size;
+        using (var connection = new SqliteConnection($"Data Source={database};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA page_size;";
+            using (var reader = command.ExecuteReader())
+            {
+                reader.NextResult();
+                reader.Read();
+                size = reader.GetInt64(0);
+            }
+
+            if (table != "sqlite_master")
+            {
+                command.CommandText = $"SELECT rootpage FROM sqlite_master WHERE name = '{table}';";
+                page = (long)command.ExecuteScalar()!;
+            }
+        }
+
+        SqliteConnection.ClearAllPools();
+        using var file = new FileStream(database, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+        if (table == "history_entries")
+        {
+            // A page in the middle of the list: the root of it names the others.
+            var root = new byte[size];
+            file.Position = (page - 1) * size;
+            file.ReadExactly(root);
+            Assert.Equal(5, root[0]); // it has pages below it
+            int cell = (root[12 + 8] << 8) | root[12 + 9];
+            page = ((long)root[cell] << 24) | ((long)root[cell + 1] << 16) | ((long)root[cell + 2] << 8) | root[cell + 3];
+        }
+
+        file.Position = (page - 1) * size;
+        file.Write(Enumerable.Repeat((byte)0xAB, (int)size).ToArray());
+    }
+
     [Fact]
     public void PruningMissingFiles_OnlyForgetsThose()
     {

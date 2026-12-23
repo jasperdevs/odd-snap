@@ -21,6 +21,7 @@ public sealed partial class ImageSearchIndexService
         catch (Exception ex)
         {
             AppDiagnostics.LogError("image-search.indexing", ex);
+            HistoryRepair.RepairNextTime(_databasePath, ex);
             SetStatus("Indexing failed. Existing search data is still available.");
         }
         finally
@@ -619,16 +620,7 @@ public sealed partial class ImageSearchIndexService
     private SqliteConnection OpenConnection()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_databasePath)!);
-        var connection = new SqliteConnection($"Data Source={_databasePath};Pooling=True;Cache=Shared");
-        connection.Open();
-        using var pragma = connection.CreateCommand();
-        pragma.CommandText = """
-            PRAGMA journal_mode=WAL;
-            PRAGMA synchronous=NORMAL;
-            PRAGMA secure_delete=ON;
-            """;
-        pragma.ExecuteNonQuery();
-        return connection;
+        return HistoryStore.OpenConnection(_databasePath);
     }
 
     private void LoadRecordsFromDatabase_NoLock()

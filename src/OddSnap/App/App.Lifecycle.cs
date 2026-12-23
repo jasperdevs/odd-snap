@@ -346,7 +346,17 @@ public partial class App
             if (_imageSearchIndexService is not { } index)
             {
                 index = new ImageSearchIndexService();
-                index.Load(); // what is not read yet is looked for by the maintenance
+                try
+                {
+                    index.Load(); // what is not read yet is looked for by the maintenance
+                }
+                catch (Exception ex) when (HistoryRepair.IsDamage(ex))
+                {
+                    AppDiagnostics.LogError("lifecycle.load-image-search", ex);
+                    EnsureHistoryService().RepairDatabase();
+                    index.Load();
+                }
+
                 lock (_historyGate)
                     _imageSearchIndexService = index;
             }
