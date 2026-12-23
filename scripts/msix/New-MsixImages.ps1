@@ -1,17 +1,19 @@
 <#
 .SYNOPSIS
-Makes the pictures of the Microsoft Store package from OddSnap's icon.
-Build-Msix.ps1 does this on every build, so a new logo only has to replace oddsnap.ico.
+Makes the pictures of the Microsoft Store package from OddSnap's icon, and the largest from the 1024 pixel logo.
+Build-Msix.ps1 does this on every build, so a new logo only has to replace those two files.
 #>
 param(
     [Parameter(Mandatory)] [string] $OutputDirectory,
-    [string] $Icon = (Join-Path $PSScriptRoot '..\..\src\OddSnap\Assets\oddsnap.ico')
+    [string] $Icon = (Join-Path $PSScriptRoot '..\..\src\OddSnap\Assets\oddsnap.ico'),
+    [string] $Logo = (Join-Path $PSScriptRoot '..\..\assets\oddsnap-square.png')
 )
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
 $iconPath = (Resolve-Path -LiteralPath $Icon).Path
+$logoPath = (Resolve-Path -LiteralPath $Logo).Path
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $outputPath = (Resolve-Path -LiteralPath $OutputDirectory).Path
 
@@ -21,16 +23,15 @@ $frames = @(for ($i = 0; $i -lt [BitConverter]::ToUInt16($bytes, 4); $i++) {
         $width = $bytes[6 + 16 * $i]
         if ($width -eq 0) { 256 } else { [int]$width }
     }) | Sort-Object
-$largest = $frames[-1]
 
 function Save-Image([string] $Name, [int] $Canvas, [double] $Share = 1) {
-    # Never larger than the icon, which would blur it.
-    $size = [Math]::Min([int][Math]::Round($Canvas * $Share), $largest)
+    $size = [int][Math]::Round($Canvas * $Share)
     $frame = $frames | Where-Object { $_ -ge $size } | Select-Object -First 1
     $offset = [int][Math]::Floor(($Canvas - $size) / 2)
 
-    $source = [Drawing.Icon]::new($iconPath, $frame, $frame)
-    $picture = $source.ToBitmap()
+    # Enlarging the icon would blur it, so anything larger comes from the logo.
+    $source = if ($frame) { [Drawing.Icon]::new($iconPath, $frame, $frame) } else { [Drawing.Bitmap]::new($logoPath) }
+    $picture = if ($frame) { $source.ToBitmap() } else { $source }
     $image = [Drawing.Bitmap]::new($Canvas, $Canvas, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $graphics = [Drawing.Graphics]::FromImage($image)
     try {

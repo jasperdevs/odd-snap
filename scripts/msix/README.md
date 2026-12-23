@@ -11,7 +11,7 @@ not signed: the Store signs it. The installer and portable copy on GitHub are bu
 | --- | --- |
 | `identity.json` | The name and publisher. **The only place they are written.** They come from Partner Center. |
 | `AppxManifest.xml` | What Windows is told about the app. The build fills in the parts in braces. |
-| `New-MsixImages.ps1` | Makes every picture from `src/OddSnap/Assets/oddsnap.ico`. Runs in each build, so a new logo only has to replace that file. |
+| `New-MsixImages.ps1` | Makes every picture from `src/OddSnap/Assets/oddsnap.ico`, and those over 256 pixels from `assets/oddsnap-square.png`. Runs in each build, so a new logo only has to replace those files. |
 | `THIRD-PARTY-NOTICES.txt` | The software in the package and its licenses. Add new dependencies here. |
 
 The Store does not take versions that start with 0, so 0.10.22 becomes 1.10.22.0, and 1.0.0 will become 2.0.0.0.
@@ -40,12 +40,13 @@ Only one OddSnap runs at a time, so uninstall the GitHub copy after changing to 
 
 ## In Partner Center
 
-1. Register as an individual developer at <https://partner.microsoft.com/dashboard>. It is free and asks for an ID and a selfie.
-2. Create an app and reserve the name **OddSnap**.
+1. Register as an individual developer at <https://storedeveloper.microsoft.com>. It is free and asks for an ID and a selfie.
+   Starting anywhere else shows the old registration, which has a fee.
+2. Create an app and reserve the name **OddSnap**. An unused reservation ends after three months.
 3. Open **Product identity** and copy these to `identity.json`: Package/Identity/Name to `name`, Package/Identity/Publisher
    to `publisher`, and Package/Properties/PublisherDisplayName to `publisherDisplayName`. If the reserved name is not
    OddSnap, change `displayName` too. Build again.
-4. Start a submission: free, the countries, category **Utilities & tools** or **Productivity**, and the age rating questions.
+4. Start a submission: free, the countries, category **Photo + video**, and the age rating questions.
    Say that people can share pictures through services they choose.
 5. Privacy policy: <https://getoddsnap.com/privacy>. It is required for every desktop app, so it has to be online first.
 6. Upload the `.msix` under **Packages**.
@@ -64,4 +65,5 @@ Sources: [package requirements](https://learn.microsoft.com/en-us/windows/apps/p
 [restricted capabilities](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations),
 [Store policies 7.20](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies),
 [AppData in packages](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes),
+[registration](https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer),
 [startup tasks](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.startuptask). Read in December 2026.
