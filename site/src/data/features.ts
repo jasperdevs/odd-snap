@@ -38,7 +38,7 @@ export const featureGroups: { name: Key; features: Feature[] }[] = [
   },
 ];
 
-export const highlights = ["scrolling", "private", "change-later", "captions"]
+export const highlights = ["scrolling", "private", "backgrounds", "change-later", "captions"]
   .map((id) => featureGroups.flatMap((group) => group.features).find((feature) => feature.id === id)!);
 
 /** How long the slideshow stays on a feature: until its animation is done, and a very short one plays twice. */

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { GitHubIcon } from "./Icons";
 import { useStarCount } from "../hooks/useStarCount";
@@ -20,6 +20,13 @@ export default function Layout() {
   const { pathname } = useLocation();
   const stars = useStarCount();
   const main = useRef<HTMLElement>(null);
+  const [scrolled, setScrolled] = useState(window.scrollY > 8);
+
+  useEffect(() => {
+    const look = () => setScrolled(window.scrollY > 8);
+    window.addEventListener("scroll", look, { passive: true });
+    return () => window.removeEventListener("scroll", look);
+  }, []);
 
   useEffect(() => {
     const title = titles[pathname];
@@ -31,7 +38,8 @@ export default function Layout() {
       {/* A button, because the page's address already uses the part after #. */}
       <button type="button" className="skip" onClick={() => main.current?.focus()}>{t("nav.skip")}</button>
 
-      <header className="nav">
+      {/* The home page starts with a sky that goes all the way up. */}
+      <header className={`nav ${pathname === "/" ? "over" : ""} ${scrolled ? "scrolled" : ""}`}>
         <div className="wrap">
           <Brand />
           <nav aria-label={t("nav.primary")}>

@@ -44,16 +44,20 @@ export default function Home() {
         {highlights.map((feature) => (
           <article key={feature.id}>
             <FeaturePicture feature={feature} />
-            <h2>{featureText(feature, "t")}</h2>
-            <p>{featureText(feature, "d")}</p>
+            <div>
+              <h2>{featureText(feature, "t")}</h2>
+              <p>{featureText(feature, "d")}</p>
+            </div>
           </article>
         ))}
       </section>
 
-      <section className="wrap section">
-        <h2>{t("home.everything")}</h2>
-        <FeatureBrowser />
-      </section>
+      <div className="band">
+        <section className="wrap section">
+          <h2>{t("home.everything")}</h2>
+          <FeatureBrowser />
+        </section>
+      </div>
 
       <section className="wrap section">
         <h2>{t("home.good")}</h2>
@@ -67,11 +71,13 @@ export default function Home() {
         </dl>
       </section>
 
-      <section className="wrap section">
-        <h2>{t("home.compare")}</h2>
-        <Comparison />
-        <p className="quiet">{t("home.compareNote")}</p>
-      </section>
+      <div className="band">
+        <section className="wrap section">
+          <h2>{t("home.compare")}</h2>
+          <Comparison />
+          <p className="quiet">{t("home.compareNote")}</p>
+        </section>
+      </div>
 
       <section className="wrap section split">
         <h2>{t("home.questions")}</h2>
@@ -85,7 +91,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="last" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}assets/site/wallpaper.webp)` }}>
+      <section className="last on-sky" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}assets/site/wallpaper.webp)` }}>
         <div>
           <h2>{t("home.first")}</h2>
           <GetButtons href={download} />

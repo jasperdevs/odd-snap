@@ -43,7 +43,7 @@ export default function HeroDemo({ children }: { children: ReactNode }) {
   return (
     <section className={`desktop ${playing ? "" : "paused"} ${dragged || taken ? "manual" : ""}`} {...handlers}>
       <div ref={scene} className="desktop-scene">
-        <div className="desktop-text">{children}</div>
+        <div className="desktop-text on-sky">{children}</div>
         <div className="desktop-screen" role="img" aria-label={about} dir="ltr">
           <div className="desktop-window">
             <picture>
