@@ -13,6 +13,7 @@ internal static class WindowReveal
 {
     public static void ShowWhenDrawn(Window window)
     {
+        WindowPlacement.KeepCenteredWhileOpening(window);
         window.SourceInitialized += (_, _) =>
         {
             var hwnd = new WindowInteropHelper(window).Handle;

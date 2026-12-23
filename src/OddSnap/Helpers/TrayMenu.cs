@@ -36,9 +36,9 @@ internal sealed class TrayMenu
             Topmost = true,
             Width = 0,
             Height = 0,
-            Left = -10000,
-            Top = -10000,
         };
+        // The menu gets the scaling of the monitor its owner is on.
+        UI.WindowPlacement.MoveTo(host, new System.Drawing.Rectangle(System.Windows.Forms.Cursor.Position, new System.Drawing.Size(1, 1)));
         host.Show();
         host.Activate();
         SetForegroundWindow(new WindowInteropHelper(host).Handle);

@@ -7,10 +7,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
-    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <!-- WFO0003 wants the scaling set by WinForms code, which only runs in programs that start with WinForms. -->
+    <NoWarn>$(NoWarn);WPF0001;WFO0003</NoWarn>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>Assets\oddsnap.ico</ApplicationIcon>
     <Version>0.10.22</Version>
     <RuntimeIdentifiers>win-x64;win-x86;win-arm64</RuntimeIdentifiers>
@@ -22,6 +22,12 @@
     <RepositoryUrl>https://github.com/jasperdevs/odd-snap</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <StartupObject>OddSnap.App</StartupObject>
+  </PropertyGroup>
+
+  <!-- Set by scripts/msix/Build-Msix.ps1. The Store updates and removes OddSnap itself, so its version comes without
+       the updater and without the command that deletes the installation folder. -->
+  <PropertyGroup Condition="'$(StorePackage)' == 'true'">
+    <DefineConstants>$(DefineConstants);STORE</DefineConstants>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
@@ -102,7 +108,7 @@
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.12" />
     <!-- Override the older transitive version from SharpGen.Runtime. -->
     <PackageReference Include="System.Text.Json" Version="10.0.16" />
-    <PackageReference Include="Velopack" Version="0.0.1298" />
+    <PackageReference Include="Velopack" Version="0.0.1298" Condition="'$(StorePackage)' != 'true'" />
     <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
     <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />

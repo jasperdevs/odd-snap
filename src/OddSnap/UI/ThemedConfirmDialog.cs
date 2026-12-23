@@ -44,6 +44,7 @@ internal sealed class ThemedConfirmDialog : Window
         var content = BuildContent(title, message, primaryText, secondaryText);
         Content = content;
         OddSnapUiCaptureVisibility.Track(this);
+        WindowPlacement.KeepCenteredWhileOpening(this);
         UiScale.ApplyToWindow(this, content, scaleWindowBounds: false);
         PreviewKeyDown += (_, e) =>
         {

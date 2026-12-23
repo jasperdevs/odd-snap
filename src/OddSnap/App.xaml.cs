@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Threading;
+#if !STORE
 using Velopack;
+#endif
 using OddSnap.Services;
 using OddSnap.UI;
 
@@ -11,6 +13,7 @@ public partial class App : Application
     [STAThread]
     public static void Main()
     {
+#if !STORE
         if (!PackagedApp.IsPackaged)
         {
             VelopackApp.Build()
@@ -24,6 +27,7 @@ public partial class App : Application
                 })
                 .Run();
         }
+#endif
 
         var app = new App();
         app.InitializeComponent();

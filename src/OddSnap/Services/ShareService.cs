@@ -22,8 +22,8 @@ internal static class ShareService
 
     public static bool IsSupported => Supported.Value;
 
-    /// <param name="monitor">The share window opens in the middle of this area (device-independent pixels).</param>
-    public static void Show(string path, Rect monitor)
+    /// <param name="monitor">The share window opens in the middle of this area, in screen pixels.</param>
+    public static void Show(string path, System.Drawing.Rectangle monitor)
     {
         // The share window belongs to whichever window asked for it. The preview goes away on its own,
         // so ask from an invisible one that stays until sharing is done.
@@ -31,14 +31,15 @@ internal static class ShareService
         {
             Width = 1,
             Height = 1,
-            Left = monitor.Left + monitor.Width / 2,
-            Top = monitor.Top + monitor.Height / 2,
             WindowStyle = WindowStyle.None,
             AllowsTransparency = true,
             Background = System.Windows.Media.Brushes.Transparent,
             ShowInTaskbar = false,
             Title = LocalizationService.Translate("Share"),
         };
+        var room = UI.WindowPlacement.MoveTo(host, monitor);
+        host.Left = room.Left + room.Width / 2;
+        host.Top = room.Top + room.Height / 2;
         host.Show();
         try
         {

@@ -57,7 +57,7 @@ foreach ($folder in $layout, $work) {
 }
 
 # Separate files rather than one: Windows can then load them where they are, and an update only downloads what changed.
-Invoke-Tool 'dotnet' @('publish', $project, '-c', 'Release', '-r', $Runtime, '--self-contained', 'true', '-p:PublishSingleFile=false', '-o', $layout)
+Invoke-Tool 'dotnet' @('publish', $project, '-c', 'Release', '-r', $Runtime, '--self-contained', 'true', '-p:PublishSingleFile=false', '-p:StorePackage=true', '-o', $layout)
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $layout 'LICENSE.txt')
 Copy-Item (Join-Path $PSScriptRoot 'THIRD-PARTY-NOTICES.txt') $layout
 

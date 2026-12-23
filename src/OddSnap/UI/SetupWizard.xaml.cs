@@ -34,6 +34,7 @@ public partial class SetupWizard : Window
         Theme.Refresh();
         InitializeComponent();
         OddSnapWindowChrome.ApplyRoundedCorners(this);
+        WindowPlacement.KeepCenteredWhileOpening(this);
         UiScale.Set(settingsService.Settings.UiScale);
         UiScale.ApplyToWindow(this, WizardBorder, scaleWindowBounds: true);
         ApplyTheme();

@@ -40,9 +40,29 @@ and camera, installing FFmpeg, signing in with the startup task on, and "Open wi
    It shares the history in Pictures with the other OddSnap, so back that up first.
 2. With it installed, run the certification kit in a terminal opened as administrator:
    `& "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe" test -packagefullname <full name> -reportoutputpath <report.xml>`.
-   Two results are known. **Blocked executables** fails, but is optional: it finds short words like "cmd" and "reg" in .NET and
-   other libraries, and that OddSnap starts programs such as FFmpeg. **DPIAwarenessValidation** warns that `OddSnap.exe` does not
-   declare itself per-monitor DPI aware.
+   **Blocked executables** fails but is optional, see below. **DPIAwarenessValidation** warned about 1.10.22.0 as tested on
+   December 22; `app.manifest` declares per-monitor scaling since then.
+
+### Blocked executables
+
+The test looks for the names of command-line tools and for ways to start a program, in every file. The Store build leaves out
+what it does not need: the updater (Velopack) and the `cmd.exe` call that deletes the installation folder. "Open with" no
+longer uses `rundll32.exe` in any version. What stays:
+
+- `OddSnap.dll` starts FFmpeg, winget, Python and Explorer, and opens links and files. Recording, installing FFmpeg, the
+  optional models and "Show in folder" need that.
+- .NET, WPF and the libraries start programs too (`System.Diagnostics.Process.dll`, `PresentationFramework.dll`,
+  `Wpf.Ui.dll`, `AnimatedGif.dll`), and mention names like "cmd", "reg" and "MSBuild".
+- Some matches are chance: three or four bytes of compiled code that read like "csi" or "dnx", and the letters "reg" after
+  an "ö" in the Swedish word "föregående".
+
+Do not rename or hide anything to get past it. The notes for the testers say this:
+
+> The optional "Blocked executables" check of the Windows App Certification Kit reports this app. OddSnap is a full-trust
+> desktop app and starts other programs only for its features: FFmpeg to record and edit video, winget to install FFmpeg or
+> Python and Python to run optional local models, all after the user asks for it, File Explorer to show a saved file, and
+> the app that the user chooses to open a file or link. It does not start cmd, PowerShell, reg or other command-line
+> shells. Those names are in the .NET runtime and other libraries, or are chance matches in compiled code and translations.
 
 ## In Partner Center
 
@@ -61,7 +81,8 @@ Start a submission and go through its pages:
 6. **Submission options**: explain `runFullTrust`. For example: "OddSnap is a WPF desktop app. It needs full trust to
    capture the screen and other windows, to use global keyboard shortcuts, and to run FFmpeg for recording." This is
    part of the normal review and needs no approval beforehand, but it can take a little longer. In the notes for the
-   testers, say that OddSnap runs in the notification area and which shortcut takes a screenshot.
+   testers, say that OddSnap runs in the notification area and which shortcut takes a screenshot, and add the note about
+   blocked executables from above.
 7. **Submit for certification**, on the overview page.
 
 For each update: raise the version in `OddSnap.csproj`, build, and upload the new packages.

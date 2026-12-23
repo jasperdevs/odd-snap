@@ -3,8 +3,10 @@ using System.Net.Http;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+#if !STORE
 using NuGet.Versioning;
 using Velopack;
+#endif
 
 namespace OddSnap.Services;
 
@@ -17,6 +19,7 @@ public sealed record UpdateCheckResult(
 
 public static class UpdateService
 {
+#if !STORE
     /// <summary>
     /// The files of the newest release. These are plain downloads: GitHub's API only allows 60 requests an hour
     /// for everyone behind the same address, which made updates fail.
@@ -31,6 +34,7 @@ public static class UpdateService
     private static readonly SemaphoreSlim CheckGate = new(1, 1);
     private static UpdateCheckResult? _cached;
     private static DateTimeOffset _cachedAt;
+#endif
 
     public static Version GetCurrentVersion()
     {
@@ -55,6 +59,10 @@ public static class UpdateService
         _ => "win-x64"
     };
 
+#if STORE
+    public static Task<UpdateCheckResult> CheckForUpdatesAsync(bool forceRefresh = false, CancellationToken cancellationToken = default)
+        => Task.FromException<UpdateCheckResult>(new NotSupportedException("The Microsoft Store updates this version of OddSnap."));
+#else
     public static async Task<UpdateCheckResult> CheckForUpdatesAsync(bool forceRefresh = false, CancellationToken cancellationToken = default)
     {
         await CheckGate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -146,4 +154,5 @@ public static class UpdateService
         client.DefaultRequestHeaders.UserAgent.ParseAdd($"OddSnap/{GetCurrentVersionLabel()}");
         return client;
     }
+#endif
 }

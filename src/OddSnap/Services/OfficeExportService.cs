@@ -383,15 +383,7 @@ public static class OfficeExportService
         }
         catch
         {
-            try
-            {
-                StartOpenAsRunDll(imagePath);
-                return;
-            }
-            catch
-            {
-                StartShellOpenAs(imagePath);
-            }
+            StartShellOpenAs(imagePath);
         }
     }
 
@@ -417,16 +409,6 @@ public static class OfficeExportService
         var result = SHOpenWithDialog(IntPtr.Zero, ref info);
         if (result < 0)
             Marshal.ThrowExceptionForHR(result);
-    }
-
-    private static void StartOpenAsRunDll(string imagePath)
-    {
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-        {
-            FileName = Path.Combine(Environment.SystemDirectory, "rundll32.exe"),
-            Arguments = $"shell32.dll,OpenAs_RunDLL {QuoteArgument(imagePath)}",
-            UseShellExecute = false
-        });
     }
 
     private static void SendImageFile(string imagePath, OfficeExportTarget target)

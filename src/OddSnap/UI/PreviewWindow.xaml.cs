@@ -395,12 +395,11 @@ public partial class PreviewWindow : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        var wa = SystemParameters.WorkArea;
+        var wa = WindowPlacement.WorkAreaOf(this);
 
         var (targetLeft, targetTop, startLeft, startTop, animateLeft) = PopupWindowHelper.GetPlacement(
             _position, ActualWidth, ActualHeight, wa, Edge);
-        Left = startLeft;
-        Top = startTop;
+        WindowPlacement.Put(this, startLeft, startTop);
 
         _ = TryPostToPreviewDispatcher(() =>
         {

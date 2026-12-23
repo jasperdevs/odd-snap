@@ -30,6 +30,7 @@ public partial class OcrResultWindow : Window
         _settingsService = settingsService;
         InitializeComponent();
         OddSnapWindowChrome.Apply(this);
+        WindowPlacement.KeepCenteredWhileOpening(this);
         UiScale.Set(settingsService.Settings.UiScale);
         UiScale.ApplyToWindow(this, RootBorder, scaleWindowBounds: true);
 

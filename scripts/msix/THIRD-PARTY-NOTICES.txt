@@ -13,13 +13,11 @@ MIT License
   NAudio (Mark Heath)
   SharpGen.Runtime (Alexandre Mutel, Jeremy Koritzinsky, Amer Koleci)
   SSH.NET (Renci)
-  Velopack (Velopack Ltd.)
   Vortice.Windows, Vortice.Mathematics (Amer Koleci and Contributors)
   Whisper.net (sandrohanea); it contains whisper.cpp and ggml (The ggml authors)
   WPF UI (Leszek Pomianowski and WPF UI Contributors)
 
 Apache License 2.0
-  NuGet.Versioning (Microsoft Corporation)
   SQLitePCLRaw (SourceGear, LLC); it contains SQLite, which is in the public domain
   ZXing.Net (Michael Jahn)
 

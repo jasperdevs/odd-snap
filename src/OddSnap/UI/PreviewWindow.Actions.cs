@@ -423,7 +423,7 @@ public partial class PreviewWindow
             BeginAnimation(LeftProperty, null);
             BeginAnimation(TopProperty, null);
 
-            var wa = SystemParameters.WorkArea;
+            var wa = WindowPlacement.WorkAreaOf(this);
 
             var (exitLeft, exitTop, animateLeft) = PopupWindowHelper.GetDismissPlacement(
                 _position, ActualWidth, ActualHeight, wa, Edge);

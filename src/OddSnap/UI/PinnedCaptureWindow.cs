@@ -74,7 +74,16 @@ internal sealed class PinnedCaptureWindow : Window
         Content = new Grid { Children = { _image, _closeButton } };
         ContextMenu = BuildMenu();
 
-        SourceInitialized += (_, _) => Place();
+        var monitor = WindowPlacement.AreaUnderMouse();
+        WindowPlacement.PlaceWhileOpening(this, () => Place(monitor));
+        DpiChanged += (_, _) =>
+        {
+            if (_actualSize.Width <= 0)
+                return;
+            MeasureActualSize();
+            // Not inside of the event: the window gets its new size after it. That can be more than fits on the screens.
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => SetZoom(_zoom));
+        };
         MouseEnter += (_, _) => _closeButton.Visibility = ActualWidth >= 80 && ActualHeight >= 50 ? Visibility.Visible : Visibility.Collapsed;
         MouseLeave += (_, _) => _closeButton.Visibility = Visibility.Collapsed;
         MouseLeftButtonDown += OnPress;
@@ -88,23 +97,31 @@ internal sealed class PinnedCaptureWindow : Window
 
     private static string T(string text) => LocalizationService.Translate(text);
 
-    /// <summary>Real size, unless that does not fit the screen the pointer is on.</summary>
-    private void Place()
+    /// <summary>Real size, unless that does not fit the monitor.</summary>
+    private void Place(System.Drawing.Rectangle monitor)
     {
-        // Not WPF's own scale: that is the main screen's, and Windows stretches the window on one that differs.
-        double scale = Helpers.UiChrome.ScaleUnderMouse();
-        _actualSize = new System.Windows.Size(_bitmap.Width / scale, _bitmap.Height / scale);
-        var area = PopupWindowHelper.GetCurrentWorkArea();
+        var area = WindowPlacement.MoveTo(this, monitor);
+        MeasureActualSize();
         SetZoom(Math.Min(1, Math.Min(area.Width * 0.9 / _actualSize.Width, area.Height * 0.9 / _actualSize.Height)));
-        Left = area.Left + (area.Width - Width) / 2;
-        Top = area.Top + (area.Height - Height) / 2;
+        WindowPlacement.Put(this, area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
+    }
+
+    /// <summary>One pixel of the picture for one of the monitor that the window is on now.</summary>
+    private void MeasureActualSize()
+    {
+        var size = WindowPlacement.ToUnitsOf(this, new System.Drawing.Rectangle(System.Drawing.Point.Empty, _bitmap.Size)).Size;
+        // On another monitor the window keeps its size in units, so it is zoomed differently from here on.
+        if (_actualSize.Width > 0)
+            _zoom *= _actualSize.Width / size.Width;
+        _actualSize = size;
     }
 
     private void SetZoom(double zoom)
     {
         double smallest = Math.Min(1, SmallestEdge / Math.Min(_actualSize.Width, _actualSize.Height));
         // Windows does not make windows larger than the screens, and only one side would stop growing.
-        double largest = Math.Min(5, Math.Min(SystemParameters.VirtualScreenWidth / _actualSize.Width, SystemParameters.VirtualScreenHeight / _actualSize.Height));
+        var screens = WindowPlacement.ToUnitsOf(this, System.Windows.Forms.SystemInformation.VirtualScreen);
+        double largest = Math.Min(5, Math.Min(screens.Width / _actualSize.Width, screens.Height / _actualSize.Height));
         _zoom = Math.Clamp(zoom, smallest, Math.Max(smallest, largest));
         Width = Math.Max(1, _actualSize.Width * _zoom);
         Height = Math.Max(1, _actualSize.Height * _zoom);

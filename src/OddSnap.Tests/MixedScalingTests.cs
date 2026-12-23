@@ -216,6 +216,128 @@ public sealed class MixedScalingTests
         static User32.POINT At(double x, double y) => new((int)Math.Round(x), (int)Math.Round(y));
     });
 
+    /// <summary>From app.manifest, which this test program shares with OddSnap.</summary>
+    [Fact]
+    public void EveryThread_IsPerMonitorAware_WithoutAsking()
+    {
+        bool aware = false;
+        var thread = new Thread(() => aware = IsPerMonitorAware());
+        thread.Start();
+        thread.Join();
+        Assert.True(aware);
+    }
+
+    [Theory]
+    [InlineData(96)]
+    [InlineData(144)]
+    [InlineData(192)]
+    public void WpfWindow_LandsOnThePixels_WhateverItsMonitorIsSetTo(int dpi) => OnCaptureThread(() =>
+    {
+        var area = new Rectangle(-300, -200, 900, 600);
+        var window = HiddenWindow();
+        SendScaling(HandleOf(window), dpi);
+        var room = WindowPlacement.MoveTo(window, area);
+
+        Assert.Equal(area.Width * 96.0 / dpi, room.Width, 6);
+        WindowPlacement.Put(window, room.Left + 30, room.Top + 60);
+        var bounds = WindowBounds(HandleOf(window));
+        Assert.Equal(area.Left + 30 * dpi / 96, bounds.Left);
+        Assert.Equal(area.Top + 60 * dpi / 96, bounds.Top);
+        // Its size is meant to look the same everywhere.
+        Assert.Equal(200 * dpi / 96, bounds.Width);
+        window.Close();
+    });
+
+    [Fact]
+    public void WpfWindow_IsPlacedAgain_WhenItsMonitorHasAnotherScaling() => OnCaptureThread(() =>
+    {
+        var area = new Rectangle(100, 50, 900, 600);
+        var window = HiddenWindow();
+        WindowPlacement.PlaceWhileOpening(window, () =>
+        {
+            var room = WindowPlacement.MoveTo(window, area);
+            WindowPlacement.Put(window, room.Right - window.Width, room.Bottom - window.Height);
+        });
+        _ = HandleOf(window);
+        foreach (int dpi in new[] { 192, 96, 144 })
+        {
+            SendScaling(HandleOf(window), dpi);
+            RunQueued();
+            var bounds = WindowBounds(HandleOf(window));
+            Assert.Equal(new Size(200 * dpi / 96, 100 * dpi / 96), bounds.Size);
+            Assert.Equal((area.Right, area.Bottom), (bounds.Right, bounds.Bottom));
+        }
+
+        window.Close();
+    });
+
+    [Fact]
+    public void Position_IsSetAgain_EvenWithTheSameNumbers() => OnCaptureThread(() =>
+    {
+        var window = HiddenWindow();
+        _ = HandleOf(window);
+        WindowPlacement.Put(window, 8, 8);
+        SendScaling(HandleOf(window), 192);
+        WindowPlacement.Put(window, 8, 8);
+        Assert.Equal(new Point(16, 16), WindowBounds(HandleOf(window)).Location);
+        window.Close();
+    });
+
+    [Fact]
+    public void CenteredWindow_StaysInTheMiddle_WhenItsMonitorHasAnotherScaling() => OnCaptureThread(() =>
+    {
+        var window = HiddenWindow();
+        window.WindowStartupLocation = System.Windows.WindowStartupLocation.CenterScreen;
+        WindowPlacement.KeepCenteredWhileOpening(window);
+        var room = Screen.FromHandle(HandleOf(window)).WorkingArea;
+        SendScaling(HandleOf(window), 192);
+        RunQueued();
+        var bounds = WindowBounds(HandleOf(window));
+        Assert.Equal(new Size(400, 200), bounds.Size);
+        Assert.Equal(room.Left + (room.Width - 400) / 2, bounds.Left);
+        Assert.Equal(room.Top + (room.Height - 200) / 2, bounds.Top);
+        window.Close();
+    });
+
+    [Theory]
+    // Over a window at the edge of the left monitor, without leaving that monitor.
+    [InlineData(-2600, 900, 400, 500, 800, 400, -2560, 840)]
+    // In the middle of the upper monitor.
+    [InlineData(300, -2160, 3840, 2160, 1000, 1000, 1720, -1580)]
+    // Too large: the title bar stays reachable.
+    [InlineData(300, -2160, 3840, 2160, 5000, 3000, 300, -2160)]
+    public void Centering_StaysOnTheMonitor(int x, int y, int width, int height, int windowWidth, int windowHeight, int left, int top)
+        => Assert.Equal(new Point(left, top), WindowPlacement.CenterIn(new Rectangle(x, y, width, height), x < 0 ? Left : Above, new Size(windowWidth, windowHeight)));
+
+    [Theory]
+    [InlineData(96)]
+    [InlineData(144)]
+    [InlineData(192)]
+    public void PixelsOfAPicture_StayPixels_OnAnyMonitor(int dpi) => OnCaptureThread(() =>
+    {
+        // How a pinned capture gets its real size.
+        var window = HiddenWindow();
+        SendScaling(HandleOf(window), dpi);
+        var size = WindowPlacement.ToUnitsOf(window, new Rectangle(0, 0, 240, 120)).Size;
+        (window.Width, window.Height) = (size.Width, size.Height);
+        Assert.Equal(new Size(240, 120), WindowBounds(HandleOf(window)).Size);
+        window.Close();
+    });
+
+    private static System.Windows.Window HiddenWindow() => new()
+    {
+        Width = 200,
+        Height = 100,
+        WindowStyle = System.Windows.WindowStyle.None,
+        ResizeMode = System.Windows.ResizeMode.NoResize,
+        ShowActivated = false,
+    };
+
+    /// <summary>Makes the window, but does not show it.</summary>
+    private static nint HandleOf(System.Windows.Window window) => new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle();
+
+    private static void RunQueued() => System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+
     private static void OnCaptureThread(Action test)
     {
         Exception? failure = null;
@@ -233,22 +355,27 @@ public sealed class MixedScalingTests
     }
 
     /// <summary>What Windows sends when a window gets onto a monitor with another scaling, with the size it suggests.</summary>
-    private static void SendScaling(Form form, int dpi)
+    private static void SendScaling(Form form, int dpi) => SendScaling(form.Handle, dpi);
+
+    private static void SendScaling(nint window, int dpi)
     {
-        var bounds = WindowBounds(form);
+        var bounds = WindowBounds(window);
+        double before = System.Windows.Interop.HwndSource.FromHwnd(window) is { CompositionTarget: { } target } ? target.TransformToDevice.M11 * 96 : 96;
         var suggested = new User32.RECT
         {
             Left = bounds.Left,
             Top = bounds.Top,
-            Right = bounds.Left + bounds.Width * dpi / 96,
-            Bottom = bounds.Top + bounds.Height * dpi / 96
+            Right = bounds.Left + (int)Math.Round(bounds.Width * dpi / before),
+            Bottom = bounds.Top + (int)Math.Round(bounds.Height * dpi / before)
         };
-        SendMessageW(form.Handle, ScreenPixelForm.WM_DPICHANGED, (dpi << 16) | dpi, ref suggested);
+        SendMessageW(window, ScreenPixelForm.WM_DPICHANGED, (dpi << 16) | dpi, ref suggested);
     }
 
-    private static Rectangle WindowBounds(Form form)
+    private static Rectangle WindowBounds(Form form) => WindowBounds(form.Handle);
+
+    private static Rectangle WindowBounds(nint window)
     {
-        Assert.True(User32.GetWindowRect(form.Handle, out var bounds));
+        Assert.True(User32.GetWindowRect(window, out var bounds));
         return bounds.ToRectangle();
     }
 

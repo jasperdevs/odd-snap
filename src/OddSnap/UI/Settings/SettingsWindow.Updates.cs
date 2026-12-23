@@ -1,19 +1,23 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+#if !STORE
 using Velopack;
 using Velopack.Sources;
+#endif
 using OddSnap.Services;
 
 namespace OddSnap.UI;
 
 public partial class SettingsWindow
 {
+#if !STORE
     private const int VelopackUpdateCheckTimeoutSeconds = 20;
     private const int VelopackUpdateStallTimeoutSeconds = 60;
 
     private CancellationTokenSource? _updateDownload;
     private bool _updateDownloadCancelled;
+#endif
 
     private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
     {
@@ -27,6 +31,12 @@ public partial class SettingsWindow
         await RefreshUpdateStatusAsync(true);
     }
 
+#if STORE
+    // The button only shows for updates that OddSnap installs itself.
+    private void DownloadUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+    }
+#else
     private async void DownloadUpdateButton_Click(object sender, RoutedEventArgs e)
     {
         if (_updateDownload is { } download)
@@ -63,6 +73,7 @@ public partial class SettingsWindow
             ResetUpdateActionGuardAfterCooldown();
         }
     }
+#endif
 
     private async Task RefreshUpdateStatusAsync(bool isManualCheck)
     {
@@ -201,6 +212,7 @@ public partial class SettingsWindow
         }
     }
 
+#if !STORE
     private async Task InstallUpdateAsync()
     {
         if (_latestUpdate is null || _isClosed)
@@ -376,12 +388,14 @@ public partial class SettingsWindow
                 DownloadUpdateButton.IsEnabled = true;
         }, "settings.update-cooldown");
     }
+#endif
 
     private static bool CanInstallUpdate()
     {
         return !InstallService.LooksLikeBuildOutputPath(InstallService.GetRunningAppDirectory());
     }
 
+#if !STORE
     private static UpdateManager CreateVelopackUpdateManager()
     {
         return new UpdateManager(new SimpleWebSource(UpdateService.LatestFilesUrl), new UpdateOptions
@@ -389,4 +403,5 @@ public partial class SettingsWindow
             ExplicitChannel = UpdateService.GetRuntimeChannel()
         });
     }
+#endif
 }

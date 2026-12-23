@@ -173,6 +173,9 @@ public static class UninstallService
 
     private static bool IsVelopackInstall()
     {
+#if STORE
+        return false;
+#else
         try
         {
             return Velopack.Locators.VelopackLocator.IsCurrentSet
@@ -183,6 +186,7 @@ public static class UninstallService
             AppDiagnostics.LogWarning("uninstall.velopack-detect", ex.Message, ex);
             return false;
         }
+#endif
     }
 
     public static void RemoveInstalledAppEntry()
@@ -314,6 +318,7 @@ public static class UninstallService
 
     public static void ScheduleInstallFolderRemoval()
     {
+#if !STORE
         var dir = GetInstallDirectory();
         if (!IsSafeInstallDirectoryForRemoval(dir))
             return;
@@ -341,6 +346,7 @@ public static class UninstallService
                 $"Failed to schedule install folder removal for {Path.GetFileName(dir)}: {ex.Message}",
                 ex);
         }
+#endif
     }
 
     private static void TryDeleteDirectory(string path)
