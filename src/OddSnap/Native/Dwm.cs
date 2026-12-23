@@ -66,6 +66,10 @@ internal static partial class Dwm
         return DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, ref value, sizeof(int)) == 0;
     }
 
+    /// <summary>Waits until Windows has put together the next picture of the screen, with everything drawn so far.</summary>
+    [LibraryImport("dwmapi.dll", EntryPoint = "DwmFlush")]
+    public static partial int WaitForNextFrame();
+
     public static void TrySetImmersiveDarkMode(IntPtr hwnd, bool enabled)
     {
         if (!SupportsImmersiveDarkMode())

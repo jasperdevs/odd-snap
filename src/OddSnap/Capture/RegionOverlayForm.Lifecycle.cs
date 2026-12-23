@@ -26,11 +26,11 @@ public sealed partial class RegionOverlayForm
     protected override void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
+        // Not on the screen before it has a picture, or it would show up black or white.
+        Dwm.TrySetCloak(Handle, true);
         if (IsEditor)
             return;
 
-        // Not on the screen before it has a picture, or it would show up black.
-        Dwm.TrySetCloak(Handle, true);
         // The window under the pointer is lit from the start, not only once the pointer moves.
         WindowDetector.ClearSnapshot();
         WindowDetector.RegisterIgnoredWindow(Handle);
@@ -44,8 +44,12 @@ public sealed partial class RegionOverlayForm
         _toolbarAnim = 1f;
         // The picture first: Windows only paints once nothing else is waiting, and making the toolbar takes longer.
         Update();
-        if (!IsEditor)
-            Dwm.TrySetCloak(Handle, false);
+        if (IsEditor)
+        {
+            foreach (System.Windows.Forms.Control bar in Controls)
+                bar.Refresh();
+        }
+        Dwm.TrySetCloak(Handle, false);
         base.OnShown(e);
         if (IsEditor)
         {

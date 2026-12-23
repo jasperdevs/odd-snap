@@ -6,6 +6,6 @@
 - History stays quick with thousands of captures, also when you press Select.
 - Settings looks and works like Windows 11's own, and its menu makes room in a narrow window. All upload services are in one list, with sharper logos.
 - Every window has the same title bar, shadow and corners, and buttons that delete something are red.
-- The first tooltip over a capture no longer makes the screen flash.
+- No more flashes: not from the first tooltip over a capture, and not when Settings or another window opens.
 - Making a recording with sound smaller works again.
 - After an update, OddSnap shows you what is new.

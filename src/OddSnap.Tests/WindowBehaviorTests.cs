@@ -94,6 +94,18 @@ public sealed class WindowBehaviorTests
     }
 
     [Fact]
+    public void NoWindowIsThereBeforeItsPicture()
+    {
+        // It would flash white. OddSnapWindowChrome.Apply does this by itself.
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(Source(), "UI"), "*.cs").Where(file => Path.GetFileName(file) != "OddSnapWindowChrome.cs"))
+        {
+            var text = File.ReadAllText(file);
+            if (text.Contains("BlendTitleBar(this)") || text.Contains("ExtendIntoTitleBar(this)"))
+                Assert.True(text.Contains("WindowReveal.ShowWhenDrawn(this)"), Path.GetFileName(file));
+        }
+    }
+
+    [Fact]
     public void OnlyWhatFadesOverYourWorkIsSeeThrough()
     {
         // A see-through window has no shadow. The last two are never seen: they only hold a menu and Windows' share window.
