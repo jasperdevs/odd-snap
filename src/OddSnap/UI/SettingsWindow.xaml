@@ -5,8 +5,8 @@
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:sys="clr-namespace:System;assembly=mscorlib"
         Title="OddSnap Settings"
-        Height="634" Width="862"
-        MinHeight="440" MinWidth="640"
+        Height="634" Width="802"
+        MinHeight="440" MinWidth="500"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource ThemeWindowBackgroundBrush}"
@@ -55,6 +55,19 @@
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
         </Style>
 
+        <!-- Back, menu and search, in the title bar. -->
+        <Style x:Key="TitleBarAction" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+            <Setter Property="Appearance" Value="Transparent"/>
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+        </Style>
+
         <!-- NavigationView item. Tag holds the Segoe Fluent glyph. -->
         <Style x:Key="NavItem" TargetType="RadioButton">
             <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}"/>
@@ -80,9 +93,6 @@
                             </Border>
                         </Grid>
                         <ControlTemplate.Triggers>
-                            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Value="Compact">
-                                <Setter TargetName="Tb" Property="Visibility" Value="Collapsed"/>
-                            </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
                             </Trigger>
@@ -200,13 +210,13 @@
         </Style>
 
         <Style x:Key="SettingIconFrame" TargetType="Border">
-            <Setter Property="Width" Value="28"/>
+            <Setter Property="Width" Value="24"/>
             <Setter Property="Height" Value="28"/>
             <Setter Property="CornerRadius" Value="0"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Margin" Value="0,0,10,0"/>
+            <Setter Property="Margin" Value="0,0,18,0"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
@@ -325,16 +335,46 @@
     </Window.Resources>
 
     <Border x:Name="OuterBorder">
-        <!-- Sidebar + Content -->
+        <!-- As in Windows Settings: a title bar with the buttons in it, the menu and the page -->
         <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="32"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Sidebar navigation -->
-            <Border x:Name="SidebarPane" Grid.Column="0" Width="220" ClipToBounds="True"
-                    Padding="12,2,10,0">
+            <!-- The window buttons are in the ExtendedTitleBarWindow template of App.xaml. -->
+            <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Left">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsActive, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
+                                <Setter Property="Opacity" Value="0.55"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <ui:Button x:Name="MenuButton" Content="&#xE700;" Style="{StaticResource TitleBarAction}" Margin="4,0,0,0" Visibility="Collapsed"
+                           ToolTip="Open menu" AutomationProperties.Name="Open menu" Click="MenuButton_Click"/>
+                <TextBlock Text="Settings" FontSize="12" FontFamily="{DynamicResource UiFontFamily}" Margin="16,0,6,0" VerticalAlignment="Center"
+                           Foreground="{DynamicResource ThemeTextPrimaryBrush}"/>
+                <ui:Button x:Name="SearchButton" Content="&#xE721;" Style="{StaticResource TitleBarAction}" Visibility="Collapsed"
+                           ToolTip="Search settings" AutomationProperties.Name="Search settings" Click="SearchButton_Click"/>
+            </StackPanel>
+
+            <!-- Over the page while the menu is open in a narrow window: a click closes it. -->
+            <Border x:Name="MenuDismissArea" Grid.Row="1" Grid.ColumnSpan="2" Background="Transparent" Panel.ZIndex="20" Visibility="Collapsed"
+                    MouseLeftButtonDown="MenuDismissArea_MouseLeftButtonDown"/>
+
+            <!-- Menu -->
+            <Border x:Name="SidebarPane" Grid.Row="1" Width="220" HorizontalAlignment="Left" Panel.ZIndex="21"
+                    Padding="12,8,8,0" CornerRadius="0,8,0,0">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="SidebarOffset"/>
+                </Border.RenderTransform>
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -342,23 +382,10 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <!-- App identity -->
-                    <Grid Grid.Row="0" Margin="0,0,4,12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <!-- Windows-style menu button: collapses the sidebar to icons -->
-                        <ui:Button x:Name="SidebarToggleButton" Appearance="Transparent" Width="40" Height="36" Padding="0"
-                                   BorderThickness="0" VerticalAlignment="Center" Click="SidebarToggleButton_Click"
-                                   ToolTip="Collapse navigation" AutomationProperties.Name="Collapse navigation">
-                            <TextBlock Text="&#xE700;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
-                                       Foreground="{DynamicResource ThemeTextPrimaryBrush}"/>
-                        </ui:Button>
-                        <Image x:Name="SidebarLogo" Grid.Column="1" Width="28" Height="24" Margin="7,0,1,0" VerticalAlignment="Center"
-                               RenderOptions.BitmapScalingMode="HighQuality"/>
-                        <StackPanel x:Name="SidebarIdentityText" Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Center">
+                    <!-- App identity, where Windows Settings has the account -->
+                    <StackPanel Orientation="Horizontal" Margin="4,0,4,18">
+                        <Image x:Name="SidebarLogo" Width="40" Height="36" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="OddSnap" FontSize="14" FontWeight="SemiBold"
                                        FontFamily="{DynamicResource UiFontFamily}"
                                        Foreground="{DynamicResource ThemeTextPrimaryBrush}"/>
@@ -366,10 +393,10 @@
                                        FontFamily="{DynamicResource UiFontFamily}" Margin="0,1,0,0"
                                        Foreground="{DynamicResource ThemeTextSecondaryBrush}"/>
                         </StackPanel>
-                    </Grid>
+                    </StackPanel>
 
                     <!-- Settings search -->
-                    <Grid x:Name="SidebarSearch" Grid.Row="1" Margin="2,0,2,10">
+                    <Grid Grid.Row="1" Margin="0,0,0,12">
                         <ui:TextBox x:Name="SettingsSearchBox" PlaceholderText="Find a setting" Height="32" FontSize="14"
                                     ClearButtonEnabled="False"
                                     AutomationProperties.Name="Search settings"
@@ -453,7 +480,7 @@
             </Border>
 
             <!-- Content area -->
-            <Grid x:Name="PageHost" Grid.Column="1" ClipToBounds="True">
+            <Grid x:Name="PageHost" Grid.Row="1" Grid.Column="1" ClipToBounds="True">
                 <TextBlock x:Name="PageTitleText"
                            Text="General"
                            Margin="26,0,26,0"
@@ -2112,7 +2139,7 @@
                                             <TextBlock Text="Translation engine" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="What translates the text." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ComboBox x:Name="TranslateModelCombo" Grid.Column="2"
+                                        <ComboBox x:Name="TranslateModelCombo" Grid.Column="2" MaxWidth="280" HorizontalAlignment="Stretch"
                                                   VerticalAlignment="Center"
                                                   AutomationProperties.Name="Translation engine"
                                                   ToolTip="What translates the text."
@@ -2806,7 +2833,7 @@
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                                             <TextBlock Text="Button layout" Style="{StaticResource SettingTitle}"/>
-                                            <TextBlock Text="Drag the buttons to move them, or to the right to take them off the preview." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="Drag the buttons to move them, or onto &quot;More buttons&quot; to take them off the preview." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
                                             <TextBlock x:Name="ToastLayoutSelectionText" Text="Selected: Close" Style="{StaticResource SettingDescription}" Visibility="Collapsed"
                                                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                                        AutomationProperties.Name="Toast layout selection"
@@ -2821,15 +2848,13 @@
                                     </Grid>
                                     </Border>
 
-                                    <Border Style="{StaticResource SettingCard}" Padding="16">
+                                    <Border Style="{StaticResource SettingCard}" Padding="8,16">
                                         <Grid x:Name="ToastLayoutSurfaceRoot">
                                             <WrapPanel x:Name="ToastLayoutStack" HorizontalAlignment="Center">
-                                            <!-- The preview as it looks on screen: a screenshot with its buttons on top. -->
-                                            <Border Width="300" Height="188" Margin="0,8,24,8" CornerRadius="8"
+                                            <!-- The preview as it looks on screen: a plain picture with its buttons on top. -->
+                                            <Border Width="300" Height="188" Margin="0,8,16,8" CornerRadius="8"
+                                                    Background="{DynamicResource ControlFillColorSecondaryBrush}"
                                                     BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="{DynamicResource SurfaceOutlineThickness}">
-                                                <Border.Background>
-                                                    <ImageBrush ImageSource="pack://application:,,,/Assets/wallpaper.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                                </Border.Background>
                                                 <Grid x:Name="ToastLayoutPreviewSurface">
                                                             <Border x:Name="ToastSlotTopLeft"
                                                                     Width="32" Height="32" CornerRadius="4"
@@ -3145,7 +3170,7 @@
                                                 </Grid>
                                             </Border>
 
-                                            <StackPanel Width="200" Margin="0,8,0,8" VerticalAlignment="Top">
+                                            <StackPanel Width="176" Margin="0,8,0,8" VerticalAlignment="Top">
                                                     <TextBlock Text="More buttons" FontSize="14" FontWeight="SemiBold"
                                                                Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                                                     <TextBlock Text="Drag one onto the preview to add it." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
@@ -3819,10 +3844,10 @@
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                         <TextBlock Text="Also delete the saved files" Style="{StaticResource SettingTitle}"/>
-                                        <TextBlock Text="Auto-clear moves them to the Recycle Bin." Style="{StaticResource SettingDescription}"/>
+                                        <TextBlock Text="Auto-clear and Clear all move them to the Recycle Bin." Style="{StaticResource SettingDescription}"/>
                                     </StackPanel>
                                     <ui:ToggleSwitch x:Name="RecycleClearedFilesCheck" Grid.Column="2" OffContent="Off" OnContent="On" LabelPosition="Left" VerticalAlignment="Center"
-                                              ToolTip="Auto-clear moves them to the Recycle Bin."
+                                              ToolTip="Auto-clear and Clear all move them to the Recycle Bin."
                                               AutomationProperties.Name="Also delete the saved files"
                                               Checked="RecycleClearedFilesCheck_Changed" Unchecked="RecycleClearedFilesCheck_Changed"/>
                                 </Grid>
@@ -4209,7 +4234,7 @@
                                             <TextBlock Text="Upload service" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Choose where screenshots and captures are uploaded." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ComboBox x:Name="UploadDestCombo" Grid.Column="2" MaxWidth="280" HorizontalAlignment="Stretch" MaxDropDownHeight="280"
+                                        <ComboBox x:Name="UploadDestCombo" Grid.Column="2" MaxWidth="280" HorizontalAlignment="Stretch" MaxDropDownHeight="320"
                                                   AutomationProperties.Name="Upload service"
                                                   ToolTip="Choose where screenshots and captures are uploaded."
                                                   SelectionChanged="UploadDestCombo_Changed">
@@ -4236,7 +4261,6 @@
                                             <ComboBoxItem Content="WebDAV" Tag="17"/>
                                             <ComboBoxItem Content="S3 / R2 / B2" Tag="18"/>
                                             <ComboBoxItem Content="Custom HTTP" Tag="19"/>
-                                            <ComboBoxItem Content="Show more services" Tag="more"/>
                                         </ComboBox>
                                     </Grid>
                                     </Border>
@@ -4561,7 +4585,7 @@
                                 </StackPanel>
                             </controls:ProviderSection>
 
-                            <controls:ProviderSection x:Name="GitHubSettings" Header="GitHub" IconSource="pack://application:,,,/Assets/github_sq.png" Visibility="Collapsed">
+                            <controls:ProviderSection x:Name="GitHubSettings" Header="GitHub" IconSource="pack://application:,,,/Assets/github_on_dark.png" Visibility="Collapsed">
                                 <StackPanel>
                                         <TextBlock Text="Token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                         <PasswordBox x:Name="GitHubTokenBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="GitHubTokenBox_Changed"
@@ -4942,7 +4966,7 @@
                                                     <TextBlock Text="Lens upload service" Style="{StaticResource SettingTitle}"/>
                                                     <TextBlock Text="Pick the public host used before opening Google Lens." Style="{StaticResource SettingDescription}"/>
                                                 </StackPanel>
-                                                <ComboBox x:Name="AiRedirectLensUploadDestPanelCombo" Grid.Column="2" MaxWidth="280" HorizontalAlignment="Stretch" MaxDropDownHeight="280"
+                                                <ComboBox x:Name="AiRedirectLensUploadDestPanelCombo" Grid.Column="2" MaxWidth="280" HorizontalAlignment="Stretch" MaxDropDownHeight="320"
                                                           AutomationProperties.Name="Lens upload service"
                                                           ToolTip="Pick the public host used before opening Google Lens."
                                                           SelectionChanged="AiRedirectLensUploadDestPanelCombo_Changed"/>

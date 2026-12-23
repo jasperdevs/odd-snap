@@ -2116,7 +2116,6 @@
   "Private info": "ข้อมูลส่วนตัว",
   "Hide private info": "ซ่อนข้อมูลส่วนตัว",
   "Words to hide": "คำที่จะซ่อน",
-  "Show more services": "แสดงบริการเพิ่มเติม",
   "AI tools": "เครื่องมือ AI",
   "Record GIF": "บันทึก GIF",
   "1 language available from Windows": "มี 1 ภาษาจาก Windows",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "เกิดข้อผิดพลาดบางอย่าง",
   "Open in default app": "เปิดในแอปเริ่มต้น",
   "Copy file path": "คัดลอกพาธไฟล์",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "ลากปุ่มเพื่อย้าย หรือลากไปทางขวาเพื่อเอาออกจากภาพตัวอย่าง",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "ลากปุ่มเพื่อย้าย หรือลากไปที่ \"ปุ่มเพิ่มเติม\" เพื่อเอาออกจากภาพตัวอย่าง",
   "Put every button back where it started": "ใส่ทุกปุ่มกลับที่เดิม",
   "Drop to take it off": "ปล่อยเพื่อเอาออก",
   "Drag a button here to take it off the preview.": "ลากปุ่มมาที่นี่เพื่อเอาออกจากภาพตัวอย่าง",
@@ -2757,5 +2756,8 @@
   "Stack": "การ์ดซ้อนกัน",
   "Even margins": "ระยะขอบเท่ากัน",
   "Waves": "คลื่น",
-  "Use for every screenshot": "ใช้กับภาพหน้าจอทุกภาพ"
+  "Use for every screenshot": "ใช้กับภาพหน้าจอทุกภาพ",
+  "Files you saved in other folders stay.": "ไฟล์ที่บันทึกไว้ในโฟลเดอร์อื่นจะยังคงอยู่",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "ไฟล์ที่บันทึกไว้ในโฟลเดอร์อื่นจะถูกย้ายไปยังถังรีไซเคิล หากไดรฟ์ของไฟล์มีถังรีไซเคิล",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "การล้างอัตโนมัติและ \"ล้างทั้งหมด\" จะย้ายไฟล์ไปที่ถังรีไซเคิล"
 }

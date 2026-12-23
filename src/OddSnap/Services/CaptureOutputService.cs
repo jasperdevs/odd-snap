@@ -43,6 +43,18 @@ public static class CaptureOutputService
         _ => "png"
     };
 
+    /// <summary>
+    /// What a new capture is saved as. WebP needs a part that is downloaded when it is chosen. Until that is there, and
+    /// without internet, captures are saved as PNG, so that none is lost.
+    /// </summary>
+    public static CaptureImageFormat ForNewCapture(CaptureImageFormat chosen)
+    {
+        if (chosen != CaptureImageFormat.Webp || WebpCodec.IsReady)
+            return chosen;
+        NativePart.PictureLibrary.Prepare();
+        return CaptureImageFormat.Png;
+    }
+
     /// <summary>Whether a file can be written again in its own format.</summary>
     public static bool CanReplace(string path) => FormatOf(path) is not null;
 

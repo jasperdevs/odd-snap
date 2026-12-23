@@ -17,11 +17,12 @@ internal sealed class RecordingCountdownForm : ScreenPixelForm
         _seconds = seconds;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
-        TopMost = true;
         StartPosition = FormStartPosition.Manual;
         int side = Math.Clamp(Math.Min(area.Width, area.Height) / 2, UiChrome.ScaleInt(48), UiChrome.ScaleInt(128));
         Bounds = new Rectangle(area.X + (area.Width - side) / 2, area.Y + (area.Height - side) / 2, side, side);
     }
+
+    protected override bool StaysOnTop => true;
 
     protected override CreateParams CreateParams
     {

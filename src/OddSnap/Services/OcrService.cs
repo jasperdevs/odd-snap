@@ -8,8 +8,6 @@ using System.Text;
 using Windows.Globalization;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
-using Windows.Storage.Streams;
-using BitmapDecoder = Windows.Graphics.Imaging.BitmapDecoder;
 
 namespace OddSnap.Services;
 
@@ -94,17 +92,9 @@ public static class OcrService
                     recognizerLanguage.LanguageTag);
                 var inputBitmap = workloadBitmap ?? bitmap;
 
-                // Convert GDI Bitmap to SoftwareBitmap via in-memory PNG
-                using var ms = new MemoryStream();
-                CaptureOutputService.WritePng(inputBitmap, ms);
-                ms.Position = 0;
-                cancellationToken.ThrowIfCancellationRequested();
-
-                using var stream = ms.AsRandomAccessStream();
-                var decoder = await BitmapDecoder.CreateAsync(stream);
-                cancellationToken.ThrowIfCancellationRequested();
-                using var softwareBitmap = await decoder.GetSoftwareBitmapAsync(
-                    BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
+                byte[] pixels = [];
+                using var softwareBitmap = ToSoftwareBitmap(inputBitmap, ref pixels);
+                pixels = []; // it has its own copy, and reading takes a while
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var result = await engine.RecognizeAsync(softwareBitmap);
@@ -191,7 +181,7 @@ public static class OcrService
         }
     }
 
-    private static SoftwareBitmap ToSoftwareBitmap(Bitmap bitmap, ref byte[] pixels)
+    internal static SoftwareBitmap ToSoftwareBitmap(Bitmap bitmap, ref byte[] pixels)
     {
         var data = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
         try

@@ -56,6 +56,9 @@ public partial class App
 
     protected override void OnExit(ExitEventArgs e)
     {
+        if (OnlyHasResources)
+            return;
+
         Interlocked.Exchange(ref _isShuttingDown, 1);
         _captureToolbarWindow?.Close();
         _recentCapturesWindow?.Close();

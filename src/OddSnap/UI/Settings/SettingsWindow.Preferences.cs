@@ -847,7 +847,7 @@ public partial class SettingsWindow
         }
     }
 
-    private void ResetImageIndexesBtn_Click(object sender, RoutedEventArgs e)
+    private async void ResetImageIndexesBtn_Click(object sender, RoutedEventArgs e)
     {
         if (ImageIndexResetInProgress)
         {
@@ -860,7 +860,8 @@ public partial class SettingsWindow
                 "Reset Image Indexes",
                 "Reset the image OCR/search index?\n\nThis rebuilds screenshot search data in the background.",
                 "Reset",
-                "Cancel"))
+                "Cancel",
+                danger: false))
         {
             return;
         }
@@ -873,7 +874,11 @@ public partial class SettingsWindow
         {
             try
             {
-                _imageSearchIndexService.ReindexAll(_historyService.ImageEntries, _settingsService.Settings.OcrLanguageTag);
+                var languageTag = _settingsService.Settings.OcrLanguageTag;
+                await Task.Run(() => _imageSearchIndexService.ReindexAll(_historyService.ImageEntries, languageTag));
+                if (_isClosed)
+                    return;
+
                 SetImageIndexMaintenanceStatus(string.Empty);
                 ToastWindow.Show("Image indexes reset", "Screenshot search will rebuild in the background.");
             }

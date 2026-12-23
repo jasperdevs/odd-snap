@@ -2116,7 +2116,6 @@
   "Private info": "Maklumat peribadi",
   "Hide private info": "Sembunyikan maklumat peribadi",
   "Words to hide": "Perkataan untuk disembunyikan",
-  "Show more services": "Tunjukkan lagi perkhidmatan",
   "AI tools": "Alat AI",
   "Record GIF": "Rakam GIF",
   "1 language available from Windows": "1 bahasa tersedia daripada Windows",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "Ada sesuatu yang tidak kena",
   "Open in default app": "Buka dalam aplikasi lalai",
   "Copy file path": "Salin laluan fail",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "Seret butang untuk mengalihkannya, atau ke kanan untuk membuangnya daripada pratonton.",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "Seret butang untuk mengalihkannya, atau ke \"Lagi butang\" untuk membuangnya daripada pratonton.",
   "Put every button back where it started": "Letakkan semula setiap butang di tempat asalnya",
   "Drop to take it off": "Lepaskan untuk membuang",
   "Drag a button here to take it off the preview.": "Seret butang ke sini untuk membuangnya daripada pratonton.",
@@ -2757,5 +2756,8 @@
   "Stack": "Tindanan",
   "Even margins": "Jidar sekata",
   "Waves": "Ombak",
-  "Use for every screenshot": "Guna untuk setiap tangkapan skrin"
+  "Use for every screenshot": "Guna untuk setiap tangkapan skrin",
+  "Files you saved in other folders stay.": "Fail yang disimpan dalam folder lain kekal.",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Fail yang disimpan dalam folder lain dialihkan ke Tong Kitar Semula, jika pemacunya mempunyainya.",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Pengosongan automatik dan \"Kosongkan semua\" mengalihkannya ke Tong Kitar Semula."
 }

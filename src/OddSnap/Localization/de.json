@@ -2116,7 +2116,6 @@
   "Private info": "Private Daten",
   "Hide private info": "Private Daten verbergen",
   "Words to hide": "Zu verbergende Wörter",
-  "Show more services": "Weitere Dienste anzeigen",
   "AI tools": "KI-Werkzeuge",
   "Record GIF": "GIF aufzeichnen",
   "1 language available from Windows": "1 Sprache von Windows verfügbar",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "Etwas ist schiefgelaufen",
   "Open in default app": "In Standard-App öffnen",
   "Copy file path": "Dateipfad kopieren",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "Ziehe die Schaltflächen, um sie zu verschieben, oder nach rechts, um sie aus der Vorschau zu nehmen.",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "Ziehe die Schaltflächen, um sie zu verschieben, oder auf „Weitere Schaltflächen“, um sie aus der Vorschau zu nehmen.",
   "Put every button back where it started": "Alle Schaltflächen wieder an ihren Anfangsplatz setzen",
   "Drop to take it off": "Zum Entfernen loslassen",
   "Drag a button here to take it off the preview.": "Ziehe eine Schaltfläche hierher, um sie aus der Vorschau zu nehmen.",
@@ -2757,5 +2756,8 @@
   "Stack": "Stapel",
   "Even margins": "Gleiche Ränder",
   "Waves": "Wellen",
-  "Use for every screenshot": "Für jeden Screenshot verwenden"
+  "Use for every screenshot": "Für jeden Screenshot verwenden",
+  "Files you saved in other folders stay.": "Dateien, die du in anderen Ordnern gespeichert hast, bleiben erhalten.",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Dateien, die du in anderen Ordnern gespeichert hast, werden in den Papierkorb verschoben, wenn ihr Laufwerk einen hat.",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Das automatische Löschen und „Alle löschen“ verschieben sie in den Papierkorb."
 }

@@ -74,13 +74,14 @@ public sealed class PickerMagnifierForm : ScreenPixelForm
     {
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
-        TopMost = true;
         StartPosition = FormStartPosition.Manual;
         Size = new Size(TotalW, GetTotalHeight(true));
         SetStyle(ControlStyles.AllPaintingInWmPaint |
                  ControlStyles.UserPaint |
                  ControlStyles.OptimizedDoubleBuffer, true);
     }
+
+    protected override bool StaysOnTop => true;
 
     protected override CreateParams CreateParams
     {

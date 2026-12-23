@@ -2116,7 +2116,6 @@
   "Private info": "Személyes adatok",
   "Hide private info": "Személyes adatok elrejtése",
   "Words to hide": "Elrejtendő szavak",
-  "Show more services": "További szolgáltatások",
   "AI tools": "AI-eszközök",
   "Record GIF": "GIF felvétele",
   "1 language available from Windows": "1 nyelv érhető el a Windowsból",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "Valami hiba történt",
   "Open in default app": "Megnyitás az alapértelmezett alkalmazásban",
   "Copy file path": "Fájl elérési útjának másolása",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "Húzza a gombokat az áthelyezéshez, vagy jobbra, hogy levegye őket az előnézetről.",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "Húzza a gombokat az áthelyezéshez, vagy ide: „További gombok”, hogy levegye őket az előnézetről.",
   "Put every button back where it started": "Minden gomb visszaállítása az eredeti helyére",
   "Drop to take it off": "Engedje el a levételhez",
   "Drag a button here to take it off the preview.": "Húzzon ide egy gombot, hogy levegye az előnézetről.",
@@ -2757,5 +2756,8 @@
   "Stack": "Köteg",
   "Even margins": "Egyenlő margók",
   "Waves": "Hullámok",
-  "Use for every screenshot": "Használat minden képernyőképhez"
+  "Use for every screenshot": "Használat minden képernyőképhez",
+  "Files you saved in other folders stay.": "A más mappákba mentett fájlok megmaradnak.",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "A más mappákba mentett fájlok a Lomtárba kerülnek, ha a meghajtójukon van.",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Az automatikus törlés és az „Összes törlése” a Lomtárba helyezi őket."
 }

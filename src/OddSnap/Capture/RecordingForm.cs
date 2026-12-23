@@ -35,6 +35,7 @@ public sealed partial class RecordingForm : ScreenPixelForm
     private enum State { Selecting, Adjusting, CountingDown, Recording, Encoding }
 
     private Bitmap? _screenshot;
+    private readonly GdiBlitSource _backgroundBlit = new();
     private readonly Rectangle _virtualBounds;
     private State _state = State.Selecting;
 
@@ -406,6 +407,8 @@ public sealed partial class RecordingForm : ScreenPixelForm
         var screenshot = _screenshot;
         if (screenshot is null)
             g.Clear(UiChrome.SurfaceWindowBackground);
+        else if (ClientSize == screenshot.Size)
+            _backgroundBlit.Blit(g, screenshot, clip);
         else
             g.DrawImage(screenshot, ClientRectangle,
                 new Rectangle(0, 0, screenshot.Width, screenshot.Height),
@@ -646,6 +649,7 @@ public sealed partial class RecordingForm : ScreenPixelForm
             _magHelper?.Dispose();
             _selectionAdorner?.Dispose();
             _selectionAdorner = null;
+            _backgroundBlit.Dispose();
             _screenshot?.Dispose();
             _screenshot = null;
             _readoutFont.Dispose();

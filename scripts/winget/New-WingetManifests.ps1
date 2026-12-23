@@ -113,12 +113,24 @@ Installers:
   - Architecture: x64
     InstallerUrl: $X64InstallerUrl
     InstallerSha256: $X64InstallerSha256
+    Dependencies:
+      PackageDependencies:
+        - PackageIdentifier: Microsoft.DotNet.DesktopRuntime.10
+        - PackageIdentifier: Microsoft.VCRedist.2015+.x64
   - Architecture: x86
     InstallerUrl: $X86InstallerUrl
     InstallerSha256: $X86InstallerSha256
+    Dependencies:
+      PackageDependencies:
+        - PackageIdentifier: Microsoft.DotNet.DesktopRuntime.10
+        - PackageIdentifier: Microsoft.VCRedist.2015+.x86
   - Architecture: arm64
     InstallerUrl: $Arm64InstallerUrl
     InstallerSha256: $Arm64InstallerSha256
+    Dependencies:
+      PackageDependencies:
+        - PackageIdentifier: Microsoft.DotNet.DesktopRuntime.10
+        - PackageIdentifier: Microsoft.VCRedist.2015+.arm64
 ManifestType: installer
 ManifestVersion: 1.9.0
 "@

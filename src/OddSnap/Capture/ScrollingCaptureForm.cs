@@ -31,6 +31,7 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
     private enum State { Selecting, Capturing, Stitching, Done }
 
     private Bitmap? _screenshot;
+    private readonly GdiBlitSource _backgroundBlit = new();
     private readonly Rectangle _virtualBounds;
     private readonly bool _showCursor;
     private readonly ScrollingCaptureMode _captureMode;
@@ -399,6 +400,8 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
 
         if (_screenshot is null)
             g.Clear(UiChrome.SurfaceWindowBackground);
+        else if (ClientSize == _screenshot.Size)
+            _backgroundBlit.Blit(g, _screenshot, clip);
         else
             g.DrawImage(_screenshot, ClientRectangle,
                 new Rectangle(0, 0, _screenshot.Width, _screenshot.Height),
@@ -487,6 +490,7 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
 
     private void ReleaseSelectionPreview()
     {
+        _backgroundBlit.Dispose();
         _screenshot?.Dispose();
         _screenshot = null;
     }

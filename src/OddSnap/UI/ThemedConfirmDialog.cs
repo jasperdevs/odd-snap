@@ -3,7 +3,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using OddSnap.Helpers;
-using WpfBrushes = System.Windows.Media.Brushes;
 using WpfHorizontalAlignment = System.Windows.HorizontalAlignment;
 using UiButton = Wpf.Ui.Controls.Button;
 using UiControlAppearance = Wpf.Ui.Controls.ControlAppearance;
@@ -12,16 +11,14 @@ namespace OddSnap.UI;
 
 /// <summary>
 /// Yes/no confirmation laid out like a Windows 11 ContentDialog: title, body text and a
-/// footer with equal-width buttons, the primary one in the accent color. Uses WPF-UI
+/// footer with equal-width buttons, the primary one in the accent color, or red if something is lost. Uses WPF-UI
 /// controls and theme brushes so it matches the rest of the app.
 /// </summary>
 internal sealed class ThemedConfirmDialog : Window
 {
-    // Room around the card for its drop shadow (the window itself is transparent).
-
     public bool Confirmed { get; private set; }
 
-    private ThemedConfirmDialog(string title, string message, string primaryText, string secondaryText)
+    private ThemedConfirmDialog(string title, string message, string primaryText, string secondaryText, bool danger)
     {
         Theme.Refresh();
         title = Services.LocalizationService.Translate(title);
@@ -32,18 +29,15 @@ internal sealed class ThemedConfirmDialog : Window
         Title = title;
         Width = 448;
         SizeToContent = SizeToContent.Height;
-        WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
-        AllowsTransparency = true;
-        Background = WpfBrushes.Transparent;
+        OddSnapWindowChrome.Apply(this);
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         FontFamily = UiChrome.UiFontFamily;
         SetResourceReference(ForegroundProperty, "TextFillColorPrimaryBrush");
 
-        var content = BuildContent(title, message, primaryText, secondaryText);
+        var content = BuildContent(title, message, primaryText, secondaryText, danger);
         Content = content;
-        OddSnapUiCaptureVisibility.Track(this);
         UiScale.ApplyToWindow(this, content, scaleWindowBounds: false);
         PreviewKeyDown += (_, e) =>
         {
@@ -74,7 +68,7 @@ internal sealed class ThemedConfirmDialog : Window
         return string.Join("\n\n", parts);
     }
 
-    /// <param name="danger">Kept for callers; Windows 11 dialogs always use the accent primary button.</param>
+    /// <param name="danger">Whether something is lost by it. The button is red then.</param>
     public static bool Confirm(
         Window? owner,
         string title,
@@ -83,8 +77,7 @@ internal sealed class ThemedConfirmDialog : Window
         string secondaryText = "No",
         bool danger = true)
     {
-        _ = danger;
-        var dialog = new ThemedConfirmDialog(title, message, primaryText, secondaryText);
+        var dialog = new ThemedConfirmDialog(title, message, primaryText, secondaryText, danger);
         if (owner is { IsVisible: true })
             dialog.Owner = owner;
         else
@@ -95,7 +88,7 @@ internal sealed class ThemedConfirmDialog : Window
     }
 
     /// <summary>For windows that are not from WPF. The caller sets the owner and shows it.</summary>
-    public static ThemedConfirmDialog Create(string title, string message, string primaryText, string secondaryText) => new(title, message, primaryText, secondaryText);
+    public static ThemedConfirmDialog Create(string title, string message, string primaryText, string secondaryText) => new(title, message, primaryText, secondaryText, danger: true);
 
     /// <summary>Nothing keeps it in front, and it has no button on the taskbar to find it again.</summary>
     private void ShowAlone()
@@ -104,11 +97,10 @@ internal sealed class ThemedConfirmDialog : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
     }
 
-    private FrameworkElement BuildContent(string title, string message, string primaryText, string secondaryText)
+    private FrameworkElement BuildContent(string title, string message, string primaryText, string secondaryText, bool danger)
     {
         var card = new Border
         {
-            CornerRadius = new CornerRadius(8),
             BorderThickness = Look.Outline,
         };
         card.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
@@ -121,7 +113,6 @@ internal sealed class ThemedConfirmDialog : Window
         // Body: slightly lighter layer than the footer, like WinUI's ContentDialog top overlay.
         var body = new Border
         {
-            CornerRadius = new CornerRadius(8, 8, 0, 0),
             Padding = new Thickness(24, 24, 24, 24),
             Cursor = System.Windows.Input.Cursors.Arrow
         };
@@ -159,7 +150,6 @@ internal sealed class ThemedConfirmDialog : Window
         // Footer: equal-width buttons, primary first, separated by a top stroke.
         var footer = new Border
         {
-            CornerRadius = new CornerRadius(0, 0, 8, 8),
             Padding = new Thickness(24)
         };
         footer.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
@@ -170,6 +160,8 @@ internal sealed class ThemedConfirmDialog : Window
         buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         var primary = BuildButton(primaryText, UiControlAppearance.Primary, isDefault: true);
+        if (danger && Theme.Contrast is null)
+            MakeRed(primary);
         primary.Click += (_, _) =>
         {
             Confirmed = true;
@@ -189,6 +181,27 @@ internal sealed class ThemedConfirmDialog : Window
         card.Child = root;
         Loaded += (_, _) => primary.Focus();
         return card;
+    }
+
+    /// <summary>Windows' own red for such things: light with black text in dark mode, and the other way around.</summary>
+    private void MakeRed(UiButton button)
+    {
+        if (TryFindResource("SystemFillColorCriticalBrush") is not SolidColorBrush red)
+            return;
+
+        // Under the mouse and when pressed it fades as much as Windows' blue one does.
+        SolidColorBrush Faded(double opacity)
+        {
+            var brush = new SolidColorBrush(red.Color) { Opacity = opacity };
+            brush.Freeze();
+            return brush;
+        }
+
+        button.Background = red;
+        button.MouseOverBackground = Faded(0.9);
+        button.PressedBackground = Faded(0.8);
+        button.SetResourceReference(ForegroundProperty, "TextOnAccentFillColorPrimaryBrush");
+        button.SetResourceReference(UiButton.PressedForegroundProperty, "TextOnAccentFillColorSecondaryBrush");
     }
 
     private static UiButton BuildButton(string text, UiControlAppearance appearance, bool isDefault) => new()

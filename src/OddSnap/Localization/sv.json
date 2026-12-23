@@ -2116,7 +2116,6 @@
   "Private info": "Privat information",
   "Hide private info": "Dölj privat information",
   "Words to hide": "Ord att dölja",
-  "Show more services": "Visa fler tjänster",
   "AI tools": "AI-verktyg",
   "Record GIF": "Spela in GIF",
   "1 language available from Windows": "1 språk tillgängligt från Windows",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "Något gick fel",
   "Open in default app": "Öppna i standardappen",
   "Copy file path": "Kopiera filsökväg",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "Dra knapparna för att flytta dem, eller åt höger för att ta bort dem från förhandsgranskningen.",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "Dra knapparna för att flytta dem, eller till ”Fler knappar” för att ta bort dem från förhandsgranskningen.",
   "Put every button back where it started": "Sätt tillbaka alla knappar där de började",
   "Drop to take it off": "Släpp för att ta bort",
   "Drag a button here to take it off the preview.": "Dra hit en knapp för att ta bort den från förhandsgranskningen.",
@@ -2757,5 +2756,8 @@
   "Stack": "Stapel",
   "Even margins": "Jämna marginaler",
   "Waves": "Vågor",
-  "Use for every screenshot": "Använd för varje skärmbild"
+  "Use for every screenshot": "Använd för varje skärmbild",
+  "Files you saved in other folders stay.": "Filer du har sparat i andra mappar finns kvar.",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Filer du har sparat i andra mappar flyttas till Papperskorgen, om deras enhet har en.",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Automatisk rensning och ”Rensa allt” flyttar dem till Papperskorgen."
 }

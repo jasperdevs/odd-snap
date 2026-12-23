@@ -241,6 +241,7 @@ public sealed partial class RecordingForm
         Opacity = 1;
 
         // The selection screenshot is only needed before recording starts.
+        _backgroundBlit.Dispose();
         _screenshot?.Dispose();
         _screenshot = null;
 

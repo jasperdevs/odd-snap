@@ -7,23 +7,22 @@ namespace OddSnap.UI;
 
 public partial class SettingsWindow
 {
-    private const double SidebarExpandedWidth = 220;
-    private const double SidebarCompactWidth = 68;
-
-    // Windows Settings does the same: icons only when narrow, and cards that stop growing at 1000.
-    private const double CompactBelowWidth = 760;
+    // Windows Settings does the same: when narrow the menu opens over the page, and cards stop growing at 1000.
+    private const double NarrowBelowWidth = 760;
     private const double MaxPageWidth = 1000;
     private const double PageBottomSpace = 24;
-    private bool? _appliedCompact;
+    private bool? _narrow;
+    private bool _menuOpen;
+    private System.Windows.Controls.RadioButton? _currentTab;
 
     /// <summary>A small window by default; smaller still on low-resolution screens.</summary>
     internal static double GetPreferredHeight(double workAreaHeight) => Math.Clamp(workAreaHeight * 0.75, 480, 634);
 
     private void UpdateResponsiveLayout()
     {
-        bool compact = _settingsService.Settings.SettingsSidebarCompact || ActualWidth < CompactBelowWidth;
-        if (_appliedCompact != compact)
-            ApplySidebarMode(compact);
+        bool narrow = ActualWidth < NarrowBelowWidth * UiScale.Current;
+        if (_narrow != narrow)
+            ApplySidebarMode(narrow);
 
         FitPagesToWidth();
     }
@@ -50,43 +49,64 @@ public partial class SettingsWindow
         }
     }
 
-    private void SidebarToggleButton_Click(object sender, RoutedEventArgs e)
+    private void ApplySidebarMode(bool narrow)
     {
-        var compact = !_settingsService.Settings.SettingsSidebarCompact;
-        _settingsService.Settings.SettingsSidebarCompact = compact;
-        _settingsService.Save();
-        UpdateResponsiveLayout();
+        _narrow = narrow;
+        // In a narrow window it takes no room of its own.
+        Grid.SetColumnSpan(SidebarPane, narrow ? 2 : 1);
+        if (narrow)
+            SidebarPane.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");
+        else
+            SidebarPane.Background = null;
+        MenuButton.Visibility = SearchButton.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
+        SetMenuOpen(false);
     }
 
-    // Icon-only navigation rail, like Windows Settings' collapsed pane.
-    private void ApplySidebarMode(bool compact)
+    /// <summary>Only matters in a narrow window; in a wide one the menu is always there.</summary>
+    private void SetMenuOpen(bool open)
     {
-        bool animate = _appliedCompact is not null && IsLoaded && !Motion.Disabled;
-        _appliedCompact = compact;
-        // Below the threshold the pane is always compact, so the button could not do anything.
-        SidebarToggleButton.IsEnabled = !IsLoaded || ActualWidth >= CompactBelowWidth;
-        double from = SidebarPane.ActualWidth, to = compact ? SidebarCompactWidth : SidebarExpandedWidth;
-        SidebarPane.BeginAnimation(WidthProperty, null);
-        SidebarPane.Width = to;
-        if (animate)
+        bool slide = open && !_menuOpen && !Motion.Disabled;
+        _menuOpen = open;
+        SidebarPane.Visibility = open || _narrow == false ? Visibility.Visible : Visibility.Collapsed;
+        MenuDismissArea.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        SidebarOffset.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty,
+            slide ? Motion.FromTo(-SidebarPane.Width, 0, 200, Motion.SmoothOut) : null);
+    }
+
+    private void MenuButton_Click(object sender, RoutedEventArgs e)
+    {
+        SetMenuOpen(!_menuOpen);
+        if (_menuOpen)
+            _currentTab?.Focus();
+    }
+
+    private void SearchButton_Click(object sender, RoutedEventArgs e)
+    {
+        SetMenuOpen(true);
+        UpdateLayout(); // it can't have the keyboard before it is there
+        SettingsSearchBox.Focus();
+    }
+
+    private void MenuDismissArea_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e) => SetMenuOpen(false);
+
+    /// <summary>The page that was opened: the menu goes away, and starts there next time.</summary>
+    private void RememberPage()
+    {
+        SetMenuOpen(false);
+        var opened = NavItems.Children.OfType<System.Windows.Controls.RadioButton>().FirstOrDefault(item => item.IsChecked == true);
+        if (opened is not null)
+            _currentTab = opened;
+    }
+
+    private void HookNavigationKeys()
+    {
+        // Not the Preview event: a shortcut box that is recording comes first.
+        KeyDown += (_, e) =>
         {
-            var resize = Motion.FromTo(from, to, 200, Motion.SmoothOut);
-            resize.FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop;
-            SidebarPane.BeginAnimation(WidthProperty, resize);
-        }
-
-        var hidden = compact ? Visibility.Collapsed : Visibility.Visible;
-        SidebarLogo.Visibility = hidden;
-        SidebarIdentityText.Visibility = hidden;
-        SidebarSearch.Visibility = hidden;
-        NavScroller.Tag = compact ? "Compact" : null;
-
-        var label = LocalizationService.Translate(compact ? "Expand navigation" : "Collapse navigation");
-        SidebarToggleButton.ToolTip = label;
-        System.Windows.Automation.AutomationProperties.SetName(SidebarToggleButton, label);
-
-        // In the rail, the page name moves into a tooltip.
-        foreach (var item in NavItems.Children.OfType<System.Windows.Controls.RadioButton>())
-            item.ToolTip = compact ? item.Content : null;
+            if (e.Key != System.Windows.Input.Key.Escape || !_menuOpen)
+                return;
+            SetMenuOpen(false);
+            e.Handled = true;
+        };
     }
 }

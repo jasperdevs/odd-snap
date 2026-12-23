@@ -53,12 +53,13 @@ internal sealed class RecordingSurroundings : IDisposable
         {
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
-            TopMost = true;
             StartPosition = FormStartPosition.Manual;
             BackColor = Color.Black;
             Opacity = SelectionFrameRenderer.DimAlpha / 255d;
             Bounds = bounds;
         }
+
+        protected override bool StaysOnTop => true;
 
         protected override CreateParams CreateParams
         {

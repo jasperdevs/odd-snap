@@ -54,8 +54,8 @@ public sealed partial class RegionOverlayForm
         else
         {
             DisposeCommittedAnnotationsBitmap();
-            _backgroundBlit.Dispose();
-            g.DrawImage(_screenshot, clip, clip, GraphicsUnit.Pixel);
+            // The largest pictures gain the most from the plain copy, and usually the screen was already read into its memory.
+            _backgroundBlit.Blit(g, _screenshot, clip);
             if (_drawings.Count > 0 || _renderSkipIndex >= 0)
             {
                 g.CompositingMode = CompositingMode.SourceOver;

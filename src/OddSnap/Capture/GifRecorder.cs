@@ -26,7 +26,7 @@ public sealed class GifRecorder : IDisposable
     public (double Start, double End) Trim { get; init; }
     private readonly string _tempDir;
     private readonly CancellationTokenSource _cts = new();
-    private readonly BlockingCollection<(Bitmap frame, int index)> _frameQueue = new(boundedCapacity: 12);
+    private readonly BlockingCollection<(Bitmap frame, int index)> _frameQueue;
     private readonly string? _ffmpegPath;
     private const string TempFolderPrefix = "oddsnap_gif_";
     private readonly string? _framesPath;
@@ -53,6 +53,7 @@ public sealed class GifRecorder : IDisposable
     {
         _input = input;
         _region = region;
+        _frameQueue = new(GetQueueCapacity(region.Size));
         _fps = Math.Clamp(fps, 5, 30);
         _maxDurationMs = maxDurationSeconds * 1000;
         _showCursor = showCursor;
@@ -61,6 +62,10 @@ public sealed class GifRecorder : IDisposable
         _ffmpegPath = VideoRecorder.FindFfmpeg();
         _framesPath = _ffmpegPath is null ? null : Path.Combine(_tempDir, "frames.mkv");
     }
+
+    /// <summary>Enough to get over a short delay of the disk, but a large screen must not take hundreds of megabytes for it.</summary>
+    internal static int GetQueueCapacity(Size frame)
+        => (int)Math.Clamp(96L * 1024 * 1024 / Math.Max(1L, frame.Width * 4L * frame.Height), 3, 12);
 
     public void Start(int initialCaptureDelayMs = DefaultInitialCaptureDelayMs)
     {

@@ -56,7 +56,6 @@ public partial class SettingsWindow
     private static string GetHistoryThumbPath(string filePath, HistoryKind kind) =>
         kind == HistoryKind.Video ? GetVideoThumbnailPath(filePath) : filePath;
 
-    private static BitmapImage? LoadPackImage(string relativePath) => SettingsMediaCache.LoadPackImage(relativePath);
 
     private static BitmapSource? LoadThumbSource(string path)
     {
@@ -79,13 +78,23 @@ public partial class SettingsWindow
             {
                 // Also a WebP picture on a PC where Windows can't read those.
                 using var bmp = BitmapPerf.LoadDetached(path);
-                return BitmapPerf.ToBitmapSource(bmp);
+                return ToThumbnail(bmp, HistoryThumbDecodePixelWidth);
             }
             catch
             {
                 return null;
             }
         }
+    }
+
+    /// <summary>As wide as Windows makes them when it reads the picture itself. Full size takes a hundred times the memory.</summary>
+    internal static BitmapSource ToThumbnail(Bitmap picture, int width)
+    {
+        if (picture.Width <= width)
+            return BitmapPerf.ToBitmapSource(picture);
+
+        using var small = CaptureOutputService.PrepareBitmap(picture, (int)Math.Ceiling(Math.Max(picture.Width, picture.Height) * (double)width / picture.Width));
+        return BitmapPerf.ToBitmapSource(small);
     }
 
     private static BitmapSource? LoadOrCreateThumbnailSource(string loadPath, string sourcePath, HistoryKind kind)
@@ -235,8 +244,7 @@ public partial class SettingsWindow
                 ? Path.GetFileNameWithoutExtension(providerOrPath)
                 : providerOrPath.Trim();
         var helpText = LocalizationService.Format("Uploaded with {0}.", providerName);
-        var logoSource = LoadPackImage(logoPath);
-        if (logoSource == null)
+        if (ServiceLogo.CreateImage(logoPath, 16) is not { } logo)
         {
             if (string.IsNullOrWhiteSpace(providerOrPath)) return null;
 
@@ -288,15 +296,7 @@ public partial class SettingsWindow
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Bottom,
             ToolTip = helpText,
-            Child = new Image
-            {
-                Source = logoSource,
-                Width = 16,
-                Height = 16,
-                Stretch = Stretch.Uniform,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
+            Child = logo
         };
         AutomationProperties.SetName(logoBadge, $"{providerName} upload provider badge");
         AutomationProperties.SetHelpText(logoBadge, helpText);

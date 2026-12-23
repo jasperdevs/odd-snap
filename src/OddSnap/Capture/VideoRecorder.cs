@@ -55,7 +55,9 @@ public sealed class VideoRecorder : IDisposable
     private LimitedTextBuffer? _ffmpegStderr;
     private const int BufferCount = 5;
     // Frames go back and forth between capturing and encoding, so a long recording needs no more memory than a short one.
-    private readonly BlockingCollection<byte[]> _freeBuffers = new();
+    // The one that came back last goes out first: an encoder that keeps up then never needs all of them, and only
+    // the ones that are used take memory.
+    private readonly BlockingCollection<byte[]> _freeBuffers = new(new ConcurrentStack<byte[]>());
     private readonly BlockingCollection<(byte[] Pixels, long Frame)> _frames = new();
     private long _startTicks; // when the picture started, 0 before that
     private int _capturedFrameCount;
@@ -581,6 +583,12 @@ public sealed class VideoRecorder : IDisposable
             long lastFrame = -1;
             foreach (var (pixels, frame) in _frames.GetConsumingEnumerable())
             {
+                if (last is not null && !NeedsSending(pixels, frame, last, lastFrame, _fps))
+                {
+                    _freeBuffers.Add(pixels);
+                    continue;
+                }
+
                 writer.Write(pixels, TimeSpan.FromSeconds(frame / (double)_fps));
                 if (last is not null)
                     _freeBuffers.Add(last);
@@ -601,6 +609,13 @@ public sealed class VideoRecorder : IDisposable
                 _freeBuffers.Add(pixels);
         }
     }
+
+    /// <summary>
+    /// FFmpeg repeats the last picture by itself until the next one, so one that is the same only costs time. It still
+    /// gets one a few times a second, or a crash during a quiet moment would cost more of the recording.
+    /// </summary>
+    internal static bool NeedsSending(ReadOnlySpan<byte> pixels, long frame, ReadOnlySpan<byte> sent, long sentFrame, int fps)
+        => frame - sentFrame >= Math.Max(1, fps / 4) || !pixels.SequenceEqual(sent);
 
     /// <summary>The frame that belongs to a moment. Every frame is used at most once.</summary>
     internal static long GetFrameNumber(TimeSpan recorded, long previous, int fps)
@@ -1077,14 +1092,21 @@ public sealed class VideoRecorder : IDisposable
     internal static bool TryGetMediaDurationSeconds(string ffmpegPath, string mediaPath, out double durationSeconds)
     {
         durationSeconds = 0d;
+        return DescribeMedia(ffmpegPath, mediaPath) is { } description && TryParseMediaDuration(description, out durationSeconds);
+    }
+
+    /// <summary>What FFmpeg says about a file: how long it is, and what is in it. Null when it can't say.</summary>
+    internal static string? DescribeMedia(string ffmpegPath, string mediaPath)
+    {
         try
         {
+            // Without an output FFmpeg only describes the file, and calls that an error.
             var result = RunProcessWithLimitedOutput(ffmpegPath, $"-hide_banner -i \"{mediaPath}\"", timeoutMs: 30_000);
-            return !result.TimedOut && TryParseMediaDuration(result.StdErr, out durationSeconds);
+            return result.TimedOut ? null : result.StdErr;
         }
         catch
         {
-            return false;
+            return null;
         }
     }
 
@@ -1227,7 +1249,7 @@ public sealed class VideoRecorder : IDisposable
             return new ProcessCaptureResult(-1, stdout?.ToString() ?? "", stderr.ToString(), TimedOut: true);
         }
 
-        try { proc.WaitForExit(500); } catch { }
+        proc.WaitForExit(); // it has ended: only without a limit does this wait for the last of what it said
         return new ProcessCaptureResult(proc.ExitCode, stdout?.ToString() ?? "", stderr.ToString(), TimedOut: false);
     }
 

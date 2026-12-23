@@ -2116,7 +2116,6 @@
   "Private info": "Info pribadi",
   "Hide private info": "Sembunyikan info pribadi",
   "Words to hide": "Kata yang disembunyikan",
-  "Show more services": "Tampilkan layanan lainnya",
   "AI tools": "Alat AI",
   "Record GIF": "Rekam GIF",
   "1 language available from Windows": "1 bahasa tersedia dari Windows",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "Terjadi kesalahan",
   "Open in default app": "Buka di aplikasi default",
   "Copy file path": "Salin jalur file",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "Seret tombol untuk memindahkannya, atau ke kanan untuk menghapusnya dari pratinjau.",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "Seret tombol untuk memindahkannya, atau ke \"Tombol lainnya\" untuk menghapusnya dari pratinjau.",
   "Put every button back where it started": "Kembalikan setiap tombol ke tempat awalnya",
   "Drop to take it off": "Lepas untuk menghapus",
   "Drag a button here to take it off the preview.": "Seret tombol ke sini untuk menghapusnya dari pratinjau.",
@@ -2757,5 +2756,8 @@
   "Stack": "Tumpukan",
   "Even margins": "Margin merata",
   "Waves": "Gelombang",
-  "Use for every screenshot": "Gunakan untuk setiap cuplikan layar"
+  "Use for every screenshot": "Gunakan untuk setiap cuplikan layar",
+  "Files you saved in other folders stay.": "File yang disimpan di folder lain tetap ada.",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "File yang disimpan di folder lain dipindahkan ke Keranjang Sampah, jika drive-nya memilikinya.",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Penghapusan otomatis dan \"Bersihkan semua\" memindahkannya ke Keranjang Sampah."
 }

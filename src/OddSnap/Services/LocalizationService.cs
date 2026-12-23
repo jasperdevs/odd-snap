@@ -224,6 +224,10 @@ public static class LocalizationService
     /// Tooltips and accessibility strings on the same control are still
     /// localized, because those are prose.
     /// </summary>
+    /// <summary>The English text of a control whose text may already be translated.</summary>
+    public static string GetEnglishContent(ContentControl control, string shown)
+        => control.GetValue(SourceContentProperty) as string ?? shown;
+
     public static void SetSkipContentLocalization(DependencyObject element, bool value)
         => element.SetValue(SkipContentLocalizationProperty, value);
 
@@ -1023,6 +1027,19 @@ public static class LocalizationService
     {
         if (string.IsNullOrEmpty(value))
             return value;
+
+        // Until another language was used, there is nothing it could be a translation in.
+        if (!char.IsWhiteSpace(value[0]) && !char.IsWhiteSpace(value[^1]))
+        {
+            lock (Gate)
+            {
+                bool onlyEnglish = true;
+                foreach (var used in TranslationCache.Keys)
+                    onlyEnglish &= string.Equals(used, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase);
+                if (onlyEnglish)
+                    return value;
+            }
+        }
 
         // Fast path: the string is itself a known key.
         if (GetTranslations(DefaultLanguageCode) is { } english && english.ContainsKey(value))

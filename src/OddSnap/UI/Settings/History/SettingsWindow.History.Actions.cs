@@ -411,11 +411,12 @@ public partial class SettingsWindow
             return;
         }
 
+        QueueHistoryCardsNearView();
         if (e.VerticalOffset + e.ViewportHeight < e.ExtentHeight - 360)
             return;
 
-        // With a filter, what is shown is already complete, and only the rest of it is added.
-        if (HistoryCategoryCombo.SelectedIndex == 0 && string.IsNullOrWhiteSpace(_imageSearchQuery) && !IsHistoryUploadFilterActive())
+        // With a search or filter, what is shown is already complete, and only the rest of it is added.
+        if (HistoryCategoryCombo.SelectedIndex == 0 && IsBrowsingImageHistory())
         {
             AppendNextImageHistoryPage();
             return;
@@ -424,7 +425,6 @@ public partial class SettingsWindow
         if (_historyRenderCount >= _filteredHistoryItems.Count)
             return;
 
-        var previousOffset = ImagesPanel.VerticalOffset;
         var previousCount = _historyRenderCount;
         _historyRenderCount = Math.Min(_historyRenderCount + HistoryAppendPageSize, _filteredHistoryItems.Count);
         var appendCount = _historyRenderCount - previousCount;
@@ -433,11 +433,6 @@ public partial class SettingsWindow
         var appended = _filteredHistoryItems.GetRange(previousCount, appendCount);
 
         _historyItems.AddRange(appended);
-        AppendGroupedHistoryItems(HistoryStack, appended, CreateHistoryCard);
-        _ = TryPostToSettingsDispatcher(() =>
-        {
-            if (!_isClosed && IsLoaded && HistoryTab.IsChecked == true && HistoryCategoryCombo.SelectedIndex == 0)
-                ImagesPanel.ScrollToVerticalOffset(previousOffset);
-        }, System.Windows.Threading.DispatcherPriority.Background, "settings.image-history-scroll-post");
+        AppendGroupedHistoryItems(HistoryStack, appended);
     }
 }

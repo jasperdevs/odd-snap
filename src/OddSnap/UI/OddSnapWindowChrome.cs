@@ -10,25 +10,43 @@ namespace OddSnap.UI;
 public static class OddSnapWindowChrome
 {
     /// <summary>As in the OwnTitleBarWindow template in App.xaml.</summary>
-    private const double TitleBarHeight = 32;
+    internal const double TitleBarHeight = 32;
 
-    public static void Apply(Window window)
+    /// <summary>
+    /// For every window and dialog without a system title bar. To Windows it is still a normal one, so it gets the
+    /// same corners and shadow as all others. A see-through window (AllowsTransparency) gets neither, and then a dialog
+    /// can't be told apart from what is behind it. Call it after setting the resize mode.
+    /// </summary>
+    public static void Apply(Window window, string backgroundKey = "SolidBackgroundFillColorBaseBrush")
     {
+        window.AllowsTransparency = false;
+        window.WindowStyle = WindowStyle.SingleBorderWindow;
+        window.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, backgroundKey);
         WindowChrome.SetWindowChrome(window, new WindowChrome
         {
             CaptionHeight = 0,
-            CornerRadius = new CornerRadius(Look.SurfaceRadius),
-            GlassFrameThickness = new Thickness(0),
-            ResizeBorderThickness = new Thickness(8),
+            CornerRadius = default,
+            GlassFrameThickness = new Thickness(0, 0, 0, 1), // keeps the shadow
+            ResizeBorderThickness = new Thickness(window.ResizeMode is ResizeMode.CanResize or ResizeMode.CanResizeWithGrip ? 8 : 0),
             UseAeroCaptionButtons = false
         });
 
-        ApplyRoundedCorners(window);
+        OddSnapUiCaptureVisibility.Track(window);
+        window.SourceInitialized += (_, _) =>
+        {
+            var hwnd = new WindowInteropHelper(window).Handle;
+            Dwm.TrySetWindowCornerPreference(hwnd, Dwm.DWMWCP_ROUND);
+            Dwm.TrySetImmersiveDarkMode(hwnd, Theme.IsDark);
+            // The size was worked out with the title bar that is not there.
+            if (window.SizeToContent != SizeToContent.Manual)
+                window.InvalidateMeasure();
+        };
+        WindowReveal.ShowWhenDrawn(window);
     }
 
     /// <summary>
-    /// For transparent windows, which draw their own rounded corners. Letting Windows 11 round them as well also
-    /// adds its outline and shadow.
+    /// For what appears next to your work and is see-through while it fades and slides: the previews. They draw their
+    /// own rounded corners, and Windows would only add its outline.
     /// </summary>
     public static void ApplyRoundedCorners(Window window)
     {
@@ -42,30 +60,34 @@ public static class OddSnapWindowChrome
     }
 
     /// <summary>
-    /// Makes the title bar part of the window: the same color, with the icon and name in it. Windows 10 can't color
-    /// its title bar, so there the window gets one of its own. Call it after setting the resize mode.
+    /// The title bar of every window: the same color as the window, its name without an icon, and the window buttons.
+    /// Call it after setting the resize mode.
     /// </summary>
-    public static void BlendTitleBar(Window window, string backgroundKey = "SolidBackgroundFillColorBaseBrush")
+    public static void BlendTitleBar(Window window)
     {
-        if (!Dwm.IsWindows11)
-            UseOwnTitleBar(window);
-        window.SourceInitialized += (_, _) => RefreshTitleBar(window, backgroundKey);
+        UseOwnTitleBar(window);
+        window.SourceInitialized += (_, _) =>
+        {
+            var hwnd = new WindowInteropHelper(window).Handle;
+            Dwm.TrySetWindowCornerPreference(hwnd, Dwm.DWMWCP_ROUND);
+            Dwm.TrySetImmersiveDarkMode(hwnd, Theme.IsDark);
+        };
     }
 
-    public static void RefreshTitleBar(Window window, string backgroundKey)
-    {
-        var hwnd = new WindowInteropHelper(window).Handle;
-        if (hwnd == IntPtr.Zero)
-            return;
+    /// <summary>
+    /// For a window whose content starts at the very top, next to the window buttons, as in Windows Settings. What can
+    /// be clicked up there needs WindowChrome.IsHitTestVisibleInChrome; the rest moves the window.
+    /// </summary>
+    public static void ExtendIntoTitleBar(Window window) => UseOwnTitleBar(window, "ExtendedTitleBarWindow");
 
-        Dwm.TrySetImmersiveDarkMode(hwnd, Theme.IsDark);
-        // A contrast theme keeps its own title bar colors.
-        Dwm.TryBlendTitleBar(hwnd, Theme.Contrast is null && window.TryFindResource(backgroundKey) is SolidColorBrush background
-            ? background.Color
-            : null);
+    /// <summary>How much of the top moves the window.</summary>
+    public static void SetTitleBarHeight(Window window, double height)
+    {
+        if (WindowChrome.GetWindowChrome(window) is { IsFrozen: false } chrome)
+            chrome.CaptionHeight = Math.Max(0, height - chrome.ResizeBorderThickness.Top);
     }
 
-    private static void UseOwnTitleBar(Window window)
+    private static void UseOwnTitleBar(Window window, string template = "OwnTitleBarWindow")
     {
         double edge = window.ResizeMode is ResizeMode.CanResize or ResizeMode.CanResizeWithGrip ? 6 : 0;
         WindowChrome.SetWindowChrome(window, new WindowChrome
@@ -76,7 +98,8 @@ public static class OddSnapWindowChrome
             GlassFrameThickness = new Thickness(0, 0, 0, 1), // keeps the shadow
             UseAeroCaptionButtons = false
         });
-        window.SetResourceReference(System.Windows.Controls.Control.TemplateProperty, "OwnTitleBarWindow");
+        window.SetResourceReference(System.Windows.Controls.Control.TemplateProperty, template);
+        window.Loaded += (_, _) => SnapLayouts.Attach(window);
         window.CommandBindings.Add(new CommandBinding(SystemCommands.MinimizeWindowCommand, (_, _) => SystemCommands.MinimizeWindow(window)));
         window.CommandBindings.Add(new CommandBinding(SystemCommands.MaximizeWindowCommand, (_, _) => SystemCommands.MaximizeWindow(window)));
         window.CommandBindings.Add(new CommandBinding(SystemCommands.RestoreWindowCommand, (_, _) => SystemCommands.RestoreWindow(window)));

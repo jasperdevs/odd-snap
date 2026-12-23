@@ -2116,7 +2116,6 @@
   "Private info": "私人資訊",
   "Hide private info": "隱藏私人資訊",
   "Words to hide": "要隱藏的字詞",
-  "Show more services": "顯示更多服務",
   "AI tools": "AI 工具",
   "Record GIF": "錄製 GIF",
   "1 language available from Windows": "Windows 提供 1 種語言",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "發生錯誤",
   "Open in default app": "用預設應用程式開啟",
   "Copy file path": "複製檔案路徑",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "拖曳按鈕可移動它們，拖到右側可將其從預覽中移除。",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "拖曳按鈕可移動它們，拖到「更多按鈕」可將其從預覽中移除。",
   "Put every button back where it started": "將每個按鈕放回最初的位置",
   "Drop to take it off": "放開以移除",
   "Drag a button here to take it off the preview.": "將按鈕拖到這裡可將其從預覽中移除。",
@@ -2757,5 +2756,8 @@
   "Stack": "堆疊",
   "Even margins": "均勻邊距",
   "Waves": "波浪",
-  "Use for every screenshot": "用於每張擷圖"
+  "Use for every screenshot": "用於每張擷圖",
+  "Files you saved in other folders stay.": "儲存在其他資料夾中的檔案會保留。",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "如果檔案所在的磁碟機有資源回收筒，儲存在其他資料夾中的檔案會移至資源回收筒。",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "自動清除和「全部清除」會將它們移至資源回收筒。"
 }

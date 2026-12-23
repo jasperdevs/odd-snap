@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
@@ -6,9 +5,11 @@ using OddSnap.Services;
 
 namespace OddSnap.UI;
 
-internal sealed class HistoryItemVM : INotifyPropertyChanged
+internal sealed class HistoryItemVM
 {
     public HistoryEntry Entry { get; set; } = null!;
+    /// <summary>What the entry said when the card was made.</summary>
+    public HistoryEntry? ShownEntry { get; set; }
     public string ThumbPath { get; set; } = "";
     public string Dimensions { get; set; } = "";
     public string TimeAgo { get; set; } = "";
@@ -24,19 +25,11 @@ internal sealed class HistoryItemVM : INotifyPropertyChanged
     public bool SearchMetadataHydrated { get; set; }
     public BitmapSource? ThumbnailSource { get; set; }
     public bool ThumbnailLoaded { get; set; }
+    public long? FileLength { get; set; }
     internal Border? Card { get; set; }
     internal System.Windows.Controls.Image? ThumbnailImage { get; set; }
     internal FrameworkElement? SelectionBadge { get; set; }
     internal TextBlock? FileNameTextBlock { get; set; }
     internal TextBlock? TimeStatusTextBlock { get; set; }
     internal TextBlock? ImageSearchMatchTextBlock { get; set; }
-
-    private bool _isSelected;
-    public bool IsSelected
-    {
-        get => _isSelected;
-        set { _isSelected = value; PropertyChanged?.Invoke(this, new(nameof(IsSelected))); }
-    }
-
-    public event PropertyChangedEventHandler? PropertyChanged;
 }

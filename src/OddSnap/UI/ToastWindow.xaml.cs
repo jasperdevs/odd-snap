@@ -338,7 +338,7 @@ public partial class ToastWindow : Window
             _previewBitmap = spec.InlinePreviewBitmap;
             InlinePreviewHost.Visibility = Visibility.Visible;
             ConfigureInlinePreviewLayout(spec.InlinePreviewBitmap);
-            InlinePreviewImage.Source = ToBitmapSource(spec.InlinePreviewBitmap);
+            InlinePreviewImage.Source = ToPreviewSource(spec.InlinePreviewBitmap, Stretch.Uniform);
         }
         else
         {
@@ -445,7 +445,7 @@ public partial class ToastWindow : Window
             : spec.PreviewMargin;
         PreviewImage.HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch;
         PreviewImage.VerticalAlignment = System.Windows.VerticalAlignment.Stretch;
-        PreviewImage.Source = ToBitmapSource(preview);
+        PreviewImage.Source = ToPreviewSource(preview, previewStretch);
 
         RefreshOverlayButtonLayout();
     }

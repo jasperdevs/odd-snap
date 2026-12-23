@@ -2116,7 +2116,6 @@
   "Private info": "निजी जानकारी",
   "Hide private info": "निजी जानकारी छिपाएँ",
   "Words to hide": "छिपाने वाले शब्द",
-  "Show more services": "और सेवाएँ दिखाएँ",
   "AI tools": "AI टूल",
   "Record GIF": "GIF रिकॉर्ड करें",
   "1 language available from Windows": "Windows से 1 भाषा उपलब्ध",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "कुछ गलत हो गया",
   "Open in default app": "डिफ़ॉल्ट ऐप में खोलें",
   "Copy file path": "फ़ाइल पथ कॉपी करें",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "बटनों को खिसकाने के लिए खींचें, या पूर्वावलोकन से हटाने के लिए दाईं ओर खींचें।",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "बटनों को खिसकाने के लिए खींचें, या पूर्वावलोकन से हटाने के लिए \"और बटन\" पर खींचें।",
   "Put every button back where it started": "हर बटन को उसकी शुरुआती जगह पर वापस रखें",
   "Drop to take it off": "हटाने के लिए छोड़ें",
   "Drag a button here to take it off the preview.": "पूर्वावलोकन से हटाने के लिए किसी बटन को यहाँ खींचें।",
@@ -2757,5 +2756,8 @@
   "Stack": "ढेर",
   "Even margins": "बराबर हाशिये",
   "Waves": "लहरें",
-  "Use for every screenshot": "हर स्क्रीनशॉट के लिए इस्तेमाल करें"
+  "Use for every screenshot": "हर स्क्रीनशॉट के लिए इस्तेमाल करें",
+  "Files you saved in other folders stay.": "दूसरे फ़ोल्डरों में सहेजी गई फ़ाइलें बनी रहती हैं।",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "दूसरे फ़ोल्डरों में सहेजी गई फ़ाइलें रीसायकल बिन में भेजी जाती हैं, अगर उनकी ड्राइव में वह है।",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "स्वतः सफ़ाई और \"सभी साफ़ करें\" उन्हें रीसायकल बिन में ले जाते हैं।"
 }

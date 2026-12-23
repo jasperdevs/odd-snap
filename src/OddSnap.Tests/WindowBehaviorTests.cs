@@ -1,0 +1,129 @@
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using System.Windows.Forms;
+using OddSnap.Capture;
+using OddSnap.Helpers;
+using Xunit;
+
+namespace OddSnap.Tests;
+
+/// <summary>What Windows does with OddSnap's windows: who has the keyboard, and which get a shadow.</summary>
+[Collection(nameof(LargeCaptureTests))] // alone: the language is the same for all tests that run at once
+public sealed class WindowBehaviorTests
+{
+    private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+
+    // The tooltip of the toolbar once made itself active for a moment, and the capture then took that back: everything flashed.
+    [Fact]
+    public void ATooltipOverACaptureTakesNothingFromIt() => LargeCaptureTests.OnWindowThread(() =>
+    {
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException, threadScope: true); // instead of a dialog nobody sees
+        var size = new Size(1600, 900);
+        using var overlay = new RegionOverlayForm(LargeCaptureTests.Picture(size), new Rectangle(Point.Empty, size));
+        overlay.Show();
+        Pump(600);
+        Assert.True(overlay.ContainsFocus || GetActiveWindow() == overlay.Handle, "The capture did not get the keyboard, so this shows nothing.");
+        using var spy = new Spy(overlay.Handle);
+
+        PointAt(1);
+        Pump(UiChrome.ToolTipDelay + 200);
+        var tip = (Form)typeof(RegionOverlayForm).GetField("_toolbarToolTip", Hidden)!.GetValue(overlay)!;
+        Assert.True(tip.Visible);
+        PointAt(2);
+        Pump(100);
+        Assert.True(tip.Visible);
+        PointAt(-1);
+        PointAt(3);
+        Pump(UiChrome.ToolTipDelay + 200);
+
+        Assert.Equal([], spy.Lost);
+        Assert.Equal(overlay.Handle, GetActiveWindow());
+        Assert.NotEqual(0, GetWindowLong(tip.Handle, -20) & 0x8); // above everything
+        Assert.Equal(-1, SendMessage(tip.Handle, 0x84, 0, 0)); // the pointer goes through
+
+        void PointAt(int button)
+        {
+            typeof(RegionOverlayForm).GetField("_hoveredButton", Hidden)!.SetValue(overlay, button);
+            typeof(RegionOverlayForm).GetMethod("UpdateToolbarTooltip", Hidden)!.Invoke(overlay, [Point.Empty]);
+        }
+    });
+
+    // Longer words than in English once pushed the buttons into each other.
+    [Fact]
+    public void TheEditorOpensWithRoomForEveryButtonInEveryLanguage() => LargeCaptureTests.OnWindowThread(() =>
+    {
+        _ = System.IO.Packaging.PackUriHelper.UriSchemePack; // the editor's icon is inside the app
+        string before = OddSnap.Services.LocalizationService.CurrentLanguageSetting;
+        try
+        {
+            foreach (var language in OddSnap.Services.LocalizationService.Languages)
+            {
+                OddSnap.Services.LocalizationService.ApplyCurrentCulture(language.Code);
+                using var editor = RegionOverlayForm.CreateEditor(new Bitmap(320, 200), new Rectangle(0, 0, 1920, 1080));
+                using var bar = new EditorBar { ShowsSaveCopy = true };
+                Assert.True(editor.ClientSize.Width >= bar.NeededWidth, $"{language.Code}: {editor.ClientSize.Width} of {bar.NeededWidth}");
+            }
+        }
+        finally
+        {
+            OddSnap.Services.LocalizationService.ApplyCurrentCulture(before);
+        }
+    });
+
+    [Fact]
+    public void SmallCaptureWindowsStayOnTopWithoutTopMost()
+    {
+        // TopMost makes a window active, whatever else is set.
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(Source(), "Capture"), "*.cs").Append(Path.Combine(Source(), "Helpers", "WindowsToolTip.cs")))
+        {
+            var text = File.ReadAllText(file);
+            if (text.Contains("WS_EX_NOACTIVATE") || text.Contains("ShowWithoutActivation => true"))
+                Assert.False(text.Contains("TopMost = "), $"{Path.GetFileName(file)}: use StaysOnTop.");
+        }
+    }
+
+    [Fact]
+    public void OnlyWhatFadesOverYourWorkIsSeeThrough()
+    {
+        // A see-through window has no shadow. The last two are never seen: they only hold a menu and Windows' share window.
+        string[] allowed = ["ToastWindow.xaml", "PreviewWindow.xaml", "PinnedCaptureWindow.cs", "TrayMenu.cs", "ShareService.cs"];
+        var found = Directory.EnumerateFiles(Source(), "*.*", SearchOption.AllDirectories)
+            .Where(file => Path.GetExtension(file) is ".cs" or ".xaml" && !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+            .Where(file => Path.GetExtension(file) == ".cs"
+                ? Regex.IsMatch(File.ReadAllText(file), @"AllowsTransparency = true")
+                : Regex.IsMatch(File.ReadAllText(file), @"\A\s*<Window\b[^>]*AllowsTransparency=""True"""))
+            .Select(file => Path.GetFileName(file)!);
+        Assert.Equal(allowed.Order(), found.Order());
+    }
+
+    private static string Source([System.Runtime.CompilerServices.CallerFilePath] string file = "")
+        => Path.Combine(Path.GetDirectoryName(file)!, "..", "OddSnap");
+
+    private static void Pump(int milliseconds)
+    {
+        for (var time = Stopwatch.StartNew(); time.ElapsedMilliseconds < milliseconds; Thread.Sleep(1))
+            Application.DoEvents();
+    }
+
+    private sealed class Spy : NativeWindow, IDisposable
+    {
+        public List<string> Lost { get; } = [];
+        public Spy(IntPtr window) => AssignHandle(window);
+        public void Dispose() => ReleaseHandle();
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == 0x0006 && ((int)m.WParam & 0xFFFF) == 0 || m.Msg == 0x0008)
+                Lost.Add(m.ToString());
+            base.WndProc(ref m);
+        }
+    }
+
+    [DllImport("user32.dll")] private static extern IntPtr GetActiveWindow();
+    [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr window, int index);
+    [DllImport("user32.dll")] private static extern nint SendMessage(IntPtr window, int message, nint wParam, nint lParam);
+}

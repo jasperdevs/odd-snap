@@ -2116,7 +2116,6 @@
   "Private info": "Privatni podaci",
   "Hide private info": "Sakrij privatne podatke",
   "Words to hide": "Reči za skrivanje",
-  "Show more services": "Prikaži još usluga",
   "AI tools": "AI alati",
   "Record GIF": "Snimi GIF",
   "1 language available from Windows": "1 jezik dostupan iz Windows-a",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "Nešto je pošlo naopako",
   "Open in default app": "Otvori u podrazumevanoj aplikaciji",
   "Copy file path": "Kopiraj putanju fajla",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "Prevuci dugmad da ih pomeriš, ili udesno da ih skloniš sa pregleda.",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "Prevuci dugmad da ih pomeriš, ili na „Još dugmadi“ da ih skloniš sa pregleda.",
   "Put every button back where it started": "Vrati svako dugme na početno mesto",
   "Drop to take it off": "Pusti da ga skloniš",
   "Drag a button here to take it off the preview.": "Prevuci dugme ovde da ga skloniš sa pregleda.",
@@ -2757,5 +2756,8 @@
   "Stack": "Naslagano",
   "Even margins": "Jednake margine",
   "Waves": "Talasi",
-  "Use for every screenshot": "Koristi za svaki snimak ekrana"
+  "Use for every screenshot": "Koristi za svaki snimak ekrana",
+  "Files you saved in other folders stay.": "Datoteke sačuvane u drugim fasciklama ostaju.",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Datoteke sačuvane u drugim fasciklama premeštaju se u korpu za otpatke, ako je njihov disk ima.",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Automatsko brisanje i „Obriši sve“ ih premeštaju u korpu za otpatke."
 }

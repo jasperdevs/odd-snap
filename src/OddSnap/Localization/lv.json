@@ -2116,7 +2116,6 @@
   "Private info": "Privāta informācija",
   "Hide private info": "Slēpt privātu informāciju",
   "Words to hide": "Slēpjamie vārdi",
-  "Show more services": "Rādīt vairāk pakalpojumu",
   "AI tools": "AI rīki",
   "Record GIF": "Ierakstīt GIF",
   "1 language available from Windows": "No Windows pieejama 1 valoda",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "Radās kļūda",
   "Open in default app": "Atvērt noklusējuma lietotnē",
   "Copy file path": "Kopēt faila ceļu",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "Velciet pogas, lai tās pārvietotu, vai pa labi, lai tās noņemtu no priekšskatījuma.",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "Velciet pogas, lai tās pārvietotu, vai uz “Vairāk pogu”, lai tās noņemtu no priekšskatījuma.",
   "Put every button back where it started": "Atlikt visas pogas to sākotnējā vietā",
   "Drop to take it off": "Atlaidiet, lai noņemtu",
   "Drag a button here to take it off the preview.": "Velciet pogu šeit, lai to noņemtu no priekšskatījuma.",
@@ -2757,5 +2756,8 @@
   "Stack": "Kaudze",
   "Even margins": "Vienādas piemales",
   "Waves": "Viļņi",
-  "Use for every screenshot": "Izmantot katram ekrānuzņēmumam"
+  "Use for every screenshot": "Izmantot katram ekrānuzņēmumam",
+  "Files you saved in other folders stay.": "Citās mapēs saglabātie faili paliek.",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Citās mapēs saglabātie faili tiek pārvietoti uz atkritni, ja to diskā tāda ir.",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Automātiskā notīrīšana un „Notīrīt visu” pārvieto tos uz atkritni."
 }

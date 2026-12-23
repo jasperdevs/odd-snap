@@ -27,6 +27,12 @@ public partial class App : Application
         app.Run();
     }
 
+    /// <summary>
+    /// For tests, which need its styles. WPF calls OnStartup by itself as soon as the thread handles messages, and that
+    /// would take the keys, the settings and the history of whoever runs them, or call the OddSnap that is running.
+    /// </summary>
+    internal bool OnlyHasResources { get; init; }
+
     private static Mutex? _mutex;
     private static bool _ownsMutex;
     private HotkeyService? _hotkeyService;

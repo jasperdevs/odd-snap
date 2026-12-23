@@ -3,7 +3,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:controls="clr-namespace:OddSnap.UI.Controls"
-        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
         Width="520" Height="672" Topmost="True"
         FontFamily="{DynamicResource UiFontFamily}"
@@ -53,7 +52,7 @@
 
     <Grid>
     <Border CornerRadius="8">
-    <Border x:Name="WizardBorder" CornerRadius="8" ClipToBounds="True"
+    <Border x:Name="WizardBorder" ClipToBounds="True"
             Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
             BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="{DynamicResource SurfaceOutlineThickness}">
     <Grid ClipToBounds="True">
@@ -65,7 +64,7 @@
         <!-- Title-bar style close button, like every Windows 11 window. -->
         <ui:Button Appearance="Transparent"
                    Width="46" Height="32" MinWidth="0" Padding="0"
-                   CornerRadius="0,8,0,0" BorderThickness="0"
+                   CornerRadius="0" BorderThickness="0"
                    HorizontalAlignment="Right" VerticalAlignment="Top"
                    Panel.ZIndex="10"
                    ToolTip="Skip setup"

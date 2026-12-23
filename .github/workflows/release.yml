@@ -79,7 +79,6 @@ jobs:
           dotnet publish src/OddSnap/OddSnap.csproj
           -c Release
           -r ${{ matrix.rid }}
-          --self-contained true
           -p:PublishSingleFile=true
           -o publish
 
@@ -130,7 +129,9 @@ jobs:
             '--icon', 'src/OddSnap/Assets/oddsnap.ico',
             '--channel', '${{ matrix.rid }}',
             '--runtime', '${{ matrix.rid }}',
-            '--releaseNotes', 'docs/CHANGELOG.md'
+            '--releaseNotes', 'docs/CHANGELOG.md',
+            # What setup and updates install when it is missing: .NET, and what the speech and sticker models need.
+            '--framework', ('net10.0-{0}-desktop,vcredist143-{0}' -f ('${{ matrix.rid }}' -replace '^win-', ''))
           )
           $hasCert = -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGN_PFX_BASE64)
           $hasPassword = -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGN_PFX_PASSWORD)

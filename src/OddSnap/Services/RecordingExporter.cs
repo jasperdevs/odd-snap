@@ -27,12 +27,11 @@ internal static partial class RecordingExporter
 
     public static RecordingInfo? Read(string path)
     {
-        if (VideoRecorder.FindFfmpeg() is not { } ffmpeg || !VideoRecorder.TryGetMediaDurationSeconds(ffmpeg, path, out double seconds))
+        if (VideoRecorder.FindFfmpeg() is not { } ffmpeg || VideoRecorder.DescribeMedia(ffmpeg, path) is not { } description ||
+            !VideoRecorder.TryParseMediaDuration(description, out double seconds))
             return null;
 
-        // Without an output FFmpeg only describes the file, and calls that an error.
-        using var process = Start(ffmpeg, $"-hide_banner -nostdin -i \"{path}\"");
-        return Parse(process.StandardError.ReadToEnd(), TimeSpan.FromSeconds(seconds));
+        return Parse(description, TimeSpan.FromSeconds(seconds));
     }
 
     internal static RecordingInfo? Parse(string description, TimeSpan duration)
@@ -60,9 +59,9 @@ internal static partial class RecordingExporter
             if (captions.Count > 0)
                 File.WriteAllText(Path.Combine(folder, "captions.ass"), CaptionTrack.ToAss(captions, info.Size), new UTF8Encoding(false));
 
-            if (captions.Count == 0 && plan.Timeline.IsWhole)
-                File.Copy(path, made);
-            else
+            // A recording that stays as it is can be measured where it is. It may be gigabytes.
+            string result = path;
+            if (captions.Count > 0 || !plan.Timeline.IsWhole)
                 Encode(new Squeeze(), 0, plan.MaxBytes is null ? 1 : 0.5);
 
             if (plan.MaxBytes is { } limit)
@@ -71,7 +70,7 @@ internal static partial class RecordingExporter
             string temporary = Path.Combine(Path.GetDirectoryName(output)!, $".export-{Guid.NewGuid():N}{Path.GetExtension(output)}");
             try
             {
-                File.Copy(made, temporary);
+                File.Copy(result, temporary);
                 File.Move(temporary, output, overwrite: true);
             }
             finally
@@ -83,6 +82,7 @@ internal static partial class RecordingExporter
 
             void Encode(Squeeze squeeze, double from, double to)
             {
+                result = made;
                 var length = plan.Timeline.ResultLength;
                 bool twice = squeeze.VideoBitrate > 0;
                 for (int pass = twice ? 1 : 0; pass <= (twice ? 2 : 0); pass++)
@@ -97,7 +97,7 @@ internal static partial class RecordingExporter
             {
                 bool gif = IsGif(path);
                 double bits = limit * 8 * 0.96 / plan.Timeline.ResultLength.TotalSeconds;
-                long size = new FileInfo(made).Length;
+                long size = new FileInfo(result).Length;
                 var squeeze = gif ? new Squeeze() : Choose(bits, info);
                 for (int attempt = 0; size > limit; attempt++)
                 {
@@ -183,7 +183,7 @@ internal static partial class RecordingExporter
         var format = Path.GetExtension(path).ToLowerInvariant() switch { ".webm" => VideoRecorder.Format.WebM, ".mkv" => VideoRecorder.Format.MKV, _ => VideoRecorder.Format.MP4 };
         string codec = VideoRecorder.GetRepairVideoCodecArguments(format, (int)Math.Round(squeeze.Fps ?? info.Fps));
         if (pass > 0)
-            codec = $"{WithoutQuality(codec)} -b:v {squeeze.VideoBitrate} -pass {pass} -passlogfile pass";
+            codec = $"{WithoutQuality(codec)} -b:v {squeeze.VideoBitrate} -pass:v {pass} -passlogfile:v pass"; // only the picture: the sound has no first pass to read back
         string audio = sound ? $"-map \"[a]\" -c:a {VideoRecorder.GetRepairAudioCodec(format)}{(squeeze.AudioBitrate > 0 ? $" -b:a {squeeze.AudioBitrate}" : "")} " : "";
         return $"-y -i \"{path}\" -filter_complex \"{filter}[v]\" -map \"[v]\" {audio}{codec} {(output is null ? "-f null NUL" : $"\"{output}\"")}";
     }

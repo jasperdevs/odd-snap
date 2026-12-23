@@ -2116,7 +2116,6 @@
   "Private info": "Prywatne informacje",
   "Hide private info": "Ukryj prywatne informacje",
   "Words to hide": "Słowa do ukrycia",
-  "Show more services": "Pokaż więcej usług",
   "AI tools": "Narzędzia AI",
   "Record GIF": "Nagraj GIF",
   "1 language available from Windows": "1 język dostępny w systemie Windows",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "Coś poszło nie tak",
   "Open in default app": "Otwórz w domyślnej aplikacji",
   "Copy file path": "Kopiuj ścieżkę pliku",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "Przeciągnij przyciski, aby je przenieść, lub w prawo, aby usunąć je z podglądu.",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "Przeciągnij przyciski, aby je przenieść, lub na „Więcej przycisków”, aby usunąć je z podglądu.",
   "Put every button back where it started": "Przywróć wszystkie przyciski na początkowe miejsca",
   "Drop to take it off": "Upuść, aby usunąć",
   "Drag a button here to take it off the preview.": "Przeciągnij tu przycisk, aby usunąć go z podglądu.",
@@ -2757,5 +2756,8 @@
   "Stack": "Stos",
   "Even margins": "Równe marginesy",
   "Waves": "Fale",
-  "Use for every screenshot": "Używaj na każdym zrzucie ekranu"
+  "Use for every screenshot": "Używaj na każdym zrzucie ekranu",
+  "Files you saved in other folders stay.": "Pliki zapisane w innych folderach pozostają.",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Pliki zapisane w innych folderach są przenoszone do Kosza, jeśli ich dysk go ma.",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Automatyczne czyszczenie i „Wyczyść wszystko” przenoszą je do Kosza."
 }

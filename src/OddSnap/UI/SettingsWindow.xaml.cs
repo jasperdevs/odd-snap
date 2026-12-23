@@ -41,6 +41,7 @@ public partial class SettingsWindow : Window
     {
         Interval = TimeSpan.FromMilliseconds(90)
     };
+    private const int ManyHistoryEntries = 1000;
     private readonly System.Windows.Threading.DispatcherTimer _historyMonitorTimer = new()
     {
         Interval = TimeSpan.FromSeconds(2.5)
@@ -124,7 +125,7 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         HookSettingsPages();
         OddSnapUiCaptureVisibility.Track(this);
-        OddSnapWindowChrome.BlendTitleBar(this, "ThemeWindowBackgroundBrush");
+        OddSnapWindowChrome.ExtendIntoTitleBar(this);
         SourceInitialized += (_, _) => ApplyNativeSettingsFrame();
         WindowReveal.ShowWhenDrawn(this);
         ApplyThemeColors();
@@ -134,7 +135,9 @@ public partial class SettingsWindow : Window
         WhenPageBuilt(HistoryPanelPage, "tabs", () => _ = new Controls.SlidingIndicator(HistoryTabIndicator, HistoryTabs, System.Windows.Controls.Orientation.Horizontal));
         WhenPageBuilt(UploadsPanelPage, "shortcut", () => WindowsShortcutRecording.Attach(AiRedirectPanelHotkeyBox));
         InitializeSidebarIdentity();
-        ApplySidebarMode(_settingsService.Settings.SettingsSidebarCompact);
+        ApplySidebarMode(narrow: false);
+        HookNavigationKeys();
+        Loaded += (_, _) => RememberPage();
         LoadSettings();
         Height = GetPreferredHeight(SystemParameters.WorkArea.Height);
         Loaded += (_, _) => EnsureSettingsWindowFitsWorkArea();
@@ -154,6 +157,8 @@ public partial class SettingsWindow : Window
         _imageSearchDebounceTimer.Tick += (_, _) => FlushQueuedImageSearchRefresh();
         Activated += (_, _) =>
         {
+            if (_historyMonitorTimer.IsEnabled)
+                PollHistoryChanges(); // nothing was looked at while another app was in front
             var started = PerformanceTrace.Timestamp();
             // Re-theming restyles the whole window; only do it when light/dark actually changed.
             Theme.Refresh();
@@ -533,7 +538,8 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        if (_historyFingerprintPollInProgress)
+        // Every file in history is looked at, which with thousands of them keeps the disk and a processor core busy.
+        if (_historyFingerprintPollInProgress || !IsActive || WindowState == WindowState.Minimized)
             return;
 
         _historyFingerprintPollInProgress = true;
@@ -543,6 +549,8 @@ public partial class SettingsWindow : Window
             if (!IsLoaded || _isClosed || HistoryTab.IsChecked != true || _deferHistoryMonitor || _historyLoadInProgress)
                 return;
 
+            // Not known yet: it is still being looked at for the first time.
+            _lastHistoryFingerprint ??= fingerprint;
             if (fingerprint == _lastHistoryFingerprint)
                 return;
 
@@ -621,6 +629,8 @@ public partial class SettingsWindow : Window
             }
 
             PrimeHistoryFingerprint();
+            _historyMonitorTimer.Interval = TimeSpan.FromSeconds(
+                _historyService.ImageEntries.Count + _historyService.MediaEntries.Count > ManyHistoryEntries ? 20 : 2.5);
             if (!_historyMonitorTimer.IsEnabled)
                 _historyMonitorTimer.Start();
         }
@@ -778,7 +788,8 @@ public partial class SettingsWindow : Window
             return;
 
         Native.Dwm.TrySetWindowCornerPreference(hwnd, Native.Dwm.DWMWCP_ROUND);
-        OddSnapWindowChrome.RefreshTitleBar(this, "ThemeWindowBackgroundBrush");
+        Native.Dwm.TrySetImmersiveDarkMode(hwnd, Theme.IsDark);
+        OddSnapWindowChrome.SetTitleBarHeight(this, OddSnapWindowChrome.TitleBarHeight * UiScale.Current);
     }
 
     private void SetAfterCaptureChecks(AfterCaptureAction action)
@@ -1330,6 +1341,7 @@ public partial class SettingsWindow : Window
             () =>
             {
                 _historyService.CaptureImageFormat = selected;
+                CaptureOutputService.ForNewCapture(selected); // gets the part for WebP ready
                 UpdateCaptureFormatControls();
             });
     }

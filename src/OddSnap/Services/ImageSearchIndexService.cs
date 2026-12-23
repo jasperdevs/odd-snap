@@ -1,7 +1,6 @@
 using System.Drawing;
 using System.IO;
 using System.Text;
-using System.Text.Json.Serialization;
 using Microsoft.Data.Sqlite;
 using OddSnap.Models;
 
@@ -28,23 +27,10 @@ public sealed class ImageSearchIndexRecord
     public int OcrRetryCount { get; set; }
     public long NextOcrRetryUtcTicks { get; set; }
     public string OcrText { get; set; } = "";
+    /// <summary>Whether text was found. The records kept in memory only have this: the text stays in the database.</summary>
+    public bool HasText { get; set; }
     public DateTime IndexedAt { get; set; }
     public string? LastError { get; set; }
-
-    [JsonIgnore]
-    public string SearchText
-    {
-        get
-        {
-            var fileName = Path.GetFileNameWithoutExtension(FilePath);
-            if (string.IsNullOrWhiteSpace(fileName))
-                return OcrText ?? "";
-            if (string.IsNullOrWhiteSpace(OcrText))
-                return fileName;
-
-            return $"{fileName} {OcrText}";
-        }
-    }
 }
 
 public sealed class ImageSearchRecordDiagnostics
@@ -245,7 +231,7 @@ public static class ImageSearchQueryMatcher
 
 public sealed partial class ImageSearchIndexService : IDisposable
 {
-    private const int SearchDatabaseSchemaVersion = 3;
+    private const int SearchDatabaseSchemaVersion = 4;
     private const int MaxOcrRetryCount = 4;
     private const int MaxConcurrentIndexTasks = 2;
     private const int RecentEntriesToCheck = 32;
@@ -255,6 +241,7 @@ public sealed partial class ImageSearchIndexService : IDisposable
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OddSnap", "history", "image_search_index.db");
     private static readonly string LegacyHistoryIndexPath = Path.Combine(HistoryService.HistoryDir, "image_search_index.json");
 
+    private readonly string _databasePath;
     private readonly object _gate = new();
     private readonly CancellationTokenSource _lifetimeCts = new();
     private readonly SemaphoreSlim _syncGate = new(1, 1);
@@ -273,38 +260,37 @@ public sealed partial class ImageSearchIndexService : IDisposable
     private bool _disposed;
     private int _disposeResourcesStarted;
     private int _version;
-    private string _statusText = "Search index idle";
+    private volatile string _statusText = "Search index idle";
     private Task? _syncLoopTask;
     private const int MaxSearchCacheEntries = 12;
 
     public event Action? Changed;
     public event Action<string>? StatusChanged;
 
+    public ImageSearchIndexService() : this(HistoryService.DatabasePath)
+    {
+    }
+
+    internal ImageSearchIndexService(string databasePath) => _databasePath = databasePath;
+
     public int Version { get { lock (_gate) return _version; } }
-    public string StatusText { get { lock (_gate) return _statusText; } }
+    // Without the lock: the window asks for this all the time, and must not wait for what is being written.
+    public string StatusText => _statusText;
 
     public void Load()
     {
         lock (_gate)
         {
-            Directory.CreateDirectory(HistoryService.HistoryDir);
+            Directory.CreateDirectory(Path.GetDirectoryName(_databasePath)!);
             EnsureDatabase_NoLock();
             if (!IsDatabaseCurrent_NoLock())
-            {
-                LoadIndex_NoLock();
-                PruneMissingEntries_NoLock();
-                RecreateDatabaseSchema_NoLock();
-                RebuildDatabase_NoLock();
-                SetDatabaseSchemaVersion_NoLock();
-            }
-            else
-            {
-                LoadIndex_NoLock();
-                PruneMissingEntries_NoLock();
-            }
+                MigrateDatabase_NoLock();
 
-            Persist_NoLock();
-            CleanupLegacySearchArtifacts_NoLock();
+            // Whether the files are still there is not asked here: Settings waits for this, and history, which
+            // everything found is looked up in, has already been checked.
+            LoadIndex_NoLock();
+            if (_databasePath == HistoryService.DatabasePath)
+                CleanupLegacySearchArtifacts_NoLock();
         }
 
         SetStatus("Search index ready");
@@ -316,23 +302,25 @@ public sealed partial class ImageSearchIndexService : IDisposable
             return _records.TryGetValue(filePath, out record!);
     }
 
-    public string BuildSearchText(string filePath, string fallbackFileName) =>
-        TryGetRecord(filePath, out var record) ? record.SearchText : Path.GetFileNameWithoutExtension(fallbackFileName);
-
     public ImageSearchRecordDiagnostics GetDiagnostics(string filePath, string fallbackFileName, string? query = null, ImageSearchSourceOptions sources = ImageSearchSourceOptions.All, bool exactMatch = false)
     {
         ImageSearchIndexRecord? record;
         lock (_gate)
             _records.TryGetValue(filePath, out record);
 
+        var ocrText = record?.HasText == true ? ReadOcrText(filePath) : "";
         return new ImageSearchRecordDiagnostics
         {
             FilePath = filePath,
             StatusText = record is null ? "Pending index" : GetStatusText(record),
-            DetailsText = BuildDiagnosticsText(record, fallbackFileName),
-            MatchText = string.IsNullOrWhiteSpace(query) ? "" : DescribeMatch(record, fallbackFileName, query!, sources, exactMatch)
+            DetailsText = BuildDiagnosticsText(record, ocrText, fallbackFileName),
+            MatchText = string.IsNullOrWhiteSpace(query) ? "" : DescribeMatch(ocrText, fallbackFileName, query!, sources, exactMatch)
         };
     }
+
+    /// <summary>For the cards in History: whether the text was read, and whether there was any.</summary>
+    public string GetStatusText(string filePath) =>
+        TryGetRecord(filePath, out var record) ? GetStatusText(record) : "Pending index";
 
     public int CountReadyEntries(IReadOnlyList<HistoryEntry> entries, string? ocrLanguageTag)
     {
@@ -352,6 +340,7 @@ public sealed partial class ImageSearchIndexService : IDisposable
         return FindEntriesToRefresh(existingEntries, ocrLanguageTag).Count;
     }
 
+    /// <summary>Forgets what was read and reads it again. Not for the window's own thread: it waits for the database.</summary>
     public void ReindexAll(IReadOnlyList<HistoryEntry> entries, string? ocrLanguageTag)
     {
         if (_disposed)
@@ -360,14 +349,11 @@ public sealed partial class ImageSearchIndexService : IDisposable
         var imageEntries = entries.Where(e => e.Kind == HistoryKind.Image && File.Exists(e.FilePath)).ToList();
         lock (_gate)
         {
+            DeleteAllFromDatabase_NoLock(imageEntries.Select(entry => entry.FilePath));
             foreach (var entry in imageEntries)
-            {
                 _records.Remove(entry.FilePath);
-                DeleteFromDatabase_NoLock(entry.FilePath);
-            }
 
             InvalidateSearchCaches_NoLock();
-            Persist_NoLock();
             _version++;
         }
 
@@ -396,7 +382,6 @@ public sealed partial class ImageSearchIndexService : IDisposable
             }
 
             InvalidateSearchCaches_NoLock();
-            Persist_NoLock();
             _version++;
         }
 

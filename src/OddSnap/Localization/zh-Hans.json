@@ -2116,7 +2116,6 @@
   "Private info": "隐私信息",
   "Hide private info": "隐藏隐私信息",
   "Words to hide": "要隐藏的词",
-  "Show more services": "显示更多服务",
   "AI tools": "AI 工具",
   "Record GIF": "录制 GIF",
   "1 language available from Windows": "Windows 提供 1 种语言",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "出了点问题",
   "Open in default app": "用默认应用打开",
   "Copy file path": "复制文件路径",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "拖动按钮可移动它们，拖到右侧可将其从预览中移除。",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "拖动按钮可移动它们，拖到“更多按钮”可将其从预览中移除。",
   "Put every button back where it started": "将每个按钮放回最初的位置",
   "Drop to take it off": "松开以移除",
   "Drag a button here to take it off the preview.": "将按钮拖到此处可将其从预览中移除。",
@@ -2757,5 +2756,8 @@
   "Stack": "堆叠",
   "Even margins": "均匀边距",
   "Waves": "波浪",
-  "Use for every screenshot": "用于每张截图"
+  "Use for every screenshot": "用于每张截图",
+  "Files you saved in other folders stay.": "保存在其他文件夹中的文件会保留。",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "如果文件所在的驱动器有回收站，保存在其他文件夹中的文件会移到回收站。",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "自动清理和“全部清除”会将它们移到回收站。"
 }

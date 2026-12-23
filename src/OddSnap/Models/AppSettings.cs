@@ -255,7 +255,6 @@ public sealed class AppSettings
     public double UiScale { get; set; } = DefaultUiScale;
     public string InterfaceLanguage { get; set; } = "auto";
     public bool ShowCrosshairGuides { get; set; } // off by default
-    public bool SettingsSidebarCompact { get; set; }
     public AnnotationPreferences Annotation { get; set; } = new();
     public bool ShowCursor { get; set; }
     public bool ShowOddSnapUiInScreenshots { get; set; } = true;

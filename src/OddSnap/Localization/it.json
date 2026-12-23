@@ -2116,7 +2116,6 @@
   "Private info": "Informazioni private",
   "Hide private info": "Nascondi informazioni private",
   "Words to hide": "Parole da nascondere",
-  "Show more services": "Mostra altri servizi",
   "AI tools": "Strumenti AI",
   "Record GIF": "Registra GIF",
   "1 language available from Windows": "1 lingua disponibile da Windows",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "Qualcosa è andato storto",
   "Open in default app": "Apri nell'app predefinita",
   "Copy file path": "Copia percorso file",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "Trascina i pulsanti per spostarli, o verso destra per toglierli dall'anteprima.",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "Trascina i pulsanti per spostarli, o su \"Altri pulsanti\" per toglierli dall'anteprima.",
   "Put every button back where it started": "Rimetti ogni pulsante al suo posto iniziale",
   "Drop to take it off": "Rilascia per toglierlo",
   "Drag a button here to take it off the preview.": "Trascina qui un pulsante per toglierlo dall'anteprima.",
@@ -2757,5 +2756,8 @@
   "Stack": "Pila",
   "Even margins": "Margini uguali",
   "Waves": "Onde",
-  "Use for every screenshot": "Usa per ogni screenshot"
+  "Use for every screenshot": "Usa per ogni screenshot",
+  "Files you saved in other folders stay.": "I file salvati in altre cartelle restano.",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "I file salvati in altre cartelle vengono spostati nel Cestino, se la loro unità ne ha uno.",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "La cancellazione automatica e \"Cancella tutto\" li spostano nel Cestino."
 }

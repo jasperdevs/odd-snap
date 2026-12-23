@@ -7,35 +7,44 @@ public sealed partial class HistoryService
 {
     public void PruneMissingFiles()
     {
-        bool changed;
+        HistoryEntry[] entries;
+        lock (_gate)
+            entries = _entries.ToArray();
+
+        // Looking at thousands of files takes a while, and saving a capture or showing history must not wait for it.
         var files = new CaptureFiles();
+        var missing = Array.FindAll(entries, entry => files.IsDeleted(entry.FilePath));
+        if (missing.Length == 0)
+            return;
+
+        var removed = new List<string>();
         lock (_gate)
         {
-            changed = _entries.RemoveAll(entry =>
+            // It may have been saved again in the meantime.
+            var gone = missing.Where(entry => files.IsDeleted(entry.FilePath)).ToHashSet();
+            _entries.RemoveAll(entry =>
             {
-                if (!files.IsDeleted(entry.FilePath))
+                if (!gone.Contains(entry))
                     return false;
 
                 _entriesByPath.Remove(entry.FilePath);
-                TryDeleteManagedThumbnail_NoLock(entry.FilePath);
+                removed.Add(entry.FilePath);
                 return true;
-            }) > 0;
+            });
+            if (removed.Count == 0)
+                return;
 
-            if (changed)
-            {
-                InvalidateFilteredCache();
-                MarkEntriesRewrite_NoLock();
-                ScheduleFlush_NoLock();
-            }
+            InvalidateFilteredCache();
+            QueueEntryDeletes_NoLock(removed);
+            ScheduleFlush_NoLock();
         }
 
-        if (changed)
-            NotifyChanged();
+        CleanUpInBackground(() => DeleteThumbnails(removed));
+        NotifyChanged();
     }
 
     public void PruneByRetention(HistoryRetentionPeriod retention)
     {
-        var filesToRecycle = new List<string>();
         lock (_gate)
         {
             // Nothing is rewritten unless something expired: this runs after every capture.
@@ -51,15 +60,11 @@ public sealed partial class HistoryService
 
             if (retention == HistoryRetentionPeriod.Never) return;
 
+            var expired = new List<string>();
             bool pictures = PruneExpiredEntries(_entries, cutoff, e =>
             {
                 _entriesByPath.Remove(e.FilePath);
-                switch (HistoryEntryUtilities.GetClearedFileAction(e.FilePath, HistoryDir, RecycleClearedFiles))
-                {
-                    case ClearedFileAction.Delete: TryDeleteHistoryFile_NoLock(e.FilePath, "retention cleanup"); break;
-                    case ClearedFileAction.Recycle: filesToRecycle.Add(e.FilePath); break;
-                }
-                TryDeleteManagedThumbnail_NoLock(e.FilePath);
+                expired.Add(e.FilePath);
             }) > 0;
             bool texts = _ocrEntries.RemoveAll(e => e.CapturedAt < cutoff) > 0;
             bool colors = _colorEntries.RemoveAll(e => e.CapturedAt < cutoff) > 0;
@@ -70,7 +75,8 @@ public sealed partial class HistoryService
             if (pictures)
             {
                 InvalidateFilteredCache();
-                MarkEntriesRewrite_NoLock();
+                QueueEntryDeletes_NoLock(expired);
+                ClearFilesInBackground_NoLock(expired);
             }
 
             _ocrDirty |= texts;
@@ -79,8 +85,6 @@ public sealed partial class HistoryService
             ScheduleFlush_NoLock();
         }
 
-        if (filesToRecycle.Count > 0)
-            _ = Task.Run(() => RecordingDeletion.RecycleAll(filesToRecycle));
         NotifyChanged();
     }
 
@@ -137,13 +141,36 @@ public sealed partial class HistoryService
         }
     }
 
+    /// <summary>
+    /// Writes a copy of what is new. The database can be in use for seconds, and saving a capture or showing history
+    /// must not wait for it.
+    /// </summary>
     public void FlushPendingWrites()
     {
-        lock (_gate)
-            FlushPendingWrites_NoLock();
+        // One after the other, or something older could be written over something newer.
+        lock (_writeGate)
+        {
+            HistoryFlushRequest? request;
+            lock (_gate)
+                request = TakePendingWrites_NoLock();
+            if (request is null)
+                return;
+
+            try
+            {
+                CreateDirectories();
+                HistoryStore.Flush(Database, request);
+            }
+            catch
+            {
+                lock (_gate)
+                    ReturnPendingWrites_NoLock(request);
+                throw;
+            }
+        }
     }
 
-    private void FlushPendingWrites_NoLock()
+    private HistoryFlushRequest? TakePendingWrites_NoLock()
     {
         if (!_entriesRewritePending &&
             !_ocrDirty &&
@@ -152,45 +179,47 @@ public sealed partial class HistoryService
             _pendingEntryUpserts.Count == 0 &&
             _pendingEntryDeletes.Count == 0)
         {
-            return;
+            return null;
         }
 
-        Directory.CreateDirectory(HistoryDir);
-        Directory.CreateDirectory(StickerDir);
-        Directory.CreateDirectory(ThumbnailDir);
-        Directory.CreateDirectory(ImageThumbnailDir);
-        var result = HistoryStore.Flush(DatabasePath, new HistoryFlushRequest(
-            _entries,
-            _ocrEntries,
-            _colorEntries,
-            _codeEntries,
+        var request = new HistoryFlushRequest(
+            _entriesRewritePending ? _entries.ConvertAll(HistoryEntryUtilities.CloneEntry) : [],
+            _ocrDirty ? _ocrEntries.ToList() : [],
+            _colorDirty ? _colorEntries.ToList() : [],
+            _codeDirty ? _codeEntries.ToList() : [],
             _entriesRewritePending,
             _pendingEntryUpserts,
             _pendingEntryDeletes,
             _ocrDirty,
             _colorDirty,
-            _codeDirty));
+            _codeDirty);
+        _pendingEntryUpserts = new(StringComparer.OrdinalIgnoreCase);
+        _pendingEntryDeletes = new(StringComparer.OrdinalIgnoreCase);
+        _entriesRewritePending = _ocrDirty = _colorDirty = _codeDirty = false;
+        return request;
+    }
 
-        if (result.EntriesRewriteCommitted)
+    /// <summary>It could not be written, so it is still new. What changed in the meantime is newer.</summary>
+    private void ReturnPendingWrites_NoLock(HistoryFlushRequest request)
+    {
+        _ocrDirty |= request.OcrDirty;
+        _colorDirty |= request.ColorDirty;
+        _codeDirty |= request.CodeDirty;
+        if (request.EntriesRewritePending)
+            MarkEntriesRewrite_NoLock();
+        if (_entriesRewritePending)
+            return;
+
+        foreach (var path in request.PendingEntryDeletes)
         {
-            _entriesRewritePending = false;
-            _pendingEntryUpserts.Clear();
-            _pendingEntryDeletes.Clear();
+            if (!_pendingEntryUpserts.ContainsKey(path))
+                _pendingEntryDeletes.Add(path);
         }
-        else if (result.EntryDeltaCommitted)
+        foreach (var (path, entry) in request.PendingEntryUpserts)
         {
-            _pendingEntryDeletes.Clear();
-            _pendingEntryUpserts.Clear();
+            if (!_pendingEntryDeletes.Contains(path))
+                _pendingEntryUpserts.TryAdd(path, entry);
         }
-
-        if (result.OcrCommitted)
-            _ocrDirty = false;
-
-        if (result.ColorCommitted)
-            _colorDirty = false;
-
-        if (result.CodeCommitted)
-            _codeDirty = false;
     }
 
     private void ScheduleFlush_NoLock()
@@ -232,48 +261,110 @@ public sealed partial class HistoryService
         _pendingEntryDeletes.Add(filePath);
     }
 
-    private static string GetManagedThumbnailPath(string filePath)
+    private static readonly TimeSpan CleanUpPatience = TimeSpan.FromSeconds(10);
+    private readonly object _cleanUpGate = new();
+    private Task _cleanUp = Task.CompletedTask;
+
+    private string Database => Path.Combine(_directory, "history.db");
+    private string Stickers => Path.Combine(_directory, "stickers");
+    private string VideoThumbnails => Path.Combine(_directory, "cache", "video-thumbs");
+    private string ImageThumbnails => Path.Combine(_directory, "cache", "thumbs");
+
+    private void CreateDirectories()
     {
-        var fileKey = HistoryEntryUtilities.GetStablePathKey(filePath);
-        return Path.Combine(ThumbnailDir, fileKey + ".jpg");
+        Directory.CreateDirectory(_directory);
+        Directory.CreateDirectory(Stickers);
+        Directory.CreateDirectory(VideoThumbnails);
+        Directory.CreateDirectory(ImageThumbnails);
     }
 
-    private void TryDeleteManagedThumbnail_NoLock(string filePath)
+    /// <summary>One after the other, and waited for when OddSnap closes.</summary>
+    private void CleanUpInBackground(Action cleanUp)
+    {
+        lock (_cleanUpGate)
+        {
+            _cleanUp = _cleanUp.ContinueWith(_ =>
+            {
+                try { cleanUp(); } catch (Exception ex) { AppDiagnostics.LogError("history.clean-up", ex); }
+            }, TaskScheduler.Default);
+        }
+    }
+
+    /// <summary>
+    /// For what was cleared from history. Only its own files are deleted: those in other folders belong to the user,
+    /// and go to the Recycle Bin when that was asked for.
+    /// </summary>
+    private void ClearFilesInBackground_NoLock(List<string> paths)
+    {
+        bool recycle = RecycleClearedFiles;
+        CleanUpInBackground(() =>
+        {
+            var toRecycle = new List<string>();
+            foreach (var path in paths)
+            {
+                if (IsInHistory(path))
+                    continue;
+
+                switch (HistoryEntryUtilities.GetClearedFileAction(path, _directory, recycle))
+                {
+                    case ClearedFileAction.Delete: TryDeleteHistoryFile(path, "cleared"); break;
+                    case ClearedFileAction.Recycle: toRecycle.Add(path); break;
+                }
+            }
+
+            DeleteThumbnails(paths);
+            foreach (var path in toRecycle)
+            {
+                // Windows takes a while for each, so this is asked again.
+                if (!IsInHistory(path))
+                    RecycleFile(path);
+            }
+        });
+    }
+
+    /// <summary>Under the name of a deleted capture there can be a new one by now, which must not be deleted.</summary>
+    private bool IsInHistory(string path)
+    {
+        lock (_gate)
+            return _entriesByPath.ContainsKey(path);
+    }
+
+    /// <summary>Looks through the folder once for all of them, which with thousands takes seconds when done for each.</summary>
+    private void DeleteThumbnails(IReadOnlyCollection<string> captures)
     {
         try
         {
-            var thumbPath = GetManagedThumbnailPath(filePath);
-            if (File.Exists(thumbPath))
-                File.Delete(thumbPath);
+            var keys = captures.Select(HistoryEntryUtilities.GetStablePathKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var (folder, pattern) in new[] { (VideoThumbnails, "*.jpg"), (ImageThumbnails, "*.png") })
+            {
+                if (!Directory.Exists(folder))
+                    continue;
+
+                // The name starts with the key of the capture. Pictures have their size and date after it.
+                foreach (var thumbnail in Directory.EnumerateFiles(folder, pattern).ToList())
+                {
+                    if (!keys.Contains(Path.GetFileNameWithoutExtension(thumbnail).Split('-')[0]))
+                        continue;
+
+                    try { File.Delete(thumbnail); }
+                    catch (Exception ex) { AppDiagnostics.LogWarning("history.thumbnail-delete", $"Failed to delete the thumbnail {Path.GetFileName(thumbnail)}.", ex); }
+                }
+            }
         }
         catch (Exception ex)
         {
-            AppDiagnostics.LogWarning("history.thumbnail-delete", $"Failed to delete the managed thumbnail for {filePath}.", ex);
-        }
-
-        try
-        {
-            if (!Directory.Exists(ImageThumbnailDir))
-                return;
-
-            var fileKey = HistoryEntryUtilities.GetStablePathKey(filePath);
-            foreach (var thumbPath in Directory.EnumerateFiles(ImageThumbnailDir, fileKey + "-*.png", SearchOption.TopDirectoryOnly))
-                File.Delete(thumbPath);
-        }
-        catch (Exception ex)
-        {
-            AppDiagnostics.LogWarning("history.thumbnail-delete", $"Failed to delete managed image thumbnails for {filePath}.", ex);
+            AppDiagnostics.LogWarning("history.thumbnail-delete", "Failed to delete thumbnails.", ex);
         }
     }
 
     private void EnsureDatabase_NoLock()
     {
-        HistoryStore.EnsureDatabase(DatabasePath);
+        HistoryStore.EnsureDatabase(Database);
     }
 
     private void LoadFromDatabase_NoLock()
     {
-        var loadResult = HistoryStore.Load(DatabasePath);
+        var loadResult = HistoryStore.Load(Database);
         _entries = loadResult.Entries;
         RebuildEntryLookup_NoLock();
         _ocrEntries = loadResult.OcrEntries;

@@ -325,6 +325,7 @@ public partial class App
             _historyService.JpegQuality = _settingsService.Settings.JpegQuality;
             _historyService.RecycleClearedFiles = _settingsService.Settings.HistoryRetentionRecyclesFiles;
             _historyService.CaptureImageFormat = _settingsService.Settings.CaptureImageFormat;
+            CaptureOutputService.ForNewCapture(_historyService.CaptureImageFormat); // gets the part for WebP ready
             QueueHistoryMaintenance();
             return _historyService;
         }
@@ -332,20 +333,23 @@ public partial class App
 
     private ImageSearchIndexService EnsureImageSearchIndexService()
     {
-        lock (_historyGate)
+        // A lock of its own. After an update the index can be made again, and a capture must not wait for that.
+        lock (_imageSearchIndexGate)
         {
-            if (_imageSearchIndexService is null)
+            if (_imageSearchIndexService is not { } index)
             {
-                _imageSearchIndexService = new ImageSearchIndexService();
-                _imageSearchIndexService.Load();
-                if (_historyService is not null && _settingsService!.Settings.AutoIndexImages)
-                    _imageSearchIndexService.RequestSync(_historyService.ImageEntries, _settingsService!.Settings.OcrLanguageTag);
+                index = new ImageSearchIndexService();
+                index.Load(); // what is not read yet is looked for by the maintenance
+                lock (_historyGate)
+                    _imageSearchIndexService = index;
             }
 
             QueueHistoryMaintenance();
-            return _imageSearchIndexService;
+            return index;
         }
     }
+
+    private readonly object _imageSearchIndexGate = new();
 
     /// <summary>
     /// Looks at every file in history, which takes a while with thousands of them. Each capture asks for the history,
@@ -357,7 +361,6 @@ public partial class App
             return;
 
         HistoryService historyService;
-        ImageSearchIndexService? imageSearchIndexService;
         HistoryRetentionPeriod retention;
         bool shouldIndex;
         string? ocrLanguageTag;
@@ -373,7 +376,6 @@ public partial class App
             _historyMaintenanceScheduled = true;
             _lastHistoryMaintenance = Stopwatch.GetTimestamp();
             historyService = _historyService;
-            imageSearchIndexService = _imageSearchIndexService;
             retention = _settingsService.Settings.HistoryRetention;
             shouldIndex = _settingsService.Settings.AutoIndexImages;
             ocrLanguageTag = _settingsService.Settings.OcrLanguageTag;
@@ -387,6 +389,14 @@ public partial class App
                 historyService.PruneByRetention(retention);
                 DrawingStore.CleanUp(DateTime.UtcNow);
 
+                // Done in one step: an index that is loaded after this can ask for maintenance of its own.
+                ImageSearchIndexService? imageSearchIndexService;
+                lock (_historyGate)
+                {
+                    imageSearchIndexService = _imageSearchIndexService;
+                    _historyMaintenanceScheduled = false;
+                }
+
                 if (shouldIndex && imageSearchIndexService is not null)
                 {
                     imageSearchIndexService.RequestSync(
@@ -397,9 +407,6 @@ public partial class App
             catch (Exception ex)
             {
                 AppDiagnostics.LogError("lifecycle.history-maintenance", ex);
-            }
-            finally
-            {
                 lock (_historyGate)
                     _historyMaintenanceScheduled = false;
             }
@@ -500,11 +507,12 @@ public partial class App
 
                 using var process = System.Diagnostics.Process.GetCurrentProcess();
                 var privateBytes = process.PrivateMemorySize64;
-                SettingsWindow.TrimThumbCache(privateBytes >= IdleTrimPrivateBytesThreshold ? 48 : 72);
-
                 // Heavier caches (search index, OCR engines, capture device) are released when
                 // idle unless Fast capture keeps them ready; then only when memory is high.
                 bool keepCaptureReady = _settingsService?.Settings.FastCapture == true;
+                // Without a Settings window nothing shows thumbnails, and it reads them from disk again.
+                SettingsWindow.TrimThumbCache(!keepCaptureReady && _settingsWindow is null ? 0
+                    : privateBytes >= IdleTrimPrivateBytesThreshold ? 48 : 72);
                 bool releaseCaptureDevice = !keepCaptureReady || privateBytes >= IdleTrimPrivateBytesThreshold;
                 if (releaseCaptureDevice)
                 {

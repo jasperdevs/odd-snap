@@ -43,9 +43,32 @@ public sealed partial class RegionOverlayForm
 
     internal Bitmap RenderSelection(Rectangle selection)
     {
+        // Turned drawings get slightly other edges when drawn from another corner, so those are still cut from the whole.
+        if (HasAnnotations && !ShouldCacheCommittedAnnotationsBitmap() && _drawings.All(drawing => drawing.Rotation == 0))
+            return RenderLargeSelection(selection);
+
         var source = SelectionSource(out var temporary);
         using (temporary)
             return ScreenCapture.CropRegion(source, selection);
+    }
+
+    /// <summary>Draws only the selected part: with several large monitors, a copy of everything takes long and a lot of memory.</summary>
+    private Bitmap RenderLargeSelection(Rectangle selection)
+    {
+        // The same limits as ScreenCapture.CropRegion.
+        int x = Math.Max(0, selection.X), y = Math.Max(0, selection.Y);
+        int width = Math.Min(selection.Width, _bmpW - x), height = Math.Min(selection.Height, _bmpH - y);
+        if (width <= 0 || height <= 0)
+            return new Bitmap(1, 1);
+
+        var result = new Bitmap(width, height, PixelFormat.Format32bppPArgb);
+        using var g = Graphics.FromImage(result);
+        g.CompositingMode = CompositingMode.SourceCopy;
+        g.DrawImage(_screenshot, new Rectangle(0, 0, width, height), new Rectangle(x, y, width, height), GraphicsUnit.Pixel);
+        g.CompositingMode = CompositingMode.SourceOver;
+        g.TranslateTransform(-x, -y);
+        RenderAnnotationsTo(g);
+        return result;
     }
 
     /// <summary>

@@ -26,6 +26,8 @@ public partial class SettingsWindow
     private Dictionary<string, HistoryItemVM> _allHistoryItemsByPath = new(StringComparer.OrdinalIgnoreCase);
     private List<HistoryItemVM> _allGifItems = new();
     private List<HistoryItemVM> _allStickerItems = new();
+    // By path, because the items are made again when history changes.
+    private readonly HashSet<string> _selectedFiles = new(StringComparer.OrdinalIgnoreCase);
     private List<HistoryItemVM> _filteredGifItems = new();
     private List<HistoryItemVM> _filteredStickerItems = new();
     private bool _mediaHistoryCacheReady;
@@ -49,8 +51,7 @@ public partial class SettingsWindow
     private const int ImageHistoryPageSize = HistoryInitialPageSize;
     private const int HistoryAppendPageSize = 18;
     private const int HistoryLookaheadCount = 6;
-    private const int TextHistoryCardCacheLimit = HistoryAppendPageSize * 12;
-    private const int TextHistorySearchCacheLimit = HistoryAppendPageSize * 24;
+    private const int TextHistorySearchCacheLimit = 10_000;
     private const int HistoryVirtualizationThreshold = 120;
     private const double HistoryCardMargin = 3d;
     private const double HistoryCardPreferredWidth = 168d;
@@ -75,8 +76,15 @@ public partial class SettingsWindow
     private readonly Dictionary<ColorHistoryEntry, string> _colorSearchTextCache = new();
     private readonly Dictionary<CodeHistoryEntry, string> _codeSearchTextCache = new();
 
+    // Only for a list that is complete. Without a search or filter it grows while scrolling, below its dates.
     private bool ShouldUseVirtualizedImageHistory(IReadOnlyCollection<HistoryItemVM> items)
-        => items.Count >= HistoryVirtualizationThreshold;
+        => items.Count >= HistoryVirtualizationThreshold && !IsBrowsingImageHistory();
+
+    private bool IsBrowsingImageHistory()
+        => !IsHistoryUploadFilterActive() &&
+           (!_settingsService.Settings.ShowImageSearchBar ||
+            string.IsNullOrWhiteSpace(_imageSearchQuery) ||
+            _settingsService.Settings.ImageSearchSources == ImageSearchSourceOptions.None);
 
     private void ShowHistoryEmptyState(string title, string detail, bool showRetry = false)
     {
@@ -112,29 +120,25 @@ public partial class SettingsWindow
         if (!_historyImageCacheReady || _historyLoadInProgress || _pendingHistoryDiskRefresh)
             return false;
 
-        var selectedPaths = _allHistoryItems
-            .Where(item => item.IsSelected)
-            .Select(item => item.Entry.FilePath)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var entries = _historyService.ImageEntries;
-        _allImageHistoryEntries = entries;
-        ResetMaterializedImageHistory();
-        EnsureMaterializedImageHistoryItems(Math.Min(_historyRenderCount <= 0 ? ImageHistoryPageSize : _historyRenderCount, entries.Count), selectedPaths);
+        // As many as before: a list that a search has completed does not become shorter.
+        RefreshMaterializedImageHistory(_historyService.ImageEntries, Math.Max(ImageHistoryPageSize, _allHistoryItems.Count));
         ApplyImageSearchFilter();
 
         return true;
     }
 
-    private HistoryItemVM CreateHistoryItemViewModel(HistoryEntry entry, bool isSelected, bool hydrateSearchMetadata)
+    private HistoryItemVM CreateHistoryItemViewModel(HistoryEntry entry, bool hydrateSearchMetadata)
     {
         var vm = new HistoryItemVM();
-        UpdateHistoryItemViewModel(vm, entry, isSelected, hydrateSearchMetadata);
+        UpdateHistoryItemViewModel(vm, entry, hydrateSearchMetadata);
         return vm;
     }
 
-    private void UpdateHistoryItemViewModel(HistoryItemVM vm, HistoryEntry entry, bool isSelected, bool hydrateSearchMetadata)
+    private void UpdateHistoryItemViewModel(HistoryItemVM vm, HistoryEntry entry, bool hydrateSearchMetadata)
     {
         vm.Entry = entry;
+        vm.ShownEntry = HistoryEntryUtilities.CloneEntry(entry);
+        vm.FileLength = null;
         vm.ThumbPath = entry.FilePath;
         vm.Dimensions = entry.Width > 0 ? $"{entry.Width} x {entry.Height}" : "";
         vm.TimeAgo = FormatTimeAgo(entry.CapturedAt);
@@ -154,7 +158,6 @@ public partial class SettingsWindow
         vm.OcrSearchText = "";
         vm.SemanticSearchText = "";
 
-        vm.IsSelected = isSelected;
         if (vm.ThumbnailLoaded && IsStaleHistoryPlaceholder(vm.ThumbnailSource, entry.Kind))
         {
             vm.ThumbnailLoaded = false;
@@ -170,9 +173,13 @@ public partial class SettingsWindow
 
     private void HydrateHistoryItemSearchMetadata(HistoryItemVM vm)
     {
-        vm.SearchText = _imageSearchIndexService.BuildSearchText(vm.Entry.FilePath, vm.Entry.FileName);
-        vm.NormalizedSearchText = ImageSearchQueryMatcher.Normalize(vm.SearchText);
-        if (_settingsService.Settings.ShowImageSearchBar)
+        if (_settingsService.Settings.ShowImageSearchBar && !_settingsService.Settings.ShowImageSearchDiagnostics)
+        {
+            vm.ImageSearchStatusText = _imageSearchIndexService.GetStatusText(vm.Entry.FilePath);
+            vm.ImageSearchDiagnosticsText = "";
+            vm.ImageSearchMatchText = "";
+        }
+        else if (_settingsService.Settings.ShowImageSearchBar)
         {
             var diagnostics = _imageSearchIndexService.GetDiagnostics(
                 vm.Entry.FilePath,
@@ -214,6 +221,57 @@ public partial class SettingsWindow
         _lastImmediateSearchResults = new List<HistoryItemVM>();
     }
 
+    /// <summary>
+    /// One item for each file, for as long as it is in history: the cards on the screen, what a search found and the
+    /// whole list must not each have their own. Only a card that shows something else by now is made again.
+    /// </summary>
+    private void RefreshMaterializedImageHistory(IReadOnlyList<HistoryEntry> entries, int count)
+    {
+        var known = _allHistoryItemsByPath.ToList();
+        ResetMaterializedImageHistory();
+        _allImageHistoryEntries = entries;
+        var paths = entries.Select(entry => entry.FilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var (path, vm) in known)
+        {
+            if (paths.Contains(path))
+                _allHistoryItemsByPath[path] = vm;
+        }
+
+        // What is selected stays in the list, however far down it is.
+        for (int i = entries.Count - 1; i >= count && _selectedFiles.Count > 0; i--)
+        {
+            if (_selectedFiles.Contains(entries[i].FilePath))
+                count = i + 1;
+        }
+
+        EnsureMaterializedImageHistoryItems(count);
+    }
+
+    private void BringHistoryItemUpToDate(HistoryItemVM vm, HistoryEntry entry)
+    {
+        // The entry itself is changed when an upload is done, so it is compared with what it was.
+        if (ReferenceEquals(vm.Entry, entry) && HistoryEntryUtilities.IsSame(vm.ShownEntry, entry))
+            return;
+
+        if (vm.Card is { } card)
+        {
+            if (_useVirtualizedImageHistory)
+            {
+                _virtualizedHistoryStartIndex = -1;
+                _ = TryPostToSettingsDispatcher(UpdateVirtualizedHistoryViewport, System.Windows.Threading.DispatcherPriority.Render, "settings.history-cards-post");
+            }
+            else if (VisualTreeHelper.GetParent(card) is System.Windows.Controls.Panel)
+            {
+                Replace(card, new HistoryCardSpace(vm, card.DesiredSize));
+                QueueHistoryCardsNearView();
+            }
+
+            ReleaseHistoryCard(vm);
+        }
+
+        UpdateHistoryItemViewModel(vm, entry, hydrateSearchMetadata: false);
+    }
+
     private void InvalidateHistoryCategoryCaches()
     {
         _mediaHistoryCacheReady = false;
@@ -222,7 +280,7 @@ public partial class SettingsWindow
         _stickerHistoryCacheKey = null;
     }
 
-    private void EnsureMaterializedImageHistoryItems(int count, HashSet<string>? selectedPaths = null)
+    private void EnsureMaterializedImageHistoryItems(int count)
     {
         if (_allImageHistoryEntries.Count == 0)
             return;
@@ -235,11 +293,12 @@ public partial class SettingsWindow
             var entry = _allImageHistoryEntries[i];
             if (_allHistoryItemsByPath.TryGetValue(entry.FilePath, out var existing))
             {
+                BringHistoryItemUpToDate(existing, entry);
                 _allHistoryItems.Add(existing);
                 continue;
             }
 
-            var vm = CreateHistoryItemViewModel(entry, selectedPaths?.Contains(entry.FilePath) == true, hydrateSearchMetadata: false);
+            var vm = CreateHistoryItemViewModel(entry, hydrateSearchMetadata: false);
             _allHistoryItems.Add(vm);
             _allHistoryItemsByPath[entry.FilePath] = vm;
         }
@@ -270,6 +329,8 @@ public partial class SettingsWindow
         _imageHistoryLoadFailed = false;
         _deferHistoryMonitor = true;
         HistoryStack.Children.Clear();
+        ReleaseHistoryCards(_historyItems);
+        _historyItems = new List<HistoryItemVM>();
         _filteredHistoryItems = new List<HistoryItemVM>(); // otherwise an unchanged list is not drawn again
         HideHistoryEmptyState();
         HistoryCountText.Text = LocalizationService.Translate("Loading captures...");
@@ -284,16 +345,8 @@ public partial class SettingsWindow
             await Task.Yield();
             cancellationToken.ThrowIfCancellationRequested();
             var entries = _historyService.ImageEntries;
-            var selectedPaths = _allHistoryItems
-                .Where(i => i.IsSelected)
-                .Select(i => i.Entry.FilePath)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            cancellationToken.ThrowIfCancellationRequested();
-            _allImageHistoryEntries = entries;
-            ResetMaterializedImageHistory();
             _historyRenderCount = Math.Min(ImageHistoryPageSize, entries.Count);
-            EnsureMaterializedImageHistoryItems(_historyRenderCount, selectedPaths);
+            RefreshMaterializedImageHistory(entries, _historyRenderCount);
             cancellationToken.ThrowIfCancellationRequested();
             var providerFilterReset = RefreshHistoryUploadProviderFilterItems(entries);
             if (providerFilterReset)
@@ -311,7 +364,8 @@ public partial class SettingsWindow
                     try
                     {
                         if (!_isClosed && IsLoaded && HistoryTab.IsChecked == true && HistoryCategoryCombo.SelectedIndex == 0)
-                            _imageSearchIndexService.RequestSync(entries, _settingsService.Settings.OcrLanguageTag);
+                            // Opening Settings has all of them looked at already.
+                            _imageSearchIndexService.RequestSync(entries, _settingsService.Settings.OcrLanguageTag, onlyChanged: true);
                     }
                     catch (Exception ex)
                     {
@@ -375,8 +429,10 @@ public partial class SettingsWindow
         }
 
         HistoryStack.Children.Clear();
+        ReleaseHistoryCards(_historyItems);
         _historyItems = _filteredHistoryItems.GetRange(0, _historyRenderCount);
-        AppendGroupedHistoryItems(HistoryStack, _historyItems, CreateHistoryCard);
+        AppendGroupedHistoryItems(HistoryStack, _historyItems);
+        UpdateHistoryCardsNearView();
         var renderLookahead = Math.Min(HistoryLookaheadCount, _allHistoryItems.Count - _historyRenderCount);
         PrimeHistoryThumbnailLoads(_historyItems, _allHistoryItems, _historyRenderCount, Math.Max(0, renderLookahead));
         sw.Stop();
@@ -410,28 +466,22 @@ public partial class SettingsWindow
             return;
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var previousOffset = ImagesPanel.VerticalOffset;
-        var previousCount = _allHistoryItems.Count;
-        _historyRenderCount = Math.Min(_historyRenderCount + ImageHistoryPageSize, _allImageHistoryEntries.Count);
+        var previousCount = _historyItems.Count;
+        _historyRenderCount = Math.Min(previousCount + ImageHistoryPageSize, _allImageHistoryEntries.Count);
         EnsureMaterializedImageHistoryItems(_historyRenderCount);
 
-        var appendCount = _historyRenderCount - previousCount;
-        if (appendCount <= 0)
-            return;
-        var appended = _allHistoryItems.GetRange(previousCount, appendCount);
+        // After a search or filter the whole list is known already, and only its cards are missing.
+        if (_filteredHistoryItems.Count < _historyRenderCount)
+            _filteredHistoryItems.AddRange(_allHistoryItems.GetRange(_filteredHistoryItems.Count, _historyRenderCount - _filteredHistoryItems.Count));
+        var appended = _filteredHistoryItems.GetRange(previousCount, _historyRenderCount - previousCount);
 
-        _filteredHistoryItems.AddRange(appended);
         _historyItems.AddRange(appended);
-        AppendGroupedHistoryItems(HistoryStack, appended, CreateHistoryCard);
+        AppendGroupedHistoryItems(HistoryStack, appended);
+        QueueHistoryCardsNearView();
         var lookaheadCount = Math.Min(HistoryLookaheadCount, _allHistoryItems.Count - _historyRenderCount);
         PrimeHistoryThumbnailLoads(appended, _allHistoryItems, _historyRenderCount, Math.Max(0, lookaheadCount));
         UpdateLoadedImageHistoryCountText();
 
-        _ = TryPostToSettingsDispatcher(() =>
-        {
-            if (!_isClosed && IsLoaded && HistoryTab.IsChecked == true && HistoryCategoryCombo.SelectedIndex == 0)
-                ImagesPanel.ScrollToVerticalOffset(previousOffset);
-        }, System.Windows.Threading.DispatcherPriority.Background, "settings.image-history-append-scroll-post");
         sw.Stop();
         AppDiagnostics.LogInfo(
             "history.append-images",
@@ -448,14 +498,13 @@ public partial class SettingsWindow
 
         var loadedPrefix = totalCount > loadedCount
             ? string.Format(LocalizationService.Translate("{0} of {1} captures loaded"), loadedCount, totalCount)
-            : string.Format(LocalizationService.Translate("{0} captures"), loadedCount);
+            : SingularIfOne(loadedCount, string.Format(LocalizationService.Translate("{0} captures"), loadedCount));
         HistoryCountText.Text = loadedPrefix + " · " + FormatStorageSize(visibleBytes);
     }
 
     private void RenderVirtualizedHistoryItems(bool resetScrollPosition)
     {
         EnsureHistoryVirtualizedElements();
-        _historyItems.Clear();
         _virtualizedHistoryStartIndex = -1;
         _virtualizedHistoryEndIndex = -1;
 
@@ -713,6 +762,7 @@ public partial class SettingsWindow
         if (vm.Card is Border existing)
         {
             DetachElementFromParent(existing);
+            existing.Width = HistoryCardPreferredWidth;
             if (_settingsService.Settings.ShowImageSearchDiagnostics || ShouldShowHistoryCardStatus(vm.ImageSearchStatusText))
                 HydrateHistoryItemSearchMetadataIfNeeded(vm);
             RefreshHistoryCardTextMetadata(vm);
@@ -746,6 +796,9 @@ public partial class SettingsWindow
 
         vm.Card = null;
         vm.ThumbnailImage = null;
+        // The cache has the last ones. Kept here, every picture ever scrolled past would stay in memory.
+        vm.ThumbnailSource = null;
+        vm.ThumbnailLoaded = false;
         vm.SelectionBadge = null;
         vm.FileNameTextBlock = null;
         vm.TimeStatusTextBlock = null;
@@ -787,13 +840,6 @@ public partial class SettingsWindow
         ReleaseHistoryCards(_allHistoryItems);
         ReleaseHistoryCards(_allGifItems);
         ReleaseHistoryCards(_allStickerItems);
-        foreach (var card in _ocrHistoryCardCache.Values)
-            DetachElementFromParent(card);
-        foreach (var card in _colorHistoryCardCache.Values)
-            DetachElementFromParent(card);
-        foreach (var card in _codeHistoryCardCache.Values)
-            DetachElementFromParent(card);
-
         HistoryStack.Children.Clear();
         GifStack.Children.Clear();
         StickerStack.Children.Clear();
@@ -819,6 +865,9 @@ public partial class SettingsWindow
         _colorHistoryCardCache.Clear();
         _codeHistoryCardCache.Clear();
         _codePreviewCache.Clear();
+        _selectedFiles.Clear();
+        _selectedEntries.Clear();
+        _expandedOcrEntries.Clear();
         _ocrSearchTextCache.Clear();
         _colorSearchTextCache.Clear();
         _codeSearchTextCache.Clear();
@@ -913,25 +962,22 @@ public partial class SettingsWindow
             return;
 
         vm.Card.SetResourceReference(Border.BorderBrushProperty,
-            vm.IsSelected ? "AccentFillColorDefaultBrush" : "CardStrokeColorDefaultBrush");
+            IsSelected(vm) ? "AccentFillColorDefaultBrush" : "CardStrokeColorDefaultBrush");
 
         if (vm.SelectionBadge != null)
         {
-            vm.SelectionBadge.Visibility = _selectMode || vm.IsSelected ? Visibility.Visible : Visibility.Collapsed;
+            vm.SelectionBadge.Visibility = _selectMode || IsSelected(vm) ? Visibility.Visible : Visibility.Collapsed;
             if (vm.SelectionBadge is Border badge)
-                ApplySelectionBadgeState(badge, vm.IsSelected);
-            UpdateSelectionBadgeAccessibility(vm.SelectionBadge, vm.IsSelected);
+                ApplySelectionBadgeState(badge, IsSelected(vm));
+            UpdateSelectionBadgeAccessibility(vm.SelectionBadge, IsSelected(vm));
             if (vm.SelectionBadge is FrameworkElement { Tag: UIElement check })
-                check.Visibility = vm.IsSelected ? Visibility.Visible : Visibility.Hidden;
+                check.Visibility = IsSelected(vm) ? Visibility.Visible : Visibility.Hidden;
         }
     }
 
     private void ToggleSelectMode(object sender, RoutedEventArgs e)
     {
         _selectMode = !_selectMode;
-        if (!_selectMode)
-            ClearCurrentHistorySelections();
-
         UpdateSelectModeControls();
         RefreshVisibleCardSelections();
         UpdateImageSearchActionButtons();
@@ -939,6 +985,8 @@ public partial class SettingsWindow
 
     private void UpdateSelectModeControls()
     {
+        if (!_selectMode)
+            ClearHistorySelections();
         SelectBtn.Content = LocalizationService.Translate(_selectMode ? "Done" : "Select");
         UpdateHistoryActionButtons();
     }
@@ -1040,29 +1088,50 @@ public partial class SettingsWindow
     {
         return HistoryCategoryCombo.SelectedIndex switch
         {
-            0 or 2 or 4 => GetCurrentHistorySelectionItems().Count(item => item.IsSelected),
-            1 => OcrStack.Children.OfType<Border>().Count(card => card.Tag is true),
-            3 => ColorStack.Children.OfType<Border>().Count(card => card.Tag is ColorHistoryEntry),
-            5 => CodeStack.Children.OfType<Border>().Count(card => card.Tag is CodeHistoryEntry),
+            0 or 2 or 4 => GetCurrentHistorySelectionItems().Count(IsSelected),
+            1 => _filteredOcrEntries.Count(_selectedEntries.Contains),
+            3 => _filteredColorEntries.Count(_selectedEntries.Contains),
+            5 => _filteredCodeEntries.Count(_selectedEntries.Contains),
             _ => 0
         };
     }
 
-    private void ClearCurrentHistorySelections()
+    /// <summary>In every category: what was picked in one of the others must not still be there the next time.</summary>
+    private void ClearHistorySelections()
     {
-        foreach (var item in GetCurrentHistorySelectionItems())
-            item.IsSelected = false;
+        var selected = _allHistoryItemsByPath.Values.Concat(_allGifItems).Concat(_allStickerItems).Where(IsSelected).ToList();
+        _selectedFiles.Clear();
+        selected.ForEach(UpdateCardSelection);
 
-        foreach (var card in GetCurrentSelectableCards())
-            ClearSelectableCardSelection(card);
+        _selectedEntries.Clear();
+        foreach (var card in GetTextHistoryCards())
+            RefreshSelectableCardSelection(card);
     }
 
+    /// <summary>
+    /// After every search and filter: what is not in the list any more cannot be seen, so it is not selected either.
+    /// "Delete selected" and its number are only about what is there.
+    /// </summary>
+    private void ForgetHiddenSelection()
+    {
+        switch (HistoryCategoryCombo.SelectedIndex)
+        {
+            case 0 or 2 or 4: _selectedFiles.IntersectWith(GetCurrentHistorySelectionItems().Select(item => item.Entry.FilePath)); break;
+            case 1: _selectedEntries.IntersectWith(_filteredOcrEntries); break;
+            case 3: _selectedEntries.IntersectWith(_filteredColorEntries); break;
+            case 5: _selectedEntries.IntersectWith(_filteredCodeEntries); break;
+        }
+    }
+
+    private bool IsSelected(HistoryItemVM vm) => _selectedFiles.Contains(vm.Entry.FilePath);
+
+    /// <summary>Only the cards near the view are there. The others look right when they are made.</summary>
     private void RefreshVisibleCardSelections()
     {
-        foreach (var item in GetCurrentHistorySelectionItems())
+        foreach (var item in _allHistoryItemsByPath.Values.Concat(_allGifItems).Concat(_allStickerItems))
             UpdateCardSelection(item);
 
-        foreach (var card in GetCurrentSelectableCards())
+        foreach (var card in GetTextHistoryCards())
             RefreshSelectableCardSelection(card);
     }
 
@@ -1077,54 +1146,14 @@ public partial class SettingsWindow
         };
     }
 
-    private IEnumerable<Border> GetCurrentSelectableCards()
-    {
-        return HistoryCategoryCombo.SelectedIndex switch
-        {
-            1 => OcrStack.Children.OfType<Border>().Where(IsSelectableHistoryCard),
-            3 => ColorStack.Children.OfType<Border>().Where(IsSelectableHistoryCard),
-            5 => CodeStack.Children.OfType<Border>().Where(IsSelectableHistoryCard),
-            _ => Enumerable.Empty<Border>()
-        };
-    }
-
-    private static bool IsSelectableHistoryCard(Border card)
-    {
-        return card.Child is Grid root &&
-               root.Children.OfType<Border>().Any(badge => badge.Tag is UIElement);
-    }
-
-    private void ClearSelectableCardSelection(Border card)
-    {
-        if (HistoryCategoryCombo.SelectedIndex == 1)
-            card.Tag = false;
-        else if (HistoryCategoryCombo.SelectedIndex == 3)
-            card.Tag = null;
-        else if (HistoryCategoryCombo.SelectedIndex == 5)
-            card.Tag = null;
-
-        RefreshSelectableCardSelection(card);
-    }
+    private IEnumerable<Border> GetTextHistoryCards()
+        => _ocrHistoryCardCache.Values.Concat(_colorHistoryCardCache.Values).Concat(_codeHistoryCardCache.Values);
 
     private void RefreshSelectableCardSelection(Border card)
     {
-        if (card.Child is not Grid root)
-            return;
-
-        var badge = root.Children.OfType<Border>().FirstOrDefault(candidate => candidate.Tag is UIElement);
-        if (badge is null)
-            return;
-
-        var selected = HistoryCategoryCombo.SelectedIndex switch
-        {
-            1 => card.Tag is true,
-            3 => card.Tag is ColorHistoryEntry,
-            5 => card.Tag is CodeHistoryEntry,
-            _ => false
-        };
-
-        UpdateSelectableCardSelection(card, badge, selected);
-        UpdateHistoryActionButtons();
+        if (card.Child is Grid root &&
+            root.Children.OfType<Border>().FirstOrDefault(candidate => candidate.Tag is UIElement) is { } badge)
+            UpdateSelectableCardSelection(card, badge, _selectedEntries.Contains(card.DataContext));
     }
 
     private void DeleteAllClick(object sender, RoutedEventArgs e)
@@ -1146,7 +1175,7 @@ public partial class SettingsWindow
 
             CancelImageSearchWork();
             if (HistoryCategoryCombo.SelectedIndex == 0) _historyService.ClearImages();
-            else if (HistoryCategoryCombo.SelectedIndex == 2) DeleteMediaItems(_allGifItems);
+            else if (HistoryCategoryCombo.SelectedIndex == 2) _historyService.ClearMedia();
             else if (HistoryCategoryCombo.SelectedIndex == 1) _historyService.ClearOcr();
             else if (HistoryCategoryCombo.SelectedIndex == 3) _historyService.ClearColors();
             else if (HistoryCategoryCombo.SelectedIndex == 5) _historyService.ClearCodes();
@@ -1187,44 +1216,36 @@ public partial class SettingsWindow
                 return;
 
             CancelImageSearchWork();
-            _selectMode = false;
-            UpdateSelectModeControls();
-
             if (HistoryCategoryCombo.SelectedIndex == 0)
             {
-                var toDelete = _filteredHistoryItems.Where(i => i.IsSelected).Select(i => i.Entry).ToList();
+                var toDelete = _filteredHistoryItems.Where(IsSelected).Select(i => i.Entry).ToList();
                 _historyService.DeleteEntries(toDelete);
             }
             else if (HistoryCategoryCombo.SelectedIndex == 2)
             {
-                DeleteMediaItems(_filteredGifItems.Where(i => i.IsSelected).ToList());
+                DeleteMediaItems(_filteredGifItems.Where(IsSelected));
             }
             else if (HistoryCategoryCombo.SelectedIndex == 1)
             {
-                var entriesToDelete = OcrStack.Children.OfType<Border>()
-                    .Where(b => b.Tag is true)
-                    .Select(card => card.DataContext)
-                    .OfType<OcrHistoryEntry>()
-                    .ToList();
-                _historyService.DeleteOcrEntries(entriesToDelete);
+                _historyService.DeleteOcrEntries(_filteredOcrEntries.Where(_selectedEntries.Contains).ToList());
             }
             else if (HistoryCategoryCombo.SelectedIndex == 3)
             {
-                var toDelete = ColorStack.Children.OfType<Border>()
-                    .Select(s => s.Tag).OfType<ColorHistoryEntry>().ToList();
-                _historyService.DeleteColorEntries(toDelete);
+                _historyService.DeleteColorEntries(_filteredColorEntries.Where(_selectedEntries.Contains).ToList());
             }
             else if (HistoryCategoryCombo.SelectedIndex == 4)
             {
-                var toDelete = _filteredStickerItems.Where(i => i.IsSelected).Select(i => i.Entry).ToList();
+                var toDelete = _filteredStickerItems.Where(IsSelected).Select(i => i.Entry).ToList();
                 _historyService.DeleteEntries(toDelete);
             }
             else if (HistoryCategoryCombo.SelectedIndex == 5)
             {
-                var toDelete = CodeStack.Children.OfType<Border>()
-                    .Select(s => s.Tag).OfType<CodeHistoryEntry>().ToList();
-                _historyService.DeleteCodeEntries(toDelete);
+                _historyService.DeleteCodeEntries(_filteredCodeEntries.Where(_selectedEntries.Contains).ToList());
             }
+
+            // Not earlier: this forgets what was selected.
+            _selectMode = false;
+            UpdateSelectModeControls();
 
             SetHistoryDeleteStatus(string.Empty);
             LoadCurrentHistoryTab();
@@ -1248,11 +1269,27 @@ public partial class SettingsWindow
 
     private bool ConfirmDeleteAllStep(int step, int totalCount, string categoryLabel)
     {
-        if (ThemedConfirmDialog.Confirm(this, BuildDeleteAllConfirmationTitle(step, totalCount, categoryLabel), BuildDeleteAllConfirmationMessage(step, totalCount, categoryLabel), "Delete", "Cancel"))
+        if (ThemedConfirmDialog.Confirm(this, BuildDeleteAllConfirmationTitle(step, totalCount, categoryLabel), BuildDeleteAllConfirmationMessage(step, totalCount, categoryLabel) + AboutFilesInOtherFolders(), "Delete", "Cancel"))
             return true;
 
         UpdateHistoryActionButtons();
         return false;
+    }
+
+    /// <summary>"Clear all" only deletes the files that history has for itself.</summary>
+    private string AboutFilesInOtherFolders()
+    {
+        bool any = HistoryCategoryCombo.SelectedIndex switch
+        {
+            0 => _historyService.HasFilesInOtherFolders(_historyService.ImageEntries),
+            2 => _historyService.HasFilesInOtherFolders(_historyService.MediaEntries),
+            4 => _historyService.HasFilesInOtherFolders(_historyService.StickerEntries),
+            _ => false
+        };
+        return !any ? ""
+            : "\n" + (_historyService.RecycleClearedFiles
+                ? LocalizationService.Translate("Files you saved in other folders are moved to the Recycle Bin, if their drive has one.")
+                : LocalizationService.Translate("Files you saved in other folders stay."));
     }
 
     private bool ConfirmDeleteSelected(int selectedCount, string categoryLabel)
@@ -1288,8 +1325,6 @@ public partial class SettingsWindow
     private void LoadStickerHistory()
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        StickerStack.Children.Clear();
-
         var entries = _historyService.StickerEntries;
         var cacheKey = BuildStickerHistoryCacheKey(entries);
         var cacheHit = _stickerHistoryCacheReady && string.Equals(_stickerHistoryCacheKey, cacheKey, StringComparison.Ordinal);
@@ -1308,10 +1343,11 @@ public partial class SettingsWindow
 
         RefreshHistoryUploadProviderFilterItems(_allStickerItems);
         _filteredStickerItems = ApplyHistoryUploadFilter(_allStickerItems).ToList();
-        _stickerRenderCount = Math.Min(HistoryInitialPageSize, _filteredStickerItems.Count);
+        ForgetHiddenSelection();
+        _stickerRenderCount = CountToShow(StickersPanel, _stickerRenderCount, _filteredStickerItems.Count, UploadFilterText());
         long visibleBytes = 0;
         foreach (var item in _filteredStickerItems)
-            visibleBytes += item.Entry.FileSizeBytes > 0 ? item.Entry.FileSizeBytes : TryGetFileLength(item.Entry.FilePath);
+            visibleBytes += GetHistoryItemFileSize(item);
         var sizeStr = FormatStorageSize(visibleBytes);
         HistoryCountText.Text = FormatFileBackedHistoryCountText(
             _filteredStickerItems.Count,
@@ -1364,13 +1400,16 @@ public partial class SettingsWindow
     private void RenderStickerItems()
     {
         StickerStack.Children.Clear();
+        ReleaseHistoryCards(_stickerItems);
         _stickerItems = _filteredStickerItems.Take(_stickerRenderCount).ToList();
-        AppendGroupedHistoryItems(StickerStack, _stickerItems, CreateHistoryCard);
+        AppendGroupedHistoryItems(StickerStack, _stickerItems);
+        UpdateHistoryCardsNearView();
         PrimeHistoryThumbnailLoads(_stickerItems);
     }
 
     private void StickerPanel_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {
+        QueueHistoryCardsNearView();
         if (e.VerticalOffset + e.ViewportHeight < e.ExtentHeight - 420)
             return;
 
@@ -1382,7 +1421,6 @@ public partial class SettingsWindow
         if (_stickerRenderCount >= _filteredStickerItems.Count)
             return;
 
-        var previousOffset = StickersPanel.VerticalOffset;
         var previousCount = _stickerRenderCount;
         _stickerRenderCount = Math.Min(_stickerRenderCount + HistoryAppendPageSize, _filteredStickerItems.Count);
         var appendCount = _stickerRenderCount - previousCount;
@@ -1391,18 +1429,14 @@ public partial class SettingsWindow
         var appended = _filteredStickerItems.GetRange(previousCount, appendCount);
 
         _stickerItems.AddRange(appended);
-        AppendGroupedHistoryItems(StickerStack, appended, CreateHistoryCard);
+        AppendGroupedHistoryItems(StickerStack, appended);
+        QueueHistoryCardsNearView();
         var lookahead = Math.Min(HistoryLookaheadCount, _filteredStickerItems.Count - _stickerRenderCount);
         PrimeHistoryThumbnailLoads(appended, _filteredStickerItems, _stickerRenderCount, Math.Max(0, lookahead));
-
-        _ = TryPostToSettingsDispatcher(() =>
-        {
-            if (!_isClosed && IsLoaded && HistoryTab.IsChecked == true && HistoryCategoryCombo.SelectedIndex == 4)
-                StickersPanel.ScrollToVerticalOffset(previousOffset);
-        }, System.Windows.Threading.DispatcherPriority.Background, "settings.sticker-history-scroll-post");
     }
 
-    private void AppendGroupedHistoryItems(System.Windows.Controls.Panel target, IEnumerable<HistoryItemVM> items, Func<HistoryItemVM, Border> cardFactory)
+    /// <summary>Only leaves room for the cards. Those near the view are made afterwards.</summary>
+    private void AppendGroupedHistoryItems(System.Windows.Controls.Panel target, IEnumerable<HistoryItemVM> items)
     {
         WrapPanel? currentWrap = target.Children.Count > 0 ? target.Children[target.Children.Count - 1] as WrapPanel : null;
         DateTime? currentDate = currentWrap?.Tag is DateTime tagDate ? tagDate : null;
@@ -1438,7 +1472,7 @@ public partial class SettingsWindow
                 currentDate = itemDate;
             }
 
-            currentWrap.Children.Add(cardFactory(item));
+            currentWrap.Children.Add(new HistoryCardSpace(item, new System.Windows.Size(HistoryCardFullWidth, EstimatedPictureCardHeight + HistoryCardHorizontalGap)));
             updatedWraps.Add(currentWrap);
         }
 
@@ -1479,10 +1513,9 @@ public partial class SettingsWindow
 
         for (int i = 0; i < wrap.Children.Count; i++)
         {
-            if (wrap.Children[i] is not Border card || card.Tag is not HistoryItemVM)
-                continue;
-
-            if (Math.Abs(card.Width - targetWidth) > 0.5)
+            if (wrap.Children[i] is HistoryCardSpace space)
+                space.Resize(targetWidth);
+            else if (wrap.Children[i] is Border { Tag: HistoryItemVM } card && Math.Abs(card.Width - targetWidth) > 0.5)
                 card.Width = targetWidth;
         }
     }
@@ -1521,8 +1554,13 @@ public partial class SettingsWindow
         catch { return 0; }
     }
 
+    // Asked for all of them again with every page that is added, so the disk is only asked once.
     private static long GetHistoryItemFileSize(HistoryItemVM item) =>
-        item.Entry.FileSizeBytes > 0 ? item.Entry.FileSizeBytes : TryGetFileLength(item.Entry.FilePath);
+        item.Entry.FileSizeBytes > 0 ? item.Entry.FileSizeBytes : item.FileLength ??= TryGetFileLength(item.Entry.FilePath);
+
+    /// <summary>"1 capture" in English. The other languages have one text for every number.</summary>
+    internal static string SingularIfOne(int count, string text) =>
+        count == 1 && LocalizationService.CurrentLanguageCode == LocalizationService.DefaultLanguageCode ? text.TrimEnd('s') : text;
 
     private static string FormatFileBackedHistoryCountText(
         int visibleCount,

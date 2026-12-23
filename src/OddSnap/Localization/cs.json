@@ -2116,7 +2116,6 @@
   "Private info": "Soukromé údaje",
   "Hide private info": "Skrýt soukromé údaje",
   "Words to hide": "Slova ke skrytí",
-  "Show more services": "Zobrazit další služby",
   "AI tools": "Nástroje AI",
   "Record GIF": "Zaznamenat GIF",
   "1 language available from Windows": "1 jazyk dostupný ze systému Windows",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "Něco se pokazilo",
   "Open in default app": "Otevřít ve výchozí aplikaci",
   "Copy file path": "Kopírovat cestu k souboru",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "Přetažením tlačítka přesunete, přetažením doprava je z náhledu odeberete.",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "Přetažením tlačítka přesunete, přetažením na „Další tlačítka“ je z náhledu odeberete.",
   "Put every button back where it started": "Vrátit všechna tlačítka na původní místo",
   "Drop to take it off": "Pusťte pro odebrání",
   "Drag a button here to take it off the preview.": "Přetáhněte sem tlačítko, abyste ho z náhledu odebrali.",
@@ -2757,5 +2756,8 @@
   "Stack": "Na sobě",
   "Even margins": "Stejné okraje",
   "Waves": "Vlny",
-  "Use for every screenshot": "Použít pro každý snímek"
+  "Use for every screenshot": "Použít pro každý snímek",
+  "Files you saved in other folders stay.": "Soubory uložené v jiných složkách zůstanou.",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Soubory uložené v jiných složkách se přesunou do Koše, pokud ho jejich jednotka má.",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Automatické mazání a „Vymazat vše“ je přesunou do koše."
 }

@@ -4,22 +4,27 @@
         xmlns:controls="clr-namespace:OddSnap.UI.Controls"
              Height="32">
     <Border x:Name="TitleBarBorder"
-            Padding="8,0,0,0"
+            Padding="16,0,0,0"
             CornerRadius="8,8,0,0"
             Background="Transparent"
             MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
         <Grid>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Image Source="pack://application:,,,/Assets/oddsnap.ico"
-                       Width="16"
-                       Height="16"
-                       Margin="0,0,8,0"
-                       VerticalAlignment="Center"/>
                 <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                            FontSize="12"
                            FontFamily="{DynamicResource UiFontFamily}"
                            Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                           VerticalAlignment="Center"/>
+                           VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsActive, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
+                                    <Setter Property="Opacity" Value="0.55"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
             </StackPanel>
 
             <StackPanel Orientation="Horizontal"

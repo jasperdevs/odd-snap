@@ -67,7 +67,6 @@ internal sealed class CaptureControlBar : ScreenPixelForm
         Text = "OddSnap";
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
-        TopMost = true;
         KeyPreview = true;
         StartPosition = FormStartPosition.Manual;
         LayoutBar();
@@ -78,6 +77,8 @@ internal sealed class CaptureControlBar : ScreenPixelForm
     public Func<Keys, bool>? CommandKey { get; set; }
 
     protected override bool ShowWithoutActivation => !_activates;
+
+    protected override bool StaysOnTop => true;
 
     protected override CreateParams CreateParams
     {

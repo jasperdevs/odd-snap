@@ -75,11 +75,16 @@ public sealed partial class RegionOverlayForm
     /// <summary>Creates the editor window for an image. Takes ownership of <paramref name="image"/>.</summary>
     public static RegionOverlayForm CreateEditor(Bitmap image, Rectangle workingArea)
     {
+        // Everything below is measured for the screen it opens on, not for the last one something was drawn on.
+        UiChrome.UseScreenAt(new Point(workingArea.X + workingArea.Width / 2, workingArea.Y + workingArea.Height / 2));
         int caption = Native.Dwm.IsWindows11 ? SystemInformation.CaptionHeight : 0, chrome = EditorBar.BarHeight + caption;
         var largest = new Size((int)(workingArea.Width * 0.92), (int)(workingArea.Height * 0.94) - chrome);
         var shown = FitInside(image.Size, new Size(largest.Width - EditorPadding * 2, largest.Height - EditorToolbarSpace - EditorPadding));
+        int buttons;
+        using (var bar = new EditorBar { ShowsSaveCopy = true })
+            buttons = bar.NeededWidth;
         var canvas = new Size(
-            Math.Min(largest.Width, Math.Max(shown.Width + EditorPadding * 2, UiChrome.ScaleInt(940))),
+            Math.Min(largest.Width, Math.Max(shown.Width + EditorPadding * 2, Math.Max(buttons, UiChrome.ScaleInt(940)))),
             Math.Min(largest.Height, Math.Max(shown.Height, UiChrome.ScaleInt(260)) + EditorPadding + EditorToolbarSpace));
         var location = new Point(
             workingArea.X + (workingArea.Width - canvas.Width) / 2,

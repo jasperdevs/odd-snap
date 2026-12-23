@@ -22,7 +22,6 @@ public sealed class WindowsToolTip : ScreenPixelForm
     {
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
-        TopMost = true;
         StartPosition = FormStartPosition.Manual;
         DoubleBuffered = true;
         BackColor = UiChrome.SurfaceTooltip;
@@ -31,8 +30,25 @@ public sealed class WindowsToolTip : ScreenPixelForm
         {
             _showTimer.Stop();
             if (!IsDisposed && !Visible && _pendingOwner is not Control { IsDisposed: true })
-                Show(_pendingOwner);
+                ShowPainted(() => Show(_pendingOwner));
         };
+    }
+
+    /// <summary>A window is on screen before it is painted, which is a flash of white or of the last text. So it is kept back until then.</summary>
+    private void ShowPainted(Action change)
+    {
+        bool cloaked = OddSnap.Native.Dwm.TrySetCloak(Handle, true);
+        try
+        {
+            change();
+            Invalidate();
+            Update();
+        }
+        finally
+        {
+            if (cloaked)
+                OddSnap.Native.Dwm.TrySetCloak(Handle, false);
+        }
     }
 
     public new void Hide()
@@ -42,6 +58,8 @@ public sealed class WindowsToolTip : ScreenPixelForm
     }
 
     protected override bool ShowWithoutActivation => true;
+
+    protected override bool StaysOnTop => true;
 
     protected override CreateParams CreateParams
     {
@@ -92,7 +110,11 @@ public sealed class WindowsToolTip : ScreenPixelForm
         x = Math.Clamp(x, screen.Left + 4, Math.Max(screen.Left + 4, screen.Right - width - 4));
         y = Math.Clamp(y, screen.Top + 4, Math.Max(screen.Top + 4, screen.Bottom - height - 4));
 
-        Bounds = new Rectangle(x, y, width, height);
+        var bounds = new Rectangle(x, y, width, height);
+        if (Visible)
+            ShowPainted(() => Bounds = bounds);
+        else
+            Bounds = bounds;
         if (!WindowsRoundsCorners && Theme.Contrast is not null)
         {
             Region?.Dispose();
@@ -107,8 +129,18 @@ public sealed class WindowsToolTip : ScreenPixelForm
             _showTimer.Stop();
             _showTimer.Start();
         }
+    }
 
-        Invalidate();
+    protected override void WndProc(ref Message m)
+    {
+        const int WM_NCHITTEST = 0x0084, HTTRANSPARENT = -1;
+        if (m.Msg == WM_NCHITTEST)
+        {
+            m.Result = HTTRANSPARENT; // next to a button it can lie on the next one, which must still notice the pointer
+            return;
+        }
+
+        base.WndProc(ref m);
     }
 
     protected override void OnPaint(PaintEventArgs e)

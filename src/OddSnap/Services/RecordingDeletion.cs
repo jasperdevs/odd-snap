@@ -23,20 +23,17 @@ internal static class RecordingDeletion
         await Task.Run(() => RecycleBin.Send(path)).ConfigureAwait(false);
     }
 
-    /// <summary>Only for drives with a Recycle Bin: on others, Windows would delete the files for good.</summary>
-    public static void RecycleAll(IEnumerable<string> paths)
+    /// <summary>Only for drives with a Recycle Bin: on others, Windows would delete the file for good.</summary>
+    public static void Recycle(string path)
     {
-        foreach (var path in paths)
+        try
         {
-            try
-            {
-                if (File.Exists(path) && HasRecycleBin(path))
-                    RecycleBin.Send(path);
-            }
-            catch (Exception ex)
-            {
-                AppDiagnostics.LogWarning("history.recycle", $"Failed to move {Path.GetFileName(path)} to the Recycle Bin: {ex.Message}", ex);
-            }
+            if (File.Exists(path) && HasRecycleBin(path))
+                RecycleBin.Send(path);
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("history.recycle", $"Failed to move {Path.GetFileName(path)} to the Recycle Bin: {ex.Message}", ex);
         }
     }
 

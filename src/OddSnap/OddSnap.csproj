@@ -12,7 +12,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>Assets\oddsnap.ico</ApplicationIcon>
-    <Version>0.10.22</Version>
+    <Version>0.10.23</Version>
     <RuntimeIdentifiers>win-x64;win-x86;win-arm64</RuntimeIdentifiers>
     <Authors>jasperdevs</Authors>
     <AssemblyName>OddSnap</AssemblyName>
@@ -22,6 +22,10 @@
     <RepositoryUrl>https://github.com/jasperdevs/odd-snap</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <StartupObject>OddSnap.App</StartupObject>
+    <!-- .NET is not part of the download: setup installs it when it is missing (see "framework" in release.yml).
+         That is .NET 10, which runs OddSnap where .NET 9 is not installed. -->
+    <SelfContained>false</SelfContained>
+    <RollForward>Major</RollForward>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
@@ -35,9 +39,10 @@
          Not as one image with .NET, which adds 40 MB; PrecompileOnlyWhatStartsOften leaves out the rest. -->
     <PublishReadyToRun>true</PublishReadyToRun>
     <PublishReadyToRunComposite>false</PublishReadyToRunComposite>
-    <!-- Only the two libraries in TrimOnlyWhatIsSafe are trimmed; WPF and the rest ship as they are. -->
+    <!-- Only the two libraries in TrimOnlyWhatIsSafe are trimmed; WPF and the rest ship as they are.
+         .NET's own trimming wants to bring .NET along, so TrimWithoutRuntime does it instead. -->
     <PublishTrimmed>true</PublishTrimmed>
-    <TrimMode>partial</TrimMode>
+    <RunILLink>false</RunILLink>
     <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
     <_SuppressWpfTrimError>true</_SuppressWpfTrimError>
     <_SuppressWinFormsTrimError>true</_SuppressWinFormsTrimError>
@@ -57,9 +62,12 @@
     <Resource Include="Assets\oddsnap_square.png" />
     <Resource Include="Assets\oddsnap_on_*.png" />
     <Resource Include="Assets\wallpaper.png" />
+    <Resource Include="Assets\argos_sq.png" />
     <Resource Include="Assets\aws_sq.png" />
+    <Resource Include="Assets\bria_sq.png" />
     <Resource Include="Assets\azure_sq.png" />
-    <Resource Include="Assets\chatgpt_sq.png" />
+    <Resource Include="Assets\chatgpt_on_dark.png" />
+    <Resource Include="Assets\chatgpt_on_light.png" />
     <Resource Include="Assets\claude_sq.png" />
     <Resource Include="Assets\catbox_sq.png" />
     <Resource Include="Assets\dropbox_sq.png" />
@@ -68,13 +76,16 @@
     <Resource Include="Assets\gemini_sq.png" />
     <Resource Include="Assets\gofile_sq.png" />
     <Resource Include="Assets\googlelens_sq.png" />
+    <Resource Include="Assets\googletranslate_sq.png" />
     <Resource Include="Assets\gyazo_sq.png" />
-    <Resource Include="Assets\github_sq.png" />
+    <Resource Include="Assets\github_on_dark.png" />
+    <Resource Include="Assets\github_on_light.png" />
     <Resource Include="Assets\imgbb_sq.png" />
     <Resource Include="Assets\imgur_sq.png" />
     <Resource Include="Assets\imgpile_sq.png" />
     <Resource Include="Assets\immich_sq.png" />
     <Resource Include="Assets\litterbox_sq.png" />
+    <Resource Include="Assets\nvidia_sq.png" />
     <Resource Include="Assets\onedrive_sq.png" />
     <Resource Include="Assets\photoroom_sq.png" />
     <Resource Include="Assets\removebg_sq.png" />
@@ -100,8 +111,9 @@
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
     <PackageReference Include="SSH.NET" Version="2026.0.0" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.12" />
-    <!-- Override the older transitive version from SharpGen.Runtime. -->
-    <PackageReference Include="System.Text.Json" Version="10.0.16" />
+    <!-- Override the older transitive version from SharpGen.Runtime. Not newer than the one in .NET 9: then .NET's own
+         is used, which is compiled already. A copy of our own takes a quarter of a second at every start. -->
+    <PackageReference Include="System.Text.Json" Version="9.0.10" NoWarn="NU1605" />
     <PackageReference Include="Velopack" Version="0.0.1298" />
     <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
     <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
@@ -116,6 +128,41 @@
     <ItemGroup>
       <ManagedAssemblyToLink IsTrimmable="false" />
       <ManagedAssemblyToLink Condition="'%(Filename)' == 'Microsoft.Windows.SDK.NET' Or '%(Filename)' == 'BouncyCastle.Cryptography'" IsTrimmable="true" />
+    </ItemGroup>
+  </Target>
+
+  <!-- While WPF compiles its windows, the generator behind SettingsJson is there twice: from .NET and from the package. -->
+  <Target Name="UseOneJsonGenerator" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="'%(Filename)' == 'System.Text.Json.SourceGeneration' And !$([System.String]::Copy('%(FullPath)').Contains('Microsoft.NETCore.App.Ref'))" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="TrimWithoutRuntime" AfterTargets="ILLink" DependsOnTargets="_ComputeManagedAssemblyToLink" Condition="'$(PublishTrimmed)' == 'true' And '$(_IsPublishing)' == 'true'">
+    <PropertyGroup>
+      <TrimmedDir>$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)trimmed\'))</TrimmedDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <!-- Without .NET in the download, Windows' own features are not among what .NET would trim. -->
+      <ManagedAssemblyToLink Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'Microsoft.Windows.SDK.NET.dll'" />
+      <ManagedAssemblyToLink Include="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'Microsoft.Windows.SDK.NET.dll'" IsTrimmable="true" />
+      <ToTrim Include="@(ManagedAssemblyToLink)" Condition="'%(IsTrimmable)' == 'true'" />
+    </ItemGroup>
+    <RemoveDir Directories="$(TrimmedDir)" />
+    <ILLink AssemblyPaths="@(ManagedAssemblyToLink)"
+            ReferenceAssemblyPaths="@(ReferencePath)"
+            RootAssemblyNames="@(IntermediateAssembly->'%(Filename)')"
+            TrimMode="link"
+            DefaultAction="copy"
+            NoWarn="$(NoWarn)"
+            ExtraArgs="--skip-unresolved true --notrimwarn"
+            OutputDirectory="$(TrimmedDir)"
+            ToolExe="$([System.IO.Path]::GetFileName('$(DOTNET_HOST_PATH)'))"
+            ToolPath="$([System.IO.Path]::GetDirectoryName('$(DOTNET_HOST_PATH)'))" />
+    <ItemGroup>
+      <Trimmed Include="@(ToTrim->'$(TrimmedDir)%(Filename)%(Extension)')" />
+      <ResolvedFileToPublish Remove="@(ToTrim)" />
+      <ResolvedFileToPublish Include="@(Trimmed)" />
     </ItemGroup>
   </Target>
 
@@ -155,6 +202,14 @@
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'libSkiaSharp.pdb'" />
       <!-- And the model runner brings 22 MB that only programs built against it in C++ need. In a single file, they are packed in before RemovePublishImportLibraries could delete them. -->
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.lib'" />
+    </ItemGroup>
+    <!-- Not everyone uses these. NativePart downloads them when they are needed. -->
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'onnxruntime.dll' Or '%(Filename)%(Extension)' == 'onnxruntime_providers_shared.dll' Or '%(Filename)%(Extension)' == 'libSkiaSharp.dll'" />
+    </ItemGroup>
+    <!-- Whisper can also be used through this library, which wants a newer JSON library than .NET 9's. OddSnap does not. -->
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'Microsoft.Extensions.AI.Abstractions.dll'" />
     </ItemGroup>
     <!-- The speech recognizer brings its files for every processor. -->
     <ItemGroup Condition="'$(RuntimeIdentifier)' != ''">

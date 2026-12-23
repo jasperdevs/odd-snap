@@ -6,7 +6,7 @@ using Color = System.Windows.Media.Color;
 namespace OddSnap.Presentation;
 
 /// <summary>
-/// The one look of every surface: flat fills, no shadows, no outlines. Capture bars, toasts, menus, windows and
+/// The one look of every surface: flat fills, no outlines, and no shadows but the one Windows gives its windows. Capture bars, toasts, menus, windows and
 /// dialogs all take it from here. Contrast themes keep their outlines, because there they are what shows the shape.
 /// </summary>
 public static class Look

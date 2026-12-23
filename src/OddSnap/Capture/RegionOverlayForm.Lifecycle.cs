@@ -702,6 +702,9 @@ public sealed partial class RegionOverlayForm
             _magGfx.Dispose();
             _magBitmap.Dispose();
             _backgroundBlit.Dispose();
+            // Closed before the first paint: nobody else frees that memory until much later.
+            if (GdiScreenReader.TryTake(_screenshot, out var unpainted))
+                unpainted.Dispose();
             _committedAnnotationsBitmap?.Dispose();
             _editorFitted?.Dispose();
             _emojiRenderer.Dispose();

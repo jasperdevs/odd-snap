@@ -28,6 +28,12 @@ public partial class SettingsWindow
         {
             LoadOcrLanguageOptions();
             LoadTranslateLanguageCombos();
+            ApplyComboIcons(TranslateModelCombo, raw => (TranslationModel)int.Parse(raw) switch
+            {
+                TranslationModel.Google => "googletranslate_sq.png",
+                TranslationModel.Argos => "argos_sq.png",
+                _ => null,
+            });
             SelectTranslationModelCombo(TranslateModelCombo, _settingsService.Settings.TranslationModel);
             GoogleApiKeyBox.Password = _settingsService.Settings.GoogleTranslateApiKey ?? "";
         }

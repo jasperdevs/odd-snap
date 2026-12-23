@@ -71,8 +71,10 @@ public partial class App
         else if (!_readyToastShown)
         {
             _readyToastShown = true;
+            // Windows shows this one. A window of our own at every start took half a second and 35 MB for as long as
+            // OddSnap runs, which many days is never used for anything else.
             if (s.ShowStartupNotification)
-                ToastWindow.Show("OddSnap ready", BuildReadyToastDetail(s));
+                _trayIcon?.Notify(LocalizationService.Translate("OddSnap ready"), BuildReadyToastDetail(s));
         }
     }
 

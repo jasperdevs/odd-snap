@@ -85,7 +85,7 @@ internal static class CaptionService
     public static async Task<IReadOnlyList<Caption>> TranscribeAsync(string recording, CaptionModel model, IProgress<double>? progress, CancellationToken cancellation)
     {
         var samples = await Task.Run(() => ReadSound(recording, cancellation), cancellation).ConfigureAwait(false);
-        if (samples.Length < SampleRate / 2 || Loudness(samples, TimeSpan.Zero, TimeSpan.MaxValue) < Quiet)
+        if (samples.Length < SampleRate / 2 || Loudness(samples.Span, TimeSpan.Zero, TimeSpan.MaxValue) < Quiet)
             return [];
 
         FindLibrary();
@@ -102,7 +102,7 @@ internal static class CaptionService
         var captions = new List<Caption>();
         await foreach (var segment in processor.ProcessAsync(samples, cancellation).ConfigureAwait(false))
             captions.Add(new Caption(segment.Start, segment.End, segment.Text));
-        return Tidy(captions.Where(caption => Loudness(samples, caption.From, caption.To) >= Quiet), TimeSpan.FromSeconds((double)samples.Length / SampleRate));
+        return Tidy(captions.Where(caption => Loudness(samples.Span, caption.From, caption.To) >= Quiet), TimeSpan.FromSeconds((double)samples.Length / SampleRate));
     }
 
     /// <summary>Releases are a single file that unpacks its libraries into a folder Whisper does not look in by itself.</summary>
@@ -180,7 +180,7 @@ internal static class CaptionService
     /// <summary>Below this there is only noise, which Whisper likes to turn into words.</summary>
     private const double Quiet = 0.0025;
 
-    private static double Loudness(float[] samples, TimeSpan from, TimeSpan to)
+    private static double Loudness(ReadOnlySpan<float> samples, TimeSpan from, TimeSpan to)
     {
         int start = (int)Math.Clamp(from.TotalSeconds * SampleRate, 0, samples.Length), end = (int)Math.Clamp(to.TotalSeconds * SampleRate, start, samples.Length);
         double sum = 0;
@@ -189,9 +189,11 @@ internal static class CaptionService
         return end > start ? Math.Sqrt(sum / (end - start)) : 0;
     }
 
-    private static float[] ReadSound(string recording, CancellationToken cancellation)
+    private static ReadOnlyMemory<float> ReadSound(string recording, CancellationToken cancellation)
     {
         string ffmpeg = VideoRecorder.FindFfmpeg() ?? throw new InvalidOperationException(LocalizationService.Translate("This needs FFmpeg."));
+        double length = VideoRecorder.TryGetMediaDurationSeconds(ffmpeg, recording, out double seconds) ? seconds : 0;
+        cancellation.ThrowIfCancellationRequested();
         using var process = Process.Start(new ProcessStartInfo(ffmpeg, $"-hide_banner -loglevel error -nostdin -i \"{recording}\" -map 0:a:0? -ac 1 -ar {SampleRate} -f s16le pipe:1")
         {
             UseShellExecute = false,
@@ -206,15 +208,31 @@ internal static class CaptionService
             try { process.Kill(); }
             catch (InvalidOperationException) { } // it just ended
         });
-        using var memory = new MemoryStream();
-        process.StandardOutput.BaseStream.CopyTo(memory);
+        var samples = ReadSamples(process.StandardOutput.BaseStream, (int)((Math.Clamp(length, 0, VideoRecorder.MaxDurationSeconds) + 1) * SampleRate));
         process.WaitForExit();
         cancellation.ThrowIfCancellationRequested();
-
-        var bytes = memory.GetBuffer().AsSpan(0, (int)memory.Length);
-        var samples = new float[bytes.Length / 2];
-        for (int i = 0; i < samples.Length; i++)
-            samples[i] = BinaryPrimitives.ReadInt16LittleEndian(bytes[(i * 2)..]) / 32768f;
         return samples;
+    }
+
+    /// <param name="expected">About how many there are. An hour takes 230 MB, so growing along the way would cost a lot.</param>
+    internal static ReadOnlyMemory<float> ReadSamples(Stream sound, int expected)
+    {
+        var samples = new float[Math.Max(1, expected)];
+        var buffer = new byte[1 << 16];
+        int count = 0, held = 0;
+        for (int read; (read = sound.Read(buffer, held, buffer.Length - held)) > 0;)
+        {
+            int bytes = held + read, whole = bytes / 2;
+            if (count + whole > samples.Length)
+                Array.Resize(ref samples, (int)Math.Min(Math.Max(count + (long)whole, samples.Length * 3L / 2), Array.MaxLength));
+            for (int i = 0; i < whole; i++)
+                samples[count++] = BinaryPrimitives.ReadInt16LittleEndian(buffer.AsSpan(i * 2)) / 32768f;
+            // A piece can end in the middle of a sample.
+            held = bytes % 2;
+            if (held == 1)
+                buffer[0] = buffer[bytes - 1];
+        }
+
+        return samples.AsMemory(0, count);
     }
 }

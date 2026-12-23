@@ -31,6 +31,8 @@ public partial class SettingsWindow
     {
         var sw = Stopwatch.StartNew();
         CodeStack.Children.Clear();
+        if (!_selectMode)
+            _selectedEntries.Clear();
 
         var allEntries = _historyService.CodeEntries;
         PruneCodeSearchCache(allEntries);
@@ -57,13 +59,17 @@ public partial class SettingsWindow
             HideHistoryEmptyState();
         }
         HistoryCountText.Text = string.IsNullOrWhiteSpace(query)
-            ? string.Format(LocalizationService.Translate("{0} codes"), entries.Count)
+            ? SingularIfOne(entries.Count, string.Format(LocalizationService.Translate("{0} codes"), entries.Count))
             : string.Format(LocalizationService.Translate("{0} of {1} codes"), entries.Count, allEntries.Count);
         _filteredCodeEntries = entries;
-        _codeRenderCount = Math.Min(HistoryInitialPageSize, _filteredCodeEntries.Count);
+        ForgetHiddenSelection();
+        _codeRenderCount = CountToShow(CodesPanel, _codeRenderCount, _filteredCodeEntries.Count, query);
         _codeLastRenderedDate = null;
         AppendCodeHistoryEntries(_filteredCodeEntries, 0, _codeRenderCount);
-        PruneCodeSearchCache(allEntries);
+        UpdateHistoryCardsNearView();
+        ForgetUnusedCards(_codeHistoryCardCache);
+        foreach (var entry in _codePreviewCache.Keys.Where(entry => !_codeHistoryCardCache.ContainsKey(entry)).ToList())
+            _codePreviewCache.Remove(entry);
         UpdateHistoryActionButtons();
         LocalizeHistoryContent();
         sw.Stop();
@@ -74,6 +80,7 @@ public partial class SettingsWindow
 
     private void CodesPanel_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {
+        QueueHistoryCardsNearView();
         if (e.VerticalOffset + e.ViewportHeight < e.ExtentHeight - 360) return;
         AppendNextCodeHistoryPage();
     }
@@ -83,16 +90,10 @@ public partial class SettingsWindow
         if (_codeRenderCount >= _filteredCodeEntries.Count)
             return;
 
-        var previousOffset = CodesPanel.VerticalOffset;
         var previousCount = _codeRenderCount;
         _codeRenderCount = Math.Min(_codeRenderCount + HistoryAppendPageSize, _filteredCodeEntries.Count);
         AppendCodeHistoryEntries(_filteredCodeEntries, previousCount, _codeRenderCount - previousCount);
-        PruneCodeSearchCache(_historyService.CodeEntries);
-        _ = TryPostToSettingsDispatcher(() =>
-        {
-            if (!_isClosed && IsLoaded && HistoryTab.IsChecked == true && HistoryCategoryCombo.SelectedIndex == 5)
-                CodesPanel.ScrollToVerticalOffset(previousOffset);
-        }, System.Windows.Threading.DispatcherPriority.Background, "settings.code-history-scroll-post");
+        QueueHistoryCardsNearView();
     }
 
     private void FlushCodeSearchDebounce(object? sender, EventArgs e)
@@ -109,7 +110,7 @@ public partial class SettingsWindow
         {
             var entry = entries[i];
             AppendSectionHeaderIfNeeded(CodeStack, entry.CapturedAt.Date, ref _codeLastRenderedDate);
-            CodeStack.Children.Add(GetOrCreateCodeHistoryCard(entry));
+            CodeStack.Children.Add(TextCardSpace(entry, EstimatedCodeCardHeight));
         }
     }
 
@@ -118,8 +119,6 @@ public partial class SettingsWindow
         if (_codeHistoryCardCache.TryGetValue(entry, out var existing))
         {
             DetachElementFromParent(existing);
-            if (!_selectMode)
-                existing.Tag = null;
             RefreshSelectableCardSelection(existing);
             return existing;
         }
@@ -259,14 +258,7 @@ public partial class SettingsWindow
         root.Children.Add(badge);
         card.Child = root;
 
-        void ToggleSelection()
-        {
-            var selected = card.Tag is CodeHistoryEntry;
-            selected = !selected;
-            card.Tag = selected ? entry : null;
-            UpdateSelectableCardSelection(card, badge, selected);
-            UpdateHistoryActionButtons();
-        }
+        void ToggleSelection() => ToggleEntrySelection(entry, card, badge);
 
         void CopyCodeText()
         {
@@ -310,7 +302,7 @@ public partial class SettingsWindow
                 CopyCodeText();
         };
 
-        UpdateSelectableCardSelection(card, badge, selected: false);
+        UpdateSelectableCardSelection(card, badge, _selectedEntries.Contains(entry));
         return card;
     }
 
@@ -354,8 +346,6 @@ public partial class SettingsWindow
     {
         var entries = currentEntries as IReadOnlyList<CodeHistoryEntry> ?? currentEntries.ToList();
         PruneHistoryCache(_codeSearchTextCache, entries, TextHistorySearchCacheLimit);
-        PruneHistoryCache(_codeHistoryCardCache, entries, TextHistoryCardCacheLimit);
-        PruneHistoryCache(_codePreviewCache, entries, TextHistoryCardCacheLimit);
     }
 
     private bool CodeMatchesCachedTerms(CodeHistoryEntry entry, IReadOnlyList<string> terms)

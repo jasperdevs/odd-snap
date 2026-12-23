@@ -15,8 +15,6 @@ namespace OddSnap.UI;
 /// <summary>Quick list of capture actions, laid out like a Windows 11 command bar flyout.</summary>
 internal sealed class CaptureToolbarWindow : Window
 {
-    // Room around the card for its drop shadow (the window itself is transparent).
-
     private bool _isClosing;
 
     public string? SelectedTool { get; private set; }
@@ -24,10 +22,8 @@ internal sealed class CaptureToolbarWindow : Window
     public CaptureToolbarWindow(AppSettings settings)
     {
         Title = LocalizationService.Translate("Capture");
-        WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
-        AllowsTransparency = true;
-        Background = System.Windows.Media.Brushes.Transparent;
+        OddSnapWindowChrome.Apply(this, "SolidBackgroundFillColorQuarternaryBrush");
         ShowInTaskbar = false;
         Topmost = true;
         SizeToContent = SizeToContent.WidthAndHeight;
@@ -45,13 +41,11 @@ internal sealed class CaptureToolbarWindow : Window
         {
             Child = panel,
             Padding = new Thickness(4),
-            CornerRadius = new CornerRadius(8),
             BorderThickness = Look.Outline
         };
         card.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");
         card.SetResourceReference(Border.BorderBrushProperty, "SurfaceStrokeColorDefaultBrush");
         Content = card;
-        OddSnapUiCaptureVisibility.Track(this);
         UiScale.ApplyToWindow(this, card, scaleWindowBounds: false);
         Loaded += (_, _) =>
         {

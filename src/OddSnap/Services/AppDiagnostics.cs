@@ -7,22 +7,20 @@ namespace OddSnap.Services;
 public static class AppDiagnostics
 {
     private static readonly Regex SensitiveAssignmentPattern = new(
-        @"(?i)\b(api[-_ ]?key|access[-_ ]?token|token|password|secret|authorization|x-api-key|key|sig(?:nature)?|x-amz-signature|x-amz-credential)=([^&\s;,]+)",
-        RegexOptions.Compiled);
+        @"(?i)\b(api[-_ ]?key|access[-_ ]?token|token|password|secret|authorization|x-api-key|key|sig(?:nature)?|x-amz-signature|x-amz-credential)=([^&\s;,]+)");
 
     private static readonly Regex SensitiveJsonPattern = new(
-        """(?i)("(?:[^"]*(?:apiKey|api_key|accessToken|access_token|token|password|secret|authorization|x-api-key|key)[^"]*)"\s*:\s*")([^"]*)(")""",
-        RegexOptions.Compiled);
+        """(?i)("(?:[^"]*(?:apiKey|api_key|accessToken|access_token|token|password|secret|authorization|x-api-key|key)[^"]*)"\s*:\s*")([^"]*)(")""");
 
     private static readonly Regex SensitiveHeaderPattern = new(
-        @"(?i)\b(api[-_ ]?key|access[-_ ]?token|token|password|secret|authorization|x-api-key)\s*:\s*([^\r\n;,]+)",
-        RegexOptions.Compiled);
+        @"(?i)\b(api[-_ ]?key|access[-_ ]?token|token|password|secret|authorization|x-api-key)\s*:\s*([^\r\n;,]+)");
 
     private static readonly Regex BearerPattern = new(
-        @"(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+",
-        RegexOptions.Compiled);
+        @"(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+");
 
     private static readonly object Gate = new();
+    /// <summary>There is one file a day, so once is enough.</summary>
+    private static bool _purged;
     private const int MaxLogFilesToKeep = 30;
     private const long MaxLogFileSizeBytes = 5 * 1024 * 1024;
 
@@ -92,7 +90,11 @@ public static class AppDiagnostics
                 }
                 catch { }
 
-                PurgeOldLogFiles();
+                if (!_purged)
+                {
+                    _purged = true;
+                    PurgeOldLogFiles();
+                }
             }
         }
         catch

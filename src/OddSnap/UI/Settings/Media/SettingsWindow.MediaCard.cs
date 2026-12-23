@@ -251,7 +251,7 @@ public partial class SettingsWindow
                 actionMenuBtn.BeginAnimation(OpacityProperty, Motion.To(0, 120, Motion.SmoothOut));
         };
 
-        var selectionBadge = CreateSelectionBadge(vm.IsSelected);
+        var selectionBadge = CreateSelectionBadge(IsSelected(vm));
 
         var root = new Grid();
         var imageRow = new RowDefinition { Height = new GridLength(GetHistoryCardImageHeight(HistoryCardPreferredWidth)) };
@@ -358,7 +358,8 @@ public partial class SettingsWindow
                 return;
             }
 
-            vm.IsSelected = !vm.IsSelected;
+            if (!_selectedFiles.Remove(vm.Entry.FilePath))
+                _selectedFiles.Add(vm.Entry.FilePath);
             UpdateCardSelection(vm);
             UpdateImageSearchActionButtons();
             UpdateHistoryActionButtons();

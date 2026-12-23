@@ -10,7 +10,6 @@ internal sealed class EditorTitleBar : Panel
 {
     public static int BarHeight => UiChrome.ScaleInt(32);
 
-    private readonly Font _font = UiChrome.ChromeFont(UiChrome.SmallText);
     private readonly TitleButton _maximize;
 
     public EditorTitleBar(Form window)
@@ -33,25 +32,9 @@ internal sealed class EditorTitleBar : Panel
     protected override void OnPaint(PaintEventArgs e)
     {
         e.Graphics.Clear(BackColor);
-        if (FindForm() is not { } form)
-            return;
-
-        int size = UiChrome.ScaleInt(16), edge = UiChrome.ScaleInt(8);
-        if (form.Icon is { } icon)
-        {
-            using var small = new Icon(icon, size, size);
-            e.Graphics.DrawIcon(small, new Rectangle(edge, (Height - size) / 2, size, size));
-        }
-
-        TextRenderer.DrawText(e.Graphics, form.Text, _font, Rectangle.FromLTRB(edge * 2 + size, 0, Width, Height), UiChrome.SurfaceTextPrimary,
-            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            _font.Dispose();
-        base.Dispose(disposing);
+        var area = new Rectangle(UiChrome.ScaleInt(16), 0, Math.Max(0, _maximize.Left - UiChrome.ScaleInt(70)), Height);
+        TextRenderer.DrawText(e.Graphics, FindForm()?.Text, UiChrome.SharedFont(UiChrome.SmallText), area, UiChrome.SurfaceTextPrimary,
+            TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
     }
 
     protected override void WndProc(ref Message m)

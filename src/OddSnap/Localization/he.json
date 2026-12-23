@@ -2116,7 +2116,6 @@
   "Private info": "מידע פרטי",
   "Hide private info": "הסתר מידע פרטי",
   "Words to hide": "מילים להסתרה",
-  "Show more services": "הצג שירותים נוספים",
   "AI tools": "כלי AI",
   "Record GIF": "הקלט GIF",
   "1 language available from Windows": "שפה אחת זמינה מ-Windows",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "משהו השתבש",
   "Open in default app": "פתח באפליקציית ברירת המחדל",
   "Copy file path": "העתק נתיב קובץ",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "גרור את הכפתורים כדי להזיז אותם, או שמאלה כדי להסיר אותם מהתצוגה המקדימה.",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "גרור את הכפתורים כדי להזיז אותם, או אל \"כפתורים נוספים\" כדי להסיר אותם מהתצוגה המקדימה.",
   "Put every button back where it started": "החזר כל כפתור למקומו המקורי",
   "Drop to take it off": "שחרר כדי להסיר",
   "Drag a button here to take it off the preview.": "גרור לכאן כפתור כדי להסיר אותו מהתצוגה המקדימה.",
@@ -2757,5 +2756,8 @@
   "Stack": "ערימה",
   "Even margins": "שוליים שווים",
   "Waves": "גלים",
-  "Use for every screenshot": "שימוש בכל צילום מסך"
+  "Use for every screenshot": "שימוש בכל צילום מסך",
+  "Files you saved in other folders stay.": "קבצים ששמרת בתיקיות אחרות נשארים.",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "קבצים ששמרת בתיקיות אחרות מועברים לסל המיחזור, אם יש כזה בכונן שלהם.",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "הניקוי האוטומטי ו\"נקה הכל\" מעבירים אותם לסל המיחזור."
 }

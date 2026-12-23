@@ -26,9 +26,10 @@ public sealed class ToolbarForm : ScreenPixelForm
         _owner = owner;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
-        TopMost = owner.TopMost;
         StartPosition = FormStartPosition.Manual;
     }
+
+    protected override bool StaysOnTop => _owner is { TopMost: true }; // asked for already while this is being made
 
     protected override CreateParams CreateParams
     {

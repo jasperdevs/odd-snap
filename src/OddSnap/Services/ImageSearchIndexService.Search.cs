@@ -250,7 +250,7 @@ public sealed partial class ImageSearchIndexService
     private static string GetStatusText(ImageSearchIndexRecord record) => record.OcrState switch
     {
         ImageSearchOcrState.Pending => "Pending index",
-        ImageSearchOcrState.Indexed when string.IsNullOrWhiteSpace(record.OcrText) => "No text",
+        ImageSearchOcrState.Indexed when !record.HasText => "No text",
         ImageSearchOcrState.Indexed => "OCR ready",
         ImageSearchOcrState.RetryableEmpty => "Indexing OCR",
         ImageSearchOcrState.RetryableError => "OCR error",
@@ -258,7 +258,7 @@ public sealed partial class ImageSearchIndexService
         _ => "Indexed"
     };
 
-    private static string BuildDiagnosticsText(ImageSearchIndexRecord? record, string fallbackFileName)
+    private static string BuildDiagnosticsText(ImageSearchIndexRecord? record, string ocrText, string fallbackFileName)
     {
         if (record is null)
             return $"Status: Pending index\nFile: {fallbackFileName}";
@@ -273,15 +273,15 @@ public sealed partial class ImageSearchIndexService
             parts.Add($"OCR retries: {record.OcrRetryCount}");
         if (record.NextOcrRetryUtcTicks > 0)
             parts.Add($"Next retry: {new DateTime(record.NextOcrRetryUtcTicks, DateTimeKind.Utc).ToLocalTime():g}");
-        if (!string.IsNullOrWhiteSpace(record.OcrText))
-            parts.Add($"OCR: {TrimForDiagnostics(record.OcrText)}");
+        if (!string.IsNullOrWhiteSpace(ocrText))
+            parts.Add($"OCR: {TrimForDiagnostics(ocrText)}");
         if (!string.IsNullOrWhiteSpace(record.LastError))
             parts.Add($"Last error: {TrimForDiagnostics(record.LastError)}");
 
         return string.Join("\n", parts);
     }
 
-    private static string DescribeMatch(ImageSearchIndexRecord? record, string fallbackFileName, string query, ImageSearchSourceOptions sources, bool exactMatch)
+    private static string DescribeMatch(string ocrText, string fallbackFileName, string query, ImageSearchSourceOptions sources, bool exactMatch)
     {
         var normalizedQuery = ImageSearchQueryMatcher.Normalize(query);
         if (string.IsNullOrWhiteSpace(normalizedQuery))
@@ -289,7 +289,7 @@ public sealed partial class ImageSearchIndexService
 
         var matchedSources = new List<string>(3);
         var normalizedFileName = ImageSearchQueryMatcher.Normalize(Path.GetFileNameWithoutExtension(fallbackFileName));
-        var normalizedOcr = ImageSearchQueryMatcher.Normalize(record?.OcrText ?? "");
+        var normalizedOcr = ImageSearchQueryMatcher.Normalize(ocrText);
 
         if (sources.HasFlag(ImageSearchSourceOptions.FileName) &&
             ImageSearchQueryMatcher.ScorePreNormalized(normalizedQuery, "", normalizedFileName, exactMatch) > 0)

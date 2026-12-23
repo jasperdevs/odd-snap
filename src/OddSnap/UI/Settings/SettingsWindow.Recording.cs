@@ -419,12 +419,25 @@ public partial class SettingsWindow
             combo.SelectedIndex = combo.Items.Add(new ComboBoxItem { Content = LocalizationService.Translate(text) });
     }
 
+    /// <summary>A long name ends in "…" where the box does.</summary>
+    private static readonly DataTemplate OneLine = CreateOneLine();
+
+    private static DataTemplate CreateOneLine()
+    {
+        var text = new FrameworkElementFactory(typeof(TextBlock));
+        text.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding());
+        text.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+        var template = new DataTemplate { VisualTree = text };
+        template.Seal();
+        return template;
+    }
+
     private static ComboBoxItem CreateAudioDeviceItem(string name, string id, string kind)
     {
         // The device name comes from Windows (it is already localized by the
         // operating system), so it is data: shown as-is and never translated.
         // Only the surrounding prose is localized, via the shared combo helper.
-        var item = new ComboBoxItem { Content = name, Tag = id };
+        var item = new ComboBoxItem { Content = name, Tag = id, ContentTemplate = OneLine };
         LocalizationService.SetSkipContentLocalization(item, true);
         SettingsComboSource.Set(item, new SettingsComboItemSource(kind, name));
         ApplySettingsComboItemMetadata(item);

@@ -2116,7 +2116,6 @@
   "Private info": "Προσωπικά στοιχεία",
   "Hide private info": "Απόκρυψη προσωπικών στοιχείων",
   "Words to hide": "Λέξεις για απόκρυψη",
-  "Show more services": "Εμφάνιση περισσότερων υπηρεσιών",
   "AI tools": "Εργαλεία AI",
   "Record GIF": "Εγγραφή GIF",
   "1 language available from Windows": "1 γλώσσα διαθέσιμη από τα Windows",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "Κάτι πήγε στραβά",
   "Open in default app": "Άνοιγμα στην προεπιλεγμένη εφαρμογή",
   "Copy file path": "Αντιγραφή διαδρομής αρχείου",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "Σύρετε τα κουμπιά για να τα μετακινήσετε ή προς τα δεξιά για να τα αφαιρέσετε από την προεπισκόπηση.",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "Σύρετε τα κουμπιά για να τα μετακινήσετε ή στο «Περισσότερα κουμπιά» για να τα αφαιρέσετε από την προεπισκόπηση.",
   "Put every button back where it started": "Επαναφορά κάθε κουμπιού στην αρχική του θέση",
   "Drop to take it off": "Αφήστε για αφαίρεση",
   "Drag a button here to take it off the preview.": "Σύρετε ένα κουμπί εδώ για να το αφαιρέσετε από την προεπισκόπηση.",
@@ -2757,5 +2756,8 @@
   "Stack": "Στοίβα",
   "Even margins": "Ίσα περιθώρια",
   "Waves": "Κύματα",
-  "Use for every screenshot": "Χρήση σε κάθε στιγμιότυπο"
+  "Use for every screenshot": "Χρήση σε κάθε στιγμιότυπο",
+  "Files you saved in other folders stay.": "Τα αρχεία που αποθηκεύσατε σε άλλους φακέλους παραμένουν.",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Τα αρχεία που αποθηκεύσατε σε άλλους φακέλους μετακινούνται στον Κάδο Ανακύκλωσης, αν η μονάδα τους έχει.",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Το αυτόματο καθάρισμα και ο «Καθαρισμός όλων» τα μετακινούν στον Κάδο Ανακύκλωσης."
 }

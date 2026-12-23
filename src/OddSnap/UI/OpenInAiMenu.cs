@@ -19,7 +19,7 @@ internal static class OpenInAiMenu
             var help = LocalizationService.Translate(provider == AiChatProvider.GoogleLens
                 ? "Uploads the image to a public host, because Google Lens needs a link."
                 : "Opens the site and copies the image, ready to paste.");
-            var item = new MenuItem { Header = UploadService.GetAiChatProviderName(provider), ToolTip = help, Icon = CreateLogo(provider) };
+            var item = new MenuItem { Header = UploadService.GetAiChatProviderName(provider), ToolTip = help, Icon = ServiceLogo.CreateImage(GetLogoFile(provider), 16) };
             item.SetResourceReference(System.Windows.FrameworkElement.StyleProperty, "HistoryActionsMenuItem");
             AutomationProperties.SetHelpText(item, help);
             item.Click += (_, e) =>
@@ -43,12 +43,4 @@ internal static class OpenInAiMenu
         _ => null,
     };
 
-    private static System.Windows.Controls.Image? CreateLogo(AiChatProvider provider)
-    {
-        if (GetLogoFile(provider) is not { } file)
-            return null;
-        var logo = new System.Windows.Controls.Image { Width = 16, Height = 16, Source = new System.Windows.Media.Imaging.BitmapImage(new Uri($"pack://application:,,,/OddSnap;component/Assets/{file}")) };
-        System.Windows.Media.RenderOptions.SetBitmapScalingMode(logo, System.Windows.Media.BitmapScalingMode.HighQuality);
-        return logo;
-    }
 }

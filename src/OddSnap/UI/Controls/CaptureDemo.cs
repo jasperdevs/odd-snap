@@ -29,7 +29,8 @@ internal sealed class CaptureDemo : FrameworkElement
 
     private static readonly Rect Toolbar = new(150, 12, 220, 38);
     private static readonly Rect Menu = new(236, 58, 118, 104);
-    private static readonly Lazy<ImageSource> Wallpaper = new(() => LoadArt("wallpaper.png"));
+    private ImageSource? _wallpaper;
+    private ImageSource Wallpaper => _wallpaper ??= LoadArt("wallpaper.png");
     private static readonly Rect Picture = new(196, 110, 150, 104);
     private static readonly double[] Bars = [0.42, 0.52, 0.48, 0.63, 0.58, 0.72, 0.96, 0.78];
     private const int HighestBar = 6;
@@ -75,7 +76,11 @@ internal sealed class CaptureDemo : FrameworkElement
 
     private static ImageSource LoadArt(string name)
     {
-        var art = new System.Windows.Media.Imaging.BitmapImage(new Uri($"pack://application:,,,/OddSnap;component/Assets/{name}"));
+        var art = new System.Windows.Media.Imaging.BitmapImage();
+        art.BeginInit();
+        art.UriSource = new Uri($"pack://application:,,,/OddSnap;component/Assets/{name}");
+        art.DecodePixelWidth = 2 * (int)SceneWidth;
+        art.EndInit();
         art.Freeze();
         return art;
     }
@@ -126,11 +131,11 @@ internal sealed class CaptureDemo : FrameworkElement
         dc.Pop();
     }
 
-    private static void DrawDesktop(DrawingContext dc, Rect scene)
+    private void DrawDesktop(DrawingContext dc, Rect scene)
     {
         // The scene's own edge cuts off what is left over.
-        double artHeight = scene.Width * Wallpaper.Value.Height / Wallpaper.Value.Width;
-        dc.DrawImage(Wallpaper.Value, new Rect(0, (scene.Height - artHeight) / 2, scene.Width, artHeight));
+        double artHeight = scene.Width * Wallpaper.Height / Wallpaper.Width;
+        dc.DrawImage(Wallpaper, new Rect(0, (scene.Height - artHeight) / 2, scene.Width, artHeight));
 
         // A report with a chart worth pointing at.
         var page = new Rect(112, 62, 300, 200);

@@ -66,8 +66,8 @@ public sealed partial class HistoryService : IDisposable
         Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Yoink History");
 
     // A portable copy only reads its own folder; legacy folders belong to an installed copy.
-    private static LegacyHistorySource[] LegacyHistorySources() => AppStoragePaths.IsPortable
-        ? [new LegacyHistorySource(HistoryDir, RelocateMedia: false, ReadDatabase: false)]
+    private LegacyHistorySource[] LegacyHistorySources() => AppStoragePaths.IsPortable || _directory != HistoryDir
+        ? [new LegacyHistorySource(_directory, RelocateMedia: false, ReadDatabase: false)]
         : [
             new LegacyHistorySource(HistoryDir, RelocateMedia: false, ReadDatabase: false),
             new LegacyHistorySource(LegacyOddSnapHistoryDir, RelocateMedia: true),
@@ -75,6 +75,7 @@ public sealed partial class HistoryService : IDisposable
             new LegacyHistorySource(LegacyYoinkPicturesHistoryDir, RelocateMedia: true)
         ];
 
+    private readonly string _directory;
     private List<HistoryEntry> _entries = new();
     private Dictionary<string, HistoryEntry> _entriesByPath = new(StringComparer.OrdinalIgnoreCase);
     private List<OcrHistoryEntry> _ocrEntries = new();
@@ -86,19 +87,26 @@ public sealed partial class HistoryService : IDisposable
     private IReadOnlyList<HistoryEntry>? _videoEntries;
     private IReadOnlyList<HistoryEntry>? _mediaEntries;
     private readonly object _gate = new();
+    /// <summary>Held while something is written, before <see cref="_gate"/> when both are needed.</summary>
+    private readonly object _writeGate = new();
     private readonly System.Threading.Timer _flushTimer;
     private bool _disposed;
     private bool _entriesRewritePending;
     private bool _ocrDirty;
     private bool _colorDirty;
     private bool _codeDirty;
-    private readonly Dictionary<string, HistoryEntry> _pendingEntryUpserts = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _pendingEntryDeletes = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, HistoryEntry> _pendingEntryUpserts = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<string> _pendingEntryDeletes = new(StringComparer.OrdinalIgnoreCase);
 
     public event Action? Changed;
 
-    public HistoryService()
+    public HistoryService() : this(HistoryDir)
     {
+    }
+
+    internal HistoryService(string directory)
+    {
+        _directory = directory;
         _flushTimer = new System.Threading.Timer(_ =>
         {
             try { FlushPendingWrites(); } catch (Exception ex) { AppDiagnostics.LogError("history.flush-timer", ex); }
@@ -198,12 +206,15 @@ public sealed partial class HistoryService : IDisposable
 
     public void Load()
     {
+        lock (_writeGate)
+            LoadAndMigrate();
+    }
+
+    private void LoadAndMigrate()
+    {
         lock (_gate)
         {
-            Directory.CreateDirectory(HistoryDir);
-            Directory.CreateDirectory(StickerDir);
-            Directory.CreateDirectory(ThumbnailDir);
-            Directory.CreateDirectory(ImageThumbnailDir);
+            CreateDirectories();
             EnsureDatabase_NoLock();
             LoadFromDatabase_NoLock();
             LegacyHistoryMigrationPlan migration;
@@ -214,8 +225,8 @@ public sealed partial class HistoryService : IDisposable
                     _ocrEntries,
                     _colorEntries,
                     _codeEntries,
-                    HistoryDir,
-                    StickerDir,
+                    _directory,
+                    Stickers,
                     LegacyHistorySources());
             }
             catch (Exception ex)
@@ -251,7 +262,7 @@ public sealed partial class HistoryService : IDisposable
 
                 CleanupLegacyThumbnailDirectories_NoLock();
                 PruneByRetention(HistoryRetentionPeriod.Never);
-                FlushPendingWrites_NoLock();
+                FlushPendingWrites();
                 RemoveLeftoverSearchText_NoLock();
                 migration.Commit();
             }
@@ -263,11 +274,11 @@ public sealed partial class HistoryService : IDisposable
         }
     }
 
-    private static void RemoveLeftoverSearchText_NoLock()
+    private void RemoveLeftoverSearchText_NoLock()
     {
         try
         {
-            HistoryStore.RemoveSearchTextWithoutCapture(DatabasePath);
+            HistoryStore.RemoveSearchTextWithoutCapture(Database);
         }
         catch (Exception ex)
         {
@@ -279,8 +290,8 @@ public sealed partial class HistoryService : IDisposable
     {
         var legacyThumbDirs = new[]
         {
-            Path.Combine(HistoryDir, ".thumbs"),
-            Path.Combine(HistoryDir, "Videos", ".thumbs")
+            Path.Combine(_directory, ".thumbs"),
+            Path.Combine(_directory, "Videos", ".thumbs")
         };
 
         foreach (var dir in legacyThumbDirs.Distinct(StringComparer.OrdinalIgnoreCase))
@@ -300,8 +311,10 @@ public sealed partial class HistoryService : IDisposable
     public bool CompressHistory { get; set; }
     public int JpegQuality { get; set; } = 85;
     public CaptureImageFormat CaptureImageFormat { get; set; } = CaptureImageFormat.Png;
-    /// <summary>Clearing by age also moves files saved outside of history to the Recycle Bin.</summary>
+    /// <summary>Clearing also moves files saved outside of history to the Recycle Bin.</summary>
     public bool RecycleClearedFiles { get; set; }
+    /// <summary>Tests must not fill the user's Recycle Bin.</summary>
+    internal Action<string> RecycleFile { get; init; } = RecordingDeletion.Recycle;
     public HistoryRetentionPeriod RetentionPeriod { get; set; } = HistoryRetentionPeriod.Never;
 
     public HistoryEntry SaveGifEntry(string gifPath)
@@ -350,7 +363,7 @@ public sealed partial class HistoryService : IDisposable
     {
         var now = DateTime.Now;
         var fileName = $"oddsnap_sticker_{now:yyyyMMdd_HHmmss_fff}.png";
-        var stickerDir = Helpers.CaptureSavePath.GetMonthDirectory(StickerDir, now);
+        var stickerDir = Helpers.CaptureSavePath.GetMonthDirectory(Stickers, now);
         var filePath = Path.Combine(stickerDir, fileName);
 
         Directory.CreateDirectory(stickerDir);
@@ -424,13 +437,14 @@ public sealed partial class HistoryService : IDisposable
     public HistoryEntry SaveCapture(Bitmap screenshot)
     {
         var now = DateTime.Now;
-        string ext = CaptureOutputService.GetExtension(CaptureImageFormat);
+        var format = CaptureOutputService.ForNewCapture(CaptureImageFormat);
+        string ext = CaptureOutputService.GetExtension(format);
         var fileName = $"oddsnap_{now:yyyyMMdd_HHmmss_fff}.{ext}";
-        var captureDir = Helpers.CaptureSavePath.GetMonthDirectory(HistoryDir, now);
+        var captureDir = Helpers.CaptureSavePath.GetMonthDirectory(_directory, now);
         var filePath = Path.Combine(captureDir, fileName);
 
         Directory.CreateDirectory(captureDir);
-        CaptureOutputService.SaveBitmap(screenshot, filePath, CaptureImageFormat, JpegQuality);
+        CaptureOutputService.SaveBitmap(screenshot, filePath, format, JpegQuality);
         var fileSizeBytes = new FileInfo(filePath).Length;
 
         HistoryEntry entry;
@@ -476,8 +490,8 @@ public sealed partial class HistoryService : IDisposable
             _entries.RemoveAll(existing => existing.FilePath.Equals(entry.FilePath, StringComparison.OrdinalIgnoreCase));
             _entriesByPath.Remove(entry.FilePath);
             InvalidateFilteredCache();
-            TryDeleteHistoryFile_NoLock(entry.FilePath, "delete entry");
-            TryDeleteManagedThumbnail_NoLock(entry.FilePath);
+            TryDeleteHistoryFile(entry.FilePath, "delete entry");
+            DeleteThumbnails([entry.FilePath]);
             QueueEntryDelete_NoLock(entry.FilePath);
             ScheduleFlush_NoLock();
         }
@@ -494,10 +508,6 @@ public sealed partial class HistoryService : IDisposable
         lock (_gate)
         {
             var paths = list.Select(entry => entry.FilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var entry in list)
-            {
-                TryDeleteManagedThumbnail_NoLock(entry.FilePath);
-            }
             _entries.RemoveAll(entry => paths.Contains(entry.FilePath));
             foreach (var path in paths)
                 _entriesByPath.Remove(path);
@@ -507,9 +517,9 @@ public sealed partial class HistoryService : IDisposable
         }
 
         // Windows takes a while for each, so nobody waits for it.
-        _ = Task.Run(() =>
+        CleanUpInBackground(() =>
         {
-            foreach (var path in list.Select(entry => entry.FilePath).Where(File.Exists))
+            foreach (var path in list.Select(entry => entry.FilePath).Where(path => File.Exists(path) && !IsInHistory(path)))
             {
                 try
                 {
@@ -520,6 +530,8 @@ public sealed partial class HistoryService : IDisposable
                     AppDiagnostics.LogWarning("history.file-delete", $"Failed to delete {Path.GetFileName(path)}: {ex.Message}", ex);
                 }
             }
+
+            DeleteThumbnails(list.ConvertAll(entry => entry.FilePath));
         });
         NotifyChanged();
     }
@@ -631,16 +643,20 @@ public sealed partial class HistoryService : IDisposable
     public void ClearImages()
     {
         lock (_gate)
-            ClearEntriesByKind_NoLock(HistoryKind.Image);
+            ClearEntries_NoLock(entry => entry.Kind == HistoryKind.Image);
         NotifyChanged();
     }
 
-    public void ClearGifs()
+    public void ClearMedia()
     {
         lock (_gate)
-            ClearEntriesByKind_NoLock(HistoryKind.Gif);
+            ClearEntries_NoLock(entry => entry.Kind is HistoryKind.Gif or HistoryKind.Video);
         NotifyChanged();
     }
+
+    /// <summary>Clearing leaves these where they are, or moves them to the Recycle Bin when that was asked for.</summary>
+    public bool HasFilesInOtherFolders(IEnumerable<HistoryEntry> entries)
+        => entries.Any(entry => HistoryEntryUtilities.GetClearedFileAction(entry.FilePath, _directory, false) == ClearedFileAction.Keep);
 
     public void ClearOcr()
     {
@@ -675,52 +691,33 @@ public sealed partial class HistoryService : IDisposable
     public void ClearAll()
     {
         lock (_gate)
-        {
-            foreach (var e in _entries)
-            {
-                TryDeleteHistoryFile_NoLock(e.FilePath, "clear all");
-                TryDeleteManagedThumbnail_NoLock(e.FilePath);
-            }
-            _entries.Clear();
-            _entriesByPath.Clear();
-            InvalidateFilteredCache();
-            MarkEntriesRewrite_NoLock();
-            ScheduleFlush_NoLock();
-        }
+            ClearEntries_NoLock(_ => true);
         NotifyChanged();
     }
 
     public void ClearStickers()
     {
         lock (_gate)
-            ClearEntriesByKind_NoLock(HistoryKind.Sticker);
+            ClearEntries_NoLock(entry => entry.Kind == HistoryKind.Sticker);
         NotifyChanged();
     }
 
-    private void ClearEntriesByKind_NoLock(HistoryKind kind)
+    private void ClearEntries_NoLock(Predicate<HistoryEntry> which)
     {
-        var removedPaths = new List<string>();
-        _entries.RemoveAll(e =>
-        {
-            if (e.Kind != kind)
-                return false;
-
-            TryDeleteHistoryFile_NoLock(e.FilePath, $"clear {kind}");
-            TryDeleteManagedThumbnail_NoLock(e.FilePath);
-            _entriesByPath.Remove(e.FilePath);
-            removedPaths.Add(e.FilePath);
-            return true;
-        });
-
-        if (removedPaths.Count == 0)
+        var removed = _entries.FindAll(which).ConvertAll(entry => entry.FilePath);
+        if (removed.Count == 0)
             return;
 
+        _entries.RemoveAll(which);
+        foreach (var path in removed)
+            _entriesByPath.Remove(path);
         InvalidateFilteredCache();
-        QueueEntryDeletes_NoLock(removedPaths);
+        QueueEntryDeletes_NoLock(removed);
         ScheduleFlush_NoLock();
+        ClearFilesInBackground_NoLock(removed);
     }
 
-    private static void TryDeleteHistoryFile_NoLock(string? filePath, string context)
+    private static void TryDeleteHistoryFile(string? filePath, string context)
     {
         if (string.IsNullOrWhiteSpace(filePath))
             return;
@@ -770,10 +767,12 @@ public sealed partial class HistoryService : IDisposable
 
             _disposed = true;
             try { _flushTimer.Change(Timeout.Infinite, Timeout.Infinite); } catch { }
-            try { FlushPendingWrites_NoLock(); } catch (Exception ex) { AppDiagnostics.LogError("history.dispose", ex); }
         }
 
+        try { FlushPendingWrites(); } catch (Exception ex) { AppDiagnostics.LogError("history.dispose", ex); }
         _flushTimer.Dispose();
+        // What is not deleted now is not in history any more, so nothing would delete it later.
+        try { _cleanUp.Wait(CleanUpPatience); } catch (Exception ex) { AppDiagnostics.LogError("history.dispose.clean-up", ex); }
         GC.SuppressFinalize(this);
     }
 

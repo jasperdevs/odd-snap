@@ -2116,7 +2116,6 @@
   "Private info": "Información privada",
   "Hide private info": "Ocultar información privada",
   "Words to hide": "Palabras que ocultar",
-  "Show more services": "Mostrar más servicios",
   "AI tools": "Herramientas de IA",
   "Record GIF": "Grabar GIF",
   "1 language available from Windows": "1 idioma disponible en Windows",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "Algo salió mal",
   "Open in default app": "Abrir en la aplicación predeterminada",
   "Copy file path": "Copiar ruta del archivo",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "Arrastra los botones para moverlos, o a la derecha para quitarlos de la vista previa.",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "Arrastra los botones para moverlos, o a «Más botones» para quitarlos de la vista previa.",
   "Put every button back where it started": "Devolver cada botón a su lugar inicial",
   "Drop to take it off": "Suelta para quitarlo",
   "Drag a button here to take it off the preview.": "Arrastra un botón aquí para quitarlo de la vista previa.",
@@ -2757,5 +2756,8 @@
   "Stack": "Pila",
   "Even margins": "Márgenes iguales",
   "Waves": "Ondas",
-  "Use for every screenshot": "Usar en todas las capturas"
+  "Use for every screenshot": "Usar en todas las capturas",
+  "Files you saved in other folders stay.": "Los archivos guardados en otras carpetas se conservan.",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Los archivos guardados en otras carpetas se mueven a la Papelera de reciclaje, si su unidad tiene una.",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "El borrado automático y «Borrar todo» los mueven a la papelera de reciclaje."
 }

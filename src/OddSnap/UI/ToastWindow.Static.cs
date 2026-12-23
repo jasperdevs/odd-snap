@@ -274,8 +274,12 @@ public partial class ToastWindow
 
     private const double Edge = 8;
 
-    private static BitmapSource ToBitmapSource(Bitmap bitmap)
-    {
-        return BitmapPerf.ToBitmapSource(bitmap);
-    }
+    // Three times the largest preview, so it stays sharp on screens scaled up to 300%.
+    private static readonly System.Drawing.Size PreviewPixels = new(PreviewMaxWidth * 3, PreviewMaxHeight * 3);
+
+    /// <summary>Only for showing: a full copy of a large picture would stay in memory for as long as the toast does.</summary>
+    private static BitmapSource ToPreviewSource(Bitmap bitmap, System.Windows.Media.Stretch stretch) =>
+        stretch == System.Windows.Media.Stretch.Uniform
+            ? BitmapPerf.ToReducedBitmapSource(bitmap, PreviewPixels)
+            : BitmapPerf.ToBitmapSource(bitmap);
 }

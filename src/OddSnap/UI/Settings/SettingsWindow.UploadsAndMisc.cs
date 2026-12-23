@@ -60,12 +60,6 @@ public partial class SettingsWindow
     {
         if (!IsLoaded || _suppressUploadDestChange) return;
 
-        if (UploadDestCombo.SelectedItem is ComboBoxItem { Tag: "more" })
-        {
-            ShowAllUploadDestinations();
-            return;
-        }
-
         var previousDestination = _settingsService.Settings.ImageUploadDestination;
         var previousAiChatUploadDestination = ActiveUploadSettings.AiChatUploadDestination;
         var selectedDestination = GetSelectedUploadDest();
@@ -74,7 +68,7 @@ public partial class SettingsWindow
         {
             _settingsService.Settings.ImageUploadDestination = selectedDestination;
             if (UploadDestCombo.SelectedItem is ComboBoxItem selected)
-                UploadDestCombo.Text = GetUploadDestinationFilterText(selected);
+                UploadDestCombo.Text = (selected.Content as SettingsComboOption)?.Text ?? selected.Content as string ?? "";
             if (ActiveUploadSettings.AiChatUploadDestinationSynced)
                 ActiveUploadSettings.AiChatUploadDestination = Services.UploadService.NormalizeAiChatUploadDestination(selectedDestination);
             _settingsService.Save();
@@ -1518,7 +1512,7 @@ public partial class SettingsWindow
 
             var item = new ComboBoxItem
             {
-                Content = BuildUploadDestinationItem(destination, sourceOption.Text),
+                Content = BuildUploadDestinationItem(destination, sourceOption.English),
                 ContentTemplate = GetSettingsComboItemTemplate(),
                 Tag = source.Tag,
                 HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch,
@@ -1526,6 +1520,25 @@ public partial class SettingsWindow
             };
             SetUploadDestinationItemMetadata(item, destination, GetUploadDestinationFilterText(item), forLensUpload: true);
             AiRedirectLensUploadDestPanelCombo.Items.Add(item);
+        }
+    }
+
+    /// <summary>Icons and logos of one color follow the theme, and names the language.</summary>
+    private void RefreshComboOptions()
+    {
+        WhenPageBuilt(UploadsPanelPage, "logos", () =>
+        {
+            GitHubSettings.IconSource = ServiceLogo.Get("github_sq.png");
+            Refresh(UploadDestCombo, AiRedirectProviderCombo, AiRedirectLensUploadDestPanelCombo);
+        });
+        WhenPageBuilt(OcrPanelPage, "logos", () => Refresh(TranslateModelCombo));
+        WhenPageBuilt(StickerSettingsPanelPage, "logos", () =>
+            Refresh(StickerProviderCombo, StickerLocalExecutionCombo, StickerLocalCpuEngineCombo, StickerLocalGpuEngineCombo));
+
+        static void Refresh(params System.Windows.Controls.ComboBox[] combos)
+        {
+            foreach (var option in combos.SelectMany(combo => combo.Items.OfType<ComboBoxItem>()).Select(item => item.Content).OfType<SettingsComboOption>())
+                option.Refresh();
         }
     }
 
@@ -1538,9 +1551,9 @@ public partial class SettingsWindow
             "2" => "photoroom_sq.png",
             _ => null
         });
-        ApplyTextComboIcons(StickerLocalExecutionCombo, text => text.StartsWith("CPU", StringComparison.OrdinalIgnoreCase) ? "cpu" : "gpu");
-        ApplyTextComboIcons(StickerLocalCpuEngineCombo, _ => "sticker");
-        ApplyTextComboIcons(StickerLocalGpuEngineCombo, _ => "sticker");
+        ApplyTextComboIcons(StickerLocalExecutionCombo, text => text.StartsWith("CPU", StringComparison.OrdinalIgnoreCase) ? "cpu" : "gpu", text => text.Contains("CUDA", StringComparison.Ordinal) ? "nvidia_sq.png" : null);
+        foreach (var combo in new[] { StickerLocalCpuEngineCombo, StickerLocalGpuEngineCombo })
+            ApplyTextComboIcons(combo, _ => "sticker", text => text.StartsWith("BRIA", StringComparison.Ordinal) ? "bria_sq.png" : null);
     }
 
     private void ApplyComboIcons(System.Windows.Controls.ComboBox combo, Func<string, string?> assetSelector)
@@ -1550,26 +1563,29 @@ public partial class SettingsWindow
         {
             if (combo.Items[i] is not ComboBoxItem item || item.Content is not string text)
                 continue;
+            text = LocalizationService.GetEnglishContent(item, text);
             var raw = item.Tag as string ?? i.ToString();
             item.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
             item.Padding = new Thickness(8, 5, 8, 5);
             item.ContentTemplate = GetSettingsComboItemTemplate();
             item.Content = BuildProviderComboItem(text, assetSelector(raw));
-            SetSettingsComboItemMetadata(item, combo.Name, text);
+            if (item.ToolTip is null) // some say more themselves
+                SetSettingsComboItemMetadata(item, combo.Name, text);
         }
     }
 
-    private void ApplyTextComboIcons(System.Windows.Controls.ComboBox combo, Func<string, string> iconSelector)
+    private void ApplyTextComboIcons(System.Windows.Controls.ComboBox combo, Func<string, string> iconSelector, Func<string, string?> logoSelector)
     {
         combo.ItemTemplate = GetSettingsComboItemTemplate();
         for (int i = 0; i < combo.Items.Count; i++)
         {
             if (combo.Items[i] is not ComboBoxItem item || item.Content is not string text)
                 continue;
+            text = LocalizationService.GetEnglishContent(item, text);
             item.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
             item.Padding = new Thickness(8, 5, 8, 5);
             item.ContentTemplate = GetSettingsComboItemTemplate();
-            item.Content = BuildFallbackComboItem(text, iconSelector(text));
+            item.Content = new SettingsComboOption(text, () => ServiceLogo.Get(logoSelector(text)) ?? RenderFallbackIcon(iconSelector(text)));
             SetSettingsComboItemMetadata(item, combo.Name, text);
         }
     }
@@ -1641,25 +1657,7 @@ public partial class SettingsWindow
 
     private SettingsComboOption BuildProviderComboItem(string text, string? asset)
     {
-        var source = LoadAssetIcon(asset);
-        return new SettingsComboOption(
-            text,
-            source ?? RenderFallbackIcon(GetProviderFallbackIcon(text)),
-            source is not null,
-            null,
-            asset);
-    }
-
-    private SettingsComboOption BuildFallbackComboItem(string text, string iconId) =>
-        new SettingsComboOption(text, RenderFallbackIcon(iconId), false, null, null);
-
-    private static string GetProviderFallbackIcon(string text)
-    {
-        if (string.Equals(text, "None", StringComparison.OrdinalIgnoreCase))
-            return "close";
-        if (text.Contains("local", StringComparison.OrdinalIgnoreCase))
-            return "settings";
-        return "folder";
+        return new SettingsComboOption(text, () => ServiceLogo.Get(asset) ?? RenderFallbackIcon(string.Equals(text, "None", StringComparison.OrdinalIgnoreCase) ? "close" : text.Contains("local", StringComparison.OrdinalIgnoreCase) ? "cpu" : "folder"));
     }
 
     private void EnsureUploadDestinationComboIcons()
@@ -1669,6 +1667,7 @@ public partial class SettingsWindow
         {
             if (item.Content is not string text || item.Tag is not string tag || !int.TryParse(tag, out var raw))
                 continue;
+            text = LocalizationService.GetEnglishContent(item, text);
             item.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
             item.Padding = new Thickness(8, 5, 8, 5);
             item.ContentTemplate = GetSettingsComboItemTemplate();
@@ -1679,8 +1678,7 @@ public partial class SettingsWindow
 
     private SettingsComboOption BuildUploadDestinationItem(Services.UploadDestination destination, string text)
     {
-        var (source, isBrand) = GetUploadDestinationIcon(destination);
-        return new SettingsComboOption(text, source, isBrand, destination, null);
+        return new SettingsComboOption(text, () => GetUploadDestinationIcon(destination));
     }
 
     private static void SetUploadDestinationItemMetadata(
@@ -1763,20 +1761,17 @@ public partial class SettingsWindow
         var iconFrame = new FrameworkElementFactory(typeof(Border));
         iconFrame.SetValue(FrameworkElement.WidthProperty, 20.0);
         iconFrame.SetValue(FrameworkElement.HeightProperty, 20.0);
-        iconFrame.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
-        iconFrame.SetValue(Border.ClipToBoundsProperty, true);
         iconFrame.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
         iconFrame.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 8, 0));
-        iconFrame.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding(nameof(SettingsComboOption.IconBackground)) { Mode = System.Windows.Data.BindingMode.OneTime });
 
         var icon = new FrameworkElementFactory(typeof(System.Windows.Controls.Image));
-        icon.SetValue(FrameworkElement.WidthProperty, 14.0);
-        icon.SetValue(FrameworkElement.HeightProperty, 14.0);
-        icon.SetValue(System.Windows.Controls.Image.StretchProperty, Stretch.UniformToFill);
-        icon.SetValue(FrameworkElement.ClipToBoundsProperty, true);
+        icon.SetValue(FrameworkElement.WidthProperty, 16.0);
+        icon.SetValue(FrameworkElement.HeightProperty, 16.0);
+        icon.SetValue(System.Windows.Controls.Image.StretchProperty, Stretch.Uniform);
+        icon.SetValue(RenderOptions.BitmapScalingModeProperty, BitmapScalingMode.HighQuality);
         icon.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
         icon.SetValue(FrameworkElement.HorizontalAlignmentProperty, System.Windows.HorizontalAlignment.Center);
-        icon.SetBinding(System.Windows.Controls.Image.SourceProperty, new System.Windows.Data.Binding(nameof(SettingsComboOption.Icon)) { Mode = System.Windows.Data.BindingMode.OneTime });
+        icon.SetBinding(System.Windows.Controls.Image.SourceProperty, new System.Windows.Data.Binding(nameof(SettingsComboOption.Icon)) { Mode = System.Windows.Data.BindingMode.OneWay });
         iconFrame.AppendChild(icon);
         root.AppendChild(iconFrame);
 
@@ -1784,7 +1779,7 @@ public partial class SettingsWindow
         label.SetValue(FrameworkElement.WidthProperty, SettingsComboTextWidth);
         label.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
         label.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-        label.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(SettingsComboOption.Text)) { Mode = System.Windows.Data.BindingMode.OneTime });
+        label.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(SettingsComboOption.Text)) { Mode = System.Windows.Data.BindingMode.OneWay });
         root.AppendChild(label);
 
         s_settingsComboItemTemplate = new DataTemplate
@@ -1792,21 +1787,6 @@ public partial class SettingsWindow
             VisualTree = root
         };
         return s_settingsComboItemTemplate;
-    }
-
-    private static ImageSource? LoadAssetIcon(string? asset)
-    {
-        if (string.IsNullOrWhiteSpace(asset))
-            return null;
-        try
-        {
-            return new BitmapImage(new Uri($"pack://application:,,,/Assets/{asset}", UriKind.Absolute));
-        }
-        catch (Exception ex)
-        {
-            AppDiagnostics.LogError("settings.icon.load", ex);
-            return null;
-        }
     }
 
     private static ImageSource RenderFallbackIcon(string iconId)
@@ -1818,7 +1798,7 @@ public partial class SettingsWindow
             ?? Helpers.FluentIcons.GetImage("folder", color)!;
     }
 
-    private (ImageSource Source, bool IsBrand) GetUploadDestinationIcon(Services.UploadDestination destination)
+    private static ImageSource GetUploadDestinationIcon(Services.UploadDestination destination)
     {
         string? asset = destination switch
         {
@@ -1841,8 +1821,8 @@ public partial class SettingsWindow
             Services.UploadDestination.S3Compatible => "aws_sq.png",
             _ => null
         };
-        if (asset is not null && LoadAssetIcon(asset) is { } assetIcon)
-            return (assetIcon, true);
+        if (ServiceLogo.Get(asset) is { } logo)
+            return logo;
 
         var iconId = destination switch
         {
@@ -1855,32 +1835,35 @@ public partial class SettingsWindow
             Services.UploadDestination.WebDav => "settings",
             _ => "folder"
         };
-        return (RenderFallbackIcon(iconId), false);
+        return RenderFallbackIcon(iconId);
     }
 
-    public sealed class SettingsComboOption
+    public sealed class SettingsComboOption : System.ComponentModel.INotifyPropertyChanged
     {
-        public SettingsComboOption(string text, ImageSource icon, bool isBrand, Services.UploadDestination? destination, string? asset)
+        private readonly Func<ImageSource> _icon;
+
+        public SettingsComboOption(string text, Func<ImageSource> icon)
         {
-            Text = text;
-            Icon = icon;
-            IconBackground = isBrand ? System.Windows.Media.Brushes.White : System.Windows.Media.Brushes.Transparent;
-            Destination = destination;
-            Asset = asset;
+            English = text;
+            _icon = icon;
         }
 
-        public string Text { get; }
-        public ImageSource Icon { get; }
-        public System.Windows.Media.Brush IconBackground { get; }
-        public Services.UploadDestination? Destination { get; }
-        public string? Asset { get; }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+        public string English { get; }
+        public string Text => LocalizationService.Translate(English);
+        public ImageSource Icon => _icon();
+
+        /// <summary>After another theme or language.</summary>
+        public void Refresh() => PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(null));
+
         public override string ToString() => Text;
     }
 
     private static string GetUploadDestinationFilterText(ComboBoxItem item)
     {
         if (item.Content is SettingsComboOption option)
-            return option.Text;
+            return option.English;
         return item.Content as string ?? "";
     }
 }

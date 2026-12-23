@@ -10,9 +10,6 @@
         MinHeight="400" MinWidth="420"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
-        Background="Transparent"
-        WindowStyle="None"
-        AllowsTransparency="True"
         Topmost="True"
         Icon="pack://application:,,,/Assets/oddsnap.ico"
         PreviewKeyDown="Window_PreviewKeyDown"
@@ -38,7 +35,7 @@
         </Style>
     </Window.Resources>
 
-    <Border x:Name="RootBorder" CornerRadius="8" ClipToBounds="True" BorderThickness="{DynamicResource SurfaceOutlineThickness}"
+    <Border x:Name="RootBorder" ClipToBounds="True" BorderThickness="{DynamicResource SurfaceOutlineThickness}"
             Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
             BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}">
 

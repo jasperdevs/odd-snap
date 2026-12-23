@@ -22,10 +22,11 @@ internal sealed class RecordingBorderForm : ScreenPixelForm
         _pad = UiChrome.ScaleInt(10);
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
-        TopMost = true;
         StartPosition = FormStartPosition.Manual;
         Bounds = Rectangle.Inflate(recordingScreenBounds, _pad, _pad);
     }
+
+    protected override bool StaysOnTop => true;
 
     protected override CreateParams CreateParams
     {

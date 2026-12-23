@@ -2116,7 +2116,6 @@
   "Private info": "Informații private",
   "Hide private info": "Ascunde informațiile private",
   "Words to hide": "Cuvinte de ascuns",
-  "Show more services": "Afișează mai multe servicii",
   "AI tools": "Instrumente AI",
   "Record GIF": "Înregistrează GIF",
   "1 language available from Windows": "1 limbă disponibilă din Windows",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "Ceva nu a mers bine",
   "Open in default app": "Deschide în aplicația implicită",
   "Copy file path": "Copiază calea fișierului",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "Trage butoanele pentru a le muta sau spre dreapta pentru a le scoate din previzualizare.",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "Trage butoanele pentru a le muta sau spre „Mai multe butoane” pentru a le scoate din previzualizare.",
   "Put every button back where it started": "Pune fiecare buton înapoi la locul inițial",
   "Drop to take it off": "Eliberează pentru a-l scoate",
   "Drag a button here to take it off the preview.": "Trage aici un buton pentru a-l scoate din previzualizare.",
@@ -2757,5 +2756,8 @@
   "Stack": "Stivă",
   "Even margins": "Margini egale",
   "Waves": "Valuri",
-  "Use for every screenshot": "Folosește la fiecare captură"
+  "Use for every screenshot": "Folosește la fiecare captură",
+  "Files you saved in other folders stay.": "Fișierele salvate în alte foldere rămân.",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Fișierele salvate în alte foldere sunt mutate în Coșul de reciclare, dacă unitatea lor are unul.",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Ștergerea automată și „Șterge tot” le mută în Coșul de reciclare."
 }

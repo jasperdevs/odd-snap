@@ -2116,7 +2116,6 @@
   "Private info": "Privégegevens",
   "Hide private info": "Privégegevens verbergen",
   "Words to hide": "Woorden om te verbergen",
-  "Show more services": "Meer services tonen",
   "AI tools": "AI-hulpmiddelen",
   "Record GIF": "GIF opnemen",
   "1 language available from Windows": "1 taal beschikbaar via Windows",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "Er is iets misgegaan",
   "Open in default app": "Openen in standaardapp",
   "Copy file path": "Bestandspad kopiëren",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "Sleep de knoppen om ze te verplaatsen, of naar rechts om ze van het voorbeeld te halen.",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "Sleep de knoppen om ze te verplaatsen, of naar \"Meer knoppen\" om ze van het voorbeeld te halen.",
   "Put every button back where it started": "Zet elke knop terug op zijn oorspronkelijke plek",
   "Drop to take it off": "Loslaten om te verwijderen",
   "Drag a button here to take it off the preview.": "Sleep een knop hierheen om hem van het voorbeeld te halen.",
@@ -2757,5 +2756,8 @@
   "Stack": "Stapel",
   "Even margins": "Gelijke marges",
   "Waves": "Golven",
-  "Use for every screenshot": "Voor elke schermafbeelding gebruiken"
+  "Use for every screenshot": "Voor elke schermafbeelding gebruiken",
+  "Files you saved in other folders stay.": "Bestanden die je in andere mappen hebt opgeslagen, blijven staan.",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Bestanden die je in andere mappen hebt opgeslagen, gaan naar de Prullenbak, als hun schijf er een heeft.",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Automatisch wissen en 'Alles wissen' verplaatsen ze naar de Prullenbak."
 }

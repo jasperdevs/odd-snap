@@ -59,12 +59,16 @@ public partial class App
     }
 
     /// <summary>Opens a saved recording in the editor.</summary>
-    internal void OpenRecordingEditor(string path)
+    internal async void OpenRecordingEditor(string path)
     {
-        if (ShowOpenWindow<RecordingEditorWindow>(open => open.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) || !CheckFfmpeg())
+        if (ShowOpen() || !CheckFfmpeg())
             return;
 
-        if (RecordingExporter.Read(path) is not { } info)
+        var read = await Task.Run(() => RecordingExporter.Read(path));
+        // Meanwhile it may have been opened a second time, or OddSnap closed.
+        if (_isLeaving || ShowOpen())
+            return;
+        if (read is not { } info)
         {
             ToastWindow.ShowError("Edit failed", "OddSnap could not open this recording.");
             return;
@@ -80,6 +84,8 @@ public partial class App
         };
         window.Show();
         window.Activate();
+
+        bool ShowOpen() => ShowOpenWindow<RecordingEditorWindow>(open => open.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
     }
 
     private async Task<bool> DeleteRecordingAsync(string path)

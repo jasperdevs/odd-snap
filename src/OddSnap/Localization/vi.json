@@ -2116,7 +2116,6 @@
   "Private info": "Thông tin riêng tư",
   "Hide private info": "Ẩn thông tin riêng tư",
   "Words to hide": "Từ cần ẩn",
-  "Show more services": "Hiện thêm dịch vụ",
   "AI tools": "Công cụ AI",
   "Record GIF": "Ghi GIF",
   "1 language available from Windows": "Có 1 ngôn ngữ từ Windows",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "Đã xảy ra lỗi",
   "Open in default app": "Mở bằng ứng dụng mặc định",
   "Copy file path": "Sao chép đường dẫn tệp",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "Kéo các nút để di chuyển, hoặc kéo sang phải để bỏ khỏi bản xem trước.",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "Kéo các nút để di chuyển, hoặc kéo vào \"Nút khác\" để bỏ khỏi bản xem trước.",
   "Put every button back where it started": "Đưa mọi nút về chỗ ban đầu",
   "Drop to take it off": "Thả để bỏ",
   "Drag a button here to take it off the preview.": "Kéo một nút vào đây để bỏ khỏi bản xem trước.",
@@ -2757,5 +2756,8 @@
   "Stack": "Xếp chồng",
   "Even margins": "Lề đều nhau",
   "Waves": "Sóng",
-  "Use for every screenshot": "Dùng cho mọi ảnh chụp màn hình"
+  "Use for every screenshot": "Dùng cho mọi ảnh chụp màn hình",
+  "Files you saved in other folders stay.": "Các tệp bạn đã lưu trong thư mục khác được giữ lại.",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Các tệp bạn đã lưu trong thư mục khác được chuyển vào Thùng rác nếu ổ đĩa của chúng có.",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Tính năng tự động xóa và \"Xóa tất cả\" chuyển chúng vào Thùng rác."
 }

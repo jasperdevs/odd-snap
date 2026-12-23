@@ -30,6 +30,9 @@ public partial class SettingsWindow
         card.LostKeyboardFocus += (_, _) => Fill(card.IsMouseOver);
     }
 
+    // Kept apart from the cards, which only exist near the view.
+    private readonly HashSet<object> _selectedEntries = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<object> _expandedOcrEntries = new(ReferenceEqualityComparer.Instance);
     private string _ocrSearchQuery = "";
     private List<OcrHistoryEntry> _filteredOcrEntries = new();
     private int _ocrRenderCount;
@@ -53,6 +56,8 @@ public partial class SettingsWindow
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         OcrStack.Children.Clear();
+        if (!_selectMode)
+            _selectedEntries.Clear();
 
         var allEntries = _historyService.OcrEntries;
         PruneOcrSearchCache(allEntries);
@@ -79,14 +84,16 @@ public partial class SettingsWindow
         }
 
         HistoryCountText.Text = string.IsNullOrWhiteSpace(query)
-            ? string.Format(LocalizationService.Translate("{0} text captures"), entries.Count)
+            ? SingularIfOne(entries.Count, string.Format(LocalizationService.Translate("{0} text captures"), entries.Count))
             : string.Format(LocalizationService.Translate("{0} of {1} text captures"), entries.Count, allEntries.Count);
 
         _filteredOcrEntries = entries;
-        _ocrRenderCount = Math.Min(HistoryInitialPageSize, _filteredOcrEntries.Count);
+        ForgetHiddenSelection();
+        _ocrRenderCount = CountToShow(TextPanel, _ocrRenderCount, _filteredOcrEntries.Count, query);
         _ocrLastRenderedDate = null;
         AppendOcrHistoryEntries(_filteredOcrEntries, 0, _ocrRenderCount);
-        PruneOcrSearchCache(allEntries);
+        UpdateHistoryCardsNearView();
+        ForgetUnusedCards(_ocrHistoryCardCache);
         UpdateHistoryActionButtons();
         LocalizeHistoryContent();
         sw.Stop();
@@ -99,6 +106,8 @@ public partial class SettingsWindow
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         ColorStack.Children.Clear();
+        if (!_selectMode)
+            _selectedEntries.Clear();
 
         var allEntries = _historyService.ColorEntries;
         PruneColorSearchCache(allEntries);
@@ -124,13 +133,15 @@ public partial class SettingsWindow
             HideHistoryEmptyState();
         }
         HistoryCountText.Text = string.IsNullOrWhiteSpace(query)
-            ? string.Format(LocalizationService.Translate("{0} colors"), entries.Count)
+            ? SingularIfOne(entries.Count, string.Format(LocalizationService.Translate("{0} colors"), entries.Count))
             : string.Format(LocalizationService.Translate("{0} of {1} colors"), entries.Count, allEntries.Count);
         _filteredColorEntries = entries;
-        _colorRenderCount = Math.Min(HistoryInitialPageSize, _filteredColorEntries.Count);
+        ForgetHiddenSelection();
+        _colorRenderCount = CountToShow(ColorsPanel, _colorRenderCount, _filteredColorEntries.Count, query);
         _colorLastRenderedDate = null;
         AppendColorHistoryEntries(_filteredColorEntries, 0, _colorRenderCount);
-        PruneColorSearchCache(allEntries);
+        UpdateHistoryCardsNearView();
+        ForgetUnusedCards(_colorHistoryCardCache);
         UpdateHistoryActionButtons();
         LocalizeHistoryContent();
         sw.Stop();
@@ -141,12 +152,14 @@ public partial class SettingsWindow
 
     private void OcrPanel_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {
+        QueueHistoryCardsNearView();
         if (e.VerticalOffset + e.ViewportHeight < e.ExtentHeight - 360) return;
         AppendNextOcrHistoryPage();
     }
 
     private void ColorsPanel_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {
+        QueueHistoryCardsNearView();
         if (e.VerticalOffset + e.ViewportHeight < e.ExtentHeight - 360) return;
         AppendNextColorHistoryPage();
     }
@@ -156,16 +169,10 @@ public partial class SettingsWindow
         if (_ocrRenderCount >= _filteredOcrEntries.Count)
             return;
 
-        var previousOffset = TextPanel.VerticalOffset;
         var previousCount = _ocrRenderCount;
         _ocrRenderCount = Math.Min(_ocrRenderCount + HistoryAppendPageSize, _filteredOcrEntries.Count);
         AppendOcrHistoryEntries(_filteredOcrEntries, previousCount, _ocrRenderCount - previousCount);
-        PruneOcrSearchCache(_historyService.OcrEntries);
-        _ = TryPostToSettingsDispatcher(() =>
-        {
-            if (!_isClosed && IsLoaded && HistoryTab.IsChecked == true && HistoryCategoryCombo.SelectedIndex == 1)
-                TextPanel.ScrollToVerticalOffset(previousOffset);
-        }, System.Windows.Threading.DispatcherPriority.Background, "settings.ocr-history-scroll-post");
+        QueueHistoryCardsNearView();
     }
 
     private void AppendNextColorHistoryPage()
@@ -173,16 +180,10 @@ public partial class SettingsWindow
         if (_colorRenderCount >= _filteredColorEntries.Count)
             return;
 
-        var previousOffset = ColorsPanel.VerticalOffset;
         var previousCount = _colorRenderCount;
         _colorRenderCount = Math.Min(_colorRenderCount + HistoryAppendPageSize, _filteredColorEntries.Count);
         AppendColorHistoryEntries(_filteredColorEntries, previousCount, _colorRenderCount - previousCount);
-        PruneColorSearchCache(_historyService.ColorEntries);
-        _ = TryPostToSettingsDispatcher(() =>
-        {
-            if (!_isClosed && IsLoaded && HistoryTab.IsChecked == true && HistoryCategoryCombo.SelectedIndex == 3)
-                ColorsPanel.ScrollToVerticalOffset(previousOffset);
-        }, System.Windows.Threading.DispatcherPriority.Background, "settings.color-history-scroll-post");
+        QueueHistoryCardsNearView();
     }
 
     private void FlushOcrSearchDebounce(object? sender, EventArgs e)
@@ -206,7 +207,7 @@ public partial class SettingsWindow
         {
             var entry = entries[i];
             AppendSectionHeaderIfNeeded(OcrStack, entry.CapturedAt.Date, ref _ocrLastRenderedDate);
-            OcrStack.Children.Add(GetOrCreateOcrHistoryCard(entry));
+            OcrStack.Children.Add(TextCardSpace(entry, EstimatedTextCardHeight));
         }
     }
 
@@ -215,8 +216,6 @@ public partial class SettingsWindow
         if (_ocrHistoryCardCache.TryGetValue(entry, out var existing))
         {
             DetachElementFromParent(existing);
-            if (!_selectMode)
-                existing.Tag = false;
             RefreshSelectableCardSelection(existing);
             return existing;
         }
@@ -245,15 +244,15 @@ public partial class SettingsWindow
 
         var capturedText = entry.Text ?? "";
         bool isLong = capturedText.Length > 220 || HasMoreThanLineBreaks(capturedText, 3);
-        bool expanded = false;
+        bool expanded = isLong && _expandedOcrEntries.Contains(entry);
 
         var textBlock = new TextBlock
         {
-            Text = isLong ? BuildTextHistoryPreview(capturedText, TextHistoryCollapsedPreviewChars) : capturedText,
+            Text = isLong && !expanded ? BuildTextHistoryPreview(capturedText, TextHistoryCollapsedPreviewChars) : capturedText,
             FontSize = 12,
             LineHeight = 18,
             TextWrapping = TextWrapping.Wrap,
-            MaxHeight = isLong ? 74 : double.PositiveInfinity,
+            MaxHeight = isLong && !expanded ? 74 : double.PositiveInfinity,
             ClipToBounds = true,
         };
         textBlock.SetResourceReference(TextBlock.ForegroundProperty, "ThemeTextPrimaryBrush");
@@ -288,7 +287,7 @@ public partial class SettingsWindow
         {
             var showMoreBtn = new Button
             {
-                Content = "Show more",
+                Content = expanded ? "Show less" : "Show more",
                 FontSize = 14,
                 MinWidth = 76,
                 MinHeight = 32,
@@ -303,12 +302,14 @@ public partial class SettingsWindow
                 expanded = !expanded;
                 if (expanded)
                 {
+                    _expandedOcrEntries.Add(entry);
                     textBlock.Text = capturedText;
                     textBlock.MaxHeight = double.PositiveInfinity;
                     showMoreBtn.Content = LocalizationService.Translate("Show less");
                 }
                 else
                 {
+                    _expandedOcrEntries.Remove(entry);
                     textBlock.Text = BuildTextHistoryPreview(capturedText, TextHistoryCollapsedPreviewChars);
                     textBlock.MaxHeight = 74;
                     showMoreBtn.Content = LocalizationService.Translate("Show more");
@@ -360,14 +361,7 @@ public partial class SettingsWindow
         root.Children.Add(badge);
         card.Child = root;
 
-        void ToggleSelection()
-        {
-            var selected = card.Tag is true;
-            selected = !selected;
-            card.Tag = selected;
-            UpdateSelectableCardSelection(card, badge, selected);
-            UpdateHistoryActionButtons();
-        }
+        void ToggleSelection() => ToggleEntrySelection(entry, card, badge);
 
         card.MouseLeftButtonDown += (_, e) =>
         {
@@ -396,7 +390,7 @@ public partial class SettingsWindow
                 CopyTextHistoryItem();
         };
 
-        UpdateSelectableCardSelection(card, badge, selected: false);
+        UpdateSelectableCardSelection(card, badge, _selectedEntries.Contains(entry));
         return card;
     }
 
@@ -407,7 +401,7 @@ public partial class SettingsWindow
         {
             var entry = entries[i];
             AppendSectionHeaderIfNeeded(ColorStack, entry.CapturedAt.Date, ref _colorLastRenderedDate);
-            ColorStack.Children.Add(GetOrCreateColorHistoryCard(entry));
+            ColorStack.Children.Add(TextCardSpace(entry, EstimatedColorCardHeight));
         }
     }
 
@@ -416,8 +410,6 @@ public partial class SettingsWindow
         if (_colorHistoryCardCache.TryGetValue(entry, out var existing))
         {
             DetachElementFromParent(existing);
-            if (!_selectMode)
-                existing.Tag = null;
             RefreshSelectableCardSelection(existing);
             return existing;
         }
@@ -525,14 +517,7 @@ public partial class SettingsWindow
         var badge = CreateSelectionBadge(false);
         copyBtn.Click += (_, _) => CopyColorValue();
 
-        void ToggleSelection()
-        {
-            var selected = card.Tag is ColorHistoryEntry;
-            selected = !selected;
-            card.Tag = selected ? entry : null;
-            UpdateSelectableCardSelection(card, badge, selected);
-            UpdateHistoryActionButtons();
-        }
+        void ToggleSelection() => ToggleEntrySelection(entry, card, badge);
 
         void CopyColorValue()
         {
@@ -583,7 +568,7 @@ public partial class SettingsWindow
                 CopyColorValue();
         };
 
-        UpdateSelectableCardSelection(card, badge, selected: false);
+        UpdateSelectableCardSelection(card, badge, _selectedEntries.Contains(entry));
         return card;
     }
 
@@ -648,14 +633,12 @@ public partial class SettingsWindow
     {
         var entries = currentEntries as IReadOnlyList<OcrHistoryEntry> ?? currentEntries.ToList();
         PruneHistoryCache(_ocrSearchTextCache, entries, TextHistorySearchCacheLimit);
-        PruneHistoryCache(_ocrHistoryCardCache, entries, TextHistoryCardCacheLimit);
     }
 
     private void PruneColorSearchCache(IReadOnlyCollection<ColorHistoryEntry> currentEntries)
     {
         var entries = currentEntries as IReadOnlyList<ColorHistoryEntry> ?? currentEntries.ToList();
         PruneHistoryCache(_colorSearchTextCache, entries, TextHistorySearchCacheLimit);
-        PruneHistoryCache(_colorHistoryCardCache, entries, TextHistoryCardCacheLimit);
     }
 
     private static string BuildColorSearchText(ColorHistoryEntry entry)
@@ -883,6 +866,24 @@ public partial class SettingsWindow
         catch
         {
             return false;
+        }
+    }
+
+    private void ToggleEntrySelection(object entry, Border card, Border badge)
+    {
+        bool selected = _selectedEntries.Add(entry);
+        if (!selected)
+            _selectedEntries.Remove(entry);
+        UpdateSelectableCardSelection(card, badge, selected);
+        UpdateHistoryActionButtons();
+    }
+
+    private static void ForgetUnusedCards<TEntry>(Dictionary<TEntry, Border> cards) where TEntry : notnull
+    {
+        foreach (var (entry, card) in cards.ToList())
+        {
+            if (card.Parent is null)
+                cards.Remove(entry);
         }
     }
 

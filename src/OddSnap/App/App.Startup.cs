@@ -10,6 +10,9 @@ public partial class App
 {
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (OnlyHasResources)
+            return;
+
         Helpers.UiChrome.UseQuickToolTips();
         WheelScrolling.Register();
         if (e.Args.Any(a => a.Equals("--uninstall", StringComparison.OrdinalIgnoreCase) || a.Equals("/uninstall", StringComparison.OrdinalIgnoreCase)))
@@ -64,7 +67,7 @@ public partial class App
         _settingsService = new SettingsService();
         _settingsService.Load();
         AppDiagnostics.Enabled = _settingsService.Settings.WriteDiagnosticLogs;
-        try { UninstallService.SetStartMenuShortcut(_settingsService.Settings.CreateStartMenuShortcut); } catch (Exception ex) { AppDiagnostics.LogError("startup.sync-start-menu-shortcut", ex); }
+        SyncStartMenuShortcut(_settingsService.Settings.CreateStartMenuShortcut);
         SingleInstanceActivationService.Start(HandleSingleInstanceActivation);
         _settingsService.SaveFailed += message =>
         {
@@ -129,13 +132,33 @@ public partial class App
         _ = Task.Run(GifRecorder.DeleteAbandonedFrames);
 
         if (_settingsService.Settings.AutoCheckForUpdates)
-            _ = CheckForUpdatesOnStartupAsync();
+            _ = CheckForUpdatesSoonAsync();
 
         if (openSettingsAfterWizard || openSettingsOnStartup)
             ShowSettings();
         else if (command is { } asked)
             HandleSingleInstanceActivation(asked, picture); // OddSnap was not running yet: now it is
     }
+
+    /// <summary>Windows' shortcut service takes up to a quarter of a second, and nothing waits for it.</summary>
+    private static void SyncStartMenuShortcut(bool wanted)
+    {
+        var thread = new Thread(() =>
+        {
+            try { UninstallService.SetStartMenuShortcut(wanted); }
+            catch (Exception ex) { AppDiagnostics.LogError("startup.sync-start-menu-shortcut", ex); }
+        })
+        { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Start menu shortcut" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+    }
+
+    /// <summary>Not while everything else starts, but before the memory that is no longer needed is given back.</summary>
+    private Task CheckForUpdatesSoonAsync() => Task.Run(async () =>
+    {
+        await Task.Delay(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+        await CheckForUpdatesOnStartupAsync().ConfigureAwait(false);
+    });
 
     private void BackgroundRuntimeJobService_NotificationRequested(BackgroundRuntimeJobNotification notification)
     {

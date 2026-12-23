@@ -4,6 +4,7 @@
              xmlns:sys="clr-namespace:System;assembly=mscorlib"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:look="clr-namespace:OddSnap.Presentation"
+             xmlns:chrome="clr-namespace:OddSnap.UI"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
       <ResourceDictionary>
@@ -60,7 +61,6 @@
         </Style>
 
         <Style x:Key="OddSnapTitleCloseButton" TargetType="Border" BasedOn="{StaticResource OddSnapTitleButton}">
-            <Setter Property="CornerRadius" Value="0,8,0,0"/>
         </Style>
 
         <Style x:Key="OddSnapTitleButtonIcon" TargetType="TextBlock">
@@ -90,6 +90,10 @@
                                 <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}"/>
                             </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="chrome:SnapLayouts.IsHot" Value="True">
                                 <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
                                 <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
                             </Trigger>
@@ -123,8 +127,7 @@
                             <Button Style="{StaticResource OwnTitleBarButton}" Content="&#xE8BB;" Tag="Close" AutomationProperties.Name="Close"
                                     Command="{x:Static SystemCommands.CloseWindowCommand}"/>
                         </StackPanel>
-                        <Image Source="pack://application:,,,/Assets/oddsnap.ico" Width="16" Height="16" Margin="8,0" VerticalAlignment="Center"/>
-                        <TextBlock Text="{TemplateBinding Title}" FontFamily="{DynamicResource UiFontFamily}" FontSize="12" VerticalAlignment="Center"
+                        <TextBlock x:Name="TitleText" Text="{TemplateBinding Title}" Margin="16,0" FontFamily="{DynamicResource UiFontFamily}" FontSize="12" VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                         </DockPanel>
                         <ContentPresenter/>
@@ -133,6 +136,9 @@
                 <Border x:Name="Edge" BorderThickness="1" BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}" IsHitTestVisible="False"/>
             </Grid>
             <ControlTemplate.Triggers>
+                <Trigger Property="IsActive" Value="False">
+                    <Setter TargetName="TitleText" Property="Opacity" Value="0.55"/>
+                </Trigger>
                 <Trigger Property="ResizeMode" Value="NoResize">
                     <Setter TargetName="Minimize" Property="Visibility" Value="Collapsed"/>
                     <Setter TargetName="Maximize" Property="Visibility" Value="Collapsed"/>
@@ -141,6 +147,34 @@
                     <!-- Windows puts the edges of a maximized window outside the screen. -->
                     <Setter TargetName="Inside" Property="Margin" Value="8"/>
                     <Setter TargetName="Edge" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="Maximize" Property="Content" Value="&#xE923;"/>
+                    <Setter TargetName="Maximize" Property="AutomationProperties.Name" Value="Restore"/>
+                    <Setter TargetName="Maximize" Property="Command" Value="{x:Static SystemCommands.RestoreWindowCommand}"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
+        <!-- The content starts at the very top, beside the window buttons. See OddSnapWindowChrome.ExtendIntoTitleBar. -->
+        <ControlTemplate x:Key="ExtendedTitleBarWindow" TargetType="Window">
+            <Grid Background="{TemplateBinding Background}">
+                <AdornerDecorator x:Name="Inside">
+                    <Grid>
+                        <ContentPresenter/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Height="32">
+                            <Button Style="{StaticResource OwnTitleBarButton}" Content="&#xE921;" AutomationProperties.Name="Minimize"
+                                    Command="{x:Static SystemCommands.MinimizeWindowCommand}"/>
+                            <Button x:Name="Maximize" Style="{StaticResource OwnTitleBarButton}" Content="&#xE922;" AutomationProperties.Name="Maximize"
+                                    Command="{x:Static SystemCommands.MaximizeWindowCommand}"/>
+                            <Button Style="{StaticResource OwnTitleBarButton}" Content="&#xE8BB;" Tag="Close" AutomationProperties.Name="Close"
+                                    Command="{x:Static SystemCommands.CloseWindowCommand}"/>
+                        </StackPanel>
+                    </Grid>
+                </AdornerDecorator>
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="WindowState" Value="Maximized">
+                    <!-- Windows puts the edges of a maximized window outside the screen. -->
+                    <Setter TargetName="Inside" Property="Margin" Value="8"/>
                     <Setter TargetName="Maximize" Property="Content" Value="&#xE923;"/>
                     <Setter TargetName="Maximize" Property="AutomationProperties.Name" Value="Restore"/>
                     <Setter TargetName="Maximize" Property="Command" Value="{x:Static SystemCommands.RestoreWindowCommand}"/>

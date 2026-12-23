@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Runtime.InteropServices;
 using OddSnap.Models;
 
 namespace OddSnap.Capture;
@@ -42,46 +43,52 @@ internal static class WebcamCompositor
         float radius = Math.Min(box.Width, box.Height) * 0.08f;
         double scaleX = cameraWidth / (double)box.Width;
         double scaleY = cameraHeight / (double)box.Height;
+        int width = Math.Min(box.Width, frameWidth - box.X);
+        if (width <= 0)
+            return; // a recording smaller than the margin
+        var to = MemoryMarshal.Cast<byte, uint>(frame.AsSpan());
+        var from = MemoryMarshal.Cast<byte, uint>(camera.AsSpan());
 
+        // This runs for every video frame, so what is the same in every row is worked out once.
+        Span<int> columns = width <= 2048 ? stackalloc int[width] : new int[width];
+        for (int x = 0; x < width; x++)
+        {
+            int column = Math.Min(cameraWidth - 1, (int)((x + 0.5) * scaleX));
+            columns[x] = options.Mirror ? cameraWidth - 1 - column : column;
+        }
+
+        int corner = (int)Math.Ceiling(radius);
         for (int y = 0; y < box.Height; y++)
         {
             int frameY = box.Y + y;
             if (frameY >= frameHeight) break;
             int srcY = Math.Min(cameraHeight - 1, (int)((y + 0.5) * scaleY));
-            int srcRow = srcY * cameraWidth * 4;
-            int dstRow = frameY * frameWidth * 4;
+            var source = from.Slice(srcY * cameraWidth, cameraWidth);
+            var target = to.Slice(frameY * frameWidth + box.X, width);
+            bool rounded = y < corner || y >= box.Height - corner;
 
-            for (int x = 0; x < box.Width; x++)
+            for (int x = 0; x < width; x++)
             {
-                int frameX = box.X + x;
-                if (frameX >= frameWidth) break;
-
-                float coverage = CornerCoverage(x + 0.5f, y + 0.5f, box.Width, box.Height, radius);
-                if (coverage <= 0f)
-                    continue;
-
-                int srcX = Math.Min(cameraWidth - 1, (int)((x + 0.5) * scaleX));
-                if (options.Mirror)
-                    srcX = cameraWidth - 1 - srcX;
-
-                int s = srcRow + srcX * 4;
-                int d = dstRow + frameX * 4;
-                if (coverage >= 1f)
+                uint pixel = source[columns[x]];
+                // Only the corners are see-through anywhere.
+                if (rounded && (x < corner || x >= box.Width - corner))
                 {
-                    frame[d] = camera[s];
-                    frame[d + 1] = camera[s + 1];
-                    frame[d + 2] = camera[s + 2];
+                    float coverage = CornerCoverage(x + 0.5f, y + 0.5f, box.Width, box.Height, radius);
+                    if (coverage <= 0f)
+                        continue;
+                    if (coverage < 1f)
+                        pixel = Blend(target[x], pixel, coverage);
                 }
-                else
-                {
-                    frame[d] = Blend(frame[d], camera[s], coverage);
-                    frame[d + 1] = Blend(frame[d + 1], camera[s + 1], coverage);
-                    frame[d + 2] = Blend(frame[d + 2], camera[s + 2], coverage);
-                }
-                frame[d + 3] = 255;
+
+                target[x] = pixel | 0xFF000000;
             }
         }
     }
+
+    private static uint Blend(uint under, uint over, float amount)
+        => Blend((byte)under, (byte)over, amount) |
+           (uint)Blend((byte)(under >> 8), (byte)(over >> 8), amount) << 8 |
+           (uint)Blend((byte)(under >> 16), (byte)(over >> 16), amount) << 16;
 
     private static byte Blend(byte under, byte over, float amount)
         => (byte)Math.Round(under + (over - under) * amount);

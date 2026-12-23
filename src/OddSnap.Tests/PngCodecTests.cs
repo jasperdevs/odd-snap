@@ -15,6 +15,8 @@ public class PngCodecTests
     [InlineData(301, 97, true, false)]
     [InlineData(301, 97, false, true)]
     [InlineData(301, 97, true, true)]
+    [InlineData(97, 1201, true, true)] // packed in parts
+    [InlineData(97, 1201, false, false)]
     public void Write_KeepsEveryPixel(int width, int height, bool noisy, bool seeThrough)
     {
         using var picture = new Bitmap(width, height, PixelFormat.Format32bppArgb);
@@ -23,7 +25,7 @@ public class PngCodecTests
             for (int x = 0; x < width; x++)
                 picture.SetPixel(x, y, Color.FromArgb(
                     seeThrough && x > width / 2 ? random.Next(256) : 255,
-                    noisy ? random.Next(256) : 40 + y, noisy ? random.Next(256) : 90, noisy ? random.Next(256) : 200));
+                    noisy ? random.Next(256) : (40 + y) % 256, noisy ? random.Next(256) : 90, noisy ? random.Next(256) : 200));
 
         using var file = new MemoryStream();
         CaptureOutputService.WritePng(picture, file);

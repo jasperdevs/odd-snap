@@ -12,7 +12,6 @@ internal static class SettingsMediaCache
     private static readonly LinkedList<string> ThumbCacheOrder = new();
     private static readonly Dictionary<string, LinkedListNode<string>> ThumbCacheNodes = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, List<WeakReference<Image>>> ThumbWaiters = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Dictionary<string, BitmapImage> LogoCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> ThumbInflight = new(StringComparer.OrdinalIgnoreCase);
     private static readonly object ThumbWarmGate = new();
     private static CancellationTokenSource? ThumbWarmCts;
@@ -82,9 +81,6 @@ internal static class SettingsMediaCache
 
         lock (ThumbInflight)
             ThumbInflight.Clear();
-
-        lock (LogoCache)
-            LogoCache.Clear();
     }
 
     public static void Trim(int keepCount)
@@ -217,38 +213,6 @@ internal static class SettingsMediaCache
             CancellationToken.None,
             TaskContinuationOptions.ExecuteSynchronously,
             TaskScheduler.Default);
-    }
-
-    public static BitmapImage? LoadPackImage(string relativePath)
-    {
-        if (string.IsNullOrWhiteSpace(relativePath))
-            return null;
-
-        lock (LogoCache)
-        {
-            if (LogoCache.TryGetValue(relativePath, out var cached))
-                return cached;
-        }
-
-        try
-        {
-            var bmp = new BitmapImage();
-            bmp.BeginInit();
-            bmp.UriSource = new Uri($"pack://application:,,,/{relativePath}", UriKind.Absolute);
-            bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.EndInit();
-            bmp.Freeze();
-
-            lock (LogoCache)
-                LogoCache[relativePath] = bmp;
-
-            return bmp;
-        }
-        catch (Exception ex)
-        {
-            AppDiagnostics.LogWarning("settings-media.logo", $"Failed to load settings media resource {relativePath}.", ex);
-            return null;
-        }
     }
 
     public static bool TryBeginInflight(string cacheKey)

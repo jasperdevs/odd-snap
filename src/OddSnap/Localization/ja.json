@@ -2116,7 +2116,6 @@
   "Private info": "個人情報",
   "Hide private info": "個人情報を隠す",
   "Words to hide": "隠す単語",
-  "Show more services": "その他のサービスを表示",
   "AI tools": "AI ツール",
   "Record GIF": "GIF を録画",
   "1 language available from Windows": "Windows で利用できる言語：1",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "問題が発生しました",
   "Open in default app": "既定のアプリで開く",
   "Copy file path": "ファイルのパスをコピー",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "ボタンをドラッグして移動します。右へドラッグするとプレビューから外れます。",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "ボタンをドラッグして移動します。「その他のボタン」へドラッグするとプレビューから外れます。",
   "Put every button back where it started": "すべてのボタンを最初の位置に戻す",
   "Drop to take it off": "ドロップして外す",
   "Drag a button here to take it off the preview.": "ここにボタンをドラッグするとプレビューから外れます。",
@@ -2757,5 +2756,8 @@
   "Stack": "重ねたカード",
   "Even margins": "余白をそろえる",
   "Waves": "波",
-  "Use for every screenshot": "すべてのスクリーンショットに使う"
+  "Use for every screenshot": "すべてのスクリーンショットに使う",
+  "Files you saved in other folders stay.": "ほかのフォルダーに保存したファイルは残ります。",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "ほかのフォルダーに保存したファイルは、ドライブにごみ箱がある場合、ごみ箱に移動されます。",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "自動消去と「すべて消去」でごみ箱に移動します。"
 }

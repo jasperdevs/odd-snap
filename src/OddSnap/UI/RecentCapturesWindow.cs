@@ -31,6 +31,7 @@ internal sealed class RecentCapturesWindow : Window
     private readonly TextBlock _status = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _empty = new() { Text = T("No recent captures"), FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
     private const string GlyphFont = "Segoe Fluent Icons, Segoe MDL2 Assets";
+    private const int ThumbnailWidth = 256;
     private int _refreshVersion;
     private bool _closed;
     public event Action<string>? CommandRequested;
@@ -52,9 +53,6 @@ internal sealed class RecentCapturesWindow : Window
         ShowActivated = false;
         Topmost = true;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;
-        Background = Brushes.Transparent;
         ResizeMode = ResizeMode.CanResize;
         SetResourceReference(FontFamilyProperty, "UiFontFamily");
 
@@ -117,13 +115,12 @@ internal sealed class RecentCapturesWindow : Window
         footer.Children.Add(history);
         Grid.SetRow(footer, 3);
         layout.Children.Add(footer);
-        var border = new Border { Child = layout, CornerRadius = new CornerRadius(8), BorderThickness = Look.Outline };
+        var border = new Border { Child = layout, BorderThickness = Look.Outline };
         border.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
         border.SetResourceReference(Border.BorderBrushProperty, "SurfaceStrokeColorFlyoutBrush");
         Content = border;
         OddSnapWindowChrome.Apply(this);
         StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) Hide(); };
-        OddSnapUiCaptureVisibility.Track(this);
         // Colors come from the app-wide Windows 11 brushes, so theme changes apply on their own.
         void ApplyScale(double _)
         {
@@ -263,7 +260,7 @@ internal sealed class RecentCapturesWindow : Window
             if (_closed || version != _refreshVersion) return;
             _items.Items.Clear();
             _empty.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            _status.Text = string.Format(T("{0} captures"), entries.Count);
+            _status.Text = SettingsWindow.SingularIfOne(entries.Count, string.Format(T("{0} captures"), entries.Count));
             foreach (var entry in entries)
             {
                 var row = new Grid { MinHeight = 52 };
@@ -388,7 +385,7 @@ internal sealed class RecentCapturesWindow : Window
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.DecodePixelWidth = 256;
+            bitmap.DecodePixelWidth = ThumbnailWidth;
             bitmap.StreamSource = stream;
             bitmap.EndInit();
             bitmap.Freeze();
@@ -403,7 +400,7 @@ internal sealed class RecentCapturesWindow : Window
             try
             {
                 using var picture = Helpers.BitmapPerf.LoadDetached(path);
-                return Helpers.BitmapPerf.ToBitmapSource(picture);
+                return SettingsWindow.ToThumbnail(picture, ThumbnailWidth);
             }
             catch (Exception) { return null; }
         }

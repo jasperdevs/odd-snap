@@ -1,7 +1,6 @@
 using System.Drawing;
 using System.IO;
 using System.Text;
-using System.Text.Json.Serialization;
 using Microsoft.Data.Sqlite;
 using OddSnap.Helpers;
 using OddSnap.Models;
@@ -160,14 +159,10 @@ public sealed partial class ImageSearchIndexService
                 SetStatus($"Indexing screenshots {currentCompleted}/{totalCount}");
                 if (currentCompleted % 12 == 0 || currentCompleted == totalCount)
                 {
-                    lock (_gate)
-                        Persist_NoLock();
                     NotifyChanged();
                 }
             }).ConfigureAwait(false);
 
-        lock (_gate)
-            Persist_NoLock();
         SetStatus($"Indexed {totalCount} screenshot{(totalCount == 1 ? "" : "s")}");
         PerformanceTrace.LogIfSlow(
             "perf.history.index-sync",
@@ -301,23 +296,6 @@ public sealed partial class ImageSearchIndexService
         LoadRecordsFromDatabase_NoLock();
     }
 
-    private void PruneMissingEntries_NoLock()
-    {
-        var files = new CaptureFiles();
-        foreach (var key in _records.Keys.Where(files.IsDeleted).ToList())
-        {
-            _records.Remove(key);
-            DeleteFromDatabase_NoLock(key);
-        }
-
-        InvalidateSearchCaches_NoLock();
-    }
-
-    private void Persist_NoLock()
-    {
-        // Search records persist directly into the shared history database.
-    }
-
     private void NotifyChanged()
     {
         var handlers = Changed;
@@ -339,8 +317,7 @@ public sealed partial class ImageSearchIndexService
 
     private void SetStatus(string status)
     {
-        lock (_gate)
-            _statusText = status;
+        _statusText = status;
 
         var handlers = StatusChanged;
         if (handlers is null)
@@ -397,64 +374,57 @@ public sealed partial class ImageSearchIndexService
         return DateTime.UtcNow.Ticks >= record.NextOcrRetryUtcTicks;
     }
 
+    private const string CreateRecordsSql = """
+        CREATE TABLE IF NOT EXISTS image_search_records (
+            filePath TEXT PRIMARY KEY NOT NULL,
+            fileName TEXT NOT NULL,
+            ocrText TEXT NOT NULL,
+            indexedAt TEXT NOT NULL,
+            ocrState INTEGER NOT NULL,
+            ocrRetryCount INTEGER NOT NULL,
+            nextOcrRetryUtcTicks INTEGER NOT NULL,
+            fileLengthBytes INTEGER NOT NULL DEFAULT 0,
+            lastWriteTimeUtcTicks INTEGER NOT NULL DEFAULT 0,
+            ocrLanguageTag TEXT NOT NULL DEFAULT '',
+            ocrEngineId TEXT NOT NULL DEFAULT '',
+            ocrCompleted INTEGER NOT NULL DEFAULT 0,
+            lastError TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_image_search_records_state_retry
+            ON image_search_records(ocrState, nextOcrRetryUtcTicks);
+        CREATE INDEX IF NOT EXISTS idx_image_search_records_indexed_at
+            ON image_search_records(indexedAt DESC);
+        """;
+
+    private const string CreateFtsSql = """
+        CREATE VIRTUAL TABLE IF NOT EXISTS image_search_fts USING fts5(
+            filePath UNINDEXED,
+            fileName,
+            ocrText,
+            tokenize = 'unicode61'
+        );
+        """;
+
+    private const string RebuildFtsSql = "DROP TABLE IF EXISTS image_search_fts;" + CreateFtsSql + """
+        INSERT INTO image_search_fts(filePath, fileName, ocrText)
+            SELECT filePath, fileName, ocrText FROM image_search_records;
+        """;
+
     private void EnsureDatabase_NoLock()
     {
         using var connection = OpenConnection();
         using var command = connection.CreateCommand();
-        command.CommandText = """
-            CREATE TABLE IF NOT EXISTS image_search_records (
-                filePath TEXT PRIMARY KEY NOT NULL,
-                fileName TEXT NOT NULL,
-                ocrText TEXT NOT NULL,
-                searchText TEXT NOT NULL,
-                indexedAt TEXT NOT NULL,
-                ocrState INTEGER NOT NULL,
-                ocrRetryCount INTEGER NOT NULL,
-                nextOcrRetryUtcTicks INTEGER NOT NULL,
-                fileLengthBytes INTEGER NOT NULL DEFAULT 0,
-                lastWriteTimeUtcTicks INTEGER NOT NULL DEFAULT 0,
-                ocrLanguageTag TEXT NOT NULL DEFAULT '',
-                ocrEngineId TEXT NOT NULL DEFAULT '',
-                ocrCompleted INTEGER NOT NULL DEFAULT 0,
-                lastError TEXT NOT NULL DEFAULT ''
-            );
-            CREATE VIRTUAL TABLE IF NOT EXISTS image_search_fts USING fts5(
-                filePath UNINDEXED,
-                fileName,
-                ocrText,
-                searchText,
-                tokenize = 'unicode61'
-            );
+        command.CommandText = CreateRecordsSql + CreateFtsSql + """
             CREATE TABLE IF NOT EXISTS image_search_meta (
                 key TEXT PRIMARY KEY NOT NULL,
                 value TEXT NOT NULL
             );
-            CREATE INDEX IF NOT EXISTS idx_image_search_records_state_retry
-                ON image_search_records(ocrState, nextOcrRetryUtcTicks);
-            CREATE INDEX IF NOT EXISTS idx_image_search_records_indexed_at
-                ON image_search_records(indexedAt DESC);
             """;
         command.ExecuteNonQuery();
     }
 
-    private void RecreateDatabaseSchema_NoLock()
+    private bool IsDatabaseCurrent_NoLock()
     {
-        using var connection = OpenConnection();
-        using var command = connection.CreateCommand();
-        command.CommandText = """
-            DROP TABLE IF EXISTS image_search_fts;
-            DROP TABLE IF EXISTS image_search_records;
-            DROP TABLE IF EXISTS image_search_meta;
-            """;
-        command.ExecuteNonQuery();
-        EnsureDatabase_NoLock();
-    }
-
-    private static bool IsDatabaseCurrent_NoLock()
-    {
-        if (!File.Exists(HistoryService.DatabasePath))
-            return false;
-
         using var connection = OpenConnection();
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT value FROM image_search_meta WHERE key = 'schemaVersion' LIMIT 1;";
@@ -462,40 +432,46 @@ public sealed partial class ImageSearchIndexService
         return int.TryParse(result, out var version) && version == SearchDatabaseSchemaVersion;
     }
 
-    private static void SetDatabaseSchemaVersion_NoLock()
+    /// <summary>
+    /// Makes the tables of an earlier version again from the text they hold, so no picture has to be read again.
+    /// All or nothing: when it is interrupted, the next start finds the old tables and tries again.
+    /// </summary>
+    private void MigrateDatabase_NoLock()
     {
         using var connection = OpenConnection();
-        using var command = connection.CreateCommand();
-        command.CommandText = """
-            INSERT INTO image_search_meta(key, value)
-            VALUES('schemaVersion', $version)
-            ON CONFLICT(key) DO UPDATE SET value = excluded.value;
-            """;
-        command.Parameters.AddWithValue("$version", SearchDatabaseSchemaVersion.ToString());
-        command.ExecuteNonQuery();
-    }
+        var columns = GetAvailableColumns_NoLock(connection, "image_search_records");
+        // The first versions did not have all of these. Versions up to 3 also kept the name and text a second time.
+        string OrElse(string column, string otherwise) => columns.Contains(column) ? $"COALESCE({column}, {otherwise})" : otherwise;
 
-    private void RebuildDatabase_NoLock()
-    {
-        using var connection = OpenConnection();
         using var transaction = connection.BeginTransaction();
-        using (var deleteCommand = connection.CreateCommand())
-        {
-            deleteCommand.Transaction = transaction;
-            deleteCommand.CommandText = """
-                DELETE FROM image_search_records;
-                DELETE FROM image_search_fts;
-                """;
-            deleteCommand.ExecuteNonQuery();
-        }
-
-        foreach (var record in _records.Values)
-            UpsertDatabaseRecord_NoLock(connection, transaction, record);
-
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"""
+            DROP INDEX IF EXISTS idx_image_search_records_state_retry;
+            DROP INDEX IF EXISTS idx_image_search_records_indexed_at;
+            DROP TABLE IF EXISTS image_search_records_old;
+            ALTER TABLE image_search_records RENAME TO image_search_records_old;
+            {CreateRecordsSql}
+            INSERT INTO image_search_records
+                SELECT filePath, fileName, ocrText, indexedAt, ocrState, ocrRetryCount, nextOcrRetryUtcTicks,
+                       {OrElse("fileLengthBytes", "0")},
+                       {OrElse("lastWriteTimeUtcTicks", "0")},
+                       {OrElse("ocrLanguageTag", "''")},
+                       {OrElse("ocrEngineId", "''")},
+                       {OrElse("ocrCompleted", $"ocrState = {(int)ImageSearchOcrState.Indexed}")},
+                       {OrElse("lastError", "''")}
+                FROM image_search_records_old;
+            DROP TABLE image_search_records_old;
+            {RebuildFtsSql}
+            INSERT INTO image_search_meta(key, value)
+                VALUES('schemaVersion', '{SearchDatabaseSchemaVersion}')
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+            """;
+        command.ExecuteNonQuery();
         transaction.Commit();
     }
 
-    private void UpsertDatabaseRecord_NoLock(ImageSearchIndexRecord record)
+    internal void UpsertDatabaseRecord_NoLock(ImageSearchIndexRecord record)
     {
         using var connection = OpenConnection();
         using var transaction = connection.BeginTransaction();
@@ -506,7 +482,14 @@ public sealed partial class ImageSearchIndexService
     private void UpsertDatabaseRecord_NoLock(SqliteConnection connection, SqliteTransaction transaction, ImageSearchIndexRecord record)
     {
         var fileName = Path.GetFileNameWithoutExtension(record.FilePath);
-        var searchText = record.SearchText;
+
+        // Finding a row in the text index by its path reads all of it, a tenth of a second with thousands of
+        // pictures. A new picture has none, and the path is a key in the other table.
+        using var knownCommand = connection.CreateCommand();
+        knownCommand.Transaction = transaction;
+        knownCommand.CommandText = "SELECT 1 FROM image_search_records WHERE filePath = $filePath;";
+        knownCommand.Parameters.AddWithValue("$filePath", record.FilePath);
+        bool isKnown = knownCommand.ExecuteScalar() is not null;
 
         using var recordCommand = connection.CreateCommand();
         recordCommand.Transaction = transaction;
@@ -515,7 +498,6 @@ public sealed partial class ImageSearchIndexService
                 filePath,
                 fileName,
                 ocrText,
-                searchText,
                 indexedAt,
                 ocrState,
                 ocrRetryCount,
@@ -530,7 +512,6 @@ public sealed partial class ImageSearchIndexService
                 $filePath,
                 $fileName,
                 $ocrText,
-                $searchText,
                 $indexedAt,
                 $ocrState,
                 $ocrRetryCount,
@@ -544,7 +525,6 @@ public sealed partial class ImageSearchIndexService
             ON CONFLICT(filePath) DO UPDATE SET
                 fileName = excluded.fileName,
                 ocrText = excluded.ocrText,
-                searchText = excluded.searchText,
                 indexedAt = excluded.indexedAt,
                 ocrState = excluded.ocrState,
                 ocrRetryCount = excluded.ocrRetryCount,
@@ -559,7 +539,6 @@ public sealed partial class ImageSearchIndexService
         recordCommand.Parameters.AddWithValue("$filePath", record.FilePath);
         recordCommand.Parameters.AddWithValue("$fileName", fileName);
         recordCommand.Parameters.AddWithValue("$ocrText", record.OcrText ?? "");
-        recordCommand.Parameters.AddWithValue("$searchText", searchText);
         recordCommand.Parameters.AddWithValue("$indexedAt", record.IndexedAt.ToString("O"));
         recordCommand.Parameters.AddWithValue("$ocrState", (int)record.OcrState);
         recordCommand.Parameters.AddWithValue("$ocrRetryCount", record.OcrRetryCount);
@@ -572,22 +551,24 @@ public sealed partial class ImageSearchIndexService
         recordCommand.Parameters.AddWithValue("$lastError", record.LastError ?? "");
         recordCommand.ExecuteNonQuery();
 
-        using var deleteFts = connection.CreateCommand();
-        deleteFts.Transaction = transaction;
-        deleteFts.CommandText = "DELETE FROM image_search_fts WHERE filePath = $filePath;";
-        deleteFts.Parameters.AddWithValue("$filePath", record.FilePath);
-        deleteFts.ExecuteNonQuery();
+        if (isKnown)
+        {
+            using var deleteFts = connection.CreateCommand();
+            deleteFts.Transaction = transaction;
+            deleteFts.CommandText = "DELETE FROM image_search_fts WHERE filePath = $filePath;";
+            deleteFts.Parameters.AddWithValue("$filePath", record.FilePath);
+            deleteFts.ExecuteNonQuery();
+        }
 
         using var insertFts = connection.CreateCommand();
         insertFts.Transaction = transaction;
         insertFts.CommandText = """
-            INSERT INTO image_search_fts(filePath, fileName, ocrText, searchText)
-            VALUES($filePath, $fileName, $ocrText, $searchText);
+            INSERT INTO image_search_fts(filePath, fileName, ocrText)
+            VALUES($filePath, $fileName, $ocrText);
             """;
         insertFts.Parameters.AddWithValue("$filePath", record.FilePath);
         insertFts.Parameters.AddWithValue("$fileName", fileName);
         insertFts.Parameters.AddWithValue("$ocrText", record.OcrText ?? "");
-        insertFts.Parameters.AddWithValue("$searchText", searchText);
         insertFts.ExecuteNonQuery();
     }
 
@@ -603,15 +584,52 @@ public sealed partial class ImageSearchIndexService
         command.ExecuteNonQuery();
     }
 
-    private static SqliteConnection OpenConnection()
+    /// <summary>All in one go. Making the text index again from what is left is faster than taking rows out of it.</summary>
+    private void DeleteAllFromDatabase_NoLock(IEnumerable<string> filePaths)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(HistoryService.DatabasePath)!);
-        var connection = new SqliteConnection($"Data Source={HistoryService.DatabasePath};Pooling=True;Cache=Shared");
+        using var connection = OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        using (var delete = connection.CreateCommand())
+        {
+            delete.Transaction = transaction;
+            delete.CommandText = "DELETE FROM image_search_records WHERE filePath = $filePath;";
+            var filePath = delete.Parameters.Add("$filePath", SqliteType.Text);
+            foreach (var path in filePaths)
+            {
+                filePath.Value = path;
+                delete.ExecuteNonQuery();
+            }
+        }
+
+        using (var rebuild = connection.CreateCommand())
+        {
+            rebuild.Transaction = transaction;
+            rebuild.CommandText = RebuildFtsSql;
+            rebuild.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
+    private string ReadOcrText(string filePath)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT ocrText FROM image_search_records WHERE filePath = $filePath;";
+        command.Parameters.AddWithValue("$filePath", filePath);
+        return command.ExecuteScalar() as string ?? "";
+    }
+
+    private SqliteConnection OpenConnection()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_databasePath)!);
+        var connection = new SqliteConnection($"Data Source={_databasePath};Pooling=True;Cache=Shared");
         connection.Open();
         using var pragma = connection.CreateCommand();
         pragma.CommandText = """
             PRAGMA journal_mode=WAL;
             PRAGMA synchronous=NORMAL;
+            PRAGMA secure_delete=ON;
             """;
         pragma.ExecuteNonQuery();
         return connection;
@@ -620,65 +638,33 @@ public sealed partial class ImageSearchIndexService
     private void LoadRecordsFromDatabase_NoLock()
     {
         using var connection = OpenConnection();
-        using var existsCommand = connection.CreateCommand();
-        existsCommand.CommandText = """
-            SELECT COUNT(*)
-            FROM sqlite_master
-            WHERE type = 'table' AND name = 'image_search_records';
-            """;
-        var tableCount = Convert.ToInt32(existsCommand.ExecuteScalar() ?? 0);
-        if (tableCount == 0)
-            return;
-
-        var availableColumns = GetAvailableColumns_NoLock(connection, "image_search_records");
-        var hasExtendedColumns = availableColumns.Contains("fileLengthBytes", StringComparer.OrdinalIgnoreCase);
         using var command = connection.CreateCommand();
-        command.CommandText = hasExtendedColumns
-            ? """
-                SELECT filePath, ocrText, indexedAt, ocrState, ocrRetryCount, nextOcrRetryUtcTicks,
-                       fileLengthBytes, lastWriteTimeUtcTicks, ocrLanguageTag, ocrEngineId,
-                       ocrCompleted, lastError
-                FROM image_search_records;
-                """
-            : """
-                SELECT filePath, ocrText, indexedAt, ocrState, ocrRetryCount, nextOcrRetryUtcTicks
-                FROM image_search_records;
-                """;
+        command.CommandText = """
+            SELECT filePath, trim(ocrText) <> '', indexedAt, ocrState, ocrRetryCount, nextOcrRetryUtcTicks,
+                   fileLengthBytes, lastWriteTimeUtcTicks, ocrLanguageTag, ocrEngineId,
+                   ocrCompleted, lastError
+            FROM image_search_records;
+            """;
         using var reader = command.ExecuteReader();
-        var files = new CaptureFiles();
         while (reader.Read())
         {
-            var indexedAtText = reader.IsDBNull(2) ? null : reader.GetString(2);
             var record = new ImageSearchIndexRecord
             {
                 FilePath = reader.GetString(0),
-                OcrText = reader.IsDBNull(1) ? "" : reader.GetString(1),
-                IndexedAt = DateTime.TryParse(indexedAtText, out var indexedAt) ? indexedAt : DateTime.UtcNow,
+                HasText = reader.GetInt64(1) != 0,
+                IndexedAt = DateTime.TryParse(reader.GetString(2), out var indexedAt) ? indexedAt : DateTime.UtcNow,
                 OcrState = (ImageSearchOcrState)reader.GetInt32(3),
                 OcrRetryCount = reader.GetInt32(4),
-                NextOcrRetryUtcTicks = reader.GetInt64(5)
+                NextOcrRetryUtcTicks = reader.GetInt64(5),
+                FileLengthBytes = reader.GetInt64(6),
+                LastWriteTimeUtcTicks = reader.GetInt64(7),
+                OcrLanguageTag = string.Intern(reader.GetString(8)),
+                OcrEngineId = string.Intern(reader.GetString(9)),
+                OcrCompleted = reader.GetInt64(10) != 0,
+                LastError = reader.GetString(11)
             };
-
-            if (hasExtendedColumns)
-            {
-                record.FileLengthBytes = reader.IsDBNull(6) ? 0 : reader.GetInt64(6);
-                record.LastWriteTimeUtcTicks = reader.IsDBNull(7) ? 0 : reader.GetInt64(7);
-                record.OcrLanguageTag = reader.IsDBNull(8) ? "" : reader.GetString(8);
-                record.OcrEngineId = reader.IsDBNull(9) ? "" : reader.GetString(9);
-                record.OcrCompleted = !reader.IsDBNull(10) && reader.GetInt64(10) != 0;
-                record.LastError = reader.IsDBNull(11) ? "" : reader.GetString(11);
-            }
-            else
-            {
-                record.OcrCompleted = record.OcrState == ImageSearchOcrState.Indexed;
-            }
-
-            if (files.IsDeleted(record.FilePath))
-                continue;
-
-            _records[record.FilePath] = CreateResidentRecord(record);
+            _records[record.FilePath] = record;
         }
-
     }
 
     private static HashSet<string> GetAvailableColumns_NoLock(SqliteConnection connection, string tableName)
@@ -696,8 +682,11 @@ public sealed partial class ImageSearchIndexService
         return columns;
     }
 
+    /// <summary>Without the text, which is tens of megabytes with thousands of pictures.</summary>
     private static ImageSearchIndexRecord CreateResidentRecord(ImageSearchIndexRecord source)
     {
+        source.HasText = !string.IsNullOrWhiteSpace(source.OcrText);
+        source.OcrText = "";
         return source;
     }
 

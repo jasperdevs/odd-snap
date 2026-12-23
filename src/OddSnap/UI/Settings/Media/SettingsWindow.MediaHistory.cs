@@ -42,12 +42,11 @@ public partial class SettingsWindow
         }
         RefreshHistoryUploadProviderFilterItems(_allGifItems);
         _filteredGifItems = ApplyHistoryUploadFilter(_allGifItems).ToList();
-
-        GifStack.Children.Clear();
+        ForgetHiddenSelection();
 
         long totalBytes = 0;
         foreach (var e in _filteredGifItems)
-            totalBytes += e.Entry.FileSizeBytes > 0 ? e.Entry.FileSizeBytes : TryGetFileLength(e.Entry.FilePath);
+            totalBytes += GetHistoryItemFileSize(e);
 
         var sizeStr = FormatStorageSize(totalBytes);
         HistoryCountText.Text = FormatFileBackedHistoryCountText(
@@ -69,7 +68,7 @@ public partial class SettingsWindow
             HideHistoryEmptyState();
         }
 
-        _gifRenderCount = Math.Min(HistoryInitialPageSize, _filteredGifItems.Count);
+        _gifRenderCount = CountToShow(GifsPanel, _gifRenderCount, _filteredGifItems.Count, UploadFilterText());
         RenderMediaItems();
         QueueMissingVideoThumbnailWarmup(_filteredGifItems);
         UpdateHistoryActionButtons();
@@ -168,8 +167,10 @@ public partial class SettingsWindow
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         GifStack.Children.Clear();
+        ReleaseHistoryCards(_gifItems);
         _gifItems = _filteredGifItems.Take(_gifRenderCount).ToList();
-        AppendGroupedHistoryItems(GifStack, _gifItems, CreateMediaCard);
+        AppendGroupedHistoryItems(GifStack, _gifItems);
+        UpdateHistoryCardsNearView();
         PrimeMediaThumbnailLoads(_gifItems);
         sw.Stop();
         AppDiagnostics.LogInfo(
@@ -179,6 +180,7 @@ public partial class SettingsWindow
 
     private void GifPanel_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {
+        QueueHistoryCardsNearView();
         if (e.VerticalOffset + e.ViewportHeight < e.ExtentHeight - 420) return;
         AppendNextMediaHistoryPage();
     }
@@ -189,7 +191,6 @@ public partial class SettingsWindow
             return;
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var previousOffset = GifsPanel.VerticalOffset;
         var previousCount = _gifRenderCount;
         _gifRenderCount = Math.Min(_gifRenderCount + HistoryAppendPageSize, _filteredGifItems.Count);
         var appendCount = _gifRenderCount - previousCount;
@@ -198,14 +199,10 @@ public partial class SettingsWindow
         var appended = _filteredGifItems.GetRange(previousCount, appendCount);
 
         _gifItems.AddRange(appended);
-        AppendGroupedHistoryItems(GifStack, appended, CreateMediaCard);
+        AppendGroupedHistoryItems(GifStack, appended);
+        QueueHistoryCardsNearView();
         PrimeMediaThumbnailLoads(appended);
 
-        _ = TryPostToSettingsDispatcher(() =>
-        {
-            if (!_isClosed && IsLoaded && HistoryTab.IsChecked == true && HistoryCategoryCombo.SelectedIndex == 2)
-                GifsPanel.ScrollToVerticalOffset(previousOffset);
-        }, System.Windows.Threading.DispatcherPriority.Background, "settings.media-history-scroll-post");
         sw.Stop();
         AppDiagnostics.LogInfo(
             "history.append-media",
@@ -213,17 +210,7 @@ public partial class SettingsWindow
     }
 
     private Border CreateMediaCard(HistoryItemVM item)
-    {
-        if (item.Card is Border existing)
-        {
-            DetachElementFromParent(existing);
-            UpdateCardSelection(item);
-            RefreshCardThumbnail(item);
-            return existing;
-        }
-
-        return item.Entry.Kind == HistoryKind.Gif ? CreateGifCard(item) : CreateVideoCard(item);
-    }
+        => item.Entry.Kind == HistoryKind.Gif ? CreateGifCard(item) : CreateVideoCard(item);
 
     private Border CreateGifCard(HistoryItemVM vm)
     {
@@ -387,17 +374,16 @@ public partial class SettingsWindow
 
     private static void QueueMissingVideoThumbnailWarmup(IEnumerable<HistoryItemVM> items)
     {
-        var snapshot = items
-            .Where(item => item.Entry.Kind == HistoryKind.Video &&
-                           !File.Exists(item.ThumbPath) &&
-                           !HasFailedVideoThumbnail(item.Entry.FilePath))
-            .Take(160)
-            .ToList();
-        if (snapshot.Count == 0)
-            return;
-
+        var all = items.ToList();
         _ = Task.Run(async () =>
         {
+            // Here, because asking the disk about thousands of files takes a while.
+            var snapshot = all
+                .Where(item => item.Entry.Kind == HistoryKind.Video &&
+                               !File.Exists(item.ThumbPath) &&
+                               !HasFailedVideoThumbnail(item.Entry.FilePath))
+                .Take(160)
+                .ToList();
             try
             {
                 const int batchSize = 8;
@@ -956,6 +942,10 @@ public partial class SettingsWindow
             vm.Entry.Kind,
             bmp =>
             {
+                // Scrolled away already, or not there yet: the cache has it.
+                if (vm.ThumbnailImage is null)
+                    return;
+
                 vm.ThumbnailSource = bmp;
                 vm.ThumbnailLoaded = true;
                 ApplyThumbnailToBoundImage(vm, bmp, animate: false);
@@ -967,6 +957,9 @@ public partial class SettingsWindow
     {
         void Apply()
         {
+            if (vm.ThumbnailImage is null)
+                return;
+
             vm.ThumbnailSource = bitmap;
             vm.ThumbnailLoaded = true;
         }

@@ -203,6 +203,9 @@ public static class RembgRuntimeService
     {
         await EnsureInstalledAsync(provider, progress, cancellationToken).ConfigureAwait(false);
 
+        if (RunsInside(provider))
+            await NativePart.ModelRunner.EnsureAsync(cancellationToken).ConfigureAwait(false);
+
         var modelPath = GetModelPath(engine);
         if (IsUsableModelFile(modelPath))
             return;
@@ -238,6 +241,7 @@ public static class RembgRuntimeService
         {
             var modelPath = ResolveExistingModelPath(engine)
                 ?? throw new InvalidOperationException("The sticker model is not downloaded yet.");
+            await NativePart.ModelRunner.EnsureAsync(cancellationToken).ConfigureAwait(false);
             return await Task.Run(() => StickerModel.RemoveBackground(input, engine, modelPath), cancellationToken).ConfigureAwait(false);
         }
 

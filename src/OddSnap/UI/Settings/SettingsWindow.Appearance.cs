@@ -31,6 +31,7 @@ public partial class SettingsWindow
         Icon = AppLogo.Icon;
         SidebarLogo.Source = AppLogo.Picture;
         WhenPageBuilt(AboutPanelPage, "logo", () => AboutLogo.Source = AppLogo.Picture);
+        RefreshComboOptions();
         SetResourceReference(ForegroundProperty, "ThemeTextPrimaryBrush");
         UiScale.ApplyToWindow(this, OuterBorder, scaleWindowBounds: true);
 
@@ -228,7 +229,6 @@ public partial class SettingsWindow
             AutoUploadVideosCheck.IsChecked = Settings.AutoUploadVideos;
             TryLoadSettingsSection("settings.load-upload-settings", () => LoadUploadSettingsIntoUi(Settings.ImageUploadSettings));
             UpdateUploadSettingsVisibility();
-            UpdateUploadDestinationList();
         });
 
         WhenPageBuilt(StickerSettingsPanelPage, "settings", () =>
@@ -392,6 +392,7 @@ public partial class SettingsWindow
         // capture"), so ApplyTo cannot re-translate the formatted result. Rebuild
         // them from the remembered English source instead.
         RefreshComboItemLocalization();
+        RefreshComboOptions();
 
         // History cards store pre-formatted strings (relative times such as
         // "29m ago", file sizes, counts). Those cannot be re-translated by
@@ -516,6 +517,7 @@ public partial class SettingsWindow
     private void ApplyMainTabSelection()
     {
         var switchStarted = PerformanceTrace.Timestamp();
+        RememberPage();
         try { ApplyMainTabSelectionCore(); }
         finally { PerformanceTrace.LogIfSlow("perf.settings.page-switch", switchStarted, TimeSpan.FromMilliseconds(30)); }
         // Time until the new page has laid out and rendered (what the user feels as delay).

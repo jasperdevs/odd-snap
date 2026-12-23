@@ -20,6 +20,11 @@ public partial class SettingsWindow
     {
         foreach (var item in items)
         {
+            // The others are looked up when they get their card.
+            item.SearchMetadataHydrated = false;
+            if (item.Card is null && _settingsService.Settings.ShowImageSearchDiagnostics)
+                continue;
+
             HydrateHistoryItemSearchMetadata(item);
             RefreshHistoryCardTextMetadata(item);
         }
@@ -61,14 +66,9 @@ public partial class SettingsWindow
     private void ApplyImmediateImageFilter(string query, ImageSearchSourceOptions sources, bool exactMatch)
     {
         var filteredItems = ApplyHistoryUploadFilter(RankLocalImageItems(query, sources, exactMatch)).ToList();
-        var shouldVirtualize = ShouldUseVirtualizedImageHistory(filteredItems);
-        var renderModeChanged = _useVirtualizedImageHistory != shouldVirtualize;
-        var resultSetChanged = !HasSameHistorySequence(_filteredHistoryItems, filteredItems);
-        _filteredHistoryItems = filteredItems;
-        var desiredRenderCount = string.IsNullOrWhiteSpace(query)
+        ShowFilteredHistoryItems(filteredItems, string.IsNullOrWhiteSpace(query)
             ? Math.Max(_historyRenderCount, ImageHistoryPageSize)
-            : HistoryAppendPageSize;
-        _historyRenderCount = Math.Min(desiredRenderCount, _filteredHistoryItems.Count);
+            : HistoryAppendPageSize);
 
         long visibleBytes = 0;
         foreach (var item in _filteredHistoryItems)
@@ -93,7 +93,7 @@ public partial class SettingsWindow
             var loadedCount = _filteredHistoryItems.Count;
             var loadedPrefix = totalCount > loadedCount
                 ? string.Format(LocalizationService.Translate("{0} of {1} captures loaded"), loadedCount, totalCount)
-                : string.Format(LocalizationService.Translate("{0} captures"), loadedCount);
+                : SingularIfOne(loadedCount, string.Format(LocalizationService.Translate("{0} captures"), loadedCount));
             HistoryCountText.Text = loadedPrefix + " · " + sizeStr;
         }
 
@@ -115,13 +115,25 @@ public partial class SettingsWindow
             HideHistoryEmptyState();
         }
 
-        if (resultSetChanged || renderModeChanged)
-            RenderHistoryItems();
-        else if (_useVirtualizedImageHistory)
-            UpdateVirtualizedHistoryViewport();
         UpdateImageSearchStatus();
         UpdateImageSearchActionButtons();
         UpdateHistoryActionButtons();
+    }
+
+    /// <summary>
+    /// The first of them get their cards. An unchanged list keeps the cards it has, which can be fewer than are
+    /// wanted now: a search shows the first page of the same list.
+    /// </summary>
+    private void ShowFilteredHistoryItems(List<HistoryItemVM> items, int count)
+    {
+        bool isSame = _useVirtualizedImageHistory == ShouldUseVirtualizedImageHistory(items) && HasSameHistorySequence(_filteredHistoryItems, items);
+        _filteredHistoryItems = items;
+        ForgetHiddenSelection();
+        _historyRenderCount = Math.Min(isSame && !_useVirtualizedImageHistory ? Math.Max(count, _historyItems.Count) : count, items.Count);
+        if (!isSame || !_useVirtualizedImageHistory && _historyRenderCount > _historyItems.Count)
+            RenderHistoryItems();
+        else if (_useVirtualizedImageHistory)
+            UpdateVirtualizedHistoryViewport();
     }
 
     private List<HistoryItemVM> RankLocalImageItems(string query, ImageSearchSourceOptions sources, bool exactMatch)
@@ -232,11 +244,7 @@ public partial class SettingsWindow
             foreach (var item in filteredItems)
                 visibleBytes += GetHistoryItemFileSize(item);
 
-            var shouldVirtualize = ShouldUseVirtualizedImageHistory(filteredItems);
-            var renderModeChanged = _useVirtualizedImageHistory != shouldVirtualize;
-            var resultSetChanged = !HasSameHistorySequence(_filteredHistoryItems, filteredItems);
-            _filteredHistoryItems = filteredItems;
-            _historyRenderCount = Math.Min(HistoryAppendPageSize, _filteredHistoryItems.Count);
+            ShowFilteredHistoryItems(filteredItems, HistoryAppendPageSize);
 
             var sizeStr = FormatStorageSize(visibleBytes);
             HistoryCountText.Text = FormatImageSearchMatchCountText(_filteredHistoryItems.Count, sizeStr);
@@ -248,10 +256,6 @@ public partial class SettingsWindow
             else
                 HideHistoryEmptyState();
 
-            if (resultSetChanged || renderModeChanged)
-                RenderHistoryItems();
-            else if (_useVirtualizedImageHistory)
-                UpdateVirtualizedHistoryViewport();
             UpdateImageSearchStatus();
             SetImageSearchLoading(false, forceIndexed: true);
             UpdateImageSearchActionButtons();
@@ -280,7 +284,7 @@ public partial class SettingsWindow
     }
 
     private static string FormatImageSearchMatchCountText(int matchedCount, string sizeText)
-        => string.Format(LocalizationService.Translate("{0} captures"), matchedCount) + " · " + sizeText;
+        => SingularIfOne(matchedCount, string.Format(LocalizationService.Translate("{0} captures"), matchedCount)) + " · " + sizeText;
 
     private static string FormatImageUploadFilterCountText(int filteredCount, int totalCount, string sizeText)
     {

@@ -94,6 +94,12 @@ internal static class HistoryEntryUtilities
         };
     }
 
+    public static bool IsSame(HistoryEntry? one, HistoryEntry other)
+        => one is not null &&
+           (one.FileName, one.FilePath, one.CapturedAt, one.Width, one.Height, one.FileSizeBytes, one.Kind) ==
+           (other.FileName, other.FilePath, other.CapturedAt, other.Width, other.Height, other.FileSizeBytes, other.Kind) &&
+           (one.UploadUrl, one.UploadProvider, one.UploadError) == (other.UploadUrl, other.UploadProvider, other.UploadError);
+
     public static HistoryKind GetKindForPath(string path, HistoryKind? fallback = null, params string[] stickerDirs)
     {
         foreach (var stickerDir in stickerDirs)

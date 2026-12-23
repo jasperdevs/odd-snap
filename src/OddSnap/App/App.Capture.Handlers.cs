@@ -19,11 +19,12 @@ public partial class App
     private void HandleCaptureResult(Bitmap result, bool useAiRedirect = false, bool addBackdrop = true, DrawingDocument? document = null, string? replace = null, bool copyOnly = false, Action<bool>? finished = null)
     {
         var settings = _settingsService!.Settings;
-        var ext = CaptureOutputService.GetExtension(settings.CaptureImageFormat);
+        var format = CaptureOutputService.ForNewCapture(settings.CaptureImageFormat);
+        var ext = CaptureOutputService.GetExtension(format);
         string? requestedPath = replace;
         if (replace is null && !copyOnly && !TryResolveCaptureOutputPath(
                 () => $"{Helpers.FileNameTemplate.Format(settings.FileNameTemplate, result.Width, result.Height, _captureForegroundProcessName)}.{ext}",
-                settings.CaptureImageFormat,
+                format,
                 "Capture error",
                 "OddSnap could not prepare the capture save path. Choose another save folder in Settings and try again.",
                 out requestedPath))
@@ -291,7 +292,7 @@ public partial class App
         var settings = _settingsService!.Settings;
         int maxLongEdge = settings.CaptureMaxLongEdge;
         // The file being replaced, or a type picked in the save window, can be another one than the setting.
-        var captureFormat = (requestedPath is null ? null : CaptureOutputService.FormatOf(requestedPath)) ?? settings.CaptureImageFormat;
+        var captureFormat = (requestedPath is null ? null : CaptureOutputService.FormatOf(requestedPath)) ?? CaptureOutputService.ForNewCapture(settings.CaptureImageFormat);
         bool fillSeeThrough = !isSticker && !KeepsSeeThrough(captureFormat) && KeepsSeeThrough(settings.CaptureImageFormat);
         bool keepDrawings = settings.KeepDrawingsChangeable;
         long maxBytes = settings.MaxScreenshotMegabytes > 0 && !replacing && !isSticker ? settings.MaxScreenshotMegabytes * 1_000_000L : long.MaxValue;

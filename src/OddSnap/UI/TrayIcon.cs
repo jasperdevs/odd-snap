@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media.Imaging;
@@ -57,6 +58,29 @@ public sealed class TrayIcon : IDisposable
                 RefreshTrayIconThemeOnUiThread();
         };
         SystemEvents.UserPreferenceChanged += _themePreferenceHandler;
+    }
+
+    /// <summary>A message in Windows' own notifications, without its sound.</summary>
+    public void Notify(string title, string text)
+    {
+        if (_disposed)
+            return;
+
+        try
+        {
+            // Windows Forms always asks for the sound, so its icon is asked for directly.
+            const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+            if (typeof(NotifyIcon).GetField("_window", hidden)?.GetValue(_notifyIcon) is NativeWindow { Handle: not 0 } window &&
+                typeof(NotifyIcon).GetField("_id", hidden)?.GetValue(_notifyIcon) is { } id &&
+                Native.Shell32.ShowNotification(window.Handle, Convert.ToUInt32(id), title, text))
+                return;
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("tray.notify", ex.Message, ex);
+        }
+
+        _notifyIcon.ShowBalloonTip(5000, title, text, ToolTipIcon.None);
     }
 
     public void UpdateSettings(AppSettings? settings)
@@ -315,8 +339,13 @@ public sealed class TrayIcon : IDisposable
             throw new InvalidOperationException("OddSnap logo resource was not found.");
 
         using var stream = info.Stream;
-        var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-        var frame = decoder.Frames[0];
+        // Windows shows it at 16 to 48 pixels. An icon of the picture's full size takes long to make, and 4 MB.
+        var frame = new BitmapImage();
+        frame.BeginInit();
+        frame.CacheOption = BitmapCacheOption.OnLoad;
+        frame.DecodePixelWidth = 64;
+        frame.StreamSource = stream;
+        frame.EndInit();
         var stride = frame.PixelWidth * 4;
         var pixels = new byte[stride * frame.PixelHeight];
         var converted = new FormatConvertedBitmap(frame, System.Windows.Media.PixelFormats.Bgra32, null, 0);

@@ -109,7 +109,7 @@ internal sealed class EditorBar : Panel
         _turn.Bounds = new Rectangle(_redo.Right + group, y, icon, height);
         _resize.Bounds = new Rectangle(_turn.Right + gap / 2, y, icon, height);
         _addImage.Bounds = new Rectangle(_resize.Right + gap / 2, y, icon, height);
-        _backdrop.Bounds = new Rectangle(_addImage.Right + gap / 2, y, _backdrop.TextWidth + UiChrome.ScaleInt(48), height);
+        _backdrop.Bounds = new Rectangle(_addImage.Right + gap, y, _backdrop.TextWidth + UiChrome.ScaleInt(48), height);
 
         int width = Math.Max(UiChrome.ScaleInt(88), _save.TextWidth + UiChrome.ScaleInt(28)), copyWidth = _saveCopy.TextWidth + UiChrome.ScaleInt(28);
         _save.Bounds = new Rectangle(Width - edge - width, y, width, height);

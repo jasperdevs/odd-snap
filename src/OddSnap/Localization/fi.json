@@ -2116,7 +2116,6 @@
   "Private info": "Yksityiset tiedot",
   "Hide private info": "Piilota yksityiset tiedot",
   "Words to hide": "Piilotettavat sanat",
-  "Show more services": "Näytä lisää palveluja",
   "AI tools": "Tekoälytyökalut",
   "Record GIF": "Nauhoita GIF",
   "1 language available from Windows": "1 kieli saatavilla Windowsista",
@@ -2205,7 +2204,7 @@
   "Something went wrong": "Jokin meni vikaan",
   "Open in default app": "Avaa oletussovelluksessa",
   "Copy file path": "Kopioi tiedostopolku",
-  "Drag the buttons to move them, or to the right to take them off the preview.": "Siirrä painikkeita vetämällä, tai vedä oikealle poistaaksesi ne esikatselusta.",
+  "Drag the buttons to move them, or onto \"More buttons\" to take them off the preview.": "Siirrä painikkeita vetämällä, tai vedä kohtaan ”Lisää painikkeita” poistaaksesi ne esikatselusta.",
   "Put every button back where it started": "Palauta kaikki painikkeet alkuperäisille paikoilleen",
   "Drop to take it off": "Pudota poistaaksesi",
   "Drag a button here to take it off the preview.": "Vedä painike tähän poistaaksesi sen esikatselusta.",
@@ -2757,5 +2756,8 @@
   "Stack": "Pino",
   "Even margins": "Tasaiset marginaalit",
   "Waves": "Aallot",
-  "Use for every screenshot": "Käytä jokaisessa näyttökuvassa"
+  "Use for every screenshot": "Käytä jokaisessa näyttökuvassa",
+  "Files you saved in other folders stay.": "Muihin kansioihin tallennetut tiedostot säilyvät.",
+  "Files you saved in other folders are moved to the Recycle Bin, if their drive has one.": "Muihin kansioihin tallennetut tiedostot siirretään roskakoriin, jos niiden asemalla on sellainen.",
+  "Auto-clear and Clear all move them to the Recycle Bin.": "Automaattinen tyhjennys ja ”Tyhjennä kaikki” siirtävät ne roskakoriin."
 }

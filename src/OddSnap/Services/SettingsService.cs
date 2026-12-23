@@ -12,10 +12,7 @@ public sealed class SettingsService : IDisposable
     private static readonly string LegacyYoinkSettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Yoink", "settings.json");
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true
-    };
+    private static readonly JsonSerializerOptions JsonOptions = SettingsJson.Default.Options;
 
     private static readonly object CacheGate = new();
     private static string? s_cachedPath;

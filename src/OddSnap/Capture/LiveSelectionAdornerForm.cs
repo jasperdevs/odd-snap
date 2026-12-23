@@ -31,11 +31,12 @@ internal sealed class LiveSelectionAdornerForm : ScreenPixelForm
         _hint = hint;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
-        TopMost = true;
         StartPosition = FormStartPosition.Manual;
         Bounds = GetHintContentBounds();
         _renderTimer.Tick += (_, _) => RenderQueuedFrame();
     }
+
+    protected override bool StaysOnTop => true;
 
     protected override CreateParams CreateParams
     {
