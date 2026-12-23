@@ -336,16 +336,14 @@ jobs:
           append_body: false
           body_path: dist/RELEASE_BODY.md
 
-      # People click along sooner when the first reactions are already there. They show as github-actions.
+      # People click along sooner when the first reaction is already there. It shows as github-actions.
       - name: React to the release
         continue-on-error: true
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          foreach ($reaction in 'rocket', 'hooray', 'heart') {
-            gh api 'repos/${{ github.repository }}/releases/${{ steps.release.outputs.id }}/reactions' -f content=$reaction --silent
-          }
+          gh api 'repos/${{ github.repository }}/releases/${{ steps.release.outputs.id }}/reactions' -f content=rocket --silent
 
       - name: Name the files for people
         continue-on-error: true
