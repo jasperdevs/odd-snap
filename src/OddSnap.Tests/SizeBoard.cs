@@ -15,6 +15,8 @@ internal sealed class SizeBoard : Window
 {
     public SizeBoard(string system)
     {
+        // Apple's own are lower, in the same room.
+        double high = system == "Mac" ? 24 : Sizes.ControlHeight;
         Title = "OddSnap sizes";
         Width = 1000;
         SizeToContent = SizeToContent.Height;
@@ -48,10 +50,10 @@ internal sealed class SizeBoard : Window
             Margin = new Thickness(24, 0, 0, 0),
             Children =
             {
-                WindowParts.Heading("Buttons, 32 high", first: true),
+                WindowParts.Heading($"Buttons, {high} high", first: true),
                 Card(WindowParts.Row(8, WindowParts.Answer("Save", () => { }, does: true), WindowParts.Answer("Cancel", () => { }), off),
                     WindowParts.Row(8, WindowParts.Tool(SymbolRegular.Delete20, "Delete", null, () => { }, showText: true), WindowParts.Tool(SymbolRegular.ArrowUndo20, "Undo", null, () => { }), WindowParts.Preset("50%", () => { }))),
-                WindowParts.Heading("Fields, 32 high"),
+                WindowParts.Heading($"Fields, {high} high"),
                 Card(WindowParts.Row(8, new Wpf.Ui.Controls.TextBox { Text = "Text box", Width = 160, Height = Sizes.ControlHeight, FontSize = Sizes.Text, ClearButtonEnabled = false }, list)),
                 WindowParts.Heading("Choices"),
                 Card(WindowParts.Row(24, new ToggleSwitch { IsChecked = true }, new ToggleSwitch(), new System.Windows.Controls.CheckBox { Content = "Check box", IsChecked = true, FontSize = Sizes.Text }),

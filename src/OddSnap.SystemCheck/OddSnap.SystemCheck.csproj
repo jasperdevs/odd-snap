@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\OddSnap.Desktop\OddSnap.Desktop.csproj" />
+    <Compile Include="..\OddSnap.Tests\SizeBoard.cs" />
   </ItemGroup>
 
 </Project>

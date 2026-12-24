@@ -79,6 +79,11 @@ internal static class Looks
         Picture("settings-narrow");
         main.Close();
 
+        var board = new Tests.SizeBoard(OperatingSystem.IsMacOS() ? "Mac" : "Linux");
+        Put(board);
+        Picture("sizes");
+        board.Close();
+
         var button = new Button { Content = "Menu", Width = 120, HorizontalAlignment = System.Windows.HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(30) };
         var more = new MenuItem { Header = "Open in" };
         more.Items.Add(new MenuItem { Header = "ChatGPT" });

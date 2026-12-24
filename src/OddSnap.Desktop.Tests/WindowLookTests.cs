@@ -27,7 +27,7 @@ public class WindowLookTests
     {
         AppThread.UseLook(mac, dark);
         using var settings = AppThread.NewSettings(out var folder);
-        var window = name == "Sizes" ? OpenBoard(mac ? "a Mac" : "Linux") : Open(name, settings, folder);
+        var window = name == "Sizes" ? OpenBoard(mac ? "Mac" : "Linux") : Open(name, settings, folder);
         AppThread.Settle();
         AppThread.Save(window, $"{(mac ? "mac" : "linux")}-{(dark ? "dark" : "light")}-{name}");
         Assert.True(window.IsVisible);

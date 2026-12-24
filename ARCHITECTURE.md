@@ -59,6 +59,16 @@ feature reaches all three; there is nothing to copy.
 - **The look** of Windows is what the XAML says. Linux (GNOME) and macOS have
   theirs in `OddSnap.Toolkit/Looks/*.xaml` and `Wpf/SystemLook.cs`: the same
   windows with the controls, colors, shadows and glass of the system.
+- **On a Mac the controls are Apple's own.** The template of a control has a
+  `SystemFace` around what it draws. Where `IDesktop.HasControl` says that the
+  system has one, `SystemControls` hands over its place and value instead of
+  drawing it, and `MacControls` puts a real `NSSwitch`, `NSPopUpButton`,
+  `NSButton` or `NSSlider` there. `MacMenu` does the same for the sidebar and
+  toolbar of Settings. The app only knows its own controls. One with a color
+  of its own, or at another UI scale, is still drawn.
+- **Liquid Glass** is only for programs that say they were made for macOS 26.
+  `pack.sh` writes that number into the program, because the one of .NET is
+  older.
 - **Texts** that name something of Windows (Recycle Bin, Explorer, taskbar)
   get other words from `OddSnap.Desktop/Localization/{mac,linux}.json`.
 - **A type or member the Toolkit does not have** is a compile error in
@@ -81,6 +91,7 @@ Single source of truth for color/typography/motion:
 |---|---|---|
 | WPF palette | `Presentation/Theme.cs` | Semantic tokens only (`BgCard`, `TextSecondary`, …). Never hardcode hex in XAML or code-behind; use `DynamicResource` keys published by `Theme.ApplyTo`. |
 | WinForms/GDI palette | `Helpers/UiChrome.cs` | Must mirror `Theme` values; when adding a token add it to both (or derive it). |
+| Sizes | `Presentation/Sizes.cs` | Text, icons, controls, windows and spaces. `UI/WindowParts.cs` makes the parts of a window with them, and `Look` has what differs per system. `SizeTests` fails for any other number; `SizeBoard` draws all of them on one page. |
 | Motion | `UI/Motion.cs` | All durations/easings; respects the reduced-motion setting via `Motion.Disabled`. |
 | Window chrome | `UI/OddSnapWindowChrome.cs` | Rounded corners + DWM dark mode + pre-Win11 fallback. Every top-level window goes through it. |
 

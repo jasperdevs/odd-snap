@@ -38,6 +38,11 @@
         <!-- Its dropdown list is as flat as the window. -->
         <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
             <Setter Property="look:FlatPopup.IsFlat" Value="True"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="FontSize" Value="14"/>
+            <!-- The default padding cuts off the text at this height. -->
+            <Setter Property="Padding" Value="12,0,0,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
 
         <!-- Shared button style: the Windows 11 button at standard metrics. -->
