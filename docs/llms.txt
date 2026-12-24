@@ -1,13 +1,15 @@
 # OddSnap
 
-> OddSnap is a free, open-source screenshot and screen recording app for Windows 10 and 11. Simple to use, with over 50 features for taking, editing, and sharing screenshots and recordings. It is a simpler alternative to ShareX and does more than the Windows Snipping Tool.
+> OddSnap is a free, open-source screenshot and screen recording app for Windows 10 and 11, macOS, and Linux. Simple to use, with over 50 features for taking, editing, and sharing screenshots and recordings. It is a simpler alternative to ShareX, a free alternative to CleanShot X and Snagit, and does more than the Windows Snipping Tool.
 
 - [Website](https://getoddsnap.com/)
 - [Downloads and what changed](https://getoddsnap.com/downloads/)
-- [Newest installer for most PCs](https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Setup-x64.exe)
+- Newest version: [Windows](https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Setup-x64.exe), [Mac with Apple silicon](https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Mac-arm64.dmg), [Mac with Intel](https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Mac-x64.dmg), [Linux](https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Linux-x64.AppImage)
 - [Privacy](https://getoddsnap.com/privacy/)
+- [Blog](https://getoddsnap.com/blog/)
 - [Source code, GPL-3.0](https://github.com/jasperdevs/odd-snap)
-- Install with winget: winget install --id JasperDevs.OddSnap -e
+- Install on Windows with winget: winget install --id JasperDevs.OddSnap -e
+- Microsoft Store: https://apps.microsoft.com/detail/9n2jbw0twhp4
 
 ## Features
 
@@ -16,7 +18,7 @@
 - **Hide private info**: Type the words you never want to show, or let it find emails, phone numbers, and keys by itself.
 - **Any area**: Drag over what you want.
 - **Any window**: Point at a window and click.
-- **Stickers**: Cut the subject out of its background on your own PC, with an outline and shadow.
+- **Stickers**: Cut the subject out of its background on your own computer, with an outline and shadow.
 - **Sticker editor**: Did it miss a spot or keep too much? Open the sticker and brush parts back in, or erase them.
 - **Color picker**: Zoom in on any pixel and copy its color.
 - **QR codes**: Drag over a QR code or barcode to copy what's in it.
@@ -37,7 +39,7 @@
 - **Ruler**: Measure anything in pixels.
 - **Record your screen**: GIF, MP4, WebM, or MKV, with your microphone, desktop sound, and webcam.
 - **Edit recordings**: Cut the ends, take out parts in the middle, and speed through the boring bits.
-- **Captions**: OddSnap turns what is said into subtitles, on your PC.
+- **Captions**: OddSnap turns what is said into subtitles, on your computer.
 - **Show clicks and keys**: Every click gets a ring, and your shortcuts show up at the bottom.
 - **Pick a format as you go**: Choose the format right before you record.
 - **Preview**: Every capture pops up in the corner, ready to copy, edit, or share.
@@ -49,55 +51,81 @@
 - **Fit a size limit**: Too big to send? Pick a size, like 10 MB, and get a copy that fits.
 - **Recent captures**: A small window with your latest captures, ready to copy again.
 - **Open in AI tools**: Send a capture to ChatGPT, Claude, or Gemini.
-- **Modern Windows 11 design**: Dark or light, in your accent color and your language.
+- **Looks at home on your system**: Dark or light, in your accent color and your language.
 - **Tools and shortcuts**: Turn off what you don't use, drag the rest into order, and give anything a shortcut.
 - **Preview buttons**: Pick from 16 buttons, like upload, print, or copy text, and drag them where you want.
-- **Sounds and backup**: Pick a sound pack or your own sounds, and move your settings to another PC.
+- **Sounds and backup**: Pick a sound pack or your own sounds, and move your settings to another computer.
 - **Whole screen**: One shortcut takes everything, on all your screens.
 - **Same area again**: Take the exact same spot again with one shortcut.
 - **Delay**: Wait 3, 5, or 10 seconds, so you can open a menu first.
 - **Your own look**: Pick a background and frame once, and every screenshot gets it.
 - **Your webcam**: Show yourself in a corner of the video, in three sizes.
 - **Save as PDF**: The text in it can still be selected and searched.
-- **Send to Office**: Put a capture straight into Word, PowerPoint, or Excel.
-- **Win+Shift+S**: Use the shortcut you already know to open OddSnap instead.
+- **Send to Office**: On Windows, put a capture straight into Word, PowerPoint, or Excel.
+- **Win+Shift+S**: On Windows, use the shortcut you already know to open OddSnap instead.
 - **Commands**: Start any tool from a script, a Stream Deck, or AutoHotkey.
 
 ## Good to know
 
 - **Free**: No ads and no paid version. The source code is public.
-- **Modern Windows 11 design**: Dark or light, in your accent color.
-- **Stays on your PC**: Nothing is uploaded unless you choose to.
+- **Looks at home**: Like a part of Windows 11, macOS, or Linux, dark or light, in your accent color.
+- **Stays on your computer**: Nothing is uploaded unless you choose to.
 - **No account**: Install it and press a shortcut.
-- **40 languages**: It follows the language of your Windows.
+- **40 languages**: It follows the language of your computer.
 - **Portable**: Run it from a folder, without installing.
 
-## Compared with Snipping Tool and ShareX (December 2026)
+## Compared with ShareX, CleanShot X, Snagit, Snipping Tool, Flameshot (December 2026)
 
-| | OddSnap | Snipping Tool | ShareX |
-| --- | --- | --- | --- |
-| Download size | 19 MB | Comes with Windows | 168 MB |
-| Scrolling capture | Yes | No | Yes |
-| Modern Windows 11 design | Yes | Yes | Partly: Its own look |
-| Records video and GIFs, with an editor | Yes | Partly: Trims only | Partly: Trims only |
-| Copies text from the screen | Yes | Yes | Yes |
-| Blacks out the words you choose | Yes: By itself | Partly: Emails and numbers | Partly: By hand |
-| Finds screenshots by their text | Yes: Even with typos | No | Partly: By name or app |
-| Captions for recordings | Yes: Made on your PC | Partly: In Clipchamp | No |
-| Pins screenshots on top | Yes | No | Yes |
-| Removes backgrounds | Yes | No | Yes |
-| Color picker | Yes | Partly: On Copilot+ PCs | Yes |
-| Reads QR codes and barcodes | Yes | Partly: Only QR codes | Yes |
-| Uploads for you | Yes: 21 services | Partly: In the share menu | Yes: Many services |
-| Your own file names | Yes | No | Yes |
-| Portable version | Yes | No | Yes |
-| Open source | Yes | No | Yes |
+| | OddSnap | ShareX | CleanShot X | Snagit | Snipping Tool | Flameshot |
+| --- | --- | --- | --- | --- | --- | --- |
+| Price | Free | Free | $35 | $39 a year | Comes with Windows | Free |
+| Works on | Windows, Mac, Linux | Windows | Mac | Windows, Mac | Windows | Windows, Mac, Linux |
+| Download size | 19 MB | 168 MB | 49 MB | 435 MB | Comes with Windows | 19 MB |
+| Open source | Yes | Yes | No | No | No | Yes |
+| No account | Yes | Yes | Yes | No | Yes | Yes |
+| Scrolling capture | Yes | Yes | Yes | Yes | No | No |
+| Records video and GIFs | Yes | Yes | Yes | Yes | Partly: GIFs up to 30 seconds | No |
+| Copies text from the screen | Yes | Yes | Yes | Yes | Yes | No |
+| Change drawings after saving | Yes | Partly: Only before saving | Yes: In its own file format | Yes: In its own file format | Not listed | Not listed |
+| Blacks out the words you choose | Yes: By itself | Partly: By hand | Partly: By hand | Partly: Common private info | Partly: Emails and numbers | Partly: By hand |
+| Captions for recordings | Yes: Made on your computer | Not listed | Not listed | Partly: In the Pro version | Partly: In Clipchamp | No |
+| Uploads for you | Yes: 21 services | Yes: Many services | Yes: Its own cloud | Yes: Cloud drives | Partly: In the share menu | Yes: Imgur |
+
+## Guides and comparisons
+
+- [How to hide private info in a screenshot](https://getoddsnap.com/blog/hide-private-info-in-screenshots/): Cover names, emails, and numbers in every screenshot by itself, black out the rest by hand, and check the places people forget.
+- [ShareX alternatives if you want something simpler](https://getoddsnap.com/blog/sharex-alternatives/): ShareX does a lot, and that can be too much. How OddSnap, Snipping Tool, Greenshot, and Flameshot compare, and when to keep ShareX.
+- [How to take a scrolling screenshot on Windows 11](https://getoddsnap.com/blog/scrolling-screenshot-windows-11/): Snipping Tool can't scroll. Here is how to capture a whole web page, chat, or document in one long picture, in any app.
+- [How to copy text from a picture](https://getoddsnap.com/blog/copy-text-from-picture/): Copy text from a photo, video, or error message without typing it again, on Windows, Mac, and Linux. Plus what to do when it reads it wrong.
+- [How to record your screen as a GIF](https://getoddsnap.com/blog/record-screen-as-gif/): Record a part of your screen as a GIF for a chat or a bug report, keep the file small, and know when a video is the better choice.
+- [Free CleanShot alternatives for Windows, Mac, and Linux](https://getoddsnap.com/blog/cleanshot-alternatives/): CleanShot X costs $35 and only runs on a Mac. What you can use for free instead, and what you would give up.
+- [How to take a screenshot on a Mac](https://getoddsnap.com/blog/screenshot-mac/): The Mac screenshot keys for the whole screen, an area, a window, or a menu, plus how to copy instead of save and lose the shadow.
+- [How to take a screenshot on Windows 11](https://getoddsnap.com/blog/screenshot-windows-11/): The Windows 11 screenshot keys, what each one captures, where the picture ends up, and what to do without a Print Screen key.
+- [Free Snagit alternatives without a subscription](https://getoddsnap.com/blog/snagit-alternatives/): Snagit costs $39 a year. Which parts OddSnap and other free apps replace, which they don't, and what to do before you cancel.
+- [How to record your screen with sound](https://getoddsnap.com/blog/record-screen-with-sound/): Record your screen with your voice, the sound of your computer, or both, on Windows, Mac, and Linux. And how to fix a silent recording.
+- [How to take a scrolling screenshot on a Mac](https://getoddsnap.com/blog/scrolling-screenshot-mac/): Shift+Cmd+5 only captures what you can see. Here is how to turn a long chat, page, or document into one picture on a Mac.
+- [How to make a video small enough for Discord](https://getoddsnap.com/blog/make-video-smaller-for-discord/): Get a screen recording under Discord's upload limit. Pick a size and OddSnap makes a copy that fits, or cut it first for a sharper one.
+- [Lightshot alternatives, and why your uploads are public](https://getoddsnap.com/blog/lightshot-alternatives/): Anyone who has the address of a Lightshot upload can see it. What that means, how to ask for removal, and what to use instead.
+- [How to remove the background from a screenshot](https://getoddsnap.com/blog/remove-background-from-screenshot/): Cut a person, product, or logo out of anything on your screen, fix the edges, and keep the see-through part when you save it.
+- [How to take a screenshot on Linux (GNOME and KDE)](https://getoddsnap.com/blog/screenshot-linux/): The screenshot keys on GNOME and KDE Plasma, where each one saves, and one app that works the same way on both.
+- [Flameshot alternatives with scrolling and text copying](https://getoddsnap.com/blog/flameshot-alternatives/): Flameshot can't scroll or copy text yet. An app that does both on every system, where the requests stand, and a workaround for Linux.
+- [How to find a color or measure pixels on screen](https://getoddsnap.com/blog/pick-color-or-measure-pixels/): Copy the exact color of any pixel and measure the size of anything on your screen, on Windows, Mac, and Linux.
+- [Greenshot alternatives for Mac and Linux](https://getoddsnap.com/blog/greenshot-alternatives-mac-linux/): Greenshot is active on Windows, but its Mac version is from 2020 and its site offers none for Linux. What to use instead.
+- [How to capture a full web page in Chrome, Edge, or Firefox](https://getoddsnap.com/blog/full-page-screenshot-chrome-edge-firefox/): Save a whole web page as one picture. One way that works in every browser, plus the hidden tools in Chrome, Edge, and Firefox.
+- [How to change where screenshots are saved](https://getoddsnap.com/blog/change-screenshot-folder/): Pick another screenshot folder on Windows, Mac, or Linux, and avoid the one move on Windows that is hard to undo.
+- [How to scan a QR code on your computer screen](https://getoddsnap.com/blog/scan-qr-code-on-screen/): Read a QR code that is already on your screen, without a phone. Drag over it, check the link, then open it.
+- [How to screenshot a menu or tooltip before it closes](https://getoddsnap.com/blog/screenshot-a-menu-or-tooltip/): Menus and tooltips vanish when you press a shortcut. Use a short delay to catch them, and see what to do when that isn't enough.
+- [Is blur enough to hide text in a screenshot?](https://getoddsnap.com/blog/is-blur-enough-to-hide-text/): Blurred or pixelated text can sometimes be read again. Here is how that works, when blur is fine, and what to use for passwords and numbers.
+- [Print Screen opens Snipping Tool: how to change it](https://getoddsnap.com/blog/print-screen-opens-snipping-tool/): Turn off one switch in Windows 11 and Print Screen is yours again. Here is where it is, and how to give the key to another app.
+- [Screenshots on Wayland, and why some apps fail](https://getoddsnap.com/blog/screenshots-on-wayland/): Black pictures, errors, and dead shortcuts on Wayland have the same cause. Here is what to check, and how screenshot apps work there.
+- [ShareX for Mac and Linux: what you can use today](https://getoddsnap.com/blog/sharex-for-mac-and-linux/): ShareX has only test builds for Mac and Linux so far. What to use on both right now, and how to try the test builds.
+- [Where are my screenshots saved?](https://getoddsnap.com/blog/where-are-my-screenshots-saved/): The exact screenshot folder on Windows, Mac, and Linux, and how to find one that isn't there.
 
 ## Questions
 
-### Which versions of Windows does it work on?
+### Which systems does it work on?
 
-Windows 11, and Windows 10 from version 2004. There are downloads for x64, Arm64, and x86.
+Windows 11, and Windows 10 from version 2004. macOS 13 and newer, on Apple silicon and Intel. And most Linux distributions, with GNOME, KDE Plasma, and other desktops, on Wayland and X11.
 
 ### Does OddSnap work offline?
 
@@ -117,23 +145,23 @@ Turn it on in capture settings and type the words to hide, separated by commas. 
 
 ### Can I start it from a script or a Stream Deck?
 
-Yes. Everything with a shortcut also has a command, like OddSnap.exe fullscreen or OddSnap.exe record. The full list is in the README on GitHub.
+Yes. Everything with a shortcut also has a command, like OddSnap.exe fullscreen or OddSnap.exe record on Windows. The full list is in the README on GitHub.
 
 ### Do stickers need anything installed?
 
-No. Pick a model in settings under stickers and OddSnap downloads it and runs it on your PC. Only the option for NVIDIA graphics cards installs Python.
+No. Pick a model in settings under stickers and OddSnap downloads it and runs it on your computer. Only the option for NVIDIA graphics cards installs Python.
 
 ### How does copying text work?
 
-OddSnap uses the text recognition built into Windows, so there is nothing to download. It can read every language you have installed in Windows.
+On Windows and Mac, OddSnap uses the text recognition that is built in, so there is nothing to download. On Linux it uses Tesseract, which you install with your software manager. It can read every language you have installed.
 
 ### How does it translate text?
 
-On your PC, with Argos Translate or an open-source model that OddSnap downloads when you ask for it. Or online with Google Translate, if you add your own API key.
+On your computer, with Argos Translate or an open-source model that OddSnap downloads when you ask for it. Or online with Google Translate, if you add your own API key.
 
 ### Which formats can it record?
 
-GIF, MP4, WebM, and MKV. Videos can have sound from your microphone and your PC, and show your webcam. You can pause at any time.
+GIF, MP4, WebM, and MKV. Videos can have sound from your microphone and your computer, and show your webcam. You can pause at any time.
 
 ### Can I upload screenshots automatically?
 
@@ -145,8 +173,8 @@ Yes. Drag across all of them at once, or keep the selection on the monitor you a
 
 ### How do I update OddSnap?
 
-The installed version tells you when there is an update and installs it for you. For the portable one, download the new ZIP.
+OddSnap tells you when there is an update and installs it for you. For the portable version for Windows, download the new ZIP.
 
 ### How is OddSnap different from ShareX?
 
-ShareX has more tools and settings. OddSnap is simpler and looks at home on Windows 11. It can also black out the words you choose by itself, and find old screenshots by the text inside them.
+ShareX has more tools and settings, but its Mac and Linux versions are still being tested. OddSnap is simpler, looks at home on your system, and is ready for all three. It can also black out the words you choose by itself, and you can still change your drawings after saving.
