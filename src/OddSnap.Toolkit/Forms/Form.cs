@@ -42,6 +42,9 @@ public class Form : Control
     internal Control? Captured { get; set; }
     internal AvaloniaWindow? Window => _host;
 
+    /// <summary>What it shows, for tests.</summary>
+    internal void SavePixels(Stream to) => _host?.SavePixels(to);
+
     public FormBorderStyle FormBorderStyle { get; set; } = FormBorderStyle.Sizable;
     public FormStartPosition StartPosition { get; set; } = FormStartPosition.WindowsDefaultLocation;
     public AutoScaleMode AutoScaleMode { get; set; }
@@ -143,9 +146,13 @@ public class Form : Control
         get
         {
             Create();
-            return _host!.TryGetPlatformHandle()?.Handle ?? 0;
+            // Windows that are only in memory have none, but still have to be told apart.
+            return _host!.TryGetPlatformHandle() is { Handle: not 0 } handle ? handle.Handle : _number;
         }
     }
+
+    private static int _lastNumber;
+    private readonly IntPtr _number = -Interlocked.Increment(ref _lastNumber);
 
     protected void CreateHandle() => Create();
 
@@ -296,10 +303,19 @@ public class Form : Control
             return false;
         }
 
-        foreach (var owned in Open.Where(form => form.Owner == this).ToArray())
-            owned.Close(CloseReason.FormOwnerClosing);
+        // What belongs to it hears of it now, but goes away after it: the owner still uses it while it cleans up.
+        var owned = Open.Where(form => form.Owner == this && !form._closing).ToArray();
+        foreach (var form in owned)
+        {
+            form._closing = true;
+            form.OnFormClosing(new FormClosingEventArgs(CloseReason.FormOwnerClosing, false));
+            form.OnFormClosed(new FormClosedEventArgs(CloseReason.FormOwnerClosing));
+        }
+
         OnFormClosed(new FormClosedEventArgs(reason));
         Dispose();
+        foreach (var form in owned)
+            form.Dispose();
         return true;
     }
 
@@ -563,6 +579,8 @@ public class Form : Control
                 paint(bitmap);
             _picture.InvalidateVisual();
         }
+
+        public void SavePixels(Stream to) => _pixels?.Save(to);
 
         private sealed class Picture : Avalonia.Controls.Control
         {

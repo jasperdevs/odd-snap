@@ -31,6 +31,16 @@ internal sealed class HostApp : Avalonia.Application
     /// <summary>Tests have windows that are only in memory.</summary>
     public static Func<Avalonia.AppBuilder, Avalonia.AppBuilder> Platform { get; set; } = builder => builder.UsePlatformDetect();
 
+    /// <summary>Menus and lists inside of their window. Windows that are only in memory can't have others over them.</summary>
+    internal static bool PopupsStayInside { get; set; }
+
+    internal static Avalonia.Controls.Control WithPopups(Avalonia.Controls.Control view)
+    {
+        var layers = new Avalonia.Controls.Primitives.VisualLayerManager { Child = view };
+        typeof(Avalonia.Controls.Primitives.VisualLayerManager).GetProperty("EnablePopupOverlayLayer", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!.SetValue(layers, true);
+        return layers;
+    }
+
     public static void Start()
     {
         if (Avalonia.Application.Current is not null)
@@ -324,7 +334,7 @@ internal sealed class WindowHost : AvaloniaWindow
         _window = window;
         Surface = new WindowSurface(window, this);
         WindowStartupLocation = Avalonia.Controls.WindowStartupLocation.Manual;
-        Template = new FuncControlTemplate<AvaloniaWindow>((_, _) => Surface.View);
+        Template = new FuncControlTemplate<AvaloniaWindow>((_, _) => HostApp.PopupsStayInside ? HostApp.WithPopups(Surface.View) : Surface.View);
         if (window.AllowsTransparency)
             TransparencyLevelHint = [Avalonia.Controls.WindowTransparencyLevel.Transparent];
         if (window.ExtendsIntoTitleBar)
@@ -483,6 +493,9 @@ internal sealed class PopupSurface : ViewSurface
     private readonly Frame _frame;
     private bool _isOpen;
 
+    /// <summary>The ones that are open, for tests.</summary>
+    internal static readonly List<PopupSurface> All = [];
+
     /// <summary>Gives the popup the size of what is in it.</summary>
     private sealed class Frame(PopupSurface surface) : Avalonia.Controls.Decorator
     {
@@ -517,13 +530,14 @@ internal sealed class PopupSurface : ViewSurface
                 PlacementMode.Left => AvaloniaPlacement.LeftEdgeAlignedTop, PlacementMode.Center => AvaloniaPlacement.Center, _ => AvaloniaPlacement.Pointer
             },
             HorizontalOffset = owner.HorizontalOffset, VerticalOffset = owner.VerticalOffset + (owner.Placement == PlacementMode.Mouse ? 18 : 0), IsLightDismissEnabled = !owner.StaysOpen,
-            Topmost = true, WindowManagerAddShadowHint = false
+            Topmost = true, WindowManagerAddShadowHint = false, ShouldUseOverlayLayer = HostApp.PopupsStayInside
         };
         _popup.Closed += (_, _) =>
         {
             if (!_isOpen)
                 return;
             _isOpen = false;
+            All.Remove(this);
             _owner.WasClosed();
         };
     }
@@ -543,6 +557,7 @@ internal sealed class PopupSurface : ViewSurface
         Root.InvalidateMeasure();
         ((Avalonia.Controls.ISetLogicalParent)_popup).SetParent(_below.View);
         _isOpen = true;
+        All.Add(this);
         _popup.IsOpen = true;
         Root.SurfaceIsShown = true;
         (Root as FrameworkElement)!.SurfaceChanged();
@@ -551,6 +566,7 @@ internal sealed class PopupSurface : ViewSurface
     public void Close()
     {
         _isOpen = false;
+        All.Remove(this);
         Mouse.Forget(this);
         Root.HostIsVisible = Root.SurfaceIsShown = false;
         Root.UpdateIsVisible();

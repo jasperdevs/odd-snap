@@ -30,6 +30,7 @@ internal static class AppThread
         {
             HostApp.Platform = builder => Avalonia.HarfBuzzApplicationExtensions.UseHarfBuzz(Avalonia.SkiaApplicationExtensions.UseSkia(builder)).UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
             Toolkit.Desktop.Current = Quiet;
+            HostApp.PopupsStayInside = true;
             HostApp.Start();
             foreach (var work in Work.GetConsumingEnumerable())
                 work();
@@ -109,6 +110,72 @@ internal static class AppThread
         return settings;
     }
 
+    // Using it
+
+    private static (Avalonia.Controls.TopLevel Top, Avalonia.Point At) Place(FrameworkElement element, Point? at)
+    {
+        var surface = (ViewSurface)element.Surface!;
+        var point = element.TransformToAncestor(surface.Root).Transform(at ?? new Point(element.RenderSize.Width / 2, element.RenderSize.Height / 2));
+        var top = Avalonia.Controls.TopLevel.GetTopLevel(surface.View)!;
+        return (top, Avalonia.VisualExtensions.TranslatePoint(surface.View, new Avalonia.Point(point.X, point.Y), top)!.Value);
+    }
+
+    public static void Click(FrameworkElement element, Avalonia.Input.MouseButton button = Avalonia.Input.MouseButton.Left)
+    {
+        var (top, at) = Place(element, null);
+        top.MouseMove(at);
+        top.MouseDown(at, button);
+        top.MouseUp(at, button);
+        Settle();
+    }
+
+    public static void Wheel(FrameworkElement element, double steps)
+    {
+        var (top, at) = Place(element, null);
+        top.MouseMove(at);
+        top.MouseWheel(at, new Avalonia.Vector(0, steps));
+        Settle();
+    }
+
+    public static void Type(Window window, string text)
+    {
+        Avalonia.Controls.TopLevel.GetTopLevel(((ViewSurface)window.Surface!).View)!.KeyTextInput(text);
+        Settle();
+    }
+
+    public static void Press(Window window, Avalonia.Input.PhysicalKey key, Avalonia.Input.RawInputModifiers modifiers = default)
+    {
+        var top = Avalonia.Controls.TopLevel.GetTopLevel(((ViewSurface)window.Surface!).View)!;
+        top.KeyPressQwerty(key, modifiers);
+        top.KeyReleaseQwerty(key, modifiers);
+        Settle();
+    }
+
+    /// <summary>Everything of this type that can be seen in there.</summary>
+    public static IEnumerable<T> Inside<T>(System.Windows.Media.Visual from) where T : UIElement
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(from); i++)
+        {
+            if (System.Windows.Media.VisualTreeHelper.GetChild(from, i) is not UIElement { IsVisible: true } child)
+                continue;
+            if (child is T found)
+                yield return found;
+            foreach (var deeper in Inside<T>(child))
+                yield return deeper;
+        }
+    }
+
+    public static PopupSurface OpenPopup => PopupSurface.All.Last();
+
+    public static void SavePopup(string name)
+    {
+        if (Environment.GetEnvironmentVariable("ODDSNAP_TEST_PICTURES") is not { Length: > 0 } folder)
+            return;
+        using var picture = Draw(OpenPopup, 2);
+        using var file = File.Create(Path.Combine(folder, name + ".png"));
+        picture.Encode(file, SKEncodedImageFormat.Png, 100);
+    }
+
     /// <summary>What a window looks like now, in this many pixels per unit.</summary>
     public static void Save(Window window, string name, double scale = 1.5)
     {
@@ -117,6 +184,30 @@ internal static class AppThread
             return;
         Directory.CreateDirectory(folder);
         using var picture = Draw(window.Surface!, scale);
+        using var file = File.Create(Path.Combine(folder, name + ".png"));
+        picture.Encode(file, SKEncodedImageFormat.Png, 100);
+    }
+
+    /// <summary>The screen with everything that is open on it, as the windows were really drawn.</summary>
+    public static void SaveScreen(string name)
+    {
+        Settle();
+        if (Environment.GetEnvironmentVariable("ODDSNAP_TEST_PICTURES") is not { Length: > 0 } folder)
+            return;
+        Directory.CreateDirectory(folder);
+        using var picture = new SKBitmap(1920, 1080);
+        using var canvas = new SKCanvas(picture);
+        canvas.Clear(new SKColor(90, 90, 90));
+        foreach (System.Windows.Forms.Form form in System.Windows.Forms.Form.OpenForms)
+        {
+            if (!form.Visible)
+                continue;
+            using var stream = new MemoryStream();
+            form.SavePixels(stream);
+            using var image = SKBitmap.Decode(stream.ToArray());
+            canvas.DrawBitmap(image, form.Left, form.Top);
+        }
+
         using var file = File.Create(Path.Combine(folder, name + ".png"));
         picture.Encode(file, SKEncodedImageFormat.Png, 100);
     }

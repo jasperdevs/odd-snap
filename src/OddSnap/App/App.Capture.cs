@@ -328,7 +328,7 @@ public partial class App
                 var settings = _settingsService!.Settings;
                 Helpers.UiChrome.SetUiScale(settings.UiScale);
                 bool showCursor = settings.ShowCursor;
-                var capture = settings.OverlayCaptureAllMonitors
+                var capture = ScreenCapture.CanSpanMonitors && settings.OverlayCaptureAllMonitors
                     ? ScreenCapture.CaptureAllScreens(showCursor)
                     : ScreenCapture.CaptureCurrentScreen(showCursor);
                 selectionScreenshot = capture.Bitmap;
@@ -550,7 +550,7 @@ public partial class App
         {
             var screenshotStarted = PerformanceTrace.Timestamp();
             bool showCursor = _settingsService!.Settings.ShowCursor;
-            (screenshot, var bounds) = _settingsService.Settings.OverlayCaptureAllMonitors
+            (screenshot, var bounds) = ScreenCapture.CanSpanMonitors && _settingsService.Settings.OverlayCaptureAllMonitors
                 ? ScreenCapture.CaptureAllScreensLowLatency(showCursor)
                 : ScreenCapture.CaptureCurrentScreenLowLatency(showCursor);
             PerformanceTrace.LogIfSlow(

@@ -226,7 +226,8 @@ namespace System.Windows.Controls
                     return default;
                 _content.Measure(new Size(_owner.HorizontalScrollBarVisibility == ScrollBarVisibility.Disabled ? availableSize.Width : double.PositiveInfinity,
                     _owner.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled ? availableSize.Height : double.PositiveInfinity));
-                return _content.DesiredSize;
+                // Never more than there is: it would be given all of that, and there would be nothing to scroll.
+                return new Size(Math.Min(availableSize.Width, _content.DesiredSize.Width), Math.Min(availableSize.Height, _content.DesiredSize.Height));
             }
 
             protected override Size ArrangeOverride(Size finalSize)

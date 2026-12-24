@@ -85,6 +85,10 @@ public partial class SettingsWindow
         }
     }
 
+    /// <summary>Settings about something that only Windows has are not shown on macOS and Linux.</summary>
+    partial void HideWhatIsNotHere();
+    partial void HideWhatIsNotHereWhenCapturing();
+
     private void LoadSettings()
     {
         var s = _settingsService.Settings;
@@ -107,6 +111,7 @@ public partial class SettingsWindow
         SelectUiScale(s.UiScale);
         SelectSoundPackInCombo(s.SoundPack);
         UpdateSoundPackUi();
+        HideWhatIsNotHere();
 
         WhenPageBuilt(CapturePanelPage, "settings", () =>
         {
@@ -153,6 +158,7 @@ public partial class SettingsWindow
             ShowCaptureMagnifierCheck.IsChecked = Settings.ShowCaptureMagnifier;
             OverlayAllMonitorsCheck.IsChecked = Settings.OverlayCaptureAllMonitors;
             HdrCaptureCompatibleModeCheck.IsChecked = Settings.HdrCaptureCompatibleMode;
+            HideWhatIsNotHereWhenCapturing();
             AskFileNameCheck.IsChecked = Settings.AskForFileNameOnSave;
             MonthlyFoldersCheck.IsChecked = Settings.SaveInMonthlyFolders;
             LoadFileNameTokenButtons();

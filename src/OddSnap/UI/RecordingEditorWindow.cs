@@ -120,9 +120,9 @@ internal sealed class RecordingEditorWindow : Window
             },
         };
 
-        _save = new Button { Content = T("Save"), Appearance = ControlAppearance.Primary, MinWidth = 112, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Ctrl+S" };
+        _save = new Button { Content = T("Save"), Appearance = ControlAppearance.Primary, MinWidth = 112, Margin = new Thickness(8, 0, 0, 0), ToolTip = HotkeyFormatter.Shown("Ctrl+S") };
         _save.Click += async (_, _) => await SaveAsync(copy: false);
-        _saveCopy = new Button { Content = T("Save as new"), MinWidth = 112, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Ctrl+Shift+S" };
+        _saveCopy = new Button { Content = T("Save as new"), MinWidth = 112, Margin = new Thickness(8, 0, 0, 0), ToolTip = HotkeyFormatter.Shown("Ctrl+Shift+S") };
         _saveCopy.Click += async (_, _) => await SaveAsync(copy: true);
         var cancel = new Button { Content = T(isNew ? "Keep as is" : "Cancel"), MinWidth = 88, IsCancel = true };
         cancel.Click += (_, _) => Close();
@@ -168,7 +168,7 @@ internal sealed class RecordingEditorWindow : Window
 
     private static Button Tool(SymbolRegular icon, string name, string? key, Action clicked, bool showText = false)
     {
-        var button = new Button { Icon = new SymbolIcon(icon, 20), MinWidth = 40, Margin = new Thickness(0, 0, 6, 0), Content = showText ? T(name) : null, ToolTip = key is null ? T(name) : $"{T(name)} ({key})" };
+        var button = new Button { Icon = new SymbolIcon(icon, 20), MinWidth = 40, Margin = new Thickness(0, 0, 6, 0), Content = showText ? T(name) : null, ToolTip = key is null ? T(name) : $"{T(name)} ({HotkeyFormatter.Shown(key)})" };
         AutomationProperties.SetName(button, T(name));
         button.Click += (_, _) => clicked();
         return button;

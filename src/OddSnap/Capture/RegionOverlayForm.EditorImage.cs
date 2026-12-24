@@ -315,7 +315,7 @@ public sealed partial class RegionOverlayForm
         _editorMenu = WindowsMenuRenderer.Create(showImages: false);
         foreach (var (label, shortcut, action) in items)
         {
-            var item = WindowsMenuRenderer.Item(LocalizationService.Translate(label), shortcut);
+            var item = WindowsMenuRenderer.Item(LocalizationService.Translate(label), shortcut is null ? null : HotkeyFormatter.Shown(shortcut));
             item.Enabled = action != ToggleSeeThrough || SelectedDrawing is ImageAnnotation;
             item.Click += (_, _) => AfterEditorButton(action);
             _editorMenu.Items.Add(item);

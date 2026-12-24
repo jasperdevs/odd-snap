@@ -147,7 +147,7 @@ internal sealed class EditorBar : Panel
             Cursor = Cursors.Hand;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
             if (shortcut is not null)
-                _tip = shortcut.Length > 0 ? $"{Text} ({shortcut})" : Text;
+                _tip = shortcut.Length > 0 ? $"{Text} ({Helpers.HotkeyFormatter.Shown(shortcut)})" : Text;
         }
 
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]

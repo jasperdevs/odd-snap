@@ -9,6 +9,9 @@ public static class ScreenCapture
     /// <summary>Only matters on Windows, where HDR has more than one way to be read.</summary>
     public static bool HdrCaptureCompatibleMode { get; set; }
 
+    /// <summary>On macOS every display has its own spaces, and a window is only in one of them.</summary>
+    public static bool CanSpanMonitors => !System.Windows.SystemLook.IsMac;
+
     public static Rectangle GetVirtualScreenBounds() => SystemInformation.VirtualScreen;
 
     public static (Bitmap Bitmap, Rectangle Bounds) CaptureAllScreens(bool includeCursor = false)

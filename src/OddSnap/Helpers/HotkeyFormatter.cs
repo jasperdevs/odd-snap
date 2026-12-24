@@ -30,6 +30,20 @@ public static class HotkeyFormatter
         return string.Join("+", parts);
     }
 
+    /// <summary>A shortcut that is written in the code as it is on Windows, as this system writes it.</summary>
+    public static string Shown(string shortcut)
+    {
+        if (OperatingSystem.IsWindows() && !IsMacStyle)
+            return shortcut;
+        if (shortcut == "Ctrl+Y")
+            shortcut = "Ctrl+Shift+Z"; // redo has another key on macOS and Linux
+        if (!IsMacStyle)
+            return shortcut;
+        var keys = shortcut.EndsWith("++", StringComparison.Ordinal) ? [.. shortcut[..^2].Split('+'), "+"] : shortcut.Split('+');
+        uint held = (keys.Contains("Ctrl") ? Native.User32.MOD_CONTROL : 0) | (keys.Contains("Alt") ? Native.User32.MOD_ALT : 0) | (keys.Contains("Shift") ? Native.User32.MOD_SHIFT : 0);
+        return Combine(held, keys[^1] switch { "Up" => "\u2191", "Down" => "\u2193", var key => key });
+    }
+
     /// <summary>The single keys of a shortcut that <see cref="Combine"/> put together.</summary>
     public static string[] Split(string shortcut)
     {

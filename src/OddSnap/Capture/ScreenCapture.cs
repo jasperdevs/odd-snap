@@ -14,6 +14,9 @@ public static class ScreenCapture
 
     public static bool HdrCaptureCompatibleMode { get; set; }
 
+    /// <summary>Whether one window can cover every monitor. On macOS it can't.</summary>
+    public static bool CanSpanMonitors => true;
+
     public static Rectangle GetVirtualScreenBounds()
     {
         using var pixels = new PerMonitorDpiScope();

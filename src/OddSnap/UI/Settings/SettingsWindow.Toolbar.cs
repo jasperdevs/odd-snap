@@ -196,7 +196,7 @@ public partial class SettingsWindow
         var menu = new ContextMenu();
         void Add(string text, bool isEnabled, Action action, string? gesture = null)
         {
-            var item = new MenuItem { Header = LocalizationService.Translate(text), IsEnabled = isEnabled, InputGestureText = gesture ?? "" };
+            var item = new MenuItem { Header = LocalizationService.Translate(text), IsEnabled = isEnabled, InputGestureText = gesture is null ? "" : HotkeyFormatter.Shown(gesture) };
             item.Click += (_, _) => action();
             menu.Items.Add(item);
         }
