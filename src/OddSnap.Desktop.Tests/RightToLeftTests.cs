@@ -87,7 +87,7 @@ public class RightToLeftTests
     [Fact]
     public void AListOpensBelowItsRightEdgeAndASliderStartsThere() => AppThread.Run(() =>
     {
-        var list = new ComboBox { Items = { "One", "A much longer choice than what is chosen" }, SelectedIndex = 0, Width = 90, Margin = new Thickness(40, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        var list = new ComboBox { Items = { "One", "A longer choice than this" }, SelectedIndex = 0, Width = 90, Margin = new Thickness(40, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         var slider = new Slider { Maximum = 100, SmallChange = 1, Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
         var window = Open(new StackPanel { Children = { list, slider } });
         try

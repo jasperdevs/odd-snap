@@ -92,9 +92,20 @@ public sealed class LanguageTests
     {
         foreach (var text in AppThread.Inside<TextBlock>(window))
         {
-            if (text.IsVisible && text.Text.Length > 1 && !Path.IsPathRooted(text.Text) && Missing(text) is > 1 and var missing)
+            if (text.IsVisible && text.Text.Length > 1 && !Path.IsPathRooted(text.Text) && !IsDeviceName(text) && Missing(text) is > 1 and var missing)
                 yield return $"{missing:0} \"{text.Text}\"";
         }
+    }
+
+    /// <summary>What this computer calls its microphones, speakers and cameras can have any length, and ends in "…".</summary>
+    private static bool IsDeviceName(TextBlock text)
+    {
+        for (var parent = VisualTreeHelper.GetParent(text); parent is not null; parent = VisualTreeHelper.GetParent(parent))
+        {
+            if (parent is ComboBox box)
+                return box.Name is "MicDeviceCombo" or "DesktopAudioDeviceCombo" or "WebcamDeviceCombo";
+        }
+        return false;
     }
 
     /// <summary>How much of the text is outside of what it is in.</summary>

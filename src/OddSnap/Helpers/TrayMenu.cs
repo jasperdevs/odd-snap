@@ -35,6 +35,7 @@ internal sealed class TrayMenu
 
         _menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
         _menu.PlacementTarget = host;
+        Services.LocalizationService.ApplyTo(_menu);
         _menu.Closed += (_, _) => host.Close();
         _menu.IsOpen = true;
     }

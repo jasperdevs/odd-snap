@@ -14,7 +14,12 @@ public static class FlatPopup
     public static void Apply()
     {
         EventManager.RegisterClassHandler(typeof(System.Windows.Controls.ToolTip), System.Windows.Controls.ToolTip.OpenedEvent, new RoutedEventHandler((tip, _) => RemoveShadows((DependencyObject)tip)));
-        EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.OpenedEvent, new RoutedEventHandler((menu, _) => RemoveShadows((DependencyObject)menu)));
+        EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.OpenedEvent, new RoutedEventHandler((menu, _) =>
+        {
+            RemoveShadows((DependencyObject)menu);
+            if (((ContextMenu)menu).FlowDirection == System.Windows.FlowDirection.RightToLeft)
+                Services.LocalizationService.ApplyTo((ContextMenu)menu); // turns the arrows of what opens further
+        }));
         EventManager.RegisterClassHandler(typeof(MenuItem), MenuItem.SubmenuOpenedEvent, new RoutedEventHandler((item, _) => RemoveShadows(OpenPopup((DependencyObject)item))));
     }
 

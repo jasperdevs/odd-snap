@@ -48,6 +48,7 @@ internal sealed class CaptureToolbarWindow : Window
         card.SetResourceReference(Border.BackgroundProperty, Look.PanelBrush);
         card.SetResourceReference(Border.BorderBrushProperty, "SurfaceStrokeColorDefaultBrush");
         Content = card;
+        LocalizationService.ApplyTo(this);
         UiScale.ApplyToWindow(this, card, scaleWindowBounds: false);
         WindowPlacement.PlaceWhileOpening(this, () =>
         {
