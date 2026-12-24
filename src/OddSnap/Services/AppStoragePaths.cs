@@ -55,7 +55,9 @@ internal static class AppStoragePaths
         if (isInstalled || string.IsNullOrWhiteSpace(runningDirectory))
             return RoamingOddSnapDirectory;
 
-        return Path.Combine(Path.GetFullPath(runningDirectory), DataFolderName);
+        // On Linux and macOS the program next to it has that name already.
+        var folder = Path.Combine(Path.GetFullPath(runningDirectory), DataFolderName);
+        return File.Exists(folder) ? folder + " Data" : folder;
     }
 
     private sealed record StorageLayout(bool Portable, string DataDirectory, string PortableRoot);

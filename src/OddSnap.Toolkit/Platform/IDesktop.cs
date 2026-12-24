@@ -49,7 +49,10 @@ public interface IDesktop
     bool SetExcludedFromCapture(nint window, bool excluded);
 
     /// <summary>Above everything, also above panels and docks, without being asked to be the active one.</summary>
-    void SetAboveEverything(nint window);
+    void SetAboveEverything(nint window, Rectangle bounds);
+    /// <summary>For small windows that belong to a capture and never get the keyboard, before they are shown: exactly where they are put, also over a panel.</summary>
+    void SetFree(nint window) { }
+    void SetBelow(nint window, nint other) { }
 
     /// <summary>False when windows can't be see-through. Some Linux desktops are like that.</summary>
     bool BlendsWindows => true;
@@ -62,6 +65,16 @@ public interface IDesktop
 
     /// <summary>The tall title bar of a Mac, for a window that draws below the window buttons itself.</summary>
     void SetTallTitleBar(nint window) { }
+    /// <summary>Only these parts of the window are there. For desktops that don't blend windows.</summary>
+    void SetShape(nint window, IReadOnlyList<Rectangle> parts) { }
+    /// <summary>Keeps the window in front of the other one. Called before and after it is shown.</summary>
+    void SetOwner(nint window, nint owner) { }
+
+    /// <summary>How wide the shadow is that a window has drawn around itself, so that it is not taken for a part of it.</summary>
+    void SetShadow(nint window, int width) { }
+
+    /// <summary>The buttons in title bars, those for the left side before the colon.</summary>
+    string WindowButtons => ":minimize,maximize,close";
 
     /// <summary>Calls back whenever the keys are pressed, in any program. Null when another program has them.</summary>
     /// <param name="name">What it does, for systems that show the user a list of them. Without one it is only for a moment.</param>

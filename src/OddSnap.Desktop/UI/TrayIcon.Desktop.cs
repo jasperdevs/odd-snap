@@ -22,6 +22,8 @@ public sealed partial class TrayIcon
         _menu.NeedsUpdate += (_, _) => FillMenu();
         Refresh();
         _icon.IsVisible = true;
+        // It only exists as one of the application.
+        AvaloniaTray.SetIcons(Avalonia.Application.Current!, [_icon]);
         Toolkit.Desktop.Current.LookChanged += LookChanged;
     }
 
@@ -98,6 +100,7 @@ public sealed partial class TrayIcon
         _disposed = true;
         Toolkit.Desktop.Current.LookChanged -= LookChanged;
         _icon.IsVisible = false;
+        AvaloniaTray.GetIcons(Avalonia.Application.Current!)?.Remove(_icon);
         _icon.Dispose();
     }
 }

@@ -377,12 +377,40 @@ internal sealed unsafe class LinuxDesktop : IDesktop
 
     public bool SetExcludedFromCapture(nint window, bool excluded) => false;
 
+    private readonly List<nint> _free = [];
+    private readonly HashSet<nint> _low = [];
+
+    /// <summary>The window manager leaves it alone. Otherwise it would move it away from the panels.</summary>
+    public void SetFree(nint window) => _x.Use(() =>
+    {
+        const int overrideRedirect = 1 << 9;
+        var attributes = new int[28];
+        attributes[22] = 1;
+        if (_free.Contains(window))
+            return;
+        _free.Add(window);
+        XChangeWindowAttributes(_x.Display, window, overrideRedirect, attributes);
+    });
+
+    public void SetBelow(nint window, nint other) => _x.Use(() =>
+    {
+        // Not below the other one itself, which the window manager may have put behind the windows of other apps.
+        _free.RemoveAll(free => !_x.Exists(free));
+        _low.IntersectWith(_free);
+        _low.Add(window);
+        XRaiseWindow(_x.Display, window);
+        foreach (nint free in _free.Where(free => !_low.Contains(free)))
+            XRaiseWindow(_x.Display, free);
+    });
+
     /// <summary>
     /// A window as large as a monitor goes above the panels only as a full screen one. As a tool window it also comes
     /// without the animation that other windows get, which would be in the way of a capture.
     /// </summary>
-    public void SetAboveEverything(nint window)
+    public void SetAboveEverything(nint window, Rectangle bounds)
     {
+        if (_x.Use(() => _free.Contains(window) && XRaiseWindow(_x.Display, window) != 0))
+            return;
         var monitors = _x.Use(() =>
         {
             var list = new List<Rectangle>();
@@ -395,8 +423,6 @@ internal sealed unsafe class LinuxDesktop : IDesktop
         });
         _x.Use(() =>
         {
-            if (_x.GetBounds(window) is not { } bounds)
-                return;
             _x.SetNumbers(window, "_NET_WM_WINDOW_TYPE", "ATOM", _x.Atom("_NET_WM_WINDOW_TYPE_UTILITY"));
             var covered = monitors.Where(bounds.Contains).ToList();
             if (covered.Count == 0)
@@ -406,11 +432,28 @@ internal sealed unsafe class LinuxDesktop : IDesktop
             long fullscreen = _x.Atom("_NET_WM_STATE_FULLSCREEN"), above = _x.Atom("_NET_WM_STATE_ABOVE");
             // Before it is shown the window manager reads the properties, and after that it wants to be asked.
             _x.SetNumbers(window, "_NET_WM_FULLSCREEN_MONITORS", "CARDINAL", around);
-            _x.SetNumbers(window, "_NET_WM_STATE", "ATOM", above, fullscreen);
-            _x.Send(window, "_NET_WM_STATE", 1, fullscreen, above, 1);
+            _x.SetNumbers(window, "_NET_WM_STATE", "ATOM", [.. _x.GetNumbers(window, "_NET_WM_STATE").Union([above, fullscreen])]);
+            _x.Send(window, "_NET_WM_STATE", 1, fullscreen, 0, 1);
+            // XFCE puts it over the others that are above everything only when this comes last.
+            _x.Send(window, "_NET_WM_STATE", 0, above, 0, 1);
+            _x.Send(window, "_NET_WM_STATE", 1, above, 0, 1);
             _x.Send(window, "_NET_WM_FULLSCREEN_MONITORS", [.. around, 1]);
         });
     }
+
+    public void SetShape(nint window, IReadOnlyList<Rectangle> parts) => _x.Use(() =>
+    {
+        const int bounding = 0;
+        short[] areas = [.. parts.SelectMany(part => new[] { (short)part.X, (short)part.Y, (short)part.Width, (short)part.Height })];
+        fixed (short* first = areas)
+        {
+            var region = XFixesCreateRegion(_x.Display, (nint)first, parts.Count);
+            XFixesSetWindowShapeRegion(_x.Display, window, bounding, 0, 0, region);
+            XFixesDestroyRegion(_x.Display, region);
+        }
+    });
+
+    public void SetOwner(nint window, nint owner) => _x.Use(() => _x.SetNumbers(window, "WM_TRANSIENT_FOR", "WINDOW", owner));
 
     public IReadOnlyList<Rectangle> GetWindowParts(nint window, Point point)
         => _isWayland || _portal is null || GetWindows().FirstOrDefault(other => other.Handle == window) is not { ProcessId: > 0 } found ? [] : _portal.GetParts(found.ProcessId, point);
@@ -497,8 +540,25 @@ internal sealed unsafe class LinuxDesktop : IDesktop
 
     // Look
 
-    public bool IsDark => _portal?.ReadSetting("org.freedesktop.appearance", "color-scheme") is { } scheme ? scheme.GetUInt32() == 1
-        : Read("gsettings", "get", "org.gnome.desktop.interface", "gtk-theme")?.Contains("dark", StringComparison.OrdinalIgnoreCase) == true;
+    public void SetShadow(nint window, int width) => _x.Use(() => _x.SetNumbers(window, "_GTK_FRAME_EXTENTS", "CARDINAL", width, width, width, width));
+
+    /// <summary>GNOME only has the one for closing, and people can change that.</summary>
+    public string WindowButtons => _portal?.ReadSetting("org.gnome.desktop.wm.preferences", "button-layout") is { Type: Tmds.DBus.Protocol.VariantValueType.String } order && order.GetString().Contains(':')
+        ? order.GetString() : ":minimize,maximize,close";
+
+    public bool IsDark
+    {
+        get
+        {
+            uint? scheme = _portal?.ReadSetting("org.freedesktop.appearance", "color-scheme")?.GetUInt32(); // 1 dark, 2 light, 0 not said
+            if (scheme is 1 or 2)
+                return scheme == 1;
+            // XFCE only knows the name of its theme.
+            string? theme = (Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "").Contains("XFCE", StringComparison.OrdinalIgnoreCase) ? Read("xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName")
+                : scheme is null ? Read("gsettings", "get", "org.gnome.desktop.interface", "gtk-theme") : null;
+            return theme?.Contains("dark", StringComparison.OrdinalIgnoreCase) == true;
+        }
+    }
 
     public Color? Accent
     {

@@ -15,13 +15,13 @@ public partial class SettingsWindow
     }
 
     /// <summary>
-    /// Since macOS 26 it is a panel with some room around it. Before, it was the left side of the window. The buttons of
-    /// the window are on it both ways, and the title of the page says where one is.
+    /// Since macOS 26 it is a panel with some room around it. Before, it was the left side of the window, as in GNOME. The
+    /// buttons of a Mac are on it, those of GNOME are over the page, and the title of the page says where one is.
     /// </summary>
     partial void PutSidebarOnGlass(bool narrow)
     {
         var glass = Desktop.Current.Glass;
-        if (glass == GlassKind.None)
+        if (SystemLook.IsMac && glass == GlassKind.None)
             return;
         bool liquid = glass == GlassKind.Liquid;
         SidebarPane.SetResourceReference(Border.BackgroundProperty, "SidebarBackgroundBrush");
@@ -29,7 +29,7 @@ public partial class SettingsWindow
         SidebarPane.Margin = new Thickness(liquid ? 8 : 0);
         Grid.SetRow(SidebarPane, narrow ? 1 : 0);
         Grid.SetRowSpan(SidebarPane, narrow ? 1 : 2);
-        SidebarPane.Padding = new Thickness(10, narrow ? 10 : liquid ? 46 : 40, 10, 0);
+        SidebarPane.Padding = new Thickness(10, narrow || !SystemLook.IsMac ? 10 : liquid ? 46 : 40, 10, 0);
         // The page beside the menu starts next to the window buttons, a narrow one below them.
         ((Grid)TitleStrip.Parent!).RowDefinitions[0].Height = new GridLength(narrow ? OddSnapWindowChrome.TitleBarHeight : 32);
         System.Windows.Controls.Panel.SetZIndex(TitleStrip, 22);

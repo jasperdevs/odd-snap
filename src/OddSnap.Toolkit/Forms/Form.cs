@@ -73,7 +73,7 @@ public class Form : Control
                 return;
             _host.Topmost = value;
             if (value)
-                Desktop.Current.SetAboveEverything(Handle);
+                Desktop.Current.SetAboveEverything(Handle, Bounds);
         }
     }
 
@@ -93,9 +93,13 @@ public class Form : Control
         get => _opacity;
         set
         {
+            bool wasThere = _opacity >= 0.5;
             _opacity = Math.Clamp(value, 0, 1);
-            if (_host is not null)
-                _host.Opacity = _opacity;
+            if (_host is null)
+                return;
+            _host.Opacity = _opacity;
+            if (wasThere != _opacity >= 0.5 && !Desktop.Current.BlendsWindows)
+                Invalidate(); // its shape goes with it
         }
     }
 
@@ -137,6 +141,9 @@ public class Form : Control
         }
     }
 
+    /// <summary>For the title bar where we draw it.</summary>
+    public void ColorTitleBar(Color color) => _host?.ColorFrame(color);
+
     // The real window
 
     public override bool IsHandleCreated => _host is not null;
@@ -173,6 +180,7 @@ public class Form : Control
             ShowInTaskbar = _showInTaskbar && (style & ToolWindow) == 0,
             Opacity = _opacity
         };
+        _host.DrawFrame();
         if (Icon is not null)
         {
             _host.Icon = Icon.ToAvalonia();
@@ -189,7 +197,7 @@ public class Form : Control
         if ((CreateParams.ExStyle & Transparent) != 0)
             Desktop.Current.SetClickThrough(Handle, true);
         if (_topMost)
-            Desktop.Current.SetAboveEverything(Handle);
+            Desktop.Current.SetAboveEverything(Handle, Bounds);
     }
 
     private protected override void MoveTo(Rectangle bounds)
@@ -245,14 +253,29 @@ public class Form : Control
         _host!.ShowActivated = !ShowWithoutActivation && (CreateParams.ExStyle & 0x08000000) == 0;
         if (StartPosition != FormStartPosition.WindowsDefaultLocation || _positioned)
             _host.Place(Bounds);
+        // Linux wants to know before it is there, or it goes below the panels.
+        const int NoActivate = 0x08000000;
+        if (_topMost && (CreateParams.ExStyle & NoActivate) != 0)
+            Desktop.Current.SetFree(Handle);
+        if (_topMost)
+            Desktop.Current.SetAboveEverything(Handle, Bounds);
+        StayWithOwner();
         // Painted before it is on the screen, so that it never shows up empty.
         _dirty = ClientRectangle;
         PaintNow();
     }
 
+    /// <summary>In front of its owner, also when that one is clicked.</summary>
+    private void StayWithOwner()
+    {
+        if (!_topMost && Owner is { IsHandleCreated: true } owner)
+            Desktop.Current.SetOwner(Handle, owner.Handle);
+    }
+
     private void AfterShow()
     {
         ApplyStyles();
+        StayWithOwner();
         if (_state != FormWindowState.Normal)
             _host!.WindowState = (Avalonia.Controls.WindowState)_state;
         else if (StartPosition != FormStartPosition.WindowsDefaultLocation)
@@ -545,9 +568,61 @@ public class Form : Control
         /// <summary>Pixels of ours per unit of Avalonia's.</summary>
         private double Scale => RenderScaling;
 
+        private WindowFrame? _frame;
+
+        /// <summary>On Linux a window with a title bar draws that by itself.</summary>
+        public void DrawFrame()
+        {
+            if (!OperatingSystem.IsLinux() || HostApp.PopupsStayInside || WindowDecorations == Avalonia.Controls.WindowDecorations.None)
+                return;
+            _frame = new WindowFrame(this, hasBar: true);
+            Activated += (_, _) => _frame.Update();
+            Deactivated += (_, _) => _frame.Update();
+            Resized += (_, _) => _frame.Update();
+            Opened += (_, _) => FrameChanged();
+        }
+
+        private void FrameChanged()
+        {
+            _frame?.Update();
+            if (_frame is not null && TryGetPlatformHandle()?.Handle is { } handle)
+                Desktop.Current.SetShadow(handle, Around);
+        }
+
+        public void ColorFrame(Color color)
+        {
+            if (_frame is null)
+                return;
+            Background = new SolidColorBrush(Avalonia.Media.Color.FromRgb(color.R, color.G, color.B));
+            _frame.Update();
+        }
+
+        private int Around => (int)Math.Round((_frame?.Around ?? 0) * Scale);
+
+        /// <summary>From the corner of the window to what is in it: the shadow and the title bar.</summary>
+        private Size Inset
+        {
+            get
+            {
+                if (_frame is not null)
+                    return new Size(Around, Around + (int)Math.Round(WindowFrame.BarHeight * Scale));
+                if (WindowDecorations == Avalonia.Controls.WindowDecorations.None || !IsVisible || !_picture.IsLoaded)
+                    return Size.Empty;
+                var (corner, inside) = (ScreenSpace.FromSystem(Position), ScreenSpace.FromSystem(Avalonia.VisualExtensions.PointToScreen(_picture, default)));
+                return new Size(inside.X - corner.X, inside.Y - corner.Y);
+            }
+        }
+
+        protected override void OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs change)
+        {
+            base.OnPropertyChanged(change);
+            if (change.Property == WindowStateProperty)
+                FrameChanged();
+        }
+
         public void Place(Rectangle bounds)
         {
-            Position = ScreenSpace.ToSystem(bounds.Location);
+            Position = ScreenSpace.ToSystem(bounds.Location - Inset);
             double scale = Screen.FromRectangle(bounds).Monitor.Scale;
             (Width, Height) = (bounds.Width / scale, bounds.Height / scale);
         }
@@ -561,7 +636,7 @@ public class Form : Control
             if (_form.FormBorderStyle == FormBorderStyle.None)
                 return;
             var size = new Size((int)Math.Round(ClientSize.Width * Scale), (int)Math.Round(ClientSize.Height * Scale));
-            _form.WasMoved(new Rectangle(ScreenSpace.FromSystem(position), size));
+            _form.WasMoved(new Rectangle(ScreenSpace.FromSystem(position) + Inset, size));
             if (_form._state == FormWindowState.Normal)
                 _form.RestoreBounds = _form.Bounds;
         }
@@ -576,8 +651,62 @@ public class Form : Control
 
             using (var locked = _pixels.Lock())
             using (var bitmap = new Bitmap(size.Width, size.Height, locked.RowBytes, PixelFormat.Format32bppPArgb, locked.Address))
+            {
                 paint(bitmap);
+                if (_form.FormBorderStyle == FormBorderStyle.None && !Desktop.Current.BlendsWindows)
+                    ShowOnlyPainted(locked.Address, locked.RowBytes, size);
+            }
+
             _picture.InvalidateVisual();
+        }
+
+        private List<Rectangle>? _painted;
+
+        /// <summary>Without a desktop that blends windows, what is see-through would be black. There the window gets the shape of its picture.</summary>
+        private unsafe void ShowOnlyPainted(nint pixels, int stride, Size size)
+        {
+            const uint halfThere = 0x80000000;
+            var parts = new List<Rectangle>();
+            int above = 0; // where the parts of the row above begin
+            for (int y = 0; y < size.Height && _form.Opacity >= 0.5; y++)
+            {
+                var row = new ReadOnlySpan<uint>((byte*)pixels + (long)y * stride, size.Width);
+                int begin = parts.Count;
+                for (int x = 0; x < row.Length;)
+                {
+                    int start = row[x..].IndexOfAnyInRange(halfThere, uint.MaxValue);
+                    if (start < 0)
+                        break;
+                    x += start;
+                    int length = row[x..].IndexOfAnyInRange(0u, halfThere - 1);
+                    if (length < 0)
+                        length = row.Length - x;
+                    parts.Add(new Rectangle(x, y, length, 1));
+                    x += length;
+                }
+
+                // Rows that are the same become one part.
+                int count = parts.Count - begin;
+                bool same = count == begin - above;
+                for (int i = 0; same && i < count; i++)
+                    same = parts[above + i].Bottom == y && parts[above + i].X == parts[begin + i].X && parts[above + i].Width == parts[begin + i].Width;
+                if (same && count > 0)
+                {
+                    for (int i = above; i < begin; i++)
+                        parts[i] = parts[i] with { Height = parts[i].Height + 1 };
+                    parts.RemoveRange(begin, count);
+                }
+                else
+                {
+                    above = begin;
+                }
+            }
+
+            bool isWhole = parts is [{ X: 0, Y: 0 } all] && all.Size == size;
+            if (_painted is null ? isWhole : parts.SequenceEqual(_painted))
+                return;
+            _painted = parts;
+            Desktop.Current.SetShape(_form.Handle, parts);
         }
 
         public void SavePixels(Stream to) => _pixels?.Save(to, new PngBitmapEncoderOptions());

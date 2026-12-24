@@ -239,7 +239,7 @@ namespace System.Windows.Forms
         public static int DoubleClickTime => 500;
         public static int MouseWheelScrollLines => 3;
         public static bool HighContrast => false;
-        public static int CaptionHeight => 28;
+        public static int CaptionHeight => OperatingSystem.IsLinux() ? (int)WindowFrame.BarHeight : 28;
         public static Size FrameBorderSize => Size.Empty;
         public static Size Border3DSize => Size.Empty;
     }

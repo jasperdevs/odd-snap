@@ -13,7 +13,7 @@ namespace OddSnap.UI;
 public static class OddSnapWindowChrome
 {
     /// <summary>Since macOS 26 windows with a sidebar have a tall one, with the buttons further from the corner.</summary>
-    internal static double TitleBarHeight => HasTallTitleBar ? 52 : 32;
+    internal static double TitleBarHeight => !SystemLook.IsMac ? 46 : HasTallTitleBar ? 52 : 32;
     internal static bool HasTallTitleBar => Desktop.Current.Glass == GlassKind.Liquid;
 
     /// <summary>What the red, yellow and green button of a Mac take.</summary>
@@ -61,23 +61,16 @@ public static class OddSnapWindowChrome
     /// <summary>The title bar of the system takes the color of the window by itself.</summary>
     public static void BlendTitleBar(Window window) { }
 
-    /// <summary>On a Mac the content goes on beside the window buttons, as in System Settings. Elsewhere the title bar stays its own.</summary>
+    /// <summary>The content goes on beside the window buttons, as in the settings of both systems.</summary>
     public static void ExtendIntoTitleBar(Window window)
     {
         if (window.FindName("TitleStrip") is not StackPanel strip || window.FindName("TitleText") is not TextBlock title)
             return;
-        if (SystemLook.IsMac)
-        {
-            window.ExtendsIntoTitleBar = true;
-            window.TitleBarHeight = TitleBarHeight;
-            strip.Margin = new Thickness(MacButtonsWidth, 0, 0, 0);
-            title.FontWeight = FontWeights.SemiBold;
-            System.Windows.Shell.WindowChrome.SetWindowChrome(window, new System.Windows.Shell.WindowChrome { CaptionHeight = TitleBarHeight });
-            return;
-        }
-
-        title.Visibility = Visibility.Collapsed;
-        ((Grid)strip.Parent!).RowDefinitions[0].Height = new GridLength(14);
+        window.ExtendsIntoTitleBar = true;
+        window.TitleBarHeight = TitleBarHeight;
+        strip.Margin = new Thickness(SystemLook.IsMac ? MacButtonsWidth : 6, 0, 0, 0);
+        title.FontWeight = SystemLook.IsMac ? FontWeights.SemiBold : FontWeights.Bold;
+        System.Windows.Shell.WindowChrome.SetWindowChrome(window, new System.Windows.Shell.WindowChrome { CaptionHeight = TitleBarHeight });
     }
 
     public static void SetTitleBarHeight(Window window, double height)

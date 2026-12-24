@@ -35,7 +35,10 @@ internal sealed class QuietDesktop : IDesktop
     public void Activate(nint window) { }
     public void SetClickThrough(nint window, bool on) { }
     public bool SetExcludedFromCapture(nint window, bool excluded) => true;
-    public void SetAboveEverything(nint window) { }
+    public void SetAboveEverything(nint window, Rectangle bounds) { }
+    public bool BlendsWindows { get; set; } = true;
+    public Dictionary<nint, IReadOnlyList<Rectangle>> Shapes { get; } = [];
+    public void SetShape(nint window, IReadOnlyList<Rectangle> parts) => Shapes[window] = parts;
     public IDisposable? RegisterHotkey(uint modifiers, uint key, Action pressed, string? name = null) => new Nothing();
     public IDisposable? WatchInput(Action<Point, MouseButtons, bool> mouse, Action<uint, uint, string?> key) => null;
     public bool IsKeyDown(uint key) => false;

@@ -162,7 +162,7 @@ internal sealed unsafe class MacDesktop : IDesktop
         return true;
     }
 
-    public void SetAboveEverything(nint window)
+    public void SetAboveEverything(nint window, Rectangle bounds)
     {
         if (!IsOurs(window))
             return;
@@ -171,6 +171,13 @@ internal sealed unsafe class MacDesktop : IDesktop
         Send(window, "setLevel:", aboveMenus);
         Send(window, "setCollectionBehavior:", onAllSpaces | stationary | notInCycle | overFullScreen);
         Send(window, "setAnimationBehavior:", 2); // appears at once
+    }
+
+    public void SetBelow(nint window, nint other)
+    {
+        const nint below = -1;
+        if (IsOurs(window) && NumberOf(other) is var number && number != 0)
+            Send(window, "orderWindow:relativeTo:", below, (nint)number);
     }
 
     public GlassKind Glass => MacGlass.Kind;
@@ -186,6 +193,13 @@ internal sealed unsafe class MacDesktop : IDesktop
         Send(window, "setToolbarStyle:", unified);
         Release(toolbar);
     });
+
+    public void SetOwner(nint window, nint owner)
+    {
+        const nint inFront = 1;
+        if (IsOurs(window) && IsOurs(owner) && Send(window, "isVisible") != 0 && Send(window, "parentWindow") != owner)
+            Send(owner, "addChildWindow:ordered:", window, inFront);
+    }
 
     public IReadOnlyList<Rectangle> GetWindowParts(nint window, Point point)
     {

@@ -13,7 +13,13 @@ internal static class Dwm
     public static void TrySetWindowCornerPreference(IntPtr window, int preference) { }
     public static void TryRemoveOutline(IntPtr window) { }
     public static void TrySetImmersiveDarkMode(IntPtr window, bool enabled) { }
-    public static void TryBlendTitleBar(IntPtr window, System.Windows.Media.Color? background) { }
+
+    public static void TryBlendTitleBar(IntPtr window, System.Windows.Media.Color? background)
+    {
+        if (background is { } color)
+            System.Windows.Forms.Form.FromHandle(window)?.ColorTitleBar(System.Drawing.Color.FromArgb(color.R, color.G, color.B));
+    }
+
     public static void DisableBackdrop(IntPtr window) { }
     public static void TryAddShadow(IntPtr window) { }
 }

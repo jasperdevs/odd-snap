@@ -46,7 +46,9 @@ internal sealed class HostApp : Avalonia.Application
         if (Avalonia.Application.Current is not null)
             return;
         Platform(Avalonia.AppBuilder.Configure<HostApp>()).With(new Avalonia.MacOSPlatformOptions { ShowInDock = false })
-            .With(new Avalonia.X11PlatformOptions { WmClass = "OddSnap" }).SetupWithoutStarting();
+#pragma warning disable AVALONIA_X11_FORCE_CSD // for WindowFrame; look at it again with a new version of Avalonia
+            .With(new Avalonia.X11PlatformOptions { WmClass = "OddSnap", ForceDrawnDecorations = true }).SetupWithoutStarting();
+#pragma warning restore AVALONIA_X11_FORCE_CSD
     }
 
     public override void Initialize()
@@ -368,7 +370,15 @@ internal sealed class WindowHost : AvaloniaWindow
         Template = new FuncControlTemplate<AvaloniaWindow>((_, _) => HostApp.PopupsStayInside ? HostApp.WithPopups(Surface.View) : Surface.View);
         if (window.AllowsTransparency)
             TransparencyLevelHint = [Avalonia.Controls.WindowTransparencyLevel.Transparent];
-        if (window.ExtendsIntoTitleBar)
+        // The frame of a window on Linux, see WindowFrame.
+        if (OperatingSystem.IsLinux() && !HostApp.PopupsStayInside && window.WindowStyle != WindowStyle.None)
+        {
+            _frame = new WindowFrame(this, hasBar: !window.ExtendsIntoTitleBar);
+            if (Desktop.Current.BlendsWindows)
+                TransparencyLevelHint = [Avalonia.Controls.WindowTransparencyLevel.Transparent];
+            Opened += (_, _) => FrameChanged();
+        }
+        else if (window.ExtendsIntoTitleBar)
         {
             ExtendClientAreaToDecorationsHint = true;
             ExtendClientAreaTitleBarHeightHint = window.TitleBarHeight;
@@ -384,11 +394,17 @@ internal sealed class WindowHost : AvaloniaWindow
         {
             Surface.View.Focus();
             _window.WasActivated(true);
+            _frame?.Update();
         };
-        Deactivated += (_, _) => _window.WasActivated(false);
+        Deactivated += (_, _) =>
+        {
+            _window.WasActivated(false);
+            _frame?.Update();
+        };
         PositionChanged += (_, _) => Follow();
         Resized += (_, _) =>
         {
+            _frame?.Update();
             Follow();
             if (!_sizing)
                 _window.InvalidateMeasure();
@@ -414,7 +430,28 @@ internal sealed class WindowHost : AvaloniaWindow
     public double Scale => RenderScaling > 0 ? RenderScaling : 1;
 
     /// <summary>In pixels of the whole desktop.</summary>
-    public Drawing.Rectangle Bounds_ => new(ScreenSpace.FromSystem(Position), new Drawing.Size((int)Math.Round(ClientSize.Width * Scale), (int)Math.Round(ClientSize.Height * Scale)));
+    public Drawing.Rectangle Bounds_ => new(Place, new Drawing.Size((int)Math.Round(ClientSize.Width * Scale), (int)Math.Round((ClientSize.Height + (_frame?.Above ?? 0)) * Scale)));
+
+    private readonly WindowFrame? _frame;
+
+    /// <summary>For the system the shadow that we draw is a part of the window. For everybody else it is not.</summary>
+    private int Around => (int)Math.Round((_frame?.Around ?? 0) * Scale);
+
+    private Drawing.Point Place
+    {
+        get
+        {
+            var at = ScreenSpace.FromSystem(Position);
+            return new Drawing.Point(at.X + Around, at.Y + Around);
+        }
+    }
+
+    private void FrameChanged()
+    {
+        _frame?.Update();
+        if (_frame is not null && Handle is not 0 and var handle)
+            Desktop.Current.SetShadow(handle, Around);
+    }
 
     public void ApplyLook()
     {
@@ -436,6 +473,8 @@ internal sealed class WindowHost : AvaloniaWindow
             using var stream = new MemoryStream(data.ToArray());
             Icon = new Avalonia.Controls.WindowIcon(stream);
         }
+
+        _frame?.Update();
     }
 
     private SKBitmap? _iconShown;
@@ -482,7 +521,7 @@ internal sealed class WindowHost : AvaloniaWindow
     public bool IsOpening { get; set; }
 
     /// <summary>The size it will have. Before it is on the screen, Linux says the one of an empty window.</summary>
-    public Avalonia.Size OpeningSize => new(double.IsNaN(Width) ? ClientSize.Width : Width, double.IsNaN(Height) ? ClientSize.Height : Height);
+    public Avalonia.Size OpeningSize => new(double.IsNaN(Width) ? ClientSize.Width : Width, (double.IsNaN(Height) ? ClientSize.Height : Height) + (_frame?.Above ?? 0));
 
     public Drawing.Point ToPixels(double left, double top) => new((int)Math.Round(left * Scale), (int)Math.Round(top * Scale));
 
@@ -499,7 +538,7 @@ internal sealed class WindowHost : AvaloniaWindow
         _window.Follow(place.X / Scale, place.Y / Scale, new Size(ClientSize.Width, ClientSize.Height), System.Windows.WindowState.Normal);
     }
 
-    public void PutPixels(int x, int y) => Position = ScreenSpace.ToSystem(new Drawing.Point(x, y));
+    public void PutPixels(int x, int y) => Position = ScreenSpace.ToSystem(new Drawing.Point(x - Around, y - Around));
 
     public void ApplyState(WindowState state) => WindowState = state switch
     {
@@ -512,7 +551,7 @@ internal sealed class WindowHost : AvaloniaWindow
     {
         if (_closeForGood || !IsVisible || IsOpening)
             return;
-        var at = ScreenSpace.FromSystem(Position);
+        var at = Place;
         var state = WindowState switch { Avalonia.Controls.WindowState.Minimized => System.Windows.WindowState.Minimized, Avalonia.Controls.WindowState.Normal => System.Windows.WindowState.Normal, _ => System.Windows.WindowState.Maximized };
         _window.Follow(at.X / Scale, at.Y / Scale, new Size(ClientSize.Width, ClientSize.Height), state);
     }
@@ -521,7 +560,10 @@ internal sealed class WindowHost : AvaloniaWindow
     {
         base.OnPropertyChanged(change);
         if (change.Property == WindowStateProperty && Surface is not null)
+        {
+            FrameChanged();
             Follow();
+        }
     }
 
     public void BeginMove()

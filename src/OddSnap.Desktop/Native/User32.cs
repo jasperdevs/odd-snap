@@ -81,6 +81,8 @@ internal static class User32
             form.Show();
         if (after == HWND_TOPMOST)
             form.TopMost = true;
+        else if (after != IntPtr.Zero && (flags & SWP_NOZORDER) == 0)
+            Toolkit.Desktop.Current.SetBelow(window, after);
         return true;
     }
 

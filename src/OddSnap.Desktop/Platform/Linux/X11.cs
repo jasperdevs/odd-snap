@@ -75,6 +75,15 @@ internal sealed unsafe class X11 : IDisposable
         return atom;
     }
 
+    public bool Exists(nint window)
+    {
+        if (XQueryTree(Display, window, out _, out _, out var children, out _) == 0)
+            return false;
+        if (children != 0)
+            XFree(children);
+        return true;
+    }
+
     /// <summary>The numbers in a property of a window. Those of 32 bits come as longs.</summary>
     public long[] GetNumbers(nint window, string property)
     {
@@ -262,6 +271,8 @@ internal sealed unsafe class X11 : IDisposable
     [DllImport(Lib)] public static extern nint XGetSelectionOwner(nint display, nint selection);
     [DllImport(Lib)] public static extern int XFree(nint data);
     [DllImport(Lib)] public static extern int XSync(nint display, int discard);
+    [DllImport(Lib)] public static extern int XRaiseWindow(nint display, nint window);
+    [DllImport(Lib)] public static extern int XChangeWindowAttributes(nint display, nint window, nuint which, int[] attributes);
     [DllImport(Lib)] public static extern int XFlush(nint display);
     [DllImport(Lib)] public static extern int XPending(nint display);
     [DllImport(Lib)] public static extern int XNextEvent(nint display, out XEvent e);
