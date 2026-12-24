@@ -56,7 +56,7 @@ public class Form : Control
     protected virtual bool ShowWithoutActivation => false;
 
     public static Form? ActiveForm => Open.Find(form => form._host is { IsActive: true });
-    public static new Form? FromHandle(IntPtr handle) => Open.Find(form => form._host is not null && form.Handle == handle);
+    public static Form? FromHandle(IntPtr handle) => Open.Find(form => form._host is not null && form.Handle == handle);
     public static IReadOnlyList<Form> OpenForms => Open.ToArray();
 
     public bool TopMost

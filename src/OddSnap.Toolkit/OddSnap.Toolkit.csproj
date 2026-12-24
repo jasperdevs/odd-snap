@@ -12,6 +12,12 @@
     <NoWarn>$(NoWarn);CS0436</NoWarn>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="OddSnap" />
+    <InternalsVisibleTo Include="OddSnap.Tests" />
+    <InternalsVisibleTo Include="draw" />
+  </ItemGroup>
+
   <!-- The Skia version Avalonia is built for: a program can only have one. -->
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />

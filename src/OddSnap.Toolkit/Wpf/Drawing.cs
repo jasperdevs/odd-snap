@@ -1,0 +1,583 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Windows.Media.Imaging;
+using OddSnap.Toolkit;
+using SkiaSharp;
+
+namespace System.Windows.Media;
+
+public enum Stretch { None, Fill, Uniform, UniformToFill }
+public enum TileMode { None, Tile }
+public enum BrushMappingMode { Absolute, RelativeToBoundingBox }
+public enum PenLineCap { Flat, Square, Round }
+public enum PenLineJoin { Miter, Bevel, Round }
+public enum BitmapScalingMode { Unspecified, LowQuality, HighQuality, NearestNeighbor }
+
+public abstract class Brush : Animation.Animatable
+{
+    public static readonly DependencyProperty OpacityProperty = DependencyProperty.Register("Opacity", typeof(double), typeof(Brush), new PropertyMetadata(1.0));
+    public double Opacity { get => (double)GetValue(OpacityProperty)!; set => SetValue(OpacityProperty, value); }
+
+    /// <summary>What to fill this area with. Null when there is nothing to see.</summary>
+    internal abstract SKPaint? ToPaint(Rect area);
+}
+
+public sealed class SolidColorBrush : Brush
+{
+    public static readonly DependencyProperty ColorProperty = DependencyProperty.Register("Color", typeof(Color), typeof(SolidColorBrush), new PropertyMetadata(Colors.Transparent));
+    public SolidColorBrush() { }
+    public SolidColorBrush(Color color) => Color = color;
+    public Color Color { get => (Color)GetValue(ColorProperty)!; set => SetValue(ColorProperty, value); }
+
+    internal override SKPaint? ToPaint(Rect area)
+    {
+        byte alpha = (byte)Math.Round(Color.A * Math.Clamp(Opacity, 0, 1));
+        return alpha == 0 ? null : new SKPaint { IsAntialias = true, Color = new SKColor(Color.R, Color.G, Color.B, alpha) };
+    }
+}
+
+public abstract class TileBrush : Brush
+{
+    public TileMode TileMode { get; set; }
+    public Stretch Stretch { get; set; } = Stretch.Fill;
+    public Rect Viewport { get; set; } = new(0, 0, 1, 1);
+    public BrushMappingMode ViewportUnits { get; set; } = BrushMappingMode.RelativeToBoundingBox;
+    public Rect Viewbox { get; set; } = new(0, 0, 1, 1);
+    public BrushMappingMode ViewboxUnits { get; set; } = BrushMappingMode.RelativeToBoundingBox;
+
+    /// <summary>The size of what is drawn, and how.</summary>
+    private protected abstract (Rect Bounds, Action<DrawingContext> Draw)? Content { get; }
+
+    internal override SKPaint? ToPaint(Rect area)
+    {
+        if (Opacity <= 0 || area.IsEmpty || Content is not { Bounds: { Width: > 0, Height: > 0 } bounds } content)
+            return null;
+        static Rect In(Rect rect, BrushMappingMode units, Rect whole) => units == BrushMappingMode.Absolute ? rect
+            : new Rect(whole.X + rect.X * whole.Width, whole.Y + rect.Y * whole.Height, rect.Width * whole.Width, rect.Height * whole.Height);
+        Rect from = In(Viewbox, ViewboxUnits, bounds), to = In(Viewport, ViewportUnits, area);
+        if (from.Width <= 0 || from.Height <= 0 || to.Width <= 0 || to.Height <= 0)
+            return null;
+        // Recorded at 0,0 and moved after that: Skia loses a picture that isn't repeated when it starts anywhere else.
+        var tileArea = new Rect(to.Size);
+        var fitted = Fit(from.Size, tileArea, Stretch);
+
+        using var recorder = new SKPictureRecorder();
+        var canvas = recorder.BeginRecording(DrawingContext.ToSk(tileArea));
+        canvas.Translate((float)fitted.X, (float)fitted.Y);
+        canvas.Scale((float)(fitted.Width / from.Width), (float)(fitted.Height / from.Height));
+        canvas.Translate((float)-from.X, (float)-from.Y);
+        content.Draw(new DrawingContext(canvas));
+        using var picture = recorder.EndRecording();
+        var tile = TileMode == TileMode.Tile ? SKShaderTileMode.Repeat : SKShaderTileMode.Decal;
+        return new SKPaint { IsAntialias = true, Shader = picture.ToShader(tile, tile, SKFilterMode.Linear, SKMatrix.CreateTranslation((float)to.X, (float)to.Y), DrawingContext.ToSk(tileArea)), Color = SKColors.Black.WithAlpha((byte)Math.Round(255 * Math.Clamp(Opacity, 0, 1))) };
+    }
+
+    internal static Rect Fit(Size content, Rect area, Stretch stretch)
+    {
+        double x = area.Width / content.Width, y = area.Height / content.Height;
+        (x, y) = stretch switch
+        {
+            Stretch.None => (1, 1),
+            Stretch.Uniform => (Math.Min(x, y), Math.Min(x, y)),
+            Stretch.UniformToFill => (Math.Max(x, y), Math.Max(x, y)),
+            _ => (x, y)
+        };
+        double width = content.Width * x, height = content.Height * y;
+        return new Rect(area.X + (area.Width - width) / 2, area.Y + (area.Height - height) / 2, width, height);
+    }
+}
+
+public sealed class ImageBrush(ImageSource? image) : TileBrush
+{
+    public ImageBrush() : this(null) { }
+    public ImageSource? ImageSource { get; set; } = image;
+    private protected override (Rect, Action<DrawingContext>)? Content => ImageSource is { } image ? (new Rect(0, 0, image.Width, image.Height), context => context.DrawImage(image, new Rect(0, 0, image.Width, image.Height))) : null;
+}
+
+public sealed class DrawingBrush(Drawing drawing) : TileBrush
+{
+    private protected override (Rect, Action<DrawingContext>)? Content => (drawing.Bounds, context => context.DrawDrawing(drawing));
+}
+
+public static class Brushes
+{
+    private static SolidColorBrush Make(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    public static SolidColorBrush Transparent { get; } = Make(Colors.Transparent);
+    public static SolidColorBrush White { get; } = Make(Colors.White);
+    public static SolidColorBrush Black { get; } = Make(Colors.Black);
+    public static SolidColorBrush Gray { get; } = Make(Color.FromRgb(128, 128, 128));
+    public static SolidColorBrush DodgerBlue { get; } = Make(Color.FromRgb(30, 144, 255));
+}
+
+public sealed class Pen(Brush? brush, double thickness) : Freezable
+{
+    public Brush? Brush { get; set; } = brush;
+    public double Thickness { get; set; } = thickness;
+    public PenLineCap StartLineCap { get; set; }
+    public PenLineCap EndLineCap { get; set; }
+    public PenLineJoin LineJoin { get; set; }
+
+    internal SKPaint? ToPaint(Rect area)
+    {
+        if (Thickness <= 0 || Brush?.ToPaint(Rect.Inflate(area, Thickness, Thickness)) is not { } paint)
+            return null;
+        paint.Style = SKPaintStyle.Stroke;
+        paint.StrokeWidth = (float)Thickness;
+        paint.StrokeCap = StartLineCap switch { PenLineCap.Round => SKStrokeCap.Round, PenLineCap.Square => SKStrokeCap.Square, _ => SKStrokeCap.Butt };
+        paint.StrokeJoin = LineJoin switch { PenLineJoin.Round => SKStrokeJoin.Round, PenLineJoin.Bevel => SKStrokeJoin.Bevel, _ => SKStrokeJoin.Miter };
+        paint.StrokeMiter = 10;
+        return paint;
+    }
+}
+
+public abstract class ImageSource : Freezable
+{
+    public abstract double Width { get; }
+    public abstract double Height { get; }
+    internal abstract void Draw(DrawingContext context, Rect area);
+}
+
+public sealed class DrawingImage(Drawing drawing) : ImageSource
+{
+    public Drawing Drawing { get; } = drawing;
+    public override double Width => Drawing.Bounds is { IsEmpty: false } bounds ? bounds.Width : 0;
+    public override double Height => Drawing.Bounds is { IsEmpty: false } bounds ? bounds.Height : 0;
+
+    internal override void Draw(DrawingContext context, Rect area)
+    {
+        var bounds = Drawing.Bounds;
+        if (bounds.IsEmpty || bounds.Width <= 0 || bounds.Height <= 0)
+            return;
+        double x = area.Width / bounds.Width, y = area.Height / bounds.Height;
+        context.PushTransform(new MatrixTransform(x, 0, 0, y, area.X - bounds.X * x, area.Y - bounds.Y * y));
+        context.DrawDrawing(Drawing);
+        context.Pop();
+    }
+}
+
+public abstract class Drawing : Freezable
+{
+    public abstract Rect Bounds { get; }
+    internal abstract void Draw(DrawingContext context);
+}
+
+public sealed class GeometryDrawing(Brush? brush, Pen? pen, Geometry geometry) : Drawing
+{
+    public override Rect Bounds => pen is null ? geometry.Bounds : Rect.Inflate(geometry.Bounds, pen.Thickness / 2, pen.Thickness / 2);
+    internal override void Draw(DrawingContext context) => context.DrawGeometry(brush, pen, geometry);
+}
+
+public sealed class ImageDrawing(ImageSource image, Rect area) : Drawing
+{
+    public override Rect Bounds => area;
+    internal override void Draw(DrawingContext context) => context.DrawImage(image, area);
+}
+
+public sealed class DrawingCollection : FreezableCollection<Drawing>;
+
+[Markup.ContentProperty(nameof(Children))]
+public sealed class DrawingGroup : Drawing
+{
+    public DrawingGroup() => Children.Touched = RaiseChanged;
+    public DrawingCollection Children { get; } = [];
+    public Transform? Transform { get; set; }
+    public Geometry? ClipGeometry { get; set; }
+    public double Opacity { get; set; } = 1;
+
+    public override Rect Bounds
+    {
+        get
+        {
+            var bounds = Children.Aggregate(Rect.Empty, (all, child) => Rect.Union(all, child.Bounds));
+            if (ClipGeometry is not null)
+                bounds = Rect.Intersect(bounds, ClipGeometry.Bounds);
+            return Transform?.TransformBounds(bounds) ?? bounds;
+        }
+    }
+
+    internal override void Draw(DrawingContext context)
+    {
+        context.PushTransform(Transform);
+        context.PushClip(ClipGeometry);
+        context.PushOpacity(Opacity);
+        foreach (var child in Children)
+            child.Draw(context);
+        for (int i = 0; i < 3; i++)
+            context.Pop();
+    }
+}
+
+public sealed class DrawingContext : IDisposable
+{
+    private readonly Action? _done;
+    private readonly Stack<int> _saved = [];
+
+    internal DrawingContext(SKCanvas canvas, Action? done = null) => (Canvas, _done) = (canvas, done);
+
+    internal SKCanvas Canvas { get; }
+    internal BitmapScalingMode Scaling { get; set; }
+
+    internal static SKRect ToSk(Rect rect) => rect.IsEmpty ? SKRect.Empty : new((float)rect.Left, (float)rect.Top, (float)rect.Right, (float)rect.Bottom);
+
+    private static void With(SKPaint? paint, Action<SKPaint> draw)
+    {
+        if (paint is null)
+            return;
+        using (paint)
+        {
+            draw(paint);
+            paint.Shader?.Dispose();
+        }
+    }
+
+    public void DrawRectangle(Brush? brush, Pen? pen, Rect rect)
+    {
+        if (rect.IsEmpty)
+            return;
+        With(brush?.ToPaint(rect), paint => Canvas.DrawRect(ToSk(rect), paint));
+        With(pen?.ToPaint(rect), paint => Canvas.DrawRect(ToSk(rect), paint));
+    }
+
+    public void DrawRoundedRectangle(Brush? brush, Pen? pen, Rect rect, double radiusX, double radiusY)
+    {
+        if (rect.IsEmpty)
+            return;
+        float x = (float)Math.Min(radiusX, rect.Width / 2), y = (float)Math.Min(radiusY, rect.Height / 2);
+        With(brush?.ToPaint(rect), paint => Canvas.DrawRoundRect(ToSk(rect), x, y, paint));
+        With(pen?.ToPaint(rect), paint => Canvas.DrawRoundRect(ToSk(rect), x, y, paint));
+    }
+
+    public void DrawEllipse(Brush? brush, Pen? pen, Point center, double radiusX, double radiusY)
+    {
+        var rect = new Rect(center.X - radiusX, center.Y - radiusY, radiusX * 2, radiusY * 2);
+        With(brush?.ToPaint(rect), paint => Canvas.DrawOval(ToSk(rect), paint));
+        With(pen?.ToPaint(rect), paint => Canvas.DrawOval(ToSk(rect), paint));
+    }
+
+    public void DrawLine(Pen? pen, Point from, Point to) =>
+        With(pen?.ToPaint(new Rect(from, to)), paint => Canvas.DrawLine((float)from.X, (float)from.Y, (float)to.X, (float)to.Y, paint));
+
+    public void DrawGeometry(Brush? brush, Pen? pen, Geometry? geometry)
+    {
+        if (geometry is null)
+            return;
+        With(brush?.ToPaint(geometry.Bounds), paint => Canvas.DrawPath(geometry.Path, paint));
+        With(pen?.ToPaint(geometry.Bounds), paint => Canvas.DrawPath(geometry.Path, paint));
+    }
+
+    public void DrawImage(ImageSource? image, Rect area)
+    {
+        if (!area.IsEmpty)
+            image?.Draw(this, area);
+    }
+
+    public void DrawDrawing(Drawing? drawing) => drawing?.Draw(this);
+    public void DrawText(FormattedText text, Point at) => text.Draw(this, at);
+
+    public void PushTransform(Transform? transform)
+    {
+        _saved.Push(Canvas.Save());
+        if (transform is not null)
+            Canvas.Concat(transform.Value.ToSk());
+    }
+
+    public void PushClip(Geometry? clip)
+    {
+        _saved.Push(Canvas.Save());
+        if (clip is not null)
+            Canvas.ClipPath(clip.Path, SKClipOperation.Intersect, antialias: true);
+    }
+
+    public void PushOpacity(double opacity)
+    {
+        if (opacity >= 1)
+        {
+            _saved.Push(Canvas.Save());
+            return;
+        }
+
+        using var paint = new SKPaint { Color = SKColors.Black.WithAlpha((byte)Math.Round(255 * Math.Max(0, opacity))) };
+        _saved.Push(Canvas.SaveLayer(paint));
+    }
+
+    public void Pop() => Canvas.RestoreToCount(_saved.Pop());
+    public void Close() => Dispose();
+    public void Dispose() => _done?.Invoke();
+}
+
+public sealed class FontFamily(string source)
+{
+    public string Source { get; } = source;
+    public override string ToString() => Source;
+    public override bool Equals(object? obj) => obj is FontFamily other && other.Source == Source;
+    public override int GetHashCode() => Source.GetHashCode();
+
+    private static readonly ConcurrentDictionary<(string, int, bool), SKTypeface> Faces = new();
+
+    /// <summary>The first font of the list that this system has.</summary>
+    internal SKTypeface Find(FontWeight weight, FontStyle style) => Faces.GetOrAdd((Source, weight.Weight, style.IsItalic), static key =>
+    {
+        var (source, weight, italic) = key;
+        foreach (var name in source.Split(',', StringSplitOptions.TrimEntries))
+        {
+            string wanted = weight is >= 550 and < 650 ? name + " Semibold" : name;
+            if ((FontLibrary.Find(wanted, weight >= 650, italic) ?? FontLibrary.Find(name, weight >= 550, italic)) is { } found)
+                return found;
+        }
+
+        return FontLibrary.Find(FontLibrary.DefaultFamily, weight >= 550, italic) ?? SKTypeface.Default;
+    });
+}
+
+public sealed class Typeface(FontFamily family, FontStyle style, FontWeight weight, FontStretch stretch)
+{
+    public FontFamily FontFamily { get; } = family;
+    public FontStyle Style { get; } = style;
+    public FontWeight Weight { get; } = weight;
+    public FontStretch Stretch { get; } = stretch;
+}
+
+/// <summary>Text that is broken into lines and measured.</summary>
+public sealed class FormattedText(string text, CultureInfo culture, FlowDirection direction, Typeface typeface, double size, Brush? foreground, double pixelsPerDip)
+{
+    private double _maxWidth;
+    private int _maxLines = int.MaxValue;
+    private TextTrimming _trimming = TextTrimming.WordEllipsis;
+    private TextLayout? _layout;
+
+    public string Text { get; } = text;
+    public CultureInfo Culture { get; } = culture;
+    public double PixelsPerDip { get; } = pixelsPerDip;
+    public double MaxTextWidth { get => _maxWidth; set => (_maxWidth, _layout) = (value, null); }
+    public int MaxLineCount { get => _maxLines; set => (_maxLines, _layout) = (value, null); }
+    public TextTrimming Trimming { get => _trimming; set => (_trimming, _layout) = (value, null); }
+
+    private TextLayout Layout => _layout ??= new TextLayout([new TextRun(Text, typeface.FontFamily, size, typeface.Weight, typeface.Style, foreground)],
+        _maxWidth > 0 ? _maxWidth : double.PositiveInfinity, _maxWidth > 0 ? TextWrapping.Wrap : TextWrapping.NoWrap, _trimming, _maxLines);
+
+    public double Width => Layout.Width;
+    public double Height => Layout.Height;
+    internal void Draw(DrawingContext context, Point at) => Layout.Draw(context, at, _maxWidth > 0 ? _maxWidth : Layout.Width, direction == FlowDirection.RightToLeft ? TextAlignment.Right : TextAlignment.Left);
+}
+
+/// <summary>A piece of text that looks the same all the way.</summary>
+internal sealed record TextRun(string Text, FontFamily Family, double Size, FontWeight Weight, FontStyle Style, Brush? Foreground, bool Underlined = false, object? Source = null);
+
+internal sealed class TextLayout
+{
+    internal readonly record struct Part(TextRun Run, int Start, int Length, TextLine Line, double X, double Width);
+    internal sealed record Row(List<Part> Parts, int Start, int End, double Width, double Height, double Baseline, double Y);
+
+    private readonly IReadOnlyList<TextRun> _runs;
+    private readonly string _text;
+
+    public List<Row> Rows { get; } = [];
+    public double Width { get; }
+    public double Height { get; }
+
+    /// <param name="lineHeight">Of every line, or null for that of the font.</param>
+    public TextLayout(IReadOnlyList<TextRun> runs, double maxWidth, TextWrapping wrapping, TextTrimming trimming, int maxRows = int.MaxValue, double? lineHeight = null, double maxHeight = double.PositiveInfinity)
+    {
+        _runs = runs;
+        _text = string.Concat(runs.Select(run => run.Text));
+        double y = 0;
+        int start = 0;
+        do
+        {
+            int newline = _text.IndexOf('\n', start), paragraph = newline < 0 ? _text.Length : newline;
+            int shown = paragraph > start && _text[paragraph - 1] == '\r' ? paragraph - 1 : paragraph;
+            do
+            {
+                int end = wrapping == TextWrapping.NoWrap ? shown : Break(start, shown, maxWidth, wrapping);
+                var row = MakeRow(start, end, y, lineHeight);
+                bool last = Rows.Count + 1 >= maxRows || y + row.Height * 2 > maxHeight + 0.01;
+                bool cut = trimming != TextTrimming.None && (row.Width > maxWidth + 0.01 || last && end < _text.TrimEnd().Length && !double.IsInfinity(maxWidth));
+                if (cut)
+                    row = Trim(start, last ? shown : end, y, maxWidth, lineHeight);
+                Rows.Add(row);
+                y += row.Height;
+                if (last && end < _text.Length)
+                {
+                    start = -1;
+                    break;
+                }
+
+                start = end;
+                // The space that a line was broken at belongs to neither.
+                while (start < shown && _text[start] == ' ')
+                    start++;
+            }
+            while (start < shown);
+
+            if (start < 0)
+                break;
+            start = newline < 0 ? _text.Length + 1 : newline + 1;
+        }
+        while (start <= _text.Length);
+
+        Width = Rows.Max(row => row.Width);
+        Height = y;
+    }
+
+    private static SKFont MakeFont(TextRun run) => new(run.Family.Find(run.Weight, run.Style), (float)run.Size) { Subpixel = true, Edging = SKFontEdging.Antialias, Hinting = SKFontHinting.None };
+
+    private List<Part> Cut(int start, int end)
+    {
+        var parts = new List<Part>();
+        int at = 0;
+        double x = 0;
+        foreach (var run in _runs)
+        {
+            int from = Math.Max(start, at), to = Math.Min(end, at + run.Text.Length);
+            if (from < to)
+            {
+                var line = new TextLine(_text[from..to], MakeFont(run));
+                parts.Add(new Part(run, from, to - from, line, x, line.Width));
+                x += line.Width;
+            }
+
+            at += run.Text.Length;
+        }
+
+        return parts;
+    }
+
+    private double Measure(int start, int end) => Cut(start, end).Sum(part => part.Width);
+
+    private Row MakeRow(int start, int end, double y, double? lineHeight, List<Part>? parts = null)
+    {
+        parts ??= Cut(start, end);
+        // An empty line is as high as the text around it.
+        var runs = parts.Count > 0 ? parts.Select(part => part.Run) : [_runs.Count > 0 ? RunAt(start) : new TextRun("", new FontFamily(FontLibrary.DefaultFamily), 12, FontWeights.Normal, FontStyles.Normal, null)];
+        double above = 0, below = 0;
+        foreach (var run in runs)
+        {
+            using var font = MakeFont(run);
+            above = Math.Max(above, -font.Metrics.Ascent);
+            below = Math.Max(below, font.Metrics.Descent + font.Metrics.Leading);
+        }
+
+        double height = lineHeight ?? above + below;
+        return new Row(parts, start, end, parts.Sum(part => part.Width), height, above + (height - above - below) / 2, y);
+    }
+
+    private TextRun RunAt(int index)
+    {
+        int at = 0;
+        foreach (var run in _runs)
+            if (index < (at += run.Text.Length))
+                return run;
+        return _runs[^1];
+    }
+
+    private static bool IsWide(char c) => c is >= '\u2E80' and <= '\uD7FF' or >= '\uF900' and <= '\uFAFF' or >= '\uFF00' and <= '\uFFEF';
+
+    private int Break(int start, int end, double maxWidth, TextWrapping wrapping)
+    {
+        if (Measure(start, end) <= maxWidth + 0.01)
+            return end;
+        int best = -1;
+        for (int i = start + 1; i <= end; i++)
+        {
+            // Between words, after a dash, and between any two Chinese or Japanese characters.
+            bool can = i == end || _text[i] == ' ' && _text[i - 1] != ' ' || _text[i - 1] is '-' or '\u2013' or '\u2014' || IsWide(_text[i]) || IsWide(_text[i - 1]);
+            if (!can)
+                continue;
+            if (Measure(start, i) > maxWidth + 0.01)
+            {
+                if (best < 0 && wrapping == TextWrapping.WrapWithOverflow)
+                    return i;
+                break;
+            }
+
+            best = i;
+        }
+
+        return best > start ? best : Math.Max(Longest(start, end, maxWidth), start + (char.IsSurrogatePair(_text, start) ? 2 : 1));
+    }
+
+    private int Longest(int start, int end, double maxWidth)
+    {
+        int low = start, high = end;
+        while (low < high)
+        {
+            int middle = (low + high + 1) / 2;
+            if (Measure(start, middle) <= maxWidth)
+                low = middle;
+            else
+                high = middle - 1;
+        }
+
+        return low > start && char.IsHighSurrogate(_text[low - 1]) ? low - 1 : low;
+    }
+
+    private Row Trim(int start, int end, double y, double maxWidth, double? lineHeight)
+    {
+        var dots = RunAt(Math.Max(start, end - 1)) with { Text = "\u2026" };
+        var line = new TextLine(dots.Text, MakeFont(dots));
+        int cut = Longest(start, end, Math.Max(0, maxWidth - line.Width));
+        while (cut > start && _text[cut - 1] == ' ')
+            cut--;
+        var parts = Cut(start, cut);
+        parts.Add(new Part(dots, cut, 0, line, parts.Sum(part => part.Width), line.Width));
+        return MakeRow(start, cut, y, lineHeight, parts);
+    }
+
+    private static double Shift(Row row, double width, TextAlignment alignment) => alignment switch
+    {
+        TextAlignment.Right => width - row.Width,
+        TextAlignment.Center => (width - row.Width) / 2,
+        _ => 0
+    };
+
+    public void Draw(DrawingContext context, Point at, double width, TextAlignment alignment)
+    {
+        foreach (var row in Rows)
+        {
+            double x = at.X + Shift(row, width, alignment), y = at.Y + row.Y;
+            foreach (var part in row.Parts)
+            {
+                using var paint = part.Run.Foreground?.ToPaint(new Rect(x + part.X, y, part.Width, row.Height));
+                if (paint is null)
+                    continue;
+                part.Line.Draw(context.Canvas, (float)(x + part.X), (float)(y + row.Baseline), paint);
+                if (part.Run.Underlined)
+                    context.Canvas.DrawRect((float)(x + part.X), (float)(y + row.Baseline + part.Run.Size / 9), (float)part.Width, (float)Math.Max(1, part.Run.Size / 16), paint);
+            }
+        }
+    }
+
+    /// <summary>Where the cursor is drawn before this character.</summary>
+    public Rect CaretAt(int index, double width, TextAlignment alignment)
+    {
+        var row = Rows.FindLast(row => row.Start <= index) ?? Rows[0];
+        return new Rect(Shift(row, width, alignment) + Measure(row.Start, Math.Clamp(index, row.Start, row.End)), row.Y, 0, row.Height);
+    }
+
+    public int IndexAt(Point point, double width, TextAlignment alignment)
+    {
+        var row = Rows.FindLast(row => row.Y <= point.Y) ?? Rows[0];
+        double x = point.X - Shift(row, width, alignment);
+        int index = Longest(row.Start, row.End, x);
+        if (index >= row.End)
+            return row.End;
+        int next = index + (char.IsSurrogatePair(_text, index) ? 2 : 1);
+        double left = Measure(row.Start, index), right = Measure(row.Start, next);
+        return x > (left + right) / 2 ? next : index;
+    }
+
+    public TextRun? RunAt(Point point, double width, TextAlignment alignment)
+    {
+        foreach (var row in Rows)
+            foreach (var part in row.Parts)
+                if (new Rect(Shift(row, width, alignment) + part.X, row.Y, part.Width, row.Height).Contains(point))
+                    return part.Run;
+        return null;
+    }
+}
