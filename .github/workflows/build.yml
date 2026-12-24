@@ -259,3 +259,19 @@ jobs:
           name: Velopack-${{ matrix.rid }}
           path: vpk-${{ matrix.rid }}/
           if-no-files-found: error
+
+      - name: Install it and try it
+        shell: pwsh
+        run: >
+          ./scripts/windows/try.ps1
+          -Setup (Get-Item 'vpk-${{ matrix.rid }}/*Setup*.exe').FullName
+          -Update (Get-Item 'vpk-${{ matrix.rid }}/*full.nupkg').FullName
+          -Pictures pictures
+
+      - name: Upload pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pictures-${{ matrix.rid }}
+          path: pictures/
+          if-no-files-found: ignore
