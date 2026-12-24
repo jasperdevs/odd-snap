@@ -247,9 +247,13 @@ namespace System.Drawing
             var typeface = family.Typeface(style);
             Skia = new SKFont(typeface, Pixels)
             {
-                Subpixel = true, LinearMetrics = true, Hinting = SKFontHinting.None, Edging = SKFontEdging.Antialias,
+                Subpixel = true,
+                LinearMetrics = true,
+                Hinting = SKFontHinting.None,
+                Edging = SKFontEdging.Antialias,
                 // When the family has no such face, it is made from the plain one, as in GDI+.
-                Embolden = Bold && typeface.FontWeight < 600, SkewX = Italic && !typeface.IsItalic ? -0.25f : 0
+                Embolden = Bold && typeface.FontWeight < 600,
+                SkewX = Italic && !typeface.IsItalic ? -0.25f : 0
             };
             var (ascent, _, line) = FontFamily.FontMetricsOf(typeface);
             Ascent = Pixels * ascent / typeface.UnitsPerEm;
@@ -319,7 +323,9 @@ namespace System.Drawing
         public static StringFormat GenericDefault => new();
         public static StringFormat GenericTypographic => new()
         {
-            Typographic = true, Trimming = StringTrimming.None, FormatFlags = StringFormatFlags.FitBlackBox | StringFormatFlags.LineLimit | StringFormatFlags.NoClip
+            Typographic = true,
+            Trimming = StringTrimming.None,
+            FormatFlags = StringFormatFlags.FitBlackBox | StringFormatFlags.LineLimit | StringFormatFlags.NoClip
         };
 
         public void SetMeasurableCharacterRanges(CharacterRange[] ranges) => Ranges = ranges;

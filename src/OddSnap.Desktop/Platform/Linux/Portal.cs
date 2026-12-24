@@ -105,11 +105,11 @@ internal sealed class Portal
             var reader = message.GetBodyReader();
             return (reader.ReadString(), reader.ReadString());
         },
-        (Exception? problem, (string Group, string Name) setting) =>
+        (Notification<(string Group, string Name)> setting) =>
         {
-            if (problem is null)
-                changed(setting.Group, setting.Name);
-        }, null, false, ObserverFlags.None), TimeSpan.FromSeconds(1));
+            if (setting.HasValue)
+                changed(setting.Value.Group, setting.Value.Name);
+        }, ObserverFlags.None, false), TimeSpan.FromSeconds(1));
 
     // Requests that the user may have to answer
 
@@ -124,13 +124,13 @@ internal sealed class Portal
         {
             var reader = message.GetBodyReader();
             return (reader.ReadUInt32(), reader.ReadDictionaryOfStringToVariantValue());
-        }, (Exception? problem, (uint, Dictionary<string, VariantValue>) response) =>
+        }, (Notification<(uint, Dictionary<string, VariantValue>)> response) =>
         {
-            if (problem is null)
-                answer.TrySetResult(response);
-            else
-                answer.TrySetException(problem);
-        }, null, false, ObserverFlags.None);
+            if (response.HasValue)
+                answer.TrySetResult(response.Value);
+            else if (response.IsCompletion)
+                answer.TrySetException(response.Exception);
+        }, ObserverFlags.EmitOnReaderFailed | ObserverFlags.EmitOnConnectionClosed, false);
         await Call(Prefix + type, method, signature, (ref MessageWriter writer) =>
         {
             before(ref writer);
@@ -221,11 +221,11 @@ internal sealed class Portal
                 var reader = message.GetBodyReader();
                 reader.ReadObjectPathAsString();
                 return reader.ReadString();
-            }, (Exception? problem, string id) =>
+            }, (Notification<string> id) =>
             {
-                if (problem is null && _shortcuts.TryGetValue(id, out var pressed))
+                if (id.HasValue && _shortcuts.TryGetValue(id.Value, out var pressed))
                     pressed();
-            }, null, false, ObserverFlags.None);
+            }, ObserverFlags.None, false);
         }
 
         _shortcuts.Clear();

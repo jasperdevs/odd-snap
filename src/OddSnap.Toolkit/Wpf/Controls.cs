@@ -317,7 +317,9 @@ namespace System.Windows.Controls
         private TemplateContent? _made;
         private bool _isCurrent;
 
-        public object? Content { get => GetValue(ContentProperty); set => SetValue(ContentProperty, value); }
+#nullable disable annotations // as in WPF
+        public object Content { get => GetValue(ContentProperty); set => SetValue(ContentProperty, value); }
+#nullable restore annotations
         public DataTemplate? ContentTemplate { get => (DataTemplate?)GetValue(ContentTemplateProperty); set => SetValue(ContentTemplateProperty, value); }
 
         /// <summary>Which property of the control it shows, when it isn't told what to show.</summary>
@@ -408,7 +410,9 @@ namespace System.Windows.Controls
 
         static ContentControl() => TemplateProperty.OverrideMetadata(typeof(ContentControl), new PropertyMetadata(Plain));
 
-        public object? Content { get => GetValue(ContentProperty); set => SetValue(ContentProperty, value); }
+#nullable disable annotations // as in WPF
+        public object Content { get => GetValue(ContentProperty); set => SetValue(ContentProperty, value); }
+#nullable restore annotations
         public DataTemplate? ContentTemplate { get => (DataTemplate?)GetValue(ContentTemplateProperty); set => SetValue(ContentTemplateProperty, value); }
 
         protected virtual void OnContentChanged(object? oldContent, object? newContent)

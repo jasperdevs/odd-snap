@@ -118,7 +118,11 @@ internal sealed class SurfaceView : Avalonia.Controls.Control
 
     internal static Input.Key ToKey(AvaloniaKey key) => (Input.Key)(!OperatingSystem.IsMacOS() ? key : key switch
     {
-        AvaloniaKey.LWin => AvaloniaKey.LeftCtrl, AvaloniaKey.RWin => AvaloniaKey.RightCtrl, AvaloniaKey.LeftCtrl => AvaloniaKey.LWin, AvaloniaKey.RightCtrl => AvaloniaKey.RWin, _ => key
+        AvaloniaKey.LWin => AvaloniaKey.LeftCtrl,
+        AvaloniaKey.RWin => AvaloniaKey.RightCtrl,
+        AvaloniaKey.LeftCtrl => AvaloniaKey.LWin,
+        AvaloniaKey.RightCtrl => AvaloniaKey.RWin,
+        _ => key
     });
 
     private Point At(PointerEventArgs e)
@@ -208,8 +212,11 @@ internal sealed class SurfaceView : Avalonia.Controls.Control
 
     private static ModifierKeys OwnModifier(Input.Key key) => key switch
     {
-        Input.Key.LeftShift or Input.Key.RightShift => ModifierKeys.Shift, Input.Key.LeftCtrl or Input.Key.RightCtrl => ModifierKeys.Control,
-        Input.Key.LeftAlt or Input.Key.RightAlt => ModifierKeys.Alt, Input.Key.LWin or Input.Key.RWin => ModifierKeys.Windows, _ => ModifierKeys.None
+        Input.Key.LeftShift or Input.Key.RightShift => ModifierKeys.Shift,
+        Input.Key.LeftCtrl or Input.Key.RightCtrl => ModifierKeys.Control,
+        Input.Key.LeftAlt or Input.Key.RightAlt => ModifierKeys.Alt,
+        Input.Key.LWin or Input.Key.RWin => ModifierKeys.Windows,
+        _ => ModifierKeys.None
     };
 
     protected override void OnTextInput(TextInputEventArgs e)
@@ -302,9 +309,14 @@ internal sealed class WindowSurface(Window window, WindowHost host) : ViewSurfac
             bool left = at.X < edge.Left, right = at.X >= size.Width - edge.Right, top = at.Y < edge.Top, bottom = at.Y >= size.Height - edge.Bottom;
             Avalonia.Controls.WindowEdge? side = (left, right, top, bottom) switch
             {
-                (true, _, true, _) => Avalonia.Controls.WindowEdge.NorthWest, (_, true, true, _) => Avalonia.Controls.WindowEdge.NorthEast,
-                (true, _, _, true) => Avalonia.Controls.WindowEdge.SouthWest, (_, true, _, true) => Avalonia.Controls.WindowEdge.SouthEast,
-                (true, _, _, _) => Avalonia.Controls.WindowEdge.West, (_, true, _, _) => Avalonia.Controls.WindowEdge.East, (_, _, true, _) => Avalonia.Controls.WindowEdge.North, (_, _, _, true) => Avalonia.Controls.WindowEdge.South,
+                (true, _, true, _) => Avalonia.Controls.WindowEdge.NorthWest,
+                (_, true, true, _) => Avalonia.Controls.WindowEdge.NorthEast,
+                (true, _, _, true) => Avalonia.Controls.WindowEdge.SouthWest,
+                (_, true, _, true) => Avalonia.Controls.WindowEdge.SouthEast,
+                (true, _, _, _) => Avalonia.Controls.WindowEdge.West,
+                (_, true, _, _) => Avalonia.Controls.WindowEdge.East,
+                (_, _, true, _) => Avalonia.Controls.WindowEdge.North,
+                (_, _, _, true) => Avalonia.Controls.WindowEdge.South,
                 _ => null
             };
             if (side is { } edgeOfWindow)
@@ -449,7 +461,9 @@ internal sealed class WindowHost : AvaloniaWindow
 
     public void ApplyState(WindowState state) => WindowState = state switch
     {
-        System.Windows.WindowState.Minimized => Avalonia.Controls.WindowState.Minimized, System.Windows.WindowState.Maximized => Avalonia.Controls.WindowState.Maximized, _ => Avalonia.Controls.WindowState.Normal
+        System.Windows.WindowState.Minimized => Avalonia.Controls.WindowState.Minimized,
+        System.Windows.WindowState.Maximized => Avalonia.Controls.WindowState.Maximized,
+        _ => Avalonia.Controls.WindowState.Normal
     };
 
     private void Follow()
@@ -523,14 +537,24 @@ internal sealed class PopupSurface : ViewSurface
         var area = target.TransformToAncestor(_below.Root).TransformBounds(new Rect(target.RenderSize));
         _popup = new AvaloniaPopup
         {
-            Child = _frame, PlacementTarget = _below.View, PlacementRect = new Avalonia.Rect(area.X, area.Y, area.Width, area.Height),
+            Child = _frame,
+            PlacementTarget = _below.View,
+            PlacementRect = new Avalonia.Rect(area.X, area.Y, area.Width, area.Height),
             Placement = owner.Placement switch
             {
-                PlacementMode.Bottom => AvaloniaPlacement.BottomEdgeAlignedLeft, PlacementMode.Top => AvaloniaPlacement.TopEdgeAlignedLeft, PlacementMode.Right => AvaloniaPlacement.RightEdgeAlignedTop,
-                PlacementMode.Left => AvaloniaPlacement.LeftEdgeAlignedTop, PlacementMode.Center => AvaloniaPlacement.Center, _ => AvaloniaPlacement.Pointer
+                PlacementMode.Bottom => AvaloniaPlacement.BottomEdgeAlignedLeft,
+                PlacementMode.Top => AvaloniaPlacement.TopEdgeAlignedLeft,
+                PlacementMode.Right => AvaloniaPlacement.RightEdgeAlignedTop,
+                PlacementMode.Left => AvaloniaPlacement.LeftEdgeAlignedTop,
+                PlacementMode.Center => AvaloniaPlacement.Center,
+                _ => AvaloniaPlacement.Pointer
             },
-            HorizontalOffset = owner.HorizontalOffset, VerticalOffset = owner.VerticalOffset + (owner.Placement == PlacementMode.Mouse ? 18 : 0), IsLightDismissEnabled = !owner.StaysOpen,
-            Topmost = true, WindowManagerAddShadowHint = false, ShouldUseOverlayLayer = HostApp.PopupsStayInside
+            HorizontalOffset = owner.HorizontalOffset,
+            VerticalOffset = owner.VerticalOffset + (owner.Placement == PlacementMode.Mouse ? 18 : 0),
+            IsLightDismissEnabled = !owner.StaysOpen,
+            Topmost = true,
+            WindowManagerAddShadowHint = false,
+            ShouldUseOverlayLayer = HostApp.PopupsStayInside
         };
         _popup.Closed += (_, _) =>
         {

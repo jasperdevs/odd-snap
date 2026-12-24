@@ -582,7 +582,8 @@ internal sealed unsafe class XInput
             x.Use(() => Array.ForEach(Locks, locks => XUngrabKey(x.Display, code, id.Item2 | locks, x.Root)));
         });
         // Caps Lock and Num Lock count as held keys too.
-        x.Use(() => {
+        x.Use(() =>
+        {
             Array.ForEach(Locks, locks => XGrabKey(x.Display, code, id.Item2 | locks, x.Root, 0, 1, 1));
             return true;
         }, out bool taken);
@@ -731,8 +732,23 @@ internal sealed class PortalShortcuts(Portal? portal)
 
     private static string Describe(string name) => LocalizationService.Translate(name switch
     {
-        "capture" => "Capture", "ocr" => "Text capture", "picker" => "Color picker", "scan" => "Scan code", "ruler" => "Ruler", "sticker" => "Sticker", "gif" => "Record", "fullscreen" => "Fullscreen",
-        "active-window" => "Active window", "scroll-capture" => "Scroll capture", "ai-redirect" => "AI redirect", "center" => "Center", "last-region" => "Last region", "pin-last" => "Pin last capture",
-        "record-gif" => "Record GIF", "toolbar" => "Capture toolbar", "copy-only" => "Copy only", _ => name
+        "capture" => "Capture",
+        "ocr" => "Text capture",
+        "picker" => "Color picker",
+        "scan" => "Scan code",
+        "ruler" => "Ruler",
+        "sticker" => "Sticker",
+        "gif" => "Record",
+        "fullscreen" => "Fullscreen",
+        "active-window" => "Active window",
+        "scroll-capture" => "Scroll capture",
+        "ai-redirect" => "AI redirect",
+        "center" => "Center",
+        "last-region" => "Last region",
+        "pin-last" => "Pin last capture",
+        "record-gif" => "Record GIF",
+        "toolbar" => "Capture toolbar",
+        "copy-only" => "Copy only",
+        _ => name
     });
 }

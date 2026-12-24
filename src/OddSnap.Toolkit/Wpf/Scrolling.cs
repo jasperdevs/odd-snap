@@ -133,9 +133,17 @@ namespace System.Windows.Controls
                 return;
             var e = new ScrollChangedEventArgs
             {
-                RoutedEvent = ScrollChangedEvent, HorizontalOffset = _offset.X, VerticalOffset = _offset.Y, HorizontalChange = _offset.X - _toldOffset.X, VerticalChange = _offset.Y - _toldOffset.Y,
-                ExtentWidth = _extent.Width, ExtentHeight = _extent.Height, ExtentHeightChange = _extent.Height - _toldExtent.Height,
-                ViewportWidth = _viewport.Width, ViewportHeight = _viewport.Height, ViewportHeightChange = _viewport.Height - _toldViewport.Height
+                RoutedEvent = ScrollChangedEvent,
+                HorizontalOffset = _offset.X,
+                VerticalOffset = _offset.Y,
+                HorizontalChange = _offset.X - _toldOffset.X,
+                VerticalChange = _offset.Y - _toldOffset.Y,
+                ExtentWidth = _extent.Width,
+                ExtentHeight = _extent.Height,
+                ExtentHeightChange = _extent.Height - _toldExtent.Height,
+                ViewportWidth = _viewport.Width,
+                ViewportHeight = _viewport.Height,
+                ViewportHeightChange = _viewport.Height - _toldViewport.Height
             };
             (_toldOffset, _toldExtent, _toldViewport) = (_offset, _extent, _viewport);
             RaiseEvent(e);
@@ -542,8 +550,13 @@ namespace System.Windows.Controls
         {
             double? to = e.Key switch
             {
-                Key.Left or Key.Down => Value - Step(SmallChange), Key.Right or Key.Up => Value + Step(SmallChange),
-                Key.PageDown => Value - Step(LargeChange), Key.PageUp => Value + Step(LargeChange), Key.Home => Minimum, Key.End => Maximum, _ => null
+                Key.Left or Key.Down => Value - Step(SmallChange),
+                Key.Right or Key.Up => Value + Step(SmallChange),
+                Key.PageDown => Value - Step(LargeChange),
+                Key.PageUp => Value + Step(LargeChange),
+                Key.Home => Minimum,
+                Key.End => Maximum,
+                _ => null
             };
             if (to is not { } value)
                 return;

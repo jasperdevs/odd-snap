@@ -15,7 +15,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>OddSnap</RootNamespace>
     <AssemblyName>OddSnap</AssemblyName>
-    <Version>0.10.24</Version>
+    <!-- There is one version, in OddSnap.csproj. -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\OddSnap\OddSnap.csproj')), '(?&lt;=&lt;Version&gt;)[^&lt;]+'))</Version>
     <RuntimeIdentifiers>linux-x64;linux-arm64;osx-x64;osx-arm64;win-x64</RuntimeIdentifiers>
     <RollForward>Major</RollForward>
     <Shared>..\OddSnap\</Shared>
@@ -39,6 +40,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="OddSnap.Desktop.Tests" />
+    <InternalsVisibleTo Include="OddSnap.SystemCheck" />
   </ItemGroup>
 
   <!-- The windows are the same .xaml files as on Windows. -->
@@ -51,9 +53,24 @@
   <ItemGroup>
     <EmbeddedResource Include="$(Shared)Assets\shutter*.wav" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(Shared)Assets\*.png;$(Shared)Assets\*.ico" LogicalName="Assets/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets\oddsnap.png" LogicalName="Assets/menu-icon.png" />
     <EmbeddedResource Include="Localization\*.json" LogicalName="Localization/%(Filename)%(Extension)" />
     <Content Include="$(Shared)Localization\*.json" Link="Localization\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- Only what the app uses is part of the download: no parts for debuggers, and nothing for other systems. -->
+  <Target Name="DropUnusedFiles" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(RuntimeIdentifier)' != '' And !$(RuntimeIdentifier.StartsWith('win'))">
+    <PropertyGroup>
+      <!-- The speech model comes for every system at once. -->
+      <WhisperFolder>^runtimes[\\/]$(RuntimeIdentifier.Replace('osx-', 'macos-'))[\\/]</WhisperFolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(RelativePath)', '^runtimes[\\/]')) And !$([System.Text.RegularExpressions.Regex]::IsMatch('%(RelativePath)', '$(WhisperFolder)'))" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'ggml-metal.metal' And !$(RuntimeIdentifier.StartsWith('osx'))" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'onnxruntime.dll' Or '%(Filename)%(Extension)' == 'onnxruntime_providers_shared.dll' Or '%(Extension)' == '.lib' Or '%(Extension)' == '.pdb'" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'libmscordbi' Or '%(Filename)' == 'libmscordaccore' Or '%(Filename)' == 'libclrgcexp' Or '%(Filename)' == 'createdump' Or '%(Filename)' == 'Microsoft.VisualBasic.Core' Or '%(Filename)' == 'Microsoft.VisualBasic'" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <ProjectReference Include="..\OddSnap.Toolkit\OddSnap.Toolkit.csproj" />

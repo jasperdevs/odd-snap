@@ -87,7 +87,8 @@ public static class AudioService
                 }
 
                 RecordingStopped?.Invoke(this, new StoppedEventArgs(problem));
-            }) { IsBackground = true, Name = "Sound " + source };
+            })
+            { IsBackground = true, Name = "Sound " + source };
             _thread.Start();
         }
 

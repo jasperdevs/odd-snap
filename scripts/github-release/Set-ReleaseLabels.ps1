@@ -8,10 +8,15 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $pcs = @{ x64 = 'most PCs (x64)'; arm64 = 'Windows on ARM'; x86 = 'older 32-bit PCs' }
+$others = @{ 'linux-x64' = 'Linux (x64)'; 'linux-arm64' = 'Linux on Arm'; 'osx-arm64' = 'Macs with Apple silicon'; 'osx-x64' = 'Macs with Intel' }
 
 function Get-Label([string] $name) {
-    $pc = if ($name -match '(x64|arm64|x86)') { $pcs[$Matches[1]] }
+    $pc = if ($name.Replace('-Linux-', '-linux-').Replace('-Mac-', '-osx-') -match '(linux|osx)-(x64|arm64)') { $others["$($Matches[1])-$($Matches[2])"] }
+        elseif ($name -match '(x64|arm64|x86)') { $pcs[$Matches[1]] }
     switch -Regex ($name) {
+        '\.AppImage$' { return "OddSnap for $pc" }
+        '\.pkg$' { return "Installer for $pc" }
+        '-Mac-.*\.zip$' { return "App alone for $pc" }
         '-Setup-' { return "Installer for $pc" }
         '-Portable-' { return "Portable copy for $pc" }
         '-delta\.nupkg$' { return "Automatic updates: small update for $pc" }

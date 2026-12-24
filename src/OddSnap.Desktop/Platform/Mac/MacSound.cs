@@ -30,8 +30,14 @@ internal sealed unsafe class MacSound : ISoundStream
         const uint linearPcm = 0x6C70636D, signedPacked = 0x4 | 0x8;
         var description = new StreamDescription
         {
-            SampleRate = format.SampleRate, FormatId = linearPcm, FormatFlags = signedPacked, BytesPerPacket = (uint)format.BlockAlign, FramesPerPacket = 1,
-            BytesPerFrame = (uint)format.BlockAlign, ChannelsPerFrame = (uint)format.Channels, BitsPerChannel = (uint)format.BitsPerSample
+            SampleRate = format.SampleRate,
+            FormatId = linearPcm,
+            FormatFlags = signedPacked,
+            BytesPerPacket = (uint)format.BlockAlign,
+            FramesPerPacket = 1,
+            BytesPerFrame = (uint)format.BlockAlign,
+            ChannelsPerFrame = (uint)format.Channels,
+            BitsPerChannel = (uint)format.BitsPerSample
         };
         Check(plays
             ? AudioQueueNewOutput(ref description, &Played, GCHandle.ToIntPtr(_self), 0, 0, 0, out _queue)

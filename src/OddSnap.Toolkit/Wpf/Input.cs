@@ -187,8 +187,12 @@ public static class Mouse
             return false;
         // A disabled element doesn't hear the mouse, but what it lies on does.
         while (!target.IsEnabled)
-            if ((target = target.RouteParent!) is null)
+        {
+            if (target.RouteParent is not { } below)
                 return false;
+            target = below;
+        }
+
         var first = make();
         first.RoutedEvent = preview;
         target.RaiseEvent(first);

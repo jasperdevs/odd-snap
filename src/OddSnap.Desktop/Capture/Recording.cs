@@ -100,7 +100,8 @@ internal sealed partial class WebcamSource : IAsyncDisposable
         _process = Process.Start(new ProcessStartInfo(VideoRecorder.FindFfmpeg()!,
             $"-hide_banner -loglevel error -nostdin -fflags nobuffer {input} -vf \"scale={_width}:{_height}:force_original_aspect_ratio=increase,crop={_width}:{_height}\" -r 30 -f rawvideo -pix_fmt bgra pipe:1")
         {
-            UseShellExecute = false, RedirectStandardOutput = true
+            UseShellExecute = false,
+            RedirectStandardOutput = true
         }) ?? throw new InvalidOperationException("The camera could not start.");
         new Thread(Read) { IsBackground = true, Name = "Camera" }.Start();
     }

@@ -98,7 +98,9 @@ namespace System.Windows.Media
 
     public static class VisualTreeHelper
     {
-        public static DependencyObject? GetParent(DependencyObject element) => (element as Visual)?.VisualParent;
+#nullable disable annotations // as in WPF
+        public static DependencyObject GetParent(DependencyObject element) => (element as Visual)?.VisualParent;
+#nullable restore annotations
         public static int GetChildrenCount(DependencyObject element) => (element as Visual)?.VisualChildrenCountCore ?? 0;
         public static DependencyObject GetChild(DependencyObject element, int index) => ((Visual)element).GetVisualChildCore(index);
         public static Vector GetOffset(Visual visual) => visual.Offset;

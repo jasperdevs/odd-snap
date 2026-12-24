@@ -40,7 +40,10 @@ jobs:
         run: dotnet build OddSnap.sln -c Debug --no-restore -warnaserror
 
       - name: Run tests
-        run: dotnet test src/OddSnap.Tests/OddSnap.Tests.csproj -c Debug --no-build --logger "console;verbosity=normal"
+        run: |
+          dotnet test src/OddSnap.Tests/OddSnap.Tests.csproj -c Debug --no-build --logger "console;verbosity=normal"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test src/OddSnap.Desktop.Tests/OddSnap.Desktop.Tests.csproj -c Debug --no-build --logger "console;verbosity=normal"
 
   build:
     needs: test
@@ -237,8 +240,13 @@ jobs:
           path: vpk-${{ matrix.rid }}/
           if-no-files-found: error
 
+  desktop:
+    needs: test
+    name: Desktop
+    uses: ./.github/workflows/desktop.yml
+
   publish:
-    needs: build
+    needs: [build, desktop]
     runs-on: windows-latest
 
     steps:
@@ -258,6 +266,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: dist
+          pattern: Velopack-*
           merge-multiple: true
 
       - name: Read version
@@ -330,6 +339,9 @@ jobs:
           files: |
             dist/App-OddSnap-Setup-*.exe
             dist/App-OddSnap-Portable-*.zip
+            dist/App-OddSnap-Linux-*.AppImage
+            dist/App-OddSnap-Mac-*.pkg
+            dist/App-OddSnap-Mac-*.zip
             dist/OddSnap-Update-*.nupkg
             dist/releases.*.json
             dist/release-winget-manifests/**/*.yaml

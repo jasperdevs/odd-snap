@@ -87,8 +87,13 @@ namespace System.Drawing
 
         public GraphicsState Save() => new()
         {
-            World = _world, Clip = _clip, Smoothing = SmoothingMode, Offset = PixelOffsetMode, Compositing = CompositingMode,
-            Interpolation = InterpolationMode, Text = TextRenderingHint
+            World = _world,
+            Clip = _clip,
+            Smoothing = SmoothingMode,
+            Offset = PixelOffsetMode,
+            Compositing = CompositingMode,
+            Interpolation = InterpolationMode,
+            Text = TextRenderingHint
         };
 
         public void Restore(GraphicsState state)

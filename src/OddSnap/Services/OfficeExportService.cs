@@ -59,7 +59,7 @@ public static class OfficeExportService
     };
 
     public static bool IsTargetInstalled(OfficeExportTarget target)
-        => Type.GetTypeFromProgID(GetProgId(target)) is not null;
+        => OperatingSystem.IsWindows() && Type.GetTypeFromProgID(GetProgId(target)) is not null;
 
     public static string? NormalizeExtension(string? extension)
     {
@@ -471,7 +471,7 @@ public static class OfficeExportService
         if (TryGetActiveObject(progId, out var active) && active is not null)
             return active;
 
-        var type = Type.GetTypeFromProgID(progId)
+        var type = (OperatingSystem.IsWindows() ? Type.GetTypeFromProgID(progId) : null)
             ?? throw new InvalidOperationException($"{GetTargetName(target)} is not installed.");
 
         return Activator.CreateInstance(type)

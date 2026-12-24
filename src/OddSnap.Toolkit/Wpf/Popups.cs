@@ -266,7 +266,7 @@ namespace System.Windows.Controls
                 ((MenuItem)d).AddLogicalChild(e.NewValue);
             }),
             InputGestureTextProperty = Property("InputGestureText", ""), IsCheckableProperty = Property("IsCheckable", false), IsHighlightedProperty = Property("IsHighlighted", false),
-            IsCheckedProperty = Property("IsChecked", false, (d, e) => ((MenuItem)d).RaiseEvent(new RoutedEventArgs((bool)e.NewValue! ? CheckedEvent : UncheckedEvent))),
+            IsCheckedProperty = Property("IsChecked", false, (d, e) => ((MenuItem)d).RaiseEvent(new RoutedEventArgs((bool)e.NewValue! ? CheckedEvent! : UncheckedEvent!))),
             HasItemsProperty = Property("HasItems", false), IsSubmenuOpenProperty = Property("IsSubmenuOpen", false, (d, e) => ((MenuItem)d).SubmenuChanged((bool)e.NewValue!));
         public static readonly RoutedEvent ClickEvent = EventManager.RegisterRoutedEvent("Click", RoutingStrategy.Bubble, typeof(MenuItem)), CheckedEvent = EventManager.RegisterRoutedEvent("Checked", RoutingStrategy.Bubble, typeof(MenuItem)),
             UncheckedEvent = EventManager.RegisterRoutedEvent("Unchecked", RoutingStrategy.Bubble, typeof(MenuItem)), SubmenuOpenedEvent = EventManager.RegisterRoutedEvent("SubmenuOpened", RoutingStrategy.Bubble, typeof(MenuItem));

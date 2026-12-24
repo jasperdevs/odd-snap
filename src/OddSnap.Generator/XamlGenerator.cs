@@ -108,6 +108,7 @@ public sealed class XamlGenerator : IIncrementalGenerator
             output.AddSource(page.Path + ".g.cs", SourceText.From($$"""
                 // Made from {{page.Path}}.
                 #nullable enable
+                #pragma warning disable CS1522 // nothing in it has a name
                 namespace {{page.Class.Substring(0, dot)}};
 
                 partial class {{page.Class.Substring(dot + 1)}}

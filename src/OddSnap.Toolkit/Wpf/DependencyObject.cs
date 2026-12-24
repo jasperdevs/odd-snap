@@ -18,9 +18,11 @@ public class PropertyMetadata
     private object? _defaultValue;
 
     public PropertyMetadata() { }
-    public PropertyMetadata(object? defaultValue) => DefaultValue = defaultValue;
+#nullable disable annotations // as in WPF
+    public PropertyMetadata(object defaultValue) => DefaultValue = defaultValue;
     public PropertyMetadata(PropertyChangedCallback changed) => PropertyChangedCallback = changed;
-    public PropertyMetadata(object? defaultValue, PropertyChangedCallback? changed) => (DefaultValue, PropertyChangedCallback) = (defaultValue, changed);
+    public PropertyMetadata(object defaultValue, PropertyChangedCallback changed) => (DefaultValue, PropertyChangedCallback) = (defaultValue, changed);
+#nullable restore annotations
 
     public object? DefaultValue
     {
@@ -92,7 +94,8 @@ public sealed class DependencyProperty
             var before = result;
             result = new PropertyMetadata(metadata.HasDefault ? metadata.DefaultValue : before.DefaultValue, before.PropertyChangedCallback + metadata.PropertyChangedCallback)
             {
-                CoerceValueCallback = metadata.CoerceValueCallback ?? before.CoerceValueCallback, Options = before.Options | metadata.Options
+                CoerceValueCallback = metadata.CoerceValueCallback ?? before.CoerceValueCallback,
+                Options = before.Options | metadata.Options
             };
         }
 
@@ -155,7 +158,8 @@ public abstract class DependencyObject : DispatcherObject
     internal virtual DependencyObject? InheritanceParent => null;
     internal virtual IEnumerable<DependencyObject> InheritanceChildren => [];
 
-    public object? GetValue(DependencyProperty property)
+#nullable disable annotations // as in WPF
+    public object GetValue(DependencyProperty property)
     {
         if (TryGetOwn(property, out var value))
             return value;
@@ -165,6 +169,7 @@ public abstract class DependencyObject : DispatcherObject
                     return value;
         return property.GetMetadata(GetType()).DefaultValue;
     }
+#nullable restore annotations
 
     private bool TryGetOwn(DependencyProperty property, out object? value)
     {
@@ -335,6 +340,7 @@ public abstract class Freezable : DependencyObject
     {
         if (IsFrozen)
             throw new InvalidOperationException($"This {GetType().Name} is frozen.");
+        base.OnPropertyChanged(e);
         if (e.OldValue is Freezable before)
             before.Changed -= PartChanged;
         if (e.NewValue is Freezable { IsFrozen: false } now)

@@ -37,7 +37,7 @@ namespace System.Windows
             ResizeModeProperty = Property("ResizeMode", ResizeMode.CanResize, window => window._host?.ApplyLook()), TopmostProperty = Property("Topmost", false, window => window._host?.ApplyLook()), ShowInTaskbarProperty = Property("ShowInTaskbar", true, window => window._host?.ApplyLook()),
             SizeToContentProperty = Property("SizeToContent", SizeToContent.Manual, window => window.InvalidateMeasure()), IsActiveProperty = Property("IsActive", false), AllowsTransparencyProperty = Property("AllowsTransparency", false);
 
-        private static readonly ControlTemplate Plain = new(typeof(Window)) { Factory = MakePlain };
+        private static new readonly ControlTemplate Plain = new(typeof(Window)) { Factory = MakePlain };
 
         private static TemplateContent MakePlain()
         {
@@ -107,13 +107,15 @@ namespace System.Windows
             }
         }
 
-        public static Window? GetWindow(DependencyObject element)
+#nullable disable annotations // as in WPF
+        public static Window GetWindow(DependencyObject element)
         {
             for (var part = element as UIElement ?? (element as TextElement)?.Host; part is not null; part = part.RouteParent)
                 if (part is Window window)
                     return window;
             return null;
         }
+#nullable restore annotations
 
         // Creating and showing
 
@@ -479,7 +481,9 @@ namespace System.Windows
             _resources.Changed += RaiseResourcesChanged;
         }
 
-        public static Application? Current { get; private set; }
+#nullable disable annotations // as in WPF
+        public static Application Current { get; private set; }
+#nullable restore annotations
         public ShutdownMode ShutdownMode { get; set; }
         public Window? MainWindow { get; set; }
         public WindowCollection Windows => new(OpenWindows);

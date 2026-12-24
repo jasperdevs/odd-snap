@@ -163,7 +163,8 @@ public partial class App
             catch (Exception ex) { AppDiagnostics.LogError("startup.sync-start-menu-shortcut", ex); }
         })
         { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Start menu shortcut" };
-        thread.SetApartmentState(ApartmentState.STA);
+        if (OperatingSystem.IsWindows())
+            thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
     }
 

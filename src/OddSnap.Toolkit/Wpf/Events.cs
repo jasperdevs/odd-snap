@@ -269,7 +269,13 @@ namespace System.Windows.Input
         /// <summary>The number Windows has for the key, which settings are saved with.</summary>
         public static int VirtualKeyFromKey(Key key) => key switch
         {
-            Key.LeftShift => 0xA0, Key.RightShift => 0xA1, Key.LeftCtrl => 0xA2, Key.RightCtrl => 0xA3, Key.LeftAlt => 0xA4, Key.RightAlt => 0xA5, Key.Cancel => 0x03,
+            Key.LeftShift => 0xA0,
+            Key.RightShift => 0xA1,
+            Key.LeftCtrl => 0xA2,
+            Key.RightCtrl => 0xA3,
+            Key.LeftAlt => 0xA4,
+            Key.RightAlt => 0xA5,
+            Key.Cancel => 0x03,
             _ => (int)OddSnap.Toolkit.KeyNames.ToKeys((Avalonia.Input.Key)key)
         };
 

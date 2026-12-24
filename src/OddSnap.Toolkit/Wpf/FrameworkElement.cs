@@ -57,8 +57,10 @@ public class FrameworkElement : UIElement
     public XmlLanguage Language { get => (XmlLanguage)GetValue(LanguageProperty)!; set => SetValue(LanguageProperty, value); }
     public bool UseLayoutRounding { get => (bool)GetValue(UseLayoutRoundingProperty)!; set => SetValue(UseLayoutRoundingProperty, value); }
     public Transform? LayoutTransform { get => (Transform?)GetValue(LayoutTransformProperty); set => SetValue(LayoutTransformProperty, value); }
-    public object? DataContext { get => GetValue(DataContextProperty); set => SetValue(DataContextProperty, value); }
-    public object? Tag { get => GetValue(TagProperty); set => SetValue(TagProperty, value); }
+#nullable disable annotations // as in WPF
+    public object DataContext { get => GetValue(DataContextProperty); set => SetValue(DataContextProperty, value); }
+    public object Tag { get => GetValue(TagProperty); set => SetValue(TagProperty, value); }
+#nullable restore annotations
     public string Name { get => (string)GetValue(NameProperty)!; set => SetValue(NameProperty, value); }
     public Cursor? Cursor { get => (Cursor?)GetValue(CursorProperty); set => SetValue(CursorProperty, value); }
     public bool ForceCursor { get => (bool)GetValue(ForceCursorProperty)!; set => SetValue(ForceCursorProperty, value); }
@@ -79,7 +81,9 @@ public class FrameworkElement : UIElement
     private readonly List<FrameworkElement> _logicalChildren = [];
     private FrameworkElement? _inheritsFrom;
 
-    public DependencyObject? Parent { get; private set; }
+#nullable disable annotations // as in WPF
+    public DependencyObject Parent { get; private set; }
+#nullable restore annotations
     internal IReadOnlyList<FrameworkElement> LogicalChildren => _logicalChildren;
     internal override DependencyObject? InheritanceParent => _inheritsFrom;
     internal override UIElement? RouteParent => VisualParent as UIElement ?? Parent as UIElement;

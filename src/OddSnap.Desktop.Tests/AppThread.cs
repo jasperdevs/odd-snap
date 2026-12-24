@@ -34,7 +34,8 @@ internal static class AppThread
             HostApp.Start();
             foreach (var work in Work.GetConsumingEnumerable())
                 work();
-        }) { IsBackground = true, Name = "Windows" };
+        })
+        { IsBackground = true, Name = "Windows" };
         thread.Start();
         AppDomain.CurrentDomain.ProcessExit += (_, _) =>
         {

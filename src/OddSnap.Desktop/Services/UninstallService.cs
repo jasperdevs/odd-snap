@@ -18,7 +18,7 @@ public static partial class UninstallService
     private static string FromEnvironment(string name, string usual) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } folder ? folder : Path.Combine(Home, usual);
 
     private static string MenuEntry => Path.Combine(DataHome, "applications", Id + ".desktop");
-    private static string MenuIcon => Path.Combine(DataHome, "icons", "hicolor", "256x256", "apps", Id + ".png");
+    private static string MenuIcon => Path.Combine(DataHome, "icons", "hicolor", "512x512", "apps", Id + ".png");
     private static string StartupEntry => OperatingSystem.IsMacOS()
         ? Path.Combine(Home, "Library", "LaunchAgents", Id + ".plist")
         : Path.Combine(ConfigHome, "autostart", Id + ".desktop");
@@ -40,7 +40,7 @@ public static partial class UninstallService
     public static void EnsureStartMenuShortcut()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(MenuIcon)!);
-        using (var picture = Assembly.GetExecutingAssembly().GetManifestResourceStream("Assets/oddsnap_square.png"))
+        using (var picture = Assembly.GetExecutingAssembly().GetManifestResourceStream("Assets/menu-icon.png"))
             if (picture is not null)
                 using (var file = File.Create(MenuIcon))
                     picture.CopyTo(file);

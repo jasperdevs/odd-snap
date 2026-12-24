@@ -37,7 +37,14 @@ jobs:
         run: dotnet build OddSnap.sln -c Debug --no-restore -warnaserror
 
       - name: Run tests
-        run: dotnet test src/OddSnap.Tests/OddSnap.Tests.csproj -c Debug --no-build --logger "console;verbosity=normal"
+        run: |
+          dotnet test src/OddSnap.Tests/OddSnap.Tests.csproj -c Debug --no-build --logger "console;verbosity=normal"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test src/OddSnap.Desktop.Tests/OddSnap.Desktop.Tests.csproj -c Debug --no-build --logger "console;verbosity=normal"
+
+  desktop:
+    name: Desktop
+    uses: ./.github/workflows/desktop.yml
 
   site:
     runs-on: ubuntu-latest

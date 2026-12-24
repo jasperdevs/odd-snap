@@ -79,7 +79,9 @@ namespace System.Windows.Documents
         public static readonly DependencyProperty TextProperty = DependencyProperty.Register("Text", typeof(string), typeof(Run), new PropertyMetadata(""));
         public Run() { }
         public Run(string text) => Text = text;
+#nullable disable annotations // as in WPF
         public string Text { get => (string)GetValue(TextProperty)!; set => SetValue(TextProperty, value ?? ""); }
+#nullable restore annotations
         internal override void AddTo(List<TextRun> runs, bool underlined, object? source) => runs.Add(Make(Text, underlined, source));
     }
 
@@ -214,7 +216,9 @@ namespace System.Windows.Controls
         public TextBlock(Inline inline) : this() => Inlines.Add(inline);
 
         public InlineCollection Inlines { get; }
+#nullable disable annotations // as in WPF
         public string Text { get => (string)GetValue(TextProperty)!; set => SetValue(TextProperty, value); }
+#nullable restore annotations
         public Brush? Foreground { get => (Brush?)GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
         public Brush? Background { get => (Brush?)GetValue(BackgroundProperty); set => SetValue(BackgroundProperty, value); }
         public FontFamily FontFamily { get => (FontFamily)GetValue(FontFamilyProperty)!; set => SetValue(FontFamilyProperty, value); }

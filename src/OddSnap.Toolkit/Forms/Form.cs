@@ -580,7 +580,7 @@ public class Form : Control
             _picture.InvalidateVisual();
         }
 
-        public void SavePixels(Stream to) => _pixels?.Save(to);
+        public void SavePixels(Stream to) => _pixels?.Save(to, new PngBitmapEncoderOptions());
 
         private sealed class Picture : Avalonia.Controls.Control
         {

@@ -34,7 +34,9 @@ public sealed class SaveFileDialog : IDisposable
             var storage = OddSnap.Toolkit.FileDialogs.Storage(form?.Window);
             return await storage.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                FileTypeChoices = OddSnap.Toolkit.FileDialogs.Types(Filter), SuggestedFileName = FileName, ShowOverwritePrompt = OverwritePrompt,
+                FileTypeChoices = OddSnap.Toolkit.FileDialogs.Types(Filter),
+                SuggestedFileName = FileName,
+                ShowOverwritePrompt = OverwritePrompt,
                 SuggestedStartLocation = Directory.Exists(InitialDirectory) ? await storage.TryGetFolderFromPathAsync(InitialDirectory) : null
             });
         });

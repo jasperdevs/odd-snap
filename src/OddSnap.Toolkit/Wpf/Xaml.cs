@@ -219,7 +219,12 @@ public static class XamlReader
 
         private static ResourceDictionary? ResourcesOf(object item) => item switch
         {
-            ResourceDictionary dictionary => dictionary, FrameworkElement element => element.Resources, FrameworkTemplate template => template.Resources, Style style => style.Resources, Application app => app.Resources, _ => null
+            ResourceDictionary dictionary => dictionary,
+            FrameworkElement element => element.Resources,
+            FrameworkTemplate template => template.Resources,
+            Style style => style.Resources,
+            Application app => app.Resources,
+            _ => null
         };
 
         private object? FindStatic(object key, XObject at)
@@ -285,45 +290,45 @@ public static class XamlReader
                 case "x:Null": return null;
                 case "x:Type": return first as Type ?? TypeOf((string)first!, at);
                 case "x:Static":
-                {
-                    string path = (string)first!;
-                    int dot = path.LastIndexOf('.');
-                    var type = TypeOf(path[..dot], at);
-                    return type.GetProperty(path[(dot + 1)..], BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) ?? type.GetField(path[(dot + 1)..], BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null)
-                        ?? throw Error(where, $"There is no '{path}'.");
-                }
+                    {
+                        string path = (string)first!;
+                        int dot = path.LastIndexOf('.');
+                        var type = TypeOf(path[..dot], at);
+                        return type.GetProperty(path[(dot + 1)..], BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) ?? type.GetField(path[(dot + 1)..], BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null)
+                            ?? throw Error(where, $"There is no '{path}'.");
+                    }
                 case "StaticResource": return FindStatic(first ?? Named("ResourceKey")!, where);
                 case "DynamicResource": return new DynamicResourceExtension(first ?? Named("ResourceKey")!);
                 case "TemplateBinding": return new TemplateBindingExtension(PropertyOf((string)first!, target ?? _templatedParent!.GetType(), at, where));
                 case "RelativeSource":
-                {
-                    var source = new RelativeSource();
-                    if (first is string mode)
-                        source.Mode = Enum.Parse<RelativeSourceMode>(mode);
-                    if (Named("Mode") is string other)
-                        source.Mode = Enum.Parse<RelativeSourceMode>(other);
-                    if (Named("AncestorType") is { } ancestor)
-                        source.AncestorType = ancestor as Type ?? TypeOf((string)ancestor, at);
-                    return source;
-                }
-                case "Binding":
-                {
-                    var binding = new Binding { Path = first as string, Names = Names };
-                    foreach (var (key, value) in named)
                     {
-                        var property = typeof(Binding).GetProperty(key) ?? throw Error(where, $"A binding has no '{key}'.");
-                        property.SetValue(binding, XamlValues.Convert(value, property.PropertyType));
+                        var source = new RelativeSource();
+                        if (first is string mode)
+                            source.Mode = Enum.Parse<RelativeSourceMode>(mode);
+                        if (Named("Mode") is string other)
+                            source.Mode = Enum.Parse<RelativeSourceMode>(other);
+                        if (Named("AncestorType") is { } ancestor)
+                            source.AncestorType = ancestor as Type ?? TypeOf((string)ancestor, at);
+                        return source;
                     }
+                case "Binding":
+                    {
+                        var binding = new Binding { Path = first as string, Names = Names };
+                        foreach (var (key, value) in named)
+                        {
+                            var property = typeof(Binding).GetProperty(key) ?? throw Error(where, $"A binding has no '{key}'.");
+                            property.SetValue(binding, XamlValues.Convert(value, property.PropertyType));
+                        }
 
-                    return binding;
-                }
+                        return binding;
+                    }
                 default:
-                {
-                    var made = Activator.CreateInstance(TypeOf(name, at))!;
-                    foreach (var (key, value) in named)
-                        Set(made, key, value, at, where);
-                    return made is MarkupExtension extension ? extension.ProvideValue(null) : made;
-                }
+                    {
+                        var made = Activator.CreateInstance(TypeOf(name, at))!;
+                        foreach (var (key, value) in named)
+                            Set(made, key, value, at, where);
+                        return made is MarkupExtension extension ? extension.ProvideValue(null) : made;
+                    }
             }
         }
 

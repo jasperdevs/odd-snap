@@ -103,7 +103,9 @@ namespace Microsoft.Win32
 
     public abstract class FileDialog : CommonItemDialog
     {
+#nullable disable annotations // as in WPF
         public string FileName { get; set; } = "";
+#nullable restore annotations
         public string? Filter { get; set; }
         public string? DefaultExt { get; set; }
 
@@ -138,8 +140,13 @@ namespace Microsoft.Win32
             var types = FileDialogs.Types(Filter);
             var file = Clipboards.Wait(async () => await storage.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = Title, SuggestedFileName = Path.GetFileName(FileName), DefaultExtension = AddExtension ? DefaultExt?.TrimStart('.') : null, FileTypeChoices = types,
-                SuggestedFileType = types.ElementAtOrDefault(FilterIndex - 1), ShowOverwritePrompt = OverwritePrompt, SuggestedStartLocation = await Start(storage)
+                Title = Title,
+                SuggestedFileName = Path.GetFileName(FileName),
+                DefaultExtension = AddExtension ? DefaultExt?.TrimStart('.') : null,
+                FileTypeChoices = types,
+                SuggestedFileType = types.ElementAtOrDefault(FilterIndex - 1),
+                ShowOverwritePrompt = OverwritePrompt,
+                SuggestedStartLocation = await Start(storage)
             }));
             if (file?.TryGetLocalPath() is not { } path)
                 return false;

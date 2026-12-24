@@ -1,0 +1,296 @@
+using System.Diagnostics;
+using System.Drawing;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using OddSnap.Capture;
+using OddSnap.Services;
+using OddSnap.Toolkit;
+using Color = System.Drawing.Color;
+using Point = System.Drawing.Point;
+using Brushes = System.Windows.Media.Brushes;
+using WpfColor = System.Windows.Media.Color;
+
+namespace OddSnap.SystemCheck;
+
+/// <summary>Tries everything that is different on every system, for real, and says what does not work.</summary>
+internal static class Program
+{
+    private sealed class NotHere(string reason) : Exception(reason);
+
+    private static readonly List<string> Problems = [];
+    private static string _folder = "";
+    private static IDesktop Desktop => Toolkit.Desktop.Current;
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Console.WriteLine("This is about Linux and macOS.");
+            return 0;
+        }
+
+        _folder = Directory.CreateDirectory(args.FirstOrDefault() ?? "system-check").FullName;
+        Toolkit.Desktop.Current = Platform.Systems.Open();
+        HostApp.Start();
+        _ = new App { OnlyHasResources = true };
+        Presentation.Theme.OnSystemThemeChanged();
+        App.ApplyFluentControlTheme();
+
+        Console.WriteLine($"{Desktop.Name}, {(Desktop.IsDark ? "dark" : "light")}, accent {Desktop.Accent}, wallpaper {Desktop.WallpaperPath}");
+        foreach (var monitor in Desktop.Monitors)
+            Console.WriteLine(monitor);
+
+        Check("There is a monitor", () => Require(Desktop.Monitors.Count > 0 && Desktop.Monitors[0].Bounds.Width > 100, "none"));
+        Check("Pictures of the screen are allowed", () =>
+        {
+            if (!Desktop.CanCapture)
+                Desktop.AskToCapture();
+            Require(Desktop.CanCapture, "the system says no");
+        });
+
+        var area = new Rectangle(Desktop.Monitors[0].WorkingArea.X + 100, Desktop.Monitors[0].WorkingArea.Y + 100, 400, 300);
+        double scale = Desktop.Monitors[0].Scale;
+        var window = new Window
+        {
+            Title = "OddSnap check",
+            WindowStyle = WindowStyle.None,
+            ResizeMode = ResizeMode.NoResize,
+            Topmost = true,
+            Background = new SolidColorBrush(WpfColor.FromRgb(200, 30, 40)),
+            Left = area.X / scale,
+            Top = area.Y / scale,
+            Width = area.Width / scale,
+            Height = area.Height / scale,
+            Content = new TextBlock { Text = "Hello OddSnap 2468", FontSize = 26, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+        };
+        window.Show();
+        Pump(1500);
+        nint handle = new WindowInteropHelper(window).Handle;
+
+        Check("A picture of the screen has the right pixels", () =>
+        {
+            using var picture = Desktop.Capture(area);
+            Save(picture, "area");
+            Require(picture.Size == area.Size, $"size {picture.Size}");
+            RequireRed(picture.GetPixel(20, 20));
+            RequireRed(picture.GetPixel(area.Width - 20, area.Height - 20));
+        });
+        Check("The whole screen", () =>
+        {
+            using var picture = ScreenCapture.CaptureAllScreens(includeCursor: true).Bitmap;
+            Save(picture, "screen");
+        });
+        Check("Windows are found where they are", () =>
+        {
+            var windows = Desktop.GetWindows();
+            foreach (var other in windows)
+                Console.WriteLine("     " + other);
+            var own = windows.FirstOrDefault(other => other.Title == window.Title) ?? throw new InvalidOperationException("the window is not in the list");
+            Require(Math.Abs(own.Bounds.X - area.X) < 4 && Math.Abs(own.Bounds.Y - area.Y) < 4 && Math.Abs(own.Bounds.Width - area.Width) < 4, $"{own.Bounds} instead of {area}");
+            Require(own.ProcessId == Environment.ProcessId, $"process {own.ProcessId}");
+        });
+        Check("The window in use", () =>
+        {
+            Desktop.Activate(handle);
+            Pump(500);
+            Require(Desktop.ActiveWindow != 0, "none");
+        });
+        Check("One window alone", () =>
+        {
+            var listed = Desktop.GetWindows().First(other => other.Title == window.Title);
+            using var picture = Desktop.CaptureWindow(listed.Handle) ?? throw new NotHere("this system can't");
+            Save(picture, "window");
+            RequireRed(picture.GetPixel(picture.Width / 2, 20));
+        });
+        Check("The pointer moves", () =>
+        {
+            var to = new Point(area.X + 50, area.Y + 60);
+            Desktop.MovePointer(to);
+            Pump(200);
+            var at = Desktop.PointerPosition;
+            Require(Math.Abs(at.X - to.X) <= 2 && Math.Abs(at.Y - to.Y) <= 2, $"{at} instead of {to}");
+            using var pointer = Desktop.GetPointer();
+            Require(pointer is { Picture.Width: > 4 }, "it has no picture");
+        });
+        Check("A shortcut works in every program", () =>
+        {
+            int pressed = 0;
+            using (Desktop.RegisterHotkey(1 | 4, 'K', () => pressed++, null) ?? throw new InvalidOperationException("it was not given"))
+            {
+                Press("alt+shift+k", "k", "option down, shift down");
+                Pump(1000);
+            }
+
+            Require(pressed == 1, $"called {pressed} times");
+            Press("alt+shift+k", "k", "option down, shift down");
+            Pump(500);
+            Require(pressed == 1, "still there after it was given back");
+        });
+        Check("Keys are seen for recordings", () =>
+        {
+            var keys = new List<uint>();
+            using (Desktop.WatchInput((_, _, _) => { }, (key, _, _) => { lock (keys) keys.Add(key); }) ?? throw new NotHere("not allowed"))
+            {
+                Pump(300);
+                Press("b", "b", "");
+                Pump(700);
+            }
+
+            lock (keys)
+                Require(keys.Contains('B'), string.Join(",", keys));
+        });
+        Check("Text in the clipboard", () =>
+        {
+            ClipboardService.CopyTextToClipboard("Zażółć 日本語");
+            Pump(300);
+            string? text = Clipboards.Wait(Clipboards.GetText);
+            Require(text == "Zażółć 日本語", $"'{text}'");
+        });
+        Check("A picture in the clipboard", () =>
+        {
+            using var picture = new Bitmap(60, 40);
+            using (var graphics = Graphics.FromImage(picture))
+                graphics.Clear(Color.FromArgb(200, 30, 40));
+            ClipboardService.CopyToClipboard(picture);
+            Pump(300);
+            using var back = ClipboardService.ReadPicture() ?? throw new InvalidOperationException("nothing");
+            Require(back.Size == picture.Size, $"size {back.Size}");
+            RequireRed(back.GetPixel(30, 20));
+            if (OperatingSystem.IsLinux())
+                Require(Output("xclip", "-selection", "clipboard", "-t", "TARGETS", "-o").Contains("image/png", StringComparison.Ordinal), "other programs don't see a PNG");
+        });
+        Check("Text is read from a picture", () =>
+        {
+            using var picture = Desktop.Capture(area);
+            string text = Clipboards.Wait(() => OcrService.RecognizeAsync(picture, "en-US"));
+            Require(text.Contains("OddSnap", StringComparison.Ordinal) && text.Contains("2468", StringComparison.Ordinal), $"'{text}'");
+        });
+        Check("Many pictures in a row", () =>
+        {
+            using var stream = Desktop.OpenStream(area, pointer: false);
+            using var picture = new Bitmap(area.Width, area.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            var watch = Stopwatch.StartNew();
+            for (int i = 0; i < 60; i++)
+                stream.CopyTo(picture);
+            Console.WriteLine($"     {watch.ElapsedMilliseconds / 60.0:0.0} ms each");
+            RequireRed(picture.GetPixel(20, 20));
+        });
+        Check("A video is recorded", () =>
+        {
+            Require(VideoRecorder.FindFfmpeg() is not null, "there is no FFmpeg");
+            string file = Path.Combine(_folder, "recording.mp4");
+            using var recorder = new VideoRecorder(area, fps: 30, showCursor: true);
+            recorder.Start(file);
+            Pump(2500);
+            recorder.StopAndEncode(file);
+            Require(new FileInfo(file) is { Exists: true, Length: > 1000 }, "the file is empty");
+            string about = Output("ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height,nb_frames", "-of", "csv=p=0", file).Trim();
+            Console.WriteLine("     " + about);
+            Require(about.StartsWith("h264,400,300,", StringComparison.Ordinal) && int.Parse(about.Split(',')[3]) > 45, about);
+        });
+        Check("A GIF is recorded", () =>
+        {
+            string file = Path.Combine(_folder, "recording.gif");
+            using var recorder = new GifRecorder(area, 15);
+            recorder.Start();
+            Pump(1500);
+            recorder.StopAndEncode(file);
+            Require(new FileInfo(file) is { Exists: true, Length: > 500 }, "the file is empty");
+        });
+        Check("Sound is played and recorded", () =>
+        {
+            Console.WriteLine($"     {AudioService.GetDesktopAudioDevices().Count} speakers, {AudioService.GetMicrophones().Count} microphones");
+            using var sound = AudioService.Open(SoundSource.Speaker, new NAudio.Wave.WaveFormat(48000, 16, 2));
+            sound.Write(new byte[48000], 48000);
+            sound.Drain();
+        });
+        Check("Files go to the trash", () =>
+        {
+            string file = Path.Combine(_folder, "trash me.txt");
+            File.WriteAllText(file, "x");
+            Desktop.MoveToTrash(file);
+            Require(!File.Exists(file), "it is still there");
+        });
+        Check("The screen stays on", () => Desktop.KeepAwake("OddSnap check").Dispose());
+        Check("A window is kept out of pictures", () =>
+        {
+            if (!Desktop.SetExcludedFromCapture(handle, true))
+                throw new NotHere("it is hidden instead");
+            Pump(500);
+            using var picture = Desktop.Capture(area);
+            Save(picture, "excluded");
+            Desktop.SetExcludedFromCapture(handle, false);
+            Require(!IsRed(picture.GetPixel(20, 20)), "it is in the picture");
+        });
+        window.Close();
+
+        Console.WriteLine(Problems.Count == 0 ? "Everything works." : $"{Problems.Count} do not work: {string.Join("; ", Problems)}");
+        return Problems.Count == 0 ? 0 : 1;
+    }
+
+    private static void Check(string what, Action check)
+    {
+        try
+        {
+            check();
+            Console.WriteLine("ok   " + what);
+        }
+        catch (NotHere reason)
+        {
+            Console.WriteLine($"-    {what}: {reason.Message}");
+        }
+        catch (Exception problem)
+        {
+            Problems.Add(what);
+            Console.WriteLine($"FAIL {what}: {problem}");
+        }
+    }
+
+    private static void Require(bool isTrue, string otherwise)
+    {
+        if (!isTrue)
+            throw new InvalidOperationException(otherwise);
+    }
+
+    // Not exactly: a Mac turns colors into those of its screen.
+    private static bool IsRed(Color color) => color.R > 150 && color.G < 90 && color.B < 100;
+    private static void RequireRed(Color color) => Require(IsRed(color), $"the color is {color}");
+    private static void Save(Bitmap picture, string name) => picture.Save(Path.Combine(_folder, name + ".png"), System.Drawing.Imaging.ImageFormat.Png);
+
+    /// <summary>Lets the windows work for a while.</summary>
+    private static void Pump(int milliseconds)
+    {
+        var frame = new DispatcherFrame();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(milliseconds) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            frame.Continue = false;
+        };
+        timer.Start();
+        Dispatcher.PushFrame(frame);
+    }
+
+    /// <summary>Presses keys as if somebody did, with a tool of the system.</summary>
+    private static void Press(string onLinux, string keyOfMac, string modifiersOfMac)
+    {
+        if (OperatingSystem.IsLinux())
+            Output("xdotool", "key", onLinux);
+        else
+            Output("osascript", "-e", $"tell application \"System Events\" to keystroke \"{keyOfMac}\"{(modifiersOfMac.Length > 0 ? $" using {{{modifiersOfMac}}}" : "")}");
+    }
+
+    private static string Output(string program, params string[] arguments)
+    {
+        using var process = Process.Start(new ProcessStartInfo(program, arguments) { RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 })!;
+        var problems = process.StandardError.ReadToEndAsync();
+        string output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        return process.ExitCode == 0 ? output : throw new InvalidOperationException($"{program}: {problems.Result.Trim()}");
+    }
+}

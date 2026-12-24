@@ -51,13 +51,16 @@ public static class UpdateService
         return v.Revision > 0 ? $"v{v}" : $"v{v.Major}.{v.Minor}.{v.Build}";
     }
 
-    public static string GetRuntimeChannel() => RuntimeInformation.ProcessArchitecture switch
+    public static string GetRuntimeChannel()
     {
-        Architecture.X64 => "win-x64",
-        Architecture.X86 => "win-x86",
-        Architecture.Arm64 => "win-arm64",
-        _ => "win-x64"
-    };
+        string system = OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux";
+        return system + RuntimeInformation.ProcessArchitecture switch
+        {
+            Architecture.X86 when OperatingSystem.IsWindows() => "-x86",
+            Architecture.Arm64 => "-arm64",
+            _ => "-x64"
+        };
+    }
 
 #if STORE
     public static Task<UpdateCheckResult> CheckForUpdatesAsync(bool forceRefresh = false, CancellationToken cancellationToken = default)
@@ -108,8 +111,14 @@ public static class UpdateService
                 : $"You're up to date on {GetCurrentVersionLabel()}");
     }
 
-    /// <summary>As named in .github/workflows/release.yml.</summary>
-    internal static string GetInstallerName(string channel) => $"App-OddSnap-Setup-{channel["win-".Length..]}.exe";
+    /// <summary>As named in .github/workflows/release.yml and scripts/desktop/pack.sh.</summary>
+    internal static string GetInstallerName(string channel) => channel.Split('-') switch
+    {
+        ["linux", var processor] => $"App-OddSnap-Linux-{processor}.AppImage",
+        ["osx", var processor] => $"App-OddSnap-Mac-{processor}.pkg",
+        [_, var processor] => $"App-OddSnap-Setup-{processor}.exe",
+        _ => throw new ArgumentException($"Unknown channel {channel}.", nameof(channel))
+    };
 
     private static async Task<string> DownloadFeedAsync(CancellationToken cancellationToken)
     {

@@ -1,0 +1,96 @@
+name: Linux and macOS
+
+# The packages for Linux and macOS, tested and tried out on each of them. build.yml and release.yml both use this.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            rid: linux-x64
+            name: Linux x64
+          - os: ubuntu-22.04-arm
+            rid: linux-arm64
+            name: Linux Arm
+          - os: macos-15
+            rid: osx-arm64
+            name: Mac Apple silicon
+          - os: macos-15-intel
+            rid: osx-x64
+            name: Mac Intel
+
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.name }}
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Run tests
+        run: dotnet test src/OddSnap.Desktop.Tests/OddSnap.Desktop.Tests.csproj --logger "console;verbosity=normal"
+        env:
+          ODDSNAP_TEST_PICTURES: ${{ github.workspace }}/pictures/windows
+
+      - name: Build packages
+        run: |
+          dotnet tool install -g vpk --version 0.0.1298
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          scripts/desktop/pack.sh ${{ matrix.rid }} dist
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: Velopack-${{ matrix.rid }}
+          path: dist/
+          if-no-files-found: error
+
+      # On a screen that is only in memory, with a window manager and a sound card.
+      - name: Try it on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb openbox xdotool xclip imagemagick ffmpeg tesseract-ocr pulseaudio dbus-x11 x11-xserver-utils libxtst6 fonts-cantarell fonts-noto-core
+          dotnet build src/OddSnap.SystemCheck -v q
+          cat > try.sh <<'TRY'
+          openbox & sleep 1
+          pulseaudio --start --exit-idle-time=-1 || true
+          pactl load-module module-null-sink > /dev/null || true
+          xsetroot -solid '#4a6fa5'
+          failed=0
+          dotnet run --no-build --project src/OddSnap.SystemCheck -- pictures/system || failed=1
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          scripts/desktop/try.sh dist/App-OddSnap-Linux-*.AppImage pictures/app || failed=1
+          exit $failed
+          TRY
+          chmod +x dist/*.AppImage
+          xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash try.sh
+
+      - name: Try it on macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew install ffmpeg
+          dotnet build src/OddSnap.SystemCheck -v q
+          failed=0
+          dotnet run --no-build --project src/OddSnap.SystemCheck -- pictures/system || failed=1
+          ditto -x -k dist/App-OddSnap-Mac-*.zip app
+          scripts/desktop/try.sh app/OddSnap.app/Contents/MacOS/OddSnap pictures/app || failed=1
+          exit $failed
+
+      - name: Upload pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pictures-${{ matrix.rid }}
+          path: pictures/
+          if-no-files-found: ignore
