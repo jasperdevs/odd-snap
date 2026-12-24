@@ -8,7 +8,7 @@ using Xunit;
 
 namespace OddSnap.Desktop.Tests;
 
-/// <summary>Every page in every language: nothing may be cut off at the side.</summary>
+/// <summary>Every page and window in every language: nothing may be cut off.</summary>
 public sealed class LanguageTests
 {
     private static readonly string[] Pages = ["SettingsTab", "ToastTab", "HotkeysTab", "CaptureTab", "RecordingTab", "OcrTab", "StickersTab", "HistoryTab", "UploadsTab", "AboutTab"];
@@ -36,11 +36,7 @@ public sealed class LanguageTests
                 {
                     ((RadioButton)window.FindName(page)!).IsChecked = true;
                     AppThread.Settle();
-                    foreach (var text in AppThread.Inside<TextBlock>(window))
-                    {
-                        if (text.IsVisible && text.Text.Length > 1 && Missing(text) is > 1 and var missing)
-                            cut.Add($"{language} {page} {missing:0} \"{text.Text}\"");
-                    }
+                    cut.AddRange(Cut(window).Select(text => $"{language} {page} {text}"));
                 }
             }
         }
@@ -49,8 +45,57 @@ public sealed class LanguageTests
             window.Close();
             LocalizationService.ApplyTo(new TextBlock(), "en");
         }
-        Assert.Empty(cut);
+        Assert.True(cut.Count == 0, string.Join(Environment.NewLine, cut));
     });
+
+    [Theory]
+    [InlineData(0.8)]
+    [InlineData(1)]
+    [InlineData(1.4)]
+    public void EveryWindowFitsAtEveryScale(double scale) => AppThread.Run(() =>
+    {
+        AppThread.UseLook(mac: false, dark: false);
+        using var settings = AppThread.NewSettings(out var folder);
+        settings.Settings.UiScale = scale;
+        var cut = new List<string>();
+        try
+        {
+            UiScale.Set(scale);
+            foreach (var language in LocalizationService.Languages.Select(l => l.Code).Where(code => code != "auto"))
+            {
+                LocalizationService.ApplyCurrentCulture(language);
+                foreach (var name in (string[])["Setup", "Tutorial", "Text", "Resize", "Shrink", "Backdrop", "News", "Question", "Recent", "Sticker", "Recording"])
+                {
+                    var window = WindowLookTests.Open(name, settings, folder);
+                    AppThread.Settle();
+                    cut.AddRange(Cut(window).Select(text => $"{language} {name} {text}"));
+                    for (int page = 2; window is SetupWizard && page <= 4; page++)
+                    {
+                        ((Button)window.FindName("NextBtn")!).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                        AppThread.Settle();
+                        cut.AddRange(Cut(window).Select(text => $"{language} {name} {page} {text}"));
+                    }
+
+                    window.Close();
+                }
+            }
+        }
+        finally
+        {
+            UiScale.Set(1);
+            LocalizationService.ApplyCurrentCulture("en");
+        }
+        Assert.True(cut.Count == 0, string.Join(Environment.NewLine, cut));
+    });
+
+    private static IEnumerable<string> Cut(Window window)
+    {
+        foreach (var text in AppThread.Inside<TextBlock>(window))
+        {
+            if (text.IsVisible && text.Text.Length > 1 && !Path.IsPathRooted(text.Text) && Missing(text) is > 1 and var missing)
+                yield return $"{missing:0} \"{text.Text}\"";
+        }
+    }
 
     /// <summary>How much of the text is outside of what it is in.</summary>
     private static double Missing(TextBlock text)
@@ -66,8 +111,10 @@ public sealed class LanguageTests
         {
             if (parent is Canvas || parent.ActualWidth == 0)
                 break;
-            double left = text.TranslatePoint(default, parent).X, right = text.TranslatePoint(new Point(text.ActualWidth, 0), parent).X;
-            most = Math.Max(most, Math.Max(-Math.Min(left, right), Math.Max(left, right) - parent.ActualWidth));
+            Point start = text.TranslatePoint(default, parent), end = text.TranslatePoint(new Point(text.ActualWidth, text.ActualHeight), parent);
+            most = Math.Max(most, Math.Max(-Math.Min(start.X, end.X), Math.Max(start.X, end.X) - parent.ActualWidth));
+            if (VisualTreeHelper.GetParent(parent) is not ScrollViewer) // the rest is there after scrolling
+                most = Math.Max(most, Math.Max(-start.Y, end.Y - parent.ActualHeight));
         }
         return most;
     }

@@ -1061,6 +1061,13 @@ public static partial class LocalizationService
             input.PlaceholderText = TranslateField(input, "Hint", languageCode, source);
         }
 
+        // Its texts are not there yet while it has not been shown, as on a later page of the setup.
+        if (element is Wpf.Ui.Controls.ToggleSwitch { OnContent: string, OffContent: string } toggle)
+        {
+            toggle.OnContent = Translate(languageCode, "On");
+            toggle.OffContent = Translate(languageCode, "Off");
+        }
+
         if (element is FrameworkElement toolTipElement)
         {
             if (toolTipElement.GetValue(LocalizedToolTipSpecProperty) is LocalizedTextSegment[] toolTipSpec && toolTipSpec.Length > 0)

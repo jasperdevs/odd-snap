@@ -35,6 +35,8 @@ public partial class SettingsWindow
         RefreshComboOptions();
         SetResourceReference(ForegroundProperty, "ThemeTextPrimaryBrush");
         UiScale.ApplyToWindow(this, OuterBorder, scaleWindowBounds: true);
+        if (_narrow is { } narrow)
+            PutSidebarOnGlass(narrow); // it goes by the scale
 
         WhenPageBuilt(ToastPanelPage, "theme", RefreshToastButtonLayoutDesigner);
     }

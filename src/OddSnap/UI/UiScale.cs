@@ -34,6 +34,9 @@ public static class UiScale
     public static void ApplyToWindow(Window window, FrameworkElement root, bool scaleWindowBounds)
     {
         var scale = Normalize(Current);
+        bool fitsContent = window.SizeToContent != SizeToContent.Manual;
+        if (scaleWindowBounds && fitsContent)
+            scale = FitOnScreen(window, root, scale);
         root.LayoutTransform = Math.Abs(scale - 1.0) < 0.001
             ? Transform.Identity
             : new ScaleTransform(scale, scale);
@@ -53,14 +56,29 @@ public static class UiScale
 
         state.LastAppliedScale = scale;
 
-        window.MinWidth = Math.Max(320, state.MinWidth * scale);
-        window.MinHeight = Math.Max(240, state.MinHeight * scale);
+        if (!fitsContent)
+        {
+            window.MinWidth = Math.Max(320, state.MinWidth * scale);
+            window.MinHeight = Math.Max(240, state.MinHeight * scale);
+        }
+
         if (!double.IsNaN(state.Width) && !double.IsInfinity(state.Width) && state.Width > 0)
             window.Width = state.Width * scale;
         if (!double.IsNaN(state.Height) && !double.IsInfinity(state.Height) && state.Height > 0)
             window.Height = state.Height * scale;
 
         ClampToCurrentMonitor(window);
+    }
+
+    /// <summary>A window as tall as its content can't be scrolled, so on a small screen it grows less.</summary>
+    private static double FitOnScreen(Window window, FrameworkElement root, double scale)
+    {
+        const double titleBarAndEdge = 56;
+        if (scale <= 1)
+            return scale;
+        root.LayoutTransform = Transform.Identity;
+        root.Measure(new System.Windows.Size(window.Width, double.PositiveInfinity));
+        return Math.Clamp((WindowPlacement.WorkAreaOf(window).Height - titleBarAndEdge) / Math.Max(1, root.DesiredSize.Height), 1, scale);
     }
 
     private static void ClampToCurrentMonitor(Window window)

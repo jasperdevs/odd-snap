@@ -110,7 +110,7 @@ public partial class SettingsWindow : IWindowMenuOwner
     private void MakeRoomForSystemMenu()
     {
         double scale = UiScale.Current;
-        MinWidth = 716;
+        MinWidth = Look.SystemMenuWidth + 484 * scale;
         SidebarPane.Width = Look.SystemMenuWidth / scale;
         SidebarPane.Padding = new Thickness(10 / scale, 60 / scale, 10 / scale, 0);
         Grid.SetRow(SidebarPane, 0);
@@ -119,7 +119,8 @@ public partial class SettingsWindow : IWindowMenuOwner
         foreach (UIElement part in ((Grid)search.Parent!).Children)
             if (Grid.GetRow(part) < 2)
                 Grid.SetRow(part, ReferenceEquals(part, search) ? 0 : 1);
-        ((Grid)TitleStrip.Parent!).RowDefinitions[0].Height = new GridLength(12);
+        // The toolbar has the same height at every scale. The page begins 8 below it, and 48 of that is its own.
+        ((Grid)TitleStrip.Parent!).RowDefinitions[0].Height = new GridLength(Math.Max(0, 60 / scale - 48));
         TitleText.Visibility = PageTitleText.Visibility = Visibility.Collapsed;
     }
 

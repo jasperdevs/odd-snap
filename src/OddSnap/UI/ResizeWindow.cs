@@ -65,7 +65,7 @@ internal sealed class ResizeWindow : Window
         LocalizationService.ApplyTo(this);
         WindowReveal.ShowWhenDrawn(this);
         OddSnapUiCaptureVisibility.Track(this);
-        UiScale.ApplyToWindow(this, layout, scaleWindowBounds: false);
+        UiScale.ApplyToWindow(this, layout, scaleWindowBounds: true);
         OddSnapWindowChrome.BlendTitleBar(this);
     }
 

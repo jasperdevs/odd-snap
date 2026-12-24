@@ -3551,9 +3551,9 @@
                                     <!-- The filters share the row, up to a comfortable width. -->
                                     <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="4*" MaxWidth="220"/>
-                                            <ColumnDefinition Width="5*" MaxWidth="220"/>
-                                            <ColumnDefinition Width="5*" MaxWidth="220"/>
+                                            <ColumnDefinition Width="41*" MaxWidth="220"/>
+                                            <ColumnDefinition Width="52*" MaxWidth="220"/>
+                                            <ColumnDefinition Width="47*" MaxWidth="220"/>
                                         </Grid.ColumnDefinitions>
                                         <ComboBox x:Name="HistoryCategoryCombo" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Center"
                                                   ToolTip="Choose the history category"

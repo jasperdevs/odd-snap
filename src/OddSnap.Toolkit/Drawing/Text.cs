@@ -161,7 +161,8 @@ namespace OddSnap.Toolkit
         {
             var own = typeface.Handle == font.Typeface.Handle ? font : new SKFont(typeface, font.Size) { Edging = font.Edging, Hinting = font.Hinting, Subpixel = font.Subpixel };
             // Latin, Greek, Cyrillic and Chinese are one character after the other. The rest has to be joined and reordered.
-            bool joins = rightToLeft || text.AsSpan().IndexOfAnyInRange('\u0300', '\u036F') >= 0 || text.AsSpan().IndexOfAnyInRange('\u0590', '\u1FFF') >= 0 || text.Any(char.IsSurrogate);
+            bool joins = (rightToLeft || text.AsSpan().IndexOfAnyInRange('\u0300', '\u036F') >= 0 || text.AsSpan().IndexOfAnyInRange('\u0590', '\u1FFF') >= 0 || text.Any(char.IsSurrogate)) &&
+                typeface.GlyphCount > 0; // where nothing is installed for a language, there is nothing to join
             var (joined, width) = joins ? Join(text, own, rightToLeft) : (null, own.MeasureText(text));
             _pieces.Add(new Piece(text, own, width, joined));
             Width += width;

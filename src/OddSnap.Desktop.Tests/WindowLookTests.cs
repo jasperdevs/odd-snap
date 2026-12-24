@@ -44,7 +44,7 @@ public class WindowLookTests
         return board;
     }
 
-    private static Window Open(string name, SettingsService settings, string folder)
+    internal static Window Open(string name, SettingsService settings, string folder)
     {
         var window = name switch
         {

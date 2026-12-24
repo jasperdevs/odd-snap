@@ -90,7 +90,7 @@ internal sealed class WhatsNewWindow : Window
         Content = content;
         LocalizationService.SetIsLeftToRight(list, true); // the notes are in English
         LocalizationService.ApplyTo(this);
-        UiScale.ApplyToWindow(this, content, scaleWindowBounds: false);
+        UiScale.ApplyToWindow(this, content, scaleWindowBounds: true);
         SizeChanged += (_, _) => PutInCorner();
         Loaded += (_, _) => PutInCorner();
     }

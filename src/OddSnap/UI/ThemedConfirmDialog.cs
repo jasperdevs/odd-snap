@@ -36,7 +36,7 @@ internal sealed class ThemedConfirmDialog : Window
         var content = BuildContent(title, message, primaryText, secondaryText, danger);
         Content = content;
         Services.LocalizationService.ApplyTo(this);
-        UiScale.ApplyToWindow(this, content, scaleWindowBounds: false);
+        UiScale.ApplyToWindow(this, content, scaleWindowBounds: true);
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape)

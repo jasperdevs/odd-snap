@@ -51,10 +51,11 @@ internal static class Looks
 
         Directory.CreateDirectory(folder);
         string file = Path.Combine(folder, "settings.json");
-        // LOOK_SETTINGS='{"InterfaceLanguage":"de"}' shows how other languages fit.
+        // LOOK_SETTINGS='{"InterfaceLanguage":"de","UiScale":1.4}' shows how other languages and sizes fit.
         File.WriteAllText(file, Environment.GetEnvironmentVariable("LOOK_SETTINGS") ?? "{}");
         using var settings = new SettingsService(file, TimeSpan.FromHours(1));
         settings.Load();
+        UiScale.Set(settings.Settings.UiScale);
         using var history = new HistoryService(Path.Combine(folder, "history"));
         using var index = new ImageSearchIndexService(Path.Combine(folder, "history", "history.db"));
         history.Load();
@@ -91,6 +92,15 @@ internal static class Looks
             search.Text = "sound";
             Picture("settings-search");
             search.Text = "";
+        }
+
+        // As someone does it, while the window is open.
+        if (main.FindName("UiScaleCombo") is System.Windows.Controls.ComboBox scales)
+        {
+            int before = scales.SelectedIndex;
+            scales.SelectedIndex = scales.Items.Count - 1;
+            Picture("settings-scaled");
+            scales.SelectedIndex = before;
         }
 
         main.Width = 620;

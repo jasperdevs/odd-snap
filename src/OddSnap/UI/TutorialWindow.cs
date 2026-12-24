@@ -39,7 +39,7 @@ internal sealed class TutorialWindow : Window
         LocalizationService.ApplyTo(this);
         WindowReveal.ShowWhenDrawn(this);
         OddSnapUiCaptureVisibility.Track(this);
-        UiScale.ApplyToWindow(this, root, scaleWindowBounds: false);
+        UiScale.ApplyToWindow(this, root, scaleWindowBounds: true);
         OddSnapWindowChrome.BlendTitleBar(this);
     }
 }

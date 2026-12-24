@@ -217,7 +217,7 @@ namespace System.Windows.Controls
 
         public InlineCollection Inlines { get; }
 #nullable disable annotations // as in WPF
-        public string Text { get => (string)GetValue(TextProperty)!; set => SetValue(TextProperty, value); }
+        public string Text { get => _plain ?? (Inlines.Count == 0 ? "" : AllText); set => SetValue(TextProperty, value ?? ""); }
 #nullable restore annotations
         public Brush? Foreground { get => (Brush?)GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
         public Brush? Background { get => (Brush?)GetValue(BackgroundProperty); set => SetValue(BackgroundProperty, value); }
