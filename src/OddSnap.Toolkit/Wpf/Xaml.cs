@@ -515,6 +515,10 @@ public static class XamlReader
 
             foreach (var node in Content(item, e))
                 Add(item, node, e);
+            // What the look of the system changes about it.
+            if (!InTemplate && item is FrameworkElement { Name.Length: > 0 } named && SystemLook.Replacement("#" + named.Name) is { } own)
+                foreach (var setter in own.Setters.OfType<Setter>())
+                    named.SetValue(setter.Property!, setter.Value);
             _scope = outer;
         }
 
@@ -585,6 +589,12 @@ public static class XamlReader
         private void AddResource(ResourceDictionary dictionary, XElement child)
         {
             object? key = child.Attribute(Key)?.Value;
+            if (key is not null && dictionary != SystemLook.Resources && SystemLook.Replacement(key) is { } replacement)
+            {
+                dictionary[key] = replacement;
+                return;
+            }
+
             if (key is string text && text.StartsWith('{'))
                 key = Extension(text, child, child, null);
             var made = Build(child);

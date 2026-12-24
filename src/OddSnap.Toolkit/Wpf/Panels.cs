@@ -241,7 +241,7 @@ public sealed class WrapPanel : Panel
     }
 }
 
-public sealed class DockPanel : Panel
+public class DockPanel : Panel
 {
     public static readonly DependencyProperty DockProperty = Attached("Dock", typeof(DockPanel), Dock.Left);
     public static void SetDock(UIElement element, Dock dock) => element.SetValue(DockProperty, dock);

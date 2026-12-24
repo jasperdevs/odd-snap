@@ -25,7 +25,7 @@ namespace System.Windows.Media.Animation
     public sealed class CubicEase : EasingFunctionBase { private protected override double EaseIn(double progress) => progress * progress * progress; }
     public sealed class QuarticEase : EasingFunctionBase { private protected override double EaseIn(double progress) => Math.Pow(progress, 4); }
 
-    public sealed class KeySpline(double x1, double y1, double x2, double y2)
+    public sealed class KeySpline(double x1, double y1, double x2, double y2) : Freezable
     {
         /// <summary>How far the value is when this much of the time has passed.</summary>
         internal double At(double time)

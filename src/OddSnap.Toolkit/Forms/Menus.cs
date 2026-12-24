@@ -328,7 +328,7 @@ public class ContextMenuStrip : ToolStrip
             Finish(ToolStripDropDownCloseReason.AppFocusChange);
     }
 
-    protected internal override void OnKeyDown(KeyEventArgs e)
+    protected override void OnKeyDown(KeyEventArgs e)
     {
         e.Handled = true;
         switch (e.KeyCode)

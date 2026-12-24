@@ -32,7 +32,8 @@ internal sealed class HostApp : Avalonia.Application
     {
         if (Avalonia.Application.Current is not null)
             return;
-        Avalonia.AppBuilder.Configure<HostApp>().UsePlatformDetect().With(new Avalonia.MacOSPlatformOptions { ShowInDock = false }).SetupWithoutStarting();
+        Avalonia.AppBuilder.Configure<HostApp>().UsePlatformDetect().With(new Avalonia.MacOSPlatformOptions { ShowInDock = false })
+            .With(new Avalonia.X11PlatformOptions { WmClass = "OddSnap" }).SetupWithoutStarting();
     }
 
     public override void Initialize()

@@ -136,9 +136,8 @@ public partial class SettingsWindow
         {
             try
             {
-                var lang = new Windows.Globalization.Language(tag);
                 // The display name and tag are data, not prose - keep them verbatim.
-                var label = $"{lang.DisplayName} ({tag})";
+                var label = $"{OcrService.GetLanguageName(tag)} ({tag})";
                 var item = CreateOcrLanguageItem(
                     label,
                     tag,

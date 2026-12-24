@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Fonts/Icons.ttf" LogicalName="Icons.ttf" />
+    <EmbeddedResource Include="Looks/*.xaml" LogicalName="Looks/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- The Skia version Avalonia is built for: a program can only have one. -->

@@ -118,8 +118,8 @@ public class Form : Control
                 return;
             var before = _active;
             _active = value;
-            before?.OnLostFocus(EventArgs.Empty);
-            value?.OnGotFocus(EventArgs.Empty);
+            before?.SendFocus(false);
+            value?.SendFocus(true);
         }
     }
 

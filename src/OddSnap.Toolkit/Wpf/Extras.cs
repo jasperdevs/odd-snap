@@ -90,7 +90,7 @@ namespace Microsoft.Win32
     public abstract class CommonDialog
     {
         public bool? ShowDialog() => ShowDialog(null);
-        public bool? ShowDialog(Window? owner) => Run(FileDialogs.Storage(owner?.Native ?? Application.ActiveWindow?.Native));
+        public bool? ShowDialog(Window? owner) => Run(FileDialogs.Storage(owner?.HostWindow ?? Application.ActiveWindow?.HostWindow));
         private protected abstract bool Run(IStorageProvider storage);
     }
 

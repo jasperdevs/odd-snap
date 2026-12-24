@@ -16,6 +16,8 @@ public static partial class OcrService
 
     private static IReadOnlyList<string> FindLanguages() => OcrEngine.AvailableRecognizerLanguages.Select(l => l.LanguageTag).ToList();
 
+    internal static string GetLanguageName(string tag) => new Windows.Globalization.Language(tag).DisplayName;
+
     private static ITextReader? CreateEngineUncached(string? languageTag) => CreateWindowsEngine(languageTag) is { } engine ? new WindowsTextReader(engine) : null;
 
     private sealed class WindowsTextReader(OcrEngine engine) : ITextReader

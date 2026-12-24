@@ -399,7 +399,7 @@ public class Control : IWin32Window, IDisposable
             return true;
         var e = new KeyEventArgs(keyData);
         if (FindForm() is { KeyPreview: true } form && form != this)
-            form.OnKeyDown(e);
+            form.SendKeyDown(e);
         if (!e.Handled)
             OnKeyDown(e);
         return e.Handled;
@@ -409,7 +409,7 @@ public class Control : IWin32Window, IDisposable
     {
         var e = new KeyEventArgs(keyData);
         if (FindForm() is { KeyPreview: true } form && form != this)
-            form.OnKeyUp(e);
+            form.SendKeyUp(e);
         if (!e.Handled)
             OnKeyUp(e);
     }
@@ -491,8 +491,18 @@ public class Control : IWin32Window, IDisposable
     protected virtual void OnMouseEnter(EventArgs e) => MouseEnter?.Invoke(this, e);
     protected virtual void OnMouseLeave(EventArgs e) => MouseLeave?.Invoke(this, e);
     protected virtual void OnMouseCaptureChanged(EventArgs e) => MouseCaptureChanged?.Invoke(this, e);
-    protected internal virtual void OnKeyDown(KeyEventArgs e) => KeyDown?.Invoke(this, e);
-    protected internal virtual void OnKeyUp(KeyEventArgs e) => KeyUp?.Invoke(this, e);
+    internal void SendKeyDown(KeyEventArgs e) => OnKeyDown(e);
+    internal void SendKeyUp(KeyEventArgs e) => OnKeyUp(e);
+    internal void SendFocus(bool got)
+    {
+        if (got)
+            OnGotFocus(EventArgs.Empty);
+        else
+            OnLostFocus(EventArgs.Empty);
+    }
+
+    protected virtual void OnKeyDown(KeyEventArgs e) => KeyDown?.Invoke(this, e);
+    protected virtual void OnKeyUp(KeyEventArgs e) => KeyUp?.Invoke(this, e);
     protected virtual void OnKeyPress(KeyPressEventArgs e) => KeyPress?.Invoke(this, e);
     protected virtual void OnTextChanged(EventArgs e) => TextChanged?.Invoke(this, e);
     protected virtual void OnVisibleChanged(EventArgs e) => VisibleChanged?.Invoke(this, e);
@@ -501,8 +511,8 @@ public class Control : IWin32Window, IDisposable
     protected virtual void OnResize(EventArgs e) => Resize?.Invoke(this, e);
     protected virtual void OnLocationChanged(EventArgs e) => LocationChanged?.Invoke(this, e);
     protected virtual void OnLayout(LayoutEventArgs e) { }
-    protected internal virtual void OnGotFocus(EventArgs e) => GotFocus?.Invoke(this, e);
-    protected internal virtual void OnLostFocus(EventArgs e) => LostFocus?.Invoke(this, e);
+    protected virtual void OnGotFocus(EventArgs e) => GotFocus?.Invoke(this, e);
+    protected virtual void OnLostFocus(EventArgs e) => LostFocus?.Invoke(this, e);
     protected virtual void OnHandleCreated(EventArgs e) => HandleCreated?.Invoke(this, e);
     protected virtual void OnHandleDestroyed(EventArgs e) => HandleDestroyed?.Invoke(this, e);
     protected virtual void OnDragEnter(DragEventArgs e) { }
@@ -626,7 +636,7 @@ public class Button : Control
 
     public void PerformClick() => OnClick(EventArgs.Empty);
 
-    protected internal override void OnKeyDown(KeyEventArgs e)
+    protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
         if (e.Handled || e.KeyCode is not (Keys.Space or Keys.Enter))
@@ -722,7 +732,7 @@ public class TextBox : Control
             Replace(typed);
     }
 
-    protected internal override void OnKeyDown(KeyEventArgs e)
+    protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
         if (e.Handled)

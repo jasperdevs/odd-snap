@@ -353,7 +353,7 @@ public class FrameworkElement : UIElement
         }
     }
 
-    private protected sealed override Size MeasureCore(Size available)
+    protected sealed override Size MeasureCore(Size available)
     {
         EnsureStyle();
         ApplyTemplate();
@@ -371,7 +371,7 @@ public class FrameworkElement : UIElement
         return new Size(Math.Max(0, Math.Min(width, available.Width)), Math.Max(0, Math.Min(height, available.Height)));
     }
 
-    private protected sealed override void ArrangeCore(Rect slot)
+    protected sealed override void ArrangeCore(Rect slot)
     {
         var margin = Margin;
         double scale = LayoutScale;

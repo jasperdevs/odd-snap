@@ -5,10 +5,19 @@ using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 
+namespace System.Windows
+{
+    /// <summary>What is in a window without being an element of its own: pieces of text.</summary>
+    public abstract class FrameworkContentElement : DependencyObject
+    {
+        public DependencyObject? Parent { get; internal set; }
+    }
+}
+
 namespace System.Windows.Documents
 {
     /// <summary>A piece of the text of a <see cref="TextBlock"/>.</summary>
-    public abstract class TextElement : DependencyObject
+    public abstract class TextElement : FrameworkContentElement
     {
         private static DependencyProperty Property<T>(string name, T value, FrameworkPropertyMetadataOptions options = FrameworkPropertyMetadataOptions.AffectsMeasure) =>
             DependencyProperty.RegisterAttached(name, typeof(T), typeof(TextElement), new FrameworkPropertyMetadata(value, options | FrameworkPropertyMetadataOptions.Inherits));
@@ -28,7 +37,6 @@ namespace System.Windows.Documents
         public Style? Style { get; set; }
         public string Name { get; set; } = "";
 
-        public DependencyObject? Parent { get; internal set; }
         internal override DependencyObject? InheritanceParent => Parent;
         internal TextBlock? Host => Parent as TextBlock ?? (Parent as TextElement)?.Host;
         public void SetResourceReference(DependencyProperty property, object key) => SetValue(property, new ResourceReference(key));

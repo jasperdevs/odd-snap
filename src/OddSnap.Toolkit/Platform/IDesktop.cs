@@ -52,7 +52,8 @@ public interface IDesktop
     void SetAboveEverything(nint window);
 
     /// <summary>Calls back whenever the keys are pressed, in any program. Null when another program has them.</summary>
-    IDisposable? RegisterHotkey(uint modifiers, uint key, Action pressed);
+    /// <param name="name">What it does, for systems that show the user a list of them. Without one it is only for a moment.</param>
+    IDisposable? RegisterHotkey(uint modifiers, uint key, Action pressed, string? name = null);
 
     /// <summary>
     /// Tells about every click and key while it is kept, in any program, for showing them in a recording. The text is what
@@ -67,7 +68,8 @@ public interface IDesktop
     void ScrollWheel(int amount);
 
     /// <summary>For many pictures of the same area in a row.</summary>
-    IScreenStream OpenStream(Rectangle area);
+    /// <param name="pointer">Whether the pointer should be in them, see <see cref="IScreenStream.HasPointer"/>.</param>
+    IScreenStream OpenStream(Rectangle area, bool pointer);
 
     /// <summary>What a program says it consists of around this point, the largest first. Empty when it says nothing.</summary>
     IReadOnlyList<Rectangle> GetWindowParts(nint window, Point point);
@@ -76,6 +78,9 @@ public interface IDesktop
     IDisposable KeepAwake(string reason);
 
     void MoveToTrash(string path);
+
+    /// <summary>A message in the notifications of the system, without a sound.</summary>
+    void Notify(string title, string text);
 
     /// <summary>The picture behind the desktop, or null for a plain color.</summary>
     string? WallpaperPath { get; }
@@ -94,6 +99,9 @@ public interface IScreenStream : IDisposable
 {
     /// <summary>Writes what is on the screen now into a picture of the size of the area.</summary>
     void CopyTo(Bitmap target);
+
+    /// <summary>The system has already put the pointer into the pictures.</summary>
+    bool HasPointer { get; }
 }
 
 public static class Desktop

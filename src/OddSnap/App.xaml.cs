@@ -13,6 +13,7 @@ public partial class App : Application
     [STAThread]
     public static void Main()
     {
+        PrepareSystem();
 #if !STORE
         if (!PackagedApp.IsPackaged)
         {
@@ -33,6 +34,9 @@ public partial class App : Application
         app.InitializeComponent();
         app.Run();
     }
+
+    /// <summary>Nothing on Windows. Linux and macOS start here what their windows and pictures need.</summary>
+    static partial void PrepareSystem();
 
     /// <summary>
     /// For tests, which need its styles. WPF calls OnStartup by itself as soon as the thread handles messages, and that

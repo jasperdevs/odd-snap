@@ -70,7 +70,7 @@ public partial class SettingsWindow
     {
         try
         {
-            if (d is Visual or System.Windows.Media.Media3D.Visual3D)
+            if (d is Visual)
                 return SettingsSearchBox.IsAncestorOf(d) || ReferenceEquals(d, SettingsSearchBox)
                     || SettingsSearchResults.IsAncestorOf(d) || ReferenceEquals(d, SettingsSearchResults);
         }

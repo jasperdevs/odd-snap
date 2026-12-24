@@ -93,7 +93,7 @@ namespace System.Windows
         public Window? Owner { get => _owner; set => _owner = value; }
         internal nint OwnerHandle { get => _owner?._host?.Handle ?? _ownerHandle; set => (_ownerHandle, _owner) = (value, Application.OpenWindows.FirstOrDefault(window => window._host?.Handle == value)); }
         internal WindowHost? Host => _host;
-        internal Avalonia.Controls.Window? Native => _host;
+        internal Avalonia.Controls.Window? HostWindow => _host;
 
         public bool? DialogResult
         {
@@ -150,7 +150,8 @@ namespace System.Windows
                 PutAtStart();
             _host.ShowActivated = ShowActivated;
             _host.ApplyState(WindowState);
-            if (_owner?._host is { IsVisible: true } owner)
+            // The owner can also be a capture window or the editor.
+            if ((_owner?._host ?? Forms.Form.FromHandle(_ownerHandle)?.Window) is { IsVisible: true } owner)
                 _host.Show(owner);
             else
                 _host.Show();

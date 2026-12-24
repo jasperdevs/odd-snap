@@ -144,8 +144,8 @@ internal abstract class Surface
 internal static class FocusRing
 {
     /// <summary>The space around the element, the width of the line, and the color of the theme it has.</summary>
-    public static (double Gap, double Width, string Brush, double Opacity) Look { get; set; } =
-        OperatingSystem.IsMacOS() ? (0, 3.5, "AccentFillColorDefaultBrush", 0.5) : OperatingSystem.IsLinux() ? (1, 2, "AccentFillColorDefaultBrush", 0.6) : (1, 2, "FocusStrokeColorOuterBrush", 1);
+    public static (double Gap, double Width, string Brush, double Opacity) Look =>
+        SystemLook.IsMac ? (0, 3.5, "AccentFillColorDefaultBrush", 0.5) : (1, 2, "AccentFillColorDefaultBrush", 0.6);
 
     public static void Draw(SKCanvas canvas, FrameworkElement element)
     {

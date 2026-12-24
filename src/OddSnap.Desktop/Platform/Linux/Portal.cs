@@ -1,0 +1,381 @@
+using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+using OddSnap.Services;
+using Tmds.DBus.Protocol;
+using Message = Tmds.DBus.Protocol.Message;
+
+namespace OddSnap.Platform.Linux;
+
+/// <summary>
+/// What a desktop offers every program in the same way, whichever one it is: its look, and on Wayland also pictures of
+/// the screen and shortcuts, which the user is asked about there. See https://flatpak.github.io/xdg-desktop-portal.
+/// </summary>
+internal sealed class Portal
+{
+    private const string Service = "org.freedesktop.portal.Desktop", Root = "/org/freedesktop/portal/desktop", Prefix = "org.freedesktop.portal.";
+
+    private readonly DBusConnection _bus;
+    private int _token;
+
+    private Portal(DBusConnection bus) => _bus = bus;
+
+    /// <summary>Null without a session bus, like in a bare window manager.</summary>
+    public static Portal? Open() => Wait(async () =>
+    {
+        if (DBusAddress.Session is not { Length: > 0 } address)
+            return null;
+        var bus = new DBusConnection(address);
+        await bus.ConnectAsync();
+        var portal = new Portal(bus);
+        try
+        {
+            // Otherwise the portal has to guess which program is asking.
+            await portal.Call("org.freedesktop.host.portal.Registry", "Register", "sa{sv}", (ref MessageWriter writer) =>
+            {
+                writer.WriteString("com.jasperdevs.oddsnap");
+                writer.WriteDictionary(new Dictionary<string, VariantValue>());
+            });
+        }
+        catch (DBusExceptionBase)
+        {
+            // Older portals don't have it.
+        }
+
+        return portal;
+    }, TimeSpan.FromSeconds(3));
+
+    /// <summary>The bus answers on a thread of its own, so waiting for it never blocks what is being waited for.</summary>
+    public static T? Wait<T>(Func<Task<T>> work, TimeSpan timeout)
+    {
+        try
+        {
+            var task = Task.Run(work);
+            return task.Wait(timeout) ? task.Result : default;
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("linux.bus", (ex.InnerException ?? ex).Message);
+            return default;
+        }
+    }
+
+    private delegate void Write(ref MessageWriter writer);
+
+    private MessageBuffer Compose(string service, string path, string type, string method, string? signature, Write? write)
+    {
+        var writer = _bus.GetMessageWriter();
+        try
+        {
+            writer.WriteMethodCallHeader(service, path, type, method, signature);
+            write?.Invoke(ref writer);
+            return writer.CreateMessage();
+        }
+        finally
+        {
+            writer.Dispose();
+        }
+    }
+
+    private Task Call(string type, string method, string? signature, Write? write) => _bus.CallMethodAsync(Compose(Service, Root, type, method, signature, write));
+
+    // Look
+
+    public VariantValue? ReadSetting(string group, string name) => Wait<VariantValue?>(async () =>
+    {
+        try
+        {
+            var value = await _bus.CallMethodAsync(Compose(Service, Root, Prefix + "Settings", "Read", "ss", (ref MessageWriter writer) =>
+            {
+                writer.WriteString(group);
+                writer.WriteString(name);
+            }), static (message, _) => message.GetBodyReader().ReadVariantValue(), null);
+            // An old mistake that has to stay: it is in one more box than it should be.
+            return value.Type == VariantValueType.Variant ? value.GetVariantValue() : value;
+        }
+        catch (DBusErrorReplyException)
+        {
+            return null; // it does not know this setting
+        }
+    }, TimeSpan.FromSeconds(1));
+
+    public void WatchSettings(Action<string, string> changed) => Wait(async () => await _bus.WatchSignalAsync(Service, Root, Prefix + "Settings", "SettingChanged",
+        static (message, _) =>
+        {
+            var reader = message.GetBodyReader();
+            return (reader.ReadString(), reader.ReadString());
+        },
+        (Exception? problem, (string Group, string Name) setting) =>
+        {
+            if (problem is null)
+                changed(setting.Group, setting.Name);
+        }, null, false, ObserverFlags.None), TimeSpan.FromSeconds(1));
+
+    // Requests that the user may have to answer
+
+    private async Task<Dictionary<string, VariantValue>?> Request(string type, string method, string signature, Write before, Dictionary<string, VariantValue> options, CancellationToken cancellation)
+    {
+        string token = "oddsnap" + Interlocked.Increment(ref _token);
+        string path = $"{Root}/request/{_bus.UniqueName![1..].Replace('.', '_')}/{token}";
+        options["handle_token"] = token;
+        var answer = new TaskCompletionSource<(uint Code, Dictionary<string, VariantValue> Results)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Before asking, because the answer can be there right away.
+        using var watching = await _bus.WatchSignalAsync(Service, path, Prefix + "Request", "Response", static (message, _) =>
+        {
+            var reader = message.GetBodyReader();
+            return (reader.ReadUInt32(), reader.ReadDictionaryOfStringToVariantValue());
+        }, (Exception? problem, (uint, Dictionary<string, VariantValue>) response) =>
+        {
+            if (problem is null)
+                answer.TrySetResult(response);
+            else
+                answer.TrySetException(problem);
+        }, null, false, ObserverFlags.None);
+        await Call(Prefix + type, method, signature, (ref MessageWriter writer) =>
+        {
+            before(ref writer);
+            writer.WriteDictionary(options);
+        });
+        var (code, results) = await answer.Task.WaitAsync(cancellation);
+        return code == 0 ? results : null;
+    }
+
+    /// <summary>A picture of everything, as a file. Null when the user said no.</summary>
+    public string? TakeScreenshot() => Wait(async () =>
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var results = await Request("Screenshot", "Screenshot", "sa{sv}", (ref MessageWriter writer) => writer.WriteString(""), new() { ["interactive"] = false }, timeout.Token);
+        return results is not null && results.TryGetValue("uri", out var uri) ? new Uri(uri.GetString()).LocalPath : null;
+    }, TimeSpan.FromMinutes(1));
+
+    private async Task<string?> OpenSession(string type, Dictionary<string, VariantValue> options, CancellationToken cancellation)
+    {
+        options["session_handle_token"] = "oddsnap" + Interlocked.Increment(ref _token);
+        var results = await Request(type, "CreateSession", "a{sv}", static (ref MessageWriter _) => { }, options, cancellation);
+        if (results is null || !results.TryGetValue("session_handle", out var session))
+            return null;
+        return session.Type == VariantValueType.ObjectPath ? session.GetObjectPathAsString() : session.GetString();
+    }
+
+    private void CloseSession(string session) => _ = _bus.CallMethodAsync(Compose(Service, session, Prefix + "Session", "Close", null, null));
+
+    public sealed record Screencast(SafeFileHandle Remote, uint Node, Point Position, Size Size, Action Close);
+
+    /// <summary>
+    /// The screen as a stream of PipeWire. The user chooses the monitor the first time, and <paramref name="permission"/>
+    /// keeps that answer for the next one.
+    /// </summary>
+    public (Screencast Cast, string? Permission)? OpenScreencast(bool pointer, string? permission)
+    {
+        var opened = Wait<(Screencast, string?)?>(async () =>
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            if (await OpenSession("ScreenCast", [], timeout.Token) is not { } session)
+                return null;
+            var options = new Dictionary<string, VariantValue> { ["types"] = 1u, ["multiple"] = false, ["cursor_mode"] = pointer ? 2u : 1u, ["persist_mode"] = 2u };
+            if (permission is not null)
+                options["restore_token"] = permission;
+            if (await Request("ScreenCast", "SelectSources", "oa{sv}", (ref MessageWriter writer) => writer.WriteObjectPath(session), options, timeout.Token) is null
+                || await Request("ScreenCast", "Start", "osa{sv}", (ref MessageWriter writer) =>
+                {
+                    writer.WriteObjectPath(session);
+                    writer.WriteString("");
+                }, [], timeout.Token) is not { } started || !started.TryGetValue("streams", out var streams) || streams.Count == 0)
+            {
+                CloseSession(session);
+                return null;
+            }
+
+            var stream = streams.GetItem(0);
+            var about = stream.GetItem(1).GetDictionary<string, VariantValue>();
+            (int, int) Pair(string name) => about.TryGetValue(name, out var value) ? (value.GetItem(0).GetInt32(), value.GetItem(1).GetInt32()) : (0, 0);
+            var ((x, y), (width, height)) = (Pair("position"), Pair("size"));
+            var remote = await _bus.CallMethodAsync(Compose(Service, Root, Prefix + "ScreenCast", "OpenPipeWireRemote", "oa{sv}", (ref MessageWriter writer) =>
+            {
+                writer.WriteObjectPath(session);
+                writer.WriteDictionary(new Dictionary<string, VariantValue>());
+            }), static (message, _) => message.GetBodyReader().ReadHandle<SafeFileHandle>()!, null);
+            return (new Screencast(remote, stream.GetItem(0).GetUInt32(), new Point(x, y), new Size(width, height), () => CloseSession(session)),
+                started.TryGetValue("restore_token", out var token) ? token.GetString() : null);
+        }, TimeSpan.FromMinutes(2));
+        return opened;
+    }
+
+    // Shortcuts
+
+    private readonly ConcurrentDictionary<string, Action> _shortcuts = [];
+    private string? _shortcutSession;
+    private bool _watchesShortcuts;
+
+    /// <summary>
+    /// Tells the desktop all shortcuts at once, because it shows the user a list of them. It decides which keys they get.
+    /// </summary>
+    public bool BindShortcuts(IReadOnlyList<(string Id, string Description, string? Trigger, Action Pressed)> shortcuts) => Wait(async () =>
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        if (!_watchesShortcuts)
+        {
+            _watchesShortcuts = true;
+            await _bus.WatchSignalAsync(Service, Root, Prefix + "GlobalShortcuts", "Activated", static (message, _) =>
+            {
+                var reader = message.GetBodyReader();
+                reader.ReadObjectPathAsString();
+                return reader.ReadString();
+            }, (Exception? problem, string id) =>
+            {
+                if (problem is null && _shortcuts.TryGetValue(id, out var pressed))
+                    pressed();
+            }, null, false, ObserverFlags.None);
+        }
+
+        _shortcuts.Clear();
+        foreach (var shortcut in shortcuts)
+            _shortcuts[shortcut.Id] = shortcut.Pressed;
+        if (_shortcutSession is { } old)
+            CloseSession(old);
+        if (await OpenSession("GlobalShortcuts", [], timeout.Token) is not { } session)
+            return false;
+        _shortcutSession = session;
+        return await Request("GlobalShortcuts", "BindShortcuts", "oa(sa{sv})sa{sv}", (ref MessageWriter writer) =>
+        {
+            writer.WriteObjectPath(session);
+            var list = writer.WriteArrayStart(DBusType.Struct);
+            foreach (var shortcut in shortcuts)
+            {
+                writer.WriteStructureStart();
+                writer.WriteString(shortcut.Id);
+                var about = new Dictionary<string, VariantValue> { ["description"] = shortcut.Description };
+                if (shortcut.Trigger is not null)
+                    about["preferred_trigger"] = shortcut.Trigger;
+                writer.WriteDictionary(about);
+            }
+
+            writer.WriteArrayEnd(list);
+            writer.WriteString("");
+        }, [], timeout.Token) is not null;
+    }, TimeSpan.FromMinutes(5));
+
+    // Smaller things
+
+    /// <summary>A message without a sound.</summary>
+    public void Notify(string title, string text) => Wait(async () =>
+    {
+        await _bus.CallMethodAsync(Compose("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify", "susssasa{sv}i", (ref MessageWriter writer) =>
+        {
+            writer.WriteString("OddSnap");
+            writer.WriteUInt32(0);
+            writer.WriteString("com.jasperdevs.oddsnap");
+            writer.WriteString(title);
+            // It may contain markup there.
+            writer.WriteString(System.Security.SecurityElement.Escape(text));
+            writer.WriteArray(Array.Empty<string>());
+            writer.WriteDictionary(new Dictionary<string, VariantValue> { ["suppress-sound"] = true, ["desktop-entry"] = "com.jasperdevs.oddsnap", ["transient"] = true });
+            writer.WriteInt32(-1);
+        }));
+        return true;
+    }, TimeSpan.FromSeconds(2));
+
+    /// <summary>The screen stays on until the result is disposed.</summary>
+    public IDisposable? KeepAwake(string reason) => Wait<IDisposable?>(async () =>
+    {
+        var cookie = await _bus.CallMethodAsync(Compose("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver", "Inhibit", "ss", (ref MessageWriter writer) =>
+        {
+            writer.WriteString("OddSnap");
+            writer.WriteString(reason);
+        }), static (message, _) => message.GetBodyReader().ReadUInt32(), null);
+        return new Undo(() => _ = _bus.CallMethodAsync(Compose("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver", "UnInhibit", "u", (ref MessageWriter writer) => writer.WriteUInt32(cookie))));
+    }, TimeSpan.FromSeconds(2));
+
+    // What programs say they consist of, for people who can't see them
+
+    private DBusConnection? _accessibility;
+
+    /// <summary>The parts of the window of this program around a point of the screen, the largest first.</summary>
+    public IReadOnlyList<Rectangle> GetParts(int process, Point point) => Wait<IReadOnlyList<Rectangle>>(async () =>
+    {
+        const string accessible = "org.a11y.atspi.Accessible", component = "org.a11y.atspi.Component", registry = "org.a11y.atspi.Registry", root = "/org/a11y/atspi/accessible/root";
+        if (_accessibility is null)
+        {
+            string address = await _bus.CallMethodAsync(Compose("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", null, null), static (message, _) => message.GetBodyReader().ReadString(), null);
+            var bus = new DBusConnection(address);
+            await bus.ConnectAsync();
+            _accessibility = bus;
+        }
+
+        var other = _accessibility;
+        Task<T> Ask<T>(string service, string path, string type, string method, string? signature, Write? write, MessageValueReader<T> read)
+        {
+            var writer = other.GetMessageWriter();
+            try
+            {
+                writer.WriteMethodCallHeader(service, path, type, method, signature);
+                write?.Invoke(ref writer);
+                return other.CallMethodAsync(writer.CreateMessage(), read, null);
+            }
+            finally
+            {
+                writer.Dispose();
+            }
+        }
+
+        static (string, string) ReadPart(Message message, object? _)
+        {
+            var reader = message.GetBodyReader();
+            reader.AlignStruct();
+            return (reader.ReadString(), reader.ReadObjectPathAsString());
+        }
+
+        Task<List<(string Service, string Path)>> Children(string service, string path) => Ask(service, path, accessible, "GetChildren", null, null, static (message, _) =>
+        {
+            var reader = message.GetBodyReader();
+            var children = new List<(string, string)>();
+            var end = reader.ReadArrayStart(DBusType.Struct);
+            while (reader.HasNext(end))
+            {
+                reader.AlignStruct();
+                children.Add((reader.ReadString(), reader.ReadObjectPathAsString()));
+            }
+
+            return children;
+        });
+
+        Task<Rectangle> Area(string service, string path) => Ask(service, path, component, "GetExtents", "u", static (ref MessageWriter writer) => writer.WriteUInt32(0), static (message, _) =>
+        {
+            var reader = message.GetBodyReader();
+            reader.AlignStruct();
+            return new Rectangle(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
+        });
+
+        var parts = new List<Rectangle>();
+        foreach (var program in await Children(registry, root))
+        {
+            uint owner = await Ask("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s", (ref MessageWriter writer) => writer.WriteString(program.Service), static (message, _) => message.GetBodyReader().ReadUInt32());
+            if (owner != process)
+                continue;
+            foreach (var window in await Children(program.Service, program.Path))
+            {
+                if (!(await Area(window.Service, window.Path)).Contains(point))
+                    continue;
+                var current = window;
+                for (int depth = 0; depth < 40; depth++)
+                {
+                    var next = await Ask(current.Service, current.Path, component, "GetAccessibleAtPoint", "iiu", (ref MessageWriter writer) =>
+                    {
+                        writer.WriteInt32(point.X);
+                        writer.WriteInt32(point.Y);
+                        writer.WriteUInt32(0);
+                    }, new MessageValueReader<(string, string)>(ReadPart));
+                    if (next.Item2.EndsWith("/null", StringComparison.Ordinal) || next == current)
+                        break;
+                    current = next;
+                    if (await Area(current.Service, current.Path) is { Width: > 0, Height: > 0 } area && area.Contains(point))
+                        parts.Add(area);
+                }
+
+                return parts;
+            }
+        }
+
+        return parts;
+    }, TimeSpan.FromMilliseconds(400)) ?? [];
+}

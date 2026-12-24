@@ -177,6 +177,7 @@ namespace System.Windows.Forms
 
         public static Screen[] AllScreens => Desktop.Current.Monitors.Select(monitor => new Screen(monitor)).ToArray();
         public static Screen? PrimaryScreen => AllScreens.OrderByDescending(screen => screen.Primary).FirstOrDefault();
+        public static Screen FromHandle(nint window) => FromRectangle(OwnWindows.BoundsOf(window) ?? Desktop.Current.GetWindows().FirstOrDefault(other => other.Handle == window)?.Bounds ?? default);
         public static Screen FromControl(Control control) => FromRectangle(control.RectangleToScreen(control.ClientRectangle));
 
         public static Screen FromPoint(Point point) => AllScreens.MinBy(screen =>

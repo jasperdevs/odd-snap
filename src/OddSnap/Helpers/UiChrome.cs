@@ -193,4 +193,38 @@ public static partial class UiChrome
         try { return new FontFamily(name); }
         catch { return null; }
     }
+
+    /// <summary>The same for WPF, where the default is a whole second. Text that only repeats itself keeps that.</summary>
+    public static void UseQuickToolTips()
+    {
+        foreach (var type in (Type[])[typeof(UI.Controls.ButtonBorder), typeof(System.Windows.Controls.Primitives.ButtonBase)])
+        {
+            System.Windows.Controls.ToolTipService.InitialShowDelayProperty.OverrideMetadata(type, new System.Windows.FrameworkPropertyMetadata(ToolTipDelay));
+            System.Windows.Controls.ToolTipService.BetweenShowDelayProperty.OverrideMetadata(type, new System.Windows.FrameworkPropertyMetadata(400));
+        }
+    }
+
+    /// <summary>
+    /// Language-aware WPF font stack for elements built in code. Mirrors the
+    /// <c>{DynamicResource UiFontFamily}</c> used in XAML so code-built and XAML surfaces
+    /// render CJK identically (see <see cref="LocalizationService.UiFontStack"/>). Cached
+    /// because it is read while building long history/media lists.
+    /// </summary>
+    public static System.Windows.Media.FontFamily UiFontFamily
+    {
+        get
+        {
+            var stack = LocalizationService.UiFontStack();
+            if (!string.Equals(_uiFontFamilyKey, stack, StringComparison.Ordinal))
+            {
+                _uiFontFamilyKey = stack;
+                _uiFontFamily = new System.Windows.Media.FontFamily(stack);
+            }
+
+            return _uiFontFamily!;
+        }
+    }
+
+    private static string? _uiFontFamilyKey;
+    private static System.Windows.Media.FontFamily? _uiFontFamily;
 }

@@ -14,7 +14,7 @@ namespace System.Windows
         Expression Create();
     }
 
-    public sealed class ResourceDictionary : IDictionary
+    public class ResourceDictionary : IDictionary
     {
         private readonly Dictionary<object, object?> _own = [];
         private readonly List<object> _order = [];
@@ -105,21 +105,6 @@ namespace System.Windows
         public IDictionaryEnumerator GetEnumerator() => ((IDictionary)_own).GetEnumerator();
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
         public void CopyTo(Array array, int index) => ((ICollection)_own).CopyTo(array, index);
-    }
-
-    /// <summary>The styles and colors of the system that the app runs on. Below everything the app has itself.</summary>
-    public static class SystemLook
-    {
-        public static ResourceDictionary Resources { get; set; } = [];
-
-        /// <summary>For an element of this type, or of the nearest one it is made from.</summary>
-        internal static Style? StyleFor(Type type)
-        {
-            for (var current = type; current is not null && current != typeof(FrameworkElement); current = current.BaseType)
-                if (Resources.TryFind(current, out var style))
-                    return (Style?)style;
-            return null;
-        }
     }
 
     /// <summary>{DynamicResource}: follows the resource when it is replaced.</summary>

@@ -115,6 +115,7 @@ namespace System.Windows.Controls
                 drawingContext.Canvas.DrawRoundRect(shape ?? outer, fill);
             }
 
+            Rows.DrawLine(this, drawingContext);
             if (line is null)
                 return;
             using var inner = Shape(border.Left, border.Top, border.Right, border.Bottom);

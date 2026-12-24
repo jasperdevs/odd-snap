@@ -347,7 +347,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- The window buttons are in the ExtendedTitleBarWindow template of App.xaml. -->
-            <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Left">
+            <StackPanel x:Name="TitleStrip" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Left">
                 <StackPanel.Style>
                     <Style TargetType="StackPanel">
                         <Style.Triggers>
@@ -359,7 +359,7 @@
                 </StackPanel.Style>
                 <ui:Button x:Name="MenuButton" Content="&#xE700;" Style="{StaticResource TitleBarAction}" Margin="4,0,0,0" Visibility="Collapsed"
                            ToolTip="Open menu" AutomationProperties.Name="Open menu" Click="MenuButton_Click"/>
-                <TextBlock Text="Settings" FontSize="12" FontFamily="{DynamicResource UiFontFamily}" Margin="16,0,6,0" VerticalAlignment="Center"
+                <TextBlock x:Name="TitleText" Text="Settings" FontSize="12" FontFamily="{DynamicResource UiFontFamily}" Margin="16,0,6,0" VerticalAlignment="Center"
                            Foreground="{DynamicResource ThemeTextPrimaryBrush}"/>
                 <ui:Button x:Name="SearchButton" Content="&#xE721;" Style="{StaticResource TitleBarAction}" Visibility="Collapsed"
                            ToolTip="Search settings" AutomationProperties.Name="Search settings" Click="SearchButton_Click"/>

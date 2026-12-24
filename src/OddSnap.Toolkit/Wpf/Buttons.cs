@@ -40,7 +40,7 @@ namespace System.Windows.Controls.Primitives
         {
             e.Handled = true;
             // On a Mac, buttons leave the keyboard where it is.
-            if (!OperatingSystem.IsMacOS())
+            if (!SystemLook.IsMac)
                 Focus();
             CaptureMouse();
             IsPressed = true;

@@ -101,7 +101,7 @@ public partial class App
             return;
         }
 
-        var thread = new Thread(() =>
+        CaptureOverlayThread.StartWindow(() =>
         {
             using var pixels = new PerMonitorDpiScope();
             Bitmap? selectionScreenshot = null;
@@ -313,14 +313,11 @@ public partial class App
                 }
             }
         });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.IsBackground = true;
-        thread.Start();
     }
 
     private void LaunchScrollingCapture(bool copyOnly = false)
     {
-        var thread = new Thread(() =>
+        CaptureOverlayThread.StartWindow(() =>
         {
             using var pixels = new PerMonitorDpiScope();
             Bitmap? selectionScreenshot = null;
@@ -403,9 +400,6 @@ public partial class App
                 }
             }
         });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.IsBackground = true;
-        thread.Start();
     }
 
     private void CaptureFullscreenNow(bool copyOnly, Bitmap? frozen = null, Rectangle frozenBounds = default)

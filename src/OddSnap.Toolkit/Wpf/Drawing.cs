@@ -367,7 +367,11 @@ public sealed class FormattedText(string text, CultureInfo culture, FlowDirectio
 }
 
 /// <summary>A piece of text that looks the same all the way.</summary>
-internal sealed record TextRun(string Text, FontFamily Family, double Size, FontWeight Weight, FontStyle Style, Brush? Foreground, bool Underlined = false, object? Source = null);
+internal sealed record TextRun(string Text, FontFamily Family, double Size, FontWeight Weight, FontStyle Style, Brush? Foreground, bool Underlined = false, object? Source = null)
+{
+    /// <summary>The symbols keep their size, because they are placed in boxes.</summary>
+    public double Size { get; } = Family.Source.Contains("Icons", StringComparison.Ordinal) ? Size : Size * SystemLook.TextScale;
+}
 
 internal sealed class TextLayout
 {

@@ -595,8 +595,8 @@ namespace System.Windows
                 OnRenderSizeChanged(before);
         }
 
-        private protected virtual Size MeasureCore(Size available) => default;
-        private protected virtual void ArrangeCore(Rect slot) => (_renderSize, Offset) = (slot.Size, slot.Location - default(Point));
+        protected virtual Size MeasureCore(Size available) => default;
+        protected virtual void ArrangeCore(Rect slot) => (_renderSize, Offset) = (slot.Size, slot.Location - default(Point));
         private protected virtual void OnRenderSizeChanged(Size before) { }
 
         private protected override void OnVisualParentChanged(Visual? before)

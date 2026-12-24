@@ -64,6 +64,9 @@ public struct Size : IEquatable<Size>
 
 public struct Rect : IEquatable<Rect>
 {
+    /// <summary>The smallest rectangle around this one after the change.</summary>
+    public static Rect Transform(Rect rect, Media.Matrix matrix) => matrix.TransformBounds(rect);
+
     private double _width, _height;
 
     public Rect(double x, double y, double width, double height)
