@@ -12,9 +12,24 @@ namespace OddSnap.Capture;
 
 public sealed partial class VideoRecorder
 {
+    private static string? _incompleteFfmpeg;
+
+    /// <summary>The one OddSnap downloaded, or the one of the system if that can make every format. Fedora's can't make MP4.</summary>
     private static string? ResolveFfmpegPath()
-        => new[] { AppContext.BaseDirectory, AppStoragePaths.DataDirectory }.Concat(Programs.Folders)
-            .Select(folder => Path.Combine(folder, OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg")).FirstOrDefault(File.Exists);
+    {
+        string name = OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
+        string own = Path.Combine(AppStoragePaths.DataDirectory, name);
+        if (File.Exists(own))
+            return own;
+        if (Programs.Find(name) is not { } path || path == _incompleteFfmpeg)
+            return null;
+        if (RunProcessWithLimitedOutput(path, "-hide_banner -encoders", timeoutMs: 5_000, captureStdOut: true) is var result
+            && result.StdOut.Contains("libx264", StringComparison.Ordinal))
+            return path;
+        AppDiagnostics.LogWarning("recording.ffmpeg", $"{path} has no libx264, so it is not used.");
+        _incompleteFfmpeg = path;
+        return null;
+    }
 }
 
 public sealed partial class RecordingInputOverlay

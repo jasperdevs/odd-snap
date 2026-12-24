@@ -104,7 +104,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb openbox xdotool xclip imagemagick ffmpeg tesseract-ocr pulseaudio dbus-x11 x11-xserver-utils libxtst6 fonts-cantarell fonts-noto-core
+          sudo apt-get install -y xvfb openbox xdotool xclip imagemagick tesseract-ocr pulseaudio dbus-x11 x11-xserver-utils libxtst6 fonts-cantarell fonts-noto-core
           dotnet build src/OddSnap.SystemCheck -v q
           cat > try.sh <<'TRY'
           openbox & sleep 1
@@ -125,7 +125,6 @@ jobs:
       - name: Try it on macOS
         if: runner.os == 'macOS'
         run: |
-          brew install ffmpeg
           dotnet build src/OddSnap.SystemCheck -v q
           failed=0
           dotnet run --no-build --project src/OddSnap.SystemCheck -- pictures/system || failed=1

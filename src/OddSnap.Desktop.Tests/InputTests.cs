@@ -82,7 +82,7 @@ public class InputTests
         AppThread.SavePopup(Look(mac, dark) + "-Search");
         AppThread.SaveWithPopup(Look(mac, dark) + "-SearchOpen");
         AppThread.Save(window, Look(mac, dark) + "-Searching");
-        AppThread.Press(window, PhysicalKey.A, mac && OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        AppThread.Press(window, PhysicalKey.A, AppThread.CommandKey);
         Assert.Equal("sound", box.SelectedText);
         AppThread.Press(window, PhysicalKey.Delete);
         Assert.Equal("", box.Text);

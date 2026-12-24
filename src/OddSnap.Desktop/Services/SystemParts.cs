@@ -41,19 +41,20 @@ internal static class StoreUpdates
 
 /// <summary>
 /// Installs programs with what the system has for that: Homebrew on a Mac, the package manager of the distribution on
-/// Linux. That one asks for the password itself.
+/// Linux. That one asks for the password itself. FFmpeg is downloaded, because most Macs have no Homebrew, and some
+/// distributions have no FFmpeg that can make every format.
 /// </summary>
 internal static class WingetPackages
 {
-    private sealed record Manager(string Program, string[] Install, string[] Update, Dictionary<string, string> Names);
+    private sealed record Manager(string Program, string[] Install, string[] Update, string[] Python);
 
     private static readonly Manager[] Managers =
     [
-        new("brew", ["install"], ["upgrade"], new() { ["Python"] = "python@3.13" }),
-        new("apt-get", ["install", "-y"], ["install", "-y", "--only-upgrade"], new() { ["Python"] = "python3 python3-venv" }),
-        new("dnf", ["install", "-y"], ["upgrade", "-y"], new() { ["Python"] = "python3" }),
-        new("pacman", ["-S", "--noconfirm"], ["-S", "--noconfirm"], new() { ["Python"] = "python" }),
-        new("zypper", ["--non-interactive", "install"], ["--non-interactive", "update"], new() { ["Python"] = "python3" }),
+        new("brew", ["install"], ["upgrade"], ["python@3.13"]),
+        new("apt-get", ["install", "-y"], ["install", "-y", "--only-upgrade"], ["python3", "python3-venv"]),
+        new("dnf", ["install", "-y"], ["upgrade", "-y"], ["python3"]),
+        new("pacman", ["-S", "--noconfirm"], ["-S", "--noconfirm"], ["python"]),
+        new("zypper", ["--non-interactive", "install"], ["--non-interactive", "update"], ["python3"]),
     ];
 
     private static (string Path, Manager Manager)? Find()
@@ -64,17 +65,27 @@ internal static class WingetPackages
         return null;
     }
 
-    private static string[] Names(Manager manager, string packageId)
-        => (packageId.Contains("Python", StringComparison.OrdinalIgnoreCase) ? manager.Names["Python"] : "ffmpeg").Split(' ');
-
     internal static IReadOnlyList<string> InstallArguments(string packageId, string? installerArguments = null)
-        => Find() is { } found ? [.. found.Manager.Install, .. Names(found.Manager, packageId)] : [];
+        => Find() is { } found ? [.. found.Manager.Install, .. found.Manager.Python] : [];
 
     internal static IReadOnlyList<string> UpdateArguments(string packageId)
-        => Find() is { } found ? [.. found.Manager.Update, .. Names(found.Manager, packageId)] : [];
+        => Find() is { } found ? [.. found.Manager.Update, .. found.Manager.Python] : [];
 
     internal static async Task<ProcessRunResult> RunAsync(string packageId, IReadOnlyList<string> arguments, Action<InstallProgress> report, CancellationToken cancellationToken)
     {
+        if (packageId == FfmpegInstaller.PackageId)
+        {
+            try
+            {
+                await FfmpegDownload.GetAsync(AppStoragePaths.DataDirectory, report, cancellationToken).ConfigureAwait(false);
+                return new ProcessRunResult(0, "", "");
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return new ProcessRunResult(-1, "", ex.Message);
+            }
+        }
+
         if (Find() is not var (path, manager))
             return new ProcessRunResult(-1, "", "No package manager was found.");
         report(new InstallProgress(null, Replacing: false));

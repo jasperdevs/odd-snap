@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -198,6 +199,14 @@ internal static class Program
             Console.WriteLine($"     {watch.ElapsedMilliseconds / 60.0:0.0} ms each");
             RequireRed(picture.GetPixel(20, 20));
         });
+        Check("FFmpeg can be downloaded", () =>
+        {
+            if (VideoRecorder.FindFfmpeg() is { } here)
+                throw new NotHere($"it is already at {here}");
+            var result = Task.Run(() => WingetPackages.RunAsync(FfmpegInstaller.PackageId, [], _ => { }, CancellationToken.None)).GetAwaiter().GetResult();
+            Require(result.ExitCode == 0, result.StdErr);
+            Require(VideoRecorder.FindFfmpeg() is not null, "it is not found");
+        });
         Check("A video is recorded", () =>
         {
             Require(VideoRecorder.FindFfmpeg() is not null, "there is no FFmpeg");
@@ -207,9 +216,10 @@ internal static class Program
             Pump(2500);
             recorder.StopAndEncode(file);
             Require(new FileInfo(file) is { Exists: true, Length: > 1000 }, "the file is empty");
-            string about = Output("ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height,nb_frames", "-of", "csv=p=0", file).Trim();
-            Console.WriteLine("     " + about);
-            Require(about.StartsWith("h264,400,300,", StringComparison.Ordinal) && int.Parse(about.Split(',')[3]) > 45, about);
+            string about = Task.Run(() => ProcessRunner.RunAsync(VideoRecorder.FindFfmpeg()!, ["-hide_banner", "-i", file, "-map", "0:v", "-c", "copy", "-f", "null", "-"], CancellationToken.None)).GetAwaiter().GetResult().StdErr;
+            int frames = Regex.Matches(about, @"frame=\s*(\d+)") is [.., var last] ? int.Parse(last.Groups[1].Value) : 0;
+            Console.WriteLine($"     {frames} pictures");
+            Require(about.Contains("Video: h264", StringComparison.Ordinal) && about.Contains(" 400x300", StringComparison.Ordinal) && frames > 45, about);
         });
         Check("A GIF is recorded", () =>
         {

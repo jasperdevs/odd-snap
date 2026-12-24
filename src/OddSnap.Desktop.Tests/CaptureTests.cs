@@ -91,7 +91,7 @@ public class CaptureTests
         AppThread.Settle();
         AppThread.SaveScreen($"{(mac ? "mac" : "linux")}-{(dark ? "dark" : "light")}-Editor");
         Assert.True(editor.HasEditorChanges);
-        window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
+        window.KeyPressQwerty(PhysicalKey.Z, AppThread.CommandKey);
         AppThread.Settle();
         Assert.False(editor.HasEditorChanges);
         editor.Close();
