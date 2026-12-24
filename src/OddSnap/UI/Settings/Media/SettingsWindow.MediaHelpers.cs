@@ -26,8 +26,6 @@ public partial class SettingsWindow
 
     private static void StoreThumbInCache(string path, BitmapSource image) => SettingsMediaCache.StoreThumb(path, image);
 
-    internal static void ClearThumbCache() => SettingsMediaCache.Clear();
-
     internal static void TrimThumbCache(int keepCount) => SettingsMediaCache.Trim(keepCount);
 
     internal static void CancelThumbWarmup() => SettingsMediaCache.CancelWarmup();

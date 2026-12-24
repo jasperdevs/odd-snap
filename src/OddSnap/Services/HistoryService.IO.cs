@@ -105,15 +105,6 @@ public sealed partial class HistoryService
         return entries.RemoveAll(entry => entry.CapturedAt < cutoff);
     }
 
-    public void SaveIndex()
-    {
-        lock (_gate)
-        {
-            MarkEntriesRewrite_NoLock();
-            ScheduleFlush_NoLock();
-        }
-    }
-
     private void SaveOcrIndex()
     {
         lock (_gate)

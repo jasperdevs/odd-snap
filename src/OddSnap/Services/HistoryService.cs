@@ -82,9 +82,7 @@ public sealed partial class HistoryService : IDisposable
     private List<ColorHistoryEntry> _colorEntries = new();
     private List<CodeHistoryEntry> _codeEntries = new();
     private IReadOnlyList<HistoryEntry>? _imageEntries;
-    private IReadOnlyList<HistoryEntry>? _gifEntries;
     private IReadOnlyList<HistoryEntry>? _stickerEntries;
-    private IReadOnlyList<HistoryEntry>? _videoEntries;
     private IReadOnlyList<HistoryEntry>? _mediaEntries;
     private readonly object _gate = new();
     /// <summary>Held while something is written, before <see cref="_gate"/> when both are needed.</summary>
@@ -115,9 +113,7 @@ public sealed partial class HistoryService : IDisposable
 
     public IReadOnlyList<HistoryEntry> Entries { get { lock (_gate) return _entries.ToList(); } }
     public IReadOnlyList<HistoryEntry> ImageEntries { get { lock (_gate) return _imageEntries ??= _entries.Where(e => e.Kind == HistoryKind.Image).ToList(); } }
-    public IReadOnlyList<HistoryEntry> GifEntries { get { lock (_gate) return _gifEntries ??= _entries.Where(e => e.Kind == HistoryKind.Gif).ToList(); } }
     public IReadOnlyList<HistoryEntry> StickerEntries { get { lock (_gate) return _stickerEntries ??= _entries.Where(e => e.Kind == HistoryKind.Sticker).ToList(); } }
-    public IReadOnlyList<HistoryEntry> VideoEntries { get { lock (_gate) return _videoEntries ??= _entries.Where(e => e.Kind == HistoryKind.Video).ToList(); } }
     public IReadOnlyList<HistoryEntry> MediaEntries { get { lock (_gate) return _mediaEntries ??= _entries.Where(e => e.Kind is HistoryKind.Gif or HistoryKind.Video).ToList(); } }
     public IReadOnlyList<OcrHistoryEntry> OcrEntries { get { lock (_gate) return _ocrEntries.ToList(); } }
     public IReadOnlyList<ColorHistoryEntry> ColorEntries { get { lock (_gate) return _colorEntries.ToList(); } }
@@ -126,9 +122,7 @@ public sealed partial class HistoryService : IDisposable
     private void InvalidateFilteredCache()
     {
         _imageEntries = null;
-        _gifEntries = null;
         _stickerEntries = null;
-        _videoEntries = null;
         _mediaEntries = null;
     }
 
@@ -347,12 +341,6 @@ public sealed partial class HistoryService : IDisposable
     internal Action<string> RecycleFile { get; init; } = RecordingDeletion.Recycle;
     public HistoryRetentionPeriod RetentionPeriod { get; set; } = HistoryRetentionPeriod.Never;
 
-    public HistoryEntry SaveGifEntry(string gifPath)
-        => SaveMediaEntry(gifPath);
-
-    public HistoryEntry SaveVideoEntry(string videoPath)
-        => SaveMediaEntry(videoPath);
-
     public HistoryEntry SaveMediaEntry(string mediaPath)
     {
         var fi = new FileInfo(mediaPath);
@@ -566,16 +554,6 @@ public sealed partial class HistoryService : IDisposable
         NotifyChanged();
     }
 
-    public void DeleteOcrEntry(OcrHistoryEntry entry)
-    {
-        lock (_gate)
-        {
-            _ocrEntries.Remove(entry);
-            SaveOcrIndex();
-        }
-        NotifyChanged();
-    }
-
     public void DeleteOcrEntries(IEnumerable<OcrHistoryEntry> entries)
     {
         var set = entries as HashSet<OcrHistoryEntry> ?? new HashSet<OcrHistoryEntry>(entries);
@@ -597,16 +575,6 @@ public sealed partial class HistoryService : IDisposable
             _colorEntries.Insert(0, new ColorHistoryEntry { Hex = hex, CapturedAt = DateTime.Now });
             if (_colorEntries.Count > 200)
                 _colorEntries.RemoveRange(200, _colorEntries.Count - 200);
-            SaveColorIndex();
-        }
-        NotifyChanged();
-    }
-
-    public void DeleteColorEntry(ColorHistoryEntry entry)
-    {
-        lock (_gate)
-        {
-            _colorEntries.Remove(entry);
             SaveColorIndex();
         }
         NotifyChanged();
@@ -641,16 +609,6 @@ public sealed partial class HistoryService : IDisposable
             _codeEntries.Insert(0, new CodeHistoryEntry { Text = text, Format = normalizedFormat, CapturedAt = DateTime.Now });
             if (_codeEntries.Count > 200)
                 _codeEntries.RemoveRange(200, _codeEntries.Count - 200);
-            SaveCodeIndex();
-        }
-        NotifyChanged();
-    }
-
-    public void DeleteCodeEntry(CodeHistoryEntry entry)
-    {
-        lock (_gate)
-        {
-            _codeEntries.Remove(entry);
             SaveCodeIndex();
         }
         NotifyChanged();
@@ -715,13 +673,6 @@ public sealed partial class HistoryService : IDisposable
             _codeEntries.Clear();
             SaveCodeIndex();
         }
-        NotifyChanged();
-    }
-
-    public void ClearAll()
-    {
-        lock (_gate)
-            ClearEntries_NoLock(_ => true);
         NotifyChanged();
     }
 

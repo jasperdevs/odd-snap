@@ -458,15 +458,6 @@ public static partial class OcrService
         }
     }
 
-    public static void ClearEngines()
-    {
-        lock (EngineCacheGate)
-        {
-            EngineCache.Clear();
-            AvailableLanguageCache = null;
-        }
-    }
-
     public static void TrimMemory()
     {
         lock (EngineCacheGate)

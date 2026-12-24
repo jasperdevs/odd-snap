@@ -569,18 +569,6 @@ public sealed partial class ImageSearchIndexService
         insertFts.ExecuteNonQuery();
     }
 
-    private void DeleteFromDatabase_NoLock(string filePath)
-    {
-        using var connection = OpenConnection();
-        using var command = connection.CreateCommand();
-        command.CommandText = """
-            DELETE FROM image_search_records WHERE filePath = $filePath;
-            DELETE FROM image_search_fts WHERE filePath = $filePath;
-            """;
-        command.Parameters.AddWithValue("$filePath", filePath);
-        command.ExecuteNonQuery();
-    }
-
     /// <summary>All in one go. Making the text index again from what is left is faster than taking rows out of it.</summary>
     private void DeleteAllFromDatabase_NoLock(IEnumerable<string> filePaths)
     {

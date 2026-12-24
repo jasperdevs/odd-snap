@@ -57,7 +57,6 @@ public sealed partial class RegionOverlayForm
     }
 
     private static Font GetPickerSearchFont() => UiChrome.SharedFont(UiChrome.BodyText);
-    private static Font GetPickerSearchHintFont() => UiChrome.SharedFont(UiChrome.SmallText);
 
     private static void DisposePickerChromeResources()
     {

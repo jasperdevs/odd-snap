@@ -170,38 +170,6 @@ public static class BackgroundRuntimeJobService
         }
     }
 
-    public static IReadOnlyList<AppJobSnapshot> GetSnapshots(AppJobArea? area = null)
-    {
-        lock (Gate)
-        {
-            EnsureInitialized_NoLock();
-            var snapshots = Jobs.Values
-                .Select(ToAppJobSnapshot)
-                .OrderBy(snapshot => snapshot.Key, StringComparer.Ordinal)
-                .ToList();
-
-            return area is null
-                ? snapshots
-                : snapshots.Where(snapshot => snapshot.Area == area.Value).ToList();
-        }
-    }
-
-    public static bool TryGetAppJobSnapshot(string key, out AppJobSnapshot snapshot)
-    {
-        lock (Gate)
-        {
-            EnsureInitialized_NoLock();
-            if (!Jobs.TryGetValue(key, out var state))
-            {
-                snapshot = default!;
-                return false;
-            }
-
-            snapshot = ToAppJobSnapshot(state);
-            return true;
-        }
-    }
-
     private static void UpdateStatus(string key, string status)
     {
         lock (Gate)

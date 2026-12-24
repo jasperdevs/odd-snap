@@ -31,9 +31,6 @@ public sealed partial class RegionOverlayForm
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action<Bitmap>? PinRequested { get; set; }
 
-    /// <summary>True when a background was added by hand, so it does not get another one automatically.</summary>
-    internal bool HasBackdrop => _addedBackdrop is not null;
-
     internal void TurnEditorImage(RotateFlipType turn)
     {
         FinishTyping();

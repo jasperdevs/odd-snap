@@ -346,22 +346,6 @@ public sealed partial class RegionOverlayForm
         return p.Y < searchBottom;
     }
 
-    private bool IsPointInFontPickerScrollbar(Point p)
-    {
-        if (!_fontPickerRect.Contains(p)) return false;
-        var fonts = GetFilteredFonts();
-        int visibleCount = FontPickerVisibleCount;
-        if (fonts.Length <= visibleCount) return false;
-
-        int itemH = FontPickerItemHeight, pad = FontPickerPad, searchBarH = FontPickerSearchHeight;
-        int listY = _fontPickerRect.Y + pad + searchBarH + pad;
-        int trackH = visibleCount * itemH - 8;
-        int trackX = _fontPickerRect.Right - pad - 4;
-        int trackY = listY + 4;
-        var trackRect = new Rectangle(trackX - 4, trackY, 12, trackH);
-        return trackRect.Contains(p);
-    }
-
     private bool IsPointInFontPickerList(Point p)
     {
         if (!_fontPickerRect.Contains(p)) return false;

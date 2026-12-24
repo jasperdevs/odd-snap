@@ -5,9 +5,6 @@ namespace OddSnap.Helpers;
 
 public static partial class WindowsDockRenderer
 {
-    public static int SurfaceHeight => UiChrome.ScaledToolbarHeight;
-    public static int IconButtonSize => UiChrome.ScaledToolbarButtonSize;
-    public static int ButtonSpacing => UiChrome.ScaledToolbarButtonSpacing;
     public static int SurfacePadding => UiChrome.ScaledToolbarInnerPadding;
     public static int SurfaceRadius => UiChrome.ScaledSurfaceRadius;
 
@@ -107,10 +104,5 @@ public static partial class WindowsDockRenderer
         using var innerPath = RoundedRect(RectangleF.Inflate(rect, -0.5f, -0.5f), UiChrome.ScaledControlRadius - 0.5f);
         g.DrawPath(outer, outerPath);
         g.DrawPath(inner, innerPath);
-    }
-
-    public static void PaintIcon(Graphics g, string iconId, Rectangle bounds, Color color, bool active = false)
-    {
-        FluentIcons.DrawIcon(g, iconId, bounds, color, UiChrome.ScaleFloat(active ? 5.5f : 6.5f), active);
     }
 }

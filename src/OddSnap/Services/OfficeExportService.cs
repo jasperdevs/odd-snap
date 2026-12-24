@@ -12,15 +12,11 @@ public enum OfficeExportTarget
     Excel
 }
 
-public sealed record OpenWithAppSuggestion(string Name, string Path);
-
 public static class OfficeExportService
 {
     internal const int OpenWithTemporaryFileCleanupDelayMilliseconds = 10 * 60 * 1000;
     internal const int OpenWithTemporaryFileCleanupRetryDelayMilliseconds = 60 * 1000;
     internal const int OpenWithTemporaryFileCleanupAttempts = 3;
-
-    private static readonly Lazy<IReadOnlyList<OpenWithAppSuggestion>> AppSuggestions = new(LoadAppSuggestions);
 
     public static IReadOnlyList<string> SupportedOpenWithExtensions { get; } =
     [
@@ -78,27 +74,6 @@ public static class OfficeExportService
     public static string GetOpenWithLabel(string extension)
         => extension.TrimStart('.').ToUpperInvariant();
 
-    public static IReadOnlyList<OpenWithAppSuggestion> GetOpenWithSuggestions(string? query, int maxCount = 6)
-    {
-        var normalizedQuery = (query ?? "").Trim();
-        var suggestions = AppSuggestions.Value;
-        if (string.IsNullOrWhiteSpace(normalizedQuery))
-            return suggestions.Take(maxCount).ToList();
-
-        return suggestions
-            .Select(s => new
-            {
-                Suggestion = s,
-                Score = GetSuggestionScore(s, normalizedQuery)
-            })
-            .Where(x => x.Score >= 0)
-            .OrderBy(x => x.Score)
-            .ThenBy(x => x.Suggestion.Name, StringComparer.OrdinalIgnoreCase)
-            .Take(maxCount)
-            .Select(x => x.Suggestion)
-            .ToList();
-    }
-
     public static bool TryGetConfiguredApp(AppSettings settings, string? extension, out string appPath)
     {
         appPath = "";
@@ -115,24 +90,6 @@ public static class OfficeExportService
 
         appPath = configured;
         return true;
-    }
-
-    public static void SaveConfiguredApp(AppSettings settings, string extension, string appPath)
-    {
-        var normalized = NormalizeExtension(extension)
-            ?? throw new InvalidOperationException("Unsupported file type.");
-
-        settings.OpenWithApps ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        settings.OpenWithApps[normalized] = NormalizeAppPath(appPath);
-    }
-
-    public static void ClearConfiguredApp(AppSettings settings, string extension)
-    {
-        var normalized = NormalizeExtension(extension);
-        if (normalized is null || settings.OpenWithApps is null)
-            return;
-
-        settings.OpenWithApps.Remove(normalized);
     }
 
     public static void OpenFileWithApp(string imagePath, string appPath)
@@ -162,50 +119,6 @@ public static class OfficeExportService
         return Environment.ExpandEnvironmentVariables(trimmed);
     }
 
-    private static IReadOnlyList<OpenWithAppSuggestion> LoadAppSuggestions()
-    {
-        var suggestions = new Dictionary<string, OpenWithAppSuggestion>(StringComparer.OrdinalIgnoreCase);
-        AddStartMenuSuggestions(suggestions, Environment.GetFolderPath(Environment.SpecialFolder.StartMenu));
-        AddStartMenuSuggestions(suggestions, Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu));
-        AddExecutableSuggestions(suggestions, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
-        AddExecutableSuggestions(suggestions, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86));
-
-        return suggestions.Values
-            .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
-            .Take(250)
-            .ToList();
-    }
-
-    private static void AddStartMenuSuggestions(Dictionary<string, OpenWithAppSuggestion> suggestions, string folder)
-    {
-        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
-            return;
-
-        foreach (var path in EnumerateFilesSafe(folder, "*.lnk", 4).Take(180))
-        {
-            var name = Path.GetFileNameWithoutExtension(path);
-            if (string.IsNullOrWhiteSpace(name))
-                continue;
-
-            suggestions.TryAdd(path, new OpenWithAppSuggestion(name, path));
-        }
-    }
-
-    private static void AddExecutableSuggestions(Dictionary<string, OpenWithAppSuggestion> suggestions, string folder)
-    {
-        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
-            return;
-
-        foreach (var path in EnumerateFilesSafe(folder, "*.exe", 3).Take(180))
-        {
-            var name = Path.GetFileNameWithoutExtension(path);
-            if (string.IsNullOrWhiteSpace(name) || name.Contains("unins", StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            suggestions.TryAdd(path, new OpenWithAppSuggestion(name, path));
-        }
-    }
-
     private static IEnumerable<string> EnumerateFilesSafe(string folder, string pattern, int maxDepth)
     {
         if (maxDepth < 0)
@@ -229,83 +142,12 @@ public static class OfficeExportService
         }
     }
 
-    private static int GetSuggestionScore(OpenWithAppSuggestion suggestion, string query)
-    {
-        var name = suggestion.Name;
-        var path = suggestion.Path;
-        if (name.StartsWith(query, StringComparison.OrdinalIgnoreCase))
-            return 0;
-        if (name.Contains(query, StringComparison.OrdinalIgnoreCase))
-            return 1;
-        if (path.Contains(query, StringComparison.OrdinalIgnoreCase))
-            return 2;
-        return -1;
-    }
-
-    public static void SendBitmap(Bitmap bitmap, string? existingImagePath, OfficeExportTarget target)
-    {
-        string? tempPath = null;
-        var imagePath = existingImagePath;
-        if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath))
-        {
-            tempPath = CaptureOutputService.SaveBitmapToTempPng(bitmap, "oddsnap_office");
-            imagePath = tempPath;
-        }
-
-        try
-        {
-            SendImageFile(imagePath, target);
-        }
-        finally
-        {
-            if (!string.IsNullOrWhiteSpace(tempPath))
-            {
-                TryDeleteTemporaryOfficeFile(tempPath, "Office export");
-            }
-        }
-    }
-
     public static void SendFile(string imagePath, OfficeExportTarget target)
     {
         if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath))
             throw new FileNotFoundException("The image file is no longer on disk.", imagePath);
 
         SendImageFile(imagePath, target);
-    }
-
-    public static void OpenWithBitmap(Bitmap bitmap, string? existingImagePath)
-    {
-        string? tempPath = null;
-        var imagePath = existingImagePath;
-        if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath))
-        {
-            tempPath = CaptureOutputService.SaveBitmapToTempPng(bitmap, "oddsnap_openwith");
-            imagePath = tempPath;
-        }
-
-        try
-        {
-            ShowOpenWithDialog(imagePath);
-            ScheduleTemporaryOpenWithCleanup(tempPath);
-        }
-        catch
-        {
-            if (!string.IsNullOrWhiteSpace(tempPath))
-            {
-                TryDeleteTemporaryOfficeFile(tempPath, "Open With launch");
-            }
-            throw;
-        }
-    }
-
-    public static string EnsureOpenableFile(Bitmap bitmap, string? existingImagePath, out bool isTemporary)
-    {
-        isTemporary = false;
-        if (!string.IsNullOrWhiteSpace(existingImagePath) && File.Exists(existingImagePath))
-            return existingImagePath;
-
-        isTemporary = true;
-        return CaptureOutputService.SaveBitmapToTempPng(bitmap, "oddsnap_openwith");
     }
 
     public static void ScheduleTemporaryOpenWithCleanup(string? tempPath)
@@ -355,22 +197,6 @@ public static class OfficeExportService
                     $"Failed to delete delayed Open With temporary file {Path.GetFileName(tempPath)} after {OpenWithTemporaryFileCleanupAttempts} attempts.");
                 return;
             }
-        }
-    }
-
-    private static void TryDeleteTemporaryOfficeFile(string tempPath, string context)
-    {
-        try
-        {
-            if (File.Exists(tempPath))
-                File.Delete(tempPath);
-        }
-        catch (Exception ex)
-        {
-            AppDiagnostics.LogWarning(
-                "office.temp-cleanup",
-                $"Failed to delete {context} temporary file {Path.GetFileName(tempPath)}: {ex.Message}",
-                ex);
         }
     }
 

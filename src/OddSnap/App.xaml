@@ -29,7 +29,6 @@
         <FontFamily x:Key="UiDisplayFontFamily">Segoe UI Variable Display, Segoe UI, Microsoft YaHei UI, Malgun Gothic, Yu Gothic UI</FontFamily>
 
         <!-- Keyboard focus ring: the Windows 11 one from WPF-UI. -->
-        <Style x:Key="OddSnapFocusVisual" BasedOn="{StaticResource DefaultControlFocusVisualStyle}"/>
 
         <!-- A scrolling area is never what is being used: what is inside it shows the ring. -->
         <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
@@ -50,7 +49,6 @@
         </Style>
 
         <!-- Windows 11 uses the standard button for destructive actions too. -->
-        <Style x:Key="OddSnapDangerButton" TargetType="Button" BasedOn="{StaticResource ChromeButtonBase}"/>
 
         <!-- Caption buttons: Windows 11 metrics (46 wide) and Segoe Fluent Icons glyphs. -->
         <Style x:Key="OddSnapTitleButton" TargetType="Border">
@@ -256,13 +254,9 @@
         <Style x:Key="HistoryActionsMenuStyle" TargetType="ContextMenu" BasedOn="{StaticResource {x:Type ContextMenu}}"/>
         <Style x:Key="HistoryActionsMenuItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}"/>
 
-        <sys:Double x:Key="SettingsControlHeight">32</sys:Double>
 
-        <Thickness x:Key="SettingsControlPadding">11,5,11,6</Thickness>
 
-        <sys:Double x:Key="SettingsControlFontSize">14</sys:Double>
 
-        <sys:Double x:Key="SettingsControlMinWidth">88</sys:Double>
 
       </ResourceDictionary>
     </Application.Resources>

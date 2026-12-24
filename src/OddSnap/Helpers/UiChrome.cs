@@ -11,7 +11,6 @@ namespace OddSnap.Helpers;
 public static partial class UiChrome
 {
     public const int SurfacePadding = 10;
-    public const int SurfaceGap = 8;
     public static int SurfaceRadius => Look.SurfaceRadius;
 
     public const int ToolbarHeight = 48;
@@ -20,9 +19,7 @@ public static partial class UiChrome
     public const int ToolbarTopMargin = 14;
     public const int ToolbarGroupGap = 10;
     public const int ToolbarInnerPadding = 8;
-    public const int ToolbarFlyoutPadding = 7;
 
-    public const int PopupMargin = 20;
     public const int PopupGap = 8;
 
     // Windows' text sizes, in points: 14 pixels for text, 12 for small text, 16 for icons and 10 for the ones in title bars.
@@ -70,8 +67,6 @@ public static partial class UiChrome
     public static float ScaleFloat(float value)
         => (float)(value * Scale);
 
-    public static int ScaledSurfacePadding => ScaleInt(SurfacePadding);
-    public static int ScaledSurfaceGap => ScaleInt(SurfaceGap);
     public static int ScaledSurfaceRadius => ScaleInt(SurfaceRadius);
     public static float ScaledControlRadius => ScaleFloat(Look.ControlRadius);
     public static int ScaledToolbarHeight => ScaleInt(ToolbarHeight);
@@ -80,8 +75,6 @@ public static partial class UiChrome
     public static int ScaledToolbarTopMargin => ScaleInt(ToolbarTopMargin);
     public static int ScaledToolbarGroupGap => ScaleInt(ToolbarGroupGap);
     public static int ScaledToolbarInnerPadding => ScaleInt(ToolbarInnerPadding);
-    public static int ScaledToolbarFlyoutPadding => ScaleInt(ToolbarFlyoutPadding);
-    public static int ScaledPopupMargin => ScaleInt(PopupMargin);
     public static int ScaledPopupGap => ScaleInt(PopupGap);
 
     /// <summary>Milliseconds until a button says what it does. Only long enough to not flicker when sweeping across.</summary>

@@ -515,7 +515,6 @@ public sealed partial class RegionOverlayForm
 
     private static readonly SolidBrush TextShadowBrush1 = new(Color.FromArgb(50, 0, 0, 0));
     private static readonly SolidBrush TextShadowBrush2 = new(Color.FromArgb(25, 0, 0, 0));
-    private static readonly SolidBrush TextStrokeBrush = new(Color.FromArgb(60, 0, 0, 0));
     private static readonly SolidBrush TextBackgroundShadowBrush = new(Color.FromArgb(55, 0, 0, 0));
     private static readonly Pen TextBackgroundStrokeThickPen = new(Color.FromArgb(60, 0, 0, 0), 1.25f);
     private static readonly Pen _caretPen = new(Color.Black, 1.6f);

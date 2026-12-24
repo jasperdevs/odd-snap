@@ -43,21 +43,6 @@ public sealed class ImageSearchRecordDiagnostics
 
 public static class ImageSearchQueryMatcher
 {
-    public static IReadOnlyList<T> Rank<T>(IEnumerable<T> items, string query, Func<T, string> searchableTextSelector, Func<T, string> fileNameSelector, Func<T, DateTime> capturedAtSelector, bool exactMatch = false)
-    {
-        var normalizedQuery = Normalize(query);
-        if (string.IsNullOrWhiteSpace(normalizedQuery))
-            return items.OrderByDescending(capturedAtSelector).ToList();
-
-        return items
-            .Select(item => new { Item = item, Score = ScoreNormalized(normalizedQuery, searchableTextSelector(item), fileNameSelector(item), exactMatch) })
-            .Where(x => x.Score > 0)
-            .OrderByDescending(x => x.Score)
-            .ThenByDescending(x => capturedAtSelector(x.Item))
-            .Select(x => x.Item)
-            .ToList();
-    }
-
     public static int Score(string query, string searchableText, string fileName, bool exactMatch = false)
     {
         var normalizedQuery = Normalize(query);
@@ -381,31 +366,6 @@ public sealed partial class ImageSearchIndexService : IDisposable
             : $"Indexing screenshots 0/{imageEntries.Count}");
         NotifyChanged();
         RequestSync(imageEntries, ocrLanguageTag);
-    }
-
-    public void ReindexFiles(IReadOnlyList<HistoryEntry> entries, string? ocrLanguageTag)
-    {
-        if (_disposed || entries.Count == 0)
-            return;
-
-        var filteredEntries = entries.Where(e => e.Kind == HistoryKind.Image).ToList();
-        if (filteredEntries.Count == 0)
-            return;
-
-        lock (_gate)
-        {
-            foreach (var entry in filteredEntries)
-            {
-                _records.Remove(entry.FilePath);
-                DeleteFromDatabase_NoLock(entry.FilePath);
-            }
-
-            InvalidateSearchCaches_NoLock();
-            _version++;
-        }
-
-        NotifyChanged();
-        RequestSync(filteredEntries, ocrLanguageTag);
     }
 
     /// <param name="onlyChanged">

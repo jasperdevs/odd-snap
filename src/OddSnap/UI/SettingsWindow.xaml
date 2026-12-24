@@ -265,28 +265,10 @@
             <Setter Property="MinWidth" Value="96"/>
         </Style>
 
-        <Style x:Key="HistoryDangerButton" TargetType="Button" BasedOn="{StaticResource DangerButton}">
-            <Setter Property="MinWidth" Value="82"/>
-        </Style>
 
 
 
-        <Style x:Key="ProviderIconFrame" TargetType="Border">
-            <Setter Property="Width" Value="24"/>
-            <Setter Property="Height" Value="24"/>
-            <Setter Property="CornerRadius" Value="4"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeTabActiveBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeInputBorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Margin" Value="0,0,8,0"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
 
-        <Style x:Key="ProviderIconImage" TargetType="Image">
-            <Setter Property="Width" Value="16"/>
-            <Setter Property="Height" Value="16"/>
-            <Setter Property="Stretch" Value="Uniform"/>
-        </Style>
 
         <Style TargetType="{x:Type controls:ProviderSection}">
             <Setter Property="Template">

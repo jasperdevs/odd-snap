@@ -192,12 +192,10 @@ public sealed class AppSettings
     public uint OcrHotkeyModifiers { get; set; } = DefaultHotkeyModifiers;
     public uint OcrHotkeyKey { get; set; } = 'T';
     public string OcrLanguageTag { get; set; } = "auto";
-    public int OcrModelQuality { get; set; } // 0 = Fast (~1 MB), 1 = Standard (~4 MB)
     public string OcrDefaultTranslateFrom { get; set; } = "auto";
     public string OcrDefaultTranslateTo { get; set; } = "auto";
     public bool OcrAutoCopyToClipboard { get; set; }
     public string? GoogleTranslateApiKey { get; set; }
-    public bool TranslationRuntimeInstalled { get; set; }
     public int TranslationModel { get; set; } = 2; // 0 = Argos, 1 = Google, 2 = Open-source local
     public bool SmoothFreehand { get; set; } = true;
     public bool RevealAfterCapture { get; set; }
@@ -235,9 +233,6 @@ public sealed class AppSettings
     public bool AskForFileNameOnSave { get; set; }
     public string FileNameTemplate { get; set; } = DefaultFileNameTemplate;
     public CaptureImageFormat CaptureImageFormat { get; set; } = CaptureImageFormat.Png;
-    public bool StyleScreenshots { get; set; }
-    public bool AddScreenshotShadow { get; set; }
-    public bool AddScreenshotStroke { get; set; }
     public int CaptureMaxLongEdge { get; set; }
     public string SaveDirectory { get; set; } = Services.AppStoragePaths.DefaultSaveDirectory;
     public bool SaveInMonthlyFolders { get; set; } = true;

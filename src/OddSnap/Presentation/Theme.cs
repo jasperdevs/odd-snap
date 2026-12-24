@@ -14,10 +14,8 @@ public static partial class Theme
     // Backgrounds — Windows 11 Settings-inspired
     public static Color BgPrimary => Contrast?.Window ?? Look.Page(IsDark);
     public static Color BgSecondary => Contrast?.Window ?? (IsDark ? C(30, 30, 30) : C(249, 249, 249));
-    public static Color BgElevated => Contrast?.Window ?? (IsDark ? C(45, 45, 45) : C(255, 255, 255));
     public static Color BgHover => Contrast?.Window ?? (IsDark ? C(55, 55, 55) : C(229, 229, 229));
     public static Color BgCard => Contrast?.Window ?? (IsDark ? C(45, 45, 45) : C(255, 255, 255));
-    public static Color BgOverlay => IsDark ? CA(0, 0, 0, 140) : CA(0, 0, 0, 100);
 
     // Text
     public static Color TextPrimary => Contrast?.WindowText ?? (IsDark ? C(245, 245, 245) : C(26, 26, 26));
@@ -40,31 +38,22 @@ public static partial class Theme
     /// </summary>
     public static Color AccentFill { get; private set; } = C(76, 194, 255);
     public static Color TextOnAccent { get; private set; } = C(0, 0, 0);
-    public static Color AccentSubtle => Contrast?.Window ?? (IsDark ? CA(255, 255, 255, 15) : CA(0, 0, 0, 18));
-    public static Color AccentHover => Contrast?.Window ?? (IsDark ? CA(255, 255, 255, 25) : CA(0, 0, 0, 28));
-    public static Color DangerHover => IsDark ? CA(196, 43, 28, 210) : CA(196, 43, 28, 225);
 
     // Selection
     public static Color SelectionBg => Contrast?.Window ?? (IsDark ? CA(255, 255, 255, 20) : CA(0, 0, 0, 10));
 
     // Window chrome
-    public static Color TitleBar => Contrast?.Window ?? (IsDark ? C(26, 26, 26) : C(240, 240, 240));
     public static Color WindowBorder => Contrast?.WindowText ?? (IsDark ? CA(255, 255, 255, 18) : CA(0, 0, 0, 20));
-    public static Color CardBg => Contrast?.Window ?? (IsDark ? C(45, 45, 45) : C(255, 255, 255));
     public static Color TabActiveBg => Contrast?.Window ?? (IsDark ? CA(255, 255, 255, 21) : CA(0, 0, 0, 16));
     public static Color TabHoverBg => Contrast?.Window ?? (IsDark ? CA(255, 255, 255, 12) : CA(0, 0, 0, 10));
-    public static Color PreviewStroke => Contrast?.WindowText ?? (IsDark ? CA(0, 0, 0, 64) : CA(0, 0, 0, 25));
 
     // Section icon tints
     public static Color SectionIconBg => Contrast?.Window ?? (IsDark ? CA(255, 255, 255, 14) : CA(0, 0, 0, 8));
-    public static Color SectionIconFg => Contrast?.WindowText ?? (IsDark ? CA(255, 255, 255, 200) : CA(0, 0, 0, 170));
 
     // Separator
     public static Color Separator => Contrast?.WindowText ?? (IsDark ? CA(255, 255, 255, 16) : CA(0, 0, 0, 10));
 
     // Toast background (needs to be opaque enough to read)
-    public static Color ToastBg => Contrast?.Window ?? (IsDark ? C(48, 48, 48) : C(252, 252, 252));
-    public static Color ToastBorder => Contrast?.WindowText ?? (IsDark ? CA(255, 255, 255, 30) : CA(0, 0, 0, 18));
 
     // Loading shimmer overlay (OCR translation)
     public static Color Shimmer => Contrast?.Window ?? (IsDark ? CA(255, 255, 255, 20) : CA(0, 0, 0, 18));
@@ -92,18 +81,9 @@ public static partial class Theme
 
     // Settings window palette (slightly tuned variants of the base surfaces).
     // SettingsWindow.ApplyThemeColors publishes these into its resource dictionary.
-    public static Color SettingsCardBg => Contrast?.Window ?? (IsDark ? C(43, 43, 43) : C(255, 255, 255));
-    public static Color SettingsInputBg => Contrast?.Window ?? (IsDark ? C(36, 36, 36) : C(249, 249, 249));
-    public static Color SettingsTabActive => Contrast?.Window ?? (IsDark ? CA(255, 255, 255, 26) : CA(0, 0, 0, 18));
-    public static Color SettingsTabHover => Contrast?.Window ?? (IsDark ? CA(255, 255, 255, 16) : CA(0, 0, 0, 12));
-    public static Color SettingsInputBorder => Contrast?.WindowText ?? (IsDark ? CA(255, 255, 255, 28) : CA(0, 0, 0, 22));
-    public static Color SettingsWindowBorder => Contrast?.WindowText ?? (IsDark ? CA(255, 255, 255, 30) : CA(0, 0, 0, 22));
-    public static Color SettingsSeparator => Contrast?.WindowText ?? (IsDark ? CA(255, 255, 255, 20) : CA(0, 0, 0, 18));
 
     // Scrollbar thumb palette. Kept subtle so thin scrollbars do not draw
     // attention, with a brighter hover/drag state for affordance.
-    public static Color ScrollThumb => Contrast?.WindowText ?? (IsDark ? CA(255, 255, 255, 70) : CA(0, 0, 0, 60));
-    public static Color ScrollThumbHover => Contrast?.Highlight ?? (IsDark ? CA(255, 255, 255, 120) : CA(0, 0, 0, 100));
 
     public static void Refresh()
     {
@@ -154,8 +134,6 @@ public static partial class Theme
 
     private static Color C(byte r, byte g, byte b) => Color.FromRgb(r, g, b);
     private static Color CA(byte r, byte g, byte b, byte a) => Color.FromArgb(a, r, g, b);
-
-    public static SolidColorBrush StrokeBrush() => Brush(Stroke);
 
     public static SolidColorBrush Brush(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 

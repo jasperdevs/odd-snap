@@ -55,14 +55,6 @@ internal sealed class CaptureTutorial : UserControl
         _demo.InvalidateVisual();
     }
 
-    /// <summary>Shows one moment of the demonstration without playing it.</summary>
-    internal void ShowMoment(double seconds)
-    {
-        StopPlayback();
-        _demo.Time = seconds;
-        ShowStep(CaptureDemo.GetStep(seconds));
-    }
-
     private System.Windows.Controls.RadioButton CreateStep(int index)
     {
         var (title, text) = Steps[index];

@@ -12,13 +12,6 @@ public static class InstallService
 
     public static string GetRunningAppDirectory() => GetAppDirectory();
 
-    public static string GetPreferredUpdateTargetDirectory()
-    {
-        var runningDir = GetRunningAppDirectory();
-        var installedLocation = GetInstalledLocation();
-        return ResolveUpdateTargetDirectory(installedLocation, runningDir, IsInstalled());
-    }
-
     public static string? GetInstalledLocation()
     {
         try
@@ -32,18 +25,6 @@ public static class InstallService
             AppDiagnostics.LogWarning("install.location", "Failed to read the registered OddSnap install location.", ex);
             return null;
         }
-    }
-
-    public static bool IsInstalledLocation(string targetDir)
-    {
-        var installedLocation = GetInstalledLocation();
-        if (string.IsNullOrWhiteSpace(installedLocation))
-            return false;
-
-        return string.Equals(
-            targetDir.TrimEnd('\\', '/'),
-            installedLocation.TrimEnd('\\', '/'),
-            StringComparison.OrdinalIgnoreCase);
     }
 
     private static string GetAppDirectory()
@@ -79,13 +60,6 @@ public static class InstallService
             AppDiagnostics.LogWarning("install.detect", "Failed to determine whether OddSnap is running from its installed location.", ex);
             return false;
         }
-    }
-
-    /// <summary>Check if we should show the installer.</summary>
-    public static bool ShouldShowInstaller()
-    {
-        // Portable-first: never block app startup behind the custom installer wizard.
-        return false;
     }
 
     /// <summary>Kill any running OddSnap processes (other than this one).</summary>
@@ -219,110 +193,6 @@ public static class InstallService
         onProgress?.Invoke("Installation complete!");
     }
 
-    /// <summary>Launch the installed copy and exit this process.</summary>
-    public static void LaunchInstalled(string targetDir, bool showOnboarding)
-    {
-        targetDir = NormalizeTargetDirectory(targetDir);
-        var targetExe = Path.Combine(targetDir, "OddSnap.exe");
-        var args = showOnboarding ? "--post-install" : "";
-        if (!TryLaunch(targetExe, targetDir, args))
-            throw new InvalidOperationException("OddSnap was installed, but the installed copy could not be launched.");
-    }
-
-    public static void ApplyUpdateFromZip(string packagePath, string targetDir, string? versionLabel = null, bool launchAfter = true, Action<string>? onProgress = null)
-    {
-        if (string.IsNullOrWhiteSpace(packagePath))
-            throw new ArgumentException("Package path is required.", nameof(packagePath));
-        targetDir = NormalizeTargetDirectory(targetDir);
-        if (!File.Exists(packagePath))
-            throw new FileNotFoundException("Update package not found.", packagePath);
-
-        var targetDirNorm = targetDir.TrimEnd('\\', '/');
-        var sourceRoot = Path.Combine(Path.GetTempPath(), "OddSnap", "ApplyUpdate", Guid.NewGuid().ToString("N"));
-
-        try
-        {
-            Directory.CreateDirectory(sourceRoot);
-            onProgress?.Invoke("Waiting for OddSnap to close...");
-            WaitForFileUnlocks(targetDirNorm);
-
-            onProgress?.Invoke("Extracting update...");
-            ZipFile.ExtractToDirectory(packagePath, sourceRoot, overwriteFiles: true);
-
-            var extractedRoot = ResolveUpdateSourceRoot(sourceRoot);
-            var installedTarget = IsInstalledLocation(targetDirNorm);
-
-            onProgress?.Invoke("Copying update files...");
-            CopyTree(extractedRoot, targetDirNorm);
-
-            var targetExe = Path.Combine(targetDirNorm, "OddSnap.exe");
-            if (installedTarget)
-            {
-                onProgress?.Invoke("Refreshing app registration...");
-                RegisterApp(targetDirNorm, targetExe, versionLabel);
-            }
-
-            if (launchAfter)
-            {
-                onProgress?.Invoke("Launching updated OddSnap...");
-                if (!TryLaunch(targetExe, targetDirNorm, ""))
-                    throw new InvalidOperationException("The update was applied, but OddSnap could not be restarted.");
-            }
-        }
-        finally
-        {
-            TryDeleteDirectory(sourceRoot);
-            TryDeleteFile(packagePath);
-        }
-    }
-
-    private static bool TryLaunch(string exePath, string workingDir, string args)
-    {
-        const int attempts = 6;
-        Exception? lastError = null;
-        for (int i = 0; i < attempts; i++)
-        {
-            try
-            {
-                if (!File.Exists(exePath))
-                {
-                    Thread.Sleep(150 * (i + 1));
-                    continue;
-                }
-
-                var proc = Process.Start(new ProcessStartInfo
-                {
-                    FileName = exePath,
-                    Arguments = args,
-                    UseShellExecute = true,
-                    WorkingDirectory = workingDir,
-                });
-
-                if (proc != null)
-                    return true;
-            }
-            catch (Exception ex)
-            {
-                lastError = ex;
-                Thread.Sleep(150 * (i + 1));
-            }
-        }
-
-        AppDiagnostics.LogWarning(
-            "install.launch",
-            $"Failed to launch {Path.GetFileName(exePath)} from {Path.GetFileName(workingDir)}.",
-            lastError);
-        return false;
-    }
-
-    private static string ResolveUpdateTargetDirectory(string? installedLocation, string runningAppDirectory, bool runningInstalledCopy)
-    {
-        if (runningInstalledCopy && !string.IsNullOrWhiteSpace(installedLocation))
-            return NormalizeTargetDirectory(installedLocation);
-
-        return NormalizeTargetDirectory(runningAppDirectory);
-    }
-
     private static string NormalizeTargetDirectory(string? targetDir)
     {
         var candidate = string.IsNullOrWhiteSpace(targetDir) ? DefaultInstallPath : targetDir.Trim();
@@ -431,63 +301,6 @@ public static class InstallService
         }
 
         throw new IOException($"Failed to copy '{source}' to '{destination}'.", lastError);
-    }
-
-    private static string ResolveUpdateSourceRoot(string extractedRoot)
-    {
-        var directExe = Path.Combine(extractedRoot, "OddSnap.exe");
-        if (File.Exists(directExe))
-            return extractedRoot;
-
-        var childDirs = Directory.EnumerateDirectories(extractedRoot).ToList();
-        if (childDirs.Count == 1 && File.Exists(Path.Combine(childDirs[0], "OddSnap.exe")))
-            return childDirs[0];
-
-        var exe = Directory.EnumerateFiles(extractedRoot, "OddSnap.exe", SearchOption.AllDirectories).FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(exe))
-            return Path.GetDirectoryName(exe) ?? extractedRoot;
-
-        return extractedRoot;
-    }
-
-    private static void WaitForFileUnlocks(string targetDir)
-    {
-        var targetExe = Path.Combine(targetDir, "OddSnap.exe");
-        Exception? lastError = null;
-        for (int i = 0; i < 30; i++)
-        {
-            try
-            {
-                if (!File.Exists(targetExe))
-                    return;
-
-                using var stream = new FileStream(targetExe, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-                return;
-            }
-            catch (Exception ex)
-            {
-                lastError = ex;
-                Thread.Sleep(200);
-            }
-        }
-
-        throw new IOException($"Timed out waiting for '{targetExe}' to close.", lastError);
-    }
-
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-                File.Delete(path);
-        }
-        catch (Exception ex)
-        {
-            AppDiagnostics.LogWarning(
-                "install.update-cleanup",
-                $"Failed to delete update package {Path.GetFileName(path)}: {ex.Message}",
-                ex);
-        }
     }
 
     private static void TryDeleteDirectory(string path)

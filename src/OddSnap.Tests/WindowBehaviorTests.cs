@@ -165,7 +165,7 @@ public sealed class WindowBehaviorTests
     public void OnlyWhatFadesOverYourWorkIsSeeThrough()
     {
         // A see-through window has no shadow. The last one is never seen: it only holds a menu or Windows' share window.
-        string[] allowed = ["ToastWindow.xaml", "PreviewWindow.xaml", "PinnedCaptureWindow.cs", "UnseenWindow.cs"];
+        string[] allowed = ["ToastWindow.xaml", "PinnedCaptureWindow.cs", "UnseenWindow.cs"];
         var found = Directory.EnumerateFiles(Source(), "*.*", SearchOption.AllDirectories)
             .Where(file => Path.GetExtension(file) is ".cs" or ".xaml" && !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .Where(file => Path.GetExtension(file) == ".cs"

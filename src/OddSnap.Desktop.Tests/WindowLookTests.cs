@@ -14,7 +14,7 @@ public class WindowLookTests
     public static TheoryData<string, bool, bool> All()
     {
         var all = new TheoryData<string, bool, bool>();
-        foreach (var name in (string[])["Setup", "Tutorial", "Text", "Resize", "Shrink", "Backdrop", "Pinned", "Preview", "Toast", "ToastPicture", "Toolbar", "News", "Question", "Recent", "Sticker", "Recording"])
+        foreach (var name in (string[])["Setup", "Tutorial", "Text", "Resize", "Shrink", "Backdrop", "Pinned", "Toast", "ToastPicture", "Toolbar", "News", "Question", "Recent", "Sticker", "Recording"])
             foreach (var mac in (bool[])[true, false])
                 foreach (var dark in (bool[])[true, false])
                     all.Add(name, mac, dark);
@@ -48,7 +48,6 @@ public class WindowLookTests
             "Shrink" => new ShrinkWindow(SavePicture(folder), recording: false),
             "Backdrop" => new BackdropWindow(Picture(), settings.Settings.Backdrop, "Save"),
             "Pinned" => new PinnedCaptureWindow(Picture(), null),
-            "Preview" => new PreviewWindow(Picture()),
             "Toast" => Toast(ToastSpec.Standard("Copied to clipboard", "1280 × 720") with { SuppressSound = true }),
             "ToastPicture" => Toast(ToastSpec.InlinePreview(Picture(), "Saved", "Screenshot 2026-01-01.png") with { SuppressSound = true }),
             "Toolbar" => new CaptureToolbarWindow(settings.Settings),

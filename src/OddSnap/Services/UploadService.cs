@@ -275,9 +275,6 @@ public static partial class UploadService
     public static bool IsAiChatDestination(UploadDestination dest) =>
         dest == UploadDestination.AiChat;
 
-    public static bool AiChatProviderRequiresHostedImage(AiChatProvider provider) =>
-        provider == AiChatProvider.GoogleLens;
-
     public static UploadDestination NormalizeAiChatUploadDestination(UploadDestination destination) =>
         destination is UploadDestination.None or UploadDestination.AiChat
             ? UploadDestination.TempHosts

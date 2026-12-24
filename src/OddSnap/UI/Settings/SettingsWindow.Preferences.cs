@@ -410,11 +410,7 @@ public partial class SettingsWindow
             selected,
             value => _settingsService.Settings.ToastPosition = value,
             value => ToastPositionCombo.SelectedIndex = (int)value,
-            value =>
-            {
-                ToastWindow.SetPosition(value);
-                PreviewWindow.SetPosition(value);
-            });
+            ToastWindow.SetPosition);
     }
 
     private void UiScaleCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)

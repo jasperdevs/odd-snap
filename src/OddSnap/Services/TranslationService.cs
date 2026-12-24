@@ -29,14 +29,6 @@ public static class TranslationService
     private static string _cachedArgosStatus = "Checking install state...";
     private static DateTime _cachedArgosCheckedUtc;
 
-    public static string GetModelLabel(TranslationModel model) => model switch
-    {
-        TranslationModel.Argos => "Argos Translate",
-        TranslationModel.Google => "Google Translate",
-        TranslationModel.OpenSourceLocal => "Local model",
-        _ => "Argos Translate"
-    };
-
     public static readonly IReadOnlyList<(string Code, string Name)> SupportedLanguages = new[]
     {
         ("auto", "Auto-detect"),
@@ -305,11 +297,6 @@ public static class TranslationService
     {
         _googleApiKey = key;
     }
-
-    public static bool HasGoogleApiKey => !string.IsNullOrWhiteSpace(_googleApiKey);
-
-    public static bool SupportsAutoDetect(TranslationModel model) =>
-        model is TranslationModel.Google or TranslationModel.OpenSourceLocal;
 
     public static async Task<string?> GetConfigurationErrorAsync(string fromCode, TranslationModel model, CancellationToken cancellationToken = default)
     {
