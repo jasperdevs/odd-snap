@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -73,7 +74,7 @@ internal static class Program
             Top = area.Y / scale,
             Width = area.Width / scale,
             Height = area.Height / scale,
-            Content = new TextBlock { Text = "Hello OddSnap 2468", FontSize = 26, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            Content = new TextBlock { Text = "Hello OddSnap 2468", FontSize = 26 / scale, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
         };
         window.Show();
         Pump(1500);
@@ -129,22 +130,22 @@ internal static class Program
             int pressed = 0;
             using (Desktop.RegisterHotkey(1 | 4, 'K', () => pressed++, null) ?? throw new InvalidOperationException("it was not given"))
             {
-                Press("alt+shift+k", "k", "option down, shift down");
+                Press("alt+shift+k", 40, option | shift);
                 Pump(1000);
             }
 
             Require(pressed == 1, $"called {pressed} times");
-            Press("alt+shift+k", "k", "option down, shift down");
+            Press("alt+shift+k", 40, option | shift);
             Pump(500);
             Require(pressed == 1, "still there after it was given back");
         });
         Check("Keys are seen for recordings", () =>
         {
             var keys = new List<uint>();
-            using (Desktop.WatchInput((_, _, _) => { }, (key, _, _) => { lock (keys) keys.Add(key); }) ?? throw new NotHere("not allowed"))
+            using (Desktop.WatchInput((_, _, _) => { }, (_, key, _) => { lock (keys) keys.Add(key); }) ?? throw new NotHere("not allowed"))
             {
                 Pump(300);
-                Press("b", "b", "");
+                Press("b", 11, 0);
                 Pump(700);
             }
 
@@ -169,7 +170,7 @@ internal static class Program
             Require(back.Size == picture.Size, $"size {back.Size}");
             RequireRed(back.GetPixel(30, 20));
             if (OperatingSystem.IsLinux())
-                Require(Output("xclip", "-selection", "clipboard", "-t", "TARGETS", "-o").Contains("image/png", StringComparison.Ordinal), "other programs don't see a PNG");
+                Require(Clipboards.Wait(() => Task.Run(() => Output("xclip", "-selection", "clipboard", "-t", "TARGETS", "-o"))).Contains("image/png", StringComparison.Ordinal), "other programs don't see a PNG");
         });
         Check("Text is read from a picture", () =>
         {
@@ -283,14 +284,32 @@ internal static class Program
         Dispatcher.PushFrame(frame);
     }
 
-    /// <summary>Presses keys as if somebody did, with a tool of the system.</summary>
-    private static void Press(string onLinux, string keyOfMac, string modifiersOfMac)
+    private const ulong option = 0x80000, shift = 0x20000;
+
+    /// <summary>Presses keys as if somebody did. On a Mac that needs to be allowed under Accessibility.</summary>
+    private static void Press(string onLinux, ushort keyOfMac, ulong modifiersOfMac)
     {
         if (OperatingSystem.IsLinux())
+        {
             Output("xdotool", "key", onLinux);
-        else
-            Output("osascript", "-e", $"tell application \"System Events\" to keystroke \"{keyOfMac}\"{(modifiersOfMac.Length > 0 ? $" using {{{modifiersOfMac}}}" : "")}");
+            return;
+        }
+
+        foreach (byte down in (byte[])[1, 0])
+        {
+            nint press = CGEventCreateKeyboardEvent(0, keyOfMac, down);
+            CGEventSetFlags(press, modifiersOfMac);
+            CGEventPost(0, press);
+            CFRelease(press);
+            Thread.Sleep(40);
+        }
     }
+
+    private const string Quartz = "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices";
+    [DllImport(Quartz)] private static extern nint CGEventCreateKeyboardEvent(nint source, ushort key, byte down);
+    [DllImport(Quartz)] private static extern void CGEventSetFlags(nint press, ulong flags);
+    [DllImport(Quartz)] private static extern void CGEventPost(uint place, nint press);
+    [DllImport(Quartz)] private static extern void CFRelease(nint value);
 
     private static string Output(string program, params string[] arguments)
     {

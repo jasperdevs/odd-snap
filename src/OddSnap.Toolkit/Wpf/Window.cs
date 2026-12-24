@@ -149,18 +149,19 @@ namespace System.Windows
             // Its size and what is in it are there before it is on the screen. While it was hidden nothing was laid out.
             _host.Surface.QueueMeasure(this);
             _host.Surface.UpdateLayout();
-            if (!_wasShown)
-                PutAtStart();
+            Drawing.Point? place = !_wasShown ? PutAtStart() : double.IsNaN(Left) || double.IsNaN(Top) ? null : _host.ToPixels(Left, Top);
             _host.ShowActivated = ShowActivated;
             _host.ApplyState(WindowState);
+            _host.IsOpening = true;
             // The owner can also be a capture window or the editor.
             if ((_owner?._host ?? Forms.Form.FromHandle(_ownerHandle)?.Window) is { IsVisible: true } owner)
                 _host.Show(owner);
             else
                 _host.Show();
-            // Some window managers choose their own place first.
-            if (WindowState == WindowState.Normal && !double.IsNaN(Left) && !double.IsNaN(Top))
-                _host.Put(Left, Top);
+            _host.IsOpening = false;
+            // macOS and some window managers choose their own place first.
+            if (WindowState == WindowState.Normal && place is { } wanted)
+                _host.PutBack(wanted);
             SurfaceIsShown = true;
             SurfaceChanged();
             if (_wasShown)
@@ -301,13 +302,15 @@ namespace System.Windows
 
         private double MonitorScale => _host?.Scale ?? SystemDesktop.Current.Monitors.First(monitor => monitor.IsPrimary).Scale;
 
-        private void PutAtStart()
+        /// <summary>Where it opens, or nothing if the system chooses.</summary>
+        private Drawing.Point? PutAtStart()
         {
             if (WindowStartupLocation == WindowStartupLocation.Manual)
             {
-                if (!double.IsNaN(Left) && !double.IsNaN(Top))
-                    _host!.Put(Left, Top);
-                return;
+                if (double.IsNaN(Left) || double.IsNaN(Top))
+                    return null;
+                _host!.Put(Left, Top);
+                return _host.ToPixels(Left, Top);
             }
 
             var monitors = SystemDesktop.Current.Monitors;
@@ -323,7 +326,9 @@ namespace System.Windows
             var size = _host!.ClientSize;
             double x = area.X + (area.Width - size.Width * monitor.Scale) / 2, y = area.Y + (area.Height - size.Height * monitor.Scale) / 2;
             var room = monitor.WorkingArea;
-            _host.PutPixels((int)Math.Max(room.X, Math.Min(x, room.Right - size.Width * monitor.Scale)), (int)Math.Max(room.Y, Math.Min(y, room.Bottom - size.Height * monitor.Scale)));
+            var place = new Drawing.Point((int)Math.Max(room.X, Math.Min(x, room.Right - size.Width * monitor.Scale)), (int)Math.Max(room.Y, Math.Min(y, room.Bottom - size.Height * monitor.Scale)));
+            _host.PutPixels(place.X, place.Y);
+            return place;
         }
 
         private void PlaceChanged()

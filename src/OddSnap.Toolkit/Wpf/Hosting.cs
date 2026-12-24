@@ -478,7 +478,24 @@ internal sealed class WindowHost : AvaloniaWindow
         _window.Arrange(new Rect(size));
     }
 
-    public void Put(double left, double top) => PutPixels((int)Math.Round(left * Scale), (int)Math.Round(top * Scale));
+    /// <summary>The system moves a window around while it opens it. That is not where it should be.</summary>
+    public bool IsOpening { get; set; }
+
+    public Drawing.Point ToPixels(double left, double top) => new((int)Math.Round(left * Scale), (int)Math.Round(top * Scale));
+
+    public void Put(double left, double top)
+    {
+        var place = ToPixels(left, top);
+        PutPixels(place.X, place.Y);
+    }
+
+    /// <summary>To its place after it was opened, also for what the window knows about it.</summary>
+    public void PutBack(Drawing.Point place)
+    {
+        PutPixels(place.X, place.Y);
+        _window.Follow(place.X / Scale, place.Y / Scale, new Size(ClientSize.Width, ClientSize.Height), System.Windows.WindowState.Normal);
+    }
+
     public void PutPixels(int x, int y) => Position = ScreenSpace.ToSystem(new Drawing.Point(x, y));
 
     public void ApplyState(WindowState state) => WindowState = state switch
@@ -490,7 +507,7 @@ internal sealed class WindowHost : AvaloniaWindow
 
     private void Follow()
     {
-        if (_closeForGood || !IsVisible)
+        if (_closeForGood || !IsVisible || IsOpening)
             return;
         var at = ScreenSpace.FromSystem(Position);
         var state = WindowState switch { Avalonia.Controls.WindowState.Minimized => System.Windows.WindowState.Minimized, Avalonia.Controls.WindowState.Normal => System.Windows.WindowState.Normal, _ => System.Windows.WindowState.Maximized };
