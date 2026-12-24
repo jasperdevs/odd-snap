@@ -11,7 +11,7 @@ public sealed class HotkeyService : IDisposable
 
     public event Action? HotkeyPressed, OcrHotkeyPressed, PickerHotkeyPressed, ScanHotkeyPressed, RulerHotkeyPressed, StickerHotkeyPressed, GifHotkeyPressed,
         FullscreenHotkeyPressed, ActiveWindowHotkeyPressed, ScrollCaptureHotkeyPressed, AiRedirectHotkeyPressed, CenterHotkeyPressed, LastRegionHotkeyPressed,
-        PinLastHotkeyPressed, RecordGifHotkeyPressed, ToolbarHotkeyPressed, CopyOnlyHotkeyPressed;
+        PinLastHotkeyPressed, RecentHotkeyPressed, RecordGifHotkeyPressed, ToolbarHotkeyPressed, CopyOnlyHotkeyPressed;
 
     private bool Register(string name, uint modifiers, uint key, Func<Action?> pressed)
     {
@@ -50,6 +50,7 @@ public sealed class HotkeyService : IDisposable
     public bool RegisterCenter(uint modifiers, uint key) => Register("center", modifiers, key, () => CenterHotkeyPressed);
     public bool RegisterLastRegion(uint modifiers, uint key) => Register("last-region", modifiers, key, () => LastRegionHotkeyPressed);
     public bool RegisterPinLast(uint modifiers, uint key) => Register("pin-last", modifiers, key, () => PinLastHotkeyPressed);
+    public bool RegisterRecent(uint modifiers, uint key) => Register("recent", modifiers, key, () => RecentHotkeyPressed);
     public bool RegisterRecordGif(uint modifiers, uint key) => Register("record-gif", modifiers, key, () => RecordGifHotkeyPressed);
     public bool RegisterToolbar(uint modifiers, uint key) => Register("toolbar", modifiers, key, () => ToolbarHotkeyPressed);
     public bool RegisterCopyOnly(uint modifiers, uint key) => Register("copy-only", modifiers, key, () => CopyOnlyHotkeyPressed);

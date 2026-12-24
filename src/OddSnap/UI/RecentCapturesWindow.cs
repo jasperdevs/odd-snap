@@ -92,6 +92,10 @@ internal sealed class RecentCapturesWindow : Window
             e.Handled = true;
             await RunAction(entry, action.Value);
         };
+        FileDrag.Attach(_items, GetFileAt,
+            // Otherwise the list goes on selecting what the mouse passes.
+            starting: () => Mouse.Capture(null),
+            missing: () => _status.Text = T("This capture is no longer on disk."));
         var body = new Grid();
         body.Children.Add(_items);
         _empty.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
@@ -372,6 +376,17 @@ internal sealed class RecentCapturesWindow : Window
             if (!_closed && action is RecentCaptureAction.Copy or RecentCaptureAction.CopyPath) _status.Text = T("Copied");
         }
         catch (Exception exception) { if (!_closed) _status.Text = exception.Message; }
+    }
+
+    /// <summary>The capture whose row this is part of. Not for its buttons, nor for the scroll bar.</summary>
+    private static string? GetFileAt(object source)
+    {
+        if (IsButtonSource(source))
+            return null;
+        var current = source as DependencyObject;
+        while (current is not null and not ListBoxItem)
+            current = current is Visual ? VisualTreeHelper.GetParent(current) : LogicalTreeHelper.GetParent(current);
+        return current is ListBoxItem { Tag: HistoryEntry entry } ? entry.FilePath : null;
     }
 
     private static bool IsButtonSource(object source)

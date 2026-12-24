@@ -221,6 +221,7 @@ public partial class App
             {
                 case SingleInstanceActivationRequest.OpenSettings: ShowSettings(); break;
                 case SingleInstanceActivationRequest.History: ShowHistory(); break;
+                case SingleInstanceActivationRequest.RecentCaptures: ToggleRecentCaptures(); break;
                 case SingleInstanceActivationRequest.Capture: OnHotkeyPressed(); break;
                 case SingleInstanceActivationRequest.Fullscreen: OnFullscreenHotkeyPressed(); break;
                 case SingleInstanceActivationRequest.ActiveWindow: OnActiveWindowHotkeyPressed(); break;

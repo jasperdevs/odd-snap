@@ -390,7 +390,7 @@ public partial class SettingsWindow
         var isText = HistoryCategoryCombo.SelectedIndex == 1;
         var isColors = HistoryCategoryCombo.SelectedIndex == 3;
         var isCodes = HistoryCategoryCombo.SelectedIndex == 5;
-        var showSearch = (isImages && _settingsService.Settings.ShowImageSearchBar && !_imageSearchRowAutoHidden) ||
+        var showSearch = (isImages && _settingsService.Settings.ShowImageSearchBar) ||
                          isText ||
                          isColors ||
                          isCodes;
@@ -429,15 +429,6 @@ public partial class SettingsWindow
         UpdateImageSearchActionButtons();
         UpdateImageSearchPlaceholderText();
         UpdateHistoryActionButtons();
-    }
-
-    private void SetImageSearchRowAutoHidden(bool hidden)
-    {
-        if (_imageSearchRowAutoHidden == hidden)
-            return;
-
-        _imageSearchRowAutoHidden = hidden;
-        UpdateImageSearchUi();
     }
 
 }

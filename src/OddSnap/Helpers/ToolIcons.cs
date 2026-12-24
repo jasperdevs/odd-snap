@@ -22,6 +22,7 @@ public static partial class ToolIcons
         ["_recordGif"] = "record",
         ["_lastRegion"] = "lastRegion",
         ["_pinLast"] = "pin",
+        ["_recent"] = "recent",
         ["_toolbar"] = "more",
     };
 

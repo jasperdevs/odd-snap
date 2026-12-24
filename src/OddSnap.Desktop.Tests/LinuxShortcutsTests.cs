@@ -24,6 +24,7 @@ public sealed class LinuxShortcutsTests
     [InlineData("gif", "record")]
     [InlineData("record-gif", "gif")]
     [InlineData("toolbar", "toolbar")]
+    [InlineData("recent", "recent")]
     public void Command_StartsOddSnapWithAWordItKnows(string id, string word)
     {
         string command = GnomeShortcuts.Command("/home/me/It's OddSnap.AppImage", id);

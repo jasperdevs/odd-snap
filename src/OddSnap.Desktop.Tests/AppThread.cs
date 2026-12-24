@@ -125,7 +125,7 @@ internal static class AppThread
     /// <summary>What copies, selects all and undoes. The system decides it and not the look.</summary>
     public static Avalonia.Input.RawInputModifiers CommandKey => OperatingSystem.IsMacOS() ? Avalonia.Input.RawInputModifiers.Meta : Avalonia.Input.RawInputModifiers.Control;
 
-    private static (Avalonia.Controls.TopLevel Top, Avalonia.Point At) Place(FrameworkElement element, Point? at)
+    public static (Avalonia.Controls.TopLevel Top, Avalonia.Point At) Place(FrameworkElement element, Point? at)
     {
         var surface = (ViewSurface)element.Surface!;
         var point = element.TransformToAncestor(surface.Root).Transform(at ?? new Point(element.RenderSize.Width / 2, element.RenderSize.Height / 2));

@@ -85,6 +85,7 @@ public class AppSettingsTests
     [InlineData("_activeWindow")]
     [InlineData("_scrollCapture")]
     [InlineData("_pinLast")]
+    [InlineData("_recent")]
     [InlineData("_copyOnly")]
     [InlineData("_lastRegion")]
     public void GetToolHotkey_OptionalTools_DisabledByDefault(string toolId)

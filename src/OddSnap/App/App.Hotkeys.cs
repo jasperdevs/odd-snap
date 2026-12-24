@@ -29,6 +29,7 @@ public partial class App
         _hotkeyService.AiRedirectHotkeyPressed += OnAiRedirectHotkeyPressed;
         _hotkeyService.LastRegionHotkeyPressed += OnLastRegionHotkeyPressed;
         _hotkeyService.PinLastHotkeyPressed += PinLastCapture;
+        _hotkeyService.RecentHotkeyPressed += ToggleRecentCaptures;
         _hotkeyService.ToolbarHotkeyPressed += ToggleCaptureToolbar;
         _hotkeyService.CopyOnlyHotkeyPressed += OnCopyOnlyHotkeyPressed;
 
@@ -58,6 +59,8 @@ public partial class App
         TryRegister(_hotkeyService.RegisterRecordGif(recordGifModifiers, recordGifKey), "Record GIF", recordGifModifiers, recordGifKey);
         var (pinModifiers, pinKey) = s.GetToolHotkey("_pinLast");
         TryRegister(_hotkeyService.RegisterPinLast(pinModifiers, pinKey), "Pin last capture on top", pinModifiers, pinKey);
+        var (recentModifiers, recentKey) = s.GetToolHotkey("_recent");
+        TryRegister(_hotkeyService.RegisterRecent(recentModifiers, recentKey), "Recent captures", recentModifiers, recentKey);
         var (toolbarModifiers, toolbarKey) = s.GetToolHotkey("_toolbar");
         TryRegister(_hotkeyService.RegisterToolbar(toolbarModifiers, toolbarKey), "Show/hide toolbar", toolbarModifiers, toolbarKey);
         var (copyOnlyModifiers, copyOnlyKey) = s.GetToolHotkey("_copyOnly");

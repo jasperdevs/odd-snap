@@ -3631,9 +3631,7 @@
                                                                 ToolTip="Search the current history category"
                                                                 AutomationProperties.Name="History search"
                                                                 TextChanged="ImageSearchBox_TextChanged"
-                                                                PreviewKeyDown="ImageSearchBox_PreviewKeyDown"
-                                                                GotKeyboardFocus="ImageSearchBox_FocusChanged"
-                                                                LostKeyboardFocus="ImageSearchBox_FocusChanged">
+                                                                PreviewKeyDown="ImageSearchBox_PreviewKeyDown">
                                                         <ui:TextBox.Icon>
                                                             <ui:SymbolIcon Symbol="Search16"/>
                                                         </ui:TextBox.Icon>

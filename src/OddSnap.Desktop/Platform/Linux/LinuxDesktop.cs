@@ -1037,6 +1037,7 @@ internal sealed class PortalShortcuts(Portal? portal)
         "center" => "Center",
         "last-region" => "Last region",
         "pin-last" => "Pin last capture",
+        "recent" => "Recent captures",
         "record-gif" => "Record GIF",
         "toolbar" => "Capture toolbar",
         "copy-only" => "Copy only",
