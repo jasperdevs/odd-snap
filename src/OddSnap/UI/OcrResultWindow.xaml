@@ -18,7 +18,6 @@
     <Window.Resources>
         <!-- Controls use the app-wide Windows 11 (WPF-UI) styles. Only the loading
              shimmer has its own brush, published by ApplyTheme(). -->
-        <SolidColorBrush x:Key="TranslationShimmerBrush" Color="#14FFFFFF"/>
         <Style x:Key="OcrComboBoxStyle" TargetType="{x:Type ComboBox}" BasedOn="{StaticResource {x:Type ComboBox}}">
             <Setter Property="Height" Value="32"/>
             <Setter Property="FontSize" Value="14"/>
@@ -112,11 +111,11 @@
                         ClipToBounds="True"
                         IsHitTestVisible="False">
                     <Grid>
-                        <Rectangle x:Name="TranslationShimmerRect" Fill="{DynamicResource TranslationShimmerBrush}" RadiusX="4" RadiusY="4"/>
+                        <Rectangle x:Name="TranslationLoadingRect" Fill="{DynamicResource ThemeTabActiveBrush}" RadiusX="4" RadiusY="4"/>
                         <StackPanel Margin="12,8,12,8" VerticalAlignment="Center">
-                            <Border Height="8" Width="160" CornerRadius="4" Background="{DynamicResource TranslationShimmerBrush}" HorizontalAlignment="Left"/>
-                            <Border Height="8" Margin="0,8,0,0" CornerRadius="4" Background="{DynamicResource TranslationShimmerBrush}"/>
-                            <Border Height="8" Margin="0,8,40,0" CornerRadius="4" Background="{DynamicResource TranslationShimmerBrush}"/>
+                            <Border Height="8" Width="160" CornerRadius="4" Background="{DynamicResource ThemeTabActiveBrush}" HorizontalAlignment="Left"/>
+                            <Border Height="8" Margin="0,8,0,0" CornerRadius="4" Background="{DynamicResource ThemeTabActiveBrush}"/>
+                            <Border Height="8" Margin="0,8,40,0" CornerRadius="4" Background="{DynamicResource ThemeTabActiveBrush}"/>
                             <ProgressBar x:Name="TranslateProgressBar"
                                          Margin="0,8,0,0"
                                          IsIndeterminate="True"/>

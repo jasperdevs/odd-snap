@@ -388,7 +388,7 @@
                             </ui:TextBox.Icon>
                         </ui:TextBox>
                         <Popup x:Name="SettingsSearchPopup" PlacementTarget="{Binding ElementName=SettingsSearchBox}"
-                               Placement="Bottom" VerticalOffset="6" HorizontalOffset="-24"
+                               Placement="Bottom" VerticalOffset="6"
                                StaysOpen="True" AllowsTransparency="True">
                             <Border x:Name="SettingsSearchPanel" Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}"
                                     BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}"
@@ -3626,7 +3626,7 @@
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
                                                     <ui:TextBox x:Name="ImageSearchBox" Grid.ColumnSpan="2" Height="32" FontSize="14"
-                                                                PlaceholderText="Search screenshots, OCR text, or filenames..."
+                                                                PlaceholderText="Search screenshots"
                                                                 ToolTip="Search the current history category"
                                                                 AutomationProperties.Name="History search"
                                                                 TextChanged="ImageSearchBox_TextChanged"
@@ -3985,7 +3985,7 @@
                                                 <ComboBoxItem Content="None"/>
                                                 <ComboBoxItem Content="Remove.bg"/>
                                                 <ComboBoxItem Content="Photoroom"/>
-                                                <ComboBoxItem Content="Local (CPU/GPU)"/>
+                                                <ComboBoxItem Content="Local model"/>
                                             </ComboBox>
                                         </Grid>
                                         </Border>
@@ -4238,7 +4238,7 @@
                                             <TextBlock Text="Upload service" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Choose where screenshots and captures are uploaded." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ComboBox x:Name="UploadDestCombo" Grid.Column="2" Width="280" MaxDropDownHeight="320"
+                                        <ComboBox x:Name="UploadDestCombo" Grid.Column="2" MaxWidth="280" MaxDropDownHeight="320"
                                                   AutomationProperties.Name="Upload service"
                                                   ToolTip="Choose where screenshots and captures are uploaded."
                                                   SelectionChanged="UploadDestCombo_Changed">

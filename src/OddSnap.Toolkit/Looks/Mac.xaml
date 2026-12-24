@@ -370,6 +370,9 @@
                         <Border x:Name="Ring" CornerRadius="8" Margin="-2" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" BorderThickness="3" Opacity="0" IsHitTestVisible="False"/>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="CornerRadius" Value="13">
+                            <Setter TargetName="Ring" Property="CornerRadius" Value="15"/>
+                        </Trigger>
                         <Trigger Property="Icon" Value="{x:Null}">
                             <Setter TargetName="Icon" Property="Visibility" Value="Collapsed"/>
                         </Trigger>
@@ -666,36 +669,49 @@
 
     <Style TargetType="ScrollViewer"/>
 
+    <!-- A row of its box that opens, with the triangle of a Mac in front. -->
     <Style TargetType="Expander">
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="12"/>
         <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
         <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Rows.IsRow" Value="True"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Expander">
-                    <StackPanel>
-                        <ToggleButton x:Name="Head" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" HorizontalContentAlignment="Stretch">
-                            <ToggleButton.Template>
-                                <ControlTemplate TargetType="ToggleButton">
-                                    <Grid Background="Transparent" MinHeight="32">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Path x:Name="Arrow" Data="M 0,0 L 4.5,4.5 L 0,9" Stroke="{DynamicResource TextFillColorSecondaryBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="16" Height="10" VerticalAlignment="Center"/>
-                                        <ContentPresenter Grid.Column="1" VerticalAlignment="Center"/>
-                                    </Grid>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsChecked" Value="True">
-                                            <Setter TargetName="Arrow" Property="Data" Value="M 0,2 L 4.5,6.5 L 9,2"/>
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </ToggleButton.Template>
-                            <ContentPresenter Content="{TemplateBinding Header}"/>
-                        </ToggleButton>
-                        <ContentPresenter x:Name="Inside" Visibility="Collapsed"/>
-                    </StackPanel>
+                    <Border CornerRadius="{TemplateBinding CornerRadius}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                        <StackPanel>
+                            <ToggleButton x:Name="Head" CornerRadius="{TemplateBinding CornerRadius}" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" HorizontalContentAlignment="Stretch">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Over" CornerRadius="{TemplateBinding CornerRadius}" Background="Transparent" Padding="10,9">
+                                            <Grid MinHeight="19">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Path x:Name="Arrow" Data="M 0,0 L 4.5,4.5 L 0,9" Stroke="{DynamicResource TextFillColorSecondaryBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="16" Height="10" VerticalAlignment="Center"/>
+                                                <ContentPresenter Grid.Column="1" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="Arrow" Property="Data" Value="M 0,2 L 4.5,6.5 L 9,2"/>
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Over" Property="Background" Value="{DynamicResource HoverOverlayBrush}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                                <ContentPresenter Content="{TemplateBinding Header}"/>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="Inside" Margin="10,4,10,12" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsExpanded" Value="True">
                             <Setter TargetName="Inside" Property="Visibility" Value="Visible"/>
@@ -834,6 +850,9 @@
     </Style>
     <Style x:Key="#SettingsSearchBox">
         <Setter Property="ui:TextBox.CornerRadius" Value="16"/>
+    </Style>
+    <Style x:Key="#ImageSearchBox">
+        <Setter Property="ui:TextBox.CornerRadius" Value="{DynamicResource SearchFieldCornerRadius}"/>
     </Style>
     <Style x:Key="#SettingsSearchPanel">
         <Setter Property="Border.Background" Value="{DynamicResource PopupBackgroundBrush}"/>

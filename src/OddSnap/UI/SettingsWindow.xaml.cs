@@ -331,8 +331,8 @@ public partial class SettingsWindow : Window
         StickerLocalEngineProgress.Value = 0;
         StickerLocalEngineProgressText.Visibility = Visibility.Visible;
         StickerLocalEngineProgressText.Text = BuildRuntimeRefreshFailureDetail("Settings -> Stickers", message);
-        SetLoadingTextShimmer(StickerLocalEngineStatusText, false);
-        SetLoadingTextShimmer(StickerLocalEngineProgressText, false);
+        WindowParts.ShowWorking(StickerLocalEngineStatusText, false);
+        WindowParts.ShowWorking(StickerLocalEngineProgressText, false);
     }
 
     private static string BuildRuntimeRefreshFailureDetail(string settingsPanel, string message)

@@ -18,6 +18,9 @@ public static class SystemLook
 
     public static bool IsDark { get; private set; }
 
+    /// <summary>The line between two rows of a box starts at the text on a Mac. On GNOME it goes all the way.</summary>
+    public static double LineInset => IsMac ? 10 : 0;
+
     public static ResourceDictionary Resources { get; } = [];
 
     /// <summary>The app is made for the 14 pixels of Windows. The text of macOS has 13, and that of GNOME 11 points.</summary>
@@ -48,6 +51,7 @@ public static class SystemLook
         bool round = Desktop.Current.Glass == GlassKind.Liquid;
         Colors["PopupCornerRadius"] = new CornerRadius(round ? 13 : 7);
         Colors["PopupItemCornerRadius"] = new CornerRadius(round ? 8 : 5);
+        Colors["SearchFieldCornerRadius"] = new CornerRadius(round ? 13 : 6);
         Colors["NavSelectedWeight"] = round ? FontWeights.SemiBold : FontWeights.Normal;
 
         if (_loaded != IsMac)
@@ -93,7 +97,7 @@ public static class SystemLook
             ("SolidBackgroundFillColorBaseBrush", dark ? C(0x262626) : C(0xF5F5F5)), ("SolidBackgroundFillColorTertiaryBrush", dark ? C(0x323232) : C(0xFFFFFF)), ("SolidBackgroundFillColorQuarternaryBrush", dark ? C(0x2E2E2E) : C(0xF6F6F6)),
             ("CardBackgroundFillColorDefaultBrush", Ink(0.028, 0.045)), ("CardBackgroundFillColorSecondaryBrush", Ink(0.05, 0.07)), ("CardStrokeColorDefaultBrush", Ink(0.06, 0.07)), ("CardStrokeColorDefaultSolidBrush", dark ? C(0x383838) : C(0xE4E4E4)),
             ("ControlFillColorDefaultBrush", dark ? C(0xFFFFFF, 0.18) : C(0xFFFFFF)), ("ControlFillColorSecondaryBrush", dark ? C(0xFFFFFF, 0.22) : C(0xFBFBFB)), ("ControlFillColorTertiaryBrush", dark ? C(0xFFFFFF, 0.3) : C(0xE8E8E8)),
-            ("ControlStrokeColorDefaultBrush", dark ? C(0xFFFFFF, 0.06) : C(0, 0.14)), ("ControlStrokeColorSecondaryBrush", Ink(0.18, 0.1)), ("DividerStrokeColorDefaultBrush", Ink(0.08, 0.09)),
+            ("ControlStrokeColorDefaultBrush", dark ? C(0xFFFFFF, 0.06) : C(0, 0.14)), ("ControlStrokeColorSecondaryBrush", Ink(0.18, 0.1)), ("ControlStrongStrokeColorDisabledBrush", Ink(0.18, 0.1)), ("DividerStrokeColorDefaultBrush", Ink(0.08, 0.09)),
             ("SubtleFillColorSecondaryBrush", Ink(0.06, 0.09)), ("SubtleFillColorTertiaryBrush", Ink(0.11, 0.14)), ("LayerFillColorAltBrush", none),
             ("SurfaceStrokeColorDefaultBrush", Ink(0.12, 0.16)), ("SurfaceStrokeColorFlyoutBrush", Ink(0.12, 0.16)),
             ("DestructiveFillBrush", dark ? C(0xE0352B) : C(0xE5342A)), ("SystemFillColorCriticalBrush", dark ? C(0xFF453A) : C(0xD70015)), ("SystemFillColorCriticalBackgroundBrush", dark ? C(0xFF453A, 0.2) : C(0xFF3B30, 0.14)),
@@ -129,7 +133,7 @@ public static class SystemLook
             ("CardBackgroundFillColorDefaultBrush", dark ? C(0xFFFFFF, 0.08) : C(0xFFFFFF)), ("CardBackgroundFillColorSecondaryBrush", dark ? C(0xFFFFFF, 0.11) : C(0xF5F5F6)),
             ("CardStrokeColorDefaultBrush", dark ? C(0, 0) : C(0x000006, 0.09)), ("CardStrokeColorDefaultSolidBrush", dark ? C(0x2E2E32) : C(0xE6E6E7)),
             ("ControlFillColorDefaultBrush", Ink(0.1)), ("ControlFillColorSecondaryBrush", Ink(0.15)), ("ControlFillColorTertiaryBrush", Ink(0.3)),
-            ("ControlStrokeColorDefaultBrush", C(0, 0)), ("ControlStrokeColorSecondaryBrush", Ink(0.15)), ("DividerStrokeColorDefaultBrush", dark ? C(0, 0.36) : C(0x000006, 0.09)),
+            ("ControlStrokeColorDefaultBrush", C(0, 0)), ("ControlStrokeColorSecondaryBrush", Ink(0.15)), ("ControlStrongStrokeColorDisabledBrush", Ink(0.15)), ("DividerStrokeColorDefaultBrush", dark ? C(0, 0.36) : C(0x000006, 0.09)),
             ("SubtleFillColorSecondaryBrush", Ink(0.07)), ("SubtleFillColorTertiaryBrush", Ink(0.13)), ("LayerFillColorAltBrush", C(0, 0)),
             ("SurfaceStrokeColorDefaultBrush", dark ? C(0xFFFFFF, 0.1) : C(0x000006, 0.12)), ("SurfaceStrokeColorFlyoutBrush", dark ? C(0xFFFFFF, 0.1) : C(0x000006, 0.12)),
             ("DestructiveFillBrush", dark ? C(0xC01C28) : C(0xE01B24)), ("SystemFillColorCriticalBrush", dark ? C(0xFF938C) : C(0xC30000)), ("SystemFillColorCriticalBackgroundBrush", dark ? C(0xC01C28, 0.35) : C(0xE01B24, 0.15)),

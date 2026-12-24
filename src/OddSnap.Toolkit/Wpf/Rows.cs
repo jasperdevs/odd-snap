@@ -78,13 +78,13 @@ public static class Rows
         }
     }
 
-    /// <summary>The line above a row, not all the way on a Mac.</summary>
+    /// <summary>The line above a row.</summary>
     internal static void DrawLine(Border border, Media.DrawingContext context)
     {
         var row = border.TemplatedParent is Control { } owner && (bool)owner.GetValue(HasLineProperty)! && border.BorderThickness.Left > 0 ? owner : (FrameworkElement)border;
         if (!(bool)row.GetValue(HasLineProperty)! || row.TryFindResource("DividerStrokeColorDefaultBrush") is not Media.Brush brush)
             return;
-        double inset = SystemLook.IsMac ? 10 : 0;
+        double inset = SystemLook.LineInset;
         context.DrawRectangle(brush, null, new Rect(inset, 0, Math.Max(0, border.RenderSize.Width - inset * 2), 1));
     }
 }

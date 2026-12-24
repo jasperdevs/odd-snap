@@ -301,6 +301,7 @@ public partial class SettingsWindow
         SettingsSearchBox.Text = "";
 
         SelectMainTab(entry.Tab);
+        MenuChanged(); // the search box is empty again, also when the page stays the same
         RevealTarget(entry.Target);
         // Let the newly visible panel lay out before scrolling to the target.
         Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () =>

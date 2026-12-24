@@ -63,7 +63,6 @@ public partial class SettingsWindow
 
             UpdateStatusText.Text = LocalizationService.Translate("Update failed");
             UpdateDetailText.Text = LocalizationService.Translate("Try checking again, or open the latest release manually.");
-            SetLoadingTextShimmer(UpdateStatusText, false, isTitle: true);
             ToastWindow.ShowError(
                 LocalizationService.Translate("Update failed"),
                 LocalizationService.Translate("OddSnap could not finish the update. Try checking again, or open the release manually from Settings -> About.") + "\n" + ex.Message);
@@ -158,7 +157,6 @@ public partial class SettingsWindow
     private void ShowCurrentBuild(UpdateState state)
     {
         UpdateStatusText.Text = "OddSnap";
-        SetLoadingTextShimmer(UpdateStatusText, false, isTitle: true);
         SetTextWithLink(
             UpdateDetailText,
             DescribeVersion(state),
@@ -242,7 +240,6 @@ public partial class SettingsWindow
         DownloadUpdateButton.Content = LocalizationService.Translate("Updating...");
         UpdateStatusText.Text = LocalizationService.Translate("Preparing update...");
         UpdateDetailText.Text = LocalizationService.Translate("OddSnap will close, update, and reopen automatically.");
-        SetLoadingTextShimmer(UpdateStatusText, true, isTitle: true);
 
         try
         {
@@ -263,7 +260,6 @@ public partial class SettingsWindow
             }
 
             UpdateStatusText.Text = LocalizationService.Translate("Downloading update...");
-            SetLoadingTextShimmer(UpdateStatusText, true, isTitle: true);
             // Cancel only when the download stalls, not after a fixed total time:
             // a full package on a slow connection can legitimately take minutes.
             using var downloadTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(VelopackUpdateStallTimeoutSeconds));
@@ -318,7 +314,6 @@ public partial class SettingsWindow
         catch (OperationCanceledException ex) when (!_isClosed)
         {
             UpdateStatusText.Text = LocalizationService.Translate("Update timed out");
-            SetLoadingTextShimmer(UpdateStatusText, false, isTitle: true);
             ToastWindow.ShowError(
                 LocalizationService.Translate("Update timed out"),
                 string.Format(LocalizationService.Translate("The update download stopped making progress for {0} seconds. OddSnap will open the latest setup download so you can install it manually."), VelopackUpdateStallTimeoutSeconds) + "\n" + ex.Message);
@@ -333,7 +328,6 @@ public partial class SettingsWindow
                 return;
 
             UpdateStatusText.Text = LocalizationService.Translate("Update failed");
-            SetLoadingTextShimmer(UpdateStatusText, false, isTitle: true);
             ToastWindow.ShowError(
                 LocalizationService.Translate("Update failed"),
                 LocalizationService.Translate("OddSnap could not install the update automatically. OddSnap will try to open the latest setup download.") + "\n" + ex.Message);

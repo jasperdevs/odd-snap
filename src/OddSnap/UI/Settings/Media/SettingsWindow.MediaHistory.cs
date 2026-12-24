@@ -253,26 +253,7 @@ public partial class SettingsWindow
             if (badge != null) shell.ImageContainer.Children.Add(badge);
         }
 
-        var gifBadge = new Border
-        {
-            Background = Theme.Brush(Theme.SectionIconBg),
-            CornerRadius = new CornerRadius(4),
-            Padding = new Thickness(4, 2, 4, 2),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(8, 0, 0, 8),
-            ToolTip = "GIF media type",
-            Child = new TextBlock
-            {
-                Text = "GIF",
-                FontSize = 12,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = Theme.Brush(Theme.TextPrimary)
-            }
-        };
-        AutomationProperties.SetName(gifBadge, "GIF media type badge");
-        AutomationProperties.SetHelpText(gifBadge, "This history item is an animated GIF.");
-        shell.ImageContainer.Children.Add(gifBadge);
+        shell.ImageContainer.Children.Add(CreatePictureBadge("GIF", "GIF media type badge", "This history item is an animated GIF."));
         AddMediaInfo(shell.InfoPanel, vm.Entry.FileName, vm.TimeAgo, filePath);
         AddUploadInfo(shell.InfoPanel, vm.Entry);
         return shell.Card;
@@ -434,8 +415,8 @@ public partial class SettingsWindow
                 Text = sizeStr,
                 FontSize = 12,
                 FontFamily = UiChrome.UiFontFamily,
-                Foreground = Theme.Brush(Theme.TextSecondary),
             };
+            sizeBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
             // Template + argument so the tooltip is not stuck in one language.
             LocalizationService.SetLocalizedToolTip(sizeBlock, new LocalizedTextSegment("Media file size: {0}", sizeStr));
             panel.Children.Add(sizeBlock);
@@ -448,8 +429,8 @@ public partial class SettingsWindow
             Text = timeAgo,
             FontSize = 12,
             FontFamily = UiChrome.UiFontFamily,
-            Foreground = Theme.Brush(Theme.TextSecondary),
         };
+        capturedBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         LocalizationService.SetLocalizedToolTip(capturedBlock, new LocalizedTextSegment("Captured {0}", timeAgo));
         panel.Children.Add(capturedBlock);
         AutomationProperties.SetName(capturedBlock, "Media capture time");

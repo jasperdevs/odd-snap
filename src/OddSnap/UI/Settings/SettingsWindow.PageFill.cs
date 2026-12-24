@@ -111,7 +111,6 @@ public partial class SettingsWindow
                     fill();
             }
 
-            ApplyThemeToVisualTree(page.Page);
             LocalizationService.ApplyTo(page.Page, _settingsService.Settings.InterfaceLanguage);
             RefreshComboItemLocalization(page.Page);
             FitPagesToWidth();

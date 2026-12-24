@@ -23,6 +23,8 @@ public static partial class Look
     /// <summary>How wide the menu of Settings is where the system shows it, and 0 where we draw it.</summary>
     public static double SystemMenuWidth => Toolkit.Desktop.Current.MenuWidth;
 
+    public static double LineInset => SystemLook.LineInset;
+
     /// <summary>GNOME has less space around an icon and text than around text alone.</summary>
     public static Thickness IconAndTextPadding => SystemLook.IsMac ? new(10, 0, 12, 0) : new(8, 0, 12, 0);
 

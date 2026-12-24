@@ -55,7 +55,7 @@ public partial class SettingsWindow
             OpenSourceLocalStatusText.Text = openSourceJob.Status;
             OpenSourceLocalProgressBar.Visibility = openSourceJob.IsRunning ? Visibility.Visible : Visibility.Collapsed;
             ShowInstallRunning(OpenSourceLocalInstallBtn, OpenSourceLocalTranslationJobKey, _openSourceLocalInstalled);
-            SetLoadingTextShimmer(OpenSourceLocalStatusText, true);
+            WindowParts.ShowWorking(OpenSourceLocalStatusText, true);
         }
         else if (OpenSourceTranslationRuntimeService.TryGetCachedStatus(out var openSourceReady, out var openSourceStatus))
         {
@@ -64,7 +64,7 @@ public partial class SettingsWindow
             OpenSourceLocalProgressBar.Visibility = Visibility.Collapsed;
             OpenSourceLocalInstallBtn.IsEnabled = true;
             OpenSourceLocalInstallBtn.Content = LocalizationService.Translate(openSourceReady ? "Uninstall" : "Install");
-            SetLoadingTextShimmer(OpenSourceLocalStatusText, false);
+            WindowParts.ShowWorking(OpenSourceLocalStatusText, false);
         }
         else if (hasOpenSourceJob && openSourceJob is { LastSucceeded: false })
         {
@@ -72,14 +72,14 @@ public partial class SettingsWindow
             OpenSourceLocalProgressBar.Visibility = Visibility.Collapsed;
             OpenSourceLocalInstallBtn.IsEnabled = true;
             OpenSourceLocalInstallBtn.Content = LocalizationService.Translate("Install");
-            SetLoadingTextShimmer(OpenSourceLocalStatusText, false);
+            WindowParts.ShowWorking(OpenSourceLocalStatusText, false);
         }
         else
         {
             OpenSourceLocalStatusText.Text = LocalizationService.Translate("Checking install state...");
             OpenSourceLocalProgressBar.Visibility = Visibility.Collapsed;
             OpenSourceLocalInstallBtn.IsEnabled = false;
-            SetLoadingTextShimmer(OpenSourceLocalStatusText, true);
+            WindowParts.ShowWorking(OpenSourceLocalStatusText, true);
         }
 
         var hasArgosJob = BackgroundRuntimeJobService.TryGetSnapshot(ArgosTranslationJobKey, out var argosJob);
@@ -88,7 +88,7 @@ public partial class SettingsWindow
             ArgosStatusText.Text = argosJob.Status;
             ArgosProgressBar.Visibility = argosJob.IsRunning ? Visibility.Visible : Visibility.Collapsed;
             ShowInstallRunning(ArgosInstallBtn, ArgosTranslationJobKey, _argosInstalled);
-            SetLoadingTextShimmer(ArgosStatusText, true);
+            WindowParts.ShowWorking(ArgosStatusText, true);
         }
         else if (TranslationService.TryGetArgosCachedStatus(out var argosReady, out var argosStatus))
         {
@@ -97,7 +97,7 @@ public partial class SettingsWindow
             ArgosProgressBar.Visibility = Visibility.Collapsed;
             ArgosInstallBtn.IsEnabled = true;
             ArgosInstallBtn.Content = LocalizationService.Translate(argosReady ? "Uninstall" : "Install");
-            SetLoadingTextShimmer(ArgosStatusText, false);
+            WindowParts.ShowWorking(ArgosStatusText, false);
         }
         else if (hasArgosJob && argosJob is { LastSucceeded: false })
         {
@@ -105,14 +105,14 @@ public partial class SettingsWindow
             ArgosProgressBar.Visibility = Visibility.Collapsed;
             ArgosInstallBtn.IsEnabled = true;
             ArgosInstallBtn.Content = LocalizationService.Translate("Install");
-            SetLoadingTextShimmer(ArgosStatusText, false);
+            WindowParts.ShowWorking(ArgosStatusText, false);
         }
         else
         {
             ArgosStatusText.Text = LocalizationService.Translate("Checking install state...");
             ArgosProgressBar.Visibility = Visibility.Collapsed;
             ArgosInstallBtn.IsEnabled = false;
-            SetLoadingTextShimmer(ArgosStatusText, true);
+            WindowParts.ShowWorking(ArgosStatusText, true);
         }
     }
 
@@ -351,7 +351,7 @@ public partial class SettingsWindow
             OpenSourceLocalProgressBar.Visibility = Visibility.Collapsed;
             OpenSourceLocalInstallBtn.Content = LocalizationService.Translate("Uninstall");
             OpenSourceLocalInstallBtn.IsEnabled = true;
-            SetLoadingTextShimmer(OpenSourceLocalStatusText, false);
+            WindowParts.ShowWorking(OpenSourceLocalStatusText, false);
             return;
         }
 
@@ -425,7 +425,7 @@ public partial class SettingsWindow
             ArgosProgressBar.Visibility = Visibility.Collapsed;
             ArgosInstallBtn.Content = LocalizationService.Translate("Uninstall");
             ArgosInstallBtn.IsEnabled = true;
-            SetLoadingTextShimmer(ArgosStatusText, false);
+            WindowParts.ShowWorking(ArgosStatusText, false);
             return;
         }
 
@@ -483,7 +483,7 @@ public partial class SettingsWindow
         OpenSourceLocalStatusText.Text = status;
         OpenSourceLocalProgressBar.Visibility = Visibility.Visible;
         ShowInstallRunning(OpenSourceLocalInstallBtn, OpenSourceLocalTranslationJobKey, isUninstall);
-        SetLoadingTextShimmer(OpenSourceLocalStatusText, true);
+        WindowParts.ShowWorking(OpenSourceLocalStatusText, true);
     }
 
     private void SetArgosTranslationRuntimeBusy(string status, bool isUninstall)
@@ -491,7 +491,7 @@ public partial class SettingsWindow
         ArgosStatusText.Text = status;
         ArgosProgressBar.Visibility = Visibility.Visible;
         ShowInstallRunning(ArgosInstallBtn, ArgosTranslationJobKey, isUninstall);
-        SetLoadingTextShimmer(ArgosStatusText, true);
+        WindowParts.ShowWorking(ArgosStatusText, true);
     }
 
     private async Task CheckModelStatusAsync()
@@ -511,7 +511,7 @@ public partial class SettingsWindow
                 OpenSourceLocalProgressBar.Visibility = Visibility.Visible;
                 OpenSourceLocalStatusText.Text = openSourceJob.Status;
                 ShowInstallRunning(OpenSourceLocalInstallBtn, OpenSourceLocalTranslationJobKey, _openSourceLocalInstalled);
-                SetLoadingTextShimmer(OpenSourceLocalStatusText, true);
+                WindowParts.ShowWorking(OpenSourceLocalStatusText, true);
             }
             else
             {
@@ -521,7 +521,7 @@ public partial class SettingsWindow
                 OpenSourceLocalInstallBtn.Content = LocalizationService.Translate(_openSourceLocalInstalled ? "Uninstall" : "Install");
                 OpenSourceLocalInstallBtn.IsEnabled = true;
                 OpenSourceLocalProgressBar.Visibility = Visibility.Collapsed;
-                SetLoadingTextShimmer(OpenSourceLocalStatusText, false);
+                WindowParts.ShowWorking(OpenSourceLocalStatusText, false);
             }
         }
         catch (Exception ex)
@@ -541,7 +541,7 @@ public partial class SettingsWindow
                 ArgosProgressBar.Visibility = Visibility.Visible;
                 ArgosStatusText.Text = argosJob.Status;
                 ShowInstallRunning(ArgosInstallBtn, ArgosTranslationJobKey, _argosInstalled);
-                SetLoadingTextShimmer(ArgosStatusText, true);
+                WindowParts.ShowWorking(ArgosStatusText, true);
             }
             else
             {
@@ -551,7 +551,7 @@ public partial class SettingsWindow
                 ArgosInstallBtn.Content = LocalizationService.Translate(_argosInstalled ? "Uninstall" : "Install");
                 ArgosInstallBtn.IsEnabled = true;
                 ArgosProgressBar.Visibility = Visibility.Collapsed;
-                SetLoadingTextShimmer(ArgosStatusText, false);
+                WindowParts.ShowWorking(ArgosStatusText, false);
             }
         }
         catch (Exception ex)
@@ -573,7 +573,7 @@ public partial class SettingsWindow
         SetTranslationRuntimeRefreshFailureStatus(OpenSourceLocalStatusText, message);
         OpenSourceLocalInstallBtn.IsEnabled = true;
         OpenSourceLocalProgressBar.Visibility = Visibility.Collapsed;
-        SetLoadingTextShimmer(OpenSourceLocalStatusText, false);
+        WindowParts.ShowWorking(OpenSourceLocalStatusText, false);
     }
 
     private void SetArgosTranslationRuntimeStatusRefreshFailed(string message)
@@ -582,7 +582,7 @@ public partial class SettingsWindow
         SetTranslationRuntimeRefreshFailureStatus(ArgosStatusText, message);
         ArgosInstallBtn.IsEnabled = true;
         ArgosProgressBar.Visibility = Visibility.Collapsed;
-        SetLoadingTextShimmer(ArgosStatusText, false);
+        WindowParts.ShowWorking(ArgosStatusText, false);
     }
 
     private static void SetTranslationRuntimeRefreshFailureStatus(TextBlock target, string message)

@@ -36,37 +36,7 @@ public partial class SettingsWindow
         SetResourceReference(ForegroundProperty, "ThemeTextPrimaryBrush");
         UiScale.ApplyToWindow(this, OuterBorder, scaleWindowBounds: true);
 
-        ApplyThemeToVisualTree(OuterBorder);
-        UpdateSectionIcons();
         WhenPageBuilt(ToastPanelPage, "theme", RefreshToastButtonLayoutDesigner);
-    }
-
-    private void UpdateSectionIcons()
-    {
-        var iconColor = Theme.IsDark
-            ? System.Drawing.Color.FromArgb(160, 255, 255, 255)
-            : System.Drawing.Color.FromArgb(170, 0, 0, 0);
-
-        _ = iconColor;
-    }
-
-    private void ApplyThemeToVisualTree(DependencyObject root)
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-
-            // Text boxes, dropdowns and buttons are themed by the Windows 11 (WPF-UI) styles;
-            // overriding their brushes here broke those templates.
-            switch (child)
-            {
-                case CheckBox checkBox:
-                    checkBox.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "ThemeTextPrimaryBrush");
-                    break;
-            }
-
-            ApplyThemeToVisualTree(child);
-        }
     }
 
     /// <summary>The settings as they are now, for a page that is filled in later.</summary>
@@ -89,6 +59,7 @@ public partial class SettingsWindow
     /// <summary>Settings about something that only Windows has are not shown on macOS and Linux.</summary>
     partial void HideWhatIsNotHere();
     partial void HideWhatIsNotHereWhenCapturing();
+    partial void HideWhatIsNotHereForStickers();
 
     private void LoadSettings()
     {
@@ -258,7 +229,10 @@ public partial class SettingsWindow
         });
 
         WhenPageBuilt(StickerSettingsPanelPage, "settings", () =>
-            TryLoadSettingsSection("settings.load-sticker-settings", () => LoadStickerSettingsIntoUi(Settings.StickerUploadSettings)));
+        {
+            TryLoadSettingsSection("settings.load-sticker-settings", () => LoadStickerSettingsIntoUi(Settings.StickerUploadSettings));
+            HideWhatIsNotHereForStickers();
+        });
 
         if (HistoryTab.IsChecked == true)
         {

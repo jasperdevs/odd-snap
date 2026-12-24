@@ -110,4 +110,8 @@ internal static class WindowParts
         button.Click += (_, _) => clicked();
         return button;
     }
+
+    /// <summary>A line that says how something is going is as dark as a title while it goes on.</summary>
+    public static void ShowWorking(TextBlock line, bool working) =>
+        line.SetResourceReference(TextBlock.ForegroundProperty, working ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush");
 }

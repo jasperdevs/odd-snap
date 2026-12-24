@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using OddSnap.Models;
+using OddSnap.Helpers;
 using OddSnap.Services;
 using Brushes = System.Windows.Media.Brushes;
 using Button = System.Windows.Controls.Button;
@@ -459,10 +460,12 @@ public partial class SettingsWindow
             Height = 36,
             CornerRadius = new CornerRadius(18),
             Background = new SolidColorBrush(swatchColor),
+            BorderThickness = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 12, 0),
             ToolTip = hasValidColor ? $"Color preview {displayHex}" : "Invalid color preview"
         };
+        swatch.SetResourceReference(Border.BorderBrushProperty, "ControlStrongStrokeColorDisabledBrush");
         var swatchHelpText = hasValidColor
             ? LocalizationService.Format("Preview of saved color {0}.", displayHex)
             : LocalizationService.Format("Saved color value {0} could not be parsed.", entry.Hex);
@@ -577,14 +580,18 @@ public partial class SettingsWindow
         if (lastRenderedDate == date)
             return;
 
-        if (target.Children.Count > 1)
+        AddDayHeading(target, date, isFirst: target.Children.Count <= 1);
+        lastRenderedDate = date;
+    }
+
+    /// <summary>The day above the captures of that day, with a line to the ones before.</summary>
+    private static void AddDayHeading(System.Windows.Controls.Panel target, DateTime date, bool isFirst)
+    {
+        if (!isFirst)
         {
-            target.Children.Add(new Border
-            {
-                Height = 1,
-                Background = Theme.Brush(Theme.BorderSubtle),
-                Margin = new Thickness(0, 16, 0, 0)
-            });
+            var line = new Border { Height = 1, Margin = new Thickness(0, 16, 0, 0) };
+            line.SetResourceReference(Border.BackgroundProperty, "DividerStrokeColorDefaultBrush");
+            target.Children.Add(line);
         }
 
         var label = new TextBlock
@@ -592,13 +599,11 @@ public partial class SettingsWindow
             Text = FormatHistoryGroupLabel(date),
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
-            FontFamily = new System.Windows.Media.FontFamily(LocalizationService.UiFontStack()),
+            FontFamily = UiChrome.UiFontFamily,
             Margin = new Thickness(0, 12, 0, 8)
         };
-        label.SetResourceReference(TextBlock.ForegroundProperty, "ThemeTextPrimaryBrush");
+        label.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
         target.Children.Add(label);
-
-        lastRenderedDate = date;
     }
 
     private bool ColorMatchesCachedTerms(ColorHistoryEntry entry, IReadOnlyList<string> terms)

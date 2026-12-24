@@ -87,6 +87,9 @@ public static partial class LocalizationService
     private static readonly DependencyProperty SourceHeaderProperty =
         DependencyProperty.RegisterAttached("SourceHeader", typeof(string), typeof(LocalizationService));
 
+    private static readonly DependencyProperty SourceHintProperty =
+        DependencyProperty.RegisterAttached("SourceHint", typeof(string), typeof(LocalizationService));
+
     private static readonly DependencyProperty SourceToolTipProperty =
         DependencyProperty.RegisterAttached("SourceToolTip", typeof(string), typeof(LocalizationService));
 
@@ -728,6 +731,7 @@ public static partial class LocalizationService
         if (element is HeaderedItemsControl) yield return HeaderedItemsControl.HeaderProperty;
         if (element is TextBlock) yield return TextBlock.TextProperty;
         if (element is Window) yield return Window.TitleProperty;
+        if (element is Wpf.Ui.Controls.TextBox) yield return Wpf.Ui.Controls.TextBox.PlaceholderTextProperty;
         yield return ToolTipService.ToolTipProperty;
         yield return AutomationProperties.NameProperty;
         yield return AutomationProperties.HelpTextProperty;
@@ -838,6 +842,9 @@ public static partial class LocalizationService
 
         if (element is HeaderedItemsControl headeredItems && headeredItems.Header is string itemHeader)
             headeredItems.SetValue(SourceHeaderProperty, ToSourceKey(itemHeader));
+
+        if (element is Wpf.Ui.Controls.TextBox { PlaceholderText: { Length: > 0 } hint })
+            element.SetValue(SourceHintProperty, ToSourceKey(hint));
 
         if (element is TextBlock text && !HasTextBinding(text))
             text.SetValue(SourceTextProperty, ToSourceKey(text.Text));
@@ -958,6 +965,12 @@ public static partial class LocalizationService
         {
             var source = GetOrSetSource(contentControl, SourceContentProperty, content);
             contentControl.Content = TranslateField(contentControl, "Content", languageCode, source);
+        }
+
+        if (element is Wpf.Ui.Controls.TextBox { PlaceholderText: { Length: > 0 } hint } input)
+        {
+            var source = GetOrSetSource(input, SourceHintProperty, hint);
+            input.PlaceholderText = TranslateField(input, "Hint", languageCode, source);
         }
 
         if (element is FrameworkElement toolTipElement)
@@ -1097,10 +1110,11 @@ public static partial class LocalizationService
     /// True when the text is supplied by a binding. Writing to such a property
     /// would overwrite the binding, so the value has to be localized at its
     /// source instead (for example <c>OddSnapTitleBar</c> translates its own
-    /// Title and the binding then shows the translated value).
+    /// Title and the binding then shows the translated value). The hint in a text
+    /// box is such a text too: it is the box that has the hint.
     /// </summary>
     private static bool HasTextBinding(TextBlock textBlock) =>
-        System.Windows.Data.BindingOperations.GetBindingExpression(
+        textBlock.TemplatedParent is Wpf.Ui.Controls.TextBox || System.Windows.Data.BindingOperations.GetBindingExpression(
             textBlock, TextBlock.TextProperty) is not null;
 
     private static bool IsIconFont(System.Windows.Media.FontFamily? fontFamily)

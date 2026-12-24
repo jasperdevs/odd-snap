@@ -587,10 +587,10 @@ public partial class SettingsWindow
                 Text = entry.UploadUrl,
                 FontSize = 12,
                 FontFamily = UiChrome.UiFontFamily,
-                Foreground = Theme.Brush(Theme.TextSecondary),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 ToolTip = entry.UploadUrl
             };
+            urlBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
             AutomationProperties.SetName(urlBlock, "Upload URL");
             AutomationProperties.SetHelpText(urlBlock, entry.UploadUrl);
             panel.Children.Add(urlBlock);

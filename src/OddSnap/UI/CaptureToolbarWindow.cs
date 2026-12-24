@@ -7,6 +7,7 @@ using OddSnap.Helpers;
 using OddSnap.Models;
 using OddSnap.Services;
 using Orientation = System.Windows.Controls.Orientation;
+using Size = System.Windows.Size;
 using UiButton = Wpf.Ui.Controls.Button;
 using UiControlAppearance = Wpf.Ui.Controls.ControlAppearance;
 
@@ -32,7 +33,7 @@ internal sealed class CaptureToolbarWindow : Window
 
         var monitor = WindowPlacement.AreaUnderMouse();
         var area = PopupWindowHelper.PhysicalPixelsToDips(monitor, monitor.Location);
-        var panel = new WrapPanel { MaxWidth = Math.Min(760, Math.Max(180, area.Width / UiScale.Current - 80)) };
+        var panel = new EvenColumns { MaxWidth = Math.Min(760, Math.Max(180, area.Width / UiScale.Current - 80)) };
         KeyboardNavigation.SetDirectionalNavigation(panel, KeyboardNavigationMode.Cycle);
         KeyboardNavigation.SetTabNavigation(panel, KeyboardNavigationMode.Cycle);
         foreach (var tool in ToolbarLayout.GetOrderedCaptureActions(settings))
@@ -85,6 +86,8 @@ internal sealed class CaptureToolbarWindow : Window
         {
             Content = content,
             Appearance = UiControlAppearance.Transparent,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left,
             BorderThickness = new Thickness(0),
             Height = 36,
             Padding = new Thickness(12, 0, 12, 0),
@@ -99,5 +102,44 @@ internal sealed class CaptureToolbarWindow : Window
             CloseOnce();
         };
         return button;
+    }
+
+    /// <summary>Columns of one width, so the icons are below each other: as few rows as fit, with the last one as full as it can be.</summary>
+    private sealed class EvenColumns : System.Windows.Controls.Panel
+    {
+        private int _columns = 1;
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            double width = 0, height = 0;
+            foreach (var button in Children.OfType<UIElement>())
+            {
+                button.Measure(availableSize);
+                width = Math.Max(width, button.DesiredSize.Width);
+                height = Math.Max(height, button.DesiredSize.Height);
+            }
+
+            if (width == 0)
+                return default;
+            _columns = Columns(Children.Count, availableSize.Width / width);
+            return new Size(width * _columns, height * Math.Ceiling(Children.Count / (double)_columns));
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            if (Children.Count == 0)
+                return finalSize;
+            double width = finalSize.Width / _columns, height = finalSize.Height / Math.Ceiling(Children.Count / (double)_columns);
+            for (int i = 0; i < Children.Count; i++)
+                Children[i].Arrange(new Rect(i % _columns * width, i / _columns * height, width, height));
+            return finalSize;
+        }
+    }
+
+    /// <param name="fitting">How many there is room for next to each other.</param>
+    internal static int Columns(int buttons, double fitting)
+    {
+        double rows = Math.Ceiling(buttons / Math.Max(1, Math.Floor(fitting)));
+        return (int)Math.Ceiling(buttons / rows);
     }
 }

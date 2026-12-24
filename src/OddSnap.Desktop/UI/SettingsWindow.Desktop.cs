@@ -118,7 +118,6 @@ public partial class SettingsWindow : IWindowMenuOwner
         foreach (UIElement part in ((Grid)search.Parent!).Children)
             if (Grid.GetRow(part) < 2)
                 Grid.SetRow(part, ReferenceEquals(part, search) ? 0 : 1);
-        SettingsSearchPopup.HorizontalOffset = 0;
         ((Grid)TitleStrip.Parent!).RowDefinitions[0].Height = new GridLength(12);
         TitleText.Visibility = PageTitleText.Visibility = Visibility.Collapsed;
     }
@@ -165,6 +164,13 @@ public partial class SettingsWindow : IWindowMenuOwner
         HideCard(HdrCaptureCompatibleModeCheck); // about two ways of Windows to take the screen
         if (!ScreenCapture.CanSpanMonitors)
             HideCard(OverlayAllMonitorsCheck);
+    }
+
+    /// <summary>What runs the models on a graphics card needs one from NVIDIA, which no Mac has.</summary>
+    partial void HideWhatIsNotHereForStickers()
+    {
+        if (SystemLook.IsMac)
+            HideCard(StickerLocalExecutionCombo);
     }
 
     private static void HideCard(FrameworkElement setting) => ((Border)((Grid)setting.Parent!).Parent!).Visibility = Visibility.Collapsed;

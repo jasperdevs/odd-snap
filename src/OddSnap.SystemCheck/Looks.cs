@@ -58,6 +58,7 @@ internal static class Looks
         using var index = new ImageSearchIndexService(Path.Combine(folder, "history", "history.db"));
         history.Load();
         index.Load();
+        Samples.Fill(history, Path.Combine(folder, "captures"));
 
         var main = new SettingsWindow(settings, history, index);
         Put(main);
@@ -66,6 +67,22 @@ internal static class Looks
         {
             tab.IsChecked = true;
             Picture(tab.Name);
+            if (tab.Name is "StickersTab" or "UploadsTab" && Inside<Expander>(main).FirstOrDefault(part => part.IsVisible) is { } opening)
+            {
+                opening.IsExpanded = true;
+                opening.BringIntoView();
+                Picture(tab.Name + "-open");
+                opening.IsExpanded = false;
+            }
+
+            if (tab.Name == "HistoryTab" && Inside<ComboBox>(main).FirstOrDefault(list => list.Name == "HistoryCategoryCombo") is { } kinds)
+            {
+                for (int kind = 1; kind < kinds.Items.Count; kind++)
+                {
+                    kinds.SelectedIndex = kind;
+                    Picture($"{tab.Name}-{kind}", 1500);
+                }
+            }
         }
 
         if (main.FindName("SettingsSearchBox") is System.Windows.Controls.TextBox search)
@@ -134,6 +151,10 @@ internal static class Looks
         editor.Close();
         behind.Close();
     }
+
+    private static IEnumerable<T> Inside<T>(DependencyObject from) =>
+        Enumerable.Range(0, System.Windows.Media.VisualTreeHelper.GetChildrenCount(from)).Select(i => System.Windows.Media.VisualTreeHelper.GetChild(from, i))
+            .SelectMany(child => child is T found ? [found] : Inside<T>(child));
 
     /// <summary>On a Mac an app may always take pictures of its own windows. All others are missing in it.</summary>
     private static Bitmap CaptureOwn(Rectangle area)

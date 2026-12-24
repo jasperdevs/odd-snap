@@ -99,7 +99,6 @@ public partial class OcrResultWindow : Window
     private void ApplyTheme()
     {
         // Surfaces and controls follow the app-wide Windows 11 theme brushes.
-        Resources["TranslationShimmerBrush"] = Theme.Brush(Theme.Shimmer);
         Icon = AppLogo.Icon;
     }
 
@@ -610,7 +609,7 @@ public partial class OcrResultWindow : Window
         ModelCombo.IsEnabled = false;
         TranslateProgressBar.IsIndeterminate = true;
         TranslateStatus.Text = GetTranslationStatusLabel(model, 0);
-        LoadingTextShimmer.Start(TranslateStatus, Theme.TextPrimary);
+        WindowParts.ShowWorking(TranslateStatus, true);
 
     }
 
@@ -624,7 +623,7 @@ public partial class OcrResultWindow : Window
         FromLanguageCombo.IsEnabled = true;
         ToLanguageCombo.IsEnabled = true;
         ModelCombo.IsEnabled = true;
-        LoadingTextShimmer.Stop(TranslateStatus, Theme.Brush(Theme.TextSecondary));
+        WindowParts.ShowWorking(TranslateStatus, false);
         if (!keepStatusVisible)
             TranslateStatus.Visibility = Visibility.Collapsed;
     }
@@ -646,7 +645,7 @@ public partial class OcrResultWindow : Window
         StopTranslateTimer();
         TranslationLoadingOverlay.Visibility = Visibility.Collapsed;
         TranslateProgressBar.IsIndeterminate = false;
-        LoadingTextShimmer.Stop(TranslateStatus, Theme.Brush(Theme.TextSecondary));
+        WindowParts.ShowWorking(TranslateStatus, false);
         TranslateStatus.Visibility = Visibility.Visible;
         TranslateStatus.Text = message;
     }

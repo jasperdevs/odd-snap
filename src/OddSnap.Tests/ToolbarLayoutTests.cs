@@ -112,4 +112,15 @@ public class ToolbarLayoutTests
         var result = ToolbarLayout.ResolveToolbarAnchorArea(overlay, null, stale, Array.Empty<Rectangle>());
         Assert.Equal(overlay, result);
     }
+
+    // As few rows as there is room for, and no lonely button in the last one.
+    [Theory]
+    [InlineData(11, 4.2, 4)]
+    [InlineData(5, 4.2, 3)]
+    [InlineData(4, 4.9, 4)]
+    [InlineData(10, 6, 5)]
+    [InlineData(1, 4, 1)]
+    [InlineData(3, 0.4, 1)]
+    public void CaptureToolbar_FillsItsRows(int buttons, double fitting, int columns)
+        => Assert.Equal(columns, OddSnap.UI.CaptureToolbarWindow.Columns(buttons, fitting));
 }

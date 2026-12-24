@@ -722,9 +722,9 @@ public partial class SettingsWindow
             Text = timeAndStatus,
             FontSize = 12,
             FontFamily = UiChrome.UiFontFamily,
-            Foreground = Theme.Brush(Theme.TextSecondary),
             TextTrimming = TextTrimming.CharacterEllipsis
         };
+        timeStatusBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         vm.TimeStatusTextBlock = timeStatusBlock;
         shell.InfoPanel.Children.Add(timeStatusBlock);
 
@@ -738,9 +738,9 @@ public partial class SettingsWindow
                     Text = vm.ImageSearchMatchText,
                     FontSize = 12,
                     FontFamily = UiChrome.UiFontFamily,
-                    Foreground = Theme.Brush(Theme.TextSecondary),
                     TextTrimming = TextTrimming.CharacterEllipsis
                 };
+                matchBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
                 vm.ImageSearchMatchTextBlock = matchBlock;
                 shell.InfoPanel.Children.Add(matchBlock);
             }
@@ -1447,26 +1447,7 @@ public partial class SettingsWindow
             var itemDate = item.Entry.CapturedAt.Date;
             if (currentWrap is null || currentDate != itemDate)
             {
-                if (target.Children.Count > 0)
-                {
-                    target.Children.Add(new Border
-                    {
-                        Height = 1,
-                        Background = Theme.Brush(Theme.BorderSubtle),
-                        Margin = new Thickness(0, 16, 0, 0)
-                    });
-                }
-
-                target.Children.Add(new TextBlock
-                {
-                    Text = FormatHistoryGroupLabel(itemDate),
-                    FontSize = 14,
-                    FontWeight = FontWeights.SemiBold,
-                    FontFamily = UiChrome.UiFontFamily,
-                    Foreground = Theme.Brush(Theme.TextPrimary),
-                    Margin = new Thickness(0, 12, 0, 8)
-                });
-
+                AddDayHeading(target, itemDate, isFirst: target.Children.Count == 0);
                 currentWrap = CreateHistoryWrapPanel(itemDate);
                 target.Children.Add(currentWrap);
                 currentDate = itemDate;

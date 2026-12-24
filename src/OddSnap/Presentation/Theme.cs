@@ -56,7 +56,6 @@ public static partial class Theme
     // Toast background (needs to be opaque enough to read)
 
     // Loading shimmer overlay (OCR translation)
-    public static Color Shimmer => Contrast?.Window ?? (IsDark ? CA(255, 255, 255, 20) : CA(0, 0, 0, 18));
 
     // Floating capture chrome (rendered via GDI on the WinForms capture surfaces).
     // Helpers.UiChrome converts these to System.Drawing colors — add new surface

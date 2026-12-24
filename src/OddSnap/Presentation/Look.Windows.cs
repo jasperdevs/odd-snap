@@ -29,6 +29,9 @@ public static partial class Look
     /// <summary>How wide the menu of Settings is where the system shows it, and 0 where we draw it.</summary>
     public const double SystemMenuWidth = 0;
 
+    /// <summary>How far the line between two rows stays away from the sides of their box.</summary>
+    public const double LineInset = 0;
+
     /// <summary>What Settings is on.</summary>
     public static Color Page(bool dark) => dark ? Color.FromRgb(31, 31, 31) : Color.FromRgb(243, 243, 243);
 

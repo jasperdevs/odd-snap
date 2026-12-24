@@ -1642,7 +1642,7 @@ public partial class SettingsWindow
             "StickerProviderCombo" => text switch
             {
                 "None" => LocalizationService.Translate("Do not run background removal for sticker captures."),
-                "Local (CPU/GPU)" => LocalizationService.Translate("Use the local sticker runtime configured below."),
+                "Local model" => LocalizationService.Translate("Use the local sticker runtime configured below."),
                 _ => string.Format(LocalizationService.Translate("Use {0} for cloud background removal."), text)
             },
             "StickerLocalExecutionCombo" => string.Format(LocalizationService.Translate("Run local sticker processing on {0}."), LocalizationService.Translate(text)),
