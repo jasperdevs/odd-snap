@@ -51,6 +51,7 @@ internal sealed class QuietDesktop : IDesktop
     public void Notify(string title, string text) { }
     public string? WallpaperPath => null;
     public bool ReducesMotion => true;
+    public GlassKind Glass { get; set; }
     public bool IsDark { get; set; } = true;
     public Color? Accent { get; set; } = Color.FromArgb(0x35, 0x84, 0xE4);
 #pragma warning disable CS0067

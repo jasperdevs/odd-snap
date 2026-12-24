@@ -58,11 +58,15 @@ internal static class Glass
             return;
         using var hole = new SKPaint { BlendMode = SKBlendMode.Clear, IsAntialias = true };
         canvas.DrawRoundRect(shape, hole);
-        // The edge stays free, where the glass shines.
-        using var veiled = new SKRoundRect(shape);
-        veiled.Deflate(1, 1);
-        using var veil = new SolidColorBrush(brush.Veil).ToPaint(default);
-        canvas.DrawRoundRect(veiled, veil);
+        if (new SolidColorBrush(brush.Veil).ToPaint(default) is { } paint)
+        {
+            using var veil = paint;
+            // The edge stays free, where the glass shines.
+            using var veiled = new SKRoundRect(shape);
+            veiled.Deflate(1, 1);
+            canvas.DrawRoundRect(veiled, veil);
+        }
+
         _found.Add(new GlassArea(bounds, radius * canvas.TotalMatrix.ScaleX, brush.Use, Opacity));
     }
 }

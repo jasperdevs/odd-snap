@@ -152,6 +152,10 @@ internal static class Program
         });
         Check("Keys are seen for recordings", () =>
         {
+            // A Mac only tells about keys that go to other programs.
+            if (OperatingSystem.IsMacOS())
+                Output("open", "-a", "Finder");
+            Pump(1000);
             var keys = new List<uint>();
             using (Desktop.WatchInput((_, _, _) => { }, (_, key, _) => { lock (keys) keys.Add(key); }) ?? throw new NotHere("not allowed"))
             {
@@ -160,8 +164,12 @@ internal static class Program
                 Pump(700);
             }
 
+            Desktop.Activate(handle);
+            Pump(500);
+            if (OperatingSystem.IsMacOS() && AXIsProcessTrusted() == 0)
+                throw new NotHere("not allowed under Accessibility");
             lock (keys)
-                Require(keys.Contains('B'), string.Join(",", keys));
+                Require(keys.Contains('B'), "seen: " + string.Join(",", keys));
         });
         Check("Text in the clipboard", () =>
         {
@@ -361,6 +369,7 @@ internal static class Program
     }
 
     private const string Quartz = "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices";
+    [DllImport(Quartz)] private static extern byte AXIsProcessTrusted();
     [DllImport(Quartz)] private static extern nint CGEventCreateKeyboardEvent(nint source, ushort key, byte down);
     [DllImport(Quartz)] private static extern void CGEventSetFlags(nint press, ulong flags);
     [DllImport(Quartz)] private static extern void CGEventPost(uint place, nint press);
