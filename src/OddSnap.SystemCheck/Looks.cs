@@ -62,7 +62,7 @@ internal static class Looks
         var main = new SettingsWindow(settings, history, index);
         Put(main);
         Picture("settings", 2500);
-        foreach (var tab in ((System.Windows.Controls.Panel)main.FindName("NavItems")!).Children.OfType<System.Windows.Controls.RadioButton>().Skip(1).Take(3).ToList())
+        foreach (var tab in ((System.Windows.Controls.Panel)main.FindName("NavItems")!).Children.OfType<System.Windows.Controls.RadioButton>().Skip(1).ToList())
         {
             tab.IsChecked = true;
             Picture(tab.Name);
