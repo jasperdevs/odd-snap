@@ -17,7 +17,7 @@ namespace OddSnap.Toolkit
         public static string DefaultFamily { get; set; } = "Segoe UI";
 
         /// <summary>Stands for the icon fonts of Windows, with icons at the same places. See Fonts/build-icons.py.</summary>
-        private static readonly Lazy<SKTypeface> Icons = new(() => SKTypeface.FromStream(typeof(FontLibrary).Assembly.GetManifestResourceStream("Icons.ttf")));
+        internal static readonly Lazy<SKTypeface> Icons = new(() => SKTypeface.FromStream(typeof(FontLibrary).Assembly.GetManifestResourceStream("Icons.ttf")));
 
         /// <summary>Makes a font file available under a name of our choice.</summary>
         public static void Register(string name, Stream file, bool bold = false, bool italic = false)
@@ -145,17 +145,30 @@ namespace OddSnap.Toolkit
             Width += width;
         }
 
-        public void Draw(SKCanvas canvas, float x, float baseline, SKPaint paint)
+        public void Draw(SKCanvas canvas, float x, float baseline, SKPaint paint, float detail = 1)
         {
             bool rightToLeft = _pieces.Count > 1 && _pieces.Any(piece => piece.Text.AsSpan().IndexOfAnyInRange('\u0590', '\u08FF') >= 0);
             foreach (var piece in rightToLeft ? Enumerable.Reverse(_pieces) : _pieces)
             {
-                if (piece.Shaped)
+                if (DrawnBySystem(canvas, piece, x, baseline, paint, detail))
+                {
+                }
+                else if (piece.Shaped)
                     canvas.DrawShapedText(piece.Text, x, baseline, SKTextAlign.Left, piece.Font, paint);
                 else
                     canvas.DrawText(piece.Text, x, baseline, SKTextAlign.Left, piece.Font, paint);
                 x += piece.Width;
             }
+        }
+
+        /// <summary>An icon, when the system has its own for it.</summary>
+        private static bool DrawnBySystem(SKCanvas canvas, Piece piece, float x, float baseline, SKPaint paint, float detail)
+        {
+            if (piece.Text.Length != 1 || !FontLibrary.Icons.IsValueCreated || piece.Font.Typeface.Handle != FontLibrary.Icons.Value.Handle)
+                return false;
+            var metrics = piece.Font.Metrics;
+            // Next to text of 14 the app has icons of 16, which is as large as those of a Mac are next to 13.
+            return SystemIcons.Draw(canvas, piece.Text, false, piece.Font.Size * 0.84f, new SKPoint(x + piece.Width / 2, baseline + (metrics.Ascent + metrics.Descent) / 2), paint, detail);
         }
 
         public void AddTo(SKPath path, float x, float baseline)

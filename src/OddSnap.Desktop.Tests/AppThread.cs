@@ -191,6 +191,7 @@ internal static class AppThread
     {
         if (Environment.GetEnvironmentVariable("ODDSNAP_TEST_PICTURES") is not { Length: > 0 } folder)
             return;
+        Directory.CreateDirectory(folder);
         using var picture = Draw(OpenPopup, 2);
         using var file = File.Create(Path.Combine(folder, name + ".png"));
         picture.Encode(file, SKEncodedImageFormat.Png, 100);
@@ -200,8 +201,10 @@ internal static class AppThread
     public static void SaveWithPopup(string name)
     {
         Settle();
-        if (Environment.GetEnvironmentVariable("ODDSNAP_TEST_PICTURES") is { Length: > 0 } folder)
-            Avalonia.Controls.TopLevel.GetTopLevel(OpenPopup.View)!.CaptureRenderedFrame()?.Save(Path.Combine(folder, name + ".png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        if (Environment.GetEnvironmentVariable("ODDSNAP_TEST_PICTURES") is not { Length: > 0 } folder)
+            return;
+        Directory.CreateDirectory(folder);
+        Avalonia.Controls.TopLevel.GetTopLevel(OpenPopup.View)!.CaptureRenderedFrame()?.Save(Path.Combine(folder, name + ".png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
     }
 
     /// <summary>What a window looks like now, in this many pixels per unit.</summary>

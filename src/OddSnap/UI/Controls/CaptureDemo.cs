@@ -190,14 +190,8 @@ internal sealed class CaptureDemo : FrameworkElement
 
     private static void DrawIcon(DrawingContext dc, string id, Point center, double size, Color color)
     {
-        if (StreamlineIcons.GetGeometry(id) is not { } geometry)
-            return;
-
-        dc.PushTransform(new TranslateTransform(center.X - size / 2, center.Y - size / 2));
-        dc.PushTransform(new ScaleTransform(size / 20, size / 20));
-        dc.DrawGeometry(Theme.Brush(color), null, geometry);
-        dc.Pop();
-        dc.Pop();
+        if (StreamlineIcons.GetImage(id, System.Drawing.Color.FromArgb(color.A, color.R, color.G, color.B)) is { } image)
+            dc.DrawImage(image, new Rect(center.X - size / 2, center.Y - size / 2, size, size));
     }
 
     private static void DrawToolbar(DrawingContext dc, double t)

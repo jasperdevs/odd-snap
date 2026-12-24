@@ -6,10 +6,14 @@ namespace System.Windows.Controls;
 /// </summary>
 public static class Rows
 {
+    /// <summary>Whether something is on a row, however deep. Controls look calmer there.</summary>
+    public static readonly DependencyProperty IsInRowProperty = DependencyProperty.RegisterAttached("IsInRow", typeof(bool), typeof(Rows), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
+
     public static readonly DependencyProperty IsRowProperty = DependencyProperty.RegisterAttached("IsRow", typeof(bool), typeof(Rows), new PropertyMetadata(false, (d, e) =>
     {
         if (d is not FrameworkElement row || e.NewValue is not true)
             return;
+        row.SetValue(IsInRowProperty, true);
         row.Loaded += (_, _) =>
         {
             // Once for all of them, when the last one is there.
@@ -26,6 +30,8 @@ public static class Rows
     internal static readonly DependencyProperty HasLineProperty = DependencyProperty.RegisterAttached("HasLine", typeof(bool), typeof(Rows), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
 
     public static bool GetIsRow(DependencyObject element) => (bool)element.GetValue(IsRowProperty)!;
+    public static bool GetIsInRow(DependencyObject element) => (bool)element.GetValue(IsInRowProperty)!;
+    public static void SetIsInRow(DependencyObject element, bool value) => element.SetValue(IsInRowProperty, value);
     public static void SetIsRow(DependencyObject element, bool value) => element.SetValue(IsRowProperty, value);
     private static bool IsRow(UIElement element) => GetIsRow(element);
 
@@ -78,7 +84,7 @@ public static class Rows
         var row = border.TemplatedParent is Control { } owner && (bool)owner.GetValue(HasLineProperty)! && border.BorderThickness.Left > 0 ? owner : (FrameworkElement)border;
         if (!(bool)row.GetValue(HasLineProperty)! || row.TryFindResource("DividerStrokeColorDefaultBrush") is not Media.Brush brush)
             return;
-        double inset = SystemLook.IsMac ? 12 : 0;
+        double inset = SystemLook.IsMac ? 10 : 0;
         context.DrawRectangle(brush, null, new Rect(inset, 0, Math.Max(0, border.RenderSize.Width - inset * 2), 1));
     }
 }

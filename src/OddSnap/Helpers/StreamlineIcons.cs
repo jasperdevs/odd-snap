@@ -18,7 +18,7 @@ namespace OddSnap.Helpers;
 /// Shared icon facade backed by Microsoft Fluent UI System Icons SVG path data.
 /// Normal state uses Regular; active/hover/selected uses Filled.
 /// </summary>
-public static class StreamlineIcons
+public static partial class StreamlineIcons
 {
     private const int ViewBoxSize = 20;
     private const int WpfCacheLimit = 384;
@@ -129,7 +129,7 @@ public static class StreamlineIcons
     /// <summary>For showing in a window: sharp at any size and on any screen.</summary>
     public static ImageSource? GetImage(string id, DrawingColor color, bool active = false)
     {
-        if (CreateDrawing(id, color, active) is not { } drawing)
+        if (CreateDrawing(id, color, active, forWindow: true) is not { } drawing)
             return null;
 
         // Keeps the margin of the icon, which an image of only its outline would lose.
@@ -141,23 +141,31 @@ public static class StreamlineIcons
         return image;
     }
 
-    private static GeometryDrawing? CreateDrawing(string id, DrawingColor color, bool active)
+    /// <summary>The icon that the system has for this itself, if it has one.</summary>
+    static partial void FindInSystem(string id, bool active, SolidColorBrush brush, bool forWindow, ref Drawing? drawing);
+
+    private static Drawing? CreateDrawing(string id, DrawingColor color, bool active, bool forWindow)
     {
         if (!FluentIconData.Icons.TryGetValue(id, out var icon))
             return null;
+
+        var brush = new SolidColorBrush(MediaColor.FromArgb(color.A, color.R, color.G, color.B));
+        brush.Freeze();
+        Drawing? own = null;
+        FindInSystem(id, active, brush, forWindow, ref own);
+        if (own is not null)
+            return own;
 
         var pathData = active ? icon.Filled : icon.Regular;
         if (string.IsNullOrWhiteSpace(pathData) || GeometryCache.GetOrAdd($"{id}|{active}", _ => ParseGeometry(pathData)) is not { } geometry)
             return null;
 
-        var brush = new SolidColorBrush(MediaColor.FromArgb(color.A, color.R, color.G, color.B));
-        brush.Freeze();
         return new GeometryDrawing(brush, null, geometry);
     }
 
     private static BitmapSource? RenderWpfUncached(string id, DrawingColor color, int size, bool active)
     {
-        if (CreateDrawing(id, color, active) is not { } drawing)
+        if (CreateDrawing(id, color, active, forWindow: false) is not { } drawing)
             return null;
 
         // The icons have their own margin, and are drawn for this grid: an extra margin takes their lines off the pixels.

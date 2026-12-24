@@ -314,8 +314,8 @@ namespace Wpf.Ui.Controls
 
         protected override void OnRender(DrawingContext drawingContext)
         {
-            double width = Math.Min(RenderSize.Width, Number("ToggleSwitchWidth", 40)), height = Math.Min(RenderSize.Height, Number("ToggleSwitchHeight", 20)), margin = Number("ToggleSwitchThumbMargin", 2), at = (double)GetValue(PositionProperty)!, size = height - margin * 2;
-            if (size <= 0 || width < size)
+            double width = Math.Min(RenderSize.Width, Number("ToggleSwitchWidth", 40)), height = Math.Min(RenderSize.Height, Number("ToggleSwitchHeight", 20)), margin = Number("ToggleSwitchThumbMargin", 2), at = (double)GetValue(PositionProperty)!, size = height - margin * 2, wide = Math.Max(size, Number("ToggleSwitchThumbWidth", 0));
+            if (size <= 0 || width < wide)
                 return;
             // Never stretched: it stays its size in the middle of the row.
             double left = RenderSize.Width - width, top = (RenderSize.Height - height) / 2;
@@ -331,12 +331,12 @@ namespace Wpf.Ui.Controls
 
             if (IsPressed)
                 drawingContext.DrawRoundedRectangle(Paint("ToggleSwitchPressedBrush"), null, track, height / 2, height / 2);
-            var thumb = new Rect(left + margin + at * (width - size - margin * 2), top + margin, size, size);
+            var thumb = new Rect(left + margin + at * (width - wide - margin * 2), top + margin, wide, size);
             // A soft shadow below the knob, as both systems have it.
             var shadow = new SolidColorBrush(Color.FromArgb(28, 0, 0, 0));
             for (int i = 3; i > 0; i--)
-                drawingContext.DrawEllipse(shadow, null, new Point(thumb.X + size / 2, thumb.Y + size / 2 + 0.7), size / 2 + i * 0.5, size / 2 + i * 0.5);
-            drawingContext.DrawEllipse(Paint("ToggleSwitchThumbBrush") ?? Brushes.White, null, new Point(thumb.X + size / 2, thumb.Y + size / 2), size / 2, size / 2);
+                drawingContext.DrawRoundedRectangle(shadow, null, new Rect(thumb.X - i * 0.5, thumb.Y + 0.7 - i * 0.5, wide + i, size + i), (size + i) / 2, (size + i) / 2);
+            drawingContext.DrawRoundedRectangle(Paint("ToggleSwitchThumbBrush") ?? Brushes.White, null, thumb, size / 2, size / 2);
             drawingContext.Pop();
         }
 

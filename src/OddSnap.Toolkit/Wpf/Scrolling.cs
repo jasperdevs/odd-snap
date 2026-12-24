@@ -499,20 +499,22 @@ namespace System.Windows.Controls
         static Slider() => MaximumProperty.OverrideMetadata(typeof(Slider), new PropertyMetadata(10.0));
 
         private double Thumb => Number("SliderThumbSize", 20);
+        private double ThumbWidth => Number("SliderThumbWidth", Thumb);
         internal override double FocusRadius => RenderSize.Height / 2;
 
         protected override Size MeasureOverride(Size availableSize) => new(0, Math.Max(Thumb, 20));
 
         protected override void OnRender(DrawingContext drawingContext)
         {
-            double size = Thumb, line = Number("SliderTrackHeight", 4), middle = RenderSize.Height / 2, at = size / 2 + Share * Math.Max(0, RenderSize.Width - size);
+            double size = Thumb - 1, wide = ThumbWidth - 1, line = Number("SliderTrackHeight", 4), middle = RenderSize.Height / 2, at = ThumbWidth / 2 + Share * Math.Max(0, RenderSize.Width - ThumbWidth);
+            var thumb = new Rect(at - wide / 2, middle - size / 2, wide, size);
             drawingContext.PushOpacity(IsEnabled ? 1 : 0.5);
             drawingContext.DrawRoundedRectangle(Paint("SliderTrackBrush"), null, new Rect(0, middle - line / 2, RenderSize.Width, line), line / 2, line / 2);
             drawingContext.DrawRoundedRectangle(Paint("AccentFillColorDefaultBrush"), null, new Rect(0, middle - line / 2, at, line), line / 2, line / 2);
             var shadow = new SolidColorBrush(Color.FromArgb(26, 0, 0, 0));
             for (int i = 3; i > 0; i--)
-                drawingContext.DrawEllipse(shadow, null, new Point(at, middle + 0.6), size / 2 - 0.5 + i * 0.5, size / 2 - 0.5 + i * 0.5);
-            drawingContext.DrawEllipse(Paint("SliderThumbBrush") ?? Brushes.White, null, new Point(at, middle), size / 2 - 0.5, size / 2 - 0.5);
+                drawingContext.DrawRoundedRectangle(shadow, null, new Rect(thumb.X - i * 0.5, thumb.Y + 0.6 - i * 0.5, wide + i, size + i), (size + i) / 2, (size + i) / 2);
+            drawingContext.DrawRoundedRectangle(Paint("SliderThumbBrush") ?? Brushes.White, null, thumb, size / 2, size / 2);
             drawingContext.Pop();
         }
 
@@ -522,7 +524,7 @@ namespace System.Windows.Controls
 
         private void Follow(MouseEventArgs e)
         {
-            double size = Thumb;
+            double size = ThumbWidth;
             Set(Minimum + (Maximum - Minimum) * Math.Clamp((e.GetPosition(this).X - size / 2) / Math.Max(1, RenderSize.Width - size), 0, 1));
         }
 

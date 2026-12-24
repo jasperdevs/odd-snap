@@ -21,11 +21,11 @@ public class GlassTests
             using var picture = new SKBitmap(100, 60);
             using var canvas = new SKCanvas(picture);
             canvas.Clear(SKColors.Red);
-            var found = Glass.Collect(() => Glass.Draw(canvas, new GlassBrush(Color.FromRgb(40, 40, 40), GlassUse.Sidebar), new SKRoundRect(new SKRect(10, 10, 90, 50), 8), 8));
+            var found = Glass.Collect(() => Glass.Draw(canvas, new GlassBrush(Color.FromRgb(40, 40, 40), GlassUse.Panel), new SKRoundRect(new SKRect(10, 10, 90, 50), 8), 8));
             canvas.Flush();
 
             Assert.Equal(new RectangleF(10, 10, 80, 40), Assert.Single(found).Bounds);
-            Assert.Equal(hasVeil ? 150 : 0, picture.GetPixel(50, 30).Alpha);
+            Assert.Equal(hasVeil ? 135 : 0, picture.GetPixel(50, 30).Alpha);
             Assert.Equal(SKColors.Red, picture.GetPixel(2, 2));
         }
         finally

@@ -21,7 +21,7 @@
         <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="FontWeight" Value="Bold"/>
-        <Setter Property="Padding" Value="14,5"/>
+        <Setter Property="Padding" Value="17,5"/>
         <Setter Property="CornerRadius" Value="9"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -64,7 +64,7 @@
         <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="FontWeight" Value="Bold"/>
-        <Setter Property="Padding" Value="14,5"/>
+        <Setter Property="Padding" Value="17,5"/>
         <Setter Property="CornerRadius" Value="9"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -364,7 +364,7 @@
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
         <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
         <Setter Property="FontSize" Value="14"/>
-        <Setter Property="Padding" Value="10,8"/>
+        <Setter Property="Padding" Value="12,9"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -404,7 +404,7 @@
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
         <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
         <Setter Property="FontSize" Value="14"/>
-        <Setter Property="Padding" Value="10,8"/>
+        <Setter Property="Padding" Value="12,9"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -476,6 +476,12 @@
                         </Popup>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <!-- In a row there is only the text and the arrow. -->
+                        <Trigger Property="Rows.IsInRow" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="Transparent"/>
+                            <Setter TargetName="Chosen" Property="HorizontalAlignment" Value="Right"/>
+                            <Setter TargetName="PART_EditableTextBox" Property="TextAlignment" Value="Right"/>
+                        </Trigger>
                         <Trigger Property="IsEditable" Value="True">
                             <Setter TargetName="Chosen" Property="Visibility" Value="Collapsed"/>
                             <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
@@ -531,7 +537,7 @@
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
         <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
         <Setter Property="FontSize" Value="14"/>
-        <Setter Property="Padding" Value="12,7"/>
+        <Setter Property="Padding" Value="12,6"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -667,7 +673,7 @@
                                 <ColumnDefinition Width="30"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                            <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding Foreground}" Margin="0,2,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Text="{TemplateBinding Content}" FontSize="14" FontFamily="{DynamicResource UiFontFamily}" Foreground="{TemplateBinding Foreground}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                         </Grid>
                     </Border>
@@ -713,20 +719,20 @@
         <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="12"/>
-        <Setter Property="Padding" Value="14,4"/>
+        <Setter Property="Padding" Value="12,6"/>
         <Setter Property="Rows.IsRow" Value="True"/>
     </Style>
     <Style x:Key="WizRow" TargetType="Border" BasedOn="{StaticResource SettingCard}">
-        <Setter Property="MinHeight" Value="52"/>
+        <Setter Property="MinHeight" Value="50"/>
     </Style>
     <Style x:Key="SupportCardAction" TargetType="ui:CardAction" BasedOn="{StaticResource {x:Type ui:CardAction}}">
-        <Setter Property="Padding" Value="14,4"/>
-        <Setter Property="MinHeight" Value="56"/>
+        <Setter Property="Padding" Value="12,6"/>
+        <Setter Property="MinHeight" Value="50"/>
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="Rows.IsRow" Value="True"/>
     </Style>
     <Style x:Key="SettingRow" TargetType="Grid">
-        <Setter Property="MinHeight" Value="50"/>
+        <Setter Property="MinHeight" Value="38"/>
     </Style>
     <Style x:Key="SettingIconGlyph" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="Segoe Fluent Icons"/>
@@ -736,6 +742,8 @@
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style x:Key="SettingIconFrame" TargetType="Border">
+        <!-- The rows of GNOME have no icons. -->
+        <Setter Property="Visibility" Value="Collapsed"/>
         <Setter Property="Width" Value="22"/>
         <Setter Property="Height" Value="28"/>
         <Setter Property="Margin" Value="0,0,12,0"/>
@@ -745,7 +753,7 @@
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="FontWeight" Value="Bold"/>
         <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
-        <Setter Property="Margin" Value="0,4,0,6"/>
+        <Setter Property="Margin" Value="0,10,0,6"/>
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
     </Style>
 
@@ -766,7 +774,9 @@
         <Setter Property="UIElement.Visibility" Value="Collapsed"/>
     </Style>
     <Style x:Key="#PageTitleText">
-        <Setter Property="TextBlock.FontSize" Value="24"/>
+        <!-- In the title bar, as in GNOME. -->
+        <Setter Property="TextBlock.FontSize" Value="14"/>
         <Setter Property="TextBlock.FontWeight" Value="Bold"/>
+        <Setter Property="TextBlock.HorizontalAlignment" Value="Center"/>
     </Style>
 </ResourceDictionary>

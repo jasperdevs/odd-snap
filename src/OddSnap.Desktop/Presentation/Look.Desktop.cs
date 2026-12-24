@@ -17,7 +17,7 @@ public static partial class Look
 
     /// <summary>The same as other windows, which the title bar goes with.</summary>
     public static Color Page(bool dark) => SystemLook.IsMac
-        ? dark ? Color.FromRgb(38, 38, 38) : Color.FromRgb(245, 245, 245)
+        ? Desktop.Current.Glass == GlassKind.Liquid ? dark ? Color.FromRgb(32, 32, 33) : Color.FromRgb(255, 255, 255) : dark ? Color.FromRgb(38, 38, 38) : Color.FromRgb(245, 245, 245)
         : dark ? Color.FromRgb(34, 34, 38) : Color.FromRgb(250, 250, 251);
 
     public static Color Surface(bool dark) => SystemLook.IsMac

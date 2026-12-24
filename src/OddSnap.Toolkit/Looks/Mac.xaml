@@ -3,13 +3,16 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib"
                     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
-    <sys:Double x:Key="ToggleSwitchWidth">38</sys:Double>
-    <sys:Double x:Key="ToggleSwitchHeight">22</sys:Double>
-    <sys:Double x:Key="ToggleSwitchThumbMargin">2</sys:Double>
+    <sys:Double x:Key="ToggleSwitchWidth">36</sys:Double>
+    <sys:Double x:Key="ToggleSwitchHeight">16</sys:Double>
+    <sys:Double x:Key="ToggleSwitchThumbMargin">1.5</sys:Double>
+    <!-- Wider than high, since macOS 26. -->
+    <sys:Double x:Key="ToggleSwitchThumbWidth">21</sys:Double>
     <sys:Double x:Key="ProgressBarHeight">6</sys:Double>
-    <sys:Double x:Key="SliderThumbSize">20</sys:Double>
-    <sys:Double x:Key="SliderTrackHeight">4</sys:Double>
-    <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+    <sys:Double x:Key="SliderThumbSize">16</sys:Double>
+    <sys:Double x:Key="SliderTrackHeight">6</sys:Double>
+    <sys:Double x:Key="SliderThumbWidth">20</sys:Double>
+    <CornerRadius x:Key="ControlCornerRadius">12</CornerRadius>
     <Style x:Key="DefaultControlFocusVisualStyle"/>
 
     <!-- Buttons -->
@@ -487,8 +490,8 @@
                                 </Grid.ColumnDefinitions>
                                 <ContentPresenter x:Name="Chosen" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" IsHitTestVisible="False"/>
                                 <TextBox x:Name="PART_EditableTextBox" Background="Transparent" BorderThickness="0" VerticalContentAlignment="Center" Visibility="Collapsed"/>
-                                <Border Grid.Column="1" Width="16" Height="16" CornerRadius="4" Margin="6,0,4,0" Background="{DynamicResource AccentFillColorDefaultBrush}" VerticalAlignment="Center">
-                                    <Path Data="M 0,3 L 3,0 L 6,3 M 0,7 L 3,10 L 6,7" Stroke="{DynamicResource TextOnAccentFillColorPrimaryBrush}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Border x:Name="Arrows" Grid.Column="1" Width="20" Height="20" CornerRadius="10" Margin="6,0,2,0" VerticalAlignment="Center">
+                                    <Path Data="M 0,3 L 3,0 L 6,3 M 0,7 L 3,10 L 6,7" Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
                             </Grid>
                             </Border>
@@ -507,6 +510,13 @@
                         </Trigger>
                         <Trigger Property="Height" Value="32">
                             <Setter TargetName="Face" Property="Margin" Value="0,3"/>
+                        </Trigger>
+                        <!-- In a row there is only the text, and the arrows on a circle. -->
+                        <Trigger Property="Rows.IsInRow" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="Transparent"/>
+                            <Setter TargetName="Chosen" Property="HorizontalAlignment" Value="Right"/>
+                            <Setter TargetName="PART_EditableTextBox" Property="TextAlignment" Value="Right"/>
+                            <Setter TargetName="Arrows" Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}"/>
                         </Trigger>
                         <Trigger Property="IsEditable" Value="True">
                             <Setter TargetName="Chosen" Property="Visibility" Value="Collapsed"/>
@@ -693,13 +703,15 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Face" Padding="8,0" Height="28" CornerRadius="6" Background="Transparent" Margin="0,1">
+                    <Border x:Name="Face" Padding="8,0" Height="32" CornerRadius="8" Background="Transparent">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="26"/>
+                                <ColumnDefinition Width="28"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                            <Border Width="20" Height="20" CornerRadius="5" Background="{TemplateBinding Background}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                <TextBlock FontFamily="Segoe Fluent Icons" FontSize="13" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding BorderBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
                             <TextBlock Grid.Column="1" Text="{TemplateBinding Content}" FontSize="14" FontFamily="{DynamicResource UiFontFamily}" Foreground="{TemplateBinding Foreground}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                         </Grid>
                     </Border>
@@ -710,6 +722,7 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Face" Property="Background" Value="{DynamicResource NavSelectedBrush}"/>
                             <Setter Property="Foreground" Value="{DynamicResource NavSelectedTextBrush}"/>
+                            <Setter Property="FontWeight" Value="{DynamicResource NavSelectedWeight}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -744,21 +757,21 @@
         <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="8"/>
-        <Setter Property="Padding" Value="12,2"/>
+        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="Padding" Value="10,9"/>
         <Setter Property="Rows.IsRow" Value="True"/>
     </Style>
     <Style x:Key="WizRow" TargetType="Border" BasedOn="{StaticResource SettingCard}">
-        <Setter Property="MinHeight" Value="44"/>
+        <Setter Property="MinHeight" Value="37"/>
     </Style>
     <Style x:Key="SupportCardAction" TargetType="ui:CardAction" BasedOn="{StaticResource {x:Type ui:CardAction}}">
-        <Setter Property="Padding" Value="12,2"/>
-        <Setter Property="MinHeight" Value="48"/>
+        <Setter Property="Padding" Value="10,9"/>
+        <Setter Property="MinHeight" Value="37"/>
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="Rows.IsRow" Value="True"/>
     </Style>
     <Style x:Key="SettingRow" TargetType="Grid">
-        <Setter Property="MinHeight" Value="42"/>
+        <Setter Property="MinHeight" Value="19"/>
     </Style>
     <Style x:Key="SettingIconGlyph" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="Segoe Fluent Icons"/>
@@ -768,6 +781,8 @@
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style x:Key="SettingIconFrame" TargetType="Border">
+        <!-- The rows of a Mac have no icons. -->
+        <Setter Property="Visibility" Value="Collapsed"/>
         <Setter Property="Width" Value="22"/>
         <Setter Property="Height" Value="28"/>
         <Setter Property="Margin" Value="0,0,12,0"/>
@@ -777,7 +792,8 @@
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
-        <Setter Property="Margin" Value="0,4,0,6"/>
+        <Setter Property="Margin" Value="0,10,0,9"/>
+        <Setter Property="Padding" Value="10,0,0,0"/>
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
     </Style>
 
@@ -797,8 +813,12 @@
     <Style x:Key="#TitleCloseButton">
         <Setter Property="UIElement.Visibility" Value="Collapsed"/>
     </Style>
+    <Style x:Key="#SettingsSearchBox">
+        <Setter Property="ui:TextBox.CornerRadius" Value="16"/>
+    </Style>
     <Style x:Key="#PageTitleText">
-        <Setter Property="TextBlock.FontSize" Value="22"/>
+        <Setter Property="TextBlock.FontSize" Value="16"/>
         <Setter Property="TextBlock.FontWeight" Value="Bold"/>
+        <Setter Property="TextBlock.Margin" Value="26,3,26,0"/>
     </Style>
 </ResourceDictionary>

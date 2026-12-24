@@ -59,6 +59,7 @@ internal sealed unsafe class MacDesktop : IDesktop
         CGAssociateMouseAndMouseCursorPosition(1); // or it stays where it is for a moment
     }
 
+    public Bitmap? GetIcon(string icon, bool filled, float textSize) => MacIcons.Draw(icon, filled, textSize);
     public PointerPicture? GetPointer() => MacScreen.GetPointer(PointerPosition);
 
     // Pictures

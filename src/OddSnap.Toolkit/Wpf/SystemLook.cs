@@ -20,8 +20,8 @@ public static class SystemLook
 
     public static ResourceDictionary Resources { get; } = [];
 
-    /// <summary>The text of macOS is a point smaller than that of Windows and Linux.</summary>
-    internal static double TextScale => _loaded is null || !IsMac ? 1 : 13 / 14.0;
+    /// <summary>The app is made for the 14 pixels of Windows. The text of macOS has 13, and that of GNOME 11 points.</summary>
+    internal static double TextScale => _loaded is null ? 1 : (IsMac ? 13 : 11 * 96 / 72.0) / 14;
 
     /// <summary>For an element of this type, or of the nearest one it is made from.</summary>
     internal static Style? StyleFor(Type type)
@@ -48,6 +48,7 @@ public static class SystemLook
         bool round = Desktop.Current.Glass == GlassKind.Liquid;
         Colors["PopupCornerRadius"] = new CornerRadius(round ? 13 : 7);
         Colors["PopupItemCornerRadius"] = new CornerRadius(round ? 8 : 5);
+        Colors["NavSelectedWeight"] = round ? FontWeights.SemiBold : FontWeights.Normal;
 
         if (_loaded != IsMac)
         {
@@ -84,7 +85,7 @@ public static class SystemLook
     {
         Color Ink(double light, double inDark) => dark ? C(0xFFFFFF, inDark) : C(0, light);
         var none = C(0, 0);
-        return
+        IEnumerable<(string, Color)> before =
         [
             ("TextFillColorPrimaryBrush", Ink(0.85, 0.85)), ("TextFillColorSecondaryBrush", Ink(0.5, 0.55)), ("TextFillColorTertiaryBrush", Ink(0.26, 0.28)), ("TextFillColorDisabledBrush", Ink(0.26, 0.28)),
             ("AccentFillColorDefaultBrush", accent), ("AccentFillColorSecondaryBrush", Mix(accent, 0, 0.12)), ("AccentTextFillColorPrimaryBrush", accent),
@@ -103,6 +104,16 @@ public static class SystemLook
             ("ScrollBarThumbBrush", Ink(0.35, 0.4)), ("ScrollBarTrackBrush", none), ("ProgressBarTrackBrush", Ink(0.09, 0.13)), ("SliderTrackBrush", Ink(0.11, 0.16)), ("SliderThumbBrush", dark ? C(0xD8D8D8) : C(0xFFFFFF)),
             ("TextSelectionBrush", Mix(accent, dark ? 0x202020u : 0xFFFFFFu, dark ? 0.45 : 0.65)), ("TextCaretBrush", accent), ("HyperlinkForeground", accent), ("PressOverlayBrush", Ink(0.08, 0.12)), ("HoverOverlayBrush", none)
         ];
+        if (Desktop.Current.Glass != GlassKind.Liquid)
+            return before;
+        // With Liquid Glass boxes and buttons lost their outlines. Measured in a window of macOS itself.
+        return before.Concat(
+        [
+            ("SolidBackgroundFillColorBaseBrush", dark ? C(0x202021) : C(0xFFFFFF)), ("CardBackgroundFillColorDefaultBrush", Ink(0.031, 0.032)), ("CardStrokeColorDefaultBrush", none), ("DividerStrokeColorDefaultBrush", Ink(0.05, 0.048)),
+            ("ControlFillColorDefaultBrush", Ink(0.077, 0.075)), ("ControlFillColorSecondaryBrush", Ink(0.077, 0.075)), ("ControlFillColorTertiaryBrush", Ink(0.14, 0.15)), ("ControlStrokeColorDefaultBrush", none),
+            ("ToggleSwitchOffBrush", Ink(0.105, 0.097)), ("ToggleSwitchOffHoverBrush", Ink(0.105, 0.097)), ("ToggleSwitchThumbBrush", C(0xFFFFFF)), ("SliderThumbBrush", C(0xFFFFFF)), ("SliderTrackBrush", Ink(0.105, 0.097)),
+            ("SidebarBackgroundBrush", dark ? C(0x26272A) : C(0xECEDEE)), ("NavSelectedBrush", Ink(0.095, 0.135)), ("NavSelectedTextBrush", Ink(0.85, 0.92))
+        ]);
     }
 
     private static IEnumerable<(string, Color)> Linux(bool dark, Color accent)

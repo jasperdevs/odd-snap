@@ -124,6 +124,12 @@ public interface IDesktop
     /// <summary>The picture behind the desktop, or null for a plain color.</summary>
     string? WallpaperPath { get; }
 
+    /// <summary>
+    /// The system's own picture for an icon of the app, or null when it has none. The icon is a character of Windows' icon
+    /// font, or the name of a tool. How large it is follows from the text beside it, and only how see-through it is counts.
+    /// </summary>
+    Bitmap? GetIcon(string icon, bool filled, float textSize) => null;
+
     /// <summary>The user turned animations off for the whole system.</summary>
     bool ReducesMotion { get; }
 

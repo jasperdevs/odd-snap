@@ -173,6 +173,24 @@ public sealed class GeometryDrawing(Brush? brush, Pen? pen, Geometry geometry) :
     internal override void Draw(DrawingContext context) => context.DrawGeometry(brush, pen, geometry);
 }
 
+/// <summary>An icon of the system, in the middle of an area as large as those of the app. See <see cref="IDesktop.GetIcon"/>.</summary>
+public sealed class IconDrawing(string icon, bool filled, Brush brush, Rect area, float detail) : Drawing
+{
+    public const float WindowDetail = 2;
+
+    // The icons of a Mac are made to be as large as the text beside them, ours are 20 units with a margin.
+    private const double TextSize = 0.74;
+
+    public override Rect Bounds => area;
+
+    internal override void Draw(DrawingContext context)
+    {
+        using var paint = brush.ToPaint(area);
+        if (paint is not null)
+            SystemIcons.Draw(context.Canvas, icon, filled, (float)(area.Height * TextSize), new SKPoint((float)(area.X + area.Width / 2), (float)(area.Y + area.Height / 2)), paint, detail);
+    }
+}
+
 public sealed class ImageDrawing(ImageSource image, Rect area) : Drawing
 {
     public override Rect Bounds => area;
@@ -550,7 +568,7 @@ internal sealed class TextLayout
                 using var paint = part.Run.Foreground?.ToPaint(new Rect(x + part.X, y, part.Width, row.Height));
                 if (paint is null)
                     continue;
-                part.Line.Draw(context.Canvas, (float)(x + part.X), (float)(y + row.Baseline), paint);
+                part.Line.Draw(context.Canvas, (float)(x + part.X), (float)(y + row.Baseline), paint, IconDrawing.WindowDetail);
                 if (part.Run.Underlined)
                     context.Canvas.DrawRect((float)(x + part.X), (float)(y + row.Baseline + part.Run.Size / 9), (float)part.Width, (float)Math.Max(1, part.Run.Size / 16), paint);
             }

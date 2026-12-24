@@ -54,12 +54,24 @@ internal static class MacGlass
         for (int i = 0; i < areas.Count; i++)
         {
             var area = areas[i];
+            // Sidebars are not made of Liquid Glass: they only have a little of the color of what is behind the window.
+            bool liquid = Kind == GlassKind.Liquid && area.Use != GlassUse.Sidebar;
+            if (i < views.Count && Is(views[i], "isKindOfClass:", Class("NSVisualEffectView", "AppKit")) == liquid)
+            {
+                for (int j = views.Count - 1; j >= i; j--)
+                {
+                    Send(views[j], "removeFromSuperview");
+                    Release(views[j]);
+                    views.RemoveAt(j);
+                }
+            }
+
             if (i == views.Count)
             {
                 // Right below what we draw, and above the strip that Avalonia has behind the title bar.
                 const nint below = -1;
                 var ours = Items(Send(content, "subviews")).LastOrDefault();
-                views.Add(Make());
+                views.Add(Make(liquid));
                 Send(content, "addSubview:positioned:relativeTo:", views[i], below, ours);
             }
 
@@ -67,7 +79,7 @@ internal static class MacGlass
             Send(view, "setAppearance:", look);
             Send(view, "setAlphaValue:", area.Opacity);
             Send(view, "setFrame:", new Area(area.Bounds.X, fromTop ? area.Bounds.Y : height - area.Bounds.Bottom, area.Bounds.Width, area.Bounds.Height));
-            if (Kind == GlassKind.Liquid)
+            if (liquid)
             {
                 Send(view, "setCornerRadius:", area.Radius);
                 continue;
@@ -81,9 +93,9 @@ internal static class MacGlass
         Send(window, "invalidateShadow");
     });
 
-    private static nint Make()
+    private static nint Make(bool liquid)
     {
-        if (Kind == GlassKind.Liquid)
+        if (liquid)
             return New(Class("NSGlassEffectView", "AppKit"));
         const nint active = 1, behindWindow = 0;
         var view = New(Class("NSVisualEffectView", "AppKit"));

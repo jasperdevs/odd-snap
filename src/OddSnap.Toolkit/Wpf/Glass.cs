@@ -12,8 +12,8 @@ internal sealed class GlassBrush(Color color, GlassUse use) : Brush
 {
     public GlassUse Use => use;
 
-    /// <summary>What lies on Liquid Glass, so that text can be read whatever is behind it. Older glass has that itself.</summary>
-    public Color Veil => Color.FromArgb((byte)(Desktop.Current.Glass != GlassKind.Liquid ? 0 : use == GlassUse.Sidebar ? 150 : 135), color.R, color.G, color.B);
+    /// <summary>What lies on Liquid Glass, so that text can be read whatever is behind it. The glass of sidebars, and older glass, has that itself.</summary>
+    public Color Veil => Color.FromArgb((byte)(Desktop.Current.Glass != GlassKind.Liquid ? 0 : use == GlassUse.Sidebar ? 0 : 135), color.R, color.G, color.B);
 
     internal override SKPaint? ToPaint(Rect area) => new SolidColorBrush(color).ToPaint(area);
 }
