@@ -2,64 +2,45 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
-using System.Runtime.InteropServices;
-using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text;
-using Windows.Globalization;
-using Windows.Graphics.Imaging;
-using Windows.Media.Ocr;
 
 namespace OddSnap.Services;
 
-public static class OcrService
+/// <summary>What reads text in pictures. Every system has its own.</summary>
+internal interface ITextReader
 {
-    /// <summary>A new one makes History read every picture again, in the background.</summary>
-    public const string EngineId = "winocr-v2";
+    string LanguageTag { get; }
+    bool IsRightToLeft { get; }
+
+    /// <summary>Wider or higher pictures it doesn't take.</summary>
+    int MaxImageDimension { get; }
+
+    /// <param name="staging">Reused from one picture to the next, so that not every strip of a long one makes its own.</param>
+    Task<ReadText> ReadAsync(Bitmap picture, ref byte[] staging);
+}
+
+internal sealed record ReadText(string Text, IReadOnlyList<ReadLine> Lines);
+internal sealed record ReadLine(string Text, IReadOnlyList<ReadWord> Words);
+
+/// <param name="Bounds">In the pixels of the picture.</param>
+internal readonly record struct ReadWord(string Text, RectangleD Bounds);
+
+internal readonly record struct RectangleD(double X, double Y, double Width, double Height);
+
+public static partial class OcrService
+{
     private const int FullWorkloadMaxLongEdge = 6000;
     private const long FullWorkloadMaxPixels = 12_000_000;
     private const int EastAsianUpscaleMaxLongEdge = 1600;
     private static readonly SemaphoreSlim RecognizeGate = new(1, 1);
     private static readonly object EngineCacheGate = new();
-    private static readonly Dictionary<string, OcrEngine> EngineCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, ITextReader> EngineCache = new(StringComparer.OrdinalIgnoreCase);
     private static IReadOnlyList<string>? AvailableLanguageCache;
+
     internal readonly record struct OcrLineLayout(string Text, double Left, double Top, double Right, double Bottom)
     {
         public double Width => Math.Max(0, Right - Left);
         public double Height => Math.Max(0, Bottom - Top);
-    }
-
-    public static void ClearEngines()
-    {
-        lock (EngineCacheGate)
-        {
-            EngineCache.Clear();
-            AvailableLanguageCache = null;
-        }
-    }
-
-    public static void TrimMemory()
-    {
-        lock (EngineCacheGate)
-            EngineCache.Clear();
-    }
-
-    /// <summary>Returns BCP-47 language tags for all installed Windows OCR languages.</summary>
-    public static IReadOnlyList<string> GetAvailableRecognizerLanguages(bool refresh = false)
-    {
-        lock (EngineCacheGate)
-        {
-            if (!refresh && AvailableLanguageCache is not null)
-                return AvailableLanguageCache;
-        }
-
-        var languages = OcrEngine.AvailableRecognizerLanguages
-            .Select(l => l.LanguageTag)
-            .ToList();
-
-        lock (EngineCacheGate)
-            AvailableLanguageCache = languages;
-
-        return languages;
     }
 
     public static async Task<string> RecognizeAsync(
@@ -78,30 +59,25 @@ public static class OcrService
                 if (engine == null)
                     return "";
 
-                var recognizerLanguage = engine.RecognizerLanguage;
                 using var workloadBitmap = CreateWorkloadBitmap(
                     bitmap,
-                    recognizerLanguage.LanguageTag);
+                    engine.LanguageTag);
                 var inputBitmap = workloadBitmap ?? bitmap;
 
                 byte[] pixels = [];
-                using var softwareBitmap = ToSoftwareBitmap(inputBitmap, ref pixels);
+                var reading = engine.ReadAsync(inputBitmap, ref pixels);
                 pixels = []; // it has its own copy, and reading takes a while
+                var result = await reading;
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var result = await engine.RecognizeAsync(softwareBitmap);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (result == null)
-                    return "";
-
-                var isRightToLeft = recognizerLanguage.LayoutDirection == LanguageLayoutDirection.Rtl;
+                var isRightToLeft = engine.IsRightToLeft;
                 var lines = result.Lines
                     .Select(line => CreateLineLayout(line, isRightToLeft))
                     .Where(layout => !string.IsNullOrWhiteSpace(layout.Text))
                     .ToList();
 
                 var formatted = FormatRecognizedText(lines, result.Text, isRightToLeft);
-                return NormalizeLanguageSpacing(formatted, recognizerLanguage.LanguageTag);
+                return NormalizeLanguageSpacing(formatted, engine.LanguageTag);
             }, cancellationToken).ConfigureAwait(false);
         }
         finally
@@ -124,11 +100,11 @@ public static class OcrService
         if ((long)bitmap.Width * bitmap.Height <= FullWorkloadMaxPixels && Math.Max(bitmap.Width, bitmap.Height) <= FullWorkloadMaxLongEdge)
             return await RecognizeAsync(bitmap, languageTag, cancellationToken).ConfigureAwait(false);
 
-        var language = CreateEngine(languageTag)?.RecognizerLanguage;
+        var language = CreateEngine(languageTag);
         if (language is null)
             return "";
 
-        bool rightToLeft = language.LayoutDirection == LanguageLayoutDirection.Rtl;
+        bool rightToLeft = language.IsRightToLeft;
         var lines = await RecognizeWordsAsync(bitmap, languageTag, preferredScale: 1f, cancellationToken: cancellationToken).ConfigureAwait(false);
         var text = string.Join(Environment.NewLine, lines.Select(line => rightToLeft
             ? OrderRightToLeftWords(line.Select(word => new OcrWordLayout(word.Text, word.Bounds.X)).ToList())
@@ -150,8 +126,8 @@ public static class OcrService
         await RecognizeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var engine = CreateEngine(languageTag) ?? throw new InvalidOperationException("Windows has no text recognition language installed.");
-            float scale = Math.Min(preferredScale, (OcrEngine.MaxImageDimension - 1f) / (bitmap.Width + border * 2));
+            var engine = CreateEngine(languageTag) ?? throw new InvalidOperationException(NoLanguageMessage);
+            float scale = Math.Min(preferredScale, (engine.MaxImageDimension - 1f) / (bitmap.Width + border * 2));
             var lines = new List<IReadOnlyList<PrivateInfoHider.Word>>();
             byte[] pixels = [];
             for (int top = shiftStrips ? -stripHeight / 2 : 0; top < bitmap.Height; top += stripHeight)
@@ -174,15 +150,14 @@ public static class OcrService
                         GraphicsUnit.Pixel);
                 }
 
-                using var input = ToSoftwareBitmap(strip, ref pixels);
-                var result = await engine.RecognizeAsync(input);
+                var result = await engine.ReadAsync(strip, ref pixels);
                 foreach (var line in result.Lines)
                 {
                     lines.Add(line.Words.Select(word => new PrivateInfoHider.Word(word.Text, new RectangleF(
-                        (float)word.BoundingRect.X / scale - border,
-                        (float)word.BoundingRect.Y / scale - border + from,
-                        (float)word.BoundingRect.Width / scale,
-                        (float)word.BoundingRect.Height / scale))).ToArray());
+                        (float)word.Bounds.X / scale - border,
+                        (float)word.Bounds.Y / scale - border + from,
+                        (float)word.Bounds.Width / scale,
+                        (float)word.Bounds.Height / scale))).ToArray());
                 }
             }
 
@@ -192,24 +167,6 @@ public static class OcrService
         {
             RecognizeGate.Release();
             PerformanceTrace.LogIfSlow("perf.ocr.words", started, TimeSpan.FromMilliseconds(500), $"{bitmap.Width}x{bitmap.Height}");
-        }
-    }
-
-    internal static SoftwareBitmap ToSoftwareBitmap(Bitmap bitmap, ref byte[] pixels)
-    {
-        var data = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
-        try
-        {
-            // The software bitmap owns its copy, so the next strip can reuse this staging buffer.
-            int length = checked(data.Stride * data.Height);
-            if (pixels.Length < length)
-                pixels = new byte[length];
-            Marshal.Copy(data.Scan0, pixels, 0, length);
-            return SoftwareBitmap.CreateCopyFromBuffer(pixels.AsBuffer(0, length), BitmapPixelFormat.Bgra8, bitmap.Width, bitmap.Height, BitmapAlphaMode.Premultiplied);
-        }
-        finally
-        {
-            bitmap.UnlockBits(data);
         }
     }
 
@@ -286,34 +243,6 @@ public static class OcrService
         }
 
         return builder.ToString().Trim();
-    }
-
-    private static OcrLineLayout CreateLineLayout(OcrLine line, bool rightToLeft)
-    {
-        if (line.Words == null || line.Words.Count == 0)
-            return new OcrLineLayout(line.Text ?? "", 0, 0, 0, 0);
-
-        double left = double.MaxValue;
-        double top = double.MaxValue;
-        double right = double.MinValue;
-        double bottom = double.MinValue;
-
-        foreach (var word in line.Words)
-        {
-            var rect = word.BoundingRect;
-            left = Math.Min(left, rect.X);
-            top = Math.Min(top, rect.Y);
-            right = Math.Max(right, rect.X + rect.Width);
-            bottom = Math.Max(bottom, rect.Y + rect.Height);
-        }
-
-        if (left == double.MaxValue || top == double.MaxValue || right == double.MinValue || bottom == double.MinValue)
-            return new OcrLineLayout(line.Text ?? "", 0, 0, 0, 0);
-
-        var text = rightToLeft
-            ? OrderRightToLeftWords(line.Words.Select(word => new OcrWordLayout(word.Text ?? "", word.BoundingRect.X)).ToList())
-            : line.Text ?? "";
-        return new OcrLineLayout(text, left, top, right, bottom);
     }
 
     internal readonly record struct OcrWordLayout(string Text, double Left);
@@ -457,25 +386,6 @@ public static class OcrService
         return (ordered[mid - 1] + ordered[mid]) / 2d;
     }
 
-    private static OcrEngine? CreateEngine(string? languageTag)
-    {
-        var cacheKey = GetEngineCacheKey(languageTag);
-        lock (EngineCacheGate)
-        {
-            if (EngineCache.TryGetValue(cacheKey, out var cached))
-                return cached;
-        }
-
-        var engine = CreateEngineUncached(languageTag);
-        if (engine is not null)
-        {
-            lock (EngineCacheGate)
-                EngineCache[cacheKey] = engine;
-        }
-
-        return engine;
-    }
-
     private static Bitmap? CreateWorkloadBitmap(Bitmap bitmap, string? languageTag)
     {
         var longEdge = Math.Max(bitmap.Width, bitmap.Height);
@@ -548,41 +458,82 @@ public static class OcrService
         }
     }
 
-    private static OcrEngine? CreateEngineUncached(string? languageTag)
+    public static void ClearEngines()
     {
-        // If specific language requested, try it
-        if (!string.IsNullOrWhiteSpace(languageTag) && languageTag != "auto")
+        lock (EngineCacheGate)
         {
-            try
-            {
-                var lang = new Windows.Globalization.Language(languageTag);
-                var engine = OcrEngine.TryCreateFromLanguage(lang);
-                if (engine != null) return engine;
-            }
-            catch { }
+            EngineCache.Clear();
+            AvailableLanguageCache = null;
+        }
+    }
+
+    public static void TrimMemory()
+    {
+        lock (EngineCacheGate)
+            EngineCache.Clear();
+    }
+
+    /// <summary>Returns BCP-47 language tags for every language it can read.</summary>
+    public static IReadOnlyList<string> GetAvailableRecognizerLanguages(bool refresh = false)
+    {
+        lock (EngineCacheGate)
+        {
+            if (!refresh && AvailableLanguageCache is not null)
+                return AvailableLanguageCache;
         }
 
-        // Auto: prefer the active app/system UI language when installed, then user profile languages.
-        try
+        var languages = FindLanguages();
+
+        lock (EngineCacheGate)
+            AvailableLanguageCache = languages;
+
+        return languages;
+    }
+
+    private static OcrLineLayout CreateLineLayout(ReadLine line, bool rightToLeft)
+    {
+        if (line.Words.Count == 0)
+            return new OcrLineLayout(line.Text, 0, 0, 0, 0);
+
+        double left = double.MaxValue;
+        double top = double.MaxValue;
+        double right = double.MinValue;
+        double bottom = double.MinValue;
+
+        foreach (var word in line.Words)
         {
-            var uiLanguage = LocalizationService.ResolveContentLanguageCode();
-            if (!string.IsNullOrWhiteSpace(uiLanguage))
-            {
-                var lang = new Windows.Globalization.Language(uiLanguage);
-                var engine = OcrEngine.TryCreateFromLanguage(lang);
-                if (engine != null) return engine;
-            }
+            var rect = word.Bounds;
+            left = Math.Min(left, rect.X);
+            top = Math.Min(top, rect.Y);
+            right = Math.Max(right, rect.X + rect.Width);
+            bottom = Math.Max(bottom, rect.Y + rect.Height);
         }
-        catch { }
 
-        var userEngine = OcrEngine.TryCreateFromUserProfileLanguages();
-        if (userEngine != null) return userEngine;
+        if (left == double.MaxValue || top == double.MaxValue || right == double.MinValue || bottom == double.MinValue)
+            return new OcrLineLayout(line.Text, 0, 0, 0, 0);
 
-        // Last resort: first available language
-        var available = OcrEngine.AvailableRecognizerLanguages;
-        if (available.Count > 0)
-            return OcrEngine.TryCreateFromLanguage(available[0]);
+        var text = rightToLeft
+            ? OrderRightToLeftWords(line.Words.Select(word => new OcrWordLayout(word.Text, word.Bounds.X)).ToList())
+            : line.Text;
+        return new OcrLineLayout(text, left, top, right, bottom);
+    }
 
-        return null;
+    private static ITextReader? CreateEngine(string? languageTag)
+    {
+        var cacheKey = GetEngineCacheKey(languageTag);
+        lock (EngineCacheGate)
+        {
+            if (EngineCache.TryGetValue(cacheKey, out var cached))
+                return cached;
+        }
+
+        var engine = CreateEngineUncached(languageTag);
+        if (engine is not null)
+        {
+            lock (EngineCacheGate)
+                EngineCache[cacheKey] = engine;
+        }
+
+        return engine;
     }
 }

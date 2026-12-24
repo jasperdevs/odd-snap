@@ -1,6 +1,5 @@
 using System.Drawing;
 using System.Drawing.Text;
-using System.Runtime.InteropServices;
 using OddSnap.Services;
 
 namespace OddSnap.Helpers;
@@ -9,7 +8,7 @@ namespace OddSnap.Helpers;
 /// Shared visual tokens for the capture chrome, pickers, and other floating surfaces.
 /// Keeps spacing, typography, and icon sizing aligned across the app.
 /// </summary>
-public static class UiChrome
+public static partial class UiChrome
 {
     public const int SurfacePadding = 10;
     public const int SurfaceGap = 8;
@@ -65,25 +64,6 @@ public static class UiChrome
         return before != DpiScale;
     }
 
-    private static double DpiScaleAt(Point screenPoint)
-    {
-        try
-        {
-            using var perMonitor = new Native.PerMonitorDpiScope();
-            var monitor = MonitorFromPoint(screenPoint, 2 /* MONITOR_DEFAULTTONEAREST */);
-            return monitor != IntPtr.Zero && Native.Shcore.GetDpiForMonitor(monitor, Native.Shcore.MonitorDpiType.EffectiveDpi, out uint dpi, out _) == 0 && dpi > 0
-                ? dpi / 96.0
-                : 1.0;
-        }
-        catch
-        {
-            return 1.0; // before Windows 8.1
-        }
-    }
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr MonitorFromPoint(Point point, uint flags);
-
     public static int ScaleInt(int value)
         => Math.Max(1, (int)Math.Round(value * Scale, MidpointRounding.AwayFromZero));
 
@@ -106,16 +86,6 @@ public static class UiChrome
 
     /// <summary>Milliseconds until a button says what it does. Only long enough to not flicker when sweeping across.</summary>
     public const int ToolTipDelay = 80;
-
-    /// <summary>The same for WPF, where the default is a whole second. Text that only repeats itself keeps that.</summary>
-    public static void UseQuickToolTips()
-    {
-        foreach (var type in (Type[])[typeof(UI.Controls.ButtonBorder), typeof(System.Windows.Controls.Primitives.ButtonBase)])
-        {
-            System.Windows.Controls.ToolTipService.InitialShowDelayProperty.OverrideMetadata(type, new System.Windows.FrameworkPropertyMetadata(ToolTipDelay));
-            System.Windows.Controls.ToolTipService.BetweenShowDelayProperty.OverrideMetadata(type, new System.Windows.FrameworkPropertyMetadata(400));
-        }
-    }
 
     /// <summary>Windows 11 UI font. Bold requests use the semibold face, the heaviest Windows UI text weight.</summary>
     /// <remarks>In pixels, so it follows <see cref="Scale"/> like the boxes around it, and not the main screen's setting.</remarks>
@@ -177,30 +147,6 @@ public static class UiChrome
     public static string PreferredFamilyName => "Segoe UI Variable Text";
     public static string FallbackFamilyName => "Segoe UI";
 
-    /// <summary>
-    /// Language-aware WPF font stack for elements built in code. Mirrors the
-    /// <c>{DynamicResource UiFontFamily}</c> used in XAML so code-built and XAML surfaces
-    /// render CJK identically (see <see cref="LocalizationService.UiFontStack"/>). Cached
-    /// because it is read while building long history/media lists.
-    /// </summary>
-    public static System.Windows.Media.FontFamily UiFontFamily
-    {
-        get
-        {
-            var stack = LocalizationService.UiFontStack();
-            if (!string.Equals(_uiFontFamilyKey, stack, StringComparison.Ordinal))
-            {
-                _uiFontFamilyKey = stack;
-                _uiFontFamily = new System.Windows.Media.FontFamily(stack);
-            }
-
-            return _uiFontFamily!;
-        }
-    }
-
-    private static string? _uiFontFamilyKey;
-    private static System.Windows.Media.FontFamily? _uiFontFamily;
-
     public static FontFamily FontFamily =>
         TryCreateFontFamily(PreferredFamilyName) ?? TryCreateFontFamily(FallbackFamilyName) ?? SystemFonts.DefaultFont.FontFamily;
 
@@ -241,51 +187,6 @@ public static class UiChrome
 
     /// <summary>The detected refresh rate in Hz (e.g. 60, 144, 240).</summary>
     public static int RefreshRateHz { get; private set; } = 60;
-
-    /// <summary>
-    /// Queries the primary monitor's refresh rate via EnumDisplaySettings.
-    /// Call once at app startup. Safe to call multiple times (just updates cached values).
-    /// </summary>
-    public static void DetectRefreshRate()
-    {
-        try
-        {
-            var dm = new DEVMODE();
-            dm.dmSize = (short)Marshal.SizeOf(dm);
-            if (EnumDisplaySettings(null, -1 /* ENUM_CURRENT_SETTINGS */, ref dm) && dm.dmDisplayFrequency > 0)
-            {
-                RefreshRateHz = dm.dmDisplayFrequency;
-                FrameIntervalMs = Math.Max(1, (int)Math.Round(1000.0 / RefreshRateHz));
-            }
-        }
-        catch
-        {
-            // Fall back to 60 Hz defaults
-        }
-    }
-
-    [DllImport("user32.dll", CharSet = CharSet.Auto)]
-    private static extern bool EnumDisplaySettings(string? deviceName, int modeNum, ref DEVMODE devMode);
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
-    private struct DEVMODE
-    {
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
-        public string dmDeviceName;
-        public short dmSpecVersion, dmDriverVersion;
-        public short dmSize, dmDriverExtra;
-        public int dmFields;
-        public int dmPositionX, dmPositionY;
-        public int dmDisplayOrientation, dmDisplayFixedOutput;
-        public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
-        public string dmFormName;
-        public short dmLogPixels;
-        public int dmBitsPerPel, dmPelsWidth, dmPelsHeight;
-        public int dmDisplayFlags, dmDisplayFrequency;
-        public int dmICMMethod, dmICMIntent, dmMediaType, dmDitherType;
-        public int dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
-    }
 
     private static FontFamily? TryCreateFontFamily(string name)
     {
