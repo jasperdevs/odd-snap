@@ -228,6 +228,7 @@ internal sealed class Portal
     // Shortcuts
 
     public KdeShortcuts OpenKdeShortcuts() => new(_bus);
+    public KdePictures OpenKdePictures() => new(_bus);
 
     private readonly ConcurrentDictionary<string, Action> _shortcuts = [];
     private string? _shortcutSession;

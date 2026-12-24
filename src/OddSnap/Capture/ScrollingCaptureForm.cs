@@ -52,10 +52,11 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
 
     // Control bar
     private CaptureControlBar? _controlBar;
-    private RecordingBorderForm? _captureBorder;
+    private RecordingBorder? _captureBorder;
     private RecordingSurroundings? _surroundings;
     private System.Windows.Forms.Timer? _captureTimer;
     private CaptureEscapeKeyHook? _escapeHook;
+    private IDisposable? _commandKeys;
 
     private const string SelectionHint = "Drag to select scrolling area";
 
@@ -197,7 +198,7 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
 
         return LocalizationService.Translate(mode == ScrollingCaptureMode.Manual
             ? "Scroll, then capture a frame"
-            : "Hold \u2193 to scroll, or scroll slowly");
+            : Native.User32.CanScrollWheel ? "Hold \u2193 to scroll, or scroll slowly" : "Scroll slowly");
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
@@ -276,19 +277,20 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
         };
         if (_captureMode == ScrollingCaptureMode.Manual)
             buttons.Insert(0, new("scrollCapture", "Capture frame", "Space", Primary: false, () => CaptureFrame(waitForLast: true)));
+        _commandKeys = CaptureEscapeKeyHook.InstallKeys(this, _captureMode == ScrollingCaptureMode.Manual ? [Keys.Enter, Keys.Down, Keys.Space] : [Keys.Enter, Keys.Down], key => TryHandleCaptureCommand(key));
         _controlBar = new CaptureControlBar(
             _screenRegion,
             FormatCaptureStatus(_captureMode, 0),
             buttons,
-            activates: true)
+            activates: _commandKeys is null)
         {
             CommandKey = TryHandleCaptureCommand
         };
         _controlBar.Show();
+        _surroundings.StayBelow(_controlBar.Handle);
 
-        _captureBorder = new RecordingBorderForm(_screenRegion, SelectionFrameRenderer.LineColor);
+        _captureBorder = new RecordingBorder(_screenRegion, SelectionFrameRenderer.LineColor);
         _captureBorder.Show();
-        _captureBorder.UpdateSurface();
 
         _state = State.Capturing;
         Services.SoundService.PlayRecordStartSound();
@@ -506,6 +508,7 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
                 CaptureWindowExclusion.Unregister(Handle);
             _captureCts.Cancel();
             _magHelper?.Dispose();
+            _commandKeys?.Dispose();
             _escapeHook?.Dispose();
             _escapeHook = null;
             _selectionAdorner?.Dispose();

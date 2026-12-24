@@ -176,6 +176,29 @@ internal static class Program
             lock (keys)
                 Require(keys.Contains('B'), "seen: " + string.Join(",", keys));
         });
+        Check("A page is scrolled at the pace of a mouse wheel", () =>
+        {
+            if (!Desktop.CanScrollWheel || OperatingSystem.IsMacOS() && AXIsProcessTrusted() == 0)
+                throw new NotHere("not allowed");
+            var was = window.Content;
+            var page = new System.Windows.Controls.ScrollViewer { Content = new Border { Height = 9000, Width = 100 } };
+            window.Content = page;
+            Pump(300);
+            System.Windows.Forms.Cursor.Position = new Point(area.X + area.Width / 2, area.Y + area.Height / 2);
+            Pump(300);
+            // Five notches, in the small steps of a scrolling capture.
+            for (int turned = 0; turned < 600; turned += 15)
+            {
+                Desktop.ScrollWheel(-15);
+                Pump(16);
+            }
+
+            Pump(500);
+            double moved = page.VerticalOffset;
+            window.Content = was;
+            Console.WriteLine($"     moved by {moved:0}");
+            Require(moved is > 150 and < 1500, $"moved by {moved:0}");
+        });
         Check("Text in the clipboard", () =>
         {
             ClipboardService.CopyTextToClipboard("Zażółć 日本語");
@@ -230,7 +253,7 @@ internal static class Program
             Pump(2500);
             recorder.StopAndEncode(file);
             Require(new FileInfo(file) is { Exists: true, Length: > 1000 }, "the file is empty");
-            string about = Task.Run(() => ProcessRunner.RunAsync(VideoRecorder.FindFfmpeg()!, ["-hide_banner", "-i", file, "-map", "0:v", "-c", "copy", "-f", "null", "-"], CancellationToken.None)).GetAwaiter().GetResult().StdErr;
+            string about = Task.Run(() => ProcessRunner.RunAsync(VideoRecorder.FindFfmpeg()!, ["-hide_banner", "-i", file, "-map", "0:v", "-f", "null", "-"], CancellationToken.None)).GetAwaiter().GetResult().StdErr;
             int frames = Regex.Matches(about, @"frame=\s*(\d+)") is [.., var last] ? int.Parse(last.Groups[1].Value) : 0;
             Console.WriteLine($"     {frames} pictures");
             Require(about.Contains("Video: h264", StringComparison.Ordinal) && about.Contains(" 400x300", StringComparison.Ordinal) && frames > 45, about);

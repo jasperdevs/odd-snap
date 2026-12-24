@@ -112,6 +112,9 @@ internal sealed class CaptureControlBar : ScreenPixelForm
     {
         base.OnShown(e);
         UpdateSurface();
+        // Not every system gives the keyboard to a new window by itself.
+        if (_activates)
+            Activate();
     }
 
     public void SetStatus(string status)

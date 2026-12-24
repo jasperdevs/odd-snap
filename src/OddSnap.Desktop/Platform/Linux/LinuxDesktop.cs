@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Windows.Forms;
 using OddSnap.Services;
 using OddSnap.Toolkit;
 using static OddSnap.Platform.Linux.X11;
@@ -27,6 +28,8 @@ internal sealed unsafe class LinuxDesktop : IDesktop
         _input = new XInput();
         _shortcuts = new PortalShortcuts(_portal);
         _isGnome = new(IsGnome);
+        if (_isWayland && KdeShortcuts.IsHere)
+            _kdePictures = _portal?.OpenKdePictures();
         BlendsWindows = _x.Use(() => XGetSelectionOwner(_x.Display, _x.Atom("_NET_WM_CM_S0")) != 0);
         Screens.RefreshRate = _ => _x.Use(() =>
         {
@@ -99,7 +102,9 @@ internal sealed unsafe class LinuxDesktop : IDesktop
     public bool CanCapture => true;
     public void AskToCapture() { }
 
-    public Bitmap Capture(Rectangle area)
+    private readonly KdePictures? _kdePictures;
+
+    public Bitmap Capture(Rectangle area, bool pointer = false)
     {
         if (!_isWayland)
         {
@@ -109,6 +114,8 @@ internal sealed unsafe class LinuxDesktop : IDesktop
             return picture;
         }
 
+        if (_kdePictures?.Capture(area, pointer, Monitors) is { } fromKde)
+            return fromKde;
         if (_portal?.TakeScreenshot() is not { } path)
             throw new InvalidOperationException("The desktop did not let OddSnap take a picture of the screen. Allow it in the settings of your system and try again.");
         try
@@ -367,6 +374,9 @@ internal sealed unsafe class LinuxDesktop : IDesktop
     {
         var found = new List<DesktopWindow>();
         var all = _x.GetNumbers(_x.Root, "_NET_CLIENT_LIST_STACKING");
+        // Not every window manager has that list, or has it from the start.
+        if (all.Length == 0)
+            all = _x.GetNumbers(_x.Root, "_NET_CLIENT_LIST");
         long desktop = _x.GetNumbers(_x.Root, "_NET_CURRENT_DESKTOP").FirstOrDefault();
         nint hidden = _x.Atom("_NET_WM_STATE_HIDDEN"), desktopType = _x.Atom("_NET_WM_WINDOW_TYPE_DESKTOP");
         foreach (nint window in all.Reverse())
@@ -471,7 +481,51 @@ internal sealed unsafe class LinuxDesktop : IDesktop
             _showsAgain = true;
             Avalonia.Threading.Dispatcher.UIThread.Post(ShowUpperOnesAgain);
         }
+
+        if (BlendsWindows && !_free.Contains(other))
+            KeepClear(window, other);
     });
+
+    /// <summary>
+    /// A window that takes the keyboard belongs to the window manager, and those are always below the free ones. So this one
+    /// gets a hole for it.
+    /// </summary>
+    private void KeepClear(nint window, nint other)
+    {
+        if (Form.FromHandle(window) is not { } pane || Form.FromHandle(other) is not { } bar)
+            return;
+        void Cut(object? sender, EventArgs e)
+        {
+            if (!pane.IsDisposed && !bar.IsDisposed)
+                SetShape(window, [.. Around(Rectangle.Inflate(bar.Bounds, -1, -1), Helpers.WindowsDockRenderer.SurfaceRadius, pane.Bounds)]);
+        }
+
+        Cut(null, EventArgs.Empty);
+        bar.LocationChanged += Cut;
+        bar.SizeChanged += Cut;
+    }
+
+    /// <summary>All of the area but a hole with round corners, counted from its top left.</summary>
+    internal static IEnumerable<Rectangle> Around(Rectangle hole, int radius, Rectangle area)
+    {
+        var parts = new List<Rectangle> { Rectangle.FromLTRB(area.Left, area.Top, area.Right, hole.Top), Rectangle.FromLTRB(area.Left, hole.Bottom, area.Right, area.Bottom) };
+        void Beside(int top, int bottom, int inset)
+        {
+            parts.Add(Rectangle.FromLTRB(area.Left, top, hole.Left + inset, bottom));
+            parts.Add(Rectangle.FromLTRB(hole.Right - inset, top, area.Right, bottom));
+        }
+
+        for (int row = 0; row < radius; row++)
+        {
+            double up = radius - row - 0.5;
+            int inset = (int)Math.Round(radius - Math.Sqrt(radius * radius - up * up));
+            Beside(hole.Top + row, hole.Top + row + 1, inset);
+            Beside(hole.Bottom - row - 1, hole.Bottom - row, inset);
+        }
+
+        Beside(hole.Top + radius, hole.Bottom - radius, 0);
+        return parts.Select(part => Rectangle.Intersect(part, area)).Where(part => part is { Width: > 0, Height: > 0 }).Select(part => part with { X = part.X - area.X, Y = part.Y - area.Y });
+    }
 
     private bool _showsAgain;
 
@@ -588,10 +642,17 @@ internal sealed unsafe class LinuxDesktop : IDesktop
         return key switch { 0x10 => Down(0xA0) || Down(0xA1), 0x11 => Down(0xA2) || Down(0xA3), 0x12 => Down(0xA4) || Down(0xA5), _ => Down(key) };
     });
 
+    /// <summary>Wayland lets no program scroll another one.</summary>
+    public bool CanScrollWheel => !_isWayland;
+
+    private int _turned;
+
     public void ScrollWheel(int amount) => _x.Use(() =>
     {
+        const int notch = 120;
+        _turned = Math.Sign(_turned) == -Math.Sign(amount) ? amount : _turned + amount;
         uint button = amount > 0 ? 4u : 5u;
-        for (int left = Math.Max(1, Math.Abs(amount) / 120); left > 0; left--)
+        for (; Math.Abs(_turned) >= notch; _turned -= Math.Sign(_turned) * notch)
         {
             XTestFakeButtonEvent(_x.Display, button, 1, 0);
             XTestFakeButtonEvent(_x.Display, button, 0, 0);

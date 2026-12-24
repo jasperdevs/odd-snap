@@ -46,7 +46,7 @@ public sealed partial class RecordingInputOverlay
                 if (!down)
                     ReleaseClicks();
                 // The recording's own Stop and Pause buttons are not part of what is being shown.
-                else if (!Form.OpenForms.Any(form => form.Visible && form is not (RecordingForm or RecordingBorderForm) && form.Bounds.Contains(at)))
+                else if (!Form.OpenForms.Any(form => form.Visible && form is not RecordingForm && form.Bounds.Contains(at)))
                     AddClick(at, button == MouseButtons.Left);
             },
             (modifiers, key, text) =>

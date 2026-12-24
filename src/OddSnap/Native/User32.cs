@@ -120,6 +120,9 @@ internal static partial class User32
     private static partial void mouse_event(uint flags, int x, int y, int data, nint extraInfo);
 
     /// <summary>Turns the mouse wheel by <paramref name="amount"/>: 120 is one notch, negative is down. Goes to what is under the pointer.</summary>
+    /// <summary>Not every system the app runs on lets it scroll other programs.</summary>
+    public static bool CanScrollWheel => true;
+
     public static void ScrollWheel(int amount) => mouse_event(0x0800, 0, 0, amount, 0); // MOUSEEVENTF_WHEEL
 
     [LibraryImport("user32.dll")]

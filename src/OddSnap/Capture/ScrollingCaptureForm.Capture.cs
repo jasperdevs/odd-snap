@@ -118,7 +118,7 @@ public sealed partial class ScrollingCaptureForm
     /// </summary>
     private void StartHoldScrolling()
     {
-        if (_holdScroll is { IsAlive: true })
+        if (_holdScroll is { IsAlive: true } || !Native.User32.CanScrollWheel)
             return;
 
         var cursor = Cursor.Position;

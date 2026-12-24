@@ -67,7 +67,7 @@ public sealed partial class SizeTests
 
     /// <summary>What is drawn there is a line, a handle or a grip, and not something with a place in a layout.</summary>
     private static readonly string[] DrawingDetails =
-        ["WindowsHandleRenderer.cs", "PickerMagnifierForm.cs", "RecordingBorderForm.cs", "RegionOverlayForm.EditorWindow.cs", "RegionOverlayForm.State.cs", "ScaleForScreen(3)", "ScaleInt(46)"];
+        ["WindowsHandleRenderer.cs", "PickerMagnifierForm.cs", "RegionOverlayForm.EditorWindow.cs", "RegionOverlayForm.State.cs", "ScaleForScreen(3)", "ScaleInt(46)"];
 
     private static bool IsSpace(double value) => Math.Abs(value) is 0 or 1 or 2 || value % Sizes.Step == 0;
 

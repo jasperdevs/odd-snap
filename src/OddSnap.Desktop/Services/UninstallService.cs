@@ -18,6 +18,7 @@ public static partial class UninstallService
     private static string FromEnvironment(string name, string usual) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } folder ? folder : Path.Combine(Home, usual);
 
     private static string MenuEntry => Path.Combine(DataHome, "applications", Id + ".desktop");
+    private static string KdeEntry => Path.Combine(DataHome, "applications", Id + ".pictures.desktop");
     private static string MenuIcon => Path.Combine(DataHome, "icons", "hicolor", "512x512", "apps", Id + ".png");
     private static string StartupEntry => OperatingSystem.IsMacOS()
         ? Path.Combine(Home, "Library", "LaunchAgents", Id + ".plist")
@@ -53,6 +54,27 @@ public static partial class UninstallService
             return;
         File.Delete(MenuEntry);
         File.Delete(MenuIcon);
+    }
+
+    /// <summary>
+    /// KDE gives pictures of the screen to programs that say in an entry that they take them. It is not the one in the menu,
+    /// because the user can turn that off, and because the program inside of an AppImage is somewhere else every time.
+    /// </summary>
+    public static void LetKdeGivePictures(string type)
+    {
+        if (IsDevelopmentCopy || Environment.ProcessPath is not { } program
+            || !WriteIfChanged(KdeEntry, DesktopEntry(program, startup: false) + $"NoDisplay=true\nX-KDE-DBUS-Restricted-Interfaces={type}\n"))
+            return;
+        // KDE keeps a list of all entries, which does not always notice a new one by itself.
+        string version = Environment.GetEnvironmentVariable("KDE_SESSION_VERSION") is { Length: > 0 } set ? set : "6";
+        try
+        {
+            Process.Start(new ProcessStartInfo("kbuildsycoca" + version) { RedirectStandardOutput = true, RedirectStandardError = true })?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // Then it notices when the user signs in the next time.
+        }
     }
 
     /// <summary>The list of programs of the system is made from the entry in the menu.</summary>
@@ -112,12 +134,13 @@ public static partial class UninstallService
 
         """.ReplaceLineEndings("\n");
 
-    private static void WriteIfChanged(string path, string text)
+    private static bool WriteIfChanged(string path, string text)
     {
         if (File.Exists(path) && File.ReadAllText(path) == text)
-            return;
+            return false;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, text);
+        return true;
     }
 
     /// <summary>The program itself, once it has closed. Only what is clearly OddSnap and nothing else.</summary>
@@ -125,6 +148,8 @@ public static partial class UninstallService
     {
         if (OperatingSystem.IsLinux() && Platform.Linux.GnomeShortcuts.IsHere && !IsDevelopmentCopy)
             Platform.Linux.GnomeShortcuts.Set([]);
+        if (OperatingSystem.IsLinux() && !IsDevelopmentCopy)
+            File.Delete(KdeEntry);
         string? target = null;
         if (OperatingSystem.IsMacOS() && Program.IndexOf(".app/Contents/MacOS/", StringComparison.Ordinal) is > 0 and var end && Program[..(end + 4)] is var bundle && Path.GetFileName(bundle) == "OddSnap.app")
             target = bundle;

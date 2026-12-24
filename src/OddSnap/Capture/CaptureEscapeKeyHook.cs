@@ -32,6 +32,9 @@ internal sealed class CaptureEscapeKeyHook : IDisposable
         return hook._hook == IntPtr.Zero ? null : hook;
     }
 
+    /// <summary>Keys that work whatever has the keyboard. Null where the capture bar takes it instead, like on Windows.</summary>
+    public static IDisposable? InstallKeys(Control target, Keys[] keys, Action<Keys> pressed) => null;
+
     private void Install()
     {
         IntPtr moduleHandle = IntPtr.Zero;

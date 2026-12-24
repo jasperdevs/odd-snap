@@ -37,6 +37,8 @@ internal static class User32
 
     public static short GetAsyncKeyState(int key) => Desktop.Current.IsKeyDown((uint)key) ? short.MinValue : (short)0;
     public static short GetKeyState(int key) => GetAsyncKeyState(key);
+    public static bool CanScrollWheel => Desktop.Current.CanScrollWheel;
+
     public static void ScrollWheel(int amount) => Desktop.Current.ScrollWheel(amount);
     public static IntPtr GetForegroundWindow() => Desktop.Current.ActiveWindow;
     public static IntPtr GetActiveWindow() => OwnWindows.ActiveHandle;

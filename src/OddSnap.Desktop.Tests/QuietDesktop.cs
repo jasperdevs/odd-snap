@@ -19,7 +19,7 @@ internal sealed class QuietDesktop : IDesktop
     public void MovePointer(Point position) => PointerPosition = position;
     public PointerPicture? GetPointer() => null;
 
-    public Bitmap Capture(Rectangle area)
+    public Bitmap Capture(Rectangle area, bool pointer = false)
     {
         var picture = new Bitmap(area.Width, area.Height);
         using var graphics = Graphics.FromImage(picture);
@@ -42,6 +42,8 @@ internal sealed class QuietDesktop : IDesktop
     public IDisposable? RegisterHotkey(uint modifiers, uint key, Action pressed, string? name = null) => new Nothing();
     public IDisposable? WatchInput(Action<Point, MouseButtons, bool> mouse, Action<uint, uint, string?> key) => null;
     public bool IsKeyDown(uint key) => false;
+    public bool CanScrollWheel => true;
+
     public void ScrollWheel(int amount) { }
     public IScreenStream OpenStream(Rectangle area, bool pointer) => throw new NotSupportedException();
     public IReadOnlyList<Rectangle> GetWindowParts(nint window, Point point) => [];

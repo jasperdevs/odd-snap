@@ -29,7 +29,8 @@ public interface IDesktop
     PointerPicture? GetPointer();
 
     /// <summary>What is on the screen now. The parts outside of every monitor are black.</summary>
-    Bitmap Capture(Rectangle area);
+    /// <param name="pointer">Whether to show it, for systems that draw it themselves because <see cref="GetPointer"/> can't.</param>
+    Bitmap Capture(Rectangle area, bool pointer = false);
 
     /// <summary>One window without anything in front of or behind it, see-through where it is. Null when the system can't.</summary>
     Bitmap? CaptureWindow(nint window);
@@ -113,7 +114,10 @@ public interface IDesktop
     /// <summary>Whether a key is held right now. Counts keys like Windows does.</summary>
     bool IsKeyDown(uint key);
 
-    /// <summary>Turns the mouse wheel over whatever is under the pointer: 120 is one notch, negative is down.</summary>
+    /// <summary>Whether <see cref="ScrollWheel"/> reaches other programs.</summary>
+    bool CanScrollWheel { get; }
+
+    /// <summary>Turns the mouse wheel over whatever is under the pointer: 120 is one notch, negative is down. Less than a notch adds up.</summary>
     void ScrollWheel(int amount);
 
     /// <summary>For many pictures of the same area in a row.</summary>

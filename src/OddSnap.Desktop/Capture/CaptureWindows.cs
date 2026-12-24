@@ -1,5 +1,6 @@
 using System.Windows.Forms;
 using Avalonia.Threading;
+using OddSnap.Platform;
 using OddSnap.Services;
 using OddSnap.Toolkit;
 
@@ -130,6 +131,26 @@ internal sealed class CaptureEscapeKeyHook : IDisposable
     }
 
     public void Dispose() => _hotkey.Dispose();
+
+    /// <summary>
+    /// Keys that work whatever has the keyboard. Null where the capture bar takes it instead. On some Linux desktops a page
+    /// gets the keyboard when it is scrolled, and a bar with the keyboard goes below the windows that darken the screen.
+    /// </summary>
+    public static IDisposable? InstallKeys(Control target, Keys[] keys, Action<Keys> pressed)
+    {
+        if (!OperatingSystem.IsLinux())
+            return null;
+        var hotkeys = keys.Select(key => Desktop.Current.RegisterHotkey(0, (uint)key, () => target.BeginInvoke(() =>
+        {
+            if (!target.IsDisposed)
+                pressed(key);
+        }))).ToArray();
+        var release = new Undo(() => Array.ForEach(hotkeys, hotkey => hotkey?.Dispose()));
+        if (!hotkeys.Contains(null))
+            return release;
+        release.Dispose();
+        return null;
+    }
 }
 
 internal static class FullscreenApp

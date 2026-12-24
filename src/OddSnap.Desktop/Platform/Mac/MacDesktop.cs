@@ -77,7 +77,7 @@ internal sealed unsafe class MacDesktop : IDesktop
         CGRequestScreenCaptureAccess();
     });
 
-    public Bitmap Capture(Rectangle area) => MacScreen.Capture(area);
+    public Bitmap Capture(Rectangle area, bool pointer = false) => MacScreen.Capture(area);
     public Bitmap? CaptureWindow(nint window) => NumberOf(window) is var number && number != 0 ? MacScreen.CaptureWindow(number) : null;
     public IScreenStream OpenStream(Rectangle area, bool pointer) => MacScreen.OpenStream(area, pointer);
 
@@ -353,10 +353,23 @@ internal sealed unsafe class MacDesktop : IDesktop
         return key switch { 0x10 => Down(56) || Down(60), 0x11 => Down(55) || Down(54), 0x12 => Down(58) || Down(61), 0x5B or 0x5C => Down(59) || Down(62), _ => MacKeys.ToCode(key) is { } code && Down(code) };
     }
 
+    public bool CanScrollWheel => true;
+
+    private bool _askedToScroll;
+
     public void ScrollWheel(int amount)
     {
-        const uint lines = 1;
-        var e = CGEventCreateScrollWheelEvent2(0, lines, 1, amount / 40, 0, 0);
+        // A notch moves most programs on Windows by 100 pixels. macOS asks the first time, and ignores it until it is allowed.
+        const uint pixels = 0;
+        if (CGPreflightPostEventAccess() == 0)
+        {
+            if (!_askedToScroll)
+                CGRequestPostEventAccess();
+            _askedToScroll = true;
+            return;
+        }
+
+        var e = CGEventCreateScrollWheelEvent2(0, pixels, 1, (int)Math.Round(amount * 100 / 120.0), 0, 0);
         CGEventPost(0, e);
         Release(e);
     }
@@ -463,6 +476,8 @@ internal sealed unsafe class MacDesktop : IDesktop
     [DllImport(Quartz)] private static extern byte CGEventSourceButtonState(int source, uint button);
     [DllImport(Quartz)] private static extern nint CGEventCreateScrollWheelEvent2(nint source, uint units, uint wheels, int first, int second, int third);
     [DllImport(Quartz)] private static extern void CGEventPost(uint where, nint e);
+    [DllImport(Quartz)] private static extern byte CGPreflightPostEventAccess();
+    [DllImport(Quartz)] private static extern byte CGRequestPostEventAccess();
     [DllImport(Quartz)] private static extern byte AXIsProcessTrusted();
     [DllImport(Quartz)] private static extern nint AXUIElementCreateApplication(int process);
     [DllImport(Quartz)] private static extern int AXUIElementSetMessagingTimeout(nint element, float seconds);

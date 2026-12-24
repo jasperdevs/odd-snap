@@ -34,7 +34,7 @@ public static class ScreenCapture
 
     public static Bitmap CaptureRegion(Rectangle region, bool includeCursor = false) => CaptureWindowExclusion.RunWithoutIntersectingWindows(region, () =>
     {
-        var picture = Desktop.Current.Capture(region);
+        var picture = Desktop.Current.Capture(region, includeCursor);
         if (includeCursor)
             using (var graphics = Graphics.FromImage(picture))
                 DrawPointer(graphics, region);
