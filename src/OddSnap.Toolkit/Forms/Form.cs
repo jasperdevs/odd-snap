@@ -273,7 +273,7 @@ public class Form : Control
     /// <summary>In front of its owner, also when that one is clicked.</summary>
     private void StayWithOwner()
     {
-        if (!_topMost && Owner is { IsHandleCreated: true } owner)
+        if (Owner is { IsHandleCreated: true } owner && owner._topMost == _topMost)
             Desktop.Current.SetOwner(Handle, owner.Handle);
     }
 

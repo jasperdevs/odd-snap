@@ -91,6 +91,9 @@ public interface IDesktop
     /// <summary>Keeps the window in front of the other one. Called before and after it is shown.</summary>
     void SetOwner(nint window, nint owner) { }
 
+    /// <summary>The shadow of the system around what can be seen of a window without a frame.</summary>
+    void AddShadow(nint window) { }
+
     /// <summary>How wide the shadow is that a window has drawn around itself, so that it is not taken for a part of it.</summary>
     void SetShadow(nint window, int width) { }
 

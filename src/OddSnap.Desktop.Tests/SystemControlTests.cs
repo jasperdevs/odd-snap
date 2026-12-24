@@ -52,6 +52,23 @@ public class SystemControlTests
     });
 
     [Fact]
+    public void ButtonsOnAPreviewAreHandedOverAndPressed() => AppThread.Run(() =>
+    {
+        int pressed = 0;
+        var close = new UI.Controls.ButtonBorder { IconId = "close", Width = 32, Height = 32, Opacity = 0.5 };
+        close.MouseLeftButtonDown += (_, _) => pressed++;
+
+        var found = Draw(new StackPanel { Children = { close, new UI.Controls.ButtonBorder { Width = 32, Height = 32 } } });
+
+        var button = Assert.Single(found);
+        Assert.Equal(ControlKind.GlassButton, button.Kind);
+        Assert.Equal("close", button.Icon);
+        Assert.Equal(0.5, button.Opacity);
+        button.Owner.Used(1);
+        Assert.Equal(1, pressed);
+    });
+
+    [Fact]
     public void OnlyWhatIsInSightIsHandedOver() => AppThread.Run(() =>
     {
         var rows = new StackPanel();

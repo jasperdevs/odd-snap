@@ -2,7 +2,13 @@ using RectangleF = System.Drawing.RectangleF;
 
 namespace OddSnap.Toolkit;
 
-public enum ControlKind { Button, Switch, CheckBox, RadioButton, List, Slider }
+public enum ControlKind
+{
+    Button, Switch, CheckBox, RadioButton, List, Slider,
+
+    /// <summary>A round button with an icon, which lies on a picture.</summary>
+    GlassButton
+}
 
 public enum ControlLook
 {

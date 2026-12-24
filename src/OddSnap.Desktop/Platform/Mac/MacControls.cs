@@ -17,6 +17,9 @@ internal static unsafe class MacControls
         public required nint Holder { get; init; }
         public required nint View { get; init; }
         public required SystemControl Now { get; set; }
+
+        /// <summary>What a button on a picture lies on.</summary>
+        public nint Glass { get; init; }
     }
 
     private static readonly Dictionary<nint, Dictionary<ISystemControlOwner, Shown>> Windows = [];
@@ -42,7 +45,7 @@ internal static unsafe class MacControls
         {
             ControlKind.List => Send(view, "indexOfSelectedItem"),
             ControlKind.Slider => Number(view, "doubleValue"),
-            ControlKind.Button => 1,
+            ControlKind.Button or ControlKind.GlassButton => 1,
             _ => Send(view, "state")
         };
         // Whatever it does must not run inside of the click: it may close the window.
@@ -107,8 +110,12 @@ internal static unsafe class MacControls
                 Send(holder, "setWantsLayer:", true);
                 Send(Send(holder, "layer"), "setMasksToBounds:", true);
                 var view = Make(control.Kind);
+                // Not a button that is made of glass itself: that one is faint in a window that isn't the active one, and a preview never is.
+                var glass = control.Kind == ControlKind.GlassButton ? New(Class("NSGlassEffectView")) : 0;
+                if (glass != 0)
+                    Send(holder, "addSubview:", glass);
                 Send(holder, "addSubview:", view);
-                all[control.Owner] = ByView[view] = shown = new Shown { Holder = holder, View = view, Now = control };
+                all[control.Owner] = ByView[view] = shown = new Shown { Holder = holder, View = view, Now = control, Glass = glass };
             }
 
             SetContent(shown, isNew ? null : shown.Now, control);
@@ -128,6 +135,8 @@ internal static unsafe class MacControls
         Send(shown.View, "setTarget:", 0);
         Send(shown.Holder, "removeFromSuperview");
         Release(shown.View);
+        if (shown.Glass != 0)
+            Release(shown.Glass);
         Release(shown.Holder);
     }
 
@@ -140,6 +149,10 @@ internal static unsafe class MacControls
             case ControlKind.Button:
                 Send(view, "setButtonType:", momentary);
                 Send(view, "setBezelStyle:", push);
+                break;
+            case ControlKind.GlassButton:
+                Send(view, "setButtonType:", momentary);
+                Send(view, "setBordered:", false);
                 break;
             case ControlKind.CheckBox or ControlKind.RadioButton:
                 Send(view, "setButtonType:", kind == ControlKind.CheckBox ? switchOrBox : radio);
@@ -175,7 +188,7 @@ internal static unsafe class MacControls
             Send(view, "setAccessibilityLabel:", Text(now.Name));
         switch (now.Kind)
         {
-            case ControlKind.Button when before is null || before.Text != now.Text || before.Icon != now.Icon || before.Look != now.Look:
+            case ControlKind.Button or ControlKind.GlassButton when before is null || before.Value != now.Value || before.Text != now.Text || before.Icon != now.Icon || before.Look != now.Look:
                 SetButton(view, now);
                 break;
             case ControlKind.List:
@@ -211,6 +224,13 @@ internal static unsafe class MacControls
             Send(view, "setTintProminence:", now.Look == ControlLook.Main ? primary : automatic);
         else
             Send(view, "setBezelColor:", now.Look == ControlLook.Main ? Send(Class("NSColor"), "controlAccentColor") : 0);
+        if (now.Kind == ControlKind.GlassButton)
+        {
+            Send(view, "setImage:", Send(picture, "imageWithSymbolConfiguration:", MacIcons.Configuration(15, medium: true)));
+            Send(view, "setContentTintColor:", Send(Class("NSColor"), now.Value == 1 ? "controlAccentColor" : "labelColor"));
+            return;
+        }
+
         Send(view, "setHasDestructiveAction:", now.Look == ControlLook.Danger);
         Send(view, "setContentTintColor:", now.Look == ControlLook.Danger ? Send(Class("NSColor"), "systemRedColor") : 0);
     }
@@ -251,13 +271,18 @@ internal static unsafe class MacControls
         const double around = 8;
         var own = Extent(shown.View, "intrinsicContentSize");
         var room = control.Bounds;
-        double width = control.Kind is ControlKind.Button or ControlKind.Slider || control.Kind == ControlKind.List && control.Look != ControlLook.InRow ? room.Width : Math.Min(own.Width, room.Width),
-            height = Math.Min(own.Height, Math.Max(room.Height, 16));
+        double width = control.Kind is ControlKind.Button or ControlKind.GlassButton or ControlKind.Slider || control.Kind == ControlKind.List && control.Look != ControlLook.InRow ? room.Width : Math.Min(own.Width, room.Width),
+            height = control.Kind == ControlKind.GlassButton ? room.Height : Math.Min(own.Height, Math.Max(room.Height, 16));
         double left = control.Kind is ControlKind.Switch or ControlKind.List ? room.Right - width : room.X + (room.Width - width) / 2, top = room.Y + (room.Height - height) / 2;
         double holderLeft = Math.Max(control.Visible.Left, left - around), holderTop = Math.Max(control.Visible.Top, top - around),
             holderRight = Math.Min(control.Visible.Right, left + width + around), holderBottom = Math.Min(control.Visible.Bottom, top + height + around);
         double holderHeight = Math.Max(0, holderBottom - holderTop);
         Send(shown.Holder, "setFrame:", new Area(holderLeft, fromTop ? holderTop : space.Height - holderBottom, Math.Max(0, holderRight - holderLeft), holderHeight));
-        Send(shown.View, "setFrame:", Bounds(shown.View, "frameForAlignmentRect:", new Area(left - holderLeft, holderBottom - top - height, width, height)));
+        var place = new Area(left - holderLeft, holderBottom - top - height, width, height);
+        Send(shown.View, "setFrame:", Bounds(shown.View, "frameForAlignmentRect:", place));
+        if (shown.Glass == 0)
+            return;
+        Send(shown.Glass, "setFrame:", place);
+        Send(shown.Glass, "setCornerRadius:", height / 2);
     }
 }

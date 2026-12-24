@@ -554,6 +554,8 @@ public partial class ToastWindow : Window
 
     private static void ApplyToastOverlayButtonVisual(System.Windows.Controls.Border btn, System.Windows.Controls.Image icon, string iconId, bool active)
     {
+        if (btn is Controls.ButtonBorder button)
+            button.IconId = iconId;
         ApplyOverlayButtonSurface(btn, active);
         icon.Source = FluentIcons.GetImage(iconId, OverlayIconColor, active);
     }
@@ -833,6 +835,7 @@ public partial class ToastWindow : Window
             ? ("Copied", "Image copied to clipboard.", "check")
             : ("Copy failed", "Could not copy the image. Try again.", "warning");
         SetToastElementAccessibility(CopyBtn, name, helpText);
+        CopyBtn.IconId = iconId;
         CopyIcon.Source = FluentIcons.GetImage(iconId, OverlayIconColor, active: succeeded);
         ApplyOverlayButtonSurface(CopyBtn, active: true);
         _copyFeedbackTimer.Start();
@@ -1675,6 +1678,7 @@ public partial class ToastWindow : Window
     private void ApplyPinnedState(bool pinned)
     {
         _isPinned = pinned;
+        PinBtn.IsOn = pinned;
         if (_isPinned)
         {
             _timer.Stop();

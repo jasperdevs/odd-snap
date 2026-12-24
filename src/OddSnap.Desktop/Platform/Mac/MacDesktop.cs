@@ -182,7 +182,7 @@ internal sealed unsafe class MacDesktop : IDesktop
     }
 
     public GlassKind Glass => MacGlass.Kind;
-    public bool HasControl(ControlKind kind) => true;
+    public bool HasControl(ControlKind kind) => kind != ControlKind.GlassButton || MacGlass.Kind == GlassKind.Liquid;
     public void SetControls(nint window, IReadOnlyList<SystemControl> controls, bool dark) => MacControls.Set(window, controls, dark);
     public void OpenList(ISystemControlOwner owner) => MacControls.Open(owner);
     public void SetGlass(nint window, IReadOnlyList<GlassArea> areas, bool dark) => MacGlass.Set(window, areas, dark);
@@ -199,6 +199,12 @@ internal sealed unsafe class MacDesktop : IDesktop
         Send(window, "setToolbar:", toolbar);
         Send(window, "setToolbarStyle:", unified);
         Release(toolbar);
+    });
+
+    public void AddShadow(nint window) => Pool(() =>
+    {
+        if (IsOurs(window))
+            Send(window, "setHasShadow:", true);
     });
 
     public void SetOwner(nint window, nint owner)

@@ -184,7 +184,7 @@ internal static class MacIcons
         ["smaller"] = "arrow.down.right.and.arrow.up.left",
         ["folderButton"] = "folder",
         ["uploadButton"] = "arrow.up.to.line",
-        ["keepOpen"] = "pin",
+        ["keepOpen"] = "timer",
         ["cut"] = "scissors",
         ["captions"] = "captions.bubble",
         ["pdf"] = "doc.richtext",
@@ -203,10 +203,13 @@ internal static class MacIcons
         ["lastRegion"] = "rectangle.dashed.badge.record",
     };
 
+    /// <summary>How large and thick an icon is.</summary>
+    public static nint Configuration(double textSize, bool medium = false) =>
+        GetConfiguration(Class("NSImageSymbolConfiguration", "AppKit"), Selector("configurationWithPointSize:weight:"), textSize, medium ? 0.23 : 0);
+
     /// <summary>In black, and as large as it belongs to text of this many pixels. Null when this macOS does not have it.</summary>
     public static Bitmap? Draw(string icon, bool filled, float textSize) => !Names.TryGetValue(icon, out var name) ? null : Pool(() =>
     {
-        const double regular = 0; // weight
         var type = Class("NSImage", "AppKit");
         nint image = filled ? Send(type, "imageWithSystemSymbolName:accessibilityDescription:", Text(name + ".fill"), 0) : 0;
         if (image == 0)
@@ -215,7 +218,7 @@ internal static class MacIcons
             return null;
 
         var configurations = Class("NSImageSymbolConfiguration");
-        var configuration = GetConfiguration(configurations, Selector("configurationWithPointSize:weight:"), textSize, regular);
+        var configuration = Configuration(textSize);
         if (Has(configurations, "configurationPreferringMonochrome"))
             configuration = Send(configuration, "configurationByApplyingConfiguration:", Send(configurations, "configurationPreferringMonochrome"));
         image = Send(image, "imageWithSymbolConfiguration:", configuration);

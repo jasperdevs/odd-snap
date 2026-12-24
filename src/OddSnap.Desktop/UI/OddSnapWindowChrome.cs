@@ -111,7 +111,11 @@ internal static class WindowsShortcutRecording
 
 internal static partial class PopupWindowHelper
 {
-    public static void ApplyNoActivateChrome(Window window) => window.ShowActivated = false;
+    public static void ApplyNoActivateChrome(Window window)
+    {
+        window.ShowActivated = false;
+        Toolkit.Desktop.Current.AddShadow(new System.Windows.Interop.WindowInteropHelper(window).Handle);
+    }
 
     private static (double X, double Y) GetScaleForPoint(System.Drawing.Point point)
     {
