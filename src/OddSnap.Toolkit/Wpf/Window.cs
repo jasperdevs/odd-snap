@@ -323,7 +323,7 @@ namespace System.Windows
                 monitor = monitors.FirstOrDefault(monitor => monitor.Bounds.Contains(area.X + area.Width / 2, area.Y + area.Height / 2)) ?? monitor;
             }
 
-            var size = _host!.ClientSize;
+            var size = _host!.OpeningSize;
             double x = area.X + (area.Width - size.Width * monitor.Scale) / 2, y = area.Y + (area.Height - size.Height * monitor.Scale) / 2;
             var room = monitor.WorkingArea;
             var place = new Drawing.Point((int)Math.Max(room.X, Math.Min(x, room.Right - size.Width * monitor.Scale)), (int)Math.Max(room.Y, Math.Min(y, room.Bottom - size.Height * monitor.Scale)));

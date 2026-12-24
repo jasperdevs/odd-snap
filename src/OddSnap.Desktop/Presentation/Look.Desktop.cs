@@ -7,7 +7,8 @@ namespace OddSnap.Presentation;
 /// <summary>Corners and shades of what OddSnap draws by itself, as the panels and menus of macOS and GNOME have them.</summary>
 public static partial class Look
 {
-    public static int SurfaceRadius => !SystemLook.IsMac ? 12 : Desktop.Current.Glass == GlassKind.Liquid ? 16 : 10;
+    /// <summary>Simple Linux desktops can't show what is behind a window, so round corners would be black there.</summary>
+    public static int SurfaceRadius => !Desktop.Current.BlendsWindows ? 0 : !SystemLook.IsMac ? 12 : Desktop.Current.Glass == GlassKind.Liquid ? 16 : 10;
     public static int ControlRadius => SystemLook.IsMac && Desktop.Current.Glass == GlassKind.Liquid ? 10 : 6;
 
     /// <summary>The background of what opens above everything, like previews. On a Mac that is glass.</summary>

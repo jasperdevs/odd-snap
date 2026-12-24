@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:controls="clr-namespace:OddSnap.UI.Controls"
-        WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
+        Title="OddSnap" WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
         Width="520" Height="672" Topmost="True"
         FontFamily="{DynamicResource UiFontFamily}"
         Foreground="{DynamicResource TextFillColorPrimaryBrush}"

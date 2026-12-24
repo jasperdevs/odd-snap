@@ -70,7 +70,8 @@ jobs:
           failed=0
           dotnet run --no-build --project src/OddSnap.SystemCheck -- pictures/system || failed=1
           dotnet run --no-build --project src/OddSnap.SystemCheck -- pictures/system look || failed=1
-          export APPIMAGE_EXTRACT_AND_RUN=1
+          # Unpacked, because there is no FUSE. Every start uses the same folder, so none may delete it at its end.
+          export APPIMAGE_EXTRACT_AND_RUN=1 NO_CLEANUP=1
           scripts/desktop/try.sh dist/App-OddSnap-Linux-*.AppImage pictures/app || failed=1
           exit $failed
           TRY

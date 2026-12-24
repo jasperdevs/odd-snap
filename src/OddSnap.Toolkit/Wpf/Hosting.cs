@@ -481,6 +481,9 @@ internal sealed class WindowHost : AvaloniaWindow
     /// <summary>The system moves a window around while it opens it. That is not where it should be.</summary>
     public bool IsOpening { get; set; }
 
+    /// <summary>The size it will have. Before it is on the screen, Linux says the one of an empty window.</summary>
+    public Avalonia.Size OpeningSize => new(double.IsNaN(Width) ? ClientSize.Width : Width, double.IsNaN(Height) ? ClientSize.Height : Height);
+
     public Drawing.Point ToPixels(double left, double top) => new((int)Math.Round(left * Scale), (int)Math.Round(top * Scale));
 
     public void Put(double left, double top)

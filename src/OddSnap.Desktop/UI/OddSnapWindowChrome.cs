@@ -19,7 +19,7 @@ public static class OddSnapWindowChrome
     /// <summary>What the red, yellow and green button of a Mac take.</summary>
     private static double MacButtonsWidth => HasTallTitleBar ? 82 : 68;
 
-    private static double PanelRadius => SystemLook.IsMac ? Look.SurfaceRadius : 14;
+    private static double PanelRadius => SystemLook.IsMac || !Desktop.Current.BlendsWindows ? Look.SurfaceRadius : 14;
 
     public static void Apply(Window window, string backgroundKey = "SolidBackgroundFillColorBaseBrush")
     {

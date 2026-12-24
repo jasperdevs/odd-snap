@@ -26,15 +26,18 @@ internal static class AppStoragePaths
     public static string SettingsPath => Path.Combine(DataDirectory, "settings.json");
     public static string LogDirectory => Path.Combine(DataDirectory, "logs");
 
+    /// <summary>Also when it was not made yet, like on a new Linux.</summary>
+    private static string Pictures => Environment.GetFolderPath(Environment.SpecialFolder.MyPictures, Environment.SpecialFolderOption.DoNotVerify);
+
     /// <summary>Capture history (database, stickers, thumbnails).</summary>
     public static string HistoryDirectory => IsPortable
         ? Path.Combine(DataDirectory, "History")
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "OddSnap History");
+        : Path.Combine(Pictures, "OddSnap History");
 
     /// <summary>Default folder for saved captures.</summary>
     public static string DefaultSaveDirectory => IsPortable
         ? Path.Combine(Layout.Value.PortableRoot, "Screenshots")
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "OddSnap");
+        : Path.Combine(Pictures, "OddSnap");
 
     /// <summary>Folder for an optional, downloaded runtime (rembg, translation...).</summary>
     public static string RuntimeDirectory(string name) => Path.Combine(DataDirectory, name);
