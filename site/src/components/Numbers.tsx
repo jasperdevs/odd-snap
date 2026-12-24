@@ -5,6 +5,7 @@ import { language, t } from "../i18n";
 
 const whole = (count: number) => Math.round(count).toLocaleString(language);
 const megabytes = (count: number) => `${whole(count)} MB`;
+const percent = (part: number) => part.toLocaleString(language, { style: "percent" });
 const seconds = (count: number) => count.toLocaleString(language, { style: "unit", unit: "second", unitDisplay: "narrow", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** Counts up to a number the first time it is seen. */
@@ -40,12 +41,16 @@ function Count({ to, as = whole }: { to: number; as?: (count: number) => string 
 
 /** A name for a number, with a question mark that tells more about it. */
 function Name({ id, text, more }: { id: string; text: string; more: string }) {
+  const lastWord = text.slice(text.lastIndexOf(" ") + 1);
   return (
     <dt>
-      {text}
-      <span className="why">
-        <button type="button" aria-label={t("about.why")} aria-describedby={id}>?</button>
-        <span role="tooltip" id={id}>{more}</span>
+      {text.slice(0, -lastWord.length)}
+      <span className={lastWord.length < 15 ? "together" : undefined}>
+        {lastWord}
+        <span className="why">
+          <button type="button" aria-label={t("about.why")} aria-describedby={id}>?</button>
+          <span role="tooltip" id={id}>{more}</span>
+        </span>
       </span>
     </dt>
   );
@@ -53,7 +58,7 @@ function Name({ id, text, more }: { id: string; text: string; more: string }) {
 
 /**
  * Downloads and stars are live from GitHub. The size is that of the installer for most PCs, and the time is what
- * OddSnap wrote into its own log for "perf.capture.overlay-shown" in 600 captures in December 2026: half took less.
+ * OddSnap wrote into its own log for "perf.capture.overlay-shown" in 600 captures in December 2026: half took less. The memory is the private working set after five hours of waiting.
  */
 export default function Numbers({ releases }: { releases: Release[] }) {
   const stars = useStarCount();
@@ -71,6 +76,14 @@ export default function Numbers({ releases }: { releases: Release[] }) {
       <div>
         <Name id="speed-why" text={t("about.speed")} more={t("about.speedWhy")} />
         <dd><Count to={0.1} as={seconds} /></dd>
+      </div>
+      <div>
+        <Name id="memory-why" text={t("about.memory")} more={t("about.idleWhy")} />
+        <dd><Count to={35} as={megabytes} /></dd>
+      </div>
+      <div>
+        <Name id="processor-why" text={t("about.processor")} more={t("about.idleWhy")} />
+        <dd>{percent(0)}</dd>
       </div>
     </dl>
   );

@@ -7,7 +7,7 @@
   <br />
   Free and open source. No account, no ads.
   <br />
-  Only 19 MB on Windows, and ready to capture in 0.1 seconds.
+  Only 19 MB to download on Windows, about 35 MB of memory when idle, and ready to capture in 0.1 seconds.
 </p>
 
 <p align="center">

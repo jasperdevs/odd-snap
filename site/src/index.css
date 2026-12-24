@@ -266,12 +266,13 @@ main:has(.page-header) { isolation: isolate; }
 .cards article > div:last-child { padding: 18px 22px 24px; }
 .cards h3 { font-size: 1.1875rem; }
 .cards p { margin-top: 6px; color: var(--quiet); font-size: 1rem; line-height: 1.5; }
-.numbers { display: grid; grid-template-columns: repeat(2, auto); justify-content: start; gap: 24px clamp(28px, 4vw, 56px); margin-top: 36px; }
+.numbers { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 24px clamp(24px, 3vw, 48px); margin-top: 36px; }
 .numbers > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .numbers dt { color: var(--quiet); }
 .numbers dd { color: var(--blue); font-size: clamp(2.25rem, 4vw, 3.25rem); font-weight: 650; line-height: 1.1; letter-spacing: -0.03em; }
 .counting { font-variant-numeric: tabular-nums; }
-.why { position: relative; display: inline-grid; margin-inline-start: 8px; }
+.together { white-space: nowrap; } /* the question mark never stands on a line of its own */
+.why { position: relative; display: inline-grid; white-space: normal; margin-inline-start: 8px; }
 .why button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; color: var(--quiet); font-size: 0.8125rem; font-weight: 600; cursor: help; }
 .why button:hover { border-color: var(--quiet); color: var(--ink); }
 .why [role="tooltip"] { position: absolute; z-index: 2; top: calc(100% + 10px); left: 50%; width: min(270px, 60vw); padding: 12px 14px; border-radius: 10px; background: var(--ink); color: var(--paper); font-size: 0.9375rem; line-height: 1.4; translate: -50% 0; visibility: hidden; opacity: 0; transform: translateY(-6px) scale(0.97); transform-origin: 50% 0; transition: opacity 0.15s, transform 0.25s var(--spring), visibility 0.15s; }
@@ -647,7 +648,7 @@ details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
   .desktop-text h1 { font-size: min(2.125rem, 8.4vw); }
   .last { padding-inline: 24px; }
   .release.waiting { min-height: 565px; }
-  .numbers { position: relative; }
+  .numbers { position: relative; grid-template-columns: repeat(2, auto); }
   .why { position: static; }
   .why [role="tooltip"] { inset: calc(100% + 10px) 0 auto; width: auto; translate: none; }
   .why [role="tooltip"]::after { content: none; }
