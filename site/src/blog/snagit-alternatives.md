@@ -38,12 +38,13 @@ This is what tends to matter if you come from Snagit:
 |---|---|---|---|---|---|
 | Price | $39 a year | Free | Free | Free | Comes with Windows |
 | Runs on | Windows, Mac | Windows, Mac, Linux | Windows | Windows | Windows |
+| Installer for Windows | 435 MB | 19 MB | 168 MB | 4 MB | Comes with Windows |
 | Scrolling capture | Yes | Yes | Yes | Internet Explorer only | No |
 | Records | Video and GIF | Video and GIF | Video and GIF | Not mentioned | Video, GIF up to 30 seconds |
 | Change drawings after saving | Yes, in .snagx files | Yes | Until the final picture is made | Yes, in .greenshot files | Not mentioned |
 | Finds private info by itself | Yes, nine kinds | Yes, and your own words | Not mentioned | In test versions | Emails and phone numbers |
 
-Prices are from December 2026. "Not mentioned" means we didn't find it on the makers' pages, not that it's missing for sure.
+Prices and sizes are from December 2026. OddSnap's installer also gets Microsoft's .NET if your PC doesn't have it. "Not mentioned" means we didn't find it on the makers' pages, not that it's missing for sure.
 
 ## Other ways
 

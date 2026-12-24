@@ -33,13 +33,14 @@ ShareX has the edge in other places. It has many more tools, it can upload to se
 | | ShareX | OddSnap | Snipping Tool | Greenshot | Flameshot |
 |---|---|---|---|---|---|
 | Price | Free | Free | Comes with Windows | Free | Free |
+| Installer for Windows | 168 MB | 19 MB | Comes with Windows | 4 MB | 19 MB |
 | Scrolling capture | Yes | Yes | No | Internet Explorer only | No |
 | Copies text | Yes | Yes | Yes | Yes | No |
 | Records | Video and GIF | Video and GIF | Video, GIF up to 30 seconds | Not mentioned | No |
 | Change drawings after saving | Until the final picture is made | Yes | Not mentioned | Yes, in .greenshot files | Not mentioned |
 | Uploads | Many, and your own | 21 places | Windows share menu | Several, such as Imgur | Imgur |
 
-This is from the makers' own pages in December 2026. "Not mentioned" means we didn't find it there, not that it's missing for sure.
+This is from the makers' own pages in December 2026. "Not mentioned" means we didn't find it there, not that it's missing for sure. OddSnap's installer also gets Microsoft's .NET if your PC doesn't have it.
 
 ## Other ways
 
