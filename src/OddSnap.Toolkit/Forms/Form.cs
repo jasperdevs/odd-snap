@@ -8,6 +8,7 @@ using Avalonia.Platform;
 using Avalonia.Threading;
 using OddSnap.Toolkit;
 using AvaloniaWindow = Avalonia.Controls.Window;
+using AvaloniaDrag = Avalonia.Input.DragDrop;
 using Bitmap = System.Drawing.Bitmap;
 using Brushes = Avalonia.Media.Brushes;
 using Color = System.Drawing.Color;
@@ -506,10 +507,10 @@ public class Form : Control
                 e.Cancel = true;
                 _form.Close(CloseReason.UserClosing);
             };
-            DragDrop.SetAllowDrop(this, true);
-            DragDrop.AddDragEnterHandler(this, (_, e) => Drag(e, first: true));
-            DragDrop.AddDragOverHandler(this, (_, e) => Drag(e, first: false));
-            DragDrop.AddDropHandler(this, (_, e) =>
+            AvaloniaDrag.SetAllowDrop(this, true);
+            AvaloniaDrag.AddDragEnterHandler(this, (_, e) => Drag(e, first: true));
+            AvaloniaDrag.AddDragOverHandler(this, (_, e) => Drag(e, first: false));
+            AvaloniaDrag.AddDropHandler(this, (_, e) =>
             {
                 if (_form.AllowDrop)
                     _form.Dropped(ToArgs(e));

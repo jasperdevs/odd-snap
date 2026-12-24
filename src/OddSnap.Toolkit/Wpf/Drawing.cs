@@ -560,6 +560,20 @@ internal sealed class TextLayout
         return new Rect(Shift(row, width, alignment) + Measure(row.Start, Math.Clamp(index, row.Start, row.End)), row.Y, 0, row.Height);
     }
 
+    /// <summary>What a selection covers, a piece for every line.</summary>
+    public IEnumerable<Rect> AreasOf(int start, int end, double width, TextAlignment alignment)
+    {
+        foreach (var row in Rows)
+        {
+            int from = Math.Max(start, row.Start), to = Math.Min(end, row.End);
+            if (from > to || from == to && end <= row.End)
+                continue;
+            double x = Shift(row, width, alignment) + Measure(row.Start, from), wide = Measure(from, to);
+            // The end of a line that is selected as well is shown a bit wide.
+            yield return new Rect(x, row.Y, end > row.End ? wide + 4 : wide, row.Height);
+        }
+    }
+
     public int IndexAt(Point point, double width, TextAlignment alignment)
     {
         var row = Rows.FindLast(row => row.Y <= point.Y) ?? Rows[0];

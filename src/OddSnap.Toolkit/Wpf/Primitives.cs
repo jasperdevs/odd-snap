@@ -32,10 +32,8 @@ public struct Point(double x, double y) : IEquatable<Point>
     public override readonly string ToString() => string.Create(CultureInfo.InvariantCulture, $"{X},{Y}");
 }
 
-public struct Vector(double x, double y)
+public record struct Vector(double X, double Y)
 {
-    public double X { get; set; } = x;
-    public double Y { get; set; } = y;
     public readonly double Length => Math.Sqrt(X * X + Y * Y);
     public readonly double LengthSquared => X * X + Y * Y;
     public static Vector operator +(Vector a, Vector b) => new(a.X + b.X, a.Y + b.Y);
@@ -193,6 +191,8 @@ public readonly struct DpiScale(double x, double y)
     public double DpiScaleX { get; } = x;
     public double DpiScaleY { get; } = y;
     public double PixelsPerDip => DpiScaleY;
+    public double PixelsPerInchX => 96 * DpiScaleX;
+    public double PixelsPerInchY => 96 * DpiScaleY;
 }
 
 public readonly record struct FontWeight(int Weight)

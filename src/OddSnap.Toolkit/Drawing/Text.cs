@@ -16,6 +16,9 @@ namespace OddSnap.Toolkit
 
         public static string DefaultFamily { get; set; } = "Segoe UI";
 
+        /// <summary>Stands for the icon fonts of Windows, with icons at the same places. See Fonts/build-icons.py.</summary>
+        private static readonly Lazy<SKTypeface> Icons = new(() => SKTypeface.FromStream(typeof(FontLibrary).Assembly.GetManifestResourceStream("Icons.ttf")));
+
         /// <summary>Makes a font file available under a name of our choice.</summary>
         public static void Register(string name, Stream file, bool bold = false, bool italic = false)
         {
@@ -32,6 +35,8 @@ namespace OddSnap.Toolkit
                 if (Registered.TryGetValue(key, out var exact) || Registered.TryGetValue((key.Name, key.Bold, false), out exact) ||
                     Registered.TryGetValue((key.Name, false, false), out exact))
                     return exact;
+                if (key.Name is "segoe fluent icons" or "segoe mdl2 assets")
+                    return Icons.Value;
 
                 if (NativeFonts.For(original) is { } native)
                 {

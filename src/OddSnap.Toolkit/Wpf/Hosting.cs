@@ -1,0 +1,559 @@
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Shell;
+using Avalonia;
+using Avalonia.Controls.Platform;
+using Avalonia.Controls.Templates;
+using Avalonia.Input;
+using Avalonia.Input.TextInput;
+using Avalonia.Media;
+using Avalonia.Platform;
+using Avalonia.Rendering.SceneGraph;
+using Avalonia.Skia;
+using Avalonia.Styling;
+using OddSnap.Toolkit;
+using SkiaSharp;
+using AvaloniaKey = Avalonia.Input.Key;
+using AvaloniaPopup = Avalonia.Controls.Primitives.Popup;
+using AvaloniaPlacement = Avalonia.Controls.PlacementMode;
+using AvaloniaWindow = Avalonia.Controls.Window;
+using MouseButton = System.Windows.Input.MouseButton;
+using AvaloniaDrag = Avalonia.Input.DragDrop;
+using ButtonState = System.Windows.Input.MouseButtonState;
+
+namespace System.Windows;
+
+/// <summary>Avalonia opens the windows, and tells what the mouse and the keyboard do. What is in them is ours.</summary>
+internal sealed class HostApp : Avalonia.Application
+{
+    public static void Start()
+    {
+        if (Avalonia.Application.Current is not null)
+            return;
+        Avalonia.AppBuilder.Configure<HostApp>().UsePlatformDetect().With(new Avalonia.MacOSPlatformOptions { ShowInDock = false }).SetupWithoutStarting();
+    }
+
+    public override void Initialize()
+    {
+        // Without a theme these have nothing in them.
+        Styles.Add(new Avalonia.Styling.Style(selector => selector.OfType<Avalonia.Controls.Primitives.PopupRoot>())
+        {
+            Setters = { new Avalonia.Styling.Setter(Avalonia.Controls.Primitives.TemplatedControl.TemplateProperty, new FuncControlTemplate<Avalonia.Controls.Primitives.PopupRoot>((root, scope) =>
+                new Avalonia.Controls.Presenters.ContentPresenter { Name = "PART_ContentPresenter", [~Avalonia.Controls.Presenters.ContentPresenter.ContentProperty] = root[~Avalonia.Controls.ContentControl.ContentProperty] }.RegisterInNameScope(scope))) }
+        });
+    }
+}
+
+/// <summary>Shows a surface in a window of Avalonia, and passes the input on to it.</summary>
+internal sealed class SurfaceView : Avalonia.Controls.Control
+{
+    private readonly ViewSurface _surface;
+    private double _wheel;
+
+    public SurfaceView(ViewSurface surface)
+    {
+        _surface = surface;
+        Focusable = true;
+        FocusAdorner = null;
+        AddHandler(TextInputMethodClientRequestedEvent, (_, e) => e.Client = _client ??= new Composer(this));
+        AvaloniaDrag.SetAllowDrop(this, true);
+        AvaloniaDrag.AddDragEnterHandler(this, (_, e) => _surface.Drops.Over(e));
+        AvaloniaDrag.AddDragOverHandler(this, (_, e) => _surface.Drops.Over(e));
+        AvaloniaDrag.AddDragLeaveHandler(this, (_, _) => _surface.Drops.Leave());
+        AvaloniaDrag.AddDropHandler(this, (_, e) => _surface.Drops.Drop(e));
+    }
+
+    public PointerPressedEventArgs? LastPress { get; private set; }
+
+    // Drawing. The tree is put into one picture here, and another thread draws it.
+
+    public override void Render(Avalonia.Media.DrawingContext context)
+    {
+        using var recorder = new SKPictureRecorder();
+        _surface.DrawUnscaled(recorder.BeginRecording(new SKRect(0, 0, (float)Bounds.Width, (float)Bounds.Height)));
+        context.Custom(new Picture(recorder.EndRecording(), new Avalonia.Rect(Bounds.Size)));
+    }
+
+    private sealed class Picture(SKPicture picture, Avalonia.Rect bounds) : ICustomDrawOperation
+    {
+        public Avalonia.Rect Bounds => bounds;
+        public bool HitTest(Avalonia.Point point) => bounds.Contains(point);
+        public bool Equals(ICustomDrawOperation? other) => ReferenceEquals(this, other);
+        public void Dispose() { }
+
+        public void Render(ImmediateDrawingContext context)
+        {
+            if (context.TryGetFeature(typeof(ISkiaSharpApiLeaseFeature)) is not ISkiaSharpApiLeaseFeature feature)
+                return;
+            using var lease = feature.Lease();
+            lease.SkCanvas.DrawPicture(picture);
+        }
+    }
+
+    // Input
+
+    private static ModifierKeys ToModifiers(KeyModifiers held)
+    {
+        // What Control does elsewhere, Command does on a Mac. Its own Control is what the Windows key is elsewhere.
+        bool mac = OperatingSystem.IsMacOS();
+        return ((held & KeyModifiers.Shift) != 0 ? ModifierKeys.Shift : 0) | ((held & KeyModifiers.Alt) != 0 ? ModifierKeys.Alt : 0) |
+            ((held & (mac ? KeyModifiers.Meta : KeyModifiers.Control)) != 0 ? ModifierKeys.Control : 0) | ((held & (mac ? KeyModifiers.Control : KeyModifiers.Meta)) != 0 ? ModifierKeys.Windows : 0);
+    }
+
+    internal static Input.Key ToKey(AvaloniaKey key) => (Input.Key)(!OperatingSystem.IsMacOS() ? key : key switch
+    {
+        AvaloniaKey.LWin => AvaloniaKey.LeftCtrl, AvaloniaKey.RWin => AvaloniaKey.RightCtrl, AvaloniaKey.LeftCtrl => AvaloniaKey.LWin, AvaloniaKey.RightCtrl => AvaloniaKey.RWin, _ => key
+    });
+
+    private Point At(PointerEventArgs e)
+    {
+        Keyboard.Modifiers = ToModifiers(e.KeyModifiers);
+        var at = e.GetPosition(this);
+        return new Point(at.X, at.Y);
+    }
+
+    private static MouseButton? ToButton(PointerUpdateKind kind) => kind switch
+    {
+        PointerUpdateKind.LeftButtonPressed or PointerUpdateKind.LeftButtonReleased => MouseButton.Left,
+        PointerUpdateKind.RightButtonPressed or PointerUpdateKind.RightButtonReleased => MouseButton.Right,
+        PointerUpdateKind.MiddleButtonPressed or PointerUpdateKind.MiddleButtonReleased => MouseButton.Middle,
+        PointerUpdateKind.XButton1Pressed or PointerUpdateKind.XButton1Released => MouseButton.XButton1,
+        PointerUpdateKind.XButton2Pressed or PointerUpdateKind.XButton2Released => MouseButton.XButton2,
+        _ => null
+    };
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        Mouse.Moved(_surface, At(e));
+        e.Handled = true;
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        LastPress = e;
+        if (ToButton(e.GetCurrentPoint(this).Properties.PointerUpdateKind) is not { } button)
+            return;
+        var at = At(e);
+        // Control and a click is a right click on a Mac.
+        if (OperatingSystem.IsMacOS() && button == MouseButton.Left && (Keyboard.Modifiers & ModifierKeys.Windows) != 0)
+            _controlClick = button = MouseButton.Right;
+        if (!Mouse.Pressed(_surface, at, button, e.ClickCount) && button == MouseButton.Left)
+            _surface.PressedEmpty(at, e);
+        e.Handled = true;
+    }
+
+    private MouseButton? _controlClick;
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        if (ToButton(e.GetCurrentPoint(this).Properties.PointerUpdateKind) is not { } button)
+            return;
+        if (button == MouseButton.Left && _controlClick is { } instead)
+            (button, _controlClick) = (instead, null);
+        Mouse.Released(_surface, At(e), button);
+        e.Handled = true;
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        // The system took the mouse, for moving the window for example: the release never comes.
+        if (Mouse.LeftButton == ButtonState.Pressed)
+            Mouse.WasTaken();
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e) => Mouse.Left(_surface);
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        var at = At(e);
+        // A touchpad sends small parts of a step.
+        _wheel += (e.Delta.Y != 0 ? e.Delta.Y : e.Delta.X) * Mouse.WheelDelta;
+        int delta = (int)_wheel;
+        if (delta == 0)
+            return;
+        _wheel -= delta;
+        Mouse.Wheeled(_surface, at, delta);
+        e.Handled = true;
+    }
+
+    protected override void OnKeyDown(Avalonia.Input.KeyEventArgs e)
+    {
+        var key = ToKey(e.Key);
+        Keyboard.Modifiers = ToModifiers(e.KeyModifiers) | OwnModifier(key);
+        e.Handled = Keyboard.Pressed(_surface, key);
+    }
+
+    protected override void OnKeyUp(Avalonia.Input.KeyEventArgs e)
+    {
+        var key = ToKey(e.Key);
+        Keyboard.Modifiers = ToModifiers(e.KeyModifiers) & ~OwnModifier(key);
+        e.Handled = Keyboard.Released(_surface, key);
+    }
+
+    private static ModifierKeys OwnModifier(Input.Key key) => key switch
+    {
+        Input.Key.LeftShift or Input.Key.RightShift => ModifierKeys.Shift, Input.Key.LeftCtrl or Input.Key.RightCtrl => ModifierKeys.Control,
+        Input.Key.LeftAlt or Input.Key.RightAlt => ModifierKeys.Alt, Input.Key.LWin or Input.Key.RWin => ModifierKeys.Windows, _ => ModifierKeys.None
+    };
+
+    protected override void OnTextInput(TextInputEventArgs e)
+    {
+        if (e.Text is { Length: > 0 } text)
+            e.Handled = Keyboard.Typed(_surface, text);
+    }
+
+    // Writing with an input method, as for Chinese and Japanese
+
+    private Composer? _client;
+    public void CaretMoved() => _client?.Moved();
+
+    private sealed class Composer(SurfaceView view) : TextInputMethodClient
+    {
+        private static TextBoxBase.TextView? Text => (Keyboard.FocusedElement as TextBoxBase)?.View;
+        public override Avalonia.Visual TextViewVisual => view;
+        public override bool SupportsPreedit => true;
+        public override bool SupportsSurroundingText => false;
+        public override string SurroundingText => "";
+        public override TextSelection Selection { get => default; set { } }
+        public override void SetPreeditText(string? preeditText) => Text?.Compose(preeditText ?? "");
+        public void Moved() => RaiseCursorRectangleChanged();
+
+        public override Avalonia.Rect CursorRectangle
+        {
+            get
+            {
+                if (Text is not { Surface: { } surface } text || surface != view._surface)
+                    return default;
+                var area = text.TransformToAncestor(surface.Root).TransformBounds(text.CaretArea);
+                return new Avalonia.Rect(area.X, area.Y, area.Width, area.Height);
+            }
+        }
+    }
+}
+
+/// <summary>A surface that is shown by Avalonia.</summary>
+internal abstract class ViewSurface : Surface
+{
+    protected ViewSurface(UIElement root) : base(root)
+    {
+        View = new SurfaceView(this);
+        Drops = new DropTarget(this);
+    }
+
+    public SurfaceView View { get; }
+    public DropTarget Drops { get; }
+    public override void Redraw() => View.InvalidateVisual();
+    public override void ShowCursor(Input.Cursor cursor) => View.Cursor = cursor.Avalonia;
+    public override void CaretMoved(FrameworkElement text) => View.CaretMoved();
+
+    public void DrawUnscaled(SKCanvas canvas)
+    {
+        canvas.Scale((float)(1 / Scale));
+        Draw(canvas);
+    }
+
+    /// <summary>A press that nothing in it wanted.</summary>
+    public virtual void PressedEmpty(Point at, PointerPressedEventArgs e) { }
+
+    public override Point ToScreen(Point point)
+    {
+        var pixels = ScreenSpace.FromSystem(View.PointToScreen(new Avalonia.Point(point.X, point.Y)));
+        return new Point(pixels.X, pixels.Y);
+    }
+
+    public override Point FromScreen(Point point)
+    {
+        var at = View.PointToClient(ScreenSpace.ToSystem(new Drawing.Point((int)Math.Round(point.X), (int)Math.Round(point.Y))));
+        return new Point(at.X, at.Y);
+    }
+}
+
+internal sealed class WindowSurface(Window window, WindowHost host) : ViewSurface(window)
+{
+    private HwndSource? _source;
+    public HwndSource Source => _source ??= new HwndSource(host);
+    public override double Scale => host.Scale;
+    protected override void LayOutRoot() => host.LayOut();
+
+    public override void PressedEmpty(Point at, PointerPressedEventArgs e)
+    {
+        if (window.WindowStyle != WindowStyle.None && !window.ExtendsIntoTitleBar || WindowChrome.GetWindowChrome(window) is not { } chrome)
+            return;
+        var edge = chrome.ResizeBorderThickness;
+        var size = window.RenderSize;
+        if (window.WindowState == WindowState.Normal && window.WindowStyle == WindowStyle.None)
+        {
+            bool left = at.X < edge.Left, right = at.X >= size.Width - edge.Right, top = at.Y < edge.Top, bottom = at.Y >= size.Height - edge.Bottom;
+            Avalonia.Controls.WindowEdge? side = (left, right, top, bottom) switch
+            {
+                (true, _, true, _) => Avalonia.Controls.WindowEdge.NorthWest, (_, true, true, _) => Avalonia.Controls.WindowEdge.NorthEast,
+                (true, _, _, true) => Avalonia.Controls.WindowEdge.SouthWest, (_, true, _, true) => Avalonia.Controls.WindowEdge.SouthEast,
+                (true, _, _, _) => Avalonia.Controls.WindowEdge.West, (_, true, _, _) => Avalonia.Controls.WindowEdge.East, (_, _, true, _) => Avalonia.Controls.WindowEdge.North, (_, _, _, true) => Avalonia.Controls.WindowEdge.South,
+                _ => null
+            };
+            if (side is { } edgeOfWindow)
+            {
+                host.BeginResizeDrag(edgeOfWindow, e);
+                return;
+            }
+        }
+
+        if (at.Y >= chrome.CaptionHeight + edge.Top || Mouse.DirectlyOver is { } over && WindowChrome.GetIsHitTestVisibleInChrome(over))
+            return;
+        if (e.ClickCount == 2 && window.ResizeMode is ResizeMode.CanResize or ResizeMode.CanResizeWithGrip)
+            window.WindowState = window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        else
+            host.BeginMove();
+    }
+}
+
+internal sealed class WindowHost : AvaloniaWindow
+{
+    private readonly Window _window;
+    private bool _closeForGood, _sizing;
+    private double _scale;
+
+    public WindowHost(Window window)
+    {
+        _window = window;
+        Surface = new WindowSurface(window, this);
+        WindowStartupLocation = Avalonia.Controls.WindowStartupLocation.Manual;
+        Template = new FuncControlTemplate<AvaloniaWindow>((_, _) => Surface.View);
+        if (window.AllowsTransparency)
+            TransparencyLevelHint = [Avalonia.Controls.WindowTransparencyLevel.Transparent];
+        if (window.ExtendsIntoTitleBar)
+        {
+            ExtendClientAreaToDecorationsHint = true;
+            ExtendClientAreaTitleBarHeightHint = window.TitleBarHeight;
+        }
+
+        _scale = Scale;
+        ApplyLook();
+        SizeWasSet();
+        Activated += (_, _) =>
+        {
+            Surface.View.Focus();
+            _window.WasActivated(true);
+        };
+        Deactivated += (_, _) => _window.WasActivated(false);
+        PositionChanged += (_, _) => Follow();
+        Resized += (_, _) =>
+        {
+            Follow();
+            if (!_sizing)
+                _window.InvalidateMeasure();
+        };
+        ScalingChanged += (_, _) =>
+        {
+            double before = _scale;
+            _scale = Scale;
+            _window.ScaleChanged(before, _scale);
+        };
+        Closing += (_, e) =>
+        {
+            if (_closeForGood)
+                return;
+            e.Cancel = true;
+            _window.Close();
+        };
+    }
+
+    protected override Type StyleKeyOverride => typeof(AvaloniaWindow);
+    public WindowSurface Surface { get; }
+    public nint Handle => TryGetPlatformHandle()?.Handle ?? 0;
+    public double Scale => RenderScaling > 0 ? RenderScaling : 1;
+
+    /// <summary>In pixels of the whole desktop.</summary>
+    public Drawing.Rectangle Bounds_ => new(ScreenSpace.FromSystem(Position), new Drawing.Size((int)Math.Round(ClientSize.Width * Scale), (int)Math.Round(ClientSize.Height * Scale)));
+
+    public void ApplyLook()
+    {
+        Title = _window.Title;
+        WindowDecorations = _window.WindowStyle == WindowStyle.None ? Avalonia.Controls.WindowDecorations.None : Avalonia.Controls.WindowDecorations.Full;
+        CanResize = _window.ResizeMode is ResizeMode.CanResize or ResizeMode.CanResizeWithGrip;
+        CanMaximize = CanResize;
+        CanMinimize = _window.ResizeMode != ResizeMode.NoResize;
+        Topmost = _window.Topmost;
+        ShowInTaskbar = _window.ShowInTaskbar;
+        Background = _window.AllowsTransparency ? null : _window.Background is System.Windows.Media.SolidColorBrush { Color: var color } ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(color.A, color.R, color.G, color.B)) : null;
+        // The title bar goes with the window: light text on dark.
+        if (_window.Background is System.Windows.Media.SolidColorBrush { Color: { A: > 0 } back })
+            RequestedThemeVariant = back.R * 0.299 + back.G * 0.587 + back.B * 0.114 < 128 ? ThemeVariant.Dark : ThemeVariant.Light;
+        if (_window.Icon is Media.Imaging.BitmapSource { Pixels: { } pixels } && !ReferenceEquals(pixels, _iconShown))
+        {
+            _iconShown = pixels;
+            using var data = pixels.Encode(SKEncodedImageFormat.Png, 100);
+            using var stream = new MemoryStream(data.ToArray());
+            Icon = new Avalonia.Controls.WindowIcon(stream);
+        }
+    }
+
+    private SKBitmap? _iconShown;
+
+    // Size and place
+
+    public void SizeWasSet()
+    {
+        MinWidth = _window.MinWidth;
+        MinHeight = _window.MinHeight;
+        MaxWidth = _window.MaxWidth;
+        MaxHeight = _window.MaxHeight;
+        if (_window.SizeToContent != System.Windows.SizeToContent.Manual)
+        {
+            _window.InvalidateMeasure();
+            return;
+        }
+
+        var size = _window.WantedSize(ClientSize is { Width: > 0 } now ? new Size(now.Width, now.Height) : new Size(800, 600));
+        Resize(size);
+    }
+
+    private void Resize(Size size)
+    {
+        if (WindowState != Avalonia.Controls.WindowState.Normal || Math.Abs(ClientSize.Width - size.Width) < 0.01 && Math.Abs(ClientSize.Height - size.Height) < 0.01 && !double.IsNaN(Width))
+            return;
+        _sizing = true;
+        (Width, Height) = (size.Width, size.Height);
+        _sizing = false;
+    }
+
+    public void LayOut()
+    {
+        if (_window.SizeToContent != System.Windows.SizeToContent.Manual)
+            Resize(_window.WantedSize(new Size(ClientSize.Width, ClientSize.Height)));
+        // Until the system has given it that size, it is laid out for the size it will have.
+        bool own = WindowState == Avalonia.Controls.WindowState.Normal && (!IsVisible || _window.SizeToContent != System.Windows.SizeToContent.Manual) && !double.IsNaN(Width) && !double.IsNaN(Height);
+        var size = own ? new Size(Width, Height) : new Size(ClientSize.Width, ClientSize.Height);
+        _window.Measure(size);
+        _window.Arrange(new Rect(size));
+    }
+
+    public void Put(double left, double top) => PutPixels((int)Math.Round(left * Scale), (int)Math.Round(top * Scale));
+    public void PutPixels(int x, int y) => Position = ScreenSpace.ToSystem(new Drawing.Point(x, y));
+
+    public void ApplyState(WindowState state) => WindowState = state switch
+    {
+        System.Windows.WindowState.Minimized => Avalonia.Controls.WindowState.Minimized, System.Windows.WindowState.Maximized => Avalonia.Controls.WindowState.Maximized, _ => Avalonia.Controls.WindowState.Normal
+    };
+
+    private void Follow()
+    {
+        if (_closeForGood || !IsVisible)
+            return;
+        var at = ScreenSpace.FromSystem(Position);
+        var state = WindowState switch { Avalonia.Controls.WindowState.Minimized => System.Windows.WindowState.Minimized, Avalonia.Controls.WindowState.Normal => System.Windows.WindowState.Normal, _ => System.Windows.WindowState.Maximized };
+        _window.Follow(at.X / Scale, at.Y / Scale, new Size(ClientSize.Width, ClientSize.Height), state);
+    }
+
+    protected override void OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == WindowStateProperty && Surface is not null)
+            Follow();
+    }
+
+    public void BeginMove()
+    {
+        if (Surface.View.LastPress is { } press)
+            BeginMoveDrag(press);
+    }
+
+    /// <summary>When the first picture of it is on its way to the screen.</summary>
+    public void AfterFrame(Action action) => RequestAnimationFrame(_ => _window.Dispatcher.BeginInvoke(action, Threading.DispatcherPriority.Background));
+
+    public void CloseForGood()
+    {
+        _closeForGood = true;
+        Close();
+    }
+}
+
+/// <summary>Something that is open over a window, like a menu. Avalonia finds a place for it on the screen.</summary>
+internal sealed class PopupSurface : ViewSurface
+{
+    private readonly Popup _owner;
+    private readonly ViewSurface _below;
+    private readonly AvaloniaPopup _popup;
+    private readonly Frame _frame;
+    private bool _isOpen;
+
+    /// <summary>Gives the popup the size of what is in it.</summary>
+    private sealed class Frame(PopupSurface surface) : Avalonia.Controls.Decorator
+    {
+        protected override Avalonia.Size MeasureOverride(Avalonia.Size availableSize)
+        {
+            surface.Root.Measure(new Size(availableSize.Width, availableSize.Height));
+            var size = new Avalonia.Size(surface.Root.DesiredSize.Width, surface.Root.DesiredSize.Height);
+            Child?.Measure(size);
+            return size;
+        }
+
+        protected override Avalonia.Size ArrangeOverride(Avalonia.Size finalSize)
+        {
+            surface.Root.Arrange(new Rect(0, 0, finalSize.Width, finalSize.Height));
+            return base.ArrangeOverride(finalSize);
+        }
+    }
+
+    public PopupSurface(PopupRoot root, Popup owner) : base(root)
+    {
+        _owner = owner;
+        _below = (ViewSurface)owner.Target.Surface!;
+        _frame = new Frame(this) { Child = View };
+        var target = owner.Target;
+        var area = target.TransformToAncestor(_below.Root).TransformBounds(new Rect(target.RenderSize));
+        _popup = new AvaloniaPopup
+        {
+            Child = _frame, PlacementTarget = _below.View, PlacementRect = new Avalonia.Rect(area.X, area.Y, area.Width, area.Height),
+            Placement = owner.Placement switch
+            {
+                PlacementMode.Bottom => AvaloniaPlacement.BottomEdgeAlignedLeft, PlacementMode.Top => AvaloniaPlacement.TopEdgeAlignedLeft, PlacementMode.Right => AvaloniaPlacement.RightEdgeAlignedTop,
+                PlacementMode.Left => AvaloniaPlacement.LeftEdgeAlignedTop, PlacementMode.Center => AvaloniaPlacement.Center, _ => AvaloniaPlacement.Pointer
+            },
+            HorizontalOffset = owner.HorizontalOffset, VerticalOffset = owner.VerticalOffset + (owner.Placement == PlacementMode.Mouse ? 18 : 0), IsLightDismissEnabled = !owner.StaysOpen,
+            Topmost = true, WindowManagerAddShadowHint = false
+        };
+        _popup.Closed += (_, _) =>
+        {
+            if (!_isOpen)
+                return;
+            _isOpen = false;
+            _owner.WasClosed();
+        };
+    }
+
+    public override double Scale => (Avalonia.Controls.TopLevel.GetTopLevel(View) ?? Avalonia.Controls.TopLevel.GetTopLevel(_below.View))?.RenderScaling ?? 1;
+
+    protected override void LayOutRoot()
+    {
+        _frame.InvalidateMeasure();
+        _frame.InvalidateArrange();
+    }
+
+    public void Open()
+    {
+        Root.HostIsVisible = true;
+        Root.UpdateIsVisible();
+        Root.InvalidateMeasure();
+        ((Avalonia.Controls.ISetLogicalParent)_popup).SetParent(_below.View);
+        _isOpen = true;
+        _popup.IsOpen = true;
+        Root.SurfaceIsShown = true;
+        (Root as FrameworkElement)!.SurfaceChanged();
+    }
+
+    public void Close()
+    {
+        _isOpen = false;
+        Mouse.Forget(this);
+        Root.HostIsVisible = Root.SurfaceIsShown = false;
+        Root.UpdateIsVisible();
+        (Root as FrameworkElement)!.SurfaceChanged();
+        _popup.IsOpen = false;
+        _popup.Child = null;
+        ((Avalonia.Controls.ISetLogicalParent)_popup).SetParent(null);
+        Root.OwnSurface = null;
+    }
+}

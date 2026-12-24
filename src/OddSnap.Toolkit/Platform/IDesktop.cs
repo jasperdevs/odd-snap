@@ -80,6 +80,9 @@ public interface IDesktop
     /// <summary>The picture behind the desktop, or null for a plain color.</summary>
     string? WallpaperPath { get; }
 
+    /// <summary>The user turned animations off for the whole system.</summary>
+    bool ReducesMotion { get; }
+
     bool IsDark { get; }
     Color? Accent { get; }
 

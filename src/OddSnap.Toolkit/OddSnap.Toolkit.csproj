@@ -18,6 +18,10 @@
     <InternalsVisibleTo Include="draw" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Fonts/Icons.ttf" LogicalName="Icons.ttf" />
+  </ItemGroup>
+
   <!-- The Skia version Avalonia is built for: a program can only have one. -->
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
