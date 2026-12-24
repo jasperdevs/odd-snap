@@ -300,6 +300,9 @@ public static partial class LocalizationService
         }
     }
 
+    /// <summary>OddSnap is in Arabic or Hebrew now, so what it draws itself begins at the right.</summary>
+    public static bool ReadsFromTheRight => GetLanguage(CurrentLanguageCode).IsRightToLeft;
+
     private static bool IsRightToLeftLetter(char c) => c is >= '\u0590' and <= '\u08FF' or >= '\uFB1D' and <= '\uFDFF' or >= '\uFE70' and <= '\uFEFE';
 
     /// <summary>
@@ -308,7 +311,7 @@ public static partial class LocalizationService
     /// </summary>
     public static void SetReadingDirection(FrameworkElement parent, params TextBlock[] texts)
     {
-        bool turned = GetLanguage(CurrentLanguageCode).IsRightToLeft;
+        bool turned = ReadsFromTheRight;
         parent.FlowDirection = turned ? System.Windows.FlowDirection.RightToLeft : System.Windows.FlowDirection.LeftToRight;
         foreach (var text in texts)
         {
@@ -322,7 +325,7 @@ public static partial class LocalizationService
     /// <summary>For a code inside of a sentence, which would otherwise be turned round with the words around it.</summary>
     public static string AsCode(string code) =>
         // Marks around the whole code would do, but WPF turns round every number that no letter touches.
-        GetLanguage(CurrentLanguageCode).IsRightToLeft
+        ReadsFromTheRight
             ? $"\u200E{Regex.Replace(code, @"(?<=[A-Za-z0-9])[^\p{L}\p{N}]+|[^\p{L}\p{N}]+(?=[A-Za-z0-9])", "\u200E$0\u200E")}\u200E"
             : code;
 
@@ -467,7 +470,7 @@ public static partial class LocalizationService
         }
 
         PublishUiFontResources(CurrentLanguageCode);
-        TellSystem(GetLanguage(CurrentLanguageCode).IsRightToLeft);
+        TellSystem(ReadsFromTheRight);
 
         if (!string.Equals(previousLanguageCode, CurrentLanguageCode, StringComparison.OrdinalIgnoreCase))
             RaiseLanguageChanged();

@@ -199,6 +199,10 @@ public static class WindowsMenuRenderer
             _showImages = showImages;
         }
 
+        /// <summary>The same place from the other side, in a language that begins there.</summary>
+        private static Rectangle Place(Rectangle place, ToolStripItem item) =>
+            Services.LocalizationService.ReadsFromTheRight ? place with { X = item.Width - place.Right } : place;
+
         protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
         {
             using var brush = new SolidBrush(_bg);
@@ -245,10 +249,10 @@ public static class WindowsMenuRenderer
                 return;
 
             // Same accent pill as the selected item in Windows lists.
-            float pillHeight = ScaleForScreen(16);
+            int pillWidth = ScaleForScreen(3), pillHeight = ScaleForScreen(16);
             using var pill = WindowsDockRenderer.RoundedRect(
-                new RectangleF(rect.X, rect.Y + (rect.Height - pillHeight) / 2f, ScaleForScreen(3), pillHeight),
-                ScaleForScreen(3) / 2f);
+                Place(new Rectangle(rect.X, rect.Y + (rect.Height - pillHeight) / 2, pillWidth, pillHeight), e.Item),
+                pillWidth / 2f);
             using var accent = new SolidBrush(UiChrome.SystemAccent);
             e.Graphics.FillPath(accent, pill);
         }
@@ -259,7 +263,7 @@ public static class WindowsMenuRenderer
                 return;
 
             // At the size it was drawn for: scaling it would blur it.
-            e.Graphics.DrawImageUnscaled(e.Image, ScaleForScreen(12), (e.Item.Height - e.Image.Height) / 2);
+            e.Graphics.DrawImageUnscaled(e.Image, Place(new Rectangle(ScaleForScreen(12), (e.Item.Height - e.Image.Height) / 2, e.Image.Width, e.Image.Height), e.Item).Location);
         }
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
@@ -272,6 +276,7 @@ public static class WindowsMenuRenderer
 
             e.Graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             string shortcut = item.ShortcutKeyDisplayString ?? string.Empty;
+            bool turned = Services.LocalizationService.ReadsFromTheRight;
             int left = ScaleForScreen(_showImages ? 44 : 12);
             int shortcutWidth = string.IsNullOrEmpty(shortcut)
                 ? 0
@@ -286,9 +291,9 @@ public static class WindowsMenuRenderer
                 e.Graphics,
                 item.Text,
                 item.Font,
-                labelRect,
+                Place(labelRect, item),
                 item.ForeColor.IsEmpty ? _fg : item.ForeColor,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+                (turned ? TextFormatFlags.Right | TextFormatFlags.RightToLeft : TextFormatFlags.Left) | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
 
             if (shortcut.Length == 0)
                 return;
@@ -298,17 +303,17 @@ public static class WindowsMenuRenderer
                 e.Graphics,
                 shortcut,
                 item.Font,
-                shortcutRect,
+                Place(shortcutRect, item),
                 _muted,
-                TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                (turned ? TextFormatFlags.Left : TextFormatFlags.Right) | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
 
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
         {
             int left = ScaleForScreen(_showImages ? 44 : 12);
-            int y = e.Item.Height / 2;
+            var line = Place(new Rectangle(left, e.Item.Height / 2, e.Item.Width - ScaleForScreen(12) - left, 0), e.Item);
             using var pen = new Pen(_sep);
-            e.Graphics.DrawLine(pen, left, y, e.Item.Width - ScaleForScreen(12), y);
+            e.Graphics.DrawLine(pen, line.Left, line.Y, line.Right, line.Y);
         }
 
         public static GraphicsPath RoundedRect(Rectangle rect, int radius)

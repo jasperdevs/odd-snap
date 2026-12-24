@@ -37,7 +37,7 @@ public enum ControlStyles
 public enum TextFormatFlags
 {
     Default = 0, Left = 0, Top = 0, HorizontalCenter = 1, Right = 2, VerticalCenter = 4, Bottom = 8, WordBreak = 16,
-    SingleLine = 32, NoClipping = 256, NoPrefix = 2048, EndEllipsis = 32768, NoPadding = 268435456
+    SingleLine = 32, NoClipping = 256, NoPrefix = 2048, EndEllipsis = 32768, RightToLeft = 131072, NoPadding = 268435456
 }
 
 /// <summary>The numbers are those of Windows: settings files have them.</summary>
@@ -231,6 +231,8 @@ public static class TextRenderer
             text = text.Replace("&&", "\0").Replace("&", "").Replace("\0", "&");
         if ((flags & TextFormatFlags.SingleLine) != 0)
             text = text.ReplaceLineEndings(" ");
+        if ((flags & TextFormatFlags.RightToLeft) != 0)
+            text = $"\u202B{text}\u202C"; // around it, how it reads
         using var format = new StringFormat(StringFormat.GenericTypographic)
         {
             Alignment = (flags & TextFormatFlags.HorizontalCenter) != 0 ? StringAlignment.Center : (flags & TextFormatFlags.Right) != 0 ? StringAlignment.Far : StringAlignment.Near,

@@ -113,6 +113,39 @@ public class RightToLeftTests
     });
 
     [Fact]
+    public void AMenuOfTheCaptureScreenBeginsAtTheRight() => AppThread.Run(() =>
+    {
+        // From the icon to the end of the text.
+        (int First, int Last, int Width) Row(string language)
+        {
+            LocalizationService.ApplyCurrentCulture(language);
+            using var menu = Helpers.WindowsMenuRenderer.Create();
+            menu.Items.Add(Helpers.WindowsMenuRenderer.Item("QR", null, "ocr"));
+            int width = Helpers.WindowsMenuRenderer.NormalizeItemWidths(menu), height = menu.Items[0].Height;
+            menu.Items[0].Bounds = new System.Drawing.Rectangle(0, 0, width, height);
+            using var picture = new System.Drawing.Bitmap(width, height);
+            using (var graphics = System.Drawing.Graphics.FromImage(picture))
+                menu.Renderer.Draw(graphics, menu, menu.Items[0].Bounds);
+            var ground = picture.GetPixel(width / 2, 1);
+            var drawn = Enumerable.Range(0, width).Where(x => Enumerable.Range(0, height).Any(y => picture.GetPixel(x, y) != ground)).ToList();
+            return (drawn[0], drawn[^1], width);
+        }
+
+        try
+        {
+            var english = Row("en");
+            var hebrew = Row("he");
+            Assert.Equal(english.Width, hebrew.Width);
+            Assert.True(english.Last < english.Width / 2 && hebrew.First > hebrew.Width / 2);
+            Assert.InRange(hebrew.Last, english.Width - english.First - 3, english.Width - english.First + 1);
+        }
+        finally
+        {
+            LocalizationService.ApplyCurrentCulture("en");
+        }
+    });
+
+    [Fact]
     public void ATextFieldFollowsTheMouseAndTheArrowKeys() => AppThread.Run(() =>
     {
         var box = new TextBox { Width = 300, Height = 32 };
