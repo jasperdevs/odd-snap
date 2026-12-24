@@ -3,7 +3,7 @@ name: Linux and macOS
 # The packages for Linux and macOS, tested and tried out on each of them. build.yml and release.yml both use this.
 on:
   workflow_call:
-    # Only releases give these. Without them the Mac packages are not signed.
+    # Only releases and builds started by hand give these. Without them the Mac packages are not signed.
     secrets:
       MAC_CERTIFICATE:
         required: false

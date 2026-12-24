@@ -45,6 +45,13 @@ jobs:
   desktop:
     name: Desktop
     uses: ./.github/workflows/desktop.yml
+    # Only a build that is started by hand is signed, to try the signing before a release.
+    secrets:
+      MAC_CERTIFICATE: ${{ github.event_name == 'workflow_dispatch' && secrets.MAC_CERTIFICATE || '' }}
+      MAC_CERTIFICATE_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.MAC_CERTIFICATE_PASSWORD || '' }}
+      MAC_NOTARY_APPLE_ID: ${{ github.event_name == 'workflow_dispatch' && secrets.MAC_NOTARY_APPLE_ID || '' }}
+      MAC_NOTARY_TEAM_ID: ${{ github.event_name == 'workflow_dispatch' && secrets.MAC_NOTARY_TEAM_ID || '' }}
+      MAC_NOTARY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.MAC_NOTARY_PASSWORD || '' }}
 
   site:
     runs-on: ubuntu-latest
