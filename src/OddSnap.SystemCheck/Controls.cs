@@ -67,10 +67,10 @@ internal static class Controls
 
             // They move with the page
             var page = Named<ScrollViewer>("SettingsPanel");
-            double before = Place(muteView, content);
+            double before = Place(list, content);
             page.ScrollToVerticalOffset(40);
             pump(400);
-            require(Math.Abs(Math.Abs(Place(muteView, content) - before) - 40) < 0.6, "The switch did not move with the page.");
+            require(Math.Abs(Math.Abs(Place(list, content) - before) - 40) < 0.6, "The list did not move with the page.");
             var watch = Stopwatch.StartNew();
             const int steps = 60;
             for (int i = 0; i < steps; i++)
