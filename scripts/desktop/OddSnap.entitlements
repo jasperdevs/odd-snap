@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- What a signed OddSnap may do. macOS refuses what is missing here, also after people allowed it. -->
+<plist version="1.0">
+<dict>
+    <!-- .NET makes the program's code while it runs. -->
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+    <!-- The parts for stickers and captions are downloaded later, signed by somebody else (NativePart.cs). -->
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+    <!-- The microphone and the webcam in recordings. -->
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
+    <key>com.apple.security.device.camera</key>
+    <true/>
+</dict>
+</plist>

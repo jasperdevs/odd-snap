@@ -115,7 +115,7 @@ public static class UpdateService
     internal static string GetInstallerName(string channel) => channel.Split('-') switch
     {
         ["linux", var processor] => $"App-OddSnap-Linux-{processor}.AppImage",
-        ["osx", var processor] => $"App-OddSnap-Mac-{processor}.pkg",
+        ["osx", var processor] => $"App-OddSnap-Mac-{processor}.dmg",
         [_, var processor] => $"App-OddSnap-Setup-{processor}.exe",
         _ => throw new ArgumentException($"Unknown channel {channel}.", nameof(channel))
     };

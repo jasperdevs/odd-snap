@@ -42,8 +42,8 @@ Found a bug? [Report it here](https://github.com/$Repository/issues/new/choose).
 
 | Your Mac or Linux | Download |
 | --- | --- |
-| Mac with Apple silicon | [Download]($files/App-OddSnap-Mac-arm64.pkg) |
-| Mac with Intel | [Download]($files/App-OddSnap-Mac-x64.pkg) |
+| Mac with Apple silicon | [Download]($files/App-OddSnap-Mac-arm64.dmg) |
+| Mac with Intel | [Download]($files/App-OddSnap-Mac-x64.dmg) |
 | Linux (x64) | [Download]($files/App-OddSnap-Linux-x64.AppImage) |
 | Linux (Arm64) | [Download]($files/App-OddSnap-Linux-arm64.AppImage) |
 

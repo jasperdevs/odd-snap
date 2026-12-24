@@ -12,7 +12,7 @@ public sealed class UpdateServiceTests
     [InlineData("win-x86", "App-OddSnap-Setup-x86.exe")]
     [InlineData("win-arm64", "App-OddSnap-Setup-arm64.exe")]
     [InlineData("linux-x64", "App-OddSnap-Linux-x64.AppImage")]
-    [InlineData("osx-arm64", "App-OddSnap-Mac-arm64.pkg")]
+    [InlineData("osx-arm64", "App-OddSnap-Mac-arm64.dmg")]
     public void TheManualDownloadIsTheInstallerForThisPc(string channel, string installer)
     {
         var result = UpdateService.ReadFeed(Feed, new Version(0, 10, 1, 0), channel);

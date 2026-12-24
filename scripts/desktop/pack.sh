@@ -6,8 +6,9 @@
 # Linux packages can be made on every system, those for macOS only on a Mac. Needs the .NET SDK and
 # "dotnet tool install -g vpk --version 0.0.1298".
 #
-# Without a certificate a Mac asks people to allow OddSnap in System Settings. To sign, set MAC_SIGN_APP and
-# MAC_SIGN_INSTALLER to the names of the two Developer ID certificates, and MAC_NOTARY_PROFILE to a notarytool profile.
+# Without a certificate a Mac asks people to allow OddSnap in System Settings. To sign, set MAC_SIGN_APP to the name of
+# the "Developer ID Application" certificate and MAC_NOTARY_PROFILE to a notarytool profile, and MAC_KEYCHAIN when they
+# are not in the usual keychain. scripts/desktop/setup-signing.sh gives GitHub what it needs for that.
 set -euo pipefail
 
 rid=${1:?which system: linux-x64, linux-arm64, osx-arm64 or osx-x64}
@@ -35,12 +36,27 @@ osx-*)
     cp -R "$work/publish/." "$app/Contents/MacOS/"
     cp src/OddSnap.Desktop/Assets/oddsnap.icns "$app/Contents/Resources/"
     sed "s/@VERSION@/$version/" scripts/desktop/Info.plist > "$app/Contents/Info.plist"
-    [ -z "${MAC_SIGN_APP:-}" ] || options+=(--signAppIdentity "$MAC_SIGN_APP")
-    [ -z "${MAC_SIGN_INSTALLER:-}" ] || options+=(--signInstallIdentity "$MAC_SIGN_INSTALLER")
+    # "-" signs without a certificate, so that the program runs under the same rules everywhere.
+    options+=(--noInst --signAppIdentity "${MAC_SIGN_APP:--}" --signEntitlements scripts/desktop/OddSnap.entitlements)
     [ -z "${MAC_NOTARY_PROFILE:-}" ] || options+=(--notaryProfile "$MAC_NOTARY_PROFILE")
+    [ -z "${MAC_KEYCHAIN:-}" ] || options+=(--keychain "$MAC_KEYCHAIN")
     vpk pack "${options[@]}" --packDir "$app"
-    mv "$out"/*-Setup.pkg "$out/App-OddSnap-Mac-$processor.pkg"
-    mv "$out"/*-Portable.zip "$out/App-OddSnap-Mac-$processor.zip"
+
+    # The download: a disk image with OddSnap and the Applications folder to drag it to.
+    image=$out/App-OddSnap-Mac-$processor.dmg
+    mkdir "$work/image"
+    ditto -x -k "$out"/*-Portable.zip "$work/image"
+    rm "$out"/*-Portable.zip
+    ln -s /Applications "$work/image/Applications"
+    hdiutil create -volname OddSnap -srcfolder "$work/image" -fs HFS+ -format ULFO -ov "$image"
+    if [ -n "${MAC_SIGN_APP:-}" ]; then
+        codesign --sign "$MAC_SIGN_APP" --timestamp ${MAC_KEYCHAIN:+--keychain "$MAC_KEYCHAIN"} "$image"
+    fi
+    if [ -n "${MAC_NOTARY_PROFILE:-}" ]; then
+        xcrun notarytool submit "$image" --wait --keychain-profile "$MAC_NOTARY_PROFILE" ${MAC_KEYCHAIN:+--keychain "$MAC_KEYCHAIN"}
+        xcrun stapler staple "$image"
+        spctl --assess --type open --context context:primary-signature --verbose "$image"
+    fi
     ;;
 *)
     echo "OddSnap has no package for $rid here." >&2

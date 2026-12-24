@@ -3,6 +3,18 @@ name: Linux and macOS
 # The packages for Linux and macOS, tested and tried out on each of them. build.yml and release.yml both use this.
 on:
   workflow_call:
+    # Only releases give these. Without them the Mac packages are not signed.
+    secrets:
+      MAC_CERTIFICATE:
+        required: false
+      MAC_CERTIFICATE_PASSWORD:
+        required: false
+      MAC_NOTARY_APPLE_ID:
+        required: false
+      MAC_NOTARY_TEAM_ID:
+        required: false
+      MAC_NOTARY_PASSWORD:
+        required: false
   workflow_dispatch:
 
 jobs:
@@ -41,6 +53,38 @@ jobs:
         run: dotnet test src/OddSnap.Desktop.Tests/OddSnap.Desktop.Tests.csproj --logger "console;verbosity=normal"
         env:
           ODDSNAP_TEST_PICTURES: ${{ github.workspace }}/pictures/windows
+
+      # In a keychain of its own, which goes away with the machine.
+      - name: Prepare signing for Mac
+        if: runner.os == 'macOS'
+        env:
+          CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.MAC_NOTARY_APPLE_ID }}
+          TEAM_ID: ${{ secrets.MAC_NOTARY_TEAM_ID }}
+          NOTARY_PASSWORD: ${{ secrets.MAC_NOTARY_PASSWORD }}
+        run: |
+          if [ -z "$CERTIFICATE" ]; then
+            echo "::notice::No Mac certificate here, so this package is not signed."
+            exit 0
+          fi
+          keychain=$RUNNER_TEMP/signing.keychain-db
+          password=$(uuidgen)
+          printf %s "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          name=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)
+          xcrun notarytool store-credentials oddsnap --keychain "$keychain" --apple-id "$APPLE_ID" --team-id "$TEAM_ID" --password "$NOTARY_PASSWORD"
+          {
+            echo "MAC_SIGN_APP=$name"
+            echo "MAC_NOTARY_PROFILE=oddsnap"
+            echo "MAC_KEYCHAIN=$keychain"
+          } >> "$GITHUB_ENV"
 
       - name: Build packages
         run: |
@@ -86,8 +130,11 @@ jobs:
           failed=0
           dotnet run --no-build --project src/OddSnap.SystemCheck -- pictures/system || failed=1
           dotnet run --no-build --project src/OddSnap.SystemCheck -- pictures/system look || failed=1
-          ditto -x -k dist/App-OddSnap-Mac-*.zip app
-          scripts/desktop/try.sh app/OddSnap.app/Contents/MacOS/OddSnap pictures/app || failed=1
+          hdiutil attach dist/App-OddSnap-Mac-*.dmg -nobrowse -mountpoint image
+          cp -R image/OddSnap.app /Applications/
+          hdiutil detach image
+          codesign --verify --deep --strict --verbose=2 /Applications/OddSnap.app || failed=1
+          scripts/desktop/try.sh /Applications/OddSnap.app/Contents/MacOS/OddSnap pictures/app || failed=1
           exit $failed
 
       - name: Upload pictures

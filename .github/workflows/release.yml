@@ -244,6 +244,12 @@ jobs:
     needs: test
     name: Desktop
     uses: ./.github/workflows/desktop.yml
+    secrets:
+      MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+      MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+      MAC_NOTARY_APPLE_ID: ${{ secrets.MAC_NOTARY_APPLE_ID }}
+      MAC_NOTARY_TEAM_ID: ${{ secrets.MAC_NOTARY_TEAM_ID }}
+      MAC_NOTARY_PASSWORD: ${{ secrets.MAC_NOTARY_PASSWORD }}
 
   publish:
     needs: [build, desktop]
@@ -340,8 +346,7 @@ jobs:
             dist/App-OddSnap-Setup-*.exe
             dist/App-OddSnap-Portable-*.zip
             dist/App-OddSnap-Linux-*.AppImage
-            dist/App-OddSnap-Mac-*.pkg
-            dist/App-OddSnap-Mac-*.zip
+            dist/App-OddSnap-Mac-*.dmg
             dist/OddSnap-Update-*.nupkg
             dist/releases.*.json
             dist/release-winget-manifests/**/*.yaml

@@ -14,9 +14,7 @@ function Get-Label([string] $name) {
     $pc = if ($name.Replace('-Linux-', '-linux-').Replace('-Mac-', '-osx-') -match '(linux|osx)-(x64|arm64)') { $others["$($Matches[1])-$($Matches[2])"] }
         elseif ($name -match '(x64|arm64|x86)') { $pcs[$Matches[1]] }
     switch -Regex ($name) {
-        '\.AppImage$' { return "OddSnap for $pc" }
-        '\.pkg$' { return "Installer for $pc" }
-        '-Mac-.*\.zip$' { return "App alone for $pc" }
+        '\.(AppImage|dmg)$' { return "OddSnap for $pc" }
         '-Setup-' { return "Installer for $pc" }
         '-Portable-' { return "Portable copy for $pc" }
         '-delta\.nupkg$' { return "Automatic updates: small update for $pc" }
