@@ -9,6 +9,8 @@ public partial class App
     /// <summary>The resources of the app take some of theirs from the look of the system, so that comes first.</summary>
     static partial void PrepareSystem()
     {
+        // On a new account the folder for settings may not be there yet, and then .NET gives no path for it at all.
+        Directory.CreateDirectory(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify));
         Desktop.Current = Platform.Systems.Open();
         Theme.OnSystemThemeChanged();
         ApplyFluentControlTheme();

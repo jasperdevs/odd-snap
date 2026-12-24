@@ -73,6 +73,9 @@ internal sealed class PinnedCaptureWindow : Window
         _closeButton.MouseLeftButtonUp += (_, e) => { e.Handled = true; Close(); };
         Content = new Grid { Children = { _image, _closeButton } };
         ContextMenu = BuildMenu();
+        // Windows has none for a see-through window.
+        if (!OperatingSystem.IsWindows())
+            SourceInitialized += (_, _) => Native.Dwm.TryAddShadow(new System.Windows.Interop.WindowInteropHelper(this).Handle);
 
         var monitor = WindowPlacement.AreaUnderMouse();
         WindowPlacement.PlaceWhileOpening(this, () => Place(monitor));

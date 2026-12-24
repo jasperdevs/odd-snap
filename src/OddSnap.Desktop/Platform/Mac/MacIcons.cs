@@ -190,7 +190,7 @@ internal static class MacIcons
         ["pdf"] = "doc.richtext",
         ["print"] = "printer",
         ["edit"] = "pencil",
-        ["export"] = "square.and.arrow.up",
+        ["export"] = "arrow.up.forward.app",
         ["share"] = "square.and.arrow.up",
         ["check"] = "checkmark",
         ["ai_redirect"] = "sparkles",

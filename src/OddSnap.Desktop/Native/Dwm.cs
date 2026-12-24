@@ -21,5 +21,5 @@ internal static class Dwm
     }
 
     public static void DisableBackdrop(IntPtr window) { }
-    public static void TryAddShadow(IntPtr window) { }
+    public static void TryAddShadow(IntPtr window) => Toolkit.Desktop.Current.AddShadow(window);
 }

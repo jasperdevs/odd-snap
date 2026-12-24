@@ -403,11 +403,21 @@ internal sealed unsafe class MacDesktop : IDesktop
         })));
     });
 
+    private static string? WallpaperFile
+    {
+        get
+        {
+            var screen = Send(Class("NSScreen", "AppKit"), "mainScreen");
+            var url = screen == 0 ? 0 : Send(Workspace, "desktopImageURLForScreen:", screen);
+            return url == 0 ? null : Text(Send(url, "path"));
+        }
+    }
+
+    public bool CanReadWallpaper => Pool(() => WallpaperFile is { } path && (path.StartsWith("/System/", StringComparison.Ordinal) || path.StartsWith("/Library/", StringComparison.Ordinal)));
+
     public string? WallpaperPath => Pool(() =>
     {
-        var screen = Send(Class("NSScreen", "AppKit"), "mainScreen");
-        var url = screen == 0 ? 0 : Send(Workspace, "desktopImageURLForScreen:", screen);
-        string? path = url == 0 ? null : Text(Send(url, "path"));
+        string? path = WallpaperFile;
         if (path is null || !System.IO.File.Exists(path))
             return null;
         if (Path.GetExtension(path).ToLowerInvariant() is not (".heic" or ".madesktop" or ".tiff" or ".tif"))

@@ -46,4 +46,5 @@ internal static class RecycleBin
 internal static class DesktopWallpaper
 {
     public static string? GetPath() => Desktop.Current.WallpaperPath;
+    public static bool CanRead => Desktop.Current.CanReadWallpaper;
 }

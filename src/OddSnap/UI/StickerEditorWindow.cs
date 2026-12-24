@@ -122,9 +122,9 @@ internal sealed class StickerEditorWindow : Window
 
     private static string T(string text) => LocalizationService.Translate(text);
 
-    private ToggleSwitch Switch(string name, bool on, Action<bool> changed)
+    private StackPanel Switch(string name, bool on, Action<bool> changed)
     {
-        var toggle = new ToggleSwitch { Content = T(name), IsChecked = on, Margin = new Thickness(0, 0, 20, 0), VerticalAlignment = VerticalAlignment.Center };
+        var toggle = new ToggleSwitch { IsChecked = on, VerticalAlignment = VerticalAlignment.Center };
         void Change()
         {
             changed(toggle.IsChecked == true);
@@ -134,7 +134,10 @@ internal sealed class StickerEditorWindow : Window
 
         toggle.Checked += (_, _) => Change();
         toggle.Unchecked += (_, _) => Change();
-        return toggle;
+        System.Windows.Automation.AutomationProperties.SetName(toggle, T(name));
+        var label = new TextBlock { Text = T(name), FontSize = 14, Margin = new Thickness(8, 0, 20, 0), VerticalAlignment = VerticalAlignment.Center };
+        label.MouseLeftButtonUp += (_, _) => toggle.IsChecked = toggle.IsChecked != true;
+        return new StackPanel { Orientation = Orientation.Horizontal, Children = { toggle, label } };
     }
 
     internal void Choose(bool bringBack)

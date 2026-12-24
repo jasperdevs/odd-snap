@@ -154,13 +154,15 @@ public sealed partial class RegionOverlayForm
         int maxY = Math.Max(from.Y, to.Y);
 
         // Line + tick marks (tickHalf=6 perpendicular) + safety pad
-        var lineRect = Rectangle.FromLTRB(minX - 12, minY - 12, maxX + 12, maxY + 12);
+        int around = UiChrome.ScaleInt(12);
+        var lineRect = Rectangle.FromLTRB(minX - around, minY - around, maxX + around, maxY + around);
 
         // The label is beside the middle, on either side when the screen ends there. Worst-case label is ~280×40.
         var everywhere = new RectangleF(-1e6f, -1e6f, 2e6f, 2e6f);
+        var label = new SizeF(UiChrome.ScaleFloat(300f), UiChrome.ScaleFloat(48f));
         var labelRect = Rectangle.Ceiling(RectangleF.Union(
-            CursorLabelPlacement.PlaceBesideLine(from, to, new SizeF(300, 48), everywhere),
-            CursorLabelPlacement.PlaceBesideLine(to, from, new SizeF(300, 48), everywhere)));
+            CursorLabelPlacement.PlaceBesideLine(from, to, label, everywhere),
+            CursorLabelPlacement.PlaceBesideLine(to, from, label, everywhere)));
 
         return Rectangle.Union(lineRect, labelRect);
     }

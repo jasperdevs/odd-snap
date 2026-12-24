@@ -318,24 +318,23 @@ public sealed partial class RegionOverlayForm
     private static Pen? _rulerLinePen;
     private static Pen? _rulerTickPen;
     private static SolidBrush? _rulerFgBrush;
-    private static Font? _rulerFont;
+    private static Font _rulerFont => UiChrome.SharedFont(UiChrome.SmallText);
     private static int _rulerThemeKey;
 
     private static void EnsureRulerChrome()
     {
         var text = UiChrome.SurfaceTextPrimary;
         var line = UiChrome.SystemAccent;
-        int key = HashCode.Combine(text, line);
+        int key = HashCode.Combine(text, line, UiChrome.ScaleFloat(2f));
         if (_rulerLinePen != null && _rulerThemeKey == key) return;
 
         _rulerLinePen?.Dispose();
         _rulerTickPen?.Dispose();
         _rulerFgBrush?.Dispose();
 
-        _rulerLinePen = new Pen(line, 2f) { StartCap = LineCap.Flat, EndCap = LineCap.Flat };
-        _rulerTickPen = new Pen(line, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        _rulerLinePen = new Pen(line, UiChrome.ScaleFloat(2f)) { StartCap = LineCap.Flat, EndCap = LineCap.Flat };
+        _rulerTickPen = new Pen(line, UiChrome.ScaleFloat(2f)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
         _rulerFgBrush = new SolidBrush(text);
-        _rulerFont ??= UiChrome.PointFont(9.5f);
         _rulerThemeKey = key;
     }
 
@@ -351,7 +350,7 @@ public sealed partial class RegionOverlayForm
 
         float nx = 0, ny = 0;
         if (dist > 1) { nx = -dy / dist; ny = dx / dist; }
-        const float tickHalf = 6f;
+        float tickHalf = UiChrome.ScaleFloat(6f);
 
         EnsureRulerChrome();
 
@@ -364,10 +363,10 @@ public sealed partial class RegionOverlayForm
         // A picture that is larger than the screen is shown smaller in the editor, but measured in its own pixels.
         float scale = _editorImage is null ? 1f : (float)_editorImage.Width / EditorBounds.Width;
         string text = $"{(int)(dist * scale)}px  \u00b7  {Math.Abs(dx) * scale:0} \u00d7 {Math.Abs(dy) * scale:0}  \u00b7  {angle:0.0}\u00b0";
-        var sz = g.MeasureString(text, _rulerFont!);
-        var label = CursorLabelPlacement.PlaceBesideLine(from, to, new SizeF(sz.Width + 20, sz.Height + 10), new RectangleF(0, 0, _bmpW, _bmpH));
+        var sz = g.MeasureString(text, _rulerFont);
+        var label = CursorLabelPlacement.PlaceBesideLine(from, to, new SizeF(sz.Width + UiChrome.ScaleFloat(20f), sz.Height + UiChrome.ScaleFloat(10f)), new RectangleF(0, 0, _bmpW, _bmpH));
         WindowsDockRenderer.PaintSurface(g, label, UiChrome.ScaledControlRadius);
-        g.DrawString(text, _rulerFont!, _rulerFgBrush!, label.X + 10, label.Y + 5);
+        g.DrawString(text, _rulerFont, _rulerFgBrush!, label.X + UiChrome.ScaleFloat(10f), label.Y + UiChrome.ScaleFloat(5f));
 
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SystemDefault;
         g.SmoothingMode = SmoothingMode.Default;

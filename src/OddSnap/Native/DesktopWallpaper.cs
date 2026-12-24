@@ -15,6 +15,9 @@ internal static class DesktopWallpaper
             : null;
     }
 
+    /// <summary>Whether it can be read without the system asking the user first.</summary>
+    public static bool CanRead => System.IO.File.Exists(GetPath());
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SystemParametersInfoW")]
     private static extern bool SystemParametersInfo(uint action, uint size, [Out] char[] value, uint flags);
 }

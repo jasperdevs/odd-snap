@@ -174,10 +174,13 @@ internal sealed class BackdropWindow : Window
         foreach (var (name, _) in BackdropRenderer.Presets)
             AddSwatch(name, char.ToUpperInvariant(name[0]) + name[1..], Picture(name));
 
-        if (System.IO.File.Exists(Native.DesktopWallpaper.GetPath()))
-            AddSwatch(BackdropStyle.Wallpaper, "Desktop wallpaper", Picture(BackdropStyle.Wallpaper));
-        AddSwatch(BackdropStyle.Transparent, "No background", Checkerboard());
         var empty = new SolidColorBrush(Color.FromArgb(40, 128, 128, 128));
+        // Without a small picture of it when macOS would ask for that: the question comes when it is chosen.
+        if (Native.DesktopWallpaper.CanRead)
+            AddSwatch(BackdropStyle.Wallpaper, "Desktop wallpaper", Picture(BackdropStyle.Wallpaper));
+        else if (OperatingSystem.IsMacOS())
+            AddSwatch(BackdropStyle.Wallpaper, "Desktop wallpaper", empty, "\uE7F4");
+        AddSwatch(BackdropStyle.Transparent, "No background", Checkerboard());
         AddSwatch(BackdropStyle.OwnColors, "Your own colors", empty, "\uE70F");
         AddSwatch(BackdropStyle.OwnImage, "Choose a picture...", empty, "\uE710");
     }

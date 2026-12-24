@@ -143,6 +143,12 @@ public interface IDesktop
     string? WallpaperPath { get; }
 
     /// <summary>
+    /// Whether it can be read without a question. macOS asks first when the picture is one of the user's own files, and
+    /// the app stands still until that is answered.
+    /// </summary>
+    bool CanReadWallpaper => WallpaperPath is not null;
+
+    /// <summary>
     /// The system's own picture for an icon of the app, or null when it has none. The icon is a character of Windows' icon
     /// font, or the name of a tool. How large it is follows from the text beside it, and only how see-through it is counts.
     /// </summary>
