@@ -59,6 +59,33 @@ public class CaptureTests
         overlay.Close();
     });
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void TheRulerMeasuresAtEveryAngleWithTheMagnifier(bool mac, bool dark) => AppThread.Run(() =>
+    {
+        AppThread.UseLook(mac, dark);
+        string look = $"{(mac ? "mac" : "linux")}-{(dark ? "dark" : "light")}";
+        var overlay = OpenOverlay(CaptureMode.Ruler);
+        overlay.ShowCaptureMagnifier = true;
+        var window = overlay.Window!;
+        (int X, int Y, int ToX, int ToY)[] lines = [(200, 200, 620, 200), (1000, 200, 1300, 330), (1700, 200, 1700, 480), (500, 500, 250, 760), (1250, 900, 1020, 720), (700, 950, 380, 950)];
+        foreach (var (x, y, toX, toY) in lines)
+        {
+            window.MouseMove(new(x, y));
+            window.MouseDown(new(x, y), MouseButton.Left);
+            window.MouseMove(new((x + toX) / 2, (y + toY) / 2), RawInputModifiers.LeftMouseButton);
+            window.MouseMove(new(toX, toY), RawInputModifiers.LeftMouseButton);
+            AppThread.Settle();
+            Assert.True(overlay.IsCaptureMagnifierOpen);
+            AppThread.SaveScreen($"{look}-Ruler-{Array.IndexOf(lines, (x, y, toX, toY))}");
+            window.MouseUp(new(toX, toY), MouseButton.Left);
+        }
+
+        AppThread.Settle();
+        overlay.Close();
+    });
+
     [Fact]
     public void EscapeClosesIt() => AppThread.Run(() =>
     {

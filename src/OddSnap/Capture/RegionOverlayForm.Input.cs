@@ -58,7 +58,7 @@ public sealed partial class RegionOverlayForm
             return;
         }
 
-        if (!ToolDef.IsCaptureTool(_mode))
+        if (!ToolDef.ShowsMagnifier(_mode))
             CloseCaptureMagnifier();
 
         // Color picker popup: check if clicked a swatch

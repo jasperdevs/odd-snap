@@ -232,9 +232,9 @@ public sealed partial class RegionOverlayForm
             return;
         }
 
-        if (ShowCaptureMagnifier && ToolDef.IsCaptureTool(_mode) && !_isSelecting && ShouldShowCaptureMagnifierAt(e.Location))
-            UpdateCaptureMagnifier(e.Location);
-        else if (IsCaptureMagnifierOpen && (!ShowCaptureMagnifier || !ToolDef.IsCaptureTool(_mode) || IsPointInOverlayUi(e.Location)))
+        if (!_isSelecting && ShouldShowCaptureMagnifierAt(e.Location))
+            UpdateCaptureMagnifier(GetDrawnPoint(e.Location));
+        else if (IsCaptureMagnifierOpen && !ShouldShowCaptureMagnifierAt(e.Location))
             CloseCaptureMagnifier();
 
         switch (_mode)

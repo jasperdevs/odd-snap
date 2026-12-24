@@ -55,6 +55,35 @@ public sealed class CursorLabelPlacementTests
     }
 
     [Fact]
+    public void Magnifier_CoversNeitherTheRulerNorItsLabel_AtAnyAngle()
+    {
+        var from = new Point(960, 540);
+        foreach (int length in new[] { 40, 90, 150, 230, 300, 380 })
+            for (int degrees = 0; degrees < 360; degrees++)
+            {
+                float angle = degrees * MathF.PI / 180;
+                var to = new Point(from.X + (int)(length * MathF.Cos(angle)), from.Y + (int)(length * MathF.Sin(angle)));
+                var label = Rectangle.Round(CursorLabelPlacement.PlaceBesideLine(from, to, new SizeF(220, 28), Screen));
+                var lens = CursorLabelPlacement.Place(to, Between(from, to), Lens, Screen, 12, opposite: label);
+                Assert.False(lens.IntersectsWith(label), $"on the label at {degrees}, {length} long");
+                for (float part = 0; part <= 1; part += 0.02f)
+                    Assert.False(lens.Contains(from.X + (int)((to.X - from.X) * part), from.Y + (int)((to.Y - from.Y) * part)), $"on the line at {degrees}, {length} long");
+            }
+    }
+
+    [Fact]
+    public void RulerText_SaysOnlyWhatALineNeeds()
+    {
+        Assert.Equal(("300 px", ""), RegionOverlayForm.DescribeRuler(new(10, 10), new(310, 10), 1));
+        Assert.Equal(("80 px", ""), RegionOverlayForm.DescribeRuler(new(10, 90), new(10, 10), 1));
+        var (length, details) = RegionOverlayForm.DescribeRuler(new(0, 100), new(100, 0), 2);
+        Assert.Equal("283 px", length);
+        Assert.StartsWith("200 \u00d7 200", details);
+        Assert.Equal(details, RegionOverlayForm.DescribeRuler(new(100, 0), new(0, 100), 2).Details);
+        Assert.StartsWith("100 \u00d7 100   -45", RegionOverlayForm.DescribeRuler(new(0, 0), new(100, 100), 1).Details);
+    }
+
+    [Fact]
     public void RulerLabel_NeverTouchesTheLine_AndTurnsAlongWithoutJumping()
     {
         var from = new PointF(960, 540);

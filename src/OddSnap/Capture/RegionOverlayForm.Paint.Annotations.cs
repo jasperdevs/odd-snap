@@ -153,8 +153,8 @@ public sealed partial class RegionOverlayForm
         int maxX = Math.Max(from.X, to.X);
         int maxY = Math.Max(from.Y, to.Y);
 
-        // Line + tick marks (tickHalf=6 perpendicular) + safety pad
-        int around = UiChrome.ScaleInt(12);
+        // The line, its marks and ends, and some room
+        int around = UiChrome.ScaleInt(16);
         var lineRect = Rectangle.FromLTRB(minX - around, minY - around, maxX + around, maxY + around);
 
         // The label is beside the middle, on either side when the screen ends there. Worst-case label is ~280×40.
