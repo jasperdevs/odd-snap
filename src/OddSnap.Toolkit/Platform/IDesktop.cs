@@ -60,6 +60,9 @@ public interface IDesktop
     /// <summary>All parts of a window that have glass behind them now. The window is see-through there.</summary>
     void SetGlass(nint window, IReadOnlyList<GlassArea> areas, bool dark) { }
 
+    /// <summary>The tall title bar of a Mac, for a window that draws below the window buttons itself.</summary>
+    void SetTallTitleBar(nint window) { }
+
     /// <summary>Calls back whenever the keys are pressed, in any program. Null when another program has them.</summary>
     /// <param name="name">What it does, for systems that show the user a list of them. Without one it is only for a moment.</param>
     IDisposable? RegisterHotkey(uint modifiers, uint key, Action pressed, string? name = null);

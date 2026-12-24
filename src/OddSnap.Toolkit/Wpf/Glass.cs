@@ -11,6 +11,10 @@ namespace System.Windows.Media;
 internal sealed class GlassBrush(Color color, GlassUse use) : Brush
 {
     public GlassUse Use => use;
+
+    /// <summary>What lies on Liquid Glass, so that text can be read whatever is behind it. Older glass has that itself.</summary>
+    public Color Veil => Color.FromArgb((byte)(Desktop.Current.Glass != GlassKind.Liquid ? 0 : use == GlassUse.Sidebar ? 150 : 135), color.R, color.G, color.B);
+
     internal override SKPaint? ToPaint(Rect area) => new SolidColorBrush(color).ToPaint(area);
 }
 
@@ -54,6 +58,11 @@ internal static class Glass
             return;
         using var hole = new SKPaint { BlendMode = SKBlendMode.Clear, IsAntialias = true };
         canvas.DrawRoundRect(shape, hole);
+        // The edge stays free, where the glass shines.
+        using var veiled = new SKRoundRect(shape);
+        veiled.Deflate(1, 1);
+        using var veil = new SolidColorBrush(brush.Veil).ToPaint(default);
+        canvas.DrawRoundRect(veiled, veil);
         _found.Add(new GlassArea(bounds, radius * canvas.TotalMatrix.ScaleX, brush.Use, Opacity));
     }
 }

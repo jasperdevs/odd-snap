@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using OddSnap.Toolkit;
 using OddSnap.UI.Controls;
 
 namespace OddSnap.UI;
@@ -11,12 +12,14 @@ namespace OddSnap.UI;
 /// </summary>
 public static class OddSnapWindowChrome
 {
-    internal const double TitleBarHeight = 32;
+    /// <summary>Since macOS 26 windows with a sidebar have a tall one, with the buttons further from the corner.</summary>
+    internal static double TitleBarHeight => HasTallTitleBar ? 52 : 32;
+    internal static bool HasTallTitleBar => Desktop.Current.Glass == GlassKind.Liquid;
 
     /// <summary>What the red, yellow and green button of a Mac take.</summary>
-    private const double MacButtonsWidth = 68;
+    private static double MacButtonsWidth => HasTallTitleBar ? 82 : 68;
 
-    private static double PanelRadius => SystemLook.IsMac ? 10 : 14;
+    private static double PanelRadius => SystemLook.IsMac ? Look.SurfaceRadius : 14;
 
     public static void Apply(Window window, string backgroundKey = "SolidBackgroundFillColorBaseBrush")
     {

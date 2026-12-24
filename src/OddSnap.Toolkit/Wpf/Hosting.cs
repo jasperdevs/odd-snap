@@ -102,6 +102,9 @@ internal sealed class SurfaceView : Avalonia.Controls.Control
         var now = (Bounds.Size, SystemLook.IsDark);
         if (areas.SequenceEqual(_glass) && (now == _glassFor || areas.Count == 0) || Avalonia.Controls.TopLevel.GetTopLevel(this)?.TryGetPlatformHandle()?.Handle is not { } window)
             return;
+        // The others stay solid, or the system lets the background shine through their title bars.
+        if (areas.Count > 0 && Avalonia.Controls.TopLevel.GetTopLevel(this) is WindowHost { TransparencyLevelHint.Count: 0 } host)
+            host.TransparencyLevelHint = [Avalonia.Controls.WindowTransparencyLevel.Transparent];
         (_glass, _glassFor) = (areas, now);
         Desktop.Current.SetGlass(window, areas, SystemLook.IsDark);
     }
@@ -363,12 +366,15 @@ internal sealed class WindowHost : AvaloniaWindow
         Surface = new WindowSurface(window, this);
         WindowStartupLocation = Avalonia.Controls.WindowStartupLocation.Manual;
         Template = new FuncControlTemplate<AvaloniaWindow>((_, _) => HostApp.PopupsStayInside ? HostApp.WithPopups(Surface.View) : Surface.View);
-        if (window.AllowsTransparency || Desktop.Current.Glass != GlassKind.None)
+        if (window.AllowsTransparency)
             TransparencyLevelHint = [Avalonia.Controls.WindowTransparencyLevel.Transparent];
         if (window.ExtendsIntoTitleBar)
         {
             ExtendClientAreaToDecorationsHint = true;
             ExtendClientAreaTitleBarHeightHint = window.TitleBarHeight;
+            const double tall = 50;
+            if (window.TitleBarHeight >= tall && !HostApp.PopupsStayInside && TryGetPlatformHandle()?.Handle is { } handle)
+                Desktop.Current.SetTallTitleBar(handle);
         }
 
         _scale = Scale;

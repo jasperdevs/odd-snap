@@ -29,7 +29,9 @@ public partial class SettingsWindow
         SidebarPane.Margin = new Thickness(liquid ? 8 : 0);
         Grid.SetRow(SidebarPane, narrow ? 1 : 0);
         Grid.SetRowSpan(SidebarPane, narrow ? 1 : 2);
-        SidebarPane.Padding = new Thickness(10, narrow ? 10 : liquid ? 34 : 40, 10, 0);
+        SidebarPane.Padding = new Thickness(10, narrow ? 10 : liquid ? 46 : 40, 10, 0);
+        // The page beside the menu starts next to the window buttons, a narrow one below them.
+        ((Grid)TitleStrip.Parent!).RowDefinitions[0].Height = new GridLength(narrow ? OddSnapWindowChrome.TitleBarHeight : 32);
         System.Windows.Controls.Panel.SetZIndex(TitleStrip, 22);
         TitleText.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
     }

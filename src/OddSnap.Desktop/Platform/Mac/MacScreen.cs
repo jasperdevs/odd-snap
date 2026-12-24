@@ -103,6 +103,13 @@ internal static unsafe class MacScreen
         }
     });
 
+    /// <summary>What an app may see without being allowed to capture the screen: its own windows and the wallpaper.</summary>
+    internal static Bitmap CaptureOwnWindows(Rectangle area) => Pool(() =>
+    {
+        const uint onScreen = 1, bestResolution = 8;
+        return ToBitmap(CGWindowListCreateImage(new Area(area.X / Factor, area.Y / Factor, area.Width / Factor, area.Height / Factor), onScreen, 0, bestResolution));
+    });
+
     /// <summary>One window with its see-through corners, whatever is in front of it.</summary>
     public static Bitmap? CaptureWindow(uint window) => Pool(() =>
     {

@@ -1,0 +1,124 @@
+using System.Drawing;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using OddSnap.Models;
+using OddSnap.Services;
+using OddSnap.UI;
+using Button = System.Windows.Controls.Button;
+using Color = System.Windows.Media.Color;
+using Point = System.Windows.Point;
+using Rectangle = System.Drawing.Rectangle;
+
+namespace OddSnap.SystemCheck;
+
+/// <summary>
+/// Pictures of the windows as the system itself shows them, with its glass, its title bars and its shadows. They lie on
+/// a colorful window of our own, and only that part of the screen is in the pictures.
+/// </summary>
+internal static class Looks
+{
+    public static void Take(string folder, Action<int> pump, Action<Bitmap, string> save)
+    {
+        var monitor = Toolkit.Desktop.Current.Monitors[0];
+        double scale = monitor.Scale, width = Math.Min(1180, monitor.WorkingArea.Width / scale - 40), height = Math.Min(800, monitor.WorkingArea.Height / scale - 40);
+        double left = monitor.WorkingArea.X / scale + 20, top = monitor.WorkingArea.Y / scale + 20;
+        var stripes = new StackPanel();
+        foreach (var color in (Color[])[Color.FromRgb(230, 80, 60), Color.FromRgb(250, 190, 40), Color.FromRgb(60, 170, 90), Color.FromRgb(40, 120, 220), Color.FromRgb(140, 70, 190), Color.FromRgb(245, 245, 245), Color.FromRgb(20, 20, 24), Color.FromRgb(230, 80, 60)])
+            stripes.Children.Add(new Border { Height = height / 8, Background = new SolidColorBrush(color), Child = new TextBlock { Text = "OddSnap OddSnap OddSnap OddSnap OddSnap OddSnap", FontSize = 40, Foreground = System.Windows.Media.Brushes.White, Opacity = 0.8 } });
+        var behind = new Window { Title = "Behind", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Left = left, Top = top, Width = width, Height = height, Content = stripes };
+        behind.Show();
+        var area = Rectangle.Round(new RectangleF((float)(left * scale), (float)(top * scale), (float)(width * scale), (float)(height * scale)));
+
+        void Picture(string name, int wait = 900)
+        {
+            pump(wait);
+            using var picture = CaptureOwn(area);
+            save(picture, "look-" + name);
+            Console.WriteLine("     look-" + name);
+        }
+
+        void Put(Window window)
+        {
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Left = left + 60;
+            window.Top = top + 40;
+            window.Show();
+            window.Activate();
+        }
+
+        Directory.CreateDirectory(folder);
+        string file = Path.Combine(folder, "settings.json");
+        File.WriteAllText(file, "{}");
+        using var settings = new SettingsService(file, TimeSpan.FromHours(1));
+        settings.Load();
+        using var history = new HistoryService(Path.Combine(folder, "history"));
+        using var index = new ImageSearchIndexService(Path.Combine(folder, "history", "history.db"));
+        history.Load();
+        index.Load();
+
+        var main = new SettingsWindow(settings, history, index);
+        Put(main);
+        Picture("settings", 2500);
+        foreach (var tab in ((System.Windows.Controls.Panel)main.FindName("NavItems")!).Children.OfType<System.Windows.Controls.RadioButton>().Skip(1).Take(3).ToList())
+        {
+            tab.IsChecked = true;
+            Picture(tab.Name);
+        }
+
+        main.Width = 620;
+        Picture("settings-narrow");
+        main.Close();
+
+        var button = new Button { Content = "Menu", Width = 120, HorizontalAlignment = System.Windows.HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(30) };
+        var more = new MenuItem { Header = "Open in" };
+        more.Items.Add(new MenuItem { Header = "ChatGPT" });
+        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, Items = { new MenuItem { Header = "Copy", InputGestureText = "Ctrl+C" }, new Separator(), more, new MenuItem { Header = "Pinned", IsCheckable = true, IsChecked = true }, new MenuItem { Header = "Delete", IsEnabled = false } } };
+        button.ContextMenu = menu;
+        var small = new Window { Title = "Menu", Width = 380, Height = 130, Content = button };
+        Put(small);
+        pump(500);
+        menu.IsOpen = true;
+        Picture("menu");
+        menu.IsOpen = false;
+        small.Close();
+
+        using var shot = new Bitmap(640, 360);
+        using (var graphics = Graphics.FromImage(shot))
+        {
+            graphics.Clear(System.Drawing.Color.SteelBlue);
+            graphics.FillEllipse(System.Drawing.Brushes.White, 220, 80, 200, 200);
+        }
+
+        foreach (var (name, spec) in ((string, ToastSpec)[])[("toast", ToastSpec.Standard("Copied to clipboard", "1280 × 720")), ("toast-picture", ToastSpec.InlinePreview(new Bitmap(shot), "Saved", "Screenshot.png"))])
+        {
+            ToastWindow.Show(spec with { SuppressSound = true });
+            pump(1200); // it slides in first
+            foreach (var toast in System.Windows.Application.Current!.Windows.OfType<ToastWindow>())
+                (toast.Left, toast.Top) = (left + 80, top + 60);
+            Picture(name, 500);
+            foreach (var toast in System.Windows.Application.Current!.Windows.OfType<ToastWindow>().ToList())
+                toast.Close();
+        }
+
+        var bar = new CaptureToolbarWindow(settings.Settings);
+        Put(bar);
+        Picture("toolbar");
+        bar.Close();
+        var setup = new SetupWizard(settings);
+        Put(setup);
+        Picture("setup", 1500);
+        setup.Close();
+        behind.Close();
+    }
+
+    /// <summary>On a Mac an app may always take pictures of its own windows. All others are missing in it.</summary>
+    private static Bitmap CaptureOwn(Rectangle area)
+    {
+        if (!OperatingSystem.IsMacOS() || Toolkit.Desktop.Current.CanCapture)
+            return Toolkit.Desktop.Current.Capture(area);
+        return Platform.Mac.MacScreen.CaptureOwnWindows(area);
+    }
+}

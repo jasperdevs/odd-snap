@@ -69,6 +69,7 @@ jobs:
           xsetroot -solid '#4a6fa5'
           failed=0
           dotnet run --no-build --project src/OddSnap.SystemCheck -- pictures/system || failed=1
+          dotnet run --no-build --project src/OddSnap.SystemCheck -- pictures/system look || failed=1
           export APPIMAGE_EXTRACT_AND_RUN=1
           scripts/desktop/try.sh dist/App-OddSnap-Linux-*.AppImage pictures/app || failed=1
           exit $failed
@@ -83,6 +84,7 @@ jobs:
           dotnet build src/OddSnap.SystemCheck -v q
           failed=0
           dotnet run --no-build --project src/OddSnap.SystemCheck -- pictures/system || failed=1
+          dotnet run --no-build --project src/OddSnap.SystemCheck -- pictures/system look || failed=1
           ditto -x -k dist/App-OddSnap-Mac-*.zip app
           scripts/desktop/try.sh app/OddSnap.app/Contents/MacOS/OddSnap pictures/app || failed=1
           exit $failed

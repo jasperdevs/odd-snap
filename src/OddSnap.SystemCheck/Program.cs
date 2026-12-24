@@ -37,13 +37,20 @@ internal static class Program
         _folder = Directory.CreateDirectory(args.FirstOrDefault() ?? "system-check").FullName;
         Toolkit.Desktop.Current = Platform.Systems.Open();
         HostApp.Start();
-        _ = new App { OnlyHasResources = true };
+        var app = new App { OnlyHasResources = true };
         Presentation.Theme.OnSystemThemeChanged();
         App.ApplyFluentControlTheme();
+        app.InitializeComponent();
 
         Console.WriteLine($"{Desktop.Name}, {(Desktop.IsDark ? "dark" : "light")}, accent {Desktop.Accent}, wallpaper {Desktop.WallpaperPath}");
         foreach (var monitor in Desktop.Monitors)
             Console.WriteLine(monitor);
+
+        if (args.Contains("look"))
+        {
+            Check("How the windows look", () => Looks.Take(Path.Combine(_folder, "files"), Pump, Save));
+            return Problems.Count;
+        }
 
         Check("There is a monitor", () => Require(Desktop.Monitors.Count > 0 && Desktop.Monitors[0].Bounds.Width > 100, "none"));
         Check("Pictures of the screen are allowed", () =>

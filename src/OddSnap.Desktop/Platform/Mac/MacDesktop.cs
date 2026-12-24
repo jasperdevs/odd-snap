@@ -21,6 +21,8 @@ internal sealed unsafe class MacDesktop : IDesktop
 
     public MacDesktop()
     {
+        // The most of all screens, so that nothing is lost on any of them.
+        Screens.PixelsPerPoint = () => Pool(() => Items(Send(Class("NSScreen", "AppKit"), "screens")).Select(screen => Number(screen, "backingScaleFactor")).Append(1).Max());
         Screens.RefreshRate = _ =>
         {
             var mode = CGDisplayCopyDisplayMode(CGMainDisplayID());
@@ -162,6 +164,17 @@ internal sealed unsafe class MacDesktop : IDesktop
 
     public GlassKind Glass => MacGlass.Kind;
     public void SetGlass(nint window, IReadOnlyList<GlassArea> areas, bool dark) => MacGlass.Set(window, areas, dark);
+
+    public void SetTallTitleBar(nint window) => Pool(() =>
+    {
+        // It is a toolbar with nothing in it that makes a title bar tall.
+        const nint unified = 3;
+        var toolbar = New(Class("NSToolbar", "AppKit"));
+        Send(toolbar, "setShowsBaselineSeparator:", false);
+        Send(window, "setToolbar:", toolbar);
+        Send(window, "setToolbarStyle:", unified);
+        Release(toolbar);
+    });
 
     public IReadOnlyList<Rectangle> GetWindowParts(nint window, Point point)
     {

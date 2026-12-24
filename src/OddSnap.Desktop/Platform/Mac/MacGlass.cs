@@ -18,6 +18,13 @@ internal static class MacGlass
         var content = Send(window, "contentView");
         if (content == 0)
             return;
+        // A new window can get the address of a closed one, so whatever is no longer in a window goes first.
+        foreach (var (closed, left) in Views.Where(entry => Send(entry.Value[0], "window") == 0).ToList())
+        {
+            left.ForEach(Release);
+            Views.Remove(closed);
+        }
+
         if (!Views.TryGetValue(window, out var views))
         {
             if (areas.Count == 0)
@@ -49,9 +56,11 @@ internal static class MacGlass
             var area = areas[i];
             if (i == views.Count)
             {
+                // Right below what we draw, and above the strip that Avalonia has behind the title bar.
                 const nint below = -1;
+                var ours = Items(Send(content, "subviews")).LastOrDefault();
                 views.Add(Make());
-                Send(content, "addSubview:positioned:relativeTo:", views[i], below, 0);
+                Send(content, "addSubview:positioned:relativeTo:", views[i], below, ours);
             }
 
             var view = views[i];

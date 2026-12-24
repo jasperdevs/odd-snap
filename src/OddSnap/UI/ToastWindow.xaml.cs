@@ -139,6 +139,7 @@ public partial class ToastWindow : Window
         _spec = spec;
         _placementPosition = _position;
         InitializeComponent();
+        OuterShell.CornerRadius = Root.CornerRadius = new CornerRadius(RootCornerRadius);
         OddSnapWindowChrome.ApplyRoundedCorners(this);
         Opacity = 1;
         Theme.Refresh();
@@ -423,7 +424,7 @@ public partial class ToastWindow : Window
             ImageArea.MaxHeight = toastH;
             Root.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, ToastSurfaceBrush);
             ImageFrame.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, ToastSurfaceBrush);
-            ImageFrame.CornerRadius = new CornerRadius(8);
+            ImageFrame.CornerRadius = new CornerRadius(RootCornerRadius);
             ImageFrame.BorderThickness = new Thickness(0);
         }
         else
@@ -439,7 +440,7 @@ public partial class ToastWindow : Window
             ImageArea.MaxHeight = toastH;
             Root.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, ToastSurfaceBrush);
             ImageFrame.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, ToastSurfaceBrush);
-            ImageFrame.CornerRadius = new CornerRadius(8, 8, 0, 0);
+            ImageFrame.CornerRadius = new CornerRadius(RootCornerRadius, RootCornerRadius, 0, 0);
             ImageFrame.BorderThickness = new Thickness(0);
         }
 

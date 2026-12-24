@@ -76,7 +76,9 @@
     <ProjectReference Include="..\OddSnap.Toolkit\OddSnap.Toolkit.csproj" />
     <PackageReference Include="FluentFTP" Version="52.1.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.10" />
-    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" Condition="'$(RuntimeIdentifier)' != 'osx-x64'" />
+    <!-- The last one that still runs on Macs with a processor from Intel. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.23.2" Condition="'$(RuntimeIdentifier)' == 'osx-x64'" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.12" />
     <PackageReference Include="NAudio.Core" Version="2.2.1" />
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />

@@ -13,6 +13,9 @@ public static class Screens
     /// <summary>How often a monitor shows a new picture. Avalonia does not tell.</summary>
     public static Func<Rectangle, int>? RefreshRate { get; set; }
 
+    /// <summary>How many pixels a point of a Mac has. Avalonia always says one.</summary>
+    public static Func<double>? PixelsPerPoint { get; set; }
+
     public static event Action? Changed;
 
     public static IReadOnlyList<Monitor> All
@@ -42,7 +45,7 @@ public static class Screens
         var screens = _asks.Screens.All;
         // A Mac counts the places of windows in points, which are the same everywhere, also where they have more pixels.
         if (OperatingSystem.IsMacOS())
-            ScreenSpace.Factor = screens.Count == 0 ? 1 : screens.Max(screen => screen.Scaling);
+            ScreenSpace.Factor = PixelsPerPoint?.Invoke() ?? 1;
         double factor = ScreenSpace.Factor;
         Rectangle Area(Avalonia.PixelRect area) => Rectangle.Round(new RectangleF((float)(area.X * factor), (float)(area.Y * factor), (float)(area.Width * factor), (float)(area.Height * factor)));
         var all = screens.Select((screen, index) =>
