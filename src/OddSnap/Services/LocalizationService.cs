@@ -19,8 +19,18 @@ public sealed record LocalizationLanguage(string Code, string EnglishName, strin
 /// </summary>
 public readonly record struct LocalizedTextSegment(string Key, params object?[] Args);
 
-public static class LocalizationService
+public static partial class LocalizationService
 {
+    /// <summary>
+    /// English is what the code says, so it needs no lookup, except on a system where some words are different:
+    /// there it is a translation like the others.
+    /// </summary>
+    private static bool IsAsWritten(string languageCode) =>
+        !HasSystemWords && string.Equals(languageCode, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Puts the words of the system in place of those of Windows.</summary>
+    static partial void UseSystemWords(string languageCode, Dictionary<string, string> translations);
+
     public const string AutoLanguageCode = "auto";
     public const string DefaultLanguageCode = "en";
 
@@ -456,7 +466,7 @@ public static class LocalizationService
             return text;
 
         var resolved = ResolveLanguageCode(languageCode);
-        if (string.Equals(resolved, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase))
+        if (IsAsWritten(resolved))
             return ToSourceKey(text);
 
         var translations = GetTranslations(resolved);
@@ -469,6 +479,8 @@ public static class LocalizationService
         // No entry for an explicit Translate() call: the string will show in
         // English inside a translated UI, so record where it came from.
         NoteMiss("Translate", resolved, text);
+        if (string.Equals(resolved, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase) && ToSourceKey(text) is var source && source != text)
+            return TryLookupIgnoringPadding(translations, source, out var english) ? english : source;
         return text;
     }
 
@@ -632,7 +644,7 @@ public static class LocalizationService
             return;
 
         root.Loaded -= OnRootLoaded;
-        if (!string.Equals(CurrentLanguageCode, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase))
+        if (!IsAsWritten(CurrentLanguageCode))
             LocalizeTree(root, CurrentLanguageCode);
     }
 
@@ -644,7 +656,7 @@ public static class LocalizationService
         RefreshSourceFromCurrentValues(element);
         EnsureHooked(element);
         var code = CurrentLanguageCode;
-        if (string.Equals(code, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase))
+        if (IsAsWritten(code))
             return;
 
         var language = GetLanguage(code);
@@ -791,7 +803,7 @@ public static class LocalizationService
         RefreshSourceFromCurrentValues(element);
 
         var code = CurrentLanguageCode;
-        if (string.Equals(code, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase))
+        if (IsAsWritten(code))
             return;
 
         var language = GetLanguage(code);
@@ -1035,7 +1047,7 @@ public static class LocalizationService
             {
                 bool onlyEnglish = true;
                 foreach (var used in TranslationCache.Keys)
-                    onlyEnglish &= string.Equals(used, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase);
+                    onlyEnglish &= IsAsWritten(used);
                 if (onlyEnglish)
                     return value;
             }
@@ -1060,7 +1072,7 @@ public static class LocalizationService
 
         foreach (var languageCode in usedLanguages)
         {
-            if (string.Equals(languageCode, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase))
+            if (IsAsWritten(languageCode))
                 continue;
 
             if (GetReverseIndex(languageCode).TryGetValue(value, out var englishKey))
@@ -1196,8 +1208,10 @@ public static class LocalizationService
 
         try
         {
-            return JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllBytes(path)) ??
+            var translations = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllBytes(path)) ??
                    new Dictionary<string, string>(StringComparer.Ordinal);
+            UseSystemWords(languageCode, translations);
+            return translations;
         }
         catch (Exception ex)
         {

@@ -239,7 +239,7 @@ namespace System.Windows
         /// <summary>Holds what the binding of a trigger finds.</summary>
         private sealed class Probe : DependencyObject;
 
-        private readonly FrameworkElement _element;
+        private readonly DependencyObject _element;
         private readonly Func<string, DependencyObject?> _find;
         private readonly ValueLayer _plain, _triggered, _inside;
         private readonly List<(DependencyObject, DependencyProperty, ValueLayer)> _set = [];
@@ -247,8 +247,14 @@ namespace System.Windows
         private readonly HashSet<DependencyObject> _sources = [];
         private Dictionary<(DependencyObject Target, DependencyProperty Property), Setter> _active = [];
 
+        public static AppliedSetters Of(DependencyObject element, Style style, ValueLayer plain, ValueLayer triggered)
+        {
+            var chain = style.FromTheBase.ToList();
+            return new AppliedSetters(element, chain.SelectMany(part => part.Setters), chain.SelectMany(part => part.Triggers), plain, triggered, triggered, _ => null);
+        }
+
         /// <param name="inside">The layer for elements inside the template, which a trigger names.</param>
-        public AppliedSetters(FrameworkElement element, IEnumerable<SetterBase> setters, IEnumerable<TriggerBase> triggers, ValueLayer plain, ValueLayer triggered, ValueLayer inside, Func<string, DependencyObject?> find)
+        public AppliedSetters(DependencyObject element, IEnumerable<SetterBase> setters, IEnumerable<TriggerBase> triggers, ValueLayer plain, ValueLayer triggered, ValueLayer inside, Func<string, DependencyObject?> find)
         {
             (_element, _find, _plain, _triggered, _inside) = (element, find, plain, triggered, inside);
             var last = new Dictionary<DependencyProperty, Setter>();
@@ -268,7 +274,7 @@ namespace System.Windows
                     if (condition.Binding is { } binding)
                     {
                         var probe = new Probe();
-                        var expression = new BindingExpression(binding, element);
+                        var expression = new BindingExpression(binding, element as FrameworkElement);
                         probe.SetLayer(Found, ValueLayer.Local, expression);
                         conditions.Add((probe, Found, condition));
                     }

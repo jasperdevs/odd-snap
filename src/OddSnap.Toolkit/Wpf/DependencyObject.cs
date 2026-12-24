@@ -200,6 +200,9 @@ public abstract class DependencyObject : DispatcherObject
     internal Expression? GetExpression(DependencyProperty property) =>
         _values is not null && _values.TryGetValue(property, out var entries) ? entries.FindLast(entry => entry.Expression is not null).Expression : null;
 
+    /// <summary>Also when it was set to nothing, in code or in a template.</summary>
+    internal bool IsSet(DependencyProperty property) => _values is not null && _values.TryGetValue(property, out var entries) && entries.Count > 0;
+
     internal void SetLayer(DependencyProperty property, ValueLayer layer, object? value)
     {
         if (value is Expression expression)

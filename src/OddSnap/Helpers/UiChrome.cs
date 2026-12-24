@@ -12,7 +12,7 @@ public static partial class UiChrome
 {
     public const int SurfacePadding = 10;
     public const int SurfaceGap = 8;
-    public const int SurfaceRadius = Look.SurfaceRadius;
+    public static int SurfaceRadius => Look.SurfaceRadius;
 
     public const int ToolbarHeight = 48;
     public const int ToolbarButtonSize = 36;

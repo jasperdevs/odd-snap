@@ -336,10 +336,10 @@ namespace System.Windows.Controls
                 return;
             _linked = true;
             // What the control has set wins over nothing at all.
-            if (ReadLocalValue(ContentProperty) == DependencyProperty.UnsetValue && DependencyProperty.Find(TemplatedParent.GetType(), ContentSource) is { } source)
+            if (!IsSet(ContentProperty) && DependencyProperty.Find(TemplatedParent.GetType(), ContentSource) is { } source)
             {
                 SetLayer(ContentProperty, ValueLayer.Template, new TemplateBinding(source));
-                if (DependencyProperty.Find(TemplatedParent.GetType(), ContentSource + "Template") is { } template && ReadLocalValue(ContentTemplateProperty) == DependencyProperty.UnsetValue)
+                if (DependencyProperty.Find(TemplatedParent.GetType(), ContentSource + "Template") is { } template && !IsSet(ContentTemplateProperty))
                     SetLayer(ContentTemplateProperty, ValueLayer.Template, new TemplateBinding(template));
             }
         }
@@ -357,7 +357,10 @@ namespace System.Windows.Controls
             var template = ContentTemplate ?? (content is null or string or UIElement ? null : TryFindResource(content.GetType()) as DataTemplate);
             if (template is not null)
             {
+                // Told again when it could not be made, instead of staying empty.
+                _isCurrent = false;
                 _made = template.Build(this);
+                _isCurrent = true;
                 _shown = _made.Root;
                 if (_shown is not null)
                     _shown.DataContext = content;

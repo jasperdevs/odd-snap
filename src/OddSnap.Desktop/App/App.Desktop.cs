@@ -9,7 +9,7 @@ public partial class App
     static partial void PrepareSystem() => Desktop.Current = Platform.Systems.Open();
 
     /// <summary>The controls look like those of the system, in its light or dark mode and its accent.</summary>
-    private static void ApplyFluentControlTheme()
+    internal static void ApplyFluentControlTheme()
     {
         SystemLook.Apply(Theme.IsDark, Theme.AccentFill);
         if (Current is null)

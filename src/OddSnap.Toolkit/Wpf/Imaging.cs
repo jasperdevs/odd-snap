@@ -150,8 +150,6 @@ namespace System.Windows.Media.Imaging
     /// <summary>Files that are part of the app: "pack://application:,,,/Assets/logo.png".</summary>
     public static class AppResources
     {
-        public static Func<string, IO.Stream?>? Find { get; set; }
-
         internal static IO.Stream Open(Uri uri)
         {
             string path = uri.IsAbsoluteUri ? uri.AbsolutePath : uri.OriginalString;
@@ -159,7 +157,7 @@ namespace System.Windows.Media.Imaging
             int component = path.IndexOf(";component/", StringComparison.Ordinal);
             if (component >= 0)
                 path = path[(component + 11)..];
-            return Find?.Invoke(Uri.UnescapeDataString(path)) ?? throw new IO.FileNotFoundException("The app has no such file.", path);
+            return Markup.XamlReader.AppAssembly?.GetManifestResourceStream(Uri.UnescapeDataString(path)) ?? throw new IO.FileNotFoundException("The app has no such file.", path);
         }
     }
 

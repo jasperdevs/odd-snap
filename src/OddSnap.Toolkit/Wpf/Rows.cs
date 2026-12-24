@@ -29,13 +29,20 @@ public static class Rows
     public static void SetIsRow(DependencyObject element, bool value) => element.SetValue(IsRowProperty, value);
     private static bool IsRow(UIElement element) => GetIsRow(element);
 
+    /// <summary>A list of rows among other rows, like the one that is filled in code.</summary>
+    private static bool IsOnlyRows(UIElement element) =>
+        element is StackPanel { Orientation: Orientation.Vertical } list && list.Margin == default && list.Children.Count > 0 && list.Children.All(IsRow);
+
+    private static IEnumerable<UIElement> Visible(Panel panel) =>
+        panel.Children.Where(child => child.Visibility == Visibility.Visible).SelectMany(child => IsOnlyRows(child) ? Visible((Panel)child) : [child]);
+
     private static void Join(Panel panel)
     {
+        while (IsOnlyRows(panel) && panel.Parent is StackPanel { Orientation: Orientation.Vertical } around)
+            panel = around;
         var box = new List<FrameworkElement>();
-        foreach (var child in panel.Children)
+        foreach (var child in Visible(panel).ToList())
         {
-            if (child.Visibility != Visibility.Visible)
-                continue;
             var row = IsRow(child) ? (FrameworkElement)child : null;
             if (row is null || row.Margin.Top > 0 || box.Count > 0 && box[^1].Margin.Bottom > 0)
                 Close();

@@ -17,7 +17,7 @@ namespace OddSnap.UI;
 
 public partial class ToastWindow : Window
 {
-    private const double RootCornerRadius = Look.SurfaceRadius;
+    private static double RootCornerRadius => Look.SurfaceRadius;
     private const long MaxSynchronousDragPngPixels = 4_000_000;
     private const int ToastGoogleLensUploadTimeoutSeconds = 25;
     private const int CopyFeedbackDurationMs = 1400;

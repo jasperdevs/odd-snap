@@ -774,7 +774,7 @@
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
-        <Setter Property="Margin" Value="10,4,0,6"/>
+        <Setter Property="Margin" Value="0,4,0,6"/>
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
     </Style>
 
@@ -784,6 +784,15 @@
     </Style>
     <Style x:Key="#HistoryTabIndicator">
         <Setter Property="Rectangle.Fill" Value="Transparent"/>
+    </Style>
+    <Style x:Key="#ImageBorder">
+        <Setter Property="Border.CornerRadius" Value="10"/>
+    </Style>
+    <Style x:Key="#PreviewFrame">
+        <Setter Property="Border.CornerRadius" Value="10"/>
+    </Style>
+    <Style x:Key="#TitleCloseButton">
+        <Setter Property="UIElement.Visibility" Value="Collapsed"/>
     </Style>
     <Style x:Key="#PageTitleText">
         <Setter Property="TextBlock.FontSize" Value="22"/>

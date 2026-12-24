@@ -37,6 +37,10 @@
     <Compile Include="@(SharedCode)" Link="Shared\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="OddSnap.Desktop.Tests" />
+  </ItemGroup>
+
   <!-- The windows are the same .xaml files as on Windows. -->
   <ItemGroup>
     <AdditionalFiles Include="$(Shared)App.xaml;$(Shared)UI\**\*.xaml" />
@@ -47,6 +51,7 @@
   <ItemGroup>
     <EmbeddedResource Include="$(Shared)Assets\shutter*.wav" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(Shared)Assets\*.png;$(Shared)Assets\*.ico" LogicalName="Assets/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Localization\*.json" LogicalName="Localization/%(Filename)%(Extension)" />
     <Content Include="$(Shared)Localization\*.json" Link="Localization\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

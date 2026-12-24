@@ -7,6 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>preview</LangVersion>
     <RootNamespace>OddSnap.Toolkit</RootNamespace>
     <!-- The same names as in .NET are the point. -->
     <NoWarn>$(NoWarn);CS0436</NoWarn>
@@ -15,7 +16,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="OddSnap" />
     <InternalsVisibleTo Include="OddSnap.Tests" />
-    <InternalsVisibleTo Include="draw" />
+    <InternalsVisibleTo Include="OddSnap.Desktop.Tests" />
   </ItemGroup>
 
   <ItemGroup>

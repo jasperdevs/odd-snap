@@ -148,11 +148,6 @@ public sealed partial class TrayIcon : IDisposable
         if (_settings == null) return null;
         var (mod, key) = _settings.GetToolHotkey(toolId);
         if (key == 0) return null;
-        var parts = new System.Text.StringBuilder();
-        if ((mod & Native.User32.MOD_CONTROL) != 0) parts.Append("Ctrl+");
-        if ((mod & Native.User32.MOD_ALT) != 0) parts.Append("Alt+");
-        if ((mod & Native.User32.MOD_SHIFT) != 0) parts.Append("Shift+");
-        if ((mod & Native.User32.MOD_WIN) != 0) parts.Append("Win+");
         var keyName = ((System.Windows.Forms.Keys)key).ToString();
         keyName = keyName switch
         {
@@ -164,8 +159,7 @@ public sealed partial class TrayIcon : IDisposable
             "Cancel" => "Break",
             _ => keyName.Replace("Oem", "")
         };
-        parts.Append(keyName);
-        return parts.ToString();
+        return Helpers.HotkeyFormatter.Combine(mod, keyName, windowsKeyFirst: false);
     }
 
     private static string T(string text) => LocalizationService.Translate(text);

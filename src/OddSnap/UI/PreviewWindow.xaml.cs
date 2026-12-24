@@ -19,7 +19,7 @@ namespace OddSnap.UI;
 
 public partial class PreviewWindow : Window
 {
-    private const double PreviewCornerRadius = Look.SurfaceRadius;
+    private static double PreviewCornerRadius => Look.SurfaceRadius;
     private const int PreviewTargetOpenCooldownMs = 900;
     private const int PreviewThumbnailMaxLongEdge = 640;
     private const long MaxInlineDragPngPixels = 4_000_000;

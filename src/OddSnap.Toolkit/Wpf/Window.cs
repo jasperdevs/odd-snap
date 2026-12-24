@@ -144,7 +144,8 @@ namespace System.Windows
                 return;
             HostIsVisible = true;
             UpdateIsVisible();
-            // Its size and what is in it are there before it is on the screen.
+            // Its size and what is in it are there before it is on the screen. While it was hidden nothing was laid out.
+            _host.Surface.QueueMeasure(this);
             _host.Surface.UpdateLayout();
             if (!_wasShown)
                 PutAtStart();

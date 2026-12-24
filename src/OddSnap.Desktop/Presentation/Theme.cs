@@ -20,20 +20,10 @@ public static partial class Theme
             Changed?.Invoke();
     }
 
-    /// <summary>The accent of the system in the shade that Windows would give it, or its default one.</summary>
+    /// <summary>The accent exactly as the system has it, or the blue that both systems start with.</summary>
     public static void ReadAccent()
     {
-        AccentFill = Desktop.Current.Accent is { } accent
-            ? EnsureReadableAccent(Shade(C(accent.R, accent.G, accent.B)), IsDark)
-            : IsDark ? C(76, 194, 255) : C(0, 95, 184);
-        TextOnAccent = IsDark ? C(0, 0, 0) : C(255, 255, 255);
-    }
-
-    private static Color Shade(Color color)
-    {
-        double amount = IsDark ? 0.4 : 0.1;
-        byte target = IsDark ? (byte)255 : (byte)0;
-        byte Mix(byte from) => (byte)Math.Round(from + (target - from) * amount);
-        return C(Mix(color.R), Mix(color.G), Mix(color.B));
+        AccentFill = Desktop.Current.Accent is { } accent ? C(accent.R, accent.G, accent.B) : System.Windows.SystemLook.IsMac ? C(0, 122, 255) : C(0x35, 0x84, 0xE4);
+        TextOnAccent = System.Windows.SystemLook.On(AccentFill);
     }
 }

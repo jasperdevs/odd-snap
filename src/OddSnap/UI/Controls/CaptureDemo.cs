@@ -276,10 +276,7 @@ internal sealed class CaptureDemo : FrameworkElement
 
         dc.PushOpacity(opacity);
         bool pressed = t >= KeysPressed && t < KeysPressed + 0.3;
-        // "+" separates keys, except when it is the key itself ("Ctrl++").
-        var keys = Shortcut.EndsWith("++", StringComparison.Ordinal)
-            ? [.. Shortcut[..^2].Split('+'), "+"]
-            : Shortcut.Split('+', StringSplitOptions.RemoveEmptyEntries);
+        var keys = Helpers.HotkeyFormatter.Split(Shortcut);
         var widths = keys.Select(key => Math.Max(46, CreateText(key, 18, Colors.Black, strong: true).Width + 26)).ToArray();
         double x = (SceneWidth - widths.Sum() - 10 * (keys.Length - 1)) / 2, y = 124;
         for (int i = 0; i < keys.Length; i++)

@@ -484,7 +484,8 @@ public static class XamlReader
             _scope = new Scope(item, outer);
             if (item is FrameworkElement made && InTemplate)
                 made.TemplatedParent = _templatedParent;
-            // Names and events first: setting a property can already call the code.
+            // Names first, and events too: setting a property can already call the code. In a template that is too early for
+            // it, because nobody can find what is in there until all of it is made.
             foreach (var attribute in e.Attributes())
             {
                 if (attribute.IsNamespaceDeclaration)
@@ -497,7 +498,7 @@ public static class XamlReader
                     if (!InTemplate)
                         connect?.Invoke(attribute.Value, item);
                 }
-                else if (attribute.Name.NamespaceName.Length == 0)
+                else if (attribute.Name.NamespaceName.Length == 0 && !InTemplate)
                     TrySetEvent(item, attribute.Name.LocalName, attribute.Value, attribute);
             }
 
@@ -515,8 +516,11 @@ public static class XamlReader
 
             foreach (var node in Content(item, e))
                 Add(item, node, e);
+            if (InTemplate)
+                foreach (var attribute in e.Attributes().Where(attribute => !attribute.IsNamespaceDeclaration && attribute.Name.NamespaceName.Length == 0))
+                    TrySetEvent(item, attribute.Name.LocalName, attribute.Value, attribute);
             // What the look of the system changes about it.
-            if (!InTemplate && item is FrameworkElement { Name.Length: > 0 } named && SystemLook.Replacement("#" + named.Name) is { } own)
+            if (item is FrameworkElement { Name.Length: > 0 } named && SystemLook.Replacement("#" + named.Name) is { } own)
                 foreach (var setter in own.Setters.OfType<Setter>())
                     named.SetValue(setter.Property!, setter.Value);
             _scope = outer;

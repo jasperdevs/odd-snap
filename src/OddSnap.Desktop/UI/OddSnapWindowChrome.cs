@@ -26,7 +26,7 @@ public static class OddSnapWindowChrome
         {
             window.WindowStyle = WindowStyle.None;
             window.AllowsTransparency = true;
-            window.Background = System.Windows.Media.Brushes.Transparent;
+            window.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, backgroundKey);
             window.Loaded += (_, _) => RoundOff(window);
             window.SizeChanged += (_, _) => RoundOff(window);
             return;
@@ -74,7 +74,7 @@ public static class OddSnapWindowChrome
         }
 
         title.Visibility = Visibility.Collapsed;
-        ((Grid)strip.Parent!).RowDefinitions[0].Height = GridLength.Auto;
+        ((Grid)strip.Parent!).RowDefinitions[0].Height = new GridLength(14);
     }
 
     public static void SetTitleBarHeight(Window window, double height)

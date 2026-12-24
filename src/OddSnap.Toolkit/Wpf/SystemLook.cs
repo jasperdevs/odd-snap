@@ -55,7 +55,7 @@ public static class SystemLook
     private static Color C(uint rgb, double alpha = 1) => Color.FromArgb((byte)Math.Round(alpha * 255), (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
 
     /// <summary>Black or white, whichever can be read better on it.</summary>
-    private static Color On(Color color) => color.R * 0.299 + color.G * 0.587 + color.B * 0.114 > 165 ? C(0, 0.85) : C(0xFFFFFF);
+    public static Color On(Color color) => color.R * 0.299 + color.G * 0.587 + color.B * 0.114 > 165 ? C(0, 0.85) : C(0xFFFFFF);
 
     private static Color Mix(Color color, uint other, double amount)
     {
@@ -76,9 +76,9 @@ public static class SystemLook
             ("CardBackgroundFillColorDefaultBrush", Ink(0.028, 0.045)), ("CardBackgroundFillColorSecondaryBrush", Ink(0.05, 0.07)), ("CardStrokeColorDefaultBrush", Ink(0.06, 0.07)), ("CardStrokeColorDefaultSolidBrush", dark ? C(0x383838) : C(0xE4E4E4)),
             ("ControlFillColorDefaultBrush", dark ? C(0xFFFFFF, 0.18) : C(0xFFFFFF)), ("ControlFillColorSecondaryBrush", dark ? C(0xFFFFFF, 0.22) : C(0xFBFBFB)), ("ControlFillColorTertiaryBrush", dark ? C(0xFFFFFF, 0.3) : C(0xE8E8E8)),
             ("ControlStrokeColorDefaultBrush", dark ? C(0xFFFFFF, 0.06) : C(0, 0.14)), ("ControlStrokeColorSecondaryBrush", Ink(0.18, 0.1)), ("DividerStrokeColorDefaultBrush", Ink(0.08, 0.09)),
-            ("SubtleFillColorSecondaryBrush", Ink(0.06, 0.09)), ("SubtleFillColorTertiaryBrush", Ink(0.11, 0.14)), ("LayerFillColorAltBrush", Ink(0.02, 0.03)),
+            ("SubtleFillColorSecondaryBrush", Ink(0.06, 0.09)), ("SubtleFillColorTertiaryBrush", Ink(0.11, 0.14)), ("LayerFillColorAltBrush", none),
             ("SurfaceStrokeColorDefaultBrush", Ink(0.12, 0.16)), ("SurfaceStrokeColorFlyoutBrush", Ink(0.12, 0.16)),
-            ("SystemFillColorCriticalBrush", dark ? C(0xFF453A) : C(0xD70015)), ("SystemFillColorCriticalBackgroundBrush", dark ? C(0xFF453A, 0.2) : C(0xFF3B30, 0.14)),
+            ("DestructiveFillBrush", dark ? C(0xE0352B) : C(0xE5342A)), ("SystemFillColorCriticalBrush", dark ? C(0xFF453A) : C(0xD70015)), ("SystemFillColorCriticalBackgroundBrush", dark ? C(0xFF453A, 0.2) : C(0xFF3B30, 0.14)),
             ("SystemFillColorCautionBrush", dark ? C(0xFF9F0A) : C(0xB25000)), ("SystemFillColorAttentionBrush", accent), ("SystemFillColorSuccessBrush", dark ? C(0x32D74B) : C(0x248A3D)),
             ("PopupBackgroundBrush", dark ? C(0x2F2F31) : C(0xF4F4F4)), ("TextFieldBackgroundBrush", dark ? C(0xFFFFFF, 0.07) : C(0xFFFFFF)), ("TextFieldBorderBrush", dark ? C(0xFFFFFF, 0.12) : C(0, 0.12)),
             ("ToolTipBackgroundBrush", dark ? C(0x2F2F31) : C(0xF0F0F0)), ("MenuHighlightBrush", accent), ("MenuHighlightTextBrush", On(accent)), ("NavSelectedBrush", accent), ("NavSelectedTextBrush", On(accent)), ("NavHoverBrush", none),
@@ -102,9 +102,9 @@ public static class SystemLook
             ("CardStrokeColorDefaultBrush", dark ? C(0, 0) : C(0x000006, 0.09)), ("CardStrokeColorDefaultSolidBrush", dark ? C(0x2E2E32) : C(0xE6E6E7)),
             ("ControlFillColorDefaultBrush", Ink(0.1)), ("ControlFillColorSecondaryBrush", Ink(0.15)), ("ControlFillColorTertiaryBrush", Ink(0.3)),
             ("ControlStrokeColorDefaultBrush", C(0, 0)), ("ControlStrokeColorSecondaryBrush", Ink(0.15)), ("DividerStrokeColorDefaultBrush", dark ? C(0, 0.36) : C(0x000006, 0.09)),
-            ("SubtleFillColorSecondaryBrush", Ink(0.07)), ("SubtleFillColorTertiaryBrush", Ink(0.13)), ("LayerFillColorAltBrush", Ink(0.03)),
+            ("SubtleFillColorSecondaryBrush", Ink(0.07)), ("SubtleFillColorTertiaryBrush", Ink(0.13)), ("LayerFillColorAltBrush", C(0, 0)),
             ("SurfaceStrokeColorDefaultBrush", dark ? C(0xFFFFFF, 0.1) : C(0x000006, 0.12)), ("SurfaceStrokeColorFlyoutBrush", dark ? C(0xFFFFFF, 0.1) : C(0x000006, 0.12)),
-            ("SystemFillColorCriticalBrush", dark ? C(0xFF938C) : C(0xC30000)), ("SystemFillColorCriticalBackgroundBrush", dark ? C(0xC01C28, 0.35) : C(0xE01B24, 0.15)),
+            ("DestructiveFillBrush", dark ? C(0xC01C28) : C(0xE01B24)), ("SystemFillColorCriticalBrush", dark ? C(0xFF938C) : C(0xC30000)), ("SystemFillColorCriticalBackgroundBrush", dark ? C(0xC01C28, 0.35) : C(0xE01B24, 0.15)),
             ("SystemFillColorCautionBrush", dark ? C(0xFFC252) : C(0x905400)), ("SystemFillColorAttentionBrush", accent), ("SystemFillColorSuccessBrush", dark ? C(0x78E9AB) : C(0x007C3D)),
             ("PopupBackgroundBrush", dark ? C(0x36363A) : C(0xFFFFFF)), ("TextFieldBackgroundBrush", Ink(0.1)), ("TextFieldBorderBrush", C(0, 0)),
             ("ToolTipBackgroundBrush", C(0x1E1E20, 0.94)), ("MenuHighlightBrush", Ink(0.1)), ("MenuHighlightTextBrush", dark ? C(0xFFFFFF) : C(0x333338)), ("NavSelectedBrush", Ink(0.1)), ("NavSelectedTextBrush", dark ? C(0xFFFFFF) : C(0x333338)), ("NavHoverBrush", Ink(0.07)),

@@ -147,7 +147,7 @@ internal sealed class ThemedConfirmDialog : Window
         body.Child = bodyStack;
         root.Children.Add(body);
 
-        // Footer: equal-width buttons, primary first, separated by a top stroke.
+        // Footer: equal-width buttons in the order of the system, separated by a top stroke.
         var footer = new Border
         {
             Padding = new Thickness(24)
@@ -167,11 +167,12 @@ internal sealed class ThemedConfirmDialog : Window
             Confirmed = true;
             Close();
         };
+        Grid.SetColumn(primary, Look.ConfirmsLast ? 2 : 0);
         buttons.Children.Add(primary);
 
         var secondary = BuildButton(secondaryText, UiControlAppearance.Secondary, isDefault: false);
         secondary.Click += (_, _) => Close();
-        Grid.SetColumn(secondary, 2);
+        Grid.SetColumn(secondary, Look.ConfirmsLast ? 0 : 2);
         buttons.Children.Add(secondary);
 
         footer.Child = buttons;
@@ -186,7 +187,9 @@ internal sealed class ThemedConfirmDialog : Window
     /// <summary>Windows' own red for such things: light with black text in dark mode, and the other way around.</summary>
     private void MakeRed(UiButton button)
     {
-        if (TryFindResource("SystemFillColorCriticalBrush") is not SolidColorBrush red)
+        // Other systems have a red of their own for it, always with white text.
+        var own = TryFindResource("DestructiveFillBrush");
+        if ((own ?? TryFindResource("SystemFillColorCriticalBrush")) is not SolidColorBrush red)
             return;
 
         // Under the mouse and when pressed it fades as much as Windows' blue one does.
@@ -200,6 +203,12 @@ internal sealed class ThemedConfirmDialog : Window
         button.Background = red;
         button.MouseOverBackground = Faded(0.9);
         button.PressedBackground = Faded(0.8);
+        if (own is not null)
+        {
+            button.Foreground = button.PressedForeground = System.Windows.Media.Brushes.White;
+            return;
+        }
+
         button.SetResourceReference(ForegroundProperty, "TextOnAccentFillColorPrimaryBrush");
         button.SetResourceReference(UiButton.PressedForegroundProperty, "TextOnAccentFillColorSecondaryBrush");
     }

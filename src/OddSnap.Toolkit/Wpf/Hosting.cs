@@ -28,11 +28,14 @@ namespace System.Windows;
 /// <summary>Avalonia opens the windows, and tells what the mouse and the keyboard do. What is in them is ours.</summary>
 internal sealed class HostApp : Avalonia.Application
 {
+    /// <summary>Tests have windows that are only in memory.</summary>
+    public static Func<Avalonia.AppBuilder, Avalonia.AppBuilder> Platform { get; set; } = builder => builder.UsePlatformDetect();
+
     public static void Start()
     {
         if (Avalonia.Application.Current is not null)
             return;
-        Avalonia.AppBuilder.Configure<HostApp>().UsePlatformDetect().With(new Avalonia.MacOSPlatformOptions { ShowInDock = false })
+        Platform(Avalonia.AppBuilder.Configure<HostApp>()).With(new Avalonia.MacOSPlatformOptions { ShowInDock = false })
             .With(new Avalonia.X11PlatformOptions { WmClass = "OddSnap" }).SetupWithoutStarting();
     }
 

@@ -34,7 +34,19 @@ namespace System.Windows.Documents
         public FontWeight FontWeight { get => (FontWeight)GetValue(FontWeightProperty)!; set => SetValue(FontWeightProperty, value); }
         public object? Tag { get => GetValue(TagProperty); set => SetValue(TagProperty, value); }
         public object? ToolTip { get => GetValue(ToolTipProperty); set => SetValue(ToolTipProperty, value); }
-        public Style? Style { get; set; }
+        private AppliedSetters? _applied;
+
+        public Style? Style
+        {
+            get;
+            set
+            {
+                _applied?.Remove();
+                field = value;
+                _applied = value is null ? null : AppliedSetters.Of(this, value, ValueLayer.Style, ValueLayer.StyleTrigger);
+            }
+        }
+
         public string Name { get; set; } = "";
 
         internal override DependencyObject? InheritanceParent => Parent;
@@ -136,7 +148,8 @@ namespace System.Windows.Documents
 
     public sealed class Hyperlink : Span
     {
-        public Hyperlink() => SetResourceReference(ForegroundProperty, "HyperlinkForeground");
+        public static readonly DependencyProperty IsMouseOverProperty = UIElement.IsMouseOverProperty.AddOwner(typeof(Hyperlink));
+        public Hyperlink() => SetLayer(ForegroundProperty, ValueLayer.SystemStyle, new ResourceReference("HyperlinkForeground"));
         public Hyperlink(Inline inline) : this() => Inlines.Add(inline);
         public Uri? NavigateUri { get; set; }
         public event RoutedEventHandler? Click;
@@ -322,16 +335,19 @@ namespace System.Windows.Controls
             return layout.RunAt(new Point(point.X - at.X, point.Y - at.Y), width, Alignment)?.Source as Hyperlink;
         }
 
-        private Hyperlink? _pressed;
-        private bool _hasHand;
+        private Hyperlink? _pressed, _over;
 
-        protected override void OnMouseMove(MouseEventArgs e)
+        protected override void OnMouseMove(MouseEventArgs e) => PointAt(Inlines.Count > 0 ? LinkAt(e) : null);
+        protected override void OnMouseLeave(MouseEventArgs e) => PointAt(null);
+
+        private void PointAt(Hyperlink? link)
         {
-            bool link = Inlines.Count > 0 && LinkAt(e) is not null;
-            if (link == _hasHand)
+            if (link == _over)
                 return;
-            _hasHand = link;
-            if (link)
+            _over?.SetValue(Hyperlink.IsMouseOverProperty, false);
+            _over = link;
+            link?.SetValue(Hyperlink.IsMouseOverProperty, true);
+            if (link is not null)
                 Cursor = Cursors.Hand;
             else
                 ClearValue(CursorProperty);

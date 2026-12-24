@@ -314,8 +314,12 @@ namespace Wpf.Ui.Controls
 
         protected override void OnRender(DrawingContext drawingContext)
         {
-            double width = RenderSize.Width, height = RenderSize.Height, margin = Number("ToggleSwitchThumbMargin", 2), at = (double)GetValue(PositionProperty)!, size = height - margin * 2;
-            var track = new Rect(0, 0, width, height);
+            double width = Math.Min(RenderSize.Width, Number("ToggleSwitchWidth", 40)), height = Math.Min(RenderSize.Height, Number("ToggleSwitchHeight", 20)), margin = Number("ToggleSwitchThumbMargin", 2), at = (double)GetValue(PositionProperty)!, size = height - margin * 2;
+            if (size <= 0 || width < size)
+                return;
+            // Never stretched: it stays its size in the middle of the row.
+            double left = RenderSize.Width - width, top = (RenderSize.Height - height) / 2;
+            var track = new Rect(left, top, width, height);
             drawingContext.PushOpacity(IsEnabled ? 1 : 0.5);
             drawingContext.DrawRoundedRectangle(Paint(IsMouseOver ? "ToggleSwitchOffHoverBrush" : "ToggleSwitchOffBrush"), null, track, height / 2, height / 2);
             if (at > 0)
@@ -327,7 +331,7 @@ namespace Wpf.Ui.Controls
 
             if (IsPressed)
                 drawingContext.DrawRoundedRectangle(Paint("ToggleSwitchPressedBrush"), null, track, height / 2, height / 2);
-            var thumb = new Rect(margin + at * (width - size - margin * 2), margin, size, size);
+            var thumb = new Rect(left + margin + at * (width - size - margin * 2), top + margin, size, size);
             // A soft shadow below the knob, as both systems have it.
             var shadow = new SolidColorBrush(Color.FromArgb(28, 0, 0, 0));
             for (int i = 3; i > 0; i--)

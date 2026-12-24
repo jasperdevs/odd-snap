@@ -12,7 +12,7 @@ public static partial class Theme
     internal static ContrastPalette? Contrast { get; private set; }
 
     // Backgrounds — Windows 11 Settings-inspired
-    public static Color BgPrimary => Contrast?.Window ?? (IsDark ? C(31, 31, 31) : C(243, 243, 243));
+    public static Color BgPrimary => Contrast?.Window ?? Look.Page(IsDark);
     public static Color BgSecondary => Contrast?.Window ?? (IsDark ? C(30, 30, 30) : C(249, 249, 249));
     public static Color BgElevated => Contrast?.Window ?? (IsDark ? C(45, 45, 45) : C(255, 255, 255));
     public static Color BgHover => Contrast?.Window ?? (IsDark ? C(55, 55, 55) : C(229, 229, 229));

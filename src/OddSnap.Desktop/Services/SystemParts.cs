@@ -26,8 +26,8 @@ public static class InstallService
     public static string GetRunningAppDirectory() => AppContext.BaseDirectory;
     public static string DefaultInstallPath => AppContext.BaseDirectory;
 
-    /// <summary>Everything goes to the places the system has for it, however OddSnap got here.</summary>
-    public static bool IsInstalled() => true;
+    /// <summary>Everything goes to the places the system has for it, except what a build that is being worked on or tested keeps.</summary>
+    public static bool IsInstalled() => !LooksLikeBuildOutputPath(AppContext.BaseDirectory);
 
     internal static bool LooksLikeBuildOutputPath(string path)
         => path.Replace('\\', '/').TrimEnd('/') + '/' is var folder && (folder.Contains("/bin/Debug/") || folder.Contains("/bin/Release/") || folder.Contains("/obj/"));

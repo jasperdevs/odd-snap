@@ -252,7 +252,7 @@ public class FrameworkElement : UIElement
 
     private Style? FindStyle()
     {
-        if (ReadLocalValue(StyleProperty) is var local && !ReferenceEquals(local, DependencyProperty.UnsetValue))
+        if (IsSet(StyleProperty))
             return Style;
         // Inside a template, only controls take the styles of the app for their type.
         for (var element = this; element is not null; element = element._inheritsFrom)
@@ -288,10 +288,7 @@ public class FrameworkElement : UIElement
 
     private AppliedSetters? Apply(Style? style, ValueLayer plain, ValueLayer triggered)
     {
-        if (style is null)
-            return null;
-        var chain = style.FromTheBase.ToList();
-        return new AppliedSetters(this, chain.SelectMany(part => part.Setters), chain.SelectMany(part => part.Triggers), plain, triggered, triggered, _ => null);
+        return style is null ? null : AppliedSetters.Of(this, style, plain, triggered);
     }
 
     internal void EnsureStyle()
