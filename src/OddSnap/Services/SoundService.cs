@@ -1,13 +1,11 @@
 using System.IO;
-using System.Media;
 using System.Collections.Concurrent;
 using NAudio.Wave;
-using NAudio.Wave.SampleProviders;
 using OddSnap.Models;
 
 namespace OddSnap.Services;
 
-public static class SoundService
+public static partial class SoundService
 {
     private const int MaxQueuedSounds = 8;
     private const int SampleRate = 44_100;
@@ -56,23 +54,6 @@ public static class SoundService
                 AppDiagnostics.LogWarning("sound.custom-capture", $"Could not load the custom capture sound {path}.", ex);
             }
         });
-    }
-
-    /// <summary>
-    /// Decodes an audio file (WAV, MP3, M4A, WMA, FLAC...) into a short 16-bit PCM WAV that
-    /// the sound player can play. Throws when the file cannot be read.
-    /// </summary>
-    public static byte[] LoadSoundFile(string path)
-    {
-        using var reader = new MediaFoundationReader(path);
-        int channels = Math.Clamp(reader.WaveFormat.Channels, 1, 2);
-        using var resampler = new MediaFoundationResampler(reader, new WaveFormat(SampleRate, 16, channels)) { ResamplerQuality = 60 };
-        var clipped = resampler.ToSampleProvider().Take(MaxCustomSoundLength);
-        using var output = new MemoryStream();
-        WaveFileWriter.WriteWavFileToStream(output, clipped.ToWaveProvider16());
-        if (output.Length <= 44)
-            throw new InvalidDataException("The audio file has no sound.");
-        return output.ToArray();
     }
 
     // The default tones: volume, and how much of the brighter overtones is heard.
@@ -161,9 +142,7 @@ public static class SoundService
                 {
                     try
                     {
-                        using var ms = new MemoryStream(queuedWav);
-                        using var player = new SoundPlayer(ms);
-                        player.PlaySync();
+                        PlayAndWait(queuedWav);
                     }
                     catch (Exception ex)
                     {

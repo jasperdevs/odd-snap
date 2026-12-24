@@ -327,7 +327,7 @@ public static class RembgRuntimeService
         => Path.Combine(RuntimeDir, provider == StickerExecutionProvider.Gpu ? "gpu" : "cpu");
 
     internal static string GetRuntimePythonPath(StickerExecutionProvider provider)
-        => Path.Combine(GetRuntimeEnvironmentDirectory(provider), "Scripts", "python.exe");
+        => PythonRuntimeEnvironment.PythonIn(GetRuntimeEnvironmentDirectory(provider));
 
     internal static string GetRuntimeMarkerPath(StickerExecutionProvider provider)
         => Path.Combine(GetRuntimeEnvironmentDirectory(provider), ".oddsnap-runtime-version");

@@ -11,7 +11,7 @@ internal sealed class PrivatePythonEnvironment(string directory, string diagnost
     // Newest first, except 3.14: some packages were slower to support it.
     private static readonly string[] PreferredVersions = ["3.13", "3.12", "3.11", "3.14"];
 
-    private string PythonPath => Path.Combine(directory, "Scripts", "python.exe");
+    private string PythonPath => PythonRuntimeEnvironment.PythonIn(directory);
     private string MarkerPath => Path.Combine(directory, ".oddsnap-packages");
 
     /// <summary>True once an install with exactly these packages has finished.</summary>

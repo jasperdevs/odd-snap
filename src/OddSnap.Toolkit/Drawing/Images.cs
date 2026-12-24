@@ -28,6 +28,7 @@ namespace System.Drawing
 
         public static Image FromFile(string path) => new Bitmap(path);
         public static Image FromStream(IO.Stream stream) => new Bitmap(stream);
+        public static Image FromStream(IO.Stream stream, bool useEmbeddedColorManagement, bool validateImageData) => new Bitmap(stream);
 
         /// <summary>The same memory as an image that can be drawn. Only valid while nothing else draws into it.</summary>
         internal SKImage ToSkImage()
@@ -147,6 +148,18 @@ namespace System.Drawing
         public Bitmap Clone(RectangleF area, PixelFormat format) => Clone(Rectangle.Truncate(area), format);
 
         public void SetResolution(float horizontal, float vertical) => (HorizontalResolution, VerticalResolution) = (horizontal, vertical);
+
+        internal static readonly Dictionary<IntPtr, Bitmap> Icons = [];
+
+        /// <summary>A number for the picture, for making a cursor of it.</summary>
+        public IntPtr GetHicon()
+        {
+            lock (Icons)
+            {
+                Icons[Icons.Count + 1] = (Bitmap)Clone();
+                return Icons.Count;
+            }
+        }
 
         public Color GetPixel(int x, int y)
         {
@@ -376,6 +389,7 @@ namespace System.Drawing.Imaging
         public float Matrix40 { get => this[4, 0]; set => this[4, 0] = value; }
         public float Matrix41 { get => this[4, 1]; set => this[4, 1] = value; }
         public float Matrix42 { get => this[4, 2]; set => this[4, 2] = value; }
+        public float Matrix44 { get => this[4, 4]; set => this[4, 4] = value; }
         public float Matrix43 { get => this[4, 3]; set => this[4, 3] = value; }
 
         internal SKColorFilter ToFilter()

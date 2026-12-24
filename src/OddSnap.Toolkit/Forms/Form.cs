@@ -38,6 +38,7 @@ public class Form : Control
     }
 
     internal Control? Captured { get; set; }
+    internal AvaloniaWindow? Window => _host;
 
     public FormBorderStyle FormBorderStyle { get; set; } = FormBorderStyle.Sizable;
     public FormStartPosition StartPosition { get; set; } = FormStartPosition.WindowsDefaultLocation;
@@ -49,13 +50,13 @@ public class Form : Control
     public Color TransparencyKey { get; set; } = Color.Empty;
     public DialogResult DialogResult { get; set; }
     public Form? Owner { get; set; }
-    public Drawing.Bitmap? Icon { get; set; }
+    public Icon? Icon { get; set; }
     public Rectangle RestoreBounds { get; private set; }
     protected virtual bool ShowWithoutActivation => false;
 
     public static Form? ActiveForm => Open.Find(form => form._host is { IsActive: true });
-    internal static Form? FromHandle(IntPtr handle) => Open.Find(form => form._host is not null && form.Handle == handle);
-    internal static IReadOnlyList<Form> OpenForms => Open.ToArray();
+    public static new Form? FromHandle(IntPtr handle) => Open.Find(form => form._host is not null && form.Handle == handle);
+    public static IReadOnlyList<Form> OpenForms => Open.ToArray();
 
     public bool TopMost
     {
@@ -165,10 +166,7 @@ public class Form : Control
         };
         if (Icon is not null)
         {
-            using var stream = new IO.MemoryStream();
-            Icon.Save(stream, ImageFormat.Png);
-            stream.Position = 0;
-            _host.Icon = new Avalonia.Controls.WindowIcon(stream);
+            _host.Icon = Icon.ToAvalonia();
         }
 
         Open.Add(this);

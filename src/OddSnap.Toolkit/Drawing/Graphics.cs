@@ -48,6 +48,9 @@ namespace System.Drawing
             canvas.Save();
         }
 
+        /// <summary>For measuring text without anything to draw on.</summary>
+        public static Graphics FromHwnd(IntPtr window) => FromImage(new Bitmap(1, 1));
+
         public static Graphics FromImage(Image image) => new(new SKCanvas(image.Pixels), true, new SKRectI(0, 0, image.Width, image.Height));
 
         /// <summary>For a window that is being painted.</summary>

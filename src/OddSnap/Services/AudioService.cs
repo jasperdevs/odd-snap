@@ -70,6 +70,16 @@ public static class AudioService
         return null;
     }
 
+    /// <summary>Listens to a microphone, or to the default one when this one is not plugged in.</summary>
+    public static IWaveIn CaptureMicrophone(string? id)
+        => FindActiveDevice(id) is { } device ? new WasapiCapture(device) : new WasapiCapture();
+
+    /// <summary>Listens to what a speaker plays, or the default one when this one is not plugged in.</summary>
+    public static IWaveIn CaptureDesktop(string? id)
+        => FindActiveDevice(id) is { } device ? new WasapiLoopbackCapture(device) : new WasapiLoopbackCapture();
+
+    public static IWavePlayer CreatePlayer() => new WaveOutEvent { DesiredLatency = 120 };
+
     /// <summary>Get the default microphone device ID, or null.</summary>
     public static string? GetDefaultMicrophoneId()
     {

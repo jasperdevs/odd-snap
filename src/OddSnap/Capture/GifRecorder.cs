@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
-using AnimatedGif;
 using OddSnap.Helpers;
 using OddSnap.Services;
 
@@ -13,7 +12,7 @@ namespace OddSnap.Capture;
 /// Captures screen frames at a target FPS and encodes them to GIF.
 /// Pure engine — no UI. Create, Start, Stop/Discard.
 /// </summary>
-public sealed class GifRecorder : IDisposable
+public sealed partial class GifRecorder : IDisposable
 {
     private const int DefaultInitialCaptureDelayMs = 0;
     private readonly Rectangle _region;
@@ -413,16 +412,6 @@ public sealed class GifRecorder : IDisposable
             throw new InvalidOperationException($"FFmpeg failed (exit code {proc.ExitCode}). {stderr}");
     }
 
-    private static void EncodeAnimatedGif(string outputPath, string[] frameFiles, double fps)
-    {
-        using var gif = AnimatedGif.AnimatedGif.Create(outputPath, (int)Math.Round(1000 / fps));
-        for (int i = 0; i < frameFiles.Length; i++)
-        {
-            using var img = Image.FromFile(frameFiles[i]);
-            gif.AddFrame(img, delay: GetFrameDelayMs(i, fps), quality: GifQuality.Bit8);
-        }
-    }
-
     /// <summary>GIF delays are whole hundredths of a second, so spread the rounding over the frames.</summary>
     internal static int GetFrameDelayMs(int index, double fps)
     {
@@ -538,5 +527,4 @@ public sealed class GifRecorder : IDisposable
             bitmap.UnlockBits(data);
         }
     }
-
 }

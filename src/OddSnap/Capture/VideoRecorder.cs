@@ -4,7 +4,6 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
-using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using OddSnap.Helpers;
 using OddSnap.Services;
@@ -15,7 +14,7 @@ namespace OddSnap.Capture;
 /// Captures screen frames and pipes them to FFmpeg for MP4/WebM encoding.
 /// Same lifecycle as GifRecorder: Create, Start, Pause/Resume, Stop/Discard.
 /// </summary>
-public sealed class VideoRecorder : IDisposable
+public sealed partial class VideoRecorder : IDisposable
 {
     private const int DefaultInitialCaptureDelayMs = 0;
     private const double DurationValidationToleranceSeconds = 0.35d;
@@ -72,8 +71,8 @@ public sealed class VideoRecorder : IDisposable
     private Thread? _delayedAudioStartThread;
 
     // Audio capture
-    private WasapiCapture? _micCapture;
-    private WasapiLoopbackCapture? _desktopCapture;
+    private IWaveIn? _micCapture;
+    private IWaveIn? _desktopCapture;
     private RecordedSound? _micWriter;
     private RecordedSound? _desktopWriter;
     private EventHandler<WaveInEventArgs>? _micDataAvailableHandler;
@@ -157,93 +156,6 @@ public sealed class VideoRecorder : IDisposable
 
             return _cachedFfmpegPath;
         }
-    }
-
-    private static string? ResolveFfmpegPath()
-    {
-        foreach (var candidate in GetFfmpegCandidates())
-        {
-            if (File.Exists(candidate))
-                return candidate;
-        }
-
-        // Check PATH
-        try
-        {
-            var result = RunProcessWithLimitedOutput("where", "ffmpeg.exe", timeoutMs: 3_000, captureStdOut: true);
-            var output = result.StdOut.Trim();
-            if (!result.TimedOut &&
-                result.ExitCode == 0 &&
-                !string.IsNullOrEmpty(output) &&
-                File.Exists(output.Split('\n')[0].Trim()))
-            {
-                return output.Split('\n')[0].Trim();
-            }
-        }
-        catch { }
-
-        return null;
-    }
-
-    private static IEnumerable<string> GetFfmpegCandidates()
-    {
-        yield return Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe");
-        yield return Path.Combine(Services.AppStoragePaths.DataDirectory, "ffmpeg.exe");
-
-        foreach (var pathEntry in GetPathEntries())
-            yield return Path.Combine(pathEntry, "ffmpeg.exe");
-
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (!string.IsNullOrWhiteSpace(localAppData))
-        {
-            var wingetPackages = Path.Combine(localAppData, "Microsoft", "WinGet", "Packages");
-            foreach (var ffmpeg in FindFfmpegInDirectoryTree(wingetPackages))
-                yield return ffmpeg;
-
-            yield return Path.Combine(localAppData, "Microsoft", "WinGet", "Links", "ffmpeg.exe");
-            yield return Path.Combine(localAppData, "Programs", "FFmpeg", "bin", "ffmpeg.exe");
-            yield return Path.Combine(localAppData, "scoop", "shims", "ffmpeg.exe");
-        }
-
-        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        if (!string.IsNullOrWhiteSpace(programFiles))
-            yield return Path.Combine(programFiles, "ffmpeg", "bin", "ffmpeg.exe");
-
-        var chocolateyInstall = Environment.GetEnvironmentVariable("ChocolateyInstall");
-        if (!string.IsNullOrWhiteSpace(chocolateyInstall))
-            yield return Path.Combine(chocolateyInstall, "bin", "ffmpeg.exe");
-    }
-
-    private static IEnumerable<string> GetPathEntries()
-    {
-        var path = Environment.GetEnvironmentVariable("PATH");
-        if (string.IsNullOrWhiteSpace(path))
-            yield break;
-
-        foreach (var entry in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            if (!string.IsNullOrWhiteSpace(entry))
-                yield return entry;
-        }
-    }
-
-    private static IEnumerable<string> FindFfmpegInDirectoryTree(string root)
-    {
-        if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
-            yield break;
-
-        IEnumerable<string> matches;
-        try
-        {
-            matches = Directory.EnumerateFiles(root, "ffmpeg.exe", SearchOption.AllDirectories).ToArray();
-        }
-        catch
-        {
-            yield break;
-        }
-
-        foreach (var match in matches)
-            yield return match;
     }
 
     public void Start(string outputPath, int initialCaptureDelayMs = DefaultInitialCaptureDelayMs)
@@ -355,16 +267,14 @@ public sealed class VideoRecorder : IDisposable
     private void StartDesktopAudioCapture(string dir, string outputPath)
     {
         string wavPath = Path.Combine(dir, Path.GetFileNameWithoutExtension(outputPath) + "_desktop.wav");
-        WasapiLoopbackCapture? capture = null;
+        IWaveIn? capture = null;
         RecordedSound? writer = null;
         EventHandler<WaveInEventArgs>? dataAvailableHandler = null;
         bool started = false;
 
         try
         {
-            capture = AudioService.FindActiveDevice(_desktopDeviceId) is { } device
-                ? new WasapiLoopbackCapture(device)
-                : new WasapiLoopbackCapture();
+            capture = AudioService.CaptureDesktop(_desktopDeviceId);
             capture.WaveFormat = DesktopSoundFormat;
 
             writer = new RecordedSound(wavPath, capture.WaveFormat);
@@ -424,16 +334,14 @@ public sealed class VideoRecorder : IDisposable
     private void StartMicrophoneAudioCapture(string dir, string outputPath)
     {
         string wavPath = Path.Combine(dir, Path.GetFileNameWithoutExtension(outputPath) + "_mic.wav");
-        WasapiCapture? capture = null;
+        IWaveIn? capture = null;
         RecordedSound? writer = null;
         EventHandler<WaveInEventArgs>? dataAvailableHandler = null;
         bool started = false;
 
         try
         {
-            capture = AudioService.FindActiveDevice(_micDeviceId) is { } device
-                ? new WasapiCapture(device)
-                : new WasapiCapture();
+            capture = AudioService.CaptureMicrophone(_micDeviceId);
             capture.WaveFormat = MicrophoneSoundFormat;
             writer = new RecordedSound(wavPath, capture.WaveFormat);
             dataAvailableHandler = (_, e) =>
@@ -1254,5 +1162,4 @@ public sealed class VideoRecorder : IDisposable
     }
 
     private sealed record ProcessCaptureResult(int ExitCode, string StdOut, string StdErr, bool TimedOut);
-
 }

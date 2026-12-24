@@ -3,6 +3,8 @@ using System.Drawing;
 
 namespace System.Windows.Forms;
 
+public enum ToolStripDropDownDirection { AboveLeft, AboveRight, BelowLeft, BelowRight }
+
 public abstract class ToolStripItem : IDisposable
 {
     private int _width, _height;
@@ -202,6 +204,16 @@ public class ContextMenuStrip : ToolStrip
     }
 
     public void Show(Control control, int x, int y) => Show(control, new Point(x, y));
+
+    /// <summary>The corner of the menu that is at the point. Above it, or below it.</summary>
+    public void Show(Control control, Point at, ToolStripDropDownDirection direction)
+    {
+        Arrange();
+        if (direction == ToolStripDropDownDirection.AboveRight)
+            at.Y -= Height;
+        Show(control, at);
+    }
+
     public void Show(int x, int y) => Show(new Point(x, y));
 
     public void Show(Point screen)

@@ -371,10 +371,26 @@ public class Control : IWin32Window, IDisposable
     }
 
     protected virtual bool IsInputKey(Keys keyData) => false;
+
+    /// <summary>Whether to show which control has the keyboard: only after it was used to move around.</summary>
+    protected bool ShowFocusCues => _usesKeyboard;
+    private static bool _usesKeyboard;
+
+    public event PreviewKeyDownEventHandler? PreviewKeyDown;
+
     protected virtual bool ProcessCmdKey(ref Message msg, Keys keyData) => Parent?.ProcessCmdKey(ref msg, keyData) ?? false;
 
     internal bool KeyIsDown(Keys keyData)
     {
+        _usesKeyboard |= (keyData & Keys.KeyCode) is Keys.Tab or Keys.Left or Keys.Right or Keys.Up or Keys.Down;
+        if (PreviewKeyDown is not null)
+        {
+            var preview = new PreviewKeyDownEventArgs(keyData);
+            PreviewKeyDown(this, preview);
+            if (preview.IsInputKey)
+                return true;
+        }
+
         var message = new Message { HWnd = Handle, Msg = 0x100, WParam = (nint)(keyData & Keys.KeyCode) };
         if (ProcessCmdKey(ref message, keyData))
             return true;

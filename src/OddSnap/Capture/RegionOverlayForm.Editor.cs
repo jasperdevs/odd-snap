@@ -132,11 +132,8 @@ public sealed partial class RegionOverlayForm
         ShowInTaskbar = true;
         TopMost = false;
         Text = LocalizationService.Translate("Edit picture");
-        if (System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/OddSnap;component/Assets/oddsnap.ico")) is { } icon)
-        {
-            using (icon.Stream)
-                Icon = new Icon(icon.Stream);
-        }
+        using (var icon = Assets.Open("oddsnap.ico"))
+            Icon = new Icon(icon);
 
         _editorBar = new EditorBar();
         _editorBar.UndoClicked += () => AfterEditorButton(Undo);

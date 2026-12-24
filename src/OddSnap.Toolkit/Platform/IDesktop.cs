@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Windows.Forms;
 
 namespace OddSnap.Toolkit;
 
@@ -24,10 +25,14 @@ public interface IDesktop
 
     IReadOnlyList<Monitor> Monitors { get; }
     Point PointerPosition { get; }
+    void MovePointer(Point position);
     PointerPicture? GetPointer();
 
     /// <summary>What is on the screen now. The parts outside of every monitor are black.</summary>
     Bitmap Capture(Rectangle area);
+
+    /// <summary>One window without anything in front of or behind it, see-through where it is. Null when the system can't.</summary>
+    Bitmap? CaptureWindow(nint window);
 
     /// <summary>False when the user first has to allow it in the settings of the system.</summary>
     bool CanCapture { get; }
@@ -49,8 +54,43 @@ public interface IDesktop
     /// <summary>Calls back whenever the keys are pressed, in any program. Null when another program has them.</summary>
     IDisposable? RegisterHotkey(uint modifiers, uint key, Action pressed);
 
+    /// <summary>
+    /// Tells about every click and key while it is kept, in any program, for showing them in a recording. The text is what
+    /// the key types. Null when the system does not allow it.
+    /// </summary>
+    IDisposable? WatchInput(Action<Point, MouseButtons, bool> mouse, Action<uint, uint, string?> key);
+
+    /// <summary>Whether a key is held right now. Counts keys like Windows does.</summary>
+    bool IsKeyDown(uint key);
+
+    /// <summary>Turns the mouse wheel over whatever is under the pointer: 120 is one notch, negative is down.</summary>
+    void ScrollWheel(int amount);
+
+    /// <summary>For many pictures of the same area in a row.</summary>
+    IScreenStream OpenStream(Rectangle area);
+
+    /// <summary>What a program says it consists of around this point, the largest first. Empty when it says nothing.</summary>
+    IReadOnlyList<Rectangle> GetWindowParts(nint window, Point point);
+
+    /// <summary>The screen stays on until this is disposed.</summary>
+    IDisposable KeepAwake(string reason);
+
+    void MoveToTrash(string path);
+
+    /// <summary>The picture behind the desktop, or null for a plain color.</summary>
+    string? WallpaperPath { get; }
+
     bool IsDark { get; }
     Color? Accent { get; }
+
+    /// <summary>The user switched between light and dark, or chose another color. Raised on any thread.</summary>
+    event Action? LookChanged;
+}
+
+public interface IScreenStream : IDisposable
+{
+    /// <summary>Writes what is on the screen now into a picture of the size of the area.</summary>
+    void CopyTo(Bitmap target);
 }
 
 public static class Desktop

@@ -1,6 +1,5 @@
 using System.IO;
 using System.IO.Pipes;
-using System.Security.Principal;
 using System.Text;
 
 namespace OddSnap.Services;
@@ -29,7 +28,7 @@ public enum SingleInstanceActivationRequest
     PinCopied,
 }
 
-public static class SingleInstanceActivationService
+public static partial class SingleInstanceActivationService
 {
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
     private static readonly object Gate = new();
@@ -40,7 +39,7 @@ public static class SingleInstanceActivationService
     {
         get
         {
-            var sid = WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
+            var sid = UserId;
             var safeSid = new string(sid.Select(c => char.IsLetterOrDigit(c) || c == '-' ? c : '_').ToArray());
             return $"OddSnapScreenshotTool_Activation_{safeSid}";
         }

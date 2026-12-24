@@ -128,8 +128,16 @@ namespace System.Windows.Forms
         internal Cursor(StandardCursorType type) => _cursor = new(() => new Avalonia.Input.Cursor(type));
         public Cursor(Bitmap picture, Point hotSpot) => _cursor = new(() => new Avalonia.Input.Cursor(Clipboards.ToAvalonia(picture), new Avalonia.PixelPoint(hotSpot.X, hotSpot.Y)));
 
+        /// <summary>A picture from <see cref="Bitmap.GetHicon"/>. It points with its middle.</summary>
+        public Cursor(IntPtr icon) : this(Bitmap.Icons[icon], new Point(Bitmap.Icons[icon].Width / 2, Bitmap.Icons[icon].Height / 2)) { }
+
         internal Avalonia.Input.Cursor Avalonia => _cursor.Value;
-        public static Point Position => Desktop.Current.PointerPosition;
+
+        public static Point Position
+        {
+            get => Desktop.Current.PointerPosition;
+            set => Desktop.Current.MovePointer(value);
+        }
 
         public void Dispose()
         {
@@ -194,5 +202,8 @@ namespace System.Windows.Forms
         public static int DoubleClickTime => 500;
         public static int MouseWheelScrollLines => 3;
         public static bool HighContrast => false;
+        public static int CaptionHeight => 28;
+        public static Size FrameBorderSize => Size.Empty;
+        public static Size Border3DSize => Size.Empty;
     }
 }

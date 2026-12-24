@@ -4,6 +4,48 @@ namespace OddSnap.Helpers;
 
 public static partial class HotkeyFormatter
 {
+    private const string WindowsKeyName = "Win", ControlKeyName = "Ctrl", AltKeyName = "Alt";
+
+    private static string KeyName(uint key)
+    {
+        var k = KeyInterop.KeyFromVirtualKey((int)key);
+        return k switch
+        {
+            Key.D0 => "0",
+            Key.D1 => "1",
+            Key.D2 => "2",
+            Key.D3 => "3",
+            Key.D4 => "4",
+            Key.D5 => "5",
+            Key.D6 => "6",
+            Key.D7 => "7",
+            Key.D8 => "8",
+            Key.D9 => "9",
+            Key.OemMinus => "-",
+            Key.OemPlus => "=",
+            Key.Oem3 => "`",
+            Key.OemOpenBrackets => "[",
+            Key.OemCloseBrackets => "]",
+            Key.OemPeriod => ".",
+            Key.OemComma => ",",
+            Key.OemPipe => "\\",
+            Key.OemSemicolon => ";",
+            Key.OemQuotes => "'",
+            Key.OemQuestion => "/",
+            Key.Return => "Enter",
+            Key.Back => "Backspace",
+            Key.Escape => "Esc",
+            Key.Prior => "Page Up",
+            Key.Next => "Page Down",
+            Key.Scroll => "Scroll Lock",
+            _ when key == Native.User32.VK_SNAPSHOT => "PrintScreen",
+            _ => k.ToString(),
+        };
+    }
+
+    public static bool IsTab(System.Windows.Input.KeyEventArgs e) =>
+        NormalizeKey(e) == Key.Tab && IsTab(GetActiveModifiers(), 0x09);
+
     public static (uint mod, uint key) Parse(System.Windows.Input.KeyEventArgs e)
     {
         uint mod = GetActiveModifiers();
