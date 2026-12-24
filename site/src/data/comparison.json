@@ -1,5 +1,6 @@
 [
   ["c.size", [null, "19 MB"], [null, "c.withWindows"], [null, "168 MB"]],
+  ["c.systems", [null, "Windows, Mac, Linux"], [null, "Windows"], [null, "Windows"]],
   ["c.scrolling", ["yes"], ["no"], ["yes"]],
   ["c.design", ["yes"], ["yes"], ["partly", "c.ownLook"]],
   ["c.records", ["yes"], ["partly", "c.trims"], ["partly", "c.trims"]],

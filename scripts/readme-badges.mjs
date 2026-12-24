@@ -90,7 +90,7 @@ let downloads = 0;
 for (let page = 1, more = true; more; page++) {
   const releases = await ask(`/releases?per_page=100&page=${page}`);
   // Only installers and portable versions are downloads. GitHub's own total also counts every update check.
-  for (const { assets } of releases) for (const { name, download_count } of assets) if (/\.(exe|zip)$/i.test(name)) downloads += download_count;
+  for (const { assets } of releases) for (const { name, download_count } of assets) if (/\.(exe|zip|dmg|AppImage)$/i.test(name)) downloads += download_count;
   more = releases.length === 100;
 }
 

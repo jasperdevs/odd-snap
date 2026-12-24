@@ -134,6 +134,9 @@ select:hover { border-color: var(--quiet); }
 .hero-name .name { height: 1.8em; transform: translateY(0.1em); }
 .desktop-text p { max-width: 34em; margin: 20px auto 28px; font-size: 1.1875rem; text-wrap: balance; }
 .desktop-text .get { justify-content: center; }
+.systems { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; margin-top: 22px; font-weight: 550; }
+.systems a { display: flex; align-items: center; gap: 8px; color: inherit; opacity: 0.85; text-decoration: none; }
+.systems a:hover { opacity: 1; text-decoration: underline; }
 .on-blue .button { border-color: rgb(255 255 255 / 0.55); background: #0b2fb8; color: #fff; }
 .on-blue .button:hover { background: #08228a; border-color: #fff; }
 .on-blue .button.primary { background: #fff; border-color: #fff; color: #0b2fb8; }
@@ -153,7 +156,9 @@ select:hover { border-color: var(--quiet); }
 .keys i::after { content: ""; position: absolute; inset: -1.6cqw; background: var(--dot) 0 0, var(--dot) 100% 0, var(--dot) 0 100%, var(--dot) 100% 100%; background-size: 2.6cqw 2.6cqw; background-repeat: no-repeat; --dot: radial-gradient(circle, #0b2fb8 1.2cqw, transparent 1.3cqw); }
 .window-title { display: flex; align-items: center; gap: 8px; height: 9.8%; padding-inline: 14px; border-radius: inherit; border-end-start-radius: 0; border-end-end-radius: 0; background: #f1f3f9; font-size: clamp(0.6875rem, 1.3cqw, 0.875rem); line-height: 1; }
 .window-title .logo { width: 1.5em; color: #0b2fb8; }
-.window-title > :last-child { width: 82px; margin-inline-start: auto; }
+.window-title:not(.mac) > :last-child { width: 82px; margin-inline-start: auto; }
+.window-title.mac { font-weight: 600; }
+.window-title.mac svg { width: 52px; margin-inline-end: 6px; }
 .desktop-window ul { position: absolute; left: 61.5%; right: 2.4%; top: 11.8%; height: 85.9%; display: flex; flex-direction: column; justify-content: space-evenly; font-size: clamp(0.75rem, 1.75cqw, 1.1875rem); font-weight: 550; line-height: 1.2; }
 .desktop-window li { display: flex; align-items: center; gap: 0.75em; }
 .desktop-window li svg { flex-shrink: 0; width: 1.35em; height: 1.35em; color: #0b2fb8; }
@@ -388,6 +393,7 @@ details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
   .desktop-text > :nth-child(2) { animation-delay: 0.22s; }
   .desktop-text > :nth-child(3) { animation-delay: 0.29s; }
   .desktop-text > :nth-child(4) { animation-delay: 0.36s; }
+  .desktop-text > :nth-child(5) { animation-delay: 0.43s; }
   .desktop-screen { animation-delay: 0.45s; }
   /* The logo goes off with every screenshot, and the tools are drawn after it. */
   .hero-name .burst { animation: go-off 9s linear infinite; }
@@ -537,7 +543,9 @@ details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
 .rows p { color: var(--quiet); }
 .release { padding-block: 28px; border-top: 1px solid var(--line); }
 .release h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 12px; font-size: 1.625rem; }
-.release > .quiet { max-width: 46em; padding-bottom: 20px; }
+.release h3 { display: flex; align-items: center; gap: 10px; font-size: 1.25rem; }
+.release section { padding-block: 16px 8px; }
+.release section > .quiet { margin-top: 4px; max-width: 46em; padding-bottom: 6px; }
 .release .tag { padding: 2px 10px; border-radius: 6px; background: var(--raised); color: var(--ink); }
 .release details { border-top: 1px solid var(--line); }
 .release summary { padding-block: 14px; font-weight: 550; }

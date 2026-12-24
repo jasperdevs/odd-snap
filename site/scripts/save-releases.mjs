@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const data = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src/data");
 const token = process.env.GITHUB_TOKEN;
-const isDownload = ({ name }) => /\.(exe|zip)$/i.test(name); // the rest are files for updates
+const isDownload = ({ name }) => /\.(exe|zip|dmg|AppImage)$/i.test(name); // the rest are files for updates
 
 async function ask(what) {
   const answer = await fetch(`https://api.github.com/repos/jasperdevs/odd-snap${what}`, {

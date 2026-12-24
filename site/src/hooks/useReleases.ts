@@ -33,11 +33,11 @@ export function useReleases() {
   return releases;
 }
 
-/** How often an installer or portable version was downloaded: the saved number, and what the newest releases gained since. */
+/** How often OddSnap was downloaded: the saved number, and what the newest releases gained since. */
 export function downloadsOf(releases: Release[]) {
   const saved: Record<string, number | undefined> = numbers.newest;
   return releases.reduce((total, { tag_name, assets }) => {
-    const now = assets.reduce((sum, { name, download_count = 0 }) => sum + (/\.(exe|zip)$/i.test(name) ? download_count : 0), 0);
+    const now = assets.reduce((sum, { name, download_count = 0 }) => sum + (/\.(exe|zip|dmg|AppImage)$/i.test(name) ? download_count : 0), 0);
     return total + Math.max(0, now - (saved[tag_name] ?? 0));
   }, numbers.downloads);
 }

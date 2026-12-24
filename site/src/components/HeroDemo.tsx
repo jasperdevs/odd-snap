@@ -6,6 +6,7 @@ import { HeroBursts } from "./Patterns";
 import Logo from "./Logo";
 import Toast from "./Toast";
 import { useTrySnap } from "./useTrySnap";
+import { here } from "../data/systems";
 import { t } from "../i18n";
 
 // The app fits a preview in 332 by 220, makes it at most twice as big, and leaves room for its buttons.
@@ -51,11 +52,18 @@ export default function HeroDemo({ children }: { children: ReactNode }) {
         <div className="desktop-text on-blue">{children}</div>
         <div className="desktop-screen" role="img" aria-label={t("f.select.t")} dir="ltr">
           <div className="desktop-window">
-            <div className="window-title">
-              <Logo />
-              OddSnap
-              <svg viewBox="0 0 92 12" fill="none" stroke="currentColor"><path d="M1 6h10M41.500 1.500h9v9h-9zM81 1l10 10M91 1 81 11" /></svg>
-            </div>
+            {here === "Mac" ? (
+              <div className="window-title mac">
+                <svg viewBox="0 0 52 12"><circle cx="6" cy="6" r="6" fill="#ff5f57" /><circle cx="26" cy="6" r="6" fill="#febc2e" /><circle cx="46" cy="6" r="6" fill="#28c840" /></svg>
+                OddSnap
+              </div>
+            ) : (
+              <div className="window-title">
+                <Logo />
+                OddSnap
+                <svg viewBox="0 0 92 12" fill="none" stroke="currentColor"><path d="M1 6h10M41.500 1.500h9v9h-9zM81 1l10 10M91 1 81 11" /></svg>
+              </div>
+            )}
             <HowTo />
             <ul dir="auto">
               {tools.map((id) => <li key={id}>{toolIcons[id]}{t(`f.${id}.t`)}</li>)}

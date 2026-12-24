@@ -15,14 +15,14 @@ $changes = (Get-Content -LiteralPath $ChangelogPath -Raw).Trim()
 # The website and the app show only what is under "What's new" (site/src/components/ReleaseCard.tsx, ReleaseNotes.cs).
 $body = @"
 <p>
-  <a href="$files/App-OddSnap-Setup-x64.exe"><img src="$pictures/setup-x64.png" alt="Setup for most PCs (x64)" height="48" /></a>
+  <a href="$files/App-OddSnap-Setup-x64.exe"><img src="$pictures/windows.svg" alt="Windows: most PCs (x64)" height="48" /></a>
   &nbsp;
-  <a href="$files/App-OddSnap-Setup-arm64.exe"><img src="$pictures/setup-arm64.png" alt="Setup for Arm64" height="48" /></a>
+  <a href="$files/App-OddSnap-Mac-arm64.dmg"><img src="$pictures/mac.svg" alt="Mac with Apple silicon" height="48" /></a>
   &nbsp;
-  <a href="$files/App-OddSnap-Setup-x86.exe"><img src="$pictures/setup-x86.png" alt="Setup for x86" height="48" /></a>
-  &nbsp;
-  <a href="$files/App-OddSnap-Portable-x64.zip"><img src="$pictures/portable.png" alt="Portable ZIP (x64)" height="48" /></a>
+  <a href="$files/App-OddSnap-Linux-x64.AppImage"><img src="$pictures/linux.svg" alt="Linux: most computers (x64)" height="48" /></a>
 </p>
+
+These are for most computers. For others, see [Other downloads](#other-downloads).
 
 Already installed? Go to **Settings** and select **Check for updates**.
 
@@ -40,7 +40,7 @@ Found a bug? [Report it here](https://github.com/$Repository/issues/new/choose).
 | Windows on ARM | [Download]($files/App-OddSnap-Setup-arm64.exe) | [Download]($files/App-OddSnap-Portable-arm64.zip) |
 | Older 32-bit PCs | [Download]($files/App-OddSnap-Setup-x86.exe) | [Download]($files/App-OddSnap-Portable-x86.zip) |
 
-| Your Mac or Linux | Download |
+| Your Mac or Linux computer | Download |
 | --- | --- |
 | Mac with Apple silicon | [Download]($files/App-OddSnap-Mac-arm64.dmg) |
 | Mac with Intel | [Download]($files/App-OddSnap-Mac-x64.dmg) |

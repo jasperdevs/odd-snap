@@ -5,9 +5,10 @@ import { NoIcon, PartlyIcon, YesIcon } from "./Icons";
 import { t, type Key } from "../i18n";
 
 type Mark = "yes" | "partly" | "no";
-/** Without a mark it is just a fact, like a size. A note is a string to translate, or a size, which is the same everywhere. */
-type Cell = [Mark | null, (Key | `${number} MB`)?];
-const isSize = (note: string): note is `${number} MB` => note.endsWith(" MB");
+/** Without a mark it is just a fact. A note is a string to translate, or what is the same everywhere: a size, or names of systems. */
+type Same = `${number} MB` | `Windows${string}`;
+type Cell = [Mark | null, (Key | Same)?];
+const isSame = (note: string): note is Same => !note.startsWith("c.");
 
 const apps = ["OddSnap", "Snipping Tool", "ShareX"];
 
@@ -33,8 +34,8 @@ export default function Comparison() {
               <td key={apps[i]}>
                 <span className={mark ?? "fact"}>
                   {mark && marks[mark]}
-                  <span className="note" dir={note && isSize(note) ? "ltr" : undefined}>
-                    {note ? (isSize(note) ? note : t(note)) : mark && t(`c.${mark}`)}
+                  <span className="note" dir={note && isSame(note) ? "ltr" : undefined}>
+                    {note ? (isSame(note) ? note : t(note)) : mark && t(`c.${mark}`)}
                   </span>
                 </span>
               </td>

@@ -21,6 +21,7 @@ for (const { code } of languages) {
 
 const rows = JSON.parse(await readFile(path.resolve(scriptDir, "../src/data/comparison.json"), "utf8"));
 const repo = "https://github.com/jasperdevs/odd-snap";
+const newest = `${repo}/releases/latest/download/App-OddSnap-`;
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** What the home page says, in the order it says it. */
@@ -55,7 +56,7 @@ const pages = [
   { path: "", title: (s) => s["meta.title"], about: (s) => s["meta.desc"], text: asHtml },
   {
     path: "downloads/", title: (s) => `${s["nav.downloads"]} - OddSnap`, about: (s) => `${s["dl.intro"]} ${s["meta.desc"]}`,
-    text: (s) => `<h1>${escape(s["nav.downloads"])}</h1>${paragraphs([s["dl.intro"]])}<ul>${releases[0].assets.map(({ name, browser_download_url }) => `<li><a href="${browser_download_url}">${name}</a></li>`).join("")}</ul>`
+    text: (s) => `<h1>${escape(s["nav.downloads"])}</h1>${paragraphs([s["dl.windows"], s["dl.dotnet"], s["dl.mac"], s["dl.linux"]])}<ul>${releases[0].assets.map(({ name, browser_download_url }) => `<li><a href="${browser_download_url}">${name}</a></li>`).join("")}</ul>`
       + `<p>${escape(s["dl.install"])}: <code>winget install --id JasperDevs.OddSnap -e</code></p>`,
   },
   {
@@ -83,9 +84,9 @@ function structured(code) {
       { "@type": "WebSite", "@id": `${site}#website`, name: "OddSnap", url: site, inLanguage: languages.map((language) => language.code) },
       {
         "@type": "SoftwareApplication", "@id": `${site}#app`, name: "OddSnap", url: address(code, ""), inLanguage: code, description: s["meta.desc"],
-        applicationCategory: "UtilitiesApplication", operatingSystem: "Windows 10, Windows 11",
+        applicationCategory: "UtilitiesApplication", operatingSystem: "Windows 10, Windows 11, macOS 13, Linux",
         softwareVersion: releases[0].tag_name.replace(/^v/, ""), datePublished: releases[0].published_at.slice(0, 10), releaseNotes: releases[0].html_url,
-        downloadUrl: `${repo}/releases/latest/download/App-OddSnap-Setup-x64.exe`, license: "https://www.gnu.org/licenses/gpl-3.0.html",
+        downloadUrl: `${site}downloads/`, license: "https://www.gnu.org/licenses/gpl-3.0.html",
         isAccessibleForFree: true, offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
         image: `${site}assets/site/icon-512.png`, screenshot: ["editor", "scrolling", "backgrounds"].map((name) => `${site}assets/site/${name}-still.webp`),
         featureList: features.map(([name]) => name), sameAs: [repo], author: { "@type": "Person", name: "jasperdevs", url: "https://github.com/jasperdevs" },
@@ -152,14 +153,14 @@ const { features, facts, questions, comparison } = contents(en);
 const items = (list) => list.map(([a, b]) => `- **${a}**: ${b}`).join("\n");
 await writeFile(path.join(docsDir, "llms.txt"), `# OddSnap
 
-> OddSnap is a free, open-source screenshot and screen recording app for Windows 10 and 11. ${en["home.desc"]} It is a simpler alternative to ShareX and does more than the Windows Snipping Tool.
+> OddSnap is a free, open-source screenshot and screen recording app for Windows 10 and 11, macOS, and Linux. ${en["home.desc"]} It is a simpler alternative to ShareX and does more than the Windows Snipping Tool.
 
 - [Website](${site})
 - [Downloads and what changed](${site}downloads/)
-- [Newest installer for most PCs](${repo}/releases/latest/download/App-OddSnap-Setup-x64.exe)
+- Newest version: [Windows](${newest}Setup-x64.exe), [Mac with Apple silicon](${newest}Mac-arm64.dmg), [Mac with Intel](${newest}Mac-x64.dmg), [Linux](${newest}Linux-x64.AppImage)
 - [Privacy](${site}privacy/)
 - [Source code, GPL-3.0](${repo})
-- Install with winget: winget install --id JasperDevs.OddSnap -e
+- Install on Windows with winget: winget install --id JasperDevs.OddSnap -e
 
 ## Features
 
