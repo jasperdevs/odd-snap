@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import data from "../data/comparison.json";
 import Logo from "./Logo";
 import { NoIcon, PartlyIcon, YesIcon } from "./Icons";
@@ -12,6 +12,10 @@ const isKey = (note: string): note is Key => /^(c|fact)\./.test(note);
 // Checked in December 2026 on each maker's own pages. The build writes it out for search engines too.
 const { apps } = data;
 const rows = data.rows as unknown as [Key, ...Cell[]][];
+
+/** How much of the largest download this one is, for a bar that shows it. */
+const largest = 435;
+const partOf = (note?: string) => Number(/^(\d+) MB$/.exec(note ?? "")?.[1] ?? 0) / largest;
 
 const marks: Record<Mark, ReactNode> = { yes: <YesIcon />, partly: <PartlyIcon />, no: <NoIcon /> };
 
@@ -36,6 +40,7 @@ export default function Comparison() {
                     <span className="note" dir={note && !isKey(note) ? "ltr" : undefined}>
                       {note ? (isKey(note) ? t(note) : note) : mark && t(`c.${mark}`)}
                     </span>
+                    {partOf(note) > 0 && <i className="size" style={{ "--part": partOf(note) } as CSSProperties} />}
                   </span>
                 </td>
               ))}

@@ -266,8 +266,8 @@ main:has(.page-header) { isolation: isolate; }
 .cards article > div:last-child { padding: 18px 22px 24px; }
 .cards h3 { font-size: 1.1875rem; }
 .cards p { margin-top: 6px; color: var(--quiet); font-size: 1rem; line-height: 1.5; }
-.numbers { display: flex; flex-wrap: wrap; gap: 20px 56px; margin-top: 36px; }
-.numbers > div { display: flex; flex-direction: column-reverse; }
+.numbers { display: grid; grid-template-columns: repeat(2, auto); justify-content: start; gap: 24px clamp(28px, 4vw, 56px); margin-top: 36px; }
+.numbers > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .numbers dt { color: var(--quiet); }
 .numbers dd { color: var(--blue); font-size: clamp(2.25rem, 4vw, 3.25rem); font-weight: 650; line-height: 1.1; letter-spacing: -0.03em; }
 .counting { font-variant-numeric: tabular-nums; }
@@ -324,7 +324,7 @@ main:has(.page-header) { isolation: isolate; }
 .facts dd { grid-area: 3 / 2; margin-top: 6px; padding-inline-end: 20px; color: var(--quiet); line-height: 1.45; text-wrap: balance; }
 
 /* It goes sideways where there is no room, and the names of the rows and OddSnap stay. */
-.comparison-place { overflow-x: auto; margin-block: 30px 24px; padding-block: 14px 10px; scrollbar-width: thin; }
+.comparison-place { overflow-x: auto; margin-block: 30px 20px; padding-block: 14px; overflow-y: hidden; scrollbar-width: thin; }
 .comparison { width: 100%; min-width: 1180px; border-collapse: separate; border-spacing: 0; table-layout: fixed; border-radius: 16px; background: var(--paper); line-height: 1.35; }
 .comparison :is(th, td) { padding: 13px 14px; text-align: start; vertical-align: middle; }
 .comparison tr > :first-child { position: sticky; z-index: 2; inset-inline-start: 0; width: 20%; padding-inline: 24px 12px; border-start-start-radius: 16px; background: var(--paper); font-weight: 400; hyphens: auto; }
@@ -345,6 +345,9 @@ main:has(.page-header) { isolation: isolate; }
 .comparison td svg { width: 22px; height: 22px; padding: 4px; border-radius: 50%; stroke-width: 3.4; }
 .comparison .note { color: var(--quiet); font-size: 0.875rem; min-width: 0; }
 .comparison .unknown { opacity: 0.75; }
+.comparison .size { flex: 1; height: 6px; max-width: 72px; border-radius: 3px; background: linear-gradient(currentColor 0 0) no-repeat 0 / calc(var(--part) * 100%) 100%, color-mix(in srgb, currentColor 18%, transparent); color: var(--quiet); }
+.comparison td:nth-child(2) .size { color: #fff; }
+[dir="rtl"] .comparison .size { background-position: 100% 0; }
 .comparison td:nth-child(2) .note { color: #fff; font-weight: 550; }
 .yes svg { background: var(--raised); color: var(--blue); }
 .comparison td:nth-child(2) .yes svg { background: #fff; color: #0b2fb8; }

@@ -3,6 +3,7 @@
   "rows": [
     ["c.price", [null, "fact.1.t"], [null, "fact.1.t"], [null, "$35"], [null, "c.yearly"], [null, "c.withWindows"], [null, "fact.1.t"]],
     ["c.systems", [null, "Windows, Mac, Linux"], [null, "Windows"], [null, "Mac"], [null, "Windows, Mac"], [null, "Windows"], [null, "Windows, Mac, Linux"]],
+    ["c.size", [null, "19 MB"], [null, "168 MB"], [null, "49 MB"], [null, "435 MB"], [null, "c.withWindows"], [null, "19 MB"]],
     ["c.open", ["yes"], ["yes"], ["no"], ["no"], ["no"], ["yes"]],
     ["fact.4.t", ["yes"], ["yes"], ["yes"], ["no"], ["yes"], ["yes"]],
     ["c.scrolling", ["yes"], ["yes"], ["yes"], ["yes"], ["no"], ["no"]],

@@ -6,6 +6,8 @@
   Simple to use, with over 50 features for taking, editing, and sharing screenshots and recordings.
   <br />
   Free and open source. No account, no ads.
+  <br />
+  Only 19 MB on Windows, and ready to capture in 0.1 seconds.
 </p>
 
 <p align="center">

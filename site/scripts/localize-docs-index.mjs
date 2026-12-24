@@ -47,7 +47,7 @@ function asHtml(s) {
   return `<h1>OddSnap: ${escape(s["home.tagline"])}</h1><p>${escape(s["home.desc"])}</p>`
     + `<p><a href="${repo}/releases/latest">${escape(s["home.download"])}</a> <a href="${repo}">GitHub</a></p>`
     + `<h2>${escape(s["home.everything"])}</h2>${list(features)}<h2>${escape(s["home.good"])}</h2>${list(facts)}`
-    + `<h2>${escape(s["home.compare"])}</h2><table>${row(["", ...apps], "th")}${comparison.map((cells) => row(cells, "td")).join("")}</table><p>${escape(s["home.compareNote"])}</p>`
+    + `<h2>${escape(s["home.compare"])}</h2><table>${row(["", ...apps], "th")}${comparison.map((cells) => row(cells, "td")).join("")}</table><p>${escape(s["home.compareNote"])} ${escape(s["home.compareSizes"])}</p>`
     + `<h2>${escape(s["home.questions"])}</h2>${list(questions)}`;
 }
 

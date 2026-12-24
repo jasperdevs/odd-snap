@@ -119,7 +119,7 @@ export default function Home() {
           <BigLogo at="into-about" />
           <h2>{t("home.compare")}</h2>
           <Comparison />
-          <p className="quiet">{t("home.compareNote")}</p>
+          <p className="quiet">{t("home.compareNote")} {t("home.compareSizes")}</p>
           <p className="more"><a href={blog}>{t("home.compareMore")}</a></p>
         </section>
       </div>
