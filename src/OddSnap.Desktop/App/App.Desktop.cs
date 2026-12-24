@@ -21,6 +21,9 @@ public partial class App
             Desktop.Current.AskToCapture();
     }
 
+    static partial void PrepareRecording(bool showCursor) => Desktop.Current.PrepareRecording(showCursor);
+    static partial void RecordingClosed() => Desktop.Current.CancelRecording();
+
     /// <summary>The controls look like those of the system, in its light or dark mode and its accent.</summary>
     internal static void ApplyFluentControlTheme()
     {

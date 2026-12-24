@@ -1911,7 +1911,6 @@
   "Windows clipboard is busy or unavailable. Try again in a moment.": "คลิปบอร์ดของ Windows ไม่ว่างหรือไม่พร้อมใช้งาน ลองอีกครั้งในอีกสักครู่",
   "Windows did not open the browser.": "Windows ไม่ได้เปิดเบราว์เซอร์",
   "Windows did not open the code URL. Copy it from Settings -> History and open it manually.": "Windows ไม่ได้เปิด URL โค้ด คัดลอกจาก การตั้งค่า -> ประวัติ แล้วเปิดด้วยตนเอง",
-  "Windows did not open the file location. Try again from Settings -> History, or open the folder manually.": "Windows ไม่ได้เปิดตำแหน่งไฟล์ ลองอีกครั้งจาก การตั้งค่า -> ประวัติ หรือเปิดโฟลเดอร์ด้วยตนเอง",
   "Windows did not open the release link. Try checking again or open GitHub Releases manually.": "Windows ไม่ได้เปิดลิงก์รีลีส ลองตรวจสอบอีกครั้งหรือเปิด GitHub Releases ด้วยตนเอง",
   "Windows did not open the saved file. Try again from Settings -> History, or open it from disk manually.": "Windows ไม่ได้เปิดไฟล์ที่บันทึกไว้ ลองอีกครั้งจาก การตั้งค่า -> ประวัติ หรือเปิดจากดิสก์ด้วยตนเอง",
   "Windows did not open the sticker project link. Copy the link from Settings -> Stickers and open it manually.": "Windows ไม่ได้เปิดลิงก์โปรเจกต์สติกเกอร์ คัดลอกลิงก์จาก การตั้งค่า -> สติกเกอร์ แล้วเปิดด้วยตนเอง",

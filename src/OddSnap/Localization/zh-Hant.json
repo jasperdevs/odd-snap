@@ -1912,7 +1912,6 @@
   "Windows clipboard is busy or unavailable. Try again in a moment.": "Windows 剪貼簿忙碌中或無法使用。請稍後再試一次。",
   "Windows did not open the browser.": "Windows 未開啟瀏覽器。",
   "Windows did not open the code URL. Copy it from Settings -> History and open it manually.": "Windows 未開啟條碼網址。請從「設定 > 歷史記錄」複製，然後手動開啟。",
-  "Windows did not open the file location. Try again from Settings -> History, or open the folder manually.": "Windows 未開啟檔案位置。請從「設定 > 歷史記錄」重試，或手動開啟資料夾。",
   "Windows did not open the release link. Try checking again or open GitHub Releases manually.": "Windows 未開啟發行頁面。請重新檢查，或手動開啟 GitHub Releases。",
   "Windows did not open the saved file. Try again from Settings -> History, or open it from disk manually.": "Windows 未開啟已儲存的檔案。請從「設定 > 歷史記錄」重試，或從磁碟手動開啟。",
   "Windows did not open the sticker project link. Copy the link from Settings -> Stickers and open it manually.": "Windows 未開啟貼紙專案連結。請從「設定 > 貼紙」複製連結，然後手動開啟。",

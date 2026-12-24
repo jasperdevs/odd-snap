@@ -416,9 +416,18 @@ public sealed partial class VideoRecorder : IDisposable
     /// <summary>Stops taking frames and sound until resumed. The result has no gap.</summary>
     public void SetPaused(bool paused) => _pause.Set(paused);
 
-    private ScreenCapture.RecordingFrameCapturer CreateFrameCapturer()
+    /// <summary>Why the screen could not be read at all.</summary>
+    private Exception? _captureFailure;
+
+    private ScreenCapture.RecordingFrameCapturer? CreateFrameCapturer()
     {
         try { return ScreenCapture.CreateRecordingFrameCapturer(_region, _showCursor, _input); }
+        catch (Exception ex)
+        {
+            // It is not on the thread of the caller. The recording ends, and saving it reports this.
+            _captureFailure = ex;
+            return null;
+        }
         finally { _captureReady.Set(); }
     }
 
@@ -428,6 +437,8 @@ public sealed partial class VideoRecorder : IDisposable
         var ct = _cts.Token;
         using var awake = Native.Kernel32.KeepAwake();
         using var frameCapturer = CreateFrameCapturer();
+        if (frameCapturer is null)
+            return;
 
         if (_initialCaptureDelayMs > 0)
         {
@@ -457,7 +468,7 @@ public sealed partial class VideoRecorder : IDisposable
                     if (_webcamOptions is not null && _webcamStart is { IsCompletedSuccessfully: true } webcamStart)
                         webcamStart.Result.DrawInto(pixels, _region.Width, _region.Height, _webcamOptions);
                 }
-                catch
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     Interlocked.Increment(ref _droppedFrameCount);
                     _freeBuffers.Add(pixels, CancellationToken.None);
@@ -470,7 +481,7 @@ public sealed partial class VideoRecorder : IDisposable
         }
         catch (OperationCanceledException)
         {
-            // Stopped while waiting for the encoder.
+            // Stopped while waiting for the encoder, or the system stopped sharing the screen.
         }
         finally
         {
@@ -555,6 +566,11 @@ public sealed partial class VideoRecorder : IDisposable
 
         if (_ffmpeg == null)
             throw new InvalidOperationException("Video encoder not initialized.");
+        if (_captureFailure is { } failure)
+        {
+            Discard();
+            throw new InvalidOperationException(failure.Message, failure);
+        }
 
         // The last frames are still on their way to FFmpeg. It finishes the file once its input is closed.
         bool written = WaitWhileWorking(_ffmpeg, milliseconds => _captureThread?.Join(milliseconds) != false);

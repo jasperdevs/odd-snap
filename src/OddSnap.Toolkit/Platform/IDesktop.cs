@@ -96,6 +96,11 @@ public interface IDesktop
     /// <param name="pointer">Whether the pointer should be in them, see <see cref="IScreenStream.HasPointer"/>.</param>
     IScreenStream OpenStream(Rectangle area, bool pointer);
 
+    /// <summary>Asks for what the next <see cref="OpenStream"/> needs, while none of our windows are in the way of the question.</summary>
+    void PrepareRecording(bool pointer) { }
+    /// <summary>There will be no recording after <see cref="PrepareRecording"/>. Does nothing once it has started.</summary>
+    void CancelRecording() { }
+
     /// <summary>What a program says it consists of around this point, the largest first. Empty when it says nothing.</summary>
     IReadOnlyList<Rectangle> GetWindowParts(nint window, Point point);
 
@@ -103,6 +108,9 @@ public interface IDesktop
     IDisposable KeepAwake(string reason);
 
     void MoveToTrash(string path);
+
+    /// <summary>Opens the folder of a file and selects the file there.</summary>
+    void ShowInFolder(string path);
 
     /// <summary>A message in the notifications of the system, without a sound.</summary>
     void Notify(string title, string text);

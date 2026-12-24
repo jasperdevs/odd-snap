@@ -1911,7 +1911,6 @@
   "Windows clipboard is busy or unavailable. Try again in a moment.": "Windows panosu meşgul veya kullanılamıyor. Bir an sonra tekrar deneyin.",
   "Windows did not open the browser.": "Windows tarayıcıyı açmadı.",
   "Windows did not open the code URL. Copy it from Settings -> History and open it manually.": "Windows kod URL'sini açmadı. Ayarlar -> Geçmiş bölümünden kopyalayıp manuel olarak açın.",
-  "Windows did not open the file location. Try again from Settings -> History, or open the folder manually.": "Windows dosya konumunu açmadı. Ayarlar -> Geçmiş bölümünden tekrar deneyin veya klasörü manuel olarak açın.",
   "Windows did not open the release link. Try checking again or open GitHub Releases manually.": "Windows sürüm bağlantısını açmadı. Tekrar kontrol etmeyi deneyin veya GitHub Releases'i manuel olarak açın.",
   "Windows did not open the saved file. Try again from Settings -> History, or open it from disk manually.": "Windows kaydedilen dosyayı açmadı. Ayarlar -> Geçmiş bölümünden tekrar deneyin veya diskten manuel olarak açın.",
   "Windows did not open the sticker project link. Copy the link from Settings -> Stickers and open it manually.": "Windows çıkartma projesi bağlantısını açmadı. Bağlantıyı Ayarlar -> Çıkartmalar bölümünden kopyalayıp manuel olarak açın.",

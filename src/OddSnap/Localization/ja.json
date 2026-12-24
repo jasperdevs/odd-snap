@@ -1911,7 +1911,6 @@
   "Windows clipboard is busy or unavailable. Try again in a moment.": "Windows クリップボードがビジー状態か、利用できません。しばらくしてから再試行してください。",
   "Windows did not open the browser.": "Windows はブラウザーを開けませんでした。",
   "Windows did not open the code URL. Copy it from Settings -> History and open it manually.": "Windows はコード URL を開けませんでした。「設定 → 履歴」からコピーして手動で開いてください。",
-  "Windows did not open the file location. Try again from Settings -> History, or open the folder manually.": "Windows はファイルの場所を開けませんでした。「設定 → 履歴」から再試行するか、フォルダーを手動で開いてください。",
   "Windows did not open the release link. Try checking again or open GitHub Releases manually.": "Windows はリリースリンクを開けませんでした。再チェックするか、GitHub Releases を手動で開いてください。",
   "Windows did not open the saved file. Try again from Settings -> History, or open it from disk manually.": "Windows は保存ファイルを開けませんでした。「設定 → 履歴」から再試行するか、ディスクから手動で開いてください。",
   "Windows did not open the sticker project link. Copy the link from Settings -> Stickers and open it manually.": "Windows はステッカープロジェクトリンクを開けませんでした。「設定 → ステッカー」からリンクをコピーして手動で開いてください。",

@@ -357,6 +357,12 @@ internal sealed unsafe class MacDesktop : IDesktop
         return new Undo(() => IOPMAssertionRelease(assertion));
     });
 
+    public void ShowInFolder(string path) => Pool(() =>
+    {
+        var files = Send(Class("NSArray", "Foundation"), "arrayWithObject:", ObjC.File(path));
+        Send(Send(Class("NSWorkspace", "AppKit"), "sharedWorkspace"), "activateFileViewerSelectingURLs:", files);
+    });
+
     public void MoveToTrash(string path) => Pool(() =>
     {
         nint error = 0;

@@ -175,7 +175,8 @@ public class Form : Control
         {
             Title = Text,
             WindowDecorations = FormBorderStyle == FormBorderStyle.None ? Avalonia.Controls.WindowDecorations.None : Avalonia.Controls.WindowDecorations.Full,
-            CanResize = FormBorderStyle is FormBorderStyle.Sizable or FormBorderStyle.SizableToolWindow,
+            // Only such a window can cover the whole screen on GNOME. Without a border there is nothing to drag anyway.
+            CanResize = FormBorderStyle is FormBorderStyle.Sizable or FormBorderStyle.SizableToolWindow || (OperatingSystem.IsLinux() && FormBorderStyle == FormBorderStyle.None),
             Topmost = _topMost,
             ShowInTaskbar = _showInTaskbar && (style & ToolWindow) == 0,
             Opacity = _opacity

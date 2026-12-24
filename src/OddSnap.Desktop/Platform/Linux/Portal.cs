@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
+using Avalonia.Threading;
 using Microsoft.Win32.SafeHandles;
 using OddSnap.Services;
 using Tmds.DBus.Protocol;
@@ -58,6 +59,23 @@ internal sealed class Portal
             AppDiagnostics.LogWarning("linux.bus", (ex.InnerException ?? ex).Message);
             return default;
         }
+    }
+
+    /// <summary>For questions to the user, which can take a while. Our own windows go on in the meantime.</summary>
+    private static T? WaitForUser<T>(Func<Task<T>> work, TimeSpan timeout)
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+            return Wait(work, timeout);
+        var task = Task.Run(work);
+        // Most of the time it needs no answer and is quick.
+        if (Task.WaitAny([task], TimeSpan.FromSeconds(0.3)) < 0)
+        {
+            var frame = new DispatcherFrame();
+            Task.WhenAny(task, Task.Delay(timeout)).ContinueWith(_ => Dispatcher.UIThread.Post(() => frame.Continue = false), TaskScheduler.Default);
+            Dispatcher.UIThread.PushFrame(frame);
+        }
+
+        return Wait(() => task, TimeSpan.FromSeconds(1));
     }
 
     private delegate void Write(ref MessageWriter writer);
@@ -141,7 +159,7 @@ internal sealed class Portal
     }
 
     /// <summary>A picture of everything, as a file. Null when the user said no.</summary>
-    public string? TakeScreenshot() => Wait(async () =>
+    public string? TakeScreenshot() => WaitForUser(async () =>
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
         var results = await Request("Screenshot", "Screenshot", "sa{sv}", (ref MessageWriter writer) => writer.WriteString(""), new() { ["interactive"] = false }, timeout.Token);
@@ -159,20 +177,23 @@ internal sealed class Portal
 
     private void CloseSession(string session) => _ = _bus.CallMethodAsync(Compose(Service, session, Prefix + "Session", "Close", null, null));
 
-    public sealed record Screencast(SafeFileHandle Remote, uint Node, Point Position, Size Size, Action Close);
+    /// <summary>One monitor of a <see cref="Screencast"/>. The desktop counts in its own units.</summary>
+    public sealed record SharedMonitor(uint Node, Point Position, Size Size);
+
+    public sealed record Screencast(SafeFileHandle Remote, IReadOnlyList<SharedMonitor> Monitors, bool HasPointer, Action Close);
 
     /// <summary>
-    /// The screen as a stream of PipeWire. The user chooses the monitor the first time, and <paramref name="permission"/>
+    /// The screen as a stream of PipeWire. The user chooses the monitors the first time, and <paramref name="permission"/>
     /// keeps that answer for the next one.
     /// </summary>
     public (Screencast Cast, string? Permission)? OpenScreencast(bool pointer, string? permission)
     {
-        var opened = Wait<(Screencast, string?)?>(async () =>
+        var opened = WaitForUser<(Screencast, string?)?>(async () =>
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             if (await OpenSession("ScreenCast", [], timeout.Token) is not { } session)
                 return null;
-            var options = new Dictionary<string, VariantValue> { ["types"] = 1u, ["multiple"] = false, ["cursor_mode"] = pointer ? 2u : 1u, ["persist_mode"] = 2u };
+            var options = new Dictionary<string, VariantValue> { ["types"] = 1u, ["multiple"] = true, ["cursor_mode"] = pointer ? 2u : 1u, ["persist_mode"] = 2u };
             if (permission is not null)
                 options["restore_token"] = permission;
             if (await Request("ScreenCast", "SelectSources", "oa{sv}", (ref MessageWriter writer) => writer.WriteObjectPath(session), options, timeout.Token) is null
@@ -186,16 +207,19 @@ internal sealed class Portal
                 return null;
             }
 
-            var stream = streams.GetItem(0);
-            var about = stream.GetItem(1).GetDictionary<string, VariantValue>();
-            (int, int) Pair(string name) => about.TryGetValue(name, out var value) ? (value.GetItem(0).GetInt32(), value.GetItem(1).GetInt32()) : (0, 0);
-            var ((x, y), (width, height)) = (Pair("position"), Pair("size"));
+            var monitors = Enumerable.Range(0, streams.Count).Select(streams.GetItem).Select(stream =>
+            {
+                var about = stream.GetItem(1).GetDictionary<string, VariantValue>();
+                (int, int) Pair(string name) => about.TryGetValue(name, out var value) ? (value.GetItem(0).GetInt32(), value.GetItem(1).GetInt32()) : (0, 0);
+                var ((x, y), (width, height)) = (Pair("position"), Pair("size"));
+                return new SharedMonitor(stream.GetItem(0).GetUInt32(), new Point(x, y), new Size(width, height));
+            }).ToList();
             var remote = await _bus.CallMethodAsync(Compose(Service, Root, Prefix + "ScreenCast", "OpenPipeWireRemote", "oa{sv}", (ref MessageWriter writer) =>
             {
                 writer.WriteObjectPath(session);
                 writer.WriteDictionary(new Dictionary<string, VariantValue>());
             }), static (message, _) => message.GetBodyReader().ReadHandle<SafeFileHandle>()!, null);
-            return (new Screencast(remote, stream.GetItem(0).GetUInt32(), new Point(x, y), new Size(width, height), () => CloseSession(session)),
+            return (new Screencast(remote, monitors, pointer, () => CloseSession(session)),
                 started.TryGetValue("restore_token", out var token) ? token.GetString() : null);
         }, TimeSpan.FromMinutes(2));
         return opened;
@@ -206,6 +230,62 @@ internal sealed class Portal
     private readonly ConcurrentDictionary<string, Action> _shortcuts = [];
     private string? _shortcutSession;
     private bool _watchesShortcuts;
+
+    /// <summary>What we are called on the bus, for <see cref="ListenForShortcuts"/>.</summary>
+    public const string Name = "com.jasperdevs.oddsnap", Place = "/com/jasperdevs/oddsnap";
+
+    /// <summary>GNOME has it since version 48.</summary>
+    public bool HasShortcuts => Wait<bool?>(async () =>
+    {
+        try
+        {
+            await _bus.CallMethodAsync(Compose(Service, Root, "org.freedesktop.DBus.Properties", "Get", "ss", (ref MessageWriter writer) =>
+            {
+                writer.WriteString(Prefix + "GlobalShortcuts");
+                writer.WriteString("version");
+            }));
+            return true;
+        }
+        catch (DBusExceptionBase)
+        {
+            return false;
+        }
+    }, TimeSpan.FromSeconds(5)) == true;
+
+    private sealed class Listener(ConcurrentDictionary<string, Action> shortcuts) : IPathMethodHandler
+    {
+        public string Path => Place;
+        public bool HandlesChildPaths => false;
+
+        public ValueTask HandleMethodAsync(MethodContext context)
+        {
+            if (context.Request.InterfaceAsString == Name && context.Request.MemberAsString == "Press" && context.Request.SignatureAsString == "s")
+            {
+                string id = context.Request.GetBodyReader().ReadString();
+                using var answer = context.CreateReplyWriter(null);
+                context.Reply(answer.CreateMessage());
+                if (shortcuts.TryGetValue(id, out var pressed))
+                    pressed();
+            }
+
+            return default;
+        }
+    }
+
+    /// <summary>For desktops that can only run a command: they call us with the name of the shortcut.</summary>
+    public bool ListenForShortcuts(IReadOnlyList<(string Id, string Description, string? Trigger, Action Pressed)> shortcuts) => Wait(async () =>
+    {
+        _shortcuts.Clear();
+        foreach (var shortcut in shortcuts)
+            _shortcuts[shortcut.Id] = shortcut.Pressed;
+        if (_listens)
+            return true;
+        _listens = true;
+        _bus.AddMethodHandler(new Listener(_shortcuts));
+        return await _bus.TryRequestNameAsync(Name, RequestNameOptions.None);
+    }, TimeSpan.FromSeconds(5));
+
+    private bool _listens;
 
     /// <summary>
     /// Tells the desktop all shortcuts at once, because it shows the user a list of them. It decides which keys they get.
@@ -274,6 +354,17 @@ internal sealed class Portal
         }));
         return true;
     }, TimeSpan.FromSeconds(2));
+
+    /// <summary>With the file selected. False when the file manager can't do that.</summary>
+    public bool ShowInFolder(string path) => Wait(async () =>
+    {
+        await _bus.CallMethodAsync(Compose("org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1", "ShowItems", "ass", (ref MessageWriter writer) =>
+        {
+            writer.WriteArray(new[] { new Uri(Path.GetFullPath(path)).AbsoluteUri });
+            writer.WriteString("");
+        }));
+        return true;
+    }, TimeSpan.FromSeconds(5));
 
     /// <summary>The screen stays on until the result is disposed.</summary>
     public IDisposable? KeepAwake(string reason) => Wait<IDisposable?>(async () =>

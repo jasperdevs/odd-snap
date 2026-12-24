@@ -1911,7 +1911,6 @@
   "Windows clipboard is busy or unavailable. Try again in a moment.": "A Windows vágólap foglalt vagy nem elérhető. Próbálja újra egy pillanat múlva.",
   "Windows did not open the browser.": "A Windows nem nyitotta meg a böngészőt.",
   "Windows did not open the code URL. Copy it from Settings -> History and open it manually.": "A Windows nem nyitotta meg a kód URL-t. Másolja a Beállítások -> Előzmények menüpontból, és nyissa meg kézzel.",
-  "Windows did not open the file location. Try again from Settings -> History, or open the folder manually.": "A Windows nem nyitotta meg a fájl helyét. Próbálja újra a Beállítások -> Előzmények menüpontból, vagy nyissa meg kézzel a mappát.",
   "Windows did not open the release link. Try checking again or open GitHub Releases manually.": "A Windows nem nyitotta meg a kiadási hivatkozást. Próbálja újra ellenőrizni, vagy nyissa meg kézzel a GitHub Releases oldalt.",
   "Windows did not open the saved file. Try again from Settings -> History, or open it from disk manually.": "A Windows nem nyitotta meg a mentett fájlt. Próbálja újra a Beállítások -> Előzmények menüpontból, vagy nyissa meg kézzel a lemezről.",
   "Windows did not open the sticker project link. Copy the link from Settings -> Stickers and open it manually.": "A Windows nem nyitotta meg a matricaprojekt hivatkozását. Másolja a hivatkozást a Beállítások -> Matricák menüpontból, és nyissa meg kézzel.",

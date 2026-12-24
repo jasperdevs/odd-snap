@@ -1911,7 +1911,6 @@
   "Windows clipboard is busy or unavailable. Try again in a moment.": "حافظة Windows مشغولة أو غير متاحة. حاول مرة أخرى بعد لحظات.",
   "Windows did not open the browser.": "لم يفتح Windows المتصفح.",
   "Windows did not open the code URL. Copy it from Settings -> History and open it manually.": "لم يفتح Windows عنوان URL للرمز. انسخه من الإعدادات -> السجل وافتحه يدويًا.",
-  "Windows did not open the file location. Try again from Settings -> History, or open the folder manually.": "لم يفتح Windows موقع الملف. حاول مرة أخرى من الإعدادات -> السجل أو افتح المجلد يدويًا.",
   "Windows did not open the release link. Try checking again or open GitHub Releases manually.": "لم يفتح Windows رابط الإصدار. حاول التحقق مرة أخرى أو افتح إصدارات GitHub يدويًا.",
   "Windows did not open the saved file. Try again from Settings -> History, or open it from disk manually.": "لم يفتح Windows الملف المحفوظ. حاول مرة أخرى من الإعدادات -> السجل أو افتحه يدويًا من القرص.",
   "Windows did not open the sticker project link. Copy the link from Settings -> Stickers and open it manually.": "لم يفتح Windows رابط مشروع الملصقات. انسخه من الإعدادات -> الملصقات وافتحه يدويًا.",

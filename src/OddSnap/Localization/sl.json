@@ -1911,7 +1911,6 @@
   "Windows clipboard is busy or unavailable. Try again in a moment.": "Odložišče sistema Windows je zasedeno ali ni na voljo. Poskusi znova čez trenutek.",
   "Windows did not open the browser.": "Windows ni odprl brskalnika.",
   "Windows did not open the code URL. Copy it from Settings -> History and open it manually.": "Windows ni odprl URL kode. Kopiraj ga iz Nastavitev -> Zgodovina in ga odpri ročno.",
-  "Windows did not open the file location. Try again from Settings -> History, or open the folder manually.": "Windows ni odprl mesta datoteke. Poskusi znova v Nastavitvah -> Zgodovina ali ročno odpri mapo.",
   "Windows did not open the release link. Try checking again or open GitHub Releases manually.": "Windows ni odprl povezave izdaje. Poskusi znova preveriti ali ročno odpri GitHub Releases.",
   "Windows did not open the saved file. Try again from Settings -> History, or open it from disk manually.": "Windows ni odprl shranjene datoteke. Poskusi znova v Nastavitvah -> Zgodovina ali jo ročno odpri z diska.",
   "Windows did not open the sticker project link. Copy the link from Settings -> Stickers and open it manually.": "Windows ni odprl povezave do projekta nalepk. Kopiraj povezavo iz Nastavitev -> Nalepke in jo odpri ročno.",

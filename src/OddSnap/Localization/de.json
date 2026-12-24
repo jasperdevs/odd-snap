@@ -1911,7 +1911,6 @@
   "Windows clipboard is busy or unavailable. Try again in a moment.": "Die Windows-Zwischenablage ist ausgelastet oder nicht verfügbar. Versuche es gleich erneut.",
   "Windows did not open the browser.": "Windows hat den Browser nicht geöffnet.",
   "Windows did not open the code URL. Copy it from Settings -> History and open it manually.": "Windows hat die Code-URL nicht geöffnet. Kopiere sie aus Einstellungen -> Verlauf und öffne sie manuell.",
-  "Windows did not open the file location. Try again from Settings -> History, or open the folder manually.": "Windows hat den Dateispeicherort nicht geöffnet. Versuche es erneut über Einstellungen -> Verlauf oder öffne den Ordner manuell.",
   "Windows did not open the release link. Try checking again or open GitHub Releases manually.": "Windows hat den Release-Link nicht geöffnet. Versuche es erneut zu prüfen oder öffne GitHub Releases manuell.",
   "Windows did not open the saved file. Try again from Settings -> History, or open it from disk manually.": "Windows hat die gespeicherte Datei nicht geöffnet. Versuche es erneut über Einstellungen -> Verlauf oder öffne sie manuell vom Datenträger.",
   "Windows did not open the sticker project link. Copy the link from Settings -> Stickers and open it manually.": "Windows hat den Sticker-Projektlink nicht geöffnet. Kopiere den Link aus Einstellungen -> Sticker und öffne ihn manuell.",

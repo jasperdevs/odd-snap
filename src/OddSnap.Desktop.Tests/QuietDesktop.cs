@@ -47,6 +47,7 @@ internal sealed class QuietDesktop : IDesktop
     public IReadOnlyList<Rectangle> GetWindowParts(nint window, Point point) => [];
     public IDisposable KeepAwake(string reason) => new Nothing();
     public void MoveToTrash(string path) => throw new NotSupportedException();
+    public void ShowInFolder(string path) => throw new NotSupportedException();
     public void Notify(string title, string text) { }
     public string? WallpaperPath => null;
     public bool ReducesMotion => true;

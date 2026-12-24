@@ -168,7 +168,7 @@ public partial class ToastWindow
 
         try
         {
-            System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{filePath}\"");
+            Helpers.FileLocation.Show(filePath);
             return true;
         }
         catch (Exception ex)

@@ -26,6 +26,7 @@ internal sealed unsafe class LinuxDesktop : IDesktop
     {
         _input = new XInput();
         _shortcuts = new PortalShortcuts(_portal);
+        _isGnome = new(IsGnome);
         BlendsWindows = _x.Use(() => XGetSelectionOwner(_x.Display, _x.Atom("_NET_WM_CM_S0")) != 0);
         Screens.RefreshRate = _ => _x.Use(() =>
         {
@@ -210,9 +211,31 @@ internal sealed unsafe class LinuxDesktop : IDesktop
         target.UnlockBits(data);
     }
 
-    public IScreenStream OpenStream(Rectangle area, bool pointer) => _isWayland
-        ? PipeWireStream.Open(_portal ?? throw new InvalidOperationException("Recording needs the desktop portal of your system."), area, pointer, Monitors)
-        : new XReader(area, Everything);
+    private Portal.Screencast? _shared;
+
+    private Portal.Screencast AskToRecord(bool pointer) => PipeWireStream.Ask(_portal ?? throw new InvalidOperationException("Recording needs the desktop portal of your system."), pointer);
+
+    public void PrepareRecording(bool pointer)
+    {
+        CancelRecording();
+        if (_isWayland)
+            _shared = AskToRecord(pointer);
+    }
+
+    public void CancelRecording()
+    {
+        if (Interlocked.Exchange(ref _shared, null) is not { } unused)
+            return;
+        unused.Remote.Dispose();
+        unused.Close();
+    }
+
+    public IScreenStream OpenStream(Rectangle area, bool pointer)
+    {
+        if (!_isWayland)
+            return new XReader(area, Everything);
+        return PipeWireStream.Open(Interlocked.Exchange(ref _shared, null) ?? AskToRecord(pointer), area, Monitors);
+    }
 
     /// <summary>Reads an area of the screen again and again, through memory that is shared with the server where possible.</summary>
     private sealed class XReader : IScreenStream
@@ -401,7 +424,32 @@ internal sealed unsafe class LinuxDesktop : IDesktop
         XRaiseWindow(_x.Display, window);
         foreach (nint free in _free.Where(free => !_low.Contains(free)))
             XRaiseWindow(_x.Display, free);
+        if (_isGnome.Value && !_showsAgain)
+        {
+            // It keeps them in the order they appeared in, whatever they ask for. So those on top appear once more.
+            _showsAgain = true;
+            Avalonia.Threading.Dispatcher.UIThread.Post(ShowUpperOnesAgain);
+        }
     });
+
+    private bool _showsAgain;
+
+    private void ShowUpperOnesAgain() => _x.Use(() =>
+    {
+        _showsAgain = false;
+        foreach (nint free in _free.Where(free => !_low.Contains(free) && _x.Exists(free)))
+            if (XGetWindowAttributes(_x.Display, free, out var attributes) != 0 && attributes.MapState == 2)
+            {
+                XUnmapWindow(_x.Display, free);
+                XMapWindow(_x.Display, free);
+            }
+    });
+
+    /// <summary>GNOME and the desktops that use its window manager.</summary>
+    private readonly Lazy<bool> _isGnome;
+
+    private bool IsGnome() => _x.Use(() => _x.GetNumbers(_x.Root, "_NET_SUPPORTING_WM_CHECK") is [var manager, ..] && _x.GetText((nint)manager, "_NET_WM_NAME") is { } name
+        && (name.Contains("GNOME", StringComparison.OrdinalIgnoreCase) || name.Contains("Mutter", StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>
     /// A window as large as a monitor goes above the panels only as a full screen one. As a tool window it also comes
@@ -423,8 +471,9 @@ internal sealed unsafe class LinuxDesktop : IDesktop
         });
         _x.Use(() =>
         {
-            _x.SetNumbers(window, "_NET_WM_WINDOW_TYPE", "ATOM", _x.Atom("_NET_WM_WINDOW_TYPE_UTILITY"));
             var covered = monitors.Where(bounds.Contains).ToList();
+            // GNOME only gives the whole screen to normal windows.
+            _x.SetNumbers(window, "_NET_WM_WINDOW_TYPE", "ATOM", _x.Atom(covered.Count > 0 && _isGnome.Value ? "_NET_WM_WINDOW_TYPE_NORMAL" : "_NET_WM_WINDOW_TYPE_UTILITY"));
             if (covered.Count == 0)
                 return;
             long Index(Func<Rectangle, int> edge) => monitors.IndexOf(covered.MinBy(edge));
@@ -500,6 +549,13 @@ internal sealed unsafe class LinuxDesktop : IDesktop
     public void Notify(string title, string text) => _portal?.Notify(title, text);
 
     /// <summary>As https://specifications.freedesktop.org/trash-spec describes it.</summary>
+    public void ShowInFolder(string path)
+    {
+        // Not every file manager can select a file for others.
+        if (_portal?.ShowInFolder(path) != true)
+            Process.Start(new ProcessStartInfo(Path.GetDirectoryName(Path.GetFullPath(path))!) { UseShellExecute = true })?.Dispose();
+    }
+
     public void MoveToTrash(string path)
     {
         string home = Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } data ? data : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
@@ -594,7 +650,7 @@ internal sealed unsafe class LinuxDesktop : IDesktop
         }
     }
 
-    private static string? Read(string program, params string[] arguments)
+    internal static string? Read(string program, params string[] arguments)
     {
         try
         {
@@ -790,6 +846,17 @@ internal sealed class PortalShortcuts(Portal? portal)
         List<(string, string, string?, Action)> list;
         lock (_all)
             list = _all.Select(entry => (entry.Key, Describe(entry.Key), KeySymbols.ToTrigger(entry.Value.Modifiers, entry.Value.Key), entry.Value.Pressed)).ToList();
+        // A copy from a build folder must not take over what belongs to the installed one.
+        bool usesGnome = GnomeShortcuts.IsHere && !UninstallService.IsDevelopmentCopy;
+        if (usesGnome && !portal!.HasShortcuts)
+        {
+            if (!portal.ListenForShortcuts(list) || !GnomeShortcuts.Set([.. list.Where(shortcut => shortcut.Item3 is not null).Select(shortcut => (shortcut.Item1, shortcut.Item2, shortcut.Item3!))]))
+                AppDiagnostics.LogWarning("linux.shortcuts", "GNOME did not take the shortcuts.");
+            return;
+        }
+
+        if (usesGnome)
+            GnomeShortcuts.Set([]); // from before GNOME was updated
         if (list.Count > 0 && !portal!.BindShortcuts(list))
             AppDiagnostics.LogWarning("linux.shortcuts", "The desktop did not take the shortcuts.");
     }

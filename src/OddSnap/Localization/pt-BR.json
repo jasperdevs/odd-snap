@@ -1911,7 +1911,6 @@
   "Windows clipboard is busy or unavailable. Try again in a moment.": "A área de transferência do Windows está ocupada ou indisponível. Tente novamente em instantes.",
   "Windows did not open the browser.": "O Windows não abriu o navegador.",
   "Windows did not open the code URL. Copy it from Settings -> History and open it manually.": "O Windows não abriu a URL do código. Copie-a em Configurações -> Histórico e abra-a manualmente.",
-  "Windows did not open the file location. Try again from Settings -> History, or open the folder manually.": "O Windows não abriu o local do arquivo. Tente novamente em Configurações -> Histórico ou abra a pasta manualmente.",
   "Windows did not open the release link. Try checking again or open GitHub Releases manually.": "O Windows não abriu o link do lançamento. Tente verificar novamente ou abra o GitHub Releases manualmente.",
   "Windows did not open the saved file. Try again from Settings -> History, or open it from disk manually.": "O Windows não abriu o arquivo salvo. Tente novamente em Configurações -> Histórico ou abra-o do disco manualmente.",
   "Windows did not open the sticker project link. Copy the link from Settings -> Stickers and open it manually.": "O Windows não abriu o link do projeto de figurinhas. Copie o link em Configurações -> Figurinhas e abra-o manualmente.",

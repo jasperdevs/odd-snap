@@ -26,9 +26,12 @@ internal sealed class PipeWireStream : IScreenStream
 
     public bool HasPointer { get; }
 
-    public static PipeWireStream Open(Portal portal, Rectangle area, bool pointer, IReadOnlyList<Monitor> monitors)
+    private static string? Program => Programs.Find("gst-launch-1.0");
+
+    /// <summary>Asks the user which monitors may be recorded, unless that is known already.</summary>
+    public static Portal.Screencast Ask(Portal portal, bool pointer)
     {
-        if (Programs.Find("gst-launch-1.0") is not { } program)
+        if (Program is null)
             throw new InvalidOperationException("Recording on Wayland needs GStreamer. Install the packages gstreamer1.0-tools and gstreamer1.0-pipewire with the software manager of your system and try again.");
         string? permission = File.Exists(PermissionFile) ? File.ReadAllText(PermissionFile) : null;
         if (portal.OpenScreencast(pointer, permission) is not { } opened)
@@ -39,13 +42,19 @@ internal sealed class PipeWireStream : IScreenStream
             File.WriteAllText(PermissionFile, next);
         }
 
+        return opened.Cast;
+    }
+
+    public static PipeWireStream Open(Portal.Screencast cast, Rectangle area, IReadOnlyList<Monitor> monitors)
+    {
         try
         {
-            return new PipeWireStream(program, opened.Cast, area, pointer, monitors);
+            return new PipeWireStream(Program!, cast, area, monitors);
         }
         catch
         {
-            opened.Cast.Close();
+            cast.Remote.Dispose();
+            cast.Close();
             throw;
         }
     }
@@ -57,14 +66,18 @@ internal sealed class PipeWireStream : IScreenStream
         return Math.Abs(position.X * factor - monitor.Bounds.X) + Math.Abs(position.Y * factor - monitor.Bounds.Y) + Math.Abs(size.Height * factor - monitor.Bounds.Height);
     })!;
 
-    private PipeWireStream(string program, Portal.Screencast cast, Rectangle area, bool pointer, IReadOnlyList<Monitor> monitors)
+    private PipeWireStream(string program, Portal.Screencast cast, Rectangle area, IReadOnlyList<Monitor> monitors)
     {
         _close = cast.Close;
-        HasPointer = pointer;
-        var monitor = MonitorOf(cast.Position, cast.Size, monitors).Bounds;
-        var visible = Rectangle.Intersect(area, monitor);
+        HasPointer = cast.HasPointer;
+        var (node, monitor, visible) = cast.Monitors.Select(shared => (shared.Node, MonitorOf(shared.Position, shared.Size, monitors).Bounds))
+            .Select(shared => (shared.Node, shared.Bounds, Rectangle.Intersect(area, shared.Bounds))).MaxBy(shared => (long)shared.Item3.Width * shared.Item3.Height);
         if (visible is not { Width: > 0, Height: > 0 })
-            throw new InvalidOperationException("The desktop shares another monitor than the one you selected. Choose the right one when it asks.");
+        {
+            File.Delete(PermissionFile); // so that it asks again
+            throw new InvalidOperationException("The desktop shares another monitor than the one you selected. Try again, and choose this one too when it asks.");
+        }
+
         _part = visible with { X = visible.X - area.X, Y = visible.Y - area.Y };
         _latest = new byte[visible.Width * visible.Height * 4];
         _next = new byte[_latest.Length];
@@ -75,7 +88,7 @@ internal sealed class PipeWireStream : IScreenStream
         var start = new ProcessStartInfo(program) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         string[] steps =
         [
-            "-q", "pipewiresrc", $"fd={file}", $"path={cast.Node}", "do-timestamp=true", "keepalive-time=100", "always-copy=true", "!", "videoconvert", "!", "videoscale", "!",
+            "-q", "pipewiresrc", $"fd={file}", $"path={node}", "do-timestamp=true", "keepalive-time=100", "always-copy=true", "!", "videoconvert", "!", "videoscale", "!",
             $"video/x-raw,width={monitor.Width},height={monitor.Height}", "!",
             "videocrop", $"left={visible.X - monitor.X}", $"top={visible.Y - monitor.Y}", $"right={monitor.Right - visible.Right}", $"bottom={monitor.Bottom - visible.Bottom}", "!",
             "videoconvert", "!", $"video/x-raw,format=BGRA,width={visible.Width},height={visible.Height}", "!", "queue", "leaky=downstream", "max-size-buffers=2", "!", "fdsink", "fd=1", "sync=false"
@@ -125,7 +138,7 @@ internal sealed class PipeWireStream : IScreenStream
     public void CopyTo(Bitmap target)
     {
         if (_ended)
-            throw new InvalidOperationException("The desktop stopped sharing the screen.");
+            throw new OperationCanceledException("The desktop stopped sharing the screen."); // the recording ends and is kept
         var data = target.LockBits(_part, ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
         lock (_gate)
             for (int y = 0; y < _part.Height; y++)

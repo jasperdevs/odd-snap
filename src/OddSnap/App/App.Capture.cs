@@ -24,6 +24,10 @@ public partial class App
     /// <summary>A Mac only allows it after its user said so. Windows always does, and Linux asks by itself.</summary>
     static partial void AskForScreen(ref bool isAllowed);
 
+    /// <summary>Some systems ask the user which screen to record. That comes before our windows cover the question.</summary>
+    static partial void PrepareRecording(bool showCursor);
+    static partial void RecordingClosed();
+
     private void ResetCapturing()
     {
         Volatile.Write(ref _isCapturing, 0);
@@ -123,6 +127,7 @@ public partial class App
                 var settings = _settingsService!.Settings;
                 Helpers.UiChrome.SetUiScale(settings.UiScale);
                 bool showCursor = settings.ShowCursor;
+                PrepareRecording(showCursor);
                 var capture = ScreenCapture.CaptureAllScreens(showCursor);
                 selectionScreenshot = capture.Bitmap;
                 var bounds = capture.Bounds;
@@ -294,6 +299,7 @@ public partial class App
 
                 form.FormClosed += (_, _) =>
                 {
+                    RecordingClosed();
                     if (!TryPostToAppDispatcher(() =>
                     {
                         _trayIcon?.UpdateRecordingState(false);
@@ -310,6 +316,7 @@ public partial class App
             {
                 selectionScreenshot?.Dispose();
                 form?.Dispose();
+                RecordingClosed();
                 if (!TryPostToAppDispatcher(() =>
                 {
                     ResetCapturing();

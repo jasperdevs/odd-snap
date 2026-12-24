@@ -156,6 +156,13 @@ internal sealed unsafe class X11 : IDisposable
 
     public const int KeyPress = 2, ClientMessage = 33, GenericEvent = 35;
 
+    [StructLayout(LayoutKind.Explicit, Size = 136)]
+    public struct WindowAttributes
+    {
+        /// <summary>2 when the window is on the screen.</summary>
+        [FieldOffset(92)] public int MapState;
+    }
+
     [StructLayout(LayoutKind.Explicit, Size = 192)]
     public struct XEvent
     {
@@ -272,6 +279,9 @@ internal sealed unsafe class X11 : IDisposable
     [DllImport(Lib)] public static extern int XFree(nint data);
     [DllImport(Lib)] public static extern int XSync(nint display, int discard);
     [DllImport(Lib)] public static extern int XRaiseWindow(nint display, nint window);
+    [DllImport(Lib)] public static extern int XMapWindow(nint display, nint window);
+    [DllImport(Lib)] public static extern int XUnmapWindow(nint display, nint window);
+    [DllImport(Lib)] public static extern int XGetWindowAttributes(nint display, nint window, out WindowAttributes attributes);
     [DllImport(Lib)] public static extern int XChangeWindowAttributes(nint display, nint window, nuint which, int[] attributes);
     [DllImport(Lib)] public static extern int XFlush(nint display);
     [DllImport(Lib)] public static extern int XPending(nint display);

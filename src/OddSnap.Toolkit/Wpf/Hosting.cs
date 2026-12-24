@@ -377,6 +377,8 @@ internal sealed class WindowHost : AvaloniaWindow
             if (Desktop.Current.BlendsWindows)
                 TransparencyLevelHint = [Avalonia.Controls.WindowTransparencyLevel.Transparent];
             Opened += (_, _) => FrameChanged();
+            // GNOME makes a window bigger by the shadow if it only hears about it once the window is open.
+            FrameChanged();
         }
         else if (window.ExtendsIntoTitleBar)
         {

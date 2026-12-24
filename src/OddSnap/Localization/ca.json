@@ -1911,7 +1911,6 @@
   "Windows clipboard is busy or unavailable. Try again in a moment.": "El porta-retalls del Windows està ocupat o no està disponible. Torna-ho a provar d'aquí a un moment.",
   "Windows did not open the browser.": "El Windows no ha obert el navegador.",
   "Windows did not open the code URL. Copy it from Settings -> History and open it manually.": "El Windows no ha obert l'URL del codi. Copia'l des de Configuració -> Historial i obre'l manualment.",
-  "Windows did not open the file location. Try again from Settings -> History, or open the folder manually.": "El Windows no ha obert la ubicació del fitxer. Torna-ho a provar des de Configuració -> Historial o obre la carpeta manualment.",
   "Windows did not open the release link. Try checking again or open GitHub Releases manually.": "El Windows no ha obert l'enllaç de la versió. Torna-ho a comprovar o obre GitHub Releases manualment.",
   "Windows did not open the saved file. Try again from Settings -> History, or open it from disk manually.": "El Windows no ha obert el fitxer desat. Torna-ho a provar des de Configuració -> Historial o obre'l del disc manualment.",
   "Windows did not open the sticker project link. Copy the link from Settings -> Stickers and open it manually.": "El Windows no ha obert l'enllaç del projecte d'adhesius. Copia l'enllaç des de Configuració -> Adhesius i obre'l manualment.",

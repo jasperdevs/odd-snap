@@ -725,18 +725,7 @@ public partial class SettingsWindow
 
         try
         {
-            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = "explorer.exe",
-                Arguments = $"/select,\"{filePath}\"",
-                UseShellExecute = true
-            });
-            if (process is null)
-            {
-                ToastWindow.ShowError("Open failed", "Windows did not open the file location. Try again from Settings -> History, or open the folder manually.", filePath);
-                return false;
-            }
-
+            Helpers.FileLocation.Show(filePath);
             return true;
         }
         catch (Exception ex)

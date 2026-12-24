@@ -10,7 +10,7 @@ public static partial class UninstallService
     private const string Id = "com.jasperdevs.oddsnap";
 
     /// <summary>What starts OddSnap. An AppImage unpacks itself somewhere else every time, so that is the image itself.</summary>
-    private static string Program => Environment.GetEnvironmentVariable("APPIMAGE") is { Length: > 0 } image ? image : Environment.ProcessPath ?? "";
+    internal static string Program => Environment.GetEnvironmentVariable("APPIMAGE") is { Length: > 0 } image ? image : Environment.ProcessPath ?? "";
 
     private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     private static string DataHome => FromEnvironment("XDG_DATA_HOME", ".local/share");
@@ -24,7 +24,7 @@ public static partial class UninstallService
         : Path.Combine(ConfigHome, "autostart", Id + ".desktop");
 
     // A copy from a build folder must not take over what belongs to the installed one.
-    private static bool IsDevelopmentCopy => InstallService.LooksLikeBuildOutputPath(Program);
+    internal static bool IsDevelopmentCopy => InstallService.LooksLikeBuildOutputPath(Program);
 
     public static void SetStartMenuShortcut(bool enabled)
     {
@@ -123,6 +123,8 @@ public static partial class UninstallService
     /// <summary>The program itself, once it has closed. Only what is clearly OddSnap and nothing else.</summary>
     public static void ScheduleInstallFolderRemoval()
     {
+        if (OperatingSystem.IsLinux() && Platform.Linux.GnomeShortcuts.IsHere && !IsDevelopmentCopy)
+            Platform.Linux.GnomeShortcuts.Set([]);
         string? target = null;
         if (OperatingSystem.IsMacOS() && Program.IndexOf(".app/Contents/MacOS/", StringComparison.Ordinal) is > 0 and var end && Program[..(end + 4)] is var bundle && Path.GetFileName(bundle) == "OddSnap.app")
             target = bundle;

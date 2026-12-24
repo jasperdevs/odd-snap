@@ -79,6 +79,9 @@ public sealed partial class GifRecorder : IDisposable
         _writerThread.Start();
     }
 
+    /// <summary>Why the screen could not be read.</summary>
+    private Exception? _captureFailure;
+
     private void CaptureLoop()
     {
         using var screenPixels = new Native.PerMonitorDpiScope();
@@ -132,6 +135,11 @@ public sealed partial class GifRecorder : IDisposable
                 if (sleep > 0)
                     ct.WaitHandle.WaitOne(sleep);
             }
+        }
+        catch (Exception ex)
+        {
+            // It is not on the thread of the caller. The recording ends, and saving it reports this.
+            _captureFailure = ex;
         }
         finally
         {
@@ -292,7 +300,7 @@ public sealed partial class GifRecorder : IDisposable
 
             int writtenFrameCount = Math.Max(_writtenFrameCount, frameFiles.Length);
             if (writtenFrameCount == 0)
-                throw new InvalidOperationException("No frames captured.");
+                throw new InvalidOperationException(_captureFailure?.Message ?? "No frames captured.", _captureFailure);
 
             double playbackFps = GetPlaybackFps(writtenFrameCount, _capturedDuration, _fps);
 
