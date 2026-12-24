@@ -44,7 +44,7 @@ internal sealed class CaptureToolbarWindow : Window
             Padding = new Thickness(4),
             BorderThickness = Look.Outline
         };
-        card.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");
+        card.SetResourceReference(Border.BackgroundProperty, Look.PanelBrush);
         card.SetResourceReference(Border.BorderBrushProperty, "SurfaceStrokeColorDefaultBrush");
         Content = card;
         UiScale.ApplyToWindow(this, card, scaleWindowBounds: false);

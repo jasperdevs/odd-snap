@@ -160,6 +160,9 @@ internal sealed unsafe class MacDesktop : IDesktop
         Send(window, "setAnimationBehavior:", 2); // appears at once
     }
 
+    public GlassKind Glass => MacGlass.Kind;
+    public void SetGlass(nint window, IReadOnlyList<GlassArea> areas, bool dark) => MacGlass.Set(window, areas, dark);
+
     public IReadOnlyList<Rectangle> GetWindowParts(nint window, Point point)
     {
         if (AXIsProcessTrusted() == 0)

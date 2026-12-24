@@ -6,7 +6,13 @@ namespace OddSnap;
 
 public partial class App
 {
-    static partial void PrepareSystem() => Desktop.Current = Platform.Systems.Open();
+    /// <summary>The resources of the app take some of theirs from the look of the system, so that comes first.</summary>
+    static partial void PrepareSystem()
+    {
+        Desktop.Current = Platform.Systems.Open();
+        Theme.OnSystemThemeChanged();
+        ApplyFluentControlTheme();
+    }
 
     /// <summary>The controls look like those of the system, in its light or dark mode and its accent.</summary>
     internal static void ApplyFluentControlTheme()

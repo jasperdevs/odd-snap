@@ -26,6 +26,9 @@ namespace System.Drawing
         public float VerticalResolution { get; private protected set; } = 96;
         public object? Tag { get; set; }
 
+        /// <summary>Where a see-through window that shows this has the glass of the system. Null when it isn't see-through.</summary>
+        internal List<OddSnap.Toolkit.GlassArea>? Glass { get; set; }
+
         public static Image FromFile(string path) => new Bitmap(path);
         public static Image FromStream(IO.Stream stream) => new Bitmap(stream);
         public static Image FromStream(IO.Stream stream, bool useEmbeddedColorManagement, bool validateImageData) => new Bitmap(stream);

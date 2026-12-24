@@ -1,4 +1,5 @@
 using System.Windows;
+using OddSnap.Toolkit;
 using Color = System.Windows.Media.Color;
 
 namespace OddSnap.Presentation;
@@ -6,8 +7,11 @@ namespace OddSnap.Presentation;
 /// <summary>Corners and shades of what OddSnap draws by itself, as the panels and menus of macOS and GNOME have them.</summary>
 public static partial class Look
 {
-    public static int SurfaceRadius => SystemLook.IsMac ? 10 : 12;
-    public static int ControlRadius => 6;
+    public static int SurfaceRadius => !SystemLook.IsMac ? 12 : Desktop.Current.Glass == GlassKind.Liquid ? 16 : 10;
+    public static int ControlRadius => SystemLook.IsMac && Desktop.Current.Glass == GlassKind.Liquid ? 10 : 6;
+
+    /// <summary>The background of what opens above everything, like previews. On a Mac that is glass.</summary>
+    public const string PanelBrush = "PanelBackgroundBrush";
     public static bool ConfirmsLast => true;
 
     /// <summary>The same as other windows, which the title bar goes with.</summary>

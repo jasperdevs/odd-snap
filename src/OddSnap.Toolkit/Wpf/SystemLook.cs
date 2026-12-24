@@ -1,4 +1,5 @@
 using System.Windows.Media;
+using OddSnap.Toolkit;
 
 namespace System.Windows;
 
@@ -14,6 +15,8 @@ public static class SystemLook
 
     /// <summary>Whether it is that of a Mac. Only pictures of the look for tests set it.</summary>
     public static bool IsMac { get; internal set; } = OperatingSystem.IsMacOS();
+
+    public static bool IsDark { get; private set; }
 
     public static ResourceDictionary Resources { get; } = [];
 
@@ -33,12 +36,18 @@ public static class SystemLook
 
     public static void Apply(bool dark, Color accent)
     {
+        IsDark = dark;
         foreach (var (key, color) in IsMac ? Mac(dark, accent) : Linux(dark, accent))
         {
-            var brush = new SolidColorBrush(color);
+            Brush brush = GlassOf(key) is { } glass && Desktop.Current.Glass != GlassKind.None ? new GlassBrush(color, glass) : new SolidColorBrush(color);
             brush.Freeze();
             Colors[key] = brush;
         }
+
+        // Liquid Glass came with rounder menus.
+        bool round = Desktop.Current.Glass == GlassKind.Liquid;
+        Colors["PopupCornerRadius"] = new CornerRadius(round ? 13 : 7);
+        Colors["PopupItemCornerRadius"] = new CornerRadius(round ? 8 : 5);
 
         if (_loaded != IsMac)
         {
@@ -51,6 +60,14 @@ public static class SystemLook
 
         Application.RaiseResourcesChanged();
     }
+
+    private static GlassUse? GlassOf(string key) => key switch
+    {
+        "PopupBackgroundBrush" => GlassUse.Menu,
+        "PanelBackgroundBrush" => GlassUse.Panel,
+        "SidebarBackgroundBrush" => GlassUse.Sidebar,
+        _ => null
+    };
 
     private static Color C(uint rgb, double alpha = 1) => Color.FromArgb((byte)Math.Round(alpha * 255), (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
 
@@ -80,7 +97,7 @@ public static class SystemLook
             ("SurfaceStrokeColorDefaultBrush", Ink(0.12, 0.16)), ("SurfaceStrokeColorFlyoutBrush", Ink(0.12, 0.16)),
             ("DestructiveFillBrush", dark ? C(0xE0352B) : C(0xE5342A)), ("SystemFillColorCriticalBrush", dark ? C(0xFF453A) : C(0xD70015)), ("SystemFillColorCriticalBackgroundBrush", dark ? C(0xFF453A, 0.2) : C(0xFF3B30, 0.14)),
             ("SystemFillColorCautionBrush", dark ? C(0xFF9F0A) : C(0xB25000)), ("SystemFillColorAttentionBrush", accent), ("SystemFillColorSuccessBrush", dark ? C(0x32D74B) : C(0x248A3D)),
-            ("PopupBackgroundBrush", dark ? C(0x2F2F31) : C(0xF4F4F4)), ("TextFieldBackgroundBrush", dark ? C(0xFFFFFF, 0.07) : C(0xFFFFFF)), ("TextFieldBorderBrush", dark ? C(0xFFFFFF, 0.12) : C(0, 0.12)),
+            ("PopupBackgroundBrush", dark ? C(0x2F2F31) : C(0xF4F4F4)), ("PanelBackgroundBrush", dark ? C(0x2E2E2E) : C(0xF6F6F6)), ("SidebarBackgroundBrush", dark ? C(0x2E2E2E) : C(0xF6F6F6)), ("TextFieldBackgroundBrush", dark ? C(0xFFFFFF, 0.07) : C(0xFFFFFF)), ("TextFieldBorderBrush", dark ? C(0xFFFFFF, 0.12) : C(0, 0.12)),
             ("ToolTipBackgroundBrush", dark ? C(0x2F2F31) : C(0xF0F0F0)), ("MenuHighlightBrush", accent), ("MenuHighlightTextBrush", On(accent)), ("NavSelectedBrush", accent), ("NavSelectedTextBrush", On(accent)), ("NavHoverBrush", none),
             ("ToggleSwitchOffBrush", Ink(0.11, 0.16)), ("ToggleSwitchOffHoverBrush", Ink(0.11, 0.16)), ("ToggleSwitchPressedBrush", C(0, 0.08)), ("ToggleSwitchThumbBrush", dark ? C(0xEDEDED) : C(0xFFFFFF)),
             ("ScrollBarThumbBrush", Ink(0.35, 0.4)), ("ScrollBarTrackBrush", none), ("ProgressBarTrackBrush", Ink(0.09, 0.13)), ("SliderTrackBrush", Ink(0.11, 0.16)), ("SliderThumbBrush", dark ? C(0xD8D8D8) : C(0xFFFFFF)),
@@ -106,7 +123,7 @@ public static class SystemLook
             ("SurfaceStrokeColorDefaultBrush", dark ? C(0xFFFFFF, 0.1) : C(0x000006, 0.12)), ("SurfaceStrokeColorFlyoutBrush", dark ? C(0xFFFFFF, 0.1) : C(0x000006, 0.12)),
             ("DestructiveFillBrush", dark ? C(0xC01C28) : C(0xE01B24)), ("SystemFillColorCriticalBrush", dark ? C(0xFF938C) : C(0xC30000)), ("SystemFillColorCriticalBackgroundBrush", dark ? C(0xC01C28, 0.35) : C(0xE01B24, 0.15)),
             ("SystemFillColorCautionBrush", dark ? C(0xFFC252) : C(0x905400)), ("SystemFillColorAttentionBrush", accent), ("SystemFillColorSuccessBrush", dark ? C(0x78E9AB) : C(0x007C3D)),
-            ("PopupBackgroundBrush", dark ? C(0x36363A) : C(0xFFFFFF)), ("TextFieldBackgroundBrush", Ink(0.1)), ("TextFieldBorderBrush", C(0, 0)),
+            ("PopupBackgroundBrush", dark ? C(0x36363A) : C(0xFFFFFF)), ("PanelBackgroundBrush", dark ? C(0x36363A) : C(0xFFFFFF)), ("SidebarBackgroundBrush", dark ? C(0x222226) : C(0xFAFAFB)), ("TextFieldBackgroundBrush", Ink(0.1)), ("TextFieldBorderBrush", C(0, 0)),
             ("ToolTipBackgroundBrush", C(0x1E1E20, 0.94)), ("MenuHighlightBrush", Ink(0.1)), ("MenuHighlightTextBrush", dark ? C(0xFFFFFF) : C(0x333338)), ("NavSelectedBrush", Ink(0.1)), ("NavSelectedTextBrush", dark ? C(0xFFFFFF) : C(0x333338)), ("NavHoverBrush", Ink(0.07)),
             ("ToggleSwitchOffBrush", Ink(0.15)), ("ToggleSwitchOffHoverBrush", Ink(0.2)), ("ToggleSwitchPressedBrush", Ink(0.08)), ("ToggleSwitchThumbBrush", C(0xFFFFFF)),
             ("ScrollBarThumbBrush", Ink(0.4)), ("ScrollBarTrackBrush", Ink(0.05)), ("ProgressBarTrackBrush", Ink(0.15)), ("SliderTrackBrush", Ink(0.15)), ("SliderThumbBrush", C(0xFFFFFF)),

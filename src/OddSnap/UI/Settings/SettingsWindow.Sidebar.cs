@@ -49,6 +49,9 @@ public partial class SettingsWindow
         }
     }
 
+    /// <summary>On a Mac the menu is a panel of glass that reaches to the top of the window.</summary>
+    partial void PutSidebarOnGlass(bool narrow);
+
     private void ApplySidebarMode(bool narrow)
     {
         _narrow = narrow;
@@ -58,6 +61,7 @@ public partial class SettingsWindow
             SidebarPane.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");
         else
             SidebarPane.Background = null;
+        PutSidebarOnGlass(narrow);
         MenuButton.Visibility = SearchButton.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
         SetMenuOpen(false);
     }

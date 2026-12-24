@@ -7,6 +7,9 @@ public static partial class Look
     /// <summary>Corners of what floats or is a window of its own, as in Windows.</summary>
     public const int SurfaceRadius = 8;
 
+    /// <summary>The background of what opens above everything, like previews.</summary>
+    public const string PanelBrush = "SolidBackgroundFillColorQuarternaryBrush";
+
     /// <summary>Corners of what is on it: buttons, boxes, list items, pictures and small labels.</summary>
     public const int ControlRadius = 4;
 

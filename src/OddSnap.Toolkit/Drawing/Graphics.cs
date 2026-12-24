@@ -30,6 +30,7 @@ namespace System.Drawing
         private const float ToMiddle = 0.499f;
 
         private readonly SKCanvas _canvas;
+        private Image? _image;
         private readonly bool _ownsCanvas;
         private readonly int _base;
         private readonly SKMatrix _device;
@@ -51,7 +52,7 @@ namespace System.Drawing
         /// <summary>For measuring text without anything to draw on.</summary>
         public static Graphics FromHwnd(IntPtr window) => FromImage(new Bitmap(1, 1));
 
-        public static Graphics FromImage(Image image) => new(new SKCanvas(image.Pixels), true, new SKRectI(0, 0, image.Width, image.Height));
+        public static Graphics FromImage(Image image) => new(new SKCanvas(image.Pixels), true, new SKRectI(0, 0, image.Width, image.Height)) { _image = image };
 
         /// <summary>For a window that is being painted.</summary>
         public static Graphics FromCanvas(SKCanvas canvas, Size size) => new(canvas, false, new SKRectI(0, 0, size.Width, size.Height));
@@ -190,6 +191,18 @@ namespace System.Drawing
         {
             Ready(half: false);
             _canvas.Clear(color.ToSk());
+            if (_image is not null)
+                _image.Glass = color.A == 0 ? [] : null;
+        }
+
+        /// <summary>Leaves this place to the glass of the system. False when what is drawn on can't have any.</summary>
+        internal bool AddGlass(RectangleF area, float radius)
+        {
+            if (_image?.Glass is not { } glass)
+                return false;
+            var place = _world.MapRect(new SKRect(area.Left, area.Top, area.Right, area.Bottom));
+            glass.Add(new(new RectangleF(place.Left, place.Top, place.Width, place.Height), radius, OddSnap.Toolkit.GlassUse.Panel));
+            return true;
         }
 
         public void FillRectangle(Brush brush, Rectangle area) => FillRectangle(brush, (RectangleF)area);

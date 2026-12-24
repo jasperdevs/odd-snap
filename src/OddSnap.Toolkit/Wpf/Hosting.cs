@@ -54,7 +54,7 @@ internal sealed class HostApp : Avalonia.Application
         // Without a theme these have nothing in them.
         Styles.Add(new Avalonia.Styling.Style(selector => selector.OfType<Avalonia.Controls.Primitives.PopupRoot>())
         {
-            Setters = { new Avalonia.Styling.Setter(Avalonia.Controls.Primitives.TemplatedControl.TemplateProperty, new FuncControlTemplate<Avalonia.Controls.Primitives.PopupRoot>((root, scope) =>
+            Setters = { new Avalonia.Styling.Setter(Avalonia.Controls.TopLevel.TransparencyLevelHintProperty, new Avalonia.Controls.WindowTransparencyLevelCollection([Avalonia.Controls.WindowTransparencyLevel.Transparent])), new Avalonia.Styling.Setter(Avalonia.Controls.Primitives.TemplatedControl.TemplateProperty, new FuncControlTemplate<Avalonia.Controls.Primitives.PopupRoot>((root, scope) =>
                 new Avalonia.Controls.Presenters.ContentPresenter { Name = "PART_ContentPresenter", [~Avalonia.Controls.Presenters.ContentPresenter.ContentProperty] = root[~Avalonia.Controls.ContentControl.ContentProperty] }.RegisterInNameScope(scope))) }
         });
     }
@@ -86,8 +86,24 @@ internal sealed class SurfaceView : Avalonia.Controls.Control
     public override void Render(Avalonia.Media.DrawingContext context)
     {
         using var recorder = new SKPictureRecorder();
-        _surface.DrawUnscaled(recorder.BeginRecording(new SKRect(0, 0, (float)Bounds.Width, (float)Bounds.Height)));
+        var canvas = recorder.BeginRecording(new SKRect(0, 0, (float)Bounds.Width, (float)Bounds.Height));
+        if (Desktop.Current.Glass == GlassKind.None || HostApp.PopupsStayInside)
+            _surface.DrawUnscaled(canvas);
+        else
+            ShowGlass(Media.Glass.Collect(() => _surface.DrawUnscaled(canvas)));
         context.Custom(new Picture(recorder.EndRecording(), new Avalonia.Rect(Bounds.Size)));
+    }
+
+    private List<GlassArea> _glass = [];
+    private (Avalonia.Size, bool) _glassFor;
+
+    private void ShowGlass(List<GlassArea> areas)
+    {
+        var now = (Bounds.Size, SystemLook.IsDark);
+        if (areas.SequenceEqual(_glass) && (now == _glassFor || areas.Count == 0) || Avalonia.Controls.TopLevel.GetTopLevel(this)?.TryGetPlatformHandle()?.Handle is not { } window)
+            return;
+        (_glass, _glassFor) = (areas, now);
+        Desktop.Current.SetGlass(window, areas, SystemLook.IsDark);
     }
 
     private sealed class Picture(SKPicture picture, Avalonia.Rect bounds) : ICustomDrawOperation
@@ -347,7 +363,7 @@ internal sealed class WindowHost : AvaloniaWindow
         Surface = new WindowSurface(window, this);
         WindowStartupLocation = Avalonia.Controls.WindowStartupLocation.Manual;
         Template = new FuncControlTemplate<AvaloniaWindow>((_, _) => HostApp.PopupsStayInside ? HostApp.WithPopups(Surface.View) : Surface.View);
-        if (window.AllowsTransparency)
+        if (window.AllowsTransparency || Desktop.Current.Glass != GlassKind.None)
             TransparencyLevelHint = [Avalonia.Controls.WindowTransparencyLevel.Transparent];
         if (window.ExtendsIntoTitleBar)
         {
@@ -553,7 +569,7 @@ internal sealed class PopupSurface : ViewSurface
             VerticalOffset = owner.VerticalOffset + (owner.Placement == PlacementMode.Mouse ? 18 : 0),
             IsLightDismissEnabled = !owner.StaysOpen,
             Topmost = true,
-            WindowManagerAddShadowHint = false,
+            WindowManagerAddShadowHint = SystemLook.IsMac, // the shadow of the system
             ShouldUseOverlayLayer = HostApp.PopupsStayInside
         };
         _popup.Closed += (_, _) =>

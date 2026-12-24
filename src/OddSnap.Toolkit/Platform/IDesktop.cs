@@ -51,6 +51,12 @@ public interface IDesktop
     /// <summary>Above everything, also above panels and docks, without being asked to be the active one.</summary>
     void SetAboveEverything(nint window);
 
+    /// <summary>What <see cref="SetGlass"/> puts there.</summary>
+    GlassKind Glass => GlassKind.None;
+
+    /// <summary>All parts of a window that have glass behind them now. The window is see-through there.</summary>
+    void SetGlass(nint window, IReadOnlyList<GlassArea> areas, bool dark) { }
+
     /// <summary>Calls back whenever the keys are pressed, in any program. Null when another program has them.</summary>
     /// <param name="name">What it does, for systems that show the user a list of them. Without one it is only for a moment.</param>
     IDisposable? RegisterHotkey(uint modifiers, uint key, Action pressed, string? name = null);

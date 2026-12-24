@@ -154,7 +154,18 @@ internal static class FullscreenApp
 
 internal static class LayeredWindowSurface
 {
-    public static void Update(IntPtr windowHandle, Bitmap surface, Rectangle screenBounds) => Form.FromHandle(windowHandle)?.ShowPicture(surface, screenBounds);
+    public static void Update(IntPtr windowHandle, Bitmap surface, Rectangle screenBounds)
+    {
+        Form.FromHandle(windowHandle)?.ShowPicture(surface, screenBounds);
+        if (Desktop.Current.Glass == GlassKind.None || surface.Glass is not { } glass)
+            return;
+        double scale = Screen.FromRectangle(screenBounds).Monitor.Scale;
+        Desktop.Current.SetGlass(windowHandle, [.. glass.Select(area => area with
+        {
+            Bounds = new RectangleF((float)(area.Bounds.X / scale), (float)(area.Bounds.Y / scale), (float)(area.Bounds.Width / scale), (float)(area.Bounds.Height / scale)),
+            Radius = area.Radius / scale
+        })], System.Windows.SystemLook.IsDark);
+    }
 }
 
 /// <summary>Copies the picture of the screen behind the overlay.</summary>

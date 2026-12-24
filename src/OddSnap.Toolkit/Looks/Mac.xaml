@@ -395,7 +395,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
-                    <Border x:Name="Face" CornerRadius="5" Background="Transparent">
+                    <Border x:Name="Face" CornerRadius="{DynamicResource PopupItemCornerRadius}" Background="Transparent">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="20"/>
@@ -435,7 +435,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBoxItem">
-                    <Border x:Name="Face" CornerRadius="5" Background="Transparent">
+                    <Border x:Name="Face" CornerRadius="{DynamicResource PopupItemCornerRadius}" Background="Transparent">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="20"/>
@@ -494,7 +494,7 @@
                             </Border>
                         </Border>
                         <Popup x:Name="PART_Popup" StaysOpen="False" Placement="Bottom" VerticalOffset="2" AllowsTransparency="True">
-                            <Border x:Name="List" CornerRadius="7" Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1" Padding="5">
+                            <Border x:Name="List" CornerRadius="{DynamicResource PopupCornerRadius}" Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1" Padding="5">
                                 <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                     <ItemsPresenter/>
                                 </ScrollViewer>
@@ -551,7 +551,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
-                            <Border CornerRadius="7" Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1" Padding="5">
+                            <Border CornerRadius="{DynamicResource PopupCornerRadius}" Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1" Padding="5">
                                 <ItemsPresenter/>
                             </Border>
                 </ControlTemplate>
@@ -569,7 +569,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
                     <Grid>
-                        <Border x:Name="Face" CornerRadius="5" Background="Transparent" Padding="{TemplateBinding Padding}" MinWidth="120">
+                        <Border x:Name="Face" CornerRadius="{DynamicResource PopupItemCornerRadius}" Background="Transparent" Padding="{TemplateBinding Padding}" MinWidth="120">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
@@ -586,7 +586,7 @@
                             </Grid>
                         </Border>
                         <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="2" VerticalOffset="-6" AllowsTransparency="True">
-                            <Border CornerRadius="7" Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1" Padding="5">
+                            <Border CornerRadius="{DynamicResource PopupCornerRadius}" Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1" Padding="5">
                                 <ItemsPresenter/>
                             </Border>
                         </Popup>

@@ -3,7 +3,7 @@ using System.Drawing.Drawing2D;
 
 namespace OddSnap.Helpers;
 
-public static class WindowsDockRenderer
+public static partial class WindowsDockRenderer
 {
     public static int SurfaceHeight => UiChrome.ScaledToolbarHeight;
     public static int IconButtonSize => UiChrome.ScaledToolbarButtonSize;
@@ -26,7 +26,12 @@ public static class WindowsDockRenderer
     /// <summary>What every bar, picker and label stands on: one flat fill.</summary>
     public static void PaintSurface(Graphics g, RectangleF rect, float radius = -1f)
     {
-        using var path = RoundedRect(rect, radius < 0 ? SurfaceRadius : radius);
+        radius = radius < 0 ? SurfaceRadius : radius;
+        bool isGlass = false;
+        LeaveToGlass(g, rect, radius, ref isGlass);
+        if (isGlass)
+            return;
+        using var path = RoundedRect(rect, radius);
         FillSharp(g, UiChrome.SurfacePill, path);
         if (Theme.Contrast is null)
             return;
@@ -35,6 +40,9 @@ public static class WindowsDockRenderer
         using var outline = new Pen(UiChrome.SurfaceStroke, 1f);
         g.DrawPath(outline, path);
     }
+
+    /// <summary>On a Mac the system puts its own glass there.</summary>
+    static partial void LeaveToGlass(Graphics g, RectangleF rect, float radius, ref bool isGlass);
 
     /// <summary>With its edges between the pixels, not on them, where they would be blurred. Whatever the caller had set.</summary>
     public static void FillSharp(Graphics g, Color color, GraphicsPath path)

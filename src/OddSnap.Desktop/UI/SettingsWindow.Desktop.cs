@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using OddSnap.Capture;
+using OddSnap.Toolkit;
 
 namespace OddSnap.UI;
 
@@ -11,6 +12,26 @@ public partial class SettingsWindow
     {
         if (SystemLook.IsMac)
             StartMenuShortcutCard.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// Since macOS 26 it is a panel with some room around it. Before, it was the left side of the window. The buttons of
+    /// the window are on it both ways, and the title of the page says where one is.
+    /// </summary>
+    partial void PutSidebarOnGlass(bool narrow)
+    {
+        var glass = Desktop.Current.Glass;
+        if (glass == GlassKind.None)
+            return;
+        bool liquid = glass == GlassKind.Liquid;
+        SidebarPane.SetResourceReference(Border.BackgroundProperty, "SidebarBackgroundBrush");
+        SidebarPane.CornerRadius = new CornerRadius(liquid ? 18 : 0);
+        SidebarPane.Margin = new Thickness(liquid ? 8 : 0);
+        Grid.SetRow(SidebarPane, narrow ? 1 : 0);
+        Grid.SetRowSpan(SidebarPane, narrow ? 1 : 2);
+        SidebarPane.Padding = new Thickness(10, narrow ? 10 : liquid ? 34 : 40, 10, 0);
+        System.Windows.Controls.Panel.SetZIndex(TitleStrip, 22);
+        TitleText.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
     }
 
     partial void HideWhatIsNotHereWhenCapturing()

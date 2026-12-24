@@ -683,10 +683,14 @@ namespace System.Windows
                 canvas.SaveLayer(paint);
             }
 
+            double around = Media.Glass.Opacity;
+            Media.Glass.Opacity *= Opacity;
+            DrawGlass(canvas);
             _picture ??= Record();
             canvas.DrawPicture(_picture);
             foreach (var child in InDrawingOrder)
                 child.RenderTo(canvas);
+            Media.Glass.Opacity = around;
 
             if (mask?.ToPaint(bounds) is { } maskPaint)
                 using (maskPaint)
@@ -698,6 +702,7 @@ namespace System.Windows
             canvas.RestoreToCount(saved);
         }
 
+        private protected virtual void DrawGlass(SKCanvas canvas) { }
         private protected virtual void ClipToOwnShape(SKCanvas canvas) => canvas.ClipRect(DrawingContext.ToSk(new Rect(RenderSize)), SKClipOperation.Intersect, true);
 
         private SKPicture Record()

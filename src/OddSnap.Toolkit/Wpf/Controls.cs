@@ -99,13 +99,23 @@ namespace System.Windows.Controls
             return shape;
         }
 
+        private protected override void DrawGlass(SKCanvas canvas)
+        {
+            if (Background is not GlassBrush glass)
+                return;
+            using var shape = Shape(0, 0, 0, 0);
+            Glass.Draw(canvas, glass, shape, CornerRadius.TopLeft);
+        }
+
         protected override void OnRender(DrawingContext drawingContext)
         {
             var area = new Rect(RenderSize);
             var border = BorderThickness;
             using var outer = Shape(0, 0, 0, 0);
-            bool hasBorder = border != default && BorderBrush is not null;
-            using var fill = Background?.ToPaint(area);
+            bool glass = Background is GlassBrush;
+            // Liquid Glass has an edge of its own.
+            bool hasBorder = border != default && BorderBrush is not null && !(glass && OddSnap.Toolkit.Desktop.Current.Glass == OddSnap.Toolkit.GlassKind.Liquid);
+            using var fill = glass ? null : Background?.ToPaint(area);
             using var line = hasBorder ? BorderBrush!.ToPaint(area) : null;
             if (fill is not null)
             {

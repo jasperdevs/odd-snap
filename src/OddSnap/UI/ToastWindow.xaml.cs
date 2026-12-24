@@ -221,7 +221,7 @@ public partial class ToastWindow : Window
         }
     }
 
-    private const string ToastSurfaceBrush = "SolidBackgroundFillColorQuarternaryBrush";
+    private const string ToastSurfaceBrush = Look.PanelBrush;
 
     private void ConfigureShell()
     {
