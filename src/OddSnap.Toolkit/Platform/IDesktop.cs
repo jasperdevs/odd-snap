@@ -78,6 +78,12 @@ public interface IDesktop
     /// <summary>Opens the list that is there for this one.</summary>
     void OpenList(ISystemControlOwner owner) { }
 
+    /// <summary>How wide the menu is that <see cref="SetMenu"/> shows, or 0 when the system has none.</summary>
+    double MenuWidth => 0;
+
+    /// <summary>The menu that a window has now. It is over the left side of the window, from the top to the bottom.</summary>
+    void SetMenu(nint window, WindowMenu menu) { }
+
     /// <summary>The tall title bar of a Mac, for a window that draws below the window buttons itself.</summary>
     void SetTallTitleBar(nint window) { }
     /// <summary>Only these parts of the window are there. For desktops that don't blend windows.</summary>

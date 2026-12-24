@@ -30,6 +30,7 @@ public partial class SettingsWindow
         ApplyNativeSettingsFrame();
         Icon = AppLogo.Icon;
         SidebarLogo.Source = AppLogo.Picture;
+        MenuChanged();
         WhenPageBuilt(AboutPanelPage, "logo", () => AboutLogo.Source = AppLogo.Picture);
         RefreshComboOptions();
         SetResourceReference(ForegroundProperty, "ThemeTextPrimaryBrush");
@@ -567,6 +568,7 @@ public partial class SettingsWindow
         // watcher cannot follow it. Translate here and again on language change
         // (see RefreshPageTitle).
         PageTitleText.Text = LocalizationService.Translate(GetSelectedSettingsPageTitle());
+        MenuChanged();
 
         if (HistoryTab.IsChecked != true || HistoryCategoryCombo.SelectedIndex != 0)
             CancelImageSearchWork();

@@ -381,6 +381,9 @@ namespace System.Windows.Controls
             };
         }
 
+        /// <summary>In a row there is no box around it, and it is as wide as its text.</summary>
+        private protected override (double MinWidth, double MaxWidth, double MinHeight, double MaxHeight) Limits => Rows.GetIsInRow(this) && double.IsNaN(Width) ? base.Limits with { MinWidth = 0 } : base.Limits;
+
         // Opening
 
         private void OpenChanged(bool open)

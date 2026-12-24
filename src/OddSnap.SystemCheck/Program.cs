@@ -64,6 +64,11 @@ internal static class Program
         if (args.Contains("tray"))
             return Problems.Count;
 
+        if (OperatingSystem.IsMacOS())
+            Check("The controls of macOS change the settings", () => Controls.Use(Path.Combine(_folder, "files"), Pump, Require));
+        if (args.Contains("controls"))
+            return Problems.Count;
+
         Check("There is a monitor", () => Require(Desktop.Monitors.Count > 0 && Desktop.Monitors[0].Bounds.Width > 100, "none"));
         Check("Pictures of the screen are allowed", () =>
         {

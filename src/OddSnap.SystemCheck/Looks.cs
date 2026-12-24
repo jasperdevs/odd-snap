@@ -68,6 +68,13 @@ internal static class Looks
             Picture(tab.Name);
         }
 
+        if (main.FindName("SettingsSearchBox") is System.Windows.Controls.TextBox search)
+        {
+            search.Text = "sound";
+            Picture("settings-search");
+            search.Text = "";
+        }
+
         main.Width = 620;
         Picture("settings-narrow");
         main.Close();

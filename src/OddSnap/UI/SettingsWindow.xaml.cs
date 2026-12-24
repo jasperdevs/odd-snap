@@ -137,7 +137,11 @@ public partial class SettingsWindow : Window
         InitializeSidebarIdentity();
         ApplySidebarMode(narrow: false);
         HookNavigationKeys();
-        Loaded += (_, _) => RememberPage();
+        Loaded += (_, _) =>
+        {
+            RememberPage();
+            MenuChanged();
+        };
         LoadSettings();
         Height = GetPreferredHeight(WindowPlacement.WorkAreaOf(this).Height);
         WindowPlacement.PlaceWhileOpening(this, EnsureSettingsWindowFitsWorkArea);

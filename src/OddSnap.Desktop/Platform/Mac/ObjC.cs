@@ -40,6 +40,8 @@ internal static unsafe class ObjC
     public static nint Send(nint target, string selector, nint a, nint b) => Get(target, Selector(selector), a, b);
     public static nint Send(nint target, string selector, nint a, nint b, nint c) => Get(target, Selector(selector), a, b, c);
     public static nint Send(nint target, string selector, nint a, nint b, nint c, nint d) => Get(target, Selector(selector), a, b, c, d);
+    public static nint Send(nint target, string selector, nint a, nint b, nint c, nint d, nint e, nint f) => Get(target, Selector(selector), a, b, c, d, e, f);
+    public static nint GetObject(nint target, string selector, double value) => GetWithDouble(target, Selector(selector), value);
     public static void Send(nint target, string selector, bool on) => SetBool(target, Selector(selector), on ? (byte)1 : (byte)0);
     public static void Send(nint target, string selector, double value) => SetDouble(target, Selector(selector), value);
     public static void Send(nint target, string selector, Area area) => SetArea(target, Selector(selector), area);
@@ -253,6 +255,12 @@ internal static unsafe class ObjC
         return GetFromParent(&super, Selector(selector), place);
     }
 
+    public static nint SendToParent(nint target, nint parent, string selector, nint value)
+    {
+        var super = new AsParent { Target = target, Type = parent };
+        return GetFromParent(&super, Selector(selector), value);
+    }
+
     [DllImport(Runtime)] private static extern nint objc_getClass(string name);
     [DllImport(Runtime)] private static extern nint sel_registerName(string name);
     [DllImport(Runtime)] private static extern nint objc_allocateClassPair(nint parent, string name, nint extra);
@@ -265,6 +273,8 @@ internal static unsafe class ObjC
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern nint Get(nint target, nint selector, nint a, nint b);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern nint Get(nint target, nint selector, nint a, nint b, nint c);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern nint Get(nint target, nint selector, nint a, nint b, nint c, nint d);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern nint Get(nint target, nint selector, nint a, nint b, nint c, nint d, nint e, nint f);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern nint GetWithDouble(nint target, nint selector, double value);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern nint GetRange(nint target, nint selector, Range range, nint* error);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void SetBool(nint target, nint selector, byte value);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void SetDouble(nint target, nint selector, double value);
@@ -283,6 +293,7 @@ internal static unsafe class ObjC
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern Area GetArea(nint target, nint selector, Area area);
     [DllImport(Runtime, EntryPoint = "objc_msgSend_stret")] private static extern void GetAreaIntel(out Area result, nint target, nint selector, Area area);
     [DllImport(Runtime, EntryPoint = "objc_msgSendSuper")] private static extern nint GetFromParent(AsParent* target, nint selector, PointD place);
+    [DllImport(Runtime, EntryPoint = "objc_msgSendSuper")] private static extern nint GetFromParent(AsParent* target, nint selector, nint value);
     [DllImport(CoreFoundation)] private static extern nint CFStringCreateWithCharacters(nint allocator, char* text, nint length);
     [DllImport(CoreFoundation)] private static extern void CFRelease(nint value);
     [DllImport(CoreFoundation)] private static extern nint CFRetain(nint value);

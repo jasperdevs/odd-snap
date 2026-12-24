@@ -91,8 +91,8 @@ internal static unsafe class MacControls
         }
 
         Windows[window] = all;
-        // What Avalonia draws on is the last one in the window. They are inside of it, so that it still gets the wheel and right clicks.
-        var ours = Items(Send(Send(window, "contentView"), "subviews")).LastOrDefault();
+        // Inside of what we draw on, so that it still gets the wheel and right clicks.
+        var ours = MacGlass.FindOurs(Send(window, "contentView"));
         if (ours == 0)
             return;
         var space = Bounds(ours, "bounds");

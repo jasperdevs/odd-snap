@@ -395,7 +395,7 @@
                         <Popup x:Name="SettingsSearchPopup" PlacementTarget="{Binding ElementName=SettingsSearchBox}"
                                Placement="Bottom" VerticalOffset="6" HorizontalOffset="-24"
                                StaysOpen="True" AllowsTransparency="True">
-                            <Border Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}"
+                            <Border x:Name="SettingsSearchPanel" Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}"
                                     BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}"
                                     BorderThickness="{DynamicResource SurfaceOutlineThickness}" CornerRadius="8" Padding="4"
                                     MinWidth="260" MaxWidth="320" MaxHeight="340">

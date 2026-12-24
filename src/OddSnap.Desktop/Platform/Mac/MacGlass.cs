@@ -70,7 +70,7 @@ internal static class MacGlass
             {
                 // Right below what we draw, and above the strip that Avalonia has behind the title bar.
                 const nint below = -1;
-                var ours = Items(Send(content, "subviews")).LastOrDefault();
+                var ours = FindOurs(content);
                 views.Add(Make(liquid));
                 Send(content, "addSubview:positioned:relativeTo:", views[i], below, ours);
             }
@@ -92,6 +92,13 @@ internal static class MacGlass
 
         Send(window, "invalidateShadow");
     });
+
+    /// <summary>What Avalonia draws on. Only the menu of a window is above it.</summary>
+    public static nint FindOurs(nint content)
+    {
+        var type = Class("AvnView");
+        return Items(Send(content, "subviews")).LastOrDefault(view => type == 0 || Is(view, "isKindOfClass:", type));
+    }
 
     private static nint Make(bool liquid)
     {

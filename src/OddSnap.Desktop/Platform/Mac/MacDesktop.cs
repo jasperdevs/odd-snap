@@ -187,6 +187,9 @@ internal sealed unsafe class MacDesktop : IDesktop
     public void OpenList(ISystemControlOwner owner) => MacControls.Open(owner);
     public void SetGlass(nint window, IReadOnlyList<GlassArea> areas, bool dark) => MacGlass.Set(window, areas, dark);
 
+    public double MenuWidth => MacMenu.Width;
+    public void SetMenu(nint window, WindowMenu menu) => MacMenu.Set(window, menu);
+
     public void SetTallTitleBar(nint window) => Pool(() =>
     {
         // It is a toolbar with nothing in it that makes a title bar tall.

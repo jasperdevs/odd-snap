@@ -6,8 +6,123 @@ using OddSnap.Toolkit;
 
 namespace OddSnap.UI;
 
-public partial class SettingsWindow
+public partial class SettingsWindow : IWindowMenuOwner
 {
+    // Which pages were open, and which of these is open now
+    private readonly List<int> _visited = [];
+    private int _visit = -1;
+
+    partial void MenuChanged()
+    {
+        if (Look.SystemMenuWidth == 0 || !IsLoaded || new System.Windows.Interop.WindowInteropHelper(this).Handle is not (not 0 and var window))
+            return;
+        var pages = MenuPages;
+        int open = pages.FindIndex(page => page.IsChecked == true);
+        if (_visit < 0 || _visited[_visit] != open)
+        {
+            _visited.RemoveRange(_visit + 1, _visited.Count - _visit - 1);
+            _visited.Add(open);
+            _visit++;
+        }
+
+        var items = new List<WindowMenuItem>();
+        bool newGroup = false;
+        foreach (UIElement child in NavItems.Children)
+        {
+            if (child is System.Windows.Controls.RadioButton page)
+                items.Add(new WindowMenuItem(ReferenceEquals(page, StickersTab) ? "sticker" : (string)page.Tag, page.Content as string ?? "", newGroup));
+            newGroup = child is not System.Windows.Controls.RadioButton;
+        }
+
+        Desktop.Current.SetMenu(window, new WindowMenu(this, items)
+        {
+            Chosen = open,
+            Title = PageTitleText.Text,
+            AppName = "OddSnap",
+            AppVersion = SidebarVersionText.Text,
+            AppPicture = MenuLogo(AppLogo.Picture),
+            Search = SettingsSearchBox.Text,
+            SearchHint = SettingsSearchBox.PlaceholderText,
+            CanGoBack = _visit > 0,
+            CanGoForward = _visit < _visited.Count - 1,
+            IsDark = Theme.IsDark
+        });
+    }
+
+    private List<System.Windows.Controls.RadioButton> MenuPages => [.. NavItems.Children.OfType<System.Windows.Controls.RadioButton>()];
+
+    private static (ImageSource Picture, byte[] Png)? _menuLogo;
+
+    private static byte[] MenuLogo(ImageSource picture)
+    {
+        if (_menuLogo is not { } last || !ReferenceEquals(last.Picture, picture))
+        {
+            var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create((System.Windows.Media.Imaging.BitmapSource)picture));
+            using var png = new System.IO.MemoryStream();
+            encoder.Save(png);
+            _menuLogo = last = (picture, png.ToArray());
+        }
+
+        return last.Png;
+    }
+
+    void IWindowMenuOwner.Open(int item)
+    {
+        SettingsSearchPopup.IsOpen = false;
+        SelectMainTab(MenuPages[item]);
+    }
+
+    void IWindowMenuOwner.Go(bool back)
+    {
+        int visit = _visit + (back ? -1 : 1);
+        if (visit < 0 || visit >= _visited.Count)
+            return;
+        _visit = visit;
+        ((IWindowMenuOwner)this).Open(_visited[visit]);
+    }
+
+    void IWindowMenuOwner.Search(string text) => SettingsSearchBox.Text = text;
+
+    bool IWindowMenuOwner.SearchKey(MenuKey key)
+    {
+        var results = SettingsSearchResults;
+        if (!SettingsSearchPopup.IsOpen || results.Items.Count == 0)
+            return false;
+        switch (key)
+        {
+            case MenuKey.Escape:
+                SettingsSearchPopup.IsOpen = false;
+                return false; // and the box empties itself
+            case MenuKey.Enter:
+                if (results.Items[Math.Max(0, results.SelectedIndex)] is ListBoxItem { Tag: SearchEntry entry })
+                    Dispatcher.BeginInvoke(() => NavigateToSearchResult(entry));
+                return true;
+            default:
+                results.SelectedIndex = Math.Clamp(results.SelectedIndex + (key == MenuKey.Down ? 1 : -1), 0, results.Items.Count - 1);
+                (results.SelectedItem as ListBoxItem)?.BringIntoView();
+                return true;
+        }
+    }
+
+    /// <summary>The room for the menu of the system, with our search box where the one of the system is: the results open below it.</summary>
+    private void MakeRoomForSystemMenu()
+    {
+        double scale = UiScale.Current;
+        MinWidth = 716;
+        SidebarPane.Width = Look.SystemMenuWidth / scale;
+        SidebarPane.Padding = new Thickness(10 / scale, 60 / scale, 10 / scale, 0);
+        Grid.SetRow(SidebarPane, 0);
+        Grid.SetRowSpan(SidebarPane, 2);
+        var search = (Grid)SettingsSearchBox.Parent!;
+        foreach (UIElement part in ((Grid)search.Parent!).Children)
+            if (Grid.GetRow(part) < 2)
+                Grid.SetRow(part, ReferenceEquals(part, search) ? 0 : 1);
+        SettingsSearchPopup.HorizontalOffset = 0;
+        ((Grid)TitleStrip.Parent!).RowDefinitions[0].Height = new GridLength(12);
+        TitleText.Visibility = PageTitleText.Visibility = Visibility.Collapsed;
+    }
+
     /// <summary>An app of a Mac is in the Applications folder and needs no other entry.</summary>
     partial void HideWhatIsNotHere()
     {
@@ -23,6 +138,12 @@ public partial class SettingsWindow
     /// </summary>
     partial void PutSidebarOnGlass(bool narrow)
     {
+        if (Look.SystemMenuWidth > 0)
+        {
+            MakeRoomForSystemMenu();
+            return;
+        }
+
         var glass = Desktop.Current.Glass;
         if (SystemLook.IsMac && glass == GlassKind.None)
             return;

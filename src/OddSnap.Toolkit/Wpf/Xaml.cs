@@ -527,7 +527,12 @@ public static class XamlReader
             // What the look of the system changes about it.
             if (item is FrameworkElement { Name.Length: > 0 } named && SystemLook.Replacement("#" + named.Name) is { } own)
                 foreach (var setter in own.Setters.OfType<Setter>())
-                    named.SetValue(setter.Property!, setter.Value);
+                {
+                    if (setter.Value is DynamicResourceExtension resource)
+                        named.SetResourceReference(setter.Property!, resource.ResourceKey);
+                    else
+                        named.SetValue(setter.Property!, setter.Value);
+                }
             _scope = outer;
         }
 
