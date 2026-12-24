@@ -148,7 +148,7 @@ namespace OddSnap.Toolkit
             }
         }
 
-        public void AddTo(SKPathBuilder path, float x, float baseline)
+        public void AddTo(SKPath path, float x, float baseline)
         {
             foreach (var piece in _pieces)
             {

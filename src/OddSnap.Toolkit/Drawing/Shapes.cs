@@ -49,8 +49,7 @@ namespace System.Drawing.Drawing2D
 
     public sealed class GraphicsPath : IDisposable
     {
-        private SKPathBuilder _builder = new();
-        private SKPath? _path;
+        private readonly SKPath _path = new();
         /// <summary>The next piece is joined to the last with a line.</summary>
         private bool _open;
 
@@ -63,26 +62,17 @@ namespace System.Drawing.Drawing2D
         {
             get
             {
-                _path ??= _builder.Snapshot();
                 _path.FillType = FillMode == FillMode.Alternate ? SKPathFillType.EvenOdd : SKPathFillType.Winding;
                 return _path;
             }
         }
 
-        private SKPathBuilder Change()
-        {
-            _path?.Dispose();
-            _path = null;
-            return _builder;
-        }
-
         private void Begin(PointF at)
         {
-            var builder = Change();
             if (_open)
-                builder.LineTo(at.ToSk());
+                _path.LineTo(at.ToSk());
             else
-                builder.MoveTo(at.ToSk());
+                _path.MoveTo(at.ToSk());
             _open = true;
         }
 
@@ -99,7 +89,7 @@ namespace System.Drawing.Drawing2D
 
         public void CloseFigure()
         {
-            Change().Close();
+            _path.Close();
             _open = false;
         }
 
@@ -107,7 +97,7 @@ namespace System.Drawing.Drawing2D
 
         public void Reset()
         {
-            Change().Reset();
+            _path.Reset();
             _open = false;
             FillMode = FillMode.Alternate;
         }
@@ -117,7 +107,7 @@ namespace System.Drawing.Drawing2D
         public void AddLine(PointF from, PointF to)
         {
             Begin(from);
-            _builder.LineTo(to.ToSk());
+            _path.LineTo(to.ToSk());
         }
 
         public void AddLines(PointF[] points)
@@ -126,7 +116,7 @@ namespace System.Drawing.Drawing2D
                 throw new ArgumentException("Parameter is not valid.");
             Begin(points[0]);
             foreach (var point in points.AsSpan(1))
-                _builder.LineTo(point.ToSk());
+                _path.LineTo(point.ToSk());
         }
 
         public void AddLines(Point[] points) => AddLines(Array.ConvertAll(points, point => (PointF)point));
@@ -136,15 +126,14 @@ namespace System.Drawing.Drawing2D
 
         public void AddArc(float x, float y, float width, float height, float start, float sweep)
         {
-            var builder = Change();
-            builder.ArcTo(SKRect.Create(x, y, width, height), start, Math.Clamp(sweep, -359.99f, 359.99f), !_open);
+            _path.ArcTo(SKRect.Create(x, y, width, height), start, Math.Clamp(sweep, -359.99f, 359.99f), !_open);
             _open = true;
         }
 
         public void AddBezier(PointF from, PointF first, PointF second, PointF to)
         {
             Begin(from);
-            _builder.CubicTo(first.ToSk(), second.ToSk(), to.ToSk());
+            _path.CubicTo(first.ToSk(), second.ToSk(), to.ToSk());
         }
 
         public void AddBezier(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4) =>
@@ -164,7 +153,7 @@ namespace System.Drawing.Drawing2D
                 var from = points[i];
                 var to = points[i + 1];
                 var after = points[Math.Min(points.Length - 1, i + 2)];
-                _builder.CubicTo(
+                _path.CubicTo(
                     from.X + part * (to.X - before.X), from.Y + part * (to.Y - before.Y),
                     to.X - part * (after.X - from.X), to.Y - part * (after.Y - from.Y), to.X, to.Y);
             }
@@ -180,7 +169,7 @@ namespace System.Drawing.Drawing2D
 
         public void AddPath(GraphicsPath other, bool connect)
         {
-            Change().AddPath(other.Path, connect && _open ? SKPathAddMode.Extend : SKPathAddMode.Append);
+            _path.AddPath(other.Path, connect && _open ? SKPathAddMode.Extend : SKPathAddMode.Append);
             _open = other._open;
         }
 
@@ -197,20 +186,13 @@ namespace System.Drawing.Drawing2D
             });
         }
 
-        private void AddWhole(Action<SKPathBuilder> add)
+        private void AddWhole(Action<SKPath> add)
         {
-            add(Change());
+            add(_path);
             _open = false;
         }
 
-        public void Transform(Matrix matrix)
-        {
-            using var moved = new SKPath();
-            Path.Transform(matrix.Value, moved);
-            _builder.Dispose();
-            _builder = new SKPathBuilder(moved);
-            Change();
-        }
+        public void Transform(Matrix matrix) => _path.Transform(matrix.Value);
 
         public RectangleF GetBounds()
         {
@@ -243,16 +225,11 @@ namespace System.Drawing.Drawing2D
         public object Clone()
         {
             var copy = new GraphicsPath(FillMode) { _open = _open };
-            copy._builder.Dispose();
-            copy._builder = new SKPathBuilder(Path);
+            copy._path.AddPath(Path);
             return copy;
         }
 
-        public void Dispose()
-        {
-            _path?.Dispose();
-            _builder.Dispose();
-        }
+        public void Dispose() => _path.Dispose();
     }
 
     public sealed class ColorBlend(int count)
