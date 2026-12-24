@@ -10,9 +10,10 @@ import { Name } from "../components/Logo";
 import { BigLogo, FactPicture, OddOneOut, QuestionTiles, Rings, SnapLine } from "../components/Patterns";
 import Numbers from "../components/Numbers";
 import StickerPile from "../components/StickerPile";
+import Yours from "../components/Yours";
 import { featureText, highlights } from "../data/features";
 import { here, isForThisProcessor, isProgram, systemOf, systems } from "../data/systems";
-import { start, t } from "../i18n";
+import { blog, start, t } from "../i18n";
 
 const facts = [1, 2, 3, 4, 5, 6] as const;
 const questions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const;
@@ -95,6 +96,8 @@ export default function Home() {
         </section>
       </div>
 
+      <Yours />
+
       <section className="wrap section">
         <BigLogo at="into-comparison" />
         <h2>{t("home.good")}</h2>
@@ -117,6 +120,7 @@ export default function Home() {
           <h2>{t("home.compare")}</h2>
           <Comparison />
           <p className="quiet">{t("home.compareNote")}</p>
+          <p className="more"><a href={blog}>{t("home.compareMore")}</a></p>
         </section>
       </div>
 

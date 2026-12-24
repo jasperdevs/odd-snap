@@ -24,6 +24,7 @@
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.4.1",
     "knip": "6.29.0",
+    "marked": "^18.4.4",
     "typescript": "^5.8.3",
     "vite": "^6.3.1"
   }

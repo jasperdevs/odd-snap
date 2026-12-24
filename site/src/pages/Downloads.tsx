@@ -15,6 +15,7 @@ export default function Downloads() {
   return (
     <div className="wrap">
       <PageHeader pattern="downloads" title={t("nav.downloads")}>{t("dl.intro")}</PageHeader>
+      <img className="all-three" src={`${import.meta.env.BASE_URL}assets/site/all-three.webp`} alt={t("dl.three")} width={2400} height={1240} fetchPriority="high" decoding="async" />
 
       {withPrograms.length === 0 ? (
         <div className="release waiting" aria-busy="true" />

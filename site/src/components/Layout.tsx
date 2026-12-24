@@ -3,9 +3,9 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { GitHubIcon } from "./Icons";
 import Logo, { Name } from "./Logo";
 import { useStarCount } from "../hooks/useStarCount";
-import { addressIn, language, languages, t, type Key } from "../i18n";
+import { addressIn, blog, language, languages, start, t, type Key } from "../i18n";
 
-const titles: Record<string, Key> = { "/downloads": "nav.downloads", "/donate": "nav.donate", "/privacy": "foot.privacy" };
+const titles: Record<string, Key> = { "/downloads": "nav.downloads", "/blog": "nav.blog", "/donate": "nav.donate", "/privacy": "foot.privacy" };
 const repo = "https://github.com/jasperdevs/odd-snap";
 
 function Brand() {
@@ -30,6 +30,7 @@ export default function Layout() {
   }, []);
 
   useEffect(() => {
+    if (pathname.startsWith("/blog/")) return; // a post has its own
     const title = titles[pathname];
     document.title = pathname === "/" ? t("meta.title") : `${title ? t(title) : "404"} - OddSnap`;
   }, [pathname]);
@@ -65,11 +66,14 @@ export default function Layout() {
           </div>
           <div>
             <a href={repo} target="_blank" rel="noopener noreferrer">GitHub</a>
+            {start === "/" ? <Link to="/blog/">{t("nav.blog")}</Link> : <a href={blog}>{t("nav.blog")}</a>}
             <a href={`${repo}/releases`} target="_blank" rel="noopener noreferrer">{t("foot.changelog")}</a>
             <Link to="/privacy/">{t("foot.privacy")}</Link>
-            <select aria-label={t("nav.language")} value={language} onChange={(e) => window.location.assign(addressIn(e.target.value))}>
-              {languages.map((item) => <option key={item.code} value={item.code} lang={item.code}>{item.name}</option>)}
-            </select>
+            {!/^\/blog(\/|$)/.test(pathname) && (
+              <select aria-label={t("nav.language")} value={language} onChange={(e) => window.location.assign(addressIn(e.target.value))}>
+                {languages.map((item) => <option key={item.code} value={item.code} lang={item.code}>{item.name}</option>)}
+              </select>
+            )}
           </div>
         </div>
       </footer>

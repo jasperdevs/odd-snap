@@ -3,6 +3,8 @@ import { DownloadIcon, systemIcons } from "./Icons";
 import { here, isForThisProcessor, isPortable, isProgram, kindOf, systemOf, systems, type System } from "../data/systems";
 import { language, t, type Key } from "../i18n";
 
+const store = "https://apps.microsoft.com/detail/9n2jbw0twhp4";
+
 /** What to know before downloading for a system. */
 const hints: Record<System, Key[]> = { Windows: ["dl.windows", "dl.dotnet"], Mac: ["dl.mac"], Linux: ["dl.linux"] };
 
@@ -65,7 +67,15 @@ export default function ReleaseCard({ release, latest }: { release: Release; lat
           <section key={system}>
             <h3>{systemIcons[system]}{system}</h3>
             {latest && <p className="quiet">{hints[system].map((key) => t(key)).join(" ")}</p>}
-            <ul className="downloads"><Downloads assets={programs} /></ul>
+            <ul className="downloads">
+              <Downloads assets={programs} />
+              {latest && system === "Windows" && (
+                <li>
+                  <span>{t("dl.store")}</span>
+                  <a href={store} target="_blank" rel="noopener noreferrer" className="button">Microsoft Store</a>
+                </li>
+              )}
+            </ul>
           </section>
         );
       })}

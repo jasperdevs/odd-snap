@@ -31,6 +31,10 @@
 
 ## Install
 
+<p align="center">
+  <img src="assets/readme/all-three.webp" alt="OddSnap on Windows, Mac, and Linux" width="100%" />
+</p>
+
 ### Windows
 
 <p>
@@ -41,6 +45,8 @@
   <a href="https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Setup-x86.exe"><img src="assets/readme/windows-x86.svg" alt="Windows: x86" height="48" /></a>
   &nbsp;
   <a href="https://github.com/jasperdevs/odd-snap/releases/latest"><img src="assets/readme/windows-portable.svg" alt="Windows: portable ZIP" height="48" /></a>
+  &nbsp;
+  <a href="https://apps.microsoft.com/detail/9n2jbw0twhp4"><img src="assets/readme/microsoft-store.svg" alt="Windows: Microsoft Store" height="48" /></a>
 </p>
 
 For Windows 11, and Windows 10 from version 2004. Or with winget:
