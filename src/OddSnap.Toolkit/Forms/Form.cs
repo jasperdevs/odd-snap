@@ -213,7 +213,7 @@ public class Form : Control
 
     public override bool Visible
     {
-        get => _host is { IsVisible: true };
+        get => _host is { IsVisible: true } && !_isLeaving;
         set
         {
             if (value)
@@ -229,10 +229,14 @@ public class Form : Control
     {
         if (Visible)
             return;
+        _isLeaving = false;
         PrepareToShow(owner);
         _host!.Show();
         AfterShow();
     }
+
+    /// <summary>Out of sight, and hidden as soon as the mouse button is up.</summary>
+    private bool _isLeaving;
 
     private void PrepareToShow(IWin32Window? owner)
     {
@@ -295,7 +299,25 @@ public class Form : Control
     {
         if (!Visible)
             return;
-        _host!.Hide();
+        if (Desktop.Current.KeepsWindowsForMouse)
+        {
+            _isLeaving = true;
+            const int far = 30000;
+            _host!.Position = new Avalonia.PixelPoint(far, far);
+            DispatcherTimer.Run(() =>
+            {
+                if (!_isLeaving || Desktop.Current.KeepsWindowsForMouse)
+                    return _isLeaving;
+                _isLeaving = false;
+                _host?.Hide();
+                return false;
+            }, TimeSpan.FromSeconds(0.05));
+        }
+        else
+        {
+            _host!.Hide();
+        }
+
         OnVisibleChanged(EventArgs.Empty);
     }
 

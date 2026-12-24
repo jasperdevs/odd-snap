@@ -48,11 +48,17 @@ public interface IDesktop
     /// <summary>Keeps a window out of pictures and recordings. False when the system can't, and it has to be hidden instead.</summary>
     bool SetExcludedFromCapture(nint window, bool excluded);
 
+    /// <summary>Out of sight until the result is disposed, for systems where <see cref="SetExcludedFromCapture"/> does nothing.</summary>
+    IDisposable? MakeInvisible(IReadOnlyList<nint> windows) => null;
+
     /// <summary>Above everything, also above panels and docks, without being asked to be the active one.</summary>
     void SetAboveEverything(nint window, Rectangle bounds);
     /// <summary>For small windows that belong to a capture and never get the keyboard, before they are shown: exactly where they are put, also over a panel.</summary>
     void SetFree(nint window) { }
     void SetBelow(nint window, nint other) { }
+
+    /// <summary>A mouse button is down, and no window may go away now because the others would not hear of the mouse any more.</summary>
+    bool KeepsWindowsForMouse => false;
 
     /// <summary>False when windows can't be see-through. Some Linux desktops are like that.</summary>
     bool BlendsWindows => true;

@@ -227,6 +227,8 @@ internal sealed class Portal
 
     // Shortcuts
 
+    public KdeShortcuts OpenKdeShortcuts() => new(_bus);
+
     private readonly ConcurrentDictionary<string, Action> _shortcuts = [];
     private string? _shortcutSession;
     private bool _watchesShortcuts;

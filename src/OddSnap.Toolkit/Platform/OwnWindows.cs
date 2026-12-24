@@ -31,19 +31,11 @@ public static class OwnWindows
         return true;
     }
 
+    public static bool IsVisible(nint handle) => (Find(handle)?.HostWindow ?? Form.FromHandle(handle)?.Window) is { IsVisible: true };
+
     public static void SetEnabled(nint handle, bool enabled)
     {
         if ((Find(handle)?.HostWindow ?? Form.FromHandle(handle)?.Window) is { } window)
             window.IsEnabled = enabled;
-    }
-
-    /// <summary>Hides one for a moment, without the app noticing.</summary>
-    public static bool SetVisible(nint handle, bool visible)
-    {
-        if ((Find(handle)?.HostWindow ?? Form.FromHandle(handle)?.Window) is not { } window || window.IsVisible == visible)
-            return false;
-        // Out of sight is enough, and leaves its place, its focus and its order alone.
-        window.Opacity = visible ? 1 : 0;
-        return true;
     }
 }

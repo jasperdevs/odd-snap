@@ -20,7 +20,7 @@ internal sealed class WindowBehind
     }
 }
 
-/// <summary>Keeps the windows of OddSnap out of pictures. Where the system can't do it, they are hidden for a moment.</summary>
+/// <summary>Keeps the windows of OddSnap out of pictures. Where the system can't do it, they are invisible for a moment.</summary>
 internal static class CaptureWindowExclusion
 {
     private static readonly object Gate = new();
@@ -77,28 +77,16 @@ internal static class CaptureWindowExclusion
         if (windows.Length == 0)
             return capture();
 
-        var hidden = Dispatcher.UIThread.Invoke(() => windows
-            .Select(window => (Form: Form.FromHandle(window.Key), window.Value.Bounds))
-            .Where(window => window.Form is { Visible: true } form && captureRegion.IntersectsWith(window.Bounds?.Invoke() ?? form.Bounds))
-            .Select(window => window.Form!).ToArray());
+        nint[] hidden = Dispatcher.UIThread.Invoke(() => windows
+            .Where(window => OwnWindows.IsVisible(window.Key) && captureRegion.IntersectsWith(window.Value.Bounds?.Invoke() ?? OwnWindows.BoundsOf(window.Key) ?? default))
+            .Select(window => (nint)window.Key).ToArray());
         if (hidden.Length == 0)
             return capture();
 
-        Dispatcher.UIThread.Invoke(() => Array.ForEach(hidden, form => form.Hide()));
-        // The compositor needs a moment to draw what was behind them.
+        using var invisible = Desktop.Current.MakeInvisible(hidden);
+        // What was behind them needs a moment to be drawn.
         Thread.Sleep(50);
-        try
-        {
-            return capture();
-        }
-        finally
-        {
-            Dispatcher.UIThread.Invoke(() => Array.ForEach(hidden, form =>
-            {
-                if (!form.IsDisposed)
-                    form.Show();
-            }));
-        }
+        return capture();
     }
 }
 

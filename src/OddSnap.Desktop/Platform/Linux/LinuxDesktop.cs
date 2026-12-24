@@ -400,6 +400,36 @@ internal sealed unsafe class LinuxDesktop : IDesktop
 
     public bool SetExcludedFromCapture(nint window, bool excluded) => false;
 
+    public IDisposable? MakeInvisible(IReadOnlyList<nint> windows)
+    {
+        if (!BlendsWindows)
+        {
+            foreach (var window in windows)
+                Shape(window, []);
+            return new Undo(() =>
+            {
+                foreach (var window in windows)
+                    Shape(window, _shapes.GetValueOrDefault(window));
+            });
+        }
+
+        const string opacity = "_NET_WM_WINDOW_OPACITY";
+        var before = _x.Use(() => windows.Where(_x.Exists).Select(window =>
+        {
+            var value = _x.GetNumbers(window, opacity);
+            _x.SetNumbers(window, opacity, "CARDINAL", 0);
+            return (Window: window, Value: value);
+        }).ToList());
+        return new Undo(() => _x.Use(() =>
+        {
+            foreach (var (window, value) in before.Where(entry => _x.Exists(entry.Window)))
+                if (value.Length > 0)
+                    _x.SetNumbers(window, opacity, "CARDINAL", value);
+                else
+                    _x.Delete(window, opacity);
+        }));
+    }
+
     private readonly List<nint> _free = [];
     private readonly HashSet<nint> _low = [];
 
@@ -413,6 +443,17 @@ internal sealed unsafe class LinuxDesktop : IDesktop
             return;
         _free.Add(window);
         XChangeWindowAttributes(_x.Display, window, overrideRedirect, attributes);
+    });
+
+    /// <summary>
+    /// KDE gives the mouse to the window on top, even where that one lets it through, and nobody has it any more when that
+    /// one goes away. Like the toolbar does as soon as an area is dragged.
+    /// </summary>
+    public bool KeepsWindowsForMouse => _isWayland && KdeShortcuts.IsHere && _x.Use(() =>
+    {
+        const uint anyButton = 0x700;
+        XQueryPointer(_x.Display, _x.Root, out _, out _, out _, out _, out _, out _, out uint state);
+        return (state & anyButton) != 0;
     });
 
     public void SetBelow(nint window, nint other) => _x.Use(() =>
@@ -490,9 +531,26 @@ internal sealed unsafe class LinuxDesktop : IDesktop
         });
     }
 
-    public void SetShape(nint window, IReadOnlyList<Rectangle> parts) => _x.Use(() =>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, IReadOnlyList<Rectangle>> _shapes = [];
+
+    public void SetShape(nint window, IReadOnlyList<Rectangle> parts)
+    {
+        _shapes[window] = parts;
+        Shape(window, parts);
+    }
+
+    /// <summary>Only these parts of it are there. All of it again with null.</summary>
+    private void Shape(nint window, IReadOnlyList<Rectangle>? parts) => _x.Use(() =>
     {
         const int bounding = 0;
+        if (!_x.Exists(window))
+            return;
+        if (parts is null)
+        {
+            XFixesSetWindowShapeRegion(_x.Display, window, bounding, 0, 0, 0);
+            return;
+        }
+
         short[] areas = [.. parts.SelectMany(part => new[] { (short)part.X, (short)part.Y, (short)part.Width, (short)part.Height })];
         fixed (short* first = areas)
         {
@@ -598,8 +656,8 @@ internal sealed unsafe class LinuxDesktop : IDesktop
 
     public void SetShadow(nint window, int width) => _x.Use(() => _x.SetNumbers(window, "_GTK_FRAME_EXTENTS", "CARDINAL", width, width, width, width));
 
-    /// <summary>GNOME only has the one for closing, and people can change that.</summary>
-    public string WindowButtons => _portal?.ReadSetting("org.gnome.desktop.wm.preferences", "button-layout") is { Type: Tmds.DBus.Protocol.VariantValueType.String } order && order.GetString().Contains(':')
+    /// <summary>GNOME only has the one for closing, and people can change that. Its setting is also there on other desktops, where nobody means it.</summary>
+    public string WindowButtons => GnomeShortcuts.IsHere && _portal?.ReadSetting("org.gnome.desktop.wm.preferences", "button-layout") is { Type: Tmds.DBus.Protocol.VariantValueType.String } order && order.GetString().Contains(':')
         ? order.GetString() : ":minimize,maximize,close";
 
     public bool IsDark
@@ -814,11 +872,14 @@ internal sealed class PortalShortcuts(Portal? portal)
 {
     private readonly Dictionary<string, (uint Modifiers, uint Key, Action Pressed)> _all = [];
     private System.Threading.Timer? _soon;
+    private KdeShortcuts? _kde;
 
     public IDisposable? Add(uint modifiers, uint key, Action pressed, string name)
     {
         if (portal is null)
             return null;
+        if (KdeShortcuts.IsHere)
+            return (_kde ??= portal.OpenKdeShortcuts()).Add(modifiers, key, pressed, name, Describe(name));
         lock (_all)
         {
             _all[name] = (modifiers, key, pressed);

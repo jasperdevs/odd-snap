@@ -123,6 +123,8 @@ internal sealed unsafe class X11 : IDisposable
             XChangeProperty(Display, window, Atom(property), Atom(type), 32, 0, (nint)data, values.Length);
     }
 
+    public void Delete(nint window, string property) => XDeleteProperty(Display, window, Atom(property));
+
     /// <summary>Asks the window manager for something.</summary>
     public void Send(nint window, string message, params long[] data)
     {
@@ -279,6 +281,7 @@ internal sealed unsafe class X11 : IDisposable
     [DllImport(Lib)] public static extern int XFree(nint data);
     [DllImport(Lib)] public static extern int XSync(nint display, int discard);
     [DllImport(Lib)] public static extern int XRaiseWindow(nint display, nint window);
+    [DllImport(Lib)] public static extern int XDeleteProperty(nint display, nint window, nint property);
     [DllImport(Lib)] public static extern int XMapWindow(nint display, nint window);
     [DllImport(Lib)] public static extern int XUnmapWindow(nint display, nint window);
     [DllImport(Lib)] public static extern int XGetWindowAttributes(nint display, nint window, out WindowAttributes attributes);
