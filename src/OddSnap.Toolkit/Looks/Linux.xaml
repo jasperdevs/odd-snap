@@ -599,6 +599,7 @@
         <Setter Property="Foreground" Value="White"/>
         <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
         <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontWeight" Value="Normal"/>
         <Setter Property="MaxWidth" Value="320"/>
         <Setter Property="Template">
             <Setter.Value>

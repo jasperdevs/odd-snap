@@ -259,6 +259,7 @@ internal sealed unsafe class X11 : IDisposable
     [DllImport(Lib)] private static extern int XGetWindowProperty(nint display, nint window, nint property, nint offset, nint length, int delete, nint type, out nint actualType, out int format, out nuint count, out nuint left, out nint data);
     [DllImport(Lib)] private static extern int XChangeProperty(nint display, nint window, nint property, nint type, int format, int mode, nint data, int count);
     [DllImport(Lib)] private static extern int XSendEvent(nint display, nint window, int propagate, nint mask, ref XEvent e);
+    [DllImport(Lib)] public static extern nint XGetSelectionOwner(nint display, nint selection);
     [DllImport(Lib)] public static extern int XFree(nint data);
     [DllImport(Lib)] public static extern int XSync(nint display, int discard);
     [DllImport(Lib)] public static extern int XFlush(nint display);

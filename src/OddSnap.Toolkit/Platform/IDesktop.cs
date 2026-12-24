@@ -51,6 +51,9 @@ public interface IDesktop
     /// <summary>Above everything, also above panels and docks, without being asked to be the active one.</summary>
     void SetAboveEverything(nint window);
 
+    /// <summary>False when windows can't be see-through. Some Linux desktops are like that.</summary>
+    bool BlendsWindows => true;
+
     /// <summary>What <see cref="SetGlass"/> puts there.</summary>
     GlassKind Glass => GlassKind.None;
 

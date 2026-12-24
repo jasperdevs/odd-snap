@@ -80,6 +80,7 @@ public class InputTests
         AppThread.Press(window, PhysicalKey.Backspace);
         Assert.Equal("sound", box.Text);
         AppThread.SavePopup(Look(mac, dark) + "-Search");
+        AppThread.SaveWithPopup(Look(mac, dark) + "-SearchOpen");
         AppThread.Save(window, Look(mac, dark) + "-Searching");
         AppThread.Press(window, PhysicalKey.A, mac && OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
         Assert.Equal("sound", box.SelectedText);
@@ -118,9 +119,33 @@ public class InputTests
         AppThread.Click(button, MouseButton.Right);
         Assert.True(button.ContextMenu.IsOpen);
         AppThread.SavePopup(Look(mac, dark) + "-Menu");
+        AppThread.SaveWithPopup(Look(mac, dark) + "-MenuOpen");
         AppThread.Click(copy);
         Assert.True(copied);
         Assert.False(button.ContextMenu.IsOpen);
+        window.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Looks))]
+    public void ATipOpensOverWhatItIsAbout(bool mac, bool dark) => AppThread.Run(() =>
+    {
+        AppThread.UseLook(mac, dark);
+        var button = new Button { Content = "Copy", Width = 100, Height = 30, ToolTip = "Copy the picture" };
+        ToolTipService.SetInitialShowDelay(button, 1);
+        var beside = new Border { Width = 100, Height = 30, Background = System.Windows.Media.Brushes.Transparent };
+        var window = new Window { Width = 400, Height = 200, Content = new StackPanel { Children = { beside, button } } };
+        window.Show();
+        AppThread.Point(beside);
+        int before = PopupSurface.All.Count;
+        AppThread.Point(button);
+        for (int i = 0; i < 100 && PopupSurface.All.Count == before; i++)
+            AppThread.Wait(10);
+
+        Assert.Equal(before + 1, PopupSurface.All.Count);
+        AppThread.SaveWithPopup(Look(mac, dark) + "-Tip");
+        AppThread.Click(button);
+        Assert.Equal(before, PopupSurface.All.Count);
         window.Close();
     });
 

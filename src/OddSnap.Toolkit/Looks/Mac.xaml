@@ -630,7 +630,8 @@
     <Style TargetType="ToolTip">
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
         <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="FontWeight" Value="Normal"/>
         <Setter Property="MaxWidth" Value="320"/>
         <Setter Property="Template">
             <Setter.Value>

@@ -523,6 +523,9 @@ internal sealed class PopupSurface : ViewSurface
     private readonly Frame _frame;
     private bool _isOpen;
 
+    /// <summary>The room for the shadow around it. On a Mac the system draws one, and tips of GNOME have none.</summary>
+    private readonly double _shadow;
+
     /// <summary>The ones that are open, for tests.</summary>
     internal static readonly List<PopupSurface> All = [];
 
@@ -531,24 +534,45 @@ internal sealed class PopupSurface : ViewSurface
     {
         protected override Avalonia.Size MeasureOverride(Avalonia.Size availableSize)
         {
-            surface.Root.Measure(new Size(availableSize.Width, availableSize.Height));
+            double around = surface._shadow * 2;
+            surface.Root.Measure(new Size(Math.Max(0, availableSize.Width - around), Math.Max(0, availableSize.Height - around)));
             var size = new Avalonia.Size(surface.Root.DesiredSize.Width, surface.Root.DesiredSize.Height);
             Child?.Measure(size);
-            return size;
+            return new Avalonia.Size(size.Width + around, size.Height + around);
         }
 
         protected override Avalonia.Size ArrangeOverride(Avalonia.Size finalSize)
         {
-            surface.Root.Arrange(new Rect(0, 0, finalSize.Width, finalSize.Height));
-            return base.ArrangeOverride(finalSize);
+            var inside = new Avalonia.Rect(finalSize).Deflate(surface._shadow);
+            surface.Root.Arrange(new Rect(0, 0, inside.Width, inside.Height));
+            Child?.Arrange(inside);
+            return finalSize;
         }
+
+        public override void Render(Avalonia.Media.DrawingContext context)
+        {
+            if (surface._shadow > 0)
+                context.DrawRectangle(null, null, new Avalonia.RoundedRect(new Avalonia.Rect(Bounds.Size).Deflate(surface._shadow), RadiusOf(surface.Root)), Shadow);
+        }
+
+        /// <summary>The corners of the panel that everything else is on.</summary>
+        private static double RadiusOf(Media.Visual visual)
+        {
+            if (visual is Controls.Border { Background: not null } panel)
+                return panel.CornerRadius.TopLeft;
+            return visual.VisualChildrenCountCore > 0 ? RadiusOf(visual.GetVisualChildCore(0)) : 0;
+        }
+
+        /// <summary>As libadwaita has it around what opens over a window.</summary>
+        private static readonly Avalonia.Media.BoxShadows Shadow = Avalonia.Media.BoxShadows.Parse("0 1 5 1 #17000000, 0 2 14 3 #17000000");
     }
 
     public PopupSurface(PopupRoot root, Popup owner) : base(root)
     {
         _owner = owner;
         _below = (ViewSurface)owner.Target.Surface!;
-        _frame = new Frame(this) { Child = View };
+        _shadow = SystemLook.IsMac || IsTip || !Desktop.Current.BlendsWindows ? 0 : 18;
+        _frame = new Frame(this) { Child = View, IsHitTestVisible = !IsTip };
         var target = owner.Target;
         var area = target.TransformToAncestor(_below.Root).TransformBounds(new Rect(target.RenderSize));
         _popup = new AvaloniaPopup
@@ -565,8 +589,8 @@ internal sealed class PopupSurface : ViewSurface
                 PlacementMode.Center => AvaloniaPlacement.Center,
                 _ => AvaloniaPlacement.Pointer
             },
-            HorizontalOffset = owner.HorizontalOffset,
-            VerticalOffset = owner.VerticalOffset + (owner.Placement == PlacementMode.Mouse ? 18 : 0),
+            HorizontalOffset = owner.HorizontalOffset + (owner.Placement switch { PlacementMode.Left => _shadow, PlacementMode.Center => 0, _ => -_shadow }),
+            VerticalOffset = owner.VerticalOffset + (owner.Placement == PlacementMode.Mouse ? 18 : 0) + (owner.Placement switch { PlacementMode.Top => _shadow, PlacementMode.Center => 0, _ => -_shadow }),
             IsLightDismissEnabled = !owner.StaysOpen,
             Topmost = true,
             WindowManagerAddShadowHint = SystemLook.IsMac, // the shadow of the system
@@ -584,6 +608,9 @@ internal sealed class PopupSurface : ViewSurface
 
     public override double Scale => (Avalonia.Controls.TopLevel.GetTopLevel(View) ?? Avalonia.Controls.TopLevel.GetTopLevel(_below.View))?.RenderScaling ?? 1;
 
+    /// <summary>The mouse goes through it, or it would close itself when it opens under the pointer.</summary>
+    private bool IsTip => ((PopupRoot)Root).Child is Controls.ToolTip;
+
     protected override void LayOutRoot()
     {
         _frame.InvalidateMeasure();
@@ -599,6 +626,8 @@ internal sealed class PopupSurface : ViewSurface
         _isOpen = true;
         All.Add(this);
         _popup.IsOpen = true;
+        if (IsTip && !HostApp.PopupsStayInside && Avalonia.Controls.TopLevel.GetTopLevel(View)?.TryGetPlatformHandle()?.Handle is { } window)
+            Desktop.Current.SetClickThrough(window, true);
         Root.SurfaceIsShown = true;
         (Root as FrameworkElement)!.SurfaceChanged();
     }

@@ -26,6 +26,7 @@ internal sealed unsafe class LinuxDesktop : IDesktop
     {
         _input = new XInput();
         _shortcuts = new PortalShortcuts(_portal);
+        BlendsWindows = _x.Use(() => XGetSelectionOwner(_x.Display, _x.Atom("_NET_WM_CM_S0")) != 0);
         Screens.RefreshRate = _ => _x.Use(() =>
         {
             var info = XRRGetScreenInfo(_x.Display, _x.Root);
@@ -48,6 +49,9 @@ internal sealed unsafe class LinuxDesktop : IDesktop
 
     public IReadOnlyList<Monitor> Monitors => Screens.All;
     private Rectangle Everything => Monitors.Select(monitor => monitor.Bounds).Aggregate(Rectangle.Union);
+
+    /// <summary>Somebody has to put the windows together. On X that is a program of its own, which not every desktop has.</summary>
+    public bool BlendsWindows { get; }
 
     public Point PointerPosition => _x.Use(() =>
     {

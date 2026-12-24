@@ -78,6 +78,15 @@ internal static class AppThread
         }
     }
 
+    /// <summary>Lets time go by as it does in the app: timers only run while the loop does.</summary>
+    public static void Wait(int milliseconds)
+    {
+        var frame = new DispatcherFrame();
+        using var end = new Timer(_ => Dispatcher.UIThread.Post(() => frame.Continue = false), null, milliseconds, Timeout.Infinite);
+        Dispatcher.UIThread.PushFrame(frame);
+        Settle();
+    }
+
     /// <summary>The app with its resources, in the look of one of the systems.</summary>
     public static void UseLook(bool mac, bool dark)
     {
@@ -130,6 +139,13 @@ internal static class AppThread
         Settle();
     }
 
+    public static void Point(FrameworkElement element)
+    {
+        var (top, at) = Place(element, null);
+        top.MouseMove(at);
+        Settle();
+    }
+
     public static void Wheel(FrameworkElement element, double steps)
     {
         var (top, at) = Place(element, null);
@@ -175,6 +191,14 @@ internal static class AppThread
         using var picture = Draw(OpenPopup, 2);
         using var file = File.Create(Path.Combine(folder, name + ".png"));
         picture.Encode(file, SKEncodedImageFormat.Png, 100);
+    }
+
+    /// <summary>The window with what is open over it, and the shadow of that.</summary>
+    public static void SaveWithPopup(string name)
+    {
+        Settle();
+        if (Environment.GetEnvironmentVariable("ODDSNAP_TEST_PICTURES") is { Length: > 0 } folder)
+            Avalonia.Controls.TopLevel.GetTopLevel(OpenPopup.View)!.CaptureRenderedFrame()?.Save(Path.Combine(folder, name + ".png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
     }
 
     /// <summary>What a window looks like now, in this many pixels per unit.</summary>
