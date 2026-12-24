@@ -18,7 +18,7 @@ export const featureGroups: { name: Key; features: Feature[] }[] = [
     name: "g.draw",
     features: [
       animated("editor", 4690), animated("steps", 4695), animated("blackout", 5480), animated("text", 4450), animated("change-later", 4695), animated("backgrounds", 7800), animated("spotlight", 2600),
-      animated("magnifier", 3240), animated("shapes", 5980), animated("cut-out", 2600), animated("hand-drawn", 3710), animated("combine", 4425), animated("emoji", 4505), animated("ruler", 4400), animated("your-background", 7550),
+      animated("magnifier", 3240), animated("shapes", 5980), animated("cut-out", 2600), animated("hand-drawn", 3710), animated("combine", 4425), animated("emoji", 4505), animated("ruler", 6150), animated("your-background", 7550),
     ],
   },
   {
