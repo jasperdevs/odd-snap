@@ -40,6 +40,13 @@ Found a bug? [Report it here](https://github.com/$Repository/issues/new/choose).
 | Windows on ARM | [Download]($files/App-OddSnap-Setup-arm64.exe) | [Download]($files/App-OddSnap-Portable-arm64.zip) |
 | Older 32-bit PCs | [Download]($files/App-OddSnap-Setup-x86.exe) | [Download]($files/App-OddSnap-Portable-x86.zip) |
 
+| Your Mac or Linux | Download |
+| --- | --- |
+| Mac with Apple silicon | [Download]($files/App-OddSnap-Mac-arm64.pkg) |
+| Mac with Intel | [Download]($files/App-OddSnap-Mac-x64.pkg) |
+| Linux (x64) | [Download]($files/App-OddSnap-Linux-x64.AppImage) |
+| Linux (Arm64) | [Download]($files/App-OddSnap-Linux-arm64.AppImage) |
+
 With winget: ``winget install --id JasperDevs.OddSnap -e``
 "@
 Set-Content -LiteralPath $OutputPath -Value $body -Encoding utf8

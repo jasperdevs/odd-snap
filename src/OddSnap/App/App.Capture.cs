@@ -13,6 +13,17 @@ namespace OddSnap;
 
 public partial class App
 {
+    /// <summary>One capture at a time, and only when the system lets OddSnap see the screen.</summary>
+    private bool TryBeginCapture()
+    {
+        bool isAllowed = true;
+        AskForScreen(ref isAllowed);
+        return isAllowed && Interlocked.CompareExchange(ref _isCapturing, 1, 0) == 0;
+    }
+
+    /// <summary>A Mac only allows it after its user said so. Windows always does, and Linux asks by itself.</summary>
+    static partial void AskForScreen(ref bool isAllowed);
+
     private void ResetCapturing()
     {
         Volatile.Write(ref _isCapturing, 0);

@@ -64,7 +64,18 @@ internal sealed unsafe class MacDesktop : IDesktop
     // Pictures
 
     public bool CanCapture => CGPreflightScreenCaptureAccess() != 0;
-    public void AskToCapture() => CGRequestScreenCaptureAccess();
+
+    /// <summary>macOS only asks once. After that it is a switch in System Settings, so that is shown.</summary>
+    public void AskToCapture() => Pool(() =>
+    {
+        var asked = Text("AskedForScreen");
+        var kept = Send(Class("NSUserDefaults"), "standardUserDefaults");
+        if (Send(kept, "objectForKey:", asked) != 0)
+            Send(Workspace, "openURL:", Send(Class("NSURL"), "URLWithString:", Text("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")));
+        Send(kept, "setObject:forKey:", asked, asked);
+        CGRequestScreenCaptureAccess();
+    });
+
     public Bitmap Capture(Rectangle area) => MacScreen.Capture(area);
     public Bitmap? CaptureWindow(nint window) => NumberOf(window) is var number && number != 0 ? MacScreen.CaptureWindow(number) : null;
     public IScreenStream OpenStream(Rectangle area, bool pointer) => MacScreen.OpenStream(area, pointer);

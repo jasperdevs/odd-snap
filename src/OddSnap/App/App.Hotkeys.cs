@@ -143,7 +143,7 @@ public partial class App
         if (TrySwitchActiveOverlay(_settingsService!.Settings.DefaultCaptureMode))
             return;
 
-        if (Interlocked.CompareExchange(ref _isCapturing, 1, 0) != 0) return;
+        if (!TryBeginCapture()) return;
         HideSettingsForCapture();
         LaunchOverlay(_settingsService!.Settings.DefaultCaptureMode);
     }
@@ -154,7 +154,7 @@ public partial class App
         if (TrySwitchActiveOverlay(_settingsService!.Settings.DefaultCaptureMode))
             return;
 
-        if (Interlocked.CompareExchange(ref _isCapturing, 1, 0) != 0) return;
+        if (!TryBeginCapture()) return;
         HideSettingsForCapture();
         LaunchOverlay(_settingsService!.Settings.DefaultCaptureMode, copyOnly: true);
     }
@@ -164,7 +164,7 @@ public partial class App
         if (TrySwitchActiveOverlay(mode))
             return;
 
-        if (Interlocked.CompareExchange(ref _isCapturing, 1, 0) != 0) return;
+        if (!TryBeginCapture()) return;
         HideSettingsForCapture();
         LaunchOverlay(mode);
     }
@@ -174,7 +174,7 @@ public partial class App
         if (TrySwitchActiveOverlay(CaptureMode.Ocr))
             return;
 
-        if (Interlocked.CompareExchange(ref _isCapturing, 1, 0) != 0) return;
+        if (!TryBeginCapture()) return;
         HideSettingsForCapture();
         LaunchOverlay(CaptureMode.Ocr);
     }
@@ -184,7 +184,7 @@ public partial class App
         if (TrySwitchActiveOverlay(CaptureMode.ColorPicker))
             return;
 
-        if (Interlocked.CompareExchange(ref _isCapturing, 1, 0) != 0) return;
+        if (!TryBeginCapture()) return;
         HideSettingsForCapture();
         LaunchOverlay(CaptureMode.ColorPicker);
     }
@@ -200,14 +200,14 @@ public partial class App
             return;
         }
 
-        if (Interlocked.CompareExchange(ref _isCapturing, 1, 0) != 0) return;
+        if (!TryBeginCapture()) return;
         HideSettingsForCapture();
         LaunchRecording(format);
     }
 
     private void OnScrollCaptureHotkeyPressed()
     {
-        if (Interlocked.CompareExchange(ref _isCapturing, 1, 0) != 0) return;
+        if (!TryBeginCapture()) return;
         HideSettingsForCapture();
         LaunchScrollingCapture();
     }
@@ -217,28 +217,28 @@ public partial class App
         if (TrySwitchActiveOverlay(_settingsService!.Settings.DefaultCaptureMode))
             return;
 
-        if (Interlocked.CompareExchange(ref _isCapturing, 1, 0) != 0) return;
+        if (!TryBeginCapture()) return;
         HideSettingsForCapture();
         LaunchOverlay(_settingsService!.Settings.DefaultCaptureMode, useAiRedirect: true);
     }
 
     private void OnFullscreenHotkeyPressed()
     {
-        if (Interlocked.CompareExchange(ref _isCapturing, 1, 0) != 0) return;
+        if (!TryBeginCapture()) return;
         HideSettingsForCapture();
         LaunchWithDelay(() => CaptureFullscreenNow(copyOnly: false));
     }
 
     private void OnActiveWindowHotkeyPressed()
     {
-        if (Interlocked.CompareExchange(ref _isCapturing, 1, 0) != 0) return;
+        if (!TryBeginCapture()) return;
         HideSettingsForCapture();
         LaunchWithDelay(() => CaptureActiveWindowNow(copyOnly: false));
     }
 
     private void OnLastRegionHotkeyPressed()
     {
-        if (Interlocked.CompareExchange(ref _isCapturing, 1, 0) != 0) return;
+        if (!TryBeginCapture()) return;
         HideSettingsForCapture();
         LaunchWithDelay(CaptureLastRegionNow);
     }

@@ -358,13 +358,15 @@ OddSnap comes in 40 languages and follows the language of your Windows. The text
 
 ## Build from source
 
-You need Windows and the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) or newer.
+You need the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) or newer.
 
 ```powershell
 git clone https://github.com/jasperdevs/odd-snap.git
 cd odd-snap
 dotnet run --project src/OddSnap/OddSnap.csproj
 ```
+
+The version for Linux and macOS comes from the same code. On one of those, run `dotnet run --project src/OddSnap.Desktop` instead. [ARCHITECTURE.md](ARCHITECTURE.md) explains how that works.
 
 ## Contributing
 

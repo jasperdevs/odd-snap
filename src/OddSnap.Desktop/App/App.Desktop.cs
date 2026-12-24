@@ -14,6 +14,13 @@ public partial class App
         ApplyFluentControlTheme();
     }
 
+    static partial void AskForScreen(ref bool isAllowed)
+    {
+        isAllowed = Desktop.Current.CanCapture;
+        if (!isAllowed)
+            Desktop.Current.AskToCapture();
+    }
+
     /// <summary>The controls look like those of the system, in its light or dark mode and its accent.</summary>
     internal static void ApplyFluentControlTheme()
     {
