@@ -263,8 +263,8 @@ public sealed partial class RegionOverlayForm : ScreenPixelForm
     private static int EmojiPickerIconSize => UiChrome.ScaleInt(32);
     private static int EmojiPickerPadding => UiChrome.ScaleInt(8);
     private static int EmojiPickerSearchBarHeight => UiChrome.ScaleInt(32);
-    private static float EmojiPickerRenderSize => UiChrome.ScaleFloat(22f);
-    private static int EmojiPickerWidth => EmojiPickerColumns * (EmojiPickerIconSize + EmojiPickerPadding) + EmojiPickerPadding + UiChrome.ScaleInt(6);
+    private static float EmojiPickerRenderSize => UiChrome.ScaleFloat(24f);
+    private static int EmojiPickerWidth => EmojiPickerColumns * (EmojiPickerIconSize + EmojiPickerPadding) + EmojiPickerPadding + UiChrome.ScaleInt(4);
 
     // Full emoji palette (searchable by name - includes semantic tags after |)
     private static readonly (string emoji, string name)[] EmojiPalette = {

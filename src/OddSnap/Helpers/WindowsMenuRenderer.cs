@@ -8,8 +8,7 @@ namespace OddSnap.Helpers;
 public static class WindowsMenuRenderer
 {
     public const int DefaultWidth = 240;
-    // WinUI MenuFlyoutItem: 14px text in a ~34px row.
-    public const int RowHeight = 34;
+    public const int RowHeight = 32;
     private const int IconSize = 20;
 
     /// <summary>
@@ -273,10 +272,10 @@ public static class WindowsMenuRenderer
 
             e.Graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             string shortcut = item.ShortcutKeyDisplayString ?? string.Empty;
-            int left = ScaleForScreen(_showImages ? 43 : 14);
+            int left = ScaleForScreen(_showImages ? 44 : 12);
             int shortcutWidth = string.IsNullOrEmpty(shortcut)
                 ? 0
-                : TextRenderer.MeasureText(e.Graphics, shortcut, item.Font).Width + ScaleForScreen(18);
+                : TextRenderer.MeasureText(e.Graphics, shortcut, item.Font).Width + ScaleForScreen(16);
 
             var labelRect = new Rectangle(
                 left,
@@ -306,10 +305,10 @@ public static class WindowsMenuRenderer
 
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
         {
-            int left = ScaleForScreen(_showImages ? 42 : 10);
+            int left = ScaleForScreen(_showImages ? 44 : 12);
             int y = e.Item.Height / 2;
             using var pen = new Pen(_sep);
-            e.Graphics.DrawLine(pen, left, y, e.Item.Width - ScaleForScreen(10), y);
+            e.Graphics.DrawLine(pen, left, y, e.Item.Width - ScaleForScreen(12), y);
         }
 
         public static GraphicsPath RoundedRect(Rectangle rect, int radius)

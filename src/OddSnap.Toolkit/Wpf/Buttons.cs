@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using OddSnap.Toolkit;
 
 namespace System.Windows.Controls.Primitives
 {
@@ -95,8 +96,10 @@ namespace System.Windows.Controls.Primitives
         }
     }
 
-    public class ToggleButton : ButtonBase
+    public class ToggleButton : ButtonBase, ISystemControlOwner
     {
+        void ISystemControlOwner.Used(double value) => Press();
+
         public static readonly RoutedEvent CheckedEvent = EventManager.RegisterRoutedEvent("Checked", RoutingStrategy.Bubble, typeof(ToggleButton)), UncheckedEvent = EventManager.RegisterRoutedEvent("Unchecked", RoutingStrategy.Bubble, typeof(ToggleButton));
         public static readonly DependencyProperty IsCheckedProperty = DependencyProperty.Register("IsChecked", typeof(bool?), typeof(ToggleButton),
             new FrameworkPropertyMetadata((bool?)false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d, e) => ((ToggleButton)d).OnIsCheckedChanged((bool?)e.NewValue)));
@@ -125,8 +128,15 @@ namespace System.Windows.Controls
 {
     using System.Windows.Controls.Primitives;
 
-    public class Button : ButtonBase
+    public class Button : ButtonBase, ISystemControlOwner
     {
+        void ISystemControlOwner.Used(double value) => Press();
+
+        internal override SystemControl? ForSystemAs(Rect area) => !HasUsualColor || PlainContent.Of(Content) is not var (icon, text) || (icon + text).Length == 0 ? null
+            : SystemControl.Of(this, ControlKind.Button, area) with { Icon = icon, Text = text, Look = MeaningForSystem };
+
+        private protected virtual ControlLook MeaningForSystem => IsDefault ? ControlLook.Main : ControlLook.Normal;
+
         public static readonly DependencyProperty IsDefaultProperty = DependencyProperty.Register("IsDefault", typeof(bool), typeof(Button)), IsCancelProperty = DependencyProperty.Register("IsCancel", typeof(bool), typeof(Button));
 
         /// <summary>Enter presses it, from anywhere in the window.</summary>
@@ -145,6 +155,8 @@ namespace System.Windows.Controls
 
     public class CheckBox : ToggleButton
     {
+        internal override SystemControl? ForSystemAs(Rect area) => SystemControl.Of(this, ControlKind.CheckBox, area) with { Value = IsChecked == true ? 1 : 0 };
+
         static CheckBox()
         {
             HorizontalContentAlignmentProperty.OverrideMetadata(typeof(CheckBox), new PropertyMetadata(HorizontalAlignment.Left));
@@ -154,6 +166,8 @@ namespace System.Windows.Controls
 
     public class RadioButton : ToggleButton
     {
+        internal override SystemControl? ForSystemAs(Rect area) => SystemControl.Of(this, ControlKind.RadioButton, area) with { Value = IsChecked == true ? 1 : 0 };
+
         static RadioButton()
         {
             HorizontalContentAlignmentProperty.OverrideMetadata(typeof(RadioButton), new PropertyMetadata(HorizontalAlignment.Left));
@@ -241,6 +255,21 @@ namespace Wpf.Ui.Controls
             })),
             MouseOverBackgroundProperty = Property<Brush?>("MouseOverBackground", null), PressedBackgroundProperty = Property<Brush?>("PressedBackground", null), PressedForegroundProperty = Property<Brush?>("PressedForeground", null);
 
+        private protected override ControlLook MeaningForSystem => Appearance switch
+        {
+            ControlAppearance.Primary => ControlLook.Main,
+            ControlAppearance.Danger => ControlLook.Danger,
+            _ => base.MeaningForSystem
+        };
+
+        internal override SystemControl? ForSystemAs(System.Windows.Rect area)
+        {
+            if (Appearance == ControlAppearance.Transparent || !HasUsualColor || PlainContent.Of(Icon) is not { } icon || PlainContent.Of(Content) is not { } content)
+                return null;
+            var (picture, text) = (icon.Icon ?? content.Icon, content.Text);
+            return picture is null && text.Length == 0 ? null : SystemControl.Of(this, ControlKind.Button, area) with { Icon = picture, Text = text, Look = MeaningForSystem };
+        }
+
         public ControlAppearance Appearance { get => (ControlAppearance)GetValue(AppearanceProperty)!; set => SetValue(AppearanceProperty, value); }
         public object? Icon { get => GetValue(IconProperty); set => SetValue(IconProperty, value); }
         public Brush? MouseOverBackground { get => (Brush?)GetValue(MouseOverBackgroundProperty); set => SetValue(MouseOverBackgroundProperty, value); }
@@ -291,6 +320,7 @@ namespace Wpf.Ui.Controls
         public object? OnContent { get => GetValue(OnContentProperty); set => SetValue(OnContentProperty, value); }
         public object? OffContent { get => GetValue(OffContentProperty); set => SetValue(OffContentProperty, value); }
         public string LabelPosition { get; set; } = "Right";
+        internal override SystemControl? ForSystem => SystemControl.Of(this, ControlKind.Switch, new Rect(RenderSize)) with { Value = IsChecked == true ? 1 : 0 };
         internal override double FocusRadius => RenderSize.Height / 2;
 
         private double Number(string key, double other) => TryFindResource(key) is double value ? value : other;

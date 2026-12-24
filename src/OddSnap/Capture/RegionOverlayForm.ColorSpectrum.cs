@@ -13,7 +13,7 @@ public sealed partial class RegionOverlayForm
 {
     private static int ColorPopupPadding => UiChrome.ScaleInt(12);
     private static int ColorSpectrumWidth => UiChrome.ScaleInt(232);
-    private static int ColorSpectrumHeight => UiChrome.ScaleInt(150);
+    private static int ColorSpectrumHeight => UiChrome.ScaleInt(152);
     private static int ColorHueHeight => UiChrome.ScaleInt(12);
     private static int ColorPopupGap => UiChrome.ScaleInt(12);
     private static int ColorRowHeight => UiChrome.ScaleInt(24);

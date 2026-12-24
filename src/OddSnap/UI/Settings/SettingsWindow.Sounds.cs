@@ -58,25 +58,40 @@ public partial class SettingsWindow
             ? Path.GetFileName(path)
             : LocalizationService.Translate("Choose the sounds OddSnap plays.");
         ChooseCaptureSoundButton.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
+        ShowCaptureSound(play: false);
+    }
+
+    private int _soundShown;
+
+    /// <summary>Reading a file takes a moment, and another sound may be chosen meanwhile.</summary>
+    private async void ShowCaptureSound(bool play)
+    {
+        int shown = ++_soundShown;
+        var path = _settingsService.Settings.CustomCaptureSoundPath;
+        try
+        {
+            var wav = await Task.Run(() => SoundService.GetCaptureSound(path));
+            if (shown != _soundShown)
+                return;
+            CaptureSoundWave.Show(wav);
+            if (!play)
+                return;
+            SoundService.Preview(wav);
+            CaptureSoundWave.Play(SoundService.GetLength(wav));
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("settings.sound-wave", "Could not show the capture sound.", ex);
+        }
     }
 
     private void ChooseCaptureSoundButton_Click(object sender, RoutedEventArgs e)
     {
         if (TryChooseCustomCaptureSound())
-            PlaySelectedCaptureSound();
+            ShowCaptureSound(play: true);
     }
 
-    private void PreviewCaptureSoundButton_Click(object sender, RoutedEventArgs e) => PlaySelectedCaptureSound();
-
-    private void PlaySelectedCaptureSound()
-    {
-        var path = _settingsService.Settings.CustomCaptureSoundPath;
-        if (_settingsService.Settings.SoundPack == SoundPack.Custom && !string.IsNullOrWhiteSpace(path) &&
-            SoundService.TryPreviewSoundFile(path))
-            return;
-
-        SoundService.PlayCaptureSound();
-    }
+    private void PreviewCaptureSoundButton_Click(object sender, RoutedEventArgs e) => ShowCaptureSound(play: true);
 
     /// <summary>Asks for an audio file and saves it as the custom capture sound. False when cancelled or unreadable.</summary>
     private bool TryChooseCustomCaptureSound()

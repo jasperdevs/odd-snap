@@ -41,10 +41,10 @@
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
         </Style>
         <Style x:Key="WizDot" TargetType="Border">
-            <Setter Property="Width" Value="6"/>
-            <Setter Property="Height" Value="6"/>
-            <Setter Property="CornerRadius" Value="3"/>
-            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Height" Value="8"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
             <Setter Property="Opacity" Value="0.35"/>
             <Setter Property="Background" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
         </Style>

@@ -685,11 +685,15 @@ namespace System.Windows
 
             double around = Media.Glass.Opacity;
             Media.Glass.Opacity *= Opacity;
-            DrawGlass(canvas);
-            _picture ??= Record();
-            canvas.DrawPicture(_picture);
-            foreach (var child in InDrawingOrder)
-                child.RenderTo(canvas);
+            if (!inPlace || !SystemControls.Show(this, canvas))
+            {
+                DrawGlass(canvas);
+                _picture ??= Record();
+                canvas.DrawPicture(_picture);
+                foreach (var child in InDrawingOrder)
+                    child.RenderTo(canvas);
+            }
+
             Media.Glass.Opacity = around;
 
             if (mask?.ToPaint(bounds) is { } maskPaint)
@@ -703,6 +707,9 @@ namespace System.Windows
         }
 
         private protected virtual void DrawGlass(SKCanvas canvas) { }
+
+        /// <summary>What the system can show in its place, or null when only we can draw it.</summary>
+        internal virtual OddSnap.Toolkit.SystemControl? ForSystem => null;
         private protected virtual void ClipToOwnShape(SKCanvas canvas) => canvas.ClipRect(DrawingContext.ToSk(new Rect(RenderSize)), SKClipOperation.Intersect, true);
 
         private SKPicture Record()

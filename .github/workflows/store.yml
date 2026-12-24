@@ -1,0 +1,85 @@
+name: Microsoft Store
+
+# Sends an update to the Microsoft Store. release.yml does it for every release. Started by hand, it can also leave a draft in
+# Partner Center to look at first. How to get the four secrets is in scripts/msix/README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Only make a draft in Partner Center, and don't submit it
+        type: boolean
+        default: true
+  workflow_call:
+    secrets:
+      STORE_TENANT_ID:
+        required: false
+      STORE_SELLER_ID:
+        required: false
+      STORE_CLIENT_ID:
+        required: false
+      STORE_CLIENT_SECRET:
+        required: false
+
+permissions:
+  contents: read
+
+concurrency: microsoft-store
+
+jobs:
+  store:
+    runs-on: windows-latest
+    name: Send to the Microsoft Store
+
+    steps:
+      # A release must not fail because the Store is not set up.
+      - name: Look for the Store secrets
+        id: secrets
+        shell: pwsh
+        env:
+          STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+          STORE_SELLER_ID: ${{ secrets.STORE_SELLER_ID }}
+          STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
+          STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+        run: |
+          $missing = @('STORE_TENANT_ID', 'STORE_SELLER_ID', 'STORE_CLIENT_ID', 'STORE_CLIENT_SECRET' | Where-Object { -not [Environment]::GetEnvironmentVariable($_) })
+          if ($missing) { Write-Output "::warning::Nothing was sent to the Microsoft Store. Missing secrets: $($missing -join ', '). See scripts/msix/README.md." }
+          "ready=$("$($missing.Count -eq 0)".ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
+      - name: Checkout
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Build packages
+        if: steps.secrets.outputs.ready == 'true'
+        shell: pwsh
+        run: |
+          'win-x64', 'win-arm64', 'win-x86' | ForEach-Object { ./scripts/msix/Build-Msix.ps1 -Runtime $_ }
+
+      - name: Install the Store's command-line tool
+        if: steps.secrets.outputs.ready == 'true'
+        uses: microsoft/microsoft-store-apppublisher@v1.4
+        with:
+          version: v0.4.5
+
+      - name: Sign in to Partner Center
+        if: steps.secrets.outputs.ready == 'true'
+        shell: pwsh
+        env:
+          STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+          STORE_SELLER_ID: ${{ secrets.STORE_SELLER_ID }}
+          STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
+          STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+        run: |
+          msstore reconfigure --tenantId $env:STORE_TENANT_ID --sellerId $env:STORE_SELLER_ID --clientId $env:STORE_CLIENT_ID --clientSecret $env:STORE_CLIENT_SECRET
+          if ($LASTEXITCODE -ne 0) { throw 'Partner Center did not take the secrets. The key may have expired, see scripts/msix/README.md.' }
+
+      - name: Send the update
+        if: steps.secrets.outputs.ready == 'true'
+        shell: pwsh
+        run: ./scripts/msix/Publish-Store.ps1 -Draft:$${{ inputs.draft == true }}

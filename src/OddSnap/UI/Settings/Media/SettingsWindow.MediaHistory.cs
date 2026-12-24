@@ -257,10 +257,10 @@ public partial class SettingsWindow
         {
             Background = Theme.Brush(Theme.SectionIconBg),
             CornerRadius = new CornerRadius(4),
-            Padding = new Thickness(5, 2, 5, 2),
+            Padding = new Thickness(4, 2, 4, 2),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(6, 0, 0, 6),
+            Margin = new Thickness(8, 0, 0, 8),
             ToolTip = "GIF media type",
             Child = new TextBlock
             {
@@ -336,8 +336,8 @@ public partial class SettingsWindow
                 Data = System.Windows.Media.Geometry.Parse("M8,5 L8,19 L19,12 Z"),
                 Fill = System.Windows.Media.Brushes.White,
                 Stretch = System.Windows.Media.Stretch.Uniform,
-                Width = 14,
-                Height = 14,
+                Width = 16,
+                Height = 16,
                 Margin = new Thickness(2, 0, 0, 0),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,

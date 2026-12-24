@@ -30,11 +30,13 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid Background="Transparent">
-                        <Border x:Name="Face" CornerRadius="6" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-                            <Border x:Name="Over" CornerRadius="6" Background="Transparent">
-                                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        <SystemFace>
+                            <Border x:Name="Face" CornerRadius="6" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                                <Border x:Name="Over" CornerRadius="6" Background="Transparent">
+                                    <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                                </Border>
                             </Border>
-                        </Border>
+                        </SystemFace>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="MinHeight" Value="32">
@@ -79,18 +81,20 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ui:Button">
                     <Grid Background="Transparent">
-                        <Border x:Name="Face" CornerRadius="6" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-                            <Border x:Name="Over" CornerRadius="6" Background="Transparent">
-                                <Grid Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <ContentPresenter x:Name="Icon" Content="{TemplateBinding Icon}" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                    <ContentPresenter x:Name="Text" Grid.Column="1" VerticalAlignment="Center"/>
-                                </Grid>
+                        <SystemFace>
+                            <Border x:Name="Face" CornerRadius="6" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                                <Border x:Name="Over" CornerRadius="6" Background="Transparent">
+                                    <Grid Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ContentPresenter x:Name="Icon" Content="{TemplateBinding Icon}" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                        <ContentPresenter x:Name="Text" Grid.Column="1" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </Border>
                             </Border>
-                        </Border>
+                        </SystemFace>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="Icon" Value="{x:Null}">
@@ -202,9 +206,11 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Border x:Name="Box" Width="16" Height="16" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorSecondaryBrush}" Background="{DynamicResource TextFieldBackgroundBrush}" VerticalAlignment="Center">
-                            <Path x:Name="Mark" Data="M 0,3.6 L 3,6.8 L 8.4,0" Stroke="{DynamicResource TextOnAccentFillColorPrimaryBrush}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
-                        </Border>
+                        <SystemFace VerticalAlignment="Center">
+                            <Border x:Name="Box" Width="16" Height="16" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorSecondaryBrush}" Background="{DynamicResource TextFieldBackgroundBrush}" VerticalAlignment="Center">
+                                <Path x:Name="Mark" Data="M 0,3.6 L 3,6.8 L 8.4,0" Stroke="{DynamicResource TextOnAccentFillColorPrimaryBrush}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                            </Border>
+                        </SystemFace>
                         <ContentPresenter Grid.Column="1" Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -235,9 +241,11 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Border x:Name="Box" Width="16" Height="16" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorSecondaryBrush}" Background="{DynamicResource TextFieldBackgroundBrush}" VerticalAlignment="Center">
-                            <Ellipse x:Name="Mark" Width="6" Height="6" Fill="{DynamicResource TextOnAccentFillColorPrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
-                        </Border>
+                        <SystemFace VerticalAlignment="Center">
+                            <Border x:Name="Box" Width="16" Height="16" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorSecondaryBrush}" Background="{DynamicResource TextFieldBackgroundBrush}" VerticalAlignment="Center">
+                                <Ellipse x:Name="Mark" Width="6" Height="6" Fill="{DynamicResource TextOnAccentFillColorPrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                            </Border>
+                        </SystemFace>
                         <ContentPresenter Grid.Column="1" Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -481,21 +489,23 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBox">
                     <Grid x:Name="All" Background="Transparent">
-                        <Border x:Name="Face" CornerRadius="6" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-                            <Border x:Name="Over" CornerRadius="6" Background="Transparent">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <ContentPresenter x:Name="Chosen" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" IsHitTestVisible="False"/>
-                                <TextBox x:Name="PART_EditableTextBox" Background="Transparent" BorderThickness="0" VerticalContentAlignment="Center" Visibility="Collapsed"/>
-                                <Border x:Name="Arrows" Grid.Column="1" Width="20" Height="20" CornerRadius="10" Margin="6,0,2,0" VerticalAlignment="Center">
-                                    <Path Data="M 0,3 L 3,0 L 6,3 M 0,7 L 3,10 L 6,7" Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <SystemFace>
+                            <Border x:Name="Face" CornerRadius="6" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                                <Border x:Name="Over" CornerRadius="6" Background="Transparent">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ContentPresenter x:Name="Chosen" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                    <TextBox x:Name="PART_EditableTextBox" Background="Transparent" BorderThickness="0" VerticalContentAlignment="Center" Visibility="Collapsed"/>
+                                    <Border x:Name="Arrows" Grid.Column="1" Width="20" Height="20" CornerRadius="10" Margin="6,0,2,0" VerticalAlignment="Center">
+                                        <Path Data="M 0,3 L 3,0 L 6,3 M 0,7 L 3,10 L 6,7" Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                </Grid>
                                 </Border>
-                            </Grid>
                             </Border>
-                        </Border>
+                        </SystemFace>
                         <Popup x:Name="PART_Popup" StaysOpen="False" Placement="Bottom" VerticalOffset="2" AllowsTransparency="True">
                             <Border x:Name="List" CornerRadius="{DynamicResource PopupCornerRadius}" Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1" Padding="5">
                                 <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -709,9 +719,9 @@
                                 <ColumnDefinition Width="28"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Border Width="20" Height="20" CornerRadius="5" Background="{TemplateBinding Background}" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                <TextBlock FontFamily="Segoe Fluent Icons" FontSize="13" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding BorderBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
+                            <Grid Width="20" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
                             <TextBlock Grid.Column="1" Text="{TemplateBinding Content}" FontSize="14" FontFamily="{DynamicResource UiFontFamily}" Foreground="{TemplateBinding Foreground}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                         </Grid>
                     </Border>
@@ -795,6 +805,15 @@
         <Setter Property="Margin" Value="0,10,0,9"/>
         <Setter Property="Padding" Value="10,0,0,0"/>
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+    </Style>
+
+    <Style x:Key="SectionDescription" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Margin" Value="0,-4,0,9"/>
+        <Setter Property="Padding" Value="10,0,0,0"/>
     </Style>
 
     <!-- The mark at the opened page is of Windows 11. -->

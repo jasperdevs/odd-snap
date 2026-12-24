@@ -46,7 +46,7 @@ internal sealed class CaptionPanel : DockPanel
         var title = new TextBlock { Text = T("Captions"), FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
         SetDock(title, Dock.Top);
         SetDock(_notice, Dock.Top);
-        _saveFile = new Button { Content = T("Save as .srt file"), HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
+        _saveFile = new Button { Content = T("Save as .srt file"), Height = Sizes.ControlHeight, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
         _saveFile.Click += (_, _) => SaveFile();
         SetDock(_saveFile, Dock.Bottom);
         Children.Add(title);
@@ -65,7 +65,7 @@ internal sealed class CaptionPanel : DockPanel
 
         if (!CaptionService.IsReady(_model))
         {
-            var download = new Button { Content = string.Format(T("Download, {0} MB"), CaptionService.MegabytesOf(_model)), Appearance = ControlAppearance.Primary, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 12, 0, 0) };
+            var download = new Button { Content = string.Format(T("Download, {0} MB"), CaptionService.MegabytesOf(_model)), Height = Sizes.ControlHeight, Appearance = ControlAppearance.Primary, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 12, 0, 0) };
             download.Click += async (_, _) => await WriteAsync();
             Notice(T("OddSnap writes down what is said, on this PC. Nothing is uploaded. It needs a speech model, which is downloaded once."), download);
             return;
@@ -98,7 +98,7 @@ internal sealed class CaptionPanel : DockPanel
         catch (Exception ex)
         {
             AppDiagnostics.LogError("captions.write", ex);
-            var again = new Button { Content = T("Try again"), HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 12, 0, 0) };
+            var again = new Button { Content = T("Try again"), Height = Sizes.ControlHeight, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 12, 0, 0) };
             again.Click += async (_, _) => await WriteAsync();
             Notice(T("Captions could not be made.") + "\n" + ex.Message, again);
         }
@@ -131,7 +131,7 @@ internal sealed class CaptionPanel : DockPanel
     private StackPanel CreateRow(int index)
     {
         var caption = _captions[index];
-        var time = new TextBlock { Text = TimelineBar.Format(caption.From), FontSize = 12, Margin = new Thickness(2, 0, 0, 3) };
+        var time = new TextBlock { Text = TimelineBar.Format(caption.From), FontSize = 12, Margin = new Thickness(2, 0, 0, 4) };
         time.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         var box = new Wpf.Ui.Controls.TextBox { Text = caption.Text, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Left, AcceptsReturn = false, ClearButtonEnabled = false, MaxLength = 300 };
         AutomationProperties.SetName(box, string.Format(T("Caption at {0}"), TimelineBar.Format(caption.From)));
@@ -148,7 +148,7 @@ internal sealed class CaptionPanel : DockPanel
             box.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
             e.Handled = true;
         };
-        return new StackPanel { Margin = new Thickness(0, 10, 0, 0), Children = { time, box } };
+        return new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { time, box } };
     }
 
     private void Notice(string text, UIElement? below = null)

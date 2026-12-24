@@ -34,6 +34,9 @@ osx-*)
     app=$work/OddSnap.app
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
     cp -R "$work/publish/." "$app/Contents/MacOS/"
+    # macOS gives its newest look, Liquid Glass, only to programs that say they were made for it. This number is where
+    # it looks, and the one of .NET is older. The first number is the oldest macOS that OddSnap starts on.
+    vtool -set-build-version macos 12.0 26.0 -replace -output "$app/Contents/MacOS/OddSnap" "$app/Contents/MacOS/OddSnap"
     cp src/OddSnap.Desktop/Assets/oddsnap.icns "$app/Contents/Resources/"
     sed "s/@VERSION@/$version/" scripts/desktop/Info.plist > "$app/Contents/Info.plist"
     # "-" signs without a certificate, so that the program runs under the same rules everywhere.

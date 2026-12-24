@@ -10,6 +10,9 @@ internal static class MacIcons
 {
     private const string Graphics_ = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
 
+    /// <summary>What Apple calls the icon that is drawn for this one of ours.</summary>
+    public static string? NameOf(string icon) => Names.GetValueOrDefault(icon);
+
     // The characters are those of Windows' icon font, and the names those of FluentIconData.
     private static readonly Dictionary<string, string> Names = new()
     {

@@ -238,6 +238,12 @@ namespace System.Windows.Controls
 
         static Control() => FocusableProperty.OverrideMetadata(typeof(Control), new PropertyMetadata(true));
 
+        /// <summary>The same as one of the system, which is in this area of the part that its template has for it.</summary>
+        internal virtual OddSnap.Toolkit.SystemControl? ForSystemAs(Rect area) => null;
+
+        /// <summary>It is in the color of all others, or in that of the one that does what the window is for.</summary>
+        private protected bool HasUsualColor => ReferenceEquals(Background, TryFindResource("ControlFillColorDefaultBrush")) || ReferenceEquals(Background, TryFindResource("AccentFillColorDefaultBrush"));
+
         private FrameworkElement? _root;
         private TemplateContent? _content;
         private ControlTemplate? _applied;

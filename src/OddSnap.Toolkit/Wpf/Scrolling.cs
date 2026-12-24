@@ -489,7 +489,7 @@ namespace System.Windows.Controls
         }
     }
 
-    public class Slider : RangeBase
+    public class Slider : RangeBase, OddSnap.Toolkit.ISystemControlOwner
     {
         public bool IsMoveToPointEnabled { get; set; }
         public bool IsSnapToTickEnabled { get; set; }
@@ -497,6 +497,9 @@ namespace System.Windows.Controls
         public Orientation Orientation { get; set; }
 
         static Slider() => MaximumProperty.OverrideMetadata(typeof(Slider), new PropertyMetadata(10.0));
+
+        void OddSnap.Toolkit.ISystemControlOwner.Used(double value) => Set(value);
+        internal override OddSnap.Toolkit.SystemControl? ForSystem => OddSnap.Toolkit.SystemControl.Of(this, OddSnap.Toolkit.ControlKind.Slider, new Rect(RenderSize)) with { Value = Value, Minimum = Minimum, Maximum = Maximum };
 
         private double Thumb => Number("SliderThumbSize", 20);
         private double ThumbWidth => Number("SliderThumbWidth", Thumb);

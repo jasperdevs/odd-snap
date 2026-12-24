@@ -183,7 +183,7 @@ internal sealed class CaptureControlBar : ScreenPixelForm
         var size = new Size(width, BarHeight);
         var bar = _wasDragged
             ? KeepInside(new Rectangle(Left + (Width - width) / 2, Top + Edge, size.Width, size.Height), _screenArea)
-            : GetPlacement(_captureRegion, _screenArea, size, UiChrome.ScaleInt(14), UiChrome.ScaleInt(12));
+            : GetPlacement(_captureRegion, _screenArea, size, UiChrome.ScaleInt(16), UiChrome.ScaleInt(12));
         Bounds = Rectangle.Inflate(bar, Edge, Edge);
     }
 
@@ -205,7 +205,7 @@ internal sealed class CaptureControlBar : ScreenPixelForm
         int buttonHeight = UiChrome.ScaleInt(32), edge = (height - buttonHeight) / 2;
         int x = origin + UiChrome.ScaleInt(16);
         if (_indicator is not null)
-            x += UiChrome.ScaleInt(18);
+            x += UiChrome.ScaleInt(16);
 
         // Round up so a ticking clock does not resize the bar for every digit.
         int step = UiChrome.ScaleInt(16);
@@ -216,7 +216,7 @@ internal sealed class CaptureControlBar : ScreenPixelForm
         for (int i = 0; i < _buttons.Length; i++)
         {
             int buttonWidth = ShowsLabel(_buttons[i])
-                ? UiChrome.ScaleInt(8 + 20 + 6 + 12) + MeasureText(LocalizationService.Translate(_buttons[i].Label), _labelFont)
+                ? UiChrome.ScaleInt(8 + 20 + 8 + 12) + MeasureText(LocalizationService.Translate(_buttons[i].Label), _labelFont)
                 : buttonHeight;
             _buttonRects[i] = new Rectangle(x, origin + (height - buttonHeight) / 2, buttonWidth, buttonHeight);
             x += buttonWidth + (i == _buttons.Length - 1 ? edge : UiChrome.ScaleInt(4));
@@ -319,7 +319,7 @@ internal sealed class CaptureControlBar : ScreenPixelForm
             FluentIcons.DrawIcon(g, button.Icon, new RectangleF(iconX, rect.Y + (rect.Height - icon) / 2f, icon, icon), color, 0f, active: button.Primary);
             if (labeled)
             {
-                int textX = iconX + icon + UiChrome.ScaleInt(6);
+                int textX = iconX + icon + UiChrome.ScaleInt(8);
                 g.DrawString(LocalizationService.Translate(button.Label), _labelFont, SketchRenderer.GetToolColorBrush(color),
                     new RectangleF(textX, rect.Y, rect.Right - textX, rect.Height), TextFormat);
             }

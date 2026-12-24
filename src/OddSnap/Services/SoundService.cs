@@ -76,20 +76,54 @@ public static partial class SoundService
         PlayAsync(custom ?? (_captureWav ??= Generate(SoundEvent.Capture, GenerateTapCaptureWav)));
     }
 
-    /// <summary>Plays a sound file once (settings preview). Returns false when it cannot be read.</summary>
-    public static bool TryPreviewSoundFile(string path)
+    /// <summary>What a capture sounds like with this pack, or with this file when the pack is Custom.</summary>
+    public static byte[] GetCaptureSound(string? customPath)
     {
-        try
+        if (_currentPack == SoundPack.Custom && !string.IsNullOrWhiteSpace(customPath))
         {
-            PlayAsync(LoadSoundFile(path));
-            return true;
+            try
+            {
+                return LoadSoundFile(customPath);
+            }
+            catch (Exception ex)
+            {
+                AppDiagnostics.LogWarning("sound.preview", $"Could not read {customPath}.", ex);
+            }
         }
-        catch (Exception ex)
-        {
-            AppDiagnostics.LogWarning("sound.preview", $"Could not play {path}.", ex);
-            return false;
-        }
+
+        return Generate(SoundEvent.Capture, GenerateTapCaptureWav);
     }
+
+    /// <summary>For the settings. Also when captures are silent.</summary>
+    public static void Preview(byte[] wav) => PlayAsync(wav);
+
+    /// <summary>How loud the sound is in each of so many parts, from 0 to 1 for the loudest.</summary>
+    internal static double[] GetLevels(byte[] wav, int parts)
+    {
+        var levels = new double[parts];
+        using var reader = new WaveFileReader(new MemoryStream(wav));
+        long count = reader.Length / 2;
+        if (count == 0 || reader.WaveFormat.BitsPerSample != 16)
+            return levels;
+        var bytes = new byte[count * 2];
+        reader.ReadExactly(bytes);
+        for (long i = 0; i < count; i++)
+        {
+            int part = (int)(i * parts / count);
+            levels[part] = Math.Max(levels[part], Math.Abs((double)BitConverter.ToInt16(bytes, (int)i * 2)));
+        }
+
+        double loudest = levels.Max();
+        // As ears hear it: half as strong is not half as loud.
+        return loudest == 0 ? levels : [.. levels.Select(level => Math.Pow(level / loudest, 0.7))];
+    }
+
+    public static TimeSpan GetLength(byte[] wav)
+    {
+        using var reader = new WaveFileReader(new MemoryStream(wav));
+        return reader.TotalTime;
+    }
+
     public static void PlayColorSound() { if (!IsPlaybackSuppressed) PlayAsync(_colorWav ??= Generate(SoundEvent.Color, GenerateColorWav)); }
     public static void PlayTextSound() { if (!IsPlaybackSuppressed) PlayAsync(_textWav ??= Generate(SoundEvent.Text, GenerateTextWav)); }
     public static void PlayScanSound() { if (!IsPlaybackSuppressed) PlayAsync(_scanWav ??= Generate(SoundEvent.Scan, GenerateScanWav)); }

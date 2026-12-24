@@ -193,7 +193,8 @@ internal static class Program
         });
         Check("Text is read from a picture", () =>
         {
-            using var picture = Desktop.Capture(area);
+            // The window alone where that works: on GitHub, macOS can put a question of its own on top of it.
+            using var picture = Desktop.CaptureWindow(Desktop.GetWindows().First(other => other.Title == window.Title).Handle) ?? Desktop.Capture(area);
             string text = Clipboards.Wait(() => OcrService.RecognizeAsync(picture, "en-US"));
             Require(text.Contains("OddSnap", StringComparison.Ordinal) && text.Contains("2468", StringComparison.Ordinal), $"'{text}'");
         });

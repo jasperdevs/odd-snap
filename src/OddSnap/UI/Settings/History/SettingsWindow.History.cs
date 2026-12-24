@@ -1453,7 +1453,7 @@ public partial class SettingsWindow
                     {
                         Height = 1,
                         Background = Theme.Brush(Theme.BorderSubtle),
-                        Margin = new Thickness(0, 14, 0, 0)
+                        Margin = new Thickness(0, 16, 0, 0)
                     });
                 }
 
@@ -1464,7 +1464,7 @@ public partial class SettingsWindow
                     FontWeight = FontWeights.SemiBold,
                     FontFamily = UiChrome.UiFontFamily,
                     Foreground = Theme.Brush(Theme.TextPrimary),
-                    Margin = new Thickness(0, 12, 0, 6)
+                    Margin = new Thickness(0, 12, 0, 8)
                 });
 
                 currentWrap = CreateHistoryWrapPanel(itemDate);

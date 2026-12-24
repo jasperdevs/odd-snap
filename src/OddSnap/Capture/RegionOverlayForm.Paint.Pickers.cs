@@ -104,12 +104,12 @@ public sealed partial class RegionOverlayForm
         var searchBrush = SketchRenderer.GetToolColorBrush(_emojiSearch.Length > 0
             ? UiChrome.SurfaceTextPrimary
             : UiChrome.SurfaceTextMuted);
-        g.DrawString(searchDisplay, searchFont, searchBrush, searchRect.X + UiChrome.ScaleInt(10), searchRect.Y + (searchRect.Height - g.MeasureString(searchDisplay, searchFont).Height) / 2f);
+        g.DrawString(searchDisplay, searchFont, searchBrush, searchRect.X + UiChrome.ScaleInt(12), searchRect.Y + (searchRect.Height - g.MeasureString(searchDisplay, searchFont).Height) / 2f);
         // Text cursor
         {
             float cursorX = _emojiSearch.Length > 0
-                ? searchRect.X + UiChrome.ScaleInt(10) + g.MeasureString(_emojiSearch, searchFont).Width - 2
-                : searchRect.X + UiChrome.ScaleInt(10);
+                ? searchRect.X + UiChrome.ScaleInt(12) + g.MeasureString(_emojiSearch, searchFont).Width - 2
+                : searchRect.X + UiChrome.ScaleInt(12);
             g.DrawLine(_pickerCursorPen!, cursorX, searchRect.Y + UiChrome.ScaleInt(8), cursorX, searchRect.Bottom - UiChrome.ScaleInt(8));
         }
 
@@ -186,11 +186,11 @@ public sealed partial class RegionOverlayForm
         var searchBrush = SketchRenderer.GetToolColorBrush(_fontSearch.Length > 0
             ? UiChrome.SurfaceTextPrimary : UiChrome.SurfaceTextMuted);
         var searchFont = GetPickerSearchFont();
-        g.DrawString(searchDisplay, searchFont, searchBrush, searchRect.X + UiChrome.ScaleInt(10), searchRect.Y + (searchRect.Height - g.MeasureString(searchDisplay, searchFont).Height) / 2f);
+        g.DrawString(searchDisplay, searchFont, searchBrush, searchRect.X + UiChrome.ScaleInt(12), searchRect.Y + (searchRect.Height - g.MeasureString(searchDisplay, searchFont).Height) / 2f);
         {
             float cursorX = _fontSearch.Length > 0
-                ? searchRect.X + UiChrome.ScaleInt(10) + g.MeasureString(_fontSearch, searchFont).Width - 2
-                : searchRect.X + UiChrome.ScaleInt(10);
+                ? searchRect.X + UiChrome.ScaleInt(12) + g.MeasureString(_fontSearch, searchFont).Width - 2
+                : searchRect.X + UiChrome.ScaleInt(12);
             g.DrawLine(_pickerCursorPen!, cursorX, searchRect.Y + UiChrome.ScaleInt(8), cursorX, searchRect.Bottom - UiChrome.ScaleInt(8));
         }
         g.TextRenderingHint = TextRenderingHint.SystemDefault;

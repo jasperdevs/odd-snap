@@ -385,3 +385,14 @@ jobs:
           & scripts/winget/Submit-WingetSubmission.ps1 `
             -ManifestDirectory $manifestDir `
             -GitHubToken $env:WINGET_TOKEN
+
+  # After the release: Microsoft checks every update, which can take days, and a problem there must not hold the others up.
+  store:
+    needs: publish
+    name: Microsoft Store
+    uses: ./.github/workflows/store.yml
+    secrets:
+      STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+      STORE_SELLER_ID: ${{ secrets.STORE_SELLER_ID }}
+      STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
+      STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}

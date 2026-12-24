@@ -1034,8 +1034,8 @@ public partial class SettingsWindow : Window
                 ToolTip = $"Insert {label} token",
                 Height = 32,
                 MinWidth = 0,
-                Padding = new Thickness(10, 0, 10, 0),
-                Margin = new Thickness(0, 0, 6, 6),
+                Padding = new Thickness(8, 0, 8, 0),
+                Margin = new Thickness(0, 0, 8, 8),
                 Tag = token,
             };
             AutomationProperties.SetName(button, $"Insert {label} token");

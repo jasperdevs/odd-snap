@@ -6,7 +6,6 @@ using OddSnap.Services;
 using Wpf.Ui.Controls;
 using Button = Wpf.Ui.Controls.Button;
 using HorizontalAlignment = System.Windows.HorizontalAlignment;
-using Orientation = System.Windows.Controls.Orientation;
 using Size = System.Drawing.Size;
 using TextBlock = System.Windows.Controls.TextBlock;
 
@@ -29,7 +28,7 @@ internal sealed class ResizeWindow : Window
     {
         _original = original;
         Title = T("Resize");
-        Width = 380;
+        Width = Sizes.DialogWidth;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
@@ -38,12 +37,12 @@ internal sealed class ResizeWindow : Window
         SetResourceReference(BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
         SetResourceReference(ForegroundProperty, "TextFillColorPrimaryBrush");
 
-        var fields = new Grid { Margin = new Thickness(24, 20, 24, 0) };
+        var fields = new Grid { Margin = WindowParts.Edge };
         fields.ColumnDefinitions.Add(new ColumnDefinition());
         fields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
         fields.ColumnDefinitions.Add(new ColumnDefinition());
         var left = new StackPanel { Children = { Caption("Width"), _width } };
-        var times = new TextBlock { Text = "×", FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 6) };
+        var times = new TextBlock { Text = "×", FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 8) };
         var right = new StackPanel { Children = { Caption("Height"), _height } };
         Grid.SetColumn(times, 1);
         Grid.SetColumn(right, 2);
@@ -51,24 +50,12 @@ internal sealed class ResizeWindow : Window
         fields.Children.Add(times);
         fields.Children.Add(right);
 
-        var presets = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(24, 12, 24, 20) };
-        foreach (int percent in new[] { 25, 50, 75, 100, 200 })
-        {
-            var preset = new Button { Content = $"{percent}%", Margin = new Thickness(0, 0, 6, 0), MinWidth = 56, HorizontalContentAlignment = HorizontalAlignment.Center };
-            preset.Click += (_, _) => SetSize(_original.Width * percent / 100d);
-            presets.Children.Add(preset);
-        }
+        var presets = WindowParts.Row(8, [.. new[] { 25, 50, 75, 100, 200 }.Select(percent => WindowParts.Preset($"{percent}%", () => SetSize(_original.Width * percent / 100d)))]);
+        presets.Margin = new Thickness(24, 12, 24, 0);
 
-        _accept = new Button { Content = T("Resize"), Appearance = ControlAppearance.Primary, MinWidth = 112, IsDefault = true, Margin = new Thickness(8, 0, 0, 0) };
-        _accept.Click += (_, _) => { Result = Read(); Close(); };
-        var cancel = new Button { Content = T("Cancel"), MinWidth = 112, IsCancel = true };
-        cancel.Click += (_, _) => Close();
-        var footer = new Border
-        {
-            Padding = new Thickness(24, 16, 24, 16),
-            Child = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, _accept } },
-        };
-        var layout = new StackPanel { Children = { fields, presets, footer } };
+        _accept = WindowParts.Answer("Resize", () => { Result = Read(); Close(); }, does: true);
+        _accept.IsDefault = true;
+        var layout = new StackPanel { Children = { fields, presets, WindowParts.Footer(null, WindowParts.Answer("Cancel", Close, cancels: true), _accept) } };
         Content = layout;
 
         _width.TextChanged += (_, _) => Follow(_width, _height, (double)_original.Height / _original.Width);
@@ -83,7 +70,7 @@ internal sealed class ResizeWindow : Window
 
     private static string T(string text) => LocalizationService.Translate(text);
 
-    private static TextBlock Caption(string text) => new() { Text = T(text), FontSize = 14, Margin = new Thickness(0, 0, 0, 6) };
+    private static TextBlock Caption(string text) => new() { Text = T(text), FontSize = 14, Margin = new Thickness(0, 0, 0, 8) };
 
     private static Wpf.Ui.Controls.TextBox Field(string name)
     {

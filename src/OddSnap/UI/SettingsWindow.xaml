@@ -5,7 +5,7 @@
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:sys="clr-namespace:System;assembly=mscorlib"
         Title="OddSnap Settings"
-        Height="634" Width="802"
+        Height="640" Width="800"
         MinHeight="440" MinWidth="500"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
@@ -28,7 +28,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
                         <Grid Background="Transparent">
-                            <Border x:Name="Bd" CornerRadius="4" Padding="12,6,12,10" Background="Transparent">
+                            <Border x:Name="Bd" CornerRadius="4" Padding="12,8" Background="Transparent">
                                 <TextBlock x:Name="Tb" Text="{TemplateBinding Content}" FontSize="14"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                             </Border>
@@ -51,7 +51,7 @@
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
-            <Setter Property="Margin" Value="0,4,0,6"/>
+            <Setter Property="Margin" Value="0,4,0,8"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
         </Style>
 
@@ -129,16 +129,16 @@
 
         <!-- Standard 32px text box; the default padding cuts off descenders at this height. -->
         <Style TargetType="ui:TextBox" BasedOn="{StaticResource {x:Type ui:TextBox}}">
-            <Setter Property="Padding" Value="10,4,10,5"/>
+            <Setter Property="Padding" Value="12,4"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
 
         <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
-            <Setter Property="MinWidth" Value="180"/>
+            <Setter Property="MinWidth" Value="160"/>
             <Setter Property="Height" Value="32"/>
             <Setter Property="FontSize" Value="14"/>
             <!-- Windows 11 ComboBox content padding, so text fits the standard 32px height -->
-            <Setter Property="Padding" Value="11,0,0,0"/>
+            <Setter Property="Padding" Value="12,0,0,0"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
 
@@ -197,6 +197,10 @@
             <Setter Property="Margin" Value="0,2,0,0"/>
         </Style>
 
+        <Style x:Key="SectionDescription" TargetType="TextBlock" BasedOn="{StaticResource InfoText}">
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+
         <Style x:Key="SettingsHelperText" TargetType="TextBlock" BasedOn="{StaticResource InfoText}">
             <Setter Property="Margin" Value="0,0,0,4"/>
         </Style>
@@ -216,7 +220,7 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Margin" Value="0,0,18,0"/>
+            <Setter Property="Margin" Value="0,0,20,0"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
@@ -244,7 +248,7 @@
         <Style x:Key="InlineTagChip" TargetType="Border">
             <Setter Property="CornerRadius" Value="4"/>
             <Setter Property="Background" Value="{DynamicResource ThemeTabActiveBrush}"/>
-            <Setter Property="Padding" Value="5,2"/>
+            <Setter Property="Padding" Value="4,2"/>
             <Setter Property="Margin" Value="0,0,4,0"/>
         </Style>
 
@@ -341,7 +345,7 @@
                 </StackPanel.Style>
                 <ui:Button x:Name="MenuButton" Content="&#xE700;" Style="{StaticResource TitleBarAction}" Margin="4,0,0,0" Visibility="Collapsed"
                            ToolTip="Open menu" AutomationProperties.Name="Open menu" Click="MenuButton_Click"/>
-                <TextBlock x:Name="TitleText" Text="Settings" FontSize="12" FontFamily="{DynamicResource UiFontFamily}" Margin="16,0,6,0" VerticalAlignment="Center"
+                <TextBlock x:Name="TitleText" Text="Settings" FontSize="12" FontFamily="{DynamicResource UiFontFamily}" Margin="16,0,8,0" VerticalAlignment="Center"
                            Foreground="{DynamicResource ThemeTextPrimaryBrush}"/>
                 <ui:Button x:Name="SearchButton" Content="&#xE721;" Style="{StaticResource TitleBarAction}" Visibility="Collapsed"
                            ToolTip="Search settings" AutomationProperties.Name="Search settings" Click="SearchButton_Click"/>
@@ -365,7 +369,7 @@
                     </Grid.RowDefinitions>
 
                     <!-- App identity, where Windows Settings has the account -->
-                    <StackPanel Orientation="Horizontal" Margin="4,0,4,18">
+                    <StackPanel Orientation="Horizontal" Margin="4,0,4,16">
                         <Image x:Name="SidebarLogo" Width="40" Height="36" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
                         <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="OddSnap" FontSize="14" FontWeight="SemiBold"
@@ -405,7 +409,7 @@
                                             <Setter Property="Template">
                                                 <Setter.Value>
                                                     <ControlTemplate TargetType="ListBoxItem">
-                                                        <Border x:Name="ItemBd" CornerRadius="4" Padding="10,7" Margin="0,1"
+                                                        <Border x:Name="ItemBd" CornerRadius="4" Padding="12,8" Margin="0,1"
                                                                 Background="Transparent">
                                                             <ContentPresenter/>
                                                         </Border>
@@ -445,12 +449,12 @@
                                              Checked="TabChanged" Style="{StaticResource NavItem}"/>
                                 <RadioButton x:Name="StickersTab" Tag="&#xE76E;" Content="Stickers" GroupName="Main"
                                              Checked="TabChanged" Style="{StaticResource NavItem}"/>
-                                <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="8,10,8,10"/>
+                                <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="8"/>
                                 <RadioButton x:Name="HistoryTab" Tag="&#xE81C;" Content="History" GroupName="Main"
                                              Checked="TabChanged" Style="{StaticResource NavItem}"/>
                                 <RadioButton x:Name="UploadsTab" Tag="&#xE898;" Content="Uploads" GroupName="Main"
                                              Checked="TabChanged" Style="{StaticResource NavItem}"/>
-                                <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="8,10,8,10"/>
+                                <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="8"/>
                                 <RadioButton x:Name="AboutTab" Tag="&#xE946;" Content="About" GroupName="Main"
                                              Checked="TabChanged" Style="{StaticResource NavItem}"/>
                             </StackPanel>
@@ -465,7 +469,7 @@
             <Grid x:Name="PageHost" Grid.Row="1" Grid.Column="1" ClipToBounds="True">
                 <TextBlock x:Name="PageTitleText"
                            Text="General"
-                           Margin="26,0,26,0"
+                           Margin="24,0,24,0"
                            FontSize="28"
                            FontWeight="SemiBold"
                            FontFamily="{DynamicResource UiDisplayFontFamily}"
@@ -478,24 +482,24 @@
             <controls:LazyPage x:Name="HotkeysPanelPage" Visibility="Collapsed">
                 <controls:LazyPage.PageTemplate>
                     <DataTemplate>
-                    <ScrollViewer x:Name="HotkeysPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
+                    <ScrollViewer x:Name="HotkeysPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,48,24,24">
                         <StackPanel>
                             <TextBlock Text="Toolbar" Style="{StaticResource SectionLabel}"/>
                             <Border Style="{StaticResource SettingCard}" Padding="0" Margin="0">
                                 <StackPanel x:Name="ToolbarPinnedList" Background="Transparent" MinHeight="44"/>
                             </Border>
 
-                            <TextBlock Text="More menu" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="More menu" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border Style="{StaticResource SettingCard}" Padding="0" Margin="0">
                                 <StackPanel x:Name="ToolbarMoreList" Background="Transparent" MinHeight="44"/>
                             </Border>
 
-                            <TextBlock Text="Other shortcuts" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Other shortcuts" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border Style="{StaticResource SettingCard}" Padding="0" Margin="0">
                                 <StackPanel x:Name="OtherShortcutsList"/>
                             </Border>
 
-                            <Border Style="{StaticResource SettingCard}" Margin="0,18,0,0">
+                            <Border Style="{StaticResource SettingCard}" Margin="0,20,0,0">
                                 <Grid Style="{StaticResource SettingRow}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -529,7 +533,7 @@
             <controls:LazyPage x:Name="CapturePanelPage" Visibility="Collapsed">
                 <controls:LazyPage.PageTemplate>
                     <DataTemplate>
-                    <ScrollViewer x:Name="CapturePanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
+                    <ScrollViewer x:Name="CapturePanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,48,24,24">
                         <StackPanel>
                             <TextBlock Text="Capture tool" Style="{StaticResource SectionLabel}"/>
                             <Border Style="{StaticResource SettingCard}">
@@ -749,7 +753,7 @@
                                           Checked="FastCaptureCheck_Changed" Unchecked="FastCaptureCheck_Changed"/>
                             </Grid>
                             </Border>
-                            <TextBlock Text="Background" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Background" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border Style="{StaticResource SettingCard}">
                                 <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
@@ -788,7 +792,7 @@
                                         Click="BackdropLookButton_Click"/>
                                 </Grid>
                             </Border>
-                            <TextBlock Text="Private info" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Private info" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border Style="{StaticResource SettingCard}">
                                 <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
@@ -828,18 +832,18 @@
                                                  Checked="FindPrivateInfoCheck_Changed" Unchecked="FindPrivateInfoCheck_Changed"/>
                                 </Grid>
                             </Border>
-                            <Border x:Name="PrivateInfoKeywordsCard" Style="{StaticResource SettingCard}" Padding="16,12,16,14">
+                            <Border x:Name="PrivateInfoKeywordsCard" Style="{StaticResource SettingCard}" Padding="16,12">
                                 <StackPanel Margin="36,0,0,0">
                                     <TextBlock Text="Words to hide" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Separate them with commas. Use * for any characters, like *@gmail.com or sk-*"
                                                Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
-                                    <ui:TextBox x:Name="PrivateInfoKeywordsBox" Margin="0,10,0,0" PlaceholderText="Jane Doe, *@gmail.com, 555-0134"
+                                    <ui:TextBox x:Name="PrivateInfoKeywordsBox" Margin="0,8,0,0" PlaceholderText="Jane Doe, *@gmail.com, 555-0134"
                                                 TextWrapping="Wrap" Height="Auto" MinHeight="32" MaxHeight="120" ClearButtonEnabled="False"
                                                 AutomationProperties.Name="Words to hide"
                                                 TextChanged="PrivateInfoKeywordsBox_TextChanged"/>
                                 </StackPanel>
                             </Border>
-                            <TextBlock Text="Overlay" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Overlay" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border Style="{StaticResource SettingCard}">
                                 <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
@@ -978,7 +982,7 @@
                                           Checked="SmoothFreehandCheck_Changed" Unchecked="SmoothFreehandCheck_Changed"/>
                             </Grid>
                             </Border>
-                            <TextBlock Text="Output" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Output" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border Style="{StaticResource SettingCard}">
                                 <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
@@ -1040,7 +1044,7 @@
                                           Checked="HdrCaptureCompatibleModeCheck_Changed" Unchecked="HdrCaptureCompatibleModeCheck_Changed"/>
                             </Grid>
                             </Border>
-                            <TextBlock Text="After capture" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="After capture" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border Style="{StaticResource SettingCard}">
                                 <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
@@ -1158,7 +1162,7 @@
                                           Checked="ShowRecentCapturesCheck_Changed" Unchecked="ShowRecentCapturesCheck_Changed"/>
                             </Grid>
                             </Border>
-                            <TextBlock Text="Saving" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Saving" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border Style="{StaticResource SettingCard}">
                                 <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions>
@@ -1196,7 +1200,7 @@
                                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                                AutomationProperties.Name="Current save folder"/>
                                 </StackPanel>
-                                <Button x:Name="BrowseSaveDirBtn" Content="Browse" Grid.Column="2" MinWidth="90"
+                                <Button x:Name="BrowseSaveDirBtn" Content="Browse" Grid.Column="2" MinWidth="96"
                                         VerticalAlignment="Center" ToolTip="Choose save folder"
                                         AutomationProperties.Name="Choose save folder"
                                         Click="BrowseButton_Click"/>
@@ -1244,13 +1248,13 @@
                                              TextChanged="FileNameTemplateBox_TextChanged"
                                              Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}"
                                              BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
-                                    <WrapPanel x:Name="FileNameTokenPanel" Margin="0,8,0,-6"/>
-                                    <TextBlock x:Name="FileNameTemplatePreviewText" FontSize="12" Margin="0,6,0,0"
+                                    <WrapPanel x:Name="FileNameTokenPanel" Margin="0,8,0,-8"/>
+                                    <TextBlock x:Name="FileNameTemplatePreviewText" FontSize="12" Margin="0,8,0,0"
                                                Foreground="{DynamicResource ThemeTextSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock x:Name="CaptureSavePreferenceStatusText"
                                                Style="{StaticResource SettingsStatusText}"
                                                Visibility="Collapsed"
-                                               Margin="0,6,0,0"/>
+                                               Margin="0,8,0,0"/>
                                 </StackPanel>
                             </Grid>
                             </Border>
@@ -1416,7 +1420,7 @@
                                     <TextBlock Text="Max file size" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Text="Larger files become a JPEG, with fewer pixels if that is not enough." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
                                 </StackPanel>
-                                <ComboBox x:Name="MaxScreenshotCombo" Grid.Column="2" MinWidth="170" VerticalAlignment="Center"
+                                <ComboBox x:Name="MaxScreenshotCombo" Grid.Column="2" MinWidth="160" VerticalAlignment="Center"
                                           AutomationProperties.Name="Max file size"
                                           SelectionChanged="MaxScreenshotCombo_Changed">
                                     <ComboBoxItem Content="Any size" Tag="0"/>
@@ -1440,7 +1444,7 @@
             <controls:LazyPage x:Name="RecordingPanelPage" Visibility="Collapsed">
                 <controls:LazyPage.PageTemplate>
                     <DataTemplate>
-                    <ScrollViewer x:Name="RecordingPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
+                    <ScrollViewer x:Name="RecordingPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,48,24,24">
                         <StackPanel>
                             <TextBlock Text="Recording" Style="{StaticResource SectionLabel}"/>
                             <Border Style="{StaticResource Card}">
@@ -1584,7 +1588,7 @@
                                        Visibility="Collapsed"
                                        Margin="4,8,0,0"/>
 
-                            <TextBlock x:Name="AudioSettingsLabel" Text="Audio" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock x:Name="AudioSettingsLabel" Text="Audio" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border x:Name="VideoOnlySettings" Style="{StaticResource Card}">
                                 <StackPanel>
                                     <Border Style="{StaticResource SettingCard}">
@@ -1644,7 +1648,7 @@
                                 </StackPanel>
                             </Border>
 
-                            <TextBlock Text="Before recording" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Before recording" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <Border Style="{StaticResource SettingCard}">
@@ -1693,7 +1697,7 @@
                                 </StackPanel>
                             </Border>
 
-                            <TextBlock Text="Clicks and keys" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Clicks and keys" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <Border Style="{StaticResource SettingCard}">
@@ -1732,7 +1736,7 @@
                                             <TextBlock Text="Shortcuts only, or everything you type, passwords too." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ComboBox x:Name="RecordingKeysCombo" MinWidth="150" Margin="0,0,16,0" VerticalAlignment="Center"
+                                            <ComboBox x:Name="RecordingKeysCombo" MinWidth="160" Margin="0,0,16,0" VerticalAlignment="Center"
                                                       AutomationProperties.Name="Which keys to show"
                                                       SelectionChanged="RecordingKeysCombo_Changed">
                                                 <ComboBoxItem Content="Shortcuts only" Tag="Shortcuts"/>
@@ -1747,7 +1751,7 @@
                                 </StackPanel>
                             </Border>
 
-                            <TextBlock Text="Edit" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Edit" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <Border Style="{StaticResource SettingCard}">
@@ -1787,7 +1791,7 @@
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                             <TextBlock Text="Start" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                            <ComboBox x:Name="TrimStartCombo" MinWidth="130" Margin="0,0,16,0" VerticalAlignment="Center"
+                                            <ComboBox x:Name="TrimStartCombo" MinWidth="160" Margin="0,0,16,0" VerticalAlignment="Center"
                                                       AutomationProperties.Name="Cut from the start"
                                                       SelectionChanged="TrimStartCombo_Changed">
                                                 <ComboBoxItem Content="Nothing" Tag="0"/>
@@ -1799,7 +1803,7 @@
                                                 <ComboBoxItem Content="10 seconds" Tag="10"/>
                                             </ComboBox>
                                             <TextBlock Text="End" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                            <ComboBox x:Name="TrimEndCombo" MinWidth="130" Margin="0" VerticalAlignment="Center"
+                                            <ComboBox x:Name="TrimEndCombo" MinWidth="160" Margin="0" VerticalAlignment="Center"
                                                       AutomationProperties.Name="Cut from the end"
                                                       SelectionChanged="TrimEndCombo_Changed">
                                                 <ComboBoxItem Content="Nothing" Tag="0"/>
@@ -1837,7 +1841,7 @@
                                 </StackPanel>
                             </Border>
 
-                            <TextBlock Text="Captions" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Captions" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <Border Style="{StaticResource SettingCard}">
@@ -1873,7 +1877,7 @@
                                             <TextBlock Text="Speech model" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="The accurate one hears more but takes about three times as long." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
                                         </StackPanel>
-                                        <ComboBox x:Name="CaptionModelCombo" Grid.Column="2" MinWidth="170" VerticalAlignment="Center"
+                                        <ComboBox x:Name="CaptionModelCombo" Grid.Column="2" MinWidth="160" VerticalAlignment="Center"
                                                   AutomationProperties.Name="Speech model"
                                                   SelectionChanged="CaptionModelCombo_Changed">
                                             <ComboBoxItem Content="Fast, 60 MB" Tag="Fast"/>
@@ -1884,7 +1888,7 @@
                                 </StackPanel>
                             </Border>
 
-                            <TextBlock Text="File size" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="File size" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <Border Style="{StaticResource SettingCard}">
@@ -1901,7 +1905,7 @@
                                             <TextBlock Text="Max recording size" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Larger ones are made to fit, with a lower quality. Handy for chat apps with a limit." Style="{StaticResource SettingDescription}" TextWrapping="Wrap"/>
                                         </StackPanel>
-                                        <ComboBox x:Name="MaxRecordingCombo" Grid.Column="2" MinWidth="170" VerticalAlignment="Center"
+                                        <ComboBox x:Name="MaxRecordingCombo" Grid.Column="2" MinWidth="160" VerticalAlignment="Center"
                                                   AutomationProperties.Name="Max recording size"
                                                   SelectionChanged="MaxRecordingCombo_Changed">
                                             <ComboBoxItem Content="Any size" Tag="0"/>
@@ -1918,7 +1922,7 @@
                                 </StackPanel>
                             </Border>
 
-                            <TextBlock Text="Camera" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Camera" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <Border Style="{StaticResource SettingCard}">
@@ -1992,7 +1996,7 @@
             <controls:LazyPage x:Name="OcrPanelPage" Visibility="Collapsed">
                 <controls:LazyPage.PageTemplate>
                     <DataTemplate>
-                    <ScrollViewer x:Name="OcrPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
+                    <ScrollViewer x:Name="OcrPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,48,24,24">
                         <StackPanel>
                             <TextBlock Text="Recognition" Style="{StaticResource SectionLabel}"/>
                             <Border Style="{StaticResource Card}">
@@ -2053,7 +2057,7 @@
                                        AutomationProperties.LiveSetting="Polite"
                                        Margin="4,8,0,0"/>
 
-                            <TextBlock Text="Translation" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Translation" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
 
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
@@ -2151,8 +2155,8 @@
                                        AutomationProperties.LiveSetting="Polite"
                                        Margin="4,8,0,0"/>
 
-                            <TextBlock Text="Engines" Style="{StaticResource SectionLabel}" Margin="0,18,0,2"/>
-                            <TextBlock Text="Only for translating. Reading text is built into Windows." Style="{StaticResource SettingDescription}" Margin="0,0,0,8"/>
+                            <TextBlock Text="Engines" Style="{StaticResource SectionLabel}" Margin="0,20,0,4"/>
+                            <TextBlock Text="Only for translating. Reading text is built into Windows." Style="{StaticResource SectionDescription}"/>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <Border Style="{StaticResource SettingCard}">
@@ -2248,7 +2252,7 @@
                 </controls:LazyPage.PageTemplate>
             </controls:LazyPage>
 
-            <ScrollViewer x:Name="SettingsPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
+            <ScrollViewer x:Name="SettingsPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,48,24,24">
                 <StackPanel>
                     <TextBlock Text="Startup" Style="{StaticResource SectionLabel}"/>
                     <Border Style="{StaticResource SettingCard}">
@@ -2329,7 +2333,7 @@
                     AutomationProperties.Name="Startup preference status"
                     AutomationProperties.LiveSetting="Polite"
                     Margin="16,0,0,8"/>
-                    <TextBlock Text="Appearance" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                    <TextBlock Text="Appearance" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                     <Border Style="{StaticResource SettingCard}">
                         <Grid Style="{StaticResource SettingRow}">
                         <Grid.ColumnDefinitions>
@@ -2421,7 +2425,7 @@
                                   Checked="DisableAnimationsCheck_Changed" Unchecked="DisableAnimationsCheck_Changed"/>
                     </Grid>
                     </Border>
-                    <TextBlock Text="Sound" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                    <TextBlock Text="Sound" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                     <Border Style="{StaticResource SettingCard}">
                         <Grid Style="{StaticResource SettingRow}">
                         <Grid.ColumnDefinitions>
@@ -2439,11 +2443,14 @@
                                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                         </StackPanel>
                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <ui:Button x:Name="PreviewCaptureSoundButton" Appearance="Transparent" Width="32" Height="32" MinWidth="0" Padding="0"
+                        <ui:Button x:Name="PreviewCaptureSoundButton" Appearance="Transparent" Height="32" MinWidth="0" Padding="8,0"
                                    Margin="0,0,8,0" ToolTip="Play the capture sound"
                                    AutomationProperties.Name="Play the capture sound"
                                    Click="PreviewCaptureSoundButton_Click">
-                            <ui:SymbolIcon Symbol="Play16" FontSize="16"/>
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Play16" FontSize="16"/>
+                                <controls:SoundWave x:Name="CaptureSoundWave" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
                         </ui:Button>
                         <Button x:Name="ChooseCaptureSoundButton" Content="Change file" Margin="0,0,8,0" Visibility="Collapsed"
                                 ToolTip="Choose the audio file (WAV, MP3, M4A, WMA, FLAC) played when you capture"
@@ -2512,7 +2519,7 @@
                     Style="{StaticResource SettingsStatusText}"
                     Visibility="Collapsed"
                     Margin="4,8,0,0"/>
-                    <TextBlock Text="Back up and reset" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                    <TextBlock Text="Back up and reset" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                     <Border Style="{StaticResource SettingCard}">
                         <Grid Style="{StaticResource SettingRow}">
                             <Grid.ColumnDefinitions>
@@ -2528,7 +2535,7 @@
                                 <TextBlock Text="Export your settings to a file, or import them on another PC." Style="{StaticResource SettingDescription}"/>
                             </StackPanel>
                             <!-- One above the other where the names are long, so the text keeps its room. -->
-                            <WrapPanel Grid.Column="2" MaxWidth="270" VerticalAlignment="Center">
+                            <WrapPanel Grid.Column="2" MaxWidth="280" VerticalAlignment="Center">
                                 <Button x:Name="ExportSettingsBtn" Content="Export settings"
                                         Margin="8,2,0,2" HorizontalAlignment="Stretch" ToolTip="Export redacted settings to a JSON file"
                                         AutomationProperties.Name="Export settings"
@@ -2573,7 +2580,7 @@
             <controls:LazyPage x:Name="ToastPanelPage" Visibility="Collapsed">
                 <controls:LazyPage.PageTemplate>
                     <DataTemplate>
-                    <ScrollViewer x:Name="ToastPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22"
+                    <ScrollViewer x:Name="ToastPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,48,24,24"
                                   PreviewMouseMove="ToastPanel_PreviewMouseMove"
                                   PreviewMouseLeftButtonUp="ToastPanel_PreviewMouseLeftButtonUp">
                         <StackPanel>
@@ -2671,11 +2678,11 @@
                                                AutomationProperties.Name="Toast preference status"
                                                AutomationProperties.HelpText="{Binding Text, RelativeSource={RelativeSource Self}}"
                                                AutomationProperties.LiveSetting="Polite"
-                                               Margin="34,5,0,0"/>
+                                               Margin="36,4,0,0"/>
                                 </StackPanel>
                             </Border>
 
-                            <TextBlock Text="Behavior" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Behavior" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <Border Style="{StaticResource SettingCard}">
@@ -2718,7 +2725,7 @@
                                               Checked="ToastFadeOutCheck_Changed" Unchecked="ToastFadeOutCheck_Changed"/>
                                     </Grid>
                                     </Border>
-                                    <Border x:Name="ToastFadeDurationSeparator" Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,9,0,9"/>
+                                    <Border x:Name="ToastFadeDurationSeparator" Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,8"/>
                                     <Border Style="{StaticResource SettingCard}" Visibility="{Binding Visibility, ElementName=ToastFadeDurationRow}">
                                         <Grid x:Name="ToastFadeDurationRow" Style="{StaticResource SettingRow}">
                                         <Grid.ColumnDefinitions>
@@ -2820,7 +2827,7 @@
                                 </StackPanel>
                             </Border>
 
-                            <TextBlock Text="Preview buttons" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Preview buttons" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <Border Style="{StaticResource SettingCard}">
@@ -2876,7 +2883,7 @@
                                                             <Border x:Name="ToastSlotTopInnerLeft"
                                                                     Width="32" Height="32" CornerRadius="4"
                                                                     HorizontalAlignment="Left" VerticalAlignment="Top"
-                                                                    Margin="40,6,0,0"
+                                                                    Margin="48,8,0,0"
                                                                     Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
                                                                     ToolTip="Move selected toast button to top inner-left"
                                                                     AutomationProperties.Name="top inner-left toast slot"
@@ -2936,7 +2943,7 @@
                                                             <Border x:Name="ToastSlotBottomInnerLeft"
                                                                     Width="32" Height="32" CornerRadius="4"
                                                                     HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                                                                    Margin="40,0,0,6"
+                                                                    Margin="48,0,0,8"
                                                                     Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
                                                                     ToolTip="Move selected toast button to bottom inner-left"
                                                                     AutomationProperties.Name="bottom inner-left toast slot"
@@ -3242,7 +3249,7 @@
             <controls:LazyPage x:Name="AboutPanelPage" Visibility="Collapsed">
                 <controls:LazyPage.PageTemplate>
                     <DataTemplate>
-                    <ScrollViewer x:Name="AboutPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
+                    <ScrollViewer x:Name="AboutPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,48,24,24">
                         <StackPanel>
                             <TextBlock Text="Updates and dependencies" Style="{StaticResource SectionLabel}"/>
                             <Border Style="{StaticResource SettingCard}">
@@ -3264,13 +3271,13 @@
                                     <TextBlock x:Name="UpdateDetailText" Text="" Style="{StaticResource SettingDescription}"
                                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                                AutomationProperties.Name="Update details"/>
-                                    <ProgressBar x:Name="UpdateProgressBar" Height="3" Margin="0,6,0,0" Visibility="Collapsed"/>
+                                    <ProgressBar x:Name="UpdateProgressBar" Height="3" Margin="0,8,0,0" Visibility="Collapsed"/>
                                 </StackPanel>
                                 <Button x:Name="CheckUpdatesButton" Grid.Column="2" Content="Check now" Margin="8,0,0,0"
                                         VerticalAlignment="Center" ToolTip="Check for updates"
                                         AutomationProperties.Name="Check for updates"
                                         Click="CheckUpdatesButton_Click"/>
-                                <Button x:Name="DownloadUpdateButton" Grid.Column="3" Content="Open release" Margin="6,0,0,0"
+                                <Button x:Name="DownloadUpdateButton" Grid.Column="3" Content="Open release" Margin="8,0,0,0"
                                         VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Open or install the latest release"
                                         AutomationProperties.Name="Open or install update"
                                         Click="DownloadUpdateButton_Click"/>
@@ -3303,8 +3310,8 @@
                             ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                             AutomationProperties.Name="Update preference status"
                             AutomationProperties.LiveSetting="Polite"
-                            Margin="34,5,0,0"/>
-                            <TextBlock Text="Help" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            Margin="36,4,0,0"/>
+                            <TextBlock Text="Help" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <ui:CardAction x:Name="TutorialAction" Style="{StaticResource SupportCardAction}"
                                            AutomationProperties.Name="How it works"
                                            Click="Tutorial_Click">
@@ -3358,7 +3365,7 @@
                                               Checked="WriteDiagnosticLogsCheck_Changed" Unchecked="WriteDiagnosticLogsCheck_Changed"/>
                                 </Grid>
                             </Border>
-                            <TextBlock Text="Links" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Links" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <ui:CardAction Style="{StaticResource SupportCardAction}" Tag="https://github.com/jasperdevs/odd-snap" ToolTip="https://github.com/jasperdevs/odd-snap"
                                            AutomationProperties.Name="Source code" Click="AboutLink_Click">
                                 <Grid>
@@ -3409,7 +3416,7 @@
                                     </StackPanel>
                                 </Grid>
                             </ui:CardAction>
-                            <TextBlock Text="Support" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Support" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <ui:CardAction x:Name="KoFiSupportAction" Style="{StaticResource SupportCardAction}"
                                            AutomationProperties.Name="Open Ko-fi support link"
                                            ToolTip="https://ko-fi.com/T6T71X9ZAM"
@@ -3453,7 +3460,7 @@
                                     </StackPanel>
                                 </Grid>
                             </ui:CardAction>
-                            <TextBlock Text="Uninstall" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="Uninstall" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Border Style="{StaticResource SettingCard}">
                                 <Grid Style="{StaticResource SettingRow}">
                                     <Grid.ColumnDefinitions>
@@ -3475,7 +3482,7 @@
                                             Click="UninstallButton_Click"/>
                                 </Grid>
                             </Border>
-                            <Border Style="{StaticResource SettingCard}" Margin="0,18,0,4">
+                            <Border Style="{StaticResource SettingCard}" Margin="0,20,0,4">
                                 <Grid Style="{StaticResource SettingRow}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -3500,12 +3507,12 @@
             <controls:LazyPage x:Name="HistoryPanelPage" Visibility="Collapsed">
                 <controls:LazyPage.PageTemplate>
                     <DataTemplate>
-                    <Grid x:Name="HistoryPanel" Margin="26,58,26,0">
+                    <Grid x:Name="HistoryPanel" Margin="24,56,24,0">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <Grid Margin="0,0,0,10">
+                        <Grid Margin="0,0,0,8">
                             <WrapPanel x:Name="HistoryTabs">
                                 <RadioButton x:Name="HistoryCapturesSubTab" Content="Captures" GroupName="HistorySub"
                                              IsChecked="True" Checked="HistorySubTabChanged" Style="{StaticResource SubTab}"/>
@@ -3518,7 +3525,7 @@
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
                                         Visibility="{Binding Visibility, ElementName=HistoryCapturesView}">
                                 <Button x:Name="SelectBtn" Content="Select" Style="{StaticResource HistoryActionButton}"
-                                         Margin="0,0,6,0" ToolTip="Select history items"
+                                         Margin="0,0,8,0" ToolTip="Select history items"
                                          AutomationProperties.Name="Select history items"
                                          AutomationProperties.HelpText="Select history items"
                                          Click="ToggleSelectMode"/>
@@ -3543,7 +3550,7 @@
                             </Grid.RowDefinitions>
 
                             <!-- Category dropdown + actions -->
-                            <Border Grid.Row="0" Padding="0,0,0,6">
+                            <Border Grid.Row="0" Padding="0,0,0,8">
                                 <StackPanel>
                                     <!-- The filters share the row, up to a comfortable width. -->
                                     <Grid>
@@ -3645,9 +3652,9 @@
                                                             AutomationProperties.Name="Refresh image search index"
                                                             Click="ReindexAllBtn_Click"/>
                                                 </StackPanel>
-                                                <ProgressBar x:Name="ImageSearchLoadingBar" Width="110" Height="3"
+                                                <ProgressBar x:Name="ImageSearchLoadingBar" Width="112" Height="3"
                                                              IsIndeterminate="True" Visibility="Collapsed"
-                                                             Margin="22,6,0,0" HorizontalAlignment="Left"/>
+                                                             Margin="24,8,0,0" HorizontalAlignment="Left"/>
                                             </StackPanel>
                                         </Border>
                                         </StackPanel>
@@ -3685,13 +3692,13 @@
                             </Border>
 
                             <!-- Images history -->
-                            <ScrollViewer x:Name="ImagesPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,2,10,14"
+                            <ScrollViewer x:Name="ImagesPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,8,16"
                                           ScrollChanged="HistoryPanel_ScrollChanged">
                                 <StackPanel x:Name="HistoryStack"/>
                             </ScrollViewer>
 
                             <!-- Videos / GIF history -->
-                            <ScrollViewer x:Name="GifsPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,2,10,14"
+                            <ScrollViewer x:Name="GifsPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,8,16"
                                           ScrollChanged="GifPanel_ScrollChanged"
                                           Visibility="Collapsed">
                                 <StackPanel x:Name="GifStack"/>
@@ -3699,28 +3706,28 @@
 
                             <!-- Text history -->
                             <ScrollViewer x:Name="TextPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                                          Padding="0,2,10,14" Visibility="Collapsed"
+                                          Padding="0,0,8,16" Visibility="Collapsed"
                                           ScrollChanged="OcrPanel_ScrollChanged">
                                 <StackPanel x:Name="OcrStack"/>
                             </ScrollViewer>
 
                             <!-- Color history -->
                             <ScrollViewer x:Name="ColorsPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                                          Padding="0,2,10,14" Visibility="Collapsed"
+                                          Padding="0,0,8,16" Visibility="Collapsed"
                                           ScrollChanged="ColorsPanel_ScrollChanged">
                                 <StackPanel x:Name="ColorStack"/>
                             </ScrollViewer>
 
                             <!-- Sticker history -->
                             <ScrollViewer x:Name="StickersPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                                          Padding="0,2,10,14" Visibility="Collapsed"
+                                          Padding="0,0,8,16" Visibility="Collapsed"
                                           ScrollChanged="StickerPanel_ScrollChanged">
                                 <StackPanel x:Name="StickerStack"/>
                             </ScrollViewer>
 
                             <!-- Code/QR history -->
                             <ScrollViewer x:Name="CodesPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                                          Padding="0,2,10,14" Visibility="Collapsed"
+                                          Padding="0,0,8,16" Visibility="Collapsed"
                                           ScrollChanged="CodesPanel_ScrollChanged">
                                 <StackPanel x:Name="CodeStack"/>
                             </ScrollViewer>
@@ -3738,13 +3745,13 @@
                                            AutomationProperties.LiveSetting="Polite"/>
                                 <TextBlock x:Name="HistoryEmptyLabel" Text="Screenshots will appear here after capture." FontSize="14"
                                            FontFamily="{DynamicResource UiFontFamily}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" TextAlignment="Center"
-                                           TextWrapping="Wrap" Margin="0,7,0,0"
+                                           TextWrapping="Wrap" Margin="0,8,0,0"
                                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                            AutomationProperties.Name="History empty state detail"
                                            AutomationProperties.HelpText="{Binding Text, RelativeSource={RelativeSource Self}}"
                                            AutomationProperties.LiveSetting="Polite"/>
                                 <Button x:Name="HistoryEmptyRetryButton" Content="Retry" Style="{StaticResource HistoryActionButton}"
-                                        HorizontalAlignment="Center" Margin="0,14,0,0" Visibility="Collapsed"
+                                        HorizontalAlignment="Center" Margin="0,16,0,0" Visibility="Collapsed"
                                         ToolTip="Retry loading history"
                                         AutomationProperties.Name="Retry loading history"
                                         AutomationProperties.HelpText="Retry loading history"
@@ -3752,7 +3759,7 @@
                             </StackPanel>
 
                             <!-- Bottom bar -->
-                            <Border Grid.Row="2" Padding="0,4,14,8">
+                            <Border Grid.Row="2" Padding="0,4,16,8">
                                 <DockPanel LastChildFill="False">
                                     <TextBlock x:Name="HistoryCountText" FontSize="12" VerticalAlignment="Center"
                                                DockPanel.Dock="Left"
@@ -3769,7 +3776,7 @@
                                 </DockPanel>
                             </Border>
                         </Grid>
-                        <ScrollViewer x:Name="HistorySettingsView" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,-26,0" Padding="0,0,26,12">
+                        <ScrollViewer x:Name="HistorySettingsView" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,-24,0" Padding="0,0,24,12">
                             <StackPanel>
                                 <TextBlock Text="Captures" Style="{StaticResource SectionLabel}"/>
                                 <Border Style="{StaticResource SettingCard}">
@@ -3857,8 +3864,8 @@
                                 <TextBlock x:Name="HistoryPreferenceStatusText"
                                 Style="{StaticResource SettingsStatusText}"
                                 Visibility="Collapsed"
-                                Margin="34,5,0,0"/>
-                                <TextBlock Text="Search" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                                Margin="36,4,0,0"/>
+                                <TextBlock Text="Search" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                                 <Border Style="{StaticResource SettingCard}">
                                     <Grid Style="{StaticResource SettingRow}">
                                     <Grid.ColumnDefinitions>
@@ -3918,7 +3925,7 @@
                                                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                                    AutomationProperties.Name="Image index status"
                                                    AutomationProperties.LiveSetting="Polite"
-                                                   Margin="0,6,0,0"/>
+                                                   Margin="0,8,0,0"/>
                                     </StackPanel>
                                     <Button x:Name="ResetImageIndexesBtn" Grid.Column="2" Content="Reset cache"
                                             MinWidth="120" VerticalAlignment="Center"
@@ -3958,7 +3965,7 @@
             <controls:LazyPage x:Name="StickerSettingsPanelPage" Visibility="Collapsed">
                 <controls:LazyPage.PageTemplate>
                     <DataTemplate>
-                    <ScrollViewer x:Name="StickerSettingsPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
+                    <ScrollViewer x:Name="StickerSettingsPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,48,24,24">
                         <StackPanel>
                                 <TextBlock Text="Provider" Style="{StaticResource SectionLabel}"/>
                                 <Border Style="{StaticResource Card}">
@@ -4026,7 +4033,7 @@
                                         </StackPanel>
 
                                         <StackPanel x:Name="StickerLocalCpuPanel" Visibility="Collapsed">
-                                            <TextBlock Text="Local models" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                                            <TextBlock Text="Local models" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
 
                                             <Border Style="{StaticResource Card}">
                                             <StackPanel>
@@ -4160,7 +4167,7 @@
                                             </StackPanel>
                                             </Border>
 
-                                            <TextBlock Text="Output" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                                            <TextBlock Text="Output" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
 
                                             <Border Style="{StaticResource Card}">
                                             <StackPanel>
@@ -4217,7 +4224,7 @@
             <controls:LazyPage x:Name="UploadsPanelPage" Visibility="Collapsed">
                 <controls:LazyPage.PageTemplate>
                     <DataTemplate>
-                    <ScrollViewer x:Name="UploadsPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,46,26,22">
+                    <ScrollViewer x:Name="UploadsPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,48,24,24">
                         <StackPanel>
                             <StackPanel x:Name="ImageUploadsPanel">
                                 <TextBlock Text="Destination" Style="{StaticResource SectionLabel}"/>
@@ -4271,7 +4278,7 @@
                             <!-- Imgur settings -->
                             <controls:ProviderSection x:Name="ImgurSettings" Header="Imgur" IconSource="pack://application:,,,/Assets/imgur_sq.png" Visibility="Collapsed">
                                 <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                         <Border Style="{StaticResource InlineTagChip}">
                                             <TextBlock Text="PNG" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                         </Border>
@@ -4290,10 +4297,10 @@
                                              Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
                                              TextChanged="ImgurClientIdBox_Changed"/>
 
-                                    <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,10,0,10"/>
+                                    <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,12"/>
 
                                     <TextBlock Text="Access token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                    <PasswordBox x:Name="ImgurTokenBox" MinWidth="145" HorizontalAlignment="Stretch"
+                                    <PasswordBox x:Name="ImgurTokenBox" MinWidth="160" HorizontalAlignment="Stretch"
                                              ToolTip="Optional. Uploads go to your Imgur account."
                                              AutomationProperties.Name="Imgur access token"
                                              AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
@@ -4305,7 +4312,7 @@
                             <!-- ImgBB settings -->
                             <controls:ProviderSection x:Name="ImgBBSettings" Header="ImgBB" IconSource="pack://application:,,,/Assets/imgbb_sq.png" Visibility="Collapsed">
                                 <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                         <Border Style="{StaticResource InlineTagChip}">
                                             <TextBlock Text="PNG" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                         </Border>
@@ -4318,7 +4325,7 @@
                                         <TextBlock Text="  32MB max · Free" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                     </StackPanel>
                                     <TextBlock Text="API key" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                    <PasswordBox x:Name="ImgBBKeyBox" MinWidth="145" HorizontalAlignment="Stretch"
+                                    <PasswordBox x:Name="ImgBBKeyBox" MinWidth="160" HorizontalAlignment="Stretch"
                                              ToolTip="Get a free API key at api.imgbb.com"
                                              AutomationProperties.Name="ImgBB API key"
                                              AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
@@ -4329,7 +4336,7 @@
 
                             <controls:ProviderSection x:Name="ImgPileSettings" Header="imgpile" IconSource="pack://application:,,,/Assets/imgpile_sq.png" Visibility="Collapsed">
                                 <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                         <Border Style="{StaticResource InlineTagChip}">
                                             <TextBlock Text="Image" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                         </Border>
@@ -4339,7 +4346,7 @@
                                         <TextBlock Text="  100MB max · Direct CDN URL" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                     </StackPanel>
                                     <TextBlock Text="API token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                    <PasswordBox x:Name="ImgPileTokenBox" MinWidth="145" HorizontalAlignment="Stretch"
+                                    <PasswordBox x:Name="ImgPileTokenBox" MinWidth="160" HorizontalAlignment="Stretch"
                                              AutomationProperties.Name="imgpile API token"
                                              AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                              Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
@@ -4350,7 +4357,7 @@
                             <!-- Catbox info -->
                             <controls:ProviderSection x:Name="CatboxSettings" Header="Catbox" IconSource="pack://application:,,,/Assets/catbox_sq.png" Visibility="Collapsed">
                                 <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                         <Border Style="{StaticResource InlineTagChip}">
                                             <TextBlock Text="Any file" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                         </Border>
@@ -4363,7 +4370,7 @@
                             <!-- Litterbox info -->
                             <controls:ProviderSection x:Name="LitterboxSettings" Header="Litterbox" IconSource="pack://application:,,,/Assets/litterbox_sq.png" Visibility="Collapsed">
                                 <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                         <Border Style="{StaticResource InlineTagChip}">
                                             <TextBlock Text="Any file" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                         </Border>
@@ -4379,7 +4386,7 @@
                             <!-- Gyazo settings -->
                             <controls:ProviderSection x:Name="GyazoSettings" Header="Gyazo" IconSource="pack://application:,,,/Assets/gyazo_sq.png" Visibility="Collapsed">
                                 <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                         <Border Style="{StaticResource InlineTagChip}">
                                             <TextBlock Text="PNG" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                         </Border>
@@ -4392,7 +4399,7 @@
                                         <TextBlock Text="  25MB max · Free tier + Pro $4/mo" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                     </StackPanel>
                                     <TextBlock Text="Access token" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                    <PasswordBox x:Name="GyazoTokenBox" MinWidth="145" HorizontalAlignment="Stretch"
+                                    <PasswordBox x:Name="GyazoTokenBox" MinWidth="160" HorizontalAlignment="Stretch"
                                              AutomationProperties.Name="Gyazo access token"
                                              AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                              Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
@@ -4403,7 +4410,7 @@
                             <!-- file.io info -->
                             <controls:ProviderSection x:Name="FileIoSettings" Header="file.io" IconSource="pack://application:,,,/Assets/fileio_sq.png" Visibility="Collapsed">
                                 <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                         <Border Style="{StaticResource InlineTagChip}">
                                             <TextBlock Text="Any file" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                         </Border>
@@ -4419,7 +4426,7 @@
                             <!-- Uguu info -->
                             <controls:ProviderSection x:Name="UguuSettings" Header="Uguu" IconSource="pack://application:,,,/Assets/uguu_sq.png" Visibility="Collapsed">
                                 <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                         <Border Style="{StaticResource InlineTagChip}">
                                             <TextBlock Text="Any file" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                         </Border>
@@ -4434,7 +4441,7 @@
 
                             <controls:ProviderSection x:Name="TmpFilesSettings" Header="tmpfiles.org" IconSource="pack://application:,,,/Assets/tmpfiles_sq.png" Visibility="Collapsed">
                                 <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                         <Border Style="{StaticResource InlineTagChip}">
                                             <TextBlock Text="Any file" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                         </Border>
@@ -4449,7 +4456,7 @@
 
                             <controls:ProviderSection x:Name="GofileSettings" Header="Gofile" IconSource="pack://application:,,,/Assets/gofile_sq.png" Visibility="Collapsed">
                                 <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                         <Border Style="{StaticResource InlineTagChip}">
                                             <TextBlock Text="Any file" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                         </Border>
@@ -4465,7 +4472,7 @@
                             <!-- S3-Compatible settings -->
                             <controls:ProviderSection x:Name="S3Settings" Header="S3 / R2 / B2" IconSource="pack://application:,,,/Assets/aws_sq.png" Visibility="Collapsed">
                                 <StackPanel>
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                             <Border Style="{StaticResource InlineTagChip}">
                                                 <TextBlock Text="Any file" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                             </Border>
@@ -4473,13 +4480,13 @@
                                         </StackPanel>
 
                                         <TextBlock Text="Endpoint URL" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="S3EndpointBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
+                                        <TextBox x:Name="S3EndpointBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
                                                  ToolTip="e.g. https://s3.us-east-1.amazonaws.com or https://your-id.r2.cloudflarestorage.com"
                                                  AutomationProperties.Name="S3 endpoint URL"
                                                  Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
                                                  TextChanged="S3EndpointBox_Changed"/>
 
-                                        <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,10,0,10"/>
+                                        <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,12"/>
 
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -4489,7 +4496,7 @@
                                             </Grid.ColumnDefinitions>
                                             <StackPanel>
                                                 <TextBlock Text="Bucket" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                <TextBox x:Name="S3BucketBox" MinWidth="145" MaxWidth="320" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
+                                                <TextBox x:Name="S3BucketBox" MinWidth="160" MaxWidth="320" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
                                                          ToolTip="Bucket name for S3-compatible uploads"
                                                          AutomationProperties.Name="S3 bucket"
                                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
@@ -4497,7 +4504,7 @@
                                             </StackPanel>
                                             <StackPanel Grid.Column="2">
                                                 <TextBlock Text="Region" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                <TextBox x:Name="S3RegionBox" Text="auto" MinWidth="145" MaxWidth="320" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
+                                                <TextBox x:Name="S3RegionBox" Text="auto" MinWidth="160" MaxWidth="320" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
                                                          ToolTip="Region for S3-compatible uploads, or auto"
                                                          AutomationProperties.Name="S3 region"
                                                          Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
@@ -4505,26 +4512,26 @@
                                             </StackPanel>
                                         </Grid>
 
-                                        <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,10,0,10"/>
+                                        <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,12"/>
 
                                         <TextBlock Text="Access Key" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="S3AccessKeyBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
+                                        <TextBox x:Name="S3AccessKeyBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
                                                  ToolTip="Access key ID for the selected S3-compatible service"
                                                  AutomationProperties.Name="S3 access key"
                                                  Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
                                                  TextChanged="S3AccessKeyBox_Changed"/>
 
                                         <TextBlock Text="Secret Key" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <PasswordBox x:Name="S3SecretKeyBox" MinWidth="145" HorizontalAlignment="Stretch"
+                                        <PasswordBox x:Name="S3SecretKeyBox" MinWidth="160" HorizontalAlignment="Stretch"
                                                  AutomationProperties.Name="S3 secret key"
                                                  AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                                  Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
                                                  PasswordChanged="S3SecretKeyBox_Changed"/>
 
-                                        <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,10,0,10"/>
+                                        <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,12"/>
 
                                         <TextBlock Text="Public URL (optional)" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="S3PublicUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
+                                        <TextBox x:Name="S3PublicUrlBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
                                                  ToolTip="Custom domain for public links, e.g. https://cdn.example.com"
                                                  AutomationProperties.Name="S3 public URL"
                                                  Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
@@ -4535,12 +4542,12 @@
                             <controls:ProviderSection x:Name="DropboxSettings" Header="Dropbox" IconSource="pack://application:,,,/Assets/dropbox_sq.png" Visibility="Collapsed">
                                 <StackPanel>
                                         <TextBlock Text="Access token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <PasswordBox x:Name="DropboxTokenBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="DropboxTokenBox_Changed"
+                                        <PasswordBox x:Name="DropboxTokenBox" MinWidth="160" HorizontalAlignment="Stretch" PasswordChanged="DropboxTokenBox_Changed"
                                                  AutomationProperties.Name="Dropbox access token"
                                                  AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                                  Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="Folder / path prefix" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="DropboxPathBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="DropboxPathBox_Changed"
+                                        <TextBox x:Name="DropboxPathBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="DropboxPathBox_Changed"
                                                  ToolTip="Dropbox folder or path prefix for uploads"
                                                  AutomationProperties.Name="Dropbox path prefix"
                                                  Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
@@ -4550,12 +4557,12 @@
                             <controls:ProviderSection x:Name="GoogleDriveSettings" Header="Google Drive" IconSource="pack://application:,,,/Assets/gdrive_sq.png" Visibility="Collapsed">
                                 <StackPanel>
                                         <TextBlock Text="Access token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <PasswordBox x:Name="GoogleDriveTokenBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="GoogleDriveTokenBox_Changed"
+                                        <PasswordBox x:Name="GoogleDriveTokenBox" MinWidth="160" HorizontalAlignment="Stretch" PasswordChanged="GoogleDriveTokenBox_Changed"
                                                  AutomationProperties.Name="Google Drive access token"
                                                  AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                                  Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="Folder ID (optional)" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="GoogleDriveFolderBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="GoogleDriveFolderBox_Changed"
+                                        <TextBox x:Name="GoogleDriveFolderBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="GoogleDriveFolderBox_Changed"
                                                  ToolTip="Optional Google Drive folder ID for uploads"
                                                  AutomationProperties.Name="Google Drive folder ID"
                                                  Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
@@ -4565,12 +4572,12 @@
                             <controls:ProviderSection x:Name="OneDriveSettings" Header="OneDrive" IconSource="pack://application:,,,/Assets/onedrive_sq.png" Visibility="Collapsed">
                                 <StackPanel>
                                         <TextBlock Text="Access token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <PasswordBox x:Name="OneDriveTokenBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="OneDriveTokenBox_Changed"
+                                        <PasswordBox x:Name="OneDriveTokenBox" MinWidth="160" HorizontalAlignment="Stretch" PasswordChanged="OneDriveTokenBox_Changed"
                                                  AutomationProperties.Name="OneDrive access token"
                                                  AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                                  Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="Folder" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="OneDriveFolderBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="OneDriveFolderBox_Changed"
+                                        <TextBox x:Name="OneDriveFolderBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="OneDriveFolderBox_Changed"
                                                  ToolTip="OneDrive folder for uploads"
                                                  AutomationProperties.Name="OneDrive folder"
                                                  Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
@@ -4580,7 +4587,7 @@
                             <controls:ProviderSection x:Name="AzureSettings" Header="Azure Blob" IconSource="pack://application:,,,/Assets/azure_sq.png" Visibility="Collapsed">
                                 <StackPanel>
                                         <TextBlock Text="Container SAS URL" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <PasswordBox x:Name="AzureBlobSasBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="AzureBlobSasBox_Changed"
+                                        <PasswordBox x:Name="AzureBlobSasBox" MinWidth="160" HorizontalAlignment="Stretch" PasswordChanged="AzureBlobSasBox_Changed"
                                                  AutomationProperties.Name="Azure Blob SAS URL"
                                                  AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                                  Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
@@ -4590,17 +4597,17 @@
                             <controls:ProviderSection x:Name="GitHubSettings" Header="GitHub" IconSource="pack://application:,,,/Assets/github_on_dark.png" Visibility="Collapsed">
                                 <StackPanel>
                                         <TextBlock Text="Token" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <PasswordBox x:Name="GitHubTokenBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="GitHubTokenBox_Changed"
+                                        <PasswordBox x:Name="GitHubTokenBox" MinWidth="160" HorizontalAlignment="Stretch" PasswordChanged="GitHubTokenBox_Changed"
                                                  AutomationProperties.Name="GitHub token"
                                                  AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                                  Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="Repo (owner/name)" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="GitHubRepoBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="GitHubRepoBox_Changed"
+                                        <TextBox x:Name="GitHubRepoBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="GitHubRepoBox_Changed"
                                                  ToolTip="GitHub repository in owner/name format"
                                                  AutomationProperties.Name="GitHub repository"
                                                  Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="Branch" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="GitHubBranchBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="GitHubBranchBox_Changed"
+                                        <TextBox x:Name="GitHubBranchBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="GitHubBranchBox_Changed"
                                                  ToolTip="GitHub branch used for uploads"
                                                  AutomationProperties.Name="GitHub branch"
                                                  Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
@@ -4610,12 +4617,12 @@
                             <controls:ProviderSection x:Name="ImmichSettings" Header="Immich" IconSource="pack://application:,,,/Assets/immich_sq.png" Visibility="Collapsed">
                                 <StackPanel>
                                         <TextBlock Text="Base URL" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="ImmichUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="ImmichUrlBox_Changed"
+                                        <TextBox x:Name="ImmichUrlBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="ImmichUrlBox_Changed"
                                                  ToolTip="Immich server base URL"
                                                  AutomationProperties.Name="Immich base URL"
                                                  Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="API key" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <PasswordBox x:Name="ImmichApiKeyBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="ImmichApiKeyBox_Changed"
+                                        <PasswordBox x:Name="ImmichApiKeyBox" MinWidth="160" HorizontalAlignment="Stretch" PasswordChanged="ImmichApiKeyBox_Changed"
                                                  AutomationProperties.Name="Immich API key"
                                                  AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it."
                                                  Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
@@ -4625,95 +4632,95 @@
                             <controls:ProviderSection x:Name="FtpSettings" Header="FTP" Visibility="Collapsed">
                                 <StackPanel>
                                         <TextBlock Text="FTP URL" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="FtpUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="FtpUrlBox_Changed" ToolTip="FTP upload URL" AutomationProperties.Name="FTP URL" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                        <TextBox x:Name="FtpUrlBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="FtpUrlBox_Changed" ToolTip="FTP upload URL" AutomationProperties.Name="FTP URL" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="Username" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="FtpUsernameBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="FtpUsernameBox_Changed" ToolTip="Username for FTP uploads" AutomationProperties.Name="FTP username" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                        <TextBox x:Name="FtpUsernameBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="FtpUsernameBox_Changed" ToolTip="Username for FTP uploads" AutomationProperties.Name="FTP username" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="Password" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <PasswordBox x:Name="FtpPasswordBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="FtpPasswordBox_Changed" AutomationProperties.Name="FTP password" AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it." Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                        <PasswordBox x:Name="FtpPasswordBox" MinWidth="160" HorizontalAlignment="Stretch" PasswordChanged="FtpPasswordBox_Changed" AutomationProperties.Name="FTP password" AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it." Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="Public URL base (optional)" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="FtpPublicUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="FtpPublicUrlBox_Changed" ToolTip="Public base URL for FTP uploads" AutomationProperties.Name="FTP public URL base" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                        <TextBox x:Name="FtpPublicUrlBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="FtpPublicUrlBox_Changed" ToolTip="Public base URL for FTP uploads" AutomationProperties.Name="FTP public URL base" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 </StackPanel>
                             </controls:ProviderSection>
 
                             <controls:ProviderSection x:Name="SftpSettings" Header="SFTP" Visibility="Collapsed">
                                 <StackPanel>
                                         <TextBlock Text="Host" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="SftpHostBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpHostBox_Changed" ToolTip="SFTP host name or IP address" AutomationProperties.Name="SFTP host" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                        <TextBox x:Name="SftpHostBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpHostBox_Changed" ToolTip="SFTP host name or IP address" AutomationProperties.Name="SFTP host" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="Port" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="SftpPortBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpPortBox_Changed" ToolTip="SFTP port number" AutomationProperties.Name="SFTP port" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                        <TextBox x:Name="SftpPortBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpPortBox_Changed" ToolTip="SFTP port number" AutomationProperties.Name="SFTP port" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="Username" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="SftpUsernameBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpUsernameBox_Changed" ToolTip="Username for SFTP uploads" AutomationProperties.Name="SFTP username" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                        <TextBox x:Name="SftpUsernameBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpUsernameBox_Changed" ToolTip="Username for SFTP uploads" AutomationProperties.Name="SFTP username" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="Password" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <PasswordBox x:Name="SftpPasswordBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="SftpPasswordBox_Changed" AutomationProperties.Name="SFTP password" AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it." Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                        <PasswordBox x:Name="SftpPasswordBox" MinWidth="160" HorizontalAlignment="Stretch" PasswordChanged="SftpPasswordBox_Changed" AutomationProperties.Name="SFTP password" AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it." Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="Remote path" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="SftpRemotePathBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpRemotePathBox_Changed" ToolTip="Remote folder path for SFTP uploads" AutomationProperties.Name="SFTP remote path" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                        <TextBox x:Name="SftpRemotePathBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpRemotePathBox_Changed" ToolTip="Remote folder path for SFTP uploads" AutomationProperties.Name="SFTP remote path" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="Public URL base (optional)" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="SftpPublicUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpPublicUrlBox_Changed" ToolTip="Public base URL for SFTP uploads" AutomationProperties.Name="SFTP public URL base" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                        <TextBox x:Name="SftpPublicUrlBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpPublicUrlBox_Changed" ToolTip="Public base URL for SFTP uploads" AutomationProperties.Name="SFTP public URL base" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="Server fingerprint (SHA256 hex)" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="SftpHostKeyFingerprintBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpHostKeyFingerprintBox_Changed" ToolTip="Expected SFTP server SHA256 fingerprint" AutomationProperties.Name="SFTP host key fingerprint" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                        <TextBox x:Name="SftpHostKeyFingerprintBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="SftpHostKeyFingerprintBox_Changed" ToolTip="Expected SFTP server SHA256 fingerprint" AutomationProperties.Name="SFTP host key fingerprint" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 </StackPanel>
                             </controls:ProviderSection>
 
                             <controls:ProviderSection x:Name="WebDavSettings" Header="WebDAV" Visibility="Collapsed">
                                 <StackPanel>
                                         <TextBlock Text="WebDAV URL" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="WebDavUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="WebDavUrlBox_Changed" ToolTip="WebDAV upload URL" AutomationProperties.Name="WebDAV URL" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                        <TextBox x:Name="WebDavUrlBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="WebDavUrlBox_Changed" ToolTip="WebDAV upload URL" AutomationProperties.Name="WebDAV URL" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="Username" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="WebDavUsernameBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="WebDavUsernameBox_Changed" ToolTip="Username for WebDAV uploads" AutomationProperties.Name="WebDAV username" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                        <TextBox x:Name="WebDavUsernameBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="WebDavUsernameBox_Changed" ToolTip="Username for WebDAV uploads" AutomationProperties.Name="WebDAV username" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="Password" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <PasswordBox x:Name="WebDavPasswordBox" MinWidth="145" HorizontalAlignment="Stretch" PasswordChanged="WebDavPasswordBox_Changed" AutomationProperties.Name="WebDAV password" AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it." Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                        <PasswordBox x:Name="WebDavPasswordBox" MinWidth="160" HorizontalAlignment="Stretch" PasswordChanged="WebDavPasswordBox_Changed" AutomationProperties.Name="WebDAV password" AutomationProperties.HelpText="Hidden for safety. Paste a new value to replace it." Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                         <TextBlock Text="Public URL base (optional)" FontSize="12" Margin="0,8,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <TextBox x:Name="WebDavPublicUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="WebDavPublicUrlBox_Changed" ToolTip="Public base URL for WebDAV uploads" AutomationProperties.Name="WebDAV public URL base" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
+                                        <TextBox x:Name="WebDavPublicUrlBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto" TextChanged="WebDavPublicUrlBox_Changed" ToolTip="Public base URL for WebDAV uploads" AutomationProperties.Name="WebDAV public URL base" Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"/>
                                 </StackPanel>
                             </controls:ProviderSection>
 
                             <!-- Custom HTTP settings -->
                             <controls:ProviderSection x:Name="CustomUploadSettings" Header="Custom HTTP" Visibility="Collapsed">
                                 <controls:ProviderSection.HeaderExtras>
-                                    <Border Width="16" Height="16" CornerRadius="4" Background="#5865F2" Margin="0,0,6,0" VerticalAlignment="Center">
+                                    <Border Width="16" Height="16" CornerRadius="4" Background="#5865F2" Margin="0,0,8,0" VerticalAlignment="Center">
                                         <TextBlock Text="&#x2B06;" FontSize="12" Foreground="White"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0"/>
                                     </Border>
                                 </controls:ProviderSection.HeaderExtras>
                                 <StackPanel>
                                     <TextBlock Text="Upload URL" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                    <TextBox x:Name="CustomUrlBox" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
+                                    <TextBox x:Name="CustomUrlBox" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
                                              ToolTip="Custom HTTP endpoint for uploads"
                                              AutomationProperties.Name="Custom upload URL"
                                              Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
                                              TextChanged="CustomUrlBox_Changed"/>
 
-                                    <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,10,0,10"/>
+                                    <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,12"/>
 
                                     <TextBlock Text="File form field name" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                    <TextBox x:Name="CustomFieldBox" Text="file" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
+                                    <TextBox x:Name="CustomFieldBox" Text="file" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
                                              ToolTip="Multipart form field name for the uploaded file"
                                              AutomationProperties.Name="Custom file form field"
                                              Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
                                              TextChanged="CustomFieldBox_Changed"/>
 
-                                    <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,10,0,10"/>
+                                    <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,12"/>
 
                                     <TextBlock Text="Response JSON path to URL" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                    <TextBox x:Name="CustomJsonPathBox" Text="url" MinWidth="145" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
+                                    <TextBox x:Name="CustomJsonPathBox" Text="url" MinWidth="160" HorizontalAlignment="Stretch" HorizontalScrollBarVisibility="Auto"
                                              ToolTip="Dot-separated path, e.g. data.url or just url"
                                              AutomationProperties.Name="Custom response URL JSON path"
                                              Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
                                              TextChanged="CustomJsonPathBox_Changed"/>
 
-                                    <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,10,0,10"/>
+                                    <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,12"/>
 
                                     <TextBlock Text="Custom headers" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                    <TextBox x:Name="CustomHeadersBox" AcceptsReturn="True" MinWidth="145" HorizontalAlignment="Stretch"
+                                    <TextBox x:Name="CustomHeadersBox" AcceptsReturn="True" MinWidth="160" HorizontalAlignment="Stretch"
                                              ToolTip="One per line, format: Name: Value"
                                              AutomationProperties.Name="Custom upload headers"
-                                             Height="70" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                             Height="72" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                                              Background="{DynamicResource ThemeInputBackgroundBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" BorderBrush="{DynamicResource ThemeInputBorderBrush}" BorderThickness="1"
                                              TextChanged="CustomHeadersBox_Changed"/>
                                 </StackPanel>
                             </controls:ProviderSection>
 
-                            <TextBlock x:Name="AutoUploadHeader" Text="Auto-upload" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock x:Name="AutoUploadHeader" Text="Auto-upload" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
 
                             <Border x:Name="AutoUploadCard" Style="{StaticResource Card}">
                                 <StackPanel>
@@ -4788,7 +4795,7 @@
                             </Border>
 
                             <!-- Test upload -->
-                            <TextBlock Text="Test" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"
+                            <TextBlock Text="Test" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"
                                        Visibility="{Binding Visibility, ElementName=TestUploadCard}"/>
                             <Border Style="{StaticResource Card}" x:Name="TestUploadCard" Visibility="Collapsed">
                                 <Border Style="{StaticResource SettingCard}">
@@ -4824,7 +4831,7 @@
                             </Border>
                             </StackPanel>
 
-                            <TextBlock Text="AI tools" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                            <TextBlock Text="AI tools" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                             <Expander x:Name="AiRedirectUploadsPanel" Header="Capture straight into an AI tool with a shortcut">
                             <StackPanel>
                                 <TextBlock Text="You don't need this to open a capture in ChatGPT, Claude, Gemini or Google Lens. Use Open in, in the capture's menu."
@@ -4858,7 +4865,7 @@
                                     </Border>
                                 </Border>
 
-                                <TextBlock Text="Hotkey" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                                <TextBlock Text="Hotkey" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                                 <Border Style="{StaticResource Card}">
                                     <Border Style="{StaticResource SettingCard}" Visibility="{Binding Visibility, ElementName=AiRedirectHotkeyPanelRow}">
                                         <Grid x:Name="AiRedirectHotkeyPanelRow" Style="{StaticResource SettingRow}">
@@ -4893,7 +4900,7 @@
                                     </Border>
                                 </Border>
 
-                                <TextBlock Text="Test" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"
+                                <TextBlock Text="Test" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"
                                            Visibility="{Binding Visibility, ElementName=AiRedirectTestCard}"/>
                                 <Border Style="{StaticResource Card}" x:Name="AiRedirectTestCard" Visibility="Collapsed">
                                     <Border Style="{StaticResource SettingCard}">
@@ -4929,7 +4936,7 @@
                                 </Border>
 
                                 <StackPanel x:Name="AiRedirectLensUploadHostPanelRow" Visibility="Collapsed">
-                                    <TextBlock Text="Hosted image" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                                    <TextBlock Text="Hosted image" Style="{StaticResource SectionLabel}" Margin="0,20,0,8"/>
                                     <Border Style="{StaticResource Card}">
                                         <StackPanel>
                                             <Border Style="{StaticResource SettingCard}">

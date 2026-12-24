@@ -217,7 +217,7 @@ public partial class SettingsWindow
             {
                 SoundService.SetPack(value);
                 UpdateSoundPackUi();
-                PlaySelectedCaptureSound();
+                ShowCaptureSound(play: true);
             });
     }
 

@@ -182,6 +182,9 @@ internal sealed unsafe class MacDesktop : IDesktop
     }
 
     public GlassKind Glass => MacGlass.Kind;
+    public bool HasControl(ControlKind kind) => true;
+    public void SetControls(nint window, IReadOnlyList<SystemControl> controls, bool dark) => MacControls.Set(window, controls, dark);
+    public void OpenList(ISystemControlOwner owner) => MacControls.Open(owner);
     public void SetGlass(nint window, IReadOnlyList<GlassArea> areas, bool dark) => MacGlass.Set(window, areas, dark);
 
     public void SetTallTitleBar(nint window) => Pool(() =>

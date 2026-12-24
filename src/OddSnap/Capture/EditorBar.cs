@@ -109,9 +109,9 @@ internal sealed class EditorBar : Panel
         _turn.Bounds = new Rectangle(_redo.Right + group, y, icon, height);
         _resize.Bounds = new Rectangle(_turn.Right + gap / 2, y, icon, height);
         _addImage.Bounds = new Rectangle(_resize.Right + gap / 2, y, icon, height);
-        _backdrop.Bounds = new Rectangle(_addImage.Right + gap, y, _backdrop.TextWidth + UiChrome.ScaleInt(48), height);
+        _backdrop.Bounds = new Rectangle(_addImage.Right + gap, y, _backdrop.TextWidth + UiChrome.ScaleInt(52), height);
 
-        int width = Math.Max(UiChrome.ScaleInt(88), _save.TextWidth + UiChrome.ScaleInt(28)), copyWidth = _saveCopy.TextWidth + UiChrome.ScaleInt(28);
+        int width = Math.Max(UiChrome.ScaleInt(96), _save.TextWidth + UiChrome.ScaleInt(24)), copyWidth = _saveCopy.TextWidth + UiChrome.ScaleInt(24);
         _save.Bounds = new Rectangle(Width - edge - width, y, width, height);
         _saveCopy.Bounds = new Rectangle(_save.Left - gap - copyWidth, y, copyWidth, height);
         _pin.Bounds = new Rectangle((_showsSaveCopy ? _saveCopy : _save).Left - group - icon, y, icon, height);
@@ -212,7 +212,7 @@ internal sealed class EditorBar : Panel
                 float x = ShowText ? UiChrome.ScaleInt(12) : (Width - size) / 2;
                 FluentIcons.DrawIcon(g, _icon, new RectangleF(x, (Height - size) / 2, size, size), color, 0f);
                 if (ShowText)
-                    TextRenderer.DrawText(g, Text, _font, Rectangle.FromLTRB((int)(x + size) + UiChrome.ScaleInt(6), 0, Width, Height), color,
+                    TextRenderer.DrawText(g, Text, _font, Rectangle.FromLTRB((int)(x + size) + UiChrome.ScaleInt(8), 0, Width, Height), color,
                         TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
             }
             else

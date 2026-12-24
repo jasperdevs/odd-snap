@@ -21,24 +21,14 @@ internal sealed class TutorialWindow : Window
         FontFamily = UiChrome.UiFontFamily;
         SetResourceReference(BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
 
-        var tutorial = new CaptureTutorial { Margin = new Thickness(24, 20, 24, 20) };
+        var tutorial = new CaptureTutorial { Margin = WindowParts.Edge };
         var (modifiers, key) = settings.GetToolHotkey("rect");
         if (key != 0)
             tutorial.SetShortcut(HotkeyFormatter.Format(modifiers, key));
 
-        var done = new Wpf.Ui.Controls.Button
-        {
-            Content = LocalizationService.Translate("Done"),
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
-            MinWidth = 120,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            IsDefault = true,
-            IsCancel = true,
-        };
-        done.Click += (_, _) => Close();
-
-        // Buttons sit on their own strip at the bottom, like in Windows dialogs.
-        var footer = new Border { Padding = new Thickness(24, 16, 24, 16), Child = done };
+        var done = WindowParts.Answer("Done", Close, does: true, cancels: true);
+        done.IsDefault = true;
+        var footer = WindowParts.Footer(null, done);
         var layout = new DockPanel();
         DockPanel.SetDock(footer, Dock.Bottom);
         layout.Children.Add(footer);

@@ -10,7 +10,7 @@ public sealed class WindowsToolTip : ScreenPixelForm
     // WinUI ToolTip: 12px text, 9,6,9,8 padding, 320 max width, 4px corners.
     private static int MaxWidth => UiChrome.ScaleInt(320);
     private static int PadX => UiChrome.ScaleInt(8);
-    private static int PadY => UiChrome.ScaleInt(6);
+    private static int PadY => UiChrome.ScaleInt(4);
     private static bool WindowsRoundsCorners => OddSnap.Native.Dwm.IsWindows11;
     private static Font _font => UiChrome.SharedFont(UiChrome.SmallText);
     // Like Windows: a short delay for the first tooltip, none when moving between neighbors.

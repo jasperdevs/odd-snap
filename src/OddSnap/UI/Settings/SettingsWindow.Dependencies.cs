@@ -62,7 +62,7 @@ public partial class SettingsWindow
         var title = new TextBlock { Style = (Style)FindResource("SettingTitle") };
         text.Children.Add(title);
         text.Children.Add(detail);
-        var bar = new System.Windows.Controls.ProgressBar { Height = 3, Margin = new Thickness(0, 6, 0, 0), Maximum = 1, Visibility = Visibility.Collapsed };
+        var bar = new System.Windows.Controls.ProgressBar { Height = 3, Margin = new Thickness(0, 8, 0, 0), Maximum = 1, Visibility = Visibility.Collapsed };
         text.Children.Add(bar);
         var button = new Button { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Visibility = Visibility.Collapsed };
         Grid.SetColumn(text, 1);

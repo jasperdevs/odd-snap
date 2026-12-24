@@ -91,6 +91,12 @@ def main():
         glyph.recalcBounds(font["glyf"])
         font["glyf"][name] = glyph
         font["hmtx"][name] = (font["hmtx"][name][0], glyph.xMin)
+    # Without the space on their left in this table too, they would start at the edge of their square.
+    for name in {name for code, name in wanted.items() if code >= NAMED}:
+        font["hmtx"][name] = (font["hmtx"][name][0], font["glyf"][name].xMin)
+    # Lines that are as high as the icons, or these would not be in the middle of a button everywhere.
+    font["hhea"].lineGap = font["OS/2"].sTypoLineGap = font["OS/2"].usWinDescent = 0
+    font["OS/2"].usWinAscent = font["hhea"].ascent
     family = "OddSnap Icons"
     for name_id, text in {1: family, 2: "Regular", 3: family, 4: family, 6: "OddSnapIcons", 13: "MIT, from Microsoft's Fluent System Icons"}.items():
         font["name"].setName(text, name_id, 3, 1, 0x409)

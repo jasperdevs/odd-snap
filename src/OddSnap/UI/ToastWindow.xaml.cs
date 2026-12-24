@@ -485,7 +485,7 @@ public partial class ToastWindow : Window
             var width = Math.Clamp(preview.Width / 3d, 72d, 112d);
             InlinePreviewHost.Width = width;
             InlinePreviewHost.Height = 40;
-            InlinePreviewImage.Margin = new Thickness(6, 8, 6, 8);
+            InlinePreviewImage.Margin = new Thickness(8, 8, 8, 8);
         }
         else
         {

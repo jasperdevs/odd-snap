@@ -6,7 +6,6 @@ using OddSnap.Helpers;
 using OddSnap.Services;
 using Wpf.Ui.Controls;
 using Button = Wpf.Ui.Controls.Button;
-using HorizontalAlignment = System.Windows.HorizontalAlignment;
 using Orientation = System.Windows.Controls.Orientation;
 using TextBlock = System.Windows.Controls.TextBlock;
 
@@ -19,7 +18,7 @@ internal sealed class ShrinkWindow : Window
     private readonly bool _recording;
     private readonly long _size;
     private readonly Wpf.Ui.Controls.TextBox _limit = new() { ClearButtonEnabled = false, MaxLength = 6, Width = 96 };
-    private readonly TextBlock _status = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(24, 12, 24, 0), MinHeight = 36 };
+    private readonly TextBlock _status = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(24, 12, 24, 0), MinHeight = 40 };
     private readonly Button _save;
     private readonly StackPanel _choices;
     private readonly CancellationTokenSource _closing = new();
@@ -33,7 +32,7 @@ internal sealed class ShrinkWindow : Window
         _recording = recording;
         _size = new FileInfo(path).Length;
         Title = T("Make smaller");
-        Width = 440;
+        Width = Sizes.DialogWidth;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -41,14 +40,14 @@ internal sealed class ShrinkWindow : Window
         SetResourceReference(BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
         SetResourceReference(ForegroundProperty, "TextFillColorPrimaryBrush");
 
-        var now = new TextBlock { Text = string.Format(T("It is {0} now. Make it fit into:"), FileSizes.Format(_size)), FontSize = 14, Margin = new Thickness(24, 20, 24, 12) };
+        var now = new TextBlock { Text = string.Format(T("It is {0} now. Make it fit into:"), FileSizes.Format(_size)), FontSize = 14, Margin = new Thickness(24, 20, 24, 8) };
         AutomationProperties.SetName(_limit, T("Megabytes"));
         _limit.TextChanged += (_, _) => Update();
-        var presets = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+        var presets = new WrapPanel { Margin = new Thickness(0, 0, -8, 0) };
         foreach (int megabytes in FileSizes.Megabytes.Where(size => size * 1_000_000L < _size))
         {
-            var preset = new Button { Content = $"{megabytes} MB", MinWidth = 64, Margin = new Thickness(0, 0, 6, 6), HorizontalContentAlignment = HorizontalAlignment.Center };
-            preset.Click += (_, _) => _limit.Text = megabytes.ToString(System.Globalization.CultureInfo.CurrentCulture);
+            var preset = WindowParts.Preset($"{megabytes} MB", () => _limit.Text = megabytes.ToString(System.Globalization.CultureInfo.CurrentCulture));
+            preset.Margin = new Thickness(0, 0, 8, 8);
             presets.Children.Add(preset);
         }
 
@@ -57,17 +56,9 @@ internal sealed class ShrinkWindow : Window
         _status.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
 
-        _save = new Button { Content = T("Save as new"), Appearance = ControlAppearance.Primary, MinWidth = 112, IsDefault = true, Margin = new Thickness(8, 0, 0, 0) };
-        _save.Click += async (_, _) => await SaveAsync();
-        var cancel = new Button { Content = T("Cancel"), MinWidth = 112, IsCancel = true };
-        cancel.Click += (_, _) => Close();
-        var footer = new Border
-        {
-            Padding = new Thickness(24, 16, 24, 16),
-            Margin = new Thickness(0, 8, 0, 0),
-            Child = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, _save } },
-        };
-        var layout = new StackPanel { Children = { now, _choices, _status, footer } };
+        _save = WindowParts.Answer("Save as new", async () => await SaveAsync(), does: true);
+        _save.IsDefault = true;
+        var layout = new StackPanel { Children = { now, _choices, _status, WindowParts.Footer(null, WindowParts.Answer("Cancel", Close, cancels: true), _save) } };
         Content = layout;
 
         double start = FileSizes.Megabytes.LastOrDefault(size => size <= 10 && size * 1_000_000L < _size) is > 0 and var fits ? fits : Math.Max(0.01, Math.Round(_size / 2_000_000d, 2));

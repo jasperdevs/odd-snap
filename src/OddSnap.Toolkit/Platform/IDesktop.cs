@@ -69,6 +69,15 @@ public interface IDesktop
     /// <summary>All parts of a window that have glass behind them now. The window is see-through there.</summary>
     void SetGlass(nint window, IReadOnlyList<GlassArea> areas, bool dark) { }
 
+    /// <summary>Whether the system can show a control like this in our windows by itself: a Mac can.</summary>
+    bool HasControl(ControlKind kind) => false;
+
+    /// <summary>All of its controls that a window has now. They are drawn over the window.</summary>
+    void SetControls(nint window, IReadOnlyList<SystemControl> controls, bool dark) { }
+
+    /// <summary>Opens the list that is there for this one.</summary>
+    void OpenList(ISystemControlOwner owner) { }
+
     /// <summary>The tall title bar of a Mac, for a window that draws below the window buttons itself.</summary>
     void SetTallTitleBar(nint window) { }
     /// <summary>Only these parts of the window are there. For desktops that don't blend windows.</summary>

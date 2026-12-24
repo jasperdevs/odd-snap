@@ -36,6 +36,9 @@ internal abstract class Surface
     /// <summary>For the input method, which opens its list there.</summary>
     public virtual void CaretMoved(FrameworkElement text) { }
 
+    /// <summary>Opens the list that the system shows for this one. False when it shows none.</summary>
+    public virtual bool OpenForSystem(OddSnap.Toolkit.ISystemControlOwner list) => false;
+
     /// <summary>True when the press only closed something that was open.</summary>
     public virtual bool PressedOutside(UIElement? target) => false;
 

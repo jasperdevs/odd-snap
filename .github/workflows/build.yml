@@ -79,7 +79,7 @@ jobs:
         working-directory: site
         run: npm run build
 
-  # Only checks that the Microsoft Store package still builds. It is submitted by hand, see scripts/msix/README.md.
+  # Only checks that the Microsoft Store package still builds. store.yml sends it with every release.
   store:
     runs-on: windows-latest
     name: Microsoft Store package

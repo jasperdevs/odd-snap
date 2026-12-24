@@ -62,8 +62,8 @@ internal sealed class BackdropWindow : Window
         SetResourceReference(BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
         SetResourceReference(ForegroundProperty, "TextFillColorPrimaryBrush");
 
-        var options = new StackPanel { Margin = new Thickness(20, 16, 20, 16) };
-        options.Children.Add(Label("Background", first: true));
+        var options = new StackPanel { Margin = new Thickness(24, 20, 24, 20) };
+        options.Children.Add(WindowParts.Heading("Background", first: true));
         options.Children.Add(_swatches);
         _ownColors.Text = look.OwnColorList ?? "#FF8A5C, #7A5CFF";
         _ownColors.Margin = new Thickness(0, 4, 0, 0);
@@ -72,13 +72,13 @@ internal sealed class BackdropWindow : Window
         _ownColors.TextChanged += (_, _) => Change(Look with { OwnColorList = _ownColors.Text });
         options.Children.Add(_ownColors);
         ShowOwnColors();
-        options.Children.Add(Label("Frame"));
+        options.Children.Add(WindowParts.Heading("Frame"));
         options.Children.Add(_frames);
-        options.Children.Add(Label("Shape"));
+        options.Children.Add(WindowParts.Heading("Shape"));
         options.Children.Add(Choice("Shape", look.Shape, value => Change(Look with { Shape = value }),
             ("Same as the screenshot", BackdropShape.Auto), ("Square", BackdropShape.Square), ("Wide, 16:9", BackdropShape.Widescreen16x9),
             ("Wide, 4:3", BackdropShape.Landscape4x3), ("Tall, 4:5", BackdropShape.Portrait4x5), ("Tall, 9:16", BackdropShape.Portrait9x16)));
-        options.Children.Add(Label("Placement"));
+        options.Children.Add(WindowParts.Heading("Placement"));
         options.Children.Add(Choice("Placement", look.Placement, value => Change(Look with { Placement = value }),
             ("Center", BackdropPlacement.Center), ("Top", BackdropPlacement.Top), ("Bottom", BackdropPlacement.Bottom),
             ("Left", BackdropPlacement.Left), ("Right", BackdropPlacement.Right)));
@@ -89,12 +89,10 @@ internal sealed class BackdropWindow : Window
         options.Children.Add(Amount("Round corners", 40, look.Corners, value => Change(Look with { Corners = value })));
         options.Children.Add(Amount("Shadow", 100, look.Shadow, value => Change(Look with { Shadow = value })));
 
-        var side = new Border { Width = 304, Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = options } };
-        var accept = new Button { Content = T(action), Appearance = ControlAppearance.Primary, MinWidth = 112, IsDefault = true, Margin = new Thickness(8, 0, 0, 0) };
-        accept.Click += (_, _) => { Accepted = true; Close(); };
-        var cancel = new Button { Content = T("Cancel"), MinWidth = 112, IsCancel = true };
-        cancel.Click += (_, _) => Close();
-        var remove = new Button { Content = T("Remove background"), HorizontalAlignment = HorizontalAlignment.Left, Visibility = canRemove ? Visibility.Visible : Visibility.Collapsed };
+        var side = new Border { Width = 312, Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = options } };
+        var accept = WindowParts.Answer(action, () => { Accepted = true; Close(); }, does: true);
+        accept.IsDefault = true;
+        var remove = new Button { Content = T("Remove background"), Height = Sizes.ControlHeight, HorizontalAlignment = HorizontalAlignment.Left, Visibility = canRemove ? Visibility.Visible : Visibility.Collapsed };
         remove.Click += (_, _) => { Removed = true; Close(); };
         remove.Margin = new Thickness(0, 0, 16, 0);
         var every = new System.Windows.Controls.CheckBox
@@ -105,13 +103,7 @@ internal sealed class BackdropWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
         };
         every.Click += (_, _) => ForEveryScreenshot = every.IsChecked == true;
-        var answers = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancel, accept } };
-        DockPanel.SetDock(answers, Dock.Right);
-        var footer = new Border
-        {
-            Padding = new Thickness(24, 16, 24, 16),
-            Child = new DockPanel { Children = { answers, new WrapPanel { Children = { remove, every } } } },
-        };
+        var footer = WindowParts.Footer(new WrapPanel { Children = { remove, every } }, WindowParts.Answer("Cancel", Close, cancels: true), accept);
 
         // A checkerboard, so "no background" looks like one.
         var stage = new Border { Background = Checkerboard(), Child = _preview, ClipToBounds = true };
@@ -146,9 +138,6 @@ internal sealed class BackdropWindow : Window
         _preview.Source = BitmapPerf.ToBitmapSource(rendered);
     }
 
-    private static TextBlock Label(string text, bool first = false) =>
-        new() { Text = T(text), FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, first ? 0 : 16, 0, 8) };
-
     private static System.Windows.Controls.ComboBox Choice<TValue>(string name, TValue current, Action<TValue> changed, params (string Label, TValue Value)[] items)
         where TValue : struct
     {
@@ -170,7 +159,7 @@ internal sealed class BackdropWindow : Window
         var slider = new Slider { Maximum = max, Value = current, SmallChange = max / 20, LargeChange = max / 5, IsMoveToPointEnabled = true };
         AutomationProperties.SetName(slider, T(name));
         slider.ValueChanged += (_, e) => changed(e.NewValue);
-        return new StackPanel { Children = { Label(name), slider } };
+        return new StackPanel { Children = { WindowParts.Heading(name), slider } };
     }
 
     private void AddSwatches()
@@ -201,7 +190,7 @@ internal sealed class BackdropWindow : Window
             IsChecked = Look.Background == background,
             ToolTip = T(label),
             Tag = background,
-            Margin = new Thickness(0, 0, 3, 3),
+            Margin = new Thickness(0, 0, 4, 4),
             Cursor = System.Windows.Input.Cursors.Hand,
             Template = SwatchTemplate.Value,
             Background = fill,
@@ -280,7 +269,7 @@ internal sealed class BackdropWindow : Window
     }
 
     /// <summary>A round-cornered square with a ring around the chosen one.</summary>
-    private static readonly Lazy<ControlTemplate> SwatchTemplate = new(() => TileTemplate(40, 40)), FrameTemplate = new(() => TileTemplate(60, 46));
+    private static readonly Lazy<ControlTemplate> SwatchTemplate = new(() => TileTemplate(40, 40)), FrameTemplate = new(() => TileTemplate(60, 48));
 
     private static ControlTemplate TileTemplate(int width, int height) => (ControlTemplate)System.Windows.Markup.XamlReader.Parse($$"""
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="RadioButton">

@@ -31,8 +31,8 @@ internal sealed class RecordingFormatBar
     {
         _hint = LocalizationService.Translate(hint);
         _font = font;
-        int padding = UiChrome.ScaleInt(6), gap = UiChrome.ScaleInt(2), height = UiChrome.ScaleInt(32);
-        int hintWidth = Measure(_hint) + UiChrome.ScaleInt(28);
+        int padding = UiChrome.ScaleInt(4), gap = UiChrome.ScaleInt(4), height = UiChrome.ScaleInt(32);
+        int hintWidth = Measure(_hint) + UiChrome.ScaleInt(24);
         var widths = Formats.Select(format => Measure(format.Label) + UiChrome.ScaleInt(24)).ToArray();
 
         var monitor = Rectangle.Intersect(Screen.FromPoint(Cursor.Position).Bounds, virtualBounds);

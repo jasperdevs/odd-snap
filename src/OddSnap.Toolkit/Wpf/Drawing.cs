@@ -389,6 +389,7 @@ internal sealed record TextRun(string Text, FontFamily Family, double Size, Font
 {
     /// <summary>The symbols keep their size, because they are placed in boxes.</summary>
     public double Size { get; } = Family.Source.Contains("Icons", StringComparison.Ordinal) ? Size : Size * SystemLook.TextScale;
+    public bool IsIcon => Family.Source.Contains("Icons", StringComparison.Ordinal);
 }
 
 internal sealed class TextLayout
@@ -447,7 +448,14 @@ internal sealed class TextLayout
         Height = y;
     }
 
-    private static SKFont MakeFont(TextRun run) => new(run.Family.Find(run.Weight, run.Style), (float)run.Size) { Subpixel = true, Edging = SKFontEdging.Antialias, Hinting = SKFontHinting.None };
+    // The lines of an icon are as heavy as the text beside it.
+    private static SKFont MakeFont(TextRun run) => new(run.Family.Find(run.Weight, run.Style), (float)run.Size)
+    {
+        Subpixel = true,
+        Edging = SKFontEdging.Antialias,
+        Hinting = SKFontHinting.None,
+        Embolden = run.IsIcon && run.Weight.ToOpenTypeWeight() >= 600,
+    };
 
     private List<Part> Cut(int start, int end)
     {

@@ -24,7 +24,7 @@ public sealed partial class RegionOverlayForm
     private static float TextBarSeparator => UiChrome.ScaleFloat(12f);
     private static float TextBarStyleWidth => UiChrome.ScaleFloat(20f);
     private static float TextBarSizeButton => UiChrome.ScaleFloat(32f);
-    private static float TextBarSizeLabel => UiChrome.ScaleFloat(34f);
+    private static float TextBarSizeLabel => UiChrome.ScaleFloat(36f);
 
     private static readonly float[] TextSizeSteps = { 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72, 80, 96, 120 };
 
@@ -162,7 +162,7 @@ public sealed partial class RegionOverlayForm
         var nameRect = new RectangleF(_textFontBtnRect.X + UiChrome.ScaleFloat(8f), _textFontBtnRect.Y, _textFontBtnRect.Width - UiChrome.ScaleFloat(28f), _textFontBtnRect.Height);
         using (var leftFmt = new StringFormat(_iconFmt) { Alignment = StringAlignment.Near })
             g.DrawString(GetTextToolbarFontLabel(), labelFont, textBrush, nameRect, leftFmt);
-        Glyph(new RectangleF(_textFontBtnRect.Right - UiChrome.ScaleFloat(22f), _textFontBtnRect.Y, UiChrome.ScaleFloat(16f), _textFontBtnRect.Height), "", chevronFont,
+        Glyph(new RectangleF(_textFontBtnRect.Right - UiChrome.ScaleFloat(24f), _textFontBtnRect.Y, UiChrome.ScaleFloat(16f), _textFontBtnRect.Height), "", chevronFont,
             SketchRenderer.GetToolColorBrush(UiChrome.SurfaceTextSecondary));
 
         g.TextRenderingHint = TextRenderingHint.SystemDefault;

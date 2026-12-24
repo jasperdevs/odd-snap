@@ -1,3 +1,4 @@
+using System.Windows;
 using Color = System.Windows.Media.Color;
 
 namespace OddSnap.Presentation;
@@ -15,6 +16,15 @@ public static partial class Look
 
     /// <summary>Whether the button that does it is the last one of a question. In Windows it is the first.</summary>
     public const bool ConfirmsLast = false;
+
+    /// <summary>A button with only an icon is square.</summary>
+    public const double IconButtonWidth = Sizes.ControlHeight;
+
+    /// <summary>Microsoft's icons have a margin of their own, so there is less in front of one than after the text.</summary>
+    public static Thickness IconAndTextPadding { get; } = new(10, 0, 12, 0);
+
+    /// <summary>Down to the middle of the capital letters, and as close to them as in Microsoft's own buttons.</summary>
+    public static Thickness IconBesideText { get; } = new(0, 2, -2, 0);
 
     /// <summary>What Settings is on.</summary>
     public static Color Page(bool dark) => dark ? Color.FromRgb(31, 31, 31) : Color.FromRgb(243, 243, 243);

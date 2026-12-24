@@ -77,7 +77,7 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <ContentPresenter x:Name="Icon" Content="{TemplateBinding Icon}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                    <ContentPresenter x:Name="Icon" Content="{TemplateBinding Icon}" Margin="0,0,4,0" VerticalAlignment="Center"/>
                                     <ContentPresenter x:Name="Text" Grid.Column="1" VerticalAlignment="Center"/>
                                 </Grid>
                             </Border>

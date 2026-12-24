@@ -207,7 +207,7 @@ public partial class SettingsWindow
             {
                 Text = LocalizationService.Translate(_settingsService.Settings.InterfaceLanguage, "No matching settings"),
                 FontSize = 12,
-                Margin = new Thickness(10, 8, 10, 8),
+                Margin = new Thickness(8, 8, 8, 8),
             };
             none.SetResourceReference(TextBlock.ForegroundProperty, "ThemeMutedBrush");
             SettingsSearchResults.Items.Add(new ListBoxItem { Content = none, IsEnabled = false });

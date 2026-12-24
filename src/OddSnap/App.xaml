@@ -45,7 +45,7 @@
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="MinHeight" Value="32"/>
             <Setter Property="MinWidth" Value="32"/>
-            <Setter Property="Padding" Value="11,5,11,6"/>
+            <Setter Property="Padding" Value="12,4"/>
         </Style>
 
         <!-- Windows 11 uses the standard button for destructive actions too. -->
@@ -188,7 +188,7 @@
             <Setter Property="Height" Value="32"/>
             <Setter Property="MinHeight" Value="32"/>
             <Setter Property="FontSize" Value="14"/>
-            <Setter Property="Padding" Value="8,4,8,5"/>
+            <Setter Property="Padding" Value="8,4"/>
             <Setter Property="TextAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>

@@ -52,6 +52,7 @@ internal static unsafe class ObjC
     public static bool Is(nint target, string selector, nint a, nint b, nint c, nint d) => GetBool(target, Selector(selector), a, b, c, d) != 0;
     public static double Number(nint target, string selector) => GetDouble(target, Selector(selector));
     public static PointD Place(nint target, string selector) => GetPoint(target, Selector(selector));
+    public static SizeD Extent(nint target, string selector) => GetSize(target, Selector(selector));
 
     public static Area Bounds(nint target, string selector)
     {
@@ -59,6 +60,14 @@ internal static unsafe class ObjC
             return GetArea(target, Selector(selector));
         GetAreaIntel(out var area, target, Selector(selector));
         return area;
+    }
+
+    public static Area Bounds(nint target, string selector, Area area)
+    {
+        if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
+            return GetArea(target, Selector(selector), area);
+        GetAreaIntel(out var result, target, Selector(selector), area);
+        return result;
     }
 
     public static bool Has(nint target, string selector) => target != 0 && Is(target, "respondsToSelector:", Selector(selector));
@@ -220,12 +229,28 @@ internal static unsafe class ObjC
     }
 
     /// <summary>A class of our own with one method, for frameworks that want an object to talk to.</summary>
-    public static nint DefineClass(string name, string selector, nint method, string signature)
+    public static nint DefineClass(string name, string selector, nint method, string signature) => DefineClass(name, Class("NSObject"), (selector, method, signature));
+
+    public static nint DefineClass(string name, nint parent, params ReadOnlySpan<(string Selector, nint Method, string Signature)> methods)
     {
-        var type = objc_allocateClassPair(Class("NSObject"), name, 0);
-        class_addMethod(type, Selector(selector), method, signature);
+        var type = objc_allocateClassPair(parent, name, 0);
+        foreach (var (selector, method, signature) in methods)
+            class_addMethod(type, Selector(selector), method, signature);
         objc_registerClassPair(type);
         return type;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AsParent
+    {
+        public nint Target, Type;
+    }
+
+    /// <summary>What the class above one of our own would answer.</summary>
+    public static nint SendToParent(nint target, nint parent, string selector, PointD place)
+    {
+        var super = new AsParent { Target = target, Type = parent };
+        return GetFromParent(&super, Selector(selector), place);
     }
 
     [DllImport(Runtime)] private static extern nint objc_getClass(string name);
@@ -252,8 +277,12 @@ internal static unsafe class ObjC
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern byte GetBool(nint target, nint selector, nint a, nint b, nint c, nint d);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern double GetDouble(nint target, nint selector);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern PointD GetPoint(nint target, nint selector);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern SizeD GetSize(nint target, nint selector);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern Area GetArea(nint target, nint selector);
     [DllImport(Runtime, EntryPoint = "objc_msgSend_stret")] private static extern void GetAreaIntel(out Area area, nint target, nint selector);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern Area GetArea(nint target, nint selector, Area area);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend_stret")] private static extern void GetAreaIntel(out Area result, nint target, nint selector, Area area);
+    [DllImport(Runtime, EntryPoint = "objc_msgSendSuper")] private static extern nint GetFromParent(AsParent* target, nint selector, PointD place);
     [DllImport(CoreFoundation)] private static extern nint CFStringCreateWithCharacters(nint allocator, char* text, nint length);
     [DllImport(CoreFoundation)] private static extern void CFRelease(nint value);
     [DllImport(CoreFoundation)] private static extern nint CFRetain(nint value);

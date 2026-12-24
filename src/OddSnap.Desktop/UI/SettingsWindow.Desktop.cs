@@ -15,31 +15,6 @@ public partial class SettingsWindow
             return;
         StartMenuShortcutCard.Visibility = Visibility.Collapsed;
         SettingsTab.Tag = "\uE713"; // the gear that General has on a Mac
-        ColorSidebar();
-        Theme.Changed += ColorSidebar;
-        Closed += (_, _) => Theme.Changed -= ColorSidebar;
-    }
-
-    /// <summary>As in the settings of macOS: the icon in its color on a dark tile, or white on a tile of that color in a light window.</summary>
-    private void ColorSidebar()
-    {
-        foreach (var (tab, dark, light) in new[]
-        {
-            (SettingsTab, 0xA1A1A8, 0x8E8E93), (ToastTab, 0x409CFF, 0x007AFF), (HotkeysTab, 0xFF9F0A, 0xFF9500), (CaptureTab, 0x30D158, 0x34C759),
-            (RecordingTab, 0xFF5349, 0xFF3B30), (OcrTab, 0xC77DFF, 0xAF52DE), (StickersTab, 0xFFD60A, 0xF5B800), (HistoryTab, 0x5EDCE6, 0x30B0C7),
-            (UploadsTab, 0xFF6FA5, 0xFF2D55), (AboutTab, 0x8C8AFF, 0x5856D6)
-        })
-        {
-            tab.Background = Solid(Theme.IsDark ? 0x17171A : light);
-            tab.BorderBrush = Solid(Theme.IsDark ? dark : 0xFFFFFF);
-        }
-
-        static SolidColorBrush Solid(int color)
-        {
-            var brush = new SolidColorBrush(System.Windows.Media.Color.FromRgb((byte)(color >> 16), (byte)(color >> 8), (byte)color));
-            brush.Freeze();
-            return brush;
-        }
     }
 
     /// <summary>

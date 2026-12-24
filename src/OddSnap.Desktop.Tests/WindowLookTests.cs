@@ -14,7 +14,7 @@ public class WindowLookTests
     public static TheoryData<string, bool, bool> All()
     {
         var all = new TheoryData<string, bool, bool>();
-        foreach (var name in (string[])["Setup", "Tutorial", "Text", "Resize", "Shrink", "Backdrop", "Pinned", "Toast", "ToastPicture", "Toolbar", "News", "Question", "Recent", "Sticker", "Recording"])
+        foreach (var name in (string[])["Setup", "Tutorial", "Text", "Resize", "Shrink", "Backdrop", "Pinned", "Toast", "ToastPicture", "Toolbar", "News", "Question", "Recent", "Sticker", "Recording", "Sizes"])
             foreach (var mac in (bool[])[true, false])
                 foreach (var dark in (bool[])[true, false])
                     all.Add(name, mac, dark);
@@ -27,7 +27,7 @@ public class WindowLookTests
     {
         AppThread.UseLook(mac, dark);
         using var settings = AppThread.NewSettings(out var folder);
-        var window = Open(name, settings, folder);
+        var window = name == "Sizes" ? OpenBoard(mac ? "a Mac" : "Linux") : Open(name, settings, folder);
         AppThread.Settle();
         AppThread.Save(window, $"{(mac ? "mac" : "linux")}-{(dark ? "dark" : "light")}-{name}");
         Assert.True(window.IsVisible);
@@ -36,6 +36,13 @@ public class WindowLookTests
         window.Close();
         AppThread.Settle();
     });
+
+    private static Window OpenBoard(string system)
+    {
+        var board = new OddSnap.Tests.SizeBoard(system);
+        board.Show();
+        return board;
+    }
 
     private static Window Open(string name, SettingsService settings, string folder)
     {

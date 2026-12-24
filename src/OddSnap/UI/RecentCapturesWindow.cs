@@ -229,7 +229,7 @@ internal sealed class RecentCapturesWindow : Window
     {
         var style = new Style(typeof(ListBoxItem));
         style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
-        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(12, 6, 6, 6)));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(12, 8, 8, 8)));
         style.Setters.Add(new Setter(MarginProperty, new Thickness(0, 0, 0, 2)));
         style.Setters.Add(new Setter(FocusVisualStyleProperty, null));
         style.Setters.Add(new Setter(Control.TemplateProperty, XamlReader.Parse("""

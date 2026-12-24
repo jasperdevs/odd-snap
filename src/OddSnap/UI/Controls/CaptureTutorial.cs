@@ -121,7 +121,7 @@ internal sealed class CaptureTutorial : UserControl
     private static readonly ControlTemplate StepTemplate = (ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="RadioButton">
-            <Border x:Name="Bd" CornerRadius="4" Padding="12,5" Background="Transparent">
+            <Border x:Name="Bd" CornerRadius="4" Padding="12,4" Background="Transparent">
                 <ContentPresenter/>
             </Border>
             <ControlTemplate.Triggers>

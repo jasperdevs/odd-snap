@@ -10,15 +10,16 @@ namespace OddSnap.Helpers;
 /// </summary>
 public static partial class UiChrome
 {
-    public const int SurfacePadding = 10;
+    // All of these follow Sizes: steps of four.
+    public const int SurfacePadding = 8;
     public static int SurfaceRadius => Look.SurfaceRadius;
 
-    public const int ToolbarHeight = 48;
+    public const int ToolbarHeight = 44;
     public const int ToolbarButtonSize = 36;
-    public const int ToolbarButtonSpacing = 3;
-    public const int ToolbarTopMargin = 14;
-    public const int ToolbarGroupGap = 10;
-    public const int ToolbarInnerPadding = 8;
+    public const int ToolbarButtonSpacing = 4;
+    public const int ToolbarTopMargin = 16;
+    public const int ToolbarGroupGap = 12;
+    public const int ToolbarInnerPadding = 4;
 
     public const int PopupGap = 8;
 

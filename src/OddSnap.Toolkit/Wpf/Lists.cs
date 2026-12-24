@@ -247,7 +247,7 @@ namespace System.Windows.Controls
     }
 
     /// <summary>A field that opens a list. The template has a Popup named PART_Popup and, for text, a TextBox named PART_EditableTextBox.</summary>
-    public class ComboBox : Selector
+    public class ComboBox : Selector, OddSnap.Toolkit.ISystemControlOwner
     {
         public static readonly DependencyProperty IsDropDownOpenProperty = DependencyProperty.Register("IsDropDownOpen", typeof(bool), typeof(ComboBox), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d, e) => ((ComboBox)d).OpenChanged((bool)e.NewValue!))),
             IsEditableProperty = DependencyProperty.Register("IsEditable", typeof(bool), typeof(ComboBox)), MaxDropDownHeightProperty = DependencyProperty.Register("MaxDropDownHeight", typeof(double), typeof(ComboBox), new PropertyMetadata(420.0)),
@@ -363,11 +363,36 @@ namespace System.Windows.Controls
                 OnSelectionChanged();
         }
 
+        // The one of the system
+
+        void OddSnap.Toolkit.ISystemControlOwner.Used(double value) => SelectedIndex = (int)value;
+
+        internal override OddSnap.Toolkit.SystemControl? ForSystemAs(Rect area)
+        {
+            // One to type in only helps to find something in its list, and the lists of a system do that by themselves.
+            if (!HasUsualColor)
+                return null;
+            var items = Enumerable.Range(0, Items.Count).Select(i => (Text: TextOf(Items[i]), On: Items[i] is not UIElement { IsEnabled: false })).ToList();
+            return OddSnap.Toolkit.SystemControl.Of(this, OddSnap.Toolkit.ControlKind.List, area) with
+            {
+                Items = new(items.ConvertAll(item => item.Text), items.ConvertAll(item => item.On)),
+                Value = SelectedIndex,
+                Look = Rows.GetIsInRow(this) ? OddSnap.Toolkit.ControlLook.InRow : OddSnap.Toolkit.ControlLook.Normal
+            };
+        }
+
         // Opening
 
         private void OpenChanged(bool open)
         {
             ApplyTemplate();
+            if (open && Surface is { } surface && surface.OpenForSystem(this))
+            {
+                // The list of the system is there until something in it is chosen.
+                IsDropDownOpen = false;
+                return;
+            }
+
             if (_popup is not null)
                 _popup.IsOpen = open;
             if (open)

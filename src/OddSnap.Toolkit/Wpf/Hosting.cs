@@ -92,9 +92,28 @@ internal sealed class SurfaceView : Avalonia.Controls.Control
         if (Desktop.Current.Glass == GlassKind.None || HostApp.PopupsStayInside)
             _surface.DrawUnscaled(canvas);
         else
-            ShowGlass(Media.Glass.Collect(() => _surface.DrawUnscaled(canvas)));
+        {
+            var (controls, glass) = SystemControls.Collect(() => Media.Glass.Collect(() => _surface.DrawUnscaled(canvas)));
+            ShowGlass(glass);
+            ShowControls(controls);
+        }
+
         context.Custom(new Picture(recorder.EndRecording(), new Avalonia.Rect(Bounds.Size)));
     }
+
+    private List<SystemControl> _controls = [];
+    private (Avalonia.Size, bool) _controlsFor;
+
+    private void ShowControls(List<SystemControl> controls)
+    {
+        var now = (Bounds.Size, SystemLook.IsDark);
+        if (controls.SequenceEqual(_controls) && (now == _controlsFor || controls.Count == 0) || Avalonia.Controls.TopLevel.GetTopLevel(this)?.TryGetPlatformHandle()?.Handle is not { } window)
+            return;
+        (_controls, _controlsFor) = (controls, now);
+        Desktop.Current.SetControls(window, controls, SystemLook.IsDark);
+    }
+
+    public bool IsShownBySystem(ISystemControlOwner owner) => _controls.Exists(control => ReferenceEquals(control.Owner, owner));
 
     private List<GlassArea> _glass = [];
     private (Avalonia.Size, bool) _glassFor;
@@ -289,6 +308,14 @@ internal abstract class ViewSurface : Surface
     public override void Redraw() => View.InvalidateVisual();
     public override void ShowCursor(Input.Cursor cursor) => View.Cursor = cursor.Avalonia;
     public override void CaretMoved(FrameworkElement text) => View.CaretMoved();
+
+    public override bool OpenForSystem(ISystemControlOwner list)
+    {
+        if (!View.IsShownBySystem(list))
+            return false;
+        View.Dispatcher.Post(() => Desktop.Current.OpenList(list));
+        return true;
+    }
 
     public void DrawUnscaled(SKCanvas canvas)
     {

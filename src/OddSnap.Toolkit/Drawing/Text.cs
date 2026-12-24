@@ -167,8 +167,9 @@ namespace OddSnap.Toolkit
             if (piece.Text.Length != 1 || !FontLibrary.Icons.IsValueCreated || piece.Font.Typeface.Handle != FontLibrary.Icons.Value.Handle)
                 return false;
             var metrics = piece.Font.Metrics;
-            // Next to text of 14 the app has icons of 16, which is as large as those of a Mac are next to 13.
-            return SystemIcons.Draw(canvas, piece.Text, false, piece.Font.Size * 0.84f, new SKPoint(x + piece.Width / 2, baseline + (metrics.Ascent + metrics.Descent) / 2), paint, detail);
+            // Next to text of 14 the app has icons of 16, which is as large as those of a Mac are next to 13. Those that
+            // it names itself have a margin, and are 20 there.
+            return SystemIcons.Draw(canvas, piece.Text, false, piece.Font.Size * (piece.Text[0] > '\uF500' ? 0.67f : 0.84f), new SKPoint(x + piece.Width / 2, baseline + (metrics.Ascent + metrics.Descent) / 2), paint, detail);
         }
 
         public void AddTo(SKPath path, float x, float baseline)

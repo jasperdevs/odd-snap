@@ -15,6 +15,14 @@ public static partial class Look
     public const string PanelBrush = "PanelBackgroundBrush";
     public static bool ConfirmsLast => true;
 
+    /// <summary>A button with only an icon is square on GNOME. Apple has the same space at the sides as around text.</summary>
+    public static double IconButtonWidth => SystemLook.IsMac ? 40 : Sizes.ControlHeight;
+
+    public static Thickness IconBesideText => default;
+
+    /// <summary>GNOME has less space around an icon and text than around text alone.</summary>
+    public static Thickness IconAndTextPadding => SystemLook.IsMac ? new(10, 0, 12, 0) : new(8, 0, 12, 0);
+
     /// <summary>The same as other windows, which the title bar goes with.</summary>
     public static Color Page(bool dark) => SystemLook.IsMac
         ? Desktop.Current.Glass == GlassKind.Liquid ? dark ? Color.FromRgb(32, 32, 33) : Color.FromRgb(255, 255, 255) : dark ? Color.FromRgb(38, 38, 38) : Color.FromRgb(245, 245, 245)

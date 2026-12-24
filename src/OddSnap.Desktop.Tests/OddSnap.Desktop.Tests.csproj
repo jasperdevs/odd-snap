@@ -24,4 +24,8 @@
     <ProjectReference Include="..\OddSnap.Desktop\OddSnap.Desktop.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\OddSnap.Tests\SizeBoard.cs" />
+  </ItemGroup>
+
 </Project>

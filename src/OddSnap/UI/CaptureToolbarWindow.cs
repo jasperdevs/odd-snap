@@ -41,7 +41,7 @@ internal sealed class CaptureToolbarWindow : Window
         var card = new Border
         {
             Child = panel,
-            Padding = new Thickness(4),
+            Padding = new Thickness(2),
             BorderThickness = Look.Outline
         };
         card.SetResourceReference(Border.BackgroundProperty, Look.PanelBrush);
@@ -87,7 +87,7 @@ internal sealed class CaptureToolbarWindow : Window
             Appearance = UiControlAppearance.Transparent,
             BorderThickness = new Thickness(0),
             Height = 36,
-            Padding = new Thickness(11, 0, 11, 0),
+            Padding = new Thickness(12, 0, 12, 0),
             Margin = new Thickness(2),
             Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = key == 0 ? label : $"{label} ({HotkeyFormatter.Format(modifiers, key)})"

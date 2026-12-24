@@ -1515,7 +1515,7 @@ public partial class SettingsWindow
                 ContentTemplate = GetSettingsComboItemTemplate(),
                 Tag = source.Tag,
                 HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch,
-                Padding = new Thickness(8, 5, 8, 5)
+                Padding = new Thickness(8, 4, 8, 4)
             };
             SetUploadDestinationItemMetadata(item, destination, GetUploadDestinationFilterText(item), forLensUpload: true);
             AiRedirectLensUploadDestPanelCombo.Items.Add(item);
@@ -1565,7 +1565,7 @@ public partial class SettingsWindow
             text = LocalizationService.GetEnglishContent(item, text);
             var raw = item.Tag as string ?? i.ToString();
             item.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
-            item.Padding = new Thickness(8, 5, 8, 5);
+            item.Padding = new Thickness(8, 4, 8, 4);
             item.ContentTemplate = GetSettingsComboItemTemplate();
             item.Content = BuildProviderComboItem(text, assetSelector(raw));
             if (item.ToolTip is null) // some say more themselves
@@ -1582,7 +1582,7 @@ public partial class SettingsWindow
                 continue;
             text = LocalizationService.GetEnglishContent(item, text);
             item.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
-            item.Padding = new Thickness(8, 5, 8, 5);
+            item.Padding = new Thickness(8, 4, 8, 4);
             item.ContentTemplate = GetSettingsComboItemTemplate();
             item.Content = new SettingsComboOption(text, () => ServiceLogo.Get(logoSelector(text)) ?? RenderFallbackIcon(iconSelector(text)));
             SetSettingsComboItemMetadata(item, combo.Name, text);
@@ -1668,7 +1668,7 @@ public partial class SettingsWindow
                 continue;
             text = LocalizationService.GetEnglishContent(item, text);
             item.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
-            item.Padding = new Thickness(8, 5, 8, 5);
+            item.Padding = new Thickness(8, 4, 8, 4);
             item.ContentTemplate = GetSettingsComboItemTemplate();
             item.Content = BuildUploadDestinationItem((Services.UploadDestination)raw, text);
             SetUploadDestinationItemMetadata(item, (Services.UploadDestination)raw, text, forLensUpload: false);

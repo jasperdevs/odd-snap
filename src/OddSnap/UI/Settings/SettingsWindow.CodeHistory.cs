@@ -133,7 +133,7 @@ public partial class SettingsWindow
         var card = new Border
         {
             CornerRadius = new CornerRadius(Look.ControlRadius),
-            Padding = new Thickness(10),
+            Padding = new Thickness(8),
             Margin = new Thickness(0, 0, 0, 4),
             BorderBrush = Brushes.Transparent,
             BorderThickness = new Thickness(2),
@@ -223,10 +223,10 @@ public partial class SettingsWindow
             {
                 Content = "Open",
                 FontSize = 14,
-                MinWidth = 58,
+                MinWidth = 64,
                 MinHeight = 32,
-                Padding = new Thickness(10, 4, 10, 4),
-                Margin = new Thickness(0, 0, 6, 0),
+                Padding = new Thickness(8, 4, 8, 4),
+                Margin = new Thickness(0, 0, 8, 0),
                 VerticalAlignment = VerticalAlignment.Center,
                 ToolTip = "Open this code URL"
             };
@@ -240,9 +240,9 @@ public partial class SettingsWindow
         {
             Content = "Copy",
             FontSize = 14,
-            MinWidth = 58,
+            MinWidth = 64,
             MinHeight = 32,
-            Padding = new Thickness(10, 4, 10, 4),
+            Padding = new Thickness(8, 4, 8, 4),
             VerticalAlignment = VerticalAlignment.Center,
             ToolTip = "Copy this QR/barcode text"
         };
