@@ -57,6 +57,32 @@ internal sealed class KdePictures
         return picture;
     }
 
+    /// <summary>One picture after the other, for recordings where PipeWire is missing or stays silent. Null when KDE does not let OddSnap.</summary>
+    public IScreenStream? OpenStream(Rectangle area, bool pointer, IReadOnlyList<Monitor> monitors)
+    {
+        using var first = Capture(area, pointer, monitors);
+        return first is null ? null : new Stream(this, area, pointer, monitors);
+    }
+
+    private sealed class Stream(KdePictures pictures, Rectangle area, bool pointer, IReadOnlyList<Monitor> monitors) : IScreenStream
+    {
+        public bool HasPointer => true;
+
+        public unsafe void CopyTo(Bitmap target)
+        {
+            using var picture = pictures.Capture(area, pointer, monitors) ?? throw new OperationCanceledException("The desktop stopped sharing the screen."); // the recording ends and is kept
+            var all = new Rectangle(Point.Empty, area.Size);
+            var from = picture.LockBits(all, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            var to = target.LockBits(all, ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+            for (int y = 0; y < all.Height; y++)
+                new ReadOnlySpan<byte>((byte*)from.Scan0 + (long)y * from.Stride, all.Width * 4).CopyTo(new Span<byte>((byte*)to.Scan0 + (long)y * to.Stride, all.Width * 4));
+            target.UnlockBits(to);
+            picture.UnlockBits(from);
+        }
+
+        public void Dispose() { }
+    }
+
     private async Task<Bitmap?> Capture(string monitor, bool pointer)
     {
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);

@@ -167,10 +167,16 @@ public partial class App
                 bool endedEarly = false;
                 form.RecordingEndedEarly += () => endedEarly = true;
 
+                // Short recordings are often done before there was time to say so.
+                bool isEncoding = true;
                 form.EncodingStarted += () =>
                 {
                     _ = TryPostToAppDispatcher(
-                        () => ToastWindow.Show("Recording", "Encoding, please wait..."),
+                        () =>
+                        {
+                            if (isEncoding)
+                                ToastWindow.Show("Recording", "Encoding, please wait...");
+                        },
                         DispatcherPriority.Background,
                         "capture.recording-encoding-started-post");
                 };
@@ -179,6 +185,7 @@ public partial class App
                 {
                     if (!TryPostToAppDispatcherAsync(async () =>
                     {
+                        isEncoding = false;
                         _trayIcon?.UpdateRecordingState(false);
                         if (_isLeaving)
                         {
@@ -195,6 +202,8 @@ public partial class App
                         bool edited = false;
                         if (s.OpenEditorAfterRecording)
                         {
+                            if (!endedEarly)
+                                ToastWindow.DismissCurrent();
                             (var kept, edited) = await EditNewRecordingAsync(path);
                             if (kept is null)
                             {
@@ -269,8 +278,10 @@ public partial class App
 
                 form.RecordingFailed += ex =>
                 {
+                    AppDiagnostics.LogError("capture.recording-failed", ex);
                     if (!TryPostToAppDispatcher(() =>
                     {
+                        isEncoding = false;
                         _trayIcon?.UpdateRecordingState(false);
                         ResetCapturing();
                         ShowCaptureProcessingFailed(
@@ -280,7 +291,6 @@ public partial class App
                         ScheduleIdleMemoryTrim();
                     }, DispatcherPriority.Normal, "capture.recording-failed-post"))
                     {
-                        AppDiagnostics.LogError("capture.recording-failed", ex);
                         ResetCapturingWithoutUiRestore();
                     }
                 };

@@ -225,7 +225,7 @@ internal sealed unsafe class LinuxDesktop : IDesktop
     public void PrepareRecording(bool pointer)
     {
         CancelRecording();
-        if (_isWayland)
+        if (_isWayland && (_kdePictures is null || PipeWireStream.IsInstalled))
             _shared = AskToRecord(pointer);
     }
 
@@ -241,7 +241,20 @@ internal sealed unsafe class LinuxDesktop : IDesktop
     {
         if (!_isWayland)
             return new XReader(area, Everything);
-        return PipeWireStream.Open(Interlocked.Exchange(ref _shared, null) ?? AskToRecord(pointer), area, Monitors);
+        if (_kdePictures is not null && !PipeWireStream.IsInstalled && _kdePictures.OpenStream(area, pointer, Monitors) is { } pictures)
+            return pictures;
+        var shared = Interlocked.Exchange(ref _shared, null) ?? AskToRecord(pointer);
+        if (_kdePictures is null)
+            return PipeWireStream.Open(shared, area, Monitors, TimeSpan.FromSeconds(8));
+        try
+        {
+            return PipeWireStream.Open(shared, area, Monitors, TimeSpan.FromSeconds(3));
+        }
+        catch (InvalidOperationException ex) when (_kdePictures.OpenStream(area, pointer, Monitors) is { } instead)
+        {
+            AppDiagnostics.LogWarning("linux.pipewire", ex.Message);
+            return instead;
+        }
     }
 
     /// <summary>Reads an area of the screen again and again, through memory that is shared with the server where possible.</summary>
@@ -492,7 +505,8 @@ internal sealed unsafe class LinuxDesktop : IDesktop
     /// </summary>
     private void KeepClear(nint window, nint other)
     {
-        if (Form.FromHandle(window) is not { } pane || Form.FromHandle(other) is not { } bar)
+        // One as large as the screen is see-through itself, and the pane would be all hole.
+        if (Form.FromHandle(window) is not { } pane || Form.FromHandle(other) is not { } bar || bar.Bounds.Contains(pane.Bounds))
             return;
         void Cut(object? sender, EventArgs e)
         {
@@ -576,7 +590,9 @@ internal sealed unsafe class LinuxDesktop : IDesktop
             long fullscreen = _x.Atom("_NET_WM_STATE_FULLSCREEN"), above = _x.Atom("_NET_WM_STATE_ABOVE");
             // Before it is shown the window manager reads the properties, and after that it wants to be asked.
             _x.SetNumbers(window, "_NET_WM_FULLSCREEN_MONITORS", "CARDINAL", around);
-            _x.SetNumbers(window, "_NET_WM_STATE", "ATOM", [.. _x.GetNumbers(window, "_NET_WM_STATE").Union([above, fullscreen])]);
+            // It takes them away when a window is hidden, so the one about the taskbar has to come back too.
+            long[] hidden = Form.FromHandle(window) is { ShowInTaskbar: false } ? [_x.Atom("_NET_WM_STATE_SKIP_TASKBAR"), _x.Atom("_NET_WM_STATE_SKIP_PAGER")] : [];
+            _x.SetNumbers(window, "_NET_WM_STATE", "ATOM", [.. _x.GetNumbers(window, "_NET_WM_STATE").Union([above, fullscreen, .. hidden])]);
             _x.Send(window, "_NET_WM_STATE", 1, fullscreen, 0, 1);
             // XFCE puts it over the others that are above everything only when this comes last.
             _x.Send(window, "_NET_WM_STATE", 0, above, 0, 1);

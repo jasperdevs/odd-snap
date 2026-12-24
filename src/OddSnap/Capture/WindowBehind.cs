@@ -1,3 +1,4 @@
+using System.Windows.Forms;
 using OddSnap.Native;
 
 namespace OddSnap.Capture;
@@ -25,6 +26,9 @@ internal sealed class WindowBehind
             return;
         }
     }
+
+    /// <summary>Windows gives it the mouse wherever the overlay is see-through.</summary>
+    public void GiveMouseBack(Form overlay) { }
 
     /// <summary>Back to the game: the keys go to it again, and one that minimized itself for OddSnap returns.</summary>
     public void GiveFocusBack()

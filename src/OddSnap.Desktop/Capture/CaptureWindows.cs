@@ -14,6 +14,16 @@ internal sealed class WindowBehind
     /// <summary>Only on Windows do games put themselves back on top.</summary>
     public void KeepBelow(IntPtr overlay) { }
 
+    /// <summary>There is nothing left to see in the overlay by then, but it would still take every click.</summary>
+    public void GiveMouseBack(Form overlay)
+    {
+        // The Mac takes the bar away together with the window it belongs to. KDE knows no windows that let the mouse through.
+        if (OperatingSystem.IsMacOS())
+            Desktop.Current.SetClickThrough(overlay.Handle, true);
+        else
+            overlay.Hide();
+    }
+
     public void GiveFocusBack()
     {
         if (_handle != 0 && Form.FromHandle(_handle) is null)

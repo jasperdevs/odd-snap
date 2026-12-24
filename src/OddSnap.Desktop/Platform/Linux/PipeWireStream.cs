@@ -27,6 +27,7 @@ internal sealed class PipeWireStream : IScreenStream
     public bool HasPointer { get; }
 
     private static string? Program => Programs.Find("gst-launch-1.0");
+    public static bool IsInstalled => Program is not null;
 
     /// <summary>Asks the user which monitors may be recorded, unless that is known already.</summary>
     public static Portal.Screencast Ask(Portal portal, bool pointer)
@@ -45,11 +46,12 @@ internal sealed class PipeWireStream : IScreenStream
         return opened.Cast;
     }
 
-    public static PipeWireStream Open(Portal.Screencast cast, Rectangle area, IReadOnlyList<Monitor> monitors)
+    /// <param name="patience">How long the first frame may take.</param>
+    public static PipeWireStream Open(Portal.Screencast cast, Rectangle area, IReadOnlyList<Monitor> monitors, TimeSpan patience)
     {
         try
         {
-            return new PipeWireStream(Program!, cast, area, monitors);
+            return new PipeWireStream(Program!, cast, area, monitors, patience);
         }
         catch
         {
@@ -66,7 +68,7 @@ internal sealed class PipeWireStream : IScreenStream
         return Math.Abs(position.X * factor - monitor.Bounds.X) + Math.Abs(position.Y * factor - monitor.Bounds.Y) + Math.Abs(size.Height * factor - monitor.Bounds.Height);
     })!;
 
-    private PipeWireStream(string program, Portal.Screencast cast, Rectangle area, IReadOnlyList<Monitor> monitors)
+    private PipeWireStream(string program, Portal.Screencast cast, Rectangle area, IReadOnlyList<Monitor> monitors, TimeSpan patience)
     {
         _close = cast.Close;
         HasPointer = cast.HasPointer;
@@ -108,7 +110,7 @@ internal sealed class PipeWireStream : IScreenStream
         _process.ErrorDataReceived += (_, e) => { lock (problems) problems.AppendLine(e.Data); };
         _process.BeginErrorReadLine();
         new Thread(Read) { IsBackground = true, Name = "PipeWire frames" }.Start();
-        if (_first.Wait(TimeSpan.FromSeconds(8)) && !_ended)
+        if (_first.Wait(patience) && !_ended)
             return;
         Dispose();
         lock (problems)

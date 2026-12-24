@@ -11,7 +11,17 @@ public partial class App
     {
         // On a new account the folder for settings may not be there yet, and then .NET gives no path for it at all.
         Directory.CreateDirectory(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify));
-        Desktop.Current = Platform.Systems.Open();
+        try
+        {
+            Desktop.Current = Platform.Systems.Open();
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Without a screen there is only the terminal to say it in.
+            Console.Error.WriteLine(ex.Message);
+            Environment.Exit(1);
+        }
+
         Theme.OnSystemThemeChanged();
         ApplyFluentControlTheme();
     }
