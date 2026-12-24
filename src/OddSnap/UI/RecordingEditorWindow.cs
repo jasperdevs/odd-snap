@@ -21,8 +21,8 @@ using TextBlock = System.Windows.Controls.TextBlock;
 namespace OddSnap.UI;
 
 /// <summary>
-/// Cut a recording, speed parts of it up, add captions and choose how large the file may get. Works from small
-/// pictures, so every format can be looked through.
+/// Cut a recording, speed parts of it up, add captions and choose how large the file may get. Playing reads the
+/// recording itself. The timeline, and looking for a place in it, use small pictures that are made once.
 /// </summary>
 internal sealed class RecordingEditorWindow : Window
 {
@@ -46,7 +46,12 @@ internal sealed class RecordingEditorWindow : Window
     private readonly DockPanel _footer;
     private readonly Button _play, _undo, _redo, _split, _remove, _speed, _captionButton, _delete, _size, _save, _saveCopy;
     private readonly DispatcherTimer _loading = new() { Interval = TimeSpan.FromMilliseconds(120) };
-    private readonly DispatcherTimer _playing = new() { Interval = TimeSpan.FromMilliseconds(33) };
+    private readonly DispatcherTimer _sharpening = new() { Interval = TimeSpan.FromMilliseconds(150) };
+    private readonly RecordingPlayer _player;
+    private WriteableBitmap? _screen;
+    private CancellationTokenSource? _sharp;
+    private double _playedSpeed;
+    private bool _isPlaying;
     private readonly Stopwatch _played = new();
     private readonly RecordingSound _sound;
     private readonly CancellationTokenSource _closing = new();
@@ -80,6 +85,7 @@ internal sealed class RecordingEditorWindow : Window
         _perSecond = Math.Min(PicturesPerSecond, MaxPictures / Math.Max(1, info.Duration.TotalSeconds));
         _expected = Math.Max(1, (int)Math.Round(info.Duration.TotalSeconds * _perSecond));
         _sound = new RecordingSound(path, _folder, info.HasSound);
+        _player = new RecordingPlayer(path, info.Fps);
         Title = T("Edit recording");
         Width = 1000;
         Height = 700;
@@ -141,7 +147,8 @@ internal sealed class RecordingEditorWindow : Window
         _captionSide = new Border { Width = 300, Child = _captions, Visibility = Visibility.Collapsed };
 
         _caption = new CaptionPreview { Video = info.Size };
-        var stage = new Border { Margin = new Thickness(24, 20, 24, 0), CornerRadius = new CornerRadius(4), Background = System.Windows.Media.Brushes.Black, Child = new Grid { Children = { _picture, _caption } } };
+        // Nothing behind the picture: a recording of another shape than the window has no black bars.
+        var stage = new Border { Margin = new Thickness(24, 20, 24, 0), Child = new Grid { Children = { _picture, _caption } } };
         DockPanel.SetDock(footer, Dock.Bottom);
         DockPanel.SetDock(_captionSide, Dock.Right);
         DockPanel.SetDock(_bar, Dock.Bottom);
@@ -150,7 +157,8 @@ internal sealed class RecordingEditorWindow : Window
         Content = layout;
 
         _loading.Tick += (_, _) => LoadPictures();
-        _playing.Tick += (_, _) => PlayOn();
+        _sharpening.Tick += (_, _) => { _sharpening.Stop(); _ = SharpenAsync(); };
+        stage.SizeChanged += (_, _) => { if (!_isPlaying && _shown >= 0) SharpenSoon(); };
         PreviewKeyDown += OnKey;
         Loaded += (_, _) => Start();
         Closing += (_, _) => _closing.Cancel(); // also while a file is being written, which keeps the original
@@ -244,10 +252,55 @@ internal sealed class RecordingEditorWindow : Window
             return;
 
         int index = Math.Clamp((int)(time.TotalSeconds * _perSecond), 0, _ready - 1);
+        SharpenSoon();
         if (index == _shown || Load(index) is not { } image)
             return;
         _picture.Source = image;
         _shown = index;
+    }
+
+    /// <summary>The small pictures keep up with the mouse. Where it stops, the real one is shown.</summary>
+    private void SharpenSoon()
+    {
+        _sharp?.Cancel();
+        _sharpening.Stop();
+        _sharpening.Start();
+    }
+
+    private async Task SharpenAsync()
+    {
+        if (_isPlaying || PictureSize() is not { IsEmpty: false } size)
+            return;
+
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
+        _sharp = stop;
+        // The very end has no picture of its own.
+        var last = _info.Duration - TimeSpan.FromSeconds(1.5 / Math.Max(1, _info.Fps));
+        var time = _bar.Position > last && last > TimeSpan.Zero ? last : _bar.Position;
+        var frame = await RecordingPlayer.ReadOneAsync(_path, time, size, _info.Fps, stop.Token);
+        if (_sharp == stop)
+            _sharp = null;
+        if (frame is not null && !stop.IsCancellationRequested && !_isPlaying)
+            Draw(frame);
+    }
+
+    /// <summary>How many pixels of the screen the picture covers.</summary>
+    private System.Drawing.Size PictureSize()
+    {
+        var stage = (FrameworkElement)_picture.Parent;
+        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        double zoom = stage.ActualWidth < 1 ? 1 : stage.TransformToAncestor(this).TransformBounds(new Rect(0, 0, stage.ActualWidth, stage.ActualHeight)).Width / stage.ActualWidth;
+        return stage.ActualWidth < 1 || stage.ActualHeight < 1 ? default : RecordingPlayer.FitInto(_info.Size, stage.ActualWidth * zoom * dpi, stage.ActualHeight * zoom * dpi);
+    }
+
+    private void Draw(PlayedFrame frame)
+    {
+        if (_screen is null || _screen.PixelWidth != frame.Size.Width || _screen.PixelHeight != frame.Size.Height)
+            _screen = new WriteableBitmap(frame.Size.Width, frame.Size.Height, 96, 96, PixelFormats.Bgra32, null);
+        _screen.WritePixels(new Int32Rect(0, 0, frame.Size.Width, frame.Size.Height), frame.Pixels, frame.Size.Width * 4, 0);
+        if (_picture.Source != _screen)
+            _picture.Source = _screen;
+        _shown = int.MaxValue; // none of the small ones
     }
 
     private void ShowCaption() => _caption.Text = UsedCaptions.LastOrDefault(caption => caption.From <= _bar.Position && _bar.Position < caption.To)?.Text;
@@ -356,9 +409,9 @@ internal sealed class RecordingEditorWindow : Window
             _status.Text = string.Format(T("{0} of {1}"), TimelineBar.Format(timeline.ResultLength), TimelineBar.Format(_info.Duration)) + " · " + FileSizes.Format(_fileSize);
     }
 
-    private void TogglePlaying()
+    internal void TogglePlaying()
     {
-        if (_playing.IsEnabled)
+        if (_isPlaying)
         {
             StopPlaying();
             return;
@@ -366,8 +419,14 @@ internal sealed class RecordingEditorWindow : Window
 
         if (_bar.Timeline.NextKept(_bar.Position + TimeSpan.FromMilliseconds(60)) is null && _bar.Timeline.NextKept(TimeSpan.Zero) is { } first)
             _bar.MoveTo(first.Time);
-        _played.Restart();
-        _playing.Start();
+        if (_bar.Timeline.NextKept(_bar.Position) is not { } start)
+            return;
+
+        _sharpening.Stop();
+        _sharp?.Cancel();
+        _isPlaying = true;
+        PlayFrom(start.Time, start.Speed);
+        CompositionTarget.Rendering += PlayOn;
         _play.Icon = new SymbolIcon(SymbolRegular.Pause20, 20);
         AutomationProperties.SetName(_play, T("Pause"));
     }
@@ -375,27 +434,60 @@ internal sealed class RecordingEditorWindow : Window
     private void StopPlaying()
     {
         _sound.Stop();
-        if (!_playing.IsEnabled)
+        if (!_isPlaying)
             return;
-        _playing.Stop();
+        _isPlaying = false;
+        CompositionTarget.Rendering -= PlayOn;
+        _player.Stop();
         _play.Icon = new SymbolIcon(SymbolRegular.Play20, 20);
         AutomationProperties.SetName(_play, T("Play"));
     }
 
-    private void PlayOn()
+    private void PlayFrom(TimeSpan time, double speed)
+    {
+        _playedSpeed = speed;
+        _bar.MoveTo(time);
+        _player.Play(time, speed, PictureSize());
+        _played.Restart();
+    }
+
+    private void PlayOn(object? sender, EventArgs e)
     {
         var passed = _played.Elapsed;
         _played.Restart();
-        if (_bar.Timeline.NextKept(_bar.Position) is not { } now || _bar.Timeline.NextKept(now.Time + passed * now.Speed) is not { } next)
+        var reached = _bar.Position + passed * _playedSpeed;
+        // On a slow PC it takes longer instead of leaving the sound without its picture.
+        bool waits = _player.ReadUntil is var read && reached >= read;
+        if (waits)
+            reached = read > _bar.Position ? read : _bar.Position;
+        if (_bar.Timeline.NextKept(reached) is not { } next)
         {
             StopPlaying();
             return;
         }
 
+        if (next.Time > reached || next.Speed != _playedSpeed)
+        {
+            // Over a cut, or into a part with another speed.
+            _sound.Stop();
+            PlayFrom(next.Time, next.Speed);
+            return;
+        }
+
         _bar.MoveTo(next.Time);
+        ShowCaption();
+        _split.IsEnabled = !_busy && _bar.Timeline.CanSplitAt(next.Time);
         // Only at normal speed: faster speech is hard to follow without changing its pitch, which the result does.
-        _sound.Follow(next.Time, play: next.Speed == 1);
-        ShowAt(next.Time);
+        _sound.Follow(next.Time, play: next.Speed == 1 && !waits);
+        if (_player.Take(next.Time) is not { } frame)
+        {
+            if (_screen is null)
+                ShowAt(next.Time); // better than nothing until it has begun
+            return;
+        }
+
+        Draw(frame);
+        _player.Return(frame);
     }
 
     private void OnKey(object sender, System.Windows.Input.KeyEventArgs e)
@@ -499,7 +591,9 @@ internal sealed class RecordingEditorWindow : Window
     private void Cleanup()
     {
         _loading.Stop();
-        _playing.Stop();
+        _sharpening.Stop();
+        CompositionTarget.Rendering -= PlayOn;
+        _player.Dispose();
         _sound.Dispose();
         var process = _process;
         _process = null;

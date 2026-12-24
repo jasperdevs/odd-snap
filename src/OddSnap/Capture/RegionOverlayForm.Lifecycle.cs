@@ -270,7 +270,7 @@ public sealed partial class RegionOverlayForm
         return _screenWorkingAreas ??= [.. Native.MonitorAreas.All().Select(monitor => monitor.WorkingArea)];
     }
 
-    private Rectangle[]? _screenWorkingAreas; // asked for on every mouse move
+    private Rectangle[]? _screenWorkingAreas, _screenBounds; // asked for on every mouse move
 
     private bool UpdateToolbarAnchorForClientPoint(Point clientPoint)
     {

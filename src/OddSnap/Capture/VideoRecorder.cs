@@ -846,7 +846,7 @@ public sealed partial class VideoRecorder : IDisposable
     {
         string expectedDuration = GetCapturedVideoDurationSeconds().ToString("0.###", CultureInfo.InvariantCulture);
         string padDuration = Math.Max(0d, GetCapturedVideoDurationSeconds() - actualDurationSeconds).ToString("0.###", CultureInfo.InvariantCulture);
-        string videoCodec = GetRepairVideoCodecArguments(_format, _fps);
+        string videoCodec = GetRepairVideoCodecArguments(_format, _fps, _region.Size);
         string audioCodec = GetRepairAudioCodec(_format);
 
         if (!hasAudioTrack)
@@ -1034,12 +1034,25 @@ public sealed partial class VideoRecorder : IDisposable
         }
     }
 
-    internal static string GetRepairVideoCodecArguments(Format format, int fps) => format switch
+    /// <param name="size">Keeps the file from getting larger than recording it would have made it.</param>
+    internal static string GetRepairVideoCodecArguments(Format format, int fps, Size size = default) => format switch
     {
         Format.WebM => BuildVp9ScreenRecordingArguments(fps),
-        Format.MKV => BuildH264ScreenRecordingArguments(fps),
-        _ => $"{BuildH264ScreenRecordingArguments(fps)} -movflags +faststart",
+        Format.MKV => BuildH264ScreenRecordingArguments(fps) + LimitRate(size.Width, size.Height, fps),
+        _ => $"{BuildH264ScreenRecordingArguments(fps)}{LimitRate(size.Width, size.Height, fps)} -movflags +faststart",
     };
+
+    /// <summary>
+    /// Windows and text stay far below this. A game or a film, where everything moves all the time, would otherwise
+    /// become a gigabyte a minute, which many players can't even keep up with.
+    /// </summary>
+    internal static string LimitRate(int width, int height, int fps)
+    {
+        if (width < 1 || height < 1)
+            return "";
+        long rate = Math.Max(8_000_000, (long)(width * (double)height * Math.Max(1, fps) * 0.16));
+        return string.Create(CultureInfo.InvariantCulture, $" -maxrate {rate} -bufsize {rate * 2}");
+    }
 
     internal static string BuildVideoCodecArguments(Format format, int fps, int inputWidth, int inputHeight, int outputWidth, int outputHeight, bool scaleToOutput)
     {
@@ -1048,8 +1061,8 @@ public sealed partial class VideoRecorder : IDisposable
         return format switch
         {
             Format.WebM => $"{BuildVp9ScreenRecordingArguments(fps, live: true)}{filterArgs}",
-            Format.MKV => $"{BuildH264ScreenRecordingArguments(fps, live: true)}{filterArgs}",
-            _ => $"{BuildH264ScreenRecordingArguments(fps, live: true)}{filterArgs} -movflags +frag_keyframe+empty_moov+default_base_moof",
+            Format.MKV => $"{BuildH264ScreenRecordingArguments(fps, live: true)}{LimitRate(outputWidth, outputHeight, fps)}{filterArgs}",
+            _ => $"{BuildH264ScreenRecordingArguments(fps, live: true)}{LimitRate(outputWidth, outputHeight, fps)}{filterArgs} -movflags +frag_keyframe+empty_moov+default_base_moof",
         };
     }
 
@@ -1067,7 +1080,7 @@ public sealed partial class VideoRecorder : IDisposable
         }
 
         if (filteredWidth % 2 != 0 || filteredHeight % 2 != 0)
-            filters.Add("pad=ceil(iw/2)*2:ceil(ih/2)*2");
+            filters.Add("crop=floor(iw/2)*2:floor(ih/2)*2:0:0"); // these formats need even sides, and a black line would show
 
         filters.Add(ColorFilter);
         filters.Add($"fps={fps}:start_time=0"); // repeats the picture where one was missed, after the slow steps

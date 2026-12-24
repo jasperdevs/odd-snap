@@ -322,7 +322,7 @@ public sealed partial class RecordingForm : ScreenPixelForm
             {
                 var oldSelection = _selection;
                 var oldCursor = _selectionCursor;
-                _selection = NormRect(_dragStart, e.Location);
+                _selection = DraggedArea(e.Location);
                 if (!_hasDragged)
                 {
                     int dx = e.Location.X - _dragStart.X;
@@ -369,7 +369,7 @@ public sealed partial class RecordingForm : ScreenPixelForm
                 : WindowDetector.ClickedWindow(_clickAutoDetectRect, e.Location);
             _selection = ResolveRecordingSelection(
                 _hasDragged,
-                NormRect(_dragStart, e.Location),
+                DraggedArea(e.Location),
                 detectedWindow);
             _clickAutoDetectRect = Rectangle.Empty;
             _selectionCursor = e.Location;
@@ -551,6 +551,17 @@ public sealed partial class RecordingForm : ScreenPixelForm
         var elapsed = _recorder?.Elapsed ?? _videoRecorder?.Elapsed ?? TimeSpan.Zero;
         string time = $"{(int)elapsed.TotalMinutes:D2}:{elapsed.Seconds:D2}";
         return IsPaused ? $"{LocalizationService.Translate("Paused")}  {time}" : time;
+    }
+
+    private Rectangle[]? _screenBounds;
+
+    private Rectangle DraggedArea(Point end)
+    {
+        var area = NormRect(_dragStart, end);
+        area.Offset(_virtualBounds.Location);
+        area = ScreenEdges.Reach(area, _screenBounds ??= [.. Native.MonitorAreas.All().Select(monitor => monitor.Bounds)]);
+        area.Offset(-_virtualBounds.X, -_virtualBounds.Y);
+        return area;
     }
 
     private static Rectangle NormRect(Point a, Point b)

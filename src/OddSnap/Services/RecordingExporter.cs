@@ -181,7 +181,7 @@ internal static partial class RecordingExporter
             return $"-y -i \"{path}\" -filter_complex \"{filter},split[x][y];[x]palettegen=stats_mode=diff[p];[y][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle\" \"{output}\"";
 
         var format = Path.GetExtension(path).ToLowerInvariant() switch { ".webm" => VideoRecorder.Format.WebM, ".mkv" => VideoRecorder.Format.MKV, _ => VideoRecorder.Format.MP4 };
-        string codec = VideoRecorder.GetRepairVideoCodecArguments(format, (int)Math.Round(squeeze.Fps ?? info.Fps));
+        string codec = VideoRecorder.GetRepairVideoCodecArguments(format, (int)Math.Round(squeeze.Fps ?? info.Fps), info.Size);
         if (pass > 0)
             codec = $"{WithoutQuality(codec)} -b:v {squeeze.VideoBitrate} -pass:v {pass} -passlogfile:v pass"; // only the picture: the sound has no first pass to read back
         string audio = sound ? $"-map \"[a]\" -c:a {VideoRecorder.GetRepairAudioCodec(format)}{(squeeze.AudioBitrate > 0 ? $" -b:a {squeeze.AudioBitrate}" : "")} " : "";
