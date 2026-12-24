@@ -133,7 +133,11 @@ public partial class SettingsWindow : Window
         LoadStaticFluentIcons();
         _ = new Controls.SlidingIndicator(NavIndicator, NavItems, System.Windows.Controls.Orientation.Vertical);
         WhenPageBuilt(HistoryPanelPage, "tabs", () => _ = new Controls.SlidingIndicator(HistoryTabIndicator, HistoryTabs, System.Windows.Controls.Orientation.Horizontal));
-        WhenPageBuilt(UploadsPanelPage, "shortcut", () => WindowsShortcutRecording.Attach(AiRedirectPanelHotkeyBox));
+        WhenPageBuilt(UploadsPanelPage, "shortcut", () =>
+        {
+            LocalizationService.SetIsLeftToRight(AiRedirectPanelHotkeyBox, true);
+            WindowsShortcutRecording.Attach(AiRedirectPanelHotkeyBox);
+        });
         InitializeSidebarIdentity();
         ApplySidebarMode(narrow: false);
         HookNavigationKeys();
@@ -1024,7 +1028,7 @@ public partial class SettingsWindow : Window
         if (FileNameTemplatePreviewText is null)
             return;
 
-        FileNameTemplatePreviewText.Text = $"Preview: {Helpers.FileNameTemplate.FormatExample(template)}.png";
+        FileNameTemplatePreviewText.Text = $"Preview: {LocalizationService.AsCode(Helpers.FileNameTemplate.FormatExample(template))}.png";
     }
 
     private void LoadFileNameTokenButtons()
@@ -1042,6 +1046,7 @@ public partial class SettingsWindow : Window
                 Margin = new Thickness(0, 0, 8, 8),
                 Tag = token,
             };
+            LocalizationService.SetIsLeftToRight(button, true);
             AutomationProperties.SetName(button, $"Insert {label} token");
             AutomationProperties.SetHelpText(button, token);
             button.Click += FileNameTokenButton_Click;

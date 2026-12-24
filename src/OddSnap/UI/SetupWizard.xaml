@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:controls="clr-namespace:OddSnap.UI.Controls"
+        xmlns:services="clr-namespace:OddSnap.Services"
         Title="OddSnap" WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
         Width="520" Height="672" Topmost="True"
         FontFamily="{DynamicResource UiFontFamily}"
@@ -158,7 +159,7 @@
                         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                                 <TextBlock Text="Save directory" Style="{StaticResource WizRowTitle}"/>
-                                <TextBlock x:Name="WizSaveDirText" Text="" FontSize="12"
+                                <TextBlock x:Name="WizSaveDirText" Text="" FontSize="12" services:LocalizationService.IsLeftToRight="True" HorizontalAlignment="Left"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextTrimming="CharacterEllipsis"/>
                             </StackPanel>

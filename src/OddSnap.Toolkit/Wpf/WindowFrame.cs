@@ -114,8 +114,11 @@ internal sealed class WindowFrame : IWindowDrawnDecorationsTemplate
     object? Avalonia.Styling.ITemplate.Build() => Build();
 
     /// <summary>After anything about the window has changed.</summary>
-    public void Update()
+    /// <param name="rightToLeft">For the language of what is in it: the buttons are on the other side then, as in all of GNOME.</param>
+    public void Update(bool? rightToLeft = null)
     {
+        if (rightToLeft is { } turned)
+            _over.FlowDirection = turned ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         bool loose = IsLoose;
         double radius = loose && _blends ? Radius : 0;
         var around = new Thickness(Around);

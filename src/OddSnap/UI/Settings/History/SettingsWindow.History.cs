@@ -708,12 +708,14 @@ public partial class SettingsWindow
             Text = vm.Entry.FileName,
             FontSize = 12,
             FontFamily = UiChrome.UiFontFamily,
-            TextTrimming = TextTrimming.CharacterEllipsis
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left
         };
+        LocalizationService.SetIsLeftToRight(fileNameBlock, true);
         vm.FileNameTextBlock = fileNameBlock;
         shell.InfoPanel.Children.Add(fileNameBlock);
 
-        var visibleStatus = ShouldShowHistoryCardStatus(vm.ImageSearchStatusText) ? vm.ImageSearchStatusText : "";
+        var visibleStatus = VisibleStatus(vm);
         var timeAndStatus = string.IsNullOrWhiteSpace(visibleStatus)
             ? vm.TimeAgo
             : $"{vm.TimeAgo} · {visibleStatus}";
@@ -891,7 +893,7 @@ public partial class SettingsWindow
 
         if (vm.TimeStatusTextBlock != null)
         {
-            var visibleStatus = ShouldShowHistoryCardStatus(vm.ImageSearchStatusText) ? vm.ImageSearchStatusText : "";
+            var visibleStatus = VisibleStatus(vm);
             var timeAndStatus = string.IsNullOrWhiteSpace(visibleStatus)
                 ? vm.TimeAgo
                 : $"{vm.TimeAgo} · {visibleStatus}";
@@ -943,6 +945,10 @@ public partial class SettingsWindow
         if (!vm.ThumbnailLoaded || vm.ThumbnailSource is null || IsStaleHistoryPlaceholder(vm.ThumbnailSource, vm.Entry.Kind))
             LoadThumbAsync(image, vm);
     }
+
+    /// <summary>In the language of the app, or nothing when it isn't worth a word.</summary>
+    private static string VisibleStatus(HistoryItemVM vm) =>
+        ShouldShowHistoryCardStatus(vm.ImageSearchStatusText) ? LocalizationService.Translate(vm.ImageSearchStatusText) : "";
 
     private static bool ShouldShowHistoryCardStatus(string? status)
     {

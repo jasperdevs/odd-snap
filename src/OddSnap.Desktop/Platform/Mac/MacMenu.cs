@@ -29,6 +29,12 @@ internal static unsafe class MacMenu
 
     private static readonly List<Shown> Windows = [];
 
+    /// <summary>As this app has it, and with it the window buttons, the split view and the toolbar.</summary>
+    public static readonly bool IsRightToLeft = Pool(() => Send(Send(Class("NSApplication", "AppKit"), "sharedApplication"), "userInterfaceLayoutDirection") == 1);
+
+    /// <summary>The place of something in the menu when that is on the right.</summary>
+    private static Area Turn(Area place, double width) => IsRightToLeft ? place with { X = width - place.X - place.Width } : place;
+
     private static readonly nint HolderClass = DefineClass("OddSnapMenuHolder", Class("NSView", "AppKit"), ("hitTest:", (nint)(delegate* unmanaged<nint, nint, PointD, nint>)&FindBelow, "@@:{CGPoint=dd}"));
     private static readonly nint FromTopClass = DefineClass("OddSnapMenuSide", Class("NSView", "AppKit"), ("isFlipped", (nint)(delegate* unmanaged<nint, nint, byte>)&Yes, "B@:"));
 
@@ -83,13 +89,13 @@ internal static unsafe class MacMenu
 
         double top = TitleBar + 8 + SearchHeight + 8;
         shown.Picture = New(Class("NSImageView"));
-        Send(shown.Picture, "setFrame:", new Area(Side + 8, top + (AppHeight - 36) / 2, 36, 36));
+        Send(shown.Picture, "setFrame:", Turn(new Area(Side + 8, top + (AppHeight - 36) / 2, 36, 36), Width));
         Send(side, "addSubview:", shown.Picture);
         shown.Name = Label(13, bold: true, "labelColor");
-        Send(shown.Name, "setFrame:", new Area(Side + 52, top + 11, Width - Side - 60, 17));
+        Send(shown.Name, "setFrame:", Turn(new Area(Side + 52, top + 11, Width - Side - 60, 17), Width));
         Send(side, "addSubview:", shown.Name);
         shown.Version = Label(11, bold: false, "secondaryLabelColor");
-        Send(shown.Version, "setFrame:", new Area(Side + 52, top + 29, Width - Side - 60, 15));
+        Send(shown.Version, "setFrame:", Turn(new Area(Side + 52, top + 29, Width - Side - 60, 15), Width));
         Send(side, "addSubview:", shown.Version);
         top += AppHeight;
 
@@ -227,6 +233,8 @@ internal static unsafe class MacMenu
         Send(label, "setBordered:", false);
         Send(label, "setDrawsBackground:", false);
         Send(label, "setLineBreakMode:", cutOff);
+        if (IsRightToLeft)
+            Send(label, "setAlignment:", MacControls.Right);
         Send(label, "setFont:", GetObject(Class("NSFont"), bold ? "boldSystemFontOfSize:" : "systemFontOfSize:", size));
         Send(label, "setTextColor:", Send(Class("NSColor"), color));
         return label;
@@ -248,7 +256,7 @@ internal static unsafe class MacMenu
     private static byte Yes(nint self, nint selector) => 1;
 
     [UnmanagedCallersOnly]
-    private static nint FindBelow(nint view, nint selector, PointD place) => place.X >= Width ? 0 : SendToParent(view, Class("NSView"), "hitTest:", place);
+    private static nint FindBelow(nint view, nint selector, PointD place) => (IsRightToLeft ? Bounds(view, "bounds").Width - place.X : place.X) >= Width ? 0 : SendToParent(view, Class("NSView"), "hitTest:", place);
 
     [UnmanagedCallersOnly]
     private static nint CountRows(nint self, nint selector, nint list) => Find(self)?.Rows.Length ?? 0;
@@ -266,20 +274,21 @@ internal static unsafe class MacMenu
         int index = ItemOf(shown, row);
         if (index < 0 || shown?.Now is not { } now)
             return 0;
-        const nint middle = 2 | 8 | 32, wide = 2;
+        const nint middle = 2 | 8 | 32, wide = 2, roomBefore = 1;
+        const double cellWidth = Width - 2 * Side;
         var item = now.Items[index];
         var cell = New(CellClass);
-        Send(cell, "setFrame:", new Area(0, 0, Width - 2 * Side, Row));
+        Send(cell, "setFrame:", new Area(0, 0, cellWidth, Row));
         var icon = New(Class("NSImageView"));
         Send(icon, "setImage:", Send(Class("NSImage"), "imageWithSystemSymbolName:accessibilityDescription:", Text(MacIcons.NameOf(item.Icon) ?? "circle"), 0));
         // In one shade. Otherwise some of them are filled with a second one.
         if (Class("NSImageSymbolConfiguration") is var shades && Has(shades, "configurationPreferringMonochrome"))
             Send(icon, "setSymbolConfiguration:", Send(shades, "configurationPreferringMonochrome"));
-        Send(icon, "setFrame:", new Area(0, (Row - 20) / 2, 22, 20));
-        Send(icon, "setAutoresizingMask:", middle & ~wide);
+        Send(icon, "setFrame:", Turn(new Area(0, (Row - 20) / 2, 22, 20), cellWidth));
+        Send(icon, "setAutoresizingMask:", middle & ~wide | (IsRightToLeft ? roomBefore : 0));
         var text = Label(13, bold: false, "labelColor");
         Send(text, "setStringValue:", Text(item.Text));
-        Send(text, "setFrame:", new Area(28, (Row - 17) / 2, Width - 2 * Side - 40, 17));
+        Send(text, "setFrame:", Turn(new Area(28, (Row - 17) / 2, cellWidth - 40, 17), cellWidth));
         Send(text, "setAutoresizingMask:", middle);
         Send(cell, "addSubview:", icon);
         Send(cell, "addSubview:", text);

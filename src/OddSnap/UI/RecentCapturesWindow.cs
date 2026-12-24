@@ -118,6 +118,7 @@ internal sealed class RecentCapturesWindow : Window
         border.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
         border.SetResourceReference(Border.BorderBrushProperty, "SurfaceStrokeColorFlyoutBrush");
         Content = border;
+        LocalizationService.ApplyTo(this);
         OddSnapWindowChrome.Apply(this);
         StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) Hide(); };
         void Place()
@@ -283,7 +284,8 @@ internal sealed class RecentCapturesWindow : Window
                 thumb.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
                 row.Children.Add(thumb);
                 var details = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-                var name = new TextBlock { Text = Path.GetFileName(entry.FilePath), FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis };
+                var name = new TextBlock { Text = Path.GetFileName(entry.FilePath), FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Left };
+                LocalizationService.SetIsLeftToRight(name, true);
                 name.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
                 details.Children.Add(name);
                 var metadata = entry.CapturedAt.ToString("g", LocalizationService.CurrentCulture);
@@ -316,6 +318,7 @@ internal sealed class RecentCapturesWindow : Window
                 row.Children.Add(actions);
                 var item = new ListBoxItem { Content = row, Tag = entry, ContextMenu = menu, ToolTip = entry.FileName };
                 AutomationProperties.SetName(item, entry.FileName);
+                LocalizationService.ApplyTo(item);
                 _items.Items.Add(item);
                 if (entry.Kind != HistoryKind.Video)
                 {

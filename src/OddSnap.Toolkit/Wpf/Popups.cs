@@ -153,7 +153,7 @@ namespace System.Windows.Controls
             }
 
             int index = Current is null ? -1 : Containers.ToList().IndexOf(Current);
-            switch (e.Key)
+            switch (AsRead(e.Key))
             {
                 case Key.Down: Point((index < 0 ? Next(-1, 1, true) : Next(index, 1, true)) as MenuItem, true); break;
                 case Key.Up: Point((index < 0 ? Next(0, -1, true) : Next(index, -1, true)) as MenuItem, true); break;

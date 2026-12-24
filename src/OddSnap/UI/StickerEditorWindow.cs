@@ -111,6 +111,7 @@ internal sealed class StickerEditorWindow : Window
         };
         Deactivated += (_, _) => _canvas.SetSpace(false);
         Loaded += (_, _) => _canvas.Focus();
+        LocalizationService.ApplyTo(this);
         WindowReveal.ShowWhenDrawn(this);
         OddSnapUiCaptureVisibility.Track(this);
         UiScale.ApplyToWindow(this, layout, scaleWindowBounds: true);

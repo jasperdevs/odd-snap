@@ -481,14 +481,16 @@ public partial class SettingsWindow
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             FontFamily = new System.Windows.Media.FontFamily("Cascadia Code, Consolas, Microsoft YaHei UI, Microsoft JhengHei UI, Malgun Gothic, Yu Gothic UI, Segoe UI Variable Text"),
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
             ToolTip = displayHex
         };
+        LocalizationService.SetIsLeftToRight(hexBlock, true);
         hexBlock.SetResourceReference(TextBlock.ForegroundProperty, "ThemeTextPrimaryBrush");
         AutomationProperties.SetName(hexBlock, "Color hex value");
         AutomationProperties.SetHelpText(hexBlock, displayHex);
         infoStack.Children.Add(hexBlock);
         var colorMetadataText = hasValidColor
-            ? $"RGB({r}, {g}, {b}) · {FormatTimeAgo(entry.CapturedAt)}"
+            ? $"{LocalizationService.AsCode($"RGB({r}, {g}, {b})")} · {FormatTimeAgo(entry.CapturedAt)}"
             : $"Invalid color · {FormatTimeAgo(entry.CapturedAt)}";
         var metadataBlock = new TextBlock
         {

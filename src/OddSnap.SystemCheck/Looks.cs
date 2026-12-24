@@ -51,7 +51,8 @@ internal static class Looks
 
         Directory.CreateDirectory(folder);
         string file = Path.Combine(folder, "settings.json");
-        File.WriteAllText(file, "{}");
+        // LOOK_SETTINGS='{"InterfaceLanguage":"de"}' shows how other languages fit.
+        File.WriteAllText(file, Environment.GetEnvironmentVariable("LOOK_SETTINGS") ?? "{}");
         using var settings = new SettingsService(file, TimeSpan.FromHours(1));
         settings.Load();
         using var history = new HistoryService(Path.Combine(folder, "history"));

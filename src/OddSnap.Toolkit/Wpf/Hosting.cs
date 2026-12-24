@@ -501,7 +501,7 @@ internal sealed class WindowHost : AvaloniaWindow
             Icon = new Avalonia.Controls.WindowIcon(stream);
         }
 
-        _frame?.Update();
+        _frame?.Update(_window.IsRightToLeft);
     }
 
     private SKBitmap? _iconShown;
@@ -670,21 +670,29 @@ internal sealed class PopupSurface : ViewSurface
         _frame = new Frame(this) { Child = View, IsHitTestVisible = !IsTip };
         var target = owner.Target;
         var area = target.TransformToAncestor(_below.Root).TransformBounds(new Rect(target.RenderSize));
+        bool rightToLeft = target is FrameworkElement { IsRightToLeft: true };
+        var placement = !rightToLeft ? owner.Placement : owner.Placement switch { PlacementMode.Left => PlacementMode.Right, PlacementMode.Right => PlacementMode.Left, var other => other };
         _popup = new AvaloniaPopup
         {
             Child = _frame,
             PlacementTarget = _below.View,
             PlacementRect = new Avalonia.Rect(area.X, area.Y, area.Width, area.Height),
-            Placement = owner.Placement switch
+            Placement = placement switch
             {
-                PlacementMode.Bottom => AvaloniaPlacement.BottomEdgeAlignedLeft,
-                PlacementMode.Top => AvaloniaPlacement.TopEdgeAlignedLeft,
+                PlacementMode.Bottom => rightToLeft ? AvaloniaPlacement.BottomEdgeAlignedRight : AvaloniaPlacement.BottomEdgeAlignedLeft,
+                PlacementMode.Top => rightToLeft ? AvaloniaPlacement.TopEdgeAlignedRight : AvaloniaPlacement.TopEdgeAlignedLeft,
                 PlacementMode.Right => AvaloniaPlacement.RightEdgeAlignedTop,
                 PlacementMode.Left => AvaloniaPlacement.LeftEdgeAlignedTop,
                 PlacementMode.Center => AvaloniaPlacement.Center,
                 _ => AvaloniaPlacement.Pointer
             },
-            HorizontalOffset = owner.HorizontalOffset + (owner.Placement switch { PlacementMode.Left => _shadow, PlacementMode.Center => 0, _ => -_shadow }),
+            HorizontalOffset = (rightToLeft ? -owner.HorizontalOffset : owner.HorizontalOffset) + placement switch
+            {
+                PlacementMode.Left => _shadow,
+                PlacementMode.Center => 0,
+                PlacementMode.Bottom or PlacementMode.Top when rightToLeft => _shadow,
+                _ => -_shadow
+            },
             VerticalOffset = owner.VerticalOffset + (owner.Placement == PlacementMode.Mouse ? 18 : 0) + (owner.Placement switch { PlacementMode.Top => _shadow, PlacementMode.Center => 0, _ => -_shadow }),
             IsLightDismissEnabled = !owner.StaysOpen,
             Topmost = true,

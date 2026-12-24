@@ -553,7 +553,7 @@ namespace System.Windows.Controls
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
-            double? to = e.Key switch
+            double? to = AsRead(e.Key) switch
             {
                 Key.Left or Key.Down => Value - Step(SmallChange),
                 Key.Right or Key.Up => Value + Step(SmallChange),

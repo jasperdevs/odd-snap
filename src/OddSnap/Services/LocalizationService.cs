@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -27,6 +28,12 @@ public static partial class LocalizationService
     /// </summary>
     private static bool IsAsWritten(string languageCode) =>
         !HasSystemWords && string.Equals(languageCode, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase);
+
+    static partial void UseEnglishDigits(FrameworkElement element);
+    static partial void TellSystem(bool rightToLeft);
+
+    /// <summary>Whether this is an arrow at the end of a row or menu, in the font that the controls of the system bring.</summary>
+    static partial void FindSystemArrow(string icon, ref bool leadsOn);
 
     /// <summary>Puts the words of the system in place of those of Windows.</summary>
     static partial void UseSystemWords(string languageCode, Dictionary<string, string> translations);
@@ -244,6 +251,81 @@ public static partial class LocalizationService
     public static void SetSkipContentLocalization(DependencyObject element, bool value)
         => element.SetValue(SkipContentLocalizationProperty, value);
 
+    /// <summary>
+    /// For keys, addresses, codes of colors and videos, with everything inside of them. They read from left to right in
+    /// every language, with the digits of English.
+    /// </summary>
+    public static readonly DependencyProperty IsLeftToRightProperty = DependencyProperty.RegisterAttached(
+        "IsLeftToRight", typeof(bool), typeof(LocalizationService), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
+
+    public static bool GetIsLeftToRight(DependencyObject element) => element.GetValue(IsLeftToRightProperty) is true;
+    public static void SetIsLeftToRight(DependencyObject element, bool value) => element.SetValue(IsLeftToRightProperty, value);
+
+    private static readonly DependencyProperty IsRightToLeftProperty = DependencyProperty.RegisterAttached(
+        "IsRightToLeft", typeof(bool), typeof(LocalizationService), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
+
+    /// <summary>
+    /// For the parts of a window that the system puts something of its own beside: they lie the way the system has it, and what
+    /// is in them follows the language.
+    /// </summary>
+    public static void KeepSides(System.Windows.Controls.Panel panel, bool rightToLeft)
+    {
+        Set(panel, rightToLeft, !rightToLeft);
+        foreach (var part in panel.Children.OfType<FrameworkElement>())
+            Set(part, false, false);
+        ApplyTo(panel);
+
+        static void Set(FrameworkElement element, bool right, bool left)
+        {
+            element.SetValue(IsRightToLeftProperty, right);
+            element.SetValue(IsLeftToRightProperty, left);
+        }
+    }
+
+    /// <summary>For a field with a text in any language: it reads the way of its first letter, whatever the language of OddSnap is.</summary>
+    public static void FollowText(System.Windows.Controls.TextBox box)
+    {
+        box.TextChanged += (_, _) => Follow();
+        Follow();
+
+        void Follow()
+        {
+            var first = box.Text.Cast<char?>().FirstOrDefault(c => char.IsLetter(c!.Value));
+            bool left = first is { } a && !IsRightToLeftLetter(a), right = first is { } b && IsRightToLeftLetter(b);
+            if (GetIsLeftToRight(box) == left && box.GetValue(IsRightToLeftProperty) is bool was && was == right)
+                return;
+            SetIsLeftToRight(box, left);
+            box.SetValue(IsRightToLeftProperty, right);
+            ApplyTo(box);
+        }
+    }
+
+    private static bool IsRightToLeftLetter(char c) => c is >= '\u0590' and <= '\u08FF' or >= '\uFB1D' and <= '\uFDFF' or >= '\uFE70' and <= '\uFEFE';
+
+    /// <summary>
+    /// For texts that are a sentence one time and a size or a name another time, which are not turned round by
+    /// <see cref="ApplyTo"/>: each reads the way of its own letters, and begins where the language does.
+    /// </summary>
+    public static void SetReadingDirection(FrameworkElement parent, params TextBlock[] texts)
+    {
+        bool turned = GetLanguage(CurrentLanguageCode).IsRightToLeft;
+        parent.FlowDirection = turned ? System.Windows.FlowDirection.RightToLeft : System.Windows.FlowDirection.LeftToRight;
+        foreach (var text in texts)
+        {
+            bool own = turned && !text.Text.Any(IsRightToLeftLetter);
+            text.FlowDirection = own ? System.Windows.FlowDirection.LeftToRight : parent.FlowDirection;
+            text.TextAlignment = own ? TextAlignment.Right : TextAlignment.Left;
+            UseEnglishDigits(text);
+        }
+    }
+
+    /// <summary>For a code inside of a sentence, which would otherwise be turned round with the words around it.</summary>
+    public static string AsCode(string code) =>
+        // Marks around the whole code would do, but WPF turns round every number that no letter touches.
+        GetLanguage(CurrentLanguageCode).IsRightToLeft
+            ? $"\u200E{Regex.Replace(code, @"(?<=[A-Za-z0-9])[^\p{L}\p{N}]+|[^\p{L}\p{N}]+(?=[A-Za-z0-9])", "\u200E$0\u200E")}\u200E"
+            : code;
+
     private static readonly object Gate = new();
     private static readonly Dictionary<string, IReadOnlyDictionary<string, string>> TranslationCache =
         new(StringComparer.OrdinalIgnoreCase);
@@ -385,6 +467,7 @@ public static partial class LocalizationService
         }
 
         PublishUiFontResources(CurrentLanguageCode);
+        TellSystem(GetLanguage(CurrentLanguageCode).IsRightToLeft);
 
         if (!string.Equals(previousLanguageCode, CurrentLanguageCode, StringComparison.OrdinalIgnoreCase))
             RaiseLanguageChanged();
@@ -892,27 +975,31 @@ public static partial class LocalizationService
         // the same element are prose and still need localizing.
         var skipContent = element.GetValue(SkipContentLocalizationProperty) is bool skip && skip;
 
+        // What is typed into one line is an address, a name of a file or a key. Search boxes and the like are ui:TextBox.
+        if (element is PasswordBox or System.Windows.Controls.TextBox { AcceptsReturn: false } and not Wpf.Ui.Controls.TextBox)
+            SetIsLeftToRight(element, true);
+
         if (element is FrameworkElement frameworkElement)
         {
             // Both are passed down to children, and parents come first, so most elements already have the
             // right value. Writing it anyway made every element re-check everything below it.
             var direction = ShouldPreserveLeftToRight(frameworkElement)
                 ? System.Windows.FlowDirection.LeftToRight
-                : flowDirection;
+                : frameworkElement.GetValue(IsRightToLeftProperty) is true ? System.Windows.FlowDirection.RightToLeft : flowDirection;
             if (frameworkElement.FlowDirection != direction)
                 frameworkElement.FlowDirection = direction;
             try
             {
-                var language = XmlLanguage.GetLanguage(languageCode);
+                var language = XmlLanguage.GetLanguage(GetIsLeftToRight(frameworkElement) ? DefaultLanguageCode : languageCode);
                 if (!string.Equals(frameworkElement.Language?.IetfLanguageTag, language.IetfLanguageTag, StringComparison.OrdinalIgnoreCase))
                     frameworkElement.Language = language;
             }
             catch { }
+            UseEnglishDigits(frameworkElement);
         }
 
         if (element is Window window)
         {
-            window.FlowDirection = flowDirection;
             if (!string.IsNullOrWhiteSpace(window.Title))
             {
                 var source = GetOrSetSource(window, SourceTextProperty, window.Title);
@@ -925,6 +1012,7 @@ public static partial class LocalizationService
             if (IsIconTextBlock(textBlock))
             {
                 textBlock.FlowDirection = System.Windows.FlowDirection.LeftToRight;
+                TurnArrow(textBlock, flowDirection == System.Windows.FlowDirection.RightToLeft);
                 return;
             }
 
@@ -1095,8 +1183,25 @@ public static partial class LocalizationService
         return value;
     }
 
-    private static bool ShouldPreserveLeftToRight(FrameworkElement element) =>
-        element is TextBlock textBlock && IsIconTextBlock(textBlock);
+    /// <summary>Pictures and icons would be the wrong way round. Only arrows that lead on point the way that is read.</summary>
+    private static bool ShouldPreserveLeftToRight(FrameworkElement element) => GetIsLeftToRight(element) || element switch
+    {
+        System.Windows.Controls.Image or Viewbox => true,
+        System.Windows.Shapes.Path path => path.Name != "Arrow",
+        Canvas canvas => canvas.Children.Count > 0 && canvas.Children[0] is System.Windows.Shapes.Path,
+        TextBlock text => IsIconTextBlock(text),
+        _ => false
+    };
+
+    private static void TurnArrow(TextBlock icon, bool rightToLeft)
+    {
+        bool leadsOn = icon.Text == "\uE72A";
+        FindSystemArrow(icon.Text, ref leadsOn);
+        if (!leadsOn)
+            return;
+        icon.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
+        icon.RenderTransform = rightToLeft ? new System.Windows.Media.ScaleTransform(-1, 1) : System.Windows.Media.Transform.Identity;
+    }
 
     private static bool IsIconTextBlock(TextBlock textBlock)
     {

@@ -41,6 +41,8 @@ public partial class OcrResultWindow : Window
 
         OcrTextBox.Text = ocrText;
         OcrTextBox.TextChanged += OcrTextBox_TextChanged;
+        LocalizationService.FollowText(OcrTextBox);
+        LocalizationService.FollowText(TranslatedTextBox);
         UpdateCharCount();
 
         // Language-aware stack so CJK / Arabic / Cyrillic glyphs render correctly.
@@ -128,7 +130,7 @@ public partial class OcrResultWindow : Window
             _fromLanguageItems.Add(fromItem);
             FromLanguageCombo.Items.Add(fromItem);
 
-            var toName = code == "auto" ? "Auto (interface/system language)" : name;
+            var toName = code == "auto" ? "Interface language" : name;
             var toItem = new ComboBoxItem { Content = toName, Tag = code };
             _toLanguageItems.Add(toItem);
             ToLanguageCombo.Items.Add(toItem);
@@ -150,7 +152,7 @@ public partial class OcrResultWindow : Window
     private void UpdateCharCount()
     {
         var text = OcrTextBox.Text ?? "";
-        CharCountText.Text = $"{text.Length} characters";
+        LocalizationService.SetLocalizedText(CharCountText, new LocalizedTextSegment("{0} characters", text.Length));
     }
 
     private void OcrTextBox_TextChanged(object sender, TextChangedEventArgs e)

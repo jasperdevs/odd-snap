@@ -321,6 +321,7 @@ public partial class ToastWindow : Window
 
         TitleText.Text = LocalizationService.Translate(spec.Title);
         BodyText.Text = LocalizationService.Translate(spec.Body);
+        LocalizationService.SetReadingDirection(TextContentPanel, TitleText, BodyText);
         TitleText.Visibility = string.IsNullOrWhiteSpace(spec.Title) ? Visibility.Collapsed : Visibility.Visible;
         BodyText.Visibility = string.IsNullOrWhiteSpace(spec.Body) ? Visibility.Collapsed : Visibility.Visible;
         TextContentPanel.Visibility = (TitleText.Visibility == Visibility.Collapsed && BodyText.Visibility == Visibility.Collapsed)

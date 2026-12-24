@@ -218,7 +218,7 @@ namespace System.Windows.Controls
         protected override void OnKeyDown(KeyEventArgs e)
         {
             // The arrow keys choose, like everywhere.
-            int step = e.Key switch { Key.Down or Key.Right => 1, Key.Up or Key.Left => -1, _ => 0 };
+            int step = AsRead(e.Key) switch { Key.Down or Key.Right => 1, Key.Up or Key.Left => -1, _ => 0 };
             if (step == 0)
             {
                 base.OnKeyDown(e);

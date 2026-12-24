@@ -303,7 +303,13 @@ internal sealed class ToolRowDrag
             var area = new Rect(0, 1, row.ActualWidth, row.ActualHeight - 1);
             var drawing = new DrawingVisual();
             using (var context = drawing.RenderOpen())
+            {
+                // It also sees a row that is read from right to left the wrong way round, as it is before the window turns it.
+                context.PushTransform(new ScaleTransform(row.FlowDirection == System.Windows.FlowDirection.RightToLeft ? -1 : 1, 1, row.ActualWidth / 2, 0));
                 context.DrawRectangle(new VisualBrush(row) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = Rect.Offset(area, place) }, null, area);
+                context.Pop();
+            }
+
             var picture = new RenderTargetBitmap(
                 (int)Math.Ceiling(row.ActualWidth * scale), (int)Math.Ceiling(row.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
             picture.Render(drawing);

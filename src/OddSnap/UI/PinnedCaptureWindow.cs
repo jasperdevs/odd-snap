@@ -31,6 +31,7 @@ internal sealed class PinnedCaptureWindow : Window
     /// <param name="path">The saved capture, when there is one.</param>
     public PinnedCaptureWindow(System.Drawing.Bitmap bitmap, string? path)
     {
+        LocalizationService.SetIsLeftToRight(this, true);
         _bitmap = bitmap;
         _path = path;
         Title = T("Pinned capture");

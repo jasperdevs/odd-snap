@@ -33,6 +33,7 @@ internal sealed class TimelineBar : FrameworkElement
 
     public TimelineBar(RecordingTimeline timeline)
     {
+        LocalizationService.SetIsLeftToRight(this, true);
         _timeline = timeline;
         Focusable = true;
         FocusVisualStyle = null;

@@ -80,7 +80,7 @@ namespace System.Windows
                 return false;
             var matrix = canvas.TotalMatrix;
             // The ones of the system have one size. Pictures of windows and what grows into view are drawn.
-            if (Math.Abs(matrix.ScaleX - 1) > 0.001 || Math.Abs(matrix.ScaleY - 1) > 0.001 || matrix.SkewX != 0 || matrix.SkewY != 0)
+            if (Math.Abs(Math.Abs(matrix.ScaleX) - 1) > 0.001 || Math.Abs(matrix.ScaleY - 1) > 0.001 || matrix.SkewX != 0 || matrix.SkewY != 0)
                 return false;
             var area = matrix.MapRect(new SKRect(control.Bounds.Left, control.Bounds.Top, control.Bounds.Right, control.Bounds.Bottom));
             var clip = canvas.DeviceClipBounds;

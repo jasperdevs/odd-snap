@@ -11,6 +11,7 @@ public partial class SettingsWindow : IWindowMenuOwner
     // Which pages were open, and which of these is open now
     private readonly List<int> _visited = [];
     private int _visit = -1;
+    private bool? _isRightToLeft;
 
     partial void MenuChanged()
     {
@@ -137,6 +138,8 @@ public partial class SettingsWindow : IWindowMenuOwner
     /// </summary>
     partial void PutSidebarOnGlass(bool narrow)
     {
+        if (Desktop.Current.IsRightToLeft is { } rightToLeft && rightToLeft != _isRightToLeft)
+            Services.LocalizationService.KeepSides((Grid)SidebarPane.Parent!, (_isRightToLeft = rightToLeft).Value);
         if (Look.SystemMenuWidth > 0)
         {
             MakeRoomForSystemMenu();

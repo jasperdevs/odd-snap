@@ -377,7 +377,7 @@ public sealed class FormattedText(string text, CultureInfo culture, FlowDirectio
     public TextTrimming Trimming { get => _trimming; set => (_trimming, _layout) = (value, null); }
 
     private TextLayout Layout => _layout ??= new TextLayout([new TextRun(Text, typeface.FontFamily, size, typeface.Weight, typeface.Style, foreground)],
-        _maxWidth > 0 ? _maxWidth : double.PositiveInfinity, _maxWidth > 0 ? TextWrapping.Wrap : TextWrapping.NoWrap, _trimming, _maxLines);
+        _maxWidth > 0 ? _maxWidth : double.PositiveInfinity, _maxWidth > 0 ? TextWrapping.Wrap : TextWrapping.NoWrap, _trimming, _maxLines, rightToLeft: direction == FlowDirection.RightToLeft);
 
     public double Width => Layout.Width;
     public double Height => Layout.Height;
@@ -394,21 +394,31 @@ internal sealed record TextRun(string Text, FontFamily Family, double Size, Font
 
 internal sealed class TextLayout
 {
-    internal readonly record struct Part(TextRun Run, int Start, int Length, TextLine Line, double X, double Width);
+    /// <summary>Some letters that look the same and read the same way.</summary>
+    internal readonly record struct Part(TextRun Run, int Start, int Length, TextLine Line, double X, double Width, bool RightToLeft)
+    {
+        public int End => Start + Length;
+    }
+
+    /// <summary>The parts are from left to right.</summary>
     internal sealed record Row(List<Part> Parts, int Start, int End, double Width, double Height, double Baseline, double Y);
 
     private readonly IReadOnlyList<TextRun> _runs;
     private readonly string _text;
+    private readonly bool _rightToLeft, _isPlain;
 
     public List<Row> Rows { get; } = [];
     public double Width { get; }
     public double Height { get; }
 
     /// <param name="lineHeight">Of every line, or null for that of the font.</param>
-    public TextLayout(IReadOnlyList<TextRun> runs, double maxWidth, TextWrapping wrapping, TextTrimming trimming, int maxRows = int.MaxValue, double? lineHeight = null, double maxHeight = double.PositiveInfinity)
+    /// <param name="rightToLeft">How the language of the text reads. Where the text is aligned to is up to who draws it.</param>
+    public TextLayout(IReadOnlyList<TextRun> runs, double maxWidth, TextWrapping wrapping, TextTrimming trimming, int maxRows = int.MaxValue, double? lineHeight = null, double maxHeight = double.PositiveInfinity, bool rightToLeft = false)
     {
         _runs = runs;
         _text = string.Concat(runs.Select(run => run.Text));
+        _rightToLeft = rightToLeft;
+        _isPlain = !rightToLeft && ReadingOrder.IsPlain(_text);
         double y = 0;
         int start = 0;
         do
@@ -460,22 +470,33 @@ internal sealed class TextLayout
     private List<Part> Cut(int start, int end)
     {
         var parts = new List<Part>();
-        int at = 0;
         double x = 0;
-        foreach (var run in _runs)
-        {
-            int from = Math.Max(start, at), to = Math.Min(end, at + run.Text.Length);
-            if (from < to)
-            {
-                var line = new TextLine(_text[from..to], MakeFont(run));
-                parts.Add(new Part(run, from, to - from, line, x, line.Width));
-                x += line.Width;
-            }
-
-            at += run.Text.Length;
-        }
-
+        if (_isPlain)
+            Add(start, end, false);
+        else
+            foreach (var piece in ReadingOrder.Of(_text[start..end], _rightToLeft))
+                Add(start + piece.Start, start + piece.Start + piece.Length, piece.RightToLeft);
         return parts;
+
+        void Add(int start, int end, bool rightToLeft)
+        {
+            int at = rightToLeft ? _text.Length : 0;
+            foreach (var run in rightToLeft ? _runs.Reverse() : _runs)
+            {
+                if (rightToLeft)
+                    at -= run.Text.Length;
+                int from = Math.Max(start, at), to = Math.Min(end, at + run.Text.Length);
+                if (from < to)
+                {
+                    var line = new TextLine(_text[from..to], MakeFont(run), rightToLeft);
+                    parts.Add(new Part(run, from, to - from, line, x, line.Width, rightToLeft));
+                    x += line.Width;
+                }
+
+                if (!rightToLeft)
+                    at += run.Text.Length;
+            }
+        }
     }
 
     private double Measure(int start, int end) => Cut(start, end).Sum(part => part.Width);
@@ -555,7 +576,10 @@ internal sealed class TextLayout
         while (cut > start && _text[cut - 1] == ' ')
             cut--;
         var parts = Cut(start, cut);
-        parts.Add(new Part(dots, cut, 0, line, parts.Sum(part => part.Width), line.Width));
+        double width = parts.Sum(part => part.Width);
+        if (_rightToLeft)
+            parts = parts.ConvertAll(part => part with { X = part.X + line.Width });
+        parts.Insert(_rightToLeft ? 0 : parts.Count, new Part(dots, cut, 0, line, _rightToLeft ? 0 : width, line.Width, _rightToLeft));
         return MakeRow(start, cut, y, lineHeight, parts);
     }
 
@@ -587,7 +611,33 @@ internal sealed class TextLayout
     public Rect CaretAt(int index, double width, TextAlignment alignment)
     {
         var row = Rows.FindLast(row => row.Start <= index) ?? Rows[0];
-        return new Rect(Shift(row, width, alignment) + Measure(row.Start, Math.Clamp(index, row.Start, row.End)), row.Y, 0, row.Height);
+        index = Math.Clamp(index, row.Start, row.End);
+        double x = 0;
+        // Between two pieces that read different ways it belongs to the one that is typed on, or to the first of the line.
+        if (row.Parts.FindLast(part => part.Start < index && index <= part.End) is { Line: not null } before)
+            x = PlaceIn(before, index);
+        else if (row.Parts.Find(part => part.Start <= index && index <= part.End) is { Line: not null } first)
+            x = PlaceIn(first, index);
+        return new Rect(Shift(row, width, alignment) + x, row.Y, 0, row.Height);
+    }
+
+    /// <summary>Whether the letters at the cursor go to the left.</summary>
+    public bool ReadsLeftAt(int index)
+    {
+        if (_isPlain)
+            return false;
+        foreach (var row in Rows)
+            foreach (var part in row.Parts)
+                if (part.Start < index && index <= part.End || index == row.Start && part.Start == index && part.Length > 0)
+                    return part.RightToLeft;
+        return _rightToLeft;
+    }
+
+    /// <summary>How far from the left of the row the space before this letter is.</summary>
+    private double PlaceIn(Part part, int index)
+    {
+        double before = index <= part.Start ? 0 : index >= part.End ? part.Width : new TextLine(_text[part.Start..index], MakeFont(part.Run), part.RightToLeft).Width;
+        return part.X + (part.RightToLeft ? part.Width - before : before);
     }
 
     /// <summary>What a selection covers, a piece for every line.</summary>
@@ -598,9 +648,17 @@ internal sealed class TextLayout
             int from = Math.Max(start, row.Start), to = Math.Min(end, row.End);
             if (from > to || from == to && end <= row.End)
                 continue;
-            double x = Shift(row, width, alignment) + Measure(row.Start, from), wide = Measure(from, to);
+            double shift = Shift(row, width, alignment);
+            foreach (var part in row.Parts)
+                if (Math.Max(from, part.Start) is var first && Math.Min(to, part.End) is var last && first < last)
+                {
+                    double one = PlaceIn(part, first), other = PlaceIn(part, last);
+                    yield return new Rect(shift + Math.Min(one, other), row.Y, Math.Abs(one - other), row.Height);
+                }
+
             // The end of a line that is selected as well is shown a bit wide.
-            yield return new Rect(x, row.Y, end > row.End ? wide + 4 : wide, row.Height);
+            if (end > row.End)
+                yield return new Rect(shift + (_rightToLeft ? -4 : row.Width), row.Y, 4, row.Height);
         }
     }
 
@@ -608,12 +666,29 @@ internal sealed class TextLayout
     {
         var row = Rows.FindLast(row => row.Y <= point.Y) ?? Rows[0];
         double x = point.X - Shift(row, width, alignment);
-        int index = Longest(row.Start, row.End, x);
-        if (index >= row.End)
-            return row.End;
-        int next = index + (char.IsSurrogatePair(_text, index) ? 2 : 1);
-        double left = Measure(row.Start, index), right = Measure(row.Start, next);
-        return x > (left + right) / 2 ? next : index;
+        if (row.Parts.Count == 0)
+            return row.Start;
+        var part = row.Parts.Find(part => x < part.X + part.Width) is { Line: not null } found ? found : row.Parts[^1];
+        // How far it is from where the part starts to be read.
+        double way = Math.Clamp(part.RightToLeft ? part.X + part.Width - x : x - part.X, 0, part.Width);
+        int low = part.Start, high = part.End;
+        while (low < high)
+        {
+            int middle = (low + high + 1) / 2;
+            if (Way(middle) <= way)
+                low = middle;
+            else
+                high = middle - 1;
+        }
+
+        if (low > part.Start && char.IsHighSurrogate(_text[low - 1]))
+            low--;
+        if (low >= part.End)
+            return part.End;
+        int next = low + (char.IsSurrogatePair(_text, low) ? 2 : 1);
+        return way > (Way(low) + Way(next)) / 2 ? next : low;
+
+        double Way(int index) => Math.Abs(PlaceIn(part, index) - PlaceIn(part, part.Start));
     }
 
     public TextRun? RunAt(Point point, double width, TextAlignment alignment)

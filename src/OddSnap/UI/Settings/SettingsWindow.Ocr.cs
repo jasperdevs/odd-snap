@@ -223,7 +223,7 @@ public partial class SettingsWindow
             _translateFromItems.Add(fromItem);
             TranslateFromCombo.Items.Add(fromItem);
 
-            var toSource = code == "auto" ? "Auto (interface/system language)" : name;
+            var toSource = code == "auto" ? "Interface language" : name;
             var toItem = CreateTranslationLanguageItem(
                 LocalizationService.Translate(toSource),
                 code,

@@ -354,7 +354,12 @@ namespace System.Windows.Controls
                 return of.RenderSize;
             }
 
-            protected override void OnRender(DrawingContext drawingContext) => of.RenderTo(drawingContext.Canvas, inPlace: false);
+            protected override void OnRender(DrawingContext drawingContext)
+            {
+                drawingContext.PushTransform(of.IsRightToLeft != IsRightToLeft ? new MatrixTransform(-1, 0, 0, 1, RenderSize.Width, 0) : null);
+                of.RenderTo(drawingContext.Canvas, inPlace: false);
+                drawingContext.Pop();
+            }
         }
 
         internal override void ContentChanged(ListBoxItem container)

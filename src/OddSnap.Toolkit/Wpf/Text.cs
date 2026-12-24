@@ -294,7 +294,7 @@ namespace System.Windows.Controls
         private TextLayout LayoutFor(double width, double height)
         {
             if (_layout is null || _layoutFor != (width, height))
-                (_layout, _layoutFor) = (new TextLayout(Runs(), width, TextWrapping, TextTrimming, lineHeight: double.IsNaN(LineHeight) ? null : LineHeight, maxHeight: height), (width, height));
+                (_layout, _layoutFor) = (new TextLayout(Runs(), width, TextWrapping, TextTrimming, lineHeight: double.IsNaN(LineHeight) ? null : LineHeight, maxHeight: height, rightToLeft: IsRightToLeft), (width, height));
             return _layout;
         }
 
@@ -316,18 +316,20 @@ namespace System.Windows.Controls
                 double width = Math.Max(0, RenderSize.Width - padding.Left - padding.Right), height = TextTrimming == TextTrimming.None ? double.PositiveInfinity : Math.Max(0, RenderSize.Height - padding.Top - padding.Bottom);
                 // What was measured fits, also when rounding made the element a hair narrower.
                 var layout = _layout is not null && _layout.Width <= width + 0.5 && _layout.Height <= height + 0.5 && _layoutFor.Width <= width + 0.5 ? _layout : LayoutFor(width, height);
-                return (layout, new Point(padding.Left, padding.Top), width);
+                return (layout, new Point(IsRightToLeft ? padding.Right : padding.Left, padding.Top), width);
             }
         }
 
-        private TextAlignment Alignment => FlowDirection == FlowDirection.RightToLeft && TextAlignment == TextAlignment.Left ? TextAlignment.Right : TextAlignment;
+        private TextAlignment Alignment => OnScreen(TextAlignment);
 
         protected override void OnRender(DrawingContext drawingContext)
         {
             if (Background is not null)
                 drawingContext.DrawRectangle(Background, null, new Rect(RenderSize));
             var (layout, at, width) = Shown;
+            PushReadable(drawingContext);
             layout.Draw(drawingContext, at, width, Alignment);
+            drawingContext.Pop();
         }
 
         private protected override bool HitTestCore(Point point) => new Rect(RenderSize).Contains(point);
@@ -335,7 +337,7 @@ namespace System.Windows.Controls
         private Hyperlink? LinkAt(MouseEventArgs e)
         {
             var (layout, at, width) = Shown;
-            var point = e.GetPosition(this);
+            var point = Readable(e.GetPosition(this));
             return layout.RunAt(new Point(point.X - at.X, point.Y - at.Y), width, Alignment)?.Source as Hyperlink;
         }
 

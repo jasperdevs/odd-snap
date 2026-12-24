@@ -72,7 +72,11 @@ internal sealed class CaptureDemo : FrameworkElement
         _ => 11.5
     };
 
-    public CaptureDemo() => RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
+    public CaptureDemo()
+    {
+        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
+        LocalizationService.SetIsLeftToRight(this, true);
+    }
 
     private static ImageSource LoadArt(string name)
     {

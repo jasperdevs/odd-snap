@@ -77,15 +77,30 @@ namespace OddSnap.Toolkit
     /// <summary>Text that is split into pieces with one font each, and measured.</summary>
     internal sealed class TextLine
     {
-        private readonly record struct Piece(string Text, SKFont Font, float Width, bool Shaped);
+        /// <summary>The letters of a language that joins them or changes their order.</summary>
+        private sealed record Joined(ushort[] Letters, SKPoint[] Places);
+        private readonly record struct Piece(string Text, SKFont Font, float Width, Joined? Joined);
 
+        /// <summary>From left to right.</summary>
         private readonly List<Piece> _pieces = [];
 
         public float Width { get; private set; }
 
         public TextLine(string text, SKFont font)
         {
-            int start = 0;
+            if (ReadingOrder.IsPlain(text))
+                Fill(text, font, rightToLeft: false);
+            else
+                foreach (var piece in ReadingOrder.Of(text, rightToLeft: false))
+                    Fill(text.Substring(piece.Start, piece.Length), font, piece.RightToLeft);
+        }
+
+        /// <summary>For text that all reads the same way, see <see cref="ReadingOrder"/>.</summary>
+        public TextLine(string text, SKFont font, bool rightToLeft) => Fill(text, font, rightToLeft);
+
+        private void Fill(string text, SKFont font, bool rightToLeft)
+        {
+            int start = 0, first = _pieces.Count;
             SKTypeface? current = null;
             for (int i = 0; i < text.Length;)
             {
@@ -94,7 +109,7 @@ namespace OddSnap.Toolkit
                 var typeface = Choose(character, font.Typeface, current);
                 if (current is not null && typeface.Handle != current.Handle)
                 {
-                    Add(text[start..i], font, current);
+                    Add(text[start..i], font, current, rightToLeft);
                     start = i;
                 }
 
@@ -103,7 +118,9 @@ namespace OddSnap.Toolkit
             }
 
             if (current is not null)
-                Add(text[start..], font, current);
+                Add(text[start..], font, current, rightToLeft);
+            if (rightToLeft)
+                _pieces.Reverse(first, _pieces.Count - first);
         }
 
         private static readonly ConcurrentDictionary<(IntPtr, int), bool> Known = new();
@@ -125,36 +142,46 @@ namespace OddSnap.Toolkit
             return current is not null && Has(current, character) ? current : FontLibrary.FindFor(character) ?? wanted;
         }
 
-        private void Add(string text, SKFont font, SKTypeface typeface)
+        // Making one of these reads the whole font.
+        [ThreadStatic] private static Dictionary<IntPtr, SKShaper>? _shapers;
+
+        private static (Joined, float Width) Join(string text, SKFont font, bool rightToLeft)
+        {
+            if (!(_shapers ??= []).TryGetValue(font.Typeface.Handle, out var shaper))
+                _shapers[font.Typeface.Handle] = shaper = new SKShaper(font.Typeface);
+            using var buffer = new HarfBuzzSharp.Buffer();
+            buffer.AddUtf16(text);
+            buffer.Direction = rightToLeft ? HarfBuzzSharp.Direction.RightToLeft : HarfBuzzSharp.Direction.LeftToRight;
+            buffer.GuessSegmentProperties();
+            var result = shaper.Shape(buffer, font);
+            return (new Joined(Array.ConvertAll(result.Codepoints, letter => (ushort)letter), result.Points), result.Width);
+        }
+
+        private void Add(string text, SKFont font, SKTypeface typeface, bool rightToLeft)
         {
             var own = typeface.Handle == font.Typeface.Handle ? font : new SKFont(typeface, font.Size) { Edging = font.Edging, Hinting = font.Hinting, Subpixel = font.Subpixel };
             // Latin, Greek, Cyrillic and Chinese are one character after the other. The rest has to be joined and reordered.
-            bool shaped = text.AsSpan().IndexOfAnyInRange('\u0300', '\u036F') >= 0 || text.AsSpan().IndexOfAnyInRange('\u0590', '\u1FFF') >= 0 || text.Any(char.IsSurrogate);
-            float width;
-            if (shaped)
-            {
-                using var shaper = new SKShaper(typeface);
-                width = shaper.Shape(text, own).Width;
-            }
-            else
-            {
-                width = own.MeasureText(text);
-            }
-
-            _pieces.Add(new Piece(text, own, width, shaped));
+            bool joins = rightToLeft || text.AsSpan().IndexOfAnyInRange('\u0300', '\u036F') >= 0 || text.AsSpan().IndexOfAnyInRange('\u0590', '\u1FFF') >= 0 || text.Any(char.IsSurrogate);
+            var (joined, width) = joins ? Join(text, own, rightToLeft) : (null, own.MeasureText(text));
+            _pieces.Add(new Piece(text, own, width, joined));
             Width += width;
         }
 
         public void Draw(SKCanvas canvas, float x, float baseline, SKPaint paint, float detail = 1)
         {
-            bool rightToLeft = _pieces.Count > 1 && _pieces.Any(piece => piece.Text.AsSpan().IndexOfAnyInRange('\u0590', '\u08FF') >= 0);
-            foreach (var piece in rightToLeft ? Enumerable.Reverse(_pieces) : _pieces)
+            foreach (var piece in _pieces)
             {
                 if (DrawnBySystem(canvas, piece, x, baseline, paint, detail))
                 {
                 }
-                else if (piece.Shaped)
-                    canvas.DrawShapedText(piece.Text, x, baseline, SKTextAlign.Left, piece.Font, paint);
+                else if (piece.Joined is { } joined)
+                {
+                    using var builder = new SKTextBlobBuilder();
+                    builder.AddPositionedRun(joined.Letters, piece.Font, joined.Places);
+                    using var letters = builder.Build();
+                    if (letters is not null)
+                        canvas.DrawText(letters, x, baseline, paint);
+                }
                 else
                     canvas.DrawText(piece.Text, x, baseline, SKTextAlign.Left, piece.Font, paint);
                 x += piece.Width;
@@ -176,8 +203,19 @@ namespace OddSnap.Toolkit
         {
             foreach (var piece in _pieces)
             {
-                using var outline = piece.Font.GetTextPath(piece.Text, new SKPoint(x, baseline));
-                path.AddPath(outline);
+                if (piece.Joined is { } joined)
+                {
+                    foreach (var (letter, place) in joined.Letters.Zip(joined.Places))
+                        using (var outline = piece.Font.GetGlyphPath(letter))
+                            if (outline is not null)
+                                path.AddPath(outline, x + place.X, baseline + place.Y);
+                }
+                else
+                {
+                    using var outline = piece.Font.GetTextPath(piece.Text, new SKPoint(x, baseline));
+                    path.AddPath(outline);
+                }
+
                 x += piece.Width;
             }
         }

@@ -74,8 +74,10 @@ public partial class SettingsWindow
     private System.Windows.Controls.TextBlock RecordingPreferenceStatusText => RecordingPanelPage.Find<System.Windows.Controls.TextBlock>(nameof(RecordingPreferenceStatusText));
     private System.Windows.Controls.TextBlock AudioSettingsLabel => RecordingPanelPage.Find<System.Windows.Controls.TextBlock>(nameof(AudioSettingsLabel));
     private System.Windows.Controls.Border VideoOnlySettings => RecordingPanelPage.Find<System.Windows.Controls.Border>(nameof(VideoOnlySettings));
+    private System.Windows.Controls.TextBlock MicDeviceText => RecordingPanelPage.Find<System.Windows.Controls.TextBlock>(nameof(MicDeviceText));
     private System.Windows.Controls.ComboBox MicDeviceCombo => RecordingPanelPage.Find<System.Windows.Controls.ComboBox>(nameof(MicDeviceCombo));
     private Wpf.Ui.Controls.ToggleSwitch RecordMicCheck => RecordingPanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(RecordMicCheck));
+    private System.Windows.Controls.TextBlock DesktopAudioDeviceText => RecordingPanelPage.Find<System.Windows.Controls.TextBlock>(nameof(DesktopAudioDeviceText));
     private System.Windows.Controls.ComboBox DesktopAudioDeviceCombo => RecordingPanelPage.Find<System.Windows.Controls.ComboBox>(nameof(DesktopAudioDeviceCombo));
     private Wpf.Ui.Controls.ToggleSwitch RecordDesktopAudioCheck => RecordingPanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(RecordDesktopAudioCheck));
     private Wpf.Ui.Controls.ToggleSwitch ShowClicksCheck => RecordingPanelPage.Find<Wpf.Ui.Controls.ToggleSwitch>(nameof(ShowClicksCheck));

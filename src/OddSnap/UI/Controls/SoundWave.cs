@@ -22,6 +22,8 @@ public sealed class SoundWave : FrameworkElement
     private double _length;
     private double[] _before = new double[Bars], _levels = new double[Bars];
 
+    public SoundWave() => LocalizationService.SetIsLeftToRight(this, true);
+
     private static DependencyProperty Moving(string name, double value) =>
         DependencyProperty.Register(name, typeof(double), typeof(SoundWave), new FrameworkPropertyMetadata(value, FrameworkPropertyMetadataOptions.AffectsRender));
 

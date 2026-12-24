@@ -588,8 +588,10 @@ public partial class SettingsWindow
                 FontSize = 12,
                 FontFamily = UiChrome.UiFontFamily,
                 TextTrimming = TextTrimming.CharacterEllipsis,
+                HorizontalAlignment = HorizontalAlignment.Left,
                 ToolTip = entry.UploadUrl
             };
+            LocalizationService.SetIsLeftToRight(urlBlock, true);
             urlBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
             AutomationProperties.SetName(urlBlock, "Upload URL");
             AutomationProperties.SetHelpText(urlBlock, entry.UploadUrl);

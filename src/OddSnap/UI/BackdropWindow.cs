@@ -67,6 +67,7 @@ internal sealed class BackdropWindow : Window
         options.Children.Add(_swatches);
         _ownColors.Text = look.OwnColorList ?? "#FF8A5C, #7A5CFF";
         _ownColors.Margin = new Thickness(0, 4, 0, 0);
+        LocalizationService.SetIsLeftToRight(_ownColors, true);
         _ownColors.ToolTip = T("One to five colors, separated by commas");
         AutomationProperties.SetName(_ownColors, T("Your own colors"));
         _ownColors.TextChanged += (_, _) => Change(Look with { OwnColorList = _ownColors.Text });
@@ -117,6 +118,7 @@ internal sealed class BackdropWindow : Window
         _redraw.Tick += (_, _) => { _redraw.Stop(); Draw(); };
         Draw();
         Closed += (_, _) => { _redraw.Stop(); _sample.Dispose(); };
+        LocalizationService.ApplyTo(this);
         WindowReveal.ShowWhenDrawn(this);
         OddSnapUiCaptureVisibility.Track(this);
         UiScale.ApplyToWindow(this, layout, scaleWindowBounds: true);

@@ -189,6 +189,20 @@ internal sealed unsafe class MacDesktop : IDesktop
     public void SetGlass(nint window, IReadOnlyList<GlassArea> areas, bool dark) => MacGlass.Set(window, areas, dark);
 
     public double MenuWidth => MacMenu.Width;
+
+    public bool? IsRightToLeft => MacMenu.IsRightToLeft;
+
+    /// <summary>
+    /// AppKit asks for this once, when it starts. It would go by the language of the Mac, but only if that is also one of the
+    /// languages that the app bundle lists, and OddSnap can have another one.
+    /// </summary>
+    public void SetDirection(bool rightToLeft) => Pool(() =>
+    {
+        var kept = Send(Class("NSUserDefaults"), "standardUserDefaults");
+        foreach (string key in (string[])["AppleTextDirection", "NSForceRightToLeftWritingDirection"])
+            if (rightToLeft != Is(kept, "boolForKey:", Text(key)))
+                Send(kept, "setBool:forKey:", rightToLeft ? 1 : 0, Text(key));
+    });
     public void SetMenu(nint window, WindowMenu menu) => MacMenu.Set(window, menu);
 
     public void SetTallTitleBar(nint window) => Pool(() =>

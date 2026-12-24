@@ -64,6 +64,12 @@ public interface IDesktop
     /// <summary>False when windows can't be see-through. Some Linux desktops are like that.</summary>
     bool BlendsWindows => true;
 
+    /// <summary>Whether the buttons and the menu of a window begin on the right. Where nothing is said they do so with the language.</summary>
+    bool? IsRightToLeft => null;
+
+    /// <summary>Tells the system how the language of OddSnap reads. macOS only changes that when an app starts.</summary>
+    void SetDirection(bool rightToLeft) { }
+
     /// <summary>What <see cref="SetGlass"/> puts there.</summary>
     GlassKind Glass => GlassKind.None;
 

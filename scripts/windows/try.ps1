@@ -37,6 +37,16 @@ function Stop-App {
     while (Get-Process OddSnap -ErrorAction Ignore) { Start-Sleep -Milliseconds 100 }
 }
 
+# A .NET that the machine has for building must not be the one that is found: nobody has these.
+Get-ChildItem Env:DOTNET_ROOT* | Remove-Item
+
+function Write-State {
+    Get-Process | Where-Object { $_.MainWindowTitle -or $_.Name -like 'OddSnap*' } | Format-Table Id, Name, MainWindowTitle, StartTime | Out-String | Write-Host
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction Ignore |
+        Select-Object -First 5 | ForEach-Object { Write-Host $_.ProviderName; Write-Host $_.Message }
+    Get-ChildItem (Join-Path $data 'logs') -ErrorAction Ignore | Get-Content -Tail 40 | Write-Host
+}
+
 # It is in the log once the shortcuts work, which with these settings happens without a question to anybody.
 function Start-App([string] $when) {
     $before = Get-Starts
@@ -44,6 +54,7 @@ function Start-App([string] $when) {
     for ($i = 0; (Get-Starts) -le $before; $i++) {
         if ($i -ge 120) {
             Save-Look 'not-started' 0
+            Write-State
             throw "OddSnap did not start $when."
         }
         Start-Sleep -Milliseconds 500

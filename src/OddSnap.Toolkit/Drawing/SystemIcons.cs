@@ -30,9 +30,8 @@ internal static class SystemIcons
         if (upright)
         {
             // On whole pixels, or it would be blurred.
-            var corner = matrix.MapPoint(area.Left, area.Top);
-            float x = MathF.Round(corner.X * detail) / detail, y = MathF.Round(corner.Y * detail) / detail;
-            area = SKRect.Create((x - matrix.TransX) / matrix.ScaleX, (y - matrix.TransY) / matrix.ScaleY, width, height);
+            var seen = matrix.MapRect(area);
+            area.Offset((MathF.Round(seen.Left * detail) / detail - seen.Left) / matrix.ScaleX, (MathF.Round(seen.Top * detail) / detail - seen.Top) / matrix.ScaleY);
         }
 
         canvas.DrawImage(picture, area, detail > 1 ? new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear) : new SKSamplingOptions(upright ? SKFilterMode.Nearest : SKFilterMode.Linear), tinted);

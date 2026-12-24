@@ -276,7 +276,7 @@ namespace System.Windows.Controls.Primitives
                         Add(Text[Caret..], false);
                     }
 
-                    return _layout = new TextLayout(runs, width, _box.Wrapping, TextTrimming.None);
+                    return _layout = new TextLayout(runs, width, _box.Wrapping, TextTrimming.None, rightToLeft: IsRightToLeft);
                 }
             }
 
@@ -296,31 +296,56 @@ namespace System.Windows.Controls.Primitives
             }
 
             private double Width_ => Math.Max(0, RenderSize.Width - 1.5);
-            internal Rect CaretArea => Layout.CaretAt(Caret + _preedit.Length, Width_, _box.Alignment);
+            private TextAlignment Alignment => OnScreen(_box.Alignment);
+
+            /// <summary>The half unit at the end is for the cursor, also when that is on the left.</summary>
+            private double Start => IsRightToLeft ? RenderSize.Width - Width_ : 0;
+            private Rect ReadableCaret
+            {
+                get
+                {
+                    var caret = Layout.CaretAt(Caret + _preedit.Length, Width_, Alignment);
+                    caret.Offset(Start, 0);
+                    return caret;
+                }
+            }
+
+            internal Rect CaretArea
+            {
+                get
+                {
+                    var caret = ReadableCaret;
+                    return new Rect(Readable(caret.TopLeft), caret.Size);
+                }
+            }
 
             protected override void OnRender(DrawingContext drawingContext)
             {
                 var layout = Layout;
+                PushReadable(drawingContext);
                 if (SelectionLength > 0 && _preedit.Length == 0)
                 {
                     var brush = _box.SelectionBrush ?? _box.TryFindResource("TextSelectionBrush") as Brush ?? Brushes.DodgerBlue;
                     if (!_box.IsKeyboardFocusWithin)
                         drawingContext.PushOpacity(0.5);
-                    foreach (var area in layout.AreasOf(SelectionStart, SelectionStart + SelectionLength, Width_, _box.Alignment))
-                        drawingContext.DrawRectangle(brush, null, area);
+                    foreach (var area in layout.AreasOf(SelectionStart, SelectionStart + SelectionLength, Width_, Alignment))
+                        drawingContext.DrawRectangle(brush, null, area with { X = area.X + Start });
                     if (!_box.IsKeyboardFocusWithin)
                         drawingContext.Pop();
                 }
 
-                layout.Draw(drawingContext, default, Width_, _box.Alignment);
-                if (!_caretShown)
-                    return;
-                var caret = CaretArea;
-                double thickness = OperatingSystem.IsMacOS() ? 2 : 1;
-                drawingContext.DrawRectangle(_box.CaretBrush ?? _box.TryFindResource("TextCaretBrush") as Brush ?? _box.Foreground, null, new Rect(Math.Max(0, caret.X - thickness / 2), caret.Y, thickness, caret.Height));
+                layout.Draw(drawingContext, new Point(Start, 0), Width_, Alignment);
+                if (_caretShown)
+                {
+                    var caret = ReadableCaret;
+                    double thickness = OperatingSystem.IsMacOS() ? 2 : 1;
+                    drawingContext.DrawRectangle(_box.CaretBrush ?? _box.TryFindResource("TextCaretBrush") as Brush ?? _box.Foreground, null, new Rect(Math.Max(0, caret.X - thickness / 2), caret.Y, thickness, caret.Height));
+                }
+
+                drawingContext.Pop();
             }
 
-            public int IndexAt(Point point) => Layout.IndexAt(point, Width_, _box.Alignment);
+            public int IndexAt(Point point) => Layout.IndexAt(Readable(point) - new Vector(Start, 0), Width_, Alignment);
 
             private void Refresh()
             {
@@ -591,6 +616,9 @@ namespace System.Windows.Controls.Primitives
                 }
 
                 _keep = null;
+                // To the left is on in Arabic and Hebrew.
+                if (key is Key.Left or Key.Right && Layout.ReadsLeftAt(Caret))
+                    key = key == Key.Left ? Key.Right : Key.Left;
                 int? to = key switch
                 {
                     Key.Left when SelectionLength > 0 && !shift && !byWord && !toEnd => SelectionStart,

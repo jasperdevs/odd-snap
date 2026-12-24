@@ -77,6 +77,7 @@ public partial class SetupWizard : Window
 
             var hkBox = new TextBox();
             hkBox.SetResourceReference(TextBox.StyleProperty, "HotkeyBox");
+            LocalizationService.SetIsLeftToRight(hkBox, true);
             var (mod, key) = s.GetToolHotkey(id);
             hkBox.Text = HotkeyFormatter.Format(mod, key);
             hkBox.Tag = id;

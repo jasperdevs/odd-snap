@@ -636,12 +636,18 @@ namespace System.Windows
                 var matrix = base.ToParent;
                 if (LayoutScale != 1)
                     matrix = new Matrix(LayoutScale, 0, 0, LayoutScale, 0, 0) * matrix;
-                if (RenderTransform is not { Value: { IsIdentity: false } transform })
-                    return matrix;
-                double x = RenderTransformOrigin.X * RenderSize.Width, y = RenderTransformOrigin.Y * RenderSize.Height;
-                return new Matrix(1, 0, 0, 1, -x, -y) * transform * new Matrix(1, 0, 0, 1, x, y) * matrix;
+                if (RenderTransform is { Value: { IsIdentity: false } transform })
+                {
+                    double x = RenderTransformOrigin.X * RenderSize.Width, y = RenderTransformOrigin.Y * RenderSize.Height;
+                    matrix = new Matrix(1, 0, 0, 1, -x, -y) * transform * new Matrix(1, 0, 0, 1, x, y) * matrix;
+                }
+
+                return IsTurned ? new Matrix(-1, 0, 0, 1, RenderSize.Width, 0) * matrix : matrix;
             }
         }
+
+        /// <summary>Left and right are the other way round in it than in what is around it.</summary>
+        internal virtual bool IsTurned => false;
 
         internal virtual double LayoutScale => 1;
 

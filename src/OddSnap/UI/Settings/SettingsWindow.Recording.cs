@@ -395,7 +395,7 @@ public partial class SettingsWindow
         }
         if (MicDeviceCombo.SelectedIndex < 0 && MicDeviceCombo.Items.Count > 0)
             MicDeviceCombo.SelectedIndex = 0;
-        ShowWhenNoDevice(MicDeviceCombo, "No microphone found");
+        ShowWhetherFound(MicDeviceCombo, MicDeviceText, "Capture audio from the selected input device.", "No microphone found");
 
         DesktopAudioDeviceCombo.Items.Clear();
         var preferredDesktopAudioId = _settingsService.Settings.DesktopAudioDeviceId ?? defaultOutputId;
@@ -408,15 +408,15 @@ public partial class SettingsWindow
         }
         if (DesktopAudioDeviceCombo.SelectedIndex < 0 && DesktopAudioDeviceCombo.Items.Count > 0)
             DesktopAudioDeviceCombo.SelectedIndex = 0;
-        ShowWhenNoDevice(DesktopAudioDeviceCombo, "No audio output found");
+        ShowWhetherFound(DesktopAudioDeviceCombo, DesktopAudioDeviceText, "Capture system audio from the selected output device.", "No audio output found");
     }
 
     /// <summary>Says that there is nothing to choose, instead of showing an empty box.</summary>
-    private static void ShowWhenNoDevice(System.Windows.Controls.ComboBox combo, string text)
+    private static void ShowWhetherFound(System.Windows.Controls.ComboBox devices, TextBlock description, string text, string noneFound)
     {
-        combo.IsEnabled = combo.Items.Count > 0;
-        if (!combo.IsEnabled)
-            combo.SelectedIndex = combo.Items.Add(new ComboBoxItem { Content = LocalizationService.Translate(text) });
+        bool any = devices.Items.Count > 0;
+        devices.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        LocalizationService.SetLocalizedText(description, new LocalizedTextSegment(any ? text : noneFound));
     }
 
     /// <summary>A long name ends in "…" where the box does.</summary>

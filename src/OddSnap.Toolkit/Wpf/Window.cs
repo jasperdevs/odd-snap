@@ -420,7 +420,7 @@ namespace System.Windows
                 else if (_host is { IsVisible: true })
                     Hide();
             }
-            else if (e.Property == BackgroundProperty)
+            else if (e.Property == BackgroundProperty || e.Property == FlowDirectionProperty)
                 _host?.ApplyLook();
         }
 

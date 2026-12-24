@@ -67,6 +67,6 @@ internal static class Glass
             canvas.DrawRoundRect(veiled, veil);
         }
 
-        _found.Add(new GlassArea(bounds, radius * canvas.TotalMatrix.ScaleX, brush.Use, Opacity));
+        _found.Add(new GlassArea(bounds, radius * Math.Abs(canvas.TotalMatrix.ScaleX), brush.Use, Opacity));
     }
 }

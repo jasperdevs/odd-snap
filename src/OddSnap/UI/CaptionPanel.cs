@@ -189,6 +189,8 @@ internal sealed class CaptionPreview : FrameworkElement
 {
     private string? _text;
 
+    public CaptionPreview() => LocalizationService.SetIsLeftToRight(this, true);
+
     public System.Drawing.Size Video { get; set; }
 
     public string? Text

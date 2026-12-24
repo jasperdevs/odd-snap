@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:OddSnap.UI.Controls"
+        xmlns:services="clr-namespace:OddSnap.Services"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:sys="clr-namespace:System;assembly=mscorlib"
         Title="OddSnap Settings"
@@ -1190,7 +1191,7 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="Save folder" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock x:Name="SaveDirBox" Style="{StaticResource SettingDescription}"
+                                    <TextBlock x:Name="SaveDirBox" Style="{StaticResource SettingDescription}" services:LocalizationService.IsLeftToRight="True" HorizontalAlignment="Left"
                                                TextTrimming="CharacterEllipsis" Margin="0,0,12,0"
                                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                                AutomationProperties.Name="Current save folder"/>
@@ -1598,7 +1599,7 @@
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                             <TextBlock Text="Record microphone" Style="{StaticResource SettingTitle}"/>
-                                            <TextBlock Text="Capture audio from the selected input device." Style="{StaticResource SettingDescription}"/>
+                                            <TextBlock x:Name="MicDeviceText" Text="Capture audio from the selected input device." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                             <ComboBox x:Name="MicDeviceCombo" MinWidth="160" MaxWidth="200" Margin="0,0,16,0" VerticalAlignment="Center"
@@ -1626,7 +1627,7 @@
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                             <TextBlock Text="Record desktop audio" Style="{StaticResource SettingTitle}"/>
-                                            <TextBlock Text="Capture system audio from the selected output device." Style="{StaticResource SettingDescription}"/>
+                                            <TextBlock x:Name="DesktopAudioDeviceText" Text="Capture system audio from the selected output device." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                             <ComboBox x:Name="DesktopAudioDeviceCombo" MinWidth="160" MaxWidth="200" Margin="0,0,16,0" VerticalAlignment="Center"
@@ -2013,7 +2014,7 @@
                                                    AutomationProperties.Name="OCR language availability"
                                                    AutomationProperties.LiveSetting="Polite"/>
                                     </StackPanel>
-                                    <ComboBox x:Name="OcrLanguageCombo" Grid.Column="2"
+                                    <ComboBox x:Name="OcrLanguageCombo" Grid.Column="2" MaxWidth="280"
                                               VerticalAlignment="Center"
                                               AutomationProperties.Name="OCR language"
                                               ToolTip="Choose the language used for text recognition."
@@ -2070,7 +2071,7 @@
                                             <TextBlock Text="Default source language" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Language to translate from by default." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ComboBox x:Name="TranslateFromCombo" Grid.Column="2"
+                                        <ComboBox x:Name="TranslateFromCombo" Grid.Column="2" MaxWidth="280"
                                                   VerticalAlignment="Center"
                                                   AutomationProperties.Name="Default source language"
                                                   ToolTip="Language to translate from by default."
@@ -2095,7 +2096,7 @@
                                             <TextBlock Text="Default target language" Style="{StaticResource SettingTitle}"/>
                                             <TextBlock Text="Language to translate into by default." Style="{StaticResource SettingDescription}"/>
                                         </StackPanel>
-                                        <ComboBox x:Name="TranslateToCombo" Grid.Column="2"
+                                        <ComboBox x:Name="TranslateToCombo" Grid.Column="2" MaxWidth="280"
                                                   VerticalAlignment="Center"
                                                   AutomationProperties.Name="Default target language"
                                                   ToolTip="Language to translate into by default."
@@ -3407,7 +3408,7 @@
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                         <TextBlock Text="License" Style="{StaticResource SettingTitle}"/>
-                                        <TextBlock Text="GPL-3.0" Style="{StaticResource SettingDescription}"/>
+                                        <TextBlock Text="GPL-3.0" services:LocalizationService.IsLeftToRight="True" HorizontalAlignment="Left" Style="{StaticResource SettingDescription}"/>
                                     </StackPanel>
                                 </Grid>
                             </ui:CardAction>
@@ -4706,7 +4707,7 @@
                                     <Border Height="1" Background="{DynamicResource ThemeSeparatorBrush}" Margin="0,12"/>
 
                                     <TextBlock Text="Custom headers" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                    <TextBox x:Name="CustomHeadersBox" AcceptsReturn="True" MinWidth="160" HorizontalAlignment="Stretch"
+                                    <TextBox x:Name="CustomHeadersBox" services:LocalizationService.IsLeftToRight="True" AcceptsReturn="True" MinWidth="160" HorizontalAlignment="Stretch"
                                              ToolTip="One per line, format: Name: Value"
                                              AutomationProperties.Name="Custom upload headers"
                                              Height="72" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"

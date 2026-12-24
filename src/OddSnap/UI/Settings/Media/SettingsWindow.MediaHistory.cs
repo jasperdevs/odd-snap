@@ -324,6 +324,7 @@ public partial class SettingsWindow
                 VerticalAlignment = VerticalAlignment.Center,
             }
         };
+        LocalizationService.SetIsLeftToRight(playIcon, true);
         AutomationProperties.SetName(playIcon, "Video play overlay");
         AutomationProperties.SetHelpText(playIcon, "This history item is a video. Press Enter or Space to open it.");
         shell.ImageContainer.Children.Add(playIcon);

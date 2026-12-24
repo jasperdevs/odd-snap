@@ -88,6 +88,8 @@ internal sealed class WhatsNewWindow : Window
 
         var content = new Border { Padding = new Thickness(24, 20, 24, 20), Child = layout };
         Content = content;
+        LocalizationService.SetIsLeftToRight(list, true); // the notes are in English
+        LocalizationService.ApplyTo(this);
         UiScale.ApplyToWindow(this, content, scaleWindowBounds: false);
         SizeChanged += (_, _) => PutInCorner();
         Loaded += (_, _) => PutInCorner();

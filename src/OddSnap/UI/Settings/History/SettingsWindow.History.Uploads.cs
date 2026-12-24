@@ -83,6 +83,7 @@ public partial class SettingsWindow
             HistoryUploadProviderCombo.Items.Add(CreateHistoryUploadProviderFilterItem("All providers", ""));
             foreach (var provider in providers)
                 HistoryUploadProviderCombo.Items.Add(CreateHistoryUploadProviderFilterItem(provider, provider));
+            LocalizationService.ApplyTo(HistoryUploadProviderCombo, _settingsService.Settings.InterfaceLanguage);
 
             var selectedIndex = 0;
             for (var i = 1; i < HistoryUploadProviderCombo.Items.Count; i++)

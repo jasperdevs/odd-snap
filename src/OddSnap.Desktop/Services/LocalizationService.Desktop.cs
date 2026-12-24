@@ -20,6 +20,8 @@ public static partial class LocalizationService
     [GeneratedRegex(@"(?<![A-Za-z])(Ctrl|Strg)(?![A-Za-z])(\s?\+\s?(?=[A-Z](?![A-Za-z])))?")]
     private static partial Regex ControlKey();
 
+    static partial void TellSystem(bool rightToLeft) => Toolkit.Desktop.Current.SetDirection(rightToLeft);
+
     static partial void UseSystemWords(string languageCode, Dictionary<string, string> translations)
     {
         bool mac = System.Windows.SystemLook.IsMac, english = languageCode == DefaultLanguageCode;

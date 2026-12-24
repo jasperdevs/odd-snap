@@ -39,7 +39,7 @@ public sealed record SystemControl(ISystemControlOwner Owner, ControlKind Kind, 
 {
     /// <summary>For what is being drawn, which finds out where it is in the window.</summary>
     internal static SystemControl Of<T>(T owner, ControlKind kind, System.Windows.Rect area) where T : System.Windows.UIElement, ISystemControlOwner =>
-        new(owner, kind, new RectangleF((float)area.X, (float)area.Y, (float)area.Width, (float)area.Height), default, 1, owner.IsEnabled) { Name = System.Windows.Automation.AutomationProperties.GetName(owner) ?? "" };
+        new(owner, kind, new RectangleF((float)area.X, (float)area.Y, (float)area.Width, (float)area.Height), default, 1, owner.IsEnabled) { Name = System.Windows.Automation.AutomationProperties.GetName(owner) ?? "", RightToLeft = owner is System.Windows.FrameworkElement { IsRightToLeft: true } };
 
     public ControlLook Look { get; init; }
     public string Text { get; init; } = "";
@@ -47,6 +47,9 @@ public sealed record SystemControl(ISystemControlOwner Owner, ControlKind Kind, 
     /// <summary>What a screen reader says, when that is not the text.</summary>
     public string Name { get; init; } = "";
     public string? Icon { get; init; }
+
+    /// <summary>For the language of the window: on is on the left then, and a slider starts at the right.</summary>
+    public bool RightToLeft { get; init; }
     public double Value { get; init; }
     public double Minimum { get; init; }
     public double Maximum { get; init; } = 1;

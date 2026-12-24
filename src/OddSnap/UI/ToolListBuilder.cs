@@ -40,6 +40,7 @@ public static class ToolListBuilder
     {
         var box = new TextBox();
         box.SetResourceReference(FrameworkElement.StyleProperty, "ShortcutPill");
+        LocalizationService.SetIsLeftToRight(box, true);
         System.Windows.Automation.AutomationProperties.SetName(box, $"{LocalizationService.Translate("Keyboard shortcuts")}: {label}");
         WireHotkeyBox(box, toolId, settingsService, owner, hotkeyChanged);
         return box;

@@ -36,6 +36,7 @@ internal sealed class StickerCanvas : FrameworkElement
 
     public StickerCanvas(StickerDocument sticker)
     {
+        LocalizationService.SetIsLeftToRight(this, true);
         _sticker = sticker;
         _subject = new WriteableBitmap(sticker.Width, sticker.Height, 96, 96, PixelFormats.Pbgra32, null);
         if (sticker.HasSource)

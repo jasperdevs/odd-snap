@@ -24,7 +24,7 @@ public class FrameworkElement : UIElement
         MarginProperty = Property("Margin", default(Thickness), Measures),
         HorizontalAlignmentProperty = Property("HorizontalAlignment", HorizontalAlignment.Stretch, FrameworkPropertyMetadataOptions.AffectsArrange),
         VerticalAlignmentProperty = Property("VerticalAlignment", VerticalAlignment.Stretch, FrameworkPropertyMetadataOptions.AffectsArrange),
-        FlowDirectionProperty = Property("FlowDirection", FlowDirection.LeftToRight, FrameworkPropertyMetadataOptions.Inherits | Measures),
+        FlowDirectionProperty = Property("FlowDirection", FlowDirection.LeftToRight, FrameworkPropertyMetadataOptions.Inherits | Measures | FrameworkPropertyMetadataOptions.AffectsArrange | FrameworkPropertyMetadataOptions.AffectsRender),
         LanguageProperty = Property("Language", XmlLanguage.GetLanguage("en-US"), FrameworkPropertyMetadataOptions.Inherits),
         UseLayoutRoundingProperty = Property("UseLayoutRounding", true, FrameworkPropertyMetadataOptions.Inherits | Measures),
         LayoutTransformProperty = Property<Transform?>("LayoutTransform", null, Measures),
@@ -327,6 +327,32 @@ public class FrameworkElement : UIElement
                 viewer.MakeVisible(this, area);
     }
 
+    // From right to left. As in WPF, the whole window is turned round then, so that nothing else has to know about it:
+    // only what differs from the element around it is turned back. Text turns back what it draws.
+
+    internal bool IsRightToLeft => FlowDirection == FlowDirection.RightToLeft;
+
+    /// <summary>The window itself stays as it is, because the system knows it that way.</summary>
+    internal override bool IsTurned => VisualParent is not null && IsRightToLeft != (VisualParent is FrameworkElement { VisualParent: not null, IsRightToLeft: true });
+
+    /// <summary>What is drawn until the next Pop can be read, with 0 at the left of the screen.</summary>
+    private protected void PushReadable(DrawingContext context) =>
+        context.PushTransform(IsRightToLeft ? new MatrixTransform(-1, 0, 0, 1, RenderSize.Width, 0) : null);
+
+    /// <summary>From the coordinates of the element to those for text, and back.</summary>
+    private protected Point Readable(Point point) => IsRightToLeft ? new Point(RenderSize.Width - point.X, point.Y) : point;
+
+    /// <summary>Left means where reading starts, except here.</summary>
+    private protected TextAlignment OnScreen(TextAlignment alignment) => !IsRightToLeft ? alignment : alignment switch
+    {
+        TextAlignment.Left => TextAlignment.Right,
+        TextAlignment.Right => TextAlignment.Left,
+        _ => alignment
+    };
+
+    /// <summary>The arrow key that goes the same way through what is read: on is to the left here.</summary>
+    private protected Key AsRead(Key key) => !IsRightToLeft ? key : key switch { Key.Left => Key.Right, Key.Right => Key.Left, _ => key };
+
     // Layout
 
     private Size _unclipped;
@@ -406,6 +432,8 @@ public class FrameworkElement : UIElement
         double left = Math.Max(0, (slot.X + margin.Left - Offset.X) / scale), top = Math.Max(0, (slot.Y + margin.Top - Offset.Y) / scale);
         LayoutClip = new Rect(tooWide ? left : -100_000, tooHigh ? top : -100_000,
             tooWide ? Math.Min(client.Width / scale, limits.MaxWidth) : 200_000, tooHigh ? Math.Min(client.Height / scale, limits.MaxHeight) : 200_000);
+        if (IsTurned && LayoutClip is { } clip)
+            LayoutClip = clip with { X = used.Width - clip.Right };
     }
 
     private static double Align(HorizontalAlignment alignment, double free) => alignment switch

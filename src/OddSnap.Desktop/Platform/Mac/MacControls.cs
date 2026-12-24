@@ -22,6 +22,9 @@ internal static unsafe class MacControls
         public nint Glass { get; init; }
     }
 
+    /// <summary>For setAlignment: this is another number on a Mac with an Intel processor.</summary>
+    public static readonly nint Right = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? 2 : 1;
+
     private static readonly Dictionary<nint, Dictionary<ISystemControlOwner, Shown>> Windows = [];
     private static readonly Dictionary<nint, Shown> ByView = [];
     private static readonly nint Listener = New(DefineClass("OddSnapControlListener", "used:", (nint)(delegate* unmanaged<nint, nint, nint, void>)&Used, "v@:@"));
@@ -184,6 +187,8 @@ internal static unsafe class MacControls
         var view = shown.View;
         if (before?.IsEnabled != now.IsEnabled)
             Send(view, "setEnabled:", now.IsEnabled);
+        if (before is null ? now.RightToLeft : before.RightToLeft != now.RightToLeft)
+            Send(view, "setUserInterfaceLayoutDirection:", now.RightToLeft ? 1 : 0);
         if (before?.Name != now.Name && now.Name.Length > 0)
             Send(view, "setAccessibilityLabel:", Text(now.Name));
         switch (now.Kind)
@@ -192,15 +197,14 @@ internal static unsafe class MacControls
                 SetButton(view, now);
                 break;
             case ControlKind.List:
-                if (before is null || before.Look != now.Look)
+                if (before is null || before.Look != now.Look || before.RightToLeft != now.RightToLeft)
                 {
                     // As in System Settings: the text and the arrows, and a border while the mouse is over it.
                     const nint push = 1, onlyWhilePointedAt = 6;
                     Send(view, "setBezelStyle:", now.Look == ControlLook.InRow ? onlyWhilePointedAt : push);
                     Send(view, "setShowsBorderOnlyWhileMouseInside:", now.Look == ControlLook.InRow);
-                    // Right is another number on a Mac with an Intel processor.
-                    nint left = 0, right = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? 2 : 1;
-                    Send(view, "setAlignment:", now.Look == ControlLook.InRow ? right : left);
+                    const nint left = 0;
+                    Send(view, "setAlignment:", now.Look == ControlLook.InRow != now.RightToLeft ? Right : left);
                 }
 
                 if (before is null || !Equals(before.Items, now.Items))
@@ -273,7 +277,7 @@ internal static unsafe class MacControls
         var room = control.Bounds;
         double width = control.Kind is ControlKind.Button or ControlKind.GlassButton or ControlKind.Slider || control.Kind == ControlKind.List && control.Look != ControlLook.InRow ? room.Width : Math.Min(own.Width, room.Width),
             height = control.Kind == ControlKind.GlassButton ? room.Height : Math.Min(own.Height, Math.Max(room.Height, 16));
-        double left = control.Kind is ControlKind.Switch or ControlKind.List ? room.Right - width : room.X + (room.Width - width) / 2, top = room.Y + (room.Height - height) / 2;
+        double left = control.Kind is ControlKind.Switch or ControlKind.List ? control.RightToLeft ? room.X : room.Right - width : room.X + (room.Width - width) / 2, top = room.Y + (room.Height - height) / 2;
         double holderLeft = Math.Max(control.Visible.Left, left - around), holderTop = Math.Max(control.Visible.Top, top - around),
             holderRight = Math.Min(control.Visible.Right, left + width + around), holderBottom = Math.Min(control.Visible.Bottom, top + height + around);
         double holderHeight = Math.Max(0, holderBottom - holderTop);
