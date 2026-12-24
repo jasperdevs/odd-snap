@@ -57,10 +57,10 @@ public sealed partial class HistoryService : IDisposable
     public static readonly string DatabasePath = Path.Combine(HistoryDir, "history.db");
 
     private static readonly string LegacyOddSnapHistoryDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OddSnap", "history");
+        AppStoragePaths.AppData, "OddSnap", "history");
 
     private static readonly string LegacyYoinkAppDataHistoryDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Yoink", "history");
+        AppStoragePaths.AppData, "Yoink", "history");
 
     private static readonly string LegacyYoinkPicturesHistoryDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Yoink History");

@@ -13,8 +13,6 @@ public partial class App : Application
     [STAThread]
     public static void Main()
     {
-        SettingsService.ReadAhead();
-        PrepareSystem();
 #if !STORE
         if (!PackagedApp.IsPackaged)
         {
@@ -31,6 +29,10 @@ public partial class App : Application
             velopack.Run();
         }
 #endif
+
+        // In this order: where the settings are depends on whether this copy is installed, which Velopack knows.
+        SettingsService.ReadAhead();
+        PrepareSystem();
 
         var app = new App();
         app.InitializeComponent();

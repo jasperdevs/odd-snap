@@ -11,9 +11,10 @@ internal static class AppStoragePaths
 {
     private const string DataFolderName = "OddSnap";
 
-    private static readonly string RoamingOddSnapDirectory = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        DataFolderName);
+    /// <summary>Also when it was not made yet, like on a new Linux.</summary>
+    internal static string AppData { get; } = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+
+    private static readonly string RoamingOddSnapDirectory = Path.Combine(AppData, DataFolderName);
 
     private static readonly Lazy<StorageLayout> Layout = new(ResolveLayout);
 
@@ -80,7 +81,7 @@ internal static class AppStoragePaths
 
                 // Before 0.10 a portable copy kept everything where an installed one does. Moving it
                 // here started those people over, so they keep using what is already there.
-                if (HasDataFromEarlierVersions(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)))
+                if (HasDataFromEarlierVersions(AppData))
                     return new StorageLayout(false, RoamingOddSnapDirectory, runningDirectory);
 
                 // The portable app runs from <folder>\current, which updates replace, so keep

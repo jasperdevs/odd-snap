@@ -8,9 +8,9 @@ namespace OddSnap.Services;
 public sealed class SettingsService : IDisposable
 {
     private static readonly string RoamingOddSnapSettingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OddSnap", "settings.json");
+        AppStoragePaths.AppData, "OddSnap", "settings.json");
     private static readonly string LegacyYoinkSettingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Yoink", "settings.json");
+        AppStoragePaths.AppData, "Yoink", "settings.json");
 
     private static readonly JsonSerializerOptions JsonOptions = SettingsJson.Default.Options;
 

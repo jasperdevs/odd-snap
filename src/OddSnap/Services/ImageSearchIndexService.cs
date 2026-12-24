@@ -221,9 +221,9 @@ public sealed partial class ImageSearchIndexService : IDisposable
     private const int MaxConcurrentIndexTasks = 2;
     private const int RecentEntriesToCheck = 32;
     private static readonly string LegacyAppDataIndexPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OddSnap", "history", "image_search_index.json");
+        AppStoragePaths.AppData, "OddSnap", "history", "image_search_index.json");
     private static readonly string LegacyDbPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OddSnap", "history", "image_search_index.db");
+        AppStoragePaths.AppData, "OddSnap", "history", "image_search_index.db");
     private static readonly string LegacyHistoryIndexPath = Path.Combine(HistoryService.HistoryDir, "image_search_index.json");
 
     private readonly string _databasePath;
