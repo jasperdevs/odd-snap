@@ -111,6 +111,15 @@ internal static class Looks
         Put(setup);
         Picture("setup", 1500);
         setup.Close();
+
+        // Its toolbar is a window as well, and has to stay in front when the editor is used.
+        var editor = Capture.RegionOverlayForm.CreateEditor(new Bitmap(shot), area);
+        editor.SetEnabledTools(null);
+        editor.Show();
+        pump(800);
+        editor.Activate();
+        Picture("editor", 1500);
+        editor.Close();
         behind.Close();
     }
 

@@ -8,6 +8,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using OddSnap.Capture;
+using OddSnap.Platform.Mac;
 using OddSnap.Services;
 using OddSnap.Toolkit;
 using Color = System.Drawing.Color;
@@ -52,6 +53,15 @@ internal static class Program
             Check("How the windows look", () => Looks.Take(Path.Combine(_folder, "files"), Pump, Save));
             return Problems.Count;
         }
+
+        Check("The icon is in the menu bar or the panel", () =>
+        {
+            using var icon = new UI.TrayIcon();
+            Pump(1500);
+            Require(TrayIcons().Any(), "it is not there");
+        });
+        if (args.Contains("tray"))
+            return Problems.Count;
 
         Check("There is a monitor", () => Require(Desktop.Monitors.Count > 0 && Desktop.Monitors[0].Bounds.Width > 100, "none"));
         Check("Pictures of the screen are allowed", () =>
@@ -239,6 +249,41 @@ internal static class Program
 
         Console.WriteLine(Problems.Count == 0 ? "Everything works." : $"{Problems.Count} do not work: {string.Join("; ", Problems)}");
         return Problems.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>What the system says that it shows.</summary>
+    private static IEnumerable<string> TrayIcons()
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            nint windows = ObjC.Send(ObjC.Send(ObjC.Class("NSApplication", "AppKit"), "sharedApplication"), "windows");
+            for (nint i = 0; i < ObjC.Send(windows, "count"); i++)
+            {
+                nint window = ObjC.Send(windows, "objectAtIndex:", i);
+                string name = ObjC.Text(ObjC.Send(window, "className")) ?? "";
+                if (name.Contains("StatusBar") && (byte)ObjC.Send(window, "isVisible") != 0)
+                    yield return name;
+            }
+
+            yield break;
+        }
+
+        Process bus;
+        try
+        {
+            bus = Process.Start(new ProcessStartInfo("dbus-send", "--session --print-reply --dest=org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.freedesktop.DBus.Properties.Get string:org.kde.StatusNotifierWatcher string:RegisteredStatusNotifierItems") { RedirectStandardOutput = true, RedirectStandardError = true })!;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            throw new NotHere("dbus-send is needed to ask for it");
+        }
+
+        string answer = bus.StandardOutput.ReadToEnd();
+        bus.WaitForExit();
+        if (bus.ExitCode != 0)
+            throw new NotHere("this desktop shows no icons of apps");
+        if (answer.Contains($"-{Environment.ProcessId}-"))
+            yield return answer;
     }
 
     private static void Check(string what, Action check)

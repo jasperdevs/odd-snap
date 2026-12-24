@@ -573,8 +573,16 @@ public class Form : Control
         /// <summary>On Linux a window with a title bar draws that by itself.</summary>
         public void DrawFrame()
         {
-            if (!OperatingSystem.IsLinux() || HostApp.PopupsStayInside || WindowDecorations == Avalonia.Controls.WindowDecorations.None)
+            if (HostApp.PopupsStayInside || WindowDecorations == Avalonia.Controls.WindowDecorations.None)
                 return;
+            if (!OperatingSystem.IsLinux())
+            {
+                // Otherwise the title bar of a Mac shows what is behind the window.
+                TransparencyLevelHint = [Avalonia.Controls.WindowTransparencyLevel.None];
+                Opened += (_, _) => Follow(Position);
+                return;
+            }
+
             _frame = new WindowFrame(this, hasBar: true);
             Activated += (_, _) => _frame.Update();
             Deactivated += (_, _) => _frame.Update();
@@ -591,10 +599,10 @@ public class Form : Control
 
         public void ColorFrame(Color color)
         {
-            if (_frame is null)
+            if (WindowDecorations == Avalonia.Controls.WindowDecorations.None)
                 return;
             Background = new SolidColorBrush(Avalonia.Media.Color.FromRgb(color.R, color.G, color.B));
-            _frame.Update();
+            _frame?.Update();
         }
 
         private int Around => (int)Math.Round((_frame?.Around ?? 0) * Scale);
@@ -606,7 +614,7 @@ public class Form : Control
             {
                 if (_frame is not null)
                     return new Size(Around, Around + (int)Math.Round(WindowFrame.BarHeight * Scale));
-                if (WindowDecorations == Avalonia.Controls.WindowDecorations.None || !IsVisible || !_picture.IsLoaded)
+                if (WindowDecorations == Avalonia.Controls.WindowDecorations.None || !IsVisible || !Avalonia.VisualTree.VisualExtensions.IsAttachedToVisualTree(_picture))
                     return Size.Empty;
                 var (corner, inside) = (ScreenSpace.FromSystem(Position), ScreenSpace.FromSystem(Avalonia.VisualExtensions.PointToScreen(_picture, default)));
                 return new Size(inside.X - corner.X, inside.Y - corner.Y);
