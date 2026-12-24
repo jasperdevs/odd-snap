@@ -28,8 +28,8 @@ namespace System.Windows;
 /// <summary>Avalonia opens the windows, and tells what the mouse and the keyboard do. What is in them is ours.</summary>
 internal sealed class HostApp : Avalonia.Application
 {
-    /// <summary>Tests have windows that are only in memory.</summary>
-    public static Func<Avalonia.AppBuilder, Avalonia.AppBuilder> Platform { get; set; } = builder => builder.UsePlatformDetect();
+    /// <summary>What opens the windows. Every system sets its own, and tests have windows that are only in memory.</summary>
+    public static Func<Avalonia.AppBuilder, Avalonia.AppBuilder>? Platform { get; set; }
 
     /// <summary>Menus and lists inside of their window. Windows that are only in memory can't have others over them.</summary>
     internal static bool PopupsStayInside { get; set; }
@@ -45,10 +45,8 @@ internal sealed class HostApp : Avalonia.Application
     {
         if (Avalonia.Application.Current is not null)
             return;
-        Platform(Avalonia.AppBuilder.Configure<HostApp>()).With(new Avalonia.MacOSPlatformOptions { ShowInDock = false })
-#pragma warning disable AVALONIA_X11_FORCE_CSD // for WindowFrame; look at it again with a new version of Avalonia
-            .With(new Avalonia.X11PlatformOptions { WmClass = "OddSnap", ForceDrawnDecorations = true }).SetupWithoutStarting();
-#pragma warning restore AVALONIA_X11_FORCE_CSD
+        var platform = Platform ?? throw new InvalidOperationException("The desktop has to be there before its windows.");
+        platform(Avalonia.AppBuilder.Configure<HostApp>().UseSkia().UseHarfBuzz()).SetupWithoutStarting();
     }
 
     public override void Initialize()

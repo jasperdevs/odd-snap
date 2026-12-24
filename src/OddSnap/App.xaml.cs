@@ -13,6 +13,7 @@ public partial class App : Application
     [STAThread]
     public static void Main()
     {
+        SettingsService.ReadAhead();
         PrepareSystem();
 #if !STORE
         if (!PackagedApp.IsPackaged)

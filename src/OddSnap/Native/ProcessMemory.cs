@@ -9,6 +9,15 @@ internal static partial class ProcessMemory
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool EmptyWorkingSet(nint hProcess);
 
+    public static long InUse
+    {
+        get
+        {
+            using var process = Process.GetCurrentProcess();
+            return process.PrivateMemorySize64;
+        }
+    }
+
     public static void TrimCurrentProcessWorkingSet()
     {
         try

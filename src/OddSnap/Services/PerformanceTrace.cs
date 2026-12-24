@@ -22,6 +22,13 @@ internal static class PerformanceTrace
             AppDiagnostics.LogInfo(context, Format(elapsed, detail));
     }
 
+    /// <summary>From the moment the system started the program until its shortcuts work.</summary>
+    public static void LogStartup()
+    {
+        using var process = Process.GetCurrentProcess();
+        AppDiagnostics.LogInfo("perf.startup", Format(DateTime.Now - process.StartTime, null));
+    }
+
     private static string Format(TimeSpan elapsed, string? detail)
     {
         var message = $"{elapsed.TotalMilliseconds:F1} ms";

@@ -158,6 +158,11 @@ public interface IDesktop
     /// </summary>
     Bitmap? GetIcon(string icon, bool filled, float textSize) => null;
 
+    /// <summary>How much memory is there only for OddSnap, in bytes.</summary>
+    long MemoryInUse => Environment.WorkingSet;
+    /// <summary>Gives memory that was freed, but kept for the next time, back to the system.</summary>
+    void GiveBackMemory() { }
+
     /// <summary>The user turned animations off for the whole system.</summary>
     bool ReducesMotion { get; }
 

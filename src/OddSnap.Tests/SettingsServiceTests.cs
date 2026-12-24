@@ -13,6 +13,31 @@ public class SettingsServiceTests
         return settings;
     }
 
+    [Theory]
+    [InlineData("{\"JpegQuality\": 61}", 61)] // changed after it was read
+    [InlineData(null, 42)]
+    [InlineData("broken", 85)]
+    public void ReadAhead_GivesWhatIsInTheFileNow(string? changed, int quality)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"oddsnap-ahead-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, "{\"JpegQuality\": 42}");
+            SettingsService.ReadAhead(path);
+            Thread.Sleep(50);
+            if (changed is not null)
+                File.WriteAllText(path, changed);
+            using var service = new SettingsService(path);
+            service.Load();
+            Assert.Equal(quality, service.Settings.JpegQuality);
+        }
+        finally
+        {
+            foreach (var file in new[] { path, path + ".bak", path + ".tmp" })
+                File.Delete(file);
+        }
+    }
+
     [Fact]
     public void TryDeserialize_InvalidJson_ReturnsFalseWithDefaults()
     {

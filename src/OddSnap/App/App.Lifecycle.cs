@@ -522,8 +522,7 @@ public partial class App
                     return;
                 }
 
-                using var process = System.Diagnostics.Process.GetCurrentProcess();
-                var privateBytes = process.PrivateMemorySize64;
+                var privateBytes = ProcessMemory.InUse;
                 // Heavier caches (search index, OCR engines, capture device) are released when
                 // idle unless Fast capture keeps them ready; then only when memory is high.
                 bool keepCaptureReady = _settingsService?.Settings.FastCapture == true;

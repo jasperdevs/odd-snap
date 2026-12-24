@@ -29,8 +29,14 @@ internal static class MonitorAreas
 
 internal static class ProcessMemory
 {
+    public static long InUse => Desktop.Current.MemoryInUse;
+
     /// <summary>Gives back what is not needed right now.</summary>
-    public static void TrimCurrentProcessWorkingSet() => GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+    public static void TrimCurrentProcessWorkingSet()
+    {
+        SkiaSharp.SKGraphics.PurgeAllCaches();
+        Desktop.Current.GiveBackMemory();
+    }
 }
 
 internal static class RecycleBin

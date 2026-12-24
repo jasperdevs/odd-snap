@@ -28,7 +28,7 @@ internal static class AppThread
             throw new InvalidOperationException($"Tests may not use the real files in {AppStoragePaths.DataDirectory}.");
         var thread = new Thread(() =>
         {
-            HostApp.Platform = builder => Avalonia.HarfBuzzApplicationExtensions.UseHarfBuzz(Avalonia.SkiaApplicationExtensions.UseSkia(builder)).UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+            HostApp.Platform = builder => builder.UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
             Toolkit.Desktop.Current = Quiet;
             HostApp.PopupsStayInside = true;
             HostApp.Start();

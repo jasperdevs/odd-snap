@@ -30,6 +30,7 @@ internal sealed unsafe class MacDesktop : IDesktop
             Release(mode);
             return rate > 0 ? (int)Math.Round(rate) : 60;
         };
+        System.Windows.HostApp.Platform = builder => Avalonia.AvaloniaNativePlatformExtensions.UseAvaloniaNative(builder).With(new Avalonia.MacOSPlatformOptions { ShowInDock = false });
         System.Windows.HostApp.Start();
         if (Avalonia.Application.Current?.PlatformSettings is { } settings)
             settings.ColorValuesChanged += (_, _) => LookChanged?.Invoke();
@@ -415,6 +416,22 @@ internal sealed unsafe class MacDesktop : IDesktop
             Release(content);
         })));
     });
+
+    /// <summary>The same number as in Activity Monitor.</summary>
+    public long MemoryInUse
+    {
+        get
+        {
+            // The last two are what is in memory now, and what of it is only there for this program.
+            var usage = stackalloc ulong[16];
+            return proc_pid_rusage(Environment.ProcessId, 0, usage) == 0 ? (long)usage[9] : Environment.WorkingSet;
+        }
+    }
+
+    public void GiveBackMemory() => malloc_zone_pressure_relief(0, 0);
+
+    [DllImport("/usr/lib/libSystem.B.dylib")] private static extern int proc_pid_rusage(int process, int version, ulong* usage);
+    [DllImport("/usr/lib/libSystem.B.dylib")] private static extern nuint malloc_zone_pressure_relief(nint zone, nuint goal);
 
     private static string? WallpaperFile
     {

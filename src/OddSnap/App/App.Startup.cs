@@ -134,6 +134,8 @@ public partial class App
         ShowNewsAfterUpdate(isNewHere);
         RegisterHotkeys();
         CaptureOverlayThread.Start();
+        if (!isNewHere)
+            PerformanceTrace.LogStartup();
         // Fast capture prepares everything up front; otherwise it is set up on first use.
         if (_settingsService.Settings.FastCapture)
         {

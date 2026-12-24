@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using OddSnap.Services;
 using OddSnap.Toolkit;
@@ -25,6 +26,9 @@ internal sealed unsafe class LinuxDesktop : IDesktop
 
     public LinuxDesktop()
     {
+#pragma warning disable AVALONIA_X11_FORCE_CSD // for WindowFrame; look at it again with a new version of Avalonia
+        System.Windows.HostApp.Platform = builder => Avalonia.AvaloniaX11PlatformExtensions.UseX11(builder).With(new Avalonia.X11PlatformOptions { WmClass = "OddSnap", ForceDrawnDecorations = true });
+#pragma warning restore AVALONIA_X11_FORCE_CSD
         _input = new XInput();
         _shortcuts = new PortalShortcuts(_portal);
         _isGnome = new(IsGnome);
@@ -768,6 +772,24 @@ internal sealed unsafe class LinuxDesktop : IDesktop
     public bool ReducesMotion => _portal?.ReadSetting("org.gnome.desktop.interface", "enable-animations") is { Type: Tmds.DBus.Protocol.VariantValueType.Bool } animations && !animations.GetBool();
 
     public event Action? LookChanged;
+
+    /// <summary>Without the files it shares with other programs, and without what is only reserved.</summary>
+    public long MemoryInUse => File.ReadLines("/proc/self/status").FirstOrDefault(line => line.StartsWith("RssAnon:", StringComparison.Ordinal)) is { } line
+        && long.TryParse(line.AsSpan(8).Trim(" \tkB"), out long kilobytes) ? kilobytes * 1024 : Environment.WorkingSet;
+
+    public void GiveBackMemory()
+    {
+        try
+        {
+            malloc_trim(0);
+        }
+        catch (EntryPointNotFoundException)
+        {
+            // only the C library of GNU has it
+        }
+    }
+
+    [DllImport("libc")] private static extern int malloc_trim(nint keep);
 
     public string? WallpaperPath
     {
