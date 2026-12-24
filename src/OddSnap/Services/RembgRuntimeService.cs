@@ -21,10 +21,6 @@ public static class RembgRuntimeService
     public static string RootDirectory => RootDir;
     public static string ModelCacheDirectory => ModelCacheDir;
 
-    public static string GetSetupButtonText(StickerExecutionProvider provider) => provider == StickerExecutionProvider.Gpu
-        ? "Install rembg (GPU optional)"
-        : "Install rembg";
-
     public static string GetRuntimeSummary(StickerExecutionProvider provider) => provider == StickerExecutionProvider.Gpu
         ? "GPU uses rembg's CUDA backend when available and falls back to CPU otherwise."
         : RunsInside(provider) ? "OddSnap runs the model itself. Nothing else has to be installed."
@@ -327,7 +323,7 @@ public static class RembgRuntimeService
         => Path.Combine(RuntimeDir, provider == StickerExecutionProvider.Gpu ? "gpu" : "cpu");
 
     internal static string GetRuntimePythonPath(StickerExecutionProvider provider)
-        => Path.Combine(GetRuntimeEnvironmentDirectory(provider), "Scripts", "python.exe");
+        => PythonRuntimeEnvironment.PythonIn(GetRuntimeEnvironmentDirectory(provider));
 
     internal static string GetRuntimeMarkerPath(StickerExecutionProvider provider)
         => Path.Combine(GetRuntimeEnvironmentDirectory(provider), ".oddsnap-runtime-version");

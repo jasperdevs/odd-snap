@@ -18,20 +18,19 @@
     <Window.Resources>
         <!-- Controls use the app-wide Windows 11 (WPF-UI) styles. Only the loading
              shimmer has its own brush, published by ApplyTheme(). -->
-        <SolidColorBrush x:Key="TranslationShimmerBrush" Color="#14FFFFFF"/>
         <Style x:Key="OcrComboBoxStyle" TargetType="{x:Type ComboBox}" BasedOn="{StaticResource {x:Type ComboBox}}">
             <Setter Property="Height" Value="32"/>
             <Setter Property="FontSize" Value="14"/>
-            <Setter Property="MinWidth" Value="150"/>
-            <Setter Property="Padding" Value="11,0,0,0"/>
+            <Setter Property="MinWidth" Value="160"/>
+            <Setter Property="Padding" Value="12,0,0,0"/>
             <Setter Property="MaxDropDownHeight" Value="320"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style x:Key="OcrTextBoxStyle" TargetType="{x:Type TextBox}" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="FontSize" Value="14"/>
-            <Setter Property="Padding" Value="11,8"/>
+            <Setter Property="Padding" Value="12,8"/>
             <Setter Property="VerticalContentAlignment" Value="Top"/>
-            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI, Malgun Gothic, Yu Gothic UI, Arial Unicode MS, Segoe UI Symbol"/>
+            <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
         </Style>
     </Window.Resources>
 
@@ -112,13 +111,13 @@
                         ClipToBounds="True"
                         IsHitTestVisible="False">
                     <Grid>
-                        <Rectangle x:Name="TranslationShimmerRect" Fill="{DynamicResource TranslationShimmerBrush}" RadiusX="4" RadiusY="4"/>
+                        <Rectangle x:Name="TranslationLoadingRect" Fill="{DynamicResource ThemeTabActiveBrush}" RadiusX="4" RadiusY="4"/>
                         <StackPanel Margin="12,8,12,8" VerticalAlignment="Center">
-                            <Border Height="10" Width="150" CornerRadius="4" Background="{DynamicResource TranslationShimmerBrush}" HorizontalAlignment="Left"/>
-                            <Border Height="8" Margin="0,8,0,0" CornerRadius="4" Background="{DynamicResource TranslationShimmerBrush}"/>
-                            <Border Height="8" Margin="0,6,42,0" CornerRadius="4" Background="{DynamicResource TranslationShimmerBrush}"/>
+                            <Border Height="8" Width="160" CornerRadius="4" Background="{DynamicResource ThemeTabActiveBrush}" HorizontalAlignment="Left"/>
+                            <Border Height="8" Margin="0,8,0,0" CornerRadius="4" Background="{DynamicResource ThemeTabActiveBrush}"/>
+                            <Border Height="8" Margin="0,8,40,0" CornerRadius="4" Background="{DynamicResource ThemeTabActiveBrush}"/>
                             <ProgressBar x:Name="TranslateProgressBar"
-                                         Margin="0,10,0,0"
+                                         Margin="0,8,0,0"
                                          IsIndeterminate="True"/>
                         </StackPanel>
                     </Grid>

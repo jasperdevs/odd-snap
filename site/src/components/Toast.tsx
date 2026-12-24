@@ -5,16 +5,16 @@ const BUTTONS = ["keep", "pin", "close", "ai", "share", "save"];
 
 /**
  * The preview the app shows after a screenshot: only the picture, in the corner of the screen. Pointing at it shows its
- * buttons and keeps it open. Both the demo's screenshot and a visitor's own use this one.
+ * buttons and keeps it open.
  */
-export default function Toast({ kind, onGone, children }: { kind: "demo" | "taken"; onGone?: () => void; children: ReactNode }) {
+export default function Toast({ onGone, children }: { onGone: () => void; children: ReactNode }) {
   const ended = (e: AnimationEvent) => {
-    if (e.animationName === "toast-out") onGone?.();
+    if (e.animationName === "toast-out") onGone();
   };
   return (
     <div className="toast-place" aria-hidden="true">
       <div className="toast-corner">
-        <div className={`toast ${kind}`} onAnimationEnd={ended}>
+        <div className="toast" onAnimationEnd={ended}>
           {children}
           {BUTTONS.map((name) => <span key={name} className={`toast-button ${name}`} />)}
         </div>

@@ -37,7 +37,21 @@ jobs:
         run: dotnet build OddSnap.sln -c Debug --no-restore -warnaserror
 
       - name: Run tests
-        run: dotnet test src/OddSnap.Tests/OddSnap.Tests.csproj -c Debug --no-build --logger "console;verbosity=normal"
+        run: |
+          dotnet test src/OddSnap.Tests/OddSnap.Tests.csproj -c Debug --no-build --logger "console;verbosity=normal"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test src/OddSnap.Desktop.Tests/OddSnap.Desktop.Tests.csproj -c Debug --no-build --logger "console;verbosity=normal"
+
+  desktop:
+    name: Desktop
+    uses: ./.github/workflows/desktop.yml
+    # Only a build that is started by hand is signed, to try the signing before a release.
+    secrets:
+      MAC_CERTIFICATE: ${{ github.event_name == 'workflow_dispatch' && secrets.MAC_CERTIFICATE || '' }}
+      MAC_CERTIFICATE_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.MAC_CERTIFICATE_PASSWORD || '' }}
+      MAC_NOTARY_APPLE_ID: ${{ github.event_name == 'workflow_dispatch' && secrets.MAC_NOTARY_APPLE_ID || '' }}
+      MAC_NOTARY_TEAM_ID: ${{ github.event_name == 'workflow_dispatch' && secrets.MAC_NOTARY_TEAM_ID || '' }}
+      MAC_NOTARY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.MAC_NOTARY_PASSWORD || '' }}
 
   site:
     runs-on: ubuntu-latest
@@ -72,7 +86,7 @@ jobs:
         working-directory: site
         run: npm run build
 
-  # Only checks that the Microsoft Store package still builds. It is submitted by hand, see scripts/msix/README.md.
+  # Only checks that the Microsoft Store package still builds. store.yml sends it with every release.
   store:
     runs-on: windows-latest
     name: Microsoft Store package
@@ -252,3 +266,19 @@ jobs:
           name: Velopack-${{ matrix.rid }}
           path: vpk-${{ matrix.rid }}/
           if-no-files-found: error
+
+      - name: Install it and try it
+        shell: pwsh
+        run: >
+          ./scripts/windows/try.ps1
+          -Setup (Get-Item 'vpk-${{ matrix.rid }}/*Setup*.exe').FullName
+          -Update (Get-Item 'vpk-${{ matrix.rid }}/*full.nupkg').FullName
+          -Pictures pictures
+
+      - name: Upload pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pictures-${{ matrix.rid }}
+          path: pictures/
+          if-no-files-found: ignore

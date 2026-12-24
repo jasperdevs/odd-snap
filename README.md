@@ -1,15 +1,21 @@
 <p align="center">
-  <img src="assets/readme/banner.webp" alt="OddSnap, a free screenshot tool for Windows" width="100%" />
+  <img src="assets/readme/banner.webp" alt="OddSnap, a free screenshot tool for Windows, Mac, and Linux" width="100%" />
 </p>
 
 <p align="center">
   Simple to use, with over 50 features for taking, editing, and sharing screenshots and recordings.
   <br />
   Free and open source. No account, no ads.
+  <br />
+  Only 19 MB to download on Windows, about 35 MB of memory when idle, and ready to capture in 0.1 seconds.
 </p>
 
 <p align="center">
-  <a href="https://github.com/jasperdevs/odd-snap/releases/latest"><img src="assets/readme/download.png" alt="Download for Windows" height="48" /></a>
+  <a href="https://getoddsnap.com/downloads/"><img src="assets/readme/windows.svg" alt="Download for Windows" height="48" /></a>
+  &nbsp;
+  <a href="https://getoddsnap.com/downloads/"><img src="assets/readme/mac.svg" alt="Download for Mac" height="48" /></a>
+  &nbsp;
+  <a href="https://getoddsnap.com/downloads/"><img src="assets/readme/linux.svg" alt="Download for Linux" height="48" /></a>
   &nbsp;
   <a href="https://getoddsnap.com/"><img src="assets/readme/website.png" alt="Website" height="48" /></a>
 </p>
@@ -27,21 +33,56 @@
 
 ## Install
 
-<p>
-  <a href="https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Setup-x64.exe"><img src="assets/readme/setup-x64.png" alt="Setup for most PCs (x64)" height="48" /></a>
-  &nbsp;
-  <a href="https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Setup-arm64.exe"><img src="assets/readme/setup-arm64.png" alt="Setup for Arm64" height="48" /></a>
-  &nbsp;
-  <a href="https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Setup-x86.exe"><img src="assets/readme/setup-x86.png" alt="Setup for x86" height="48" /></a>
-  &nbsp;
-  <a href="https://github.com/jasperdevs/odd-snap/releases/latest"><img src="assets/readme/portable.png" alt="Portable ZIP" height="48" /></a>
+<p align="center">
+  <img src="assets/readme/all-three.webp" alt="OddSnap on Windows, Mac, and Linux" width="100%" />
 </p>
 
-Or with winget:
+### Windows
+
+<p>
+  <a href="https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Setup-x64.exe"><img src="assets/readme/windows-x64.svg" alt="Windows: most PCs (x64)" height="48" /></a>
+  &nbsp;
+  <a href="https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Setup-arm64.exe"><img src="assets/readme/windows-arm64.svg" alt="Windows: Arm64" height="48" /></a>
+  &nbsp;
+  <a href="https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Setup-x86.exe"><img src="assets/readme/windows-x86.svg" alt="Windows: x86" height="48" /></a>
+  &nbsp;
+  <a href="https://github.com/jasperdevs/odd-snap/releases/latest"><img src="assets/readme/windows-portable.svg" alt="Windows: portable ZIP" height="48" /></a>
+  &nbsp;
+  <a href="https://apps.microsoft.com/detail/9n2jbw0twhp4"><img src="assets/readme/microsoft-store.svg" alt="Windows: Microsoft Store" height="48" /></a>
+</p>
+
+For Windows 11, and Windows 10 from version 2004. Or with winget:
 
 ```powershell
 winget install --id JasperDevs.OddSnap -e
 ```
+
+### Mac
+
+<p>
+  <a href="https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Mac-arm64.dmg"><img src="assets/readme/mac-arm64.svg" alt="Mac with Apple silicon" height="48" /></a>
+  &nbsp;
+  <a href="https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Mac-x64.dmg"><img src="assets/readme/mac-x64.svg" alt="Mac with Intel" height="48" /></a>
+</p>
+
+For macOS 13 and newer. Open the file and drag OddSnap into Applications. The first time you take a screenshot, macOS asks you to allow it.
+
+### Linux
+
+<p>
+  <a href="https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Linux-x64.AppImage"><img src="assets/readme/linux-x64.svg" alt="Linux: most computers (x64)" height="48" /></a>
+  &nbsp;
+  <a href="https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Linux-arm64.AppImage"><img src="assets/readme/linux-arm64.svg" alt="Linux: Arm64" height="48" /></a>
+</p>
+
+For most distributions, with GNOME, KDE Plasma, and other desktops, on Wayland and X11. Allow the file to run as a program, then open it:
+
+```bash
+chmod +x App-OddSnap-Linux-x64.AppImage
+./App-OddSnap-Linux-x64.AppImage
+```
+
+Copying text needs Tesseract, which is in the software manager of your system as `tesseract-ocr` or `tesseract`.
 
 ## Everything it does
 
@@ -292,7 +333,7 @@ winget install --id JasperDevs.OddSnap -e
   <tr>
     <td width="33%" valign="top">
       <img src="assets/readme/features/settings.webp" alt="" width="100%" />
-      <strong>Modern Windows 11 design</strong>
+      <strong>Looks at home on your system</strong>
     </td>
     <td width="33%" valign="top">
       <img src="assets/readme/features/tools.webp" alt="" width="100%" />
@@ -322,7 +363,7 @@ winget install --id JasperDevs.OddSnap -e
 
 ## Command line
 
-Everything with a shortcut can also be started from a script, a Stream Deck, or AutoHotkey. If OddSnap is not running yet, it starts first.
+Everything with a shortcut can also be started from a script, a Stream Deck, or AutoHotkey. If OddSnap is not running yet, it starts first. On a Mac the program is `/Applications/OddSnap.app/Contents/MacOS/OddSnap`, and on Linux it is the AppImage.
 
 <details>
 <summary>All commands</summary>
@@ -354,17 +395,20 @@ OddSnap.exe settings     # open the settings
 
 ## Languages
 
-OddSnap comes in 40 languages and follows the language of your Windows. The texts are in [`src/OddSnap/Localization`](src/OddSnap/Localization), one file for each language. If something sounds wrong in yours, a correction is welcome.
+OddSnap comes in 40 languages and follows the language of your computer. The texts are in [`src/OddSnap/Localization`](src/OddSnap/Localization), one file for each language. If something sounds wrong in yours, a correction is welcome.
 
 ## Build from source
 
-You need Windows and the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) or newer.
+You need the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) or newer.
 
-```powershell
+```bash
 git clone https://github.com/jasperdevs/odd-snap.git
 cd odd-snap
-dotnet run --project src/OddSnap/OddSnap.csproj
+dotnet run --project src/OddSnap/OddSnap.csproj    # Windows
+dotnet run --project src/OddSnap.Desktop           # Linux and macOS
 ```
+
+All three come from the same code. [ARCHITECTURE.md](ARCHITECTURE.md) explains how that works.
 
 ## Contributing
 

@@ -115,9 +115,6 @@ public partial class ToastWindow
             exception);
     }
 
-    public static void ShowSticker(Bitmap sticker)
-        => Show(ToastSpec.Sticker(sticker));
-
     public static void ShowWithColor(string title, string body, Color color, bool suppressSound = false)
         => Show(ToastSpec.WithColor(title, body, color) with { SuppressSound = suppressSound });
 
@@ -171,7 +168,7 @@ public partial class ToastWindow
 
         try
         {
-            System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{filePath}\"");
+            Helpers.FileLocation.Show(filePath);
             return true;
         }
         catch (Exception ex)

@@ -13,7 +13,7 @@ internal sealed class RecordingSound(string recording, string folder, bool hasSo
 
     private readonly string _file = Path.Combine(folder, "sound.wav");
     private WaveFileReader? _reader;
-    private WaveOutEvent? _output;
+    private IWavePlayer? _output;
     private volatile bool _ready;
     private bool _broken;
 
@@ -62,7 +62,7 @@ internal sealed class RecordingSound(string recording, string folder, bool hasSo
             if (_output is null)
             {
                 _reader = new WaveFileReader(_file);
-                _output = new WaveOutEvent { DesiredLatency = 120 };
+                _output = AudioService.CreatePlayer();
                 _output.Init(_reader);
             }
 

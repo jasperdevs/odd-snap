@@ -253,7 +253,7 @@ public sealed partial class RegionOverlayForm
 
     private bool ShouldShowCaptureMagnifierAt(Point p)
         => ShowCaptureMagnifier
-           && ToolDef.IsCaptureTool(_mode)
+           && ToolDef.ShowsMagnifier(_mode)
            && !IsPointInOverlayUi(p);
 
     private Point GetReadoutCursorPoint()

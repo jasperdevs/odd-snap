@@ -29,7 +29,7 @@ public static class ToolListBuilder
         {
             Width = 28,
             Height = 28,
-            Margin = new Thickness(0, 0, 10, 0),
+            Margin = new Thickness(0, 0, 8, 0),
             VerticalAlignment = VerticalAlignment.Center,
             Child = icon,
         };
@@ -40,6 +40,7 @@ public static class ToolListBuilder
     {
         var box = new TextBox();
         box.SetResourceReference(FrameworkElement.StyleProperty, "ShortcutPill");
+        LocalizationService.SetIsLeftToRight(box, true);
         System.Windows.Automation.AutomationProperties.SetName(box, $"{LocalizationService.Translate("Keyboard shortcuts")}: {label}");
         WireHotkeyBox(box, toolId, settingsService, owner, hotkeyChanged);
         return box;

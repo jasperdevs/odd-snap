@@ -1,26 +1,22 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { useReleases } from "../hooks/useReleases";
 import Comparison from "../components/Comparison";
 import FeatureBrowser from "../components/FeatureBrowser";
 import FeaturePicture from "../components/FeaturePicture";
 import HeroDemo from "../components/HeroDemo";
-import { DownloadIcon, GitHubIcon } from "../components/Icons";
+import { DownloadIcon, GitHubIcon, systemIcons } from "../components/Icons";
 import { Name } from "../components/Logo";
 import { BigLogo, FactPicture, OddOneOut, QuestionTiles, Rings, SnapLine } from "../components/Patterns";
 import Numbers from "../components/Numbers";
 import StickerPile from "../components/StickerPile";
+import Yours from "../components/Yours";
 import { featureText, highlights } from "../data/features";
-import { start, t } from "../i18n";
+import { here, isForThisProcessor, isProgram, systemOf, systems } from "../data/systems";
+import { blog, start, t } from "../i18n";
 
 const facts = [1, 2, 3, 4, 5, 6] as const;
 const questions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const;
-
-function pickInstaller(assets: { name: string; browser_download_url: string }[]) {
-  const arch = /arm64|aarch64/i.test(navigator.userAgent) ? "arm64" : "x64";
-  const programs = assets.filter((asset) => asset.name.toLowerCase().endsWith(".exe"));
-  const pick = programs.find((asset) => asset.name.toLowerCase().includes(arch)) ?? programs.find((asset) => /setup/i.test(asset.name)) ?? programs[0];
-  return pick?.browser_download_url;
-}
 
 function GetButtons({ href }: { href: string }) {
   return (
@@ -33,7 +29,9 @@ function GetButtons({ href }: { href: string }) {
 
 export default function Home() {
   const releases = useReleases();
-  const download = (releases[0] && pickInstaller(releases[0].assets)) ?? `${start}downloads/`;
+  // The page with the downloads is for everybody else: a Mac doesn't say which kind it is, and Linux needs a word of help.
+  const installer = here === "Windows" && releases[0]?.assets.find((asset) => systemOf(asset.name) === here && isProgram(asset) && isForThisProcessor(asset.name));
+  const download = installer ? installer.browser_download_url : `${start}downloads/`;
 
   const [question, setQuestion] = useState(0);
   const list = useRef<HTMLDivElement>(null);
@@ -72,6 +70,9 @@ export default function Home() {
         <h1>{t("home.tagline").replace(/-/g, "\u2011")}</h1>
         <p>{t("home.desc")}</p>
         <GetButtons href={download} />
+        <ul className="systems">
+          {systems.map((system) => <li key={system}><Link to="/downloads/">{systemIcons[system]}{system}</Link></li>)}
+        </ul>
       </HeroDemo>
 
       <section className="wrap highlights">
@@ -95,6 +96,8 @@ export default function Home() {
         </section>
       </div>
 
+      <Yours />
+
       <section className="wrap section">
         <BigLogo at="into-comparison" />
         <h2>{t("home.good")}</h2>
@@ -116,7 +119,8 @@ export default function Home() {
           <BigLogo at="into-about" />
           <h2>{t("home.compare")}</h2>
           <Comparison />
-          <p className="quiet">{t("home.compareNote")}</p>
+          <p className="quiet">{t("home.compareNote")} {t("home.compareSizes")}</p>
+          <p className="more"><a href={blog}>{t("home.compareMore")}</a></p>
         </section>
       </div>
 

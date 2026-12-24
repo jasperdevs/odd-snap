@@ -40,7 +40,10 @@ jobs:
         run: dotnet build OddSnap.sln -c Debug --no-restore -warnaserror
 
       - name: Run tests
-        run: dotnet test src/OddSnap.Tests/OddSnap.Tests.csproj -c Debug --no-build --logger "console;verbosity=normal"
+        run: |
+          dotnet test src/OddSnap.Tests/OddSnap.Tests.csproj -c Debug --no-build --logger "console;verbosity=normal"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test src/OddSnap.Desktop.Tests/OddSnap.Desktop.Tests.csproj -c Debug --no-build --logger "console;verbosity=normal"
 
   build:
     needs: test
@@ -237,8 +240,19 @@ jobs:
           path: vpk-${{ matrix.rid }}/
           if-no-files-found: error
 
+  desktop:
+    needs: test
+    name: Desktop
+    uses: ./.github/workflows/desktop.yml
+    secrets:
+      MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+      MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+      MAC_NOTARY_APPLE_ID: ${{ secrets.MAC_NOTARY_APPLE_ID }}
+      MAC_NOTARY_TEAM_ID: ${{ secrets.MAC_NOTARY_TEAM_ID }}
+      MAC_NOTARY_PASSWORD: ${{ secrets.MAC_NOTARY_PASSWORD }}
+
   publish:
-    needs: build
+    needs: [build, desktop]
     runs-on: windows-latest
 
     steps:
@@ -258,6 +272,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: dist
+          pattern: Velopack-*
           merge-multiple: true
 
       - name: Read version
@@ -330,22 +345,22 @@ jobs:
           files: |
             dist/App-OddSnap-Setup-*.exe
             dist/App-OddSnap-Portable-*.zip
+            dist/App-OddSnap-Linux-*.AppImage
+            dist/App-OddSnap-Mac-*.dmg
             dist/OddSnap-Update-*.nupkg
             dist/releases.*.json
             dist/release-winget-manifests/**/*.yaml
           append_body: false
           body_path: dist/RELEASE_BODY.md
 
-      # People click along sooner when the first reactions are already there. They show as github-actions.
+      # People click along sooner when the first reaction is already there. It shows as github-actions.
       - name: React to the release
         continue-on-error: true
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          foreach ($reaction in 'rocket', 'hooray', 'heart') {
-            gh api 'repos/${{ github.repository }}/releases/${{ steps.release.outputs.id }}/reactions' -f content=$reaction --silent
-          }
+          gh api 'repos/${{ github.repository }}/releases/${{ steps.release.outputs.id }}/reactions' -f content=rocket --silent
 
       - name: Name the files for people
         continue-on-error: true
@@ -370,3 +385,14 @@ jobs:
           & scripts/winget/Submit-WingetSubmission.ps1 `
             -ManifestDirectory $manifestDir `
             -GitHubToken $env:WINGET_TOKEN
+
+  # After the release: Microsoft checks every update, which can take days, and a problem there must not hold the others up.
+  store:
+    needs: publish
+    name: Microsoft Store
+    uses: ./.github/workflows/store.yml
+    secrets:
+      STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+      STORE_SELLER_ID: ${{ secrets.STORE_SELLER_ID }}
+      STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
+      STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}

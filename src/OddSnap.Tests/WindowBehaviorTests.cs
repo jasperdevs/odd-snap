@@ -165,7 +165,7 @@ public sealed class WindowBehaviorTests
     public void OnlyWhatFadesOverYourWorkIsSeeThrough()
     {
         // A see-through window has no shadow. The last one is never seen: it only holds a menu or Windows' share window.
-        string[] allowed = ["ToastWindow.xaml", "PreviewWindow.xaml", "PinnedCaptureWindow.cs", "UnseenWindow.cs"];
+        string[] allowed = ["ToastWindow.xaml", "PinnedCaptureWindow.cs", "UnseenWindow.cs"];
         var found = Directory.EnumerateFiles(Source(), "*.*", SearchOption.AllDirectories)
             .Where(file => Path.GetExtension(file) is ".cs" or ".xaml" && !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .Where(file => Path.GetExtension(file) == ".cs"
@@ -173,6 +173,19 @@ public sealed class WindowBehaviorTests
                 : Regex.IsMatch(File.ReadAllText(file), @"\A\s*<Window\b[^>]*AllowsTransparency=""True"""))
             .Select(file => Path.GetFileName(file)!);
         Assert.Equal(allowed.Order(), found.Order());
+    }
+
+    /// <summary>
+    /// Whether this copy is installed or portable decides where its settings are, and only Velopack knows. Asked for
+    /// too early, an installed OddSnap started over with a new setup, in a folder that every update empties.
+    /// </summary>
+    [Fact]
+    public void NothingIsReadBeforeItIsKnownWhereItIs()
+    {
+        var main = Regex.Match(File.ReadAllText(Path.Combine(Source(), "App.xaml.cs")), @"public static void Main\(\)\s*\{(.*?)\n    \}", RegexOptions.Singleline).Groups[1].Value;
+        string first = Regex.Match(main, @"^\s*(?!#|//|if\b|\{|var velopack)(\S+)\(", RegexOptions.Multiline).Groups[1].Value;
+        Assert.Equal("velopack.OnBeforeUninstallFastCallback", first);
+        Assert.True(main.IndexOf("velopack.Run()", StringComparison.Ordinal) < main.IndexOf("SettingsService.ReadAhead()", StringComparison.Ordinal));
     }
 
     private static string Source([System.Runtime.CompilerServices.CallerFilePath] string file = "")

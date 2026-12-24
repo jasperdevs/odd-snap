@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using OddSnap.Models;
+using OddSnap.Helpers;
 using OddSnap.Services;
 using Brushes = System.Windows.Media.Brushes;
 using Button = System.Windows.Controls.Button;
@@ -230,7 +231,7 @@ public partial class SettingsWindow
         var card = new Border
         {
             CornerRadius = new CornerRadius(Look.ControlRadius),
-            Padding = new Thickness(10),
+            Padding = new Thickness(8),
             Margin = new Thickness(0, 0, 0, 4),
             BorderBrush = Brushes.Transparent,
             BorderThickness = new Thickness(2),
@@ -260,7 +261,7 @@ public partial class SettingsWindow
         AutomationProperties.SetName(textBlock, "Recognized text");
         AutomationProperties.SetHelpText(textBlock, BuildTextHistoryHelpText(capturedText));
 
-        var footer = new Grid { Margin = new Thickness(0, 10, 0, 0) };
+        var footer = new Grid { Margin = new Thickness(0, 8, 0, 0) };
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var capturedTimeText = FormatTimeAgo(entry.CapturedAt);
@@ -291,8 +292,8 @@ public partial class SettingsWindow
                 FontSize = 14,
                 MinWidth = 76,
                 MinHeight = 32,
-                Padding = new Thickness(10, 4, 10, 4),
-                Margin = new Thickness(0, 0, 6, 0),
+                Padding = new Thickness(8, 4, 8, 4),
+                Margin = new Thickness(0, 0, 8, 0),
                 VerticalAlignment = VerticalAlignment.Center,
                 ToolTip = "Expand this text history item"
             };
@@ -311,7 +312,7 @@ public partial class SettingsWindow
                 {
                     _expandedOcrEntries.Remove(entry);
                     textBlock.Text = BuildTextHistoryPreview(capturedText, TextHistoryCollapsedPreviewChars);
-                    textBlock.MaxHeight = 74;
+                    textBlock.MaxHeight = 80;
                     showMoreBtn.Content = LocalizationService.Translate("Show more");
                 }
 
@@ -326,7 +327,7 @@ public partial class SettingsWindow
             FontSize = 14,
             MinWidth = 72,
             MinHeight = 32,
-            Padding = new Thickness(10, 4, 10, 4),
+            Padding = new Thickness(8, 4, 8, 4),
             VerticalAlignment = VerticalAlignment.Center,
             ToolTip = "Copy all text"
         };
@@ -436,7 +437,7 @@ public partial class SettingsWindow
         var card = new Border
         {
             CornerRadius = new CornerRadius(Look.ControlRadius),
-            Padding = new Thickness(10),
+            Padding = new Thickness(8),
             Margin = new Thickness(0, 0, 0, 4),
             BorderBrush = Brushes.Transparent,
             BorderThickness = new Thickness(2),
@@ -459,10 +460,12 @@ public partial class SettingsWindow
             Height = 36,
             CornerRadius = new CornerRadius(18),
             Background = new SolidColorBrush(swatchColor),
+            BorderThickness = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 12, 0),
             ToolTip = hasValidColor ? $"Color preview {displayHex}" : "Invalid color preview"
         };
+        swatch.SetResourceReference(Border.BorderBrushProperty, "ControlStrongStrokeColorDisabledBrush");
         var swatchHelpText = hasValidColor
             ? LocalizationService.Format("Preview of saved color {0}.", displayHex)
             : LocalizationService.Format("Saved color value {0} could not be parsed.", entry.Hex);
@@ -478,14 +481,16 @@ public partial class SettingsWindow
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             FontFamily = new System.Windows.Media.FontFamily("Cascadia Code, Consolas, Microsoft YaHei UI, Microsoft JhengHei UI, Malgun Gothic, Yu Gothic UI, Segoe UI Variable Text"),
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
             ToolTip = displayHex
         };
+        LocalizationService.SetIsLeftToRight(hexBlock, true);
         hexBlock.SetResourceReference(TextBlock.ForegroundProperty, "ThemeTextPrimaryBrush");
         AutomationProperties.SetName(hexBlock, "Color hex value");
         AutomationProperties.SetHelpText(hexBlock, displayHex);
         infoStack.Children.Add(hexBlock);
         var colorMetadataText = hasValidColor
-            ? $"RGB({r}, {g}, {b}) · {FormatTimeAgo(entry.CapturedAt)}"
+            ? $"{LocalizationService.AsCode($"RGB({r}, {g}, {b})")} · {FormatTimeAgo(entry.CapturedAt)}"
             : $"Invalid color · {FormatTimeAgo(entry.CapturedAt)}";
         var metadataBlock = new TextBlock
         {
@@ -505,9 +510,9 @@ public partial class SettingsWindow
         {
             Content = "Copy",
             FontSize = 14,
-            MinWidth = 58,
+            MinWidth = 64,
             MinHeight = 32,
-            Padding = new Thickness(10, 4, 10, 4),
+            Padding = new Thickness(8, 4, 8, 4),
             VerticalAlignment = VerticalAlignment.Center,
             ToolTip = "Copy this color value"
         };
@@ -577,14 +582,18 @@ public partial class SettingsWindow
         if (lastRenderedDate == date)
             return;
 
-        if (target.Children.Count > 1)
+        AddDayHeading(target, date, isFirst: target.Children.Count <= 1);
+        lastRenderedDate = date;
+    }
+
+    /// <summary>The day above the captures of that day, with a line to the ones before.</summary>
+    private static void AddDayHeading(System.Windows.Controls.Panel target, DateTime date, bool isFirst)
+    {
+        if (!isFirst)
         {
-            target.Children.Add(new Border
-            {
-                Height = 1,
-                Background = Theme.Brush(Theme.BorderSubtle),
-                Margin = new Thickness(0, 14, 0, 0)
-            });
+            var line = new Border { Height = 1, Margin = new Thickness(0, 16, 0, 0) };
+            line.SetResourceReference(Border.BackgroundProperty, "DividerStrokeColorDefaultBrush");
+            target.Children.Add(line);
         }
 
         var label = new TextBlock
@@ -592,13 +601,11 @@ public partial class SettingsWindow
             Text = FormatHistoryGroupLabel(date),
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
-            FontFamily = new System.Windows.Media.FontFamily(LocalizationService.UiFontStack()),
-            Margin = new Thickness(0, 12, 0, 6)
+            FontFamily = UiChrome.UiFontFamily,
+            Margin = new Thickness(0, 12, 0, 8)
         };
-        label.SetResourceReference(TextBlock.ForegroundProperty, "ThemeTextPrimaryBrush");
+        label.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
         target.Children.Add(label);
-
-        lastRenderedDate = date;
     }
 
     private bool ColorMatchesCachedTerms(ColorHistoryEntry entry, IReadOnlyList<string> terms)

@@ -13,6 +13,21 @@ namespace OddSnap;
 
 public partial class App
 {
+    /// <summary>One capture at a time, and only when the system lets OddSnap see the screen.</summary>
+    private bool TryBeginCapture()
+    {
+        bool isAllowed = true;
+        AskForScreen(ref isAllowed);
+        return isAllowed && Interlocked.CompareExchange(ref _isCapturing, 1, 0) == 0;
+    }
+
+    /// <summary>A Mac only allows it after its user said so. Windows always does, and Linux asks by itself.</summary>
+    static partial void AskForScreen(ref bool isAllowed);
+
+    /// <summary>Some systems ask the user which screen to record. That comes before our windows cover the question.</summary>
+    static partial void PrepareRecording(bool showCursor);
+    static partial void RecordingClosed();
+
     private void ResetCapturing()
     {
         Volatile.Write(ref _isCapturing, 0);
@@ -101,7 +116,7 @@ public partial class App
             return;
         }
 
-        var thread = new Thread(() =>
+        CaptureOverlayThread.StartWindow(() =>
         {
             using var pixels = new PerMonitorDpiScope();
             Bitmap? selectionScreenshot = null;
@@ -112,6 +127,7 @@ public partial class App
                 var settings = _settingsService!.Settings;
                 Helpers.UiChrome.SetUiScale(settings.UiScale);
                 bool showCursor = settings.ShowCursor;
+                PrepareRecording(showCursor);
                 var capture = ScreenCapture.CaptureAllScreens(showCursor);
                 selectionScreenshot = capture.Bitmap;
                 var bounds = capture.Bounds;
@@ -151,10 +167,16 @@ public partial class App
                 bool endedEarly = false;
                 form.RecordingEndedEarly += () => endedEarly = true;
 
+                // Short recordings are often done before there was time to say so.
+                bool isEncoding = true;
                 form.EncodingStarted += () =>
                 {
                     _ = TryPostToAppDispatcher(
-                        () => ToastWindow.Show("Recording", "Encoding, please wait..."),
+                        () =>
+                        {
+                            if (isEncoding)
+                                ToastWindow.Show("Recording", "Encoding, please wait...");
+                        },
                         DispatcherPriority.Background,
                         "capture.recording-encoding-started-post");
                 };
@@ -163,6 +185,7 @@ public partial class App
                 {
                     if (!TryPostToAppDispatcherAsync(async () =>
                     {
+                        isEncoding = false;
                         _trayIcon?.UpdateRecordingState(false);
                         if (_isLeaving)
                         {
@@ -179,6 +202,8 @@ public partial class App
                         bool edited = false;
                         if (s.OpenEditorAfterRecording)
                         {
+                            if (!endedEarly)
+                                ToastWindow.DismissCurrent();
                             (var kept, edited) = await EditNewRecordingAsync(path);
                             if (kept is null)
                             {
@@ -253,8 +278,10 @@ public partial class App
 
                 form.RecordingFailed += ex =>
                 {
+                    AppDiagnostics.LogError("capture.recording-failed", ex);
                     if (!TryPostToAppDispatcher(() =>
                     {
+                        isEncoding = false;
                         _trayIcon?.UpdateRecordingState(false);
                         ResetCapturing();
                         ShowCaptureProcessingFailed(
@@ -264,7 +291,6 @@ public partial class App
                         ScheduleIdleMemoryTrim();
                     }, DispatcherPriority.Normal, "capture.recording-failed-post"))
                     {
-                        AppDiagnostics.LogError("capture.recording-failed", ex);
                         ResetCapturingWithoutUiRestore();
                     }
                 };
@@ -283,6 +309,7 @@ public partial class App
 
                 form.FormClosed += (_, _) =>
                 {
+                    RecordingClosed();
                     if (!TryPostToAppDispatcher(() =>
                     {
                         _trayIcon?.UpdateRecordingState(false);
@@ -299,6 +326,7 @@ public partial class App
             {
                 selectionScreenshot?.Dispose();
                 form?.Dispose();
+                RecordingClosed();
                 if (!TryPostToAppDispatcher(() =>
                 {
                     ResetCapturing();
@@ -313,14 +341,11 @@ public partial class App
                 }
             }
         });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.IsBackground = true;
-        thread.Start();
     }
 
     private void LaunchScrollingCapture(bool copyOnly = false)
     {
-        var thread = new Thread(() =>
+        CaptureOverlayThread.StartWindow(() =>
         {
             using var pixels = new PerMonitorDpiScope();
             Bitmap? selectionScreenshot = null;
@@ -331,7 +356,7 @@ public partial class App
                 var settings = _settingsService!.Settings;
                 Helpers.UiChrome.SetUiScale(settings.UiScale);
                 bool showCursor = settings.ShowCursor;
-                var capture = settings.OverlayCaptureAllMonitors
+                var capture = ScreenCapture.CanSpanMonitors && settings.OverlayCaptureAllMonitors
                     ? ScreenCapture.CaptureAllScreens(showCursor)
                     : ScreenCapture.CaptureCurrentScreen(showCursor);
                 selectionScreenshot = capture.Bitmap;
@@ -403,9 +428,6 @@ public partial class App
                 }
             }
         });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.IsBackground = true;
-        thread.Start();
     }
 
     private void CaptureFullscreenNow(bool copyOnly, Bitmap? frozen = null, Rectangle frozenBounds = default)
@@ -556,7 +578,7 @@ public partial class App
         {
             var screenshotStarted = PerformanceTrace.Timestamp();
             bool showCursor = _settingsService!.Settings.ShowCursor;
-            (screenshot, var bounds) = _settingsService.Settings.OverlayCaptureAllMonitors
+            (screenshot, var bounds) = ScreenCapture.CanSpanMonitors && _settingsService.Settings.OverlayCaptureAllMonitors
                 ? ScreenCapture.CaptureAllScreensLowLatency(showCursor)
                 : ScreenCapture.CaptureCurrentScreenLowLatency(showCursor);
             PerformanceTrace.LogIfSlow(

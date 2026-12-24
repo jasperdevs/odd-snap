@@ -58,8 +58,8 @@ public sealed class MixedScalingTests
                 try
                 {
                     thread = IsPerMonitorAware();
-                    using var form = new RecordingBorderForm(new Rectangle(10, 10, 100, 100), Color.Red);
-                    window = AreDpiAwarenessContextsEqual(GetWindowDpiAwarenessContext(form.Handle), PerMonitorV2);
+                    using var border = new RecordingBorder(new Rectangle(10, 10, 100, 100), Color.Red);
+                    window = border.Windows.All(form => AreDpiAwarenessContextsEqual(GetWindowDpiAwarenessContext(form.Handle), PerMonitorV2));
                 }
                 finally { done.Set(); }
             });
@@ -95,9 +95,9 @@ public sealed class MixedScalingTests
     public void SmallCaptureWindows_KeepTheirSize_WhenTheyGetOntoAnotherMonitor() => OnCaptureThread(() =>
     {
         var area = new Rectangle(-1500, -150, 600, 400);
-        using var border = new RecordingBorderForm(area, Color.Red);
+        using var border = new RecordingBorder(area, Color.Red);
         using var lens = new PickerMagnifierForm();
-        foreach (Form form in new Form[] { border, lens })
+        foreach (var form in border.Windows.Append(lens))
         {
             _ = form.Handle;
             var before = WindowBounds(form);
@@ -105,7 +105,11 @@ public sealed class MixedScalingTests
             Assert.Equal(before, WindowBounds(form));
         }
 
-        Assert.Equal(area, Rectangle.Inflate(border.Bounds, -UiChrome.ScaleInt(10), -UiChrome.ScaleInt(10)));
+        // Beside the area on all sides, and never over it.
+        Assert.Equal(4, border.Windows.Count);
+        Assert.All(border.Windows, side => Assert.False(side.Bounds.IntersectsWith(area)));
+        int width = 2 + UiChrome.ScaleInt(2);
+        Assert.Equal(Rectangle.Inflate(area, width, width), border.Windows.Select(side => side.Bounds).Aggregate(Rectangle.Union));
     });
 
     [Fact]

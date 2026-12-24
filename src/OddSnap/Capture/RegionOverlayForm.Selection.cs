@@ -316,6 +316,11 @@ public sealed partial class RegionOverlayForm
             InvalidateLiveTransform(Rectangle.Inflate(before, TurnHandleReach, TurnHandleReach), Rectangle.Inflate(GetAnnotationBounds(next), TurnHandleReach, TurnHandleReach));
         }
 
+        // The end of a line is put on an exact pixel, a whole drawing is not.
+        if (_isSelectResizing && HasEnds(original) && ShouldShowCaptureMagnifierAt(p))
+            UpdateCaptureMagnifier(Point.Round(GetHandles(next)[_selectResizeHandle]));
+        else
+            CloseCaptureMagnifier();
         return true;
     }
 

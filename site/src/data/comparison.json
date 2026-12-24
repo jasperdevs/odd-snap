@@ -1,18 +1,17 @@
-[
-  ["c.size", [null, "19 MB"], [null, "c.withWindows"], [null, "168 MB"]],
-  ["c.scrolling", ["yes"], ["no"], ["yes"]],
-  ["c.design", ["yes"], ["yes"], ["partly", "c.ownLook"]],
-  ["c.records", ["yes"], ["partly", "c.trims"], ["partly", "c.trims"]],
-  ["c.copies", ["yes"], ["yes"], ["yes"]],
-  ["c.blacks", ["yes", "c.byItself"], ["partly", "c.emails"], ["partly", "c.byHand"]],
-  ["c.finds", ["yes", "c.typos"], ["no"], ["partly", "c.byName"]],
-  ["c.captions", ["yes", "c.onPc"], ["partly", "c.clipchamp"], ["no"]],
-  ["c.pins", ["yes"], ["no"], ["yes"]],
-  ["c.removes", ["yes"], ["no"], ["yes"]],
-  ["c.picker", ["yes"], ["partly", "c.copilot"], ["yes"]],
-  ["c.qr", ["yes"], ["partly", "c.onlyQr"], ["yes"]],
-  ["c.uploads", ["yes", "c.21"], ["partly", "c.share"], ["yes", "c.many"]],
-  ["c.names", ["yes"], ["no"], ["yes"]],
-  ["c.portable", ["yes"], ["no"], ["yes"]],
-  ["c.open", ["yes"], ["no"], ["yes"]]
-]
+{
+  "apps": ["OddSnap", "ShareX", "CleanShot X", "Snagit", "Snipping Tool", "Flameshot"],
+  "rows": [
+    ["c.price", [null, "fact.1.t"], [null, "fact.1.t"], [null, "$35"], [null, "c.yearly"], [null, "c.withWindows"], [null, "fact.1.t"]],
+    ["c.systems", [null, "Windows, Mac, Linux"], [null, "Windows"], [null, "Mac"], [null, "Windows, Mac"], [null, "Windows"], [null, "Windows, Mac, Linux"]],
+    ["c.size", [null, "19 MB"], [null, "168 MB"], [null, "49 MB"], [null, "435 MB"], [null, "c.withWindows"], [null, "19 MB"]],
+    ["c.open", ["yes"], ["yes"], ["no"], ["no"], ["no"], ["yes"]],
+    ["fact.4.t", ["yes"], ["yes"], ["yes"], ["no"], ["yes"], ["yes"]],
+    ["c.scrolling", ["yes"], ["yes"], ["yes"], ["yes"], ["no"], ["no"]],
+    ["c.video", ["yes"], ["yes"], ["yes"], ["yes"], ["partly", "c.gif30"], ["no"]],
+    ["c.copies", ["yes"], ["yes"], ["yes"], ["yes"], ["yes"], ["no"]],
+    ["c.later", ["yes"], ["partly", "c.untilSaved"], ["yes", "c.ownFiles"], ["yes", "c.ownFiles"], [null, "c.unknown"], [null, "c.unknown"]],
+    ["c.blacks", ["yes", "c.byItself"], ["partly", "c.byHand"], ["partly", "c.byHand"], ["partly", "c.known"], ["partly", "c.emails"], ["partly", "c.byHand"]],
+    ["c.captions", ["yes", "c.onPc"], [null, "c.unknown"], [null, "c.unknown"], ["partly", "c.pro"], ["partly", "c.clipchamp"], ["no"]],
+    ["c.uploads", ["yes", "c.21"], ["yes", "c.many"], ["yes", "c.ownCloud"], ["yes", "c.drives"], ["partly", "c.share"], ["yes", "Imgur"]]
+  ]
+}

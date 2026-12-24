@@ -315,62 +315,103 @@ public sealed partial class RegionOverlayForm
         PickerMagnifierForm.DrawLens(g, lensRect, _magBitmap);
     }
 
-    private static Pen? _rulerLinePen;
-    private static Pen? _rulerTickPen;
-    private static SolidBrush? _rulerFgBrush;
-    private static Font? _rulerFont;
-    private static int _rulerThemeKey;
+    private static Font RulerFont => UiChrome.SharedFont(UiChrome.SmallText, FontStyle.Bold);
+    private static Font RulerDetailFont => UiChrome.SharedFont(UiChrome.SmallText);
+    private static float RulerPadding => UiChrome.ScaleFloat(10f);
+    private static float RulerTextGap => UiChrome.ScaleFloat(8f);
 
-    private static void EnsureRulerChrome()
+    /// <summary>A picture that is larger than the screen is shown smaller in the editor, but measured in its own pixels.</summary>
+    private float RulerScale => _editorImage is null ? 1f : (float)_editorImage.Width / EditorBounds.Width;
+
+    /// <summary>The length, and for a slanted line also how wide, how high and how steep it is. Up is positive.</summary>
+    internal static (string Length, string Details) DescribeRuler(Point from, Point to, float scale)
     {
-        var text = UiChrome.SurfaceTextPrimary;
-        var line = UiChrome.SystemAccent;
-        int key = HashCode.Combine(text, line);
-        if (_rulerLinePen != null && _rulerThemeKey == key) return;
+        float dx = to.X - from.X, dy = to.Y - from.Y;
+        string length = $"{MathF.Round(MathF.Sqrt(dx * dx + dy * dy) * scale):0} px";
+        if (dx == 0 || dy == 0)
+            return (length, "");
 
-        _rulerLinePen?.Dispose();
-        _rulerTickPen?.Dispose();
-        _rulerFgBrush?.Dispose();
+        // The same line has the same angle, from whichever end it was drawn.
+        float angle = MathF.Atan(-dy / dx) * 180f / MathF.PI;
+        return (length, $"{Math.Abs(dx) * scale:0} \u00d7 {Math.Abs(dy) * scale:0}   {angle:0.0}\u00b0");
+    }
 
-        _rulerLinePen = new Pen(line, 2f) { StartCap = LineCap.Flat, EndCap = LineCap.Flat };
-        _rulerTickPen = new Pen(line, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-        _rulerFgBrush = new SolidBrush(text);
-        _rulerFont ??= UiChrome.PointFont(9.5f);
-        _rulerThemeKey = key;
+    private (RectangleF Bounds, string Length, string Details, float LengthWidth) GetRulerLabel(Point from, Point to)
+    {
+        var (length, details) = DescribeRuler(from, to, RulerScale);
+        SizeF lengthSize, detailSize;
+        lock (TextMeasureGraphics)
+        {
+            lengthSize = TextMeasureGraphics.MeasureString(length, RulerFont);
+            detailSize = TextMeasureGraphics.MeasureString(details, RulerDetailFont);
+        }
+
+        float width = lengthSize.Width + (details.Length == 0 ? 0 : RulerTextGap + detailSize.Width);
+        var size = new SizeF(width + RulerPadding * 2, lengthSize.Height + RulerPadding);
+        return (CursorLabelPlacement.PlaceBesideLine(from, to, size, new RectangleF(0, 0, _bmpW, _bmpH)), length, details, lengthSize.Width);
     }
 
     private void PaintRuler(Graphics g, Point from, Point to)
     {
-        float dx = to.X - from.X;
-        float dy = to.Y - from.Y;
-        float dist = MathF.Sqrt(dx * dx + dy * dy);
-        float angle = MathF.Atan2(dy, dx) * 180f / MathF.PI;
-
+        var state = g.Save();
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        // From here on whole numbers lie between pixels, so a line of two pixels is sharp when it is straight.
+        g.PixelOffsetMode = PixelOffsetMode.Half;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
-        float nx = 0, ny = 0;
-        if (dist > 1) { nx = -dy / dist; ny = dx / dist; }
-        const float tickHalf = 6f;
+        var label = GetRulerLabel(from, to);
+        float dx = to.X - from.X, dy = to.Y - from.Y;
+        float length = MathF.Sqrt(dx * dx + dy * dy);
+        if (length >= 1)
+        {
+            float ux = dx / length, uy = dy / length;
+            // Across the line, away from the label.
+            float nx = -uy, ny = ux;
+            if (nx * (label.Bounds.X + label.Bounds.Width / 2 - (from.X + to.X) / 2f) + ny * (label.Bounds.Y + label.Bounds.Height / 2 - (from.Y + to.Y) / 2f) > 0)
+                (nx, ny) = (-nx, -ny);
 
-        EnsureRulerChrome();
+            float thick = MathF.Max(2f, MathF.Round(UiChrome.ScaleFloat(2f))), thin = MathF.Max(1f, MathF.Round(UiChrome.ScaleFloat(1f)));
+            using var marks = new GraphicsPath();
+            using var line = new GraphicsPath();
+            void Add(GraphicsPath path, float along, float near, float far)
+            {
+                // Half a pixel along the line, so that a mark of one pixel is sharp on a straight ruler.
+                float at = path == marks && thin % 2 == 1 ? along + 0.5f : along;
+                path.StartFigure();
+                path.AddLine(from.X + ux * at + nx * near, from.Y + uy * at + ny * near, from.X + ux * at + nx * far, from.Y + uy * at + ny * far);
+            }
 
-        g.DrawLine(_rulerLinePen!, from, to);
-        g.DrawLine(_rulerTickPen!, from.X - nx * tickHalf, from.Y - ny * tickHalf,
-                            from.X + nx * tickHalf, from.Y + ny * tickHalf);
-        g.DrawLine(_rulerTickPen!, to.X - nx * tickHalf, to.Y - ny * tickHalf,
-                            to.X + nx * tickHalf, to.Y + ny * tickHalf);
+            // A mark every 10 pixels, longer at 50 and at 100, like on a real ruler.
+            float step = 10f / RulerScale;
+            int every = step >= UiChrome.ScaleFloat(5f) ? 1 : 5;
+            float end = UiChrome.ScaleFloat(9f);
+            for (int i = every; i * step < length - step / 2; i += every)
+                Add(marks, i * step, 0, UiChrome.ScaleFloat(i % 10 == 0 ? 11f : i % 5 == 0 ? 8f : 5f));
 
-        // A picture that is larger than the screen is shown smaller in the editor, but measured in its own pixels.
-        float scale = _editorImage is null ? 1f : (float)_editorImage.Width / EditorBounds.Width;
-        string text = $"{(int)(dist * scale)}px  \u00b7  {Math.Abs(dx) * scale:0} \u00d7 {Math.Abs(dy) * scale:0}  \u00b7  {angle:0.0}\u00b0";
-        var sz = g.MeasureString(text, _rulerFont!);
-        var label = CursorLabelPlacement.PlaceBesideLine(from, to, new SizeF(sz.Width + 20, sz.Height + 10), new RectangleF(0, 0, _bmpW, _bmpH));
-        WindowsDockRenderer.PaintSurface(g, label, UiChrome.ScaledControlRadius);
-        g.DrawString(text, _rulerFont!, _rulerFgBrush!, label.X + 10, label.Y + 5);
+            line.AddLine(from.X, from.Y, to.X, to.Y);
+            Add(line, 0, -end, end);
+            Add(line, length, -end, end);
 
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SystemDefault;
-        g.SmoothingMode = SmoothingMode.Default;
+            // White with a dark edge can be seen on every picture.
+            var edge = Color.FromArgb(200, 0, 0, 0);
+            using (var pen = new Pen(edge, thin + 2f))
+                g.DrawPath(pen, marks);
+            using (var pen = new Pen(edge, thick + 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                g.DrawPath(pen, line);
+            using (var pen = new Pen(Color.White, thin))
+                g.DrawPath(pen, marks);
+            using (var pen = new Pen(Color.White, thick) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                g.DrawPath(pen, line);
+        }
+
+        g.PixelOffsetMode = PixelOffsetMode.Default;
+        WindowsDockRenderer.PaintSurface(g, label.Bounds, UiChrome.ScaledControlRadius);
+        float x = label.Bounds.X + RulerPadding, y = label.Bounds.Y + RulerPadding / 2;
+        using (var text = new SolidBrush(UiChrome.SurfaceTextPrimary))
+            g.DrawString(label.Length, RulerFont, text, x, y);
+        using (var text = new SolidBrush(UiChrome.SurfaceTextSecondary))
+            g.DrawString(label.Details, RulerDetailFont, text, x + label.LengthWidth + RulerTextGap, y);
+        g.Restore(state);
     }
 
     private Graphics GetBlurPreviewGraphics(Size size)

@@ -17,7 +17,7 @@ namespace OddSnap.UI;
 
 public partial class ToastWindow : Window
 {
-    private const double RootCornerRadius = Look.SurfaceRadius;
+    private static double RootCornerRadius => Look.SurfaceRadius;
     private const long MaxSynchronousDragPngPixels = 4_000_000;
     private const int ToastGoogleLensUploadTimeoutSeconds = 25;
     private const int CopyFeedbackDurationMs = 1400;
@@ -139,6 +139,7 @@ public partial class ToastWindow : Window
         _spec = spec;
         _placementPosition = _position;
         InitializeComponent();
+        OuterShell.CornerRadius = Root.CornerRadius = new CornerRadius(RootCornerRadius);
         OddSnapWindowChrome.ApplyRoundedCorners(this);
         Opacity = 1;
         Theme.Refresh();
@@ -221,7 +222,7 @@ public partial class ToastWindow : Window
         }
     }
 
-    private const string ToastSurfaceBrush = "SolidBackgroundFillColorQuarternaryBrush";
+    private const string ToastSurfaceBrush = Look.PanelBrush;
 
     private void ConfigureShell()
     {
@@ -320,6 +321,7 @@ public partial class ToastWindow : Window
 
         TitleText.Text = LocalizationService.Translate(spec.Title);
         BodyText.Text = LocalizationService.Translate(spec.Body);
+        LocalizationService.SetReadingDirection(TextContentPanel, TitleText, BodyText);
         TitleText.Visibility = string.IsNullOrWhiteSpace(spec.Title) ? Visibility.Collapsed : Visibility.Visible;
         BodyText.Visibility = string.IsNullOrWhiteSpace(spec.Body) ? Visibility.Collapsed : Visibility.Visible;
         TextContentPanel.Visibility = (TitleText.Visibility == Visibility.Collapsed && BodyText.Visibility == Visibility.Collapsed)
@@ -423,7 +425,7 @@ public partial class ToastWindow : Window
             ImageArea.MaxHeight = toastH;
             Root.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, ToastSurfaceBrush);
             ImageFrame.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, ToastSurfaceBrush);
-            ImageFrame.CornerRadius = new CornerRadius(8);
+            ImageFrame.CornerRadius = new CornerRadius(RootCornerRadius);
             ImageFrame.BorderThickness = new Thickness(0);
         }
         else
@@ -439,7 +441,7 @@ public partial class ToastWindow : Window
             ImageArea.MaxHeight = toastH;
             Root.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, ToastSurfaceBrush);
             ImageFrame.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, ToastSurfaceBrush);
-            ImageFrame.CornerRadius = new CornerRadius(8, 8, 0, 0);
+            ImageFrame.CornerRadius = new CornerRadius(RootCornerRadius, RootCornerRadius, 0, 0);
             ImageFrame.BorderThickness = new Thickness(0);
         }
 
@@ -484,7 +486,7 @@ public partial class ToastWindow : Window
             var width = Math.Clamp(preview.Width / 3d, 72d, 112d);
             InlinePreviewHost.Width = width;
             InlinePreviewHost.Height = 40;
-            InlinePreviewImage.Margin = new Thickness(6, 8, 6, 8);
+            InlinePreviewImage.Margin = new Thickness(8, 8, 8, 8);
         }
         else
         {
@@ -553,6 +555,8 @@ public partial class ToastWindow : Window
 
     private static void ApplyToastOverlayButtonVisual(System.Windows.Controls.Border btn, System.Windows.Controls.Image icon, string iconId, bool active)
     {
+        if (btn is Controls.ButtonBorder button)
+            button.IconId = iconId;
         ApplyOverlayButtonSurface(btn, active);
         icon.Source = FluentIcons.GetImage(iconId, OverlayIconColor, active);
     }
@@ -832,6 +836,7 @@ public partial class ToastWindow : Window
             ? ("Copied", "Image copied to clipboard.", "check")
             : ("Copy failed", "Could not copy the image. Try again.", "warning");
         SetToastElementAccessibility(CopyBtn, name, helpText);
+        CopyBtn.IconId = iconId;
         CopyIcon.Source = FluentIcons.GetImage(iconId, OverlayIconColor, active: succeeded);
         ApplyOverlayButtonSurface(CopyBtn, active: true);
         _copyFeedbackTimer.Start();
@@ -1674,6 +1679,7 @@ public partial class ToastWindow : Window
     private void ApplyPinnedState(bool pinned)
     {
         _isPinned = pinned;
+        PinBtn.IsOn = pinned;
         if (_isPinned)
         {
             _timer.Stop();

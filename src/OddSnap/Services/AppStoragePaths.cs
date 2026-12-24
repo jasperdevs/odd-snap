@@ -11,9 +11,10 @@ internal static class AppStoragePaths
 {
     private const string DataFolderName = "OddSnap";
 
-    private static readonly string RoamingOddSnapDirectory = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        DataFolderName);
+    /// <summary>Also when it was not made yet, like on a new Linux.</summary>
+    internal static string AppData { get; } = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+
+    private static readonly string RoamingOddSnapDirectory = Path.Combine(AppData, DataFolderName);
 
     private static readonly Lazy<StorageLayout> Layout = new(ResolveLayout);
 
@@ -26,15 +27,18 @@ internal static class AppStoragePaths
     public static string SettingsPath => Path.Combine(DataDirectory, "settings.json");
     public static string LogDirectory => Path.Combine(DataDirectory, "logs");
 
+    /// <summary>Also when it was not made yet, like on a new Linux.</summary>
+    private static string Pictures => Environment.GetFolderPath(Environment.SpecialFolder.MyPictures, Environment.SpecialFolderOption.DoNotVerify);
+
     /// <summary>Capture history (database, stickers, thumbnails).</summary>
     public static string HistoryDirectory => IsPortable
         ? Path.Combine(DataDirectory, "History")
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "OddSnap History");
+        : Path.Combine(Pictures, "OddSnap History");
 
     /// <summary>Default folder for saved captures.</summary>
     public static string DefaultSaveDirectory => IsPortable
         ? Path.Combine(Layout.Value.PortableRoot, "Screenshots")
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "OddSnap");
+        : Path.Combine(Pictures, "OddSnap");
 
     /// <summary>Folder for an optional, downloaded runtime (rembg, translation...).</summary>
     public static string RuntimeDirectory(string name) => Path.Combine(DataDirectory, name);
@@ -52,7 +56,9 @@ internal static class AppStoragePaths
         if (isInstalled || string.IsNullOrWhiteSpace(runningDirectory))
             return RoamingOddSnapDirectory;
 
-        return Path.Combine(Path.GetFullPath(runningDirectory), DataFolderName);
+        // On Linux and macOS the program next to it has that name already.
+        var folder = Path.Combine(Path.GetFullPath(runningDirectory), DataFolderName);
+        return File.Exists(folder) ? folder + " Data" : folder;
     }
 
     private sealed record StorageLayout(bool Portable, string DataDirectory, string PortableRoot);
@@ -75,7 +81,7 @@ internal static class AppStoragePaths
 
                 // Before 0.10 a portable copy kept everything where an installed one does. Moving it
                 // here started those people over, so they keep using what is already there.
-                if (HasDataFromEarlierVersions(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)))
+                if (HasDataFromEarlierVersions(AppData))
                     return new StorageLayout(false, RoamingOddSnapDirectory, runningDirectory);
 
                 // The portable app runs from <folder>\current, which updates replace, so keep

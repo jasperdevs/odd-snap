@@ -116,8 +116,8 @@ public partial class SettingsWindow
             StickerLocalEngineProgress.IsIndeterminate = true;
             SetStickerDownloadUi(true, null, runtimeJob.Status);
             ShowInstallRunning(StickerDownloadRembgBtn, GetStickerRuntimeJobKey(executionProvider), removing: false);
-            SetLoadingTextShimmer(StickerLocalEngineStatusText, true);
-            SetLoadingTextShimmer(StickerLocalEngineProgressText, true);
+            WindowParts.ShowWorking(StickerLocalEngineStatusText, true);
+            WindowParts.ShowWorking(StickerLocalEngineProgressText, true);
             return;
         }
 
@@ -128,8 +128,8 @@ public partial class SettingsWindow
             StickerLocalEngineProgress.IsIndeterminate = true;
             SetStickerDownloadUi(true, null, modelJob.Status);
             ShowInstallRunning(StickerDownloadRembgBtn, GetStickerModelJobKey(engine), removing: false);
-            SetLoadingTextShimmer(StickerLocalEngineStatusText, true);
-            SetLoadingTextShimmer(StickerLocalEngineProgressText, true);
+            WindowParts.ShowWorking(StickerLocalEngineStatusText, true);
+            WindowParts.ShowWorking(StickerLocalEngineProgressText, true);
             return;
         }
 
@@ -166,8 +166,8 @@ public partial class SettingsWindow
         StickerCopyErrorBtn.Visibility = string.IsNullOrWhiteSpace(stickerFailure) ? Visibility.Collapsed : Visibility.Visible;
         StickerInstallDriversBtn.IsEnabled = true;
         SetStickerDownloadUi(false, null, null);
-        SetLoadingTextShimmer(StickerLocalEngineStatusText, false);
-        SetLoadingTextShimmer(StickerLocalEngineProgressText, false);
+        WindowParts.ShowWorking(StickerLocalEngineStatusText, false);
+        WindowParts.ShowWorking(StickerLocalEngineProgressText, false);
 
         if (!IsLoaded || _suppressStickerSettingChange)
             return;

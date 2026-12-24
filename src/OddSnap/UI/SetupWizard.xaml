@@ -3,7 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:controls="clr-namespace:OddSnap.UI.Controls"
-        WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
+        xmlns:services="clr-namespace:OddSnap.Services"
+        Title="OddSnap" WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
         Width="520" Height="672" Topmost="True"
         FontFamily="{DynamicResource UiFontFamily}"
         Foreground="{DynamicResource TextFillColorPrimaryBrush}"
@@ -25,11 +26,13 @@
         </Style>
         <Style x:Key="WizRowTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="14"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
         </Style>
         <Style x:Key="WizPageTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="28"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontFamily" Value="{DynamicResource UiDisplayFontFamily}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
@@ -41,10 +44,10 @@
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
         </Style>
         <Style x:Key="WizDot" TargetType="Border">
-            <Setter Property="Width" Value="6"/>
-            <Setter Property="Height" Value="6"/>
-            <Setter Property="CornerRadius" Value="3"/>
-            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Height" Value="8"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
             <Setter Property="Opacity" Value="0.35"/>
             <Setter Property="Background" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
         </Style>
@@ -62,7 +65,7 @@
         </Grid.RowDefinitions>
 
         <!-- Title-bar style close button, like every Windows 11 window. -->
-        <ui:Button Appearance="Transparent"
+        <ui:Button x:Name="TitleCloseButton" Appearance="Transparent"
                    Width="46" Height="32" MinWidth="0" Padding="0"
                    CornerRadius="0" BorderThickness="0"
                    HorizontalAlignment="Right" VerticalAlignment="Top"
@@ -84,7 +87,7 @@
                     <StackPanel x:Name="HotkeyPanel"/>
 
                     <TextBlock Text="Click a box and press your preferred shortcut"
-                               FontSize="12" Margin="0,8,0,0"
+                               FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                 </StackPanel>
             </ScrollViewer>
@@ -158,7 +161,7 @@
                         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                                 <TextBlock Text="Save directory" Style="{StaticResource WizRowTitle}"/>
-                                <TextBlock x:Name="WizSaveDirText" Text="" FontSize="12"
+                                <TextBlock x:Name="WizSaveDirText" Text="" FontSize="12" services:LocalizationService.IsLeftToRight="True" HorizontalAlignment="Left"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
@@ -172,15 +175,15 @@
 
         <Grid x:Name="DonePage" Grid.Row="0" Margin="32,36,32,0" Visibility="Collapsed">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                <TextBlock Text="You're all set!" Style="{StaticResource WizPageTitle}" HorizontalAlignment="Center"/>
-                <TextBlock FontSize="14" TextAlignment="Center" HorizontalAlignment="Center"
+                <TextBlock Text="You're all set!" Style="{StaticResource WizPageTitle}" TextAlignment="Center" HorizontalAlignment="Center"/>
+                <TextBlock FontSize="14" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                            Margin="0,12,0,0" LineHeight="22">
                     OddSnap is running in your system tray.
                     <LineBreak/>
                     Use your hotkeys or right-click the tray icon to get started.
                 </TextBlock>
-                <TextBlock FontSize="14" TextAlignment="Center" HorizontalAlignment="Center"
+                <TextBlock FontSize="14" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                            Margin="0,24,0,0">
                     More options live in Settings.

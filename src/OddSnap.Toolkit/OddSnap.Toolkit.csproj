@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The parts of GDI+ and Windows Forms that OddSnap uses, under the same names, drawn with Skia. The capture code
+       compiles against this on Linux and macOS, and against the real ones on Windows. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>preview</LangVersion>
+    <RootNamespace>OddSnap.Toolkit</RootNamespace>
+    <!-- The same names as in .NET are the point. -->
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OddSnap" />
+    <InternalsVisibleTo Include="OddSnap.Tests" />
+    <InternalsVisibleTo Include="OddSnap.Desktop.Tests" />
+    <InternalsVisibleTo Include="OddSnap.SystemCheck" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Fonts/Icons.ttf" LogicalName="Icons.ttf" />
+    <EmbeddedResource Include="Looks/*.xaml" LogicalName="Looks/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- The Skia version Avalonia is built for: a program can only have one. -->
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.HarfBuzz" Version="12.2.2" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.HarfBuzz" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="3.119.4" />
+  </ItemGroup>
+
+</Project>

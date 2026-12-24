@@ -40,6 +40,9 @@ export const language = chosen ?? fromBrowser() ?? "en";
 /** Where the pages of this address start: / or /de/. */
 export const start = chosen ? `${base}${slug(chosen)}/` : base;
 
+/** The blog is only in English, at one address. */
+export const blog = `${base}blog/`;
+
 const direction = rightToLeft.includes(language) ? "rtl" : "ltr";
 
 let strings: Record<string, string> = en;

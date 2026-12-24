@@ -1,0 +1,109 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    OddSnap for Linux and macOS. The code is that of ../OddSnap: capture, editor, recording, uploads, history and settings
+    are the same files, compiled here against OddSnap.Toolkit instead of Windows Forms and GDI+.
+
+    What only Windows can do is in files that end in .Windows.cs and in the ones listed below. Every one of those that
+    shared code needs has a counterpart with the same names in this folder.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>OddSnap</RootNamespace>
+    <AssemblyName>OddSnap</AssemblyName>
+    <!-- There is one version, in OddSnap.csproj. -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\OddSnap\OddSnap.csproj')), '(?&lt;=&lt;Version&gt;)[^&lt;]+'))</Version>
+    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-x64;osx-arm64;win-x64</RuntimeIdentifiers>
+    <RollForward>Major</RollForward>
+    <Shared>..\OddSnap\</Shared>
+    <!-- Compiled ahead of time, so that OddSnap starts a third faster. PrecompileOnlyWhatStartsOften leaves out what is seldom needed. -->
+    <PublishReadyToRun Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <WindowsOnly Include="$(Shared)**\*.Windows.cs" />
+    <WindowsOnly Include="$(Shared)Native\**\*.cs" />
+    <WindowsOnly Include="$(Shared)Capture\Dxgi*.cs;$(Shared)Capture\MonitorFrameStream.cs;$(Shared)Capture\ScreenRegionStream.cs;$(Shared)Capture\HdrToneMapper.cs;$(Shared)Capture\DesktopMonitors.cs" />
+    <WindowsOnly Include="$(Shared)Capture\Gdi*.cs;$(Shared)Capture\ScreenCapture.cs;$(Shared)Capture\LayeredWindowSurface.cs;$(Shared)Capture\FullscreenApp.cs;$(Shared)Capture\EmojiRenderer.cs" />
+    <WindowsOnly Include="$(Shared)Capture\WindowBehind.cs;$(Shared)Capture\WindowDetector.cs;$(Shared)Capture\CaptureWindowExclusion.cs;$(Shared)Capture\CaptureOverlayThread.cs;$(Shared)Capture\CaptureEscapeKeyHook.cs" />
+    <WindowsOnly Include="$(Shared)Capture\WebcamSource.cs;$(Shared)Services\NativePart.cs" />
+    <WindowsOnly Include="$(Shared)Helpers\TrayMenu.cs;$(Shared)Presentation\FlatPopup.cs" />
+    <WindowsOnly Include="$(Shared)Services\HotkeyService.cs;$(Shared)Services\WindowsShortcutHook.cs;$(Shared)Services\ClipboardService.cs;$(Shared)Services\ShareService.cs;$(Shared)Services\PrintService.cs" />
+    <WindowsOnly Include="$(Shared)Services\InstallService.cs;$(Shared)Services\PackagedApp.cs;$(Shared)Services\StoreUpdates.cs;$(Shared)Services\Winget*.cs;$(Shared)Services\WindowsErrorModeScope.cs" />
+    <WindowsOnly Include="$(Shared)Services\AudioService.cs" />
+    <WindowsOnly Include="$(Shared)UI\WindowReveal.cs;$(Shared)UI\SnapLayouts.cs;$(Shared)UI\OddSnapWindowChrome.cs;$(Shared)UI\WindowsShortcutRecording.cs" />
+    <SharedCode Include="$(Shared)Capture\**\*.cs;$(Shared)Helpers\**\*.cs;$(Shared)Models\**\*.cs;$(Shared)Services\**\*.cs;$(Shared)Presentation\**\*.cs;$(Shared)UI\**\*.cs;$(Shared)App\**\*.cs;$(Shared)App.xaml.cs" Exclude="@(WindowsOnly)" />
+    <Compile Include="@(SharedCode)" Link="Shared\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OddSnap.Desktop.Tests" />
+    <InternalsVisibleTo Include="OddSnap.SystemCheck" />
+  </ItemGroup>
+
+  <!-- The windows are the same .xaml files as on Windows. -->
+  <ItemGroup>
+    <AdditionalFiles Include="$(Shared)App.xaml;$(Shared)UI\**\*.xaml" />
+    <EmbeddedResource Include="$(Shared)App.xaml;$(Shared)UI\**\*.xaml" LogicalName="Xaml/%(Filename)%(Extension)" />
+    <ProjectReference Include="..\OddSnap.Generator\OddSnap.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="$(Shared)Assets\shutter*.wav" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(Shared)Assets\*.png;$(Shared)Assets\*.ico" LogicalName="Assets/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets\oddsnap.png" LogicalName="Assets/menu-icon.png" />
+    <EmbeddedResource Include="Localization\*.json" LogicalName="Localization/%(Filename)%(Extension)" />
+    <Content Include="$(Shared)Localization\*.json" Link="Localization\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="PrecompileOnlyWhatStartsOften" BeforeTargets="PrepareReadyToRunFiles;_PrepareForReadyToRunCompilation">
+    <ItemGroup>
+      <PublishReadyToRunExclude Include="@(ResolvedFileToPublish->'%(Filename)%(Extension)')"
+                                Condition="'%(Extension)' == '.dll' And !$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^(OddSnap.*|Avalonia\.(Base|Controls|Skia|HarfBuzz|OpenGL|X11|FreeDesktop.*|Native|Metal|MicroCom)|MicroCom\.Runtime|SkiaSharp.*|HarfBuzzSharp|Tmds\.DBus\.Protocol|Microsoft\.Data\.Sqlite|SQLitePCLRaw\..+)$'))" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Only what the app uses is part of the download: no parts for debuggers, and nothing for other systems. -->
+  <Target Name="DropUnusedFiles" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(RuntimeIdentifier)' != '' And !$(RuntimeIdentifier.StartsWith('win'))">
+    <PropertyGroup>
+      <!-- The speech model comes for every system at once. -->
+      <WhisperFolder>^runtimes[\\/]$(RuntimeIdentifier.Replace('osx-', 'macos-'))[\\/]</WhisperFolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(RelativePath)', '^runtimes[\\/]')) And !$([System.Text.RegularExpressions.Regex]::IsMatch('%(RelativePath)', '$(WhisperFolder)'))" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'ggml-metal.metal' And !$(RuntimeIdentifier.StartsWith('osx'))" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'onnxruntime.dll' Or '%(Filename)%(Extension)' == 'onnxruntime_providers_shared.dll' Or '%(Extension)' == '.lib' Or '%(Extension)' == '.pdb'" />
+      <!-- Whisper can also be used through this library, which wants a newer JSON library than .NET 9's. OddSnap does not. -->
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'Microsoft.Extensions.AI.Abstractions'" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$(RuntimeIdentifier.StartsWith('osx')) And ('%(Filename)' == 'Avalonia.X11' Or '%(Filename)' == 'Avalonia.FreeDesktop' Or '%(Filename)' == 'Avalonia.FreeDesktop.AtSpi')" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$(RuntimeIdentifier.StartsWith('linux')) And '%(Filename)' == 'Avalonia.Native'" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'libmscordbi' Or '%(Filename)' == 'libmscordaccore' Or '%(Filename)' == 'libclrgcexp' Or '%(Filename)' == 'createdump' Or '%(Filename)' == 'Microsoft.VisualBasic.Core' Or '%(Filename)' == 'Microsoft.VisualBasic'" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OddSnap.Toolkit\OddSnap.Toolkit.csproj" />
+    <PackageReference Include="Avalonia.Native" Version="12.2.2" />
+    <PackageReference Include="Avalonia.X11" Version="12.2.2" />
+    <PackageReference Include="FluentFTP" Version="52.1.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.10" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" Condition="'$(RuntimeIdentifier)' != 'osx-x64'" />
+    <!-- The last one that still runs on Macs with a processor from Intel. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.23.2" Condition="'$(RuntimeIdentifier)' == 'osx-x64'" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.12" />
+    <PackageReference Include="NAudio.Core" Version="2.2.1" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
+    <PackageReference Include="SSH.NET" Version="2026.0.0" />
+    <!-- Not newer than the one in .NET 9: then .NET's own is used, which is compiled already. A copy of our own takes a tenth of a second at every start. -->
+    <PackageReference Include="System.Text.Json" Version="9.0.10" NoWarn="NU1605" />
+    <PackageReference Include="Velopack" Version="0.0.1298" />
+    <PackageReference Include="Whisper.net" Version="1.9.1" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
+    <PackageReference Include="ZXing.Net" Version="0.16.10" />
+  </ItemGroup>
+
+</Project>

@@ -133,11 +133,19 @@ public partial class SettingsWindow : Window
         LoadStaticFluentIcons();
         _ = new Controls.SlidingIndicator(NavIndicator, NavItems, System.Windows.Controls.Orientation.Vertical);
         WhenPageBuilt(HistoryPanelPage, "tabs", () => _ = new Controls.SlidingIndicator(HistoryTabIndicator, HistoryTabs, System.Windows.Controls.Orientation.Horizontal));
-        WhenPageBuilt(UploadsPanelPage, "shortcut", () => WindowsShortcutRecording.Attach(AiRedirectPanelHotkeyBox));
+        WhenPageBuilt(UploadsPanelPage, "shortcut", () =>
+        {
+            LocalizationService.SetIsLeftToRight(AiRedirectPanelHotkeyBox, true);
+            WindowsShortcutRecording.Attach(AiRedirectPanelHotkeyBox);
+        });
         InitializeSidebarIdentity();
         ApplySidebarMode(narrow: false);
         HookNavigationKeys();
-        Loaded += (_, _) => RememberPage();
+        Loaded += (_, _) =>
+        {
+            RememberPage();
+            MenuChanged();
+        };
         LoadSettings();
         Height = GetPreferredHeight(WindowPlacement.WorkAreaOf(this).Height);
         WindowPlacement.PlaceWhileOpening(this, EnsureSettingsWindowFitsWorkArea);
@@ -327,8 +335,8 @@ public partial class SettingsWindow : Window
         StickerLocalEngineProgress.Value = 0;
         StickerLocalEngineProgressText.Visibility = Visibility.Visible;
         StickerLocalEngineProgressText.Text = BuildRuntimeRefreshFailureDetail("Settings -> Stickers", message);
-        SetLoadingTextShimmer(StickerLocalEngineStatusText, false);
-        SetLoadingTextShimmer(StickerLocalEngineProgressText, false);
+        WindowParts.ShowWorking(StickerLocalEngineStatusText, false);
+        WindowParts.ShowWorking(StickerLocalEngineProgressText, false);
     }
 
     private static string BuildRuntimeRefreshFailureDetail(string settingsPanel, string message)
@@ -1020,7 +1028,7 @@ public partial class SettingsWindow : Window
         if (FileNameTemplatePreviewText is null)
             return;
 
-        FileNameTemplatePreviewText.Text = $"Preview: {Helpers.FileNameTemplate.FormatExample(template)}.png";
+        FileNameTemplatePreviewText.Text = $"Preview: {LocalizationService.AsCode(Helpers.FileNameTemplate.FormatExample(template))}.png";
     }
 
     private void LoadFileNameTokenButtons()
@@ -1034,10 +1042,11 @@ public partial class SettingsWindow : Window
                 ToolTip = $"Insert {label} token",
                 Height = 32,
                 MinWidth = 0,
-                Padding = new Thickness(10, 0, 10, 0),
-                Margin = new Thickness(0, 0, 6, 6),
+                Padding = new Thickness(8, 0, 8, 0),
+                Margin = new Thickness(0, 0, 8, 8),
                 Tag = token,
             };
+            LocalizationService.SetIsLeftToRight(button, true);
             AutomationProperties.SetName(button, $"Insert {label} token");
             AutomationProperties.SetHelpText(button, token);
             button.Click += FileNameTokenButton_Click;

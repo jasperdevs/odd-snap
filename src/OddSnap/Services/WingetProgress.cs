@@ -4,10 +4,6 @@ using System.Runtime.InteropServices;
 
 namespace OddSnap.Services;
 
-/// <param name="Downloaded">From 0 to 1, or null when that is not known.</param>
-/// <param name="Replacing">The download is done and the program itself is being changed.</param>
-internal readonly record struct InstallProgress(double? Downloaded, bool Replacing);
-
 /// <summary>
 /// winget only shows its progress in a terminal. Its download is a file that has its full size early on
 /// and is filled in from there, so how much of it takes up space on the disk is how far it is.

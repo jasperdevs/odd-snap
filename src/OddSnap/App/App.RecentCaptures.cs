@@ -111,9 +111,7 @@ public partial class App
                 Process.Start(new ProcessStartInfo(entry.FilePath) { UseShellExecute = true });
                 break;
             case RecentCaptureAction.Reveal:
-                var process = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
-                process.ArgumentList.Add("/select," + entry.FilePath);
-                Process.Start(process);
+                Helpers.FileLocation.Show(entry.FilePath);
                 break;
             case RecentCaptureAction.Copy:
                 if (entry.Kind is HistoryKind.Video or HistoryKind.Gif)

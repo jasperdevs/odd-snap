@@ -70,7 +70,7 @@ public partial class SettingsWindow
     {
         try
         {
-            if (d is Visual or System.Windows.Media.Media3D.Visual3D)
+            if (d is Visual)
                 return SettingsSearchBox.IsAncestorOf(d) || ReferenceEquals(d, SettingsSearchBox)
                     || SettingsSearchResults.IsAncestorOf(d) || ReferenceEquals(d, SettingsSearchResults);
         }
@@ -207,7 +207,7 @@ public partial class SettingsWindow
             {
                 Text = LocalizationService.Translate(_settingsService.Settings.InterfaceLanguage, "No matching settings"),
                 FontSize = 12,
-                Margin = new Thickness(10, 8, 10, 8),
+                Margin = new Thickness(8, 8, 8, 8),
             };
             none.SetResourceReference(TextBlock.ForegroundProperty, "ThemeMutedBrush");
             SettingsSearchResults.Items.Add(new ListBoxItem { Content = none, IsEnabled = false });
@@ -301,6 +301,7 @@ public partial class SettingsWindow
         SettingsSearchBox.Text = "";
 
         SelectMainTab(entry.Tab);
+        MenuChanged(); // the search box is empty again, also when the page stays the same
         RevealTarget(entry.Target);
         // Let the newly visible panel lay out before scrolling to the target.
         Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () =>

@@ -109,6 +109,11 @@ new("rect",        "Rectangle select", '\uE257', CaptureMode.Rectangle, 0),
     public static bool IsCaptureTool(CaptureMode mode) =>
         AllTools.Any(t => t.Mode == mode && t.Group == 0);
 
+    /// <summary>Tools where the exact pixel matters, so the pixels around the pointer are shown larger.</summary>
+    public static bool ShowsMagnifier(CaptureMode mode) => IsCaptureTool(mode) && mode != CaptureMode.ColorPicker || mode is
+        CaptureMode.Ruler or CaptureMode.Line or CaptureMode.Arrow or CaptureMode.RectShape or CaptureMode.CircleShape or
+        CaptureMode.Highlight or CaptureMode.Blur or CaptureMode.Blackout or CaptureMode.Spotlight or CaptureMode.Eraser or CaptureMode.CutOut;
+
     public static bool IsAnnotationTool(CaptureMode mode) =>
         AllTools.Any(t => t.Mode == mode && t.Group == 1);
 

@@ -31,6 +31,7 @@ internal sealed class PinnedCaptureWindow : Window
     /// <param name="path">The saved capture, when there is one.</param>
     public PinnedCaptureWindow(System.Drawing.Bitmap bitmap, string? path)
     {
+        LocalizationService.SetIsLeftToRight(this, true);
         _bitmap = bitmap;
         _path = path;
         Title = T("Pinned capture");
@@ -73,6 +74,9 @@ internal sealed class PinnedCaptureWindow : Window
         _closeButton.MouseLeftButtonUp += (_, e) => { e.Handled = true; Close(); };
         Content = new Grid { Children = { _image, _closeButton } };
         ContextMenu = BuildMenu();
+        // Windows has none for a see-through window.
+        if (!OperatingSystem.IsWindows())
+            SourceInitialized += (_, _) => Native.Dwm.TryAddShadow(new System.Windows.Interop.WindowInteropHelper(this).Handle);
 
         var monitor = WindowPlacement.AreaUnderMouse();
         WindowPlacement.PlaceWhileOpening(this, () => Place(monitor));

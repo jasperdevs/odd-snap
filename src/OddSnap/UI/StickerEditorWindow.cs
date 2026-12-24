@@ -20,7 +20,7 @@ internal sealed class StickerEditorWindow : Window
 
     private readonly StickerCanvas _canvas;
     private readonly Button _bringBack, _erase, _undo, _redo, _save, _saveCopy;
-    private readonly Slider _size = new() { Minimum = SmallestBrush, Maximum = LargestBrush, Width = 150, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Slider _size = new() { Minimum = SmallestBrush, Maximum = LargestBrush, Width = 160, VerticalAlignment = VerticalAlignment.Center };
     private readonly bool _outlineBefore, _shadowBefore;
 
     /// <summary>The sticker with its changes.</summary>
@@ -54,37 +54,35 @@ internal sealed class StickerEditorWindow : Window
         _canvas.Changed += Update;
         _canvas.BrushSizeWanted += size => _size.Value = size;
 
-        _bringBack = Tool(SymbolRegular.PaintBrush20, "Bring back", "B", () => Choose(bringBack: true), showText: true);
-        _erase = Tool(SymbolRegular.Eraser20, "Erase", "E", () => Choose(bringBack: false), showText: true);
+        _bringBack = WindowParts.Tool(SymbolRegular.PaintBrush20, "Bring back", "B", () => Choose(bringBack: true), showText: true);
+        _erase = WindowParts.Tool(SymbolRegular.Eraser20, "Erase", "E", () => Choose(bringBack: false), showText: true);
         if (!sticker.HasSource)
         {
             _bringBack.IsEnabled = false;
         }
 
-        var sizeLabel = new TextBlock { Text = T("Brush size"), FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0) };
+        var sizeLabel = new TextBlock { Text = T("Brush size"), FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
         _size.ValueChanged += (_, _) => _canvas.BrushSize = _size.Value;
         _size.Value = 44;
         AutomationProperties.SetName(_size, T("Brush size"));
         _size.ToolTip = T("Ctrl and scroll");
-        _undo = Tool(SymbolRegular.ArrowUndo20, "Undo", "Ctrl+Z", _canvas.Undo);
-        _redo = Tool(SymbolRegular.ArrowRedo20, "Redo", "Ctrl+Y", _canvas.Redo);
-        var fit = Tool(SymbolRegular.ZoomFit20, "Fit to window", "Ctrl+0", _canvas.Fit);
+        _undo = WindowParts.Tool(SymbolRegular.ArrowUndo20, "Undo", "Ctrl+Z", _canvas.Undo);
+        _redo = WindowParts.Tool(SymbolRegular.ArrowRedo20, "Redo", "Ctrl+Y", _canvas.Redo);
+        var fit = WindowParts.Tool(SymbolRegular.ZoomFit20, "Fit to window", "Ctrl+0", _canvas.Fit);
         var tools = new Grid
         {
             Margin = new Thickness(24, 12, 24, 12),
             Children =
             {
-                new StackPanel { Orientation = Orientation.Horizontal, Children = { _bringBack, _erase, sizeLabel, _size } },
-                new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { fit, _undo, _redo } },
+                WindowParts.Row(8, _bringBack, _erase, sizeLabel, _size),
+                WindowParts.Row(8, fit, _undo, _redo),
             },
         };
 
-        _save = new Button { Content = T("Save"), Appearance = ControlAppearance.Primary, MinWidth = 112, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Ctrl+S" };
-        _save.Click += (_, _) => Save(copy: false);
-        _saveCopy = new Button { Content = T("Save as new"), MinWidth = 112, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Ctrl+Shift+S" };
-        _saveCopy.Click += (_, _) => Save(copy: true);
-        var cancel = new Button { Content = T("Cancel"), MinWidth = 88, IsCancel = true };
-        cancel.Click += (_, _) => Close();
+        ((FrameworkElement)tools.Children[1]).HorizontalAlignment = HorizontalAlignment.Right;
+
+        _save = WindowParts.Answer("Save", () => Save(copy: false), does: true, tip: HotkeyFormatter.Shown("Ctrl+S"));
+        _saveCopy = WindowParts.Answer("Save as new", () => Save(copy: true), tip: HotkeyFormatter.Shown("Ctrl+Shift+S"));
         var looks = new StackPanel { Orientation = Orientation.Horizontal };
         // Without the picture, an outline it already has would get another one around it.
         if (sticker.HasSource)
@@ -99,11 +97,7 @@ internal sealed class StickerEditorWindow : Window
             looks.Children.Add(note);
         }
 
-        var footer = new Border
-        {
-            Padding = new Thickness(24, 16, 24, 16),
-            Child = new Grid { Children = { looks, new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, _saveCopy, _save } } } },
-        };
+        var footer = WindowParts.Footer(looks, WindowParts.Answer("Cancel", Close, cancels: true), _saveCopy, _save);
         DockPanel.SetDock(footer, Dock.Bottom);
         DockPanel.SetDock(tools, Dock.Top);
         var layout = new DockPanel { Children = { footer, tools, _canvas } };
@@ -117,6 +111,7 @@ internal sealed class StickerEditorWindow : Window
         };
         Deactivated += (_, _) => _canvas.SetSpace(false);
         Loaded += (_, _) => _canvas.Focus();
+        LocalizationService.ApplyTo(this);
         WindowReveal.ShowWhenDrawn(this);
         OddSnapUiCaptureVisibility.Track(this);
         UiScale.ApplyToWindow(this, layout, scaleWindowBounds: true);
@@ -128,17 +123,9 @@ internal sealed class StickerEditorWindow : Window
 
     private static string T(string text) => LocalizationService.Translate(text);
 
-    private static Button Tool(SymbolRegular icon, string name, string key, Action clicked, bool showText = false)
+    private StackPanel Switch(string name, bool on, Action<bool> changed)
     {
-        var button = new Button { Icon = new SymbolIcon(icon, 20), MinWidth = 40, Margin = new Thickness(0, 0, 6, 0), Content = showText ? T(name) : null, ToolTip = $"{T(name)} ({key})" };
-        AutomationProperties.SetName(button, T(name));
-        button.Click += (_, _) => clicked();
-        return button;
-    }
-
-    private ToggleSwitch Switch(string name, bool on, Action<bool> changed)
-    {
-        var toggle = new ToggleSwitch { Content = T(name), IsChecked = on, Margin = new Thickness(0, 0, 20, 0), VerticalAlignment = VerticalAlignment.Center };
+        var toggle = new ToggleSwitch { IsChecked = on, VerticalAlignment = VerticalAlignment.Center };
         void Change()
         {
             changed(toggle.IsChecked == true);
@@ -148,7 +135,10 @@ internal sealed class StickerEditorWindow : Window
 
         toggle.Checked += (_, _) => Change();
         toggle.Unchecked += (_, _) => Change();
-        return toggle;
+        System.Windows.Automation.AutomationProperties.SetName(toggle, T(name));
+        var label = new TextBlock { Text = T(name), FontSize = 14, Margin = new Thickness(8, 0, 20, 0), VerticalAlignment = VerticalAlignment.Center };
+        label.MouseLeftButtonUp += (_, _) => toggle.IsChecked = toggle.IsChecked != true;
+        return new StackPanel { Orientation = Orientation.Horizontal, Children = { toggle, label } };
     }
 
     internal void Choose(bool bringBack)

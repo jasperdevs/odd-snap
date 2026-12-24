@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -19,8 +20,24 @@ public sealed record LocalizationLanguage(string Code, string EnglishName, strin
 /// </summary>
 public readonly record struct LocalizedTextSegment(string Key, params object?[] Args);
 
-public static class LocalizationService
+public static partial class LocalizationService
 {
+    /// <summary>
+    /// English is what the code says, so it needs no lookup, except on a system where some words are different:
+    /// there it is a translation like the others.
+    /// </summary>
+    private static bool IsAsWritten(string languageCode) =>
+        !HasSystemWords && string.Equals(languageCode, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase);
+
+    static partial void UseEnglishDigits(FrameworkElement element);
+    static partial void TellSystem(bool rightToLeft);
+
+    /// <summary>Whether this is an arrow at the end of a row or menu, in the font that the controls of the system bring.</summary>
+    static partial void FindSystemArrow(string icon, ref bool leadsOn);
+
+    /// <summary>Puts the words of the system in place of those of Windows.</summary>
+    static partial void UseSystemWords(string languageCode, Dictionary<string, string> translations);
+
     public const string AutoLanguageCode = "auto";
     public const string DefaultLanguageCode = "en";
 
@@ -76,6 +93,9 @@ public static class LocalizationService
 
     private static readonly DependencyProperty SourceHeaderProperty =
         DependencyProperty.RegisterAttached("SourceHeader", typeof(string), typeof(LocalizationService));
+
+    private static readonly DependencyProperty SourceHintProperty =
+        DependencyProperty.RegisterAttached("SourceHint", typeof(string), typeof(LocalizationService));
 
     private static readonly DependencyProperty SourceToolTipProperty =
         DependencyProperty.RegisterAttached("SourceToolTip", typeof(string), typeof(LocalizationService));
@@ -231,6 +251,84 @@ public static class LocalizationService
     public static void SetSkipContentLocalization(DependencyObject element, bool value)
         => element.SetValue(SkipContentLocalizationProperty, value);
 
+    /// <summary>
+    /// For keys, addresses, codes of colors and videos, with everything inside of them. They read from left to right in
+    /// every language, with the digits of English.
+    /// </summary>
+    public static readonly DependencyProperty IsLeftToRightProperty = DependencyProperty.RegisterAttached(
+        "IsLeftToRight", typeof(bool), typeof(LocalizationService), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
+
+    public static bool GetIsLeftToRight(DependencyObject element) => element.GetValue(IsLeftToRightProperty) is true;
+    public static void SetIsLeftToRight(DependencyObject element, bool value) => element.SetValue(IsLeftToRightProperty, value);
+
+    private static readonly DependencyProperty IsRightToLeftProperty = DependencyProperty.RegisterAttached(
+        "IsRightToLeft", typeof(bool), typeof(LocalizationService), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
+
+    /// <summary>
+    /// For the parts of a window that the system puts something of its own beside: they lie the way the system has it, and what
+    /// is in them follows the language.
+    /// </summary>
+    public static void KeepSides(System.Windows.Controls.Panel panel, bool rightToLeft)
+    {
+        Set(panel, rightToLeft, !rightToLeft);
+        foreach (var part in panel.Children.OfType<FrameworkElement>())
+            Set(part, false, false);
+        ApplyTo(panel);
+
+        static void Set(FrameworkElement element, bool right, bool left)
+        {
+            element.SetValue(IsRightToLeftProperty, right);
+            element.SetValue(IsLeftToRightProperty, left);
+        }
+    }
+
+    /// <summary>For a field with a text in any language: it reads the way of its first letter, whatever the language of OddSnap is.</summary>
+    public static void FollowText(System.Windows.Controls.TextBox box)
+    {
+        box.TextChanged += (_, _) => Follow();
+        Follow();
+
+        void Follow()
+        {
+            var first = box.Text.Cast<char?>().FirstOrDefault(c => char.IsLetter(c!.Value));
+            bool left = first is { } a && !IsRightToLeftLetter(a), right = first is { } b && IsRightToLeftLetter(b);
+            if (GetIsLeftToRight(box) == left && box.GetValue(IsRightToLeftProperty) is bool was && was == right)
+                return;
+            SetIsLeftToRight(box, left);
+            box.SetValue(IsRightToLeftProperty, right);
+            ApplyTo(box);
+        }
+    }
+
+    /// <summary>OddSnap is in Arabic or Hebrew now, so what it draws itself begins at the right.</summary>
+    public static bool ReadsFromTheRight => GetLanguage(CurrentLanguageCode).IsRightToLeft;
+
+    private static bool IsRightToLeftLetter(char c) => c is >= '\u0590' and <= '\u08FF' or >= '\uFB1D' and <= '\uFDFF' or >= '\uFE70' and <= '\uFEFE';
+
+    /// <summary>
+    /// For texts that are a sentence one time and a size or a name another time, which are not turned round by
+    /// <see cref="ApplyTo"/>: each reads the way of its own letters, and begins where the language does.
+    /// </summary>
+    public static void SetReadingDirection(FrameworkElement parent, params TextBlock[] texts)
+    {
+        bool turned = ReadsFromTheRight;
+        parent.FlowDirection = turned ? System.Windows.FlowDirection.RightToLeft : System.Windows.FlowDirection.LeftToRight;
+        foreach (var text in texts)
+        {
+            bool own = turned && !text.Text.Any(IsRightToLeftLetter);
+            text.FlowDirection = own ? System.Windows.FlowDirection.LeftToRight : parent.FlowDirection;
+            text.TextAlignment = own ? TextAlignment.Right : TextAlignment.Left;
+            UseEnglishDigits(text);
+        }
+    }
+
+    /// <summary>For a code inside of a sentence, which would otherwise be turned round with the words around it.</summary>
+    public static string AsCode(string code) =>
+        // Marks around the whole code would do, but WPF turns round every number that no letter touches.
+        ReadsFromTheRight
+            ? $"\u200E{Regex.Replace(code, @"(?<=[A-Za-z0-9])[^\p{L}\p{N}]+|[^\p{L}\p{N}]+(?=[A-Za-z0-9])", "\u200E$0\u200E")}\u200E"
+            : code;
+
     private static readonly object Gate = new();
     private static readonly Dictionary<string, IReadOnlyDictionary<string, string>> TranslationCache =
         new(StringComparer.OrdinalIgnoreCase);
@@ -372,6 +470,7 @@ public static class LocalizationService
         }
 
         PublishUiFontResources(CurrentLanguageCode);
+        TellSystem(ReadsFromTheRight);
 
         if (!string.Equals(previousLanguageCode, CurrentLanguageCode, StringComparison.OrdinalIgnoreCase))
             RaiseLanguageChanged();
@@ -456,7 +555,7 @@ public static class LocalizationService
             return text;
 
         var resolved = ResolveLanguageCode(languageCode);
-        if (string.Equals(resolved, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase))
+        if (IsAsWritten(resolved))
             return ToSourceKey(text);
 
         var translations = GetTranslations(resolved);
@@ -469,6 +568,8 @@ public static class LocalizationService
         // No entry for an explicit Translate() call: the string will show in
         // English inside a translated UI, so record where it came from.
         NoteMiss("Translate", resolved, text);
+        if (string.Equals(resolved, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase) && ToSourceKey(text) is var source && source != text)
+            return TryLookupIgnoringPadding(translations, source, out var english) ? english : source;
         return text;
     }
 
@@ -632,7 +733,7 @@ public static class LocalizationService
             return;
 
         root.Loaded -= OnRootLoaded;
-        if (!string.Equals(CurrentLanguageCode, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase))
+        if (!IsAsWritten(CurrentLanguageCode))
             LocalizeTree(root, CurrentLanguageCode);
     }
 
@@ -644,7 +745,7 @@ public static class LocalizationService
         RefreshSourceFromCurrentValues(element);
         EnsureHooked(element);
         var code = CurrentLanguageCode;
-        if (string.Equals(code, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase))
+        if (IsAsWritten(code))
             return;
 
         var language = GetLanguage(code);
@@ -716,6 +817,7 @@ public static class LocalizationService
         if (element is HeaderedItemsControl) yield return HeaderedItemsControl.HeaderProperty;
         if (element is TextBlock) yield return TextBlock.TextProperty;
         if (element is Window) yield return Window.TitleProperty;
+        if (element is Wpf.Ui.Controls.TextBox) yield return Wpf.Ui.Controls.TextBox.PlaceholderTextProperty;
         yield return ToolTipService.ToolTipProperty;
         yield return AutomationProperties.NameProperty;
         yield return AutomationProperties.HelpTextProperty;
@@ -791,7 +893,7 @@ public static class LocalizationService
         RefreshSourceFromCurrentValues(element);
 
         var code = CurrentLanguageCode;
-        if (string.Equals(code, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase))
+        if (IsAsWritten(code))
             return;
 
         var language = GetLanguage(code);
@@ -826,6 +928,9 @@ public static class LocalizationService
 
         if (element is HeaderedItemsControl headeredItems && headeredItems.Header is string itemHeader)
             headeredItems.SetValue(SourceHeaderProperty, ToSourceKey(itemHeader));
+
+        if (element is Wpf.Ui.Controls.TextBox { PlaceholderText: { Length: > 0 } hint })
+            element.SetValue(SourceHintProperty, ToSourceKey(hint));
 
         if (element is TextBlock text && !HasTextBinding(text))
             text.SetValue(SourceTextProperty, ToSourceKey(text.Text));
@@ -873,27 +978,31 @@ public static class LocalizationService
         // the same element are prose and still need localizing.
         var skipContent = element.GetValue(SkipContentLocalizationProperty) is bool skip && skip;
 
+        // What is typed into one line is an address, a name of a file or a key. Search boxes and the like are ui:TextBox.
+        if (element is PasswordBox or System.Windows.Controls.TextBox { AcceptsReturn: false } and not Wpf.Ui.Controls.TextBox)
+            SetIsLeftToRight(element, true);
+
         if (element is FrameworkElement frameworkElement)
         {
             // Both are passed down to children, and parents come first, so most elements already have the
             // right value. Writing it anyway made every element re-check everything below it.
             var direction = ShouldPreserveLeftToRight(frameworkElement)
                 ? System.Windows.FlowDirection.LeftToRight
-                : flowDirection;
+                : frameworkElement.GetValue(IsRightToLeftProperty) is true ? System.Windows.FlowDirection.RightToLeft : flowDirection;
             if (frameworkElement.FlowDirection != direction)
                 frameworkElement.FlowDirection = direction;
             try
             {
-                var language = XmlLanguage.GetLanguage(languageCode);
+                var language = XmlLanguage.GetLanguage(GetIsLeftToRight(frameworkElement) ? DefaultLanguageCode : languageCode);
                 if (!string.Equals(frameworkElement.Language?.IetfLanguageTag, language.IetfLanguageTag, StringComparison.OrdinalIgnoreCase))
                     frameworkElement.Language = language;
             }
             catch { }
+            UseEnglishDigits(frameworkElement);
         }
 
         if (element is Window window)
         {
-            window.FlowDirection = flowDirection;
             if (!string.IsNullOrWhiteSpace(window.Title))
             {
                 var source = GetOrSetSource(window, SourceTextProperty, window.Title);
@@ -906,6 +1015,7 @@ public static class LocalizationService
             if (IsIconTextBlock(textBlock))
             {
                 textBlock.FlowDirection = System.Windows.FlowDirection.LeftToRight;
+                TurnArrow(textBlock, flowDirection == System.Windows.FlowDirection.RightToLeft);
                 return;
             }
 
@@ -946,6 +1056,19 @@ public static class LocalizationService
         {
             var source = GetOrSetSource(contentControl, SourceContentProperty, content);
             contentControl.Content = TranslateField(contentControl, "Content", languageCode, source);
+        }
+
+        if (element is Wpf.Ui.Controls.TextBox { PlaceholderText: { Length: > 0 } hint } input)
+        {
+            var source = GetOrSetSource(input, SourceHintProperty, hint);
+            input.PlaceholderText = TranslateField(input, "Hint", languageCode, source);
+        }
+
+        // Its texts are not there yet while it has not been shown, as on a later page of the setup.
+        if (element is Wpf.Ui.Controls.ToggleSwitch { OnContent: string, OffContent: string } toggle)
+        {
+            toggle.OnContent = Translate(languageCode, "On");
+            toggle.OffContent = Translate(languageCode, "Off");
         }
 
         if (element is FrameworkElement toolTipElement)
@@ -1035,7 +1158,7 @@ public static class LocalizationService
             {
                 bool onlyEnglish = true;
                 foreach (var used in TranslationCache.Keys)
-                    onlyEnglish &= string.Equals(used, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase);
+                    onlyEnglish &= IsAsWritten(used);
                 if (onlyEnglish)
                     return value;
             }
@@ -1060,7 +1183,7 @@ public static class LocalizationService
 
         foreach (var languageCode in usedLanguages)
         {
-            if (string.Equals(languageCode, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase))
+            if (IsAsWritten(languageCode))
                 continue;
 
             if (GetReverseIndex(languageCode).TryGetValue(value, out var englishKey))
@@ -1070,8 +1193,25 @@ public static class LocalizationService
         return value;
     }
 
-    private static bool ShouldPreserveLeftToRight(FrameworkElement element) =>
-        element is TextBlock textBlock && IsIconTextBlock(textBlock);
+    /// <summary>Pictures and icons would be the wrong way round. Only arrows that lead on point the way that is read.</summary>
+    private static bool ShouldPreserveLeftToRight(FrameworkElement element) => GetIsLeftToRight(element) || element switch
+    {
+        System.Windows.Controls.Image or Viewbox => true,
+        System.Windows.Shapes.Path path => path.Name != "Arrow",
+        Canvas canvas => canvas.Children.Count > 0 && canvas.Children[0] is System.Windows.Shapes.Path,
+        TextBlock text => IsIconTextBlock(text),
+        _ => false
+    };
+
+    private static void TurnArrow(TextBlock icon, bool rightToLeft)
+    {
+        bool leadsOn = icon.Text == "\uE72A";
+        FindSystemArrow(icon.Text, ref leadsOn);
+        if (!leadsOn)
+            return;
+        icon.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
+        icon.RenderTransform = rightToLeft ? new System.Windows.Media.ScaleTransform(-1, 1) : System.Windows.Media.Transform.Identity;
+    }
 
     private static bool IsIconTextBlock(TextBlock textBlock)
     {
@@ -1085,10 +1225,11 @@ public static class LocalizationService
     /// True when the text is supplied by a binding. Writing to such a property
     /// would overwrite the binding, so the value has to be localized at its
     /// source instead (for example <c>OddSnapTitleBar</c> translates its own
-    /// Title and the binding then shows the translated value).
+    /// Title and the binding then shows the translated value). The hint in a text
+    /// box is such a text too: it is the box that has the hint.
     /// </summary>
     private static bool HasTextBinding(TextBlock textBlock) =>
-        System.Windows.Data.BindingOperations.GetBindingExpression(
+        textBlock.TemplatedParent is Wpf.Ui.Controls.TextBox || System.Windows.Data.BindingOperations.GetBindingExpression(
             textBlock, TextBlock.TextProperty) is not null;
 
     private static bool IsIconFont(System.Windows.Media.FontFamily? fontFamily)
@@ -1196,8 +1337,10 @@ public static class LocalizationService
 
         try
         {
-            return JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllBytes(path)) ??
+            var translations = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllBytes(path)) ??
                    new Dictionary<string, string>(StringComparer.Ordinal);
+            UseSystemWords(languageCode, translations);
+            return translations;
         }
         catch (Exception ex)
         {

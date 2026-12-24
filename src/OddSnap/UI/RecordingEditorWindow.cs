@@ -42,7 +42,8 @@ internal sealed class RecordingEditorWindow : Window
     private readonly Border _captionSide;
     private readonly TextBlock _status = new() { FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
     private const double NarrowestWidth = 760;
-    private readonly Grid _tools, _footer;
+    private readonly Grid _tools;
+    private readonly DockPanel _footer;
     private readonly Button _play, _undo, _redo, _split, _remove, _speed, _captionButton, _delete, _size, _save, _saveCopy;
     private readonly DispatcherTimer _loading = new() { Interval = TimeSpan.FromMilliseconds(120) };
     private readonly DispatcherTimer _playing = new() { Interval = TimeSpan.FromMilliseconds(33) };
@@ -96,13 +97,13 @@ internal sealed class RecordingEditorWindow : Window
         _bar.Changing += (timeline, change) => Change(timeline, change);
         _bar.PartSelected += UpdateButtons;
 
-        _play = Tool(SymbolRegular.Play20, "Play", "Space", TogglePlaying);
-        _split = Tool(SymbolRegular.SplitVertical20, "Split", "S", Split, showText: true);
-        _remove = Tool(SymbolRegular.Delete20, "Remove part", "Del", RemoveOrRestore, showText: true);
-        _speed = Tool(SymbolRegular.TopSpeed20, "Speed", null, ShowSpeeds, showText: true);
-        _captionButton = Tool(SymbolRegular.ClosedCaption20, "Captions", null, ToggleCaptions, showText: true);
-        _undo = Tool(SymbolRegular.ArrowUndo20, "Undo", "Ctrl+Z", () => Travel(_past, _future));
-        _redo = Tool(SymbolRegular.ArrowRedo20, "Redo", "Ctrl+Y", () => Travel(_future, _past));
+        _play = WindowParts.Tool(SymbolRegular.Play20, "Play", "Space", TogglePlaying);
+        _split = WindowParts.Tool(SymbolRegular.SplitVertical20, "Split", "S", Split, showText: true);
+        _remove = WindowParts.Tool(SymbolRegular.Delete20, "Remove part", "Del", RemoveOrRestore, showText: true);
+        _speed = WindowParts.Tool(SymbolRegular.TopSpeed20, "Speed", null, ShowSpeeds, showText: true);
+        _captionButton = WindowParts.Tool(SymbolRegular.ClosedCaption20, "Captions", null, ToggleCaptions, showText: true);
+        _undo = WindowParts.Tool(SymbolRegular.ArrowUndo20, "Undo", "Ctrl+Z", () => Travel(_past, _future));
+        _redo = WindowParts.Tool(SymbolRegular.ArrowRedo20, "Redo", "Ctrl+Y", () => Travel(_future, _past));
         if (!info.HasSound)
         {
             _captionButton.IsEnabled = false;
@@ -115,35 +116,32 @@ internal sealed class RecordingEditorWindow : Window
             Margin = new Thickness(24, 12, 24, 0),
             Children =
             {
-                new StackPanel { Orientation = Orientation.Horizontal, Children = { _play, _split, _remove, _speed, _captionButton } },
-                new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { _undo, _redo } },
+                WindowParts.Row(8, _play, _split, _remove, _speed, _captionButton),
+                WindowParts.Row(8, _undo, _redo),
             },
         };
 
-        _save = new Button { Content = T("Save"), Appearance = ControlAppearance.Primary, MinWidth = 112, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Ctrl+S" };
-        _save.Click += async (_, _) => await SaveAsync(copy: false);
-        _saveCopy = new Button { Content = T("Save as new"), MinWidth = 112, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Ctrl+Shift+S" };
-        _saveCopy.Click += async (_, _) => await SaveAsync(copy: true);
-        var cancel = new Button { Content = T(isNew ? "Keep as is" : "Cancel"), MinWidth = 88, IsCancel = true };
-        cancel.Click += (_, _) => Close();
-        _delete = new Button { Icon = new SymbolIcon(SymbolRegular.Delete20, 20), Content = T("Delete"), Margin = new Thickness(0, 0, 8, 0), ToolTip = T("Move this recording to the Recycle Bin") };
-        _delete.Click += (_, _) => Delete();
-        _size = new Button { Icon = new SymbolIcon(SymbolRegular.ArrowMinimize20, 20), Margin = new Thickness(0, 0, 16, 0), ToolTip = T("How large the file may get") };
-        _size.Click += (_, _) => ShowSizes();
+        ((FrameworkElement)_tools.Children[1]).HorizontalAlignment = HorizontalAlignment.Right;
+
+        _save = WindowParts.Answer("Save", async () => await SaveAsync(copy: false), does: true, tip: HotkeyFormatter.Shown("Ctrl+S"));
+        _saveCopy = WindowParts.Answer("Save as new", async () => await SaveAsync(copy: true), tip: HotkeyFormatter.Shown("Ctrl+Shift+S"));
+        _delete = WindowParts.Tool(SymbolRegular.Delete20, "Delete", null, Delete, showText: true);
+        _delete.ToolTip = T("Move this recording to the Recycle Bin");
+        _size = WindowParts.Tool(SymbolRegular.ArrowMinimize20, "Any size", null, ShowSizes, showText: true);
+        _size.ToolTip = T("How large the file may get");
         _status.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
 
-        var left = new StackPanel { Orientation = Orientation.Horizontal, Children = { _delete, _size, _status } };
-        var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, _saveCopy, _save } };
-        var footer = new Border { Padding = new Thickness(24, 16, 24, 16), Margin = new Thickness(0, 12, 0, 0), Child = _footer = new Grid { Children = { left, right } } };
+        var footer = WindowParts.Footer(WindowParts.Row(8, _delete, _size, _status), WindowParts.Answer(isNew ? "Keep as is" : "Cancel", Close, cancels: true), _saveCopy, _save);
+        _footer = (DockPanel)footer.Child!;
 
-        _captions = new CaptionPanel(path, settings.CaptionModel, _closing.Token) { Margin = new Thickness(20, 16, 20, 16), ForResult = () => CaptionTrack.ForResult(UsedCaptions, _bar.Timeline) };
+        _captions = new CaptionPanel(path, settings.CaptionModel, _closing.Token) { Margin = new Thickness(0, 20, 24, 0), ForResult = () => CaptionTrack.ForResult(UsedCaptions, _bar.Timeline) };
         _captions.Changed += () => { ShowCaption(); UpdateButtons(); };
         _captions.MomentChosen += time => { StopPlaying(); _bar.MoveTo(time); ShowAt(time); };
         _captionSide = new Border { Width = 300, Child = _captions, Visibility = Visibility.Collapsed };
 
         _caption = new CaptionPreview { Video = info.Size };
-        var stage = new Border { Margin = new Thickness(24, 12, 24, 0), CornerRadius = new CornerRadius(4), Background = System.Windows.Media.Brushes.Black, Child = new Grid { Children = { _picture, _caption } } };
+        var stage = new Border { Margin = new Thickness(24, 20, 24, 0), CornerRadius = new CornerRadius(4), Background = System.Windows.Media.Brushes.Black, Child = new Grid { Children = { _picture, _caption } } };
         DockPanel.SetDock(footer, Dock.Bottom);
         DockPanel.SetDock(_captionSide, Dock.Right);
         DockPanel.SetDock(_bar, Dock.Bottom);
@@ -157,6 +155,7 @@ internal sealed class RecordingEditorWindow : Window
         Loaded += (_, _) => Start();
         Closing += (_, _) => _closing.Cancel(); // also while a file is being written, which keeps the original
         Closed += (_, _) => Cleanup();
+        LocalizationService.ApplyTo(this);
         WindowReveal.ShowWhenDrawn(this);
         OddSnapUiCaptureVisibility.Track(this);
         UiScale.ApplyToWindow(this, layout, scaleWindowBounds: true);
@@ -166,19 +165,11 @@ internal sealed class RecordingEditorWindow : Window
 
     private static string T(string text) => LocalizationService.Translate(text);
 
-    private static Button Tool(SymbolRegular icon, string name, string? key, Action clicked, bool showText = false)
-    {
-        var button = new Button { Icon = new SymbolIcon(icon, 20), MinWidth = 40, Margin = new Thickness(0, 0, 6, 0), Content = showText ? T(name) : null, ToolTip = key is null ? T(name) : $"{T(name)} ({key})" };
-        AutomationProperties.SetName(button, T(name));
-        button.Click += (_, _) => clicked();
-        return button;
-    }
-
     /// <summary>The window can't get so narrow that the two sides of a row lie on top of each other.</summary>
     private void KeepRoomForTools()
     {
         UpdateLayout();
-        static double Row(Grid row) => 80 + row.Children.OfType<StackPanel>().Sum(side => side.Children.OfType<FrameworkElement>().Sum(item => item.DesiredSize.Width));
+        static double Row(System.Windows.Controls.Panel row) => 80 + row.Children.OfType<StackPanel>().Sum(side => side.Children.OfType<FrameworkElement>().Sum(item => item.DesiredSize.Width));
         double needed = Math.Max(Row(_footer), Row(_tools) + (ShowsCaptions ? _captionSide.Width : 0));
         MinWidth = Math.Min(SystemParameters.WorkArea.Width, Math.Max(NarrowestWidth, needed));
     }
@@ -356,6 +347,7 @@ internal sealed class RecordingEditorWindow : Window
         _remove.IsEnabled = !_busy && timeline.Parts.Count > 1 && (part.Removed || timeline.WithPart(_bar.SelectedPart, removed: true) != timeline);
         _remove.Content = part.Removed ? T("Put part back") : T("Remove part");
         _size.Content = _maxMegabytes is { } size ? string.Format(T("Up to {0} MB"), size) : T("Any size");
+        AutomationProperties.SetName(_size, _size.Content.ToString()!);
         _size.IsEnabled = _delete.IsEnabled = !_busy;
 
         bool changed = !timeline.IsWhole || UsedCaptions.Any(caption => caption.Text.Trim().Length > 0) || _fileSize > MaxBytes;

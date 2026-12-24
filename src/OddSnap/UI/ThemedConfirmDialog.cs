@@ -3,16 +3,13 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using OddSnap.Helpers;
-using WpfHorizontalAlignment = System.Windows.HorizontalAlignment;
 using UiButton = Wpf.Ui.Controls.Button;
-using UiControlAppearance = Wpf.Ui.Controls.ControlAppearance;
 
 namespace OddSnap.UI;
 
 /// <summary>
-/// Yes/no confirmation laid out like a Windows 11 ContentDialog: title, body text and a
-/// footer with equal-width buttons, the primary one in the accent color, or red if something is lost. Uses WPF-UI
-/// controls and theme brushes so it matches the rest of the app.
+/// Yes/no confirmation: title, body text and the same row of buttons as every other window, the primary one in the
+/// accent color, or red if something is lost.
 /// </summary>
 internal sealed class ThemedConfirmDialog : Window
 {
@@ -27,7 +24,7 @@ internal sealed class ThemedConfirmDialog : Window
         secondaryText = Services.LocalizationService.Translate(secondaryText);
 
         Title = title;
-        Width = 448;
+        Width = Sizes.DialogWidth;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
@@ -38,7 +35,8 @@ internal sealed class ThemedConfirmDialog : Window
 
         var content = BuildContent(title, message, primaryText, secondaryText, danger);
         Content = content;
-        UiScale.ApplyToWindow(this, content, scaleWindowBounds: false);
+        Services.LocalizationService.ApplyTo(this);
+        UiScale.ApplyToWindow(this, content, scaleWindowBounds: true);
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape)
@@ -110,13 +108,7 @@ internal sealed class ThemedConfirmDialog : Window
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        // Body: slightly lighter layer than the footer, like WinUI's ContentDialog top overlay.
-        var body = new Border
-        {
-            Padding = new Thickness(24, 24, 24, 24),
-            Cursor = System.Windows.Input.Cursors.Arrow
-        };
-        body.SetResourceReference(Border.BackgroundProperty, "LayerFillColorAltBrush");
+        var body = new Border { Padding = new Thickness(24, 20, 24, 0), Background = System.Windows.Media.Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Arrow };
         body.MouseLeftButtonDown += (_, e) =>
         {
             if (e.ChangedButton == MouseButton.Left)
@@ -127,10 +119,10 @@ internal sealed class ThemedConfirmDialog : Window
         var titleText = new TextBlock
         {
             Text = title,
-            FontSize = 20,
+            FontSize = Sizes.Subtitle,
             FontWeight = FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, 12)
+            Margin = new Thickness(0, 0, 0, 8)
         };
         titleText.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
         bodyStack.Children.Add(titleText);
@@ -147,34 +139,15 @@ internal sealed class ThemedConfirmDialog : Window
         body.Child = bodyStack;
         root.Children.Add(body);
 
-        // Footer: equal-width buttons, primary first, separated by a top stroke.
-        var footer = new Border
-        {
-            Padding = new Thickness(24)
-        };
-        footer.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
-
-        var buttons = new Grid();
-        buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
-        buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var primary = BuildButton(primaryText, UiControlAppearance.Primary, isDefault: true);
-        if (danger && Theme.Contrast is null)
-            MakeRed(primary);
-        primary.Click += (_, _) =>
+        var primary = WindowParts.Answer(primaryText, () =>
         {
             Confirmed = true;
             Close();
-        };
-        buttons.Children.Add(primary);
-
-        var secondary = BuildButton(secondaryText, UiControlAppearance.Secondary, isDefault: false);
-        secondary.Click += (_, _) => Close();
-        Grid.SetColumn(secondary, 2);
-        buttons.Children.Add(secondary);
-
-        footer.Child = buttons;
+        }, does: true);
+        primary.IsDefault = true;
+        if (danger && Theme.Contrast is null)
+            MakeRed(primary);
+        var footer = WindowParts.Footer(null, WindowParts.Answer(secondaryText, Close, cancels: true), primary);
         Grid.SetRow(footer, 1);
         root.Children.Add(footer);
 
@@ -186,7 +159,9 @@ internal sealed class ThemedConfirmDialog : Window
     /// <summary>Windows' own red for such things: light with black text in dark mode, and the other way around.</summary>
     private void MakeRed(UiButton button)
     {
-        if (TryFindResource("SystemFillColorCriticalBrush") is not SolidColorBrush red)
+        // Other systems have a red of their own for it, always with white text.
+        var own = TryFindResource("DestructiveFillBrush");
+        if ((own ?? TryFindResource("SystemFillColorCriticalBrush")) is not SolidColorBrush red)
             return;
 
         // Under the mouse and when pressed it fades as much as Windows' blue one does.
@@ -200,18 +175,13 @@ internal sealed class ThemedConfirmDialog : Window
         button.Background = red;
         button.MouseOverBackground = Faded(0.9);
         button.PressedBackground = Faded(0.8);
+        if (own is not null)
+        {
+            button.Foreground = button.PressedForeground = System.Windows.Media.Brushes.White;
+            return;
+        }
+
         button.SetResourceReference(ForegroundProperty, "TextOnAccentFillColorPrimaryBrush");
         button.SetResourceReference(UiButton.PressedForegroundProperty, "TextOnAccentFillColorSecondaryBrush");
     }
-
-    private static UiButton BuildButton(string text, UiControlAppearance appearance, bool isDefault) => new()
-    {
-        Content = text,
-        Appearance = appearance,
-        HorizontalAlignment = WpfHorizontalAlignment.Stretch,
-        Height = 32,
-        FontSize = 14,
-        IsDefault = isDefault,
-        IsCancel = !isDefault
-    };
 }

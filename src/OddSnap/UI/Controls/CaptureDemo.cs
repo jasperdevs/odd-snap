@@ -72,7 +72,11 @@ internal sealed class CaptureDemo : FrameworkElement
         _ => 11.5
     };
 
-    public CaptureDemo() => RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
+    public CaptureDemo()
+    {
+        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
+        LocalizationService.SetIsLeftToRight(this, true);
+    }
 
     private static ImageSource LoadArt(string name)
     {
@@ -190,14 +194,8 @@ internal sealed class CaptureDemo : FrameworkElement
 
     private static void DrawIcon(DrawingContext dc, string id, Point center, double size, Color color)
     {
-        if (StreamlineIcons.GetGeometry(id) is not { } geometry)
-            return;
-
-        dc.PushTransform(new TranslateTransform(center.X - size / 2, center.Y - size / 2));
-        dc.PushTransform(new ScaleTransform(size / 20, size / 20));
-        dc.DrawGeometry(Theme.Brush(color), null, geometry);
-        dc.Pop();
-        dc.Pop();
+        if (StreamlineIcons.GetImage(id, System.Drawing.Color.FromArgb(color.A, color.R, color.G, color.B)) is { } image)
+            dc.DrawImage(image, new Rect(center.X - size / 2, center.Y - size / 2, size, size));
     }
 
     private static void DrawToolbar(DrawingContext dc, double t)
@@ -276,10 +274,7 @@ internal sealed class CaptureDemo : FrameworkElement
 
         dc.PushOpacity(opacity);
         bool pressed = t >= KeysPressed && t < KeysPressed + 0.3;
-        // "+" separates keys, except when it is the key itself ("Ctrl++").
-        var keys = Shortcut.EndsWith("++", StringComparison.Ordinal)
-            ? [.. Shortcut[..^2].Split('+'), "+"]
-            : Shortcut.Split('+', StringSplitOptions.RemoveEmptyEntries);
+        var keys = Helpers.HotkeyFormatter.Split(Shortcut);
         var widths = keys.Select(key => Math.Max(46, CreateText(key, 18, Colors.Black, strong: true).Width + 26)).ToArray();
         double x = (SceneWidth - widths.Sum() - 10 * (keys.Length - 1)) / 2, y = 124;
         for (int i = 0; i < keys.Length; i++)

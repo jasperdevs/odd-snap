@@ -2,8 +2,6 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
-using System.Runtime.InteropServices;
-using System.Windows.Forms;
 using OddSnap.Helpers;
 using OddSnap.Models;
 using OddSnap.Native;
@@ -12,7 +10,7 @@ using OddSnap.Services;
 namespace OddSnap.Capture;
 
 /// <summary>Shows mouse clicks and pressed keys in a recording. Only watches while the recording runs.</summary>
-public sealed class RecordingInputOverlay : IDisposable
+public sealed partial class RecordingInputOverlay : IDisposable
 {
     private static readonly TimeSpan ClickDuration = TimeSpan.FromMilliseconds(450);
     private static readonly TimeSpan KeyDuration = TimeSpan.FromMilliseconds(1500);
@@ -25,10 +23,6 @@ public sealed class RecordingInputOverlay : IDisposable
     private readonly object _gate = new();
     private readonly List<Click> _recentClicks = [];
     private readonly RecordedKeys _pressed;
-    private readonly Thread? _thread;
-    private readonly User32.LowLevelKeyboardProc _mouseProc;
-    private readonly User32.LowLevelKeyboardProc _keyboardProc;
-    private uint _threadId;
     private long _lastKey;
 
     private sealed record Click(Point Position, bool Left, long Time) { public bool Held { get; set; } = true; }
@@ -38,75 +32,12 @@ public sealed class RecordingInputOverlay : IDisposable
         _clicks = clicks;
         _keys = keys;
         _pressed = new RecordedKeys(keys ?? RecordingKeys.Shortcuts);
-        _mouseProc = OnMouse;
-        _keyboardProc = OnKeyboard;
-        if (!watch)
-            return;
-
-        // Windows waits for a hook on every click and key, so it gets a thread that does nothing else.
-        using var ready = new ManualResetEventSlim();
-        _thread = new Thread(() => Watch(ready)) { IsBackground = true, Name = "RecordingInput" };
-        _thread.SetApartmentState(ApartmentState.STA);
-        _thread.Start();
-        ready.Wait(TimeSpan.FromSeconds(1));
+        if (watch)
+            StartWatching();
     }
 
-    private void Watch(ManualResetEventSlim ready)
-    {
-        using var screenPixels = new Native.PerMonitorDpiScope();
-        IntPtr module = Kernel32.GetModuleHandle(null);
-        IntPtr mouse = _clicks ? User32.SetWindowsHookEx(User32.WH_MOUSE_LL, _mouseProc, module, 0) : IntPtr.Zero;
-        IntPtr keyboard = _keys is not null ? User32.SetWindowsHookEx(User32.WH_KEYBOARD_LL, _keyboardProc, module, 0) : IntPtr.Zero;
-        if ((_clicks && mouse == IntPtr.Zero) || (_keys is not null && keyboard == IntPtr.Zero))
-            AppDiagnostics.LogWarning("recording.input-overlay", $"Could not watch input (error {Marshal.GetLastWin32Error()}).");
-
-        _threadId = GetCurrentThreadId();
-        try { ready.Set(); } catch (ObjectDisposedException) { }
-        System.Windows.Forms.Application.Run();
-
-        if (mouse != IntPtr.Zero)
-            User32.UnhookWindowsHookEx(mouse);
-        if (keyboard != IntPtr.Zero)
-            User32.UnhookWindowsHookEx(keyboard);
-    }
-
-    private IntPtr OnMouse(int code, IntPtr message, IntPtr data)
-    {
-        if (code >= 0)
-        {
-            const int leftDown = 0x201, leftUp = 0x202, rightDown = 0x204, rightUp = 0x205, middleDown = 0x207, middleUp = 0x208;
-            switch ((int)message)
-            {
-                case leftDown or rightDown or middleDown:
-                    var point = Marshal.PtrToStructure<User32.POINT>(data);
-                    // The recording's own Stop and Pause buttons are not part of what is being shown.
-                    User32.GetWindowThreadProcessId(User32.WindowFromPoint(point), out uint process);
-                    if (process != Environment.ProcessId)
-                        AddClick(new Point(point.X, point.Y), (int)message == leftDown);
-                    break;
-                case leftUp or rightUp or middleUp:
-                    ReleaseClicks();
-                    break;
-            }
-        }
-
-        return User32.CallNextHookEx(IntPtr.Zero, code, message, data);
-    }
-
-    private IntPtr OnKeyboard(int code, IntPtr message, IntPtr data)
-    {
-        if (code >= 0 && (message == User32.WM_KEYDOWN || message == User32.WM_SYSKEYDOWN))
-        {
-            uint key = (uint)Marshal.ReadInt32(data);
-            uint scan = (uint)Marshal.ReadInt32(data, 4);
-            static bool Down(int vk) => (User32.GetAsyncKeyState(vk) & 0x8000) != 0;
-            uint modifiers = (Down(0x11) ? User32.MOD_CONTROL : 0) | (Down(0x12) ? User32.MOD_ALT : 0) |
-                (Down(0x10) ? User32.MOD_SHIFT : 0) | (Down(0x5B) || Down(0x5C) ? User32.MOD_WIN : 0);
-            AddKey(modifiers, key, _keys == RecordingKeys.All ? TypedText.Get(key, scan, modifiers) : null);
-        }
-
-        return User32.CallNextHookEx(IntPtr.Zero, code, message, data);
-    }
+    private partial void StartWatching();
+    private partial void StopWatching();
 
     internal void AddClick(Point position, bool left)
     {
@@ -204,45 +135,7 @@ public sealed class RecordingInputOverlay : IDisposable
         graphics.DrawString(keys, font, ink, -size.Width / 2, padY, format);
     }
 
-    public void Dispose()
-    {
-        if (_thread is null)
-            return;
-
-        const uint quit = 0x12;
-        PostThreadMessage(_threadId, quit, 0, 0);
-        _thread.Join(TimeSpan.FromSeconds(1));
-    }
-
-    [DllImport("kernel32.dll")]
-    private static extern uint GetCurrentThreadId();
-    [DllImport("user32.dll")]
-    private static extern bool PostThreadMessage(uint thread, uint message, nint first, nint second);
-
-    /// <summary>The text a key types on the current keyboard.</summary>
-    private static class TypedText
-    {
-        private const uint LeaveKeyboardStateAlone = 1 << 2;
-
-        public static string? Get(uint key, uint scan, uint modifiers)
-        {
-            var state = new byte[256];
-            if ((modifiers & User32.MOD_SHIFT) != 0) state[0x10] = 0x80;
-            if ((modifiers & User32.MOD_CONTROL) != 0) state[0x11] = 0x80;
-            if ((modifiers & User32.MOD_ALT) != 0) state[0x12] = 0x80;
-            if ((User32.GetKeyState(0x14) & 1) != 0) state[0x14] = 1;
-
-            uint thread = User32.GetWindowThreadProcessId(User32.GetForegroundWindow(), out _);
-            var buffer = new char[8];
-            int length = ToUnicodeEx(key, scan, state, buffer, buffer.Length, LeaveKeyboardStateAlone, GetKeyboardLayout(thread));
-            return length > 0 && !char.IsControl(buffer[0]) ? new string(buffer, 0, length) : null;
-        }
-
-        [DllImport("user32.dll")]
-        private static extern int ToUnicodeEx(uint key, uint scan, byte[] state, [Out] char[] buffer, int size, uint flags, nint layout);
-        [DllImport("user32.dll")]
-        private static extern nint GetKeyboardLayout(uint thread);
-    }
+    public void Dispose() => StopWatching();
 }
 
 /// <summary>Decides which key presses a recording shows, and how.</summary>

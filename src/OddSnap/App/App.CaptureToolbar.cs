@@ -18,6 +18,10 @@ public partial class App
         }
         if (_settingsService is null || Volatile.Read(ref _isCapturing) != 0 || Volatile.Read(ref _isShuttingDown) != 0)
             return;
+        bool isAllowed = true;
+        AskForScreen(ref isAllowed);
+        if (!isAllowed)
+            return;
 
         var settings = _settingsService.Settings;
         var toolbar = new CaptureToolbarWindow(settings);
@@ -37,7 +41,7 @@ public partial class App
                 _captureToolbarWindow = null;
 
             if (toolbar.SelectedTool == "_fullscreen" && frozen is not null &&
-                Volatile.Read(ref _isShuttingDown) == 0 && Interlocked.CompareExchange(ref _isCapturing, 1, 0) == 0)
+                Volatile.Read(ref _isShuttingDown) == 0 && TryBeginCapture())
             {
                 HideSettingsForCapture();
                 CaptureFullscreenNow(false, frozen, bounds);

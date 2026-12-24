@@ -16,23 +16,31 @@ public partial class App : Application
 #if !STORE
         if (!PackagedApp.IsPackaged)
         {
-            VelopackApp.Build()
-                // Velopack removes its own files and Apps & features entry; clean up what
-                // OddSnap itself registered so nothing points at the deleted exe afterwards.
-                .OnBeforeUninstallFastCallback(_ =>
+            var velopack = VelopackApp.Build();
+            // Velopack removes its own files and Apps & features entry; clean up what
+            // OddSnap itself registered so nothing points at the deleted exe afterwards.
+            if (OperatingSystem.IsWindows())
+                velopack.OnBeforeUninstallFastCallback(_ =>
                 {
                     try { UninstallService.RemoveStartupEntry(); } catch { }
                     try { UninstallService.RemoveStartMenuShortcut(); } catch { }
                     try { UninstallService.RemoveInstalledAppEntry(); } catch { }
-                })
-                .Run();
+                });
+            velopack.Run();
         }
 #endif
+
+        // In this order: where the settings are depends on whether this copy is installed, which Velopack knows.
+        SettingsService.ReadAhead();
+        PrepareSystem();
 
         var app = new App();
         app.InitializeComponent();
         app.Run();
     }
+
+    /// <summary>Nothing on Windows. Linux and macOS start here what their windows and pictures need.</summary>
+    static partial void PrepareSystem();
 
     /// <summary>
     /// For tests, which need its styles. WPF calls OnStartup by itself as soon as the thread handles messages, and that

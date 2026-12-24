@@ -19,12 +19,10 @@ internal static class Motion
 
     private static readonly IEasingFunction _smoothInOut = Freeze(new CubicEase { EasingMode = EasingMode.EaseInOut });
     private static readonly IEasingFunction _smoothOut = Freeze(new CubicEase { EasingMode = EasingMode.EaseOut });
-    private static readonly IEasingFunction _smoothIn = Freeze(new QuarticEase { EasingMode = EasingMode.EaseIn });
     private static readonly IEasingFunction _softOut = Freeze(new QuadraticEase { EasingMode = EasingMode.EaseOut });
 
     internal static IEasingFunction SmoothInOut => _smoothInOut;
     internal static IEasingFunction SmoothOut => _smoothOut;
-    internal static IEasingFunction SmoothIn => _smoothIn;
     internal static IEasingFunction SoftOut => _softOut;
 
     private static IEasingFunction Freeze(EasingFunctionBase easing)

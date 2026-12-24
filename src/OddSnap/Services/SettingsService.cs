@@ -8,9 +8,9 @@ namespace OddSnap.Services;
 public sealed class SettingsService : IDisposable
 {
     private static readonly string RoamingOddSnapSettingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OddSnap", "settings.json");
+        AppStoragePaths.AppData, "OddSnap", "settings.json");
     private static readonly string LegacyYoinkSettingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Yoink", "settings.json");
+        AppStoragePaths.AppData, "Yoink", "settings.json");
 
     private static readonly JsonSerializerOptions JsonOptions = SettingsJson.Default.Options;
 
@@ -93,6 +93,27 @@ public sealed class SettingsService : IDisposable
         }
     }
 
+    private static Task<(string Json, AppSettings Settings)?>? s_ahead;
+
+    /// <summary>Reading them takes longest the first time. This does it beside everything else that happens at the start.</summary>
+    public static void ReadAhead(string? settingsPath = null) => s_ahead = Task.Run(() =>
+    {
+        try
+        {
+            var json = File.ReadAllText(ResolveSettingsPath(settingsPath));
+            var settings = DeserializeSettings(json);
+            CloneSettings(settings);
+            return (json, settings);
+        }
+        catch
+        {
+            return default((string, AppSettings)?); // Load finds the same problem, and knows what to do about it
+        }
+    });
+
+    private static AppSettings? TakeAhead(string json) =>
+        Interlocked.Exchange(ref s_ahead, null)?.Result is { } ahead && ahead.Json == json ? ahead.Settings : null;
+
     public void Load()
     {
         if (!File.Exists(_settingsPath))
@@ -119,7 +140,7 @@ public sealed class SettingsService : IDisposable
 
         void Use(string json)
         {
-            var loaded = DeserializeSettings(json);
+            var loaded = TakeAhead(json) ?? DeserializeSettings(json);
             IntroduceNewTools(loaded);
             Settings = loaded;
             CacheSettings(_settingsPath, Settings);

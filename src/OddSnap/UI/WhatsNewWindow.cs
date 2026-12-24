@@ -24,7 +24,7 @@ internal sealed class WhatsNewWindow : Window
     internal WhatsNewWindow(IReadOnlyList<ReleaseNote> notes, SettingsService settings)
     {
         Title = T("What's new in OddSnap");
-        Width = 440;
+        Width = Sizes.DialogWidth;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
@@ -36,11 +36,11 @@ internal sealed class WhatsNewWindow : Window
         SetResourceReference(ForegroundProperty, "TextFillColorPrimaryBrush");
 
         var logo = new Image { Source = AppLogo.Picture, Width = 32, Height = 32, Margin = new Thickness(0, 0, 12, 0) };
-        var title = new TextBlock { Text = Title, FontSize = 18, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var title = new TextBlock { Text = Title, FontSize = Sizes.Subtitle, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
         DockPanel.SetDock(logo, Dock.Left);
         var layout = new StackPanel();
-        layout.Children.Add(new DockPanel { Margin = new Thickness(0, 0, 0, 14), Children = { logo, title } });
+        layout.Children.Add(new DockPanel { Margin = new Thickness(0, 0, 0, 16), Children = { logo, title } });
 
         var list = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
         foreach (var note in notes)
@@ -50,7 +50,7 @@ internal sealed class WhatsNewWindow : Window
             {
                 text.Text = note.Text;
                 text.FontWeight = FontWeights.SemiBold;
-                text.Margin = new Thickness(0, list.Children.Count == 0 ? 0 : 8, 0, 6);
+                text.Margin = new Thickness(0, list.Children.Count == 0 ? 0 : 8, 0, 8);
                 AutomationProperties.SetHeadingLevel(text, AutomationHeadingLevel.Level2);
                 list.Children.Add(text);
                 continue;
@@ -61,7 +61,7 @@ internal sealed class WhatsNewWindow : Window
             text.Inlines.Add(new System.Windows.Documents.Run(note.Text));
             var dot = new TextBlock { Text = "•", FontSize = 14, Width = 16 };
             DockPanel.SetDock(dot, Dock.Left);
-            list.Children.Add(new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { dot, text } });
+            list.Children.Add(new DockPanel { Margin = new Thickness(0, 0, 0, 8), Children = { dot, text } });
         }
 
         layout.Children.Add(new ScrollViewer { MaxHeight = 260, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list });
@@ -69,29 +69,28 @@ internal sealed class WhatsNewWindow : Window
         var report = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(T("Report bugs or request features")));
         report.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "TextFillColorPrimaryBrush");
         report.Click += (_, _) => Open(Issues);
-        layout.Children.Add(new TextBlock(report) { FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 6, 0, 0) });
+        layout.Children.Add(new TextBlock(report) { FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 8, 0, 0) });
 
-        var hide = new Button { Content = T("Don't show again"), Margin = new Thickness(8, 8, 0, 0) };
-        hide.Click += (_, _) =>
+        var hide = WindowParts.Answer("Don't show again", () =>
         {
             settings.Settings.ShowNewsAfterUpdate = false;
             settings.Save();
             Close();
-        };
-        var website = new Button { Content = T("Website"), MinWidth = 84, Margin = new Thickness(8, 8, 0, 0) };
-        website.Click += (_, _) => { Open(Website); Close(); };
-        var close = new Button { Content = T("Close"), Appearance = ControlAppearance.Primary, MinWidth = 84, IsCancel = true, Margin = new Thickness(8, 8, 0, 0) };
-        close.Click += (_, _) => Close();
-        layout.Children.Add(new WrapPanel
-        {
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(0, 6, 0, 0),
-            Children = { hide, website, close },
         });
+        var website = WindowParts.Answer("Website", () => { Open(Website); Close(); });
+        var close = WindowParts.Answer("Close", Close, does: true, cancels: true);
+        hide.Margin = website.Margin = close.Margin = new Thickness(8, 8, 0, 0);
+        // Not the row of other windows: these texts are long in some languages, and may need a second line.
+        var answers = new WrapPanel { HorizontalAlignment = System.Windows.HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+        foreach (var answer in WindowParts.InOrder(hide, website, close))
+            answers.Children.Add(answer);
+        layout.Children.Add(answers);
 
-        var content = new Border { Padding = new Thickness(20), Child = layout };
+        var content = new Border { Padding = new Thickness(24, 20, 24, 20), Child = layout };
         Content = content;
-        UiScale.ApplyToWindow(this, content, scaleWindowBounds: false);
+        LocalizationService.SetIsLeftToRight(list, true); // the notes are in English
+        LocalizationService.ApplyTo(this);
+        UiScale.ApplyToWindow(this, content, scaleWindowBounds: true);
         SizeChanged += (_, _) => PutInCorner();
         Loaded += (_, _) => PutInCorner();
     }

@@ -12,8 +12,14 @@ namespace OddSnap.UI.Controls;
 /// never announced and assistive technology cannot press it. This one reports itself as a button and
 /// turns an automation press into the same event a mouse click raises.
 /// </summary>
-public sealed class ButtonBorder : Border
+public sealed partial class ButtonBorder : Border
 {
+    /// <summary>The icon in it, for a system that draws such buttons itself.</summary>
+    public string? IconId { get; set; }
+
+    /// <summary>What it does is switched on.</summary>
+    public bool IsOn { get; set; }
+
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
     private void Press()

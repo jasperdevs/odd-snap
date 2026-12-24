@@ -20,7 +20,7 @@ public partial class SettingsWindow
 
     private void UpdateResponsiveLayout()
     {
-        bool narrow = ActualWidth < NarrowBelowWidth * UiScale.Current;
+        bool narrow = ActualWidth < NarrowBelowWidth * UiScale.Current && Look.SystemMenuWidth == 0;
         if (_narrow != narrow)
             ApplySidebarMode(narrow);
 
@@ -49,6 +49,12 @@ public partial class SettingsWindow
         }
     }
 
+    /// <summary>On a Mac the menu is a panel of glass that reaches to the top of the window.</summary>
+    partial void PutSidebarOnGlass(bool narrow);
+
+    /// <summary>The page, a word or the colors of the menu are others now. For a system that shows the menu by itself.</summary>
+    partial void MenuChanged();
+
     private void ApplySidebarMode(bool narrow)
     {
         _narrow = narrow;
@@ -58,6 +64,7 @@ public partial class SettingsWindow
             SidebarPane.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");
         else
             SidebarPane.Background = null;
+        PutSidebarOnGlass(narrow);
         MenuButton.Visibility = SearchButton.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
         SetMenuOpen(false);
     }
@@ -67,7 +74,8 @@ public partial class SettingsWindow
     {
         bool slide = open && !_menuOpen && !Motion.Disabled;
         _menuOpen = open;
-        SidebarPane.Visibility = open || _narrow == false ? Visibility.Visible : Visibility.Collapsed;
+        // The menu of the system is above the room of ours.
+        SidebarPane.Visibility = Look.SystemMenuWidth > 0 ? Visibility.Hidden : open || _narrow == false ? Visibility.Visible : Visibility.Collapsed;
         MenuDismissArea.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         SidebarOffset.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty,
             slide ? Motion.FromTo(-SidebarPane.Width, 0, 200, Motion.SmoothOut) : null);

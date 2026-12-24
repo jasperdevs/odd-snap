@@ -1,38 +1,43 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { usePlayback } from "./Playback";
-import { toolIcons } from "./Icons";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { PlaybackButton, usePlayback } from "./Playback";
 import HowTo from "./HowTo";
 import { HeroBursts } from "./Patterns";
-import Logo from "./Logo";
 import Toast from "./Toast";
 import { useTrySnap } from "./useTrySnap";
 import { t } from "../i18n";
 
 // The app fits a preview in 332 by 220, makes it at most twice as big, and leaves room for its buttons.
-const TALLEST = 220 / 332, MOST = 2, ROOM = { w: 152, h: 100 };
+const WIDEST = 332, TALLEST = 220 / 332, MOST = 2, ROOM = { w: 152, h: 100 };
 
-const tools = ["steps", "private", "scrolling", "ocr", "recording"] as const;
+const files = `${import.meta.env.BASE_URL}assets/site/hero`;
 
-/**
- * A desktop where a screenshot of part of a window is taken, over and over: the part that says how that
- * works. Dragging over it with the mouse takes one of the page itself.
- */
+/** What it is, and the app at work below. Dragging over it with the mouse takes a screenshot of the page itself. */
 export default function HeroDemo({ children }: { children: ReactNode }) {
-  const { playing } = usePlayback();
+  const { playing, toggle } = usePlayback();
   const { dragged, taken, clear, handlers } = useTrySnap();
   const scene = useRef<HTMLDivElement>(null);
   const shot = useRef<HTMLDivElement>(null);
-  const demo = useRef<HTMLDivElement>(null);
+  const film = useRef<HTMLVideoElement>(null);
+
+  // A phone that saves power does not play it by itself. Then the button does.
+  useEffect(() => {
+    if (playing) film.current!.play().catch(() => {});
+    else film.current!.pause();
+  }, [playing]);
 
   // The screenshot is a smaller copy of the page, moved so only the chosen area shows.
   useLayoutEffect(() => {
-    if (!taken || !scene.current || !shot.current || !demo.current) return;
+    if (!taken || !scene.current || !shot.current) return;
     const { width, height } = scene.current.getBoundingClientRect();
-    const widest = demo.current.offsetWidth;
+    const widest = Math.min(WIDEST, Math.max(200, width * 0.27));
     const scale = Math.min(widest / taken.w, (widest * TALLEST) / taken.h, MOST);
     const w = taken.w * scale, h = taken.h * scale;
     const copy = scene.current.cloneNode(true) as HTMLElement;
     copy.inert = true;
+    // A copy of a video is empty, so it gets what the video shows now.
+    const still = document.createElement("canvas");
+    Object.assign(still, { width: 1800, height: 1200 }).getContext("2d")!.drawImage(film.current!, 0, 0, 1800, 1200);
+    copy.querySelector("video")!.replaceWith(still);
     Object.assign(copy.style, {
       position: "absolute", left: "0", top: "0", width: `${width}px`, height: `${height}px`,
       transformOrigin: "0 0", transform: `scale(${scale}) translate(${-taken.x}px, ${-taken.y}px)`,
@@ -49,27 +54,16 @@ export default function HeroDemo({ children }: { children: ReactNode }) {
       <div ref={scene} className="desktop-scene selected">
         <HeroBursts />
         <div className="desktop-text on-blue">{children}</div>
-        <div className="desktop-screen" role="img" aria-label={t("f.select.t")} dir="ltr">
-          <div className="desktop-window">
-            <div className="window-title">
-              <Logo />
-              OddSnap
-              <svg viewBox="0 0 92 12" fill="none" stroke="currentColor"><path d="M1 6h10M41.500 1.500h9v9h-9zM81 1l10 10M91 1 81 11" /></svg>
-            </div>
-            <HowTo />
-            <ul dir="auto">
-              {tools.map((id) => <li key={id}>{toolIcons[id]}{t(`f.${id}.t`)}</li>)}
-            </ul>
-            <span className="desktop-selection" />
-            <svg className="desktop-cursor" viewBox="0 0 14 21" aria-hidden="true">
-              <path d="M1 1v16l3.800-3.600 2.500 5.900 2.500-1.100-2.500-5.700h5.200z" fill="#fff" stroke="#000" strokeWidth="1.200" strokeLinejoin="round" />
-            </svg>
+        <div className="desktop-screen">
+          <div className="picture hero-picture">
+            <video ref={film} src={`${files}.mp4`} poster={`${files}-${playing ? "first" : "still"}.webp`} aria-label={t("f.select.t")} width={1800} height={1200} autoPlay={playing} muted loop playsInline disablePictureInPicture draggable={false} />
+            <PlaybackButton playing={playing} toggle={toggle} about={t("f.select.t")} />
           </div>
         </div>
+        <HowTo />
       </div>
       {dragged && <span className="try-selection" style={{ left: dragged.x, top: dragged.y, width: dragged.w, height: dragged.h }} />}
-      <Toast kind="demo"><div ref={demo}><HowTo /></div></Toast>
-      {taken && <Toast key={`${taken.x} ${taken.y} ${taken.w} ${taken.h}`} kind="taken" onGone={clear}><div ref={shot} /></Toast>}
+      {taken && <Toast key={`${taken.x} ${taken.y} ${taken.w} ${taken.h}`} onGone={clear}><div ref={shot} /></Toast>}
     </section>
   );
 }

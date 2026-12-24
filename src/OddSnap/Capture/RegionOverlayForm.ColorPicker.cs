@@ -183,7 +183,7 @@ public sealed partial class RegionOverlayForm
         _capturePickerUpdateQueued = false;
     }
 
-    private bool IsCaptureMagnifierOpen => _captureMagnifierVisible;
+    internal bool IsCaptureMagnifierOpen => _captureMagnifierVisible;
 
     private void CloseCaptureMagnifier()
     {
@@ -209,8 +209,12 @@ public sealed partial class RegionOverlayForm
     /// <summary>Behind the size label while selecting, so the two never cover each other or the selection.</summary>
     private Rectangle PlaceCaptureMagnifier(Point cursor)
     {
+        var ruler = _isRulerDragging ? new RulerAnnotation(_rulerStart, cursor) : _isSelectResizing ? _selectPreviewAnnotation as RulerAnnotation : null;
+        if (ruler is not null)
+            return PlaceMagnifier(cursor, showInfo: false, NormRect(ruler.From, ruler.To), opposite: Rectangle.Round(GetRulerLabel(ruler.From, ruler.To).Bounds));
+
         if (!_isSelecting)
-            return PlaceMagnifier(cursor, showInfo: false);
+            return PlaceMagnifier(cursor, showInfo: false, GetDrawingStart() is { } start ? NormRect(start, cursor) : default);
 
         bool freeform = _mode == CaptureMode.Freeform;
         var selection = !freeform ? _selectionRect : ShouldFillFreeformPreview(_freeformPoints) ? GetFreeformBounds(_freeformPoints) : Rectangle.Empty;
@@ -221,8 +225,27 @@ public sealed partial class RegionOverlayForm
         return PlaceMagnifier(cursor, showInfo: false, onScreen, readout);
     }
 
-    private Rectangle PlaceMagnifier(Point cursor, bool showInfo, Rectangle selection = default, Rectangle readout = default) =>
-        CursorLabelPlacement.Place(cursor, selection, new Size(PickerMagnifierForm.TotalW, PickerMagnifierForm.GetTotalHeight(showInfo)), ClientRectangle, 12, readout);
+    /// <summary>Where the drawing that is being pulled open began.</summary>
+    private Point? GetDrawingStart() =>
+        _isLineDragging ? _lineStart
+        : _isArrowDragging ? _arrowStart
+        : _isRectShapeDragging || _isCircleShapeDragging ? _shapeStart
+        : _isHighlighting ? _highlightStart
+        : _isBlurring ? _blurStart
+        : _isEraserDragging ? _eraserStart
+        : _isCuttingOut ? _cutOutStart
+        : _isSelectResizing && _selectResizeOriginalAnnotation is { } changing && HasEnds(changing) ? Point.Round(GetHandles(changing)[1 - _selectResizeHandle])
+        : null;
+
+    /// <summary>Where the drawing ends for this pointer. With Shift, a line is straight and does not end at the pointer.</summary>
+    private Point GetDrawnPoint(Point pointer) =>
+        _isRulerDragging ? GetRulerEnd(pointer)
+        : _isLineDragging ? Straighten(_lineStart, pointer)
+        : _isArrowDragging ? Straighten(_arrowStart, pointer)
+        : pointer;
+
+    private Rectangle PlaceMagnifier(Point cursor, bool showInfo, Rectangle selection = default, Rectangle readout = default, Rectangle opposite = default) =>
+        CursorLabelPlacement.Place(cursor, selection, new Size(PickerMagnifierForm.TotalW, PickerMagnifierForm.GetTotalHeight(showInfo)), ClientRectangle, 12, readout, opposite);
 
     private void BuildMagnifier()
     {

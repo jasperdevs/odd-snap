@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>com.jasperdevs.oddsnap</string>
+    <key>CFBundleName</key>
+    <string>OddSnap</string>
+    <key>CFBundleDisplayName</key>
+    <string>OddSnap</string>
+    <key>CFBundleExecutable</key>
+    <string>OddSnap</string>
+    <key>CFBundleIconFile</key>
+    <string>oddsnap.icns</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@VERSION@</string>
+    <key>CFBundleVersion</key>
+    <string>@VERSION@</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.utilities</string>
+    <!-- In the menu bar only, not in the Dock. -->
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <!-- macOS shows these when it asks for permission, and stops a program that asks without them. -->
+    <key>NSScreenCaptureUsageDescription</key>
+    <string>OddSnap takes screenshots and records the screen.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>OddSnap shows your camera in recordings when you turn that on.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>OddSnap records your microphone when you turn that on.</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>OddSnap records the sound of your Mac when you turn that on.</string>
+</dict>
+</plist>

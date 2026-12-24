@@ -15,6 +15,14 @@ internal static class CaptureOverlayThread
         _ = EnsureInvoker();
     }
 
+    /// <summary>For a window that stays open for long, on a thread of its own.</summary>
+    public static void StartWindow(ThreadStart run)
+    {
+        var thread = new Thread(run) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+    }
+
     public static void Post(Action action)
     {
         ArgumentNullException.ThrowIfNull(action);

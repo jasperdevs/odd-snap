@@ -32,7 +32,7 @@ internal sealed class EditorTitleBar : Panel
     protected override void OnPaint(PaintEventArgs e)
     {
         e.Graphics.Clear(BackColor);
-        var area = new Rectangle(UiChrome.ScaleInt(16), 0, Math.Max(0, _maximize.Left - UiChrome.ScaleInt(70)), Height);
+        var area = new Rectangle(UiChrome.ScaleInt(16), 0, Math.Max(0, _maximize.Left - UiChrome.ScaleInt(72)), Height);
         TextRenderer.DrawText(e.Graphics, FindForm()?.Text, UiChrome.SharedFont(UiChrome.SmallText), area, UiChrome.SurfaceTextPrimary,
             TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
     }

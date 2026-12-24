@@ -69,6 +69,7 @@ public sealed partial class RecordingForm
                 new CaptureBarButton("trash", "Discard", null, Primary: false, DiscardRecording, Labeled: false)
             ],
             UiChrome.RecordingRed);
+        _windowBehind.GiveMouseBack(this);
         _windowBehind.GiveFocusBack();
 
         Current = this;
@@ -247,21 +248,19 @@ public sealed partial class RecordingForm
 
         BackColor = TransKey;
         TransparencyKey = TransKey;
-        EnsureRecordingBorderForm(screenRegion);
+        ShowRecordingBorder(screenRegion);
         Invalidate();
         Visible = true;
         _surroundings.StayBelow(Handle);
     }
 
-    private void EnsureRecordingBorderForm(Rectangle screenRegion)
+    private void ShowRecordingBorder(Rectangle screenRegion)
     {
         if (screenRegion.Width <= 0 || screenRegion.Height <= 0)
             return;
 
-        _recordingBorderForm ??= new RecordingBorderForm(screenRegion, UiChrome.RecordingRed);
-        if (!_recordingBorderForm.Visible)
-            _recordingBorderForm.Show(this);
-        _recordingBorderForm.UpdateSurface();
+        _recordingBorder ??= new RecordingBorder(screenRegion, UiChrome.RecordingRed);
+        _recordingBorder.Show(this);
     }
 
     /// <summary>One bar for resizing the area, the countdown and the recording, so it stays where it was dragged.</summary>

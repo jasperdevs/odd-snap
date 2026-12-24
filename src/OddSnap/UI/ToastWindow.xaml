@@ -190,7 +190,7 @@
                     <Border x:Name="InlinePreviewHost" Grid.Column="1" Width="44" Height="44" CornerRadius="4"
                             Margin="0,0,12,0" Visibility="Collapsed" VerticalAlignment="Center"
                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0">
-                        <Image x:Name="InlinePreviewImage" Stretch="Uniform" Margin="4"
+                        <Image x:Name="InlinePreviewImage" FlowDirection="LeftToRight" Stretch="Uniform" Margin="4"
                                RenderOptions.BitmapScalingMode="HighQuality"/>
                     </Border>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
@@ -221,7 +221,7 @@
                             AutomationProperties.HelpText="Close this notification."
                             Focusable="True"
                             KeyDown="CloseBtn_KeyDown"
-                            VerticalAlignment="Top" Margin="8,-6,-4,0"
+                            VerticalAlignment="Top" Margin="8,-4,-4,0"
                             Visibility="Collapsed">
                         <Image x:Name="TextCloseIcon" Width="12" Height="12" Stretch="Uniform" Opacity="1"
                                RenderOptions.BitmapScalingMode="HighQuality"

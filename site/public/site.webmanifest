@@ -1,7 +1,7 @@
 {
   "name": "OddSnap",
   "short_name": "OddSnap",
-  "description": "A free screenshot tool for Windows",
+  "description": "A free screenshot tool for Windows, Mac, and Linux",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -29,7 +29,6 @@
         <FontFamily x:Key="UiDisplayFontFamily">Segoe UI Variable Display, Segoe UI, Microsoft YaHei UI, Malgun Gothic, Yu Gothic UI</FontFamily>
 
         <!-- Keyboard focus ring: the Windows 11 one from WPF-UI. -->
-        <Style x:Key="OddSnapFocusVisual" BasedOn="{StaticResource DefaultControlFocusVisualStyle}"/>
 
         <!-- A scrolling area is never what is being used: what is inside it shows the ring. -->
         <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
@@ -39,6 +38,11 @@
         <!-- Its dropdown list is as flat as the window. -->
         <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
             <Setter Property="look:FlatPopup.IsFlat" Value="True"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="FontSize" Value="14"/>
+            <!-- The default padding cuts off the text at this height. -->
+            <Setter Property="Padding" Value="12,0,0,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
 
         <!-- Shared button style: the Windows 11 button at standard metrics. -->
@@ -46,11 +50,10 @@
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="MinHeight" Value="32"/>
             <Setter Property="MinWidth" Value="32"/>
-            <Setter Property="Padding" Value="11,5,11,6"/>
+            <Setter Property="Padding" Value="12,4"/>
         </Style>
 
         <!-- Windows 11 uses the standard button for destructive actions too. -->
-        <Style x:Key="OddSnapDangerButton" TargetType="Button" BasedOn="{StaticResource ChromeButtonBase}"/>
 
         <!-- Caption buttons: Windows 11 metrics (46 wide) and Segoe Fluent Icons glyphs. -->
         <Style x:Key="OddSnapTitleButton" TargetType="Border">
@@ -190,7 +193,7 @@
             <Setter Property="Height" Value="32"/>
             <Setter Property="MinHeight" Value="32"/>
             <Setter Property="FontSize" Value="14"/>
-            <Setter Property="Padding" Value="8,4,8,5"/>
+            <Setter Property="Padding" Value="8,4"/>
             <Setter Property="TextAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
@@ -256,13 +259,9 @@
         <Style x:Key="HistoryActionsMenuStyle" TargetType="ContextMenu" BasedOn="{StaticResource {x:Type ContextMenu}}"/>
         <Style x:Key="HistoryActionsMenuItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}"/>
 
-        <sys:Double x:Key="SettingsControlHeight">32</sys:Double>
 
-        <Thickness x:Key="SettingsControlPadding">11,5,11,6</Thickness>
 
-        <sys:Double x:Key="SettingsControlFontSize">14</sys:Double>
 
-        <sys:Double x:Key="SettingsControlMinWidth">88</sys:Double>
 
       </ResourceDictionary>
     </Application.Resources>

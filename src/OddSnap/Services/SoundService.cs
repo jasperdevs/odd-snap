@@ -1,13 +1,11 @@
 using System.IO;
-using System.Media;
 using System.Collections.Concurrent;
 using NAudio.Wave;
-using NAudio.Wave.SampleProviders;
 using OddSnap.Models;
 
 namespace OddSnap.Services;
 
-public static class SoundService
+public static partial class SoundService
 {
     private const int MaxQueuedSounds = 8;
     private const int SampleRate = 44_100;
@@ -58,23 +56,6 @@ public static class SoundService
         });
     }
 
-    /// <summary>
-    /// Decodes an audio file (WAV, MP3, M4A, WMA, FLAC...) into a short 16-bit PCM WAV that
-    /// the sound player can play. Throws when the file cannot be read.
-    /// </summary>
-    public static byte[] LoadSoundFile(string path)
-    {
-        using var reader = new MediaFoundationReader(path);
-        int channels = Math.Clamp(reader.WaveFormat.Channels, 1, 2);
-        using var resampler = new MediaFoundationResampler(reader, new WaveFormat(SampleRate, 16, channels)) { ResamplerQuality = 60 };
-        var clipped = resampler.ToSampleProvider().Take(MaxCustomSoundLength);
-        using var output = new MemoryStream();
-        WaveFileWriter.WriteWavFileToStream(output, clipped.ToWaveProvider16());
-        if (output.Length <= 44)
-            throw new InvalidDataException("The audio file has no sound.");
-        return output.ToArray();
-    }
-
     // The default tones: volume, and how much of the brighter overtones is heard.
     private const double ToneVolume = 0.28, ToneBrightness = 0.45;
 
@@ -95,20 +76,54 @@ public static class SoundService
         PlayAsync(custom ?? (_captureWav ??= Generate(SoundEvent.Capture, GenerateTapCaptureWav)));
     }
 
-    /// <summary>Plays a sound file once (settings preview). Returns false when it cannot be read.</summary>
-    public static bool TryPreviewSoundFile(string path)
+    /// <summary>What a capture sounds like with this pack, or with this file when the pack is Custom.</summary>
+    public static byte[] GetCaptureSound(string? customPath)
     {
-        try
+        if (_currentPack == SoundPack.Custom && !string.IsNullOrWhiteSpace(customPath))
         {
-            PlayAsync(LoadSoundFile(path));
-            return true;
+            try
+            {
+                return LoadSoundFile(customPath);
+            }
+            catch (Exception ex)
+            {
+                AppDiagnostics.LogWarning("sound.preview", $"Could not read {customPath}.", ex);
+            }
         }
-        catch (Exception ex)
-        {
-            AppDiagnostics.LogWarning("sound.preview", $"Could not play {path}.", ex);
-            return false;
-        }
+
+        return Generate(SoundEvent.Capture, GenerateTapCaptureWav);
     }
+
+    /// <summary>For the settings. Also when captures are silent.</summary>
+    public static void Preview(byte[] wav) => PlayAsync(wav);
+
+    /// <summary>How loud the sound is in each of so many parts, from 0 to 1 for the loudest.</summary>
+    internal static double[] GetLevels(byte[] wav, int parts)
+    {
+        var levels = new double[parts];
+        using var reader = new WaveFileReader(new MemoryStream(wav));
+        long count = reader.Length / 2;
+        if (count == 0 || reader.WaveFormat.BitsPerSample != 16)
+            return levels;
+        var bytes = new byte[count * 2];
+        reader.ReadExactly(bytes);
+        for (long i = 0; i < count; i++)
+        {
+            int part = (int)(i * parts / count);
+            levels[part] = Math.Max(levels[part], Math.Abs((double)BitConverter.ToInt16(bytes, (int)i * 2)));
+        }
+
+        double loudest = levels.Max();
+        // As ears hear it: half as strong is not half as loud.
+        return loudest == 0 ? levels : [.. levels.Select(level => Math.Pow(level / loudest, 0.7))];
+    }
+
+    public static TimeSpan GetLength(byte[] wav)
+    {
+        using var reader = new WaveFileReader(new MemoryStream(wav));
+        return reader.TotalTime;
+    }
+
     public static void PlayColorSound() { if (!IsPlaybackSuppressed) PlayAsync(_colorWav ??= Generate(SoundEvent.Color, GenerateColorWav)); }
     public static void PlayTextSound() { if (!IsPlaybackSuppressed) PlayAsync(_textWav ??= Generate(SoundEvent.Text, GenerateTextWav)); }
     public static void PlayScanSound() { if (!IsPlaybackSuppressed) PlayAsync(_scanWav ??= Generate(SoundEvent.Scan, GenerateScanWav)); }
@@ -161,9 +176,7 @@ public static class SoundService
                 {
                     try
                     {
-                        using var ms = new MemoryStream(queuedWav);
-                        using var player = new SoundPlayer(ms);
-                        player.PlaySync();
+                        PlayAndWait(queuedWav);
                     }
                     catch (Exception ex)
                     {

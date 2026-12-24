@@ -26,8 +26,6 @@ public partial class SettingsWindow
 
     private static void StoreThumbInCache(string path, BitmapSource image) => SettingsMediaCache.StoreThumb(path, image);
 
-    internal static void ClearThumbCache() => SettingsMediaCache.Clear();
-
     internal static void TrimThumbCache(int keepCount) => SettingsMediaCache.Trim(keepCount);
 
     internal static void CancelThumbWarmup() => SettingsMediaCache.CancelWarmup();
@@ -235,6 +233,41 @@ public partial class SettingsWindow
         (kind == HistoryKind.Image || kind == HistoryKind.Gif || kind == HistoryKind.Sticker || kind == HistoryKind.Video) &&
         ReferenceEquals(source, GetHistoryPlaceholder(kind));
 
+    /// <summary>A small label in the corner of a picture. It has a color of its own below it, so it can be read on any picture.</summary>
+    private static Border CreatePictureBadge(object content, string name, string helpText)
+    {
+        if (content is string text)
+        {
+            var label = new TextBlock
+            {
+                Text = text,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(4, 0, 4, 0)
+            };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
+            content = label;
+        }
+
+        var badge = new Border
+        {
+            MinWidth = 24,
+            Height = 24,
+            CornerRadius = new CornerRadius(Look.ControlRadius),
+            Margin = new Thickness(8, 0, 0, 8),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            ToolTip = helpText,
+            Child = (UIElement)content
+        };
+        badge.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");
+        AutomationProperties.SetName(badge, name);
+        AutomationProperties.SetHelpText(badge, helpText);
+        return badge;
+    }
+
     private static FrameworkElement? CreateProviderBadge(string? providerOrPath, bool isPath = false)
     {
         string logoPath = isPath ? (providerOrPath ?? string.Empty) : UploadService.GetHistoryLogoPath(providerOrPath);
@@ -260,47 +293,10 @@ public partial class SettingsWindow
                 };
             }
 
-            var textBadge = new Border
-            {
-                MinWidth = 24,
-                Height = 24,
-                CornerRadius = new CornerRadius(Look.ControlRadius),
-                Background = Theme.Brush(Theme.SectionIconBg),
-                Margin = new Thickness(6, 0, 0, 6),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                ToolTip = helpText,
-                Child = new TextBlock
-                {
-                    Text = text,
-                    FontSize = 12,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = Theme.Brush(Theme.TextPrimary),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(4, 0, 4, 0)
-                }
-            };
-            AutomationProperties.SetName(textBadge, $"{providerName} upload provider badge");
-            AutomationProperties.SetHelpText(textBadge, helpText);
-            return textBadge;
+            return CreatePictureBadge(text, $"{providerName} upload provider badge", helpText);
         }
 
-        var logoBadge = new Border
-        {
-            Width = 24,
-            Height = 24,
-            CornerRadius = new CornerRadius(Look.ControlRadius),
-            Background = Theme.Brush(Theme.SectionIconBg),
-            Margin = new Thickness(6, 0, 0, 6),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            ToolTip = helpText,
-            Child = logo
-        };
-        AutomationProperties.SetName(logoBadge, $"{providerName} upload provider badge");
-        AutomationProperties.SetHelpText(logoBadge, helpText);
-        return logoBadge;
+        return CreatePictureBadge(logo, $"{providerName} upload provider badge", helpText);
     }
 
     private static string FormatStorageSize(long bytes)

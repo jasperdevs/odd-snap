@@ -153,14 +153,16 @@ public sealed partial class RegionOverlayForm
         int maxX = Math.Max(from.X, to.X);
         int maxY = Math.Max(from.Y, to.Y);
 
-        // Line + tick marks (tickHalf=6 perpendicular) + safety pad
-        var lineRect = Rectangle.FromLTRB(minX - 12, minY - 12, maxX + 12, maxY + 12);
+        // The line, its marks and ends, and some room
+        int around = UiChrome.ScaleInt(16);
+        var lineRect = Rectangle.FromLTRB(minX - around, minY - around, maxX + around, maxY + around);
 
         // The label is beside the middle, on either side when the screen ends there. Worst-case label is ~280×40.
         var everywhere = new RectangleF(-1e6f, -1e6f, 2e6f, 2e6f);
+        var label = new SizeF(UiChrome.ScaleFloat(300f), UiChrome.ScaleFloat(48f));
         var labelRect = Rectangle.Ceiling(RectangleF.Union(
-            CursorLabelPlacement.PlaceBesideLine(from, to, new SizeF(300, 48), everywhere),
-            CursorLabelPlacement.PlaceBesideLine(to, from, new SizeF(300, 48), everywhere)));
+            CursorLabelPlacement.PlaceBesideLine(from, to, label, everywhere),
+            CursorLabelPlacement.PlaceBesideLine(to, from, label, everywhere)));
 
         return Rectangle.Union(lineRect, labelRect);
     }
@@ -515,7 +517,6 @@ public sealed partial class RegionOverlayForm
 
     private static readonly SolidBrush TextShadowBrush1 = new(Color.FromArgb(50, 0, 0, 0));
     private static readonly SolidBrush TextShadowBrush2 = new(Color.FromArgb(25, 0, 0, 0));
-    private static readonly SolidBrush TextStrokeBrush = new(Color.FromArgb(60, 0, 0, 0));
     private static readonly SolidBrush TextBackgroundShadowBrush = new(Color.FromArgb(55, 0, 0, 0));
     private static readonly Pen TextBackgroundStrokeThickPen = new(Color.FromArgb(60, 0, 0, 0), 1.25f);
     private static readonly Pen _caretPen = new(Color.Black, 1.6f);

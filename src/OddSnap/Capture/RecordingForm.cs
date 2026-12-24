@@ -91,7 +91,7 @@ public sealed partial class RecordingForm : ScreenPixelForm
     private RecordingInputOverlay? _inputOverlay;
 
     private CaptureControlBar? _controlBar;
-    private RecordingBorderForm? _recordingBorderForm;
+    private RecordingBorder? _recordingBorder;
     private RecordingSurroundings? _surroundings;
 
     // TransparencyKey color - any color that won't appear in UI
@@ -642,8 +642,8 @@ public sealed partial class RecordingForm : ScreenPixelForm
             _surroundings?.Dispose();
             _controlBar?.Dispose();
             _controlBar = null;
-            _recordingBorderForm?.Dispose();
-            _recordingBorderForm = null;
+            _recordingBorder?.Dispose();
+            _recordingBorder = null;
             _recorder?.Dispose();
             _videoRecorder?.Dispose();
             _magHelper?.Dispose();

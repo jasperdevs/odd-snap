@@ -31,9 +31,6 @@ public sealed partial class RegionOverlayForm
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Action<Bitmap>? PinRequested { get; set; }
 
-    /// <summary>True when a background was added by hand, so it does not get another one automatically.</summary>
-    internal bool HasBackdrop => _addedBackdrop is not null;
-
     internal void TurnEditorImage(RotateFlipType turn)
     {
         FinishTyping();
@@ -315,7 +312,7 @@ public sealed partial class RegionOverlayForm
         _editorMenu = WindowsMenuRenderer.Create(showImages: false);
         foreach (var (label, shortcut, action) in items)
         {
-            var item = WindowsMenuRenderer.Item(LocalizationService.Translate(label), shortcut);
+            var item = WindowsMenuRenderer.Item(LocalizationService.Translate(label), shortcut is null ? null : HotkeyFormatter.Shown(shortcut));
             item.Enabled = action != ToggleSeeThrough || SelectedDrawing is ImageAnnotation;
             item.Click += (_, _) => AfterEditorButton(action);
             _editorMenu.Items.Add(item);

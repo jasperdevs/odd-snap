@@ -44,18 +44,7 @@ public static class LocalStickerEngineService
     };
 
     public static string GetEngineLabel(LocalStickerEngine engine) => Models[engine].Label;
-    public static string GetEngineDescription(LocalStickerEngine engine) => Models[engine].Description;
     public static string GetProjectUrl(LocalStickerEngine engine) => Models[engine].SourceUrl;
-
-    public static string GetQualityHint(LocalStickerEngine engine) => engine switch
-    {
-        LocalStickerEngine.BriaRmbg => "Recommended / best quality",
-        LocalStickerEngine.BiRefNetLite => "High quality",
-        LocalStickerEngine.IsNetGeneralUse => "Balanced",
-        LocalStickerEngine.U2Net => "Older / middle quality",
-        LocalStickerEngine.U2Netp => "Fastest / lowest quality",
-        _ => "Unknown"
-    };
 
     public static bool IsModelDownloaded(LocalStickerEngine engine) => RembgRuntimeService.IsModelCached(engine);
 

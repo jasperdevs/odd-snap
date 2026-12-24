@@ -1,45 +1,33 @@
 import type { Release, ReleaseAsset } from "../hooks/useReleases";
-import { DownloadIcon } from "./Icons";
-import { language, t } from "../i18n";
+import { DownloadIcon, systemIcons } from "./Icons";
+import { here, isForThisProcessor, isPortable, isProgram, kindOf, systemOf, systems, type System } from "../data/systems";
+import { language, t, type Key } from "../i18n";
 
-type Arch = "x64" | "arm64" | "x86" | "unknown";
+const store = "https://apps.microsoft.com/detail/9n2jbw0twhp4";
 
-const thisPc: Arch = /arm64|aarch64/i.test(navigator.userAgent) ? "arm64" : "x64";
-
-function archOf(name: string): Arch {
-  if (/arm64|aarch64/i.test(name)) return "arm64";
-  if (/x64|x86_64|amd64/i.test(name)) return "x64";
-  return /x86/i.test(name) ? "x86" : "unknown";
-}
-
-const isProgram = (asset: ReleaseAsset) => /\.exe$/i.test(asset.name);
-const isZip = (asset: ReleaseAsset) => /\.zip$/i.test(asset.name);
-export const isForWindows = (asset: ReleaseAsset) => isProgram(asset) || isZip(asset);
+/** What to know before downloading for a system. */
+const hints: Record<System, Key[]> = { Windows: ["dl.windows", "dl.dotnet"], Mac: ["dl.mac"], Linux: ["dl.linux"] };
 
 function label(name: string) {
-  const arch = archOf(name);
-  const windows = arch === "unknown" ? "Windows" : `Windows (${arch === "arm64" ? "Arm64" : arch})`;
-  if (/setup/i.test(name)) return t("dl.installer", { windows });
-  return /portable/i.test(name) ? t("dl.portable", { windows }) : windows;
+  const kind = kindOf(name);
+  if (/setup/i.test(name)) return t("dl.installer", { windows: kind });
+  return /portable/i.test(name) ? t("dl.portable", { windows: kind }) : kind;
 }
 
 const megabytes = (bytes: number) => `${(bytes / 1e6).toLocaleString(language, { maximumFractionDigits: 1 })} MB`;
 
 function Downloads({ assets }: { assets: ReleaseAsset[] }) {
-  const mineFirst = [...assets].sort((a, b) => Number(archOf(b.name) === thisPc) - Number(archOf(a.name) === thisPc));
-  return mineFirst.map((asset) => {
-    const mine = archOf(asset.name) === thisPc;
-    return (
-      <li key={asset.name}>
-        <span>
-          {label(asset.name)} <small dir="ltr">{megabytes(asset.size)}</small> {mine && <small>{t("dl.recommended")}</small>}
-        </span>
-        <a href={asset.browser_download_url} className={`button ${mine && isProgram(asset) ? "primary" : ""}`} aria-label={`${t("home.download")}: ${label(asset.name)}`}>
-          <DownloadIcon />{t("home.download")}
-        </a>
-      </li>
-    );
-  });
+  const isMine = ({ name }: ReleaseAsset) => systemOf(name) === here && isForThisProcessor(name);
+  return [...assets].sort((a, b) => Number(isMine(b)) - Number(isMine(a))).map((asset) => (
+    <li key={asset.name}>
+      <span>
+        {label(asset.name)} <small dir="ltr">{megabytes(asset.size)}</small> {isMine(asset) && here !== "Mac" && <small>{t("dl.recommended")}</small>}
+      </span>
+      <a href={asset.browser_download_url} className={`button ${isMine(asset) && isProgram(asset) ? "primary" : ""}`} aria-label={`${t("home.download")}: ${label(asset.name)}`}>
+        <DownloadIcon />{t("home.download")}
+      </a>
+    </li>
+  ));
 }
 
 const escapeHtml = (text: string) =>
@@ -73,12 +61,28 @@ export default function ReleaseCard({ release, latest }: { release: Release; lat
       <h2>
         <span dir="ltr">{release.tag_name}</span> {latest && <small className="tag">{t("dl.latest")}</small>} <small>{date}</small>
       </h2>
-      <ul className="downloads"><Downloads assets={release.assets.filter(isProgram)} /></ul>
-      {latest && <p className="quiet">{t("dl.dotnet")}</p>}
+      {systems.map((system) => {
+        const programs = release.assets.filter((asset) => isProgram(asset) && systemOf(asset.name) === system);
+        return programs.length > 0 && (
+          <section key={system}>
+            <h3>{systemIcons[system]}{system}</h3>
+            {latest && <p className="quiet">{hints[system].map((key) => t(key)).join(" ")}</p>}
+            <ul className="downloads">
+              <Downloads assets={programs} />
+              {latest && system === "Windows" && (
+                <li>
+                  <span>{t("dl.store")}</span>
+                  <a href={store} target="_blank" rel="noopener noreferrer" className="button">Microsoft Store</a>
+                </li>
+              )}
+            </ul>
+          </section>
+        );
+      })}
       <details>
         <summary>{t("dl.extras")}</summary>
         <ul className="downloads">
-          <Downloads assets={release.assets.filter(isZip)} />
+          <Downloads assets={release.assets.filter(isPortable)} />
           <li>
             <span>{t("dl.source")}</span>
             <a href={release.html_url} target="_blank" rel="noopener noreferrer" className="button">{t("dl.viewGithub")}</a>

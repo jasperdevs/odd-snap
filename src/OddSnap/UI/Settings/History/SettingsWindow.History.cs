@@ -708,12 +708,14 @@ public partial class SettingsWindow
             Text = vm.Entry.FileName,
             FontSize = 12,
             FontFamily = UiChrome.UiFontFamily,
-            TextTrimming = TextTrimming.CharacterEllipsis
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left
         };
+        LocalizationService.SetIsLeftToRight(fileNameBlock, true);
         vm.FileNameTextBlock = fileNameBlock;
         shell.InfoPanel.Children.Add(fileNameBlock);
 
-        var visibleStatus = ShouldShowHistoryCardStatus(vm.ImageSearchStatusText) ? vm.ImageSearchStatusText : "";
+        var visibleStatus = VisibleStatus(vm);
         var timeAndStatus = string.IsNullOrWhiteSpace(visibleStatus)
             ? vm.TimeAgo
             : $"{vm.TimeAgo} · {visibleStatus}";
@@ -722,9 +724,9 @@ public partial class SettingsWindow
             Text = timeAndStatus,
             FontSize = 12,
             FontFamily = UiChrome.UiFontFamily,
-            Foreground = Theme.Brush(Theme.TextSecondary),
             TextTrimming = TextTrimming.CharacterEllipsis
         };
+        timeStatusBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         vm.TimeStatusTextBlock = timeStatusBlock;
         shell.InfoPanel.Children.Add(timeStatusBlock);
 
@@ -738,9 +740,9 @@ public partial class SettingsWindow
                     Text = vm.ImageSearchMatchText,
                     FontSize = 12,
                     FontFamily = UiChrome.UiFontFamily,
-                    Foreground = Theme.Brush(Theme.TextSecondary),
                     TextTrimming = TextTrimming.CharacterEllipsis
                 };
+                matchBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
                 vm.ImageSearchMatchTextBlock = matchBlock;
                 shell.InfoPanel.Children.Add(matchBlock);
             }
@@ -891,7 +893,7 @@ public partial class SettingsWindow
 
         if (vm.TimeStatusTextBlock != null)
         {
-            var visibleStatus = ShouldShowHistoryCardStatus(vm.ImageSearchStatusText) ? vm.ImageSearchStatusText : "";
+            var visibleStatus = VisibleStatus(vm);
             var timeAndStatus = string.IsNullOrWhiteSpace(visibleStatus)
                 ? vm.TimeAgo
                 : $"{vm.TimeAgo} · {visibleStatus}";
@@ -943,6 +945,10 @@ public partial class SettingsWindow
         if (!vm.ThumbnailLoaded || vm.ThumbnailSource is null || IsStaleHistoryPlaceholder(vm.ThumbnailSource, vm.Entry.Kind))
             LoadThumbAsync(image, vm);
     }
+
+    /// <summary>In the language of the app, or nothing when it isn't worth a word.</summary>
+    private static string VisibleStatus(HistoryItemVM vm) =>
+        ShouldShowHistoryCardStatus(vm.ImageSearchStatusText) ? LocalizationService.Translate(vm.ImageSearchStatusText) : "";
 
     private static bool ShouldShowHistoryCardStatus(string? status)
     {
@@ -1447,26 +1453,7 @@ public partial class SettingsWindow
             var itemDate = item.Entry.CapturedAt.Date;
             if (currentWrap is null || currentDate != itemDate)
             {
-                if (target.Children.Count > 0)
-                {
-                    target.Children.Add(new Border
-                    {
-                        Height = 1,
-                        Background = Theme.Brush(Theme.BorderSubtle),
-                        Margin = new Thickness(0, 14, 0, 0)
-                    });
-                }
-
-                target.Children.Add(new TextBlock
-                {
-                    Text = FormatHistoryGroupLabel(itemDate),
-                    FontSize = 14,
-                    FontWeight = FontWeights.SemiBold,
-                    FontFamily = UiChrome.UiFontFamily,
-                    Foreground = Theme.Brush(Theme.TextPrimary),
-                    Margin = new Thickness(0, 12, 0, 6)
-                });
-
+                AddDayHeading(target, itemDate, isFirst: target.Children.Count == 0);
                 currentWrap = CreateHistoryWrapPanel(itemDate);
                 target.Children.Add(currentWrap);
                 currentDate = itemDate;

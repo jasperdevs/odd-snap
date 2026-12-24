@@ -69,7 +69,8 @@ public partial class SettingsWindow
         var name = tool.DisplayLabel;
         var card = new Border
         {
-            Padding = new Thickness(4, 4, 8, 4),
+            Margin = new Thickness(Look.LineInset, 0, Look.LineInset, 0),
+            Padding = new Thickness(Math.Max(0, 4 - Look.LineInset), 4, Math.Max(0, 8 - Look.LineInset), 4),
             MinHeight = 44,
             BorderThickness = new Thickness(0, first ? 0 : 1, 0, 0),
             SnapsToDevicePixels = true,
@@ -196,7 +197,7 @@ public partial class SettingsWindow
         var menu = new ContextMenu();
         void Add(string text, bool isEnabled, Action action, string? gesture = null)
         {
-            var item = new MenuItem { Header = LocalizationService.Translate(text), IsEnabled = isEnabled, InputGestureText = gesture ?? "" };
+            var item = new MenuItem { Header = LocalizationService.Translate(text), IsEnabled = isEnabled, InputGestureText = gesture is null ? "" : HotkeyFormatter.Shown(gesture) };
             item.Click += (_, _) => action();
             menu.Items.Add(item);
         }

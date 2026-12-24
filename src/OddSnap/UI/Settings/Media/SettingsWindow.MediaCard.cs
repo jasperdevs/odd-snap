@@ -587,10 +587,12 @@ public partial class SettingsWindow
                 Text = entry.UploadUrl,
                 FontSize = 12,
                 FontFamily = UiChrome.UiFontFamily,
-                Foreground = Theme.Brush(Theme.TextSecondary),
                 TextTrimming = TextTrimming.CharacterEllipsis,
+                HorizontalAlignment = HorizontalAlignment.Left,
                 ToolTip = entry.UploadUrl
             };
+            LocalizationService.SetIsLeftToRight(urlBlock, true);
+            urlBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
             AutomationProperties.SetName(urlBlock, "Upload URL");
             AutomationProperties.SetHelpText(urlBlock, entry.UploadUrl);
             panel.Children.Add(urlBlock);
@@ -725,18 +727,7 @@ public partial class SettingsWindow
 
         try
         {
-            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = "explorer.exe",
-                Arguments = $"/select,\"{filePath}\"",
-                UseShellExecute = true
-            });
-            if (process is null)
-            {
-                ToastWindow.ShowError("Open failed", "Windows did not open the file location. Try again from Settings -> History, or open the folder manually.", filePath);
-                return false;
-            }
-
+            Helpers.FileLocation.Show(filePath);
             return true;
         }
         catch (Exception ex)

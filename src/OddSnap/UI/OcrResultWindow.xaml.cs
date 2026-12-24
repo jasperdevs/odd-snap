@@ -41,6 +41,8 @@ public partial class OcrResultWindow : Window
 
         OcrTextBox.Text = ocrText;
         OcrTextBox.TextChanged += OcrTextBox_TextChanged;
+        LocalizationService.FollowText(OcrTextBox);
+        LocalizationService.FollowText(TranslatedTextBox);
         UpdateCharCount();
 
         // Language-aware stack so CJK / Arabic / Cyrillic glyphs render correctly.
@@ -99,7 +101,6 @@ public partial class OcrResultWindow : Window
     private void ApplyTheme()
     {
         // Surfaces and controls follow the app-wide Windows 11 theme brushes.
-        Resources["TranslationShimmerBrush"] = Theme.Brush(Theme.Shimmer);
         Icon = AppLogo.Icon;
     }
 
@@ -129,7 +130,7 @@ public partial class OcrResultWindow : Window
             _fromLanguageItems.Add(fromItem);
             FromLanguageCombo.Items.Add(fromItem);
 
-            var toName = code == "auto" ? "Auto (interface/system language)" : name;
+            var toName = code == "auto" ? "Interface language" : name;
             var toItem = new ComboBoxItem { Content = toName, Tag = code };
             _toLanguageItems.Add(toItem);
             ToLanguageCombo.Items.Add(toItem);
@@ -151,7 +152,7 @@ public partial class OcrResultWindow : Window
     private void UpdateCharCount()
     {
         var text = OcrTextBox.Text ?? "";
-        CharCountText.Text = $"{text.Length} characters";
+        LocalizationService.SetLocalizedText(CharCountText, new LocalizedTextSegment("{0} characters", text.Length));
     }
 
     private void OcrTextBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -610,7 +611,7 @@ public partial class OcrResultWindow : Window
         ModelCombo.IsEnabled = false;
         TranslateProgressBar.IsIndeterminate = true;
         TranslateStatus.Text = GetTranslationStatusLabel(model, 0);
-        LoadingTextShimmer.Start(TranslateStatus, Theme.TextPrimary);
+        WindowParts.ShowWorking(TranslateStatus, true);
 
     }
 
@@ -624,7 +625,7 @@ public partial class OcrResultWindow : Window
         FromLanguageCombo.IsEnabled = true;
         ToLanguageCombo.IsEnabled = true;
         ModelCombo.IsEnabled = true;
-        LoadingTextShimmer.Stop(TranslateStatus, Theme.Brush(Theme.TextSecondary));
+        WindowParts.ShowWorking(TranslateStatus, false);
         if (!keepStatusVisible)
             TranslateStatus.Visibility = Visibility.Collapsed;
     }
@@ -646,7 +647,7 @@ public partial class OcrResultWindow : Window
         StopTranslateTimer();
         TranslationLoadingOverlay.Visibility = Visibility.Collapsed;
         TranslateProgressBar.IsIndeterminate = false;
-        LoadingTextShimmer.Stop(TranslateStatus, Theme.Brush(Theme.TextSecondary));
+        WindowParts.ShowWorking(TranslateStatus, false);
         TranslateStatus.Visibility = Visibility.Visible;
         TranslateStatus.Text = message;
     }

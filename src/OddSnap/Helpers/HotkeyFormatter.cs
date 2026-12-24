@@ -4,14 +4,64 @@ namespace OddSnap.Helpers;
 
 public static class HotkeyFormatter
 {
+    private static readonly string WindowsKeyName = OperatingSystem.IsLinux() ? "Super" : "Win";
+
+    // What Ctrl does on Windows, Cmd does on a Mac, and the Ctrl of a Mac takes the place of the Windows key.
+    private const string MacModifiers = "\u2303\u2325\u21E7\u2318";
+
+    /// <summary>Shortcuts as in the menus of a Mac: signs in their usual order, with nothing between them.</summary>
+    internal static bool IsMacStyle { get; set; } = OperatingSystem.IsMacOS();
+
+    /// <summary>The names of the keys that are held, in front of the one that is pressed.</summary>
+    public static string Combine(uint mod, string key, bool windowsKeyFirst = true)
+    {
+        bool windows = (mod & Native.User32.MOD_WIN) != 0, control = (mod & Native.User32.MOD_CONTROL) != 0,
+            alt = (mod & Native.User32.MOD_ALT) != 0, shift = (mod & Native.User32.MOD_SHIFT) != 0;
+        if (IsMacStyle)
+            return string.Concat(new[] { windows, alt, shift, control }.Select((held, i) => held ? MacModifiers[i].ToString() : "")) + key;
+
+        var parts = new List<string>();
+        if (windows && windowsKeyFirst) parts.Add(WindowsKeyName);
+        if (control) parts.Add("Ctrl");
+        if (alt) parts.Add("Alt");
+        if (shift) parts.Add("Shift");
+        if (windows && !windowsKeyFirst) parts.Add(WindowsKeyName);
+        parts.Add(key);
+        return string.Join("+", parts);
+    }
+
+    /// <summary>A shortcut that is written in the code as it is on Windows, as this system writes it.</summary>
+    public static string Shown(string shortcut)
+    {
+        if (OperatingSystem.IsWindows() && !IsMacStyle)
+            return shortcut;
+        if (shortcut == "Ctrl+Y")
+            shortcut = "Ctrl+Shift+Z"; // redo has another key on macOS and Linux
+        if (!IsMacStyle)
+            return shortcut;
+        var keys = shortcut.EndsWith("++", StringComparison.Ordinal) ? [.. shortcut[..^2].Split('+'), "+"] : shortcut.Split('+');
+        uint held = (keys.Contains("Ctrl") ? Native.User32.MOD_CONTROL : 0) | (keys.Contains("Alt") ? Native.User32.MOD_ALT : 0) | (keys.Contains("Shift") ? Native.User32.MOD_SHIFT : 0);
+        return Combine(held, keys[^1] switch { "Up" => "\u2191", "Down" => "\u2193", var key => key });
+    }
+
+    /// <summary>The single keys of a shortcut that <see cref="Combine"/> put together.</summary>
+    public static string[] Split(string shortcut)
+    {
+        if (IsMacStyle)
+        {
+            int held = shortcut.TakeWhile(MacModifiers.Contains).Count();
+            return [.. shortcut[..held].Select(sign => sign.ToString()), .. held < shortcut.Length ? new[] { shortcut[held..] } : []];
+        }
+
+        // "+" separates keys, except when it is the key itself ("Ctrl++").
+        return shortcut.EndsWith("++", StringComparison.Ordinal)
+            ? [.. shortcut[..^2].Split('+'), "+"]
+            : shortcut.Split('+', StringSplitOptions.RemoveEmptyEntries);
+    }
+
     public static string Format(uint mod, uint key)
     {
         if (key == 0) return Services.LocalizationService.Translate("Not set");
-        var parts = new List<string>();
-        if ((mod & Native.User32.MOD_WIN) != 0) parts.Add("Win");
-        if ((mod & Native.User32.MOD_CONTROL) != 0) parts.Add("Ctrl");
-        if ((mod & Native.User32.MOD_ALT) != 0) parts.Add("Alt");
-        if ((mod & Native.User32.MOD_SHIFT) != 0) parts.Add("Shift");
         var k = KeyInterop.KeyFromVirtualKey((int)key);
         var keyStr = k switch
         {
@@ -45,8 +95,7 @@ public static class HotkeyFormatter
             _ when key == Native.User32.VK_SNAPSHOT => "PrintScreen",
             _ => k.ToString(),
         };
-        parts.Add(keyStr);
-        return string.Join("+", parts);
+        return Combine(mod, keyStr);
     }
 
     public static (uint mod, uint key) Parse(System.Windows.Input.KeyEventArgs e)

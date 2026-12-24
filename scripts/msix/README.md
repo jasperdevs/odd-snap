@@ -85,7 +85,30 @@ Start a submission and go through its pages:
    blocked executables from above.
 7. **Submit for certification**, on the overview page.
 
-For each update: raise the version in `OddSnap.csproj`, build, and upload the new packages.
+## Updates from GitHub
+
+The first version had to be submitted by hand. After that, every release is sent to the Store by `.github/workflows/store.yml`,
+once four secrets are in the repository. Without them a release only shows a warning. `Publish-Store.ps1` puts the three
+packages into one bundle, replaces the ones in the Store and takes "What's new" from `docs/CHANGELOG.md`, without what is
+only for macOS or Linux. The description, pictures and price stay as they are. Microsoft checks each update before it goes out.
+
+Get the secrets once:
+
+1. In [Partner Center](https://partner.microsoft.com/dashboard), open the gear, then **Account settings > Tenants**, and choose
+   **Create Microsoft Entra ID**. It is free. It makes a new sign-in that ends in `.onmicrosoft.com`. The page shows the
+   **tenant ID** afterwards.
+2. Sign in to Partner Center with that new sign-in. Under **Account settings > User management > Microsoft Entra applications**,
+   choose **Add Microsoft Entra application > Create**, call it "GitHub" and give it the role **Manager**.
+3. Open it there and choose **Add new key**. It shows the **client ID** and the **key**, the key only this once. It also shows
+   when the key expires: make a new one before that and replace the secret.
+4. The **seller ID** is under **Account settings > Identifiers**.
+5. On GitHub, under **Settings > Secrets and variables > Actions**, add them as `STORE_TENANT_ID`, `STORE_CLIENT_ID`,
+   `STORE_CLIENT_SECRET` (the key) and `STORE_SELLER_ID`.
+
+Then try it: **Actions > Microsoft Store > Run workflow** with the draft box ticked. It uploads everything and leaves a draft in
+Partner Center. Submit it there, or delete it. While a draft is open, a release replaces it.
+
+By hand it still works too: raise the version in `OddSnap.csproj`, build, and upload the new packages.
 
 Sources: [package requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements),
 [restricted capabilities](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations),

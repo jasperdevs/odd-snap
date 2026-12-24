@@ -253,26 +253,7 @@ public partial class SettingsWindow
             if (badge != null) shell.ImageContainer.Children.Add(badge);
         }
 
-        var gifBadge = new Border
-        {
-            Background = Theme.Brush(Theme.SectionIconBg),
-            CornerRadius = new CornerRadius(4),
-            Padding = new Thickness(5, 2, 5, 2),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(6, 0, 0, 6),
-            ToolTip = "GIF media type",
-            Child = new TextBlock
-            {
-                Text = "GIF",
-                FontSize = 12,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = Theme.Brush(Theme.TextPrimary)
-            }
-        };
-        AutomationProperties.SetName(gifBadge, "GIF media type badge");
-        AutomationProperties.SetHelpText(gifBadge, "This history item is an animated GIF.");
-        shell.ImageContainer.Children.Add(gifBadge);
+        shell.ImageContainer.Children.Add(CreatePictureBadge("GIF", "GIF media type badge", "This history item is an animated GIF."));
         AddMediaInfo(shell.InfoPanel, vm.Entry.FileName, vm.TimeAgo, filePath);
         AddUploadInfo(shell.InfoPanel, vm.Entry);
         return shell.Card;
@@ -336,13 +317,14 @@ public partial class SettingsWindow
                 Data = System.Windows.Media.Geometry.Parse("M8,5 L8,19 L19,12 Z"),
                 Fill = System.Windows.Media.Brushes.White,
                 Stretch = System.Windows.Media.Stretch.Uniform,
-                Width = 14,
-                Height = 14,
+                Width = 16,
+                Height = 16,
                 Margin = new Thickness(2, 0, 0, 0),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
             }
         };
+        LocalizationService.SetIsLeftToRight(playIcon, true);
         AutomationProperties.SetName(playIcon, "Video play overlay");
         AutomationProperties.SetHelpText(playIcon, "This history item is a video. Press Enter or Space to open it.");
         shell.ImageContainer.Children.Add(playIcon);
@@ -434,8 +416,8 @@ public partial class SettingsWindow
                 Text = sizeStr,
                 FontSize = 12,
                 FontFamily = UiChrome.UiFontFamily,
-                Foreground = Theme.Brush(Theme.TextSecondary),
             };
+            sizeBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
             // Template + argument so the tooltip is not stuck in one language.
             LocalizationService.SetLocalizedToolTip(sizeBlock, new LocalizedTextSegment("Media file size: {0}", sizeStr));
             panel.Children.Add(sizeBlock);
@@ -448,8 +430,8 @@ public partial class SettingsWindow
             Text = timeAgo,
             FontSize = 12,
             FontFamily = UiChrome.UiFontFamily,
-            Foreground = Theme.Brush(Theme.TextSecondary),
         };
+        capturedBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         LocalizationService.SetLocalizedToolTip(capturedBlock, new LocalizedTextSegment("Captured {0}", timeAgo));
         panel.Children.Add(capturedBlock);
         AutomationProperties.SetName(capturedBlock, "Media capture time");

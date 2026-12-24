@@ -14,22 +14,24 @@ internal static class CursorLabelPlacement
     /// </summary>
     /// <param name="selection">The selection as it is on the screen, or empty when there is none.</param>
     /// <param name="beyond">Another label at this cursor, which this one goes behind.</param>
-    public static Rectangle Place(Point cursor, Rectangle selection, Size size, Rectangle area, int margin, Rectangle beyond = default)
+    /// <param name="opposite">A label elsewhere, such as the one of a ruler. This one goes to the other side of the cursor.</param>
+    public static Rectangle Place(Point cursor, Rectangle selection, Size size, Rectangle area, int margin, Rectangle beyond = default, Rectangle opposite = default)
     {
         // A tiny selection has no clear direction yet.
         int small = Helpers.UiChrome.ScaleInt(24);
-        bool left = selection.Width >= small && cursor.X < selection.X + selection.Width / 2;
-        bool up = beyond.IsEmpty
+        bool left = selection.Width >= small ? cursor.X < selection.X + selection.Width / 2
+            : !opposite.IsEmpty && opposite.X + opposite.Width / 2 > cursor.X;
+        bool up = !opposite.IsEmpty ? opposite.Y + opposite.Height / 2 > cursor.Y : beyond.IsEmpty
             ? selection.Height >= small && cursor.Y < selection.Y + selection.Height / 2
             : beyond.Bottom <= cursor.Y;
 
-        int above = cursor.Y - Gap - size.Height;
+        int over = cursor.Y - Gap - size.Height;
         int below = cursor.Y + Gap;
-        int y = beyond.IsEmpty ? (up ? above : below) : up ? beyond.Y - Gap / 2 - size.Height : beyond.Bottom + Gap / 2;
+        int y = beyond.IsEmpty ? (up ? over : below) : up ? beyond.Y - Gap / 2 - size.Height : beyond.Bottom + Gap / 2;
         if (up && y < area.Top + margin)
             y = below;
         else if (!up && y + size.Height > area.Bottom - margin)
-            y = above;
+            y = over;
 
         int x = left ? cursor.X - Gap - size.Width : cursor.X + Gap;
         return KeepIn(new Rectangle(new Point(x, y), size), area, margin);

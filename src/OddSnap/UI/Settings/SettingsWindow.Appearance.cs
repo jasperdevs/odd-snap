@@ -30,42 +30,15 @@ public partial class SettingsWindow
         ApplyNativeSettingsFrame();
         Icon = AppLogo.Icon;
         SidebarLogo.Source = AppLogo.Picture;
+        MenuChanged();
         WhenPageBuilt(AboutPanelPage, "logo", () => AboutLogo.Source = AppLogo.Picture);
         RefreshComboOptions();
         SetResourceReference(ForegroundProperty, "ThemeTextPrimaryBrush");
         UiScale.ApplyToWindow(this, OuterBorder, scaleWindowBounds: true);
+        if (_narrow is { } narrow)
+            PutSidebarOnGlass(narrow); // it goes by the scale
 
-        ApplyThemeToVisualTree(OuterBorder);
-        UpdateSectionIcons();
         WhenPageBuilt(ToastPanelPage, "theme", RefreshToastButtonLayoutDesigner);
-    }
-
-    private void UpdateSectionIcons()
-    {
-        var iconColor = Theme.IsDark
-            ? System.Drawing.Color.FromArgb(160, 255, 255, 255)
-            : System.Drawing.Color.FromArgb(170, 0, 0, 0);
-
-        _ = iconColor;
-    }
-
-    private void ApplyThemeToVisualTree(DependencyObject root)
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-
-            // Text boxes, dropdowns and buttons are themed by the Windows 11 (WPF-UI) styles;
-            // overriding their brushes here broke those templates.
-            switch (child)
-            {
-                case CheckBox checkBox:
-                    checkBox.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "ThemeTextPrimaryBrush");
-                    break;
-            }
-
-            ApplyThemeToVisualTree(child);
-        }
     }
 
     /// <summary>The settings as they are now, for a page that is filled in later.</summary>
@@ -84,6 +57,11 @@ public partial class SettingsWindow
             AppDiagnostics.LogWarning("settings.packaged-startup", ex.Message, ex);
         }
     }
+
+    /// <summary>Settings about something that only Windows has are not shown on macOS and Linux.</summary>
+    partial void HideWhatIsNotHere();
+    partial void HideWhatIsNotHereWhenCapturing();
+    partial void HideWhatIsNotHereForStickers();
 
     private void LoadSettings()
     {
@@ -107,6 +85,7 @@ public partial class SettingsWindow
         SelectUiScale(s.UiScale);
         SelectSoundPackInCombo(s.SoundPack);
         UpdateSoundPackUi();
+        HideWhatIsNotHere();
 
         WhenPageBuilt(CapturePanelPage, "settings", () =>
         {
@@ -153,6 +132,7 @@ public partial class SettingsWindow
             ShowCaptureMagnifierCheck.IsChecked = Settings.ShowCaptureMagnifier;
             OverlayAllMonitorsCheck.IsChecked = Settings.OverlayCaptureAllMonitors;
             HdrCaptureCompatibleModeCheck.IsChecked = Settings.HdrCaptureCompatibleMode;
+            HideWhatIsNotHereWhenCapturing();
             AskFileNameCheck.IsChecked = Settings.AskForFileNameOnSave;
             MonthlyFoldersCheck.IsChecked = Settings.SaveInMonthlyFolders;
             LoadFileNameTokenButtons();
@@ -251,7 +231,10 @@ public partial class SettingsWindow
         });
 
         WhenPageBuilt(StickerSettingsPanelPage, "settings", () =>
-            TryLoadSettingsSection("settings.load-sticker-settings", () => LoadStickerSettingsIntoUi(Settings.StickerUploadSettings)));
+        {
+            TryLoadSettingsSection("settings.load-sticker-settings", () => LoadStickerSettingsIntoUi(Settings.StickerUploadSettings));
+            HideWhatIsNotHereForStickers();
+        });
 
         if (HistoryTab.IsChecked == true)
         {
@@ -561,6 +544,7 @@ public partial class SettingsWindow
         // watcher cannot follow it. Translate here and again on language change
         // (see RefreshPageTitle).
         PageTitleText.Text = LocalizationService.Translate(GetSelectedSettingsPageTitle());
+        MenuChanged();
 
         if (HistoryTab.IsChecked != true || HistoryCategoryCombo.SelectedIndex != 0)
             CancelImageSearchWork();
