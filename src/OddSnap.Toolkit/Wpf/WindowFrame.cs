@@ -184,22 +184,27 @@ internal sealed class WindowFrameButton : Button
     public override void Render(DrawingContext context)
     {
         context.FillRectangle(Brushes.Transparent, new Avalonia.Rect(Bounds.Size)); // all of it can be clicked
-        double x = Bounds.Width / 2, y = Bounds.Height / 2;
+        double x = Math.Round(Bounds.Width / 2), y = Math.Round(Bounds.Height / 2);
         byte fill = IsPressed ? (byte)77 : IsPointerOver ? (byte)38 : (byte)26;
         context.DrawEllipse(new SolidColorBrush(Color.FromArgb(fill, _ink.R, _ink.G, _ink.B)), null, new Avalonia.Point(x, y), 12, 12);
-        var pen = new Pen(new SolidColorBrush(_ink), 1.6, lineCap: PenLineCap.Round);
+        // Thin and on whole pixels, so that the lines are sharp.
+        var pen = new Pen(new SolidColorBrush(_ink), 1.2, lineCap: PenLineCap.Round);
         switch (_sign)
         {
             case Sign.Close:
-                context.DrawLine(pen, new(x - 3.5, y - 3.5), new(x + 3.5, y + 3.5));
-                context.DrawLine(pen, new(x + 3.5, y - 3.5), new(x - 3.5, y + 3.5));
+                context.DrawLine(pen, new(x - 4, y - 4), new(x + 4, y + 4));
+                context.DrawLine(pen, new(x + 4, y - 4), new(x - 4, y + 4));
                 break;
             case Sign.Minimize:
-                context.DrawLine(pen, new(x - 4, y + 3.5), new(x + 4, y + 3.5));
+                context.DrawLine(pen, new(x - 4.5, y + 0.5), new(x + 4.5, y + 0.5));
+                break;
+            case Sign.Maximize when _isMaximized: // two windows, one behind the other
+                context.DrawRectangle(null, pen, new Avalonia.Rect(x - 4.5, y - 1.5, 6, 6), 1, 1);
+                context.DrawLine(pen, new(x - 1.5, y - 4.5), new(x + 4.5, y - 4.5));
+                context.DrawLine(pen, new(x + 4.5, y - 4.5), new(x + 4.5, y + 1.5));
                 break;
             case Sign.Maximize:
-                double half = _isMaximized ? 2.6 : 4;
-                context.DrawRectangle(null, pen, new Avalonia.Rect(x - half, y - half, half * 2, half * 2), 1, 1);
+                context.DrawRectangle(null, pen, new Avalonia.Rect(x - 4.5, y - 4.5, 9, 9), 1.5, 1.5);
                 break;
         }
     }
