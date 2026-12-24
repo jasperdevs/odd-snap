@@ -121,6 +121,9 @@ namespace OddSnap.Toolkit
 
 namespace System.Windows.Forms
 {
+    using Point = System.Drawing.Point;
+    using Size = System.Drawing.Size;
+
     public sealed class Cursor : IDisposable
     {
         private readonly Lazy<Avalonia.Input.Cursor> _cursor;

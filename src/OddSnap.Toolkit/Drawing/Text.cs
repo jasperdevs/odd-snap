@@ -6,8 +6,7 @@ using SkiaSharp.HarfBuzz;
 namespace OddSnap.Toolkit
 {
     /// <summary>
-    /// The fonts the app knows. Windows' own may not be shipped with it, so elsewhere their names stand for the fonts
-    /// the app brings along.
+    /// The fonts the app knows. Elsewhere, the names of Windows' own stand for those of the system: see NativeFonts.
     /// </summary>
     public static class FontLibrary
     {
@@ -33,6 +32,12 @@ namespace OddSnap.Toolkit
                 if (Registered.TryGetValue(key, out var exact) || Registered.TryGetValue((key.Name, key.Bold, false), out exact) ||
                     Registered.TryGetValue((key.Name, false, false), out exact))
                     return exact;
+
+                if (NativeFonts.For(original) is { } native)
+                {
+                    var weight = key.Bold ? SKFontStyleWeight.Bold : native.Weight ?? SKFontStyleWeight.Normal;
+                    return SKFontManager.Default.MatchFamily(native.Family, new SKFontStyle(weight, SKFontStyleWidth.Normal, key.Italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright)) ?? SKTypeface.Default;
+                }
 
                 var style = new SKFontStyle(key.Bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal, SKFontStyleWidth.Normal, key.Italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
                 var found = SKFontManager.Default.MatchFamily(original, style);

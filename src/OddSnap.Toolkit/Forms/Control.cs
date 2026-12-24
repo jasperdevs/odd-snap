@@ -5,6 +5,9 @@ using OddSnap.Toolkit;
 
 namespace System.Windows.Forms;
 
+using Point = System.Drawing.Point;
+using Size = System.Drawing.Size;
+
 /// <summary>
 /// A part of a window that paints itself. There is one real window per <see cref="Form"/>; everything in it is painted
 /// into the same picture.

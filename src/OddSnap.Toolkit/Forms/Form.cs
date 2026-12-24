@@ -12,10 +12,11 @@ using Bitmap = System.Drawing.Bitmap;
 using Brushes = Avalonia.Media.Brushes;
 using Color = System.Drawing.Color;
 using PixelFormat = System.Drawing.Imaging.PixelFormat;
-using Point = System.Drawing.Point;
-using Size = System.Drawing.Size;
 
 namespace System.Windows.Forms;
+
+using Point = System.Drawing.Point;
+using Size = System.Drawing.Size;
 
 /// <summary>A window. It paints into a picture of its own on the UI thread, and Avalonia only shows that picture.</summary>
 public class Form : Control

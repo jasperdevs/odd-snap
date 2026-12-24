@@ -3,6 +3,9 @@ using System.Drawing;
 
 namespace System.Windows.Forms;
 
+using Point = System.Drawing.Point;
+using Size = System.Drawing.Size;
+
 public enum ToolStripDropDownDirection { AboveLeft, AboveRight, BelowLeft, BelowRight }
 
 public abstract class ToolStripItem : IDisposable
