@@ -192,8 +192,18 @@ internal sealed class Portal
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
         var results = await Request("Screenshot", "Screenshot", "sa{sv}", (ref MessageWriter writer) => writer.WriteString(""), new() { ["interactive"] = false }, timeout.Token);
-        return results is not null && results.TryGetValue("uri", out var uri) ? new Uri(uri.GetString()).LocalPath : null;
+        return results is not null && results.TryGetValue("uri", out var uri) ? ToPath(uri.GetString()) : null;
     }, TimeSpan.FromMinutes(1));
+
+    /// <summary>COSMIC writes four slashes, "file:////tmp/a.png", which <see cref="Uri"/> takes for a computer in the network.</summary>
+    internal static string ToPath(string uri)
+    {
+        const string scheme = "file://";
+        if (!uri.StartsWith(scheme, StringComparison.OrdinalIgnoreCase))
+            return uri;
+        int start = uri.IndexOf('/', scheme.Length); // after the name of the computer, which is mostly left out
+        return start < 0 ? uri : "/" + Uri.UnescapeDataString(uri[start..]).TrimStart('/');
+    }
 
     private async Task<string?> OpenSession(string type, Dictionary<string, VariantValue> options, CancellationToken cancellation)
     {

@@ -839,7 +839,7 @@ internal sealed unsafe class LinuxDesktop : IDesktop
                 : Read("gsettings", "get", "org.gnome.desktop.background", IsDark ? "picture-uri-dark" : "picture-uri")?.Trim().Trim('\'');
             if (string.IsNullOrEmpty(found))
                 return null;
-            string path = Uri.TryCreate(found, UriKind.Absolute, out var uri) && uri.IsFile ? uri.LocalPath : found;
+            string path = Portal.ToPath(found);
             return File.Exists(path) ? path : null;
         }
     }
