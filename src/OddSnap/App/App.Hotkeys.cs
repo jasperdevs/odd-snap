@@ -20,6 +20,7 @@ public partial class App
         _hotkeyService.ScanHotkeyPressed += () => OnToolHotkeyPressed(CaptureMode.Scan);
         _hotkeyService.StickerHotkeyPressed += () => OnToolHotkeyPressed(CaptureMode.Sticker);
         _hotkeyService.CenterHotkeyPressed += () => OnToolHotkeyPressed(CaptureMode.Center);
+        _hotkeyService.FreeformHotkeyPressed += () => OnToolHotkeyPressed(CaptureMode.Freeform);
         _hotkeyService.RulerHotkeyPressed += () => OnToolHotkeyPressed(CaptureMode.Ruler);
         _hotkeyService.GifHotkeyPressed += OnRecordHotkeyPressed;
         _hotkeyService.RecordGifHotkeyPressed += () => ToggleRecording(RecordingFormat.GIF);
@@ -47,6 +48,8 @@ public partial class App
         TryRegister(_hotkeyService.RegisterScan(s.ScanHotkeyModifiers, s.ScanHotkeyKey), "Scanner", s.ScanHotkeyModifiers, s.ScanHotkeyKey);
         TryRegister(_hotkeyService.RegisterSticker(s.StickerHotkeyModifiers, s.StickerHotkeyKey), "Sticker", s.StickerHotkeyModifiers, s.StickerHotkeyKey);
         TryRegister(_hotkeyService.RegisterCenter(s.CenterHotkeyModifiers, s.CenterHotkeyKey), "Center select", s.CenterHotkeyModifiers, s.CenterHotkeyKey);
+        var (freeformModifiers, freeformKey) = s.GetToolHotkey("free");
+        TryRegister(_hotkeyService.RegisterFreeform(freeformModifiers, freeformKey), "Freeform select", freeformModifiers, freeformKey);
         TryRegister(_hotkeyService.RegisterRuler(s.RulerHotkeyModifiers, s.RulerHotkeyKey), "Ruler", s.RulerHotkeyModifiers, s.RulerHotkeyKey);
         TryRegister(_hotkeyService.RegisterGif(s.GifHotkeyModifiers, s.GifHotkeyKey), "Record", s.GifHotkeyModifiers, s.GifHotkeyKey);
         TryRegister(_hotkeyService.RegisterFullscreen(s.FullscreenHotkeyModifiers, s.FullscreenHotkeyKey), "Fullscreen", s.FullscreenHotkeyModifiers, s.FullscreenHotkeyKey);

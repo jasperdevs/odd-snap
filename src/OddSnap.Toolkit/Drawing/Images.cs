@@ -191,7 +191,8 @@ namespace System.Drawing
                 throw new ArgumentException("Parameter is not valid.");
 
             var data = new BitmapData { Width = area.Width, Height = area.Height, PixelFormat = format, Area = area, Mode = mode };
-            if (format == PixelFormat)
+            // Kept with four bytes for each pixel, also where whoever asks counts on three.
+            if (format == PixelFormat && format != PixelFormat.Format24bppRgb)
             {
                 data.Stride = Pixels.RowBytes;
                 data.Scan0 = (IntPtr)((byte*)Pixels.GetPixels() + (long)area.Y * Pixels.RowBytes + area.X * 4L);

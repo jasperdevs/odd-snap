@@ -26,6 +26,22 @@ public sealed class LinuxPicturesTests
     public void KdePictures_InAnotherFormat_AreLeftToThePortal() => Assert.Null(KdePictures.Read(new byte[8], 1, 1, 8, 26));
 
     [Fact]
+    public void PicturesWithThreeBytesAPixel_AreReadAsSuch()
+    {
+        using var picture = new Bitmap(3, 2, System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+        for (int y = 0; y < 2; y++)
+            for (int x = 0; x < 3; x++)
+                picture.SetPixel(x, y, Color.FromArgb(10 + x, 20 + y, 30));
+
+        var data = picture.LockBits(new Rectangle(0, 0, 3, 2), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+        var row = new byte[9];
+        System.Runtime.InteropServices.Marshal.Copy(data.Scan0 + data.Stride, row, 0, 9);
+        picture.UnlockBits(data);
+
+        Assert.Equal([30, 21, 10, 30, 21, 11, 30, 21, 12], row);
+    }
+
+    [Fact]
     public void DimmedPane_HasARoundHoleForTheBar()
     {
         var pane = new Rectangle(100, 50, 200, 100);

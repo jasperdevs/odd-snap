@@ -156,7 +156,7 @@ internal sealed unsafe class X11 : IDisposable
 
     // Structures
 
-    public const int KeyPress = 2, ClientMessage = 33, GenericEvent = 35;
+    public const int KeyPress = 2, KeyRelease = 3, ClientMessage = 33, GenericEvent = 35;
 
     [StructLayout(LayoutKind.Explicit, Size = 136)]
     public struct WindowAttributes

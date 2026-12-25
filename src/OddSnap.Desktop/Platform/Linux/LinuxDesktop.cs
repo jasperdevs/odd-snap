@@ -926,8 +926,19 @@ internal sealed unsafe class XInput
         }
     }
 
+    private (uint Key, nint Time) _released;
+
     private Action? Read(X11 x, ref XEvent e)
     {
+        if (e.Type == KeyRelease)
+        {
+            _released = (e.Key.KeyCode, e.Key.Time);
+            return null;
+        }
+
+        // A key that is held repeats: it is let go and pressed again at the same moment.
+        if (e.Type == KeyPress && _released == (e.Key.KeyCode, e.Key.Time))
+            return null;
         if (e.Type == KeyPress)
             return _grabs.GetValueOrDefault(((byte)e.Key.KeyCode, e.Key.State & (1 | 4 | 8 | 64)));
         if (e.Type != GenericEvent || e.Cookie.Extension != _inputOpcode || _watcher is not { } watcher || XGetEventData(x.Display, ref e) == 0)
@@ -1035,6 +1046,7 @@ internal sealed class PortalShortcuts(Portal? portal)
         "scroll-capture" => "Scroll capture",
         "ai-redirect" => "AI redirect",
         "center" => "Center",
+        "freeform" => "Freeform select",
         "last-region" => "Last region",
         "pin-last" => "Pin last capture",
         "recent" => "Recent captures",

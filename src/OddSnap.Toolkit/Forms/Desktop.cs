@@ -18,6 +18,18 @@ namespace OddSnap.Toolkit
         /// <summary>How many of our pixels are one step of the system's window positions.</summary>
         public static double Factor { get; set; } = 1;
 
+        /// <summary>
+        /// How many of our pixels are one unit of a window. On a Mac that is the same on every screen, also on one
+        /// with fewer pixels than the best of them.
+        /// </summary>
+        public static double PerUnit(double renderScaling)
+        {
+            if (Toolkit.Screens.PixelsPerPoint is null)
+                return renderScaling > 0 ? renderScaling : 1;
+            _ = Toolkit.Screens.All; // finds out the factor
+            return Factor;
+        }
+
         public static Avalonia.PixelPoint ToSystem(Point point) => new((int)Math.Round(point.X / Factor), (int)Math.Round(point.Y / Factor));
         public static Point FromSystem(Avalonia.PixelPoint point) => new((int)Math.Round(point.X * Factor), (int)Math.Round(point.Y * Factor));
     }

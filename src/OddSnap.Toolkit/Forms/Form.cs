@@ -589,7 +589,7 @@ public class Form : Control
         }
 
         /// <summary>Pixels of ours per unit of Avalonia's.</summary>
-        private double Scale => RenderScaling;
+        private double Scale => ScreenSpace.PerUnit(RenderScaling);
 
         private WindowFrame? _frame;
 
