@@ -160,6 +160,23 @@ public sealed class HistoryIndexTests : IDisposable
     }
 
     [Fact]
+    public void AnUploadThatEndsAfterItsCaptureWasDeleted_DoesNotBringItBack()
+    {
+        using var service = new HistoryService(Path.Combine(_directory, "history"));
+        service.Load();
+        using var bitmap = new System.Drawing.Bitmap(8, 8);
+        var entry = service.SaveCapture(bitmap);
+        service.DeleteEntry(entry);
+
+        entry.UploadUrl = "https://example.com/a.png";
+        service.UpdateEntry(entry);
+
+        service.FlushPendingWrites();
+        service.Load();
+        Assert.Empty(service.Entries);
+    }
+
+    [Fact]
     public void ClearingRecordings_LeavesTheFilesOfTheUserToo()
     {
         var history = Path.Combine(_directory, "history");

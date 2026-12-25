@@ -330,6 +330,23 @@ public partial class SettingsWindow
     }
 
     private bool _argosInstalled;
+
+    /// <summary>
+    /// Whoever installs a translator wants to use it, but only once it is there. The window may be closed by then.
+    /// </summary>
+    private void TranslateWith(TranslationModel model) => Dispatcher.BeginInvoke(() =>
+    {
+        _settingsService.Settings.TranslationModel = (int)model;
+        _settingsService.Save();
+        if (_isClosed)
+            return;
+
+        _suppressOcrPreferenceChange = true;
+        try { SelectTranslationModelCombo(TranslateModelCombo, (int)model); }
+        finally { _suppressOcrPreferenceChange = false; }
+        UpdateTranslationModelUi();
+    });
+
     private void OpenSourceLocalInstallBtn_Click(object sender, RoutedEventArgs e)
     {
         if (TryCancelInstall(OpenSourceLocalInstallBtn, OpenSourceLocalTranslationJobKey) || _openSourceTranslationRuntimeActionInProgress)
@@ -377,6 +394,7 @@ public partial class SettingsWindow
                 }
 
                 await OpenSourceTranslationRuntimeService.EnsureInstalledAsync(progress, cancellationToken);
+                TranslateWith(TranslationModel.OpenSourceLocal);
             });
 
         if (!started)
@@ -385,20 +403,6 @@ public partial class SettingsWindow
         {
             _openSourceTranslationRuntimeActionInProgress = true;
             SetOpenSourceTranslationRuntimeBusy(startingStatus, isUninstall);
-
-            if (!isUninstall)
-            {
-                var previous = _settingsService.Settings.TranslationModel;
-                UpdateOcrPreference(
-                    "settings.open-source-local-translation-engine",
-                    "Translation engine",
-                    previous,
-                    (int)TranslationModel.OpenSourceLocal,
-                    value => _settingsService.Settings.TranslationModel = value,
-                    value => SelectTranslationModelCombo(TranslateModelCombo, value),
-                    SetTranslationPreferenceStatus,
-                    _ => UpdateTranslationModelUi());
-            }
         }
 
         _ = CheckModelStatusAsync();
@@ -451,6 +455,7 @@ public partial class SettingsWindow
                 }
 
                 await TranslationService.EnsureInstalledAsync(progress, cancellationToken);
+                TranslateWith(TranslationModel.Argos);
             });
 
         if (!started)
@@ -459,20 +464,6 @@ public partial class SettingsWindow
         {
             _argosTranslationRuntimeActionInProgress = true;
             SetArgosTranslationRuntimeBusy(startingStatus, isUninstall);
-
-            if (!isUninstall)
-            {
-                var previous = _settingsService.Settings.TranslationModel;
-                UpdateOcrPreference(
-                    "settings.argos-translation-engine",
-                    "Translation engine",
-                    previous,
-                    (int)TranslationModel.Argos,
-                    value => _settingsService.Settings.TranslationModel = value,
-                    value => SelectTranslationModelCombo(TranslateModelCombo, value),
-                    SetTranslationPreferenceStatus,
-                    _ => UpdateTranslationModelUi());
-            }
         }
 
         _ = CheckModelStatusAsync();

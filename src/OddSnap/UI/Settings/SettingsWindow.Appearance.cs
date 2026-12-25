@@ -63,6 +63,24 @@ public partial class SettingsWindow
     partial void HideWhatIsNotHereWhenCapturing();
     partial void HideWhatIsNotHereForStickers();
 
+    /// <summary>Fills in every page again after all settings were replaced. What that changes is not a choice someone made.</summary>
+    private void ReloadSettings()
+    {
+        bool hadOcrPage = _ocrTabLoaded;
+        _ocrTabLoaded = false;
+        _fillingPage++;
+        try
+        {
+            LoadSettings();
+            if (hadOcrPage)
+                LoadOcrTab();
+        }
+        finally
+        {
+            _fillingPage--;
+        }
+    }
+
     private void LoadSettings()
     {
         var s = _settingsService.Settings;
@@ -639,6 +657,9 @@ public partial class SettingsWindow
 
     private void LoadCurrentHistoryTab(bool preserveTransientState = false)
     {
+        if (_isClosed)
+            return;
+
         var loadSw = System.Diagnostics.Stopwatch.StartNew();
         var selectedCategory = HistoryCategoryCombo.SelectedIndex;
         if (!preserveTransientState)

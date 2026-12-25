@@ -34,6 +34,19 @@ public sealed class RecordingPlayerTests
         Assert.Equal(across, ScreenEdges.Reach(across, new Point(2000, 1079), [Screen, Second]));
     }
 
+    [Theory]
+    [InlineData(-40, 10, 100, 50, 60, 50)] // a window partly beyond the left edge: no wider than what is on the screen
+    [InlineData(10, -30, 50, 100, 50, 70)]
+    [InlineData(150, 150, 100, 100, 50, 50)]
+    [InlineData(20, 20, 30, 30, 30, 30)]
+    [InlineData(-50, -50, 20, 20, 1, 1)]
+    public void ACaptureIsOnlyWhatIsOnTheScreen(int x, int y, int width, int height, int expectedWidth, int expectedHeight)
+    {
+        using var screen = new Bitmap(200, 200);
+        using var cut = ScreenCapture.CropRegion(screen, new Rectangle(x, y, width, height));
+        Assert.Equal(new Size(expectedWidth, expectedHeight), cut.Size);
+    }
+
     [Fact]
     public void OddSizesAreCutInsteadOfGettingABlackLine()
     {

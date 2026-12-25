@@ -32,7 +32,7 @@ public partial class SettingsWindow
         if (isIndexing)
         {
             ReindexAllProgressPanel.Visibility = Visibility.Visible;
-            ReindexAllBtn.Content = status;
+            ReindexAllBtn.Content = DescribeIndexing(status);
             ReindexAllBtn.IsEnabled = false;
             UpdateReindexAllButtonLabel(
                 LocalizationService.Translate("Image search indexing is already running."),

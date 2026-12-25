@@ -18,6 +18,17 @@ public partial class App
     /// <param name="finished">Told whether it was saved, for someone who still has what is needed to try again.</param>
     private void HandleCaptureResult(Bitmap result, bool useAiRedirect = false, bool addBackdrop = true, DrawingDocument? document = null, string? replace = null, bool copyOnly = false, Action<bool>? finished = null)
     {
+        // The editor let the next capture start long ago. One that is being taken now must not be let go by a save.
+        void LetNextCaptureStart(bool restoreUi = true)
+        {
+            if (finished is not null)
+                return;
+            if (restoreUi)
+                ResetCapturing();
+            else
+                ResetCapturingWithoutUiRestore();
+        }
+
         var settings = _settingsService!.Settings;
         var format = CaptureOutputService.ForNewCapture(settings.CaptureImageFormat);
         var ext = CaptureOutputService.GetExtension(format);
@@ -44,7 +55,7 @@ public partial class App
                     var error = task.Exception?.GetBaseException();
                     if (!TryPostToAppDispatcher(() =>
                     {
-                        ResetCapturing();
+                        LetNextCaptureStart();
                         ShowCaptureProcessingFailed(
                             "Capture error",
                             "OddSnap could not finish the capture result. Try again, or choose another save folder in Settings.",
@@ -54,7 +65,7 @@ public partial class App
                     {
                         if (error is not null)
                             AppDiagnostics.LogError("capture.result-failed", error);
-                        ResetCapturingWithoutUiRestore();
+                        LetNextCaptureStart(restoreUi: false);
                     }
                     return;
                 }
@@ -69,10 +80,10 @@ public partial class App
                     persisted.Output.Dispose();
                     if (!TryPostToAppDispatcher(() =>
                     {
-                        ResetCapturing();
+                        LetNextCaptureStart();
                         ShowNotSaved(persisted.SaveError);
                     }, DispatcherPriority.Normal, "capture.not-saved-post"))
-                        ResetCapturingWithoutUiRestore();
+                        LetNextCaptureStart(restoreUi: false);
                     return;
                 }
 
@@ -80,7 +91,7 @@ public partial class App
                 if (!TryPostToAppDispatcher(() =>
                 {
                     var copySucceeded = copyRequested && TryCopyCaptureOutputToClipboard(persisted.Output, persisted.FilePath, clipboardPayload, clipboardPrepareError);
-                    ResetCapturing();
+                    LetNextCaptureStart();
 
                     if (!copyOnly && settings.RevealAfterCapture && persisted.FilePath != null)
                         ToastWindow.OpenFileLocation(persisted.FilePath);
@@ -134,14 +145,24 @@ public partial class App
                 }, DispatcherPriority.Normal, "capture.result-complete-post"))
                 {
                     persisted.Output.Dispose();
-                    ResetCapturingWithoutUiRestore();
+                    LetNextCaptureStart(restoreUi: false);
                 }
             }, TaskScheduler.Default);
     }
 
     /// <param name="document">What it was cut from, to correct it later.</param>
-    private void HandleStickerResult(Bitmap result, string providerName, StickerDocument? document = null)
+    private void HandleStickerResult(Bitmap result, string providerName, StickerDocument? document = null, bool fromEditor = false)
     {
+        void LetNextCaptureStart(bool restoreUi = true)
+        {
+            if (fromEditor)
+                return;
+            if (restoreUi)
+                ResetCapturing();
+            else
+                ResetCapturingWithoutUiRestore();
+        }
+
         var settings = _settingsService!.Settings;
         if (!TryResolveCaptureOutputPath(
                 () => $"{Helpers.FileNameTemplate.Format(settings.FileNameTemplate, result.Width, result.Height, _captureForegroundProcessName)}_sticker.png",
@@ -162,7 +183,7 @@ public partial class App
                     var error = task.Exception?.GetBaseException();
                     if (!TryPostToAppDispatcher(() =>
                     {
-                        ResetCapturing();
+                        LetNextCaptureStart();
                         ShowCaptureProcessingFailed(
                             "Sticker error",
                             "OddSnap could not finish the sticker result. Try again, or check Settings -> Stickers.",
@@ -172,7 +193,7 @@ public partial class App
                     {
                         if (error is not null)
                             AppDiagnostics.LogError("capture.sticker-result-failed", error);
-                        ResetCapturingWithoutUiRestore();
+                        LetNextCaptureStart(restoreUi: false);
                     }
                     return;
                 }
@@ -184,7 +205,7 @@ public partial class App
                 if (!TryPostToAppDispatcher(() =>
                 {
                     var copySucceeded = copyRequested && TryCopyCaptureOutputToClipboard(persisted.Output, persisted.FilePath, clipboardPayload, clipboardPrepareError);
-                    ResetCapturing();
+                    LetNextCaptureStart();
 
                     if (settings.RevealAfterCapture && persisted.FilePath != null)
                         ToastWindow.OpenFileLocation(persisted.FilePath);
@@ -215,7 +236,7 @@ public partial class App
                 }, DispatcherPriority.Normal, "capture.sticker-result-complete-post"))
                 {
                     persisted.Output.Dispose();
-                    ResetCapturingWithoutUiRestore();
+                    LetNextCaptureStart(restoreUi: false);
                 }
             }, TaskScheduler.Default);
     }

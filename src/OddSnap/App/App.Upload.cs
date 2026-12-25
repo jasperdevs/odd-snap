@@ -121,7 +121,7 @@ public partial class App
                             : prefix + currentName;
                     }
                     entry.UploadError = null;
-                    EnsureHistoryService().SaveEntry(entry);
+                    EnsureHistoryService().UpdateEntry(entry);
                 }
 
                 var host = Uri.TryCreate(result.Url, UriKind.Absolute, out var uploadUri)
@@ -179,7 +179,7 @@ public partial class App
 
             entry.UploadProvider = string.IsNullOrWhiteSpace(providerName) ? "Upload" : providerName;
             entry.UploadError = string.IsNullOrWhiteSpace(error) ? "Upload failed" : error;
-            EnsureHistoryService().SaveEntry(entry);
+            EnsureHistoryService().UpdateEntry(entry);
         }
         catch (Exception ex)
         {
@@ -202,7 +202,7 @@ public partial class App
             entry.UploadUrl = url;
             entry.UploadProvider = string.IsNullOrWhiteSpace(providerName) ? "Upload" : providerName;
             entry.UploadError = null;
-            EnsureHistoryService().SaveEntry(entry);
+            EnsureHistoryService().UpdateEntry(entry);
         }
         catch (Exception ex)
         {

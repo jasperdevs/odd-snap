@@ -81,7 +81,6 @@ public partial class SettingsWindow : Window
     private bool _deferHistoryMonitor;
     private bool _pendingTrayHistoryOpen;
     private bool _trayHistoryOpenScheduled;
-    private int _historyTabLoadVersion;
     private bool _historyTabLoadScheduled;
     private bool _historyTabLoadPreserveTransientState;
     private bool _testUploadInProgress;
@@ -207,6 +206,7 @@ public partial class SettingsWindow : Window
             FfmpegInstaller.ProgressChanged -= FfmpegInstaller_ProgressChanged;
             _historyLoadCts?.Cancel();
             _historyLoadCts?.Dispose();
+            _historyLoadCts = null;
             CancelActiveUploadTests();
             CancelImageSearchWork();
             _imageIndexRefreshTimer.Stop();
@@ -410,6 +410,8 @@ public partial class SettingsWindow : Window
             try
             {
                 InvalidateHistoryCategoryCaches();
+                if (HistoryTab.IsChecked != true)
+                    _historyImageCacheReady = false;
                 _pendingHistoryDataRefresh = true;
                 QueueHistoryRefresh(reloadFromDisk: false);
             }
@@ -679,17 +681,15 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        _historyTabLoadVersion++;
         _historyTabLoadPreserveTransientState |= preserveTransientState;
         if (_historyTabLoadScheduled)
             return;
 
         _historyTabLoadScheduled = true;
-        var scheduledVersion = _historyTabLoadVersion;
         if (!TryPostToSettingsDispatcher(() =>
         {
             _historyTabLoadScheduled = false;
-            if (!IsLoaded || _isClosed || HistoryTab.IsChecked != true || scheduledVersion != _historyTabLoadVersion)
+            if (!IsLoaded || _isClosed || HistoryTab.IsChecked != true)
                 return;
 
             var preserveState = _historyTabLoadPreserveTransientState;
@@ -705,8 +705,14 @@ public partial class SettingsWindow : Window
     {
         _historyRefreshTimer.Stop();
 
-        if (!IsLoaded || _isClosed || HistoryTab.IsChecked != true)
+        if (!IsLoaded || _isClosed)
             return;
+
+        if (HistoryTab.IsChecked != true)
+        {
+            _historyImageCacheReady = false; // read again the next time it is opened
+            return;
+        }
 
         if (_historyRefreshInProgress || _historyLoadInProgress)
         {
@@ -738,6 +744,9 @@ public partial class SettingsWindow : Window
             }
             else
             {
+                // Another list is open. The pictures did not hear of this change.
+                if (refreshLoadedData && HistoryCategoryCombo.SelectedIndex != 0)
+                    _historyImageCacheReady = false;
                 ScheduleHistoryTabLoad(preserveTransientState: true);
                 PrimeHistoryFingerprint();
             }
@@ -1028,7 +1037,7 @@ public partial class SettingsWindow : Window
         if (FileNameTemplatePreviewText is null)
             return;
 
-        FileNameTemplatePreviewText.Text = $"Preview: {LocalizationService.AsCode(Helpers.FileNameTemplate.FormatExample(template))}.png";
+        FileNameTemplatePreviewText.Text = LocalizationService.Format("Preview: {0}.png", LocalizationService.AsCode(Helpers.FileNameTemplate.FormatExample(template)));
     }
 
     private void LoadFileNameTokenButtons()

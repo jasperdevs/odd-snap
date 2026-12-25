@@ -120,6 +120,15 @@ public partial class SettingsWindow
         UpdateHistoryActionButtons();
     }
 
+    /// <summary>The service counts in English: "Indexing screenshots 12/80".</summary>
+    private static string DescribeIndexing(string status)
+    {
+        const string start = "Indexing screenshots";
+        return status.StartsWith(start, StringComparison.OrdinalIgnoreCase)
+            ? LocalizationService.Translate(start) + status[start.Length..]
+            : status;
+    }
+
     /// <summary>
     /// The first of them get their cards. An unchanged list keeps the cards it has, which can be fewer than are
     /// wanted now: a search shows the first page of the same list.
@@ -325,7 +334,7 @@ public partial class SettingsWindow
         var status = _imageSearchIndexService.StatusText;
         if (status.StartsWith("Indexing screenshots", StringComparison.OrdinalIgnoreCase))
         {
-            HistorySearchStatusText.Text = status;
+            HistorySearchStatusText.Text = DescribeIndexing(status);
             return;
         }
 

@@ -415,13 +415,18 @@ public partial class SettingsWindow
         }
     }
 
+    private string? _renderedHistoryQuery;
+
     private void RenderHistoryItems()
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         _useVirtualizedImageHistory = ShouldUseVirtualizedImageHistory(_filteredHistoryItems);
         if (_useVirtualizedImageHistory)
         {
-            RenderVirtualizedHistoryItems(resetScrollPosition: true);
+            // Deleting one of them must not jump back to the first.
+            string shown = $"{_imageSearchQuery}\n{GetHistoryUploadStateFilter()}\n{GetHistoryUploadProviderFilter()}";
+            RenderVirtualizedHistoryItems(resetScrollPosition: shown != _renderedHistoryQuery);
+            _renderedHistoryQuery = shown;
             LocalizeHistoryContent();
             return;
         }
@@ -1252,7 +1257,7 @@ public partial class SettingsWindow
             UpdateSelectModeControls();
 
             SetHistoryDeleteStatus(string.Empty);
-            LoadCurrentHistoryTab();
+            LoadCurrentHistoryTab(preserveTransientState: true);
             UpdateImageSearchActionButtons();
             UpdateHistoryActionButtons();
         }

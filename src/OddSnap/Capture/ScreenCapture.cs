@@ -247,16 +247,12 @@ public static class ScreenCapture
 
     public static Bitmap CropRegion(Bitmap fullScreenshot, Rectangle selection)
     {
-        // Clamp to bitmap bounds
-        int x = Math.Max(0, selection.X);
-        int y = Math.Max(0, selection.Y);
-        int w = Math.Min(selection.Width, fullScreenshot.Width - x);
-        int h = Math.Min(selection.Height, fullScreenshot.Height - y);
-
-        if (w <= 0 || h <= 0)
+        // Only what is on the picture. A window can lie partly beyond the left or upper edge of the screen, and what
+        // is cut off there must not be added at the other side.
+        var cropRect = Rectangle.Intersect(selection, new Rectangle(Point.Empty, fullScreenshot.Size));
+        if (cropRect.Width <= 0 || cropRect.Height <= 0)
             return new Bitmap(1, 1);
 
-        var cropRect = new Rectangle(x, y, w, h);
         return fullScreenshot.Clone(cropRect, fullScreenshot.PixelFormat);
     }
 

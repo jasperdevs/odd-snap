@@ -88,7 +88,7 @@ public partial class SettingsWindow
             await Task.Run(_settingsService.FlushPendingWritesOrThrow);
             applyImportedSettings?.Invoke();
             if (_isClosed) return;
-            LoadSettings();
+            ReloadSettings();
             SetSettingsImportExportStatus(string.Empty);
             ToastWindow.Show("Settings imported", "Settings have been applied.");
         }
@@ -184,8 +184,8 @@ public partial class SettingsWindow
         {
             _settingsService.Settings = new AppSettings();
             _settingsService.Save();
-            HotkeyChanged?.Invoke();
-            LoadSettings();
+            (SettingsImported ?? HotkeyChanged)?.Invoke();
+            ReloadSettings();
             RefreshToolbarLayoutDesigner();
             SetSettingsImportExportStatus(string.Empty);
             ToastWindow.Show("Settings reset", "Defaults have been applied.");
@@ -249,7 +249,7 @@ public partial class SettingsWindow
     {
         try
         {
-            LoadSettings();
+            ReloadSettings();
             RefreshToolbarLayoutDesigner();
             OddSnapUiCaptureVisibility.SetShowInScreenshots(_settingsService.Settings.ShowOddSnapUiInScreenshots);
         }

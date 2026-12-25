@@ -173,13 +173,16 @@ public static partial class UploadService
         public static GoogleDriveUploadId Fail(string error) => new(false, "", new UploadResult { Error = error });
     }
 
+    /// <summary>File names can hold #, % and ?, which mean something else in an address.</summary>
+    internal static string EscapePath(string path) => string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
+
     private static async Task<UploadResult> UploadOneDrive(string filePath, UploadSettings s, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(s.OneDriveAccessToken))
             return new UploadResult { Error = "OneDrive access token not configured" };
 
         string folder = string.IsNullOrWhiteSpace(s.OneDriveFolder) ? "OddSnap" : s.OneDriveFolder.Trim('/');
-        string url = $"https://graph.microsoft.com/v1.0/me/drive/root:/{folder}/{Path.GetFileName(filePath)}:/content";
+        string url = $"https://graph.microsoft.com/v1.0/me/drive/root:/{EscapePath(folder)}/{Uri.EscapeDataString(Path.GetFileName(filePath))}:/content";
 
         using var req = new HttpRequestMessage(HttpMethod.Put, url);
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", s.OneDriveAccessToken);
@@ -421,8 +424,8 @@ public static partial class UploadService
         }
 
         string fileName = Path.GetFileName(filePath);
-        string remotePath = baseUri.AbsolutePath.TrimEnd('/') + "/" + fileName;
-        string url = new Uri(baseUri, Uri.EscapeDataString(fileName)).ToString();
+        string remotePath = Uri.UnescapeDataString(baseUri.AbsolutePath).TrimEnd('/') + "/" + fileName;
+        string url = new Uri(baseUri, Uri.EscapeDataString(fileName)).AbsoluteUri;
 
         var config = new FtpConfig
         {
@@ -432,16 +435,16 @@ public static partial class UploadService
 
         using var client = new AsyncFtpClient(baseUri.Host, s.FtpUsername, s.FtpPassword ?? string.Empty, baseUri.Port > 0 ? baseUri.Port : 21, config);
         cancellationToken.ThrowIfCancellationRequested();
-        await client.Connect();
+        await client.Connect(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        await client.UploadFile(filePath, remotePath, FtpRemoteExists.Overwrite, createRemoteDir: true);
+        await client.UploadFile(filePath, remotePath, FtpRemoteExists.Overwrite, createRemoteDir: true, token: cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         await client.Disconnect();
 
         return new UploadResult
         {
             Success = true,
-            Url = string.IsNullOrWhiteSpace(s.FtpPublicUrl) ? url : s.FtpPublicUrl.TrimEnd('/') + "/" + fileName
+            Url = string.IsNullOrWhiteSpace(s.FtpPublicUrl) ? url : s.FtpPublicUrl.TrimEnd('/') + "/" + Uri.EscapeDataString(fileName)
         };
     }
 
@@ -468,12 +471,20 @@ public static partial class UploadService
             string remotePath = remoteDir.TrimEnd('/') + "/" + Path.GetFileName(filePath);
             using var fs = File.OpenRead(filePath);
             cancellationToken.ThrowIfCancellationRequested();
-            client.UploadFile(fs, remotePath, true);
+            try
+            {
+                using var stop = cancellationToken.Register(client.Disconnect);
+                client.UploadFile(fs, remotePath, true);
+            }
+            catch (Exception ex) when (cancellationToken.IsCancellationRequested && ex is not OperationCanceledException)
+            {
+                throw new OperationCanceledException("The upload was stopped.", ex, cancellationToken);
+            }
             cancellationToken.ThrowIfCancellationRequested();
             client.Disconnect();
             string publicUrl = string.IsNullOrWhiteSpace(s.SftpPublicUrl)
-                ? $"sftp://{s.SftpHost}{remotePath}"
-                : s.SftpPublicUrl.TrimEnd('/') + "/" + Path.GetFileName(filePath);
+                ? $"sftp://{s.SftpHost}{EscapePath(remotePath)}"
+                : s.SftpPublicUrl.TrimEnd('/') + "/" + Uri.EscapeDataString(Path.GetFileName(filePath));
             return new UploadResult { Success = true, Url = publicUrl };
         }, cancellationToken);
     }
@@ -493,7 +504,7 @@ public static partial class UploadService
         if (string.IsNullOrWhiteSpace(s.WebDavUrl) || string.IsNullOrWhiteSpace(s.WebDavUsername))
             return new UploadResult { Error = "WebDAV URL or username not configured" };
 
-        string url = s.WebDavUrl.TrimEnd('/') + "/" + Path.GetFileName(filePath);
+        string url = s.WebDavUrl.TrimEnd('/') + "/" + Uri.EscapeDataString(Path.GetFileName(filePath));
         using var req = new HttpRequestMessage(HttpMethod.Put, url);
         var auth = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{s.WebDavUsername}:{s.WebDavPassword}"));
         req.Headers.Authorization = new AuthenticationHeaderValue("Basic", auth);
@@ -504,7 +515,7 @@ public static partial class UploadService
             var body = await ReadUploadResponseTextAsync(resp, cancellationToken);
             return new UploadResult { Error = BuildHttpError("WebDAV upload", resp, body, TryParseJson(body)) };
         }
-        return new UploadResult { Success = true, Url = string.IsNullOrWhiteSpace(s.WebDavPublicUrl) ? url : s.WebDavPublicUrl.TrimEnd('/') + "/" + Path.GetFileName(filePath) };
+        return new UploadResult { Success = true, Url = string.IsNullOrWhiteSpace(s.WebDavPublicUrl) ? url : s.WebDavPublicUrl.TrimEnd('/') + "/" + Uri.EscapeDataString(Path.GetFileName(filePath)) };
     }
 
     // ─── S3-Compatible (AWS S3, Cloudflare R2, Backblaze B2, etc.) ──
@@ -530,8 +541,8 @@ public static partial class UploadService
             : $"https://{endpoint}/{s.S3Bucket}/{key}";
 
         // AWS Signature v4
-        string dateStamp = DateTime.UtcNow.ToString("yyyyMMdd");
-        string amzDate = DateTime.UtcNow.ToString("yyyyMMddTHHmmssZ");
+        string dateStamp = DateTime.UtcNow.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+        string amzDate = DateTime.UtcNow.ToString("yyyyMMddTHHmmssZ", System.Globalization.CultureInfo.InvariantCulture);
         string payloadHash;
         using (var hashStream = File.OpenRead(filePath))
         {
@@ -584,7 +595,7 @@ public static partial class UploadService
     private static string BuildS3ObjectKey(string filePath, UploadSettings s)
     {
         var ext = Path.GetExtension(filePath).ToLowerInvariant();
-        var fileName = $"{DateTime.UtcNow:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}{ext}";
+        var fileName = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{DateTime.UtcNow:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}{ext}");
         return string.IsNullOrWhiteSpace(s.S3PathPrefix)
             ? $"oddsnap/{fileName}"
             : $"{s.S3PathPrefix.TrimEnd('/')}/oddsnap/{fileName}";

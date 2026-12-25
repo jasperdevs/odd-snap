@@ -247,6 +247,16 @@ public sealed partial class RegionOverlayForm
     private Rectangle PlaceMagnifier(Point cursor, bool showInfo, Rectangle selection = default, Rectangle readout = default, Rectangle opposite = default) =>
         CursorLabelPlacement.Place(cursor, selection, new Size(PickerMagnifierForm.TotalW, PickerMagnifierForm.GetTotalHeight(showInfo)), ClientRectangle, 12, readout, opposite);
 
+    /// <summary>The color under a click. The magnifier only knows the one where the mouse last moved, which may be elsewhere or nowhere yet.</summary>
+    private string HexAt(Point point)
+    {
+        var pixel = new Rectangle(Math.Clamp(point.X, 0, _bmpW - 1), Math.Clamp(point.Y, 0, _bmpH - 1), 1, 1);
+        if (ScreenshotPixelSampler.CopyArgbRegion(_screenshot, pixel, out var copied) is not { Length: > 0 } pixels || copied != pixel)
+            return _hexStr;
+        var color = Color.FromArgb(pixels[0]);
+        return $"{color.R:X2}{color.G:X2}{color.B:X2}";
+    }
+
     private void BuildMagnifier()
     {
         int cx = Math.Clamp(_pickerCursorPos.X, 0, _bmpW - 1);

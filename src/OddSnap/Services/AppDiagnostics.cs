@@ -27,7 +27,7 @@ public static class AppDiagnostics
     /// <summary>When false nothing is written and no logs folder is created.</summary>
     public static bool Enabled { get; set; } = true;
 
-    public static string CurrentLogPath => Path.Combine(AppStoragePaths.LogDirectory, $"oddsnap-{DateTime.Now:yyyyMMdd}.log");
+    public static string CurrentLogPath => Path.Combine(AppStoragePaths.LogDirectory, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"oddsnap-{DateTime.Now:yyyyMMdd}.log"));
 
     public static void LogInfo(string context, string message)
         => Write("INFO", context, message, exception: null);
