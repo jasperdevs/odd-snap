@@ -148,6 +148,8 @@ public static partial class UninstallService
     {
         if (OperatingSystem.IsLinux() && Platform.Linux.GnomeShortcuts.IsHere && !IsDevelopmentCopy)
             Platform.Linux.GnomeShortcuts.Set([]);
+        if (OperatingSystem.IsLinux() && Platform.Linux.CosmicShortcuts.IsHere && !IsDevelopmentCopy)
+            Platform.Linux.CosmicShortcuts.Set([]);
         if (OperatingSystem.IsLinux() && !IsDevelopmentCopy)
             File.Delete(KdeEntry);
         string? target = null;

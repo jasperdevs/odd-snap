@@ -1055,16 +1055,18 @@ internal sealed class PortalShortcuts(Portal? portal)
         lock (_all)
             list = _all.Select(entry => (entry.Key, Describe(entry.Key), KeySymbols.ToTrigger(entry.Value.Modifiers, entry.Value.Key), entry.Value.Pressed)).ToList();
         // A copy from a build folder must not take over what belongs to the installed one.
-        bool usesGnome = GnomeShortcuts.IsHere && !UninstallService.IsDevelopmentCopy;
-        if (usesGnome && !portal!.HasShortcuts)
+        Func<IReadOnlyList<(string, string, string)>, bool>? set = UninstallService.IsDevelopmentCopy ? null
+            : GnomeShortcuts.IsHere ? GnomeShortcuts.Set
+            : CosmicShortcuts.IsHere ? CosmicShortcuts.Set
+            : null;
+        if (set is not null && !portal!.HasShortcuts)
         {
-            if (!portal.ListenForShortcuts(list) || !GnomeShortcuts.Set([.. list.Where(shortcut => shortcut.Item3 is not null).Select(shortcut => (shortcut.Item1, shortcut.Item2, shortcut.Item3!))]))
-                AppDiagnostics.LogWarning("linux.shortcuts", "GNOME did not take the shortcuts.");
+            if (!portal.ListenForShortcuts(list) || !set([.. list.Where(shortcut => shortcut.Item3 is not null).Select(shortcut => (shortcut.Item1, shortcut.Item2, shortcut.Item3!))]))
+                AppDiagnostics.LogWarning("linux.shortcuts", "The settings of the desktop did not take the shortcuts.");
             return;
         }
 
-        if (usesGnome)
-            GnomeShortcuts.Set([]); // from before GNOME was updated
+        set?.Invoke([]); // from before the desktop was updated
         if (list.Count > 0 && !portal!.BindShortcuts(list))
             AppDiagnostics.LogWarning("linux.shortcuts", "The desktop did not take the shortcuts.");
     }

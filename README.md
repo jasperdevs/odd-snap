@@ -77,7 +77,7 @@ For macOS 13 and newer. Open the file and drag OddSnap into Applications. The fi
   <a href="https://github.com/jasperdevs/odd-snap/releases/latest/download/App-OddSnap-Linux-arm64.AppImage"><img src="assets/readme/linux-arm64.svg" alt="Linux: Arm64" height="48" /></a>
 </p>
 
-For most distributions, with GNOME, KDE Plasma, and other desktops, on Wayland and X11. Allow the file to run as a program, then open it:
+For most distributions, with GNOME, KDE Plasma, COSMIC, and other desktops, on Wayland and X11. Allow the file to run as a program, then open it:
 
 ```bash
 chmod +x App-OddSnap-Linux-x64.AppImage
