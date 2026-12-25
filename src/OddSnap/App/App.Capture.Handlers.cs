@@ -135,7 +135,6 @@ public partial class App
                         else
                         {
                             persisted.Output.Dispose();
-                            ToastWindow.Show("Screenshot ready", "", persisted.FilePath);
                         }
                     }
 
