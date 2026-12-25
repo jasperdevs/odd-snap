@@ -661,6 +661,6 @@ details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
 }
 @media (max-width: 480px) { .brand .name { display: none; } .brand .logo { display: block; } }
 @media (max-width: 370px) {
-  .nav nav a { padding-inline: 6px; font-size: 0.875rem; }
+  .nav nav a { padding-inline: 5px; font-size: 0.875rem; }
   .nav nav a span { display: none; }
 }

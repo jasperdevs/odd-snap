@@ -18,6 +18,8 @@
   <a href="https://getoddsnap.com/downloads/"><img src="assets/readme/linux.svg" alt="Download for Linux" height="48" /></a>
   &nbsp;
   <a href="https://getoddsnap.com/"><img src="assets/readme/website.png" alt="Website" height="48" /></a>
+  &nbsp;
+  <a href="https://discord.gg/SbqR2C2wBC"><img src="assets/readme/discord.svg" alt="Join the Discord" height="48" /></a>
 </p>
 
 <p align="center">
@@ -412,7 +414,7 @@ All three come from the same code. [ARCHITECTURE.md](ARCHITECTURE.md) explains h
 
 ## Contributing
 
-Pull requests are welcome. For a larger change, please open an issue first. Donations help keep OddSnap free.
+Pull requests are welcome. For a larger change, please open an issue first. For questions and ideas, [join the Discord](https://discord.gg/SbqR2C2wBC). Donations help keep OddSnap free.
 
 <p>
   <a href="https://github.com/jasperdevs/odd-snap/issues/new/choose"><img src="assets/readme/report.png" alt="Report a problem" height="48" /></a>
