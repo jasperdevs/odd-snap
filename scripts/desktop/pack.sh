@@ -51,7 +51,12 @@ osx-*)
     ditto -x -k "$out"/*-Portable.zip "$work/image"
     rm "$out"/*-Portable.zip
     ln -s /Applications "$work/image/Applications"
-    hdiutil create -volname OddSnap -srcfolder "$work/image" -fs HFS+ -format ULFO -ov "$image"
+    # macOS sometimes still looks at the new files, and then it fails with "Resource busy".
+    for try in 1 2 3 4 5; do
+        hdiutil create -volname OddSnap -srcfolder "$work/image" -fs HFS+ -format ULFO -ov "$image" && break
+        [ "$try" -lt 5 ] || exit 1
+        sleep $((try * 5))
+    done
     if [ -n "${MAC_SIGN_APP:-}" ]; then
         # The time comes from a server of Apple that sometimes doesn't answer.
         for try in 1 2 3 4 5; do
