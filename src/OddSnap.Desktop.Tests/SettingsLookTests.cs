@@ -67,7 +67,7 @@ public class SettingsLookTests
         finally
         {
             window.Close();
-            LocalizationService.ApplyTo(new TextBlock(), "en");
+            LocalizationService.ApplyCurrentCulture("en");
         }
 
         string Shown(string name)

@@ -32,7 +32,7 @@ public partial class SettingsWindow
         if (isIndexing)
         {
             ReindexAllProgressPanel.Visibility = Visibility.Visible;
-            ReindexAllBtn.Content = status;
+            ReindexAllBtn.Content = DescribeIndexing(status);
             ReindexAllBtn.IsEnabled = false;
             UpdateReindexAllButtonLabel(
                 LocalizationService.Translate("Image search indexing is already running."),
@@ -262,7 +262,6 @@ public partial class SettingsWindow
             if (!IsLoaded || _suppressHistorySearchBoxTextEvents)
                 return;
 
-            SetImageSearchRowAutoHidden(false);
             var text = ImageSearchBox.Text ?? "";
 
             if (HistoryCategoryCombo.SelectedIndex == 0)
@@ -311,13 +310,6 @@ public partial class SettingsWindow
                 LocalizationService.Translate("Search failed"),
                 LocalizationService.Translate("OddSnap could not update history search. Edit the query or retry from History.") + "\n" + ex.Message);
         }
-    }
-
-    private void ImageSearchBox_FocusChanged(object sender, RoutedEventArgs e)
-    {
-        if (ImageSearchBox.IsKeyboardFocused)
-            SetImageSearchRowAutoHidden(false);
-
     }
 
     private void ImageSearchBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -397,14 +389,6 @@ public partial class SettingsWindow
 
     private void HistoryPanel_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {
-        if (HistoryCategoryCombo.SelectedIndex == 0 && _settingsService.Settings.ShowImageSearchBar)
-        {
-            var shouldHideSearch = e.VerticalOffset > 18 &&
-                                   !ImageSearchBox.IsKeyboardFocused &&
-                                   string.IsNullOrWhiteSpace(_imageSearchQuery);
-            SetImageSearchRowAutoHidden(shouldHideSearch);
-        }
-
         if (_useVirtualizedImageHistory)
         {
             UpdateVirtualizedHistoryViewport();

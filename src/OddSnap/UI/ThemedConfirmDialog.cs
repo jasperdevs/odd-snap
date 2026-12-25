@@ -13,6 +13,8 @@ namespace OddSnap.UI;
 /// </summary>
 internal sealed class ThemedConfirmDialog : Window
 {
+    private Action? _whenYes;
+
     public bool Confirmed { get; private set; }
 
     private ThemedConfirmDialog(string title, string message, string primaryText, string secondaryText, bool danger)
@@ -85,6 +87,16 @@ internal sealed class ThemedConfirmDialog : Window
         return dialog.Confirmed;
     }
 
+    /// <summary>A question where the window stays until what follows from a yes is done.</summary>
+    public static void Ask(string title, string message, string primaryText, string secondaryText, Action whenYes)
+    {
+        var dialog = new ThemedConfirmDialog(title, message, primaryText, secondaryText, danger: false) { _whenYes = whenYes };
+        dialog.ShowAlone();
+        // GNOME takes no notice of a window that is not listed anywhere, and what follows may need it to.
+        dialog.ShowInTaskbar = true;
+        dialog.ShowDialog();
+    }
+
     /// <summary>For windows that are not from WPF. The caller sets the owner and shows it.</summary>
     public static ThemedConfirmDialog Create(string title, string message, string primaryText, string secondaryText) => new(title, message, primaryText, secondaryText, danger: true);
 
@@ -141,7 +153,10 @@ internal sealed class ThemedConfirmDialog : Window
 
         var primary = WindowParts.Answer(primaryText, () =>
         {
+            if (Confirmed)
+                return;
             Confirmed = true;
+            _whenYes?.Invoke();
             Close();
         }, does: true);
         primary.IsDefault = true;

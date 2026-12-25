@@ -53,7 +53,7 @@ internal static class GnomeShortcuts
             "last-region" => "last",
             "pin-last" => "pin",
             "copy-only" => "copy",
-            "fullscreen" or "scan" or "sticker" or "toolbar" => id,
+            "fullscreen" or "scan" or "sticker" or "toolbar" or "recent" => id,
             _ => "capture"
         };
         const string tell = $"gdbus call --session --dest {Portal.Name} --object-path {Portal.Place} --method {Portal.Name}.Press \"$2\" >/dev/null 2>&1 || exec \"$1\" \"$3\"";

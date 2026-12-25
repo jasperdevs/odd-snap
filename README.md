@@ -390,6 +390,7 @@ OddSnap.exe open         # choose a picture to edit
 OddSnap.exe open a.png   # edit a picture
 OddSnap.exe paste        # edit the copied picture
 OddSnap.exe history      # open the history
+OddSnap.exe recent       # show or hide the recent captures
 OddSnap.exe settings     # open the settings
 ```
 

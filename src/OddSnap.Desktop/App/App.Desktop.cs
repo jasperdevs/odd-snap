@@ -29,8 +29,10 @@ public partial class App
     static partial void AskForScreen(ref bool isAllowed)
     {
         isAllowed = Desktop.Current.CanCapture;
-        if (!isAllowed)
-            Desktop.Current.AskToCapture();
+        if (isAllowed)
+            return;
+        Desktop.Current.AskToCapture();
+        isAllowed = Desktop.Current.CanCapture;
     }
 
     static partial void PrepareRecording(bool showCursor) => Desktop.Current.PrepareRecording(showCursor);

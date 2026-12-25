@@ -870,7 +870,8 @@ public partial class App
     /// <param name="document">The same picture with its drawings apart, if there are any.</param>
     private void HandleCaptureOrOpenEditor(Bitmap result, bool useAiRedirect, bool copyOnly, DrawingDocument? document = null)
     {
-        if (copyOnly || !_settingsService!.Settings.OpenEditorAfterCapture)
+        // The shortcut that sends a capture on to an AI does that at once: the editor would save it as any other.
+        if (copyOnly || useAiRedirect || !_settingsService!.Settings.OpenEditorAfterCapture)
         {
             HandleCaptureResult(result, useAiRedirect, document: document, copyOnly: copyOnly);
             return;

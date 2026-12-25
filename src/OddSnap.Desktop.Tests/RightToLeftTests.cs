@@ -208,7 +208,7 @@ public class RightToLeftTests
         finally
         {
             window.Close();
-            LocalizationService.ApplyTo(new TextBlock(), "en");
+            LocalizationService.ApplyCurrentCulture("en");
         }
     });
 
@@ -248,7 +248,7 @@ public class RightToLeftTests
         finally
         {
             window.Close();
-            LocalizationService.ApplyTo(new TextBlock(), "en");
+            LocalizationService.ApplyCurrentCulture("en");
         }
     });
 }

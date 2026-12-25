@@ -2612,5 +2612,10 @@
   "What's new in OddSnap": "Τι νέο υπάρχει στο OddSnap",
   "Don't show again": "Να μην εμφανιστεί ξανά",
   "Show what's new after an update": "Εμφάνιση νέων στοιχείων μετά από ενημέρωση",
-  "Show the changes once when a new version is installed.": "Εμφάνιση των αλλαγών μία φορά όταν εγκατασταθεί νέα έκδοση."
+  "Show the changes once when a new version is installed.": "Εμφάνιση των αλλαγών μία φορά όταν εγκατασταθεί νέα έκδοση.",
+  "The camera could not start. The recording goes on without it.": "Δεν ήταν δυνατή η εκκίνηση της κάμερας. Η εγγραφή συνεχίζεται χωρίς αυτήν.",
+  "Allow screenshots": "Να επιτρέπονται στιγμιότυπα",
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "Το GNOME ρωτά μία φορά αν το OddSnap μπορεί να τραβά εικόνες της οθόνης.",
+  "Discord": "Discord",
+  "Ask questions and share ideas": "Κάντε ερωτήσεις και μοιραστείτε ιδέες"
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 namespace OddSnap.Helpers;
 
 public static class FileNameTemplate
@@ -24,16 +25,16 @@ public static class FileNameTemplate
             template = DefaultTemplate;
 
         var result = template
-            .Replace("{datetime}", now.ToString("yyyyMMdd_HHmmss"))
-            .Replace("{date}", now.ToString("yyyyMMdd"))
-            .Replace("{time}", now.ToString("HHmmss"))
-            .Replace("{year}", now.ToString("yyyy"))
-            .Replace("{month}", now.ToString("MM"))
-            .Replace("{day}", now.ToString("dd"))
-            .Replace("{hour}", now.ToString("HH"))
-            .Replace("{min}", now.ToString("mm"))
-            .Replace("{sec}", now.ToString("ss"))
-            .Replace("{ms}", now.ToString("fff"))
+            .Replace("{datetime}", now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture))
+            .Replace("{date}", now.ToString("yyyyMMdd", CultureInfo.InvariantCulture))
+            .Replace("{time}", now.ToString("HHmmss", CultureInfo.InvariantCulture))
+            .Replace("{year}", now.ToString("yyyy", CultureInfo.InvariantCulture))
+            .Replace("{month}", now.ToString("MM", CultureInfo.InvariantCulture))
+            .Replace("{day}", now.ToString("dd", CultureInfo.InvariantCulture))
+            .Replace("{hour}", now.ToString("HH", CultureInfo.InvariantCulture))
+            .Replace("{min}", now.ToString("mm", CultureInfo.InvariantCulture))
+            .Replace("{sec}", now.ToString("ss", CultureInfo.InvariantCulture))
+            .Replace("{ms}", now.ToString("fff", CultureInfo.InvariantCulture))
             .Replace("{process}", string.IsNullOrWhiteSpace(processName) ? "unknown" : processName.Trim())
             .Replace("{w}", width > 0 ? width.ToString() : "")
             .Replace("{h}", height > 0 ? height.ToString() : "")
@@ -49,7 +50,7 @@ public static class FileNameTemplate
         result = result.Trim('_', '-', '.', ' ');
 
         if (string.IsNullOrWhiteSpace(result) || result.Equals("oddsnap", StringComparison.OrdinalIgnoreCase))
-            result = $"oddsnap_{now:yyyy-MM-dd_HH-mm-ss}_{randomToken}";
+            result = string.Create(CultureInfo.InvariantCulture, $"oddsnap_{now:yyyy-MM-dd_HH-mm-ss}_{randomToken}");
 
         return result;
     }

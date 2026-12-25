@@ -23,6 +23,8 @@ public sealed class HotkeyService : IDisposable
     private const int HOTKEY_TOOLBAR = 9015;
     private const int HOTKEY_RECORD_GIF = 9016;
     private const int HOTKEY_COPY_ONLY = 9018;
+    private const int HOTKEY_RECENT = 9019;
+    private const int HOTKEY_FREEFORM = 9020;
     private bool _captureRegistered;
     private bool _ocrRegistered;
     private bool _pickerRegistered;
@@ -35,8 +37,10 @@ public sealed class HotkeyService : IDisposable
     private bool _scrollCaptureRegistered;
     private bool _aiRedirectRegistered;
     private bool _centerRegistered;
+    private bool _freeformRegistered;
     private bool _lastRegionRegistered;
     private bool _pinLastRegistered;
+    private bool _recentRegistered;
     private bool _recordGifRegistered;
     private bool _toolbarRegistered;
     private bool _copyOnlyRegistered;
@@ -60,8 +64,10 @@ public sealed class HotkeyService : IDisposable
     public event Action? ScrollCaptureHotkeyPressed;
     public event Action? AiRedirectHotkeyPressed;
     public event Action? CenterHotkeyPressed;
+    public event Action? FreeformHotkeyPressed;
     public event Action? LastRegionHotkeyPressed;
     public event Action? PinLastHotkeyPressed;
+    public event Action? RecentHotkeyPressed;
     public event Action? RecordGifHotkeyPressed;
     public event Action? ToolbarHotkeyPressed;
     public event Action? CopyOnlyHotkeyPressed;
@@ -142,8 +148,10 @@ public sealed class HotkeyService : IDisposable
         User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_SCROLL_CAPTURE);
         User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_AI_REDIRECT);
         User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_CENTER);
+        User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_FREEFORM);
         User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_LAST_REGION);
         User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_PIN_LAST);
+        User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_RECENT);
         _captureRegistered = false;
         _ocrRegistered = false;
         _pickerRegistered = false;
@@ -156,8 +164,10 @@ public sealed class HotkeyService : IDisposable
         _scrollCaptureRegistered = false;
         _aiRedirectRegistered = false;
         _centerRegistered = false;
+        _freeformRegistered = false;
         _lastRegionRegistered = false;
         _pinLastRegistered = false;
+        _recentRegistered = false;
         User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_TOOLBAR);
         _toolbarRegistered = false;
         User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_RECORD_GIF);
@@ -226,6 +236,9 @@ public sealed class HotkeyService : IDisposable
         return RegisterHotkey(ref _centerRegistered, HOTKEY_CENTER, modifiers, key);
     }
 
+    public bool RegisterFreeform(uint modifiers, uint key)
+        => RegisterHotkey(ref _freeformRegistered, HOTKEY_FREEFORM, modifiers, key);
+
     public bool RegisterRecordGif(uint modifiers, uint key)
         => RegisterHotkey(ref _recordGifRegistered, HOTKEY_RECORD_GIF, modifiers, key);
 
@@ -236,6 +249,9 @@ public sealed class HotkeyService : IDisposable
 
     public bool RegisterPinLast(uint modifiers, uint key)
         => RegisterHotkey(ref _pinLastRegistered, HOTKEY_PIN_LAST, modifiers, key);
+
+    public bool RegisterRecent(uint modifiers, uint key)
+        => RegisterHotkey(ref _recentRegistered, HOTKEY_RECENT, modifiers, key);
 
     public bool RegisterToolbar(uint modifiers, uint key)
         => RegisterHotkey(ref _toolbarRegistered, HOTKEY_TOOLBAR, modifiers, key);
@@ -261,8 +277,10 @@ public sealed class HotkeyService : IDisposable
         if (_scrollCaptureRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_SCROLL_CAPTURE); _scrollCaptureRegistered = false; }
         if (_aiRedirectRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_AI_REDIRECT); _aiRedirectRegistered = false; }
         if (_centerRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_CENTER); _centerRegistered = false; }
+        if (_freeformRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_FREEFORM); _freeformRegistered = false; }
         if (_lastRegionRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_LAST_REGION); _lastRegionRegistered = false; }
         if (_pinLastRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_PIN_LAST); _pinLastRegistered = false; }
+        if (_recentRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_RECENT); _recentRegistered = false; }
         if (_toolbarRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_TOOLBAR); _toolbarRegistered = false; }
         if (_recordGifRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_RECORD_GIF); _recordGifRegistered = false; }
         if (_copyOnlyRegistered) { User32.UnregisterHotKey(IntPtr.Zero, HOTKEY_COPY_ONLY); _copyOnlyRegistered = false; }
@@ -289,8 +307,10 @@ public sealed class HotkeyService : IDisposable
         else if (id == HOTKEY_SCROLL_CAPTURE) { InvokeHandlersSafely(ScrollCaptureHotkeyPressed, "hotkey.scroll-capture"); handled = true; }
         else if (id == HOTKEY_AI_REDIRECT) { InvokeHandlersSafely(AiRedirectHotkeyPressed, "hotkey.ai-redirect"); handled = true; }
         else if (id == HOTKEY_CENTER) { InvokeHandlersSafely(CenterHotkeyPressed, "hotkey.center"); handled = true; }
+        else if (id == HOTKEY_FREEFORM) { InvokeHandlersSafely(FreeformHotkeyPressed, "hotkey.freeform"); handled = true; }
         else if (id == HOTKEY_LAST_REGION) { InvokeHandlersSafely(LastRegionHotkeyPressed, "hotkey.last-region"); handled = true; }
         else if (id == HOTKEY_PIN_LAST) { InvokeHandlersSafely(PinLastHotkeyPressed, "hotkey.pin-last"); handled = true; }
+        else if (id == HOTKEY_RECENT) { InvokeHandlersSafely(RecentHotkeyPressed, "hotkey.recent"); handled = true; }
         else if (id == HOTKEY_TOOLBAR) { InvokeHandlersSafely(ToolbarHotkeyPressed, "hotkey.toolbar"); handled = true; }
         else if (id == HOTKEY_RECORD_GIF) { InvokeHandlersSafely(RecordGifHotkeyPressed, "hotkey.record-gif"); handled = true; }
         else if (id == HOTKEY_COPY_ONLY) { InvokeHandlersSafely(CopyOnlyHotkeyPressed, "hotkey.copy-only"); handled = true; }

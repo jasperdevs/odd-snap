@@ -19,6 +19,9 @@ internal static class AppThread
 
     static AppThread()
     {
+        // Every test that waits for its turn holds one, and what the app does in the background needs some too.
+        ThreadPool.GetMinThreads(out _, out int forFiles);
+        ThreadPool.SetMinThreads(64, forFiles);
         // Settings looks for a newer version when it opens, and tests stay off the network.
         var news = typeof(UpdateService).GetField("_cached", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
         news.SetValue(null, new UpdateCheckResult(UpdateService.GetCurrentVersionLabel(), "", false, ""));
@@ -125,7 +128,7 @@ internal static class AppThread
     /// <summary>What copies, selects all and undoes. The system decides it and not the look.</summary>
     public static Avalonia.Input.RawInputModifiers CommandKey => OperatingSystem.IsMacOS() ? Avalonia.Input.RawInputModifiers.Meta : Avalonia.Input.RawInputModifiers.Control;
 
-    private static (Avalonia.Controls.TopLevel Top, Avalonia.Point At) Place(FrameworkElement element, Point? at)
+    public static (Avalonia.Controls.TopLevel Top, Avalonia.Point At) Place(FrameworkElement element, Point? at)
     {
         var surface = (ViewSurface)element.Surface!;
         var point = element.TransformToAncestor(surface.Root).Transform(at ?? new Point(element.RenderSize.Width / 2, element.RenderSize.Height / 2));

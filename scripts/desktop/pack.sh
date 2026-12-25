@@ -53,7 +53,12 @@ osx-*)
     ln -s /Applications "$work/image/Applications"
     hdiutil create -volname OddSnap -srcfolder "$work/image" -fs HFS+ -format ULFO -ov "$image"
     if [ -n "${MAC_SIGN_APP:-}" ]; then
-        codesign --sign "$MAC_SIGN_APP" --timestamp ${MAC_KEYCHAIN:+--keychain "$MAC_KEYCHAIN"} "$image"
+        # The time comes from a server of Apple that sometimes doesn't answer.
+        for try in 1 2 3 4 5; do
+            codesign --force --sign "$MAC_SIGN_APP" --timestamp ${MAC_KEYCHAIN:+--keychain "$MAC_KEYCHAIN"} "$image" && break
+            [ "$try" -lt 5 ] || exit 1
+            sleep $((try * 15))
+        done
     fi
     if [ -n "${MAC_NOTARY_PROFILE:-}" ]; then
         xcrun notarytool submit "$image" --wait --keychain-profile "$MAC_NOTARY_PROFILE" ${MAC_KEYCHAIN:+--keychain "$MAC_KEYCHAIN"}

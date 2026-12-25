@@ -2612,5 +2612,10 @@
   "What's new in OddSnap": "OddSnap में नया क्या है",
   "Don't show again": "फिर न दिखाएँ",
   "Show what's new after an update": "अपडेट के बाद नया क्या है दिखाएँ",
-  "Show the changes once when a new version is installed.": "नया संस्करण इंस्टॉल होने पर बदलाव एक बार दिखाएँ।"
+  "Show the changes once when a new version is installed.": "नया संस्करण इंस्टॉल होने पर बदलाव एक बार दिखाएँ।",
+  "The camera could not start. The recording goes on without it.": "कैमरा शुरू नहीं हो सका। रिकॉर्डिंग इसके बिना जारी है।",
+  "Allow screenshots": "स्क्रीनशॉट की अनुमति दें",
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME एक बार पूछता है कि क्या OddSnap स्क्रीन की तस्वीरें ले सकता है।",
+  "Discord": "Discord",
+  "Ask questions and share ideas": "सवाल पूछें और विचार साझा करें"
 }

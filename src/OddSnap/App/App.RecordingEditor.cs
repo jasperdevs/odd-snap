@@ -42,6 +42,9 @@ public partial class App
             if (await Task.Run(() => RecordingExporter.Read(path)) is not { } info)
                 return;
 
+            if (!(caption && info.HasSound) && !(new FileInfo(path).Length > limit))
+                return;
+
             ToastWindow.Show("Finishing your recording", caption && info.HasSound ? "Writing captions..." : "Making it smaller...");
             var captions = caption && info.HasSound ? await Task.Run(() => CaptionService.TranscribeAsync(path, settings.CaptionModel, null, CancellationToken.None)) : [];
             if (captions.Count > 0 || new FileInfo(path).Length > limit)

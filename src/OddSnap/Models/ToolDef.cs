@@ -93,6 +93,7 @@ new("rect",        "Rectangle select", '\uE257', CaptureMode.Rectangle, 0),
         new("_recordGif", "Record GIF", ToolGlyphs.RecordGlyph, null, 2),
         new("_lastRegion", "Last captured region", '\uE257', null, 2),
         new("_pinLast", "Pin last capture on top", '\uE718', null, 2),
+        new("_recent", "Recent captures", '\uE81C', null, 2),
         new("_toolbar", "Show/hide toolbar", '\uE713', null, 2),
     };
 

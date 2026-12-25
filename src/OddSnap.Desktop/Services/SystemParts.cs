@@ -164,7 +164,10 @@ internal static class PrintService
 {
     public static bool Print(Bitmap picture, IWin32Window? owner = null)
     {
-        string path = Path.Combine(Path.GetTempPath(), $"OddSnap print {DateTime.Now:yyyy-MM-dd HH-mm-ss}.pdf");
+        // The viewer needs the file for as long as it is open, so the ones from other days go now.
+        foreach (var old in new DirectoryInfo(Path.GetTempPath()).EnumerateFiles("OddSnap print *.pdf").Where(file => file.LastWriteTimeUtc < DateTime.UtcNow.AddDays(-1)))
+            try { old.Delete(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        string path = Path.Combine(Path.GetTempPath(), string.Create(System.Globalization.CultureInfo.InvariantCulture, $"OddSnap print {DateTime.Now:yyyy-MM-dd HH-mm-ss}.pdf"));
         using (picture)
         using (var file = File.Create(path))
             PdfWriter.Write(picture, file);

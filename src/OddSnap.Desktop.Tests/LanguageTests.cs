@@ -43,7 +43,7 @@ public sealed class LanguageTests
         finally
         {
             window.Close();
-            LocalizationService.ApplyTo(new TextBlock(), "en");
+            LocalizationService.ApplyCurrentCulture("en");
         }
         Assert.True(cut.Count == 0, string.Join(Environment.NewLine, cut));
     });

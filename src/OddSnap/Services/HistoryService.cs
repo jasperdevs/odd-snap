@@ -380,7 +380,7 @@ public sealed partial class HistoryService : IDisposable
     public HistoryEntry SaveStickerEntry(Bitmap sticker, string? providerName = null)
     {
         var now = DateTime.Now;
-        var fileName = $"oddsnap_sticker_{now:yyyyMMdd_HHmmss_fff}.png";
+        var fileName = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"oddsnap_sticker_{now:yyyyMMdd_HHmmss_fff}.png");
         var stickerDir = Helpers.CaptureSavePath.GetMonthDirectory(Stickers, now);
         var filePath = Path.Combine(stickerDir, fileName);
 
@@ -457,7 +457,7 @@ public sealed partial class HistoryService : IDisposable
         var now = DateTime.Now;
         var format = CaptureOutputService.ForNewCapture(CaptureImageFormat);
         string ext = CaptureOutputService.GetExtension(format);
-        var fileName = $"oddsnap_{now:yyyyMMdd_HHmmss_fff}.{ext}";
+        var fileName = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"oddsnap_{now:yyyyMMdd_HHmmss_fff}.{ext}");
         var captureDir = Helpers.CaptureSavePath.GetMonthDirectory(_directory, now);
         var filePath = Path.Combine(captureDir, fileName);
 
@@ -718,6 +718,19 @@ public sealed partial class HistoryService : IDisposable
                 $"Failed to delete {context} file {Path.GetFileName(filePath)}: {ex.Message}",
                 ex);
         }
+    }
+
+    /// <summary>Saves what changed in an entry, unless it was deleted meanwhile, as during an upload.</summary>
+    public void UpdateEntry(HistoryEntry entry)
+    {
+        lock (_gate)
+        {
+            if (!_entriesByPath.ContainsKey(entry.FilePath))
+                return;
+            QueueEntryUpsert_NoLock(entry);
+            ScheduleFlush_NoLock();
+        }
+        NotifyChanged();
     }
 
     public void SaveEntry(HistoryEntry entry)

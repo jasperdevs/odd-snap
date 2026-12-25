@@ -20,6 +20,7 @@ public partial class App
         _hotkeyService.ScanHotkeyPressed += () => OnToolHotkeyPressed(CaptureMode.Scan);
         _hotkeyService.StickerHotkeyPressed += () => OnToolHotkeyPressed(CaptureMode.Sticker);
         _hotkeyService.CenterHotkeyPressed += () => OnToolHotkeyPressed(CaptureMode.Center);
+        _hotkeyService.FreeformHotkeyPressed += () => OnToolHotkeyPressed(CaptureMode.Freeform);
         _hotkeyService.RulerHotkeyPressed += () => OnToolHotkeyPressed(CaptureMode.Ruler);
         _hotkeyService.GifHotkeyPressed += OnRecordHotkeyPressed;
         _hotkeyService.RecordGifHotkeyPressed += () => ToggleRecording(RecordingFormat.GIF);
@@ -29,6 +30,7 @@ public partial class App
         _hotkeyService.AiRedirectHotkeyPressed += OnAiRedirectHotkeyPressed;
         _hotkeyService.LastRegionHotkeyPressed += OnLastRegionHotkeyPressed;
         _hotkeyService.PinLastHotkeyPressed += PinLastCapture;
+        _hotkeyService.RecentHotkeyPressed += ToggleRecentCaptures;
         _hotkeyService.ToolbarHotkeyPressed += ToggleCaptureToolbar;
         _hotkeyService.CopyOnlyHotkeyPressed += OnCopyOnlyHotkeyPressed;
 
@@ -46,6 +48,8 @@ public partial class App
         TryRegister(_hotkeyService.RegisterScan(s.ScanHotkeyModifiers, s.ScanHotkeyKey), "Scanner", s.ScanHotkeyModifiers, s.ScanHotkeyKey);
         TryRegister(_hotkeyService.RegisterSticker(s.StickerHotkeyModifiers, s.StickerHotkeyKey), "Sticker", s.StickerHotkeyModifiers, s.StickerHotkeyKey);
         TryRegister(_hotkeyService.RegisterCenter(s.CenterHotkeyModifiers, s.CenterHotkeyKey), "Center select", s.CenterHotkeyModifiers, s.CenterHotkeyKey);
+        var (freeformModifiers, freeformKey) = s.GetToolHotkey("free");
+        TryRegister(_hotkeyService.RegisterFreeform(freeformModifiers, freeformKey), "Freeform select", freeformModifiers, freeformKey);
         TryRegister(_hotkeyService.RegisterRuler(s.RulerHotkeyModifiers, s.RulerHotkeyKey), "Ruler", s.RulerHotkeyModifiers, s.RulerHotkeyKey);
         TryRegister(_hotkeyService.RegisterGif(s.GifHotkeyModifiers, s.GifHotkeyKey), "Record", s.GifHotkeyModifiers, s.GifHotkeyKey);
         TryRegister(_hotkeyService.RegisterFullscreen(s.FullscreenHotkeyModifiers, s.FullscreenHotkeyKey), "Fullscreen", s.FullscreenHotkeyModifiers, s.FullscreenHotkeyKey);
@@ -58,6 +62,8 @@ public partial class App
         TryRegister(_hotkeyService.RegisterRecordGif(recordGifModifiers, recordGifKey), "Record GIF", recordGifModifiers, recordGifKey);
         var (pinModifiers, pinKey) = s.GetToolHotkey("_pinLast");
         TryRegister(_hotkeyService.RegisterPinLast(pinModifiers, pinKey), "Pin last capture on top", pinModifiers, pinKey);
+        var (recentModifiers, recentKey) = s.GetToolHotkey("_recent");
+        TryRegister(_hotkeyService.RegisterRecent(recentModifiers, recentKey), "Recent captures", recentModifiers, recentKey);
         var (toolbarModifiers, toolbarKey) = s.GetToolHotkey("_toolbar");
         TryRegister(_hotkeyService.RegisterToolbar(toolbarModifiers, toolbarKey), "Show/hide toolbar", toolbarModifiers, toolbarKey);
         var (copyOnlyModifiers, copyOnlyKey) = s.GetToolHotkey("_copyOnly");

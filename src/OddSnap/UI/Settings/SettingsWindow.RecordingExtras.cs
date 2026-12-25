@@ -217,6 +217,9 @@ public partial class SettingsWindow
 
     private bool _downloadingCaptionModel;
 
+    private bool _captionModelFailed;
+    private string _usualCaptionStatus = "";
+
     /// <summary>Turning captions on gets what they need. The card says how far it is.</summary>
     private async Task DownloadCaptionModelAsync()
     {
@@ -226,7 +229,9 @@ public partial class SettingsWindow
 
         _downloadingCaptionModel = true;
         CaptionModelCombo.IsEnabled = false;
-        string usual = CaptionStatusText.Text;
+        if (!_captionModelFailed)
+            _usualCaptionStatus = CaptionStatusText.Text;
+        _captionModelFailed = false;
         try
         {
             var progress = new Progress<double>(done =>
@@ -236,11 +241,12 @@ public partial class SettingsWindow
             });
             await Task.Run(() => CaptionService.DownloadAsync(model, progress, CancellationToken.None));
             _downloadingCaptionModel = false;
-            CaptionStatusText.Text = usual;
+            CaptionStatusText.Text = _usualCaptionStatus;
         }
         catch (Exception ex)
         {
             _downloadingCaptionModel = false;
+            _captionModelFailed = true;
             AppDiagnostics.LogWarning("settings.caption-model", ex.Message, ex);
             CaptionStatusText.Text = LocalizationService.Translate("The speech model could not be downloaded. Turn this off and on to try again.");
         }

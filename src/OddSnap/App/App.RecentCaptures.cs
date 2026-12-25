@@ -13,6 +13,15 @@ public partial class App
     private RecentCapturesWindow? _recentCapturesWindow;
     private int _recentCapturesOpening;
 
+    /// <summary>For the shortcut: pressing it again puts the window away.</summary>
+    private void ToggleRecentCaptures()
+    {
+        if (_recentCapturesWindow is { IsVisible: true } open)
+            open.Close();
+        else if (Volatile.Read(ref _isCapturing) == 0)
+            ShowRecentCaptures();
+    }
+
     private async void ShowRecentCaptures(bool activate = true)
     {
         if (Volatile.Read(ref _isShuttingDown) != 0) return;

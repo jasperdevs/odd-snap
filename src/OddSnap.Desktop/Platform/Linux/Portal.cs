@@ -14,7 +14,7 @@ namespace OddSnap.Platform.Linux;
 /// </summary>
 internal sealed class Portal
 {
-    private const string Service = "org.freedesktop.portal.Desktop", Root = "/org/freedesktop/portal/desktop", Prefix = "org.freedesktop.portal.";
+    private const string Service = "org.freedesktop.portal.Desktop", Root = "/org/freedesktop/portal/desktop", Prefix = "org.freedesktop.portal.", Id = "com.jasperdevs.oddsnap";
 
     private readonly DBusConnection _bus;
     private int _token;
@@ -34,7 +34,7 @@ internal sealed class Portal
             // Otherwise the portal has to guess which program is asking.
             await portal.Call("org.freedesktop.host.portal.Registry", "Register", "sa{sv}", (ref MessageWriter writer) =>
             {
-                writer.WriteString("com.jasperdevs.oddsnap");
+                writer.WriteString(Id);
                 writer.WriteDictionary(new Dictionary<string, VariantValue>());
             });
         }
@@ -157,6 +157,35 @@ internal sealed class Portal
         var (code, results) = await answer.Task.WaitAsync(cancellation);
         return code == 0 ? results : null;
     }
+
+    /// <summary>Whether the user was already asked about pictures of the screen, and said yes or no.</summary>
+    public bool HasAnswerForScreenshots() => Wait(async () =>
+    {
+        const string store = "org.freedesktop.impl.portal.PermissionStore";
+        try
+        {
+            return await _bus.CallMethodAsync(Compose(store, "/org/freedesktop/impl/portal/PermissionStore", store, "Lookup", "ss", static (ref MessageWriter writer) =>
+            {
+                writer.WriteString("screenshot");
+                writer.WriteString("screenshot");
+            }), static (message, _) =>
+            {
+                var reader = message.GetBodyReader();
+                var end = reader.ReadDictionaryStart();
+                while (reader.HasNext(end))
+                {
+                    string program = reader.ReadString();
+                    if (reader.ReadArrayOfString() is ["yes" or "no", ..] && program == Id)
+                        return true;
+                }
+                return false;
+            }, null);
+        }
+        catch (DBusErrorReplyException)
+        {
+            return false; // nobody was asked yet
+        }
+    }, TimeSpan.FromSeconds(1));
 
     /// <summary>A picture of everything, as a file. Null when the user said no.</summary>
     public string? TakeScreenshot() => WaitForUser(async () =>
@@ -347,7 +376,7 @@ internal sealed class Portal
         {
             writer.WriteString("OddSnap");
             writer.WriteUInt32(0);
-            writer.WriteString("com.jasperdevs.oddsnap");
+            writer.WriteString(Id);
             writer.WriteString(title);
             // It may contain markup there.
             writer.WriteString(System.Security.SecurityElement.Escape(text));

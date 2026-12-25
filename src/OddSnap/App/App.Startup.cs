@@ -127,6 +127,7 @@ public partial class App
         {
             var wizard = new SetupWizard(_settingsService);
             wizard.ShowDialog();
+            SoundService.Muted = _settingsService.Settings.MuteSounds;
             openSettingsAfterWizard = wizard.Tag as string == "OpenSettings";
         }
 

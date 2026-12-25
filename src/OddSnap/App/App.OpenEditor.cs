@@ -121,7 +121,7 @@ public partial class App
             string? provider = EnsureHistoryService().StickerEntries.FirstOrDefault(known => known.FilePath.Equals(window.Path, StringComparison.OrdinalIgnoreCase))?.UploadProvider;
             if (window.AsCopy || !Path.GetExtension(window.Path).Equals(".png", StringComparison.OrdinalIgnoreCase))
             {
-                HandleStickerResult(result, provider ?? "", window.Sticker);
+                HandleStickerResult(result, provider ?? "", window.Sticker, fromEditor: true);
                 return;
             }
 

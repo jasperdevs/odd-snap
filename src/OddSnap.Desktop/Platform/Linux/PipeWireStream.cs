@@ -22,6 +22,9 @@ internal sealed class PipeWireStream : IScreenStream
     private byte[] _latest, _next;
     private volatile bool _ended;
 
+    /// <summary>Where the picture of each monitor starts, when there are several.</summary>
+    private readonly int[] _corners;
+
     private static string PermissionFile => Path.Combine(AppStoragePaths.DataDirectory, "screencast-permission");
 
     public bool HasPointer { get; }
@@ -68,19 +71,47 @@ internal sealed class PipeWireStream : IScreenStream
         return Math.Abs(position.X * factor - monitor.Bounds.X) + Math.Abs(position.Y * factor - monitor.Bounds.Y) + Math.Abs(size.Height * factor - monitor.Bounds.Height);
     })!;
 
+    /// <param name="Visible">What of the monitor is in the recording.</param>
+    internal sealed record Part(uint Node, Rectangle Monitor, Rectangle Visible);
+
+    /// <summary>What GStreamer has to do. The pictures of several monitors are put together to one.</summary>
+    internal static IEnumerable<string> Steps(int file, IReadOnlyList<Part> parts, Rectangle visible)
+    {
+        string[] end = ["queue", "leaky=downstream", "max-size-buffers=2", "!", "fdsink", "fd=1", "sync=false"];
+        if (parts.Count == 1)
+            return ["-q", .. Read(parts[0]), "!", .. end];
+
+        var places = parts.SelectMany((part, index) => new[] { $"sink_{index}::xpos={part.Visible.X - visible.X}", $"sink_{index}::ypos={part.Visible.Y - visible.Y}" });
+        return ["-q", "compositor", "name=all", "background=transparent", .. places, "!", $"video/x-raw,format=BGRA,width={visible.Width},height={visible.Height},framerate=60/1", "!", .. end,
+            .. parts.SelectMany((part, index) => (string[])[.. Read(part), "!", "queue", "leaky=downstream", "max-size-buffers=2", "!", $"all.sink_{index}"])];
+
+        string[] Read(Part part) =>
+        [
+            "pipewiresrc", $"fd={file}", $"path={part.Node}", "do-timestamp=true", "keepalive-time=100", "always-copy=true", "!", "videoconvert", "!", "videoscale", "!",
+            $"video/x-raw,width={part.Monitor.Width},height={part.Monitor.Height}", "!",
+            "videocrop", $"left={part.Visible.X - part.Monitor.X}", $"top={part.Visible.Y - part.Monitor.Y}", $"right={part.Monitor.Right - part.Visible.Right}", $"bottom={part.Monitor.Bottom - part.Visible.Bottom}", "!",
+            "videoconvert", "!", $"video/x-raw,format=BGRA,width={part.Visible.Width},height={part.Visible.Height}"
+        ];
+    }
+
     private PipeWireStream(string program, Portal.Screencast cast, Rectangle area, IReadOnlyList<Monitor> monitors, TimeSpan patience)
     {
         _close = cast.Close;
         HasPointer = cast.HasPointer;
-        var (node, monitor, visible) = cast.Monitors.Select(shared => (shared.Node, MonitorOf(shared.Position, shared.Size, monitors).Bounds))
-            .Select(shared => (shared.Node, shared.Bounds, Rectangle.Intersect(area, shared.Bounds))).MaxBy(shared => (long)shared.Item3.Width * shared.Item3.Height);
-        if (visible is not { Width: > 0, Height: > 0 })
+        var parts = cast.Monitors.Select(shared => (shared.Node, Monitor: MonitorOf(shared.Position, shared.Size, monitors).Bounds))
+            .DistinctBy(shared => shared.Monitor)
+            .Select(shared => new Part(shared.Node, shared.Monitor, Rectangle.Intersect(area, shared.Monitor)))
+            .Where(part => part.Visible is { Width: > 0, Height: > 0 }).ToArray();
+        // Every monitor that the area is on has to be shared, or a part of the recording would be black.
+        if (parts.Length == 0 || monitors.Any(monitor => Rectangle.Intersect(area, monitor.Bounds) is { Width: > 0, Height: > 0 } && !parts.Any(part => part.Monitor == monitor.Bounds)))
         {
             File.Delete(PermissionFile); // so that it asks again
             throw new InvalidOperationException("The desktop shares another monitor than the one you selected. Try again, and choose this one too when it asks.");
         }
 
+        var visible = parts.Select(part => part.Visible).Aggregate(Rectangle.Union);
         _part = visible with { X = visible.X - area.X, Y = visible.Y - area.Y };
+        _corners = parts.Length == 1 ? [] : [.. parts.Select(part => ((part.Visible.Y - visible.Y) * visible.Width + part.Visible.X - visible.X) * 4)];
         _latest = new byte[visible.Width * visible.Height * 4];
         _next = new byte[_latest.Length];
 
@@ -88,14 +119,7 @@ internal sealed class PipeWireStream : IScreenStream
         int file = dup((int)cast.Remote.DangerousGetHandle());
         cast.Remote.Dispose();
         var start = new ProcessStartInfo(program) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        string[] steps =
-        [
-            "-q", "pipewiresrc", $"fd={file}", $"path={node}", "do-timestamp=true", "keepalive-time=100", "always-copy=true", "!", "videoconvert", "!", "videoscale", "!",
-            $"video/x-raw,width={monitor.Width},height={monitor.Height}", "!",
-            "videocrop", $"left={visible.X - monitor.X}", $"top={visible.Y - monitor.Y}", $"right={monitor.Right - visible.Right}", $"bottom={monitor.Bottom - visible.Bottom}", "!",
-            "videoconvert", "!", $"video/x-raw,format=BGRA,width={visible.Width},height={visible.Height}", "!", "queue", "leaky=downstream", "max-size-buffers=2", "!", "fdsink", "fd=1", "sync=false"
-        ];
-        foreach (var step in steps)
+        foreach (var step in Steps(file, parts, visible))
             start.ArgumentList.Add(step);
         try
         {
@@ -117,6 +141,9 @@ internal sealed class PipeWireStream : IScreenStream
             throw new InvalidOperationException("The screen could not be recorded. " + problems.ToString().Trim());
     }
 
+    /// <summary>One monitor can be there a moment before another. Until then its place is see-through.</summary>
+    internal static bool HasAllMonitors(byte[] picture, int[] corners) => Array.TrueForAll(corners, corner => picture[corner + 3] != 0);
+
     private void Read()
     {
         try
@@ -125,6 +152,8 @@ internal sealed class PipeWireStream : IScreenStream
             while (true)
             {
                 output.ReadExactly(_next);
+                if (!HasAllMonitors(_next, _corners))
+                    continue;
                 lock (_gate)
                     (_latest, _next) = (_next, _latest);
                 _first.Set();

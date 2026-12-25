@@ -196,7 +196,7 @@ public sealed partial class RegionOverlayForm
 
         if (_mode == CaptureMode.ColorPicker)
         {
-            ColorPicked?.Invoke(_hexStr);
+            ColorPicked?.Invoke(HexAt(e.Location));
             return;
         }
 

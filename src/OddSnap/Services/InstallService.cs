@@ -389,7 +389,7 @@ public static class InstallService
             key.SetValue("HelpLink", "https://github.com/jasperdevs/odd-snap/issues");
             key.SetValue("NoModify", 1, RegistryValueKind.DWord);
             key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
-            key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"));
+            key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture));
             try
             {
                 long totalBytes = 0;

@@ -174,6 +174,7 @@ internal static class MacIcons
         ["gpu"] = "memorychip",
         ["cpu"] = "cpu",
         ["download"] = "arrow.down.to.line",
+        ["recent"] = "clock",
         ["pin"] = "pin",
         ["save"] = "square.and.arrow.down",
         ["trash"] = "trash",

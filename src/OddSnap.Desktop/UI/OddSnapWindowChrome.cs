@@ -51,8 +51,14 @@ public static class OddSnapWindowChrome
     private static void RoundOff(Window window)
     {
         window.Clip = new RectangleGeometry(new Rect(window.RenderSize), PanelRadius, PanelRadius);
-        if (window.Content is Border card)
-            card.CornerRadius = new CornerRadius(PanelRadius);
+        if (window.Content is not Border card)
+            return;
+        card.CornerRadius = new CornerRadius(PanelRadius);
+        if (!OperatingSystem.IsLinux())
+            return;
+        // Nothing there gives it a shadow. This is the line around the other windows, see WindowFrame.
+        card.BorderThickness = new Thickness(1);
+        card.BorderBrush = new SolidColorBrush(Theme.IsDark ? System.Windows.Media.Color.FromArgb(0x1E, 255, 255, 255) : System.Windows.Media.Color.FromArgb(0x1E, 0, 0, 0));
     }
 
     /// <summary>The previews draw their own corners.</summary>

@@ -231,7 +231,7 @@ public partial class SettingsWindow
         {
             entry.UploadProvider = GetHistoryUploadAttemptProvider(UploadDestination.None);
             entry.UploadError = "File no longer exists.";
-            _historyService.SaveEntry(entry);
+            _historyService.UpdateEntry(entry);
             ToastWindow.ShowError("Upload failed", BuildHistoryUploadMissingFileToastBody(entry.FilePath), entry.FilePath);
             LoadCurrentHistoryTab(preserveTransientState: true);
             return;
@@ -253,7 +253,7 @@ public partial class SettingsWindow
             {
                 entry.UploadProvider = GetHistoryUploadAttemptProvider(destination);
                 entry.UploadError = "Choose an upload destination in Settings -> Uploads.";
-                _historyService.SaveEntry(entry);
+                _historyService.UpdateEntry(entry);
                 shouldReloadHistory = true;
                 ToastWindow.ShowError("Upload not configured", BuildHistoryUploadConfigurationToastBody(entry.UploadError), entry.FilePath);
                 return;
@@ -264,7 +264,7 @@ public partial class SettingsWindow
             {
                 entry.UploadProvider = UploadService.GetName(destination);
                 entry.UploadError = configurationError;
-                _historyService.SaveEntry(entry);
+                _historyService.UpdateEntry(entry);
                 shouldReloadHistory = true;
                 ToastWindow.ShowError("Upload not configured", BuildHistoryUploadConfigurationToastBody(entry.UploadError), entry.FilePath);
                 return;
@@ -279,7 +279,7 @@ public partial class SettingsWindow
                     ? UploadService.GetName(destination)
                     : result.ProviderName;
                 entry.UploadError = null;
-                _historyService.SaveEntry(entry);
+                _historyService.UpdateEntry(entry);
                 shouldReloadHistory = true;
                 try
                 {
@@ -296,7 +296,7 @@ public partial class SettingsWindow
                 var providerName = UploadService.GetName(destination);
                 entry.UploadProvider = providerName;
                 entry.UploadError = string.IsNullOrWhiteSpace(result.Error) ? "Upload failed." : result.Error;
-                _historyService.SaveEntry(entry);
+                _historyService.UpdateEntry(entry);
                 shouldReloadHistory = true;
                 ToastWindow.ShowError(
                     result.IsRateLimit ? "Upload rate-limited" : "Upload failed",
@@ -308,7 +308,7 @@ public partial class SettingsWindow
         {
             entry.UploadProvider = GetHistoryUploadAttemptProvider(destination);
             entry.UploadError = string.IsNullOrWhiteSpace(ex.Message) ? "Upload failed." : ex.Message;
-            _historyService.SaveEntry(entry);
+            _historyService.UpdateEntry(entry);
             shouldReloadHistory = true;
             ToastWindow.ShowError(
                 "Upload error",

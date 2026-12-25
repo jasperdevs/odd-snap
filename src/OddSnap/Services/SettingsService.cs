@@ -162,7 +162,7 @@ public sealed class SettingsService : IDisposable
     /// <summary>Backup and antivirus programs can hold the file for a moment.</summary>
     private static string ReadSettingsFile(string path)
     {
-        const int attempts = 10;
+        const int attempts = 30;
         for (int attempt = 1; ; attempt++)
         {
             try
@@ -207,7 +207,7 @@ public sealed class SettingsService : IDisposable
             return;
 
         if (File.Exists(_settingsPath))
-            File.Copy(_settingsPath, $"{_settingsPath}.unused-{DateTime.Now:yyyyMMdd-HHmmss-fff}", overwrite: false);
+            File.Copy(_settingsPath, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{_settingsPath}.unused-{DateTime.Now:yyyyMMdd-HHmmss-fff}"), overwrite: false);
         _keepUnusedFile = false;
     }
 

@@ -122,7 +122,10 @@ public sealed partial class RegionOverlayForm
     /// <summary>Translates a mouse position to the canvas, unless it is on a toolbar or menu. Null: already handled.</summary>
     private MouseEventArgs? MapEditorMouse(MouseEventArgs e, bool pressed = false)
     {
-        if (!IsEditorZoomed || IsPointInOverlayUi(e.Location))
+        // A drag that began on the picture stays on it, also where it passes below a toolbar.
+        bool dragging = !pressed && (_isSelecting || _isBlurring || _isArrowDragging || _isLineDragging || _isRulerDragging || _isCurvedArrowDragging ||
+            _isHighlighting || _isRectShapeDragging || _isCircleShapeDragging || _isSelectDragging || _isSelectResizing || _isEraserDragging);
+        if (!IsEditorZoomed || !dragging && IsPointInOverlayUi(e.Location))
             return e;
 
         if (pressed && (_colorPickerOpen || _fontPickerOpen || _emojiPickerOpen || _textStylePopupOpen))

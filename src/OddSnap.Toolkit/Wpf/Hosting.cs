@@ -454,7 +454,7 @@ internal sealed class WindowHost : AvaloniaWindow
     protected override Type StyleKeyOverride => typeof(AvaloniaWindow);
     public WindowSurface Surface { get; }
     public nint Handle => TryGetPlatformHandle()?.Handle ?? 0;
-    public double Scale => RenderScaling > 0 ? RenderScaling : 1;
+    public double Scale => ScreenSpace.PerUnit(RenderScaling);
 
     /// <summary>In pixels of the whole desktop.</summary>
     public Drawing.Rectangle Bounds_ => new(Place, new Drawing.Size((int)Math.Round(ClientSize.Width * Scale), (int)Math.Round((ClientSize.Height + (_frame?.Above ?? 0)) * Scale)));
@@ -709,7 +709,7 @@ internal sealed class PopupSurface : ViewSurface
         };
     }
 
-    public override double Scale => (Avalonia.Controls.TopLevel.GetTopLevel(View) ?? Avalonia.Controls.TopLevel.GetTopLevel(_below.View))?.RenderScaling ?? 1;
+    public override double Scale => ScreenSpace.PerUnit((Avalonia.Controls.TopLevel.GetTopLevel(View) ?? Avalonia.Controls.TopLevel.GetTopLevel(_below.View))?.RenderScaling ?? 1);
 
     /// <summary>The mouse goes through it, or it would close itself when it opens under the pointer.</summary>
     private bool IsTip => ((PopupRoot)Root).Child is Controls.ToolTip;

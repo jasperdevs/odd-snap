@@ -2612,5 +2612,10 @@
   "What's new in OddSnap": "Čo je nové v aplikácii OddSnap",
   "Don't show again": "Už nezobrazovať",
   "Show what's new after an update": "Zobraziť novinky po aktualizácii",
-  "Show the changes once when a new version is installed.": "Po inštalácii novej verzie raz zobrazí zmeny."
+  "Show the changes once when a new version is installed.": "Po inštalácii novej verzie raz zobrazí zmeny.",
+  "The camera could not start. The recording goes on without it.": "Kameru sa nepodarilo spustiť. Nahrávanie pokračuje bez nej.",
+  "Allow screenshots": "Povoliť snímky obrazovky",
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME sa raz opýta, či OddSnap smie vytvárať snímky obrazovky.",
+  "Discord": "Discord",
+  "Ask questions and share ideas": "Pýtajte sa a zdieľajte nápady"
 }

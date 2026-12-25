@@ -45,7 +45,6 @@ public partial class SettingsWindow
     private int _historyRenderCount;
     private int _gifRenderCount;
     private int _stickerRenderCount;
-    private bool _imageSearchRowAutoHidden;
     private bool _suppressHistorySearchBoxTextEvents;
     private const int HistoryInitialPageSize = 18;
     private const int ImageHistoryPageSize = HistoryInitialPageSize;
@@ -334,7 +333,6 @@ public partial class SettingsWindow
         _filteredHistoryItems = new List<HistoryItemVM>(); // otherwise an unchanged list is not drawn again
         HideHistoryEmptyState();
         HistoryCountText.Text = LocalizationService.Translate("Loading captures...");
-        _imageSearchRowAutoHidden = false;
         _lastImmediateSearchQuery = "";
         _lastImmediateSearchSources = ImageSearchSourceOptions.None;
         _lastImmediateSearchExactMatch = false;
@@ -417,13 +415,18 @@ public partial class SettingsWindow
         }
     }
 
+    private string? _renderedHistoryQuery;
+
     private void RenderHistoryItems()
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         _useVirtualizedImageHistory = ShouldUseVirtualizedImageHistory(_filteredHistoryItems);
         if (_useVirtualizedImageHistory)
         {
-            RenderVirtualizedHistoryItems(resetScrollPosition: true);
+            // Deleting one of them must not jump back to the first.
+            string shown = $"{_imageSearchQuery}\n{GetHistoryUploadStateFilter()}\n{GetHistoryUploadProviderFilter()}";
+            RenderVirtualizedHistoryItems(resetScrollPosition: shown != _renderedHistoryQuery);
+            _renderedHistoryQuery = shown;
             LocalizeHistoryContent();
             return;
         }
@@ -1254,7 +1257,7 @@ public partial class SettingsWindow
             UpdateSelectModeControls();
 
             SetHistoryDeleteStatus(string.Empty);
-            LoadCurrentHistoryTab();
+            LoadCurrentHistoryTab(preserveTransientState: true);
             UpdateImageSearchActionButtons();
             UpdateHistoryActionButtons();
         }

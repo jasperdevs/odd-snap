@@ -10,8 +10,8 @@ public sealed class HotkeyService : IDisposable
     private readonly Dictionary<string, IDisposable> _registered = [];
 
     public event Action? HotkeyPressed, OcrHotkeyPressed, PickerHotkeyPressed, ScanHotkeyPressed, RulerHotkeyPressed, StickerHotkeyPressed, GifHotkeyPressed,
-        FullscreenHotkeyPressed, ActiveWindowHotkeyPressed, ScrollCaptureHotkeyPressed, AiRedirectHotkeyPressed, CenterHotkeyPressed, LastRegionHotkeyPressed,
-        PinLastHotkeyPressed, RecordGifHotkeyPressed, ToolbarHotkeyPressed, CopyOnlyHotkeyPressed;
+        FullscreenHotkeyPressed, ActiveWindowHotkeyPressed, ScrollCaptureHotkeyPressed, AiRedirectHotkeyPressed, CenterHotkeyPressed, FreeformHotkeyPressed, LastRegionHotkeyPressed,
+        PinLastHotkeyPressed, RecentHotkeyPressed, RecordGifHotkeyPressed, ToolbarHotkeyPressed, CopyOnlyHotkeyPressed;
 
     private bool Register(string name, uint modifiers, uint key, Func<Action?> pressed)
     {
@@ -48,8 +48,10 @@ public sealed class HotkeyService : IDisposable
     public bool RegisterScrollCapture(uint modifiers, uint key) => Register("scroll-capture", modifiers, key, () => ScrollCaptureHotkeyPressed);
     public bool RegisterAiRedirect(uint modifiers, uint key) => Register("ai-redirect", modifiers, key, () => AiRedirectHotkeyPressed);
     public bool RegisterCenter(uint modifiers, uint key) => Register("center", modifiers, key, () => CenterHotkeyPressed);
+    public bool RegisterFreeform(uint modifiers, uint key) => Register("freeform", modifiers, key, () => FreeformHotkeyPressed);
     public bool RegisterLastRegion(uint modifiers, uint key) => Register("last-region", modifiers, key, () => LastRegionHotkeyPressed);
     public bool RegisterPinLast(uint modifiers, uint key) => Register("pin-last", modifiers, key, () => PinLastHotkeyPressed);
+    public bool RegisterRecent(uint modifiers, uint key) => Register("recent", modifiers, key, () => RecentHotkeyPressed);
     public bool RegisterRecordGif(uint modifiers, uint key) => Register("record-gif", modifiers, key, () => RecordGifHotkeyPressed);
     public bool RegisterToolbar(uint modifiers, uint key) => Register("toolbar", modifiers, key, () => ToolbarHotkeyPressed);
     public bool RegisterCopyOnly(uint modifiers, uint key) => Register("copy-only", modifiers, key, () => CopyOnlyHotkeyPressed);

@@ -2612,5 +2612,10 @@
   "What's new in OddSnap": "Novidades do OddSnap",
   "Don't show again": "Não mostrar novamente",
   "Show what's new after an update": "Mostrar as novidades após uma atualização",
-  "Show the changes once when a new version is installed.": "Mostrar as mudanças uma vez quando uma nova versão é instalada."
+  "Show the changes once when a new version is installed.": "Mostrar as mudanças uma vez quando uma nova versão é instalada.",
+  "The camera could not start. The recording goes on without it.": "Não foi possível iniciar a câmera. A gravação continua sem ela.",
+  "Allow screenshots": "Permitir capturas de tela",
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "O GNOME pergunta uma vez se o OddSnap pode capturar imagens da tela.",
+  "Discord": "Discord",
+  "Ask questions and share ideas": "Faça perguntas e compartilhe ideias"
 }

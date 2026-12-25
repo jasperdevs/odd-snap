@@ -322,7 +322,7 @@ public sealed partial class RecordingForm : ScreenPixelForm
             {
                 var oldSelection = _selection;
                 var oldCursor = _selectionCursor;
-                _selection = NormRect(_dragStart, e.Location);
+                _selection = DraggedArea(e.Location);
                 if (!_hasDragged)
                 {
                     int dx = e.Location.X - _dragStart.X;
@@ -369,7 +369,7 @@ public sealed partial class RecordingForm : ScreenPixelForm
                 : WindowDetector.ClickedWindow(_clickAutoDetectRect, e.Location);
             _selection = ResolveRecordingSelection(
                 _hasDragged,
-                NormRect(_dragStart, e.Location),
+                DraggedArea(e.Location),
                 detectedWindow);
             _clickAutoDetectRect = Rectangle.Empty;
             _selectionCursor = e.Location;
@@ -553,6 +553,17 @@ public sealed partial class RecordingForm : ScreenPixelForm
         return IsPaused ? $"{LocalizationService.Translate("Paused")}  {time}" : time;
     }
 
+    private Rectangle[]? _screenBounds;
+
+    private Rectangle DraggedArea(Point end)
+    {
+        var area = NormRect(_dragStart, end);
+        area.Offset(_virtualBounds.Location);
+        area = ScreenEdges.Reach(area, new Point(end.X + _virtualBounds.X, end.Y + _virtualBounds.Y), _screenBounds ??= [.. Native.MonitorAreas.All().Select(monitor => monitor.Bounds)]);
+        area.Offset(-_virtualBounds.X, -_virtualBounds.Y);
+        return area;
+    }
+
     private static Rectangle NormRect(Point a, Point b)
     {
         int x = Math.Min(a.X, b.X), y = Math.Min(a.Y, b.Y);
@@ -644,8 +655,12 @@ public sealed partial class RecordingForm : ScreenPixelForm
             _controlBar = null;
             _recordingBorder?.Dispose();
             _recordingBorder = null;
+            // Still here only when it was neither stopped nor discarded. Leaving the app would wait for it forever.
+            bool abandoned = _recorder is not null || _videoRecorder is not null;
             _recorder?.Dispose();
             _videoRecorder?.Dispose();
+            if (abandoned)
+                MarkFinished();
             _magHelper?.Dispose();
             _selectionAdorner?.Dispose();
             _selectionAdorner = null;

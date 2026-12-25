@@ -56,8 +56,8 @@ public sealed partial class RegionOverlayForm
     private Bitmap RenderLargeSelection(Rectangle selection)
     {
         // The same limits as ScreenCapture.CropRegion.
-        int x = Math.Max(0, selection.X), y = Math.Max(0, selection.Y);
-        int width = Math.Min(selection.Width, _bmpW - x), height = Math.Min(selection.Height, _bmpH - y);
+        selection.Intersect(new Rectangle(0, 0, _bmpW, _bmpH));
+        int x = selection.X, y = selection.Y, width = selection.Width, height = selection.Height;
         if (width <= 0 || height <= 0)
             return new Bitmap(1, 1);
 

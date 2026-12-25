@@ -142,7 +142,7 @@ public static partial class UninstallService
         key.SetValue("HelpLink", "https://github.com/jasperdevs/odd-snap/issues", RegistryValueKind.String);
         key.SetValue("NoModify", 1, RegistryValueKind.DWord);
         key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
-        key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"), RegistryValueKind.String);
+        key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture), RegistryValueKind.String);
         TrySetEstimatedSize(key, installDir);
     }
 
@@ -255,9 +255,39 @@ public static partial class UninstallService
         key.SetValue("OddSnap", $"\"{exe}\"", RegistryValueKind.String);
     }
 
+#if !STORE
+    /// <summary>The same that Windows runs from Installed apps. It closes OddSnap and removes the program and its entry.</summary>
+    private static void StartVelopackUninstall()
+    {
+        try
+        {
+            string? updater = Velopack.Locators.VelopackLocator.Current.UpdateExePath;
+            if (string.IsNullOrEmpty(updater) || !File.Exists(updater))
+                throw new FileNotFoundException("The updater that removes OddSnap was not found.");
+
+            using var _ = Process.Start(new ProcessStartInfo(updater, "--uninstall --silent")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WorkingDirectory = Path.GetTempPath() // the folder it starts in cannot be deleted
+            });
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogError("uninstall.velopack", ex);
+        }
+    }
+#endif
+
     public static void ScheduleInstallFolderRemoval()
     {
 #if !STORE
+        if (IsVelopackInstall())
+        {
+            StartVelopackUninstall();
+            return;
+        }
+
         var dir = GetInstallDirectory();
         if (!IsSafeInstallDirectoryForRemoval(dir))
             return;
