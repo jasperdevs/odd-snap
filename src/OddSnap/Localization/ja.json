@@ -2612,5 +2612,6 @@
   "What's new in OddSnap": "OddSnap の新機能",
   "Don't show again": "今後表示しない",
   "Show what's new after an update": "更新後に新機能を表示",
-  "Show the changes once when a new version is installed.": "新しいバージョンがインストールされたときに、変更点を一度だけ表示します。"
+  "Show the changes once when a new version is installed.": "新しいバージョンがインストールされたときに、変更点を一度だけ表示します。",
+  "The camera could not start. The recording goes on without it.": "カメラを起動できませんでした。録画はカメラなしで続行します。"
 }

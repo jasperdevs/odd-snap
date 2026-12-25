@@ -2612,5 +2612,6 @@
   "What's new in OddSnap": "Co je nového v OddSnapu",
   "Don't show again": "Příště nezobrazovat",
   "Show what's new after an update": "Zobrazit novinky po aktualizaci",
-  "Show the changes once when a new version is installed.": "Po instalaci nové verze jednou zobrazí změny."
+  "Show the changes once when a new version is installed.": "Po instalaci nové verze jednou zobrazí změny.",
+  "The camera could not start. The recording goes on without it.": "Kameru se nepodařilo spustit. Nahrávání pokračuje bez ní."
 }

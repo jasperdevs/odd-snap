@@ -2612,5 +2612,6 @@
   "What's new in OddSnap": "Az OddSnap újdonságai",
   "Don't show again": "Ne jelenjen meg többé",
   "Show what's new after an update": "Újdonságok megjelenítése frissítés után",
-  "Show the changes once when a new version is installed.": "Új verzió telepítése után egyszer megjeleníti a változásokat."
+  "Show the changes once when a new version is installed.": "Új verzió telepítése után egyszer megjeleníti a változásokat.",
+  "The camera could not start. The recording goes on without it.": "A kamerát nem sikerült elindítani. A felvétel nélküle folytatódik."
 }

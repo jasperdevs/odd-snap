@@ -2612,5 +2612,6 @@
   "What's new in OddSnap": "Kas jauns programmā OddSnap",
   "Don't show again": "Vairs nerādīt",
   "Show what's new after an update": "Rādīt jaunumus pēc atjaunināšanas",
-  "Show the changes once when a new version is installed.": "Vienreiz parādīt izmaiņas, kad ir instalēta jauna versija."
+  "Show the changes once when a new version is installed.": "Vienreiz parādīt izmaiņas, kad ir instalēta jauna versija.",
+  "The camera could not start. The recording goes on without it.": "Kameru neizdevās palaist. Ierakstīšana turpinās bez tās."
 }

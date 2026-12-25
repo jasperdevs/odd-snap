@@ -2612,5 +2612,6 @@
   "What's new in OddSnap": "Какво ново в OddSnap",
   "Don't show again": "Да не се показва повече",
   "Show what's new after an update": "Показване на новостите след актуализация",
-  "Show the changes once when a new version is installed.": "Показване на промените веднъж, когато се инсталира нова версия."
+  "Show the changes once when a new version is installed.": "Показване на промените веднъж, когато се инсталира нова версия.",
+  "The camera could not start. The recording goes on without it.": "Камерата не можа да се стартира. Записът продължава без нея."
 }

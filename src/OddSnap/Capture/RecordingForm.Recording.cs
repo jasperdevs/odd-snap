@@ -14,10 +14,21 @@ public sealed partial class RecordingForm
     private const string VideoPreviewSeekOffset = "0.40";
     private IDisposable? _desktopAudioSoundSuppression;
 
-    private static TaskCompletionSource? _unfinished;
+    private static readonly List<Task> Unfinished = [];
+    private TaskCompletionSource? _finished;
 
-    /// <summary>Done when no recording is running or still being saved.</summary>
-    public static Task Finished => Volatile.Read(ref _unfinished)?.Task ?? Task.CompletedTask;
+    /// <summary>Done when no recording is running or still being saved. One can start while the last is still being saved.</summary>
+    public static Task Finished
+    {
+        get
+        {
+            lock (Unfinished)
+            {
+                Unfinished.RemoveAll(recording => recording.IsCompleted);
+                return Task.WhenAll(Unfinished);
+            }
+        }
+    }
 
     /// <summary>Raised on any thread when a recording goes on without its sound. The text says which.</summary>
     public event Action<string>? SoundLost;
@@ -73,7 +84,13 @@ public sealed partial class RecordingForm
         _windowBehind.GiveFocusBack();
 
         Current = this;
-        Volatile.Write(ref _unfinished, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+        _finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (Unfinished)
+        {
+            Unfinished.RemoveAll(recording => recording.IsCompleted);
+            Unfinished.Add(_finished.Task);
+        }
+
         _desktopAudioSoundSuppression = _recordDesktop ? SoundService.SuppressPlayback() : null;
         try
         {
@@ -228,7 +245,7 @@ public sealed partial class RecordingForm
         Close();
     }
 
-    private static void MarkFinished() => Interlocked.Exchange(ref _unfinished, null)?.TrySetResult();
+    private void MarkFinished() => _finished?.TrySetResult();
 
     private void TransitionToRecordingSurface(Rectangle screenRegion)
     {

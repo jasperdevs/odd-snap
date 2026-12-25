@@ -93,8 +93,9 @@ public sealed partial class VideoRecorder : IDisposable
     internal static readonly WaveFormat DesktopSoundFormat = new(48000, 16, 2);
     internal static readonly WaveFormat MicrophoneSoundFormat = new(48000, 16, 1);
 
-    /// <summary>Raised when the recording goes on without a sound it should have had. The text says which.</summary>
+    /// <summary>Raised when the recording goes on without a sound or the camera it should have had. The text says which.</summary>
     public event Action<string>? SoundLost;
+    private const string CameraLost = "The camera could not start. The recording goes on without it.";
     private const string DesktopSoundLost = "Desktop audio could not be written. The recording may not contain desktop audio.";
     private const string MicrophoneSoundLost = "Microphone audio could not be written. The recording may not contain microphone audio.";
 
@@ -173,7 +174,11 @@ public sealed partial class VideoRecorder : IDisposable
             var deviceId = _webcamOptions.DeviceId;
             _webcamStart = Task.Run(() => WebcamSource.StartAsync(deviceId));
             _webcamStart.ContinueWith(
-                t => AppDiagnostics.LogWarning("recording.webcam-start", $"Camera could not start: {t.Exception?.GetBaseException().Message}", t.Exception),
+                t =>
+                {
+                    AppDiagnostics.LogWarning("recording.webcam-start", $"Camera could not start: {t.Exception?.GetBaseException().Message}", t.Exception);
+                    SoundLost?.Invoke(CameraLost);
+                },
                 TaskContinuationOptions.OnlyOnFaulted);
         }
 
@@ -192,6 +197,7 @@ public sealed partial class VideoRecorder : IDisposable
             outH = Math.Max(2, outH / 2 * 2);
         }
 
+        _outputSize = new Size(outW, outH);
         string codecArgs = BuildVideoCodecArguments(_format, _fps, _region.Width, _region.Height, outW, outH, scaledRecording);
 
         var args = $"-y -f matroska -i pipe:0 {codecArgs} \"{outputPath}\"";
@@ -682,8 +688,11 @@ public sealed partial class VideoRecorder : IDisposable
         }
     }
 
+    private Size _outputSize;
+
     private bool MuxAudio(string videoPath)
     {
+        bool failed = false;
         var tempAudioFiles = new[] { _desktopWavPath, _micWavPath }
             .Where(static path => !string.IsNullOrWhiteSpace(path))
             .Cast<string>()
@@ -729,6 +738,7 @@ public sealed partial class VideoRecorder : IDisposable
             else
             {
                 // Mux failed — keep the original video without audio
+                failed = true;
                 AppDiagnostics.LogWarning(
                     "recording.mux-audio",
                     result.TimedOut
@@ -740,14 +750,22 @@ public sealed partial class VideoRecorder : IDisposable
         catch (Exception ex)
         {
             // Mux failed — keep the original video without audio
+            failed = true;
             AppDiagnostics.LogWarning("recording.mux-audio", ex.Message, ex);
             TryDeleteRecordingTempFile(tempOut, "mux exception output");
         }
         finally
         {
-            // Clean up temp WAV files
-            foreach (var f in tempAudioFiles)
-                TryDeleteRecordingTempFile(f, "audio capture");
+            // When the video could not take it in, for example on a full disk, these are the only copy of the sound.
+            if (failed)
+            {
+                SoundLost?.Invoke(_desktopWavPath is not null ? DesktopSoundLost : MicrophoneSoundLost);
+            }
+            else
+            {
+                foreach (var f in tempAudioFiles)
+                    TryDeleteRecordingTempFile(f, "audio capture");
+            }
         }
 
         return false;
@@ -846,7 +864,7 @@ public sealed partial class VideoRecorder : IDisposable
     {
         string expectedDuration = GetCapturedVideoDurationSeconds().ToString("0.###", CultureInfo.InvariantCulture);
         string padDuration = Math.Max(0d, GetCapturedVideoDurationSeconds() - actualDurationSeconds).ToString("0.###", CultureInfo.InvariantCulture);
-        string videoCodec = GetRepairVideoCodecArguments(_format, _fps, _region.Size);
+        string videoCodec = GetRepairVideoCodecArguments(_format, _fps, _outputSize.IsEmpty ? _region.Size : _outputSize);
         string audioCodec = GetRepairAudioCodec(_format);
 
         if (!hasAudioTrack)

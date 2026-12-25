@@ -2612,5 +2612,6 @@
   "What's new in OddSnap": "Novedades de OddSnap",
   "Don't show again": "No volver a mostrar",
   "Show what's new after an update": "Mostrar las novedades después de una actualización",
-  "Show the changes once when a new version is installed.": "Mostrar los cambios una vez cuando se instala una versión nueva."
+  "Show the changes once when a new version is installed.": "Mostrar los cambios una vez cuando se instala una versión nueva.",
+  "The camera could not start. The recording goes on without it.": "No se pudo iniciar la cámara. La grabación continúa sin ella."
 }

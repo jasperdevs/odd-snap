@@ -2612,5 +2612,6 @@
   "What's new in OddSnap": "Nyheter i OddSnap",
   "Don't show again": "Visa inte igen",
   "Show what's new after an update": "Visa nyheter efter en uppdatering",
-  "Show the changes once when a new version is installed.": "Visa ändringarna en gång när en ny version har installerats."
+  "Show the changes once when a new version is installed.": "Visa ändringarna en gång när en ny version har installerats.",
+  "The camera could not start. The recording goes on without it.": "Kameran kunde inte starta. Inspelningen fortsätter utan den."
 }

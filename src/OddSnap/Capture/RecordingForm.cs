@@ -655,8 +655,12 @@ public sealed partial class RecordingForm : ScreenPixelForm
             _controlBar = null;
             _recordingBorder?.Dispose();
             _recordingBorder = null;
+            // Still here only when it was neither stopped nor discarded. Leaving the app would wait for it forever.
+            bool abandoned = _recorder is not null || _videoRecorder is not null;
             _recorder?.Dispose();
             _videoRecorder?.Dispose();
+            if (abandoned)
+                MarkFinished();
             _magHelper?.Dispose();
             _selectionAdorner?.Dispose();
             _selectionAdorner = null;

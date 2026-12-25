@@ -2612,5 +2612,6 @@
   "What's new in OddSnap": "OddSnap 新变化",
   "Don't show again": "不再显示",
   "Show what's new after an update": "更新后显示新变化",
-  "Show the changes once when a new version is installed.": "安装新版本后显示一次更改内容。"
+  "Show the changes once when a new version is installed.": "安装新版本后显示一次更改内容。",
+  "The camera could not start. The recording goes on without it.": "无法启动摄像头。录制将在没有摄像头的情况下继续。"
 }

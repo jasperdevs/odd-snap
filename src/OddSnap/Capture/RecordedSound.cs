@@ -38,6 +38,10 @@ internal sealed class RecordedSound(Stream output, WaveFormat format) : IDisposa
     {
         long expected = (long)(recorded.TotalSeconds * format.AverageBytesPerSecond);
         long missing = expected - written - count;
+        // A device begins a moment after the picture. Its first piece holds everything since then, so what is missing
+        // before it is known exactly, and leaving it out would keep the sound early to the end.
+        if (written == 0 && missing > 0)
+            return missing / format.BlockAlign * format.BlockAlign;
         return missing > Tolerance.TotalSeconds * format.AverageBytesPerSecond
             ? missing / format.BlockAlign * format.BlockAlign
             : 0;

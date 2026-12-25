@@ -2612,5 +2612,6 @@
   "What's new in OddSnap": "الجديد في OddSnap",
   "Don't show again": "عدم الإظهار مجددًا",
   "Show what's new after an update": "إظهار الجديد بعد التحديث",
-  "Show the changes once when a new version is installed.": "إظهار التغييرات مرة واحدة عند تثبيت إصدار جديد."
+  "Show the changes once when a new version is installed.": "إظهار التغييرات مرة واحدة عند تثبيت إصدار جديد.",
+  "The camera could not start. The recording goes on without it.": "تعذّر تشغيل الكاميرا. يستمر التسجيل من دونها."
 }
