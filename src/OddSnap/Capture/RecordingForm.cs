@@ -559,7 +559,7 @@ public sealed partial class RecordingForm : ScreenPixelForm
     {
         var area = NormRect(_dragStart, end);
         area.Offset(_virtualBounds.Location);
-        area = ScreenEdges.Reach(area, _screenBounds ??= [.. Native.MonitorAreas.All().Select(monitor => monitor.Bounds)]);
+        area = ScreenEdges.Reach(area, new Point(end.X + _virtualBounds.X, end.Y + _virtualBounds.Y), _screenBounds ??= [.. Native.MonitorAreas.All().Select(monitor => monitor.Bounds)]);
         area.Offset(-_virtualBounds.X, -_virtualBounds.Y);
         return area;
     }

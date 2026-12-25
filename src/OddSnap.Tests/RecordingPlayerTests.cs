@@ -14,15 +14,24 @@ public sealed class RecordingPlayerTests
     [Fact]
     public void DraggingToTheLastPixelTakesTheWholeScreen()
     {
-        Assert.Equal(Screen, ScreenEdges.Reach(new Rectangle(0, 0, 2559, 1439), [Screen, Second]));
-        Assert.Equal(new Rectangle(2600, 10, 1880, 1070), ScreenEdges.Reach(new Rectangle(2600, 10, 1879, 1069), [Screen, Second]));
+        Assert.Equal(Screen, ScreenEdges.Reach(new Rectangle(0, 0, 2559, 1439), new Point(2559, 1439), [Screen, Second]));
+        Assert.Equal(new Rectangle(2600, 10, 1880, 1070), ScreenEdges.Reach(new Rectangle(2600, 10, 1879, 1069), new Point(4479, 1079), [Screen, Second]));
+        // Only the side that the mouse is at.
+        Assert.Equal(new Rectangle(100, 0, 2460, 500), ScreenEdges.Reach(new Rectangle(100, 0, 2459, 500), new Point(2559, 500), [Screen, Second]));
     }
 
     [Fact]
     public void OtherAreasStayAsTheyWereDragged()
     {
-        foreach (var area in (Rectangle[])[new(5, 5, 100, 100), new(0, 0, 2560, 1440), new(0, 0, 2558, 1438), new(2559, 0, 0, 0)])
-            Assert.Equal(area, ScreenEdges.Reach(area, [Screen, Second]));
+        foreach (var area in (Rectangle[])[new(5, 5, 100, 100), new(0, 0, 2558, 1438), new(2559, 0, 0, 0)])
+            Assert.Equal(area, ScreenEdges.Reach(area, new Point(area.Right, area.Bottom), [Screen, Second]));
+
+        // Dragged up and to the left from the corner: the far sides are where it began, not where the mouse is.
+        var back = new Rectangle(10, 10, 2549, 1429);
+        Assert.Equal(back, ScreenEdges.Reach(back, new Point(10, 10), [Screen, Second]));
+        // Across two screens, past where the lower one ends: the mouse is on the taller one and not at its end.
+        var across = new Rectangle(2000, 100, 1000, 979);
+        Assert.Equal(across, ScreenEdges.Reach(across, new Point(2000, 1079), [Screen, Second]));
     }
 
     [Fact]

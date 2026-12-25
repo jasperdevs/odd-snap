@@ -41,7 +41,8 @@ internal sealed class RecordingPlayer(string path, double fps) : IDisposable
     public void Play(TimeSpan from, double speed, Size size)
     {
         Stop();
-        if (VideoRecorder.FindFfmpeg() is not { } ffmpeg)
+        // A window that is minimized has no room for a picture.
+        if (size.Width < 2 || size.Height < 2 || VideoRecorder.FindFfmpeg() is not { } ffmpeg)
             return;
 
         Run run;
@@ -67,6 +68,16 @@ internal sealed class RecordingPlayer(string path, double fps) : IDisposable
         {
             lock (_lock)
                 return _run is null or { Ended: true } ? TimeSpan.MaxValue : _run.ReadUntil;
+        }
+    }
+
+    /// <summary>Where the pictures ended, once there are no more. Before the end of the recording when it can't be read on.</summary>
+    public TimeSpan? EndedAt
+    {
+        get
+        {
+            lock (_lock)
+                return _run is { Ended: true } run ? run.ReadUntil : null;
         }
     }
 
@@ -180,9 +191,11 @@ internal sealed class RecordingPlayer(string path, double fps) : IDisposable
     internal static string BuildArguments(string path, TimeSpan from, double speed, Size size, double fps, int only = 0)
     {
         static string Number(double value) => value.ToString("0.######", CultureInfo.InvariantCulture);
+        // After -ss, times count from the place that was asked for. The first picture may come later than that, and
+        // fps fills the gap with it, so every picture keeps its own time.
         // Much faster than normal, pictures that no other one builds on are not even decoded.
         string skip = speed >= 4 ? "-skip_frame noref " : "";
-        string timing = only > 0 ? "" : $"setpts=(PTS-STARTPTS)/{Number(speed)},fps={Number(fps)}:start_time=0,";
+        string timing = only > 0 ? "" : $"setpts=PTS/{Number(speed)},fps={Number(fps)}:start_time=0,";
         return $"{skip}-ss {Number(from.TotalSeconds)} -i \"{path}\" -an -sn -vf \"{timing}scale={size.Width}:{size.Height}:flags=bilinear\"{(only > 0 ? $" -frames:v {only}" : "")} -f rawvideo -pix_fmt bgra pipe:1";
     }
 

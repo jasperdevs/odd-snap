@@ -248,11 +248,11 @@ internal sealed class RecordingEditorWindow : Window
     {
         ShowCaption();
         _split.IsEnabled = !_busy && _bar.Timeline.CanSplitAt(time);
+        SharpenSoon();
         if (_ready == 0)
             return;
 
         int index = Math.Clamp((int)(time.TotalSeconds * _perSecond), 0, _ready - 1);
-        SharpenSoon();
         if (index == _shown || Load(index) is not { } image)
             return;
         _picture.Source = image;
@@ -264,12 +264,15 @@ internal sealed class RecordingEditorWindow : Window
     {
         _sharp?.Cancel();
         _sharpening.Stop();
+        // While it is saved nothing else may have the file open, or the result can't take its place.
+        if (_busy || _isPlaying)
+            return;
         _sharpening.Start();
     }
 
     private async Task SharpenAsync()
     {
-        if (_isPlaying || PictureSize() is not { IsEmpty: false } size)
+        if (_busy || _isPlaying || PictureSize() is not { IsEmpty: false } size)
             return;
 
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
@@ -481,8 +484,9 @@ internal sealed class RecordingEditorWindow : Window
         _sound.Follow(next.Time, play: next.Speed == 1 && !waits);
         if (_player.Take(next.Time) is not { } frame)
         {
-            if (_screen is null)
-                ShowAt(next.Time); // better than nothing until it has begun
+            // Better than nothing until it has begun, and when the recording can't be read further.
+            if (_screen is null || _player.EndedAt is { } end && next.Time > end + TimeSpan.FromSeconds(0.5))
+                ShowAt(next.Time);
             return;
         }
 
@@ -547,6 +551,7 @@ internal sealed class RecordingEditorWindow : Window
 
         StopPlaying();
         _busy = true;
+        SharpenSoon(); // stops the one that is being read
         UpdateButtons();
         _status.Text = T("Saving...");
         _bar.IsEnabled = _captions.IsEnabled = _captionButton.IsEnabled = _play.IsEnabled = false;

@@ -40,6 +40,8 @@ namespace System.Windows.Media.Imaging
 
         private protected void PixelsChanged()
         {
+            // A video writes new pixels many times a second, and each copy is megabytes that only a finalizer would free.
+            _image?.Dispose();
             _image = null;
             RaiseChanged();
         }

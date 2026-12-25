@@ -426,12 +426,12 @@ public sealed partial class RegionOverlayForm
         _lastSelectionMoveFrameMs = 0;
     }
 
-    private Rectangle ReachScreenEdges(Rectangle area)
+    private Rectangle ReachScreenEdges(Rectangle area, Point end)
     {
         if (IsEditor)
             return area;
         area.Offset(_virtualBounds.Location);
-        area = ScreenEdges.Reach(area, _screenBounds ??= [.. Native.MonitorAreas.All().Select(monitor => monitor.Bounds)]);
+        area = ScreenEdges.Reach(area, new Point(end.X + _virtualBounds.X, end.Y + _virtualBounds.Y), _screenBounds ??= [.. Native.MonitorAreas.All().Select(monitor => monitor.Bounds)]);
         area.Offset(-_virtualBounds.X, -_virtualBounds.Y);
         return area;
     }
@@ -451,7 +451,7 @@ public sealed partial class RegionOverlayForm
             ? GetCenterSelectionRect(_selectionStart, nextSelectionEnd)
             : _mode == CaptureMode.Rectangle && (ModifierKeys & Keys.Shift) != 0
             ? GetSquareSelectionRect(_selectionStart, nextSelectionEnd)
-            : ReachScreenEdges(NormRect(_selectionStart, nextSelectionEnd));
+            : ReachScreenEdges(NormRect(_selectionStart, nextSelectionEnd), nextSelectionEnd);
 
         if (nextSelectionEnd == oldSelectionCursor && nextSelectionRect == oldSelectionRect)
             return;

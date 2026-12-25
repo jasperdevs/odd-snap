@@ -9,19 +9,21 @@ internal static class ScreenEdges
     /// The mouse stops on the last pixel of a screen and an area ends before the pixel under the mouse, so a whole
     /// screen could never be chosen: one row and one column were always missing.
     /// </summary>
-    public static Rectangle Reach(Rectangle area, IEnumerable<Rectangle> screens)
+    /// <param name="end">Where the mouse is. Only the screen it is on counts, and only the sides it was dragged to.</param>
+    public static Rectangle Reach(Rectangle area, Point end, IEnumerable<Rectangle> screens)
     {
         if (area.Width < 1 || area.Height < 1)
             return area;
 
         foreach (var screen in screens)
         {
-            if (!screen.IntersectsWith(area))
+            if (!screen.Contains(end))
                 continue;
-            if (area.Right == screen.Right - 1)
+            if (end.X == screen.Right - 1 && area.Right == end.X)
                 area.Width++;
-            if (area.Bottom == screen.Bottom - 1)
+            if (end.Y == screen.Bottom - 1 && area.Bottom == end.Y)
                 area.Height++;
+            break;
         }
 
         return area;
