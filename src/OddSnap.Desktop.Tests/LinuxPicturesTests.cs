@@ -26,6 +26,28 @@ public sealed class LinuxPicturesTests
     public void KdePictures_InAnotherFormat_AreLeftToThePortal() => Assert.Null(KdePictures.Read(new byte[8], 1, 1, 8, 26));
 
     [Fact]
+    public void ARecordingOverTwoMonitors_IsPutTogetherFromBoth()
+    {
+        var (left, right) = (new Rectangle(0, 0, 1600, 1000), new Rectangle(1600, 0, 1280, 800));
+        var area = new Rectangle(1400, 100, 500, 300);
+        PipeWireStream.Part[] parts = [new(41, left, Rectangle.Intersect(area, left)), new(42, right, Rectangle.Intersect(area, right))];
+
+        string both = string.Join(' ', PipeWireStream.Steps(5, parts, area));
+        Assert.Contains("compositor name=all background=transparent sink_0::xpos=0 sink_0::ypos=0 sink_1::xpos=200 sink_1::ypos=0 ! video/x-raw,format=BGRA,width=500,height=300", both);
+        Assert.Contains("path=42", both);
+        Assert.Contains("videocrop left=0 top=100 right=980 bottom=400", both);
+
+        byte[] picture = [1, 2, 3, 255, 0, 0, 0, 0]; // the second monitor is not there yet
+        Assert.False(PipeWireStream.HasAllMonitors(picture, [0, 4]));
+        picture[7] = 255;
+        Assert.True(PipeWireStream.HasAllMonitors(picture, [0, 4]));
+
+        string one = string.Join(' ', PipeWireStream.Steps(5, parts[..1], parts[0].Visible));
+        Assert.DoesNotContain("compositor", one);
+        Assert.Contains("videocrop left=1400 top=100 right=0 bottom=600", one);
+    }
+
+    [Fact]
     public void PicturesWithThreeBytesAPixel_AreReadAsSuch()
     {
         using var picture = new Bitmap(3, 2, System.Drawing.Imaging.PixelFormat.Format24bppRgb);

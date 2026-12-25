@@ -2613,5 +2613,7 @@
   "Don't show again": "Jangan tampilkan lagi",
   "Show what's new after an update": "Tampilkan yang baru setelah pembaruan",
   "Show the changes once when a new version is installed.": "Tampilkan perubahan sekali saat versi baru diinstal.",
-  "The camera could not start. The recording goes on without it.": "Kamera tidak dapat dimulai. Perekaman berlanjut tanpanya."
+  "The camera could not start. The recording goes on without it.": "Kamera tidak dapat dimulai. Perekaman berlanjut tanpanya.",
+  "Allow screenshots": "Izinkan tangkapan layar",
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME bertanya sekali apakah OddSnap boleh mengambil gambar layar."
 }

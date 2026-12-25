@@ -2613,5 +2613,7 @@
   "Don't show again": "אל תציג שוב",
   "Show what's new after an update": "הצג מה חדש לאחר עדכון",
   "Show the changes once when a new version is installed.": "הצג את השינויים פעם אחת כשמותקנת גרסה חדשה.",
-  "The camera could not start. The recording goes on without it.": "לא ניתן היה להפעיל את המצלמה. ההקלטה ממשיכה בלעדיה."
+  "The camera could not start. The recording goes on without it.": "לא ניתן היה להפעיל את המצלמה. ההקלטה ממשיכה בלעדיה.",
+  "Allow screenshots": "אישור צילומי מסך",
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME שואל פעם אחת אם OddSnap רשאי לצלם את המסך."
 }

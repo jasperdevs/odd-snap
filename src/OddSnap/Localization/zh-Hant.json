@@ -2613,5 +2613,7 @@
   "Don't show again": "不再顯示",
   "Show what's new after an update": "更新後顯示新變化",
   "Show the changes once when a new version is installed.": "安裝新版本後顯示一次變更內容。",
-  "The camera could not start. The recording goes on without it.": "無法啟動攝影機。錄製將在沒有攝影機的情況下繼續。"
+  "The camera could not start. The recording goes on without it.": "無法啟動攝影機。錄製將在沒有攝影機的情況下繼續。",
+  "Allow screenshots": "允許螢幕截圖",
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME 會詢問一次是否允許 OddSnap 擷取螢幕影像。"
 }

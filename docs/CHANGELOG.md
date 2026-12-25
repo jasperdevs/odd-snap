@@ -18,3 +18,5 @@
 - Uploads work for file names with characters like # and %.
 - **Linux and Mac:** Stickers have the right colors.
 - **Linux:** Holding a shortcut on X11 no longer sets it off again and again.
+- **Linux:** On GNOME, OddSnap can ask for permission to take screenshots from any app. Before, new versions of GNOME refused the first one without asking.
+- **Linux:** On Wayland, a recording across two monitors shows both. Before, one half was black.

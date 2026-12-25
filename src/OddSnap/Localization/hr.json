@@ -2613,5 +2613,7 @@
   "Don't show again": "Ne prikazuj više",
   "Show what's new after an update": "Prikaži novosti nakon ažuriranja",
   "Show the changes once when a new version is installed.": "Prikazuje promjene jednom kad se instalira nova verzija.",
-  "The camera could not start. The recording goes on without it.": "Kamera se nije mogla pokrenuti. Snimanje se nastavlja bez nje."
+  "The camera could not start. The recording goes on without it.": "Kamera se nije mogla pokrenuti. Snimanje se nastavlja bez nje.",
+  "Allow screenshots": "Dopusti snimke zaslona",
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME jednom pita smije li OddSnap snimati slike zaslona."
 }

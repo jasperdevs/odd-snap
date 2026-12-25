@@ -2613,5 +2613,7 @@
   "Don't show again": "Ära enam kuva",
   "Show what's new after an update": "Kuva uuendused pärast värskendamist",
   "Show the changes once when a new version is installed.": "Kuva muudatused üks kord, kui uus versioon on installitud.",
-  "The camera could not start. The recording goes on without it.": "Kaamerat ei saanud käivitada. Salvestamine jätkub ilma selleta."
+  "The camera could not start. The recording goes on without it.": "Kaamerat ei saanud käivitada. Salvestamine jätkub ilma selleta.",
+  "Allow screenshots": "Luba ekraanipildid",
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME küsib ühe korra, kas OddSnap tohib ekraanist pilte teha."
 }

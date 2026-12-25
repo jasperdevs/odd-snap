@@ -2613,5 +2613,7 @@
   "Don't show again": "Bir daha gösterme",
   "Show what's new after an update": "Güncellemeden sonra yenilikleri göster",
   "Show the changes once when a new version is installed.": "Yeni bir sürüm yüklendiğinde değişiklikleri bir kez göster.",
-  "The camera could not start. The recording goes on without it.": "Kamera başlatılamadı. Kayıt kamera olmadan devam ediyor."
+  "The camera could not start. The recording goes on without it.": "Kamera başlatılamadı. Kayıt kamera olmadan devam ediyor.",
+  "Allow screenshots": "Ekran görüntülerine izin ver",
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME, OddSnap’in ekranın görüntüsünü alıp alamayacağını bir kez sorar."
 }

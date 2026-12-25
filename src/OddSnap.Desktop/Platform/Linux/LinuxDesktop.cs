@@ -103,8 +103,45 @@ internal sealed unsafe class LinuxDesktop : IDesktop
 
     // Pictures
 
-    public bool CanCapture => true;
-    public void AskToCapture() { }
+    private bool _mayCapture, _isAsking;
+
+    /// <summary>GNOME only asks its user when the program that wants a picture has the window in front, and otherwise says no.</summary>
+    public bool CanCapture => _mayCapture |= !_isWayland || _portal is null || _kdePictures is not null || !_isGnome.Value || _portal.HasAnswerForScreenshots();
+
+    /// <summary>So there has to be a window of OddSnap first. It stays there while GNOME asks.</summary>
+    public void AskToCapture()
+    {
+        if (_isAsking)
+            return;
+        _isAsking = true;
+        try
+        {
+            // It may know this program by another name, or a window of ours is in front already.
+            if (TryPicture() || CanCapture)
+                return;
+            UI.ThemedConfirmDialog.Ask("Allow screenshots", "GNOME asks once whether OddSnap may take pictures of the screen.", "Next", "Cancel", () =>
+            {
+                TryPicture();
+                _mayCapture = true;
+            });
+            // The capture goes on from here, and GNOME fades the question out first.
+            var fading = new Avalonia.Threading.DispatcherFrame();
+            Avalonia.Threading.DispatcherTimer.RunOnce(() => fading.Continue = false, TimeSpan.FromSeconds(0.4));
+            Avalonia.Threading.Dispatcher.UIThread.PushFrame(fading);
+        }
+        finally
+        {
+            _isAsking = false;
+        }
+    }
+
+    private bool TryPicture()
+    {
+        if (_portal!.TakeScreenshot() is not { } path)
+            return false;
+        File.Delete(path);
+        return _mayCapture = true;
+    }
 
     private readonly KdePictures? _kdePictures;
 

@@ -2613,5 +2613,7 @@
   "Don't show again": "Ikke vis igjen",
   "Show what's new after an update": "Vis nyheter etter en oppdatering",
   "Show the changes once when a new version is installed.": "Vis endringene én gang når en ny versjon er installert.",
-  "The camera could not start. The recording goes on without it.": "Kameraet kunne ikke starte. Opptaket fortsetter uten det."
+  "The camera could not start. The recording goes on without it.": "Kameraet kunne ikke starte. Opptaket fortsetter uten det.",
+  "Allow screenshots": "Tillat skjermbilder",
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME spør én gang om OddSnap kan ta bilder av skjermen."
 }

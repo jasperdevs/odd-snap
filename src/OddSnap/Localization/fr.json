@@ -2613,5 +2613,7 @@
   "Don't show again": "Ne plus afficher",
   "Show what's new after an update": "Afficher les nouveautés après une mise à jour",
   "Show the changes once when a new version is installed.": "Afficher les changements une fois lorsqu'une nouvelle version est installée.",
-  "The camera could not start. The recording goes on without it.": "La caméra n'a pas pu démarrer. L'enregistrement continue sans elle."
+  "The camera could not start. The recording goes on without it.": "La caméra n'a pas pu démarrer. L'enregistrement continue sans elle.",
+  "Allow screenshots": "Autoriser les captures d’écran",
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME demande une fois si OddSnap peut prendre des images de l’écran."
 }
