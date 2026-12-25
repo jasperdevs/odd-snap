@@ -622,9 +622,12 @@ internal sealed unsafe class LinuxDesktop : IDesktop
         _x.Use(() =>
         {
             var covered = monitors.Where(bounds.Contains).ToList();
+            // On Wayland KDE says that a full screen window can be on several monitors, and then puts it on one.
+            bool stretches = covered.Count > 1 && _isWayland && KdeShortcuts.IsHere;
             // GNOME only gives the whole screen to normal windows.
-            _x.SetNumbers(window, "_NET_WM_WINDOW_TYPE", "ATOM", _x.Atom(covered.Count > 0 && _isGnome.Value ? "_NET_WM_WINDOW_TYPE_NORMAL" : "_NET_WM_WINDOW_TYPE_UTILITY"));
-            if (covered.Count == 0)
+            _x.SetNumbers(window, "_NET_WM_WINDOW_TYPE", "ATOM", _x.Atom(stretches ? "_KDE_NET_WM_WINDOW_TYPE_CRITICAL_NOTIFICATION"
+                : covered.Count > 0 && _isGnome.Value ? "_NET_WM_WINDOW_TYPE_NORMAL" : "_NET_WM_WINDOW_TYPE_UTILITY"));
+            if (covered.Count == 0 || stretches)
                 return;
             long Index(Func<Rectangle, int> edge) => monitors.IndexOf(covered.MinBy(edge));
             long[] around = [Index(area => area.Top), Index(area => -area.Bottom), Index(area => area.Left), Index(area => -area.Right)];
