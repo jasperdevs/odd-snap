@@ -1,5 +1,6 @@
 /* The palette: blue #08228a #0b2fb8 #1b44d2 #5b7cf2 #8ea6ff #c3d0ff, white, black #14171a, and #ff5a4f for a detail.
    The rest are the greys below, for light and dark. */
+@font-face { font-family: Oddface; src: url("./fonts/Oddface-Regular.woff2") format("woff2"); font-display: swap; }
 :root {
   color-scheme: light dark;
   --paper: #fff;
@@ -59,6 +60,14 @@ h1 { font-size: clamp(2.5rem, 6.4vw, 4.75rem); line-height: 1.04; letter-spacing
 h2 { font-size: clamp(1.75rem, 3.6vw, 2.5rem); line-height: 1.14; letter-spacing: -0.022em; }
 h3 { font-size: 1.375rem; line-height: 1.3; letter-spacing: -0.01em; }
 .system-font :is(h1, h2, h3), .system-font .last h2 { letter-spacing: 0; line-height: 1.25; }
+/* All headings and big numbers have the letters of the OddSnap name, like every website of the Odd family. Oddface has one
+   weight and its own spacing. It does not have the letters of these languages, so their headings stay in the font of the text. */
+html:not(:lang(ar), :lang(bg), :lang(el), :lang(he), :lang(hi), :lang(ja), :lang(ko), :lang(ru), :lang(th), :lang(uk), :lang(zh))
+  :is(h1, h2, h3, .facts dt, .amounts dd, .numbers dd):not(.notes h3, .sources h2) {
+  font-family: Oddface, "Onest Variable", system-ui, sans-serif; font-weight: 400; letter-spacing: 0;
+}
+:is(h1, h2, h3) small { font-family: "Onest Variable", system-ui, "Segoe UI", sans-serif; }
+:root.system-font :is(h1, h2, h3) small { font-family: inherit; }
 :lang(ko) { word-break: keep-all; }
 a { color: var(--blue); text-underline-offset: 0.2em; }
 small { font-size: 0.875rem; color: var(--quiet); font-weight: 400; letter-spacing: 0; }
@@ -253,7 +262,7 @@ main:has(.page-header) { isolation: isolate; }
 
 .section { padding-top: var(--gap); }
 .section > h2, .split h2 { margin-bottom: 32px; }
-.about { display: grid; gap: 32px 64px; align-items: center; }
+.about { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px 64px; align-items: center; }
 .about h2 { margin-bottom: 28px; }
 .about p { text-wrap: balance; max-width: 26em; font-size: clamp(1.125rem, 1.7vw, 1.375rem); line-height: 1.5; }
 .lead { max-width: 34em; margin-top: -16px; color: var(--quiet); font-size: clamp(1.125rem, 1.7vw, 1.375rem); line-height: 1.5; }
@@ -264,7 +273,7 @@ main:has(.page-header) { isolation: isolate; }
 .amounts dd { color: var(--blue); font-size: clamp(2.5rem, 4.6vw, 4rem); font-weight: 650; line-height: 1.1; letter-spacing: -0.03em; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 20px; }
 .cards article > div:last-child { padding: 18px 22px 24px; }
-.cards h3 { font-size: 1.1875rem; }
+.cards h3 { font-size: 1.25rem; }
 .cards p { margin-top: 6px; color: var(--quiet); font-size: 1rem; line-height: 1.5; }
 .numbers { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 24px clamp(24px, 3vw, 48px); margin-top: 36px; }
 .numbers > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
@@ -648,7 +657,7 @@ details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
   .desktop-text h1 { font-size: min(2.125rem, 8.4vw); }
   .last { padding-inline: 24px; }
   .release.waiting { min-height: 565px; }
-  .numbers { position: relative; grid-template-columns: repeat(2, auto); }
+  .numbers { position: relative; grid-template-columns: repeat(2, minmax(0, auto)); }
   .why { position: static; }
   .why [role="tooltip"] { inset: calc(100% + 10px) 0 auto; width: auto; translate: none; }
   .why [role="tooltip"]::after { content: none; }

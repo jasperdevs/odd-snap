@@ -58,8 +58,12 @@ export default function Home() {
         watch.unobserve(target);
       }
     }, { rootMargin: "0px 0px -22% 0px", threshold: 1 });
-    document.querySelectorAll(".section > h2, .split h2, .about h2").forEach((heading) => watch.observe(heading));
-    return () => watch.disconnect();
+    // Not before the letters are there, because the selection is as wide as they are.
+    let gone = false;
+    document.fonts.load("1em Oddface").catch(() => undefined).then(() => {
+      if (!gone) document.querySelectorAll(".section > h2, .split h2, .about h2").forEach((heading) => watch.observe(heading));
+    });
+    return () => { gone = true; watch.disconnect(); };
   }, []);
 
   return (

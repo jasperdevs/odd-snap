@@ -112,15 +112,20 @@ const canonical = `<link rel="canonical" href="${site}" />`;
 const openGraphUrl = `<meta property="og:url" content="${site}" />`;
 const attribute = (text) => escape(text).replace(/"/g, "&quot;");
 
-// The files of the font and of the language are asked for right away, not after the script has found out it needs them.
+// The files of the fonts and of the language are asked for right away, not after the script has found out it needs them.
 const built = await readdir(path.join(docsDir, "assets"));
 const font = built.find((name) => /^onest-latin-wght-normal-.*\.woff2$/.test(name));
 const systemFont = /const systemFont = \[([^\]]*)\]/.exec(await readFile(path.join(i18nDir, "index.ts"), "utf8"))[1];
+// The font of the headings, except in the languages whose letters it doesn't have.
+const headings = built.find((name) => /^Oddface-Regular-.*\.woff2$/.test(name));
+const without = [.../html:not\(((?::lang\([\w-]+\)(?:, )?)+)\)/.exec(await readFile(path.resolve(scriptDir, "../src/index.css"), "utf8"))[1].matchAll(/\(([\w-]+)\)/g)].map((found) => found[1]);
+if (!headings) throw new Error("The site has no Oddface");
 function early(code) {
   const words = built.find((name) => name.startsWith(`${code}-`) && /^-[\w-]{8}\.js$/.test(name.slice(code.length)));
   if (code !== "en" && !words) throw new Error(`The site has no file for ${code}`);
   return [
     systemFont.includes(`"${code}"`) || !font ? "" : `<link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin />`,
+    without.includes(code.split("-")[0]) ? "" : `<link rel="preload" href="/assets/${headings}" as="font" type="font/woff2" crossorigin />`,
     words ? `<link rel="modulepreload" crossorigin href="/assets/${words}" />` : "",
   ].filter(Boolean);
 }
