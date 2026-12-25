@@ -33,4 +33,30 @@ public sealed class LinuxShortcutsTests
         Assert.Contains(@"'/home/me/It'\''s OddSnap.AppImage'", command);
         Assert.True(Services.SingleInstanceActivationService.TryParse(word, out _));
     }
+
+    [Fact]
+    public void CosmicFile_KeepsTheShortcutsOfTheUser()
+    {
+        string ours = CosmicShortcuts.Entry(("capture", "Capture", "ALT+SHIFT+s"), "/home/me/OddSnap.AppImage");
+        Assert.StartsWith("(modifiers: [Alt, Shift], key: \"s\", description: Some(\"OddSnap: Capture\")): Spawn(\"sh -c ", ours);
+
+        Assert.Equal($"{{\n    {ours},\n}}\n", CosmicShortcuts.Change("", [ours]));
+
+        const string theirs = "(\n        modifiers: [\n            Super,\n        ],\n        key: \"t\",\n    ): Spawn(\"echo \\\"a, }b\\\"\")";
+        string both = CosmicShortcuts.Change($"{{\n    {theirs},\n    (modifiers: [Super], key: \"e\"): Disable,\n}}", [ours])!;
+        Assert.Equal($"{{\n    {ours},\n    {theirs},\n    (modifiers: [Super], key: \"e\"): Disable,\n}}\n", both);
+
+        Assert.Equal(both, CosmicShortcuts.Change(both, [ours]));
+        Assert.Equal($"{{\n    {theirs},\n    (modifiers: [Super], key: \"e\"): Disable,\n}}\n", CosmicShortcuts.Change(both, []));
+    }
+
+    [Theory]
+    [InlineData("not a list")]
+    [InlineData("{ (key: \"a }")]
+    [InlineData("{ (key: \"a\" }")]
+    [InlineData("{ // mine\n}")]
+    public void CosmicFile_ThatWeDontKnowIsLeftAlone(string text) => Assert.Null(CosmicShortcuts.Change(text, ["(key: \"a\"): Disable"]));
+
+    [Fact]
+    public void CosmicFile_WithoutOursStaysTheSame() => Assert.Equal("{ (key: \"a\"): Disable }", CosmicShortcuts.Change("{ (key: \"a\"): Disable }", []));
 }

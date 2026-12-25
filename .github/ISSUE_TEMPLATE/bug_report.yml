@@ -42,16 +42,40 @@ body:
       description: Copy the version shown in OddSnap's About page.
     validations:
       required: true
-  - type: input
-    id: windows
+  - type: dropdown
+    id: system
     attributes:
-      label: Windows version
-      description: Include the edition, feature update, and OS build shown by winver.
+      label: System
+      options:
+        - Windows
+        - Mac
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: system-version
+    attributes:
+      label: System version
+      description: |
+        - **Windows:** press Win+R and run `winver`.
+        - **Mac:** Apple menu > About This Mac, with the chip (Apple or Intel).
+        - **Linux:** the distribution, the desktop, and Wayland or X11.
+      placeholder: Windows 11 25H2, macOS 26.1 on an M2, or Fedora 44 with GNOME on Wayland
     validations:
       required: true
   - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or recordings
+      description: Drag them in here if they help. Check that nothing private is in them.
+  - type: textarea
     id: logs
     attributes:
-      label: Logs or screenshots
-      description: Paste relevant logs or attach screenshots if they help.
+      label: Logs
+      description: |
+        Turn on **Diagnostic logs** in Settings, under About, and make the problem happen again. Then paste the newest file from this folder. Remove what is private.
+
+        - **Windows:** `%APPDATA%\OddSnap\logs`
+        - **Mac:** `~/Library/Application Support/OddSnap/logs`
+        - **Linux:** `~/.config/OddSnap/logs`
       render: text

@@ -43,6 +43,7 @@ public sealed class LinuxPicturesTests
         Assert.True(PipeWireStream.HasAllMonitors(picture, [0, 4]));
 
         string one = string.Join(' ', PipeWireStream.Steps(5, parts[..1], parts[0].Visible));
+        Assert.Matches("videoflip method=automatic ! videoscale ! .* ! videocrop ", one); // turned first, or it is cut in the wrong place
         Assert.DoesNotContain("compositor", one);
         Assert.Contains("videocrop left=1400 top=100 right=0 bottom=600", one);
     }

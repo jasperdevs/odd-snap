@@ -622,9 +622,12 @@ internal sealed unsafe class LinuxDesktop : IDesktop
         _x.Use(() =>
         {
             var covered = monitors.Where(bounds.Contains).ToList();
+            // On Wayland KDE says that a full screen window can be on several monitors, and then puts it on one.
+            bool stretches = covered.Count > 1 && _isWayland && KdeShortcuts.IsHere;
             // GNOME only gives the whole screen to normal windows.
-            _x.SetNumbers(window, "_NET_WM_WINDOW_TYPE", "ATOM", _x.Atom(covered.Count > 0 && _isGnome.Value ? "_NET_WM_WINDOW_TYPE_NORMAL" : "_NET_WM_WINDOW_TYPE_UTILITY"));
-            if (covered.Count == 0)
+            _x.SetNumbers(window, "_NET_WM_WINDOW_TYPE", "ATOM", _x.Atom(stretches ? "_KDE_NET_WM_WINDOW_TYPE_CRITICAL_NOTIFICATION"
+                : covered.Count > 0 && _isGnome.Value ? "_NET_WM_WINDOW_TYPE_NORMAL" : "_NET_WM_WINDOW_TYPE_UTILITY"));
+            if (covered.Count == 0 || stretches)
                 return;
             long Index(Func<Rectangle, int> edge) => monitors.IndexOf(covered.MinBy(edge));
             long[] around = [Index(area => area.Top), Index(area => -area.Bottom), Index(area => area.Left), Index(area => -area.Right)];
@@ -839,7 +842,7 @@ internal sealed unsafe class LinuxDesktop : IDesktop
                 : Read("gsettings", "get", "org.gnome.desktop.background", IsDark ? "picture-uri-dark" : "picture-uri")?.Trim().Trim('\'');
             if (string.IsNullOrEmpty(found))
                 return null;
-            string path = Uri.TryCreate(found, UriKind.Absolute, out var uri) && uri.IsFile ? uri.LocalPath : found;
+            string path = Portal.ToPath(found);
             return File.Exists(path) ? path : null;
         }
     }
@@ -1055,16 +1058,18 @@ internal sealed class PortalShortcuts(Portal? portal)
         lock (_all)
             list = _all.Select(entry => (entry.Key, Describe(entry.Key), KeySymbols.ToTrigger(entry.Value.Modifiers, entry.Value.Key), entry.Value.Pressed)).ToList();
         // A copy from a build folder must not take over what belongs to the installed one.
-        bool usesGnome = GnomeShortcuts.IsHere && !UninstallService.IsDevelopmentCopy;
-        if (usesGnome && !portal!.HasShortcuts)
+        Func<IReadOnlyList<(string, string, string)>, bool>? set = UninstallService.IsDevelopmentCopy ? null
+            : GnomeShortcuts.IsHere ? GnomeShortcuts.Set
+            : CosmicShortcuts.IsHere ? CosmicShortcuts.Set
+            : null;
+        if (set is not null && !portal!.HasShortcuts)
         {
-            if (!portal.ListenForShortcuts(list) || !GnomeShortcuts.Set([.. list.Where(shortcut => shortcut.Item3 is not null).Select(shortcut => (shortcut.Item1, shortcut.Item2, shortcut.Item3!))]))
-                AppDiagnostics.LogWarning("linux.shortcuts", "GNOME did not take the shortcuts.");
+            if (!portal.ListenForShortcuts(list) || !set([.. list.Where(shortcut => shortcut.Item3 is not null).Select(shortcut => (shortcut.Item1, shortcut.Item2, shortcut.Item3!))]))
+                AppDiagnostics.LogWarning("linux.shortcuts", "The settings of the desktop did not take the shortcuts.");
             return;
         }
 
-        if (usesGnome)
-            GnomeShortcuts.Set([]); // from before GNOME was updated
+        set?.Invoke([]); // from before the desktop was updated
         if (list.Count > 0 && !portal!.BindShortcuts(list))
             AppDiagnostics.LogWarning("linux.shortcuts", "The desktop did not take the shortcuts.");
     }

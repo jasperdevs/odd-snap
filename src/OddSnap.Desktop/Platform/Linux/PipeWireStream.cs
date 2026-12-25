@@ -87,7 +87,9 @@ internal sealed class PipeWireStream : IScreenStream
 
         string[] Read(Part part) =>
         [
-            "pipewiresrc", $"fd={file}", $"path={part.Node}", "do-timestamp=true", "keepalive-time=100", "always-copy=true", "!", "videoconvert", "!", "videoscale", "!",
+            "pipewiresrc", $"fd={file}", $"path={part.Node}", "do-timestamp=true", "keepalive-time=100", "always-copy=true", "!", "videoconvert", "!",
+            "videoflip", "method=automatic", "!", // some desktops give the picture as the monitor is, and say how it is turned
+            "videoscale", "!",
             $"video/x-raw,width={part.Monitor.Width},height={part.Monitor.Height}", "!",
             "videocrop", $"left={part.Visible.X - part.Monitor.X}", $"top={part.Visible.Y - part.Monitor.Y}", $"right={part.Monitor.Right - part.Visible.Right}", $"bottom={part.Monitor.Bottom - part.Visible.Bottom}", "!",
             "videoconvert", "!", $"video/x-raw,format=BGRA,width={part.Visible.Width},height={part.Visible.Height}"
