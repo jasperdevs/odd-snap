@@ -343,6 +343,12 @@ public static partial class LocalizationService
 
     internal static void RaiseLanguageChanged() => LanguageChanged?.Invoke();
 
+    /// <summary>
+    /// The language of the system. A chosen language replaces the culture of the threads, so going back to the
+    /// automatic one needs what was there before.
+    /// </summary>
+    private static readonly CultureInfo SystemCulture = CultureInfo.CurrentUICulture;
+
     public static string CurrentLanguageCode { get; private set; } = DefaultLanguageCode;
     public static string CurrentLanguageSetting { get; private set; } = AutoLanguageCode;
 
@@ -430,7 +436,7 @@ public static partial class LocalizationService
         if (!string.Equals(normalized, AutoLanguageCode, StringComparison.OrdinalIgnoreCase))
             return normalized;
 
-        var culture = systemCulture ?? CultureInfo.CurrentUICulture;
+        var culture = systemCulture ?? SystemCulture;
         var languages = Languages;
         var exact = languages.FirstOrDefault(language =>
             string.Equals(language.Code, culture.Name, StringComparison.OrdinalIgnoreCase));

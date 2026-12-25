@@ -77,7 +77,8 @@ public class RecentCapturesTests
             File.Delete(entries[0].FilePath);
             Drag(names[0], 60);
             Assert.Equal(2, dragged.Count);
-            Assert.Contains(AppThread.Inside<TextBlock>(window), text => text.Text == "This capture is no longer on disk.");
+            var seen = AppThread.Inside<TextBlock>(window).Select(text => text.Text).ToList();
+            Assert.True(seen.Contains("This capture is no longer on disk."), OddSnap.Services.LocalizationService.CurrentLanguageCode + ": " + string.Join(" | ", seen));
         }
         finally
         {

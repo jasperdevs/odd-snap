@@ -15,6 +15,28 @@ namespace OddSnap.Tests;
 [Collection(nameof(LargeCaptureTests))] // alone: the language is the same for all tests that run at once
 public sealed class WindowBehaviorTests
 {
+    [Fact]
+    public void AutomaticLanguage_AfterAnotherOne_IsThatOfTheSystemAgain()
+    {
+        var (setting, culture, uiCulture) = (OddSnap.Services.LocalizationService.CurrentLanguageSetting, System.Globalization.CultureInfo.CurrentCulture, System.Globalization.CultureInfo.CurrentUICulture);
+        var (all, allUi) = (System.Globalization.CultureInfo.DefaultThreadCurrentCulture, System.Globalization.CultureInfo.DefaultThreadCurrentUICulture);
+        var system = OddSnap.Services.LocalizationService.ResolveLanguageCode("auto");
+        try
+        {
+            foreach (var chosen in new[] { "he", "de" })
+            {
+                OddSnap.Services.LocalizationService.ApplyCurrentCulture(chosen);
+                Assert.Equal(system, OddSnap.Services.LocalizationService.ResolveLanguageCode("auto"));
+            }
+        }
+        finally
+        {
+            OddSnap.Services.LocalizationService.ApplyCurrentCulture(setting);
+            (System.Globalization.CultureInfo.CurrentCulture, System.Globalization.CultureInfo.CurrentUICulture) = (culture, uiCulture);
+            (System.Globalization.CultureInfo.DefaultThreadCurrentCulture, System.Globalization.CultureInfo.DefaultThreadCurrentUICulture) = (all, allUi);
+        }
+    }
+
     private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
 
     // The tooltip of the toolbar once made itself active for a moment, and the capture then took that back: everything flashed.

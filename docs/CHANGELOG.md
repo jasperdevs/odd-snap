@@ -15,6 +15,7 @@
 - Deleting a screenshot in History no longer jumps back to the top or clears your search.
 - Installing an offline translator switches to it only once it is installed.
 - **Uninstalling from Settings removes the program too.** Before, only your settings went.
+- Going back to the automatic language works right away. Before, the old language stayed until a restart.
 - With OddSnap in Thai, file names have the usual year, and uploads to S3 work.
 - Uploads work for file names with characters like # and %.
 - **Linux and Mac:** Stickers have the right colors.
