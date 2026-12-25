@@ -50,14 +50,8 @@ public class RecentCapturesTests
         {
             window.Show();
             AppThread.Settle();
-            // The rows come one after another, each with its picture read in the background.
-            TextBlock[] names = [];
-            for (int i = 0; i < 500 && names.Length < 2; i++)
-            {
-                Thread.Sleep(i == 0 ? 0 : 10);
-                AppThread.Settle();
-                names = AppThread.Inside<TextBlock>(window).Where(text => text.Text is "one.png" or "two.png").ToArray();
-            }
+            // They don't wait for their pictures, which are read in the background.
+            var names = AppThread.Inside<TextBlock>(window).Where(text => text.Text is "one.png" or "two.png").ToArray();
             Assert.Equal(2, names.Length);
 
             Drag(names[1], 3);

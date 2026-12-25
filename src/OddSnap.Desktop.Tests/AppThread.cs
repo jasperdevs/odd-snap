@@ -19,6 +19,9 @@ internal static class AppThread
 
     static AppThread()
     {
+        // Every test that waits for its turn holds one, and what the app does in the background needs some too.
+        ThreadPool.GetMinThreads(out _, out int forFiles);
+        ThreadPool.SetMinThreads(64, forFiles);
         // Settings looks for a newer version when it opens, and tests stay off the network.
         var news = typeof(UpdateService).GetField("_cached", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
         news.SetValue(null, new UpdateCheckResult(UpdateService.GetCurrentVersionLabel(), "", false, ""));

@@ -12,6 +12,7 @@
 - **The shortcut for Freeform select works.** You could choose one before, but it did nothing.
 - Sound that starts a moment after the picture stays in time with it.
 - A recording tells you when the camera could not start. If its sound can't be added, the sound files stay next to the video.
+- The Recent captures window lists everything right away. Before, one slow file held up the ones after it.
 - Deleting a screenshot in History no longer jumps back to the top or clears your search.
 - Installing an offline translator switches to it only once it is installed.
 - **Uninstalling from Settings removes the program too.** Before, only your settings went.
