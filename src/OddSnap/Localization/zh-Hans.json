@@ -2615,5 +2615,7 @@
   "Show the changes once when a new version is installed.": "安装新版本后显示一次更改内容。",
   "The camera could not start. The recording goes on without it.": "无法启动摄像头。录制将在没有摄像头的情况下继续。",
   "Allow screenshots": "允许截图",
-  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME 会询问一次是否允许 OddSnap 截取屏幕图像。"
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME 会询问一次是否允许 OddSnap 截取屏幕图像。",
+  "Discord": "Discord",
+  "Ask questions and share ideas": "提问并分享想法"
 }

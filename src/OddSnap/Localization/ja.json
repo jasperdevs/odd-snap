@@ -2615,5 +2615,7 @@
   "Show the changes once when a new version is installed.": "新しいバージョンがインストールされたときに、変更点を一度だけ表示します。",
   "The camera could not start. The recording goes on without it.": "カメラを起動できませんでした。録画はカメラなしで続行します。",
   "Allow screenshots": "スクリーンショットを許可",
-  "GNOME asks once whether OddSnap may take pictures of the screen.": "OddSnap が画面を撮影してよいか、GNOME が一度だけ確認します。"
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "OddSnap が画面を撮影してよいか、GNOME が一度だけ確認します。",
+  "Discord": "Discord",
+  "Ask questions and share ideas": "質問やアイデアの共有"
 }

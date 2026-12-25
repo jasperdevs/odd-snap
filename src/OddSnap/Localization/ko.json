@@ -2615,5 +2615,7 @@
   "Show the changes once when a new version is installed.": "새 버전이 설치되면 변경 사항을 한 번 표시합니다.",
   "The camera could not start. The recording goes on without it.": "카메라를 시작할 수 없습니다. 카메라 없이 녹화를 계속합니다.",
   "Allow screenshots": "스크린샷 허용",
-  "GNOME asks once whether OddSnap may take pictures of the screen.": "OddSnap이 화면을 캡처해도 되는지 GNOME이 한 번 묻습니다."
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "OddSnap이 화면을 캡처해도 되는지 GNOME이 한 번 묻습니다.",
+  "Discord": "Discord",
+  "Ask questions and share ideas": "질문하고 아이디어를 나누세요"
 }

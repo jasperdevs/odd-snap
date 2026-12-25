@@ -2615,5 +2615,7 @@
   "Show the changes once when a new version is installed.": "Yeni bir sürüm yüklendiğinde değişiklikleri bir kez göster.",
   "The camera could not start. The recording goes on without it.": "Kamera başlatılamadı. Kayıt kamera olmadan devam ediyor.",
   "Allow screenshots": "Ekran görüntülerine izin ver",
-  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME, OddSnap’in ekranın görüntüsünü alıp alamayacağını bir kez sorar."
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME, OddSnap’in ekranın görüntüsünü alıp alamayacağını bir kez sorar.",
+  "Discord": "Discord",
+  "Ask questions and share ideas": "Soru sorun ve fikirlerinizi paylaşın"
 }

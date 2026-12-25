@@ -2615,5 +2615,7 @@
   "Show the changes once when a new version is installed.": "Po instalaci nové verze jednou zobrazí změny.",
   "The camera could not start. The recording goes on without it.": "Kameru se nepodařilo spustit. Nahrávání pokračuje bez ní.",
   "Allow screenshots": "Povolit snímky obrazovky",
-  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME se jednou zeptá, zda OddSnap smí pořizovat snímky obrazovky."
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME se jednou zeptá, zda OddSnap smí pořizovat snímky obrazovky.",
+  "Discord": "Discord",
+  "Ask questions and share ideas": "Ptejte se a sdílejte nápady"
 }

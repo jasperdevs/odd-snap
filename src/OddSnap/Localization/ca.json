@@ -2615,5 +2615,7 @@
   "Show the changes once when a new version is installed.": "Mostra els canvis una vegada quan s'instal·la una versió nova.",
   "The camera could not start. The recording goes on without it.": "No s'ha pogut iniciar la càmera. La gravació continua sense ella.",
   "Allow screenshots": "Permet les captures de pantalla",
-  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME pregunta una vegada si OddSnap pot fer imatges de la pantalla."
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME pregunta una vegada si OddSnap pot fer imatges de la pantalla.",
+  "Discord": "Discord",
+  "Ask questions and share ideas": "Fes preguntes i comparteix idees"
 }

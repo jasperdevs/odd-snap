@@ -2615,5 +2615,7 @@
   "Show the changes once when a new version is installed.": "Įdiegus naują versiją vieną kartą parodyti pakeitimus.",
   "The camera could not start. The recording goes on without it.": "Nepavyko paleisti kameros. Įrašymas tęsiamas be jos.",
   "Allow screenshots": "Leisti ekrano kopijas",
-  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME vieną kartą paklausia, ar OddSnap gali fotografuoti ekraną."
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME vieną kartą paklausia, ar OddSnap gali fotografuoti ekraną.",
+  "Discord": "Discord",
+  "Ask questions and share ideas": "Užduokite klausimų ir dalykitės idėjomis"
 }

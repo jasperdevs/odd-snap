@@ -2615,5 +2615,7 @@
   "Show the changes once when a new version is installed.": "Új verzió telepítése után egyszer megjeleníti a változásokat.",
   "The camera could not start. The recording goes on without it.": "A kamerát nem sikerült elindítani. A felvétel nélküle folytatódik.",
   "Allow screenshots": "Képernyőképek engedélyezése",
-  "GNOME asks once whether OddSnap may take pictures of the screen.": "A GNOME egyszer megkérdezi, hogy az OddSnap készíthet-e képeket a képernyőről."
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "A GNOME egyszer megkérdezi, hogy az OddSnap készíthet-e képeket a képernyőről.",
+  "Discord": "Discord",
+  "Ask questions and share ideas": "Kérdezz, és oszd meg az ötleteidet"
 }
