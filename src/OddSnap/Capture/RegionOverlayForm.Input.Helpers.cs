@@ -168,6 +168,7 @@ public sealed partial class RegionOverlayForm
         _lastTextDragLocation = Point.Empty;
         _lastTextDragFrameUtc = default;
 
+        _magnifierArmed = false;
         _isSelectDragging = false;
         _isSelectResizing = false;
         _selectResizeHandle = -1;

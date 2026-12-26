@@ -132,6 +132,10 @@ public sealed partial class RegionOverlayForm
                 _selectedEmoji, _emojiPlaceSize, 0.6f);
         }
 
+        // Magnifier preview: one glass follows the pointer until the click puts it down.
+        if (ShouldPreviewMagnifier(cursorPoint))
+            PaintMagnifierAt(g, CreateMagnifier(cursorPoint));
+
         PaintGlobalSnapGuides(g);
 
         if (_selectPreviewAnnotation is not null)
@@ -194,6 +198,8 @@ public sealed partial class RegionOverlayForm
             r = U(r, GetRulerPaintBounds(_rulerStart, GetRulerEnd(cursorPoint)));
         if (_mode == CaptureMode.Emoji && _isPlacingEmoji)
             r = U(r, GetEmojiPreviewRect(cursorPoint));
+        if (ShouldPreviewMagnifier(cursorPoint))
+            r = U(r, GetMagnifierPreviewRect(cursorPoint));
         if (_isTyping)
             r = U(r, InflateForRepaint(Rectangle.Round(GetActiveTextRect()), 16));
         if (_selectPreviewAnnotation is not null)
@@ -417,6 +423,23 @@ public sealed partial class RegionOverlayForm
 
     private static Rectangle GetMagnifierGlass(MagnifierAnnotation magnifier) =>
         new(magnifier.Pos, new Size(GlassSize(magnifier.SrcRect, magnifier.Scale), GlassSize(magnifier.SrcRect, magnifier.Scale)));
+
+    private bool ShouldPreviewMagnifier(Point cursor) =>
+        _mode == CaptureMode.Magnifier
+        && !_isTyping
+        && !_colorPickerOpen && !_emojiPickerOpen && !_fontPickerOpen && !_textStylePopupOpen
+        && _selectPreviewAnnotation is null && !_isSelectDragging && !_isSelectResizing
+        && IsMagnifierPointValid(cursor);
+
+    private bool IsMagnifierPointValid(Point cursor) =>
+        cursor != Point.Empty && cursor.X >= 0 && cursor.Y >= 0 && cursor.X < _bmpW && cursor.Y < _bmpH;
+
+    private Rectangle GetMagnifierPreviewRect(Point cursor) =>
+        ShouldPreviewMagnifier(cursor) ? GetMagnifierGlassRect(cursor) : Rectangle.Empty;
+
+    /// <summary>The glass rect at a point, also while a picker suppresses the preview, so its last paint can still be cleared.</summary>
+    private Rectangle GetMagnifierGlassRect(Point cursor) =>
+        IsMagnifierPointValid(cursor) ? InflateForRepaint(GetMagnifierGlass(CreateMagnifier(cursor)), 6) : Rectangle.Empty;
 
     /// <summary>Puts the glass next to the spot it shows, on whichever side has room.</summary>
     private MagnifierAnnotation CreateMagnifier(Point at)
