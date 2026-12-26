@@ -168,10 +168,9 @@ public class InputTests
 
         var surface = (ViewSurface)window.Surface!;
         var at = button.TransformToAncestor(surface.Root).Transform(new Point(button.RenderSize.Width / 2, button.RenderSize.Height / 2));
-        bool wasCosmic = System.Windows.Input.Mouse.IsCosmic;
         try
         {
-            System.Windows.Input.Mouse.IsCosmic = true;
+            AppThread.Quiet.TipsTakeTheMouse = true;
             System.Windows.Input.Mouse.Left(surface, at);
             AppThread.Settle();
             Assert.True(button.IsMouseOver);
@@ -184,7 +183,7 @@ public class InputTests
         }
         finally
         {
-            System.Windows.Input.Mouse.IsCosmic = wasCosmic;
+            AppThread.Quiet.TipsTakeTheMouse = false;
             window.Close();
         }
     });
@@ -206,7 +205,7 @@ public class InputTests
         Assert.Equal(before + 1, PopupSurface.All.Count);
         var text = AppThread.Inside<TextBlock>(AppThread.OpenPopup.Root).First();
         Assert.Equal(TextWrapping.Wrap, text.TextWrapping);
-        Assert.True(text.DesiredSize.Height > text.FontSize * 1.8, $"the tip is one line: {text.DesiredSize}");
+        Assert.True(text.DesiredSize.Height > text.FontSize * 1.8, $"The tip is one line: {text.DesiredSize}");
         AppThread.Click(button);
         Assert.Equal(before, PopupSurface.All.Count);
         window.Close();

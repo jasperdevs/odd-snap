@@ -256,9 +256,7 @@ public sealed partial class RegionOverlayForm : ScreenPixelForm
     private string? _selectedEmoji;
     private bool _isPlacingEmoji;
     private float _emojiPlaceSize = 32f;
-
-    // Magnifier tool: the press on the canvas arms the placement, the release puts the glass down.
-    private bool _magnifierArmed;
+    private bool _isPlacingMagnifier;
     private int _emojiWarmupIndex;
     private bool _emojiWarmupPending;
     private const int EmojiPickerColumns = 8;

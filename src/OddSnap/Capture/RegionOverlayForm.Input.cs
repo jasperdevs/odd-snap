@@ -66,10 +66,8 @@ public sealed partial class RegionOverlayForm
         {
             if (HandleColorPickerClick(e.Location))
                 return;
-            var magnifierPreview = GetMagnifierGlassRect(GetLiveAnnotationCursorPoint());
+            Invalidate(InflateForRepaint(GetColorPickerBounds(), 12));
             _colorPickerOpen = false;
-            var pickerDirty = InflateForRepaint(GetColorPickerBounds(), 12);
-            Invalidate(magnifierPreview.IsEmpty ? pickerDirty : Rectangle.Union(pickerDirty, magnifierPreview));
             // It is painted on the toolbar's own window, and would stay there looking alive.
             RefreshToolbar();
             // The button that opened the popup only closes it.
@@ -276,8 +274,7 @@ public sealed partial class RegionOverlayForm
                 break;
             case CaptureMode.Magnifier:
                 HideToolbarForCaptureTool();
-                // Only arm here: the glass lands on release, where the preview was aimed.
-                _magnifierArmed = true;
+                _isPlacingMagnifier = true;
                 break;
             case CaptureMode.Draw:
                 HideToolbarForCaptureTool();

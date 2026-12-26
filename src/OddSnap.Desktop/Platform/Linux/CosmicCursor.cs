@@ -1,149 +1,96 @@
 using System.Collections;
 using System.Reflection;
-using System.Windows.Forms;
+using Avalonia.Threading;
 using OddSnap.Services;
-using static OddSnap.Platform.Linux.X11;
+using OddSnap.Toolkit;
 
 namespace OddSnap.Platform.Linux;
 
 /// <summary>
-/// COSMIC keeps the cursor theme and size in files, not in the environment, and its programs do not
-/// take them from there either. An X program like this one would fall back to libXcursor's own size
-/// (30 instead of the setting) and to whatever theme was current when its first cursor was loaded,
-/// because libXcursor, Avalonia and our own cursors all keep that first picture. So the values go
-/// into the environment before the first cursor exists, and changes are pushed through afterwards.
-/// Adaptive themes like iPadOS Cursor rewrite the default theme whenever the brightness under the
-/// pointer changes, and COSMIC apps follow that at once; here the same files are watched.
+/// COSMIC keeps the size and the theme of the cursor in files and tells X programs nothing about them. Some themes change
+/// with what is below the mouse, so the files are followed.
 /// </summary>
 internal static class CosmicCursor
 {
-    private static string ConfigDir => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
-        "cosmic", "com.system76.CosmicComp", "v1");
-    private static string IconsDir => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "icons", "default");
+    private static readonly string SizeFile = Path.Combine(Folder(Environment.SpecialFolder.ApplicationData), "cosmic", "com.system76.CosmicComp", "v1", "cursor_size"),
+        ThemeFile = Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData), "icons", "default", "index.theme");
 
-    private static (string? Theme, int? Size) _current;
+    private static readonly List<FileSystemWatcher> Watchers = [];
+    private static (string? Theme, int? Size) _shown;
 
-    // The watchers and the timer have to stay reachable, or the garbage collector takes them away
-    // and nothing is watched any more.
-    private static readonly List<FileSystemWatcher> _watchers = [];
-    private static readonly System.Threading.Timer _soon = new(_ => Changed(), null, Timeout.Infinite, Timeout.Infinite);
+    private static string Folder(Environment.SpecialFolder folder) => Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);
 
-    /// <summary>The theme and size COSMIC would use now: the <c>Inherits</c> of the default theme, and its cursor size.</summary>
+    /// <summary>Once Avalonia has its connection to X, and before it has a cursor.</summary>
+    public static void Follow()
+    {
+        if (!CosmicShortcuts.IsHere || Environment.GetEnvironmentVariable("XCURSOR_THEME") is not null || Environment.GetEnvironmentVariable("XCURSOR_SIZE") is not null)
+            return;
+        Update();
+        var soon = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.15) };
+        soon.Tick += (_, _) =>
+        {
+            soon.Stop();
+            Update();
+        };
+        foreach (var file in new[] { SizeFile, ThemeFile })
+        {
+            if (!Directory.Exists(Path.GetDirectoryName(file)))
+                continue;
+            try
+            {
+                var watcher = new FileSystemWatcher(Path.GetDirectoryName(file)!, Path.GetFileName(file));
+                watcher.Changed += Changed;
+                watcher.Created += Changed;
+                watcher.Renamed += Changed;
+                watcher.EnableRaisingEvents = true;
+                Watchers.Add(watcher);
+            }
+            catch (IOException ex)
+            {
+                AppDiagnostics.LogWarning("linux.cursor", ex.Message, ex); // the system allows only so many of them
+            }
+        }
+
+        void Changed(object sender, FileSystemEventArgs e) => Dispatcher.UIThread.Post(soon.Start);
+    }
+
     internal static (string? Theme, int? Size) Read(string sizeFile, string themeFile)
     {
-        string? Text(string path)
-        {
-            try { return File.ReadAllText(path); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
-        }
+        // Some(24), or None.
+        int? size = Text(sizeFile).Trim() is ['S', 'o', 'm', 'e', '(', .. var number, ')'] && int.TryParse(number, out int read) && read is > 0 and <= 512 ? read : null;
+        var theme = Text(themeFile).Split('\n').Select(line => line.Trim()).FirstOrDefault(line => line.StartsWith("Inherits=", StringComparison.Ordinal))?["Inherits=".Length..].Split(',')[0].Trim();
+        return (string.IsNullOrEmpty(theme) ? null : theme, size);
 
-        int? size = Text(sizeFile)?.Trim() is { } value && value.StartsWith("Some(") && value.EndsWith(')')
-            && int.TryParse(value[5..^1], out var parsed) && parsed is > 0 and <= 512 ? parsed : null;
-        string? theme = Text(themeFile)?.Split('\n').Select(line => line.TrimStart())
-            .FirstOrDefault(line => line.StartsWith("Inherits="))?["Inherits=".Length..].Split(',')[0].Trim();
-        return (theme is { Length: > 0 } ? theme : null, size);
+        static string Text(string file)
+        {
+            try { return File.ReadAllText(file); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ""; }
+        }
     }
 
-    private static (string? Theme, int? Size) Read() => Read(
-        Path.Combine(ConfigDir, "cursor_size"), Path.Combine(IconsDir, "index.theme"));
-
-    /// <summary>Nothing pinned by the session, so the files may speak. Sets the environment and watches both files.</summary>
-    internal static void Watch()
+    private static void Update()
     {
-        if (!CosmicShortcuts.IsHere
-            || Environment.GetEnvironmentVariable("XCURSOR_THEME") is not null
-            || Environment.GetEnvironmentVariable("XCURSOR_SIZE") is not null)
+        var wanted = Read(SizeFile, ThemeFile);
+        if (wanted == _shown)
             return;
-
-        _current = Read();
-        Publish(_current);
-
-        void OnChanged(object sender, FileSystemEventArgs e) => _soon.Change(150, Timeout.Infinite);
+        _shown = wanted;
         try
         {
-            foreach (var (dir, file) in new[] { (ConfigDir, "cursor_size"), (IconsDir, "index.theme") })
-            {
-                if (!Directory.Exists(dir))
-                    continue;
-                var watcher = new FileSystemWatcher(dir, file);
-                watcher.Changed += OnChanged;
-                watcher.Created += OnChanged;
-                // The adaptive themes write a temporary file next to the target and rename it over it. That is a Renamed here, not a Created.
-                watcher.Renamed += OnChanged;
-                watcher.EnableRaisingEvents = true;
-                _watchers.Add(watcher);
-            }
+            // The size and the theme belong to a connection, and this one Avalonia keeps to itself, like the cursors it has already.
+            const BindingFlags any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            var services = typeof(Avalonia.Input.Cursor).Assembly.GetType("Avalonia.AvaloniaLocator")!.GetProperty("Current", any)!.GetValue(null)!;
+            var factory = services.GetType().GetMethod("GetService", [typeof(Type)])!.Invoke(services, [typeof(Avalonia.Platform.ICursorFactory)])!;
+            var display = (nint)factory.GetType().GetField("_display", any)!.GetValue(factory)!;
+            if (wanted.Theme is { } theme)
+                X11.XcursorSetTheme(display, theme);
+            if (wanted.Size is { } size)
+                X11.XcursorSetDefaultSize(display, size);
+            ((IDictionary)factory.GetType().GetField("_cursors", any)!.GetValue(factory)!).Clear();
+            SystemCursors.Reload();
         }
         catch (Exception ex)
         {
-            // Watching is a nicety on top of the values set above. It must never keep the program from starting.
-            AppDiagnostics.LogWarning("linux.cursor", ex.Message, ex);
+            AppDiagnostics.LogWarning("linux.cursor", ex.Message, ex); // another version of Avalonia: the cursor stays as it is
         }
-    }
-
-    private static void Changed()
-    {
-        var next = Read();
-        if (next == _current)
-            return;
-        _current = next;
-        if (Avalonia.Application.Current is null)
-            Publish(next);
-        else
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => { Publish(next); Reload(next); });
-    }
-
-    private static void Publish((string? Theme, int? Size) values)
-    {
-        if (values.Theme is not null)
-            Environment.SetEnvironmentVariable("XCURSOR_THEME", values.Theme);
-        if (values.Size is { } size)
-            Environment.SetEnvironmentVariable("XCURSOR_SIZE", size.ToString());
-    }
-
-    /// <summary>On Avalonia's display, by the UI thread: tell libXcursor, forget the old cursor pictures, show the current one again.</summary>
-    private static void Reload((string? Theme, int? Size) values)
-    {
-        try
-        {
-            if (CursorFactory() is { } factory)
-            {
-                var type = factory.GetType();
-                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-                if (type.GetField("_display", flags)?.GetValue(factory) is nint display)
-                {
-                    if (values.Theme is not null)
-                        XcursorSetTheme(display, values.Theme);
-                    if (values.Size is { } size)
-                        XcursorSetDefaultSize(display, size);
-                }
-
-                // Only forget the handles here. Freeing them would break libXcursor, which keeps its own
-                // cache of the same cursors, so they stay with the server instead (Avalonia does the same).
-                if (type.GetField("_cursors", flags)?.GetValue(factory) is IDictionary cursors)
-                    cursors.Clear();
-            }
-
-            System.Windows.Input.Cursors.ForgetAll();
-            System.Windows.Forms.Cursors.ForgetAll();
-            System.Windows.Input.Mouse.RefreshCursor();
-            foreach (var form in Form.OpenForms)
-                form.RefreshCursor();
-        }
-        catch (Exception ex)
-        {
-            // A cursor that stays as it is, never a program that goes away over it.
-            AppDiagnostics.LogWarning("linux.cursor", ex.Message, ex);
-        }
-    }
-
-    /// <summary>Avalonia's cursor factory. The locator that holds it is not in its public surface, so it is asked by reflection.</summary>
-    private static object? CursorFactory()
-    {
-        var locator = typeof(Avalonia.Input.Cursor).Assembly.GetType("Avalonia.AvaloniaLocator");
-        var current = locator?.GetProperty("Current", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
-        return current?.GetType().GetMethod("GetService", [typeof(Type)])?.Invoke(current, [typeof(Avalonia.Platform.ICursorFactory)]);
     }
 }

@@ -620,14 +620,12 @@ namespace System.Windows
         // Drawing
 
         private SKPicture? _picture;
-        private Rect _drawn = Rect.Empty;
 
         protected virtual void OnRender(DrawingContext drawingContext) { }
 
         public void InvalidateVisual()
         {
             _picture = null;
-            _drawn = Rect.Empty;
             Surface?.Redraw();
         }
 
@@ -723,9 +721,8 @@ namespace System.Windows
         private SKPicture Record()
         {
             using var recorder = new SKPictureRecorder();
-            var context = new DrawingContext(recorder.BeginRecording(new SKRect(-100_000, -100_000, 100_000, 100_000))) { Scaling = RenderOptions.GetBitmapScalingMode(this), Tracking = true };
+            var context = new DrawingContext(recorder.BeginRecording(new SKRect(-100_000, -100_000, 100_000, 100_000), useRTree: true)) { Scaling = RenderOptions.GetBitmapScalingMode(this) };
             OnRender(context);
-            _drawn = context.DrawnBounds;
             return recorder.EndRecording();
         }
 
@@ -752,11 +749,12 @@ namespace System.Windows
             return HitTestCore(point) ? this : null;
         }
 
-        /// <summary>Only where it draws something, by the bounds of what <see cref="OnRender"/> drew through its DrawingContext. A see-through color counts, none at all doesn't. Types that say so themselves override this.</summary>
+        /// <summary>Only where it draws something. A see-through color counts, none at all doesn't.</summary>
         private protected virtual bool HitTestCore(Point point)
         {
-            _picture ??= Record();
-            return _drawn.Contains(point);
+            // Recorded with a tree, the picture knows the bounds of what is in it.
+            var drawn = (_picture ??= Record()).CullRect;
+            return drawn.Contains((float)point.X, (float)point.Y);
         }
 
         public Point TranslatePoint(Point point, UIElement relativeTo)

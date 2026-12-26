@@ -268,7 +268,6 @@ public sealed partial class RegionOverlayForm
 
     private void ToggleColorPicker()
     {
-        var magnifierPreview = GetMagnifierGlassRect(GetLiveAnnotationCursorPoint());
         _emojiPickerOpen = false;
         _fontPickerOpen = false;
         HideEmojiSearchBox();
@@ -278,8 +277,7 @@ public sealed partial class RegionOverlayForm
         _colorPickerOpen = !_colorPickerOpen;
         if (_colorPickerOpen)
             SyncColorPickerFromToolColor();
-        var dirty = InflateForRepaint(GetColorPickerBounds(), 12);
-        Invalidate(magnifierPreview.IsEmpty ? dirty : Rectangle.Union(dirty, magnifierPreview));
+        Invalidate(InflateForRepaint(GetColorPickerBounds(), 12));
         RefreshToolbar();
     }
 

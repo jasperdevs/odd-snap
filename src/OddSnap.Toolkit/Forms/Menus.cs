@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Drawing;
-using OddSnap.Toolkit;
 
 namespace System.Windows.Forms;
 
@@ -234,9 +233,8 @@ public class ContextMenuStrip : ToolStrip
             screen.Y + Height > area.Bottom ? Math.Max(area.Top, screen.Y - Height) : screen.Y);
         _selected = -1;
         _done = false;
-        // A menu is put where the caller said, so the window manager must leave it there.
-        // Otherwise it puts a transient window over its owner, which for the capture screen is the whole screen.
-        Desktop.Current.SetFree(Handle);
+        // Some window managers put a window with an owner in the middle of it, and here that is the whole screen.
+        OddSnap.Toolkit.Desktop.Current.SetFree(Handle);
         base.Show(Owner);
         Activate();
         Opened?.Invoke(this, EventArgs.Empty);

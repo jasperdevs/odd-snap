@@ -31,14 +31,8 @@ public class DesktopTests
             ToastWindow.Show(ToastSpec.ImagePreview(picture, "", "", null, autoPin: false, transparentShell: false, showOverlayButtons: true) with { SuppressSound = true });
             AppThread.Settle();
             toast = System.Windows.Application.Current!.Windows.OfType<ToastWindow>().Last();
-            // Set free before it is shown, or some desktops put it in the middle at the top instead of in its corner.
-            // Headless it has no handle, so only that it happened once, for this window, can be told here.
+            // Or some desktops put it in the middle at the top instead of in its corner.
             Assert.Single(AppThread.Quiet.Free);
-            var plain = new Window { Width = 100, Height = 100 };
-            plain.Show();
-            AppThread.Settle();
-            Assert.Single(AppThread.Quiet.Free);
-            plain.Close();
         }
         finally
         {

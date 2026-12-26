@@ -3,48 +3,29 @@ using Xunit;
 
 namespace OddSnap.Desktop.Tests;
 
-public sealed class CosmicCursorTests : IDisposable
+public sealed class CosmicCursorTests
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "oddsnap-cursor-" + Guid.NewGuid().ToString("N"));
-
-    public CosmicCursorTests() => Directory.CreateDirectory(_dir);
-
-    public void Dispose() => Directory.Delete(_dir, recursive: true);
-
-    private (string? Theme, int? Size) Read(string? size, string? theme)
-    {
-        var sizeFile = Path.Combine(_dir, "cursor_size");
-        var themeFile = Path.Combine(_dir, "index.theme");
-        if (size is not null)
-            File.WriteAllText(sizeFile, size);
-        if (theme is not null)
-            File.WriteAllText(themeFile, theme);
-        return CosmicCursor.Read(sizeFile, themeFile);
-    }
-
-    [Fact]
-    public void ReadsCosmicSizeAndDefaultTheme()
-    {
-        var (theme, size) = Read("Some(25)", "[Icon Theme]\nInherits=iPadOS-Cursor-Light\n");
-        Assert.Equal("iPadOS-Cursor-Light", theme);
-        Assert.Equal(25, size);
-    }
-
-    [Fact]
-    public void ReadsFirstInheritedTheme() => Assert.Equal("Adwaita", Read(null, "[Icon Theme]\nInherits=Adwaita, breeze\n").Theme);
-
     [Theory]
-    [InlineData("None")]
-    [InlineData("Some(0)")]
-    [InlineData("Some(999)")]
-    [InlineData("")]
-    public void NoSizeWithoutSome(string size) => Assert.Null(Read(size, null).Size);
-
-    [Fact]
-    public void NothingWhenFilesAreMissing()
+    [InlineData("Some(25)", "[Icon Theme]\nInherits=Bibata\n", "Bibata", 25)]
+    [InlineData("None", "[Icon Theme]\nInherits=Adwaita, breeze\n", "Adwaita", null)]
+    [InlineData("Some(0)", "[Icon Theme]\n", null, null)]
+    [InlineData("Some(999)", "Inherits=", null, null)]
+    [InlineData(null, null, null, null)]
+    public void TheCursorIsTheOneOfTheDesktop(string? sizeText, string? themeText, string? theme, int? size)
     {
-        var (theme, size) = Read(null, null);
-        Assert.Null(theme);
-        Assert.Null(size);
+        var folder = Directory.CreateTempSubdirectory("oddsnap-cursor");
+        try
+        {
+            string sizeFile = Path.Combine(folder.FullName, "cursor_size"), themeFile = Path.Combine(folder.FullName, "index.theme");
+            if (sizeText is not null)
+                File.WriteAllText(sizeFile, sizeText);
+            if (themeText is not null)
+                File.WriteAllText(themeFile, themeText);
+            Assert.Equal((theme, size), CosmicCursor.Read(sizeFile, themeFile));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
     }
 }

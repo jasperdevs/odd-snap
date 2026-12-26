@@ -12,9 +12,6 @@ public static class Mouse
     private static Point _at;
     private static Cursor? _override;
 
-    /// <summary>Whether this runs on COSMIC, which does not hand a standing pointer back from a click-through tip window. Only tests set it.</summary>
-    internal static bool IsCosmic { get; set; } = (Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "").Contains("COSMIC", StringComparison.OrdinalIgnoreCase);
-
     public static MouseDevice PrimaryDevice { get; } = new();
     public static MouseButtonState LeftButton { get; private set; }
     public static MouseButtonState RightButton { get; private set; }
@@ -37,9 +34,6 @@ public static class Mouse
         _surface?.ShowCursor(cursor);
         return true;
     }
-
-    /// <summary>Show the cursor that belongs under the pointer again, with a freshly loaded picture.</summary>
-    internal static void RefreshCursor() => ShowCursor();
 
     /// <summary>Where the mouse is, seen from this element. Also while it is over another window.</summary>
     public static Point GetPosition(IInputElement? relativeTo)
@@ -107,7 +101,7 @@ public static class Mouse
         ShowCursor();
     }
 
-    private static void ShowCursor()
+    internal static void ShowCursor()
     {
         var cursor = _override;
         for (var part = DirectlyOver; part is not null && cursor is null; part = part.RouteParent)
@@ -164,16 +158,9 @@ public static class Mouse
     {
         if (_surface != surface || Captured is not null)
             return;
-        // On COSMIC the pointer also leaves to the window of its own tip, which it
-        // only overlaps: click-through is set there, but COSMIC does not hand the
-        // standing pointer back without a move, so leaving would close the tip and
-        // take the hover with it. Only keep what is under the pointer at the exit
-        // while that is still inside this surface; a real exit outside clears.
-        if (IsCosmic && Controls.ToolTipService.IsShowing && new Rect(surface.Root.RenderSize).Contains(at)
-            && surface.Root.HitTest(at) is { } over)
-            SetOver(over);
-        else
-            SetOver(null);
+        // Not when only a tip took the mouse. The tip would close, give the mouse back, and open again, without an end.
+        bool toTip = OddSnap.Toolkit.Desktop.Current.TipsTakeTheMouse && Controls.ToolTipService.IsOpen;
+        SetOver(toTip ? surface.Root.HitTest(at) : null);
     }
 
     /// <summary>What is below the mouse can be another thing after a scroll, or when a window closes.</summary>

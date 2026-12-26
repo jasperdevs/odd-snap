@@ -283,8 +283,8 @@ public sealed partial class RegionOverlayForm
             case CaptureMode.Eraser when _isEraserDragging:
                 InvalidateLivePreview(NormRect(_eraserStart, oldCursor), NormRect(_eraserStart, e.Location), 18);
                 break;
-            case CaptureMode.Magnifier when !_isTyping:
-                InvalidateLivePreview(GetMagnifierGlassRect(oldCursor), GetMagnifierGlassRect(e.Location), 10);
+            case CaptureMode.Magnifier:
+                InvalidateLivePreview(GetMagnifierPreviewRect(oldCursor), GetMagnifierPreviewRect(e.Location), 10);
                 break;
             case CaptureMode.Emoji when _isPlacingEmoji:
                 InvalidateLivePreview(GetEmojiPreviewRect(oldCursor), GetEmojiPreviewRect(e.Location), 10);
@@ -507,11 +507,6 @@ public sealed partial class RegionOverlayForm
 
     protected override void OnMouseUp(MouseEventArgs e)
     {
-        // A left release always spends the arming, whichever path consumes it below.
-        bool releaseMagnifier = e.Button == MouseButtons.Left && _magnifierArmed;
-        if (e.Button == MouseButtons.Left)
-            _magnifierArmed = false;
-
         if (_cancelOnRightUp)
         {
             if (e.Button == MouseButtons.Right) Cancel();
@@ -561,12 +556,13 @@ public sealed partial class RegionOverlayForm
                 Invalidate(InflateForRepaint(circleShape));
                 break;
             case CaptureMode.Magnifier:
-                if (releaseMagnifier && IsMagnifierPointValid(e.Location))
+                if (_isPlacingMagnifier && ShowsMagnifierPreview(e.Location))
                 {
-                    var placed = CreateMagnifier(e.Location);
-                    AddAnnotation(placed);
-                    Invalidate(InflateForRepaint(GetMagnifierGlass(placed), 6));
+                    AddAnnotation(CreateMagnifier(e.Location));
+                    Invalidate(GetMagnifierPreviewRect(e.Location));
                 }
+
+                _isPlacingMagnifier = false;
                 break;
             case CaptureMode.Draw when _isSelecting:
                 _isSelecting = false;
@@ -720,7 +716,6 @@ public sealed partial class RegionOverlayForm
         if (actuallyLeft)
         {
             _hoveredButton = -1;
-            _magnifierArmed = false;
             CloseCaptureMagnifier();
             ResetAutoDetectUpdateQueue();
             ClearCrosshairGuides();
