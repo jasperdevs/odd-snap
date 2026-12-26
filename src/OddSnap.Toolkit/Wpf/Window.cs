@@ -90,6 +90,9 @@ namespace System.Windows
         /// <summary>How high the title bar of the system is over the content, when it goes on below it.</summary>
         public double TitleBarHeight { get; set; } = 32;
 
+        /// <summary>Before it is shown, the desktop is asked to leave it exactly where it is put. For windows that never get the keyboard.</summary>
+        internal bool LeaveWherePut { get; set; }
+
         public Window? Owner { get => _owner; set => _owner = value; }
         internal nint OwnerHandle { get => _owner?._host?.Handle ?? _ownerHandle; set => (_ownerHandle, _owner) = (value, Application.OpenWindows.FirstOrDefault(window => window._host?.Handle == value)); }
         internal WindowHost? Host => _host;
@@ -152,6 +155,8 @@ namespace System.Windows
             Drawing.Point? place = !_wasShown ? PutAtStart() : double.IsNaN(Left) || double.IsNaN(Top) ? null : _host.ToPixels(Left, Top);
             _host.ShowActivated = ShowActivated;
             _host.ApplyState(WindowState);
+            if (LeaveWherePut)
+                SystemDesktop.Current.SetFree(_host.Handle);
             _host.IsOpening = true;
             // The owner can also be a capture window or the editor.
             if ((_owner?._host ?? Forms.Form.FromHandle(_ownerHandle)?.Window) is { IsVisible: true } owner)

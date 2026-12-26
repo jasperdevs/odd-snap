@@ -204,7 +204,7 @@ namespace System.Windows.Controls
         public static readonly DependencyProperty ForegroundProperty = TextElement.ForegroundProperty.AddOwner(typeof(TextBlock)), FontFamilyProperty = TextElement.FontFamilyProperty.AddOwner(typeof(TextBlock)),
             FontSizeProperty = TextElement.FontSizeProperty.AddOwner(typeof(TextBlock)), FontWeightProperty = TextElement.FontWeightProperty.AddOwner(typeof(TextBlock)), FontStyleProperty = TextElement.FontStyleProperty.AddOwner(typeof(TextBlock)),
             TextProperty = Property("Text", "", 0, (d, e) => ((TextBlock)d).TextWasSet((string?)e.NewValue ?? "")), BackgroundProperty = Property<Brush?>("Background", null, FrameworkPropertyMetadataOptions.AffectsRender),
-            TextWrappingProperty = Property("TextWrapping", TextWrapping.NoWrap), TextTrimmingProperty = Property("TextTrimming", TextTrimming.None), TextAlignmentProperty = Property("TextAlignment", TextAlignment.Left, FrameworkPropertyMetadataOptions.AffectsRender),
+            TextWrappingProperty = Property("TextWrapping", TextWrapping.NoWrap, FrameworkPropertyMetadataOptions.Inherits | Measures), TextTrimmingProperty = Property("TextTrimming", TextTrimming.None), TextAlignmentProperty = Property("TextAlignment", TextAlignment.Left, FrameworkPropertyMetadataOptions.AffectsRender),
             LineHeightProperty = Property("LineHeight", double.NaN), LineStackingStrategyProperty = Property("LineStackingStrategy", LineStackingStrategy.MaxHeight), PaddingProperty = Property("Padding", default(Thickness));
 
         private bool _settingText;

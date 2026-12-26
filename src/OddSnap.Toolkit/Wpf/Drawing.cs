@@ -235,11 +235,31 @@ public sealed class DrawingContext : IDisposable
 {
     private readonly Action? _done;
     private readonly Stack<int> _saved = [];
+    private readonly Stack<(Matrix, Rect)> _states = [];
+    private Matrix _matrix = Matrix.Identity;
+    private Rect _clip = Rect.Empty;
 
     internal DrawingContext(SKCanvas canvas, Action? done = null) => (Canvas, _done) = (canvas, done);
 
     internal SKCanvas Canvas { get; }
     internal BitmapScalingMode Scaling { get; set; }
+
+    /// <summary>While this is on, <see cref="DrawnBounds"/> collects the bounds of everything drawn through this context, cut down by the bounds of the clips in effect. One element is recorded with it on, so the mouse can take hold where it draws, as WPF does. Drawing straight on <see cref="Canvas"/> is not seen.</summary>
+    internal bool Tracking { get; set; }
+    internal Rect DrawnBounds { get; private set; } = Rect.Empty;
+
+    private void Drawn(Rect bounds, bool drawn, Pen? pen = null)
+    {
+        if (!Tracking || !drawn || bounds.IsEmpty)
+            return;
+        if (pen is { Thickness: > 0 })
+            bounds = Rect.Inflate(bounds, pen.Thickness / 2, pen.Thickness / 2);
+        bounds = _matrix.TransformBounds(bounds);
+        if (!_clip.IsEmpty)
+            bounds = Rect.Intersect(bounds, _clip);
+        if (bounds.Width > 0 && bounds.Height > 0)
+            DrawnBounds = Rect.Union(DrawnBounds, bounds);
+    }
 
     internal static SKRect ToSk(Rect rect) => rect.IsEmpty ? SKRect.Empty : new((float)rect.Left, (float)rect.Top, (float)rect.Right, (float)rect.Bottom);
 
@@ -258,6 +278,7 @@ public sealed class DrawingContext : IDisposable
     {
         if (rect.IsEmpty)
             return;
+        Drawn(rect, brush is not null || pen is { Thickness: > 0, Brush: not null }, pen);
         With(brush?.ToPaint(rect), paint => Canvas.DrawRect(ToSk(rect), paint));
         With(pen?.ToPaint(rect), paint => Canvas.DrawRect(ToSk(rect), paint));
     }
@@ -267,6 +288,7 @@ public sealed class DrawingContext : IDisposable
         if (rect.IsEmpty)
             return;
         float x = (float)Math.Min(radiusX, rect.Width / 2), y = (float)Math.Min(radiusY, rect.Height / 2);
+        Drawn(rect, brush is not null || pen is { Thickness: > 0, Brush: not null }, pen);
         With(brush?.ToPaint(rect), paint => Canvas.DrawRoundRect(ToSk(rect), x, y, paint));
         With(pen?.ToPaint(rect), paint => Canvas.DrawRoundRect(ToSk(rect), x, y, paint));
     }
@@ -274,17 +296,22 @@ public sealed class DrawingContext : IDisposable
     public void DrawEllipse(Brush? brush, Pen? pen, Point center, double radiusX, double radiusY)
     {
         var rect = new Rect(center.X - radiusX, center.Y - radiusY, radiusX * 2, radiusY * 2);
+        Drawn(rect, brush is not null || pen is { Thickness: > 0, Brush: not null }, pen);
         With(brush?.ToPaint(rect), paint => Canvas.DrawOval(ToSk(rect), paint));
         With(pen?.ToPaint(rect), paint => Canvas.DrawOval(ToSk(rect), paint));
     }
 
-    public void DrawLine(Pen? pen, Point from, Point to) =>
+    public void DrawLine(Pen? pen, Point from, Point to)
+    {
+        Drawn(new Rect(from, to), pen is { Thickness: > 0, Brush: not null }, pen);
         With(pen?.ToPaint(new Rect(from, to)), paint => Canvas.DrawLine((float)from.X, (float)from.Y, (float)to.X, (float)to.Y, paint));
+    }
 
     public void DrawGeometry(Brush? brush, Pen? pen, Geometry? geometry)
     {
         if (geometry is null)
             return;
+        Drawn(geometry.Bounds, brush is not null || pen is { Thickness: > 0, Brush: not null }, pen);
         With(brush?.ToPaint(geometry.Bounds), paint => Canvas.DrawPath(geometry.Path, paint));
         With(pen?.ToPaint(geometry.Bounds), paint => Canvas.DrawPath(geometry.Path, paint));
     }
@@ -292,28 +319,46 @@ public sealed class DrawingContext : IDisposable
     public void DrawImage(ImageSource? image, Rect area)
     {
         if (!area.IsEmpty)
+        {
+            Drawn(area, image is not null);
             image?.Draw(this, area);
+        }
     }
 
     public void DrawDrawing(Drawing? drawing) => drawing?.Draw(this);
-    public void DrawText(FormattedText text, Point at) => text.Draw(this, at);
+
+    public void DrawText(FormattedText text, Point at)
+    {
+        Drawn(new Rect(at, new Size(text.Width, text.Height)), text.Width > 0 && text.Height > 0);
+        text.Draw(this, at);
+    }
 
     public void PushTransform(Transform? transform)
     {
         _saved.Push(Canvas.Save());
+        _states.Push((_matrix, _clip));
         if (transform is not null)
+        {
             Canvas.Concat(transform.Value.ToSk());
+            _matrix = transform.Value * _matrix;
+        }
     }
 
     public void PushClip(Geometry? clip)
     {
         _saved.Push(Canvas.Save());
+        _states.Push((_matrix, _clip));
         if (clip is not null)
+        {
             Canvas.ClipPath(clip.Path, SKClipOperation.Intersect, antialias: true);
+            var bounds = _matrix.TransformBounds(clip.Bounds);
+            _clip = _clip.IsEmpty ? bounds : Rect.Intersect(_clip, bounds);
+        }
     }
 
     public void PushOpacity(double opacity)
     {
+        _states.Push((_matrix, _clip));
         if (opacity >= 1)
         {
             _saved.Push(Canvas.Save());
@@ -324,7 +369,11 @@ public sealed class DrawingContext : IDisposable
         _saved.Push(Canvas.SaveLayer(paint));
     }
 
-    public void Pop() => Canvas.RestoreToCount(_saved.Pop());
+    public void Pop()
+    {
+        Canvas.RestoreToCount(_saved.Pop());
+        (_matrix, _clip) = _states.Pop();
+    }
     public void Close() => Dispose();
     public void Dispose() => _done?.Invoke();
 }

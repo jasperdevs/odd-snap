@@ -267,7 +267,7 @@ internal sealed unsafe class X11 : IDisposable
 
     // Functions
 
-    private const string Lib = "libX11.so.6", Fixes = "libXfixes.so.3", Randr = "libXrandr.so.2", Ext = "libXext.so.6", Test = "libXtst.so.6", Input = "libXi.so.6", Composite = "libXcomposite.so.1";
+    private const string Lib = "libX11.so.6", Fixes = "libXfixes.so.3", Randr = "libXrandr.so.2", Ext = "libXext.so.6", Test = "libXtst.so.6", Input = "libXi.so.6", Composite = "libXcomposite.so.1", CursorLib = "libXcursor.so.1";
 
     [DllImport(Lib)] private static extern nint XOpenDisplay(string? name);
     [DllImport(Lib)] private static extern int XCloseDisplay(nint display);
@@ -326,6 +326,8 @@ internal sealed unsafe class X11 : IDisposable
     [DllImport(Input)] public static extern int XISelectEvents(nint display, nint window, EventMask* masks, int count);
     [DllImport(Input)] public static extern int XIQueryVersion(nint display, ref int major, ref int minor);
     [DllImport(Composite)] public static extern nint XCompositeNameWindowPixmap(nint display, nint window);
+    [DllImport(CursorLib)] public static extern void XcursorSetTheme(nint display, string theme);
+    [DllImport(CursorLib)] public static extern void XcursorSetDefaultSize(nint display, int size);
     [DllImport("libc", SetLastError = true)] public static extern int shmget(int key, nuint size, int flags);
     [DllImport("libc", SetLastError = true)] public static extern nint shmat(int id, nint address, int flags);
     [DllImport("libc")] public static extern int shmdt(nint address);

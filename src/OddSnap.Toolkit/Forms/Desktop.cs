@@ -171,15 +171,19 @@ namespace System.Windows.Forms
 
     public sealed class Cursor : IDisposable
     {
-        private readonly Lazy<Avalonia.Input.Cursor> _cursor;
+        private readonly Func<Avalonia.Input.Cursor> _make;
+        private Avalonia.Input.Cursor? _cursor;
 
-        internal Cursor(StandardCursorType type) => _cursor = new(() => new Avalonia.Input.Cursor(type));
-        public Cursor(Bitmap picture, Point hotSpot) => _cursor = new(() => new Avalonia.Input.Cursor(Clipboards.ToAvalonia(picture), new Avalonia.PixelPoint(hotSpot.X, hotSpot.Y)));
+        internal Cursor(StandardCursorType type) => _make = () => new Avalonia.Input.Cursor(type);
+        public Cursor(Bitmap picture, Point hotSpot) => _make = () => new Avalonia.Input.Cursor(Clipboards.ToAvalonia(picture), new Avalonia.PixelPoint(hotSpot.X, hotSpot.Y));
 
         /// <summary>A picture from <see cref="Bitmap.GetHicon"/>. It points with its middle.</summary>
         public Cursor(IntPtr icon) : this(Bitmap.Icons[icon], new Point(Bitmap.Icons[icon].Width / 2, Bitmap.Icons[icon].Height / 2)) { }
 
-        internal Avalonia.Input.Cursor Avalonia => _cursor.Value;
+        internal Avalonia.Input.Cursor Avalonia => _cursor ??= _make();
+
+        /// <summary>Forget the picture the system had for this cursor, so the next use loads it again.</summary>
+        internal void Forget() => _cursor = null;
 
         public static Point Position
         {
@@ -189,8 +193,8 @@ namespace System.Windows.Forms
 
         public void Dispose()
         {
-            if (_cursor.IsValueCreated)
-                _cursor.Value.Dispose();
+            _cursor?.Dispose();
+            _cursor = null;
         }
     }
 
@@ -208,6 +212,13 @@ namespace System.Windows.Forms
         public static Cursor SizeWE { get; } = new(StandardCursorType.SizeWestEast);
         public static Cursor SizeNWSE { get; } = new(StandardCursorType.TopLeftCorner);
         public static Cursor SizeNESW { get; } = new(StandardCursorType.TopRightCorner);
+
+        /// <summary>Forget the pictures the system had for all of these, so the next use loads them again.</summary>
+        internal static void ForgetAll()
+        {
+            Default.Forget(); Cross.Forget(); Hand.Forget(); IBeam.Forget(); No.Forget(); WaitCursor.Forget();
+            SizeAll.Forget(); SizeNS.Forget(); SizeWE.Forget(); SizeNWSE.Forget(); SizeNESW.Forget();
+        }
     }
 
     public sealed class Screen

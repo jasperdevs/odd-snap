@@ -486,6 +486,13 @@ public class Form : Control
         _host.Cursor = cursor.Avalonia;
     }
 
+    /// <summary>Show the cursor the control under the pointer wants again, with a freshly loaded picture.</summary>
+    internal void RefreshCursor()
+    {
+        _shownCursor = null;
+        ShowCursor();
+    }
+
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);

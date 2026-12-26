@@ -124,7 +124,7 @@ public sealed partial class RegionOverlayForm
     {
         // A drag that began on the picture stays on it, also where it passes below a toolbar.
         bool dragging = !pressed && (_isSelecting || _isBlurring || _isArrowDragging || _isLineDragging || _isRulerDragging || _isCurvedArrowDragging ||
-            _isHighlighting || _isRectShapeDragging || _isCircleShapeDragging || _isSelectDragging || _isSelectResizing || _isEraserDragging);
+            _isHighlighting || _isRectShapeDragging || _isCircleShapeDragging || _isSelectDragging || _isSelectResizing || _isEraserDragging || _magnifierArmed);
         if (!IsEditorZoomed || !dragging && IsPointInOverlayUi(e.Location))
             return e;
 
