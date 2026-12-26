@@ -243,6 +243,9 @@ namespace System.Windows.Input
     {
         private Avalonia.Input.Cursor? _cursor;
         internal Avalonia.Input.Cursor Avalonia => _cursor ??= new Avalonia.Input.Cursor(type);
+
+        /// <summary>Forget the picture the system had for this cursor, so the next use loads it again.</summary>
+        internal void Forget() => _cursor = null;
     }
 
     public static class Cursors
@@ -259,6 +262,13 @@ namespace System.Windows.Input
         public static Cursor SizeNS { get; } = new(Avalonia.Input.StandardCursorType.SizeNorthSouth);
         public static Cursor SizeNWSE { get; } = new(Avalonia.Input.StandardCursorType.TopLeftCorner);
         public static Cursor SizeNESW { get; } = new(Avalonia.Input.StandardCursorType.TopRightCorner);
+
+        /// <summary>Forget the pictures the system had for all of these, so the next use loads them again.</summary>
+        internal static void ForgetAll()
+        {
+            Arrow.Forget(); None.Forget(); Hand.Forget(); IBeam.Forget(); Cross.Forget(); Wait.Forget();
+            No.Forget(); SizeAll.Forget(); SizeWE.Forget(); SizeNS.Forget(); SizeNWSE.Forget(); SizeNESW.Forget();
+        }
     }
 
     public static class KeyInterop

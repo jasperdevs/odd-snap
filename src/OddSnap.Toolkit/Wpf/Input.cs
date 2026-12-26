@@ -35,6 +35,9 @@ public static class Mouse
         return true;
     }
 
+    /// <summary>Show the cursor that belongs under the pointer again, with a freshly loaded picture.</summary>
+    internal static void RefreshCursor() => ShowCursor();
+
     /// <summary>Where the mouse is, seen from this element. Also while it is over another window.</summary>
     public static Point GetPosition(IInputElement? relativeTo)
     {
