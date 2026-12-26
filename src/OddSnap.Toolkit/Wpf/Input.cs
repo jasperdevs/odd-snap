@@ -12,6 +12,9 @@ public static class Mouse
     private static Point _at;
     private static Cursor? _override;
 
+    /// <summary>Whether this runs on COSMIC, which does not hand a standing pointer back from a click-through tip window. Only tests set it.</summary>
+    internal static bool IsCosmic { get; set; } = (Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "").Contains("COSMIC", StringComparison.OrdinalIgnoreCase);
+
     public static MouseDevice PrimaryDevice { get; } = new();
     public static MouseButtonState LeftButton { get; private set; }
     public static MouseButtonState RightButton { get; private set; }
@@ -154,9 +157,19 @@ public static class Mouse
         Capture(null);
     }
 
-    internal static void Left(Surface surface)
+    internal static void Left(Surface surface, Point at)
     {
-        if (_surface == surface && Captured is null)
+        if (_surface != surface || Captured is not null)
+            return;
+        // On COSMIC the pointer also leaves to the window of its own tip, which it
+        // only overlaps: click-through is set there, but COSMIC does not hand the
+        // standing pointer back without a move, so leaving would close the tip and
+        // take the hover with it. Only keep what is under the pointer at the exit
+        // while that is still inside this surface; a real exit outside clears.
+        if (IsCosmic && Controls.ToolTipService.IsShowing && new Rect(surface.Root.RenderSize).Contains(at)
+            && surface.Root.HitTest(at) is { } over)
+            SetOver(over);
+        else
             SetOver(null);
     }
 
