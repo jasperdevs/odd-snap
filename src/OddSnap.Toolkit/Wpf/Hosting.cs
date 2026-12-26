@@ -170,6 +170,13 @@ internal sealed class SurfaceView : Avalonia.Controls.Control
         return new Point(at.X, at.Y);
     }
 
+    /// <summary>Only where the pointer is, without the modifiers an exit event may not carry.</summary>
+    private Point Position(PointerEventArgs e)
+    {
+        var at = e.GetPosition(this);
+        return new Point(at.X, at.Y);
+    }
+
     private static MouseButton? ToButton(PointerUpdateKind kind) => kind switch
     {
         PointerUpdateKind.LeftButtonPressed or PointerUpdateKind.LeftButtonReleased => MouseButton.Left,
@@ -219,7 +226,7 @@ internal sealed class SurfaceView : Avalonia.Controls.Control
             Mouse.WasTaken();
     }
 
-    protected override void OnPointerExited(PointerEventArgs e) => Mouse.Left(_surface);
+    protected override void OnPointerExited(PointerEventArgs e) => Mouse.Left(_surface, Position(e));
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {

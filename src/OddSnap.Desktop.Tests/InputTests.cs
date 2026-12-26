@@ -149,6 +149,46 @@ public class InputTests
         window.Close();
     });
 
+    /// <summary>Leaving to the window of the tip, which only overlaps the button, keeps the hover and the tip.</summary>
+    [Fact]
+    public void ATipDoesNotTakeTheHoverFromItself() => AppThread.Run(() =>
+    {
+        AppThread.UseLook(mac: false, dark: true);
+        var button = new Button { Content = "Copy", Width = 100, Height = 30, ToolTip = "Copy the picture" };
+        ToolTipService.SetInitialShowDelay(button, 1);
+        var window = new Window { Width = 400, Height = 300, Content = button };
+        window.Show();
+        AppThread.Settle();
+        int before = PopupSurface.All.Count;
+        AppThread.Point(button);
+        for (int i = 0; i < 100 && PopupSurface.All.Count == before; i++)
+            AppThread.Wait(10);
+        Assert.Equal(before + 1, PopupSurface.All.Count);
+        Assert.True(button.IsMouseOver);
+
+        var surface = (ViewSurface)window.Surface!;
+        var at = button.TransformToAncestor(surface.Root).Transform(new Point(button.RenderSize.Width / 2, button.RenderSize.Height / 2));
+        bool wasCosmic = System.Windows.Input.Mouse.IsCosmic;
+        try
+        {
+            System.Windows.Input.Mouse.IsCosmic = true;
+            System.Windows.Input.Mouse.Left(surface, at);
+            AppThread.Settle();
+            Assert.True(button.IsMouseOver);
+            Assert.Equal(before + 1, PopupSurface.All.Count);
+
+            System.Windows.Input.Mouse.Left(surface, new Point(-50, -50));
+            AppThread.Settle();
+            Assert.False(button.IsMouseOver);
+            Assert.Equal(before, PopupSurface.All.Count);
+        }
+        finally
+        {
+            System.Windows.Input.Mouse.IsCosmic = wasCosmic;
+            window.Close();
+        }
+    });
+
     [Fact]
     public void HalfTheSizeIsFilledIn() => AppThread.Run(() =>
     {

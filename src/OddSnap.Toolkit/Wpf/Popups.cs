@@ -373,6 +373,9 @@ namespace System.Windows.Controls
         private static Popup? _popup;
         private static long _closedAt;
 
+        /// <summary>Whether a tip is open now.</summary>
+        internal static bool IsShowing => _popup is { IsOpen: true };
+
         static ToolTipService() => Wait.Tick += (_, _) =>
         {
             Wait.Stop();
