@@ -54,12 +54,15 @@ public interface IDesktop
 
     /// <summary>Above everything, also above panels and docks, without being asked to be the active one.</summary>
     void SetAboveEverything(nint window, Rectangle bounds);
-    /// <summary>For small windows that belong to a capture and never get the keyboard, before they are shown: exactly where they are put, also over a panel.</summary>
+    /// <summary>For small windows, before they are shown: exactly where they are put, also over a panel. They get the keyboard only with <see cref="Activate"/>.</summary>
     void SetFree(nint window) { }
     void SetBelow(nint window, nint other) { }
 
     /// <summary>A mouse button is down, and no window may go away now because the others would not hear of the mouse any more.</summary>
     bool KeepsWindowsForMouse => false;
+
+    /// <summary>The window of a tip gets the mouse although it is click-through, and only gives it back once the mouse moves.</summary>
+    bool TipsTakeTheMouse => false;
 
     /// <summary>False when windows can't be see-through. Some Linux desktops are like that.</summary>
     bool BlendsWindows => true;

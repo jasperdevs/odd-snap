@@ -27,7 +27,7 @@ internal sealed unsafe class LinuxDesktop : IDesktop
     public LinuxDesktop()
     {
 #pragma warning disable AVALONIA_X11_FORCE_CSD // for WindowFrame; look at it again with a new version of Avalonia
-        System.Windows.HostApp.Platform = builder => Avalonia.AvaloniaX11PlatformExtensions.UseX11(builder).With(new Avalonia.X11PlatformOptions { WmClass = "OddSnap", ForceDrawnDecorations = true });
+        System.Windows.HostApp.Platform = builder => Avalonia.AvaloniaX11PlatformExtensions.UseX11(builder).With(new Avalonia.X11PlatformOptions { WmClass = "OddSnap", ForceDrawnDecorations = true }).AfterSetup(_ => CosmicCursor.Follow());
 #pragma warning restore AVALONIA_X11_FORCE_CSD
         _input = new XInput();
         _shortcuts = new PortalShortcuts(_portal);
@@ -451,7 +451,15 @@ internal sealed unsafe class LinuxDesktop : IDesktop
     });
 
     public nint ActiveWindow => _x.Use(() => (nint)_x.GetNumbers(_x.Root, "_NET_ACTIVE_WINDOW").FirstOrDefault());
-    public void Activate(nint window) => _x.Use(() => _x.Send(window, "_NET_ACTIVE_WINDOW", 2, 0, 0));
+    public void Activate(nint window) => _x.Use(() =>
+    {
+        // The window manager doesn't give the keyboard to a free one.
+        const int revertToParent = 2;
+        if (_free.Contains(window))
+            XSetInputFocus(_x.Display, window, revertToParent, 0);
+        else
+            _x.Send(window, "_NET_ACTIVE_WINDOW", 2, 0, 0);
+    });
 
     public void SetClickThrough(nint window, bool on) => _x.Use(() =>
     {
@@ -461,6 +469,8 @@ internal sealed unsafe class LinuxDesktop : IDesktop
         if (on)
             XFixesDestroyRegion(_x.Display, nothing);
     });
+
+    public bool TipsTakeTheMouse => CosmicShortcuts.IsHere;
 
     public bool SetExcludedFromCapture(nint window, bool excluded) => false;
 
@@ -497,12 +507,13 @@ internal sealed unsafe class LinuxDesktop : IDesktop
     private readonly List<nint> _free = [];
     private readonly HashSet<nint> _low = [];
 
-    /// <summary>The window manager leaves it alone. Otherwise it would move it away from the panels.</summary>
+    /// <summary>The window manager leaves it alone. Otherwise it would move it away from the panels, or to the middle.</summary>
     public void SetFree(nint window) => _x.Use(() =>
     {
         const int overrideRedirect = 1 << 9;
         var attributes = new int[28];
         attributes[22] = 1;
+        _free.RemoveAll(free => !_x.Exists(free));
         if (_free.Contains(window))
             return;
         _free.Add(window);

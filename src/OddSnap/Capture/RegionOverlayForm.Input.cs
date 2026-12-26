@@ -274,8 +274,7 @@ public sealed partial class RegionOverlayForm
                 break;
             case CaptureMode.Magnifier:
                 HideToolbarForCaptureTool();
-                // Place a persistent magnifier at click point
-                AddAnnotation(CreateMagnifier(e.Location));
+                _isPlacingMagnifier = true;
                 break;
             case CaptureMode.Draw:
                 HideToolbarForCaptureTool();

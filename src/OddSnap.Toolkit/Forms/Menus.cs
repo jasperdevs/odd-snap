@@ -233,6 +233,9 @@ public class ContextMenuStrip : ToolStrip
             screen.Y + Height > area.Bottom ? Math.Max(area.Top, screen.Y - Height) : screen.Y);
         _selected = -1;
         _done = false;
+        // Some window managers put a window with an owner in the middle of it.
+        if (Owner is not null)
+            OddSnap.Toolkit.Desktop.Current.SetFree(Handle);
         base.Show(Owner);
         Activate();
         Opened?.Invoke(this, EventArgs.Empty);
@@ -268,6 +271,9 @@ public class ContextMenuStrip : ToolStrip
             return;
         _done = true;
         Hide();
+        // The window manager doesn't do this for a free window.
+        if (reason != ToolStripDropDownCloseReason.AppFocusChange)
+            Owner?.Activate();
         Closed?.Invoke(this, new ToolStripDropDownClosedEventArgs(reason));
     }
 

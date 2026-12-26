@@ -389,7 +389,7 @@ namespace System.Windows.Controls
                 _shown = element;
             }
             else if (content is not null)
-                _shown = new TextBlock { Text = content.ToString() ?? "", TemplatedParent = this };
+                _shown = new TextBlock { Text = content.ToString() ?? "", TextWrapping = (TextWrapping)GetValue(TextBlock.TextWrappingProperty)!, TemplatedParent = this };
 
             AddVisualChild(_shown);
             return true;

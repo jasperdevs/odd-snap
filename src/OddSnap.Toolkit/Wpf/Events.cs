@@ -241,8 +241,7 @@ namespace System.Windows.Input
 
     public sealed class Cursor(Avalonia.Input.StandardCursorType type)
     {
-        private Avalonia.Input.Cursor? _cursor;
-        internal Avalonia.Input.Cursor Avalonia => _cursor ??= new Avalonia.Input.Cursor(type);
+        internal Avalonia.Input.Cursor Avalonia => OddSnap.Toolkit.SystemCursors.Get(type);
     }
 
     public static class Cursors

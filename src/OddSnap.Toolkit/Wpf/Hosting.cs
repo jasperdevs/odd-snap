@@ -219,7 +219,7 @@ internal sealed class SurfaceView : Avalonia.Controls.Control
             Mouse.WasTaken();
     }
 
-    protected override void OnPointerExited(PointerEventArgs e) => Mouse.Left(_surface);
+    protected override void OnPointerExited(PointerEventArgs e) => Mouse.Left(_surface, At(e));
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {

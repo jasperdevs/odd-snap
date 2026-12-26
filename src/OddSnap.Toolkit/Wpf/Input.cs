@@ -101,7 +101,7 @@ public static class Mouse
         ShowCursor();
     }
 
-    private static void ShowCursor()
+    internal static void ShowCursor()
     {
         var cursor = _override;
         for (var part = DirectlyOver; part is not null && cursor is null; part = part.RouteParent)
@@ -154,10 +154,13 @@ public static class Mouse
         Capture(null);
     }
 
-    internal static void Left(Surface surface)
+    internal static void Left(Surface surface, Point at)
     {
-        if (_surface == surface && Captured is null)
-            SetOver(null);
+        if (_surface != surface || Captured is not null)
+            return;
+        // Not when only a tip took the mouse. The tip would close, give the mouse back, and open again, without an end.
+        bool toTip = OddSnap.Toolkit.Desktop.Current.TipsTakeTheMouse && Controls.ToolTipService.IsOpen;
+        SetOver(toTip ? surface.Root.HitTest(at) : null);
     }
 
     /// <summary>What is below the mouse can be another thing after a scroll, or when a window closes.</summary>

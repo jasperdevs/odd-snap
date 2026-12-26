@@ -31,7 +31,7 @@ public class Form : Control
     private FormWindowState _state;
     private bool _topMost, _showInTaskbar = true;
     private double _opacity = 1;
-    private Cursor? _shownCursor;
+    private Avalonia.Input.Cursor? _shownCursor;
 
     public Form()
     {
@@ -479,11 +479,10 @@ public class Form : Control
     {
         if (_host is null)
             return;
-        var cursor = (Captured ?? _over ?? this).Cursor;
+        var cursor = (Captured ?? _over ?? this).Cursor.Avalonia;
         if (ReferenceEquals(cursor, _shownCursor))
             return;
-        _shownCursor = cursor;
-        _host.Cursor = cursor.Avalonia;
+        _host.Cursor = _shownCursor = cursor;
     }
 
     protected override void Dispose(bool disposing)

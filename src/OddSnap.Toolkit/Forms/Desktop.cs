@@ -171,15 +171,16 @@ namespace System.Windows.Forms
 
     public sealed class Cursor : IDisposable
     {
-        private readonly Lazy<Avalonia.Input.Cursor> _cursor;
+        private readonly StandardCursorType _type;
+        private readonly Lazy<Avalonia.Input.Cursor>? _own;
 
-        internal Cursor(StandardCursorType type) => _cursor = new(() => new Avalonia.Input.Cursor(type));
-        public Cursor(Bitmap picture, Point hotSpot) => _cursor = new(() => new Avalonia.Input.Cursor(Clipboards.ToAvalonia(picture), new Avalonia.PixelPoint(hotSpot.X, hotSpot.Y)));
+        internal Cursor(StandardCursorType type) => _type = type;
+        public Cursor(Bitmap picture, Point hotSpot) => _own = new(() => new Avalonia.Input.Cursor(Clipboards.ToAvalonia(picture), new Avalonia.PixelPoint(hotSpot.X, hotSpot.Y)));
 
         /// <summary>A picture from <see cref="Bitmap.GetHicon"/>. It points with its middle.</summary>
         public Cursor(IntPtr icon) : this(Bitmap.Icons[icon], new Point(Bitmap.Icons[icon].Width / 2, Bitmap.Icons[icon].Height / 2)) { }
 
-        internal Avalonia.Input.Cursor Avalonia => _cursor.Value;
+        internal Avalonia.Input.Cursor Avalonia => _own?.Value ?? SystemCursors.Get(_type);
 
         public static Point Position
         {
@@ -189,8 +190,8 @@ namespace System.Windows.Forms
 
         public void Dispose()
         {
-            if (_cursor.IsValueCreated)
-                _cursor.Value.Dispose();
+            if (_own is { IsValueCreated: true })
+                _own.Value.Dispose();
         }
     }
 

@@ -283,6 +283,9 @@ public sealed partial class RegionOverlayForm
             case CaptureMode.Eraser when _isEraserDragging:
                 InvalidateLivePreview(NormRect(_eraserStart, oldCursor), NormRect(_eraserStart, e.Location), 18);
                 break;
+            case CaptureMode.Magnifier:
+                InvalidateLivePreview(GetMagnifierPreviewRect(oldCursor), GetMagnifierPreviewRect(e.Location), 10);
+                break;
             case CaptureMode.Emoji when _isPlacingEmoji:
                 InvalidateLivePreview(GetEmojiPreviewRect(oldCursor), GetEmojiPreviewRect(e.Location), 10);
                 break;
@@ -553,7 +556,13 @@ public sealed partial class RegionOverlayForm
                 Invalidate(InflateForRepaint(circleShape));
                 break;
             case CaptureMode.Magnifier:
-                // Click already placed it in OnMouseDown, nothing to do on up
+                if (_isPlacingMagnifier && ShowsMagnifierPreview(e.Location))
+                {
+                    AddAnnotation(CreateMagnifier(e.Location));
+                    Invalidate(GetMagnifierPreviewRect(e.Location));
+                }
+
+                _isPlacingMagnifier = false;
                 break;
             case CaptureMode.Draw when _isSelecting:
                 _isSelecting = false;

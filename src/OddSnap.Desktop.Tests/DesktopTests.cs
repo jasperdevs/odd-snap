@@ -1,5 +1,7 @@
 using System.Drawing;
+using System.Windows;
 using System.Windows.Forms;
+using OddSnap.UI;
 using Xunit;
 
 namespace OddSnap.Desktop.Tests;
@@ -15,6 +17,28 @@ public class DesktopTests
         using (new UI.TrayIcon())
             Assert.NotEmpty(Assert.Single(Avalonia.Controls.TrayIcon.GetIcons(app)!).Menu!.Items);
         Assert.Empty(Avalonia.Controls.TrayIcon.GetIcons(app)!);
+    });
+
+    [Fact]
+    public void ThePreviewIsLeftAloneByTheWindowManager() => AppThread.Run(() =>
+    {
+        AppThread.UseLook(mac: false, dark: true);
+        AppThread.Quiet.Free.Clear();
+        using var picture = new Bitmap(640, 360);
+        ToastWindow? toast = null;
+        try
+        {
+            ToastWindow.Show(ToastSpec.ImagePreview(picture, "", "", null, autoPin: false, transparentShell: false, showOverlayButtons: true) with { SuppressSound = true });
+            AppThread.Settle();
+            toast = System.Windows.Application.Current!.Windows.OfType<ToastWindow>().Last();
+            // Or some desktops put it in the middle at the top instead of in its corner.
+            Assert.Single(AppThread.Quiet.Free);
+        }
+        finally
+        {
+            toast?.Close();
+            AppThread.Settle();
+        }
     });
 
     [Fact]

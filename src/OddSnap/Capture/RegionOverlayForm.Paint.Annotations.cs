@@ -132,6 +132,9 @@ public sealed partial class RegionOverlayForm
                 _selectedEmoji, _emojiPlaceSize, 0.6f);
         }
 
+        if (ShowsMagnifierPreview(cursorPoint))
+            PaintMagnifierAt(g, CreateMagnifier(cursorPoint));
+
         PaintGlobalSnapGuides(g);
 
         if (_selectPreviewAnnotation is not null)
@@ -194,6 +197,8 @@ public sealed partial class RegionOverlayForm
             r = U(r, GetRulerPaintBounds(_rulerStart, GetRulerEnd(cursorPoint)));
         if (_mode == CaptureMode.Emoji && _isPlacingEmoji)
             r = U(r, GetEmojiPreviewRect(cursorPoint));
+        if (ShowsMagnifierPreview(cursorPoint))
+            r = U(r, GetMagnifierPreviewRect(cursorPoint));
         if (_isTyping)
             r = U(r, InflateForRepaint(Rectangle.Round(GetActiveTextRect()), 16));
         if (_selectPreviewAnnotation is not null)
@@ -417,6 +422,12 @@ public sealed partial class RegionOverlayForm
 
     private static Rectangle GetMagnifierGlass(MagnifierAnnotation magnifier) =>
         new(magnifier.Pos, new Size(GlassSize(magnifier.SrcRect, magnifier.Scale), GlassSize(magnifier.SrcRect, magnifier.Scale)));
+
+    /// <summary>The glass follows the mouse until the button is let go.</summary>
+    private bool ShowsMagnifierPreview(Point at) => _mode == CaptureMode.Magnifier && !_isTyping && _selectPreviewAnnotation is null
+        && new Rectangle(0, 0, _bmpW, _bmpH).Contains(at) && !IsPointInOverlayUi(at);
+
+    private Rectangle GetMagnifierPreviewRect(Point at) => at == Point.Empty ? Rectangle.Empty : InflateForRepaint(GetMagnifierGlass(CreateMagnifier(at)), 6);
 
     /// <summary>Puts the glass next to the spot it shows, on whichever side has room.</summary>
     private MagnifierAnnotation CreateMagnifier(Point at)

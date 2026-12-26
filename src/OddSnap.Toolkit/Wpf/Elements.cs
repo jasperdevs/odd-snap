@@ -721,7 +721,7 @@ namespace System.Windows
         private SKPicture Record()
         {
             using var recorder = new SKPictureRecorder();
-            var context = new DrawingContext(recorder.BeginRecording(new SKRect(-100_000, -100_000, 100_000, 100_000))) { Scaling = RenderOptions.GetBitmapScalingMode(this) };
+            var context = new DrawingContext(recorder.BeginRecording(new SKRect(-100_000, -100_000, 100_000, 100_000), useRTree: true)) { Scaling = RenderOptions.GetBitmapScalingMode(this) };
             OnRender(context);
             return recorder.EndRecording();
         }
@@ -750,7 +750,12 @@ namespace System.Windows
         }
 
         /// <summary>Only where it draws something. A see-through color counts, none at all doesn't.</summary>
-        private protected virtual bool HitTestCore(Point point) => false;
+        private protected virtual bool HitTestCore(Point point)
+        {
+            // Recorded with a tree, the picture knows the bounds of what is in it.
+            var drawn = (_picture ??= Record()).CullRect;
+            return drawn.Contains((float)point.X, (float)point.Y);
+        }
 
         public Point TranslatePoint(Point point, UIElement relativeTo)
         {
