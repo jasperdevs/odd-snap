@@ -150,6 +150,29 @@ public class InputTests
     });
 
     [Fact]
+    public void ALongTipWrapsInsteadOfBeingCutOff() => AppThread.Run(() =>
+    {
+        AppThread.UseLook(mac: false, dark: true);
+        var button = new Button { Content = "Copy", Width = 100, Height = 30, ToolTip = "Keep this preview in its corner until you close it, and keep it above everything else while you work." };
+        ToolTipService.SetInitialShowDelay(button, 1);
+        var window = new Window { Width = 400, Height = 200, Content = button };
+        window.Show();
+        AppThread.Settle();
+        int before = PopupSurface.All.Count;
+        AppThread.Point(button);
+        for (int i = 0; i < 100 && PopupSurface.All.Count == before; i++)
+            AppThread.Wait(10);
+
+        Assert.Equal(before + 1, PopupSurface.All.Count);
+        var text = AppThread.Inside<TextBlock>(AppThread.OpenPopup.Root).First();
+        Assert.Equal(TextWrapping.Wrap, text.TextWrapping);
+        Assert.True(text.DesiredSize.Height > text.FontSize * 1.8, $"the tip is one line: {text.DesiredSize}");
+        AppThread.Click(button);
+        Assert.Equal(before, PopupSurface.All.Count);
+        window.Close();
+    });
+
+    [Fact]
     public void HalfTheSizeIsFilledIn() => AppThread.Run(() =>
     {
         AppThread.UseLook(mac: true, dark: false);

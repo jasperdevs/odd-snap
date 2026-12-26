@@ -497,16 +497,20 @@ internal sealed unsafe class LinuxDesktop : IDesktop
     private readonly List<nint> _free = [];
     private readonly HashSet<nint> _low = [];
 
-    /// <summary>The window manager leaves it alone. Otherwise it would move it away from the panels.</summary>
+    /// <summary>The window manager leaves it alone. Otherwise it would move it away from the panels, or put it in the middle.</summary>
     public void SetFree(nint window) => _x.Use(() =>
     {
+        if (window == 0)
+            return;
+        _free.RemoveAll(free => !_x.Exists(free));
         const int overrideRedirect = 1 << 9;
         var attributes = new int[28];
         attributes[22] = 1;
-        if (_free.Contains(window))
-            return;
-        _free.Add(window);
+        if (!_free.Contains(window))
+            _free.Add(window);
         XChangeWindowAttributes(_x.Display, window, overrideRedirect, attributes);
+        // Showing the window writes a 0,0 place into its size hints, and COSMIC puts it there instead of where it was put.
+        _x.Delete(window, "WM_NORMAL_HINTS");
     });
 
     /// <summary>
