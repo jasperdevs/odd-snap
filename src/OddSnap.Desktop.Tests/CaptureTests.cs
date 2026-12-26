@@ -87,6 +87,57 @@ public class CaptureTests
     });
 
     [Fact]
+    public void TheMagnifierLandsWhereTheButtonGoesUp() => AppThread.Run(() =>
+    {
+        AppThread.UseLook(mac: false, dark: true);
+        var editor = RegionOverlayForm.CreateEditor(Screen(), new Rectangle(0, 0, 1920, 1040));
+        editor.Show();
+        AppThread.Settle();
+        var window = editor.Window!;
+
+        MagnifierAnnotation OnlyMagnifier() =>
+            Assert.Single(editor.CreateDocument().Drawings.OfType<MagnifierAnnotation>());
+
+        window.KeyPressQwerty(PhysicalKey.G, RawInputModifiers.None);
+        AppThread.Settle();
+
+        // Moving the pointer only aims the glass, it stamps nothing.
+        window.MouseMove(new(500, 400));
+        window.MouseMove(new(700, 500));
+        AppThread.Settle();
+        Assert.Empty(editor.CreateDocument().Drawings);
+
+        // A click puts the glass down at the click.
+        window.MouseDown(new(600, 450), MouseButton.Left);
+        window.MouseUp(new(600, 450), MouseButton.Left);
+        AppThread.Settle();
+        var clicked = OnlyMagnifier().SrcRect;
+
+        window.KeyPressQwerty(PhysicalKey.Z, AppThread.CommandKey);
+        AppThread.Settle();
+        Assert.Empty(editor.CreateDocument().Drawings);
+
+        // Press elsewhere, drag to the same spot and let go there: nothing is
+        // stamped on the way, and the glass shows the spot it was let go on.
+        window.MouseDown(new(900, 300), MouseButton.Left);
+        window.MouseMove(new(750, 380), RawInputModifiers.LeftMouseButton);
+        AppThread.Settle();
+        Assert.Empty(editor.CreateDocument().Drawings);
+        window.MouseMove(new(600, 450), RawInputModifiers.LeftMouseButton);
+        window.MouseUp(new(600, 450), MouseButton.Left);
+        AppThread.Settle();
+        Assert.Equal(clicked, OnlyMagnifier().SrcRect);
+
+        // Letting go outside the picture stamps nothing.
+        window.MouseDown(new(1000, 300), MouseButton.Left);
+        window.MouseMove(new(-40, -40), RawInputModifiers.LeftMouseButton);
+        window.MouseUp(new(-40, -40), MouseButton.Left);
+        AppThread.Settle();
+        Assert.Equal(clicked, OnlyMagnifier().SrcRect);
+        editor.Close();
+    });
+
+    [Fact]
     public void EscapeClosesIt() => AppThread.Run(() =>
     {
         AppThread.UseLook(mac: false, dark: true);
