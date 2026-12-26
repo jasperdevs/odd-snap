@@ -26,6 +26,7 @@ internal sealed unsafe class LinuxDesktop : IDesktop
 
     public LinuxDesktop()
     {
+        CosmicCursor.Watch();
 #pragma warning disable AVALONIA_X11_FORCE_CSD // for WindowFrame; look at it again with a new version of Avalonia
         System.Windows.HostApp.Platform = builder => Avalonia.AvaloniaX11PlatformExtensions.UseX11(builder).With(new Avalonia.X11PlatformOptions { WmClass = "OddSnap", ForceDrawnDecorations = true });
 #pragma warning restore AVALONIA_X11_FORCE_CSD
