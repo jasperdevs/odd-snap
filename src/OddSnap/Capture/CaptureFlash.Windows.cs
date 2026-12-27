@@ -17,6 +17,40 @@ internal static partial class CaptureFlash
     private const double Strength = 0.6;
     private static readonly TimeSpan Length = TimeSpan.FromMilliseconds(140);
 
+    // Made while the area is chosen: a window on a new thread takes a while, and holds up the picture. Only for the thread of the overlay.
+    private static Flash? _next;
+
+    /// <summary>Call it when the overlay is shown.</summary>
+    public static void Prepare(Form overlay)
+    {
+        if (UI.Motion.Disabled || RecordingForm.Current is not null)
+            return;
+
+        // Once the overlay has nothing left to do, so that its toolbar does not have to wait.
+        EventHandler? idle = null;
+        idle = (_, _) =>
+        {
+            System.Windows.Forms.Application.Idle -= idle;
+            if (overlay.IsDisposed || !overlay.Visible)
+                return;
+            try
+            {
+                var flash = _next = new Flash().Start();
+                overlay.FormClosed += (_, _) =>
+                {
+                    flash.Drop(); // does nothing to one that was shown
+                    if (_next == flash)
+                        _next = null;
+                };
+            }
+            catch (Exception ex)
+            {
+                AppDiagnostics.LogWarning("capture.flash", ex.Message, ex);
+            }
+        };
+        System.Windows.Forms.Application.Idle += idle;
+    }
+
     /// <param name="area">In pixels of the screen.</param>
     /// <param name="outline">Of a freehand selection, from the corner of the area.</param>
     /// <param name="isWindow">Windows 11 rounds the corners of windows.</param>
@@ -28,7 +62,9 @@ internal static partial class CaptureFlash
                 return;
 
             bool rounded = isWindow && WindowShape.IsAvailable && !Screen.AllScreens.Any(screen => area.Contains(screen.WorkingArea));
-            new Thread(() => Run(area, outline, rounded)) { IsBackground = true, Name = "OddSnap capture flash" }.Start();
+            var flash = _next ?? new Flash().Start();
+            _next = null;
+            flash.Show(area, outline, rounded);
         }
         catch (Exception ex)
         {
@@ -38,37 +74,95 @@ internal static partial class CaptureFlash
     }
 
     /// <summary>
-    /// A whole white screen is too much, whichever way it was selected. And on some computers a window that is left out of
+    /// A whole white screen is too much, whichever way it was selected: dragged from corner to corner it misses a pixel. And on some computers a window that is left out of
     /// pictures leaves a hole in a recording.
     /// </summary>
     internal static bool IsWanted(Rectangle area, IEnumerable<Rectangle> screens, bool recording)
-        => !recording && area is { Width: > 0, Height: > 0 } && !screens.Any(area.Contains);
+        => !recording && area is { Width: > 0, Height: > 0 } && !screens.Any(Rectangle.Inflate(area, 2, 2).Contains);
 
     /// <summary>How white it is, from 0 to 1: at once, and then gone quickly at first and softly at the end.</summary>
     internal static double LevelAt(TimeSpan time)
         => Strength * Math.Pow(Math.Clamp(1 - time / Length, 0, 1), 1.6);
 
-    private static void Run(Rectangle area, Point[]? outline, bool rounded)
+    /// <summary>One flash, on a thread of its own. The window waits, hidden, until <see cref="Show"/> or <see cref="Drop"/>.</summary>
+    private sealed class Flash
     {
-        try
-        {
-            using var pixels = new PerMonitorDpiScope();
-            using var window = new FlashWindow(area, outline, rounded);
-            if (!window.IsLeftOutOfPictures)
-                return; // rather no flash than one in a picture
+        private readonly object _gate = new();
+        private nint _window;
+        private bool _decided;
+        private Rectangle _area;
+        private Point[]? _outline;
+        private bool _rounded;
 
-            window.Show(LevelAt(TimeSpan.Zero));
-            WaitForFrame();
-            for (var start = PerformanceTrace.Timestamp(); PerformanceTrace.ElapsedSince(start) is var time && time < Length;)
+        public Flash Start()
+        {
+            new Thread(Run) { IsBackground = true, Name = "OddSnap capture flash" }.Start();
+            return this;
+        }
+
+        public void Show(Rectangle area, Point[]? outline, bool rounded)
+        {
+            lock (_gate)
             {
-                window.SetLevel(LevelAt(time));
-                FlashWindow.HandleMessages();
-                WaitForFrame();
+                (_area, _outline, _rounded) = (area, outline, rounded);
+                Decide();
             }
         }
-        catch (Exception ex)
+
+        public void Drop()
         {
-            AppDiagnostics.LogWarning("capture.flash", ex.Message, ex);
+            lock (_gate)
+                Decide();
+        }
+
+        private void Decide()
+        {
+            _decided = true;
+            if (_window != 0)
+                User32.PostMessage(_window, 0, 0, 0); // only to wake it
+        }
+
+        private bool IsDecided(nint window)
+        {
+            lock (_gate)
+            {
+                _window = window;
+                return _decided;
+            }
+        }
+
+        private void Run()
+        {
+            try
+            {
+                using var pixels = new PerMonitorDpiScope();
+                using var window = new FlashWindow();
+                if (!window.IsLeftOutOfPictures)
+                    return; // rather no flash than one in a picture
+
+                while (!IsDecided(window.Handle))
+                    FlashWindow.WaitForMessage();
+                if (_area.IsEmpty)
+                    return;
+
+                window.Place(_area, _outline, _rounded);
+                window.Show(LevelAt(TimeSpan.Zero));
+                WaitForFrame();
+                for (var start = PerformanceTrace.Timestamp(); PerformanceTrace.ElapsedSince(start) is var time && time < Length;)
+                {
+                    window.SetLevel(LevelAt(time));
+                    FlashWindow.HandleMessages();
+                    WaitForFrame();
+                }
+            }
+            catch (Exception ex)
+            {
+                AppDiagnostics.LogWarning("capture.flash", ex.Message, ex);
+            }
+            finally
+            {
+                IsDecided(0);
+            }
         }
     }
 
@@ -85,19 +179,22 @@ internal static partial class CaptureFlash
         private const int WM_ERASEBKGND = 0x0014, WM_NCHITTEST = 0x0084, HTTRANSPARENT = -1;
         private const uint LWA_ALPHA = 2;
 
-        public FlashWindow(Rectangle area, Point[]? outline, bool rounded)
+        public FlashWindow()
         {
             CreateHandle(new CreateParams
             {
                 Caption = "",
                 Style = unchecked((int)0x80000000), // WS_POPUP
-                ExStyle = User32.WS_EX_TOPMOST | User32.WS_EX_TOOLWINDOW | User32.WS_EX_NOACTIVATE | User32.WS_EX_LAYERED | User32.WS_EX_TRANSPARENT,
-                X = area.X,
-                Y = area.Y,
-                Width = area.Width,
-                Height = area.Height
+                ExStyle = User32.WS_EX_TOPMOST | User32.WS_EX_TOOLWINDOW | User32.WS_EX_NOACTIVATE | User32.WS_EX_LAYERED | User32.WS_EX_TRANSPARENT
             });
             IsLeftOutOfPictures = User32.SetWindowDisplayAffinity(Handle, User32.WDA_EXCLUDEFROMCAPTURE);
+        }
+
+        public bool IsLeftOutOfPictures { get; }
+
+        public void Place(Rectangle area, Point[]? outline, bool rounded)
+        {
+            User32.SetWindowPos(Handle, User32.HWND_TOPMOST, area.X, area.Y, area.Width, area.Height, User32.SWP_NOACTIVATE);
 
             using var shape = new GraphicsPath(FillMode.Alternate);
             if (outline is { Length: > 2 })
@@ -113,8 +210,6 @@ internal static partial class CaptureFlash
                 region.ReleaseHrgn(handle);
         }
 
-        public bool IsLeftOutOfPictures { get; }
-
         public void Show(double level)
         {
             SetLevel(level);
@@ -128,6 +223,12 @@ internal static partial class CaptureFlash
         public static void HandleMessages()
         {
             while (PeekMessageW(out var message, 0, 0, 0, 1 /* PM_REMOVE */))
+                DispatchMessageW(message);
+        }
+
+        public static void WaitForMessage()
+        {
+            if (GetMessageW(out var message, 0, 0, 0) > 0)
                 DispatchMessageW(message);
         }
 
@@ -177,6 +278,9 @@ internal static partial class CaptureFlash
         [LibraryImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static partial bool PeekMessageW(out MSG message, nint window, uint first, uint last, uint remove);
+
+        [LibraryImport("user32.dll")]
+        private static partial int GetMessageW(out MSG message, nint window, uint first, uint last);
 
         [LibraryImport("user32.dll")]
         private static partial nint DispatchMessageW(in MSG message);

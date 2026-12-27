@@ -107,6 +107,8 @@ internal static class CaptureWindowExclusion
 /// </summary>
 internal static class CaptureFlash
 {
+    public static void Prepare(object overlay) { }
+
     public static void Show(Rectangle area, Point[]? outline = null, bool isWindow = false) { }
 }
 
