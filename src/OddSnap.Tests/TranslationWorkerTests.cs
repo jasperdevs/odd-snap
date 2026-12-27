@@ -30,16 +30,17 @@ public sealed class TranslationWorkerTests
         return new ProcessCommand("powershell", ["-NoProfile", "-NonInteractive", "-InputFormat", "None", "-Command", FakeScript]);
     }, idleTime);
 
-    private static CancellationToken Limit { get; } = new CancellationTokenSource(TimeSpan.FromMinutes(1)).Token;
+    // Of its own for every test: one for all of them runs out on a busy computer.
+    private CancellationToken Limit { get; } = new CancellationTokenSource(TimeSpan.FromMinutes(1)).Token;
 
-    private static async Task<int> AskForProcessAsync(TranslationWorker worker)
+    private async Task<int> AskForProcessAsync(TranslationWorker worker)
     {
         var result = await worker.TranslateAsync("hi", "en", "fr", Limit);
         Assert.Equal(0, result.ExitCode);
         return int.Parse(result.StdOut.Split('|')[0]);
     }
 
-    private static async Task WaitForEndAsync(int processId)
+    private async Task WaitForEndAsync(int processId)
     {
         try
         {
@@ -219,7 +220,7 @@ public sealed class TranslationWorkerTests
         worker.Stop();
     }
 
-    private static async Task<(Task<ProcessRunResult> Busy, int ProcessId, CancellationTokenSource Cancel)> StartHangingAsync(TranslationWorker worker)
+    private async Task<(Task<ProcessRunResult> Busy, int ProcessId, CancellationTokenSource Cancel)> StartHangingAsync(TranslationWorker worker)
     {
         var path = Path.Combine(Path.GetTempPath(), "OddSnap worker " + Guid.NewGuid().ToString("N"));
         var cancel = CancellationTokenSource.CreateLinkedTokenSource(Limit);
