@@ -10,7 +10,7 @@ namespace OddSnap.Capture;
 /// <summary>
 /// A short white flash over what a screenshot was taken of, like that of a camera. It has a window and a thread of its own,
 /// so the capture goes on without waiting for it. Windows leaves it out of every picture of the screen, also of the next
-/// capture and of a recording that is running.
+/// capture.
 /// </summary>
 internal static partial class CaptureFlash
 {
@@ -24,7 +24,7 @@ internal static partial class CaptureFlash
     {
         try
         {
-            if (UI.Motion.Disabled || !IsWanted(area, Screen.AllScreens.Select(screen => screen.Bounds)))
+            if (UI.Motion.Disabled || !IsWanted(area, Screen.AllScreens.Select(screen => screen.Bounds), RecordingForm.Current is not null))
                 return;
 
             bool rounded = isWindow && WindowShape.IsAvailable && !Screen.AllScreens.Any(screen => area.Contains(screen.WorkingArea));
@@ -37,9 +37,12 @@ internal static partial class CaptureFlash
         }
     }
 
-    /// <summary>A whole white screen is too much, whichever way it was selected.</summary>
-    internal static bool IsWanted(Rectangle area, IEnumerable<Rectangle> screens)
-        => area is { Width: > 0, Height: > 0 } && !screens.Any(area.Contains);
+    /// <summary>
+    /// A whole white screen is too much, whichever way it was selected. And on some computers a window that is left out of
+    /// pictures leaves a hole in a recording.
+    /// </summary>
+    internal static bool IsWanted(Rectangle area, IEnumerable<Rectangle> screens, bool recording)
+        => !recording && area is { Width: > 0, Height: > 0 } && !screens.Any(area.Contains);
 
     /// <summary>How white it is, from 0 to 1: at once, and then gone quickly at first and softly at the end.</summary>
     internal static double LevelAt(TimeSpan time)
@@ -59,7 +62,7 @@ internal static partial class CaptureFlash
             for (var start = PerformanceTrace.Timestamp(); PerformanceTrace.ElapsedSince(start) is var time && time < Length;)
             {
                 window.SetLevel(LevelAt(time));
-                System.Windows.Forms.Application.DoEvents();
+                FlashWindow.HandleMessages();
                 WaitForFrame();
             }
         }
@@ -121,6 +124,13 @@ internal static partial class CaptureFlash
 
         public void SetLevel(double level) => SetLayeredWindowAttributes(Handle, 0, (byte)Math.Round(level * 255), LWA_ALPHA);
 
+        /// <summary>Of this thread. Application.DoEvents would keep something of every thread it was ever used on.</summary>
+        public static void HandleMessages()
+        {
+            while (PeekMessageW(out var message, 0, 0, 0, 1 /* PM_REMOVE */))
+                DispatchMessageW(message);
+        }
+
         private static void AddRounded(GraphicsPath path, Size size, float radius)
         {
             float d = Math.Min(radius * 2, Math.Min(size.Width, size.Height));
@@ -152,6 +162,24 @@ internal static partial class CaptureFlash
         [LibraryImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static partial bool SetLayeredWindowAttributes(nint window, uint colorKey, byte alpha, uint flags);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MSG
+        {
+            public nint Window;
+            public uint Id;
+            public nint WParam, LParam;
+            public uint Time;
+            public User32.POINT Point;
+            public uint Private;
+        }
+
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool PeekMessageW(out MSG message, nint window, uint first, uint last, uint remove);
+
+        [LibraryImport("user32.dll")]
+        private static partial nint DispatchMessageW(in MSG message);
 
         [LibraryImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]

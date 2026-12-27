@@ -7,6 +7,7 @@ using Xunit;
 namespace OddSnap.Tests;
 
 /// <summary>The windows here are made but never shown.</summary>
+[Collection(nameof(LargeCaptureTests))] // alone: it counts what the process holds on to
 public sealed class CaptureFlashTests
 {
     private static readonly Rectangle Area = new(120, 80, 300, 200);
@@ -27,15 +28,16 @@ public sealed class CaptureFlashTests
     }
 
     [Fact]
-    public void AWholeScreenDoesNotFlash()
+    public void AWholeScreenAndARecordingDoNotFlash()
     {
         Rectangle[] screens = [new(0, 0, 1920, 1080), new(1920, 0, 1280, 720)];
-        Assert.True(CaptureFlash.IsWanted(Area, screens));
-        Assert.True(CaptureFlash.IsWanted(new Rectangle(0, 0, 1920, 1040), screens)); // a maximized window
-        Assert.True(CaptureFlash.IsWanted(new Rectangle(1800, 0, 400, 700), screens)); // across both
-        Assert.False(CaptureFlash.IsWanted(screens[1], screens));
-        Assert.False(CaptureFlash.IsWanted(new Rectangle(0, 0, 3200, 1080), screens));
-        Assert.False(CaptureFlash.IsWanted(new Rectangle(5, 5, 0, 40), screens));
+        Assert.True(CaptureFlash.IsWanted(Area, screens, recording: false));
+        Assert.False(CaptureFlash.IsWanted(Area, screens, recording: true));
+        Assert.True(CaptureFlash.IsWanted(new Rectangle(0, 0, 1920, 1040), screens, false)); // a maximized window
+        Assert.True(CaptureFlash.IsWanted(new Rectangle(1800, 0, 400, 700), screens, false)); // across both
+        Assert.False(CaptureFlash.IsWanted(screens[1], screens, false));
+        Assert.False(CaptureFlash.IsWanted(new Rectangle(0, 0, 3200, 1080), screens, false));
+        Assert.False(CaptureFlash.IsWanted(new Rectangle(5, 5, 0, 40), screens, false));
     }
 
     [Fact]
@@ -76,6 +78,38 @@ public sealed class CaptureFlashTests
         Assert.True(Covers(window.Handle, 298, 100));
         foreach (var corner in (Point[])[new(0, 0), new(299, 0), new(0, 199), new(299, 199)])
             Assert.False(Covers(window.Handle, corner.X, corner.Y));
+    }
+
+    [Fact]
+    public void ManyFlashesLeaveNothingBehind()
+    {
+        FlashOnThreads(20);
+        int before = Handles();
+        FlashOnThreads(200);
+        Assert.InRange(Handles() - before, int.MinValue, 60);
+
+        static void FlashOnThreads(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                var thread = new Thread(() =>
+                {
+                    using var window = new CaptureFlash.FlashWindow(Area, null, rounded: true);
+                    CaptureFlash.FlashWindow.HandleMessages();
+                });
+                thread.Start();
+                thread.Join();
+            }
+        }
+
+        static int Handles()
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            using var process = System.Diagnostics.Process.GetCurrentProcess();
+            return process.HandleCount;
+        }
     }
 
     private static bool Covers(nint window, int x, int y)
