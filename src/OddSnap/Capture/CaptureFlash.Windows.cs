@@ -14,8 +14,8 @@ namespace OddSnap.Capture;
 /// </summary>
 internal static partial class CaptureFlash
 {
-    private const double Strength = 0.6;
-    private static readonly TimeSpan Length = TimeSpan.FromMilliseconds(140);
+    private const double Strength = 0.45;
+    private static readonly TimeSpan Length = TimeSpan.FromMilliseconds(50);
 
     // Made while the area is chosen: a window on a new thread takes a while, and holds up the picture.
     // Only for the thread of the overlay.
@@ -82,8 +82,12 @@ internal static partial class CaptureFlash
         => !recording && area is { Width: > 0, Height: > 0 } && !screens.Any(Rectangle.Inflate(area, 2, 2).Contains);
 
     /// <summary>How white it is, from 0 to 1: at once, and then gone quickly at first and softly at the end.</summary>
-    internal static double LevelAt(TimeSpan time)
-        => Strength * Math.Pow(Math.Clamp(1 - time / Length, 0, 1), 1.6);
+    /// <param name="hdr">Windows mixes the light itself there, not the values of the colors, so the same white looks brighter.</param>
+    internal static double LevelAt(TimeSpan time, bool hdr = false)
+    {
+        double level = Strength * Math.Pow(Math.Clamp(1 - time / Length, 0, 1), 1.6);
+        return hdr ? Math.Pow(level, 1.6) : level;
+    }
 
     /// <summary>One flash, on a thread of its own. The window waits, hidden, until <see cref="Show"/> or <see cref="Drop"/>.</summary>
     private sealed class Flash
@@ -146,12 +150,13 @@ internal static partial class CaptureFlash
                 if (_area.IsEmpty)
                     return;
 
+                bool hdr = DxgiScreenCapture.UsesAdvancedColor(_area);
                 window.Place(_area, _outline, _rounded);
-                window.Show(LevelAt(TimeSpan.Zero));
+                window.Show(LevelAt(TimeSpan.Zero, hdr));
                 WaitForFrame();
                 for (var start = PerformanceTrace.Timestamp(); PerformanceTrace.ElapsedSince(start) is var time && time < Length;)
                 {
-                    window.SetLevel(LevelAt(time));
+                    window.SetLevel(LevelAt(time, hdr));
                     FlashWindow.HandleMessages();
                     WaitForFrame();
                 }
