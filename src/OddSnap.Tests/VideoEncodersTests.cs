@@ -194,6 +194,29 @@ public sealed class VideoEncodersTests : IDisposable
     }
 
     [Fact]
+    public async Task ARecordingWithoutPicturesIsNotTheFaultOfTheEncoder()
+    {
+        if (VideoRecorder.FindFfmpeg() is not { } ffmpeg)
+            return; // nothing to encode with on this PC
+
+        VideoEncoders.Finder = CreateFinder("nvenc");
+        await VideoEncoders.Finder.FindAsync(ffmpeg);
+        using var stopping = new ManualResetEventSlim();
+        ScreenRegionStream.Synthetic = new(new Rectangle(-31000, -31000, 322, 182), (_, _) => { stopping.Wait(20_000); return null; }, DriverType.Warp);
+        string path = Path.Combine(_folder, "empty.mp4");
+        // Any encoder that works will do here.
+        using var recorder = new VideoRecorder(new Rectangle(-31000, -31000, 322, 182), fps: 30) { EncoderForTests = VideoEncoders.OnCard[0] with { WriteArguments = VideoEncoders.X264.WriteArguments } };
+        recorder.Start(path);
+        var stop = Task.Run(() => recorder.StopAndEncode(path), TestContext.Current.CancellationToken);
+        await Task.Delay(300, TestContext.Current.CancellationToken); // it has asked to stop by then
+        stopping.Set();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => stop);
+        Assert.Equal(0, recorder.CapturedFrameCount);
+        Assert.Equal("nvenc", recorder.Encoder.Name);
+        Assert.Equal("nvenc", (await VideoEncoders.Finder.FindAsync(ffmpeg))!.Name);
+    }
+
+    [Fact]
     public void CancellingWhileTheEncoderFailsLeavesNothingRunning()
     {
         if (VideoRecorder.FindFfmpeg() is null)

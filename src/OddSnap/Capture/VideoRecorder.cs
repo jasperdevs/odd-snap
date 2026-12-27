@@ -236,7 +236,8 @@ public sealed partial class VideoRecorder : IDisposable
     {
         int usual = _nv12 ? 8 : 5;
         long bytes = _region.Width * (long)_region.Height * (_nv12 ? 3 : 8) / 2;
-        return starting ? (int)Math.Clamp(100_000_000 / Math.Max(1, bytes), usual, 24) : usual;
+        // They only take memory once they are used, and are given back after the start. A busy graphics card can take seconds.
+        return starting ? (int)Math.Clamp(300_000_000 / Math.Max(1, bytes), usual, 120) : usual;
     }
 
     private void StartFfmpeg(string ffmpegPath)
@@ -661,7 +662,8 @@ public sealed partial class VideoRecorder : IDisposable
             long end = GetExpectedFrameCount(_recordedDuration, _fps) - 1;
             if (sent.Count > 0 && end > sent[^1].Frame)
                 Send(sent[^1].Pixels, end);
-            if (canStartOver)
+            // Without a picture FFmpeg fails too, and the encoder has nothing to do with it.
+            if (canStartOver && sent.Count > 0)
             {
                 // A short recording can fit into the pipe before FFmpeg has even looked at it.
                 _ffmpegStdin!.Close();
