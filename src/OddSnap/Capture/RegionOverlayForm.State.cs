@@ -381,11 +381,6 @@ public sealed partial class RegionOverlayForm
         InvalidateAutoDetectChrome(oldDetect, detected);
     }
 
-    private void MarkCommittedAnnotationsDirty()
-    {
-        _committedAnnotationsDirty = true;
-    }
-
     private void AddAnnotation(Annotation annotation)
     {
         RememberState();
@@ -396,42 +391,11 @@ public sealed partial class RegionOverlayForm
         DrawingsChanged();
     }
 
-    private bool ShouldCacheCommittedAnnotationsBitmap()
-        => (long)_bmpW * _bmpH <= MaxCommittedAnnotationCachePixels;
-
-    private void DisposeCommittedAnnotationsBitmap()
-    {
-        _committedAnnotationsBitmap?.Dispose();
-        _committedAnnotationsBitmap = null;
-    }
-
-    private Bitmap GetCommittedAnnotationsBitmap()
-    {
-        if (_drawings.Count == 0 && _renderSkipIndex < 0)
-        {
-            DisposeCommittedAnnotationsBitmap();
-            _committedAnnotationsDirty = false;
-            return _screenshot;
-        }
-
-        if (!_committedAnnotationsDirty && _committedAnnotationsBitmap is not null)
-            return _committedAnnotationsBitmap;
-
-        DisposeCommittedAnnotationsBitmap();
-        var bitmap = CreateCommittedAnnotationsBitmap();
-        _committedAnnotationsBitmap = bitmap;
-        _committedAnnotationsDirty = false;
-        return bitmap;
-    }
-
     private Bitmap CreateCommittedAnnotationsBitmap()
     {
         var bitmap = new Bitmap(_bmpW, _bmpH, PixelFormat.Format32bppPArgb);
         using var g = Graphics.FromImage(bitmap);
-        g.CompositingMode = CompositingMode.SourceCopy;
-        g.DrawImageUnscaled(_screenshot, 0, 0);
-        g.CompositingMode = CompositingMode.SourceOver;
-        RenderAnnotationsTo(g);
+        DrawCommitted(g);
         return bitmap;
     }
 }

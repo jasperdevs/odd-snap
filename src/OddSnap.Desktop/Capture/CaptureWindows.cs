@@ -203,6 +203,21 @@ internal sealed class GdiBlitSource : IDisposable
     public void Dispose() { }
 }
 
+/// <summary>A picture that is drawn on and shown.</summary>
+internal sealed class GdiPicture(Size size) : IDisposable
+{
+    /// <summary>Skia smooths the edges of a shape slightly differently when only a part of it is drawn.</summary>
+    public const bool CutsShapes = false;
+
+    private readonly GdiBlitSource _blit = new();
+
+    public Bitmap Bitmap { get; } = new(size.Width, size.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+
+    public void Blit(Graphics g, Rectangle rect) => _blit.Blit(g, Bitmap, rect);
+
+    public void Dispose() => Bitmap.Dispose();
+}
+
 internal static partial class WindowParts
 {
     public static List<Rectangle> Around(IntPtr window, Point point, Rectangle windowBounds)

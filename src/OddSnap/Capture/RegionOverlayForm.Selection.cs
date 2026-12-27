@@ -125,8 +125,22 @@ public sealed partial class RegionOverlayForm
 
     private static bool HasEnds(Annotation drawing) => drawing is ArrowAnnotation or LineAnnotation or RulerAnnotation or CurvedArrowAnnotation;
 
-    private void PaintSelectedDrawing(Graphics g)
+    /// <summary>Where the outline and handles of the selected drawing were last painted.</summary>
+    private Rectangle _selectionChrome;
+
+    private Rectangle GetSelectionChrome()
     {
+        if (SelectedDrawing is not { } selected)
+            return Rectangle.Empty;
+        int around = TurnHandleReach + WindowsHandleRenderer.HitSize;
+        return Rectangle.Intersect(Rectangle.Inflate(GetPaintBounds(_selectPreviewAnnotation ?? selected), around, around), ClientRectangle);
+    }
+
+    private void PaintSelectedDrawing(Graphics g, Rectangle clip)
+    {
+        // What lies outside of the part that is painted now still shows the old one.
+        var now = GetSelectionChrome();
+        _selectionChrome = _selectionChrome.IsEmpty || clip.Contains(_selectionChrome) ? now : Cover(_selectionChrome, now);
         if (SelectedDrawing is not { } selected)
             return;
 

@@ -25,6 +25,10 @@ internal static partial class Gdi32
     public static partial bool DeleteObject(IntPtr hObject);
 
     [LibraryImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GdiFlush();
+
+    [LibraryImport("gdi32.dll")]
     public static partial IntPtr CreateDIBSection(
         IntPtr hdc, ref BITMAPINFOHEADER header, uint usage, out IntPtr bits, IntPtr section, uint offset);
 

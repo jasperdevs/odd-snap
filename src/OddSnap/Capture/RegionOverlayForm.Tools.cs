@@ -36,20 +36,34 @@ public sealed partial class RegionOverlayForm
         temporary = null;
         if (_drawings.Count == 0 && _renderSkipIndex < 0)
             return _screenshot;
-        if (ShouldCacheCommittedAnnotationsBitmap())
-            return GetCommittedAnnotationsBitmap();
+        if (ShouldKeepCommittedPicture() && GetCommittedPicture() is { } committed)
+            return committed.Bitmap;
         return temporary = CreateCommittedAnnotationsBitmap();
     }
 
     internal Bitmap RenderSelection(Rectangle selection)
     {
         // Turned drawings get slightly other edges when drawn from another corner, so those are still cut from the whole.
-        if (HasAnnotations && !ShouldCacheCommittedAnnotationsBitmap() && _drawings.All(drawing => drawing.Rotation == 0))
+        if (HasAnnotations && !ShouldKeepCommittedPicture() && _drawings.All(drawing => drawing.Rotation == 0))
             return RenderLargeSelection(selection);
 
         var source = SelectionSource(out var temporary);
         using (temporary)
+        {
+            // GDI+ does not copy a whole picture but shares it, and the memory of the kept one is freed with this window.
+            if (temporary is null && source != _screenshot && selection.Contains(new Rectangle(Point.Empty, source.Size)))
+                return CopyOf(source);
             return ScreenCapture.CropRegion(source, selection);
+        }
+    }
+
+    private static Bitmap CopyOf(Bitmap source)
+    {
+        var copy = new Bitmap(source.Width, source.Height, source.PixelFormat);
+        using var g = Graphics.FromImage(copy);
+        g.CompositingMode = CompositingMode.SourceCopy;
+        g.DrawImageUnscaled(source, 0, 0);
+        return copy;
     }
 
     /// <summary>Draws only the selected part: with several large monitors, a copy of everything takes long and a lot of memory.</summary>
@@ -84,7 +98,8 @@ public sealed partial class RegionOverlayForm
     /// Shared annotation rendering: iterates the typed undo stack and draws each annotation.
     /// Used by both on-screen paint and final bitmap rendering.
     /// </summary>
-    private void RenderAnnotationsTo(Graphics g)
+    /// <param name="part">Only what shows here has to be drawn, and the clip is already set to it. Null: everything.</param>
+    private void RenderAnnotationsTo(Graphics g, Rectangle? part = null)
     {
         using var paintedBlurRegion = new Region();
         paintedBlurRegion.MakeEmpty();
@@ -100,6 +115,8 @@ public sealed partial class RegionOverlayForm
             for (int i = 0; i < _drawings.Count; i++)
             {
                 if (i == _renderSkipIndex) continue;
+                // Highlights of one color are drawn together, wherever they are.
+                if (part is { } shown && _drawings[i] is not (HighlightAnnotation or SpotlightAnnotation) && !GetPaintBounds(_drawings[i]).IntersectsWith(shown)) continue;
                 switch (_drawings[i])
                 {
                     case BlurRect blur:
@@ -264,7 +281,7 @@ public sealed partial class RegionOverlayForm
         var state = g.Save();
         try
         {
-            g.SetClip(region, CombineMode.Replace);
+            g.SetClip(region, CombineMode.Intersect);
             var brush = SketchRenderer.GetToolColorBrush(Color.FromArgb(92, color.R, color.G, color.B));
             g.FillRegion(brush, region);
         }
@@ -285,7 +302,7 @@ public sealed partial class RegionOverlayForm
         var state = g.Save();
         try
         {
-            g.SetClip(drawRegion, CombineMode.Replace);
+            g.SetClip(drawRegion, CombineMode.Intersect);
             PaintBlurRect(g, blur.Rect, blur.Scale);
         }
         finally

@@ -709,7 +709,7 @@ public sealed partial class RegionOverlayForm
             // Closed before the first paint: nobody else frees that memory until much later.
             if (GdiScreenReader.TryTake(_screenshot, out var unpainted))
                 unpainted.Dispose();
-            _committedAnnotationsBitmap?.Dispose();
+            DisposeCommittedPicture();
             _editorFitted?.Dispose();
             _emojiRenderer.Dispose();
             _readoutFont.Dispose();
