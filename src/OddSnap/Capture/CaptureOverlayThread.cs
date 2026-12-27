@@ -176,7 +176,9 @@ internal static class CaptureOverlayThread
             System.Windows.Forms.Application.ThreadException += (_, e) =>
             {
                 AppDiagnostics.LogError("capture.overlay-thread.event", e.Exception);
-                UI.ToastWindow.ShowError("Something went wrong", e.Exception.Message);
+                // Notifications belong to the thread of the app.
+                string message = e.Exception.Message;
+                System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => UI.ToastWindow.ShowError("Something went wrong", message));
             };
             System.Windows.Forms.Application.Run();
         }

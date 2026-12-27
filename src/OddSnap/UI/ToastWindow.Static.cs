@@ -66,7 +66,7 @@ public partial class ToastWindow
         TryShowWithCompositionFallback(
             () =>
             {
-                toast = new ToastWindow(spec);
+                toast = Create(spec);
                 _current = toast;
                 toast.PrepareForShow();
                 toast.Show();
