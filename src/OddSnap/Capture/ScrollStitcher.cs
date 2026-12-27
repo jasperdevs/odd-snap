@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace OddSnap.Capture;
@@ -38,9 +39,15 @@ internal sealed class ScrollStitcher : IDisposable
     // Where the pictures were that the start and the end of the page come from, and what stays in place there.
     private int _first, _final;
     private int _header, _footer;
+    private int _firstHeader, _finalFooter; // when those pictures were taken
+    private ulong _moving = ScrollMatch.Everything;
+    private bool _stoodStill; // the last picture showed something else at the same place
 
-    /// <summary>Known is a part of the page that was there already, NoMatch one that fits nowhere for sure.</summary>
-    public enum Result { Added, Known, NoChange, NoMatch, Full }
+    /// <summary>
+    /// Known is a part of the page that was there already, NoMatch one that fits nowhere for sure. Unsure looks as if
+    /// nothing moved, but too little stayed to call it the end of the page.
+    /// </summary>
+    public enum Result { Added, Known, NoChange, Unsure, NoMatch, Full }
 
     /// <summary>Takes ownership of <paramref name="first"/>.</summary>
     public ScrollStitcher(Bitmap first)
@@ -91,6 +98,7 @@ internal sealed class ScrollStitcher : IDisposable
                     (found, _last, lines) = (across, lastTurned, turned);
                     _page = new ScrollPage(_last.Width);
                     _page.Write(_last, 0, 0, _last.Count);
+                    (_position, _first, _final, _firstHeader, _finalFooter) = (0, 0, 0, 0, 0);
                     _sideways = true;
                 }
                 else if (found is not null)
@@ -104,11 +112,11 @@ internal sealed class ScrollStitcher : IDisposable
             if (found is { } match)
             {
                 if (match.Unsure)
-                    return Result.NoChange;
+                    return Result.Unsure;
                 position = _position + match.Shift;
-                (_header, _footer) = (match.Header, match.Footer);
+                (_header, _footer, _moving) = (match.Header, match.Footer, match.Moving);
             }
-            else if (_page.Find(lines, _header, _footer) is { } known)
+            else if (_page.Find(lines, _header, _footer, _moving) is { } known)
                 position = known;
             else
             {
@@ -129,22 +137,33 @@ internal sealed class ScrollStitcher : IDisposable
         if (before >= room && (position < _first || position > _final))
             return Result.Full;
 
-        // What came in last is taken again until it is about to leave the view, where a header may be over it. Until
-        // then a picture may still be loading, or something that floats at the edge may be over it.
+        // What came in last can still change until it is about to leave the view, where a header may be over it: a picture
+        // that loads, or something that floats at the edge and was over it.
         if (position >= _final)
         {
-            int from = Math.Max(position, Math.Min(_final + view - _footer, position + leaving));
-            _page.Write(lines, position, from, Math.Min(position + view, _page.Start + room));
-            _final = position;
+            int from = Math.Max(position, _final + view - Math.Max(_footer, _finalFooter));
+            if (moved)
+                _page.Renew(_last, _position, lines, position, _moving, position + leaving, Math.Min(from, position + view));
+            if (position > _final)
+            {
+                _page.Write(lines, position, from, Math.Min(position + view, _page.Start + room));
+                (_final, _finalFooter) = (position, _footer);
+            }
         }
 
         if (position <= _first)
         {
-            int to = Math.Min(position + view, Math.Max(_first + _header, position + view - leaving));
-            _page.Write(lines, position, Math.Max(position, _page.End - room), to);
-            _first = position;
+            int to = Math.Min(position + view, _first + Math.Max(_header, _firstHeader));
+            if (moved)
+                _page.Renew(_last, _position, lines, position, _moving, Math.Max(position, to), position + view - leaving);
+            if (position < _first)
+            {
+                _page.Write(lines, position, Math.Max(position, _page.End - room), to);
+                (_first, _firstHeader) = (position, _header);
+            }
         }
 
+        _stoodStill = !moved;
         (_spare, _last, _position) = (_last, lines, position);
         if (Length > before)
             Added++;
@@ -152,7 +171,16 @@ internal sealed class ScrollStitcher : IDisposable
     }
 
     /// <summary>The whole page. The stitcher keeps nothing of it.</summary>
-    public Bitmap Finish() => _page.Finish(_sideways == true);
+    public Bitmap Finish()
+    {
+        // Something may have loaded after the page stopped.
+        int view = _last.Count, leaving = view / 3;
+        if (_stoodStill && _position == _final)
+            _page.Write(_last, _position, _position + leaving, Math.Min(_position + view, _page.End));
+        else if (_stoodStill && _position == _first)
+            _page.Write(_last, _position, Math.Max(_position, _page.Start), _position + view - leaving);
+        return _page.Finish(_sideways == true);
+    }
 
     public void Dispose() => _page.Clear();
 }
@@ -191,6 +219,54 @@ internal sealed class ScrollPage(int width)
             (Start, End) = Start == End ? (from, to) : (Math.Min(Start, from), Math.Max(End, to));
     }
 
+    /// <summary>
+    /// Takes the lines between two places again where the page itself changed, not only what is over it: the pointer, and
+    /// what floats, stay in place on the screen while the page moves.
+    /// </summary>
+    public void Renew(ScrollLines before, int beforePosition, ScrollLines now, int position, ulong moving, int from, int to)
+    {
+        (from, to) = (Math.Max(from, Start), Math.Min(to, End));
+        ScrollLines? stored = null;
+        int hidden = 0; // lines in a row that were hidden or empty before
+        for (int at = from; at < to; at++, hidden++)
+        {
+            var (block, line) = At(at);
+            int y = at - position, was = at - beforePosition;
+            if (now.Marks(y).SequenceEqual(block.Marks.AsSpan(line * ScrollLines.Parts, ScrollLines.Parts)) || was < 0 || was >= now.Count)
+            {
+                hidden = -1;
+                continue;
+            }
+
+            if (stored is null)
+            {
+                stored = new ScrollLines(now);
+                for (int other = from; other < to; other++)
+                {
+                    var (part, row) = At(other);
+                    part.Pixels.AsSpan(row * width, width).CopyTo(stored.Line(other - position));
+                }
+
+                stored.Describe();
+            }
+
+            ulong changed = now.Differing(y, stored, y, moving);
+            // Two pictures in a row show the same there.
+            if (changed != 0 && (now.Differing(y, before, was, changed) & changed) == 0)
+                Write(now, position, at, at + 1);
+            // Or it was hidden below something that is still in that place, or there was nothing yet: not painted, or not loaded.
+            bool wasEmpty = (stored.Telling[y] & changed) == 0 && (now.Telling[y] & changed) != 0;
+            if (changed == 0 || !wasEmpty && !Stays(was) || Stays(y))
+                hidden = -1;
+            else if (hidden >= 11) // a few lines can look so by chance
+                Write(now, position, hidden == 11 ? at - 11 : at, at + 1);
+
+            // Most of it: at its edges there is also some of the page.
+            bool Stays(int row) => (now.Telling[row] & changed) != 0
+                && BitOperations.PopCount(now.Differing(row, before, row, changed) & changed) * 2 <= BitOperations.PopCount(changed);
+        }
+    }
+
     private (Block Block, int Line) At(int at)
     {
         int number = (at - (at < 0 ? BlockSize - 1 : 0)) / BlockSize;
@@ -198,7 +274,7 @@ internal sealed class ScrollPage(int width)
     }
 
     /// <summary>Where on the page this picture is, or null when it is nowhere for sure.</summary>
-    public int? Find(ScrollLines lines, int header, int footer)
+    public int? Find(ScrollLines lines, int header, int footer, ulong moving)
     {
         int view = lines.Count;
         var votes = new ScrollMatch.Votes(lines, header, view - footer, Start - view, End);
@@ -229,7 +305,7 @@ internal sealed class ScrollPage(int width)
             return new(part, position - start);
         }
 
-        return ScrollMatch.Clearest(lines, header, view - footer, places, Around, ScrollMatch.Everything, minimumOverlap: (view - header - footer) / 4)?.Shift;
+        return ScrollMatch.Clearest(lines, header, view - footer, places, Around, moving, minimumOverlap: (view - header - footer) / 4, sure: true)?.Shift;
     }
 
     public Bitmap Finish(bool sideways)

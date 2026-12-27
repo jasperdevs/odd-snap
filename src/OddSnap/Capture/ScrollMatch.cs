@@ -40,6 +40,7 @@ internal sealed class ScrollLines
         _marks = new ulong[Parts * Count];
         Telling = new ulong[Count];
         Fresh = new ulong[Count];
+        Sides = new ulong[Count];
     }
 
     /// <summary>An empty one of the same kind.</summary>
@@ -53,6 +54,9 @@ internal sealed class ScrollLines
 
     /// <summary>Those of them that are not the same as in the line above. The side of a box looks the same all the way down.</summary>
     public ulong[] Fresh { get; }
+
+    /// <summary>Which pieces have the side of a shape or a line in them, which is too little to count as telling.</summary>
+    public ulong[] Sides { get; }
 
     public Span<int> Line(int y) => _pixels.AsSpan(y * Width, Width);
     public ReadOnlySpan<ulong> Marks(int y) => _marks.AsSpan(y * Parts, Parts);
@@ -111,23 +115,27 @@ internal sealed class ScrollLines
                 light[x] = (byte)(((pixel & 255) * 29 + (pixel >> 8 & 255) * 150 + (pixel >> 16 & 255) * 77) >> 8);
             }
 
-            ulong telling = 0, fresh = 0;
+            ulong telling = 0, fresh = 0, sides = 0;
             var above = y == 0 ? default : _light.AsSpan((y - 1) * _width, _width);
             int previous = light[0];
             for (int b = 0; b < Buckets; b++)
             {
                 var (from, to) = Piece(b);
-                int sum = 0, detail = 0;
+                int sum = 0, detail = 0, sharpest = 0;
                 for (int x = from; x < to; x++)
                 {
                     sum += light[x];
-                    detail += Math.Abs(light[x] - previous);
+                    int change = Math.Abs(light[x] - previous);
+                    detail += change;
+                    sharpest = Math.Max(sharpest, change);
                     previous = light[x];
                 }
 
                 int size = Math.Max(1, to - from), at = y * Buckets + b;
                 _shade[at] = (byte)(sum / size);
                 _busy[at] = (byte)(detail / size);
+                if (sharpest >= 20)
+                    sides |= 1ul << b;
                 // The top or bottom edge of a picture tells where it is as well as text does.
                 if (detail > size / 2 || y > 0 && Math.Abs(_shade[at] - _shade[at - Buckets]) > 1)
                 {
@@ -137,7 +145,7 @@ internal sealed class ScrollLines
                 }
             }
 
-            (Telling[y], Fresh[y]) = (telling, fresh);
+            (Telling[y], Fresh[y], Sides[y]) = (telling, fresh, sides);
             for (int part = 0; part < Parts; part++)
             {
                 int from = Piece(part * (Buckets / Parts)).From, to = Piece((part + 1) * (Buckets / Parts) - 1).To;
@@ -235,13 +243,11 @@ internal static class ScrollMatch
     /// <param name="Header">Lines at the start that stayed in place.</param>
     /// <param name="Footer">Lines at the end that stayed in place.</param>
     /// <param name="Unsure">Too little stayed to be sure that it did not move.</param>
-    public readonly record struct Match(int Shift, int Header, int Footer, bool Unsure = false);
+    /// <param name="Moving">The pieces across that moved: all but the side bars.</param>
+    public readonly record struct Match(int Shift, int Header, int Footer, ulong Moving, bool Unsure = false);
 
     /// <summary>Line y of a picture against line y + shift of another one.</summary>
     public readonly record struct Place(ScrollLines Other, int Shift);
-
-    /// <summary>Lines compared at most, spread over the picture.</summary>
-    private const int Samples = 300;
 
     /// <param name="exactly">Only where lines are exactly the same.</param>
     public static Match? Find(ScrollLines before, ScrollLines after, bool exactly = false)
@@ -303,7 +309,7 @@ internal static class ScrollMatch
             var rest = Compare(after, top, bottom, At(0), moving, (top, bottom), areas);
             bool sure = rest is null ? areas.Count == 0 : rest.Value.Share <= MostDiffering && (areas.Count == 0 || rest.Value.Information >= 60);
             if (sure || areas.Count > 0 && rest is null || rest is { } some && (some.Share <= MostDiffering || some.Pieces <= 40))
-                return new(0, header, footer, Unsure: !sure);
+                return new(0, header, footer, moving, Unsure: !sure);
         }
 
         // A browser that can't keep up leaves the edge empty for a moment. Then only what is there counts.
@@ -311,13 +317,31 @@ internal static class ScrollMatch
         if (Math.Min(paintedBefore.To - paintedBefore.From, painted.To - painted.From) <= content - 24
             && canMove && Moved(painted.From, painted.To, paintedBefore, sure: true) is { } filled)
             return filled;
+        if (canMove && FindShapes(before, after, top, bottom, moving) is { } shapes)
+            return new(shapes, header, footer, moving);
         // Between two pixels, or with other smoothing, nothing is exactly the same any more.
         if (canMove && !exactly && FindBlurred(before, after, top, bottom, moving) is { } blurred)
-            return new(blurred, header, footer, Unsure: blurred == 0);
+            return new(blurred, header, footer, moving, Unsure: blurred == 0);
         return null;
 
         Match? Moved(int from, int to, (int, int) other, bool sure = false) =>
-            Clearest(after, from, to, shifts, At, moving, minimumOverlap, other, sure) is { Shift: not 0 } place ? new(place.Shift, header, footer) : null;
+            Clearest(after, from, to, shifts, At, moving, minimumOverlap, other, sure) is { Shift: not 0 } place ? new(place.Shift, header, footer, moving) : null;
+    }
+
+    /// <summary>
+    /// For plain shapes without text or pictures: only their edges tell where they are, and their sides that nothing
+    /// was left out in between. All of it has to fit.
+    /// </summary>
+    private static int? FindShapes(ScrollLines before, ScrollLines after, int top, int bottom, ulong pieces)
+    {
+        var (edges, edgesBefore) = (Edges(after), Edges(before));
+        if (edges.Count > 80 || edgesBefore.Count > 80)
+            return null;
+        var shifts = edges.SelectMany(y => edgesBefore.Where(was => after.Differing(y, before, was, pieces) == 0).Select(was => was - y))
+            .GroupBy(shift => shift).OrderByDescending(same => same.Count()).Take(12).Select(same => same.Key).ToList();
+        return shifts.Count == 0 ? null : Clearest(after, top, bottom, shifts, shift => new(before, shift), pieces, (bottom - top) / 3, (top, bottom), shapes: true)?.Shift is { } found and not 0 ? found : null;
+
+        List<int> Edges(ScrollLines lines) => [.. Enumerable.Range(top, bottom - top).Where(y => (lines.Fresh[y] & pieces) != 0)];
     }
 
     private static (int From, int To) Painted(ScrollLines lines, int top, int bottom)
@@ -372,16 +396,20 @@ internal static class ScrollMatch
     /// <param name="Small">Only as big as a caret. Numbers are too, so there may not be many.</param>
     private readonly record struct Area(int From, int To, ulong Pieces, bool Small);
 
-    private readonly record struct Fit(int Lines, int Differing, int Pieces, int Information, int Overlap)
+    private readonly record struct Fit(int Lines, int Differing, int Pieces, int Information, int Overlap, int Fresh)
     {
         public double Share => (double)Differing / Math.Max(1, Lines);
     }
 
     /// <summary>The place where the lines between top and bottom clearly fit best.</summary>
-    /// <param name="before">The lines of the other picture that may be used.</param>
+    /// <param name="before">The lines of the other picture that may be used. Without it, it is looked up in the whole page: there are
+    /// many places then, so it has to fit better.</param>
     /// <param name="sure">Whether it takes as much to be sure as with a sliver.</param>
-    public static Place? Clearest(ScrollLines lines, int top, int bottom, List<int> shifts, Func<int, Place> at, ulong pieces, int minimumOverlap, (int Top, int Bottom)? before = null, bool sure = false)
+    /// <param name="shapes">Sides of shapes count as well, and everything has to fit. An edge is only a line, so a lead of a few is enough.</param>
+    public static Place? Clearest(ScrollLines lines, int top, int bottom, List<int> shifts, Func<int, Place> at, ulong pieces, int minimumOverlap, (int Top, int Bottom)? before = null, bool sure = false, bool shapes = false)
     {
+        if (shapes)
+            return Best([]);
         // First everything counts. Then what changed as a whole is left out. Not at once: a wrong place in a table
         // could be made to fit that way.
         return Best([]) ?? shifts.Select(shift => (Shift: shift, Areas: ChangedAreas(lines, top, bottom, at(shift), pieces, before)))
@@ -391,17 +419,20 @@ internal static class ScrollMatch
             .Where(tried => tried.Fit is { } fit && Enough(fit, tried.Areas)).OrderBy(tried => tried.Fit!.Value.Share).Take(2)
             .Select(tried => Best(tried.Areas)).FirstOrDefault(place => place is not null);
 
+        // A few edges of shapes fit in many places, so there has to be more, or all of it has to fit.
         // A sliver has to show more than one that says little, like a short word or a bracket.
-        bool Enough(Fit fit, List<Area> without) => fit.Overlap >= minimumOverlap && fit.Lines - fit.Differing >= 8
+        bool Enough(Fit fit, List<Area> without) => fit.Overlap >= minimumOverlap && fit.Lines - fit.Differing >= 8 && (shapes || fit.Fresh >= 8)
             && without.Count(area => area.Small) is var small && (small == 0 || small <= 2 && fit.Overlap >= (bottom - top) / 2)
-            && fit.Share <= (without.Count > 0 ? MostDiffering / 2 : MostDiffering)
+            && fit.Share <= (shapes ? 0 : without.Count > 0 ? MostDiffering / 2 : before is null ? 0.1 : MostDiffering)
             && fit.Information >= (sure || fit.Overlap < (bottom - top) / 4 ? 300 : without.Count > 0 && fit.Overlap < (bottom - top) / 2 ? 150 : 60);
 
         // All are judged on the same parts, or one that left more out would look better than it is.
         Place? Best(List<Area> without)
         {
-            var fits = shifts.Select(shift => (Shift: shift, Fit: Compare(lines, top, bottom, at(shift), pieces, before, without)))
+            var fits = shifts.Select(shift => (Shift: shift, Fit: Compare(lines, top, bottom, at(shift), pieces, before, without, shapes)))
                 .Where(tried => tried.Fit is not null).Select(tried => (tried.Shift, Fit: tried.Fit!.Value)).ToList();
+            if (shapes)
+                fits.RemoveAll(tried => tried.Fit.Overlap < minimumOverlap);
             if (fits.Count == 0)
                 return null;
             var (shift, best) = fits.MinBy(tried => tried.Fit.Share);
@@ -411,7 +442,7 @@ internal static class ScrollMatch
             foreach (var other in fits)
             {
                 double lead = other.Fit.Share - best.Share;
-                if (Math.Abs(other.Shift - shift) > 1 && (lead * best.Lines < 8 || lead < best.Share))
+                if (Math.Abs(other.Shift - shift) > 1 && (shapes ? other.Fit.Differing < 2 : lead * best.Lines < 8 || lead < best.Share))
                     return null;
             }
 
@@ -428,33 +459,35 @@ internal static class ScrollMatch
         return (Math.Max(top, first - place.Shift), Math.Min(bottom, last - place.Shift));
     }
 
-    private static Fit? Compare(ScrollLines lines, int top, int bottom, Place place, ulong pieces, (int Top, int Bottom)? before, List<Area> without)
+    private static Fit? Compare(ScrollLines lines, int top, int bottom, Place place, ulong pieces, (int Top, int Bottom)? before, List<Area> without, bool shapes = false)
     {
         var (from, to) = Overlap(top, bottom, place, before);
         if (to - from < 8)
             return null;
 
-        int step = Math.Max(1, (to - from) / Samples);
-        int compared = 0, differing = 0, differingPieces = 0, information = 0;
-        for (int y = from; y < to; y += step)
+        int compared = 0, differing = 0, differingPieces = 0, information = 0, fresh = 0;
+        for (int y = from; y < to; y++)
         {
             ulong used = pieces;
             foreach (var area in without)
                 if (y >= area.From && y < area.To)
                     used &= ~area.Pieces;
-            ulong telling = (lines.Telling[y] | place.Other.Telling[y + place.Shift]) & used;
+            ulong telling = (lines.Telling[y] | place.Other.Telling[y + place.Shift] | (shapes ? lines.Sides[y] | place.Other.Sides[y + place.Shift] : 0)) & used;
             if (telling == 0)
                 continue;
             compared++;
             ulong differs = lines.Differing(y, place.Other, y + place.Shift, used);
             if (differs == 0)
+            {
                 information += BitOperations.PopCount(lines.Fresh[y] & used);
+                fresh += (lines.Fresh[y] & used) != 0 ? 1 : 0;
+            }
             else
                 differing++;
             differingPieces += BitOperations.PopCount(differs);
         }
 
-        return compared < 8 / step ? null : new Fit(compared, differing, differingPieces * step, information * step, to - from);
+        return compared < 8 ? null : new Fit(compared, differing, differingPieces, information, to - from, fresh);
     }
 
     /// <summary>
@@ -465,7 +498,7 @@ internal static class ScrollMatch
     {
         var areas = new List<Area>();
         var (from, to) = Overlap(top, bottom, place, before);
-        int step = Math.Max(1, (to - from) / Samples), count = (to - from + step - 1) / step;
+        int count = to - from;
         if (count < 8)
             return areas;
 
@@ -473,7 +506,7 @@ internal static class ScrollMatch
         var apart = new int[ScrollLines.Buckets];
         for (int i = 0; i < count; i++)
         {
-            differing[i] = lines.Differing(from + i * step, place.Other, from + i * step + place.Shift, pieces);
+            differing[i] = lines.Differing(from + i, place.Other, from + i + place.Shift, pieces);
             for (ulong bits = differing[i]; bits != 0; bits &= bits - 1)
                 apart[BitOperations.TrailingZeroCount(bits)]++;
         }
@@ -481,7 +514,7 @@ internal static class ScrollMatch
         for (int b = 0; b < ScrollLines.Buckets; b++)
         {
             ulong columns = 0;
-            for (; b < ScrollLines.Buckets && apart[b] * step >= 10; b++)
+            for (; b < ScrollLines.Buckets && apart[b] >= 10; b++)
                 columns |= 1ul << b;
             if (columns == 0)
                 continue;
@@ -496,9 +529,9 @@ internal static class ScrollMatch
                         last = i;
                         hits++;
                     }
-                bool small = hits * step < 24;
-                if (!small || hits * step >= 10 && BitOperations.PopCount(columns) <= 3)
-                    areas.Add(new(from + (start - 1) * step, from + (last + 2) * step, columns | columns << 1 | columns >> 1, small));
+                bool small = hits < 24;
+                if (!small || hits >= 10 && BitOperations.PopCount(columns) <= 3)
+                    areas.Add(new(from + start - 1, from + last + 2, columns | columns << 1 | columns >> 1, small));
             }
         }
 

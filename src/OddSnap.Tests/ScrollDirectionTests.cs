@@ -143,6 +143,84 @@ public sealed class ScrollDirectionTests : IDisposable
         AssertSame(page, result);
     }
 
+    [Theory]
+    [InlineData(100)]
+    [InlineData(170)]
+    public void ThePointerIsNotOnThePageAgainAndAgain(int step)
+    {
+        var page = Text();
+        using var stitcher = new ScrollStitcher(WithPointer(Shot(page, 0)));
+        for (int at = step; at <= Long - View; at += step)
+            Assert.Equal(Result.Added, stitcher.Add(WithPointer(Shot(page, at))));
+        using var result = stitcher.Finish();
+
+        int marks = 0;
+        for (int y = 1; y < result.Height; y++)
+            if (HasPointer(y) && !HasPointer(y - 1))
+                marks++;
+        Assert.InRange(marks, 0, 2); // on the first picture and maybe on the last, like before
+
+        bool HasPointer(int y) => Enumerable.Range(300, 12).Any(x => result.GetPixel(x, y).ToArgb() == Color.Magenta.ToArgb());
+
+        static Bitmap WithPointer(Bitmap shot)
+        {
+            using var g = Graphics.FromImage(shot);
+            g.FillPolygon(Brushes.Magenta, [new Point(300, 200), new(300, 218), new(312, 212)]);
+            return shot;
+        }
+    }
+
+    [Theory]
+    [InlineData(10)]
+    [InlineData(50)]
+    public void PlainShapesWithoutTextArePutTogether(int step)
+    {
+        var page = Page(Width, 1_500, (g, random) =>
+        {
+            for (int y = 20, i = 0; y < 1_400; y += 74 + i * 13 % 60, i++)
+            {
+                using var color = new SolidBrush(Color.FromArgb(random.Next(200), random.Next(200), random.Next(200)));
+                g.FillRectangle(color, 20 + random.Next(200), y, 150 + random.Next(250), 44 + i * 7 % 23);
+            }
+        });
+        using var stitcher = new ScrollStitcher(Shot(page, 0));
+        for (int at = step; at <= 1_100; at += step)
+            Assert.Equal(Result.Added, stitcher.Add(Shot(page, at)));
+        using var result = stitcher.Finish();
+        AssertSame(page, result);
+    }
+
+    [Fact]
+    public void AfterABigJumpEmptyBoxesAreNotGuessed()
+    {
+        var page = Page(Width, Long, (g, random) =>
+        {
+            for (int y = 20; y < Long - 100; y += 90 + random.Next(200))
+                g.DrawRectangle(Pens.Black, 20 + random.Next(200), y, 150 + random.Next(300), 60);
+        });
+        using var stitcher = new ScrollStitcher(Shot(page, 0));
+        for (int at = View; at <= Long - View; at += 40)
+            Assert.Equal(Result.NoMatch, stitcher.Add(Shot(page, at)));
+        Assert.Equal(View, stitcher.Length);
+    }
+
+    [Fact]
+    public void ATallViewWithHardlyAnythingOnItKeepsItsPlace()
+    {
+        const int tall = 2_000, length = 5_000;
+        var page = Page(Width, length, (g, _) =>
+        {
+            using var font = new Font("Segoe UI", 20);
+            for (int y = 300, i = 1; y < length; y += 1_100, i++)
+                g.DrawString($"Part {i} of the plan", font, Brushes.Black, 60, y);
+        });
+        using var stitcher = new ScrollStitcher(page.Clone(new Rectangle(0, 0, Width, tall), page.PixelFormat));
+        int at = 0;
+        while (at + 300 <= length - tall)
+            Assert.Equal(Result.Added, stitcher.Add(page.Clone(new Rectangle(0, at += 300, Width, tall), page.PixelFormat)));
+        Assert.Equal(tall + at, stitcher.Length);
+    }
+
     [Fact]
     public void ALongWidePageStopsAtTheLongestLength()
     {
