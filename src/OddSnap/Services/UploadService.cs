@@ -153,6 +153,70 @@ public static partial class UploadService
         return Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
     }
 
+    internal const long AskFirstBytes = 5L * 1024 * 1024;
+
+    /// <summary>
+    /// Sends a file the way of <see cref="SendUploadRequestAsync"/>, but asks first when it is a large one ("Expect: 100-continue"),
+    /// so an expired token is refused before the file is sent and not after. A server that ignores the question
+    /// gets the file after a second, and one that can't handle it gets the request again without it.
+    /// </summary>
+    internal static async Task<HttpResponseMessage> SendFileRequestAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (request.Content is not { Headers.ContentLength: > AskFirstBytes } file)
+            return await SendUploadRequestAsync(request, cancellationToken);
+
+        // A request can be sent only once, so the question is a copy.
+        var askedContent = new AskFirstContent(file);
+        using var asking = new HttpRequestMessage(request.Method, request.RequestUri) { Content = askedContent };
+        foreach (var header in request.Headers.NonValidated)
+            asking.Headers.TryAddWithoutValidation(header.Key, header.Value);
+        asking.Headers.ExpectContinue = true;
+
+        try
+        {
+            var response = await SendUploadRequestAsync(asking, cancellationToken);
+            if (askedContent.Started || response.StatusCode is not (HttpStatusCode.ExpectationFailed or HttpStatusCode.BadRequest))
+                return response;
+            response.Dispose();
+        }
+        catch (HttpRequestException ex) when (!askedContent.Started && ex.InnerException is IOException)
+        {
+            // It hung up on the question.
+        }
+
+        return await SendUploadRequestAsync(request, cancellationToken);
+    }
+
+    /// <summary>The content of another request, that knows if any of it was sent. It leaves the other one open.</summary>
+    private sealed class AskFirstContent : HttpContent
+    {
+        private readonly HttpContent _file;
+
+        public AskFirstContent(HttpContent file)
+        {
+            _file = file;
+            foreach (var header in file.Headers.NonValidated)
+                Headers.TryAddWithoutValidation(header.Key, header.Value);
+        }
+
+        public bool Started { get; private set; }
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+            SerializeToStreamAsync(stream, context, CancellationToken.None);
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context, CancellationToken cancellationToken)
+        {
+            Started = true;
+            return _file.CopyToAsync(stream, context, cancellationToken);
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = _file.Headers.ContentLength ?? -1;
+            return length >= 0;
+        }
+    }
+
     private static async Task<HttpResponseMessage> PostUploadContentAsync(string requestUri, HttpContent content, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, requestUri)
