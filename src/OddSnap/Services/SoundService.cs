@@ -8,6 +8,7 @@ namespace OddSnap.Services;
 public static partial class SoundService
 {
     private const int MaxQueuedSounds = 8;
+    private const int SampleRate = 44_100;
     private static readonly object PlaybackGate = new();
     private static BlockingCollection<Lazy<byte[]>>? _playbackQueue;
     private static Thread? _playbackThread;

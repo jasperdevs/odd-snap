@@ -17,7 +17,7 @@ public static partial class SoundService
     {
         using var reader = new MediaFoundationReader(path);
         int channels = Math.Clamp(reader.WaveFormat.Channels, 1, 2);
-        using var resampler = new MediaFoundationResampler(reader, new WaveFormat(44_100, 16, channels)) { ResamplerQuality = 60 };
+        using var resampler = new MediaFoundationResampler(reader, new WaveFormat(SampleRate, 16, channels)) { ResamplerQuality = 60 };
         var clipped = resampler.ToSampleProvider().Take(MaxCustomSoundLength);
         using var output = new MemoryStream();
         WaveFileWriter.WriteWavFileToStream(output, clipped.ToWaveProvider16());
