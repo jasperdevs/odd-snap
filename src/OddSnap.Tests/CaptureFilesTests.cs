@@ -95,7 +95,7 @@ public sealed class CaptureFilesTests : IDisposable
             .. paths.Select(path => Path.Combine(folder + " ", Path.GetFileName(path))),
             .. paths.Select(path => Path.Combine(link, Path.GetFileName(path))),
             .. paths.Select(path => @"\\?\" + path),
-            .. paths.Select(Path.GetFileName)!,
+            .. paths.Select(path => Path.GetFileName(path)!),
             .. paths.Select(path => Path.GetRelativePath(Environment.CurrentDirectory, path)),
             .. paths.Select(path => Path.Combine(_directory, "no folder", Path.GetFileName(path))),
             .. paths.Select(path => Path.Combine(paths[5], Path.GetFileName(path))),
