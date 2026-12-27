@@ -67,7 +67,7 @@ public sealed partial class RecordingForm
                 _ => VideoRecorder.Format.MP4
             };
             _videoRecorder = new VideoRecorder(screenRegion, vfmt, _fps, VideoRecorder.MaxDurationSeconds, _maxHeight,
-                _showCursor, _recordMic, _micDeviceId, _recordDesktop, _desktopDeviceId, _webcam, _inputOverlay);
+                _showCursor, _recordMic, _micDeviceId, _recordDesktop, _desktopDeviceId, _webcam, _inputOverlay, Encoder);
             _videoRecorder.SoundLost += message => SoundLost?.Invoke(message);
         }
         _state = State.Recording;

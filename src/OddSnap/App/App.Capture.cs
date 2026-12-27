@@ -116,6 +116,10 @@ public partial class App
             return;
         }
 
+        // Usually known already. If not, it is by the time the area is chosen.
+        if (_settingsService!.Settings.RecordingEncoder != RecordingEncoder.Processor && VideoRecorder.FindFfmpeg() is { } ffmpeg)
+            _ = VideoEncoders.Finder.FindAsync(ffmpeg);
+
         CaptureOverlayThread.StartWindow(() =>
         {
             using var pixels = new PerMonitorDpiScope();
@@ -140,6 +144,7 @@ public partial class App
                 {
                     Trim = s.TrimRecordings ? (s.TrimRecordingStartSeconds, s.TrimRecordingEndSeconds) : default,
                     ShowClicks = s.ShowClicksInRecordings,
+                    Encoder = s.RecordingEncoder,
                     AdjustsArea = s.AdjustRecordingArea,
                     CountdownSeconds = s.RecordingCountdownSeconds,
                     ShownKeys = s.ShowKeysInRecordings ? s.RecordingKeys : null,

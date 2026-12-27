@@ -19,15 +19,10 @@ public sealed partial class VideoRecorder : IDisposable
     private const int DefaultInitialCaptureDelayMs = 0;
     private const double DurationValidationToleranceSeconds = 0.35d;
     private const int MaxPreviewLongEdge = 640;
-    private const int H264Crf = 15;
-    private const int Vp9Crf = 22;
     // Players assume these colors for HD video. FFmpeg's own default differs, which shifted every red and green.
     // Newer FFmpegs only write down what the pictures themselves say, so they are marked as well.
     private const string ColorTags = "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709";
-    private const string ColorFilter = "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p," + ColorTags;
-    private const string ColorArgs = " -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709";
-    private const string H264ScreenRecordingArgs = "-c:v libx264 -preset {2} -profile:v high -crf {0} -pix_fmt {3} -g {1} -threads 0" + ColorArgs;
-    private const string Vp9ScreenRecordingArgs = "-c:v libvpx-vp9 -deadline realtime -cpu-used {2} -row-mt 1 -threads 0 -crf {0} -b:v 0 -pix_fmt yuv420p -g {1}" + ColorArgs;
+    private const string ColorFilter = "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format={0}," + ColorTags;
     private const string HighQualityScaleFlags = "lanczos+accurate_rnd+full_chroma_int";
     public enum Format { MP4, WebM, MKV }
     private static readonly object FfmpegPathLock = new();
@@ -54,7 +49,13 @@ public sealed partial class VideoRecorder : IDisposable
     private Process? _ffmpeg;
     private Stream? _ffmpegStdin;
     private LimitedTextBuffer? _ffmpegStderr;
-    private const int BufferCount = 5;
+    private readonly object _ffmpegGate = new();
+    private Func<VideoEncoder, string>? _writeArguments;
+    private bool _abandoned; // nothing is kept any more, so there is no point in starting over
+    /// <summary>True once FFmpeg has opened the encoder, false when it ended without.</summary>
+    private Task<bool> _encoderWorks = Task.FromResult(true);
+    private readonly Models.RecordingEncoder _encoderChoice;
+    private int _extraBuffers;
     // Frames go back and forth between capturing and encoding, so a long recording needs no more memory than a short one.
     // The one that came back last goes out first: an encoder that keeps up then never needs all of them, and only
     // the ones that are used take memory.
@@ -95,8 +96,9 @@ public sealed partial class VideoRecorder : IDisposable
     internal static readonly WaveFormat DesktopSoundFormat = new(48000, 16, 2);
     internal static readonly WaveFormat MicrophoneSoundFormat = new(48000, 16, 1);
 
-    /// <summary>Raised when the recording goes on without a sound or the camera it should have had. The text says which.</summary>
+    /// <summary>Raised when the recording goes on without a sound, the camera or the graphics card it should have had. The text says which.</summary>
     public event Action<string>? SoundLost;
+    private const string CardLost = "The graphics card could not encode this recording, so the processor does.";
     private const string CameraLost = "The camera could not start. The recording goes on without it.";
     private const string DesktopSoundLost = "Desktop audio could not be written. The recording may not contain desktop audio.";
     private const string MicrophoneSoundLost = "Microphone audio could not be written. The recording may not contain microphone audio.";
@@ -123,8 +125,10 @@ public sealed partial class VideoRecorder : IDisposable
                          bool recordMic = false, string? micDeviceId = null,
                          bool recordDesktop = false, string? desktopDeviceId = null,
                          Models.WebcamOptions? webcam = null,
-                         RecordingInputOverlay? input = null)
+                         RecordingInputOverlay? input = null,
+                         Models.RecordingEncoder encoder = Models.RecordingEncoder.Automatic)
     {
+        _encoderChoice = encoder;
         _input = input;
         _region = region;
         _format = format;
@@ -202,32 +206,16 @@ public sealed partial class VideoRecorder : IDisposable
         _outputSize = new Size(outW, outH);
         // Scaling, cutting off a line and drawing the camera all need the original colors.
         _nv12 = !scaledRecording && _webcamOptions is null && ScreenCapture.CanConvertToNv12(_region);
-        string codecArgs = BuildVideoCodecArguments(_format, _fps, _region.Width, _region.Height, outW, outH, scaledRecording, _nv12);
+        _writeArguments = encoder => $"-y -f matroska -i pipe:0 {BuildVideoCodecArguments(_format, _fps, _region.Width, _region.Height, outW, outH, scaledRecording, _nv12, encoder)} \"{outputPath}\"";
+        Encoder = _format == Format.WebM ? VideoEncoders.Vp9 : EncoderForTests ?? VideoEncoders.Finder.Choose(_encoderChoice, ffmpegPath, _outputSize);
+        if (_format != Format.WebM && !Encoder.OnCard && _encoderChoice == Models.RecordingEncoder.GraphicsCard)
+            Task.Run(() => SoundLost?.Invoke(CardLost));
+        StartFfmpeg(ffmpegPath);
 
-        var args = $"-y -f matroska -i pipe:0 {codecArgs} \"{outputPath}\"";
-
-        _ffmpeg = new Process
-        {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = ffmpegPath,
-                Arguments = args,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardInput = true,
-                RedirectStandardError = true,
-            }
-        };
-        _ffmpegStderr = new LimitedTextBuffer(32_768);
-        _ffmpeg.ErrorDataReceived += (_, e) =>
-        {
-            if (!string.IsNullOrWhiteSpace(e.Data))
-                _ffmpegStderr?.AppendLine(e.Data);
-        };
-        _ffmpeg.Start();
-        _ffmpeg.BeginErrorReadLine();
-        _ffmpegStdin = _ffmpeg.StandardInput.BaseStream;
-        for (int i = 0; i < BufferCount; i++)
+        // FFmpeg takes a moment to start, and nothing that happens until then may be lost.
+        int buffers = GetBufferCount(starting: true);
+        _extraBuffers = buffers - GetBufferCount(starting: false);
+        for (int i = 0; i < buffers; i++)
             _freeBuffers.Add([]);
 
         _captureThread = new Thread(CaptureLoop) { IsBackground = true, Name = "VideoCapture", Priority = ThreadPriority.AboveNormal };
@@ -236,6 +224,86 @@ public sealed partial class VideoRecorder : IDisposable
         // Reading an HDR monitor takes a moment to start. Sound that did not wait would run ahead of the picture.
         _captureReady.Wait(CaptureReadyTimeout);
         StartAudioCaptureWithDelay(outputPath);
+    }
+
+    /// <summary>What this recording is encoded with.</summary>
+    internal VideoEncoder Encoder { get; private set; } = VideoEncoders.X264;
+
+    /// <summary>Lets tests record with one that breaks.</summary>
+    internal VideoEncoder? EncoderForTests { private get; init; }
+
+    private int GetBufferCount(bool starting)
+    {
+        int usual = _nv12 ? 8 : 5;
+        long bytes = _region.Width * (long)_region.Height * (_nv12 ? 3 : 8) / 2;
+        return starting ? (int)Math.Clamp(100_000_000 / Math.Max(1, bytes), usual, 24) : usual;
+    }
+
+    private void StartFfmpeg(string ffmpegPath)
+    {
+        var ffmpeg = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = ffmpegPath,
+                Arguments = _writeArguments!(Encoder),
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardError = true,
+            },
+            EnableRaisingEvents = true,
+        };
+        var stderr = _ffmpegStderr = new LimitedTextBuffer(32_768);
+        var works = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _encoderWorks = works.Task;
+        ffmpeg.ErrorDataReceived += (_, e) =>
+        {
+            if (string.IsNullOrWhiteSpace(e.Data))
+                return;
+            stderr.AppendLine(e.Data);
+            // It describes the output once every encoder is open.
+            if (e.Data.StartsWith("Output #0", StringComparison.Ordinal))
+                works.TrySetResult(true);
+        };
+        ffmpeg.Exited += (_, _) =>
+        {
+            try
+            {
+                ffmpeg.WaitForExit(); // for the rest of what it said
+                works.TrySetResult(ffmpeg.ExitCode == 0);
+            }
+            catch (InvalidOperationException) { works.TrySetResult(false); } // already disposed
+        };
+        ffmpeg.Start();
+        ffmpeg.BeginErrorReadLine();
+        _ffmpegStdin = ffmpeg.StandardInput.BaseStream;
+        _ffmpeg = ffmpeg;
+    }
+
+    /// <summary>
+    /// The encoder of the graphics card did not start after all, for example because other apps use all it has. The
+    /// processor takes over, from the first picture on.
+    /// </summary>
+    private bool TryStartOver()
+    {
+        lock (_ffmpegGate)
+        {
+            if (_abandoned || !Encoder.OnCard || _ffmpeg is not { } failed)
+                return false;
+
+            AppDiagnostics.LogWarning("recording.encoder", $"{Encoder.Name} did not start, so the processor encodes. {_ffmpegStderr}");
+            try { failed.Kill(); } catch (InvalidOperationException) { }
+            failed.WaitForExit(2_000); // or the file would still be in use
+            VideoEncoders.Finder.Forget(Encoder);
+            Encoder = VideoEncoders.X264;
+            StartFfmpeg(failed.StartInfo.FileName);
+            failed.Dispose();
+        }
+
+        if (_encoderChoice == Models.RecordingEncoder.GraphicsCard)
+            SoundLost?.Invoke(CardLost);
+        return true;
     }
 
     private void StartAudioCaptureWithDelay(string outputPath)
@@ -545,36 +613,108 @@ public sealed partial class VideoRecorder : IDisposable
     /// <summary>Feeds FFmpeg next to the capturing, so neither waits for the other.</summary>
     private void WriteFrames()
     {
+        // What was sent. All of it is kept until the encoder is known to work, in case another one has to start over;
+        // after that only the last picture, to compare with and to end on.
+        var sent = new List<(byte[] Pixels, long Frame)>();
+        TimedFrameWriter? writer = null;
+        bool canStartOver = Encoder.OnCard;
         try
         {
-            var writer = new TimedFrameWriter(_ffmpegStdin!, _region.Width, _region.Height, _fps, _nv12);
-            byte[]? last = null;
-            long lastFrame = -1;
-            foreach (var (pixels, frame) in _frames.GetConsumingEnumerable())
+            while (true)
             {
-                if (last is not null && !NeedsSending(pixels, frame, last, lastFrame, _fps))
+                // Pictures may only come once some of the kept ones are given back, so this can't just wait for them.
+                if (!_frames.TryTake(out var next, canStartOver ? 20 : Timeout.Infinite))
                 {
-                    _freeBuffers.Add(pixels);
+                    if (_frames.IsCompleted)
+                        break;
+                    CheckEncoder();
                     continue;
                 }
 
-                writer.Write(pixels, TimeSpan.FromSeconds(frame / (double)_fps));
-                if (last is not null)
-                    _freeBuffers.Add(last);
-                (last, lastFrame) = (pixels, frame);
+                if (sent.Count > 0 && !NeedsSending(next.Pixels, next.Frame, sent[^1].Pixels, sent[^1].Frame, _fps))
+                {
+                    GiveBack(next.Pixels);
+                    continue;
+                }
+
+                Send(next.Pixels, next.Frame);
+                CheckEncoder();
             }
 
             // The last picture stays until the recording stopped.
             long end = GetExpectedFrameCount(_recordedDuration, _fps) - 1;
-            if (last is not null && end > lastFrame)
-                writer.Write(last, TimeSpan.FromSeconds(end / (double)_fps));
+            if (sent.Count > 0 && end > sent[^1].Frame)
+                Send(sent[^1].Pixels, end);
+            if (canStartOver)
+            {
+                // A short recording can fit into the pipe before FFmpeg has even looked at it.
+                _ffmpegStdin!.Close();
+                if (!_encoderWorks.Result)
+                    StartOver();
+            }
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
         {
             // FFmpeg is gone, for example because the disk is full. Nothing more would be kept, so the recording stops.
             AppDiagnostics.LogWarning("recording.encoder-write", ex.Message, ex);
             try { _cts.Cancel(); } catch (ObjectDisposedException) { }
+            // The pictures that are on their way still need somewhere to go.
+            sent.ForEach(picture => _freeBuffers.Add(picture.Pixels));
             foreach (var (pixels, _) in _frames.GetConsumingEnumerable())
+                _freeBuffers.Add(pixels);
+        }
+
+        void Send(byte[] pixels, long frame)
+        {
+            sent.Add((pixels, frame));
+            try { Write(pixels, frame); }
+            catch (Exception ex) when (canStartOver && ex is IOException or ObjectDisposedException)
+            {
+                if (_encoderWorks.Result || !StartOver())
+                    throw;
+            }
+        }
+
+        void Write(byte[] pixels, long frame)
+        {
+            writer ??= new TimedFrameWriter(_ffmpegStdin!, _region.Width, _region.Height, _fps, _nv12);
+            writer.Write(pixels, TimeSpan.FromSeconds(frame / (double)_fps));
+        }
+
+        void CheckEncoder()
+        {
+            if (canStartOver && _encoderWorks.IsCompleted)
+            {
+                if (_encoderWorks.Result)
+                    canStartOver = false;
+                else
+                    StartOver();
+            }
+
+            if (canStartOver)
+                return;
+            foreach (var (pixels, _) in sent.SkipLast(1))
+                GiveBack(pixels);
+            sent.RemoveRange(0, Math.Max(0, sent.Count - 1));
+        }
+
+        bool StartOver()
+        {
+            canStartOver = false;
+            if (!TryStartOver())
+                return false;
+            writer = null;
+            foreach (var (pixels, frame) in sent)
+                Write(pixels, frame);
+            return true;
+        }
+
+        void GiveBack(byte[] pixels)
+        {
+            // The ones for the start are not needed any more.
+            if (_extraBuffers > 0 && _encoderWorks.IsCompleted)
+                _extraBuffers--;
+            else
                 _freeBuffers.Add(pixels);
         }
     }
@@ -625,11 +765,13 @@ public sealed partial class VideoRecorder : IDisposable
         }
 
         // The last frames are still on their way to FFmpeg. It finishes the file once its input is closed.
-        bool written = WaitWhileWorking(_ffmpeg, milliseconds => _captureThread?.Join(milliseconds) != false);
+        // It can still be replaced until then.
+        bool written = WaitWhileWorking(() => _ffmpeg!, milliseconds => _captureThread?.Join(milliseconds) != false);
         try { _ffmpegStdin?.Close(); } catch { }
 
         if (!written || !WaitWhileWorking(_ffmpeg, _ffmpeg.WaitForExit))
         {
+            Abandon();
             try { _ffmpeg.Kill(entireProcessTree: true); } catch { }
             try { _ffmpeg.WaitForExit(2_000); } catch { }
             throw new TimeoutException($"Video encoding timed out. {_ffmpegStderr}");
@@ -924,9 +1066,16 @@ public sealed partial class VideoRecorder : IDisposable
                $"-map \"[v]\" -map \"[a]\" {videoCodec} -c:a {audioCodec} \"{tempOut}\"";
     }
 
+    private void Abandon()
+    {
+        lock (_ffmpegGate)
+            _abandoned = true;
+    }
+
     /// <summary>Cancels recording without saving.</summary>
     public void Discard()
     {
+        Abandon();
         _cts.Cancel();
         try { _delayedAudioStartThread?.Join(3_000); } catch { }
         _captureThread?.Join(3000);
@@ -959,6 +1108,7 @@ public sealed partial class VideoRecorder : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        Abandon();
         _cts.Cancel();
         try { _delayedAudioStartThread?.Join(3_000); } catch { }
         JoinThreadIfNotCurrent(_captureThread, 3_000);
@@ -1102,9 +1252,9 @@ public sealed partial class VideoRecorder : IDisposable
     /// <param name="size">Keeps the file from getting larger than recording it would have made it.</param>
     internal static string GetRepairVideoCodecArguments(Format format, int fps, Size size = default) => format switch
     {
-        Format.WebM => BuildVp9ScreenRecordingArguments(fps),
-        Format.MKV => BuildH264ScreenRecordingArguments(fps) + LimitRate(size.Width, size.Height, fps),
-        _ => $"{BuildH264ScreenRecordingArguments(fps)}{LimitRate(size.Width, size.Height, fps)} -movflags +faststart",
+        Format.WebM => VideoEncoders.Vp9.GetArguments(fps),
+        Format.MKV => VideoEncoders.X264.GetArguments(fps) + LimitRate(size.Width, size.Height, fps),
+        _ => $"{VideoEncoders.X264.GetArguments(fps)}{LimitRate(size.Width, size.Height, fps)} -movflags +faststart",
     };
 
     /// <summary>
@@ -1119,19 +1269,21 @@ public sealed partial class VideoRecorder : IDisposable
         return string.Create(CultureInfo.InvariantCulture, $" -maxrate {rate} -bufsize {rate * 2}");
     }
 
-    internal static string BuildVideoCodecArguments(Format format, int fps, int inputWidth, int inputHeight, int outputWidth, int outputHeight, bool scaleToOutput, bool nv12 = false)
+    internal static string BuildVideoCodecArguments(Format format, int fps, int inputWidth, int inputHeight, int outputWidth, int outputHeight, bool scaleToOutput, bool nv12 = false, VideoEncoder? encoder = null)
     {
-        string filterArgs = BuildVideoFilterArguments(fps, inputWidth, inputHeight, outputWidth, outputHeight, scaleToOutput, nv12);
+        encoder ??= format == Format.WebM ? VideoEncoders.Vp9 : VideoEncoders.X264;
+        string filterArgs = BuildVideoFilterArguments(fps, inputWidth, inputHeight, outputWidth, outputHeight, scaleToOutput, nv12, encoder);
+        string codec = encoder.GetArguments(fps, live: true, nv12 && format != Format.WebM);
 
         return format switch
         {
-            Format.WebM => $"{BuildVp9ScreenRecordingArguments(fps, live: true)}{filterArgs}",
-            Format.MKV => $"{BuildH264ScreenRecordingArguments(fps, live: true, nv12)}{LimitRate(outputWidth, outputHeight, fps)}{filterArgs}",
-            _ => $"{BuildH264ScreenRecordingArguments(fps, live: true, nv12)}{LimitRate(outputWidth, outputHeight, fps)}{filterArgs} -movflags +frag_keyframe+empty_moov+default_base_moof",
+            Format.WebM => $"{codec}{filterArgs}",
+            Format.MKV => $"{codec}{LimitRate(outputWidth, outputHeight, fps)}{filterArgs}",
+            _ => $"{codec}{LimitRate(outputWidth, outputHeight, fps)}{filterArgs} -movflags +frag_keyframe+empty_moov+default_base_moof",
         };
     }
 
-    private static string BuildVideoFilterArguments(int fps, int inputWidth, int inputHeight, int outputWidth, int outputHeight, bool scaleToOutput, bool nv12)
+    private static string BuildVideoFilterArguments(int fps, int inputWidth, int inputHeight, int outputWidth, int outputHeight, bool scaleToOutput, bool nv12, VideoEncoder encoder)
     {
         var filters = new List<string>();
         int filteredWidth = inputWidth;
@@ -1147,32 +1299,10 @@ public sealed partial class VideoRecorder : IDisposable
         if (filteredWidth % 2 != 0 || filteredHeight % 2 != 0)
             filters.Add("crop=floor(iw/2)*2:floor(ih/2)*2:0:0"); // these formats need even sides, and a black line would show
 
-        filters.Add(nv12 ? ColorTags : ColorFilter); // first, or FFmpeg takes the colors for those of standard video and changes them
+        filters.Add(nv12 ? ColorTags : string.Format(CultureInfo.InvariantCulture, ColorFilter, encoder.OnCard ? "nv12" : "yuv420p")); // first, or FFmpeg takes the colors for those of standard video and changes them
         filters.Add($"fps={fps}:start_time=0"); // repeats the picture where one was missed, after the slow steps
         return $" -vf \"{string.Join(",", filters)}\"";
     }
-
-    /// <param name="live">While recording, keeping up matters more than the smallest file.</param>
-    private static string BuildH264ScreenRecordingArguments(int fps, bool live = false, bool nv12 = false)
-        => string.Format(
-            CultureInfo.InvariantCulture,
-            H264ScreenRecordingArgs,
-            H264Crf,
-            GetKeyframeInterval(fps),
-            live ? "veryfast" : "faster",
-            nv12 ? "nv12" : "yuv420p"); // the same colors: x264 works with either
-
-    /// <inheritdoc cref="BuildH264ScreenRecordingArguments"/>
-    private static string BuildVp9ScreenRecordingArguments(int fps, bool live = false)
-        => string.Format(
-            CultureInfo.InvariantCulture,
-            Vp9ScreenRecordingArgs,
-            Vp9Crf,
-            GetKeyframeInterval(fps),
-            live ? 8 : 4);
-
-    private static int GetKeyframeInterval(int fps)
-        => Math.Clamp(fps, 1, 240) * 2;
 
     internal static string GetRepairAudioCodec(Format format)
         => format == Format.WebM ? "libopus" : "aac";
@@ -1181,7 +1311,7 @@ public sealed partial class VideoRecorder : IDisposable
     {
         AppDiagnostics.LogInfo(
             "recording.stats",
-            $"{Path.GetFileName(outputPath)} duration={GetCapturedVideoDurationSeconds():F3}s encodedFrames={FrameCount} capturedFrames={CapturedFrameCount} missedFrames={Math.Max(0, FrameCount - CapturedFrameCount)} droppedFrames={DroppedFrameCount}");
+            $"{Path.GetFileName(outputPath)} duration={GetCapturedVideoDurationSeconds():F3}s encodedFrames={FrameCount} capturedFrames={CapturedFrameCount} missedFrames={Math.Max(0, FrameCount - CapturedFrameCount)} droppedFrames={DroppedFrameCount} encoder={Encoder.Name}");
     }
 
     /// <summary>
@@ -1189,13 +1319,16 @@ public sealed partial class VideoRecorder : IDisposable
     /// has done nothing at all for a while.
     /// </summary>
     internal static bool WaitWhileWorking(Process process, Func<int, bool> wait, int idleLimitMs = 30_000)
+        => WaitWhileWorking(() => process, wait, idleLimitMs);
+
+    private static bool WaitWhileWorking(Func<Process> getProcess, Func<int, bool> wait, int idleLimitMs = 30_000)
     {
         var used = TimeSpan.MinValue;
         long idleSince = Stopwatch.GetTimestamp();
         while (!wait(250))
         {
             TimeSpan now;
-            try { now = process.TotalProcessorTime; }
+            try { now = getProcess().TotalProcessorTime; }
             catch (InvalidOperationException) { now = used; } // it has just exited
 
             if (now != used)
@@ -1207,7 +1340,7 @@ public sealed partial class VideoRecorder : IDisposable
         return true;
     }
 
-    private static ProcessCaptureResult RunProcessWithLimitedOutput(string fileName, string arguments, int? timeoutMs = null, bool captureStdOut = false)
+    internal static ProcessCaptureResult RunProcessWithLimitedOutput(string fileName, string arguments, int? timeoutMs = null, bool captureStdOut = false)
     {
         using var errorMode = WindowsErrorModeScope.SuppressSystemDialogs();
         using var proc = new Process
@@ -1256,5 +1389,5 @@ public sealed partial class VideoRecorder : IDisposable
         return new ProcessCaptureResult(proc.ExitCode, stdout?.ToString() ?? "", stderr.ToString(), TimedOut: false);
     }
 
-    private sealed record ProcessCaptureResult(int ExitCode, string StdOut, string StdErr, bool TimedOut);
+    internal sealed record ProcessCaptureResult(int ExitCode, string StdOut, string StdErr, bool TimedOut);
 }

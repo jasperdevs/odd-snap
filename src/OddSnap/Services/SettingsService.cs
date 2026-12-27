@@ -599,6 +599,7 @@ public sealed class SettingsService : IDisposable
         settings.SoundPack = NormalizeEnum(settings.SoundPack, SoundPack.Default);
         settings.RecordingFormat = NormalizeEnum(settings.RecordingFormat, RecordingFormat.MP4);
         settings.RecordingQuality = NormalizeEnum(settings.RecordingQuality, RecordingQuality.Original);
+        settings.RecordingEncoder = NormalizeEnum(settings.RecordingEncoder, RecordingEncoder.Automatic);
         settings.CenterSelectionAspectRatio = NormalizeEnum(settings.CenterSelectionAspectRatio, CenterSelectionAspectRatio.Free);
         settings.ImageUploadDestination = NormalizeEnum(settings.ImageUploadDestination, UploadDestination.None);
 

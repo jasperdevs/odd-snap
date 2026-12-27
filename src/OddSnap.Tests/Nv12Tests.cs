@@ -14,6 +14,7 @@ using static OddSnap.Capture.ScreenCapture.RecordingFrameCapturer;
 namespace OddSnap.Tests;
 
 /// <summary>Recording with the pictures converted on the graphics card. Runs on Windows' software one, with made-up pictures.</summary>
+[Collection(MadeUpScreen.Name)]
 public sealed class Nv12Tests(ITestOutputHelper output) : IDisposable
 {
     // Nothing of the real screen is there, so reading it the normal way gives black.

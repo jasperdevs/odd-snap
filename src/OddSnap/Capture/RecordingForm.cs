@@ -80,6 +80,9 @@ public sealed partial class RecordingForm : ScreenPixelForm
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool ShowClicks { get; init; }
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public RecordingEncoder Encoder { get; init; }
+
     /// <summary>Which keys to show in the recording, or null for none.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public RecordingKeys? ShownKeys { get; init; }
