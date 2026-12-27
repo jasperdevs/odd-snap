@@ -6,9 +6,9 @@ using OddSnap.Models;
 namespace OddSnap.Services;
 
 /// <summary>How good a recording looks, in what each encoder calls it. A new level only needs its numbers here.</summary>
-internal sealed record VideoQuality(int X264, int Vp9, int Nvenc, int MediaFoundation)
+internal sealed record VideoQuality(int X264, int Vp9, int Nvenc)
 {
-    public static readonly VideoQuality Standard = new(X264: 15, Vp9: 22, Nvenc: 23, MediaFoundation: 90);
+    public static readonly VideoQuality Standard = new(X264: 15, Vp9: 22, Nvenc: 23);
 }
 
 /// <summary>Something in FFmpeg that turns pictures into video.</summary>
@@ -41,13 +41,12 @@ internal static partial class VideoEncoders
     public static readonly VideoEncoder Vp9 = new("vp9", false, (quality, fps, live) =>
         $"-c:v libvpx-vp9 -deadline realtime -cpu-used {(live ? 8 : 4)} -row-mt 1 -threads 0 -crf {quality.Vp9} -b:v 0 -g {fps * 2}");
 
-    /// <summary>H.264 by the graphics card, the best one first.</summary>
+    /// <summary>H.264 by the graphics card, the best one first. Only NVIDIA for now.</summary>
     public static readonly IReadOnlyList<VideoEncoder> OnCard =
     [
         new("nvenc", true, (quality, fps, _) => $"{Nvenc(quality, fps)} -bf 3 -b_ref_mode middle"),
+        // Older cards can't do pictures that look ahead.
         new("nvenc-older", true, (quality, fps, _) => $"{Nvenc(quality, fps)} -bf 0"),
-        // AMD, Intel and everything else that Windows has a driver for.
-        new("media-foundation", true, (quality, fps, _) => $"-c:v h264_mf -hw_encoding 1 -rate_control quality -quality {quality.MediaFoundation} -g {fps * 2}"),
     ];
 
     private static string Nvenc(VideoQuality quality, int fps)

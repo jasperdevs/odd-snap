@@ -35,8 +35,8 @@ public sealed class VideoEncodersTests : IDisposable
         (_, encoder) => { _tried.Add(encoder.Name); return working.Contains(encoder.Name); }, () => _cards, Path.Combine(_folder, "found", "encoder.txt"));
 
     [Theory]
-    [InlineData(RecordingEncoder.GraphicsCard, "nvenc", "nvenc", "media-foundation")]
-    [InlineData(RecordingEncoder.GraphicsCard, "media-foundation", "media-foundation")]
+    [InlineData(RecordingEncoder.GraphicsCard, "nvenc", "nvenc", "nvenc-older")]
+    [InlineData(RecordingEncoder.GraphicsCard, "nvenc-older", "nvenc-older")]
     [InlineData(RecordingEncoder.GraphicsCard, "x264")]
     [InlineData(RecordingEncoder.Processor, "x264", "nvenc")]
     public void TheBestOneThatWorksIsChosen(RecordingEncoder choice, string expected, params string[] working)
@@ -98,9 +98,9 @@ public sealed class VideoEncodersTests : IDisposable
     [Fact]
     public async Task OneThatFailedInARecordingIsLeftOutUntilTheNextStart()
     {
-        var finder = CreateFinder("nvenc", "media-foundation");
+        var finder = CreateFinder("nvenc", "nvenc-older");
         finder.Forget((await finder.FindAsync(_ffmpeg))!);
-        Assert.Equal("media-foundation", (await finder.FindAsync(_ffmpeg))!.Name);
+        Assert.Equal("nvenc-older", (await finder.FindAsync(_ffmpeg))!.Name);
         finder.Forget(VideoEncoders.OnCard[^1]);
         Assert.Null(await finder.FindAsync(_ffmpeg));
         Assert.Equal("nvenc", (await CreateFinder("nvenc").FindAsync(_ffmpeg))!.Name);
@@ -149,10 +149,12 @@ public sealed class VideoEncodersTests : IDisposable
 
     /// <summary>The card says yes when asked and no when recording: nothing of the start may be missing.</summary>
     [Theory]
-    [InlineData("-c:v libx264 -preset nonsense", 322)]
-    [InlineData("-c:v libx264 -preset nonsense", 1280)] // larger than the pipe
-    [InlineData("-c:v no-such-encoder", 322)]
-    public async Task TheProcessorTakesOverFromTheFirstPicture(string broken, int width)
+    [InlineData("-c:v libx264 -preset nonsense", 322, 40)]
+    [InlineData("-c:v libx264 -preset nonsense", 1280, 40)] // larger than the pipe
+    [InlineData("-c:v no-such-encoder", 322, 40)]
+    [InlineData("-c:v libx264 -preset nonsense", 322, 3)] // stopped before FFmpeg has failed
+    [InlineData("-c:v libx264 -preset nonsense", 1280, 3)]
+    public async Task TheProcessorTakesOverFromTheFirstPicture(string broken, int width, int pictures)
     {
         if (VideoRecorder.FindFfmpeg() is not { } ffmpeg)
             return; // nothing to encode with on this PC
@@ -160,14 +162,14 @@ public sealed class VideoEncodersTests : IDisposable
         VideoEncoders.Finder = CreateFinder("nvenc");
         await VideoEncoders.Finder.FindAsync(ffmpeg);
         var messages = new List<string>();
-        var (levels, first, recorder) = Record(ffmpeg, new Size(width, 182), VideoEncoders.OnCard[0] with { WriteArguments = (_, _, _) => broken }, messages);
+        var (levels, first, recorder) = Record(ffmpeg, new Size(width, 182), VideoEncoders.OnCard[0] with { WriteArguments = (_, _, _) => broken }, messages, pictures);
 
         Assert.Equal("x264", recorder.Encoder.Name);
         Assert.Contains("processor", Assert.Single(messages));
         Assert.InRange(levels.Length, recorder.FrameCount - 1, recorder.FrameCount + 1);
         Assert.InRange(levels[0], first - 1, first + 1);
         Assert.Equal(levels.Order(), levels);
-        Assert.InRange(levels[^1], levels[0] + 20, 255);
+        Assert.InRange(levels[^1], levels[0] + (pictures > 3 ? 20 : 3), 255);
         Assert.NotEqual("nvenc", (await VideoEncoders.Finder.FindAsync(ffmpeg))?.Name);
     }
 
@@ -191,9 +193,24 @@ public sealed class VideoEncodersTests : IDisposable
         Assert.Equal(levels.Order(), levels);
     }
 
-    /// <summary>Records a screen that gets 3 brighter with every picture, so a lost one shows.</summary>
-    /// <returns>How bright each picture of the video is, and how bright the first one was when it was taken.</returns>
-    private (int[] Levels, int First, VideoRecorder Recorder) Record(string ffmpeg, Size size, VideoEncoder? encoder, List<string> messages)
+    [Fact]
+    public void CancellingWhileTheEncoderFailsLeavesNothingRunning()
+    {
+        if (VideoRecorder.FindFfmpeg() is null)
+            return; // nothing to encode with on this PC
+
+        VideoEncoders.Finder = CreateFinder("nvenc");
+        string path = Path.Combine(_folder, "cancelled.mp4");
+        using var recorder = new VideoRecorder(ShowPictures(new Size(1280, 182)), fps: 30, encoder: RecordingEncoder.GraphicsCard) { EncoderForTests = VideoEncoders.OnCard[0] with { WriteArguments = (_, _, _) => "-c:v no-such-encoder" } };
+        recorder.Start(path);
+        var watch = Stopwatch.StartNew();
+        recorder.Discard();
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 10);
+        Assert.Equal("nvenc", recorder.Encoder.Name); // it did not start over for nothing
+        Assert.False(File.Exists(path));
+    }
+
+    private static Rectangle ShowPictures(Size size)
     {
         var region = new Rectangle(new Point(-31000, -31000), size); // nothing of the real screen
         ID3D11Texture2D? texture = null;
@@ -207,16 +224,22 @@ public sealed class VideoEncodersTests : IDisposable
             context.UpdateSubresource(pixels, texture, 0, (uint)size.Width * 4);
             return texture;
         }, DriverType.Warp);
+        return region;
+    }
 
+    /// <summary>Records a screen that gets 3 brighter with every picture, so a lost one shows.</summary>
+    /// <returns>How bright each picture of the video is, and how bright the first one was when it was taken.</returns>
+    private (int[] Levels, int First, VideoRecorder Recorder) Record(string ffmpeg, Size size, VideoEncoder? encoder, List<string> messages, int pictures = 40)
+    {
+        var region = ShowPictures(size);
         string path = Path.Combine(_folder, "recording.mp4");
         using var recorder = new VideoRecorder(region, fps: 30, encoder: RecordingEncoder.GraphicsCard) { EncoderForTests = encoder };
         recorder.SoundLost += messages.Add;
         recorder.Start(path);
-        Assert.True(SpinWait.SpinUntil(() => recorder.CapturedFrameCount >= 40, 20_000));
+        Assert.True(SpinWait.SpinUntil(() => recorder.CapturedFrameCount >= pictures, 20_000));
         using var preview = recorder.GetFirstFrame()!;
         int first = preview.GetPixel(preview.Width / 2, preview.Height / 2).G;
         recorder.StopAndEncode(path);
-        texture?.Dispose();
 
         using var process = Process.Start(new ProcessStartInfo(ffmpeg, $"-hide_banner -loglevel error -nostdin -i \"{path}\" -vf extractplanes=y,scale=1:1 -f rawvideo -pix_fmt gray -") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
         using var bytes = new MemoryStream();
