@@ -615,6 +615,7 @@ public partial class App
             overlay.SetShowToolNumberBadges(_settingsService.Settings.ShowToolNumberBadges);
             overlay.ApplyAnnotationPreferences(_settingsService.Settings.Annotation);
             overlay.FormClosed += (_, _) => SaveAnnotationPreferences(overlay);
+            overlay.Shown += (_, _) => CaptureFlash.Prepare(overlay);
             overlay.Shown += (_, _) =>
             {
                 PerformanceTrace.LogElapsed(

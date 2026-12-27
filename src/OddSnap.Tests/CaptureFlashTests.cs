@@ -34,6 +34,9 @@ public sealed class CaptureFlashTests
         Assert.True(CaptureFlash.IsWanted(Area, screens, recording: false));
         Assert.False(CaptureFlash.IsWanted(Area, screens, recording: true));
         Assert.True(CaptureFlash.IsWanted(new Rectangle(0, 0, 1920, 1040), screens, false)); // a maximized window
+        Assert.False(CaptureFlash.IsWanted(new Rectangle(0, 0, 1919, 1079), screens, false)); // dragged from corner to corner
+        Assert.False(CaptureFlash.IsWanted(new Rectangle(1921, 1, 1278, 718), screens, false));
+        Assert.True(CaptureFlash.IsWanted(new Rectangle(0, 0, 1916, 1080), screens, false));
         Assert.True(CaptureFlash.IsWanted(new Rectangle(1800, 0, 400, 700), screens, false)); // across both
         Assert.False(CaptureFlash.IsWanted(screens[1], screens, false));
         Assert.False(CaptureFlash.IsWanted(new Rectangle(0, 0, 3200, 1080), screens, false));
@@ -45,8 +48,9 @@ public sealed class CaptureFlashTests
     {
         using var pixels = new PerMonitorDpiScope();
         nint handle;
-        using (var window = new CaptureFlash.FlashWindow(Area, null, rounded: false))
+        using (var window = new CaptureFlash.FlashWindow())
         {
+            window.Place(Area, null, rounded: false);
             handle = window.Handle;
             Assert.True(window.IsLeftOutOfPictures);
             Assert.True(User32.GetWindowDisplayAffinity(handle, out uint affinity));
@@ -66,13 +70,15 @@ public sealed class CaptureFlashTests
     public void ItHasTheShapeOfTheSelection()
     {
         using var pixels = new PerMonitorDpiScope();
-        using (var triangle = new CaptureFlash.FlashWindow(Area, [new(0, 0), new(300, 0), new(0, 200)], rounded: false))
+        using (var triangle = new CaptureFlash.FlashWindow())
         {
+            triangle.Place(Area, [new(0, 0), new(300, 0), new(0, 200)], rounded: false);
             Assert.True(Covers(triangle.Handle, 20, 20));
             Assert.False(Covers(triangle.Handle, 280, 180));
         }
 
-        using var window = new CaptureFlash.FlashWindow(Area, null, rounded: true);
+        using var window = new CaptureFlash.FlashWindow();
+        window.Place(Area, null, rounded: true);
         Assert.True(Covers(window.Handle, 150, 0));
         Assert.True(Covers(window.Handle, 0, 100));
         Assert.True(Covers(window.Handle, 298, 100));
@@ -94,7 +100,8 @@ public sealed class CaptureFlashTests
             {
                 var thread = new Thread(() =>
                 {
-                    using var window = new CaptureFlash.FlashWindow(Area, null, rounded: true);
+                    using var window = new CaptureFlash.FlashWindow();
+                    window.Place(Area, null, rounded: true);
                     CaptureFlash.FlashWindow.HandleMessages();
                 });
                 thread.Start();
