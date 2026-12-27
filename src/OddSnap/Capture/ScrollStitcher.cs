@@ -34,6 +34,7 @@ internal sealed class ScrollStitcher : IDisposable
     private int _position;
     private ScrollPage _page;
     private bool? _sideways; // not known before the page has moved
+    private bool _lost;
     // Where the pictures were that the start and the end of the page come from, and what stays in place there.
     private int _first, _final;
     private int _header, _footer;
@@ -73,7 +74,10 @@ internal sealed class ScrollStitcher : IDisposable
             _spare = lines;
             lines.Read(frame);
             if (lines.SameAs(_last))
+            {
+                _lost = false;
                 return Result.NoChange;
+            }
 
             var found = ScrollMatch.Find(_last, lines);
             if (_sideways is null && found is not { Shift: 0 })
@@ -94,6 +98,9 @@ internal sealed class ScrollStitcher : IDisposable
             }
 
             int position;
+            // Once the place is lost, a picture that only might be the last known place does not find it again.
+            if (found is { Unsure: true } && _lost)
+                found = null;
             if (found is { } match)
             {
                 if (match.Unsure)
@@ -104,8 +111,12 @@ internal sealed class ScrollStitcher : IDisposable
             else if (_page.Find(lines, _header, _footer) is { } known)
                 position = known;
             else
+            {
+                _lost = true;
                 return Result.NoMatch;
+            }
 
+            _lost = false;
             return Place(lines, position);
         }
     }
