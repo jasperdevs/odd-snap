@@ -112,6 +112,7 @@ public sealed partial class RecordingForm : ScreenPixelForm
                          Models.WebcamOptions? webcam = null)
     {
         _webcam = webcam;
+        Services.SoundService.PrepareRecordStartSound();
         Theme.Refresh();
         _screenshot = screenshot;
         _virtualBounds = virtualBounds;
