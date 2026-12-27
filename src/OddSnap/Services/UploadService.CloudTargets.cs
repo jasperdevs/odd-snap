@@ -187,7 +187,7 @@ public static partial class UploadService
         using var req = new HttpRequestMessage(HttpMethod.Put, url);
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", s.OneDriveAccessToken);
         req.Content = CreateFileStreamContent(filePath);
-        using var resp = await SendFileRequestAsync(req, cancellationToken);
+        using var resp = await SendUploadRequestAsync(req, cancellationToken);
         var body = await ReadUploadResponseTextAsync(resp, cancellationToken);
         if (!resp.IsSuccessStatusCode)
             return new UploadResult { Error = BuildHttpError("OneDrive upload", resp, body, TryParseJson(body)) };
@@ -282,7 +282,7 @@ public static partial class UploadService
         {
             using var req = Request(HttpMethod.Put, apiUrl);
             req.Content = new GitHubContentsUploadContent(filePath, $"Upload {Path.GetFileName(filePath)}", branch, replacedSha);
-            using var resp = await SendFileRequestAsync(req, cancellationToken);
+            using var resp = await SendUploadRequestAsync(req, cancellationToken);
             if (resp.IsSuccessStatusCode)
                 return new UploadResult { Success = true, Url = $"https://raw.githubusercontent.com/{s.GitHubRepo}/{branch}/{path}" };
 
