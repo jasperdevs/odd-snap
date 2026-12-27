@@ -520,7 +520,7 @@ public static partial class UploadService
 
     // ─── S3-Compatible (AWS S3, Cloudflare R2, Backblaze B2, etc.) ──
 
-    private static async Task<UploadResult> UploadS3(string filePath, UploadSettings s, CancellationToken cancellationToken)
+    internal static async Task<UploadResult> UploadS3(string filePath, UploadSettings s, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(s.S3Endpoint) || string.IsNullOrWhiteSpace(s.S3Bucket) ||
@@ -543,12 +543,12 @@ public static partial class UploadService
         // AWS Signature v4
         string dateStamp = DateTime.UtcNow.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
         string amzDate = DateTime.UtcNow.ToString("yyyyMMddTHHmmssZ", System.Globalization.CultureInfo.InvariantCulture);
-        string payloadHash;
-        using (var hashStream = File.OpenRead(filePath))
+        // Hashing a long recording takes a while, so not on the UI thread. The file can be deleted meanwhile, as during the upload.
+        string payloadHash = await Task.Run(() =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            payloadHash = HashHex(hashStream);
-        }
+            using var hashStream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            return HashHex(hashStream);
+        }, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
         string canonicalUri = $"/{s.S3Bucket}/{key}";
