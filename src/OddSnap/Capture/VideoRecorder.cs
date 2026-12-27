@@ -79,6 +79,7 @@ public sealed partial class VideoRecorder : IDisposable
     private EventHandler<WaveInEventArgs>? _desktopDataAvailableHandler;
     private string? _micWavPath;
     private string? _desktopWavPath;
+    private LiveSound? _liveSound;
     private int _micWriteFailureLogged;
     private int _desktopWriteFailureLogged;
     private Bitmap? _firstFramePreview;
@@ -268,6 +269,42 @@ public sealed partial class VideoRecorder : IDisposable
 
         if (_recordMic)
             StartMicrophoneAudioCapture(dir, outputPath);
+
+        StartLiveSound(dir, outputPath);
+    }
+
+    private void StartLiveSound(string dir, string outputPath)
+    {
+        var sounds = new List<(RecordedSound, string)>();
+        if (_desktopWriter is not null)
+            sounds.Add((_desktopWriter, _desktopWavPath!));
+        if (_micWriter is not null)
+            sounds.Add((_micWriter, _micWavPath!));
+        if (sounds.Count == 0 || FindFfmpeg() is not { } ffmpegPath)
+            return;
+
+        try
+        {
+            string codec = GetRepairAudioCodec(_format);
+            // Joining moves the sound by a frame if the file in between does not say how the codec starts. These do.
+            string path = Path.Combine(dir, Path.GetFileNameWithoutExtension(outputPath) + "_sound" + (codec == "aac" ? ".m4a" : ".mka"));
+            _liveSound = new LiveSound(ffmpegPath, sounds, path, codec,
+                () => Interlocked.Read(ref _startTicks) is var start and not 0 ? _pause.GetActiveTime(start) : TimeSpan.Zero);
+        }
+        catch (Exception ex)
+        {
+            // It is encoded when the recording stops instead.
+            AppDiagnostics.LogWarning("recording.live-sound", ex.Message, ex);
+        }
+    }
+
+    private void CloseLiveSound()
+    {
+        if (Interlocked.Exchange(ref _liveSound, null) is not { } sound)
+            return;
+
+        sound.Dispose();
+        TryDeleteRecordingTempFile(sound.Path, "encoded sound");
     }
 
     private void StartDesktopAudioCapture(string dir, string outputPath)
@@ -727,6 +764,12 @@ public sealed partial class VideoRecorder : IDisposable
             string audioCodec = ext.Equals(".webm", StringComparison.OrdinalIgnoreCase) ? "libopus" : "aac";
             double targetDurationSeconds = GetCapturedVideoDurationSeconds();
 
+            if (JoinLiveSound(ffmpegPath, videoPath, tempOut, targetDurationSeconds))
+            {
+                File.Move(tempOut, videoPath, overwrite: true);
+                return true;
+            }
+
             string args = BuildMuxArguments(videoPath, audioFiles, tempOut, audioCodec, targetDurationSeconds);
             var result = RunProcessWithLimitedOutput(ffmpegPath, args);
 
@@ -756,6 +799,7 @@ public sealed partial class VideoRecorder : IDisposable
         }
         finally
         {
+            CloseLiveSound();
             // When the video could not take it in, for example on a full disk, these are the only copy of the sound.
             if (failed)
             {
@@ -770,6 +814,46 @@ public sealed partial class VideoRecorder : IDisposable
 
         return false;
     }
+
+    /// <summary>Joins the sound that was encoded while recording. False when that did not give the whole sound.</summary>
+    private bool JoinLiveSound(string ffmpegPath, string videoPath, string tempOut, double durationSeconds)
+    {
+        try
+        {
+            if (_liveSound is not { } sound || !sound.Finish(TimeSpan.FromSeconds(durationSeconds)))
+                return false;
+
+            var result = RunProcessWithLimitedOutput(ffmpegPath, BuildJoinArguments(videoPath, sound.Path, tempOut, durationSeconds));
+            // FFmpeg describes what it reads, so whether the sound was all there needs no second look.
+            int described = result.StdErr.IndexOf("Input #1", StringComparison.Ordinal);
+            if (!result.TimedOut && result.ExitCode == 0 && HasNonEmptyFile(tempOut) && described >= 0 &&
+                TryParseMediaDuration(result.StdErr[described..], out double seconds) &&
+                seconds >= durationSeconds - DurationValidationToleranceSeconds)
+            {
+                return true;
+            }
+
+            AppDiagnostics.LogWarning("recording.live-sound", $"The sound could not be joined and is encoded again. FFmpeg exit={result.ExitCode}. {result.StdErr}");
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("recording.live-sound", $"The sound is encoded again. {ex.Message}", ex);
+        }
+
+        return false;
+    }
+
+    internal static string BuildJoinArguments(string videoPath, string soundPath, string tempOut, double durationSeconds)
+    {
+        string duration = durationSeconds.ToString("0.###", CultureInfo.InvariantCulture);
+        return $"-y -i \"{videoPath}\" -t {duration} -i \"{soundPath}\" -map 0:v -map 1:a -c copy{GetMuxerArguments(tempOut)} \"{tempOut}\"";
+    }
+
+    private static string GetMuxerArguments(string path)
+        => Path.GetExtension(path).Equals(".mp4", StringComparison.OrdinalIgnoreCase) ? " -movflags +faststart" : "";
+
+    // Mixing halves both, so they are doubled again.
+    internal const string MixSounds = "amix=inputs=2:dropout_transition=0,volume=2,alimiter=limit=0.95:level=disabled";
 
     private static void StopCaptureAndWait(IWaveIn? capture, int timeoutMs = 5_000)
     {
@@ -810,9 +894,7 @@ public sealed partial class VideoRecorder : IDisposable
         double targetDurationSeconds)
     {
         string duration = targetDurationSeconds.ToString("0.###", CultureInfo.InvariantCulture);
-        string muxerArgs = Path.GetExtension(tempOut).Equals(".mp4", StringComparison.OrdinalIgnoreCase)
-            ? " -movflags +faststart"
-            : "";
+        string muxerArgs = GetMuxerArguments(tempOut);
 
         if (audioFiles.Count == 1)
         {
@@ -822,8 +904,8 @@ public sealed partial class VideoRecorder : IDisposable
         }
 
         return $"-y -i \"{videoPath}\" -i \"{audioFiles[0]}\" -i \"{audioFiles[1]}\" " +
-               // Mixing halves both, so they are doubled again. Both last until the end, or the other would jump in volume.
-               $"-filter_complex \"[1:a]apad[d];[2:a]apad[m];[d][m]amix=inputs=2:dropout_transition=0,volume=2,alimiter=limit=0.95:level=disabled,atrim=0:{duration}[a]\" " +
+               // Both last until the end, or the other would jump in volume.
+               $"-filter_complex \"[1:a]apad[d];[2:a]apad[m];[d][m]{MixSounds},atrim=0:{duration}[a]\" " +
                $"-c:v copy -c:a {audioCodec} -map 0:v -map \"[a]\"{muxerArgs} \"{tempOut}\"";
     }
 
@@ -884,6 +966,7 @@ public sealed partial class VideoRecorder : IDisposable
         try { _delayedAudioStartThread?.Join(3_000); } catch { }
         _captureThread?.Join(3000);
         StopAudioCapture();
+        CloseLiveSound();
         StopWebcam();
         try { _ffmpegStdin?.Close(); } catch { }
         try { _ffmpeg?.Kill(); } catch { }
@@ -916,6 +999,7 @@ public sealed partial class VideoRecorder : IDisposable
         try { _delayedAudioStartThread?.Join(3_000); } catch { }
         JoinThreadIfNotCurrent(_captureThread, 3_000);
         StopAudioCapture();
+        CloseLiveSound();
         StopWebcam();
         TryDeleteRecordingTempFile(_micWavPath, "disposed mic audio");
         TryDeleteRecordingTempFile(_desktopWavPath, "disposed desktop audio");

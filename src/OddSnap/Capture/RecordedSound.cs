@@ -7,18 +7,53 @@ namespace OddSnap.Capture;
 /// The sound of a recording, kept in step with its picture. Windows sends nothing while a PC is silent, so without
 /// filling those gaps everything after one would play too early.
 /// </summary>
-internal sealed class RecordedSound(Stream output, WaveFormat format) : IDisposable
+internal sealed class RecordedSound : IDisposable
 {
     /// <summary>Sound arrives up to a tenth of a second late; more than that is missing.</summary>
     private static readonly TimeSpan Tolerance = TimeSpan.FromMilliseconds(150);
 
     private readonly object _gate = new();
-    private readonly WaveFileWriter _writer = new(output, format);
+    private readonly WaveFileWriter _writer;
+    private long _taken;
     private bool _disposed;
 
+    // Without a buffer, so that everything that was written can be read back at once.
     public RecordedSound(string path, WaveFormat format)
-        : this(new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read), format)
+        : this(new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read, bufferSize: 0), format)
     {
+    }
+
+    public RecordedSound(Stream output, WaveFormat format)
+    {
+        _writer = new WaveFileWriter(output, format);
+        Format = format;
+        DataStart = output.Position;
+    }
+
+    public WaveFormat Format { get; }
+
+    /// <summary>Where the sound begins in the file.</summary>
+    public long DataStart { get; }
+
+    /// <summary>How many bytes of sound there are so far.</summary>
+    public long Length
+    {
+        get { lock (_gate) return _writer.Length; }
+    }
+
+    /// <summary>True when there was sound after all where <see cref="Take"/> had found none.</summary>
+    public bool CameTooLate { get; private set; }
+
+    /// <summary>
+    /// Says how much of the sound until there can be read back. The reader takes the rest of it for silence.
+    /// </summary>
+    public long Take(long until)
+    {
+        lock (_gate)
+        {
+            _taken = Math.Max(_taken, until);
+            return Math.Min(_writer.Length, until);
+        }
     }
 
     /// <param name="recorded">How long the recording is at the end of this piece of sound.</param>
@@ -30,6 +65,7 @@ internal sealed class RecordedSound(Stream output, WaveFormat format) : IDisposa
                 return;
 
             WriteSilence(GetMissingBytes(_writer.Length, count, recorded, _writer.WaveFormat));
+            CameTooLate |= _writer.Length < _taken;
             _writer.Write(buffer, 0, count);
         }
     }
