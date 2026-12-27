@@ -51,6 +51,9 @@ internal sealed class GdiScreenReader : IDisposable
     /// <summary>The memory picture, for drawing more onto it, like the pointer.</summary>
     public IntPtr Dc => _dc;
 
+    /// <summary>The first row of it.</summary>
+    public IntPtr Pixels => _pixels;
+
     /// <summary>Reads the screen at <paramref name="from"/>. <paramref name="source"/> is the screen's DC.</summary>
     public void Read(IntPtr source, Point from, int rasterOperation)
     {

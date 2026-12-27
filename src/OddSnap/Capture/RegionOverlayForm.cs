@@ -109,9 +109,7 @@ public sealed partial class RegionOverlayForm : ScreenPixelForm
 
     // Typed undo stack: all annotations in creation order
     private readonly List<Annotation> _drawings = new();
-    private Bitmap? _committedAnnotationsBitmap;
     private readonly GdiBlitSource _backgroundBlit = new();
-    private bool _committedAnnotationsDirty = true;
 
     // Draw / Blur / Arrow state
     private List<Point>? _currentStroke;

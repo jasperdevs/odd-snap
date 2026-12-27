@@ -87,7 +87,15 @@ public sealed partial class RegionOverlayForm
         if (_hasUnusedPictures)
             DisposeUnusedPictures();
         MarkCommittedAnnotationsDirty();
-        Invalidate();
+        // Its outline and handles, where they are now and where they will be.
+        InvalidatePart(_selectionChrome);
+        InvalidatePart(GetSelectionChrome());
+        // What was being drawn, and what follows the mouse from here on.
+        InvalidatePart(_lastLivePreviewPaintExtent);
+        InvalidatePart(ComputeCurrentLivePreviewExtent());
+        // It gets sharper or softer with something selected.
+        if (_crosshairVisible)
+            InvalidateCrosshair(_crosshairPoint);
     }
 
     /// <summary>Continues with another picture. The state before it has to be remembered first.</summary>
@@ -96,7 +104,7 @@ public sealed partial class RegionOverlayForm
         _ownedPictures.Add(next);
         _screenshot = next;
         Deselect();
-        DisposeCommittedAnnotationsBitmap();
+        DisposeCommittedPicture();
         DrawingsChanged();
     }
 
