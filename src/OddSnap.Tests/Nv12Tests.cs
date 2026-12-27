@@ -39,6 +39,25 @@ public sealed class Nv12Tests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
+    public void AnHdrPictureIsConvertedWithoutLeavingTheGraphicsCard()
+    {
+        var size = new Size(64, 32);
+        using var card = new Card(size);
+        using var toneMapper = new HdrToneMapper(card.Device, card.Context);
+        var random = new Random(4);
+        var bytes = MemoryMarshal.AsBytes(Enumerable.Range(0, size.Width * size.Height * 4).Select(_ => (Half)(random.NextDouble() * 4)).ToArray().AsSpan()).ToArray();
+        using var hdr = Upload(card.Device, bytes, size, Format.R16G16B16A16_Float, 8);
+        var screen = new Rectangle(Point.Empty, size);
+
+        card.Converter.Add(toneMapper.Render(hdr, ModeRotation.Identity, screen, screen, 2.5f), []);
+        var bgra = new byte[size.Width * size.Height * 4];
+        Pin(bgra, pixels => { toneMapper.Read(pixels, size.Width * 4); return 0; });
+        var actual = new byte[Nv12Pixels.GetLength(size)];
+        Assert.True(card.Converter.TryRead(actual, wait: true));
+        AssertAlmostEqual(ConvertExactly(bgra, size), actual);
+    }
+
+    [Fact]
     public void WhiteBlackAndRedAreWhatPlayersExpect()
     {
         var size = new Size(16, 2);
@@ -294,29 +313,29 @@ public sealed class Nv12Tests(ITestOutputHelper output) : IDisposable
     [DllImport("user32.dll", EntryPoint = "LoadCursorW")]
     private static extern IntPtr LoadCursor(IntPtr instance, nint id);
 
-    private static ID3D11Texture2D Upload(ID3D11Device device, byte[] picture, Size size)
-        => Pin(picture, pixels => device.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, (uint)size.Width, (uint)size.Height, 1, 1, BindFlags.ShaderResource),
-            [new SubresourceData(pixels, (uint)size.Width * 4)]));
+    private static ID3D11Texture2D Upload(ID3D11Device device, byte[] picture, Size size, Format format = Format.B8G8R8A8_UNorm, int pixelBytes = 4)
+        => Pin(picture, pixels => device.CreateTexture2D(new Texture2DDescription(format, (uint)size.Width, (uint)size.Height, 1, 1, BindFlags.ShaderResource),
+            [new SubresourceData(pixels, (uint)(size.Width * pixelBytes))]));
 
     private sealed class Card : IDisposable
     {
-        private readonly ID3D11Device _device;
-        private readonly ID3D11DeviceContext _context;
         private readonly Size _size;
         private readonly List<ID3D11Texture2D> _textures = [];
 
         public Card(Size size)
         {
             _size = size;
-            (_device, _context) = DxgiScreenCapture.CreateDevice(DriverType.Warp);
-            Converter = new Nv12Converter(_device, _context, size);
+            (Device, Context) = DxgiScreenCapture.CreateDevice(DriverType.Warp);
+            Converter = new Nv12Converter(Device, Context, size);
         }
 
+        public ID3D11Device Device { get; }
+        public ID3D11DeviceContext Context { get; }
         public Nv12Converter Converter { get; }
 
         public ID3D11Texture2D Upload(byte[] picture)
         {
-            _textures.Add(Nv12Tests.Upload(_device, picture, _size));
+            _textures.Add(Nv12Tests.Upload(Device, picture, _size));
             return _textures[^1];
         }
 
@@ -324,8 +343,8 @@ public sealed class Nv12Tests(ITestOutputHelper output) : IDisposable
         {
             _textures.ForEach(texture => texture.Dispose());
             Converter.Dispose();
-            _context.Dispose();
-            _device.Dispose();
+            Context.Dispose();
+            Device.Dispose();
         }
     }
 
