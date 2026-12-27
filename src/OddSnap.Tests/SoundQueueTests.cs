@@ -21,7 +21,7 @@ public sealed class SoundQueueTests
             Assert.True(SpinWait.SpinUntil(stop, Patience));
         });
         queue.Add(Sound(1), toTheEnd: true);
-        Assert.True(started.Wait(Patience));
+        Assert.True(started.Wait(Patience, TestContext.Current.CancellationToken));
         queue.Add(Sound(2));
         queue.Add(Sound(3));
 
@@ -40,16 +40,16 @@ public sealed class SoundQueueTests
         var queue = new SoundQueue((_, stop) =>
         {
             started.Set();
-            goOn.Wait(Patience);
+            goOn.Wait(Patience, TestContext.Current.CancellationToken);
             problem = Record.Exception(() => Assert.True(stop()));
             asked.Set();
         });
         queue.Add(Sound(1));
-        Assert.True(started.Wait(Patience));
+        Assert.True(started.Wait(Patience, TestContext.Current.CancellationToken));
 
         Assert.False(queue.Close(TimeSpan.FromMilliseconds(50)));
         goOn.Set();
-        Assert.True(asked.Wait(Patience));
+        Assert.True(asked.Wait(Patience, TestContext.Current.CancellationToken));
         Assert.Null(problem);
         Assert.True(queue.Close(Patience)); // the thread ended by itself: nothing was thrown outside of a sound
     }
@@ -72,15 +72,15 @@ public sealed class SoundQueueTests
             }
             before = stop();
             started.Set();
-            added.Wait(Patience);
+            added.Wait(Patience, TestContext.Current.CancellationToken);
             after = stop();
         });
         queue.Add(Sound(1), toTheEnd);
-        Assert.True(started.Wait(Patience));
+        Assert.True(started.Wait(Patience, TestContext.Current.CancellationToken));
         queue.Add(Sound(2));
         added.Set();
 
-        Assert.True(second.Wait(Patience));
+        Assert.True(second.Wait(Patience, TestContext.Current.CancellationToken));
         Assert.False(before);
         Assert.Equal(!toTheEnd, after);
         Assert.True(queue.Close(Patience));
