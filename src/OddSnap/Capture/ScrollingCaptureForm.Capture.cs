@@ -76,6 +76,15 @@ public sealed partial class ScrollingCaptureForm
             return;
 
         _frameCount = frames;
+        // While the page moves, pictures follow each other faster: a quick turn of the wheel stays within one view.
+        if (_captureTimer is not null)
+            _captureTimer.Interval = result == ScrollStitcher.Result.NoChange ? CaptureIntervalMs : MovingIntervalMs;
+        if (_lostTrack && result is ScrollStitcher.Result.Added or ScrollStitcher.Result.Known or ScrollStitcher.Result.NoChange)
+        {
+            _lostTrack = false;
+            _controlBar?.SetStatus(FormatCaptureStatus(_captureMode, _frameCount));
+        }
+
         if (result != ScrollStitcher.Result.NoChange || _holdScroll is not { IsAlive: true })
             _stillSince = 0;
         switch (result)
@@ -88,11 +97,11 @@ public sealed partial class ScrollingCaptureForm
                     StopCapturing();
                 break;
             case ScrollStitcher.Result.Added:
-                _lostTrack = false;
                 _controlBar?.SetStatus(FormatCaptureStatus(_captureMode, _frameCount));
                 break;
             case ScrollStitcher.Result.NoMatch when !_lostTrack:
-                // Scrolled further than a screen since the last picture that fit, or only past empty space.
+                // Scrolled further than a screen since the last picture that fit, or only past empty space. Nothing is
+                // added until a part comes back that is on the page already.
                 _lostTrack = true;
                 _controlBar?.SetStatus(LocalizationService.Translate("Lost track. Scroll back up a little"));
                 break;

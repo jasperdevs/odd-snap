@@ -16,7 +16,7 @@ namespace OddSnap.Capture;
 /// 1. User selects a region on a fullscreen overlay.
 /// 2. Overlay hides, capturing starts and the shared control bar appears. The user
 ///    scrolls the content, or holds the Down key and OddSnap scrolls it. Automatic mode
-///    takes a picture every tenth of a second; manual mode only when the user presses the
+///    takes a picture every tenth of a second, and more often while the page moves; manual mode only when the user presses the
 ///    frame button. User clicks Finish (or presses Enter) when done. Escape always cancels.
 /// 3. Each picture is added where it fits, see <see cref="ScrollStitcher"/>.
 /// </summary>
@@ -45,7 +45,7 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
 
     // Capture
     private Rectangle _screenRegion;
-    private const int CaptureIntervalMs = 100;
+    private const int CaptureIntervalMs = 100, MovingIntervalMs = 40;
     private int _initialCaptureFailures;
     private string? _initialCaptureFailureMessage;
     private readonly CancellationTokenSource _captureCts = new();
