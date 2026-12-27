@@ -22,7 +22,7 @@ internal sealed class CaptionPanel : DockPanel
     private readonly string _recording;
     private readonly CaptionModel _model;
     private readonly CancellationToken _closing;
-    private readonly StackPanel _list = new();
+    private readonly CaptionList _list;
     private readonly StackPanel _notice = new() { Margin = new Thickness(0, 4, 0, 0) };
     private readonly Button _saveFile;
     private readonly List<Caption> _captions = new();
@@ -43,6 +43,9 @@ internal sealed class CaptionPanel : DockPanel
         _recording = recording;
         _model = model;
         _closing = closing;
+        _list = new CaptionList(_captions);
+        _list.Edited += () => Changed?.Invoke();
+        _list.Entered += index => MomentChosen?.Invoke(_captions[index].From + TimeSpan.FromMilliseconds(50));
         var title = new TextBlock { Text = T("Captions"), FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
         SetDock(title, Dock.Top);
         SetDock(_notice, Dock.Top);
@@ -52,7 +55,7 @@ internal sealed class CaptionPanel : DockPanel
         Children.Add(title);
         Children.Add(_notice);
         Children.Add(_saveFile);
-        Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _list, Padding = new Thickness(0, 0, 12, 0), Margin = new Thickness(0, 0, -12, 0) });
+        Children.Add(_list.View);
     }
 
     private static string T(string text) => LocalizationService.Translate(text);
@@ -112,43 +115,10 @@ internal sealed class CaptionPanel : DockPanel
     {
         _captions.Clear();
         _captions.AddRange(captions);
-        _list.Children.Clear();
-        if (captions.Count == 0)
-        {
-            Notice(T("No one is speaking in this recording."));
-        }
-        else
-        {
-            Notice(T("Click a text to correct it. Empty ones are left out."));
-            for (int i = 0; i < captions.Count; i++)
-                _list.Children.Add(CreateRow(i));
-        }
-
+        _list.Reload();
+        Notice(T(captions.Count == 0 ? "No one is speaking in this recording." : "Click a text to correct it. Empty ones are left out."));
         _saveFile.Visibility = captions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Changed?.Invoke();
-    }
-
-    private StackPanel CreateRow(int index)
-    {
-        var caption = _captions[index];
-        var time = new TextBlock { Text = TimelineBar.Format(caption.From), FontSize = 12, Margin = new Thickness(2, 0, 0, 4) };
-        time.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-        var box = new Wpf.Ui.Controls.TextBox { Text = caption.Text, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Left, AcceptsReturn = false, ClearButtonEnabled = false, MaxLength = 300 };
-        AutomationProperties.SetName(box, string.Format(T("Caption at {0}"), TimelineBar.Format(caption.From)));
-        box.GotKeyboardFocus += (_, _) => MomentChosen?.Invoke(_captions[index].From + TimeSpan.FromMilliseconds(50));
-        box.TextChanged += (_, _) =>
-        {
-            _captions[index] = _captions[index] with { Text = box.Text };
-            Changed?.Invoke();
-        };
-        box.PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key is not (Key.Enter or Key.Return))
-                return;
-            box.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
-            e.Handled = true;
-        };
-        return new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { time, box } };
     }
 
     private void Notice(string text, UIElement? below = null)
