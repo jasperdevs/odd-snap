@@ -2621,5 +2621,6 @@
   "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Zet MP4- en MKV-opnamen om in video. Met de grafische kaart blijft er meer van de pc over voor andere apps.",
   "Graphics card": "Grafische kaart",
   "Processor": "Processor",
-  "The graphics card could not encode this recording, so the processor does.": "De grafische kaart kon deze opname niet coderen, dus doet de processor het."
+  "The graphics card could not encode this recording, so the processor does.": "De grafische kaart kon deze opname niet coderen, dus doet de processor het.",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "De grafische kaart stopte met coderen, dus is de opname eerder geëindigd. Wat tot dan toe is opgenomen, is opgeslagen. Nieuwe opnamen gebruiken de processor."
 }

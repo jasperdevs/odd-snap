@@ -2621,5 +2621,6 @@
   "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Zamienia nagrania MP4 i MKV w wideo. Karta graficzna zostawia więcej mocy komputera innym aplikacjom.",
   "Graphics card": "Karta graficzna",
   "Processor": "Procesor",
-  "The graphics card could not encode this recording, so the processor does.": "Karta graficzna nie mogła zakodować tego nagrania, więc robi to procesor."
+  "The graphics card could not encode this recording, so the processor does.": "Karta graficzna nie mogła zakodować tego nagrania, więc robi to procesor.",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "Karta graficzna przestała kodować, więc nagrywanie zakończyło się wcześniej. To, co nagrano do tego momentu, jest zapisane. Nowe nagrania używają procesora."
 }

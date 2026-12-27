@@ -142,21 +142,24 @@ internal static partial class VideoEncoders
 /// <param name="cachePath">The file that keeps the answer.</param>
 internal sealed class EncoderFinder(Func<string, VideoEncoder, bool> works, Func<string?> describeCards, string cachePath)
 {
-    /// <summary>Finding nothing can also mean that the graphics card was too busy, so that is looked at again.</summary>
-    private static readonly TimeSpan NothingFoundLasts = TimeSpan.FromDays(3);
+    /// <summary>Not getting the best one can also mean that the graphics card was too busy, so that is looked at again.</summary>
+    private static readonly TimeSpan SecondChoiceLasts = TimeSpan.FromDays(3);
     private const string Nothing = "none";
 
     internal Func<string, VideoEncoder, bool> Works => works;
 
     private readonly object _gate = new();
     private (string Key, Task<VideoEncoder?> Search)? _search;
-    private readonly HashSet<string> _failed = [];
+    private bool _failed, _saidLost;
 
     /// <summary>The encoder of the graphics card, or null when none works.</summary>
     public Task<VideoEncoder?> FindAsync(string ffmpeg)
     {
         lock (_gate)
         {
+            if (_failed)
+                return Task.FromResult<VideoEncoder?>(null);
+
             string key = GetKey(ffmpeg);
             if (_search is { } known && known.Key == key)
                 return known.Search;
@@ -173,19 +176,23 @@ internal sealed class EncoderFinder(Func<string, VideoEncoder, bool> works, Func
         if (choice == RecordingEncoder.Processor)
             return VideoEncoders.X264;
 
-        var search = FindAsync(ffmpeg);
-        // Someone who asked for the graphics card rather waits a moment than gets something else.
-        if (choice == RecordingEncoder.GraphicsCard)
-            search.Wait(TimeSpan.FromSeconds(3));
+        var search = FindAsync(ffmpeg); // no waiting: this is asked by windows
         return search.IsCompletedSuccessfully && search.Result is { } found && found.CanEncode(size) ? found : VideoEncoders.X264;
     }
 
-    /// <summary>An encoder that worked before did not start. It is left out until OddSnap starts again, and then tried anew.</summary>
-    public void Forget(VideoEncoder encoder)
+    /// <summary>Whether to say that the graphics card does not encode. Only the first time.</summary>
+    public bool ShouldSayLost()
+    {
+        lock (_gate)
+            return !_saidLost && (_saidLost = true);
+    }
+
+    /// <summary>The graphics card failed in a recording. It is left out until OddSnap starts again, and then tried anew.</summary>
+    public void Forget()
     {
         lock (_gate)
         {
-            _failed.Add(encoder.Name);
+            _failed = true;
             _search = null;
             try { File.Delete(cachePath); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppDiagnostics.LogWarning("recording.encoder-cache", ex.Message, ex); }
@@ -194,29 +201,29 @@ internal sealed class EncoderFinder(Func<string, VideoEncoder, bool> works, Func
 
     private VideoEncoder? Find(string ffmpeg, string key)
     {
-        if (describeCards() is not { } cards)
-            return null;
-
-        key += "\n" + cards.ReplaceLineEndings(" ");
-        if (Read(key) is { } kept)
+        try
         {
-            var known = VideoEncoders.OnCard.FirstOrDefault(encoder => encoder.Name == kept);
-            if (known is null || !IsFailed(known))
-                return known;
+            if (describeCards() is not { } cards)
+                return null;
+
+            key += "\n" + cards.ReplaceLineEndings(" ");
+            if (Read(key) is { } kept)
+                return VideoEncoders.OnCard.FirstOrDefault(encoder => encoder.Name == kept);
+
+            var found = VideoEncoders.OnCard.FirstOrDefault(encoder => works(ffmpeg, encoder));
+            AppDiagnostics.LogInfo("recording.encoder", $"The graphics card encodes with {found?.Name ?? Nothing}.");
+            lock (_gate)
+            {
+                if (!_failed)
+                    Write(key, found?.Name ?? Nothing);
+            }
+            return found;
         }
-
-        var found = VideoEncoders.OnCard.FirstOrDefault(encoder => !IsFailed(encoder) && works(ffmpeg, encoder));
-        AppDiagnostics.LogInfo("recording.encoder", $"The graphics card encodes with {found?.Name ?? Nothing}.");
-        // What failed in a recording may work the next time OddSnap runs.
-        if (found is not null || _failed.Count == 0)
-            Write(key, found?.Name ?? Nothing);
-        return found;
-    }
-
-    private bool IsFailed(VideoEncoder encoder)
-    {
-        lock (_gate)
-            return _failed.Contains(encoder.Name);
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("recording.encoder", ex.Message, ex);
+            return null;
+        }
     }
 
     /// <summary>An update replaces the file, so its time and size stand for the version.</summary>
@@ -237,9 +244,10 @@ internal sealed class EncoderFinder(Func<string, VideoEncoder, bool> works, Func
             if (end < 0 || text[..end] != key)
                 return null;
             string name = text[(end + 1)..];
-            if (name == Nothing)
-                return DateTime.UtcNow - File.GetLastWriteTimeUtc(cachePath) < NothingFoundLasts ? name : null;
-            return VideoEncoders.OnCard.Any(encoder => encoder.Name == name) ? name : null;
+            if (name == VideoEncoders.OnCard[0].Name)
+                return name;
+            bool isKnown = name == Nothing || VideoEncoders.OnCard.Any(encoder => encoder.Name == name);
+            return isKnown && DateTime.UtcNow - File.GetLastWriteTimeUtc(cachePath) < SecondChoiceLasts ? name : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

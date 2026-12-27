@@ -2621,5 +2621,6 @@
   "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "MP4 और MKV रिकॉर्डिंग को वीडियो में बदलता है। ग्राफ़िक्स कार्ड दूसरे ऐप्स के लिए PC की ज़्यादा क्षमता छोड़ता है।",
   "Graphics card": "ग्राफ़िक्स कार्ड",
   "Processor": "प्रोसेसर",
-  "The graphics card could not encode this recording, so the processor does.": "ग्राफ़िक्स कार्ड इस रिकॉर्डिंग को एन्कोड नहीं कर सका, इसलिए प्रोसेसर यह कर रहा है।"
+  "The graphics card could not encode this recording, so the processor does.": "ग्राफ़िक्स कार्ड इस रिकॉर्डिंग को एन्कोड नहीं कर सका, इसलिए प्रोसेसर यह कर रहा है।",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "ग्राफ़िक्स कार्ड ने एन्कोड करना बंद कर दिया, इसलिए रिकॉर्डिंग जल्दी ख़त्म हो गई। तब तक की रिकॉर्डिंग सहेजी गई है। नई रिकॉर्डिंग प्रोसेसर का उपयोग करती हैं।"
 }

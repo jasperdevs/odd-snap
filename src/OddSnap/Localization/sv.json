@@ -2621,5 +2621,6 @@
   "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Gör om MP4- och MKV-inspelningar till video. Grafikkortet lämnar mer av datorn till andra appar.",
   "Graphics card": "Grafikkort",
   "Processor": "Processor",
-  "The graphics card could not encode this recording, so the processor does.": "Grafikkortet kunde inte koda den här inspelningen, så processorn gör det."
+  "The graphics card could not encode this recording, so the processor does.": "Grafikkortet kunde inte koda den här inspelningen, så processorn gör det.",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "Grafikkortet slutade koda, så inspelningen avslutades i förtid. Det som spelats in fram till dess är sparat. Nya inspelningar använder processorn."
 }

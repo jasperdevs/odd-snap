@@ -34,7 +34,7 @@ public sealed partial class RecordingForm
     public event Action<string>? SoundLost;
 
     /// <summary>Raised before <see cref="RecordingCompleted"/> when the end of the recording could not be kept.</summary>
-    public event Action? RecordingEndedEarly;
+    public event Action<bool>? RecordingEndedEarly;
 
     // ─── Recording lifecycle ──────────────────────────────────────────
 
@@ -171,7 +171,7 @@ public sealed partial class RecordingForm
                 firstFrame ??= vidRec?.GetFirstFrame();
                 firstFrame ??= TryCreateToastPreviewFrame(_savePath);
                 if (vidRec?.EndedEarly == true)
-                    RecordingEndedEarly?.Invoke();
+                    RecordingEndedEarly?.Invoke(vidRec.CardFailed);
                 RecordingCompleted?.Invoke(_savePath, firstFrame);
                 PerformanceTrace.LogElapsed(
                     "perf.recording.stop",

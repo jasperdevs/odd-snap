@@ -39,8 +39,12 @@ public sealed class VideoEncodersTests : IDisposable
     [InlineData(RecordingEncoder.GraphicsCard, "nvenc-older", "nvenc-older")]
     [InlineData(RecordingEncoder.GraphicsCard, "x264")]
     [InlineData(RecordingEncoder.Processor, "x264", "nvenc")]
-    public void TheBestOneThatWorksIsChosen(RecordingEncoder choice, string expected, params string[] working)
-        => Assert.Equal(expected, CreateFinder(working).Choose(choice, _ffmpeg, Usual).Name);
+    public async Task TheBestOneThatWorksIsChosen(RecordingEncoder choice, string expected, params string[] working)
+    {
+        var finder = CreateFinder(working);
+        await finder.FindAsync(_ffmpeg);
+        Assert.Equal(expected, finder.Choose(choice, _ffmpeg, Usual).Name);
+    }
 
     [Fact]
     public async Task NothingIsTriedForTheProcessor()
@@ -55,8 +59,12 @@ public sealed class VideoEncodersTests : IDisposable
     [InlineData(100, 1080)]
     [InlineData(1920, 100)]
     [InlineData(5120, 1440)]
-    public void SizesThatTheCardCantDoAreLeftToTheProcessor(int width, int height)
-        => Assert.Equal("x264", CreateFinder("nvenc").Choose(RecordingEncoder.GraphicsCard, _ffmpeg, new Size(width, height)).Name);
+    public async Task SizesThatTheCardCantDoAreLeftToTheProcessor(int width, int height)
+    {
+        var finder = CreateFinder("nvenc");
+        await finder.FindAsync(_ffmpeg);
+        Assert.Equal("x264", finder.Choose(RecordingEncoder.GraphicsCard, _ffmpeg, new Size(width, height)).Name);
+    }
 
     [Fact]
     public async Task AutomaticNeverWaits()
@@ -96,12 +104,11 @@ public sealed class VideoEncodersTests : IDisposable
     }
 
     [Fact]
-    public async Task OneThatFailedInARecordingIsLeftOutUntilTheNextStart()
+    public async Task ACardThatFailedInARecordingIsLeftOutUntilTheNextStart()
     {
         var finder = CreateFinder("nvenc", "nvenc-older");
-        finder.Forget((await finder.FindAsync(_ffmpeg))!);
-        Assert.Equal("nvenc-older", (await finder.FindAsync(_ffmpeg))!.Name);
-        finder.Forget(VideoEncoders.OnCard[^1]);
+        await finder.FindAsync(_ffmpeg);
+        finder.Forget();
         Assert.Null(await finder.FindAsync(_ffmpeg));
         Assert.Equal("nvenc", (await CreateFinder("nvenc").FindAsync(_ffmpeg))!.Name);
     }
@@ -193,6 +200,162 @@ public sealed class VideoEncodersTests : IDisposable
         Assert.Equal(levels.Order(), levels);
     }
 
+    private const string OpensEncoder = "echo Output #0, mp4, to 'x': 1>&2\r\n";
+    private const string Waits = "ping -n 2 127.0.0.1 >nul\r\n";
+    private const string NeverAnswers = "ping -n 90 127.0.0.1 >nul\r\n";
+    private const string RealFfmpeg = "\"{0}\" %*\r\n";
+    private const string Fails = "exit /b 1\r\n";
+
+    /// <summary>Every way in which the card can fail before there is anything to play: no picture may be missing.</summary>
+    [Theory]
+    [InlineData(Fails)]
+    [InlineData(OpensEncoder + Waits + Fails)]
+    [InlineData(NeverAnswers)]
+    [InlineData(OpensEncoder + NeverAnswers)]
+    public async Task NoPictureIsLostToTheGraphicsCard(string script)
+    {
+        if (await UseCard() is not { } ffmpeg)
+            return; // nothing to encode with on this PC
+
+        var messages = new List<string>();
+        var (levels, first, recorder) = Record(ffmpeg, new Size(642, 182), VideoEncoders.OnCard[0], messages, script: script);
+        Assert.Equal("x264", recorder.Encoder.Name);
+        Assert.False(recorder.EndedEarly);
+        Assert.Single(messages);
+        Assert.InRange(levels.Length, recorder.FrameCount - 1, recorder.FrameCount + 1);
+        Assert.InRange(levels[0], first - 1, first + 1);
+        Assert.Equal(levels.Order(), levels);
+        Assert.InRange(levels[^1], levels[0] + 20, 255);
+        Assert.Null(await VideoEncoders.Finder.FindAsync(ffmpeg));
+    }
+
+    /// <summary>The first pictures were given back already, and the file is still empty. The rest is recorded.</summary>
+    [Fact]
+    public async Task ARecordingGoesOnWhenTheCardFailsBeforeAnythingIsInTheFile()
+    {
+        if (await UseCard() is not { } ffmpeg)
+            return; // nothing to encode with on this PC
+
+        var (levels, _, recorder) = Record(ffmpeg, new Size(642, 182), VideoEncoders.OnCard[0], [], 60,
+            OpensEncoder + "echo frame=    9 fps=9.0 q=1.0 1>&2\r\n" + Waits + Fails);
+        Assert.Equal("x264", recorder.Encoder.Name);
+        Assert.InRange(levels.Length, recorder.FrameCount - 1, recorder.FrameCount + 1); // so the sound still fits
+        Assert.InRange(levels[^1], levels[0] + 20, 255);
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("echo [out#0/mp4] Error muxing a packet: No space left on device 1>&2\r\n", false)]
+    public async Task WhatWasRecordedIsKeptWhenTheCardFailsLater(string says, bool isTheCard)
+    {
+        if (await UseCard() is not { } ffmpeg)
+            return; // nothing to encode with on this PC
+
+        // It encodes two seconds and is gone then.
+        var encoder = VideoEncoders.OnCard[0] with { WriteArguments = (_, _, _) => "-c:v libx264 -preset ultrafast -g 15 -t 2" };
+        var (levels, first, recorder) = Record(ffmpeg, new Size(642, 182), encoder, [], int.MaxValue, RealFfmpeg + says + Fails);
+        Assert.True(recorder.EndedEarly);
+        Assert.Equal(isTheCard, recorder.CardFailed);
+        Assert.InRange(levels.Length, 30, 62);
+        Assert.InRange(levels[0], first - 1, first + 1);
+        Assert.Equal(isTheCard, await VideoEncoders.Finder.FindAsync(ffmpeg) is null);
+    }
+
+    [Fact]
+    public async Task TheProcessorTakesOverWhenThereIsNoMemoryLeftToWait()
+    {
+        if (await UseCard() is not { } ffmpeg)
+            return; // nothing to encode with on this PC
+
+        using var recorder = new VideoRecorder(ShowPictures(new Size(642, 182)), fps: 30)
+        {
+            EncoderForTests = VideoEncoders.OnCard[0], CardFfmpegForTests = Pretend(ffmpeg, NeverAnswers), StartMemory = 10 * 642 * 182 * 3 / 2,
+        };
+        string path = Path.Combine(_folder, "recording.mp4");
+        recorder.Start(path);
+        Assert.True(SpinWait.SpinUntil(() => recorder.CapturedFrameCount >= 60, 30_000));
+        Assert.Equal("x264", recorder.Encoder.Name);
+        recorder.StopAndEncode(path);
+        Assert.False(recorder.EndedEarly);
+    }
+
+    /// <summary>The encoder runs but has not shown a result yet, and there is no memory to keep more pictures.</summary>
+    [Fact]
+    public async Task TheCardGoesOnWhenItWorksButPicturesCantBeKept()
+    {
+        if (await UseCard() is not { } ffmpeg)
+            return; // nothing to encode with on this PC
+
+        var encoder = VideoEncoders.OnCard[0] with { WriteArguments = (_, _, _) => "-c:v libx264 -preset ultrafast -loglevel error -nostats" };
+        var (levels, _, recorder) = Record(ffmpeg, new Size(642, 182), encoder, [], 60, OpensEncoder + RealFfmpeg, memory: 10 * 642 * 182 * 3 / 2);
+        Assert.Equal("nvenc", recorder.Encoder.Name);
+        Assert.False(recorder.EndedEarly);
+        Assert.InRange(levels.Length, recorder.FrameCount - 1, recorder.FrameCount + 1);
+    }
+
+    [Fact]
+    public async Task ThatTheCardCantEncodeIsSaidOnce()
+    {
+        VideoEncoders.Finder = CreateFinder();
+        if (VideoRecorder.FindFfmpeg() is not { } ffmpeg)
+            return; // nothing to encode with on this PC
+
+        await VideoEncoders.Finder.FindAsync(ffmpeg);
+        var messages = new List<string>();
+        for (int i = 0; i < 2; i++)
+            Assert.Equal("x264", Record(ffmpeg, new Size(322, 182), null, messages, 5).Recorder.Encoder.Name);
+        Assert.Single(messages);
+    }
+
+    [Fact]
+    public async Task AFailureThatPassesIsNotRememberedForGood()
+    {
+        // A recording failed, and it is asked again after that.
+        var finder = CreateFinder("nvenc", "nvenc-older");
+        await finder.FindAsync(_ffmpeg);
+        finder.Forget();
+        await finder.FindAsync(_ffmpeg);
+        Assert.Equal("nvenc", (await CreateFinder("nvenc", "nvenc-older").FindAsync(_ffmpeg))!.Name);
+
+        // The best one was busy the first time.
+        _cards = "Card 2.0";
+        Assert.Equal("nvenc-older", (await CreateFinder("nvenc-older").FindAsync(_ffmpeg))!.Name);
+        File.SetLastWriteTimeUtc(Path.Combine(_folder, "found", "encoder.txt"), DateTime.UtcNow.AddDays(-4));
+        Assert.Equal("nvenc", (await CreateFinder("nvenc", "nvenc-older").FindAsync(_ffmpeg))!.Name);
+    }
+
+    [Fact]
+    public async Task ChoosingNeverWaitsOrFails()
+    {
+        using var ready = new ManualResetEventSlim();
+        var slow = new EncoderFinder((_, _) => { ready.Wait(10_000); return true; }, () => _cards, Path.Combine(_folder, "encoder.txt"));
+        var watch = Stopwatch.StartNew();
+        Assert.Equal("x264", slow.Choose(RecordingEncoder.GraphicsCard, _ffmpeg, Usual).Name);
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 1);
+        ready.Set();
+        await slow.FindAsync(_ffmpeg);
+
+        var broken = new EncoderFinder((_, _) => true, () => throw new InvalidOperationException("No graphics driver."), Path.Combine(_folder, "encoder.txt"));
+        Assert.Equal("x264", broken.Choose(RecordingEncoder.GraphicsCard, _ffmpeg, Usual).Name);
+        Assert.Null(await broken.FindAsync(_ffmpeg));
+    }
+
+    private async Task<string?> UseCard()
+    {
+        VideoEncoders.Finder = CreateFinder("nvenc");
+        if (VideoRecorder.FindFfmpeg() is { } ffmpeg)
+            await VideoEncoders.Finder.FindAsync(ffmpeg);
+        return VideoRecorder.FindFfmpeg();
+    }
+
+    /// <summary>Something that is started like FFmpeg and does what the script says.</summary>
+    private string Pretend(string ffmpeg, string script)
+    {
+        string path = Path.Combine(_folder, "pretend.cmd");
+        File.WriteAllText(path, "@echo off\r\n" + script.Replace("{0}", ffmpeg));
+        return path;
+    }
+
     [Fact]
     public async Task ARecordingWithoutPicturesIsNotTheFaultOfTheEncoder()
     {
@@ -252,14 +415,14 @@ public sealed class VideoEncodersTests : IDisposable
 
     /// <summary>Records a screen that gets 3 brighter with every picture, so a lost one shows.</summary>
     /// <returns>How bright each picture of the video is, and how bright the first one was when it was taken.</returns>
-    private (int[] Levels, int First, VideoRecorder Recorder) Record(string ffmpeg, Size size, VideoEncoder? encoder, List<string> messages, int pictures = 40)
+    private (int[] Levels, int First, VideoRecorder Recorder) Record(string ffmpeg, Size size, VideoEncoder? encoder, List<string> messages, int pictures = 40, string? script = null, long memory = 300_000_000)
     {
         var region = ShowPictures(size);
         string path = Path.Combine(_folder, "recording.mp4");
-        using var recorder = new VideoRecorder(region, fps: 30, encoder: RecordingEncoder.GraphicsCard) { EncoderForTests = encoder };
+        using var recorder = new VideoRecorder(region, fps: 30, encoder: RecordingEncoder.GraphicsCard) { EncoderForTests = encoder, CardFfmpegForTests = script is null ? null : Pretend(ffmpeg, script), StartMemory = memory };
         recorder.SoundLost += messages.Add;
         recorder.Start(path);
-        Assert.True(SpinWait.SpinUntil(() => recorder.CapturedFrameCount >= pictures, 20_000));
+        Assert.True(SpinWait.SpinUntil(() => recorder.CapturedFrameCount >= pictures || !recorder.IsRecording, 40_000));
         using var preview = recorder.GetFirstFrame()!;
         int first = preview.GetPixel(preview.Width / 2, preview.Height / 2).G;
         recorder.StopAndEncode(path);

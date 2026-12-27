@@ -52,8 +52,24 @@ public sealed partial class VideoRecorder : IDisposable
     private readonly object _ffmpegGate = new();
     private Func<VideoEncoder, string>? _writeArguments;
     private bool _abandoned; // nothing is kept any more, so there is no point in starting over
-    /// <summary>True once FFmpeg has opened the encoder, false when it ended without.</summary>
-    private Task<bool> _encoderWorks = Task.FromResult(true);
+    private FfmpegState _state = new();
+    private const int OpeningLimitMs = 5_000, StuckLimitMs = 10_000;
+    private volatile bool _busy; // waiting for FFmpeg
+    private long _progress; // changes with every picture FFmpeg takes
+    private bool _sentAny;
+    private volatile bool _cardStuck; // it had to be ended
+
+    /// <summary>What is known about one running FFmpeg.</summary>
+    private sealed class FfmpegState
+    {
+        public volatile bool Opened; // the encoder is open, which does not mean that it encodes
+        public volatile int Frames; // how many came out of the encoder
+        /// <summary>True once the first came out, false when it ended without.</summary>
+        public readonly TaskCompletionSource<bool> Works = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        /// <summary>Whether it ended well.</summary>
+        public readonly TaskCompletionSource<bool> Ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
     private readonly Models.RecordingEncoder _encoderChoice;
     private int _extraBuffers;
     // Frames go back and forth between capturing and encoding, so a long recording needs no more memory than a short one.
@@ -105,6 +121,9 @@ public sealed partial class VideoRecorder : IDisposable
 
     /// <summary>True when FFmpeg stopped before the recording did, so only the first part was kept.</summary>
     public bool EndedEarly { get; private set; }
+
+    /// <summary>True when that was because of the graphics card.</summary>
+    public bool CardFailed { get; private set; }
 
     public int FrameCount => GetExpectedFrameCount(_recordedDuration, _fps);
     public int CapturedFrameCount => _capturedFrameCount;
@@ -206,10 +225,10 @@ public sealed partial class VideoRecorder : IDisposable
         _outputSize = new Size(outW, outH);
         // Scaling, cutting off a line and drawing the camera all need the original colors.
         _nv12 = !scaledRecording && _webcamOptions is null && ScreenCapture.CanConvertToNv12(_region);
-        _writeArguments = encoder => $"-y -f matroska -i pipe:0 {BuildVideoCodecArguments(_format, _fps, _region.Width, _region.Height, outW, outH, scaledRecording, _nv12, encoder)} \"{outputPath}\"";
+        _writeArguments = encoder => $"-y {(encoder.OnCard ? "-stats_period 0.1 " : "")}-f matroska -i pipe:0 {BuildVideoCodecArguments(_format, _fps, _region.Width, _region.Height, outW, outH, scaledRecording, _nv12, encoder)} \"{outputPath}\"";
         Encoder = _format == Format.WebM ? VideoEncoders.Vp9 : EncoderForTests ?? VideoEncoders.Finder.Choose(_encoderChoice, ffmpegPath, _outputSize);
-        if (_format != Format.WebM && !Encoder.OnCard && _encoderChoice == Models.RecordingEncoder.GraphicsCard)
-            Task.Run(() => SoundLost?.Invoke(CardLost));
+        if (_format != Format.WebM && !Encoder.OnCard && VideoEncoders.Finder.FindAsync(ffmpegPath).IsCompleted)
+            Task.Run(SayCardLost);
         StartFfmpeg(ffmpegPath);
 
         // FFmpeg takes a moment to start, and nothing that happens until then may be lost.
@@ -232,12 +251,18 @@ public sealed partial class VideoRecorder : IDisposable
     /// <summary>Lets tests record with one that breaks.</summary>
     internal VideoEncoder? EncoderForTests { private get; init; }
 
+    /// <summary>What tests start instead of FFmpeg while the graphics card encodes.</summary>
+    internal string? CardFfmpegForTests { private get; init; }
+
+    /// <summary>How many bytes of pictures can wait while the encoder starts.</summary>
+    internal long StartMemory { private get; init; } = Math.Clamp(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 16, 300_000_000, 1_000_000_000);
+
     private int GetBufferCount(bool starting)
     {
         int usual = _nv12 ? 8 : 5;
         long bytes = _region.Width * (long)_region.Height * (_nv12 ? 3 : 8) / 2;
         // They only take memory once they are used, and are given back after the start. A busy graphics card can take seconds.
-        return starting ? (int)Math.Clamp(300_000_000 / Math.Max(1, bytes), usual, 120) : usual;
+        return starting ? (int)Math.Clamp(StartMemory / Math.Max(1, bytes), usual, Math.Max(usual, _fps * OpeningLimitMs / 1000)) : usual;
     }
 
     private void StartFfmpeg(string ffmpegPath)
@@ -246,7 +271,7 @@ public sealed partial class VideoRecorder : IDisposable
         {
             StartInfo = new ProcessStartInfo
             {
-                FileName = ffmpegPath,
+                FileName = Encoder.OnCard ? CardFfmpegForTests ?? ffmpegPath : ffmpegPath,
                 Arguments = _writeArguments!(Encoder),
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -256,25 +281,38 @@ public sealed partial class VideoRecorder : IDisposable
             EnableRaisingEvents = true,
         };
         var stderr = _ffmpegStderr = new LimitedTextBuffer(32_768);
-        var works = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _encoderWorks = works.Task;
+        var state = _state = new FfmpegState();
         ffmpeg.ErrorDataReceived += (_, e) =>
         {
             if (string.IsNullOrWhiteSpace(e.Data))
                 return;
+            if (e.Data.StartsWith("frame=", StringComparison.Ordinal))
+            {
+                // There are too many of these to keep.
+                if (int.TryParse(e.Data[6..].TrimStart().Split(' ', 2)[0], out int frames) && frames > 0)
+                {
+                    state.Frames = frames;
+                    state.Works.TrySetResult(true);
+                }
+                return;
+            }
+
             stderr.AppendLine(e.Data);
             // It describes the output once every encoder is open.
             if (e.Data.StartsWith("Output #0", StringComparison.Ordinal))
-                works.TrySetResult(true);
+                state.Opened = true;
         };
         ffmpeg.Exited += (_, _) =>
         {
+            bool good = false;
             try
             {
                 ffmpeg.WaitForExit(); // for the rest of what it said
-                works.TrySetResult(ffmpeg.ExitCode == 0);
+                good = ffmpeg.ExitCode == 0;
             }
-            catch (InvalidOperationException) { works.TrySetResult(false); } // already disposed
+            catch (InvalidOperationException) { } // already disposed
+            state.Works.TrySetResult(good);
+            state.Ended.TrySetResult(good);
         };
         ffmpeg.Start();
         ffmpeg.BeginErrorReadLine();
@@ -283,8 +321,8 @@ public sealed partial class VideoRecorder : IDisposable
     }
 
     /// <summary>
-    /// The encoder of the graphics card did not start after all, for example because other apps use all it has. The
-    /// processor takes over, from the first picture on.
+    /// The graphics card failed before there was anything to keep, for example because other apps use all it has. The
+    /// processor takes over.
     /// </summary>
     private bool TryStartOver()
     {
@@ -293,18 +331,72 @@ public sealed partial class VideoRecorder : IDisposable
             if (_abandoned || !Encoder.OnCard || _ffmpeg is not { } failed)
                 return false;
 
-            AppDiagnostics.LogWarning("recording.encoder", $"{Encoder.Name} did not start, so the processor encodes. {_ffmpegStderr}");
-            try { failed.Kill(); } catch (InvalidOperationException) { }
+            AppDiagnostics.LogWarning("recording.encoder", $"{Encoder.Name} failed, so the processor encodes. {_ffmpegStderr}");
+            try { failed.Kill(entireProcessTree: true); } catch { }
             failed.WaitForExit(2_000); // or the file would still be in use
-            VideoEncoders.Finder.Forget(Encoder);
+            if (IsCardToBlame())
+                VideoEncoders.Finder.Forget();
             Encoder = VideoEncoders.X264;
-            StartFfmpeg(failed.StartInfo.FileName);
+            StartFfmpeg(FindFfmpeg() ?? failed.StartInfo.FileName);
             failed.Dispose();
         }
 
-        if (_encoderChoice == Models.RecordingEncoder.GraphicsCard)
-            SoundLost?.Invoke(CardLost);
+        SayCardLost();
         return true;
+    }
+
+    /// <summary>Only to those who asked for the graphics card, and once: nothing about it changes with the next recording.</summary>
+    private void SayCardLost()
+    {
+        if (_encoderChoice == Models.RecordingEncoder.GraphicsCard && VideoEncoders.Finder.ShouldSayLost())
+            SoundLost?.Invoke(CardLost);
+    }
+
+    /// <summary>FFmpeg says when it can't write the file. Everything else that ends it is the graphics card or its driver.</summary>
+    private bool IsCardToBlame()
+        => Encoder.OnCard && _sentAny && (_cardStuck || !new[] { "No space left", "Permission denied", "Input/output error", "I/O error", "Error muxing", "Error writing", "av_interleaved_write_frame" }
+            .Any(text => _ffmpegStderr!.ToString().Contains(text, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>Ends FFmpeg when the graphics card never answers, which looks like any other failure from there on.</summary>
+    private void WatchCard(ManualResetEventSlim done)
+    {
+        const int step = 100;
+        int opening = 0, stuck = 0;
+        long before = -1;
+        // Counted instead of measured, because the PC can sleep in between.
+        while (!done.Wait(step) && Encoder.OnCard)
+        {
+            var state = _state;
+            string? problem = null;
+            if (!state.Opened && !state.Works.Task.IsCompleted)
+            {
+                // FFmpeg needs a second picture, and there is none during a pause.
+                if (!_pause.IsPaused || _cts.IsCancellationRequested)
+                    opening += step;
+                if (opening >= OpeningLimitMs)
+                    problem = "did not open";
+                else if (_freeBuffers.Count == 0)
+                    problem = "takes longer to open than pictures can be kept";
+            }
+
+            long now = Interlocked.Read(ref _progress) + state.Frames;
+            stuck = _busy && now == before ? stuck + step : 0;
+            before = now;
+            if (stuck >= StuckLimitMs)
+                problem = "stopped answering";
+            if (problem is null)
+                continue;
+
+            lock (_ffmpegGate)
+            {
+                if (_abandoned || !Encoder.OnCard)
+                    return;
+                AppDiagnostics.LogWarning("recording.encoder-stuck", $"{Encoder.Name} {problem}.");
+                _cardStuck = true;
+                try { _ffmpeg!.Kill(entireProcessTree: true); } catch { }
+            }
+            return;
+        }
     }
 
     private void StartAudioCaptureWithDelay(string outputPath)
@@ -630,17 +722,19 @@ public sealed partial class VideoRecorder : IDisposable
     /// <summary>Feeds FFmpeg next to the capturing, so neither waits for the other.</summary>
     private void WriteFrames()
     {
-        // What was sent. All of it is kept until the encoder is known to work, in case another one has to start over;
-        // after that only the last picture, to compare with and to end on.
+        // What was sent. All of it is kept until something came out of the encoder, in case another one has to start
+        // over; after that only the last picture, to compare with and to end on.
         var sent = new List<(byte[] Pixels, long Frame)>();
         TimedFrameWriter? writer = null;
-        bool canStartOver = Encoder.OnCard;
+        bool keepsAll = Encoder.OnCard;
+        using var done = new ManualResetEventSlim();
+        Thread? watch = null;
         try
         {
             while (true)
             {
                 // Pictures may only come once some of the kept ones are given back, so this can't just wait for them.
-                if (!_frames.TryTake(out var next, canStartOver ? 20 : Timeout.Infinite))
+                if (!_frames.TryTake(out var next, keepsAll ? 20 : Timeout.Infinite))
                 {
                     if (_frames.IsCompleted)
                         break;
@@ -663,15 +757,15 @@ public sealed partial class VideoRecorder : IDisposable
             if (sent.Count > 0 && end > sent[^1].Frame)
                 Send(sent[^1].Pixels, end);
             // Without a picture FFmpeg fails too, and the encoder has nothing to do with it.
-            if (canStartOver && sent.Count > 0)
+            if (Encoder.OnCard && sent.Count > 0)
             {
                 // A short recording can fit into the pipe before FFmpeg has even looked at it.
-                _ffmpegStdin!.Close();
-                if (!_encoderWorks.Result)
+                try { _ffmpegStdin!.Close(); } catch (IOException) { }
+                if (!EndedWell())
                     StartOver();
             }
         }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             // FFmpeg is gone, for example because the disk is full. Nothing more would be kept, so the recording stops.
             AppDiagnostics.LogWarning("recording.encoder-write", ex.Message, ex);
@@ -681,35 +775,61 @@ public sealed partial class VideoRecorder : IDisposable
             foreach (var (pixels, _) in _frames.GetConsumingEnumerable())
                 _freeBuffers.Add(pixels);
         }
+        finally
+        {
+            done.Set();
+            watch?.Join();
+        }
 
         void Send(byte[] pixels, long frame)
         {
+            _sentAny = true;
+            if (Encoder.OnCard && watch is null)
+            {
+                watch = new Thread(() => WatchCard(done)) { IsBackground = true, Name = "VideoCardWatch" };
+                watch.Start();
+            }
+
             sent.Add((pixels, frame));
             try { Write(pixels, frame); }
-            catch (Exception ex) when (canStartOver && ex is IOException or ObjectDisposedException)
+            catch (Exception ex) when (Encoder.OnCard && ex is IOException or ObjectDisposedException)
             {
-                if (_encoderWorks.Result || !StartOver())
+                if (EndedWell() || !StartOver())
                     throw;
             }
+        }
+
+        bool EndedWell()
+        {
+            _busy = true;
+            try { return _state.Ended.Task.Result; }
+            finally { _busy = false; }
         }
 
         void Write(byte[] pixels, long frame)
         {
             writer ??= new TimedFrameWriter(_ffmpegStdin!, _region.Width, _region.Height, _fps, _nv12);
-            writer.Write(pixels, TimeSpan.FromSeconds(frame / (double)_fps));
+            _busy = true;
+            try { writer.Write(pixels, TimeSpan.FromSeconds(frame / (double)_fps)); }
+            finally { _busy = false; }
+            Interlocked.Increment(ref _progress);
         }
 
         void CheckEncoder()
         {
-            if (canStartOver && _encoderWorks.IsCompleted)
+            if (keepsAll && _state.Works.Task.IsCompleted)
             {
-                if (_encoderWorks.Result)
-                    canStartOver = false;
+                if (_state.Works.Task.Result)
+                    keepsAll = false;
                 else
                     StartOver();
             }
+            else if (_state.Opened && _freeBuffers.Count == 0)
+            {
+                keepsAll = false; // it most likely works, and new pictures matter more
+            }
 
-            if (canStartOver)
+            if (keepsAll)
                 return;
             foreach (var (pixels, _) in sent.SkipLast(1))
                 GiveBack(pixels);
@@ -718,7 +838,11 @@ public sealed partial class VideoRecorder : IDisposable
 
         bool StartOver()
         {
-            canStartOver = false;
+            // Without the first pictures only an empty file is worth replacing. The video then starts with the oldest one left.
+            bool hasAll = keepsAll;
+            keepsAll = false;
+            if (!hasAll && HasPlayableVideo(_outputPath!))
+                return false;
             if (!TryStartOver())
                 return false;
             writer = null;
@@ -730,7 +854,7 @@ public sealed partial class VideoRecorder : IDisposable
         void GiveBack(byte[] pixels)
         {
             // The ones for the start are not needed any more.
-            if (_extraBuffers > 0 && _encoderWorks.IsCompleted)
+            if (_extraBuffers > 0 && _state.Works.Task.IsCompleted)
                 _extraBuffers--;
             else
                 _freeBuffers.Add(pixels);
@@ -787,18 +911,26 @@ public sealed partial class VideoRecorder : IDisposable
         bool written = WaitWhileWorking(() => _ffmpeg!, milliseconds => _captureThread?.Join(milliseconds) != false);
         try { _ffmpegStdin?.Close(); } catch { }
 
-        if (!written || !WaitWhileWorking(_ffmpeg, _ffmpeg.WaitForExit))
+        bool finished = written && WaitWhileWorking(_ffmpeg, _ffmpeg.WaitForExit);
+        if (!finished)
         {
             Abandon();
             try { _ffmpeg.Kill(entireProcessTree: true); } catch { }
             try { _ffmpeg.WaitForExit(2_000); } catch { }
-            throw new TimeoutException($"Video encoding timed out. {_ffmpegStderr}");
+            if (!_ffmpeg.HasExited || !HasPlayableVideo(outputPath))
+                throw new TimeoutException($"Video encoding timed out. {_ffmpegStderr}");
         }
 
         try { _ffmpeg.WaitForExit(500); } catch { } // allow async stderr flush
 
-        if (_ffmpeg.ExitCode != 0)
+        if (!finished || _ffmpeg.ExitCode != 0)
         {
+            if (IsCardToBlame())
+            {
+                VideoEncoders.Finder.Forget();
+                CardFailed = true;
+            }
+
             // What was written until then can still be played.
             if (!HasPlayableVideo(outputPath))
                 throw new InvalidOperationException($"Video encoding failed (exit code {_ffmpeg.ExitCode}). {_ffmpegStderr}");

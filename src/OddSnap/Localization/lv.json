@@ -2621,5 +2621,6 @@
   "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Pārvērš MP4 un MKV ierakstus video. Grafikas karte atstāj vairāk datora jaudas citām lietotnēm.",
   "Graphics card": "Grafikas karte",
   "Processor": "Procesors",
-  "The graphics card could not encode this recording, so the processor does.": "Grafikas karte nevarēja kodēt šo ierakstu, tāpēc to dara procesors."
+  "The graphics card could not encode this recording, so the processor does.": "Grafikas karte nevarēja kodēt šo ierakstu, tāpēc to dara procesors.",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "Grafikas karte pārtrauca kodēšanu, tāpēc ieraksts beidzās priekšlaikus. Līdz tam ierakstītais ir saglabāts. Jauni ieraksti izmanto procesoru."
 }

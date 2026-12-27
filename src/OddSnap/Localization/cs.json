@@ -2621,5 +2621,6 @@
   "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Převádí nahrávky MP4 a MKV na video. Grafická karta nechává více výkonu počítače ostatním aplikacím.",
   "Graphics card": "Grafická karta",
   "Processor": "Procesor",
-  "The graphics card could not encode this recording, so the processor does.": "Grafická karta nemohla tuto nahrávku zakódovat, takže to dělá procesor."
+  "The graphics card could not encode this recording, so the processor does.": "Grafická karta nemohla tuto nahrávku zakódovat, takže to dělá procesor.",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "Grafická karta přestala kódovat, takže nahrávání skončilo předčasně. Co bylo do té doby nahráno, je uloženo. Nové nahrávky používají procesor."
 }

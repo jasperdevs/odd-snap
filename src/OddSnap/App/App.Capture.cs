@@ -169,8 +169,8 @@ public partial class App
                         "capture.recording-sound-lost-post");
                 };
 
-                bool endedEarly = false;
-                form.RecordingEndedEarly += () => endedEarly = true;
+                bool endedEarly = false, cardFailed = false;
+                form.RecordingEndedEarly += byCard => (endedEarly, cardFailed) = (true, byCard);
 
                 // Short recordings are often done before there was time to say so.
                 bool isEncoding = true;
@@ -202,7 +202,9 @@ public partial class App
                         }
 
                         if (endedEarly)
-                            ToastWindow.ShowError("Recording error", "The recording stopped early, for example because the disk is full. What was recorded until then is saved.");
+                            ToastWindow.ShowError("Recording error", cardFailed
+                                ? "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor."
+                                : "The recording stopped early, for example because the disk is full. What was recorded until then is saved.");
 
                         bool edited = false;
                         if (s.OpenEditorAfterRecording)

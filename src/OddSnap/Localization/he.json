@@ -2621,5 +2621,6 @@
   "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "הופך הקלטות MP4 ו-MKV לווידאו. כרטיס המסך משאיר יותר ממשאבי המחשב לאפליקציות אחרות.",
   "Graphics card": "כרטיס מסך",
   "Processor": "מעבד",
-  "The graphics card could not encode this recording, so the processor does.": "כרטיס המסך לא הצליח לקודד את ההקלטה הזו, ולכן המעבד עושה זאת."
+  "The graphics card could not encode this recording, so the processor does.": "כרטיס המסך לא הצליח לקודד את ההקלטה הזו, ולכן המעבד עושה זאת.",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "כרטיס המסך הפסיק לקודד, ולכן ההקלטה הסתיימה מוקדם. מה שהוקלט עד אז נשמר. הקלטות חדשות משתמשות במעבד."
 }

@@ -2621,5 +2621,6 @@
   "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Преобразует записи MP4 и MKV в видео. Видеокарта оставляет больше ресурсов ПК другим приложениям.",
   "Graphics card": "Видеокарта",
   "Processor": "Процессор",
-  "The graphics card could not encode this recording, so the processor does.": "Видеокарта не смогла закодировать эту запись, поэтому это делает процессор."
+  "The graphics card could not encode this recording, so the processor does.": "Видеокарта не смогла закодировать эту запись, поэтому это делает процессор.",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "Видеокарта перестала кодировать, поэтому запись завершилась раньше. Всё записанное до этого момента сохранено. Новые записи используют процессор."
 }

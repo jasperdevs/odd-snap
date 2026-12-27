@@ -2621,5 +2621,6 @@
   "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Chuyển bản ghi MP4 và MKV thành video. Card đồ họa để lại nhiều tài nguyên máy hơn cho ứng dụng khác.",
   "Graphics card": "Card đồ họa",
   "Processor": "Bộ xử lý",
-  "The graphics card could not encode this recording, so the processor does.": "Card đồ họa không thể mã hóa bản ghi này, nên bộ xử lý sẽ làm việc đó."
+  "The graphics card could not encode this recording, so the processor does.": "Card đồ họa không thể mã hóa bản ghi này, nên bộ xử lý sẽ làm việc đó.",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "Card đồ họa đã ngừng mã hóa nên bản ghi kết thúc sớm. Phần đã ghi đến lúc đó được lưu lại. Các bản ghi mới sẽ dùng bộ xử lý."
 }
