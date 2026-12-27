@@ -165,6 +165,22 @@ internal sealed unsafe class X11 : IDisposable
         [FieldOffset(92)] public int MapState;
     }
 
+    /// <summary>What a new window is like.</summary>
+    [StructLayout(LayoutKind.Explicit, Size = 112)]
+    public struct NewWindow
+    {
+        [FieldOffset(8)] public nuint Background;
+        [FieldOffset(24)] public nuint Border;
+        [FieldOffset(88)] public int IsFree;
+        [FieldOffset(96)] public nint Colors;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 64)]
+    public struct VisualInfo
+    {
+        [FieldOffset(0)] public nint Visual;
+    }
+
     [StructLayout(LayoutKind.Explicit, Size = 192)]
     public struct XEvent
     {
@@ -286,6 +302,15 @@ internal sealed unsafe class X11 : IDisposable
     [DllImport(Lib)] public static extern int XUnmapWindow(nint display, nint window);
     [DllImport(Lib)] public static extern int XGetWindowAttributes(nint display, nint window, out WindowAttributes attributes);
     [DllImport(Lib)] public static extern int XChangeWindowAttributes(nint display, nint window, nuint which, int[] attributes);
+    [DllImport(Lib)] public static extern int XDefaultScreen(nint display);
+    [DllImport(Lib)] public static extern int XMatchVisualInfo(nint display, int screen, int depth, int kind, out VisualInfo visual);
+    [DllImport(Lib)] public static extern nint XCreateColormap(nint display, nint window, nint visual, int allocate);
+    [DllImport(Lib)] public static extern nint XCreateWindow(nint display, nint parent, int x, int y, uint width, uint height, uint border, int depth, uint kind, nint visual, nuint which, NewWindow* attributes);
+    [DllImport(Lib)] public static extern int XSetWindowBackground(nint display, nint window, nuint color);
+    [DllImport(Lib)] public static extern int XClearWindow(nint display, nint window);
+    [DllImport(Lib)] public static extern nint XPolygonRegion(short* points, int count, int rule);
+    [DllImport(Lib)] public static extern int XDestroyRegion(nint region);
+    [DllImport(Ext)] public static extern void XShapeCombineRegion(nint display, nint window, int kind, int x, int y, nint region, int operation);
     [DllImport(Lib)] public static extern int XFlush(nint display);
     [DllImport(Lib)] public static extern int XPending(nint display);
     [DllImport(Lib)] public static extern int XNextEvent(nint display, out XEvent e);

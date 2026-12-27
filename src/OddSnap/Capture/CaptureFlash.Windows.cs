@@ -14,9 +14,6 @@ namespace OddSnap.Capture;
 /// </summary>
 internal static partial class CaptureFlash
 {
-    private const double Strength = 0.18;
-    private static readonly TimeSpan Length = TimeSpan.FromMilliseconds(110);
-
     // Made while the area is chosen: a window on a new thread takes a while, and holds up the picture.
     // Only for the thread of the overlay.
     private static Flash? _next;
@@ -24,7 +21,7 @@ internal static partial class CaptureFlash
     /// <summary>Call it when the overlay is shown.</summary>
     public static void Prepare(Form overlay)
     {
-        if (UI.Motion.Disabled || RecordingForm.Current is not null)
+        if (!IsWanted())
             return;
 
         // Once the overlay has nothing left to do, so that its toolbar does not have to wait.
@@ -59,7 +56,7 @@ internal static partial class CaptureFlash
     {
         try
         {
-            if (UI.Motion.Disabled || !IsWanted(area, Screen.AllScreens.Select(screen => screen.Bounds), RecordingForm.Current is not null))
+            if (!IsWanted(area))
                 return;
 
             bool rounded = isWindow && WindowShape.IsAvailable && !Screen.AllScreens.Any(screen => area.Contains(screen.WorkingArea));
@@ -72,21 +69,6 @@ internal static partial class CaptureFlash
             // The screenshot matters, not this.
             AppDiagnostics.LogWarning("capture.flash", ex.Message, ex);
         }
-    }
-
-    /// <summary>
-    /// A whole white screen is too much, whichever way it was selected: dragged from corner to corner it misses a pixel.
-    /// And on some computers a window that is left out of pictures leaves a hole in a recording.
-    /// </summary>
-    internal static bool IsWanted(Rectangle area, IEnumerable<Rectangle> screens, bool recording)
-        => !recording && area is { Width: > 0, Height: > 0 } && !screens.Any(Rectangle.Inflate(area, 2, 2).Contains);
-
-    /// <summary>How white it is, from 0 to 1: at once, and then gone quickly at first and softly at the end.</summary>
-    /// <param name="mixesLight">See <see cref="DisplayWhiteLevel.MixesLight"/>.</param>
-    internal static double LevelAt(TimeSpan time, bool mixesLight = false)
-    {
-        double level = Strength * Math.Pow(Math.Clamp(1 - time / Length, 0, 1), 1.6);
-        return mixesLight ? Math.Pow(level, 1.5) : level;
     }
 
     private static bool MixesLight(Rectangle area)

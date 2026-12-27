@@ -82,6 +82,7 @@ internal static class CaptureWindowExclusion
 
     public static T RunWithoutIntersectingWindows<T>(Rectangle captureRegion, Func<T> capture)
     {
+        CaptureFlash.End();
         KeyValuePair<IntPtr, (bool Hide, Func<Rectangle>? Bounds)>[] windows;
         lock (Gate)
             windows = Windows.Where(window => window.Value.Hide).ToArray();
@@ -102,14 +103,36 @@ internal static class CaptureWindowExclusion
 }
 
 /// <summary>
-/// The white flash of a screenshot is only on Windows. Here it would need the main thread, which is busy with the picture
-/// just then, and on KDE it would take the clicks meant for what is below.
+/// A short white flash over what a screenshot was taken of, like that of a camera. The main thread is busy with the picture
+/// just then, so every system shows it in a way that does not need that thread.
 /// </summary>
-internal static class CaptureFlash
+internal static partial class CaptureFlash
 {
-    public static void Prepare(object overlay) { }
+    private static IDisposable? _shown;
 
-    public static void Show(Rectangle area, Point[]? outline = null, bool isWindow = false) { }
+    /// <summary>Only Windows takes long to make the window.</summary>
+    public static void Prepare(Form overlay) { }
+
+    /// <param name="area">In pixels of the screen.</param>
+    /// <param name="outline">Of a freehand selection, from the corner of the area.</param>
+    public static void Show(Rectangle area, Point[]? outline = null, bool isWindow = false)
+    {
+        try
+        {
+            if (!IsWanted(area))
+                return;
+            End();
+            _shown = Desktop.Current.Flash(area, outline is { Length: > 2 } ? outline : null, isWindow, Length, time => LevelAt(time));
+        }
+        catch (Exception ex)
+        {
+            // The screenshot matters, not this.
+            AppDiagnostics.LogWarning("capture.flash", ex.Message, ex);
+        }
+    }
+
+    /// <summary>Before a picture of the screen, for systems that can't leave the flash out of it.</summary>
+    public static void End() => Interlocked.Exchange(ref _shown, null)?.Dispose();
 }
 
 /// <summary>Windows can only be used on the main thread here, so there is no other one for the capture screen.</summary>
