@@ -574,6 +574,7 @@ public partial class App
     private void RunOverlayCaptureSession(CaptureMode initialMode, bool useAiRedirect, bool copyOnly, long requestedAt)
     {
         Bitmap? screenshot = null;
+        _ = CaptureEscapeKeyHook.WasPressed(); // forgets one from before the shortcut
         try
         {
             var screenshotStarted = PerformanceTrace.Timestamp();

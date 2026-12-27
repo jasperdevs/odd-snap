@@ -39,8 +39,18 @@ public sealed partial class RegionOverlayForm
             UpdateAutoDetectRect(pointer);
     }
 
+    /// <summary>Whether Escape was pressed while this was being made.</summary>
+    internal Func<bool> EscapePressed = CaptureEscapeKeyHook.WasPressed;
+
     protected override void OnShown(EventArgs e)
     {
+        // Nothing of it was on the screen yet, and then nothing has to be.
+        if (!IsEditor && EscapePressed())
+        {
+            Cancel();
+            return;
+        }
+
         _toolbarAnim = 1f;
         // The picture first: Windows only paints once nothing else is waiting, and making the toolbar takes longer.
         Update();
@@ -106,7 +116,7 @@ public sealed partial class RegionOverlayForm
 
     private void EnsureToolbarReady()
     {
-        if (IsDisposed || Disposing || !Visible)
+        if (_cancelRequested || IsDisposed || Disposing || !Visible)
             return;
 
         if (_isSelecting && ToolDef.IsCaptureTool(_mode))

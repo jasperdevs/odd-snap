@@ -27,4 +27,22 @@ public sealed class OpenCaptureTests
         overlay.Dispose();
         Assert.False(RegionOverlayForm.TrySwitchCurrentOverlayMode(CaptureMode.Ocr));
     });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EscapeWhileItOpensClosesItBeforeAnythingIsSeen(bool pressed) => LargeCaptureTests.OnWindowThread(() =>
+    {
+        int cancelled = 0, closed = 0;
+        using var overlay = new RegionOverlayForm(LargeCaptureTests.Picture(Small), new Rectangle(Point.Empty, Small)) { EscapePressed = () => pressed };
+        overlay.SelectionCancelled += () => cancelled++;
+        overlay.FormClosed += (_, _) => closed++;
+        overlay.Show();
+        Application.DoEvents();
+        Application.DoEvents();
+
+        Assert.Equal(pressed ? (1, 1) : (0, 0), (cancelled, closed));
+        Assert.Equal(!pressed, overlay.Visible);
+        Assert.Equal(pressed ? 0 : 1, overlay.OwnedForms.Length); // the toolbar
+    });
 }

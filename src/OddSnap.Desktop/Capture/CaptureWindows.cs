@@ -142,6 +142,9 @@ internal sealed class CaptureEscapeKeyHook : IDisposable
 
     public void Dispose() => _hotkey.Dispose();
 
+    /// <summary>Only Windows remembers a key that was already let go of. Here it counts while it is held down.</summary>
+    public static bool WasPressed() => Native.User32.GetAsyncKeyState((int)Native.User32.VK_ESCAPE) != 0;
+
     /// <summary>
     /// Keys that work whatever has the keyboard. Null where the capture bar takes it instead. On some Linux desktops a page
     /// gets the keyboard when it is scrolled, and a bar with the keyboard goes below the windows that darken the screen.
