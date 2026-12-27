@@ -546,6 +546,8 @@ public partial class App
         }
     }
 
+    partial void PrepareToastBehindOverlay(CaptureMode mode, bool opensEditor);
+
     private void LaunchOverlay(CaptureMode initialMode, bool useAiRedirect = false, bool copyOnly = false)
     {
         Interlocked.Exchange(ref _captureRequestedTimestamp, PerformanceTrace.Timestamp());
@@ -616,6 +618,7 @@ public partial class App
                     "perf.capture.overlay-shown",
                     requestedAt,
                     $"{bounds.Width}x{bounds.Height} mode={initialMode}");
+                PrepareToastBehindOverlay(initialMode, opensEditor: _settingsService.Settings.OpenEditorAfterCapture && !copyOnly && !useAiRedirect);
             };
 
             overlay.RegionSelected += sel =>

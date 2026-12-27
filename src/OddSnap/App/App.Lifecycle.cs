@@ -505,6 +505,7 @@ public partial class App
             return;
         }
 
+        ToastWindow.DropSpare();
         if (Interlocked.CompareExchange(ref _idleTrimInProgress, 1, 0) != 0)
         {
             ScheduleIdleMemoryTrim();
