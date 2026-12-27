@@ -125,7 +125,19 @@ namespace OddSnap.Toolkit
         }
 
         public static async Task<Bitmap?> GetPicture() => await Clipboard.TryGetBitmapAsync() is { } picture ? FromAvalonia(picture) : null;
-        public static async Task<string[]> GetFiles() => (await Clipboard.TryGetFilesAsync())?.Select(file => file.Path.LocalPath).ToArray() ?? [];
+        public static async Task<string[]> GetFiles() => ToPaths(await Clipboard.TryGetFilesAsync());
+
+        /// <summary>
+        /// The files, and whether <see cref="GetPicture"/> has a picture to get. Only the list of formats is asked for:
+        /// the picture itself can be large, and comes from a program that may take its time.
+        /// </summary>
+        public static async Task<(string[] Files, bool HasPicture)> GetOffer()
+        {
+            using var data = await Clipboard.TryGetDataAsync();
+            return data is null ? ([], false) : (ToPaths(await data.TryGetFilesAsync()), data.GetItems(DataFormat.Bitmap).Any());
+        }
+
+        private static string[] ToPaths(IStorageItem[]? files) => files?.Select(file => file.Path.LocalPath).ToArray() ?? [];
 
         /// <summary>For code that can't wait: keeps the app running meanwhile.</summary>
         public static T Wait<T>(Func<Task<T>> start) => Dispatcher.UIThread.Invoke(() =>
@@ -154,8 +166,23 @@ namespace OddSnap.Toolkit
             }
         }
 
+        /// <summary>A copy. The picture itself is left open: what this app copied is still in the clipboard.</summary>
         public static Bitmap FromAvalonia(Avalonia.Media.Imaging.Bitmap picture)
         {
+            if (picture.Format == Avalonia.Platform.PixelFormats.Bgra8888 && picture.AlphaFormat is { } alpha)
+            {
+                var size = picture.PixelSize;
+                using var copy = new Bitmap(size.Width, size.Height, alpha switch
+                {
+                    Avalonia.Platform.AlphaFormat.Premul => System.Drawing.Imaging.PixelFormat.Format32bppPArgb,
+                    Avalonia.Platform.AlphaFormat.Opaque => System.Drawing.Imaging.PixelFormat.Format32bppRgb,
+                    _ => System.Drawing.Imaging.PixelFormat.Format32bppArgb
+                });
+                picture.CopyPixels(new Avalonia.PixelRect(size), copy.Pixels.GetPixels(), copy.Pixels.ByteCount, copy.Pixels.RowBytes);
+                GC.KeepAlive(picture); // its finalizer would free the pixels while they are copied
+                return new Bitmap(copy, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            }
+
             using var stream = new MemoryStream();
             picture.Save(stream, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
             stream.Position = 0;
