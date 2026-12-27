@@ -27,7 +27,7 @@
   <ItemGroup>
     <WindowsOnly Include="$(Shared)**\*.Windows.cs" />
     <WindowsOnly Include="$(Shared)Native\**\*.cs" />
-    <WindowsOnly Include="$(Shared)Capture\Dxgi*.cs;$(Shared)Capture\MonitorFrameStream.cs;$(Shared)Capture\ScreenRegionStream.cs;$(Shared)Capture\HdrToneMapper.cs;$(Shared)Capture\DesktopMonitors.cs" />
+    <WindowsOnly Include="$(Shared)Capture\Dxgi*.cs;$(Shared)Capture\MonitorFrameStream.cs;$(Shared)Capture\ScreenRegionStream.cs;$(Shared)Capture\HdrToneMapper.cs;$(Shared)Capture\Nv12*.cs;$(Shared)Capture\DesktopMonitors.cs" />
     <WindowsOnly Include="$(Shared)Capture\Gdi*.cs;$(Shared)Capture\ScreenCapture.cs;$(Shared)Capture\LayeredWindowSurface.cs;$(Shared)Capture\FullscreenApp.cs;$(Shared)Capture\EmojiRenderer.cs" />
     <WindowsOnly Include="$(Shared)Capture\WindowBehind.cs;$(Shared)Capture\WindowDetector.cs;$(Shared)Capture\CaptureWindowExclusion.cs;$(Shared)Capture\CaptureOverlayThread.cs;$(Shared)Capture\CaptureEscapeKeyHook.cs" />
     <WindowsOnly Include="$(Shared)Capture\WebcamSource.cs;$(Shared)Services\NativePart.cs" />
