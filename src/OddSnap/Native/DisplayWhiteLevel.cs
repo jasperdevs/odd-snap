@@ -22,7 +22,7 @@ internal static unsafe class DisplayWhiteLevel
     public static bool MixesLight(string deviceName)
     {
         const uint Enabled = 2, WideColorEnforced = 4;
-        var color = new AdvancedColorInfo { Header = new(9, sizeof(AdvancedColorInfo), FindTarget(deviceName)) };
+        var color = new AdvancedColorInfo { Header = new(9, sizeof(AdvancedColorInfo), FindTarget(deviceName)), Flags = 0, Encoding = 0, BitsPerChannel = 0 };
         return DisplayConfigGetDeviceInfo(&color.Header) == 0 && (color.Flags & (Enabled | WideColorEnforced)) != 0;
     }
 
