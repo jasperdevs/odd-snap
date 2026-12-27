@@ -37,13 +37,14 @@ internal static class SoundPackSynth
         double length = sound == SoundEvent.RecordStart ? RecordStartLength : instrument.Length;
         var track = new Track((int)(length * SampleRate));
         var strike = instrument.Strike;
+        double speed = 1 + Vary(0.06);
         if (pack == SoundPack.Shutter && GetRecording(sound) is { } recording)
         {
-            track.AddRecording(LoadRecording(recording), 0, 1 + Vary(0.03), 1);
+            track.AddRecording(LoadRecording(recording), 0, speed, 1);
             strike = StrikeCameraBody;
         }
         foreach (var hit in GetHits(pack, sound))
-            strike(track, new(hit.Time * (1 + Vary(0.06)), hit.Pitch + Vary(0.35), hit.Force * (1 + Vary(0.1))));
+            strike(track, new(hit.Time / speed, hit.Pitch + Vary(0.35), hit.Force * (1 + Vary(0.1))));
         track.AddRoom(instrument.Room);
         // What is heard most is quietest, and an upload that starts is only a hint.
         return track.ToWav(instrument.Loudness * (sound is SoundEvent.Capture or SoundEvent.UploadStart ? 0.8 : 1));
@@ -68,7 +69,7 @@ internal static class SoundPackSynth
 
         // The camera is silent for a moment before it clicks.
         float peak = samples.Max(Math.Abs);
-        int start = Math.Max(0, samples.FindIndex(sample => Math.Abs(sample) > peak * 0.03f) - SampleRate / 1000);
+        int start = Math.Max(0, samples.FindIndex(sample => Math.Abs(sample) > peak * 0.15f) - SampleRate / 1000);
         return [.. samples.Skip(start).Select(sample => sample / peak)];
     }
 
@@ -87,10 +88,10 @@ internal static class SoundPackSynth
 
     private static Hit[] GetHits(SoundPack pack, SoundEvent sound) => (pack, sound) switch
     {
-        // Under the recording: the weight of the camera body, higher when it opens than when it closes.
-        (SoundPack.Shutter, SoundEvent.Capture) => [new(0, -2, 0.5)],
-        (SoundPack.Shutter, SoundEvent.RecordStart) => [new(0, 3, 0.5)],
-        (SoundPack.Shutter, SoundEvent.RecordStop) => [new(0, -6, 0.55)],
+        // Under the recording: the weight of the camera body, higher when it opens than when it closes, and exactly on its clicks.
+        (SoundPack.Shutter, SoundEvent.Capture) => [new(0, 1, 0.12), new(0.022, 0, 0.2), new(0.082, -3, 0.42)],
+        (SoundPack.Shutter, SoundEvent.RecordStart) => [new(0, 0, 0.15), new(0.024, 4, 0.45)],
+        (SoundPack.Shutter, SoundEvent.RecordStop) => [new(0, -1, 0.15), new(0.042, -7, 0.5)],
         // The other events are the camera's small parts: a dial, a lever, a button.
         (SoundPack.Shutter, SoundEvent.Color) => [new(0, 5, 0.8)],
         (SoundPack.Shutter, SoundEvent.Text) => [new(0, 0, 0.7), new(0.07, 4, 0.9)],
@@ -135,17 +136,18 @@ internal static class SoundPackSynth
     private static void StrikeTap(Track track, Hit hit)
     {
         double f = Pitch(392, hit.Pitch);
-        track.Ring(hit.Time, hit.Force, 0.0015, 0.12,
-            new(f, 1, 0.042), new(f * 0.5, 0.5, 0.030), new(f * 1.52, 0.42, 0.022),
+        track.Ring(hit.Time, hit.Force, 0.001, 0.12, 0.35,
+            new(f, 1, 0.040), new(f * 0.5, 0.7, 0.034), new(f * 1.52, 0.42, 0.022),
             new(f * 2.76, 0.2 * hit.Force, 0.012), new(f * 5.1, 0.07 * hit.Force, 0.005));
         track.Noise(hit.Time, hit.Force * 0.3, 0.004, 300, 2600);
+        track.Noise(hit.Time, hit.Force * 0.22, 0.0012, 1800, 5000); // the crisp edge
     }
 
     // Soft: a wooden marimba bar (tuned 1 : 3.9 : 9.2) and a felt mallet. Harder hits are brighter.
     private static void StrikeMarimba(Track track, Hit hit)
     {
         double f = Pitch(392, hit.Pitch);
-        track.Ring(hit.Time, hit.Force, 0.004, 0.08,
+        track.Ring(hit.Time, hit.Force, 0.003, 0.08, 0.08,
             new(f, 1, 0.085), new(f * 3.93, 0.1 * hit.Force, 0.025), new(f * 9.2, 0.015 * hit.Force, 0.008));
         track.Noise(hit.Time, hit.Force * 0.12, 0.010, 200, 1100);
     }
@@ -167,7 +169,7 @@ internal static class SoundPackSynth
     private static void StrikeGlass(Track track, Hit hit)
     {
         double f = Pitch(784, hit.Pitch);
-        track.Ring(hit.Time, hit.Force, 0.0015, 0.2,
+        track.Ring(hit.Time, hit.Force, 0.0015, 0.2, 0,
             new(f * 0.9993, 0.6, 0.13), new(f * 1.0007, 0.6, 0.12), new(f * 0.5, 0.3, 0.05),
             new(f * 2.756, 0.12, 0.05), new(f * 2.761, 0.10, 0.045), new(f * 5.404, 0.03, 0.018));
         track.Noise(hit.Time, hit.Force * 0.06, 0.003, 1000, 5000);
@@ -190,8 +192,8 @@ internal static class SoundPackSynth
     private static void StrikeKey(Track track, Hit hit)
     {
         double size = Pitch(1, hit.Pitch * 0.6);
-        track.Ring(hit.Time, hit.Force, 0.0006, 0.1,
-            new(168 * size, 0.55, 0.022), new(391 * size, 0.8, 0.016), new(742 * size, 0.5, 0.010),
+        track.Ring(hit.Time, hit.Force, 0.0006, 0.1, 0.3,
+            new(168 * size, 0.75, 0.026), new(391 * size, 0.8, 0.016), new(742 * size, 0.5, 0.010),
             new(1580 * size, 0.2, 0.006), new(2870 * size, 0.1, 0.004));
         track.Noise(hit.Time, hit.Force * 0.28, 0.0035, 500, 3600);
     }
@@ -199,16 +201,16 @@ internal static class SoundPackSynth
     // Shutter: one click of the recorded camera, played slower for a larger part and faster for a smaller one.
     private static void StrikeShutter(Track track, Hit hit)
     {
-        var click = LoadRecording("shutter-open.wav").AsSpan((int)(0.019 * SampleRate)).ToArray();
+        var click = LoadRecording("shutter-open.wav").AsSpan((int)(0.0217 * SampleRate)).ToArray();
         track.AddRecording(click, hit.Time, Pitch(1, hit.Pitch * 0.6), hit.Force);
-        StrikeCameraBody(track, hit with { Force = hit.Force * 0.35 });
+        StrikeCameraBody(track, hit with { Force = hit.Force * 0.36 });
     }
 
     private static void StrikeCameraBody(Track track, Hit hit)
     {
         double size = Pitch(1, hit.Pitch * 0.5);
-        track.Ring(hit.Time, hit.Force, 0.0008, 0.08,
-            new(137 * size, 0.42, 0.018), new(286 * size, 0.42, 0.013), new(655 * size, 0.32, 0.008));
+        track.Ring(hit.Time, hit.Force, 0.0008, 0.08, 0.4,
+            new(137 * size, 0.55, 0.024), new(286 * size, 0.42, 0.013), new(655 * size, 0.32, 0.008));
     }
 
     // Arcade: a console's pulse wave with its stepped volume, built from harmonics so it never squeals.
@@ -273,14 +275,15 @@ internal static class SoundPackSynth
         }
 
         /// <param name="width">How far apart the partials sit between left and right.</param>
-        public void Ring(double start, double force, double attack, double width, params Mode[] modes)
+        /// <param name="punch">How much higher the first few milliseconds are: what is struck hard gives a little, then settles.</param>
+        public void Ring(double start, double force, double attack, double width, double punch, params Mode[] modes)
         {
             for (int m = 0; m < modes.Length; m++)
             {
                 var mode = modes[m];
                 double balance = (m % 2 == 0 ? 1 : -1) * width * Math.Min(m, 2) / 2;
                 Add(start, Math.Min(0.6, mode.Decay * 8 + 0.01), (t, side) =>
-                    force * mode.Level * (1 + balance * side) * Fade(t, attack) * Math.Exp(-t / mode.Decay) * Math.Sin(2 * Math.PI * mode.Frequency * t));
+                    force * mode.Level * (1 + balance * side) * Fade(t, attack) * Math.Exp(-t / mode.Decay) * Math.Sin(2 * Math.PI * mode.Frequency * (t + punch * 0.006 * (1 - Math.Exp(-t / 0.006)))));
             }
         }
 
