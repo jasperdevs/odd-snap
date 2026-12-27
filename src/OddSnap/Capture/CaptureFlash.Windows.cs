@@ -17,7 +17,8 @@ internal static partial class CaptureFlash
     private const double Strength = 0.6;
     private static readonly TimeSpan Length = TimeSpan.FromMilliseconds(140);
 
-    // Made while the area is chosen: a window on a new thread takes a while, and holds up the picture. Only for the thread of the overlay.
+    // Made while the area is chosen: a window on a new thread takes a while, and holds up the picture.
+    // Only for the thread of the overlay.
     private static Flash? _next;
 
     /// <summary>Call it when the overlay is shown.</summary>
@@ -74,8 +75,8 @@ internal static partial class CaptureFlash
     }
 
     /// <summary>
-    /// A whole white screen is too much, whichever way it was selected: dragged from corner to corner it misses a pixel. And on some computers a window that is left out of
-    /// pictures leaves a hole in a recording.
+    /// A whole white screen is too much, whichever way it was selected: dragged from corner to corner it misses a pixel.
+    /// And on some computers a window that is left out of pictures leaves a hole in a recording.
     /// </summary>
     internal static bool IsWanted(Rectangle area, IEnumerable<Rectangle> screens, bool recording)
         => !recording && area is { Width: > 0, Height: > 0 } && !screens.Any(Rectangle.Inflate(area, 2, 2).Contains);
