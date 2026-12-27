@@ -8,7 +8,7 @@ namespace OddSnap.Capture;
 
 public sealed partial class ScrollingCaptureForm
 {
-    /// <summary>Pixels the page moves per step while Down is held, about 60 steps a second: a steady reading pace.</summary>
+    /// <summary>Pixels the page moves per step while an arrow key is held, about 60 steps a second: a steady reading pace.</summary>
     private const int HoldScrollStep = 14;
 
     private ScrollStitcher? _stitcher; // only used by the picture being added, see _adding
@@ -16,10 +16,11 @@ public sealed partial class ScrollingCaptureForm
     private int _frameCount;
     private bool _lostTrack;
     private Thread? _holdScroll;
+    private Keys _holdKey;
     private long _stillSince;
     private volatile bool _holdDone;
 
-    /// <summary>How long the page has to stand still while Down is held before that counts as its end. Long enough for more of it to load.</summary>
+    /// <summary>How long the page has to stand still while Down or Right is held before that counts as its end. Long enough for more of it to load.</summary>
     private static readonly TimeSpan EndOfPageWait = TimeSpan.FromSeconds(1.2);
 
     /// <summary>
@@ -89,8 +90,9 @@ public sealed partial class ScrollingCaptureForm
             _stillSince = 0;
         switch (result)
         {
-            case ScrollStitcher.Result.NoChange when frames > 1 && _holdScroll is { IsAlive: true }:
-                // OddSnap is scrolling and the page no longer moves: that was the end of it.
+            case ScrollStitcher.Result.NoChange when frames > 1 && _holdKey is (Keys.Down or Keys.Right) && _holdScroll is { IsAlive: true }:
+                // OddSnap is scrolling and the page no longer moves: that was the end of it. At its start there may be more
+                // to come the other way.
                 if (_stillSince == 0)
                     _stillSince = System.Diagnostics.Stopwatch.GetTimestamp();
                 else if (System.Diagnostics.Stopwatch.GetElapsedTime(_stillSince) >= EndOfPageWait)
@@ -103,7 +105,7 @@ public sealed partial class ScrollingCaptureForm
                 // Scrolled further than a screen since the last picture that fit, or only past empty space. Nothing is
                 // added until a part comes back that is on the page already.
                 _lostTrack = true;
-                _controlBar?.SetStatus(LocalizationService.Translate("Lost track. Scroll back up a little"));
+                _controlBar?.SetStatus(LocalizationService.Translate("Lost track. Scroll back a little"));
                 break;
             case ScrollStitcher.Result.Full:
                 StopHoldScrolling();
@@ -122,10 +124,10 @@ public sealed partial class ScrollingCaptureForm
     }
 
     /// <summary>
-    /// Scrolls the page down at a steady pace for as long as Down is held, like a mouse wheel turned slowly.
+    /// Scrolls the page at a steady pace for as long as an arrow key is held, like a mouse wheel turned slowly.
     /// The page has to be under the pointer, so it is moved there if it is somewhere else.
     /// </summary>
-    private void StartHoldScrolling()
+    private void StartHoldScrolling(Keys key)
     {
         if (_holdScroll is { IsAlive: true } || !Native.User32.CanScrollWheel)
             return;
@@ -134,15 +136,18 @@ public sealed partial class ScrollingCaptureForm
         if (!_screenRegion.Contains(cursor))
             Cursor.Position = new Point(_screenRegion.Left + _screenRegion.Width / 2, _screenRegion.Top + _screenRegion.Height / 2);
 
+        _holdKey = key;
+        int step = key is Keys.Down or Keys.Right ? -HoldScrollStep : HoldScrollStep;
+        bool sideways = key is Keys.Left or Keys.Right;
         var token = _captureCts.Token;
         _holdScroll = new Thread(() =>
         {
             _ = Native.Winmm.timeBeginPeriod(1);
             try
             {
-                while (!_holdDone && !token.IsCancellationRequested && Native.User32.GetAsyncKeyState((int)Keys.Down) < 0)
+                while (!_holdDone && !token.IsCancellationRequested && Native.User32.GetAsyncKeyState((int)key) < 0)
                 {
-                    Native.User32.ScrollWheel(-HoldScrollStep);
+                    Native.User32.ScrollWheel(step, sideways);
                     Thread.Sleep(16);
                 }
             }
@@ -155,7 +160,7 @@ public sealed partial class ScrollingCaptureForm
         _holdScroll.Start();
     }
 
-    /// <summary>Also with Down still held: the capture is over.</summary>
+    /// <summary>Also with the key still held: the capture is over.</summary>
     private void StopHoldScrolling()
     {
         _holdDone = true;

@@ -15,14 +15,14 @@ namespace OddSnap.Capture;
 /// Two-phase scrolling capture:
 /// 1. User selects a region on a fullscreen overlay.
 /// 2. Overlay hides, capturing starts and the shared control bar appears. The user
-///    scrolls the content, or holds the Down key and OddSnap scrolls it. Automatic mode
+///    scrolls the content in any direction, or holds an arrow key and OddSnap scrolls it. Automatic mode
 ///    takes a picture every tenth of a second, and more often while the page moves; manual mode only when the user presses the
 ///    frame button. User clicks Finish (or presses Enter) when done. Escape always cancels.
 /// 3. Each picture is added where it fits, see <see cref="ScrollStitcher"/>.
 /// </summary>
 public sealed partial class ScrollingCaptureForm : ScreenPixelForm
 {
-    internal enum CaptureCommand { None, Finish, Cancel, CaptureFrame, ScrollDown }
+    internal enum CaptureCommand { None, Finish, Cancel, CaptureFrame, Scroll }
 
     public event Action<Bitmap>? CaptureCompleted;
     public event Action? CaptureCancelled;
@@ -170,8 +170,8 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
             case CaptureCommand.CaptureFrame when _state == State.Capturing:
                 CaptureFrame(waitForLast: true);
                 return true;
-            case CaptureCommand.ScrollDown when _state == State.Capturing:
-                StartHoldScrolling();
+            case CaptureCommand.Scroll when _state == State.Capturing:
+                StartHoldScrolling(keyData & Keys.KeyCode);
                 return true;
             default:
                 return false;
@@ -185,7 +185,7 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
             Keys.Escape => CaptureCommand.Cancel,
             Keys.Enter => CaptureCommand.Finish,
             Keys.Space when mode == ScrollingCaptureMode.Manual => CaptureCommand.CaptureFrame,
-            Keys.Down => CaptureCommand.ScrollDown,
+            Keys.Down or Keys.Up or Keys.Left or Keys.Right => CaptureCommand.Scroll,
             _ => CaptureCommand.None
         };
     }
@@ -198,7 +198,7 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
 
         return LocalizationService.Translate(mode == ScrollingCaptureMode.Manual
             ? "Scroll, then capture a frame"
-            : Native.User32.CanScrollWheel ? "Hold \u2193 to scroll, or scroll slowly" : "Scroll slowly");
+            : Native.User32.CanScrollWheel ? "Hold \u2191\u2193\u2190\u2192 to scroll, or scroll slowly" : "Scroll slowly");
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
@@ -277,7 +277,7 @@ public sealed partial class ScrollingCaptureForm : ScreenPixelForm
         };
         if (_captureMode == ScrollingCaptureMode.Manual)
             buttons.Insert(0, new("scrollCapture", "Capture frame", "Space", Primary: false, () => CaptureFrame(waitForLast: true)));
-        _commandKeys = CaptureEscapeKeyHook.InstallKeys(this, _captureMode == ScrollingCaptureMode.Manual ? [Keys.Enter, Keys.Down, Keys.Space] : [Keys.Enter, Keys.Down], key => TryHandleCaptureCommand(key));
+        _commandKeys = CaptureEscapeKeyHook.InstallKeys(this, [Keys.Enter, Keys.Down, Keys.Up, Keys.Left, Keys.Right, .. _captureMode == ScrollingCaptureMode.Manual ? [Keys.Space] : Array.Empty<Keys>()], key => TryHandleCaptureCommand(key));
         _controlBar = new CaptureControlBar(
             _screenRegion,
             FormatCaptureStatus(_captureMode, 0),

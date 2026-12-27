@@ -372,7 +372,7 @@ internal sealed unsafe class MacDesktop : IDesktop
 
     private bool _askedToScroll;
 
-    public void ScrollWheel(int amount)
+    public void ScrollWheel(int amount, bool sideways = false)
     {
         // A notch moves most programs on Windows by 100 pixels. macOS asks the first time, and ignores it until it is allowed.
         const uint pixels = 0;
@@ -384,7 +384,8 @@ internal sealed unsafe class MacDesktop : IDesktop
             return;
         }
 
-        var e = CGEventCreateScrollWheelEvent2(0, pixels, 1, (int)Math.Round(amount * 100 / 120.0), 0, 0);
+        int moved = (int)Math.Round(amount * 100 / 120.0);
+        var e = CGEventCreateScrollWheelEvent2(0, pixels, 2, sideways ? 0 : moved, sideways ? moved : 0, 0);
         CGEventPost(0, e);
         Release(e);
     }

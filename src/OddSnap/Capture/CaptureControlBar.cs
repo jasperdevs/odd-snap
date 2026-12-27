@@ -419,6 +419,10 @@ internal sealed class CaptureControlBar : ScreenPixelForm
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        // The arrows go between buttons once one has the focus. Before that a capture may use them.
+        if (_focused < 0 && keyData is (Keys.Left or Keys.Right) && CommandKey?.Invoke(keyData) == true)
+            return true;
+
         int step = keyData switch
         {
             Keys.Tab or Keys.Right => 1,
