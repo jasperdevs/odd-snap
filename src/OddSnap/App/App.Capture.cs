@@ -603,6 +603,7 @@ public partial class App
                 CaptureDockSide = _settingsService.Settings.CaptureDockSide,
                 UiScale = _settingsService.Settings.UiScale
             };
+            overlay.TakeShortcuts();
             overlay.SetEnabledTools(_settingsService.Settings.EnabledTools);
             overlay.SetToolbarLayout(
                 _settingsService.Settings.ToolbarToolOrderIds,
