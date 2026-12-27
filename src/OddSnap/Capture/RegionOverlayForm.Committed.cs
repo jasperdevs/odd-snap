@@ -26,7 +26,7 @@ public sealed partial class RegionOverlayForm
     private Rectangle WholePicture => new(0, 0, _bmpW, _bmpH);
 
     private object Surroundings => (_screenshot, _editorImage, EditorBounds, _addedBackdrop, AnnotationStrokeShadow,
-        UiChrome.UiScale, UiChrome.SurfaceElevated, UiChrome.SurfaceBorderStrong, UiChrome.SurfaceTextPrimary, UiChrome.SurfaceTextSecondary);
+        UiChrome.Scale, UiChrome.SurfaceElevated, UiChrome.SurfaceBorderStrong, UiChrome.SurfaceTextPrimary, UiChrome.SurfaceTextSecondary);
 
     private bool ShouldKeepCommittedPicture()
         => (long)_bmpW * _bmpH <= MaxCommittedAnnotationCachePixels;

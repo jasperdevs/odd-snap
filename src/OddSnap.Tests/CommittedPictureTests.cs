@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using OddSnap.Capture;
+using OddSnap.Helpers;
 using OddSnap.Models;
 using Xunit;
 
@@ -69,6 +70,64 @@ public sealed class CommittedPictureTests
             fresh.CopyTo(expected);
             var difference = RandomEdits.Difference(RandomEdits.Read(expected), RandomEdits.Read(shown), size.Width);
             Assert.True(difference is null, $"step {step}, {what}: {difference}");
+        }
+    });
+
+    [Theory]
+    [InlineData("Undo")]
+    [InlineData("Redo")]
+    public void NothingStaysDarkWhenASpotlightIsGivenUp(string how) => LargeCaptureTests.OnWindowThread(() =>
+    {
+        var size = new Size(560, 420);
+        using var overlay = Open(size);
+        _ = overlay.Handle;
+        overlay.Size = size;
+        var edits = new RandomEdits(overlay, 1);
+        edits.Call("AddAnnotation", new ArrowAnnotation(new(40, 40), new(120, 90), Color.Red));
+        if (how == "Redo")
+            edits.Call("Undo");
+        edits.Set("_lastCursorPos", new Point(300, 250));
+        edits.Set("_mode", CaptureMode.Spotlight);
+        edits.Set("_blurStart", new Point(200, 150));
+        edits.Set("_isBlurring", true);
+
+        using var window = new GdiScreenReader(size);
+        using var fresh = new GdiScreenReader(size);
+        using var shown = new Bitmap(size.Width, size.Height);
+        using var expected = new Bitmap(size.Width, size.Height);
+        Paint(edits, window, overlay.ClientRectangle);
+        window.CopyTo(shown);
+        var dark = shown.GetPixel(500, 380);
+        var repaint = Rectangle.Empty;
+        overlay.Invalidated += (_, e) => repaint = repaint.IsEmpty ? e.InvalidRect : Rectangle.Union(repaint, e.InvalidRect);
+        edits.Call(how);
+        Paint(edits, window, Rectangle.Intersect(repaint, overlay.ClientRectangle));
+        Paint(edits, fresh, overlay.ClientRectangle);
+        window.CopyTo(shown);
+        fresh.CopyTo(expected);
+        Assert.NotEqual(dark, expected.GetPixel(500, 380));
+        Assert.Null(RandomEdits.Difference(RandomEdits.Read(expected), RandomEdits.Read(shown), size.Width));
+    });
+
+    [Fact]
+    public void ALabelHasOneSizeOnAMonitorWithAnotherScale() => LargeCaptureTests.OnWindowThread(() =>
+    {
+        double before = UiChrome.DpiScale;
+        try
+        {
+            UiChrome.SetDpiScale(1);
+            using var overlay = Open(new(560, 420));
+            var edits = new RandomEdits(overlay, 1);
+            edits.Call("AddAnnotation", new RulerAnnotation(new(100, 200), new(400, 200)));
+            edits.Kept();
+            UiChrome.SetDpiScale(1.5);
+            edits.Call("AddAnnotation", new BlackoutRect(new(250, 190, 8, 8)));
+            using var all = edits.DrawnAtOnce();
+            Assert.Null(RandomEdits.Difference(RandomEdits.Read(all), RandomEdits.Read(edits.Kept()), all.Width));
+        }
+        finally
+        {
+            UiChrome.SetDpiScale(before);
         }
     });
 

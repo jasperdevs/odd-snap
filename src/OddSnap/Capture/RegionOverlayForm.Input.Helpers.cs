@@ -134,8 +134,9 @@ public sealed partial class RegionOverlayForm
             dirty = dirty.IsEmpty ? _lastLivePreviewPaintExtent : Rectangle.Union(dirty, _lastLivePreviewPaintExtent);
 
         bool hadSelectPreview = _selectPreviewAnnotation is not null || _renderSkipIndex >= 0;
-        if (_hasSelection || _freeformPoints.Count > 0)
-            dirty = ClientRectangle; // what was selected gets dark again
+        // What was selected gets dark again, and what was around a spotlight gets bright again.
+        if (_hasSelection || _freeformPoints.Count > 0 || _isBlurring && _mode == CaptureMode.Spotlight)
+            dirty = ClientRectangle;
 
         ResetSelectionDragMoveQueue();
         _isSelecting = false;
