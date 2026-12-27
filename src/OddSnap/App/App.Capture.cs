@@ -575,9 +575,9 @@ public partial class App
     {
         Bitmap? screenshot = null;
         _ = CaptureEscapeKeyHook.WasPressed(); // forgets one from before the shortcut
-        CaptureOverlayHotPathWarmup.Stop();
         try
         {
+            CaptureOverlayHotPathWarmup.Stop();
             var screenshotStarted = PerformanceTrace.Timestamp();
             bool showCursor = _settingsService!.Settings.ShowCursor;
             (screenshot, var bounds) = ScreenCapture.CanSpanMonitors && _settingsService.Settings.OverlayCaptureAllMonitors

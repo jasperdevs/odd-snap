@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Imaging;
+using OddSnap.Helpers;
 using OddSnap.Models;
 using OddSnap.Services;
 
@@ -17,6 +18,7 @@ internal static class CaptureOverlayHotPathWarmup
     private static bool _notNeeded;
     private static Bitmap? _picture;
     private static RegionOverlayForm? _overlay;
+    private static double _dpiScale;
 
     internal static bool IsRunning => _steps is not null;
 
@@ -34,6 +36,7 @@ internal static class CaptureOverlayHotPathWarmup
         if (_notNeeded)
             return;
 
+        _dpiScale = UiChrome.DpiScale;
         _steps = new Queue<Action>(
         [
             () => Make(settings),
@@ -49,10 +52,18 @@ internal static class CaptureOverlayHotPathWarmup
     {
         _notNeeded = true;
         _steps = null;
-        _overlay?.Dispose();
-        _overlay = null;
-        _picture?.Dispose();
-        _picture = null;
+        var (overlay, picture) = (_overlay, _picture);
+        (_overlay, _picture) = (null, null);
+        try
+        {
+            overlay?.Dispose();
+            picture?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            // The real capture goes on without it.
+            AppDiagnostics.LogError("startup.capture-overlay-hot-path-warmup-stop", ex);
+        }
     }
 
     private static void RunNext(Action<Action> post)
@@ -64,7 +75,7 @@ internal static class CaptureOverlayHotPathWarmup
         {
             if (_steps.TryDequeue(out var step))
             {
-                step();
+                RunAtOwnScale(step);
                 post(() => RunNext(post));
                 return;
             }
@@ -75,6 +86,22 @@ internal static class CaptureOverlayHotPathWarmup
         }
 
         Stop();
+    }
+
+    /// <summary>An editor that is open runs on this thread too, and can be on a screen with another scale.</summary>
+    private static void RunAtOwnScale(Action step)
+    {
+        double editorScale = UiChrome.DpiScale;
+        UiChrome.SetDpiScale(_dpiScale);
+        try
+        {
+            step();
+            _dpiScale = UiChrome.DpiScale;
+        }
+        finally
+        {
+            UiChrome.SetDpiScale(editorScale);
+        }
     }
 
     private static void Make(AppSettings settings)

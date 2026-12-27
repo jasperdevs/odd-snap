@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Windows.Forms;
 using OddSnap.Capture;
+using OddSnap.Helpers;
 using OddSnap.Models;
 using Xunit;
 
@@ -73,6 +74,28 @@ public sealed class OpenCaptureTests
 
         CaptureOverlayHotPathWarmup.Begin(new AppSettings(), waiting.Enqueue);
         Assert.Empty(waiting); // a capture has already done its work
+    });
+
+    [Fact]
+    public void TheWarmupLeavesTheScaleOfAnOpenEditorAlone() => LargeCaptureTests.OnWindowThread(() =>
+    {
+        double before = UiChrome.DpiScale;
+        try
+        {
+            UiChrome.SetDpiScale(4.5); // no screen here has this
+            CaptureOverlayHotPathWarmup.ResetForTests();
+            var waiting = new Queue<Action>();
+            CaptureOverlayHotPathWarmup.Begin(new AppSettings(), waiting.Enqueue);
+            while (waiting.TryDequeue(out var step))
+            {
+                step();
+                Assert.Equal(4.5, UiChrome.DpiScale);
+            }
+        }
+        finally
+        {
+            UiChrome.SetDpiScale(before);
+        }
     });
 
     [Fact]
