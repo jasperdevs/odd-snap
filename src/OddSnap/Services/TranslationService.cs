@@ -24,6 +24,7 @@ public static class TranslationService
     private static readonly string ArgosMarkerPath = Path.Combine(ArgosStateDir, "runtime.marker");
     private static readonly string[] ArgosPackages = [ArgosTranslatePackage];
     private static readonly PrivatePythonEnvironment ArgosPython = new(Path.Combine(ArgosStateDir, "env"), "translation.python.start");
+    private static readonly TranslationWorker ArgosWorker = new(() => PythonCommand(["-c", TranslationWorker.BuildScript(ArgosTranslatorScript)]));
     private static readonly object ArgosProbeGate = new();
     private static bool? _cachedArgosReady;
     private static string _cachedArgosStatus = "Checking install state...";
@@ -132,12 +133,17 @@ public static class TranslationService
             return;
 
         progress?.Report("Installing Argos Translate...");
-        await ArgosPython.InstallAsync(ArgosPackages, cancellationToken).ConfigureAwait(false);
+        await ArgosWorker.WhileStoppedAsync(() => ArgosPython.InstallAsync(ArgosPackages, cancellationToken), cancellationToken).ConfigureAwait(false);
         TryWriteArgosMarker();
         UpdateArgosProbeCache(true, "Installed");
     }
 
-    public static async Task UninstallAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+    internal static void StopArgosWorker() => ArgosWorker.Stop();
+
+    public static Task UninstallAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+        => ArgosWorker.WhileStoppedAsync(() => UninstallArgosAsync(progress, cancellationToken), cancellationToken);
+
+    private static async Task UninstallArgosAsync(IProgress<string>? progress, CancellationToken cancellationToken)
     {
         progress?.Report("Uninstalling Argos Translate...");
         if (ArgosPython.IsInstalled(ArgosPackages))
@@ -264,10 +270,7 @@ public static class TranslationService
         }
 
         // Argos Translate
-        var result = await RunPythonAsync(new[]
-        {
-            "-c", BuildArgosTranslateScript(), fromCode, toCode
-        }, cancellationToken, standardInput: text).ConfigureAwait(false);
+        var result = await ArgosWorker.TranslateAsync(text, fromCode, toCode, cancellationToken).ConfigureAwait(false);
 
         if (result.ExitCode != 0)
         {
@@ -374,15 +377,16 @@ public static class TranslationService
         return result.ExitCode == 0;
     }
 
-    private static Task<ProcessRunResult> RunPythonAsync(IEnumerable<string> arguments, CancellationToken cancellationToken, string? standardInput = null)
+    private static Task<ProcessRunResult> RunPythonAsync(IEnumerable<string> arguments, CancellationToken cancellationToken)
+        => ProcessRunner.RunAsync(PythonCommand(arguments), cancellationToken);
+
+    private static ProcessCommand PythonCommand(IEnumerable<string> arguments)
         => ArgosPython.IsInstalled(ArgosPackages)
-            ? ArgosPython.RunAsync(arguments, cancellationToken, standardInput)
+            ? ArgosPython.Command(arguments)
             // Installed by an older version, which put the package in the user's own Python.
-            : PythonRuntimeEnvironment.RunUtf8LauncherAsync(
+            : PythonRuntimeEnvironment.Utf8LauncherCommand(
                 arguments.Prepend(PythonRuntimeEnvironment.DefaultLauncherArgument),
-                cancellationToken,
-                "translation.python.start",
-                standardInput);
+                "translation.python.start");
 
     private static HttpClient CreateGoogleHttpClient()
     {
@@ -423,36 +427,33 @@ public static class TranslationService
         return string.IsNullOrWhiteSpace(payload) ? null : payload.Trim();
     }
 
-    private static string BuildArgosTranslateScript() => """
-import sys
-import argostranslate.translate as tr
+    internal const string ArgosTranslatorScript = """
+def load():
+    global tr
+    import argostranslate.translate as tr
 
-from_code = sys.argv[1]
-to_code = sys.argv[2]
-text = sys.stdin.read()
-
-# Check if language pack is installed, install if needed
-installed = tr.get_installed_languages()
-from_lang = next((l for l in installed if l.code == from_code), None)
-to_lang = next((l for l in installed if l.code == to_code), None)
-
-if not from_lang or not to_lang or not from_lang.get_translation(to_lang):
-    import argostranslate.package as pkg
-    pkg.update_package_index()
-    available = pkg.get_available_packages()
-    match = next((p for p in available if p.from_code == from_code and p.to_code == to_code), None)
-    if not match:
-        raise RuntimeError("No Argos language pack is available for this language pair.")
-    download_path = match.download()
-    pkg.install_from_path(download_path)
+def translate(text, from_code, to_code):
+    # Check if language pack is installed, install if needed
     installed = tr.get_installed_languages()
     from_lang = next((l for l in installed if l.code == from_code), None)
     to_lang = next((l for l in installed if l.code == to_code), None)
-    if not from_lang or not to_lang or not from_lang.get_translation(to_lang):
-        raise RuntimeError("Argos language pack install completed, but the translation pair is still unavailable.")
 
-translated = tr.translate(text, from_code, to_code)
-print(translated)
+    if not from_lang or not to_lang or not from_lang.get_translation(to_lang):
+        import argostranslate.package as pkg
+        pkg.update_package_index()
+        available = pkg.get_available_packages()
+        match = next((p for p in available if p.from_code == from_code and p.to_code == to_code), None)
+        if not match:
+            raise RuntimeError("No Argos language pack is available for this language pair.")
+        download_path = match.download()
+        pkg.install_from_path(download_path)
+        installed = tr.get_installed_languages()
+        from_lang = next((l for l in installed if l.code == from_code), None)
+        to_lang = next((l for l in installed if l.code == to_code), None)
+        if not from_lang or not to_lang or not from_lang.get_translation(to_lang):
+            raise RuntimeError("Argos language pack install completed, but the translation pair is still unavailable.")
+
+    return tr.translate(text, from_code, to_code)
 """;
 
     private static void TryWriteArgosMarker()

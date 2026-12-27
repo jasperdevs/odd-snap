@@ -7,11 +7,19 @@ namespace OddSnap.Services;
 
 internal sealed record ProcessRunResult(int ExitCode, string StdOut, string StdErr);
 
+/// <summary>A program and how to start it.</summary>
+internal sealed record ProcessCommand(
+    string FileName,
+    IEnumerable<string> Arguments,
+    Action<ProcessStartInfo>? Configure = null,
+    string? StartFailureMessage = null,
+    Action<string>? OnStartFailure = null);
+
 internal static class ProcessRunner
 {
     private const int MaxCapturedOutputChars = 256 * 1024;
 
-    public static async Task<ProcessRunResult> RunAsync(
+    public static Task<ProcessRunResult> RunAsync(
         string fileName,
         IEnumerable<string> arguments,
         CancellationToken cancellationToken,
@@ -19,30 +27,15 @@ internal static class ProcessRunner
         Action<ProcessStartInfo>? configure = null,
         string? startFailureMessage = null,
         Action<string>? onStartFailure = null)
+        => RunAsync(new ProcessCommand(fileName, arguments, configure, startFailureMessage, onStartFailure), cancellationToken, standardInput);
+
+    public static async Task<ProcessRunResult> RunAsync(ProcessCommand command, CancellationToken cancellationToken, string? standardInput = null)
     {
-        var psi = CreateStartInfo(fileName, redirectStandardInput: standardInput is not null);
-
-        configure?.Invoke(psi);
-        foreach (var arg in arguments)
-            psi.ArgumentList.Add(arg);
-
         using var errorMode = WindowsErrorModeScope.SuppressSystemDialogs();
-        using var process = new Process { StartInfo = psi };
-        try
-        {
-            if (!process.Start())
-            {
-                var message = startFailureMessage ?? $"Could not start process '{fileName}'.";
-                onStartFailure?.Invoke(message);
-                return new ProcessRunResult(-1, "", message);
-            }
-        }
-        catch (Exception ex) when (ex is Win32Exception or FileNotFoundException or DirectoryNotFoundException)
-        {
-            var message = startFailureMessage ?? $"Could not start process '{fileName}'.";
-            onStartFailure?.Invoke(message);
-            return new ProcessRunResult(-1, "", $"{message} {ex.Message}".Trim());
-        }
+        var failure = TryStart(command, redirectStandardInput: standardInput is not null, out var process);
+        using var ended = process;
+        if (failure is not null)
+            return failure;
 
         var stdoutTask = ReadLimitedOutputAsync(process.StandardOutput, "stdout", cancellationToken);
         var stderrTask = ReadLimitedOutputAsync(process.StandardError, "stderr", cancellationToken);
@@ -64,6 +57,31 @@ internal static class ProcessRunner
         var stdout = await stdoutTask.ConfigureAwait(false);
         var stderr = await stderrTask.ConfigureAwait(false);
         return new ProcessRunResult(process.ExitCode, stdout, stderr);
+    }
+
+    /// <summary>Null when it started, else what went wrong.</summary>
+    internal static ProcessRunResult? TryStart(ProcessCommand command, bool redirectStandardInput, out Process process)
+    {
+        var psi = CreateStartInfo(command.FileName, redirectStandardInput);
+        command.Configure?.Invoke(psi);
+        foreach (var arg in command.Arguments)
+            psi.ArgumentList.Add(arg);
+
+        process = new Process { StartInfo = psi };
+        var message = command.StartFailureMessage ?? $"Could not start process '{command.FileName}'.";
+        try
+        {
+            if (process.Start())
+                return null;
+        }
+        catch (Exception ex) when (ex is Win32Exception or FileNotFoundException or DirectoryNotFoundException)
+        {
+            command.OnStartFailure?.Invoke(message);
+            return new ProcessRunResult(-1, "", $"{message} {ex.Message}".Trim());
+        }
+
+        command.OnStartFailure?.Invoke(message);
+        return new ProcessRunResult(-1, "", message);
     }
 
     internal static ProcessStartInfo CreateStartInfo(string fileName, bool redirectStandardInput)
