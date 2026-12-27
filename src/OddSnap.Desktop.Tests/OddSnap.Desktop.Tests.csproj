@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <Compile Include="..\OddSnap.Tests\SizeBoard.cs" />
+    <Compile Include="..\OddSnap.Tests\StickerEffectsTests.cs" />
   </ItemGroup>
 
 </Project>
