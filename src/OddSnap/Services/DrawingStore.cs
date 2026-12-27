@@ -21,7 +21,21 @@ internal static class DrawingStore
     private static string PathFor(string capture, string extension = DrawingExtension)
     {
         using var file = File.OpenRead(capture);
-        return Path.Combine(Folder, Convert.ToHexString(SHA256.HashData(file)) + extension);
+        return PathFor(file, extension);
+    }
+
+    private static string PathFor(Stream capture, string extension) => Path.Combine(Folder, Convert.ToHexString(SHA256.HashData(capture)) + extension);
+
+    /// <summary>
+    /// By content, because a picture can be saved under any name, also one that ends in .gif or .mp4. What is not
+    /// recognized counts as a picture.
+    /// </summary>
+    private static bool IsRecording(Stream file)
+    {
+        Span<byte> start = stackalloc byte[8];
+        start = start[..file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)];
+        file.Position = 0;
+        return start.StartsWith("GIF8"u8) || start.EndsWith("ftyp"u8) || start.StartsWith((ReadOnlySpan<byte>)[0x1A, 0x45, 0xDF, 0xA3]); // GIF, MP4, WebM and MKV
     }
 
     public static void Save(string capture, DrawingDocument document) => Save(capture, DrawingExtension, file => document.Write(file, capture));
@@ -89,9 +103,15 @@ internal static class DrawingStore
         {
             try
             {
-                return Directory.Exists(Folder) && File.Exists(capture)
-                    ? new[] { PathFor(capture), PathFor(capture, StickerExtension) }.Where(File.Exists).ToArray()
-                    : [];
+                if (!Directory.Exists(Folder) || !File.Exists(capture))
+                    return [];
+
+                // Only pictures have drawings, and reading a long recording to look for them takes seconds.
+                using var file = File.OpenRead(capture);
+                if (IsRecording(file))
+                    return [];
+                string drawing = PathFor(file, DrawingExtension);
+                return new[] { drawing, Path.ChangeExtension(drawing, StickerExtension) }.Where(File.Exists).ToArray();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
