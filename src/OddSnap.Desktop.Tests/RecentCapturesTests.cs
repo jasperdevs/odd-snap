@@ -6,6 +6,7 @@ using OddSnap.Helpers;
 using OddSnap.Services;
 using OddSnap.UI;
 using Xunit;
+using Image = System.Windows.Controls.Image;
 using RadioButton = System.Windows.Controls.RadioButton;
 
 namespace OddSnap.Desktop.Tests;
@@ -78,6 +79,55 @@ public class RecentCapturesTests
         {
             FileDrag.Start = before;
             window.Close();
+        }
+    });
+
+    [Fact]
+    public void RecentCapturesReadTheirSavedThumbnails() => AppThread.Run(() =>
+    {
+        AppThread.UseLook(mac: false, dark: true);
+        using var settings = AppThread.NewSettings(out var folder);
+        var entries = new[] { "one.png", "gone.png", "two.png" }.Select(name => new HistoryEntry { FileName = name, FilePath = SavePicture(folder, name) }).ToArray();
+        File.Delete(entries[1].FilePath);
+        string[] Saved(HistoryEntry entry) => Directory.Exists(HistoryService.ImageThumbnailDir)
+            ? Directory.GetFiles(HistoryService.ImageThumbnailDir, HistoryEntryUtilities.GetStablePathKey(entry.FilePath) + "*")
+            : [];
+
+        bool[] Open()
+        {
+            var window = new RecentCapturesWindow(() => Task.FromResult<IReadOnlyList<HistoryEntry>>(entries));
+            try
+            {
+                window.Show();
+                bool[] shown = [];
+                for (int i = 0; i < 500 && !(shown is [true, _, true] && Saved(entries[0]).Length + Saved(entries[2]).Length == 2); i++)
+                {
+                    Thread.Sleep(10);
+                    AppThread.Settle();
+                    shown = AppThread.Inside<ListBoxItem>(window).Select(row => AppThread.Inside<Image>(row).First().Source is not null).ToArray();
+                }
+                return shown;
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+
+        try
+        {
+            // The first time from the pictures themselves.
+            Assert.Equal([true, false, true], Open());
+            Assert.Empty(Saved(entries[1]));
+
+            // Then nothing opens the whole picture, so it doesn't matter that it can't be read.
+            using var locked = File.Open(entries[0].FilePath, FileMode.Open, FileAccess.Read, FileShare.None);
+            Assert.Equal([true, false, true], Open());
+        }
+        finally
+        {
+            foreach (var file in entries.SelectMany(Saved))
+                File.Delete(file);
         }
     });
 
