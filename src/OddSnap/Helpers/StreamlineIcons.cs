@@ -38,12 +38,16 @@ public static partial class StreamlineIcons
 
     public static Bitmap? RenderBitmap(string id, DrawingColor color, int size, bool active = false)
     {
-        var source = RenderWpf(id, color, size, active);
-        if (source is null)
-            return null;
+        Bitmap? drawn = null;
+        DrawWithoutWpf(id, color, size, active, ref drawn);
+        if (drawn is not null)
+            return drawn;
 
-        return CreateGdiBitmap(source);
+        var source = RenderWpf(id, color, size, active);
+        return source is null ? null : CreateGdiBitmap(source);
     }
+
+    static partial void DrawWithoutWpf(string id, DrawingColor color, int size, bool active, ref Bitmap? drawn);
 
     private static Bitmap CreateGdiBitmap(BitmapSource source)
     {
@@ -68,11 +72,10 @@ public static partial class StreamlineIcons
         if (GdiBitmapCache.TryGetValue(key, out var cached))
             return cached;
 
-        var source = RenderWpf(id, color, size, active);
-        if (source is null)
+        var fresh = RenderBitmap(id, color, size, active);
+        if (fresh is null)
             return null;
 
-        var fresh = CreateGdiBitmap(source);
         if (GdiBitmapCache.Count >= GdiBitmapCacheLimit)
         {
             // Bounded cache: drop everything when full. Icons re-render lazily.
@@ -146,7 +149,7 @@ public static partial class StreamlineIcons
 
     private static Drawing? CreateDrawing(string id, DrawingColor color, bool active, bool forWindow)
     {
-        if (!FluentIconData.Icons.TryGetValue(id, out var icon))
+        if (!FluentIconData.Icons.ContainsKey(id))
             return null;
 
         var brush = new SolidColorBrush(MediaColor.FromArgb(color.A, color.R, color.G, color.B));
@@ -156,11 +159,7 @@ public static partial class StreamlineIcons
         if (own is not null)
             return own;
 
-        var pathData = active ? icon.Filled : icon.Regular;
-        if (string.IsNullOrWhiteSpace(pathData) || GeometryCache.GetOrAdd($"{id}|{active}", _ => ParseGeometry(pathData)) is not { } geometry)
-            return null;
-
-        return new GeometryDrawing(brush, null, geometry);
+        return GetOutline(id, active) is { } geometry ? new GeometryDrawing(brush, null, geometry) : null;
     }
 
     private static BitmapSource? RenderWpfUncached(string id, DrawingColor color, int size, bool active)
@@ -187,12 +186,14 @@ public static partial class StreamlineIcons
     }
 
     /// <summary>The icon's vector outline in a 20x20 box (regular weight), for crisp WPF display at any size.</summary>
-    public static Geometry? GetGeometry(string id)
+    public static Geometry? GetGeometry(string id) => GetOutline(id, active: false);
+
+    private static Geometry? GetOutline(string id, bool active)
     {
-        if (!FluentIconData.Icons.TryGetValue(id, out var icon) || string.IsNullOrWhiteSpace(icon.Regular))
+        if (!FluentIconData.Icons.TryGetValue(id, out var icon) || (active ? icon.Filled : icon.Regular) is not { } pathData || string.IsNullOrWhiteSpace(pathData))
             return null;
 
-        return GeometryCache.GetOrAdd($"{id}|False", _ => ParseGeometry(icon.Regular));
+        return GeometryCache.GetOrAdd($"{id}|{active}", _ => ParseGeometry(pathData));
     }
 
     private static Geometry? ParseGeometry(string pathData)

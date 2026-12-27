@@ -149,8 +149,12 @@ internal static class CaptureOverlayThread
     {
         using var screenPixels = new Native.PerMonitorDpiScope();
         Control? invoker = null;
+        // Without a window that stays, Windows ends its text input for this thread with every capture, and starts it
+        // again while the next one opens. That can take until something times out, after two seconds.
+        var stays = new NativeWindow();
         try
         {
+            stays.CreateHandle(new CreateParams { Caption = "OddSnap", Style = unchecked((int)0x80000000), ExStyle = 0x80 }); // WS_POPUP, WS_EX_TOOLWINDOW
             invoker = new Control();
             _ = invoker.Handle;
 
@@ -202,6 +206,7 @@ internal static class CaptureOverlayThread
                     _thread = null;
             }
 
+            stays.DestroyHandle();
             try
             {
                 invoker?.Dispose();

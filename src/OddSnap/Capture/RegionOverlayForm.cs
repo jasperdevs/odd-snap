@@ -442,11 +442,14 @@ public sealed partial class RegionOverlayForm : ScreenPixelForm
         _selectionMoveTimer.Tick += (_, _) => FlushPendingSelectionDragMove();
 
         if (!IsEditor)
-        {
-            _currentOverlay = this;
             _windowBehind = new WindowBehind();
-        }
     }
+
+    /// <summary>
+    /// From now on the shortcuts of other tools switch this overlay. Not every overlay is on its way to the screen: the
+    /// one that only warms things up took the first shortcut, and nothing happened.
+    /// </summary>
+    internal void TakeShortcuts() => _currentOverlay = this;
 
     public static bool TrySwitchCurrentOverlayMode(CaptureMode mode)
     {

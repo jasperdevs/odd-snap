@@ -574,6 +574,7 @@ public partial class App
     private void RunOverlayCaptureSession(CaptureMode initialMode, bool useAiRedirect, bool copyOnly, long requestedAt)
     {
         Bitmap? screenshot = null;
+        _ = CaptureEscapeKeyHook.WasPressed(); // forgets one from before the shortcut
         try
         {
             var screenshotStarted = PerformanceTrace.Timestamp();
@@ -603,6 +604,7 @@ public partial class App
                 CaptureDockSide = _settingsService.Settings.CaptureDockSide,
                 UiScale = _settingsService.Settings.UiScale
             };
+            overlay.TakeShortcuts();
             overlay.SetEnabledTools(_settingsService.Settings.EnabledTools);
             overlay.SetToolbarLayout(
                 _settingsService.Settings.ToolbarToolOrderIds,

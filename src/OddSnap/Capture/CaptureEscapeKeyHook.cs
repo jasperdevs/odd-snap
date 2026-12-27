@@ -32,6 +32,12 @@ internal sealed class CaptureEscapeKeyHook : IDisposable
         return hook._hook == IntPtr.Zero ? null : hook;
     }
 
+    /// <summary>
+    /// Whether Escape was pressed since this was last asked. For while the overlay is being made: a hook then would hold
+    /// up every key on the computer until this thread has time for it.
+    /// </summary>
+    public static bool WasPressed() => User32.GetAsyncKeyState((int)User32.VK_ESCAPE) != 0;
+
     /// <summary>Keys that work whatever has the keyboard. Null where the capture bar takes it instead, like on Windows.</summary>
     public static IDisposable? InstallKeys(Control target, Keys[] keys, Action<Keys> pressed) => null;
 
