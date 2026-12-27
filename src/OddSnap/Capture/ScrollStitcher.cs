@@ -80,7 +80,7 @@ internal sealed class ScrollStitcher : IDisposable
             {
                 // The first move tells which way the page goes. Fitting both ways would tell nothing.
                 var (lastTurned, turned) = (_last.Turned(), lines.Turned());
-                if (ScrollMatch.Find(lastTurned, turned) is { Shift: not 0 } across)
+                if (ScrollMatch.Find(lastTurned, turned, exactly: true) is { Shift: not 0 } across)
                 {
                     if (found is not null)
                         return Result.NoMatch;

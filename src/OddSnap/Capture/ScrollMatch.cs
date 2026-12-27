@@ -243,7 +243,8 @@ internal static class ScrollMatch
     /// <summary>Lines compared at most, spread over the picture.</summary>
     private const int Samples = 300;
 
-    public static Match? Find(ScrollLines before, ScrollLines after)
+    /// <param name="exactly">Only where lines are exactly the same.</param>
+    public static Match? Find(ScrollLines before, ScrollLines after, bool exactly = false)
     {
         int count = after.Count;
         var changed = new ulong[count];
@@ -311,7 +312,7 @@ internal static class ScrollMatch
             && canMove && Moved(painted.From, painted.To, paintedBefore, sure: true) is { } filled)
             return filled;
         // Between two pixels, or with other smoothing, nothing is exactly the same any more.
-        if (canMove && FindBlurred(before, after, top, bottom, moving) is { } blurred)
+        if (canMove && !exactly && FindBlurred(before, after, top, bottom, moving) is { } blurred)
             return new(blurred, header, footer, Unsure: blurred == 0);
         return null;
 
@@ -518,7 +519,7 @@ internal static class ScrollMatch
         rows = [.. rows.Where((_, i) => i % step == 0)];
 
         var scores = new List<(int Shift, double Score)>();
-        int most = content - content / 4;
+        int most = content / 2;
         for (int shift = -most; shift <= most; shift++)
         {
             int good = 0, all = 0;
