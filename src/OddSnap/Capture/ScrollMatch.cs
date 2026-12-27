@@ -560,7 +560,7 @@ internal static class ScrollMatch
             return null;
         // Less sure than with lines that are the same, so nothing else may come close, as another row of a table would.
         var best = tried.MinBy(one => one.Difference);
-        if (Math.Abs(best.Shift) > content / 2 || tried.Any(one => Math.Abs(one.Shift - best.Shift) > 2 && one.Difference < best.Difference * 1.6))
+        if (Math.Abs(best.Shift) > content / 2 || tried.Any(one => Math.Abs(one.Shift - best.Shift) > 2 && one.Difference < best.Difference * 2.2))
             return null;
 
         // Where many parts are exactly the same, the others are not smoothed: they are something else. And nearly every
