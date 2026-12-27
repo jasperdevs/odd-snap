@@ -13,6 +13,7 @@ namespace OddSnap.Tests;
 /// Zoomed in, the editor keeps a copy of the finished picture and repaints only what changed. What is on the window has to be
 /// what painting all of it again would give. No window here is ever visible.
 /// </summary>
+[Collection(nameof(LargeCaptureTests))] // alone: it changes between light and dark, and other tests set that too
 public sealed class ZoomedEditorTests
 {
     private const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic;
