@@ -62,6 +62,8 @@ public static partial class UninstallService
     {
         TryDeleteDirectory(RembgRuntimeService.ModelCacheDirectory);
         TryDeleteDirectory(RembgRuntimeService.RootDirectory);
+        OpenSourceTranslationRuntimeService.StopWorker();
+        TranslationService.StopArgosWorker();
         TryDeleteDirectory(OpenSourceTranslationRuntimeService.RootDirectory);
         TryDeleteDirectory(TranslationService.ArgosDirectory);
     }

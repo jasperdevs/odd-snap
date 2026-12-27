@@ -19,26 +19,20 @@ internal static partial class PythonRuntimeEnvironment
         return ProcessRunner.RunAsync(python, rest, cancellationToken);
     }
 
-    public static Task<ProcessRunResult> RunUtf8LauncherAsync(
-        IEnumerable<string> arguments,
-        CancellationToken cancellationToken,
-        string diagnosticCategory,
-        string? standardInput = null)
+    public static ProcessCommand Utf8LauncherCommand(IEnumerable<string> arguments, string diagnosticCategory)
     {
         var (python, rest) = FindLauncher(arguments);
-        return ProcessRunner.RunAsync(
+        return new ProcessCommand(
             python,
             rest,
-            cancellationToken,
-            standardInput,
-            configure: psi =>
+            Configure: psi =>
             {
                 psi.EnvironmentVariables["PYTHONUTF8"] = "1";
                 psi.StandardOutputEncoding = System.Text.Encoding.UTF8;
                 psi.StandardErrorEncoding = System.Text.Encoding.UTF8;
             },
-            startFailureMessage: "Could not start Python launcher.",
-            onStartFailure: message => AppDiagnostics.LogWarning(diagnosticCategory, message));
+            StartFailureMessage: "Could not start Python launcher.",
+            OnStartFailure: message => AppDiagnostics.LogWarning(diagnosticCategory, message));
     }
 
     public static async Task<string?> ResolveCompatibleOnnxRuntimeLauncherAsync(CancellationToken cancellationToken)

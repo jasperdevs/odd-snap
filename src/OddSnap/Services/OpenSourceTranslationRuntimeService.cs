@@ -25,6 +25,7 @@ public static class OpenSourceTranslationRuntimeService
     private static readonly string RuntimeVersionPath = Path.Combine(RootDir, "runtime.version");
 
     private static readonly PrivatePythonEnvironment Python = new(Path.Combine(RootDir, "env"), "translation.local.python-start");
+    private static readonly TranslationWorker Worker = new(() => PythonCommand(["-c", TranslationWorker.BuildScript(TranslatorScript), ModelDir, TokenizerDir]));
 
     private static readonly object ProbeGate = new();
     private static bool? _cachedReady;
@@ -38,30 +39,38 @@ public static class OpenSourceTranslationRuntimeService
         if (await IsRuntimeReadyAsync(cancellationToken).ConfigureAwait(false))
             return;
 
-        progress?.Report("Installing local translation dependencies...");
-        await Python.InstallAsync(RuntimePackages, cancellationToken).ConfigureAwait(false);
+        await Worker.WhileStoppedAsync(async () =>
+        {
+            progress?.Report("Installing local translation dependencies...");
+            await Python.InstallAsync(RuntimePackages, cancellationToken).ConfigureAwait(false);
 
-        progress?.Report("Preparing local translation model...");
-        await PrepareRuntimeAsync(progress, cancellationToken).ConfigureAwait(false);
+            progress?.Report("Preparing local translation model...");
+            await PrepareRuntimeAsync(progress, cancellationToken).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
         UpdateProbeCache(true, "Installed");
     }
 
-    public static Task UninstallAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+    internal static void StopWorker() => Worker.Stop();
+
+    public static async Task UninstallAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
         progress?.Report("Removing local translation runtime...");
         try
         {
-            if (Directory.Exists(RootDir))
-                Directory.Delete(RootDir, recursive: true);
+            await Worker.WhileStoppedAsync(() =>
+            {
+                if (Directory.Exists(RootDir))
+                    Directory.Delete(RootDir, recursive: true);
+                return Task.CompletedTask;
+            }, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             AppDiagnostics.LogError("translation.local.uninstall", ex);
             throw new InvalidOperationException($"Couldn't remove the local translation runtime: {ex.Message}", ex);
         }
 
         UpdateProbeCache(false, "Not installed");
-        return Task.CompletedTask;
     }
 
     public static async Task<bool> IsRuntimeReadyAsync(CancellationToken cancellationToken = default)
@@ -115,15 +124,7 @@ public static class OpenSourceTranslationRuntimeService
     {
         await EnsureInstalledAsync(null, cancellationToken).ConfigureAwait(false);
 
-        var result = await RunPythonAsync(new[]
-        {
-            "-c",
-            BuildTranslateScript(),
-            fromCode,
-            toCode,
-            ModelDir,
-            TokenizerDir
-        }, cancellationToken, standardInput: text).ConfigureAwait(false);
+        var result = await Worker.TranslateAsync(text, fromCode, toCode, cancellationToken).ConfigureAwait(false);
 
         if (result.ExitCode != 0)
         {
@@ -134,15 +135,16 @@ public static class OpenSourceTranslationRuntimeService
         return result.StdOut.TrimEnd();
     }
 
-    private static Task<ProcessRunResult> RunPythonAsync(IEnumerable<string> arguments, CancellationToken cancellationToken, string? standardInput = null)
+    private static Task<ProcessRunResult> RunPythonAsync(IEnumerable<string> arguments, CancellationToken cancellationToken)
+        => ProcessRunner.RunAsync(PythonCommand(arguments), cancellationToken);
+
+    private static ProcessCommand PythonCommand(IEnumerable<string> arguments)
         => Python.IsInstalled(RuntimePackages)
-            ? Python.RunAsync(arguments, cancellationToken, standardInput)
+            ? Python.Command(arguments)
             // Installed by an older version, which put the packages in the user's own Python.
-            : PythonRuntimeEnvironment.RunUtf8LauncherAsync(
+            : PythonRuntimeEnvironment.Utf8LauncherCommand(
                 arguments.Prepend(PythonRuntimeEnvironment.DefaultLauncherArgument),
-                cancellationToken,
-                "translation.local.python-start",
-                standardInput);
+                "translation.local.python-start");
 
     private static string GetPythonFailureMessage(ProcessRunResult result, string fallback)
     {
@@ -313,50 +315,46 @@ with open(runtime_version_path, "w", encoding="utf-8") as version_file:
 print("ok")
 """;
 
-    private static string BuildTranslateScript() => """
-import sys
-
-import ctranslate2
-import langid
-from transformers import AutoTokenizer
-
-from_code = sys.argv[1].strip().lower()
-to_code = sys.argv[2].strip().lower()
-model_dir = sys.argv[3]
-tokenizer_dir = sys.argv[4]
-text = sys.stdin.read()
-
+    internal const string TranslatorScript = """
 aliases = {
     "nb": "no",
     "he": "he",
     "zh": "zh",
 }
 
-tokenizer = AutoTokenizer.from_pretrained(tokenizer_dir, use_fast=False)
-available = set(tokenizer.lang_code_to_token.keys())
+def load():
+    global langid, tokenizer, available, translator
+    import ctranslate2
+    import langid
+    from transformers import AutoTokenizer
 
-def resolve_language(code):
-    if code == "auto":
-        code = langid.classify(text)[0].lower()
-    code = aliases.get(code, code)
-    if code not in available:
-        raise SystemExit(f"Language '{code}' is not supported by the open-source local model.")
-    return code
+    model_dir, tokenizer_dir = sys.argv[1:3]
+    tokenizer = AutoTokenizer.from_pretrained(tokenizer_dir, use_fast=False)
+    available = set(tokenizer.lang_code_to_token.keys())
+    translator = ctranslate2.Translator(model_dir, device="cpu", compute_type="int8")
 
-source_language = resolve_language(from_code)
-target_language = resolve_language(to_code)
+def translate(text, from_code, to_code):
+    def resolve_language(code):
+        code = code.strip().lower()
+        if code == "auto":
+            code = langid.classify(text)[0].lower()
+        code = aliases.get(code, code)
+        if code not in available:
+            raise SystemExit(f"Language '{code}' is not supported by the open-source local model.")
+        return code
 
-tokenizer.src_lang = source_language
-source_tokens = tokenizer.convert_ids_to_tokens(tokenizer.encode(text))
-target_prefix = [tokenizer.lang_code_to_token[target_language]]
+    source_language = resolve_language(from_code)
+    target_language = resolve_language(to_code)
 
-translator = ctranslate2.Translator(model_dir, device="cpu", compute_type="int8")
-result = translator.translate_batch([source_tokens], target_prefix=[target_prefix], beam_size=4, max_batch_size=1)
-target_tokens = result[0].hypotheses[0]
-if target_tokens and target_tokens[0] == tokenizer.lang_code_to_token[target_language]:
-    target_tokens = target_tokens[1:]
+    tokenizer.src_lang = source_language
+    source_tokens = tokenizer.convert_ids_to_tokens(tokenizer.encode(text))
+    target_prefix = [tokenizer.lang_code_to_token[target_language]]
 
-translated = tokenizer.decode(tokenizer.convert_tokens_to_ids(target_tokens), skip_special_tokens=True)
-print(translated)
+    result = translator.translate_batch([source_tokens], target_prefix=[target_prefix], beam_size=4, max_batch_size=1)
+    target_tokens = result[0].hypotheses[0]
+    if target_tokens and target_tokens[0] == tokenizer.lang_code_to_token[target_language]:
+        target_tokens = target_tokens[1:]
+
+    return tokenizer.decode(tokenizer.convert_tokens_to_ids(target_tokens), skip_special_tokens=True)
 """;
 }
