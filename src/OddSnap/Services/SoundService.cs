@@ -21,10 +21,17 @@ public static partial class SoundService
     /// <summary>A pack and its sounds, each made when it is first heard.</summary>
     private sealed class PackSounds(SoundPack pack)
     {
+        private const int Takes = 5;
         private readonly Lazy<byte[]>[] _sounds = [.. Enum.GetValues<SoundEvent>().Select(sound => new Lazy<byte[]>(() => SoundPackSynth.Render(pack, sound)))];
+        private readonly Lazy<byte[]>[] _captures = [.. Enumerable.Range(0, Takes).Select(take => new Lazy<byte[]>(() => SoundPackSynth.Render(pack, SoundEvent.Capture, take)))];
+        private int _take = -1;
 
         public SoundPack Pack => pack;
         public Lazy<byte[]> this[SoundEvent sound] => _sounds[(int)sound];
+
+        /// <summary>Captures are heard most, so they take turns: like a real button, never quite the same twice in a row.</summary>
+        public Lazy<byte[]> Next(SoundEvent sound)
+            => sound == SoundEvent.Capture ? _captures[(uint)Interlocked.Increment(ref _take) % Takes] : _sounds[(int)sound];
     }
 
     private static volatile PackSounds _sounds = new(SoundPack.Default);
@@ -128,7 +135,7 @@ public static partial class SoundService
     private static void Play(SoundEvent sound)
     {
         if (!IsPlaybackSuppressed)
-            PlayAsync(_sounds[sound]);
+            PlayAsync(_sounds.Next(sound));
     }
 
     /// <summary>Every event sound for the current pack (used by tests).</summary>
