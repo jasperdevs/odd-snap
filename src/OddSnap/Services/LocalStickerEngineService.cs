@@ -178,20 +178,21 @@ public static class LocalStickerEngineService
 
         void Draw(Rectangle cell)
         {
-            foreach (var mask in masks)
+            foreach (var (moveX, moveY, colors) in masks)
             {
-                var area = Rectangle.Intersect(cell, new Rectangle(padding + mask.X, padding + mask.Y, width, height));
+                var area = Rectangle.Intersect(cell, new Rectangle(padding + moveX, padding + moveY, width, height));
                 for (int y = area.Top; y < area.Bottom; y++)
                 {
-                    var alphas = AlphaRow(y - padding - mask.Y) - (padding + mask.X) * 4;
+                    var alphas = AlphaRow(y - padding - moveY) - (padding + moveX) * 4;
                     var pixels = (uint*)((byte*)to.Scan0 + (long)y * to.Stride);
                     for (int x = area.Left; x < area.Right; x++)
                     {
-                        // Black, white or a gray in between. GDI+ rounds down each time, which shows in the end, and Skia does not.
-                        uint over = mask.Colors[alphas[x * 4]], under = pixels[x], rest = 255 - (over >> 24);
-                        uint gray = (over & 255) + Part(Part(under & 255, under >> 24), rest), alpha = (over >> 24) + Part(under >> 24, rest);
-                        if (alpha == 0)
+                        uint over = colors[alphas[x * 4]], under = pixels[x], rest = 255 - (over >> 24);
+                        if ((over | under) == 0)
                             continue;
+
+                        // Black, white or a gray in between. GDI+ rounds down each time, which shows in the end, and Skia does not.
+                        uint gray = (over & 255) + Part(Part(under & 255, under >> 24), rest), alpha = (over >> 24) + Part(under >> 24, rest);
 #if WINDOWS
                         gray = gray * (0xFF0000 / alpha) >> 16;
 #else

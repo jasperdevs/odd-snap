@@ -103,7 +103,7 @@ internal sealed class StickerDocument
     public byte[] ReadResult(Rectangle area, bool premultiplied)
     {
         var result = new byte[area.Width * area.Height * 4];
-        Parallel.For(0, area.Height, y =>
+        for (int y = 0; y < area.Height; y++)
         {
             for (int x = 0; x < area.Width; x++)
             {
@@ -115,7 +115,7 @@ internal sealed class StickerDocument
                     result[to + channel] = premultiplied ? (byte)((pixels[from * 4 + channel] * alpha + 127) / 255) : pixels[from * 4 + channel];
                 result[to + 3] = (byte)alpha;
             }
-        });
+        }
 
         return result;
     }
