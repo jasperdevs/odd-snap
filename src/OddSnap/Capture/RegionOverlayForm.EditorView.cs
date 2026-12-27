@@ -1,8 +1,10 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using OddSnap.Helpers;
 using OddSnap.Models;
+using OddSnap.Presentation;
 
 namespace OddSnap.Capture;
 
@@ -24,6 +26,14 @@ public sealed partial class RegionOverlayForm
 
     private Bitmap? _editorFitted; // the whole picture as large as it is shown, so painting it stays quick and sharp
     private Bitmap? _editorFittedFrom;
+
+    /// <summary>Everything the zoomed picture and its finished drawings look like depends on, besides the drawings themselves.</summary>
+    private sealed record ZoomedView(float Zoom, bool ShowsAll, PointF Offset, Size Window, Rectangle Shown, Bitmap Screenshot, Bitmap? Picture,
+        int SkippedDrawing, bool Shadow, bool Dark, ContrastPalette? Contrast, double UiScale, double Scale);
+
+    private readonly GdiBlitSource _zoomedPicture = new(); // what does not change while something is being drawn
+    private ZoomedView? _zoomedPictureOf, _paintedView;
+    private Annotation[] _zoomedPictureDrawings = [];
 
     /// <summary>True when the canvas is not shown as it is: zoomed in, or in a window with another size than it was made for.</summary>
     private bool IsEditorZoomed => _editorZoom != 1f || !_editorOffset.IsEmpty;
@@ -110,13 +120,29 @@ public sealed partial class RegionOverlayForm
         EditorViewChanged();
     }
 
-    /// <summary>Repaints everything when a small change on the canvas shows elsewhere: zoomed in, or around a spotlight.</summary>
+    /// <summary>
+    /// Repaints a part of the canvas, wherever that is in the window. Everything when a small change shows elsewhere:
+    /// around a spotlight, and zoomed in for what keeps its own size there, is measured for another one, or is a picture:
+    /// scaling only a part of that gives slightly other colors.
+    /// </summary>
     private new void Invalidate(Rectangle area)
     {
-        if (IsEditorZoomed || _selectPreviewAnnotation is SpotlightAnnotation || _isBlurring && _mode == CaptureMode.Spotlight)
+        if (_selectPreviewAnnotation is SpotlightAnnotation || _isBlurring && _mode == CaptureMode.Spotlight
+            || IsEditorZoomed && (area.IsEmpty || area.Contains(ClientRectangle) || _isTyping || IsSelectionCaptureMode()
+                || _mode == CaptureMode.Emoji || _selectPreviewAnnotation is TextAnnotation or EmojiAnnotation or ImageAnnotation))
+        {
             base.Invalidate();
-        else
-            base.Invalidate(area);
+            return;
+        }
+
+        if (IsEditorZoomed)
+        {
+            // Soft edges reach a little further.
+            var view = RectangleF.Inflate(ToView(area), 2, 2);
+            area = Rectangle.FromLTRB((int)Math.Floor(view.Left), (int)Math.Floor(view.Top), (int)Math.Ceiling(view.Right), (int)Math.Ceiling(view.Bottom));
+        }
+
+        base.Invalidate(area);
     }
 
     /// <summary>Translates a mouse position to the canvas, unless it is on a toolbar or menu. Null: already handled.</summary>
@@ -204,8 +230,67 @@ public sealed partial class RegionOverlayForm
         base.OnKeyUp(e);
     }
 
+    /// <summary>
+    /// The zoomed picture and what is around it. Scaling it takes long, so it is kept: the mouse moves far more often
+    /// than the picture changes. Leaves <paramref name="g"/> ready for drawing on the canvas.
+    /// </summary>
+    private void PaintZoomedEditor(Graphics g, Rectangle clip)
+    {
+        var view = new ZoomedView(_editorZoom, _editorZoom <= _editorFitZoom, _editorOffset, ClientSize, EditorBounds, _screenshot, _editorImage,
+            _renderSkipIndex, AnnotationStrokeShadow, Theme.IsDark, Theme.Contrast, UiChrome.UiScale, UiChrome.Scale);
+        // While zooming and moving around every paint is another view, and keeping those would only cost time.
+        bool moving = _paintedView is not { } last || (last.Zoom, last.Offset, last.Window) != (view.Zoom, view.Offset, view.Window);
+        _paintedView = view;
+        if (moving || view.Window.Width <= 0 || view.Window.Height <= 0)
+        {
+            var state = g.Save();
+            RenderZoomedEditor(g);
+            g.Restore(state);
+        }
+        else
+        {
+            if (view != _zoomedPictureOf || !_zoomedPictureDrawings.AsSpan().SequenceEqual(CollectionsMarshal.AsSpan(_drawings), ReferenceEqualityComparer.Instance))
+            {
+                _zoomedPictureOf = null;
+                using (var kept = _zoomedPicture.Draw(view.Window))
+                {
+                    kept.TextRenderingHint = g.TextRenderingHint;
+                    kept.CompositingMode = g.CompositingMode;
+                    RenderZoomedEditor(kept);
+                }
+
+                _zoomedPictureOf = view;
+                _zoomedPictureDrawings = _drawings.ToArray();
+            }
+
+            _zoomedPicture.Blit(g, clip);
+        }
+
+        ShowCanvas(g);
+        g.CompositingMode = CompositingMode.SourceOver;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+    }
+
+    private void ForgetZoomedPicture()
+    {
+        if (_paintedView is null)
+            return;
+
+        _zoomedPicture.Dispose();
+        _zoomedPictureOf = _paintedView = null;
+        _zoomedPictureDrawings = [];
+    }
+
+    private void ShowCanvas(Graphics g)
+    {
+        g.TranslateTransform(_editorOffset.X, _editorOffset.Y);
+        g.ScaleTransform(_editorZoom, _editorZoom);
+        g.PixelOffsetMode = PixelOffsetMode.Half;
+    }
+
     /// <summary>The picture with its annotations, zoomed. Uses the full-size image, so zooming in shows real detail.</summary>
-    private void PaintZoomedEditor(Graphics g)
+    private void RenderZoomedEditor(Graphics g)
     {
         bool showsAll = _editorZoom <= _editorFitZoom;
         if (showsAll)
@@ -213,17 +298,23 @@ public sealed partial class RegionOverlayForm
             var view = Rectangle.Round(ToView(EditorBounds));
             g.DrawImageUnscaled(GetFittedPicture(view.Size), view.Location);
         }
+        else
+        {
+            // Under the soft edges and what is see-through, where the last paint would shine through otherwise.
+            using var background = new SolidBrush(EditorCanvasBackground);
+            g.FillRectangle(background, Rectangle.Round(ToView(EditorBounds)));
+        }
 
-        g.TranslateTransform(_editorOffset.X, _editorOffset.Y);
-        g.ScaleTransform(_editorZoom, _editorZoom);
+        ShowCanvas(g);
         g.InterpolationMode = EditorZoomPercent >= 200 ? InterpolationMode.NearestNeighbor : InterpolationMode.HighQualityBilinear;
-        g.PixelOffsetMode = PixelOffsetMode.Half;
         g.CompositingMode = CompositingMode.SourceOver;
         if (!showsAll)
             g.DrawImage(_editorImage!, EditorBounds);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         RenderAnnotationsTo(g);
+        g.CompositingMode = CompositingMode.SourceOver;
+        PaintAroundEditorImage(g);
     }
 
     private Bitmap GetFittedPicture(Size size)

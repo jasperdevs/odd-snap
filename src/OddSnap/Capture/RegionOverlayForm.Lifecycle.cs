@@ -711,6 +711,7 @@ public sealed partial class RegionOverlayForm
                 unpainted.Dispose();
             _committedAnnotationsBitmap?.Dispose();
             _editorFitted?.Dispose();
+            _zoomedPicture.Dispose();
             _emojiRenderer.Dispose();
             _readoutFont.Dispose();
             _mutedBrush.Dispose();

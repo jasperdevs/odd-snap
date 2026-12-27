@@ -190,6 +190,8 @@ internal static class LayeredWindowSurface
 /// <summary>Copies the picture of the screen behind the overlay.</summary>
 internal sealed class GdiBlitSource : IDisposable
 {
+    private Bitmap? _drawn;
+
     public void Blit(Graphics g, Bitmap source, Rectangle rect)
     {
         if (rect.Width <= 0 || rect.Height <= 0)
@@ -200,7 +202,25 @@ internal sealed class GdiBlitSource : IDisposable
         g.CompositingMode = mode;
     }
 
-    public void Dispose() { }
+    /// <summary>For a picture that is drawn here instead of copied. It starts as whatever was there.</summary>
+    public Graphics Draw(Size size)
+    {
+        if (_drawn?.Size != size)
+        {
+            Dispose();
+            _drawn = new Bitmap(size.Width, size.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        }
+
+        return Graphics.FromImage(_drawn);
+    }
+
+    public void Blit(Graphics g, Rectangle rect) => Blit(g, _drawn!, rect);
+
+    public void Dispose()
+    {
+        _drawn?.Dispose();
+        _drawn = null;
+    }
 }
 
 internal static partial class WindowParts

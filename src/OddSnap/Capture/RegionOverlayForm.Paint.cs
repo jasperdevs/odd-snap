@@ -44,7 +44,7 @@ public sealed partial class RegionOverlayForm
         g.CompositingMode = CompositingMode.SourceCopy;
         if (IsEditorZoomed)
         {
-            PaintZoomedEditor(g);
+            PaintZoomedEditor(g, clip);
         }
         else if (ShouldCacheCommittedAnnotationsBitmap())
         {
@@ -64,8 +64,11 @@ public sealed partial class RegionOverlayForm
             }
         }
         g.CompositingMode = CompositingMode.SourceOver;
-        if (IsEditor)
+        if (IsEditor && !IsEditorZoomed)
+        {
+            ForgetZoomedPicture();
             PaintAroundEditorImage(g);
+        }
 
         bool isSelectionMode = IsSelectionCaptureMode();
         // Zoomed in, what is chosen is still shown on the window: dark around all of it, and with a label that can be read.

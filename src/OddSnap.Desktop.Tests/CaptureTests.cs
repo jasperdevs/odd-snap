@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Reflection;
 using System.Windows.Forms;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -172,6 +173,56 @@ public class CaptureTests
         window.KeyPressQwerty(PhysicalKey.Z, AppThread.CommandKey);
         AppThread.Settle();
         Assert.False(editor.HasEditorChanges);
+        editor.Close();
+        AppThread.Settle();
+    });
+
+    [Theory]
+    [InlineData(PhysicalKey.A)] // arrow
+    [InlineData(PhysicalKey.G)] // magnifier
+    [InlineData(PhysicalKey.B)] // blur
+    public void ZoomedInTheWindowShowsWhatPaintingAllOfItWould(PhysicalKey tool) => AppThread.Run(() =>
+    {
+        AppThread.UseLook(mac: false, dark: true);
+        var editor = RegionOverlayForm.CreateEditor(Screen(), new Rectangle(0, 0, 1920, 1040));
+        editor.Show();
+        AppThread.Settle();
+        var window = editor.Window!;
+        var painted = typeof(RegionOverlayForm).GetField("_paintedView", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        byte[] Shown()
+        {
+            AppThread.Settle();
+            using var stream = new MemoryStream();
+            editor.SavePixels(stream);
+            return stream.ToArray();
+        }
+
+        void Check()
+        {
+            var shown = Shown();
+            painted.SetValue(editor, null); // as if it was never painted: everything, straight onto the window
+            editor.Invalidate();
+            Assert.Equal(Shown(), shown);
+            editor.Invalidate();
+            Assert.Equal(Shown(), shown); // and from the picture that is kept
+        }
+
+        editor.ZoomEditor(1.6f);
+        window.KeyPressQwerty(tool, RawInputModifiers.None);
+        Check();
+        window.MouseMove(new(700, 450));
+        window.MouseDown(new(700, 450), MouseButton.Left);
+        foreach (var at in new[] { new Avalonia.Point(900, 600), new(1000, 500), new(820, 560) })
+        {
+            window.MouseMove(at, RawInputModifiers.LeftMouseButton);
+            Check();
+        }
+
+        window.MouseUp(new(820, 560), MouseButton.Left);
+        Check();
+        window.KeyPressQwerty(PhysicalKey.Z, AppThread.CommandKey);
+        Check();
         editor.Close();
         AppThread.Settle();
     });
