@@ -45,4 +45,18 @@ public sealed class OpenCaptureTests
         Assert.Equal(!pressed, overlay.Visible);
         Assert.Equal(pressed ? 0 : 1, overlay.OwnedForms.Length); // the toolbar
     });
+
+    [Fact]
+    public void TheWholeScreenIsPaintedOnceWhileItOpens() => LargeCaptureTests.OnWindowThread(() =>
+    {
+        using var picture = LargeCaptureTests.Picture(Small);
+        using var overlay = new RegionOverlayForm(picture, new Rectangle(Point.Empty, Small), CaptureMode.Rectangle, WindowDetectionMode.Off, CenterSelectionAspectRatio.Free) { EscapePressed = () => false };
+        int whole = 0;
+        overlay.Invalidated += (_, e) => whole += e.InvalidRect.Size == overlay.ClientSize ? 1 : 0;
+        overlay.Shown += (_, _) => whole = 0; // the picture has just been painted
+        overlay.Show();
+        Application.DoEvents();
+        Assert.Single(overlay.OwnedForms);
+        Assert.Equal(0, whole);
+    });
 }

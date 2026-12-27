@@ -80,7 +80,6 @@ public sealed partial class RegionOverlayForm
         _stayOnTopTimer.Tick += (_, _) => StayAboveWindowBehind();
         _stayOnTopTimer.Start();
         QueueToolbarReady();
-        Invalidate();
 
         WindowDetector.ClearSnapshot();
         if (_windowDetectionMode != WindowDetectionMode.Off)
