@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 
 namespace OddSnap.Services;
@@ -64,8 +65,37 @@ public static partial class UninstallService
         TryDeleteDirectory(RembgRuntimeService.RootDirectory);
         OpenSourceTranslationRuntimeService.StopWorker();
         TranslationService.StopArgosWorker();
+        // Those of another OddSnap that is still running stay open for a while, and Windows keeps the files of a running program.
+        StopProgramsIn(OpenSourceTranslationRuntimeService.RootDirectory);
+        StopProgramsIn(TranslationService.ArgosDirectory);
         TryDeleteDirectory(OpenSourceTranslationRuntimeService.RootDirectory);
         TryDeleteDirectory(TranslationService.ArgosDirectory);
+    }
+
+    /// <summary>Stops every program that was started from this folder or one inside it.</summary>
+    internal static void StopProgramsIn(string directory)
+    {
+        if (!Directory.Exists(directory))
+            return;
+
+        var inside = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)) + Path.DirectorySeparatorChar;
+        foreach (var process in Process.GetProcesses())
+        {
+            using (process)
+            {
+                try
+                {
+                    if (process.MainModule?.FileName.StartsWith(inside, StringComparison.OrdinalIgnoreCase) != true)
+                        continue;
+                    process.Kill(entireProcessTree: true);
+                    process.WaitForExit(3000);
+                }
+                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException or AggregateException)
+                {
+                    // One of Windows or another user, or it just ended.
+                }
+            }
+        }
     }
 
     private static void TryDeleteDirectory(string path)
