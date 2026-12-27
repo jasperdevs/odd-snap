@@ -14,6 +14,10 @@ internal static partial class PopupWindowHelper
         exStyle |= 0x08000000; // WS_EX_NOACTIVATE
         Native.User32.SetWindowLongA(hwnd, Native.User32.GWL_EXSTYLE, exStyle);
         Native.Dwm.DisableBackdrop(hwnd);
+        // Small and see-through, so every frame ends up in ordinary memory anyway. Setting up the graphics card for it
+        // took longer than everything else before it could be seen.
+        if (HwndSource.FromHwnd(hwnd)?.CompositionTarget is { } target)
+            target.RenderMode = RenderMode.SoftwareOnly;
     }
 
     private static (double X, double Y) GetScaleForPoint(System.Drawing.Point point)
