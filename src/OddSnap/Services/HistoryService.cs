@@ -455,7 +455,7 @@ public sealed partial class HistoryService : IDisposable
     public HistoryEntry SaveCapture(Bitmap screenshot)
     {
         var now = DateTime.Now;
-        var format = CaptureOutputService.ForNewCapture(CaptureImageFormat);
+        var format = CaptureOutputService.ForNewCapture(CaptureImageFormat, screenshot.Size);
         string ext = CaptureOutputService.GetExtension(format);
         var fileName = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"oddsnap_{now:yyyyMMdd_HHmmss_fff}.{ext}");
         var captureDir = Helpers.CaptureSavePath.GetMonthDirectory(_directory, now);

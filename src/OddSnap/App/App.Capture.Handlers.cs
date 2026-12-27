@@ -394,6 +394,12 @@ public partial class App
                         Directory.CreateDirectory(directory);
                         // Found by the old content of the file, and only gone once the new one is there.
                         var replacedDrawings = replacing ? DrawingStore.FilesFor(requestedPath) : [];
+                        if (!replacing && captureFormat == CaptureImageFormat.Webp && !WebpCodec.CanHold(output.Size))
+                        {
+                            captureFormat = CaptureImageFormat.Png; // a long scrolling capture
+                            requestedPath = Helpers.CaptureSavePath.GetAvailablePath(Path.ChangeExtension(requestedPath, CaptureOutputService.GetExtension(captureFormat)));
+                        }
+
                         if (fillSeeThrough)
                             CaptureOutputService.FillSeeThrough(output);
                         if (isSticker || captureFormat == CaptureImageFormat.Png)
