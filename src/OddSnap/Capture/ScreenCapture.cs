@@ -6,7 +6,7 @@ using OddSnap.Native;
 
 namespace OddSnap.Capture;
 
-public static class ScreenCapture
+public static partial class ScreenCapture
 {
     private const int DefaultBitBltRasterOperation = User32.SRCCOPY | User32.CAPTUREBLT;
     // Recording chrome is layered and capture-excluded; avoid CAPTUREBLT so it can stay visible without being recorded.
@@ -155,8 +155,8 @@ public static class ScreenCapture
         compatibilityMode || advancedColor;
 
     /// <summary>For many pictures of the same region in a row, like a recording.</summary>
-    internal static RecordingFrameCapturer CreateRecordingFrameCapturer(Rectangle region, bool includeCursor = false, RecordingInputOverlay? input = null)
-        => new(region, includeCursor, input);
+    internal static RecordingFrameCapturer CreateRecordingFrameCapturer(Rectangle region, bool includeCursor = false, RecordingInputOverlay? input = null, bool nv12 = false)
+        => new(region, includeCursor, input, nv12);
 
     private static (Bitmap Bitmap, Rectangle Bounds) CaptureAllScreensGdi(bool includeCursor, Rectangle bounds, bool keepForPainting = false)
         => (CaptureGdi(bounds, includeCursor, DefaultBitBltRasterOperation, convertHdr: !HdrCaptureCompatibleMode, keepForPainting), bounds);
@@ -303,7 +303,7 @@ public static class ScreenCapture
         finally { g.ReleaseHdc(hdc); }
     }
 
-    internal sealed class RecordingFrameCapturer : IDisposable
+    internal sealed partial class RecordingFrameCapturer : IDisposable
     {
         private readonly Rectangle _region;
         private readonly bool _includeCursor;
@@ -313,7 +313,7 @@ public static class ScreenCapture
         private readonly RecordingInputOverlay? _input;
         private bool _disposed;
 
-        public RecordingFrameCapturer(Rectangle region, bool includeCursor, RecordingInputOverlay? input)
+        public RecordingFrameCapturer(Rectangle region, bool includeCursor, RecordingInputOverlay? input, bool nv12)
         {
             _input = input;
             _region = region;
@@ -323,7 +323,7 @@ public static class ScreenCapture
                 _hdcScreen = User32.GetDC(IntPtr.Zero);
                 if (_hdcScreen == IntPtr.Zero)
                     throw new InvalidOperationException("Screen capture failed (GetDC returned null).");
-                _stream = new ScreenRegionStream(region);
+                _stream = new ScreenRegionStream(region, keepOnCard: nv12);
             }
             catch
             {
@@ -346,15 +346,16 @@ public static class ScreenCapture
             fixed (byte* pixels = buffer)
             {
                 using var frame = new Bitmap(_region.Width, _region.Height, stride, PixelFormat.Format32bppArgb, (IntPtr)pixels);
-                CaptureCurrentFrame(frame);
+                CaptureCurrentFrame(frame, _stream.Update());
                 preview?.Invoke(frame);
             }
             return buffer;
         }
 
-        private void CaptureCurrentFrame(Bitmap frame)
+        /// <param name="covered">Whether the stream has all of the picture.</param>
+        private void CaptureCurrentFrame(Bitmap frame, bool covered)
         {
-            if (!_stream.Update())
+            if (!covered)
             {
                 _reader ??= new GdiScreenReader(_region.Size);
                 _reader.Read(_hdcScreen, _region.Location, RecordingBitBltRasterOperation);
@@ -381,7 +382,7 @@ public static class ScreenCapture
             var frame = new Bitmap(_region.Width, _region.Height, PixelFormat.Format32bppArgb);
             try
             {
-                CaptureCurrentFrame(frame);
+                CaptureCurrentFrame(frame, _stream.Update());
                 return frame;
             }
             catch
@@ -397,6 +398,7 @@ public static class ScreenCapture
                 return;
 
             _disposed = true;
+            _converter?.Dispose();
             _stream.Dispose();
             _reader?.Dispose();
             if (_hdcScreen != IntPtr.Zero)

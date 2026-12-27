@@ -64,8 +64,11 @@ public static class ScreenCapture
         return source.Clone(region, PixelFormat.Format32bppArgb);
     }
 
-    internal static RecordingFrameCapturer CreateRecordingFrameCapturer(Rectangle region, bool includeCursor = false, RecordingInputOverlay? input = null)
+    internal static RecordingFrameCapturer CreateRecordingFrameCapturer(Rectangle region, bool includeCursor = false, RecordingInputOverlay? input = null, bool nv12 = false)
         => new(region, includeCursor, input);
+
+    /// <summary>Only on Windows so far. Without it the three members below are never used.</summary>
+    internal static bool CanConvertToNv12(Rectangle region) => false;
 
     internal sealed class RecordingFrameCapturer(Rectangle region, bool includeCursor, RecordingInputOverlay? input) : IDisposable
     {
@@ -86,6 +89,10 @@ public static class ScreenCapture
 
             return buffer;
         }
+
+        public bool HasRoomForNv12 => false;
+        public bool TakeNv12(long frame, bool always, Action<Bitmap>? preview) => throw new NotSupportedException();
+        public bool TryReadNv12(ref byte[] buffer, bool wait, out long frame) => throw new NotSupportedException();
 
         public Bitmap CaptureBitmap()
         {

@@ -70,8 +70,16 @@ internal sealed class HdrToneMapper : IDisposable
     /// <param name="screen">Where the monitor is on the desktop.</param>
     /// <param name="part">The part of the desktop to read, inside <paramref name="screen"/>.</param>
     /// <param name="white">How bright paper white is on this monitor, in multiples of 80 nits.</param>
-    public unsafe void Render(ID3D11Texture2D source, ModeRotation rotation, Rectangle screen, Rectangle part, float white,
+    public void Render(ID3D11Texture2D source, ModeRotation rotation, Rectangle screen, Rectangle part, float white,
         IntPtr pixels, int stride)
+    {
+        Render(source, rotation, screen, part, white);
+        Read(pixels, stride);
+    }
+
+    /// <summary>The same, but the picture stays on the graphics card.</summary>
+    /// <returns>Valid until the next picture.</returns>
+    public ID3D11Texture2D Render(ID3D11Texture2D source, ModeRotation rotation, Rectangle screen, Rectangle part, float white)
     {
         EnsureTarget(part.Size);
         var description = source.Description;
@@ -104,13 +112,18 @@ internal sealed class HdrToneMapper : IDisposable
         _context.Draw(3, 0);
         _context.PSSetShaderResource(0, null!);
         _context.OMSetRenderTargets((ID3D11RenderTargetView)null!);
+        return _target!;
+    }
 
+    /// <summary>Reads the last picture.</summary>
+    public unsafe void Read(IntPtr pixels, int stride)
+    {
         _context.CopyResource(_readable!, _target!);
         var map = _context.Map(_readable!, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
         try
         {
-            int rowBytes = part.Width * 4;
-            for (int row = 0; row < part.Height; row++)
+            int rowBytes = _size.Width * 4;
+            for (int row = 0; row < _size.Height; row++)
                 Buffer.MemoryCopy((byte*)map.DataPointer + row * (long)map.RowPitch, (byte*)pixels + row * (long)stride, rowBytes, rowBytes);
         }
         finally { _context.Unmap(_readable!, 0); }
@@ -122,7 +135,7 @@ internal sealed class HdrToneMapper : IDisposable
             return;
 
         ReleaseTarget();
-        var description = new Texture2DDescription(Format.B8G8R8A8_UNorm, (uint)size.Width, (uint)size.Height, 1, 1, BindFlags.RenderTarget);
+        var description = new Texture2DDescription(Format.B8G8R8A8_UNorm, (uint)size.Width, (uint)size.Height, 1, 1, BindFlags.RenderTarget | BindFlags.ShaderResource);
         _target = _device.CreateTexture2D(description);
         _targetView = _device.CreateRenderTargetView(_target);
         description.BindFlags = BindFlags.None;
