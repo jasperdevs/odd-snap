@@ -53,6 +53,7 @@ internal sealed class Nv12Converter : IDisposable
 
     private readonly List<IDisposable> _owned = [];
     private readonly ID3D11DeviceContext _context;
+    private readonly ID3D11Multithread _threads;
     private readonly Size _size;
     private readonly ID3D11VertexShader _vertex;
     private readonly ID3D11PixelShader _toBrightness, _toColors;
@@ -71,6 +72,9 @@ internal sealed class Nv12Converter : IDisposable
         public IReadOnlyList<Rectangle> Areas { get; set; } = [];
     }
 
+    /// <summary>Does the slowest part of making one, which needs no graphics card.</summary>
+    public static void Prepare() => _ = Compiled.Value;
+
     /// <param name="size">Of the pictures. Both sides are even.</param>
     public Nv12Converter(ID3D11Device device, ID3D11DeviceContext context, Size size)
     {
@@ -80,6 +84,7 @@ internal sealed class Nv12Converter : IDisposable
         var half = new Size(size.Width / 2, size.Height / 2);
         try
         {
+            _threads = Own(context.QueryInterface<ID3D11Multithread>());
             _vertex = Own(device.CreateVertexShader(Compiled.Value.Vertex));
             _toBrightness = Own(device.CreatePixelShader(Compiled.Value.Brightness));
             _toColors = Own(device.CreatePixelShader(Compiled.Value.Colors));
@@ -106,7 +111,10 @@ internal sealed class Nv12Converter : IDisposable
             throw new InvalidOperationException("Every slot is taken.");
 
         var slot = _slots[(_first + _count) % Slots];
-        using (var view = Device.CreateShaderResourceView(picture))
+        using var view = Device.CreateShaderResourceView(picture);
+        // Windows' capture service draws with the same device on its own thread, and may not come in between.
+        _threads.Enter();
+        try
         {
             _context.IASetInputLayout(null);
             _context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
@@ -116,20 +124,21 @@ internal sealed class Nv12Converter : IDisposable
             Draw(_toColors, _colorsView, _size.Width / 2, _size.Height / 2);
             _context.PSSetShaderResource(0, null!);
             _context.OMSetRenderTargets((ID3D11RenderTargetView)null!);
-        }
 
-        slot.Areas = areas;
-        if (areas.Count > 0)
-            slot.Original ??= CreateReadable(Format.B8G8R8A8_UNorm, _size);
-        foreach (var area in areas)
-        {
-            _context.CopySubresourceRegion(slot.Original!, 0, (uint)area.X, (uint)area.Y, 0, picture, 0,
-                new Vortice.Mathematics.Box(area.X, area.Y, 0, area.Right, area.Bottom, 1));
-        }
+            slot.Areas = areas;
+            if (areas.Count > 0)
+                slot.Original ??= CreateReadable(Format.B8G8R8A8_UNorm, _size);
+            foreach (var area in areas)
+            {
+                _context.CopySubresourceRegion(slot.Original!, 0, (uint)area.X, (uint)area.Y, 0, picture, 0,
+                    new Vortice.Mathematics.Box(area.X, area.Y, 0, area.Right, area.Bottom, 1));
+            }
 
-        _context.CopyResource(slot.Brightness, _brightness);
-        _context.CopyResource(slot.Colors, _colors);
-        _context.Flush(); // or the graphics card would only start when the picture is asked for
+            _context.CopyResource(slot.Brightness, _brightness);
+            _context.CopyResource(slot.Colors, _colors);
+            _context.Flush(); // or the graphics card would only start when the picture is asked for
+        }
+        finally { _threads.Leave(); }
         _count++;
     }
 

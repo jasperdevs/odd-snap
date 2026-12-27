@@ -144,9 +144,10 @@ public sealed class Nv12Tests(ITestOutputHelper output) : IDisposable
     }
 
     [Theory]
-    [InlineData(1)] // while handing over the first
-    [InlineData(4)] // while reading one
-    [InlineData(5)] // with others on their way
+    [InlineData(1)] // before the first
+    [InlineData(2)] // while handing over the first
+    [InlineData(5)] // while reading one
+    [InlineData(6)] // with others on their way
     public void AGraphicsCardThatFailsOnlyMakesItSlower(int failingStep)
     {
         var region = new Rectangle(Nowhere, new Size(64, 48));
@@ -155,6 +156,7 @@ public sealed class Nv12Tests(ITestOutputHelper output) : IDisposable
         ScreenRegionStream.Synthetic = new(region, (device, _) => pictures.Next(device, step => step), DriverType.Warp,
             () => { if (++steps >= failingStep) throw new InvalidOperationException("The graphics card is gone."); });
         using var capturer = ScreenCapture.CreateRecordingFrameCapturer(region, nv12: true);
+        Assert.Equal(failingStep > 1, capturer.HasConverter); // ready before the clock starts
 
         var read = new List<long>();
         byte[] buffer = [];
@@ -176,6 +178,82 @@ public sealed class Nv12Tests(ITestOutputHelper output) : IDisposable
         Assert.InRange(read.Count, 5, 8); // the ones that were on the card are lost
         Assert.Contains(7, read);
         Assert.Equal(failingStep, steps); // it is not tried again
+    }
+
+    /// <summary>Nothing changes on the screen any more, so nothing else would bring the lost picture back.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // the recording ends
+    public void TheNewestPictureIsTakenAgainWhenTheGraphicsCardLosesIt(bool ends)
+    {
+        var region = new Rectangle(Nowhere, new Size(64, 48));
+        using var pictures = new Pictures(region.Size);
+        int steps = 0;
+        ScreenRegionStream.Synthetic = new(region, (device, _) => pictures.Next(device, step => Math.Min(step, 2)), DriverType.Warp,
+            () => { if (++steps == 4) throw new InvalidOperationException("The graphics card is gone."); });
+        using var capturer = ScreenCapture.CreateRecordingFrameCapturer(region, nv12: true);
+        byte[] buffer = [];
+
+        Assert.True(capturer.TakeNv12(0, true, null));
+        Assert.True(capturer.TakeNv12(1, false, null));
+        Assert.False(capturer.TryReadNv12(ref buffer, wait: true, out _)); // both are lost
+        if (ends)
+            capturer.TakeLostNv12();
+        else
+            Assert.True(capturer.TakeNv12(2, false, null));
+        Assert.True(capturer.TryReadNv12(ref buffer, wait: true, out long frame));
+        Assert.Equal(ends ? 1 : 2, frame);
+        AssertAlmostEqual(ConvertExactly(pictures.Draw(2), region.Size), buffer);
+        Assert.False(capturer.TakeNv12(3, false, null));
+        capturer.TakeLostNv12(); // nothing is
+        Assert.False(capturer.TryReadNv12(ref buffer, wait: true, out _));
+    }
+
+    [Fact]
+    public void ARecordingEndsWithTheNewestPictureWhenTheGraphicsCardFailsAtStop()
+    {
+        if (VideoRecorder.FindFfmpeg() is not { } ffmpeg)
+            return; // nothing to encode with on this PC
+
+        var region = new Rectangle(Nowhere, new Size(322, 182));
+        string folder = Directory.CreateTempSubdirectory("oddsnap_test_").FullName;
+        try
+        {
+            using var pictures = new Pictures(region.Size, flat: true);
+            using var reading = new ManualResetEventSlim();
+            int level = 40, stepsSinceLast = -1;
+            ScreenRegionStream.Synthetic = new(region, (device, _) =>
+            {
+                var next = pictures.Next(device, _ => Volatile.Read(ref level));
+                if (next is not null && Volatile.Read(ref level) == 200)
+                    stepsSinceLast = 0;
+                return next;
+            }, DriverType.Warp, () =>
+            {
+                // The last picture was handed over, and is lost while it is read and the recording stops.
+                if (stepsSinceLast < 0 || ++stepsSinceLast != 2)
+                    return;
+                reading.Set();
+                Thread.Sleep(500);
+                throw new InvalidOperationException("The graphics card is gone.");
+            });
+            string path = Path.Combine(folder, "recording.mp4");
+            using var recorder = new VideoRecorder(region, fps: 30);
+            recorder.Start(path);
+            Assert.True(SpinWait.SpinUntil(() => recorder.CapturedFrameCount >= 20, 20_000));
+            Volatile.Write(ref level, 200);
+            Assert.True(reading.Wait(20_000, TestContext.Current.CancellationToken));
+            recorder.StopAndEncode(path);
+
+            byte[][] frames = Decode(ffmpeg, path, region.Size);
+            Assert.Equal(2, stepsSinceLast);
+            Assert.InRange((int)frames[0][90 * 322 + 20], 48, 53);
+            Assert.InRange((int)frames[^1][90 * 322 + 20], 186, 190);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     /// <summary>The whole way, through the encoder: a pause, a monitor that changes midway, and the last picture.</summary>
@@ -228,6 +306,26 @@ public sealed class Nv12Tests(ITestOutputHelper output) : IDisposable
             Assert.Contains(levels, value => value is >= 117 and <= 121);
             Assert.InRange(levels[^1], 186, 190);
             Assert.Equal(levels.Order(), levels); // nothing from the wrong moment
+            foreach (byte[] frame in new[] { frames[0], frames[^1] })
+            {
+                // Close to every edge, so colors that are swapped or in the wrong place show.
+                foreach (int row in new[] { 1, 28 })
+                {
+                    AssertColor(frame, 1, row, 102, 240);
+                    AssertColor(frame, 38, row, 102, 240);
+                    AssertColor(frame, 41, row, 240, 118);
+                    AssertColor(frame, 78, row, 240, 118);
+                }
+                AssertColor(frame, 20, 32, 128, 128);
+                AssertColor(frame, 60, 32, 128, 128);
+            }
+
+            void AssertColor(byte[] frame, int x, int row, int u, int v)
+            {
+                int colors = 322 * 182, at = row * 161 + x;
+                Assert.InRange((int)frame[colors + at], u - 8, u + 8);
+                Assert.InRange((int)frame[colors + 161 * 91 + at], v - 8, v + 8);
+            }
 
             void Record(int pictures)
             {
@@ -243,11 +341,11 @@ public sealed class Nv12Tests(ITestOutputHelper output) : IDisposable
 
     private static byte[][] Decode(string ffmpeg, string path, Size size)
     {
-        using var process = Process.Start(new ProcessStartInfo(ffmpeg, $"-hide_banner -loglevel error -nostdin -i \"{path}\" -f rawvideo -pix_fmt gray -vf extractplanes=y -") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
+        using var process = Process.Start(new ProcessStartInfo(ffmpeg, $"-hide_banner -loglevel error -nostdin -i \"{path}\" -f rawvideo -pix_fmt yuv420p -") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
         using var bytes = new MemoryStream();
         process.StandardOutput.BaseStream.CopyTo(bytes);
         process.WaitForExit();
-        return bytes.ToArray().Chunk(size.Width * size.Height).ToArray();
+        return bytes.ToArray().Chunk(size.Width * size.Height * 3 / 2).ToArray();
     }
 
     private static void AssertAlmostEqual(byte[] expected, byte[] actual)
@@ -359,8 +457,15 @@ public sealed class Nv12Tests(ITestOutputHelper output) : IDisposable
         {
             if (!flat)
                 return Noise(size, seed);
+            // One gray, with a red and a blue area at the top left.
             var pixels = new byte[size.Width * size.Height * 4];
-            pixels.AsSpan().Fill((byte)seed);
+            var colors = MemoryMarshal.Cast<byte, int>(pixels.AsSpan());
+            colors.Fill(Color.FromArgb(seed, seed, seed).ToArgb());
+            for (int y = 0; y < Math.Min(60, size.Height); y++)
+            {
+                colors.Slice(y * size.Width, 80).Fill(Color.Red.ToArgb());
+                colors.Slice(y * size.Width + 80, 80).Fill(Color.Blue.ToArgb());
+            }
             return pixels;
         }
 

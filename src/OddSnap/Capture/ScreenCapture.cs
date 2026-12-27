@@ -324,6 +324,8 @@ public static partial class ScreenCapture
                 if (_hdcScreen == IntPtr.Zero)
                     throw new InvalidOperationException("Screen capture failed (GetDC returned null).");
                 _stream = new ScreenRegionStream(region, keepOnCard: nv12);
+                if (nv12)
+                    PrepareToConvert();
             }
             catch
             {
