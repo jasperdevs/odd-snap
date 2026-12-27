@@ -2616,5 +2616,10 @@
   "Allow screenshots": "Cho phép chụp màn hình",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME hỏi một lần xem OddSnap có được chụp ảnh màn hình không.",
   "Discord": "Discord",
-  "Ask questions and share ideas": "Đặt câu hỏi và chia sẻ ý tưởng"
+  "Ask questions and share ideas": "Đặt câu hỏi và chia sẻ ý tưởng",
+  "Encoder": "Bộ mã hóa",
+  "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Chuyển bản ghi MP4 và MKV thành video. Card đồ họa để lại nhiều tài nguyên máy hơn cho ứng dụng khác.",
+  "Graphics card": "Card đồ họa",
+  "Processor": "Bộ xử lý",
+  "The graphics card could not encode this recording, so the processor does.": "Card đồ họa không thể mã hóa bản ghi này, nên bộ xử lý sẽ làm việc đó."
 }

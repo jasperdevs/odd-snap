@@ -230,6 +230,7 @@ public partial class SettingsWindow
         {
             RecordingFormatCombo.SelectedIndex = (int)Settings.RecordingFormat;
             RecordingQualityCombo.SelectedIndex = (int)Settings.RecordingQuality;
+            SelectComboByTag(RecordingEncoderCombo, Settings.RecordingEncoder.ToString());
             SelectRecordingFps(Settings.RecordingFormat == RecordingFormat.GIF ? Settings.GifFps : Settings.RecordingFps);
             RecordMicCheck.IsChecked = Settings.RecordMicrophone;
             RecordDesktopAudioCheck.IsChecked = Settings.RecordDesktopAudio;

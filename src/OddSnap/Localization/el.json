@@ -2616,5 +2616,10 @@
   "Allow screenshots": "Να επιτρέπονται στιγμιότυπα",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "Το GNOME ρωτά μία φορά αν το OddSnap μπορεί να τραβά εικόνες της οθόνης.",
   "Discord": "Discord",
-  "Ask questions and share ideas": "Κάντε ερωτήσεις και μοιραστείτε ιδέες"
+  "Ask questions and share ideas": "Κάντε ερωτήσεις και μοιραστείτε ιδέες",
+  "Encoder": "Κωδικοποιητής",
+  "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Μετατρέπει τις εγγραφές MP4 και MKV σε βίντεο. Η κάρτα γραφικών αφήνει περισσότερη ισχύ του υπολογιστή για άλλες εφαρμογές.",
+  "Graphics card": "Κάρτα γραφικών",
+  "Processor": "Επεξεργαστής",
+  "The graphics card could not encode this recording, so the processor does.": "Η κάρτα γραφικών δεν μπόρεσε να κωδικοποιήσει αυτήν την εγγραφή, οπότε το κάνει ο επεξεργαστής."
 }

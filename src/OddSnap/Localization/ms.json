@@ -2616,5 +2616,10 @@
   "Allow screenshots": "Benarkan tangkapan skrin",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME bertanya sekali sama ada OddSnap boleh mengambil gambar skrin.",
   "Discord": "Discord",
-  "Ask questions and share ideas": "Tanya soalan dan kongsi idea"
+  "Ask questions and share ideas": "Tanya soalan dan kongsi idea",
+  "Encoder": "Pengekod",
+  "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Menukar rakaman MP4 dan MKV kepada video. Kad grafik meninggalkan lebih banyak kuasa PC untuk aplikasi lain.",
+  "Graphics card": "Kad grafik",
+  "Processor": "Pemproses",
+  "The graphics card could not encode this recording, so the processor does.": "Kad grafik tidak dapat mengekod rakaman ini, jadi pemproses melakukannya."
 }

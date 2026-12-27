@@ -2616,5 +2616,10 @@
   "Allow screenshots": "Dovoli posnetke zaslona",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME enkrat vpraša, ali sme OddSnap zajemati slike zaslona.",
   "Discord": "Discord",
-  "Ask questions and share ideas": "Postavljajte vprašanja in delite ideje"
+  "Ask questions and share ideas": "Postavljajte vprašanja in delite ideje",
+  "Encoder": "Kodirnik",
+  "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Pretvori posnetke MP4 in MKV v video. Grafična kartica pusti več zmogljivosti računalnika drugim aplikacijam.",
+  "Graphics card": "Grafična kartica",
+  "Processor": "Procesor",
+  "The graphics card could not encode this recording, so the processor does.": "Grafična kartica ni mogla kodirati tega posnetka, zato to naredi procesor."
 }

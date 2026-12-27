@@ -2616,5 +2616,10 @@
   "Allow screenshots": "Leisti ekrano kopijas",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME vieną kartą paklausia, ar OddSnap gali fotografuoti ekraną.",
   "Discord": "Discord",
-  "Ask questions and share ideas": "Užduokite klausimų ir dalykitės idėjomis"
+  "Ask questions and share ideas": "Užduokite klausimų ir dalykitės idėjomis",
+  "Encoder": "Koduotuvas",
+  "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Paverčia MP4 ir MKV įrašus vaizdo įrašais. Vaizdo plokštė palieka daugiau kompiuterio išteklių kitoms programoms.",
+  "Graphics card": "Vaizdo plokštė",
+  "Processor": "Procesorius",
+  "The graphics card could not encode this recording, so the processor does.": "Vaizdo plokštė negalėjo užkoduoti šio įrašo, todėl tai daro procesorius."
 }

@@ -2616,5 +2616,10 @@
   "Allow screenshots": "Képernyőképek engedélyezése",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "A GNOME egyszer megkérdezi, hogy az OddSnap készíthet-e képeket a képernyőről.",
   "Discord": "Discord",
-  "Ask questions and share ideas": "Kérdezz, és oszd meg az ötleteidet"
+  "Ask questions and share ideas": "Kérdezz, és oszd meg az ötleteidet",
+  "Encoder": "Kódoló",
+  "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Videóvá alakítja az MP4- és MKV-felvételeket. A videokártya több teljesítményt hagy a többi alkalmazásnak.",
+  "Graphics card": "Videokártya",
+  "Processor": "Processzor",
+  "The graphics card could not encode this recording, so the processor does.": "A videokártya nem tudta kódolni ezt a felvételt, ezért a processzor végzi."
 }

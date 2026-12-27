@@ -2616,5 +2616,10 @@
   "Allow screenshots": "Salli kuvakaappaukset",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME kysyy kerran, saako OddSnap ottaa kuvia näytöstä.",
   "Discord": "Discord",
-  "Ask questions and share ideas": "Esitä kysymyksiä ja jaa ideoita"
+  "Ask questions and share ideas": "Esitä kysymyksiä ja jaa ideoita",
+  "Encoder": "Kooderi",
+  "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Muuntaa MP4- ja MKV-tallenteet videoksi. Näytönohjain jättää enemmän tehoa muille sovelluksille.",
+  "Graphics card": "Näytönohjain",
+  "Processor": "Suoritin",
+  "The graphics card could not encode this recording, so the processor does.": "Näytönohjain ei voinut koodata tätä tallennetta, joten suoritin tekee sen."
 }

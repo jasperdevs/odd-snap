@@ -256,6 +256,10 @@ public partial class SettingsWindow
         var videoOnlyVisibility = isGif ? Visibility.Collapsed : Visibility.Visible;
         AudioSettingsLabel.Visibility = videoOnlyVisibility;
         VideoOnlySettings.Visibility = videoOnlyVisibility;
+        // GIF and WebM are always made by the processor, and so is everything on Linux and macOS.
+        RecordingEncoderCard.Visibility = OperatingSystem.IsWindows() && (RecordingFormat)RecordingFormatCombo.SelectedIndex is RecordingFormat.MP4 or RecordingFormat.MKV
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private void RecordingQualityCombo_Changed(object sender, SelectionChangedEventArgs e)
@@ -271,6 +275,20 @@ public partial class SettingsWindow
             selected,
             value => _settingsService.Settings.RecordingQuality = value,
             value => RecordingQualityCombo.SelectedIndex = (int)value);
+    }
+
+    private void RecordingEncoderCombo_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || _suppressRecordingPreferenceChange) return;
+        if (RecordingEncoderCombo.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+
+        UpdateRecordingPreference(
+            "settings.recording-encoder",
+            "Encoder",
+            _settingsService.Settings.RecordingEncoder,
+            Enum.Parse<RecordingEncoder>(tag),
+            value => _settingsService.Settings.RecordingEncoder = value,
+            value => SelectComboByTag(RecordingEncoderCombo, value.ToString()));
     }
 
     private void RecordingFpsCombo_Changed(object sender, SelectionChangedEventArgs e)

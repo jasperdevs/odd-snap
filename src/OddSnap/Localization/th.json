@@ -2616,5 +2616,10 @@
   "Allow screenshots": "อนุญาตให้จับภาพหน้าจอ",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME จะถามหนึ่งครั้งว่า OddSnap จับภาพหน้าจอได้หรือไม่",
   "Discord": "Discord",
-  "Ask questions and share ideas": "ถามคำถามและแบ่งปันไอเดีย"
+  "Ask questions and share ideas": "ถามคำถามและแบ่งปันไอเดีย",
+  "Encoder": "ตัวเข้ารหัส",
+  "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "แปลงการบันทึก MP4 และ MKV เป็นวิดีโอ การ์ดจอช่วยให้พีซีเหลือกำลังสำหรับแอปอื่นมากขึ้น",
+  "Graphics card": "การ์ดจอ",
+  "Processor": "โปรเซสเซอร์",
+  "The graphics card could not encode this recording, so the processor does.": "การ์ดจอเข้ารหัสการบันทึกนี้ไม่ได้ โปรเซสเซอร์จึงทำแทน"
 }
