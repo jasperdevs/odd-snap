@@ -22,7 +22,9 @@ public sealed partial class VideoRecorder : IDisposable
     private const int H264Crf = 15;
     private const int Vp9Crf = 22;
     // Players assume these colors for HD video. FFmpeg's own default differs, which shifted every red and green.
-    private const string ColorFilter = "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p";
+    // Newer FFmpegs only write down what the pictures themselves say, so they are marked as well.
+    private const string ColorTags = "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709";
+    private const string ColorFilter = "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p," + ColorTags;
     private const string ColorArgs = " -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709";
     private const string H264ScreenRecordingArgs = "-c:v libx264 -preset {2} -profile:v high -crf {0} -pix_fmt yuv420p -g {1} -threads 0" + ColorArgs;
     private const string Vp9ScreenRecordingArgs = "-c:v libvpx-vp9 -deadline realtime -cpu-used {2} -row-mt 1 -threads 0 -crf {0} -b:v 0 -pix_fmt yuv420p -g {1}" + ColorArgs;
