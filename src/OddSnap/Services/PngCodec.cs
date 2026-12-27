@@ -14,15 +14,16 @@ internal static class PngCodec
 {
     private static readonly byte[] Signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
-    /// <summary>What Windows writes too: ordinary screen colors (sRGB, gAMA), and 96 pixels to the inch (pHYs), so
-    /// that a program that goes by it pastes the picture at the same size as before.</summary>
-    private static readonly byte[] ColorAndSize = Convert.FromHexString(
+    /// <summary>What Windows writes too: ordinary screen colors (sRGB, gAMA).</summary>
+    private static readonly byte[] ScreenColors = Convert.FromHexString(
         "0000000173524742" + "00AECE1CE9" +
-        "0000000467414D41" + "0000B18F0BFC6105" +
-        "0000000970485973" + "00000EC400000EC401952B0E1B");
+        "0000000467414D41" + "0000B18F0BFC6105");
 
-    public static void Write(Bitmap bitmap, Stream output)
+    /// <param name="keepInches">Write how many pixels of this picture go in an inch. Otherwise that is always 96, so that
+    /// a program that goes by it pastes the picture at the usual size.</param>
+    public static void Write(Bitmap bitmap, Stream output, bool keepInches = false)
     {
+        var (across, down) = keepInches ? (bitmap.HorizontalResolution, bitmap.VerticalResolution) : (96f, 96f);
         var data = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
         try
         {
@@ -44,7 +45,13 @@ internal static class PngCodec
 
             output.Write(Signature);
             WriteChunk(output, header);
-            output.Write(ColorAndSize);
+            output.Write(ScreenColors);
+            Span<byte> inches = stackalloc byte[4 + 9];
+            "pHYs"u8.CopyTo(inches);
+            BinaryPrimitives.WriteInt32BigEndian(inches[4..], (int)Math.Round(across / 0.0254));
+            BinaryPrimitives.WriteInt32BigEndian(inches[8..], (int)Math.Round(down / 0.0254));
+            inches[12] = 1; // to the meter
+            WriteChunk(output, inches);
             uint sum = 1;
             foreach (var part in parts)
             {
