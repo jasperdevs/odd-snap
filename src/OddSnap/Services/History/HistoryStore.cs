@@ -93,7 +93,6 @@ internal static class HistoryStore
         var pendingUpserts = new List<HistoryEntry>();
 
         using var connection = OpenConnection(databasePath);
-        var files = new CaptureFiles();
 
         using (var entriesCommand = connection.CreateCommand())
         {
@@ -102,10 +101,11 @@ internal static class HistoryStore
                 FROM history_entries
                 ORDER BY captured_at_ticks DESC;
                 """;
+            var saved = new List<HistoryEntry>();
             using var reader = entriesCommand.ExecuteReader();
             while (reader.Read())
             {
-                var entry = new HistoryEntry
+                saved.Add(new HistoryEntry
                 {
                     FileName = reader.GetString(0),
                     FilePath = reader.GetString(1),
@@ -117,8 +117,12 @@ internal static class HistoryStore
                     UploadUrl = reader.IsDBNull(7) ? null : reader.GetString(7),
                     UploadProvider = reader.IsDBNull(8) ? null : reader.GetString(8),
                     UploadError = reader.IsDBNull(9) ? null : reader.GetString(9)
-                };
+                });
+            }
 
+            var files = new CaptureFiles(saved.Select(entry => entry.FilePath));
+            foreach (var entry in saved)
+            {
                 if (files.IsDeleted(entry.FilePath))
                 {
                     pendingDeletes.Add(entry.FilePath);

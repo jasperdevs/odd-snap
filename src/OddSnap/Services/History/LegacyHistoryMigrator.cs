@@ -137,6 +137,14 @@ internal static class LegacyHistoryMigrator
                     artifactsToRetire);
             }
 
+            // Nothing from an earlier version, as at nearly every start.
+            if (importedEntries.Count == 0 && artifactsToRetire.Count == 0 &&
+                !relocatingSources.Any(source => Directory.Exists(source.RootDirectory)))
+            {
+                return new LegacyHistoryMigrationPlan(
+                    [.. currentEntries], [.. currentOcrEntries], [.. currentColorEntries], [.. currentCodeEntries], [], []);
+            }
+
             // Entries already loaded from the destination database take precedence. This
             // also repairs databases written by the old load-before-migrate sequence.
             foreach (var entry in currentEntries)
