@@ -55,7 +55,7 @@ public partial class SettingsWindow
         kind == HistoryKind.Video ? GetVideoThumbnailPath(filePath) : filePath;
 
 
-    private static BitmapSource? LoadThumbSource(string path)
+    private static BitmapSource? LoadThumbSource(string path, int width = HistoryThumbDecodePixelWidth)
     {
         try
         {
@@ -65,7 +65,7 @@ public partial class SettingsWindow
             bmp.StreamSource = fs;
             bmp.CacheOption = BitmapCacheOption.OnLoad;
             bmp.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
-            bmp.DecodePixelWidth = HistoryThumbDecodePixelWidth;
+            bmp.DecodePixelWidth = width;
             bmp.EndInit();
             bmp.Freeze();
             return bmp;
@@ -76,7 +76,7 @@ public partial class SettingsWindow
             {
                 // Also a WebP picture on a PC where Windows can't read those.
                 using var bmp = BitmapPerf.LoadDetached(path);
-                return ToThumbnail(bmp, HistoryThumbDecodePixelWidth);
+                return ToThumbnail(bmp, width);
             }
             catch
             {
@@ -102,14 +102,14 @@ public partial class SettingsWindow
         return bitmap;
     }
 
-    /// <summary>The saved thumbnail. When there is none, one from the whole picture, and what saves it for the next time.</summary>
-    internal static BitmapSource? LoadThumbnailSource(string loadPath, string sourcePath, HistoryKind kind, out Action? save)
+    /// <summary>The saved thumbnail, <paramref name="savedWidth"/> wide. When there is none, one from the whole picture, and what saves it for the next time.</summary>
+    internal static BitmapSource? LoadThumbnailSource(string loadPath, string sourcePath, HistoryKind kind, out Action? save, int savedWidth = HistoryThumbDecodePixelWidth)
     {
         save = null;
         var persistentPath = GetPersistentThumbnailPath(sourcePath, kind);
         if (!string.IsNullOrWhiteSpace(persistentPath) && File.Exists(persistentPath))
         {
-            var cached = LoadThumbSource(persistentPath);
+            var cached = LoadThumbSource(persistentPath, savedWidth);
             if (cached is not null)
                 return cached;
 

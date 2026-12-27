@@ -30,6 +30,7 @@ internal sealed class RecentCapturesWindow : Window
     private readonly TextBlock _status = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _empty = new() { Text = T("No recent captures"), FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
     private const string GlyphFont = "Segoe Fluent Icons, Segoe MDL2 Assets";
+    private const int ThumbnailWidth = 256;
     private int _refreshVersion;
     private bool _closed;
     public event Action<string>? CommandRequested;
@@ -335,7 +336,7 @@ internal sealed class RecentCapturesWindow : Window
                 foreach (var (entry, image, placeholder) in pictures)
                 {
                     Action? save = null;
-                    var thumbnail = await Task.Run(() => SettingsWindow.LoadThumbnailSource(entry.FilePath, entry.FilePath, entry.Kind, out save));
+                    var thumbnail = await Task.Run(() => SettingsWindow.LoadThumbnailSource(entry.FilePath, entry.FilePath, entry.Kind, out save, ThumbnailWidth));
                     if (save is not null)
                         unsaved.Add(save);
                     if (_closed || version != _refreshVersion) return;
