@@ -71,6 +71,8 @@ public partial class SettingsWindow
     private System.Windows.Controls.Button InstallFfmpegButton => RecordingPanelPage.Find<System.Windows.Controls.Button>(nameof(InstallFfmpegButton));
     private System.Windows.Controls.ComboBox RecordingQualityCombo => RecordingPanelPage.Find<System.Windows.Controls.ComboBox>(nameof(RecordingQualityCombo));
     private System.Windows.Controls.ComboBox RecordingFpsCombo => RecordingPanelPage.Find<System.Windows.Controls.ComboBox>(nameof(RecordingFpsCombo));
+    private System.Windows.Controls.Border RecordingEncoderCard => RecordingPanelPage.Find<System.Windows.Controls.Border>(nameof(RecordingEncoderCard));
+    private System.Windows.Controls.ComboBox RecordingEncoderCombo => RecordingPanelPage.Find<System.Windows.Controls.ComboBox>(nameof(RecordingEncoderCombo));
     private System.Windows.Controls.TextBlock RecordingPreferenceStatusText => RecordingPanelPage.Find<System.Windows.Controls.TextBlock>(nameof(RecordingPreferenceStatusText));
     private System.Windows.Controls.TextBlock AudioSettingsLabel => RecordingPanelPage.Find<System.Windows.Controls.TextBlock>(nameof(AudioSettingsLabel));
     private System.Windows.Controls.Border VideoOnlySettings => RecordingPanelPage.Find<System.Windows.Controls.Border>(nameof(VideoOnlySettings));

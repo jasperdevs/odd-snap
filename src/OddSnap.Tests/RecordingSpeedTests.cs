@@ -167,6 +167,10 @@ public sealed class RecordingSpeedTests(ITestOutputHelper output)
             output.WriteLine($"sent {sentAll} and {sentNeeded}");
             Assert.True(sentNeeded < sentAll / 2);
 
+            string about = VideoRecorder.DescribeMedia(ffmpeg, all)!;
+            Assert.Contains("(tv, bt709", about);
+            Assert.DoesNotContain("bt709/", about); // the rest of what players need to know about the colors is missing
+
             string[] before = Frames(ffmpeg, all), after = Frames(ffmpeg, needed);
             Assert.Equal(5 * fps, before.Length);
             Assert.Equal(before, after); // when each picture is shown, how long, and every pixel of it

@@ -2616,5 +2616,11 @@
   "Allow screenshots": "السماح بلقطات الشاشة",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "يسأل GNOME مرة واحدة عما إذا كان بإمكان OddSnap التقاط صور للشاشة.",
   "Discord": "Discord",
-  "Ask questions and share ideas": "اطرح الأسئلة وشارك الأفكار"
+  "Ask questions and share ideas": "اطرح الأسئلة وشارك الأفكار",
+  "Encoder": "برنامج الترميز",
+  "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "يحوّل تسجيلات MP4 وMKV إلى فيديو. تترك بطاقة الرسومات مزيدًا من موارد الكمبيوتر للتطبيقات الأخرى.",
+  "Graphics card": "بطاقة الرسومات",
+  "Processor": "المعالج",
+  "The graphics card could not encode this recording, so the processor does.": "تعذّر على بطاقة الرسومات ترميز هذا التسجيل، لذا يتولى المعالج ذلك.",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "توقفت بطاقة الرسومات عن الترميز، لذا انتهى التسجيل مبكرًا. تم حفظ ما سُجّل حتى تلك اللحظة. تستخدم التسجيلات الجديدة المعالج."
 }

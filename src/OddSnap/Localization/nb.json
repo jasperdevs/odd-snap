@@ -2616,5 +2616,11 @@
   "Allow screenshots": "Tillat skjermbilder",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME spør én gang om OddSnap kan ta bilder av skjermen.",
   "Discord": "Discord",
-  "Ask questions and share ideas": "Still spørsmål og del ideer"
+  "Ask questions and share ideas": "Still spørsmål og del ideer",
+  "Encoder": "Koder",
+  "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Gjør MP4- og MKV-opptak om til video. Skjermkortet lar mer av PC-en være ledig for andre apper.",
+  "Graphics card": "Skjermkort",
+  "Processor": "Prosessor",
+  "The graphics card could not encode this recording, so the processor does.": "Skjermkortet kunne ikke kode dette opptaket, så prosessoren gjør det.",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "Skjermkortet sluttet å kode, så opptaket ble avsluttet for tidlig. Det som ble tatt opp frem til da, er lagret. Nye opptak bruker prosessoren."
 }

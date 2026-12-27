@@ -15,7 +15,7 @@ internal sealed class TimedFrameWriter
 
     private readonly Stream _output;
 
-    public TimedFrameWriter(Stream output, int width, int height, int fps)
+    public TimedFrameWriter(Stream output, int width, int height, int fps, bool nv12 = false)
     {
         _output = output;
         output.Write(Element(0x1A45DFA3, // EBML
@@ -33,7 +33,7 @@ internal sealed class TimedFrameWriter
             Element(0xE0,
                 Element(0xB0, Number(width)),
                 Element(0xBA, Number(height)),
-                Element(0x2EB524, Encoding.ASCII.GetBytes("BGRA"))))));
+                Element(0x2EB524, Encoding.ASCII.GetBytes(nv12 ? "NV12" : "BGRA"))))));
     }
 
     public void Write(ReadOnlySpan<byte> pixels, TimeSpan time)

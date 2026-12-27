@@ -59,6 +59,14 @@ public enum RecordingKeys
     All
 }
 
+/// <summary>What encodes MP4 and MKV recordings.</summary>
+public enum RecordingEncoder
+{
+    Automatic,
+    GraphicsCard,
+    Processor
+}
+
 public enum RecordingQuality
 {
     Original,
@@ -306,6 +314,7 @@ public sealed class AppSettings
     public RecordingFormat RecordingFormat { get; set; } = RecordingFormat.MP4;
     public RecordingQuality RecordingQuality { get; set; } = RecordingQuality.Original;
     public int RecordingFps { get; set; } = 60;
+    public RecordingEncoder RecordingEncoder { get; set; } = RecordingEncoder.Automatic;
     public bool RecordMicrophone { get; set; }
     public bool RecordDesktopAudio { get; set; } = true;
     public string? MicrophoneDeviceId { get; set; }

@@ -1577,6 +1577,30 @@
                                         </ComboBox>
                                     </Grid>
                                     </Border>
+                                    <Border x:Name="RecordingEncoderCard" Style="{StaticResource SettingCard}">
+                                        <Grid Style="{StaticResource SettingRow}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Style="{StaticResource SettingIconFrame}">
+                                            <TextBlock Text="&#xE950;" Style="{StaticResource SettingIconGlyph}"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                            <TextBlock Text="Encoder" Style="{StaticResource SettingTitle}"/>
+                                            <TextBlock Text="Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps." Style="{StaticResource SettingDescription}"/>
+                                        </StackPanel>
+                                        <ComboBox x:Name="RecordingEncoderCombo" Grid.Column="2"
+                                                  VerticalAlignment="Center"
+                                                  AutomationProperties.Name="Encoder"
+                                                  SelectionChanged="RecordingEncoderCombo_Changed">
+                                            <ComboBoxItem Content="Automatic" Tag="Automatic"/>
+                                            <ComboBoxItem Content="Graphics card" Tag="GraphicsCard"/>
+                                            <ComboBoxItem Content="Processor" Tag="Processor"/>
+                                        </ComboBox>
+                                    </Grid>
+                                    </Border>
                                 </StackPanel>
                             </Border>
                             <TextBlock x:Name="RecordingPreferenceStatusText"

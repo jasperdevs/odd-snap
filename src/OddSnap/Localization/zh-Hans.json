@@ -2616,5 +2616,11 @@
   "Allow screenshots": "允许截图",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME 会询问一次是否允许 OddSnap 截取屏幕图像。",
   "Discord": "Discord",
-  "Ask questions and share ideas": "提问并分享想法"
+  "Ask questions and share ideas": "提问并分享想法",
+  "Encoder": "编码器",
+  "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "将 MP4 和 MKV 录制内容转换为视频。使用显卡可为其他应用留出更多电脑性能。",
+  "Graphics card": "显卡",
+  "Processor": "处理器",
+  "The graphics card could not encode this recording, so the processor does.": "显卡无法对此录制内容进行编码，因此改用处理器。",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "显卡停止了编码，因此录制提前结束。此前录制的内容已保存。新的录制将使用处理器。"
 }

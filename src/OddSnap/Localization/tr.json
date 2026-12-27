@@ -2616,5 +2616,11 @@
   "Allow screenshots": "Ekran görüntülerine izin ver",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME, OddSnap’in ekranın görüntüsünü alıp alamayacağını bir kez sorar.",
   "Discord": "Discord",
-  "Ask questions and share ideas": "Soru sorun ve fikirlerinizi paylaşın"
+  "Ask questions and share ideas": "Soru sorun ve fikirlerinizi paylaşın",
+  "Encoder": "Kodlayıcı",
+  "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "MP4 ve MKV kayıtlarını videoya dönüştürür. Ekran kartı, bilgisayarın gücünü diğer uygulamalara bırakır.",
+  "Graphics card": "Ekran kartı",
+  "Processor": "İşlemci",
+  "The graphics card could not encode this recording, so the processor does.": "Ekran kartı bu kaydı kodlayamadı, bu yüzden işlemci kodluyor.",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "Ekran kartı kodlamayı durdurdu, bu yüzden kayıt erken bitti. O ana kadar kaydedilenler saklandı. Yeni kayıtlar işlemciyi kullanır."
 }

@@ -2616,5 +2616,11 @@
   "Allow screenshots": "Permitir capturas de pantalla",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME pregunta una vez si OddSnap puede tomar imágenes de la pantalla.",
   "Discord": "Discord",
-  "Ask questions and share ideas": "Haz preguntas y comparte ideas"
+  "Ask questions and share ideas": "Haz preguntas y comparte ideas",
+  "Encoder": "Codificador",
+  "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Convierte las grabaciones MP4 y MKV en vídeo. La tarjeta gráfica deja más recursos del PC para otras aplicaciones.",
+  "Graphics card": "Tarjeta gráfica",
+  "Processor": "Procesador",
+  "The graphics card could not encode this recording, so the processor does.": "La tarjeta gráfica no pudo codificar esta grabación, así que lo hace el procesador.",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "La tarjeta gráfica dejó de codificar, por lo que la grabación terminó antes de tiempo. Lo grabado hasta entonces está guardado. Las nuevas grabaciones usan el procesador."
 }

@@ -2616,5 +2616,11 @@
   "Allow screenshots": "스크린샷 허용",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "OddSnap이 화면을 캡처해도 되는지 GNOME이 한 번 묻습니다.",
   "Discord": "Discord",
-  "Ask questions and share ideas": "질문하고 아이디어를 나누세요"
+  "Ask questions and share ideas": "질문하고 아이디어를 나누세요",
+  "Encoder": "인코더",
+  "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "MP4 및 MKV 녹화를 동영상으로 변환합니다. 그래픽 카드를 쓰면 다른 앱에 PC 성능이 더 많이 남습니다.",
+  "Graphics card": "그래픽 카드",
+  "Processor": "프로세서",
+  "The graphics card could not encode this recording, so the processor does.": "그래픽 카드로 이 녹화를 인코딩할 수 없어 프로세서가 대신합니다.",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "그래픽 카드가 인코딩을 멈춰 녹화가 일찍 끝났습니다. 그때까지 녹화한 내용은 저장되었습니다. 새 녹화는 프로세서를 사용합니다."
 }

@@ -2616,5 +2616,11 @@
   "Allow screenshots": "Izinkan tangkapan layar",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME bertanya sekali apakah OddSnap boleh mengambil gambar layar.",
   "Discord": "Discord",
-  "Ask questions and share ideas": "Ajukan pertanyaan dan bagikan ide"
+  "Ask questions and share ideas": "Ajukan pertanyaan dan bagikan ide",
+  "Encoder": "Enkoder",
+  "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Mengubah rekaman MP4 dan MKV menjadi video. Kartu grafis menyisakan lebih banyak daya PC untuk aplikasi lain.",
+  "Graphics card": "Kartu grafis",
+  "Processor": "Prosesor",
+  "The graphics card could not encode this recording, so the processor does.": "Kartu grafis tidak dapat mengodekan rekaman ini, jadi prosesor yang melakukannya.",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "Kartu grafis berhenti mengodekan, jadi rekaman berakhir lebih awal. Yang sudah direkam hingga saat itu tersimpan. Rekaman baru memakai prosesor."
 }

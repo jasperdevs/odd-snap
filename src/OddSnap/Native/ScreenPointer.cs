@@ -24,19 +24,44 @@ internal static class ScreenPointer
     private static (IntPtr Pointer, int Size) _loadedFor;
     private static IntPtr _loaded;
 
+    /// <param name="At">Where it points to, on the given part of the screen.</param>
+    /// <param name="Scale">How much larger than the normal size it is on the screen.</param>
+    internal readonly record struct State(IntPtr Pointer, Point At, double Scale);
+
     /// <summary>Draws the pointer onto a picture of the given part of the screen.</summary>
     public static void Draw(IntPtr hdc, Rectangle screen)
     {
+        if (Observe(screen) is { } now)
+            Draw(hdc, now, now.At);
+    }
+
+    /// <summary>The pointer as it is now, if it is on this part of the screen.</summary>
+    public static State? Observe(Rectangle screen)
+    {
         var info = new User32.CURSORINFO { cbSize = Marshal.SizeOf<User32.CURSORINFO>() };
         if (!User32.GetCursorInfo(ref info) || (info.flags & User32.CURSOR_SHOWING) == 0 || info.hCursor == IntPtr.Zero)
-            return;
+            return null;
 
         var at = new Point(info.ptScreenPos.X, info.ptScreenPos.Y);
         if (!screen.Contains(at))
-            return;
+            return null;
 
+        return new State(info.hCursor, new Point(at.X - screen.X, at.Y - screen.Y), FindName(info.hCursor) is null ? 1 : GetScale(info.ptScreenPos));
+    }
+
+    /// <param name="at">Where it points to in the picture.</param>
+    public static void Draw(IntPtr hdc, State pointer, Point at)
+    {
         lock (Gate)
-            Draw(hdc, info.hCursor, new Point(at.X - screen.X, at.Y - screen.Y), FindName(info.hCursor) is null ? 1 : GetScale(info.ptScreenPos));
+            Draw(hdc, pointer.Pointer, at, pointer.Scale);
+    }
+
+    /// <summary>Everything the pointer can cover. The same one can point from another place at another size.</summary>
+    public static Rectangle GetArea(State pointer)
+    {
+        var small = Measure(pointer.Pointer).Size;
+        int reach = (int)Math.Ceiling(Math.Max(small.Width, small.Height) * Math.Max(1, pointer.Scale)) + 1;
+        return new Rectangle(pointer.At.X - reach, pointer.At.Y - reach, reach * 2, reach * 2);
     }
 
     /// <param name="scale">How much larger than the normal size it is on the screen.</param>

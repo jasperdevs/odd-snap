@@ -2616,5 +2616,11 @@
   "Allow screenshots": "Дозволити знімки екрана",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME один раз запитає, чи може OddSnap робити знімки екрана.",
   "Discord": "Discord",
-  "Ask questions and share ideas": "Ставте запитання та діліться ідеями"
+  "Ask questions and share ideas": "Ставте запитання та діліться ідеями",
+  "Encoder": "Кодувальник",
+  "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Перетворює записи MP4 і MKV на відео. Відеокарта залишає більше ресурсів ПК іншим застосункам.",
+  "Graphics card": "Відеокарта",
+  "Processor": "Процесор",
+  "The graphics card could not encode this recording, so the processor does.": "Відеокарта не змогла закодувати цей запис, тому це робить процесор.",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "Відеокарта припинила кодування, тому запис завершився раніше. Усе записане до того моменту збережено. Нові записи використовують процесор."
 }

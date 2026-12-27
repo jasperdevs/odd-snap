@@ -116,6 +116,10 @@ public partial class App
             return;
         }
 
+        // Usually known already. If not, it is by the time the area is chosen.
+        if (_settingsService!.Settings.RecordingEncoder != RecordingEncoder.Processor && VideoRecorder.FindFfmpeg() is { } ffmpeg)
+            _ = VideoEncoders.Finder.FindAsync(ffmpeg);
+
         CaptureOverlayThread.StartWindow(() =>
         {
             using var pixels = new PerMonitorDpiScope();
@@ -140,6 +144,7 @@ public partial class App
                 {
                     Trim = s.TrimRecordings ? (s.TrimRecordingStartSeconds, s.TrimRecordingEndSeconds) : default,
                     ShowClicks = s.ShowClicksInRecordings,
+                    Encoder = s.RecordingEncoder,
                     AdjustsArea = s.AdjustRecordingArea,
                     CountdownSeconds = s.RecordingCountdownSeconds,
                     ShownKeys = s.ShowKeysInRecordings ? s.RecordingKeys : null,
@@ -164,8 +169,8 @@ public partial class App
                         "capture.recording-sound-lost-post");
                 };
 
-                bool endedEarly = false;
-                form.RecordingEndedEarly += () => endedEarly = true;
+                bool endedEarly = false, cardFailed = false;
+                form.RecordingEndedEarly += byCard => (endedEarly, cardFailed) = (true, byCard);
 
                 // Short recordings are often done before there was time to say so.
                 bool isEncoding = true;
@@ -197,7 +202,9 @@ public partial class App
                         }
 
                         if (endedEarly)
-                            ToastWindow.ShowError("Recording error", "The recording stopped early, for example because the disk is full. What was recorded until then is saved.");
+                            ToastWindow.ShowError("Recording error", cardFailed
+                                ? "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor."
+                                : "The recording stopped early, for example because the disk is full. What was recorded until then is saved.");
 
                         bool edited = false;
                         if (s.OpenEditorAfterRecording)

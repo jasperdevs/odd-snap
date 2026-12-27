@@ -2616,5 +2616,11 @@
   "Allow screenshots": "Povoliť snímky obrazovky",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME sa raz opýta, či OddSnap smie vytvárať snímky obrazovky.",
   "Discord": "Discord",
-  "Ask questions and share ideas": "Pýtajte sa a zdieľajte nápady"
+  "Ask questions and share ideas": "Pýtajte sa a zdieľajte nápady",
+  "Encoder": "Kodér",
+  "Turns MP4 and MKV recordings into video. The graphics card leaves more of the PC for other apps.": "Prevádza nahrávky MP4 a MKV na video. Grafická karta necháva viac výkonu počítača ostatným aplikáciám.",
+  "Graphics card": "Grafická karta",
+  "Processor": "Procesor",
+  "The graphics card could not encode this recording, so the processor does.": "Grafická karta nemohla túto nahrávku zakódovať, preto to robí procesor.",
+  "The graphics card stopped encoding, so the recording ended early. What was recorded until then is saved. New recordings use the processor.": "Grafická karta prestala kódovať, preto sa nahrávanie skončilo predčasne. Čo bolo dovtedy nahrané, je uložené. Nové nahrávky používajú procesor."
 }
