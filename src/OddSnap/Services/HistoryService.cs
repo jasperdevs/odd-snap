@@ -181,17 +181,16 @@ public sealed partial class HistoryService : IDisposable
         hash.Add(ocrCount);
         hash.Add(colorCount);
         hash.Add(codeCount);
-        var files = new CaptureFiles();
+        // This runs again and again while History is open.
+        var files = new CaptureFiles(trackedPaths);
         foreach (var path in trackedPaths)
         {
-            // One look at the disk for each: this runs again and again while History is open.
-            var file = files.IsConnected(path) ? new FileInfo(path) : null;
-            bool exists = file?.Exists == true;
-            hash.Add(exists);
-            if (exists)
+            var file = files.Find(path);
+            hash.Add(file is not null);
+            if (file is { } found)
             {
-                hash.Add(file!.Length);
-                hash.Add(file.LastWriteTimeUtc.Ticks);
+                hash.Add(found.Length);
+                hash.Add(found.Written);
             }
         }
 
