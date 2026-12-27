@@ -21,6 +21,7 @@ public static partial class ScreenCapture
         private readonly Queue<Taken> _taken = new();
         private Nv12Converter? _converter;
         private ID3D11Device? _brokenDevice; // not tried again
+        private long _lostFrame = -1; // the newest picture, when it was lost on the card
         private Marks _lastMarks;
         private byte[] _bgra = [];
         private byte[] _spare = [];
@@ -106,6 +107,39 @@ public static partial class ScreenCapture
         /// <summary>False when a picture has to be read first.</summary>
         public bool HasRoomForNv12 => _taken.Count < Nv12Converter.Slots;
 
+        /// <summary>Makes everything ready before the recording starts, so the first picture does not wait for it.</summary>
+        private void PrepareToConvert()
+        {
+            ID3D11Device? device = null;
+            try
+            {
+                Nv12Converter.Prepare();
+                if (_stream.GetPictureOnCard() is not var (card, context, _))
+                    return;
+                device = card;
+                MakeConverter(card, context);
+            }
+            catch (Exception ex)
+            {
+                GiveUpOn(device, ex);
+            }
+        }
+
+        private void MakeConverter(ID3D11Device device, ID3D11DeviceContext context)
+        {
+            ScreenRegionStream.Synthetic?.OnConvert?.Invoke();
+            _converter = new Nv12Converter(device, context, _region.Size);
+        }
+
+        internal bool HasConverter => _converter is not null;
+
+        /// <summary>Takes the newest picture again when the graphics card lost it. For the end of a recording.</summary>
+        public void TakeLostNv12()
+        {
+            if (_lostFrame >= 0)
+                TakeNv12(_lostFrame, always: true, null);
+        }
+
         /// <summary>Takes a picture. <see cref="TryReadNv12"/> hands it over later.</summary>
         /// <param name="always">Also when it is the same as the one before.</param>
         /// <param name="preview">Gets the picture right away.</param>
@@ -116,11 +150,12 @@ public static partial class ScreenCapture
             bool covered = _stream.Update();
             var marks = new Marks(_includeCursor ? ScreenPointer.Observe(_region) : null, _input?.Observe(_region));
             // A click or key looks different every time.
-            if (!always && covered && !_stream.Changed && marks.Input is null && marks == _lastMarks)
+            if (!always && _lostFrame < 0 && covered && !_stream.Changed && marks.Input is null && marks == _lastMarks)
                 return false;
 
             if (preview is not null || !covered || !TryTakeOnCard(frame, marks))
                 _taken.Enqueue(new Taken(frame, TakeSlowly(covered, preview), marks));
+            _lostFrame = -1;
             _lastMarks = marks;
             return true;
         }
@@ -134,9 +169,10 @@ public static partial class ScreenCapture
             {
                 if (_converter is not null && _converter.Device != device)
                     DropConverter();
-                _converter ??= new Nv12Converter(device, context, _region.Size);
+                if (_converter is null)
+                    MakeConverter(device, context);
                 ScreenRegionStream.Synthetic?.OnConvert?.Invoke();
-                _converter.Add(texture, Array.ConvertAll([.. marks.GetAreas(_region.Size)], area => Marks.Grow(area, _region.Size)));
+                _converter!.Add(texture, Array.ConvertAll([.. marks.GetAreas(_region.Size)], area => Marks.Grow(area, _region.Size)));
             }
             catch (Exception ex)
             {
@@ -211,7 +247,7 @@ public static partial class ScreenCapture
         }
 
         /// <summary>The pictures on the card are lost. From here on they are converted the slow way.</summary>
-        private void GiveUpOn(ID3D11Device device, Exception ex)
+        private void GiveUpOn(ID3D11Device? device, Exception ex)
         {
             AppDiagnostics.LogWarning("recording.convert", ex.Message, ex);
             _brokenDevice = device;
@@ -224,8 +260,11 @@ public static partial class ScreenCapture
             _converter = null;
             for (int left = _taken.Count; left > 0; left--)
             {
-                if (_taken.Dequeue() is { Pixels: not null } kept)
-                    _taken.Enqueue(kept);
+                var picture = _taken.Dequeue();
+                if (picture.Pixels is not null)
+                    _taken.Enqueue(picture);
+                // An older one is not missed: what came after it is still there.
+                _lostFrame = picture.Pixels is null ? picture.Frame : -1;
             }
         }
     }

@@ -517,9 +517,25 @@ public sealed partial class VideoRecorder : IDisposable
         {
             _recordedDuration = _pause.GetActiveTime(Interlocked.Read(ref _startTicks));
             while (_nv12 && HandOver(frameCapturer, wait: true, CancellationToken.None)) { }
+            if (_nv12)
+                TakeLostPicture(frameCapturer);
             _frames.CompleteAdding();
             encoding.Join();
             _ = Native.Winmm.timeEndPeriod(1);
+        }
+    }
+
+    /// <summary>The graphics card can fail with the very last pictures too. The recording still ends with the newest.</summary>
+    private void TakeLostPicture(ScreenCapture.RecordingFrameCapturer frameCapturer)
+    {
+        try
+        {
+            frameCapturer.TakeLostNv12();
+            while (HandOver(frameCapturer, wait: true, CancellationToken.None)) { }
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("recording.last-picture", ex.Message, ex);
         }
     }
 

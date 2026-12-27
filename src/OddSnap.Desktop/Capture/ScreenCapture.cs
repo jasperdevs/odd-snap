@@ -93,6 +93,7 @@ public static class ScreenCapture
         public bool HasRoomForNv12 => false;
         public bool TakeNv12(long frame, bool always, Action<Bitmap>? preview) => throw new NotSupportedException();
         public bool TryReadNv12(ref byte[] buffer, bool wait, out long frame) => throw new NotSupportedException();
+        public void TakeLostNv12() => throw new NotSupportedException();
 
         public Bitmap CaptureBitmap()
         {
