@@ -9,7 +9,9 @@ internal enum SoundEvent { Capture, Color, Text, Scan, RecordStart, RecordStop, 
 /// <summary>
 /// Every sound of the app. Each pack is one instrument, built from the way the real thing vibrates, and plays every event
 /// on it in a small shared room. They are heard a hundred times a day, so they are short, clear and quiet, a touch more than a
-/// tune, and no two in a row are quite the same. Only the shutter is recorded: a real camera, and pieces of it for the other events.
+/// tune, and no two in a row are quite the same. What rings lies between 400 and 2000 Hz where it can: button
+/// sounds are most pleasant and confirm best there (Altinsoy 2020, doi 10.1250/ast.41.173). Below it they are muddy, above it only a
+/// short edge is welcome. Only the shutter is recorded: a real camera, and pieces of it for the other events.
 /// </summary>
 internal static class SoundPackSynth
 {
@@ -47,7 +49,7 @@ internal static class SoundPackSynth
             strike(track, new(hit.Time / speed, hit.Pitch + Vary(0.35), hit.Force * (1 + Vary(0.1))));
         track.AddRoom(instrument.Room);
         // What is heard most is a little quieter, and an upload that starts is only a hint.
-        return track.ToWav(instrument.Loudness * (sound switch { SoundEvent.Capture => 0.94, SoundEvent.UploadStart => 0.8, _ => 1 }));
+        return track.ToWav(instrument.Loudness * (sound switch { SoundEvent.Capture => 0.845, SoundEvent.UploadStart => 0.72, _ => 1 }));
     }
 
     /// <summary>Starting to record opens the shutter, stopping closes it.</summary>
@@ -89,9 +91,9 @@ internal static class SoundPackSynth
     private static Hit[] GetHits(SoundPack pack, SoundEvent sound) => (pack, sound) switch
     {
         // Under the recording: the weight of the camera body, higher when it opens than when it closes, and exactly on its clicks.
-        (SoundPack.Shutter, SoundEvent.Capture) => [new(0, 1, 0.05), new(0.022, 0, 0.08), new(0.082, -3, 0.17)],
-        (SoundPack.Shutter, SoundEvent.RecordStart) => [new(0, 0, 0.06), new(0.024, 4, 0.18)],
-        (SoundPack.Shutter, SoundEvent.RecordStop) => [new(0, -1, 0.06), new(0.042, -7, 0.2)],
+        (SoundPack.Shutter, SoundEvent.Capture) => [new(0, 1, 0.10), new(0.022, 0, 0.16), new(0.082, -3, 0.34)],
+        (SoundPack.Shutter, SoundEvent.RecordStart) => [new(0, 0, 0.12), new(0.024, 4, 0.36)],
+        (SoundPack.Shutter, SoundEvent.RecordStop) => [new(0, -1, 0.12), new(0.042, -7, 0.4)],
         // The other events are the camera's small parts: a dial, a lever, a button.
         (SoundPack.Shutter, SoundEvent.Color) => [new(0, 5, 0.8)],
         (SoundPack.Shutter, SoundEvent.Text) => [new(0, 0, 0.7), new(0.07, 4, 0.9)],
@@ -217,14 +219,14 @@ internal static class SoundPackSynth
     {
         var click = LoadRecording("shutter-open.wav").AsSpan((int)(0.0217 * SampleRate)).ToArray();
         track.AddRecording(click, hit.Time, Pitch(1, hit.Pitch * 0.6), hit.Force);
-        StrikeCameraBody(track, hit with { Force = hit.Force * 0.14 });
+        StrikeCameraBody(track, hit with { Force = hit.Force * 0.3 });
     }
 
     private static void StrikeCameraBody(Track track, Hit hit)
     {
         double size = Pitch(1, hit.Pitch * 0.5);
         track.Ring(hit.Time, hit.Force, 0.0008, 0.08, 0.4,
-            new(137 * size, 0.55, 0.024), new(286 * size, 0.42, 0.013), new(655 * size, 0.32, 0.008));
+            new(137 * size, 0.12, 0.018), new(286 * size, 0.2, 0.012), new(655 * size, 0.6, 0.010), new(1180 * size, 0.45, 0.007));
     }
 
     // Arcade: a console's pulse wave with its stepped volume, built from harmonics so it never squeals.
@@ -284,7 +286,7 @@ internal static class SoundPackSynth
                 int i = Math.Min((int)at, recording.Length - 2);
                 double sample = recording[i] + (recording[i + 1] - recording[i]) * (at - i);
                 low += (sample - low) * keep;
-                return force * Fade(t, 0.0005) * (low + (sample - low) * 0.55);
+                return force * Fade(t, 0.0005) * (low + (sample - low) * 0.4);
             });
         }
 
@@ -367,7 +369,7 @@ internal static class SoundPackSynth
         /// <summary>Evens out how loud packs and events sound, and ends in silence.</summary>
         public byte[] ToWav(double loudness)
         {
-            const double targetLevel = 0.027, highestPeak = 0.5;
+            const double targetLevel = 0.030, highestPeak = 0.5;
             // Ears add up about a fifth of a second.
             int window = Math.Min(length, SampleRate / 5);
             double peak = 1e-9, energy = 0, loudest = 1e-9;
