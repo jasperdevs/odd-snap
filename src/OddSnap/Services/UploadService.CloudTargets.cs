@@ -27,7 +27,7 @@ public static partial class UploadService
         uploadReq.Headers.TryAddWithoutValidation("Dropbox-API-Arg", JsonSerializer.Serialize(new { path = remotePath, mode = "add", autorename = true, mute = false }));
         uploadReq.Headers.TryAddWithoutValidation("Content-Type", "application/octet-stream");
         uploadReq.Content = CreateFileStreamContent(filePath);
-        using var uploadResp = await SendUploadRequestAsync(uploadReq, cancellationToken);
+        using var uploadResp = await SendFileRequestAsync(uploadReq, cancellationToken);
         if (!uploadResp.IsSuccessStatusCode)
         {
             var uploadBody = await ReadUploadResponseTextAsync(uploadResp, cancellationToken);
@@ -222,7 +222,7 @@ public static partial class UploadService
         using var req = new HttpRequestMessage(HttpMethod.Put, url);
         req.Headers.TryAddWithoutValidation("x-ms-blob-type", "BlockBlob");
         req.Content = CreateFileStreamContent(filePath, GetUploadContentType(filePath));
-        using var resp = await SendUploadRequestAsync(req, cancellationToken);
+        using var resp = await SendFileRequestAsync(req, cancellationToken);
         if (!resp.IsSuccessStatusCode)
         {
             var body = await ReadUploadResponseTextAsync(resp, cancellationToken);
@@ -509,7 +509,7 @@ public static partial class UploadService
         var auth = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{s.WebDavUsername}:{s.WebDavPassword}"));
         req.Headers.Authorization = new AuthenticationHeaderValue("Basic", auth);
         req.Content = CreateFileStreamContent(filePath);
-        using var resp = await SendUploadRequestAsync(req, cancellationToken);
+        using var resp = await SendFileRequestAsync(req, cancellationToken);
         if (!resp.IsSuccessStatusCode)
         {
             var body = await ReadUploadResponseTextAsync(resp, cancellationToken);
@@ -578,7 +578,10 @@ public static partial class UploadService
         request.Headers.TryAddWithoutValidation("x-amz-content-sha256", payloadHash);
         request.Headers.TryAddWithoutValidation("Authorization", authHeader);
 
-        using var resp = await SendUploadRequestAsync(request, cancellationToken);
+        // Amazon answers early. Some that copy it don't (R2), or refuse the signature then (Linode).
+        using var resp = IsAmazonHost(request.RequestUri!.Host)
+            ? await SendFileRequestAsync(request, cancellationToken)
+            : await SendUploadRequestAsync(request, cancellationToken);
         if (resp.IsSuccessStatusCode)
         {
             // Build public URL
@@ -591,6 +594,10 @@ public static partial class UploadService
         var body = await ReadUploadResponseTextAsync(resp, cancellationToken);
         return new UploadResult { Error = $"S3 error ({resp.StatusCode}): {body[..Math.Min(body.Length, 200)]}" };
     }
+
+    internal static bool IsAmazonHost(string host) =>
+        host.EndsWith(".amazonaws.com", StringComparison.OrdinalIgnoreCase) ||
+        host.EndsWith(".amazonaws.com.cn", StringComparison.OrdinalIgnoreCase);
 
     private static string BuildS3ObjectKey(string filePath, UploadSettings s)
     {
