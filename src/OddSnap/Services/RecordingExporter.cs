@@ -23,7 +23,7 @@ internal static partial class RecordingExporter
     public sealed record Plan(RecordingTimeline Timeline, IReadOnlyList<Caption> Captions, long? MaxBytes = null);
 
     /// <summary>How much a try gives up to become smaller.</summary>
-    private sealed record Squeeze(double Scale = 1, double? Fps = null, int VideoBitrate = 0, int AudioBitrate = 0);
+    internal sealed record Squeeze(double Scale = 1, double? Fps = null, int VideoBitrate = 0, int AudioBitrate = 0);
 
     public static RecordingInfo? Read(string path)
     {
@@ -155,14 +155,18 @@ internal static partial class RecordingExporter
     private static bool IsGif(string path) => Path.GetExtension(path).Equals(".gif", StringComparison.OrdinalIgnoreCase);
 
     /// <param name="output">Null for the first of two passes, which only measures.</param>
-    private static string BuildArguments(string path, string? output, RecordingInfo info, RecordingTimeline timeline, bool captions, Squeeze squeeze, int pass)
+    internal static string BuildArguments(string path, string? output, RecordingInfo info, RecordingTimeline timeline, bool captions, Squeeze squeeze, int pass)
     {
         var filter = new StringBuilder();
         var parts = timeline.Kept;
         bool sound = info.HasSound && !IsGif(path) && pass != 1;
+        // Skips what comes before the first part instead of decoding it. The second before it is for sound, which needs what came just before
+        // to decode the same, and whole seconds keep the times of all frames exact.
+        double origin = Math.Floor(Math.Max(0, parts[0].From.TotalSeconds - 1));
+        string input = $"{(origin > 0 ? $"-ss {Number(origin)} " : "")}-i \"{path}\"";
         for (int i = 0; i < parts.Count; i++)
         {
-            string range = $"start={Number(parts[i].From.TotalSeconds)}:end={Number(parts[i].To.TotalSeconds)}", speed = Number(parts[i].Speed);
+            string range = $"start={Number(parts[i].From.TotalSeconds - origin)}:end={Number(parts[i].To.TotalSeconds - origin)}", speed = Number(parts[i].Speed);
             filter.Append($"[0:v]trim={range},setpts=(PTS-STARTPTS)/{speed}[v{i}];");
             if (sound)
                 filter.Append($"[0:a:0]atrim={range},asetpts=PTS-STARTPTS{(parts[i].Speed == 1 ? "" : $",atempo={speed}")},aresample=async=1:first_pts=0[a{i}];");
@@ -178,14 +182,14 @@ internal static partial class RecordingExporter
             filter.Append($",scale={Even(info.Size.Width * squeeze.Scale)}:{Even(info.Size.Height * squeeze.Scale)}:flags=lanczos");
 
         if (IsGif(path))
-            return $"-y -i \"{path}\" -filter_complex \"{filter},split[x][y];[x]palettegen=stats_mode=diff[p];[y][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle\" \"{output}\"";
+            return $"-y {input} -filter_complex \"{filter},split[x][y];[x]palettegen=stats_mode=diff[p];[y][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle\" \"{output}\"";
 
         var format = Path.GetExtension(path).ToLowerInvariant() switch { ".webm" => VideoRecorder.Format.WebM, ".mkv" => VideoRecorder.Format.MKV, _ => VideoRecorder.Format.MP4 };
         string codec = VideoRecorder.GetRepairVideoCodecArguments(format, (int)Math.Round(squeeze.Fps ?? info.Fps), info.Size);
         if (pass > 0)
             codec = $"{WithoutQuality(codec)} -b:v {squeeze.VideoBitrate} -pass:v {pass} -passlogfile:v pass"; // only the picture: the sound has no first pass to read back
         string audio = sound ? $"-map \"[a]\" -c:a {VideoRecorder.GetRepairAudioCodec(format)}{(squeeze.AudioBitrate > 0 ? $" -b:a {squeeze.AudioBitrate}" : "")} " : "";
-        return $"-y -i \"{path}\" -filter_complex \"{filter}[v]\" -map \"[v]\" {audio}{codec} {(output is null ? "-f null NUL" : $"\"{output}\"")}";
+        return $"-y {input} -filter_complex \"{filter}[v]\" -map \"[v]\" {audio}{codec} {(output is null ? "-f null NUL" : $"\"{output}\"")}";
     }
 
     /// <summary>A fixed quality and a fixed size don't go together.</summary>
