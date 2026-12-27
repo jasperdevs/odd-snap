@@ -53,9 +53,10 @@ public static partial class UploadService
 
         /// <summary>
         /// After the last piece. The system still holds some of the file then, and the host may be storing or checking it.
-        /// Without another host to try it is much longer: the file may well have arrived, and trying again would upload it twice.
+        /// Behind a proxy or virus scanner that takes all of it at once, the slow part only starts then, so it gets the time of a slow connection.
+        /// Without another host to try it is longer still: the file may well have arrived, and trying again would upload it twice.
         /// </summary>
-        public TimeSpan Answer { get; } = TimeSpan.FromSeconds((othersToTry ? 30 : 300) + bytes / 1_000_000);
+        public TimeSpan Answer { get; } = TimeSpan.FromSeconds((othersToTry ? 30 : 300) + bytes / 64_000);
 
         /// <summary>The limit that runs now.</summary>
         public TimeSpan Waiting { get; private set; }

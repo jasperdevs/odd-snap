@@ -111,10 +111,10 @@ public sealed class DeadUploadHostTests : IDisposable
     }
 
     [Theory]
-    [InlineData(500_000_000, false, 120, 800)]
-    [InlineData(1_000_000, false, 120, 301)]
-    [InlineData(100_000_000, true, 25, 130)]
-    [InlineData(1_000_000, true, 25, 31)]
+    [InlineData(500_000_000, false, 120, 8112)]
+    [InlineData(1_000_000, false, 120, 315)]
+    [InlineData(100_000_000, true, 25, 1592)]
+    [InlineData(1_000_000, true, 25, 45)]
     public void AHostGetsLongerToAnswerThanToTakeTheNextPiece(long bytes, bool othersToTry, int gap, int answer)
     {
         using var stop = new CancellationTokenSource();
