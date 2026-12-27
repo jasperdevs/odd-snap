@@ -28,6 +28,17 @@ public sealed partial class RegionOverlayForm
         FreeformSelected?.Invoke(r);
     }
 
+    /// <summary>The freehand selection: where it is on this window, and its outline from there.</summary>
+    internal (Rectangle Area, Point[] Outline) FreeformShape
+    {
+        get
+        {
+            int left = _freeformPoints.Min(p => p.X), top = _freeformPoints.Min(p => p.Y);
+            var area = Rectangle.FromLTRB(left, top, _freeformPoints.Max(p => p.X), _freeformPoints.Max(p => p.Y));
+            return (area, [.. _freeformPoints.Select(p => new Point(p.X - left, p.Y - top))]);
+        }
+    }
+
     internal bool HasAnnotations => _drawings.Count != 0;
 
     // Borrow the original or cached frame only until the crop has its own pixels.
