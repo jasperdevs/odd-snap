@@ -45,6 +45,7 @@ internal sealed class HdrToneMapper : IDisposable
 
     private readonly ID3D11Device _device;
     private readonly ID3D11DeviceContext _context;
+    private readonly ID3D11Multithread _threads;
     private readonly ID3D11VertexShader _vertex;
     private readonly ID3D11PixelShader _pixel;
     private readonly ID3D11Buffer _settings;
@@ -59,6 +60,7 @@ internal sealed class HdrToneMapper : IDisposable
     {
         _device = device;
         _context = context;
+        _threads = context.QueryInterface<ID3D11Multithread>();
         _vertex = device.CreateVertexShader(Compiled.Value.Vertex);
         _pixel = device.CreatePixelShader(Compiled.Value.Pixel);
         _settings = device.CreateBuffer(new BufferDescription((uint)Marshal.SizeOf<Settings>(), BindFlags.ConstantBuffer));
@@ -97,21 +99,27 @@ internal sealed class HdrToneMapper : IDisposable
             White = white,
             Turns = rotation switch { ModeRotation.Rotate90 => 1u, ModeRotation.Rotate180 => 2u, ModeRotation.Rotate270 => 3u, _ => 0u },
         };
-        _context.UpdateSubresource(settings, _settings);
 
         using var view = _device.CreateShaderResourceView(source);
-        _context.OMSetRenderTargets(_targetView!);
-        _context.RSSetViewport(0, 0, part.Width, part.Height);
-        _context.IASetInputLayout(null);
-        _context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
-        _context.VSSetShader(_vertex);
-        _context.PSSetShader(_pixel);
-        _context.PSSetConstantBuffer(0, _settings);
-        _context.PSSetSampler(0, sameSize ? _exact : _smooth);
-        _context.PSSetShaderResource(0, view);
-        _context.Draw(3, 0);
-        _context.PSSetShaderResource(0, null!);
-        _context.OMSetRenderTargets((ID3D11RenderTargetView)null!);
+        // Windows' capture service draws with the same device on its own thread, and may not come in between.
+        _threads.Enter();
+        try
+        {
+            _context.UpdateSubresource(settings, _settings);
+            _context.OMSetRenderTargets(_targetView!);
+            _context.RSSetViewport(0, 0, part.Width, part.Height);
+            _context.IASetInputLayout(null);
+            _context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
+            _context.VSSetShader(_vertex);
+            _context.PSSetShader(_pixel);
+            _context.PSSetConstantBuffer(0, _settings);
+            _context.PSSetSampler(0, sameSize ? _exact : _smooth);
+            _context.PSSetShaderResource(0, view);
+            _context.Draw(3, 0);
+            _context.PSSetShaderResource(0, null!);
+            _context.OMSetRenderTargets((ID3D11RenderTargetView)null!);
+        }
+        finally { _threads.Leave(); }
         return _target!;
     }
 
@@ -166,6 +174,7 @@ internal sealed class HdrToneMapper : IDisposable
         _settings.Dispose();
         _pixel.Dispose();
         _vertex.Dispose();
+        _threads.Dispose();
     }
 
     [StructLayout(LayoutKind.Sequential)]
