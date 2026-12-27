@@ -59,7 +59,7 @@ public partial class SettingsWindow
     {
         try
         {
-            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             var bmp = new BitmapImage();
             bmp.BeginInit();
             bmp.StreamSource = fs;
@@ -97,6 +97,15 @@ public partial class SettingsWindow
 
     private static BitmapSource? LoadOrCreateThumbnailSource(string loadPath, string sourcePath, HistoryKind kind)
     {
+        var bitmap = LoadThumbnailSource(loadPath, sourcePath, kind, out var save);
+        save?.Invoke();
+        return bitmap;
+    }
+
+    /// <summary>The saved thumbnail. When there is none, one from the whole picture, and what saves it for the next time.</summary>
+    internal static BitmapSource? LoadThumbnailSource(string loadPath, string sourcePath, HistoryKind kind, out Action? save)
+    {
+        save = null;
         var persistentPath = GetPersistentThumbnailPath(sourcePath, kind);
         if (!string.IsNullOrWhiteSpace(persistentPath) && File.Exists(persistentPath))
         {
@@ -109,8 +118,8 @@ public partial class SettingsWindow
         }
 
         var bitmap = LoadThumbSource(loadPath);
-        if (bitmap is not null)
-            SavePersistentThumbnail(bitmap, sourcePath, kind);
+        if (bitmap is not null && persistentPath is not null)
+            save = () => SavePersistentThumbnail(bitmap, persistentPath, sourcePath, kind);
 
         return bitmap;
     }
@@ -124,12 +133,15 @@ public partial class SettingsWindow
 
     private static string? GetPersistentThumbnailPath(string sourcePath, HistoryKind kind)
     {
-        if (kind is not (HistoryKind.Image or HistoryKind.Gif or HistoryKind.Sticker) || !File.Exists(sourcePath))
+        if (kind is not (HistoryKind.Image or HistoryKind.Gif or HistoryKind.Sticker))
             return null;
 
         try
         {
             var info = new FileInfo(sourcePath);
+            if (!info.Exists)
+                return null;
+
             var pathKey = HistoryEntryUtilities.GetStablePathKey(sourcePath);
             return Path.Combine(HistoryService.ImageThumbnailDir, $"{pathKey}-{info.Length:X16}-{info.LastWriteTimeUtc.Ticks:X16}.png");
         }
@@ -140,19 +152,24 @@ public partial class SettingsWindow
         }
     }
 
-    private static void SavePersistentThumbnail(BitmapSource bitmap, string sourcePath, HistoryKind kind)
+    private static void SavePersistentThumbnail(BitmapSource bitmap, string thumbPath, string sourcePath, HistoryKind kind)
     {
-        var thumbPath = GetPersistentThumbnailPath(sourcePath, kind);
-        if (string.IsNullOrWhiteSpace(thumbPath) || File.Exists(thumbPath))
+        // Not when the capture was changed or deleted since it was read.
+        if (GetPersistentThumbnailPath(sourcePath, kind) != thumbPath || File.Exists(thumbPath))
             return;
 
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(thumbPath)!);
-            using var stream = new FileStream(thumbPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(bitmap));
-            encoder.Save(stream);
+            // Under another name first, so that nothing reads half of it.
+            var unfinished = Path.ChangeExtension(thumbPath, ".new.png");
+            using (var stream = new FileStream(unfinished, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                encoder.Save(stream);
+            }
+            File.Move(unfinished, thumbPath, overwrite: true);
         }
         catch (Exception ex)
         {

@@ -5,7 +5,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using OddSnap.Helpers;
 using OddSnap.Services;
 using OddSnap.UI.Controls;
@@ -31,7 +30,6 @@ internal sealed class RecentCapturesWindow : Window
     private readonly TextBlock _status = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _empty = new() { Text = T("No recent captures"), FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
     private const string GlyphFont = "Segoe Fluent Icons, Segoe MDL2 Assets";
-    private const int ThumbnailWidth = 256;
     private int _refreshVersion;
     private bool _closed;
     public event Action<string>? CommandRequested;
@@ -331,15 +329,28 @@ internal sealed class RecentCapturesWindow : Window
             if (_items.Items.Count > 0) _items.SelectedIndex = 0;
 
             // After the rows, so that a slow disk doesn't hold them up.
-            foreach (var (entry, image, placeholder) in pictures)
+            var unsaved = new List<Action>();
+            try
             {
-                var thumbnail = await Task.Run(() => LoadThumbnail(entry.FilePath));
-                if (_closed || version != _refreshVersion) return;
-                if (thumbnail is not null)
+                foreach (var (entry, image, placeholder) in pictures)
                 {
-                    image.Source = thumbnail;
-                    placeholder.Visibility = Visibility.Collapsed;
+                    Action? save = null;
+                    var thumbnail = await Task.Run(() => SettingsWindow.LoadThumbnailSource(entry.FilePath, entry.FilePath, entry.Kind, out save));
+                    if (save is not null)
+                        unsaved.Add(save);
+                    if (_closed || version != _refreshVersion) return;
+                    if (thumbnail is not null)
+                    {
+                        image.Source = thumbnail;
+                        placeholder.Visibility = Visibility.Collapsed;
+                    }
                 }
+            }
+            finally
+            {
+                // Last, so that the pictures don't wait for it.
+                if (unsaved.Count > 0)
+                    _ = Task.Run(() => unsaved.ForEach(save => save()));
             }
         }
         catch (Exception exception)
@@ -403,35 +414,6 @@ internal sealed class RecentCapturesWindow : Window
             current = current is Visual ? VisualTreeHelper.GetParent(current) : LogicalTreeHelper.GetParent(current);
         }
         return false;
-    }
-
-    private static BitmapSource? LoadThumbnail(string path)
-    {
-        try
-        {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.DecodePixelWidth = ThumbnailWidth;
-            bitmap.StreamSource = stream;
-            bitmap.EndInit();
-            bitmap.Freeze();
-            return bitmap;
-        }
-        catch (Exception exception) when (exception is IOException or ArgumentException or NotSupportedException or System.Runtime.InteropServices.COMException)
-        {
-            if (!WebpCodec.IsWebp(path))
-                return null;
-
-            // Windows can't read WebP on every PC.
-            try
-            {
-                using var picture = Helpers.BitmapPerf.LoadDetached(path);
-                return SettingsWindow.ToThumbnail(picture, ThumbnailWidth);
-            }
-            catch (Exception) { return null; }
-        }
     }
 
     private static string T(string text) => LocalizationService.Translate(text);
