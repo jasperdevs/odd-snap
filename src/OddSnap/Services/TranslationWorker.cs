@@ -11,8 +11,8 @@ namespace OddSnap.Services;
 /// </summary>
 internal sealed class TranslationWorker
 {
-    // The model stays in memory, so it goes again soon after the last translation.
-    private static readonly TimeSpan DefaultIdleTime = TimeSpan.FromMinutes(3);
+    // The open model holds up to 1 GB of memory, so it goes again soon after the last translation.
+    private static readonly TimeSpan DefaultIdleTime = TimeSpan.FromMinutes(1);
 
     private readonly Func<ProcessCommand> _command;
     private readonly TimeSpan _idleTime;
