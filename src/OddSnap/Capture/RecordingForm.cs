@@ -21,7 +21,7 @@ public sealed record RecordingTarget(
 /// </summary>
 public sealed partial class RecordingForm : ScreenPixelForm
 {
-    private const int RecordingWarmupDelayMs = 260;
+    internal const int RecordingWarmupDelayMs = 260;
 
     /// <summary>Fires with (filePath, firstFrameBitmap). Caller must dispose the bitmap.</summary>
     public event Action<string, Bitmap?>? RecordingCompleted;
