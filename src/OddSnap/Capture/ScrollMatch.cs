@@ -519,7 +519,7 @@ internal static class ScrollMatch
         rows = [.. rows.Where((_, i) => i % step == 0)];
 
         var scores = new List<(int Shift, double Score)>();
-        int most = content / 2;
+        int most = content - content / 4;
         for (int shift = -most; shift <= most; shift++)
         {
             int good = 0, all = 0;
@@ -560,7 +560,7 @@ internal static class ScrollMatch
             return null;
         // Less sure than with lines that are the same, so nothing else may come close, as another row of a table would.
         var best = tried.MinBy(one => one.Difference);
-        if (tried.Any(one => Math.Abs(one.Shift - best.Shift) > 2 && one.Difference < best.Difference * 1.6))
+        if (Math.Abs(best.Shift) > content / 2 || tried.Any(one => Math.Abs(one.Shift - best.Shift) > 2 && one.Difference < best.Difference * 1.6))
             return null;
 
         // Where many parts are exactly the same, the others are not smoothed: they are something else. And nearly every
