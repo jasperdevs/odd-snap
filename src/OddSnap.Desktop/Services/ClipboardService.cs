@@ -52,10 +52,23 @@ public static class ClipboardService
         }
     }
 
+    /// <summary>Whether <see cref="ReadPicture"/> has something to read, without reading it.</summary>
     public static bool HasPicture()
     {
-        using var picture = ReadPicture();
-        return picture is not null;
+        try
+        {
+            var (files, hasPicture) = Clipboards.Wait(Clipboards.GetOffer);
+            if (CopiedPictureFile(files) is not { } path)
+                return hasPicture;
+            // Only its first bytes: the name alone doesn't make it a picture.
+            using var picture = SkiaSharp.SKCodec.Create(path);
+            return picture is not null;
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("clipboard.has-picture", ex.Message, ex);
+            return false;
+        }
     }
 
     public static Bitmap? ReadPicture()
@@ -64,7 +77,7 @@ public static class ClipboardService
         {
             return Clipboards.Wait(async () =>
             {
-                if ((await Clipboards.GetFiles()).FirstOrDefault(CaptureOutputService.IsPicture) is { } path && File.Exists(path))
+                if (CopiedPictureFile(await Clipboards.GetFiles()) is { } path)
                     return BitmapPerf.LoadDetached(path);
                 return await Clipboards.GetPicture();
             });
@@ -75,4 +88,7 @@ public static class ClipboardService
             return null;
         }
     }
+
+    private static string? CopiedPictureFile(string[] files)
+        => files.FirstOrDefault(CaptureOutputService.IsPicture) is { } path && File.Exists(path) ? path : null;
 }
