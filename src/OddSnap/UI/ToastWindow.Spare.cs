@@ -28,31 +28,36 @@ public partial class ToastWindow
         if (_spare is not null)
             return;
 
-        TryShowWithCompositionFallback(
-            () =>
-            {
-                // The path is never used. Without one, the picture would be written to a file for dragging.
-                _spare = new ToastWindow(forPicture
-                    ? ToastSpec.ImagePreview(new Bitmap(160, 100), "", "", " ", autoPin: false, transparentShell: false, showOverlayButtons: true)
-                    : ToastSpec.Standard(" ", " "));
-                _spareMadeFor = MadeFor.Now;
-                WindowPlacement.MoveTo(_spare, WindowPlacement.AreaUnderMouse());
-                _spare.UpdateLayout();
-                _spare.LetGoOfPicture();
-            },
-            DropSpare);
+        try
+        {
+            // The path is never used. Without one, the picture would be written to a file for dragging.
+            _spare = new ToastWindow(forPicture
+                ? ToastSpec.ImagePreview(new Bitmap(160, 100), "", "", " ", autoPin: false, transparentShell: false, showOverlayButtons: true)
+                : ToastSpec.Standard(" ", " "));
+            _spareMadeFor = MadeFor.Now;
+            WindowPlacement.MoveTo(_spare, WindowPlacement.AreaUnderMouse());
+            _spare.UpdateLayout();
+            _spare.LetGoOfPicture();
+        }
+        catch (Exception ex)
+        {
+            // It only saves time, and a capture is going on that must not be lost.
+            AppDiagnostics.LogWarning("toast.prepare", ex.Message, ex);
+            DropSpare();
+        }
     }
 
     internal static void DropSpare()
     {
         var spare = _spare;
         _spare = null;
-        spare?.Close();
+        try { spare?.Close(); }
+        catch (Exception ex) { AppDiagnostics.LogWarning("toast.drop-spare", ex.Message, ex); }
     }
 
     private static ToastWindow Create(ToastSpec spec)
     {
-        if (_spare is null)
+        if (_spare is null || !_spare.CheckAccess())
             return new ToastWindow(spec);
 
         Theme.Refresh();

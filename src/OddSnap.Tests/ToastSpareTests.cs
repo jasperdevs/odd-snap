@@ -70,6 +70,25 @@ public class ToastSpareTests
         Assert.Null(Spare);
     });
 
+    [Fact]
+    public void AnotherThreadLeavesTheSpareAlone() => LargeCaptureTests.OnWindowThread(() =>
+    {
+        ToastWindow.PrepareNext(forPicture: true);
+        var spare = Spare;
+        Exception? failed = null;
+        var other = new Thread(() =>
+        {
+            try { ShowAndDraw(ToastSpec.Error("Something went wrong", "Try again."), shown => Assert.NotSame(spare, shown)); }
+            catch (Exception ex) { failed = ex; }
+        });
+        other.SetApartmentState(ApartmentState.STA);
+        other.Start();
+        other.Join();
+        Assert.Null(failed);
+        Assert.Same(spare, Spare);
+        ToastWindow.DropSpare();
+    });
+
     private static IEnumerable<(string, Func<ToastSpec>)> Kinds()
     {
         static Bitmap Picture(int width, int height) => LargeCaptureTests.Picture(new(width, height));
