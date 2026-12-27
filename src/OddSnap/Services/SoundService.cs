@@ -1,5 +1,4 @@
 using System.IO;
-using System.Collections.Concurrent;
 using NAudio.Wave;
 using OddSnap.Models;
 
@@ -7,13 +6,9 @@ namespace OddSnap.Services;
 
 public static partial class SoundService
 {
-    private const int MaxQueuedSounds = 8;
     private const int SampleRate = 44_100;
-    private static readonly object PlaybackGate = new();
-    private static BlockingCollection<Lazy<byte[]>>? _playbackQueue;
-    private static Thread? _playbackThread;
+    private static readonly SoundQueue Queue = new(Play);
     private static int _suppressionDepth;
-    private static bool _shutdownRequested;
 
     public static bool Muted { get; set; }
     internal static bool IsPlaybackSuppressed => Muted || Volatile.Read(ref _suppressionDepth) > 0;
@@ -72,7 +67,7 @@ public static partial class SoundService
         if (custom is null)
             Play(SoundEvent.Capture);
         else if (!IsPlaybackSuppressed)
-            PlayAsync(new(custom));
+            Queue.Add(new(custom), toTheEnd: true);
     }
 
     /// <summary>What a capture sounds like with this pack, or with this file when the pack is Custom.</summary>
@@ -94,7 +89,7 @@ public static partial class SoundService
     }
 
     /// <summary>For the settings. Also when captures are silent.</summary>
-    public static void Preview(byte[] wav) => PlayAsync(new(wav));
+    public static void Preview(byte[] wav) => Queue.Add(new(wav), toTheEnd: CurrentPack == SoundPack.Custom);
 
     /// <summary>How loud the sound is in each of so many parts, from 0 to 1 for the loudest.</summary>
     internal static double[] GetLevels(byte[] wav, int parts)
@@ -132,10 +127,18 @@ public static partial class SoundService
     public static void PlayUploadDoneSound() => Play(SoundEvent.UploadDone);
     public static void PlayErrorSound() => Play(SoundEvent.Error);
 
+    /// <summary>Makes the sound of a starting recording beforehand, so that it is over in time also on a slow computer.</summary>
+    public static void PrepareRecordStartSound()
+    {
+        var sound = _sounds[SoundEvent.RecordStart];
+        if (!IsPlaybackSuppressed && !sound.IsValueCreated)
+            _ = Task.Run(() => sound.Value);
+    }
+
     private static void Play(SoundEvent sound)
     {
         if (!IsPlaybackSuppressed)
-            PlayAsync(_sounds.Next(sound));
+            Queue.Add(_sounds.Next(sound));
     }
 
     /// <summary>Every event sound for the current pack (used by tests).</summary>
@@ -147,73 +150,7 @@ public static partial class SoundService
         return new PlaybackSuppressionHandle();
     }
 
-    private static void PlayAsync(Lazy<byte[]> wav)
-    {
-        var queue = EnsurePlaybackWorker();
-        if (queue is null || queue.IsAddingCompleted)
-            return;
-
-        try { queue.TryAdd(wav); }
-        catch (InvalidOperationException) { }
-    }
-
-    private static BlockingCollection<Lazy<byte[]>>? EnsurePlaybackWorker()
-    {
-        lock (PlaybackGate)
-        {
-            if (_shutdownRequested)
-                return null;
-
-            if (_playbackQueue is not null && _playbackThread?.IsAlive == true)
-                return _playbackQueue;
-
-            _playbackQueue?.Dispose();
-            _playbackQueue = new BlockingCollection<Lazy<byte[]>>(MaxQueuedSounds);
-            var queue = _playbackQueue;
-            _playbackThread = new Thread(() =>
-            {
-                foreach (var queuedWav in queue.GetConsumingEnumerable())
-                {
-                    try
-                    {
-                        Play(queuedWav.Value, () => queue.Count > 0);
-                    }
-                    catch (Exception ex)
-                    {
-                        AppDiagnostics.LogWarning("sound.playback", "Failed to play a queued OddSnap sound.", ex);
-                    }
-                }
-            })
-            {
-                IsBackground = true,
-                Name = "OddSnapSoundPlayback"
-            };
-            _playbackThread.Start();
-            return queue;
-        }
-    }
-
-    public static void Shutdown()
-    {
-        BlockingCollection<Lazy<byte[]>>? queue;
-        Thread? thread;
-        lock (PlaybackGate)
-        {
-            _shutdownRequested = true;
-            queue = _playbackQueue;
-            thread = _playbackThread;
-            _playbackQueue = null;
-            _playbackThread = null;
-        }
-
-        try { queue?.CompleteAdding(); } catch { }
-        if (thread is not null && thread != Thread.CurrentThread)
-        {
-            try { thread.Join(750); } catch { }
-        }
-
-        try { queue?.Dispose(); } catch { }
-    }
+    public static void Shutdown() => Queue.Close(TimeSpan.FromMilliseconds(750));
 
     private sealed class PlaybackSuppressionHandle : IDisposable
     {

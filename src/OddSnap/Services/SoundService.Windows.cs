@@ -35,14 +35,13 @@ public static partial class SoundService
         {
             if (!PlaySound(memory.AddrOfPinnedObject(), 0, SoundAsync | SoundNoDefault | SoundInMemory))
                 return;
-            for (var playing = Stopwatch.StartNew(); playing.Elapsed < length && !(playing.Elapsed > HeardEnough && nextIsWaiting());)
+            // The clock is ahead of the sound, most of all with Bluetooth.
+            var end = length + TimeSpan.FromMilliseconds(400);
+            for (var playing = Stopwatch.StartNew(); playing.Elapsed < end && !(playing.Elapsed > HeardEnough && nextIsWaiting());)
                 Thread.Sleep(10);
         }
         finally
         {
-            // Also after the end: the sound started a moment later than the clock.
-            if (!nextIsWaiting())
-                Thread.Sleep(60);
             PlaySound(0, 0, 0);
             memory.Free();
         }
