@@ -16,8 +16,8 @@ public sealed class CaptureFlashTests
     public void ItStartsBrightButNotWhiteAndIsGoneSoon()
     {
         double last = CaptureFlash.LevelAt(TimeSpan.Zero);
-        Assert.InRange(last, 0.4, 0.5);
-        for (int ms = 10; ms <= 50; ms += 10)
+        Assert.InRange(last, 0.15, 0.2);
+        for (int ms = 10; ms <= 110; ms += 10)
         {
             double level = CaptureFlash.LevelAt(TimeSpan.FromMilliseconds(ms));
             Assert.True(level < last, $"{ms} ms");
@@ -28,10 +28,10 @@ public sealed class CaptureFlashTests
     }
 
     [Fact]
-    public void ItIsWeakerOnAnHdrScreen()
+    public void ItIsWeakerWhereWindowsMixesLight()
     {
-        Assert.InRange(CaptureFlash.LevelAt(TimeSpan.Zero, hdr: true), 0.2, 0.35);
-        Assert.Equal(0, CaptureFlash.LevelAt(TimeSpan.FromMilliseconds(50), hdr: true));
+        Assert.InRange(CaptureFlash.LevelAt(TimeSpan.Zero, mixesLight: true), 0.05, 0.1);
+        Assert.Equal(0, CaptureFlash.LevelAt(TimeSpan.FromMilliseconds(110), mixesLight: true));
     }
 
     [Fact]
