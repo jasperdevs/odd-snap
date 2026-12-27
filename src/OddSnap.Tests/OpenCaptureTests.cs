@@ -46,6 +46,35 @@ public sealed class OpenCaptureTests
         Assert.Equal(pressed ? 0 : 1, overlay.OwnedForms.Length); // the toolbar
     });
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void AShortcutComesBetweenTheStepsOfTheWarmup(int stepsBefore) => LargeCaptureTests.OnWindowThread(() =>
+    {
+        CaptureOverlayHotPathWarmup.ResetForTests();
+        var waiting = new Queue<Action>();
+        CaptureOverlayHotPathWarmup.Begin(new AppSettings(), waiting.Enqueue);
+        for (int i = 0; i < stepsBefore; i++)
+            waiting.Dequeue()();
+        Assert.Single(waiting); // only ever one step ahead of a shortcut
+
+        using var picture = LargeCaptureTests.Picture(Small);
+        CaptureOverlayHotPathWarmup.Stop();
+        using var overlay = new RegionOverlayForm(picture, new Rectangle(Point.Empty, Small), CaptureMode.Rectangle, WindowDetectionMode.Off, CenterSelectionAspectRatio.Free) { EscapePressed = () => false };
+        overlay.Show();
+        waiting.Dequeue()(); // does nothing any more, and leaves the real one alone
+        Application.DoEvents();
+        Assert.Empty(waiting);
+        Assert.False(CaptureOverlayHotPathWarmup.IsRunning);
+        Assert.True(Assert.Single(overlay.OwnedForms).Visible);
+
+        CaptureOverlayHotPathWarmup.Begin(new AppSettings(), waiting.Enqueue);
+        Assert.Empty(waiting); // a capture has already done its work
+    });
+
     [Fact]
     public void TheWholeScreenIsPaintedOnceWhileItOpens() => LargeCaptureTests.OnWindowThread(() =>
     {
