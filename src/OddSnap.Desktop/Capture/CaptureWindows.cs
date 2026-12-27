@@ -101,6 +101,15 @@ internal static class CaptureWindowExclusion
     }
 }
 
+/// <summary>
+/// The white flash of a screenshot is only on Windows. Here it would need the main thread, which is busy with the picture
+/// just then, and on KDE it would take the clicks meant for what is below.
+/// </summary>
+internal static class CaptureFlash
+{
+    public static void Show(Rectangle area, Point[]? outline = null, bool isWindow = false) { }
+}
+
 /// <summary>Windows can only be used on the main thread here, so there is no other one for the capture screen.</summary>
 internal static class CaptureOverlayThread
 {

@@ -7,7 +7,7 @@ namespace OddSnap.Helpers;
 
 public static partial class UiChrome
 {
-    private static double DpiScaleAt(Point screenPoint)
+    internal static double DpiScaleAt(Point screenPoint)
     {
         try
         {

@@ -621,6 +621,7 @@ public partial class App
             overlay.RegionSelected += sel =>
             {
                 overlay.Hide();
+                CaptureFlash.Show(sel with { X = sel.X + bounds.X, Y = sel.Y + bounds.Y }, isWindow: sel == overlay.ClickedWindowBounds);
                 var cropped = overlay.RenderSelection(sel);
                 var document = overlay.CreateDocument(sel);
                 // The window is still there below the overlay, in the shape the picture should have.
@@ -648,6 +649,9 @@ public partial class App
             overlay.FreeformSelected += fbmp =>
             {
                 overlay.Hide();
+                var (area, outline) = overlay.FreeformShape;
+                area.Offset(bounds.Location);
+                CaptureFlash.Show(area, outline);
                 overlay.Close();
                 HandleCaptureOrOpenEditor(fbmp, useAiRedirect, copyOnly);
             };
