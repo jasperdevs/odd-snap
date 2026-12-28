@@ -85,7 +85,8 @@ impl Listener {
 
 /// Someone who says nothing must not keep the others waiting.
 fn next(stream: UnixStream) -> Result<String> {
-    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    // A Mac refuses this when the other side has said everything and is gone already. Then nothing waits either.
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
     socket::read(stream)
 }
 

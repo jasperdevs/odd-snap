@@ -167,7 +167,8 @@ impl Panel for Still {
 fn wait(milliseconds: u64) {
     let start = Instant::now();
     while start.elapsed() < Duration::from_millis(milliseconds) {
-        while glib::MainContext::default().iteration(false) {}
+        // Something that moves can keep it busy forever.
+        while start.elapsed() < Duration::from_millis(milliseconds) && glib::MainContext::default().iteration(false) {}
         std::thread::sleep(Duration::from_millis(5));
     }
 }

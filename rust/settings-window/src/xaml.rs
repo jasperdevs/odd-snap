@@ -2,14 +2,17 @@
 
 use crate::bindings::*;
 use crate::page;
-use windows_core::{IInspectable, Interface, Result, HSTRING};
+use windows_core::{Error, IInspectable, Interface, Result, HRESULT, HSTRING};
+use windows_sys::Win32::Foundation::{E_POINTER, S_OK};
 
 pub fn load<T: Interface>(xaml: &str) -> Result<T> {
     XamlReader::Load(&HSTRING::from(page::whole(xaml)))?.cast()
 }
 
 pub fn find<T: Interface>(parent: &FrameworkElement, name: &str) -> Result<T> {
-    parent.FindName(&HSTRING::from(name))?.cast()
+    // For Windows that is no error, so its text would be that everything went well.
+    let missing = |why: Error| if why.code().0 == S_OK { Error::new(HRESULT(E_POINTER), format!("There is no {name}.")) } else { why };
+    parent.FindName(&HSTRING::from(name)).map_err(missing)?.cast()
 }
 
 pub fn show(element: &impl Interface, show: bool) -> Result<()> {

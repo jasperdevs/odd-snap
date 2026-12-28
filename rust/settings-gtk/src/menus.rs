@@ -69,7 +69,7 @@ pub fn show(lines: Vec<Line>, host: &impl IsA<gtk4::Widget>, over: &impl IsA<gtk
     // What was chosen runs after the menu closes, and needs it until then.
     menu.connect_closed(|menu| {
         let menu = menu.clone();
-        glib::idle_add_local_once(move || menu.unparent());
+        glib::timeout_add_local_once(std::time::Duration::ZERO, move || menu.unparent());
     });
     menu.popup();
 }

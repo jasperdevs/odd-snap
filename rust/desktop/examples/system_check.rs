@@ -146,9 +146,9 @@ fn page(width: i32, height: i32, scale: f32) -> Vec<u32> {
 /// What a window heard.
 type Heard = Rc<RefCell<Vec<Input>>>;
 
-fn red_window(area: Rect, scale: f32) -> Option<(Handle, Heard)> {
+fn red_window(kind: Kind, area: Rect, scale: f32) -> Option<(Handle, Heard)> {
     let heard = Heard::default();
-    let start = Start { kind: Kind::Float, area, blends: false, is_click_through: false, in_captures: InCaptures::Always, right_to_left: false };
+    let start = Start { kind, area, blends: false, is_click_through: false, in_captures: InCaptures::Always, right_to_left: false };
     let (pixels, hears, size) = (page(area.w, area.h, scale), heard.clone(), (area.w, area.h));
     let window = surface::open(start, Rc::new(move |window, input| {
         if matches!(input, Input::Draw) {
@@ -289,6 +289,18 @@ fn level(_: f64) -> f64 {
     0.18
 }
 
+/// What somebody sees. On Linux a picture of ours ends the flash first, so another program takes it.
+fn seen(area: Rect) -> Result<Image, Problem> {
+    if !cfg!(target_os = "linux") {
+        return Ok(screen::grab(area, false)?);
+    }
+    let crop = format!("{}x{}+{}+{}", area.w, area.h, area.x, area.y);
+    let done = Command::new("import").args(["-window", "root", "-crop", &crop, "-depth", "8", "rgb:-"]).output().map_err(|why| why.to_string())?;
+    let pixels: Vec<u32> = done.stdout.chunks_exact(3).map(|part| 0xFF00_0000 | u32::from(part[0]) << 16 | u32::from(part[1]) << 8 | u32::from(part[2])).collect();
+    require(pixels.len() == area.w as usize * area.h as usize, format!("import gave {} pixels", pixels.len()))?;
+    Ok(Image { pixels, width: area.w, height: area.h })
+}
+
 fn try_flash(folder: &Path, area: Rect) -> Checked {
     const LONG: f64 = 900.0;
     let part = Rect::new(area.x + 30, area.y + 20, area.w - 60, area.h - 40);
@@ -302,7 +314,7 @@ fn try_flash(folder: &Path, area: Rect) -> Checked {
     let took = start.elapsed();
     println!("     showing it took {:.1} ms", took.as_secs_f64() * 1000.0);
     pump(300);
-    let with = screen::grab(area, false)?;
+    let with = seen(area)?;
     save(folder, &with, "flash")?;
     let (inside, outside) = (color(&with, 60, 50), color(&with, area.w - 60, area.h - 50));
     println!("     {outside:?} below, {inside:?} in the flash");
@@ -368,7 +380,8 @@ fn frames_in(video: &Path) -> Result<usize, Problem> {
 }
 
 fn find_window(near: Rect) -> Option<Rect> {
-    let is_near = |found: Rect| (found.x - near.x).abs() < 4 && (found.y - near.y).abs() < 4 && (found.w - near.w).abs() < 4;
+    // Some systems count the title and the edges, and some put it where they want.
+    let is_near = |found: Rect| (found.w - near.w).abs() < 30 && (0..80).contains(&(found.h - near.h));
     window_list::all(screen::monitors()[0].area, NO_WINDOW).into_iter().map(|window| window.area).find(|area| is_near(*area))
 }
 
@@ -432,7 +445,7 @@ fn main() -> ExitCode {
         require(screen::can_capture(), "the system says no")
     });
     let area = Rect::new(monitor.work.x + 100, monitor.work.y + 100, 400, 300);
-    let Some((window, heard)) = red_window(area, monitor.scale.min(1.4)) else {
+    let Some((window, heard)) = red_window(Kind::Float, area, monitor.scale.min(1.4)) else {
         eprintln!("FAIL A window opens");
         return ExitCode::FAILURE;
     };
@@ -451,7 +464,7 @@ fn main() -> ExitCode {
     ExitCode::FAILURE
 }
 
-fn everything(checks: &mut Checks, area: Rect, window: Handle, heard: &Heard) {
+fn everything(checks: &mut Checks, area: Rect, red: Handle, heard: &Heard) {
     checks.check("The icon is in the panel", |_| {
         let icon = tray::Tray::new("OddSnap check");
         icon.add();
@@ -469,6 +482,14 @@ fn everything(checks: &mut Checks, area: Rect, window: Handle, heard: &Heard) {
         require_red(&picture, area.w - 20, area.h - 20)
     });
     checks.check("The whole screen", |folder| save(folder, &screen::grab(screen::monitors()[0].area, true)?, "screen"));
+    // One with a title, as programs have. The other one is like the bar of OddSnap, which is not for pictures of windows.
+    let size = (360, 240);
+    let titled = Kind::Titled { title: "OddSnap check window".into(), smallest: size, largest: size, owner: NO_WINDOW, is_on_top: false, is_tool: false };
+    let area_of_red = area;
+    let area = Rect::new(area.right() + 60, area.y, size.0, size.1);
+    let opened = red_window(titled, area, 1.0);
+    let window = opened.as_ref().map_or(NO_WINDOW, |(window, _)| *window);
+    pump(1000);
     checks.check("Windows are found where they are", |_| {
         let all = window_list::all(screen::monitors()[0].area, NO_WINDOW);
         all.iter().for_each(|window| println!("     {window:?}"));
@@ -483,15 +504,21 @@ fn everything(checks: &mut Checks, area: Rect, window: Handle, heard: &Heard) {
         let found = find_window(area).and_then(window_list::at).ok_or("there is none")?;
         let picture = screen::grab_window(found)?;
         save(folder, &picture, "window")?;
-        require_red(&picture, picture.width / 2, 20)
+        require_red(&picture, picture.width / 2, picture.height - 40)
     });
+    surface::close(window);
+    let (area, window) = (area_of_red, red);
+    pump(500);
     checks.check("The pointer moves", |_| {
         let to = Point { x: area.x + 50, y: area.y + 60 };
         input::move_pointer(to);
         pump(200);
         let at = input::pointer();
         require((at.x - to.x).abs() <= 2 && (at.y - to.y).abs() <= 2, format!("{at:?} instead of {to:?}"))?;
-        require(screen::pointer_picture().is_some_and(|(picture, _)| picture.width > 4), "it has no picture")
+        match screen::pointer_picture() {
+            None if cfg!(windows) => Err(not_here("Windows shows no pointer on a computer without a mouse")),
+            picture => require(picture.is_some_and(|(picture, _)| picture.width > 4), "it has no picture"),
+        }
     });
     checks.check("A shortcut works in every program", |_| try_shortcut());
     checks.check("Keys are seen for recordings", |_| try_keys(area));

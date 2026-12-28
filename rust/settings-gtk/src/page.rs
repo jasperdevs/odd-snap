@@ -531,6 +531,7 @@ impl Writer<'_> {
                 scale.set_width_request(width(160));
                 leave_wheel(&scale);
                 let says = label("", &["numeric"]);
+                says.set_wrap(false);
                 let both = gtk4::Box::builder().spacing(width(8)).valign(middle).build();
                 both.append(&says);
                 both.append(&scale);

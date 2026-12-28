@@ -42,8 +42,20 @@ function Start-App([string[]] $arguments) {
     Start-Process @options
 }
 
+# Where a program hangs that does not answer Windows any more.
+function Show-Hang($app) {
+    $debugger = Get-ChildItem "${env:ProgramFiles(x86)}/Windows Kits/10/Debuggers/x64/cdb.exe" -ErrorAction Ignore
+    if (-not $debugger) { Write-Host 'There is no debugger.'; return }
+    & $debugger -p $app.Id -y (Split-Path $Program) -c '~*kn 60; qd' | Select-Object -First 400 | Write-Host
+}
+
 function Assert-Runs($app, [string] $when) {
-    if (-not $app.HasExited) { return }
+    if (-not $app.HasExited) {
+        $app.Refresh()
+        if (-not $IsWindows -or $app.Responding) { return }
+        Show-Hang $app
+        throw "It hangs $when."
+    }
     Save-Look 'closed' 0
     Get-ChildItem $Pictures -Filter output-*.txt | Get-Content | Write-Host
     Get-ChildItem (Join-Path $data 'logs') -ErrorAction Ignore | Get-Content -Tail 60 | Write-Host
@@ -60,8 +72,13 @@ Save-Look '1-first-start' 8
 Assert-Runs $app 'at the first start'
 Stop-App $app
 
+# The first start saved the shortcut of the test version, which stays.
+$file = Join-Path $data 'settings.json'
+$settings = if (Test-Path $file) { Get-Content $file -Raw | ConvertFrom-Json -AsHashtable } else { @{} }
+$settings.HasCompletedSetup = $true
+$settings.WriteDiagnosticLogs = $true
 New-Item -ItemType Directory -Force $data | Out-Null
-'{"HasCompletedSetup":true,"WriteDiagnosticLogs":true}' | Set-Content (Join-Path $data 'settings.json')
+$settings | ConvertTo-Json -Depth 20 | Set-Content $file
 $app = Start-App
 Save-Look '2-started' 5
 Assert-Runs $app 'with settings'
@@ -91,7 +108,10 @@ if ($IsLinux) {
     Save-Look '9-by-shortcut' 1
     xdotool mouseup 1
     Start-Sleep 3
-    if (@(Get-ChildItem $data -Filter *.png -Recurse).Count -le $before) { throw 'The shortcut took no picture.' }
+    if (@(Get-ChildItem $data -Filter *.png -Recurse).Count -le $before) {
+        Get-ChildItem (Join-Path $data 'logs') -ErrorAction Ignore | Get-Content -Tail 60 | Write-Host
+        throw 'The shortcut took no picture.'
+    }
 }
 if ($IsWindows) {
     Add-Type -Namespace Try -Name Mouse -MemberDefinition @'

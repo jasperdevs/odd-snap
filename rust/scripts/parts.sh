@@ -9,8 +9,9 @@ mkdir -p "$parts/share/glib-2.0/schemas" "$parts/share/icons/Adwaita"
 libraries=$(dirname "$(ldconfig -p | sed -n 's/.*libgtk-4\.so\.1 .*=> //p' | head -1)")
 loaders=$(ls -d "$libraries"/gdk-pixbuf-2.0/2.10.0)
 
-# Every system with windows has these, and they belong to its kernel, its graphics card and its C library.
-system='^(ld-linux.*|lib(c|m|dl|rt|pthread|resolv|util|nsl|anl|stdc\+\+|gcc_s|GL|EGL|GLX|GLdispatch|OpenGL|GLESv.*|drm.*|gbm|vulkan|X11|X11-xcb|xcb.*|wayland-.*|fontconfig|freetype|expat|z|com_err|asound|udev|systemd|selinux))\.so'
+# Every system with windows has these, and they belong to its kernel, its graphics card and its C library. Not every one
+# has the parts of Wayland that only GTK uses.
+system='^(ld-linux.*|lib(c|m|dl|rt|pthread|resolv|util|nsl|anl|stdc\+\+|gcc_s|GL|EGL|GLX|GLdispatch|OpenGL|GLESv.*|drm.*|gbm|vulkan|X11|X11-xcb|xcb.*|wayland-(client|server)|fontconfig|freetype|expat|z|com_err|asound|udev|systemd|selinux))\.so'
 add() {
     ldd "$1" | sed -n 's/.*=> \(\/[^ ]*\) .*/\1/p' | while read -r library; do
         name=$(basename "$library")

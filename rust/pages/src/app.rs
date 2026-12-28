@@ -144,7 +144,8 @@ mod tests {
         assert_eq!(values.concerns(AI_REDIRECT, 5, 'Q' as u32), []);
         let texts = Texts::new("en", "en");
         let [_, text, ..] = Concern::UsedBy("select", "Select").question(5, 'S' as u32, &texts).unwrap();
-        assert!(text.starts_with("Alt+Shift+S is already used by \"Select\"."), "{text}");
+        let keys = if cfg!(target_os = "macos") { "⌥⇧S" } else { "Alt+Shift+S" };
+        assert!(text.starts_with(&format!("{keys} is already used by \"Select\".")), "{text}");
     }
 
     #[test]

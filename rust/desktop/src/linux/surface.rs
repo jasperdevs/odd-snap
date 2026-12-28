@@ -677,7 +677,7 @@ pub fn raise(window: Handle) {
     let is_free = with(window, |own| own.start.kind == Kind::Float && own.is_shown) == Some(true);
     if is_free && is_gnome(x) && !RAISES.replace(true) {
         // GNOME keeps free windows in the order they appeared in, whatever they ask for. So this one appears once more.
-        glib::idle_add_local_once(move || {
+        glib::timeout_add_local_once(Duration::ZERO, move || {
             RAISES.set(false);
             if with(window, |own| own.is_shown) == Some(true) {
                 let _ = x.c.unmap_window(id(window));

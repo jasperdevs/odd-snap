@@ -99,9 +99,10 @@ fn with_history(run: impl FnOnce(&Window, &Gallery)) {
     });
 }
 
-/// From every thread: runs on that of the window, and never before this returns.
+/// From every thread: runs on that of the window, and never before this returns. Not only when nothing else is to do: on a
+/// slow computer something that moves on the page would keep it waiting forever.
 fn send(run: impl FnOnce(&Window, &Gallery) + Send + 'static) {
-    glib::idle_add_once(move || with_history(run));
+    glib::timeout_add_once(Duration::ZERO, move || with_history(run));
 }
 
 /// Waits, and starts to wait again when it is asked again.

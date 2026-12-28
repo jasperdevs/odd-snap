@@ -393,7 +393,7 @@ mod tests {
     fn history_knows_where_a_capture_went() {
         let mut entry = Entry {
             file_name: "a.png".into(),
-            path: "C:\\x\\a.png".into(),
+            path: "/x/a.png".into(),
             captured_at: files::moment().moment(),
             width: 1,
             height: 1,

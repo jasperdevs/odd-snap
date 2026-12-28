@@ -113,6 +113,7 @@ mod pictures {
             self.editor.tick(self.now);
             self.editor.draw(&mut self.window, Rect::new(0, 0, self.size.0, self.size.1));
             let bytes: Vec<u8> = self.window.iter().flat_map(|pixel| [(pixel >> 16) as u8, (pixel >> 8) as u8, *pixel as u8]).collect();
+            std::fs::create_dir_all(&self.folder).expect("a folder");
             let file = std::fs::File::create(self.folder.join(format!("{name}.png"))).expect("a file");
             let mut png = png::Encoder::new(file, self.size.0 as u32, self.size.1 as u32);
             png.set_color(png::ColorType::Rgb);
@@ -138,6 +139,7 @@ mod pictures {
 
     fn save(folder: &Path, name: &str, pixels: &[u32], width: i32, height: i32) {
         let bytes: Vec<u8> = pixels.iter().flat_map(|pixel| [(pixel >> 16) as u8, (pixel >> 8) as u8, *pixel as u8]).collect();
+        std::fs::create_dir_all(folder).expect("a folder");
         let file = std::fs::File::create(folder.join(format!("{name}.png"))).expect("a file");
         let mut png = png::Encoder::new(file, width as u32, height as u32);
         png.set_color(png::ColorType::Rgb);

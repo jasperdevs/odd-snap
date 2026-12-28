@@ -141,7 +141,11 @@ pub fn open(start: Small) -> Result<()> {
     }
     with(id, |window| {
         window.tick()?;
-        if quiet { Ok(()) } else { window.focus_first() }
+        // The window is there, also when this fails.
+        if let Some(why) = (!quiet).then(|| window.focus_first()).and_then(Result::err) {
+            eprintln!("{id}: nothing has the keyboard: {why}");
+        }
+        Ok(())
     })
 }
 

@@ -226,7 +226,12 @@ impl Window {
         for page in pages() {
             let line = gtk4::Box::new(gtk4::Orientation::Horizontal, scale.of(12));
             line.append(&icon(page.icon, scale.of(16)));
-            line.append(&label(&texts.translate(page.title), &[]));
+            // GTK before 4.8 makes a text that can wrap as narrow as the height of its line allows.
+            let title = label(&texts.translate(page.title), &[]);
+            title.set_wrap(false);
+            title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+            title.set_hexpand(true);
+            line.append(&title);
             menu.append(&line);
         }
         menu.set_header_func(|row, _| {
@@ -731,7 +736,7 @@ impl Window {
 
     /// Not now: this can come from a control that would be gone. The window gets as much larger as everything in it.
     fn fill_later(&self, old: Scale) {
-        glib::idle_add_local_once(move || {
+        glib::timeout_add_local_once(std::time::Duration::ZERO, move || {
             with(|window| {
                 window.keep_texts();
                 window.fill(window.page.get());

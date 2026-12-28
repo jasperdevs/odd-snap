@@ -155,7 +155,7 @@ fn fetch() -> bool {
             Ok(None) => break,
             // The screen is gone.
             Err(_) => {
-                glib::idle_add_local_once(end);
+                glib::timeout_add_local_once(Duration::ZERO, end);
                 break;
             }
         }

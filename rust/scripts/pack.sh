@@ -54,7 +54,14 @@ part() { # name, version, sha256, files in it, folder
     sum=$( (sha256sum "$package" 2>/dev/null || shasum -a 256 "$package") | cut -d' ' -f1 | tr -d '\\')
     [ "$sum" = "$3" ] || { echo "$1 is not the one that was tested." >&2; exit 1; }
     mkdir -p "$5"
-    unzip -q -j "$package" "$4" -d "$5"
+    if command -v unzip > /dev/null; then
+        unzip -q -j "$package" "$4" -d "$5"
+    else
+        # Git for Windows can come without it, and the tar of Windows reads these too.
+        mkdir -p "$work/$1"
+        "$SYSTEMROOT/System32/tar.exe" -xf "$(cygpath -w "$package")" -C "$(cygpath -w "$work/$1")"
+        cp "$work/$1"/$4 "$5/"
+    fi
 }
 part whisper.net.runtime 1.9.1 b5224f0dad44d5eb8233e5d83f4333a8a3fccadc77095f50f361f06d65e0736b "build/$whisper/*" "$work/publish/runtimes/$whisper"
 

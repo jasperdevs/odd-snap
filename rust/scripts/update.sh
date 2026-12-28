@@ -52,8 +52,13 @@ is() { about | grep -qF "<version>$1</version>" || fail "This is not $1."; echo 
 capture() {
     before=$(captures)
     run fullscreen
-    look "$1" 6
-    after=$(captures)
+    # A slow machine needs a while to unpack and start the second one.
+    for _ in $(seq 20); do
+        sleep 1
+        after=$(captures)
+        [ "$after" -le "$before" ] || break
+    done
+    look "$1" 1
     echo "Captures in history ($1): $before -> $after"
     # The Macs of GitHub may not allow pictures of the screen to a program that is new to them.
     [ "$after" -gt "$before" ] || { [ "$(uname)" = Darwin ] && echo "-    no capture ($1): see the picture"; } || fail "The capture is not in the history ($1)."
