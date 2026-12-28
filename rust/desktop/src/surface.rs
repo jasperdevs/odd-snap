@@ -79,6 +79,8 @@ pub enum Input {
     Dropped(Vec<PathBuf>),
     /// `set_timer`, once.
     Timer(usize),
+    /// The answer to `want_draw`: now is the time to call `draw`.
+    Draw,
     /// It is gone. The last thing it hears, whoever closed it.
     Gone,
 }
@@ -110,6 +112,12 @@ pub fn hide(window: Handle) {
 /// one, all at once when the system can. Before `show` it is what is seen first, so it never flashes empty.
 pub fn draw(window: Handle, pixels: &[u32], size: (i32, i32), part: Rect) {
     system::draw(window, pixels, size, part);
+}
+
+/// `Input::Draw` comes once, after the input that waits already and not more often than the monitor shows pictures. So many
+/// moves of the mouse are drawn as one. Asking again before it came changes nothing. Not while the window is hidden.
+pub fn want_draw(window: Handle) {
+    system::want_draw(window);
 }
 
 /// How solid all of it is, from 0 to 1.
