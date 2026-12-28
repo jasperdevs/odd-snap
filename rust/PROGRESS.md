@@ -41,8 +41,17 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
 | Recording | the engine: MP4, WebM, MKV, GIF, sound, pausing, trimming, captions, FFmpeg. Left: all windows for it, listening with Whisper, HDR on the graphics card, sources on Mac and Linux | 74 tests; four short recordings of made-up pictures measured with ffprobe. Not tried: microphone, camera, clicks and keys, HDR, long ones, a real screen from start to end |
 | Drawings | all tools, picking, turning, changing, undo, and the file they are kept in. Not used by the app yet. Left: typing with a caret, the bars and pickers | 39 tests, 18,000 random steps against a full redraw. Lines, shapes, pen and highlight compared with pixels of the C# app; the rest looked at. Not tried: files between both apps |
 | Stickers | cutting out on this PC and with both services, Python way, models and downloads, brush, outline, shadow, kept stickers. Not used by the app yet. Left: its windows, jobs that go on in the background | 29 tests; compared with the C# code on 8 pictures: outline, shadow and brush are the same, a cutout differs by at most 2.6 of 255 to the eye. Not tried: a real model, graphics card, real services |
-| Sizes and backdrops, setup and updates, editor | started | |
+| Setup and updates (Windows) | what 0.11.4 needs is at the top of `setup/src/lib.rs`: its own updater can install a Rust version, and that can go back. Also start with Windows, one copy at a time, commands, removal, Store. Not used by the app yet. Left: when "What's new" is due, and the release files listed below | 44 tests. With the real `Update.exe`, a made-up program and a server on this PC: C# to Rust, Rust to Rust, Rust to C#, a damaged package. Not tried: the real 0.11.4 and its packages, Setup.exe, entries that `Update.exe` writes, the Store, ARM64 |
+| Sizes and backdrops, editor | started | |
 | Everything else | see `FEATURES.md` | |
+
+## To do for the release files, at the switch
+- `release.yml`: put the Rust `OddSnap.exe` with icon and version in `publish`, drop the .NET runtime from `--framework`, and
+  take the version from somewhere else than `OddSnap.csproj`.
+- `scripts/windows/try.ps1` waits for "perf.startup" in the log. The winget script asks for .NET. `Build-Msix.ps1` runs
+  `dotnet publish`.
+- Before a release: go from a real 0.11.4 to Rust and back on a spare PC.
+- Needs the user: signing, releases, winget and Store.
 
 ## Found in the C# app, not fixed there
 - History: a repair that is interrupted loses everything, and one that skips a row deletes the damaged original.
@@ -55,6 +64,7 @@ All MIT or Apache, some with BSD-3, ISC or Unicode-3.0 parts below them.
 - Pictures and settings: png, jpeg-encoder (also IJG), serde_json, regex-lite (for the log)
 - Drawings: zip, png, serde_json
 - History: rusqlite (with SQLite, public domain), sha1, sha2
+- Setup: semver, serde_json, sha1, sha2, zip, flate2, windows, windows-core, windows-future
 - Stickers: flate2, libloading (ISC), md-5, sha2, png, zip, zune-jpeg (or Zlib), serde_json. Also downloads onnxruntime when the user asks, as now
 - Uploads: ureq, native-tls, suppaftp, russh, russh-sftp, tokio, url, percent-encoding, base64, hmac, getrandom
 

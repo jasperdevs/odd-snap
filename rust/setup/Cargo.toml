@@ -1,0 +1,32 @@
+[package]
+name = "oddsnap-setup"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+# Only its connection, as a trait. The program gives the real one.
+oddsnap-uploads = { path = "../uploads", default-features = false }
+semver = "1.0.28"
+serde_json = "1.0.157"
+sha1 = "0.11.0"
+sha2 = "0.11.3"
+# An update is a zip file. It reads them with flate2, which has to be told how.
+flate2 = "1.1.11"
+zip = { version = "2.6.1", default-features = false, features = ["deflate-flate2", "flate2"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.62.2"
+windows-future = "0.3.2"
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+  "ApplicationModel_Activation", "Foundation", "Storage_Search",
+  "Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_Storage_Packaging_Appx",
+  "Win32_System_Com", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Registry",
+  "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+]
+
+[dev-dependencies]
+oddsnap-uploads = { path = "../uploads" }
