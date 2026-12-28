@@ -35,6 +35,10 @@ impl Uploads {
         Self { uploader: Arc::new(Uploader::new(Internet).with_translation(move |text: &str| speaker.say(text))), running: RefCell::default() }
     }
 
+    pub fn are_running(&self) -> bool {
+        !self.running.borrow().is_empty()
+    }
+
     pub fn is_running(&self, path: &Path) -> bool {
         self.running.borrow().contains(&path_key(&path.to_string_lossy()))
     }

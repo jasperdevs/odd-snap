@@ -11,6 +11,7 @@ use crate::dialogs::{self, About, Background};
 use crate::pane_window::{fonts, now, Opening, Setup, Window};
 use crate::pin::Pins;
 use crate::{clipboard, clipboard_read, files, print};
+use crate::unseen;
 use oddsnap_core::image::Image;
 use oddsnap_core::tools::{Tool, ALL};
 use oddsnap_drawing::Document;
@@ -195,6 +196,7 @@ impl Editors {
             self.host.tell_error("Edit failed", "OddSnap could not open the editor. Try again.", &why);
             return;
         };
+        unseen::is_always_seen(window.handle());
         self.open.borrow_mut().push(Open { path, window: window.clone() });
         let (me, closing) = (self.clone(), window.clone());
         window.when_closed(move || {

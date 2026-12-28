@@ -67,7 +67,11 @@ mod text;
 #[cfg(windows)]
 mod tray;
 #[cfg(windows)]
+mod unseen;
+#[cfg(windows)]
 mod white;
+#[cfg(windows)]
+mod win_keys;
 #[cfg(windows)]
 mod window_list;
 #[cfg(windows)]
@@ -81,12 +85,18 @@ fn wide(text: &str) -> Vec<u16> {
 }
 
 #[cfg(windows)]
+use windows_sys::Win32::System::Diagnostics::Debug::{SetErrorMode, SEM_FAILCRITICALERRORS, SEM_NOOPENFILEERRORBOX};
+
+#[cfg(windows)]
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     windows_app::use_real_pixels();
     if args.iter().any(|a| a.starts_with("--test") || a == "--made-up-screen") {
         files::be_silent();
     }
+    // A library or a disk that is missing is an error here, and not a question of Windows.
+    // SAFETY: only a number.
+    unsafe { SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX) };
     match args.first().map(String::as_str) {
         Some("--test") => selftest::run(args.get(1).and_then(|n| n.parse().ok()).unwrap_or(20), args.get(2).map(String::as_str)),
         Some("--test-preview") => selftest::preview(args.get(1).map(String::as_str)),

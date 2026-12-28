@@ -30,6 +30,7 @@ pub use small::{ask as ask_in, close as close_small, handle as handle_of_small, 
 pub use dates::WindowsDates;
 pub use dialogs::choose_folder;
 pub use history::{history_changed, index_changed, set_history, Answer, Delete, Shelf};
+pub use keys::when_listening;
 pub use window::{close, handle, open, refresh, Start};
 
 /// True when the message was for the controls of one of the windows. It is done then.

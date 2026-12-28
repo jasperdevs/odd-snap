@@ -2,6 +2,7 @@
 
 mod edit;
 mod extras;
+mod idle;
 mod keep;
 mod past;
 mod press;
@@ -23,7 +24,7 @@ use crate::overlay::{Overlay, Start};
 use crate::screen::{self, Monitor};
 use crate::tray::{self, Tray};
 use crate::menu::{self, Item};
-use crate::{clipboard, clipboard_read, files, ocr, preview, recent, recording, scrolling, window_list};
+use crate::{clipboard, clipboard_read, files, ocr, preview, recent, recording, scrolling, unseen, win_keys, window_list};
 use oddsnap_core::bar::Action;
 use oddsnap_core::capture::Outcome;
 use oddsnap_core::geometry::{Point, Rect};
@@ -260,6 +261,9 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
     app.log.turn(app.values.borrow().is_on("WriteDiagnosticLogs"));
     APP.set(Some(app.clone()));
     app.show_state();
+    unseen::set(!app.values.borrow().is_on("ShowOddSnapUiInScreenshots"));
+    oddsnap_settings_window::when_listening(|starts| win_keys::listen(if starts { TRAY_WINDOW.get() } else { null_mut() }));
+    idle::wait();
     let is_set_up = made_up || app.values.borrow().is_on("HasCompletedSetup");
     if is_set_up || !small::set_up(&app) {
         small::started(&app, !is_set_up);
@@ -326,16 +330,27 @@ fn take_shortcuts(app: &App) -> bool {
     if app.made_up || app.is_new.get() {
         return true;
     }
-    let mut failed = Vec::new();
+    let (mut failed, mut own) = (Vec::new(), Vec::new());
+    win_keys::forget();
     for (i, command) in COMMANDS.iter().enumerate() {
         let (modifiers, key) = app.values.borrow().shortcut(command);
         // SAFETY: the window belongs to this thread. The first one can be from before a change.
         unsafe { UnregisterHotKey(TRAY_WINDOW.get(), i as i32 + 1) };
+        if key == 0 {
+            continue;
+        }
+        let id = i as i32 + 1;
         // SAFETY: as above.
-        if key != 0 && unsafe { RegisterHotKey(TRAY_WINDOW.get(), i as i32 + 1, modifiers | MOD_NOREPEAT, key) } == 0 {
+        let is_free = unsafe { RegisterHotKey(TRAY_WINDOW.get(), id, modifiers | MOD_NOREPEAT, key) } != 0;
+        if is_free || !own.contains(&(modifiers, key)) && win_keys::take(TRAY_WINDOW.get(), id, modifiers, key) {
+            own.push((modifiers, key));
+        } else {
             let name = oddsnap_core::tools::ALL.iter().chain(&oddsnap_pages::OTHER_SHORTCUTS).find(|tool| tool.id == *command).map_or(if *command == AI_REDIRECT { "AI redirects" } else { "Capture" }, |tool| tool.label);
             failed.push(format!("{} ({})", app.text(name), app.shortcut(command).unwrap_or_default()));
         }
+    }
+    if !win_keys::update() {
+        win_keys::warn(&app.log);
     }
     if !failed.is_empty() {
         let body = app.texts.borrow().format("{0} - already in use by another app", &[Arg::Text(&failed.join(", "))]);
@@ -378,6 +393,7 @@ impl App {
         }
         self.settings.replace(settings);
         sounds::set(&self.sounds, values);
+        unseen::set(!values.is_on("ShowOddSnapUiInScreenshots"));
         // SAFETY: a message with only numbers. Not at once, because `values` can be old here.
         unsafe { PostMessageW(TRAY_WINDOW.get(), WM_THEMECHANGED, 0, 0) };
         self.log.turn(values.is_on("WriteDiagnosticLogs"));
@@ -617,6 +633,7 @@ fn count_down(app: &App) {
 }
 
 fn begin_with(app: &App, command: &str, act: impl FnOnce(&App)) {
+    idle::wait();
     preview::close_messages();
     *app.process.borrow_mut() = files::process_in_front();
     app.copy_only.set(command == "_copyOnly");
@@ -807,6 +824,7 @@ fn tray_menu(app: &Rc<App>) {
 }
 
 fn finish(outcome: Outcome, capture: &CaptureBoard) {
+    idle::wait();
     let Some(app) = APP.with(|a| a.borrow().clone()) else { return };
     app.keep_choices(capture.settings());
     let (Image { pixels, width, .. }, frozen) = (capture.picture(), capture.frozen());
@@ -988,6 +1006,7 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
         match (message, l as u32) {
             // The first is the usual capture, whatever tool that is.
             // Someone chooses a new shortcut, and this is one that is used already.
+            (win_keys::HEARD, key) => drop(oddsnap_settings_window::takes_shortcut(w as u32, key)),
             (WM_HOTKEY, keys) if oddsnap_settings_window::takes_shortcut(keys & 0xF, keys >> 16) => {}
             (WM_HOTKEY, _) if (2..=COMMANDS.len()).contains(&w) => start(&app, COMMANDS[w - 1]),
             (WM_HOTKEY, _) => start(&app, USUAL),
@@ -1002,6 +1021,11 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
             (tray::MESSAGE, WM_RBUTTONUP) => tray_menu(&app),
             (tray::MESSAGE, WM_MBUTTONUP) => settings::open(&app, Some("History")),
             (START, _) if w < COMMANDS.len() => start(&app, COMMANDS[w]),
+            (WM_TIMER, _) if w == idle::REST => {
+                if idle::rest(&app) {
+                    KillTimer(window, idle::REST);
+                }
+            }
             (WM_TIMER, _) if w == SAVE_SETTINGS => app.save_settings(),
             (WM_TIMER, _) if w == sounds::RESTS => sounds::preview(&app),
             (WM_TIMER, _) if w == record::ENCODING => record::is_encoding(&app),

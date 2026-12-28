@@ -340,7 +340,9 @@ impl Window {
 
     /// Everything of a page.
     fn build(&self, view: View) -> Result<()> {
-        self.hearing.replace(None);
+        if self.hearing.take().is_some() {
+            crate::keys::listens(false);
+        }
         self.picture.replace(None);
         let whole: FrameworkElement = load(&write_view(&view))?;
         if self.root.get().is_none() {
@@ -526,6 +528,7 @@ impl Window {
                         let button: ContentControl = button.cast()?;
                         crate::window::show_keys(&button, &window.start.press_keys)?;
                         window.hearing.replace(Some((id, button)));
+                        crate::keys::listens(true);
                         Ok(())
                     })
                 })?;
@@ -562,10 +565,13 @@ impl Window {
 
     fn stop_hearing(&self) -> Result<()> {
         match self.hearing.take() {
-            Some((id, button)) => match self.shows(id) {
-                Some(Shown::Shortcut(keys)) => crate::window::show_keys(&button, &keys),
-                _ => Ok(()),
-            },
+            Some((id, button)) => {
+                crate::keys::listens(false);
+                match self.shows(id) {
+                    Some(Shown::Shortcut(keys)) => crate::window::show_keys(&button, &keys),
+                    _ => Ok(()),
+                }
+            }
             None => Ok(()),
         }
     }

@@ -24,6 +24,20 @@ pub fn modifiers() -> u32 {
     all.into_iter().filter(|(_, down)| *down).map(|(bit, _)| bit).sum()
 }
 
+static LISTENS: std::sync::OnceLock<fn(bool)> = std::sync::OnceLock::new();
+
+/// `call` gets true when someone starts to choose a shortcut, so the app can hear those that Windows keeps for itself,
+/// and false when that is over.
+pub fn when_listening(call: fn(bool)) {
+    let _ = LISTENS.set(call);
+}
+
+pub fn listens(starts: bool) {
+    if let Some(call) = LISTENS.get() {
+        call(starts);
+    }
+}
+
 /// For a shortcut that the app has taken from Windows, so the window does not hear its keys. False when nobody waits for
 /// one, and then it does what it always does.
 pub fn takes_shortcut(modifiers: u32, key: u32) -> bool {
@@ -64,12 +78,16 @@ impl Window {
     pub fn hear(&self, tool: &'static str, button: ContentControl) -> Result<()> {
         show_keys(&button, &self.texts().translate(words::PRESS_KEYS))?;
         self.hearing.replace(Some(Hearing { tool, button }));
+        listens(true);
         Ok(())
     }
 
     fn stop_hearing(&self) -> Result<()> {
         match self.hearing.take() {
-            Some(Hearing { tool, button }) => self.show_shortcut(&button, tool, &self.texts()),
+            Some(Hearing { tool, button }) => {
+                listens(false);
+                self.show_shortcut(&button, tool, &self.texts())
+            }
             None => Ok(()),
         }
     }

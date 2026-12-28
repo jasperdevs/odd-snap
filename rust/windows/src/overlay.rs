@@ -121,6 +121,9 @@ impl Overlay {
         if window.is_null() {
             return None;
         }
+        // Whoever shares the screen or records it does not show this.
+        // SAFETY: the window belongs to this thread.
+        unsafe { SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE) };
         // Letters choose tools until there is a text.
         pane_window::allow_letters(window, false);
         let off = 1i32;
