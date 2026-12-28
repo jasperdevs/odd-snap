@@ -75,7 +75,11 @@ fn happened(event: Event) {
 /// Lets the windows work for a while.
 fn pump(milliseconds: u64) {
     let start = Instant::now();
+    // Windows only looks at the time after a message.
+    const TICKS: usize = 99;
+    events::timer(TICKS, 10);
     events::wait_until(&|| start.elapsed() >= Duration::from_millis(milliseconds));
+    events::stop_timer(TICKS);
 }
 
 struct Checks {
@@ -227,7 +231,6 @@ fn try_shortcut() -> Checked {
         return Err(not_here("not allowed under Accessibility"));
     }
     PRESSED.set(0);
-    shortcuts::listen(true);
     require(shortcuts::take(1, "check", ALT | SHIFT, u32::from(b'K'), "OddSnap check"), "it was not given")?;
     require(shortcuts::update(), "it was not given in the end")?;
     pump(300);
@@ -239,7 +242,6 @@ fn try_shortcut() -> Checked {
     pump(300);
     press('K', ALT | SHIFT)?;
     pump(500);
-    shortcuts::listen(false);
     require(first == 1, format!("called {first} times"))?;
     require(PRESSED.get() == first, "still there after it was given back")
 }
@@ -478,7 +480,7 @@ fn everything(checks: &mut Checks, area: Rect, window: Handle, heard: &Heard) {
         window_list::in_front(NO_WINDOW).map(drop).map_err(Problem::from)
     });
     checks.check("One window alone", |folder| {
-        let found = window_list::at(Rect::new(area.x + 20, area.y + 20, 10, 10)).ok_or("there is none")?;
+        let found = find_window(area).and_then(window_list::at).ok_or("there is none")?;
         let picture = screen::grab_window(found)?;
         save(folder, &picture, "window")?;
         require_red(&picture, picture.width / 2, 20)

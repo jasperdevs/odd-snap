@@ -15,8 +15,9 @@ pub fn read(bytes: &[u8], width: u32, height: u32, stride: u32, format: u32) -> 
         return None;
     }
     let pixels = bytes.chunks_exact(stride).take(height as usize).flat_map(|line| line[..row].chunks_exact(4)).map(|pixel| {
-        let color = u32::from_le_bytes([pixel[0], pixel[1], pixel[2], pixel[3]]);
-        0xFF00_0000 | if is_red_first { color >> 16 & 0xFF | color & 0xFF00 | (color & 0xFF) << 16 } else { color }
+        // By bytes: Rust 1.95 never finishes an optimized build when this is done with shifts.
+        let (blue, red) = if is_red_first { (pixel[2], pixel[0]) } else { (pixel[0], pixel[2]) };
+        u32::from_le_bytes([blue, pixel[1], red, 0xFF])
     });
     Some(Image { pixels: pixels.collect(), width: width as i32, height: height as i32 })
 }

@@ -15,7 +15,9 @@ impl Temp {
         let folder = format!("oddsnap-rust-setup-{}-{}", std::process::id(), NUMBER.fetch_add(1, Ordering::Relaxed));
         let folder = std::env::temp_dir().join(folder);
         fs::create_dir_all(&folder).unwrap();
-        Self(folder)
+        // Without the short names of Windows, such as RUNNER~1.
+        let folder = fs::canonicalize(&folder).unwrap();
+        Self(folder.to_str().and_then(|folder| folder.strip_prefix(r"\\?\")).map_or(folder.clone(), PathBuf::from))
     }
 
     pub fn path(&self, name: &str) -> PathBuf {
