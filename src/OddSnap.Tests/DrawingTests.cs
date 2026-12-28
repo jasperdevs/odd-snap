@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.IO.Compression;
 using OddSnap.Capture;
 using OddSnap.Models;
 using OddSnap.Services;
@@ -69,6 +70,87 @@ public sealed class DrawingTests
 
         Assert.Equal((document.Shown, 4, "ocean", new Rectangle(1, 2, 20, 10)), (back.Shown, back.NextStepNumber, back.Backdrop!.Look.Background, back.Backdrop.Placement));
         Assert.Equal([1, 2, 3], back.Original!.Value.File);
+    }
+
+    /// <summary>See-through pixels keep the color below them too. The last column is solid.</summary>
+    internal static Bitmap Noise(int width, int height)
+    {
+        var picture = new Bitmap(width, height, PixelFormat.Format32bppArgb);
+        var random = new Random(3);
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+                picture.SetPixel(x, y, Color.FromArgb(x == width - 1 ? 255 : random.Next(4) * 85, random.Next(256), random.Next(256), random.Next(256)));
+        return picture;
+    }
+
+    /// <summary>What <see cref="PngCodec"/> makes of the picture, which is many times as fast as Windows, and not packed a second time.</summary>
+    internal static void AssertStoredFast(Stream document, string name, Bitmap picture, bool keepInches)
+    {
+        using var expected = new MemoryStream();
+        PngCodec.Write(picture, expected, keepInches);
+        using var archive = new ZipArchive(document, ZipArchiveMode.Read, leaveOpen: true);
+        var entry = archive.GetEntry(name)!;
+        Assert.Equal(expected.Length, entry.Length);
+        using var content = entry.Open();
+        using var actual = new MemoryStream();
+        content.CopyTo(actual);
+        Assert.Equal(expected.ToArray(), actual.ToArray());
+        Assert.InRange(entry.CompressedLength, entry.Length, entry.Length + entry.Length / 1000 + 64);
+    }
+
+    /// <summary>Puts a picture into a document the way OddSnap did before it used <see cref="PngCodec"/>.</summary>
+    internal static void StoreLikeBefore(Stream document, string name, Bitmap picture)
+    {
+        using var archive = new ZipArchive(document, ZipArchiveMode.Update, leaveOpen: true);
+        archive.GetEntry(name)!.Delete();
+        using var memory = new MemoryStream();
+        picture.Save(memory, ImageFormat.Png);
+        using var entry = archive.CreateEntry(name, CompressionLevel.NoCompression).Open();
+        memory.WriteTo(entry);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PicturesKeepEveryPixel(bool writtenBefore)
+    {
+        using var onTop = Noise(9, 7);
+        using var document = new DrawingDocument
+        {
+            Picture = Noise(41, 150),
+            Drawings = [new ImageAnnotation(new(2, 2, 9, 7), new Bitmap(onTop), 1f)],
+            Shown = new Rectangle(0, 0, 41, 150),
+            Backdrop = new AddedBackdrop(Noise(1, 1), new BackdropStyle { Background = "ocean" }, new Rectangle(0, 0, 1, 1)),
+        };
+        document.Picture.SetResolution(144, 120); // what new pictures have on a scaled screen
+        var image = ((ImageAnnotation)document.Drawings[0]).Picture;
+        (string Name, Bitmap Picture)[] pictures = [("picture.png", document.Picture), ("before-background.png", document.Backdrop.Picture), ("0.png", image)];
+        using var stream = new MemoryStream();
+        document.Write(stream, null);
+        foreach (var (name, picture) in pictures)
+        {
+            stream.Position = 0;
+            if (writtenBefore)
+                StoreLikeBefore(stream, name, picture);
+            else
+                AssertStoredFast(stream, name, picture, keepInches: true);
+        }
+
+        stream.Position = 0;
+        using var back = DrawingDocument.Read(stream);
+        AssertSame(document.Picture, back.Picture);
+        AssertSame(document.Backdrop.Picture, back.Backdrop!.Picture);
+        AssertSame(image, Assert.IsType<ImageAnnotation>(Assert.Single(back.Drawings)).Picture);
+    }
+
+    private static void AssertSame(Bitmap expected, Bitmap actual)
+    {
+        Assert.Equal(expected.Size, actual.Size);
+        Assert.Equal(expected.HorizontalResolution, actual.HorizontalResolution, 0.1f);
+        Assert.Equal(expected.VerticalResolution, actual.VerticalResolution, 0.1f);
+        for (int y = 0; y < expected.Height; y++)
+            for (int x = 0; x < expected.Width; x++)
+                Assert.Equal(expected.GetPixel(x, y).ToArgb(), actual.GetPixel(x, y).ToArgb());
     }
 
     [Fact]

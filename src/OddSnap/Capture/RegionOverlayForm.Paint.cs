@@ -44,28 +44,29 @@ public sealed partial class RegionOverlayForm
         g.CompositingMode = CompositingMode.SourceCopy;
         if (IsEditorZoomed)
         {
-            PaintZoomedEditor(g);
+            PaintZoomedEditor(g, clip);
         }
-        else if (ShouldCacheCommittedAnnotationsBitmap())
+        else if (ShouldKeepCommittedPicture() && GetCommittedPicture() is { } committed)
         {
             // Plain GDI copy: several times cheaper than DrawImage on every hover frame.
-            _backgroundBlit.Blit(g, GetCommittedAnnotationsBitmap(), clip);
+            committed.Blit(g, clip);
         }
         else
         {
-            DisposeCommittedAnnotationsBitmap();
             // The largest pictures gain the most from the plain copy, and usually the screen was already read into its memory.
             _backgroundBlit.Blit(g, _screenshot, clip);
             if (_drawings.Count > 0 || _renderSkipIndex >= 0)
             {
                 g.CompositingMode = CompositingMode.SourceOver;
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                RenderAnnotationsTo(g);
+                RenderAnnotationsTo(g, clip);
             }
         }
         g.CompositingMode = CompositingMode.SourceOver;
-        if (IsEditor)
+        if (IsEditor && !IsEditorZoomed)
+        {
+            ForgetZoomedPicture();
             PaintAroundEditorImage(g);
+        }
 
         bool isSelectionMode = IsSelectionCaptureMode();
         // Zoomed in, what is chosen is still shown on the window: dark around all of it, and with a label that can be read.
@@ -76,7 +77,7 @@ public sealed partial class RegionOverlayForm
         // Live tool previews (active drawing in progress)
         PaintAnnotations(g);
 
-        PaintSelectedDrawing(g);
+        PaintSelectedDrawing(g, clip);
 
         if (_mode == CaptureMode.ColorPicker)
             return; // magnifier is its own layered window, overlay stays static

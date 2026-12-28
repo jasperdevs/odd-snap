@@ -170,10 +170,8 @@ internal sealed class StickerDocument
     private static void AddPicture(ZipArchive archive, string name, byte[] pixels, Size size)
     {
         using var picture = ToBitmap(pixels, size);
-        using var memory = new MemoryStream();
-        picture.Save(memory, ImageFormat.Png);
         using var entry = archive.CreateEntry(name, CompressionLevel.NoCompression).Open();
-        memory.WriteTo(entry);
+        PngCodec.Write(picture, entry);
     }
 
     private static (byte[] Pixels, Size Size) ReadPicture(ZipArchive archive, string name)

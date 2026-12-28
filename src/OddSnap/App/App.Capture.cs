@@ -546,6 +546,8 @@ public partial class App
         }
     }
 
+    partial void PrepareToastBehindOverlay(CaptureMode mode, bool opensEditor);
+
     private void LaunchOverlay(CaptureMode initialMode, bool useAiRedirect = false, bool copyOnly = false)
     {
         Interlocked.Exchange(ref _captureRequestedTimestamp, PerformanceTrace.Timestamp());
@@ -574,8 +576,10 @@ public partial class App
     private void RunOverlayCaptureSession(CaptureMode initialMode, bool useAiRedirect, bool copyOnly, long requestedAt)
     {
         Bitmap? screenshot = null;
+        _ = CaptureEscapeKeyHook.WasPressed(); // forgets one from before the shortcut
         try
         {
+            CaptureOverlayHotPathWarmup.Stop();
             var screenshotStarted = PerformanceTrace.Timestamp();
             bool showCursor = _settingsService!.Settings.ShowCursor;
             (screenshot, var bounds) = ScreenCapture.CanSpanMonitors && _settingsService.Settings.OverlayCaptureAllMonitors
@@ -603,6 +607,7 @@ public partial class App
                 CaptureDockSide = _settingsService.Settings.CaptureDockSide,
                 UiScale = _settingsService.Settings.UiScale
             };
+            overlay.TakeShortcuts();
             overlay.SetEnabledTools(_settingsService.Settings.EnabledTools);
             overlay.SetToolbarLayout(
                 _settingsService.Settings.ToolbarToolOrderIds,
@@ -610,17 +615,20 @@ public partial class App
             overlay.SetShowToolNumberBadges(_settingsService.Settings.ShowToolNumberBadges);
             overlay.ApplyAnnotationPreferences(_settingsService.Settings.Annotation);
             overlay.FormClosed += (_, _) => SaveAnnotationPreferences(overlay);
+            overlay.Shown += (_, _) => CaptureFlash.Prepare(overlay);
             overlay.Shown += (_, _) =>
             {
                 PerformanceTrace.LogElapsed(
                     "perf.capture.overlay-shown",
                     requestedAt,
                     $"{bounds.Width}x{bounds.Height} mode={initialMode}");
+                PrepareToastBehindOverlay(initialMode, opensEditor: _settingsService.Settings.OpenEditorAfterCapture && !copyOnly && !useAiRedirect);
             };
 
             overlay.RegionSelected += sel =>
             {
                 overlay.Hide();
+                CaptureFlash.Show(sel with { X = sel.X + bounds.X, Y = sel.Y + bounds.Y }, isWindow: sel == overlay.ClickedWindowBounds);
                 var cropped = overlay.RenderSelection(sel);
                 var document = overlay.CreateDocument(sel);
                 // The window is still there below the overlay, in the shape the picture should have.
@@ -648,6 +656,9 @@ public partial class App
             overlay.FreeformSelected += fbmp =>
             {
                 overlay.Hide();
+                var (area, outline) = overlay.FreeformShape;
+                area.Offset(bounds.Location);
+                CaptureFlash.Show(area, outline);
                 overlay.Close();
                 HandleCaptureOrOpenEditor(fbmp, useAiRedirect, copyOnly);
             };

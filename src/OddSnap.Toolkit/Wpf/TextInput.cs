@@ -89,6 +89,9 @@ namespace System.Windows.Controls.Primitives
         private protected abstract void TextEdited();
         private protected void RaiseTextChanged() => RaiseEvent(new Controls.TextChangedEventArgs { RoutedEvent = TextChangedEvent });
 
+        /// <summary>Turning it off forgets what could be undone.</summary>
+        public bool IsUndoEnabled { get => View.KeepsUndo; set => View.KeepsUndo = value; }
+
         public void SelectAll() => View.Select(0, View.Text.Length);
         public void Copy() => View.Copy();
         public void Cut() => View.Cut();
@@ -240,6 +243,17 @@ namespace System.Windows.Controls.Primitives
                     InvalidateVisual();
                 };
             }
+
+            public bool KeepsUndo
+            {
+                get;
+                set
+                {
+                    field = value;
+                    _undo.Clear();
+                    _redo.Clear();
+                }
+            } = true;
 
             public string Text { get; private set; } = "";
             public int Anchor { get; private set; }
@@ -437,7 +451,7 @@ namespace System.Windows.Controls.Primitives
             private void Remember(bool typed)
             {
                 // A whole word is undone at once, not letter by letter.
-                if (!typed || !_typing)
+                if (KeepsUndo && (!typed || !_typing))
                     _undo.Push(new State(Text, Anchor, Caret));
                 _typing = typed;
                 _redo.Clear();

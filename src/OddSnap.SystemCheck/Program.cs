@@ -22,7 +22,7 @@ namespace OddSnap.SystemCheck;
 /// <summary>Tries everything that is different on every system, for real, and says what does not work.</summary>
 internal static class Program
 {
-    private sealed class NotHere(string reason) : Exception(reason);
+    internal sealed class NotHere(string reason) : Exception(reason);
 
     private static readonly List<string> Problems = [];
     private static string _folder = "";
@@ -96,6 +96,14 @@ internal static class Program
         Pump(1500);
         nint handle = new WindowInteropHelper(window).Handle;
 
+        void Flash() => Check("A screenshot flashes", () => Flashes.Try(area, Pump, Require, Save));
+        if (args.Contains("flash"))
+        {
+            Check("Windows can be see-through", () => Require(Desktop.BlendsWindows, "nothing puts them together"));
+            Flash();
+            return Problems.Count;
+        }
+
         Check("A picture of the screen has the right pixels", () =>
         {
             using var picture = Desktop.Capture(area);
@@ -131,6 +139,7 @@ internal static class Program
             Save(picture, "window");
             RequireRed(picture.GetPixel(picture.Width / 2, 20));
         });
+        Flash();
         Check("The pointer moves", () =>
         {
             var to = new Point(area.X + 50, area.Y + 60);

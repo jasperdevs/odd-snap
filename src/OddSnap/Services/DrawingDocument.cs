@@ -137,11 +137,10 @@ internal sealed class DrawingDocument : IDisposable
 
     private static void AddPicture(ZipArchive archive, string name, Bitmap picture)
     {
-        // GDI+ wants to seek while it writes, which a zip cannot.
-        using var memory = new MemoryStream();
-        picture.Save(memory, ImageFormat.Png);
+        // Copying an annotated capture waits for this, and Windows' own PNG takes many times as long.
         using var entry = archive.CreateEntry(name, CompressionLevel.NoCompression).Open();
-        memory.WriteTo(entry);
+        // Some drawings come out smaller or larger on a picture with another number of pixels to the inch.
+        PngCodec.Write(picture, entry, keepInches: true);
     }
 
     private static Bitmap ReadPicture(ZipArchiveEntry entry)

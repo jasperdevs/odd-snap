@@ -391,8 +391,9 @@ public sealed partial class ImageSearchIndexService : IDisposable
                 candidates = SelectChanged(images, _records, ocrLanguageTag, OcrService.EngineId);
         }
 
+        var files = new CaptureFiles(candidates.Select(e => e.FilePath));
         var pendingEntries = candidates
-            .Where(e => File.Exists(e.FilePath))
+            .Where(e => files.Exists(e.FilePath))
             .OrderByDescending(e => e.CapturedAt)
             .ThenBy(e => e.FilePath, StringComparer.OrdinalIgnoreCase)
             .ToList();

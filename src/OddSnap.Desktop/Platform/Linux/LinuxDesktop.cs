@@ -504,6 +504,9 @@ internal sealed unsafe class LinuxDesktop : IDesktop
         }));
     }
 
+    public IDisposable? Flash(Rectangle area, Point[]? outline, bool isWindow, TimeSpan length, Func<TimeSpan, double> level)
+        => BlendsWindows ? new LinuxFlash(area, outline, length, level) : null;
+
     private readonly List<nint> _free = [];
     private readonly HashSet<nint> _low = [];
 

@@ -22,9 +22,11 @@ public sealed partial class VideoRecorder : IDisposable
     private const int H264Crf = 15;
     private const int Vp9Crf = 22;
     // Players assume these colors for HD video. FFmpeg's own default differs, which shifted every red and green.
-    private const string ColorFilter = "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p";
+    // Newer FFmpegs only write down what the pictures themselves say, so they are marked as well.
+    private const string ColorTags = "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709";
+    private const string ColorFilter = "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p," + ColorTags;
     private const string ColorArgs = " -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709";
-    private const string H264ScreenRecordingArgs = "-c:v libx264 -preset {2} -profile:v high -crf {0} -pix_fmt yuv420p -g {1} -threads 0" + ColorArgs;
+    private const string H264ScreenRecordingArgs = "-c:v libx264 -preset {2} -profile:v high -crf {0} -pix_fmt {3} -g {1} -threads 0" + ColorArgs;
     private const string Vp9ScreenRecordingArgs = "-c:v libvpx-vp9 -deadline realtime -cpu-used {2} -row-mt 1 -threads 0 -crf {0} -b:v 0 -pix_fmt yuv420p -g {1}" + ColorArgs;
     private const string HighQualityScaleFlags = "lanczos+accurate_rnd+full_chroma_int";
     public enum Format { MP4, WebM, MKV }
@@ -198,7 +200,9 @@ public sealed partial class VideoRecorder : IDisposable
         }
 
         _outputSize = new Size(outW, outH);
-        string codecArgs = BuildVideoCodecArguments(_format, _fps, _region.Width, _region.Height, outW, outH, scaledRecording);
+        // Scaling, cutting off a line and drawing the camera all need the original colors.
+        _nv12 = !scaledRecording && _webcamOptions is null && ScreenCapture.CanConvertToNv12(_region);
+        string codecArgs = BuildVideoCodecArguments(_format, _fps, _region.Width, _region.Height, outW, outH, scaledRecording, _nv12);
 
         var args = $"-y -f matroska -i pipe:0 {codecArgs} \"{outputPath}\"";
 
@@ -427,7 +431,7 @@ public sealed partial class VideoRecorder : IDisposable
 
     private ScreenCapture.RecordingFrameCapturer? CreateFrameCapturer()
     {
-        try { return ScreenCapture.CreateRecordingFrameCapturer(_region, _showCursor, _input); }
+        try { return ScreenCapture.CreateRecordingFrameCapturer(_region, _showCursor, _input, _nv12); }
         catch (Exception ex)
         {
             // It is not on the thread of the caller. The recording ends, and saving it reports this.
@@ -461,10 +465,30 @@ public sealed partial class VideoRecorder : IDisposable
             // A pause during the short warm-up is already over on this clock.
             long startTicks = Stopwatch.GetTimestamp() - _pause.TotalTicks;
             Interlocked.Exchange(ref _startTicks, startTicks);
-            long frame = -1;
+            long frame = -1, sent = -1;
             while (!ct.IsCancellationRequested && _pause.GetActiveTime(startTicks).TotalMilliseconds < _maxDurationMs)
             {
                 WaitUntil(startTicks, TimeSpan.FromSeconds((frame + 1) / (double)_fps), ct);
+                if (_nv12)
+                {
+                    if (!frameCapturer.HasRoomForNv12)
+                        HandOver(frameCapturer, wait: true, ct);
+                    frame = GetFrameNumber(_pause.GetActiveTime(startTicks), frame, _fps);
+                    try
+                    {
+                        if (frameCapturer.TakeNv12(frame, sent < 0 || IsDue(frame, sent, _fps), _firstFramePreview is null ? CapturePreviewFrame : null))
+                            sent = frame;
+                        Interlocked.Increment(ref _capturedFrameCount);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        Interlocked.Increment(ref _droppedFrameCount);
+                    }
+
+                    while (HandOver(frameCapturer, wait: false, ct)) { }
+                    continue;
+                }
+
                 // An encoder that is behind holds on to the buffers, and frames are skipped until it has caught up.
                 var pixels = _freeBuffers.Take(ct);
                 frame = GetFrameNumber(_pause.GetActiveTime(startTicks), frame, _fps);
@@ -492,10 +516,46 @@ public sealed partial class VideoRecorder : IDisposable
         finally
         {
             _recordedDuration = _pause.GetActiveTime(Interlocked.Read(ref _startTicks));
+            while (_nv12 && HandOver(frameCapturer, wait: true, CancellationToken.None)) { }
+            if (_nv12)
+                TakeLostPicture(frameCapturer);
             _frames.CompleteAdding();
             encoding.Join();
             _ = Native.Winmm.timeEndPeriod(1);
         }
+    }
+
+    /// <summary>The graphics card can fail with the very last pictures too. The recording still ends with the newest.</summary>
+    private void TakeLostPicture(ScreenCapture.RecordingFrameCapturer frameCapturer)
+    {
+        try
+        {
+            frameCapturer.TakeLostNv12();
+            while (HandOver(frameCapturer, wait: true, CancellationToken.None)) { }
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("recording.last-picture", ex.Message, ex);
+        }
+    }
+
+    /// <summary>Gives the encoder the oldest picture that was taken.</summary>
+    /// <param name="wait">For the graphics card, and for an encoder that is behind.</param>
+    /// <returns>False when there was none, or it was not ready.</returns>
+    private bool HandOver(ScreenCapture.RecordingFrameCapturer frameCapturer, bool wait, CancellationToken ct)
+    {
+        byte[]? pixels;
+        if (wait)
+            pixels = _freeBuffers.Take(ct);
+        else if (!_freeBuffers.TryTake(out pixels))
+            return false;
+
+        bool ready = frameCapturer.TryReadNv12(ref pixels, wait, out long frame);
+        if (ready)
+            _frames.Add((pixels, frame), CancellationToken.None);
+        else
+            _freeBuffers.Add(pixels, CancellationToken.None);
+        return ready;
     }
 
     /// <summary>Feeds FFmpeg next to the capturing, so neither waits for the other.</summary>
@@ -503,7 +563,7 @@ public sealed partial class VideoRecorder : IDisposable
     {
         try
         {
-            var writer = new TimedFrameWriter(_ffmpegStdin!, _region.Width, _region.Height, _fps);
+            var writer = new TimedFrameWriter(_ffmpegStdin!, _region.Width, _region.Height, _fps, _nv12);
             byte[]? last = null;
             long lastFrame = -1;
             foreach (var (pixels, frame) in _frames.GetConsumingEnumerable())
@@ -540,7 +600,9 @@ public sealed partial class VideoRecorder : IDisposable
     /// gets one a few times a second, or a crash during a quiet moment would cost more of the recording.
     /// </summary>
     internal static bool NeedsSending(ReadOnlySpan<byte> pixels, long frame, ReadOnlySpan<byte> sent, long sentFrame, int fps)
-        => frame - sentFrame >= Math.Max(1, fps / 4) || !pixels.SequenceEqual(sent);
+        => IsDue(frame, sentFrame, fps) || !pixels.SequenceEqual(sent);
+
+    private static bool IsDue(long frame, long sentFrame, int fps) => frame - sentFrame >= Math.Max(1, fps / 4);
 
     /// <summary>The frame that belongs to a moment. Every frame is used at most once.</summary>
     internal static long GetFrameNumber(TimeSpan recorded, long previous, int fps)
@@ -689,6 +751,7 @@ public sealed partial class VideoRecorder : IDisposable
     }
 
     private Size _outputSize;
+    private bool _nv12; // the pictures already have the colors of the video
 
     private bool MuxAudio(string videoPath)
     {
@@ -1072,19 +1135,19 @@ public sealed partial class VideoRecorder : IDisposable
         return string.Create(CultureInfo.InvariantCulture, $" -maxrate {rate} -bufsize {rate * 2}");
     }
 
-    internal static string BuildVideoCodecArguments(Format format, int fps, int inputWidth, int inputHeight, int outputWidth, int outputHeight, bool scaleToOutput)
+    internal static string BuildVideoCodecArguments(Format format, int fps, int inputWidth, int inputHeight, int outputWidth, int outputHeight, bool scaleToOutput, bool nv12 = false)
     {
-        string filterArgs = BuildVideoFilterArguments(fps, inputWidth, inputHeight, outputWidth, outputHeight, scaleToOutput);
+        string filterArgs = BuildVideoFilterArguments(fps, inputWidth, inputHeight, outputWidth, outputHeight, scaleToOutput, nv12);
 
         return format switch
         {
             Format.WebM => $"{BuildVp9ScreenRecordingArguments(fps, live: true)}{filterArgs}",
-            Format.MKV => $"{BuildH264ScreenRecordingArguments(fps, live: true)}{LimitRate(outputWidth, outputHeight, fps)}{filterArgs}",
-            _ => $"{BuildH264ScreenRecordingArguments(fps, live: true)}{LimitRate(outputWidth, outputHeight, fps)}{filterArgs} -movflags +frag_keyframe+empty_moov+default_base_moof",
+            Format.MKV => $"{BuildH264ScreenRecordingArguments(fps, live: true, nv12)}{LimitRate(outputWidth, outputHeight, fps)}{filterArgs}",
+            _ => $"{BuildH264ScreenRecordingArguments(fps, live: true, nv12)}{LimitRate(outputWidth, outputHeight, fps)}{filterArgs} -movflags +frag_keyframe+empty_moov+default_base_moof",
         };
     }
 
-    private static string BuildVideoFilterArguments(int fps, int inputWidth, int inputHeight, int outputWidth, int outputHeight, bool scaleToOutput)
+    private static string BuildVideoFilterArguments(int fps, int inputWidth, int inputHeight, int outputWidth, int outputHeight, bool scaleToOutput, bool nv12)
     {
         var filters = new List<string>();
         int filteredWidth = inputWidth;
@@ -1100,19 +1163,20 @@ public sealed partial class VideoRecorder : IDisposable
         if (filteredWidth % 2 != 0 || filteredHeight % 2 != 0)
             filters.Add("crop=floor(iw/2)*2:floor(ih/2)*2:0:0"); // these formats need even sides, and a black line would show
 
-        filters.Add(ColorFilter);
+        filters.Add(nv12 ? ColorTags : ColorFilter); // first, or FFmpeg takes the colors for those of standard video and changes them
         filters.Add($"fps={fps}:start_time=0"); // repeats the picture where one was missed, after the slow steps
         return $" -vf \"{string.Join(",", filters)}\"";
     }
 
     /// <param name="live">While recording, keeping up matters more than the smallest file.</param>
-    private static string BuildH264ScreenRecordingArguments(int fps, bool live = false)
+    private static string BuildH264ScreenRecordingArguments(int fps, bool live = false, bool nv12 = false)
         => string.Format(
             CultureInfo.InvariantCulture,
             H264ScreenRecordingArgs,
             H264Crf,
             GetKeyframeInterval(fps),
-            live ? "veryfast" : "faster");
+            live ? "veryfast" : "faster",
+            nv12 ? "nv12" : "yuv420p"); // the same colors: x264 works with either
 
     /// <inheritdoc cref="BuildH264ScreenRecordingArguments"/>
     private static string BuildVp9ScreenRecordingArguments(int fps, bool live = false)

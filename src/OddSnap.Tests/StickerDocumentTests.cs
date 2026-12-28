@@ -73,6 +73,33 @@ public class StickerDocumentTests
         Assert.True(read is { Outline: true, Shadow: false, HasSource: true });
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PicturesKeepEveryPixel(bool writtenBefore)
+    {
+        using var picture = DrawingTests.Noise(41, 150);
+        using var cutout = DrawingTests.Noise(41, 150);
+        cutout.RotateFlip(RotateFlipType.RotateNoneFlipX);
+        var sticker = StickerDocument.Create(picture, cutout, outline: false, shadow: false)!;
+        using var stream = new MemoryStream();
+        sticker.Write(stream, null);
+        foreach (var (name, stored) in new[] { ("source.png", picture), ("cutout.png", cutout) })
+        {
+            stream.Position = 0;
+            if (writtenBefore)
+                DrawingTests.StoreLikeBefore(stream, name, stored);
+            else
+                DrawingTests.AssertStoredFast(stream, name, stored, keepInches: false);
+        }
+
+        stream.Position = 0;
+        var read = StickerDocument.Read(stream);
+        var all = new Rectangle(0, 0, 41, 150);
+        Assert.Equal(sticker.Source, read.Source);
+        Assert.Equal(sticker.ReadResult(all, premultiplied: false), read.ReadResult(all, premultiplied: false));
+    }
+
     [Fact]
     public void CutoutsOfAnotherSizeAreScaledAndOtherShapesRefused()
     {

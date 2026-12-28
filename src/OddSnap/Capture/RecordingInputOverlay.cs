@@ -64,8 +64,37 @@ public sealed partial class RecordingInputOverlay : IDisposable
         }
     }
 
+    /// <summary>What there is to show at one moment, in the picture.</summary>
+    internal sealed record Moment(Size Picture, ClickMark[] Clicks, string Keys, float KeysOpacity)
+    {
+        // Big enough to read when a large recording is watched in a small player.
+        public float Scale => Math.Clamp(Math.Min(Picture.Width, Picture.Height) / 900f, 0.8f, 2.2f);
+
+        /// <summary>Everything that <see cref="RecordingInputOverlay.Draw(Graphics, Moment)"/> can cover.</summary>
+        public IEnumerable<Rectangle> GetAreas()
+        {
+            int reach = (int)Math.Ceiling(40 * Scale);
+            foreach (var click in Clicks)
+                yield return new Rectangle(click.At.X - reach, click.At.Y - reach, reach * 2, reach * 2);
+            if (Keys.Length > 0)
+            {
+                int height = (int)Math.Ceiling(120 * Scale);
+                yield return new Rectangle(0, Picture.Height - height, Picture.Width, height);
+            }
+        }
+    }
+
+    internal readonly record struct ClickMark(Point At, bool Left, bool Held, float Progress);
+
     /// <summary>Draws what is happening now. <paramref name="region"/> is the recorded part of the desktop.</summary>
     public void Draw(Graphics graphics, Rectangle region)
+    {
+        if (Observe(region) is { } now)
+            Draw(graphics, now);
+    }
+
+    /// <summary>What is happening now, or null when that is nothing.</summary>
+    internal Moment? Observe(Rectangle region)
     {
         Click[] clicks;
         string keys;
@@ -79,26 +108,36 @@ public sealed partial class RecordingInputOverlay : IDisposable
 
         bool showKeys = keys.Length > 0 && _lastKey != 0 && keyAge < KeyDuration;
         if (clicks.Length == 0 && !showKeys)
-            return;
+            return null;
 
+        return new Moment(region.Size, clicks.Select(click => Observe(click, region)).ToArray(),
+            showKeys ? keys : "", (float)Math.Clamp((KeyDuration - keyAge) / KeyFade, 0, 1));
+    }
+
+    private static ClickMark Observe(Click click, Rectangle region)
+    {
+        var at = click.Held && User32.GetCursorPos(out var cursor) ? new Point(cursor.X, cursor.Y) : click.Position;
+        return new ClickMark(new Point(at.X - region.X, at.Y - region.Y), click.Left, click.Held,
+            (float)Math.Clamp(Stopwatch.GetElapsedTime(click.Time) / ClickDuration, 0, 1));
+    }
+
+    internal static void Draw(Graphics graphics, Moment moment)
+    {
         var state = graphics.Save();
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
         graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-        // Big enough to read when a large recording is watched in a small player.
-        float scale = Math.Clamp(Math.Min(region.Width, region.Height) / 900f, 0.8f, 2.2f);
-        foreach (var click in clicks)
-            DrawClick(graphics, click, region, scale);
-        if (showKeys)
-            DrawKeys(graphics, keys, region, scale, (float)Math.Clamp((KeyDuration - keyAge) / KeyFade, 0, 1));
+        foreach (var click in moment.Clicks)
+            DrawClick(graphics, click, moment.Scale);
+        if (moment.Keys.Length > 0)
+            DrawKeys(graphics, moment.Keys, moment.Picture, moment.Scale, moment.KeysOpacity);
         graphics.Restore(state);
     }
 
-    private static void DrawClick(Graphics graphics, Click click, Rectangle region, float scale)
+    private static void DrawClick(Graphics graphics, ClickMark click, float scale)
     {
-        var at = click.Held && User32.GetCursorPos(out var cursor) ? new Point(cursor.X, cursor.Y) : click.Position;
-        float progress = (float)Math.Clamp(Stopwatch.GetElapsedTime(click.Time) / ClickDuration, 0, 1);
+        float progress = click.Progress;
         float eased = 1 - (1 - progress) * (1 - progress);
-        float x = at.X - region.X, y = at.Y - region.Y;
+        float x = click.At.X, y = click.At.Y;
         var color = click.Left ? LeftClick : OtherClick;
 
         if (click.Held)
@@ -116,7 +155,7 @@ public sealed partial class RecordingInputOverlay : IDisposable
         }
     }
 
-    private static void DrawKeys(Graphics graphics, string keys, Rectangle region, float scale, float opacity)
+    private static void DrawKeys(Graphics graphics, string keys, Size region, float scale, float opacity)
     {
         using var font = new Font("Segoe UI Semibold", 26 * scale, GraphicsUnit.Pixel);
         using var format = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.MeasureTrailingSpaces };

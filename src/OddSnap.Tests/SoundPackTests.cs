@@ -1,5 +1,6 @@
 using System.IO;
 using NAudio.Wave;
+using OddSnap.Capture;
 using OddSnap.Models;
 using OddSnap.Services;
 using Xunit;
@@ -38,6 +39,59 @@ public sealed class SoundPackTests
         {
             SoundService.SetPack(original);
         }
+    }
+
+    [Fact]
+    public void SoundsStartAtOnceFadeOutAndAreAboutAsLoudAsEachOther()
+    {
+        foreach (var pack in Enum.GetValues<SoundPack>())
+        {
+            var loudness = new List<double>();
+            foreach (var sound in Enum.GetValues<SoundEvent>())
+            {
+                var samples = Read(SoundPackSynth.Render(pack, sound), out _);
+                float peak = samples.Max(Math.Abs);
+                Assert.True(Array.FindIndex(samples, s => Math.Abs(s) > peak * 0.05f) < 2 * 44_100 * 0.003, $"{pack} {sound} starts late");
+                Assert.True(samples[^400..].Max(Math.Abs) < peak * 0.01f, $"{pack} {sound} is cut off");
+                if (sound is not (SoundEvent.UploadStart or SoundEvent.Capture))
+                    loudness.Add(10 * Math.Log10(samples.Sum(s => (double)s * s)));
+            }
+            Assert.True(loudness.Max() - loudness.Min() < 6, $"{pack}: {loudness.Max() - loudness.Min():0.0} dB apart");
+        }
+    }
+
+    [Fact]
+    public void ARecordingDoesNotHearItsOwnStart()
+    {
+        foreach (var pack in Enum.GetValues<SoundPack>())
+        {
+            var start = SoundPackSynth.Render(pack, SoundEvent.RecordStart);
+            Read(start, out var length);
+            Assert.True(length.TotalMilliseconds < RecordingForm.RecordingWarmupDelayMs, $"{pack}: {length.TotalMilliseconds} ms");
+            Assert.NotEqual(start, SoundPackSynth.Render(pack, SoundEvent.RecordStop));
+        }
+    }
+
+    [Fact]
+    public void CapturesInARowAreAlmostTheSame()
+    {
+        foreach (var pack in Enum.GetValues<SoundPack>())
+        {
+            var takes = Enumerable.Range(0, 5).Select(take => Read(SoundPackSynth.Render(pack, SoundEvent.Capture, take), out _)).ToArray();
+            var levels = takes.Select(take => 10 * Math.Log10(take.Sum(s => (double)s * s))).ToArray();
+            Assert.Equal(5, takes.Select(take => take.Sum(s => (double)s * s)).Distinct().Count());
+            Assert.True(levels.Max() - levels.Min() < 2, $"{pack}: {levels.Max() - levels.Min():0.0} dB apart");
+        }
+    }
+
+    private static float[] Read(byte[] wav, out TimeSpan length)
+    {
+        using var reader = new WaveFileReader(new MemoryStream(wav));
+        length = reader.TotalTime;
+        var samples = new List<float>();
+        while (reader.ReadNextSampleFrame() is { } frame)
+            samples.AddRange(frame);
+        return [.. samples];
     }
 
     [Fact]

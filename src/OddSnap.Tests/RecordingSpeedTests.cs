@@ -144,6 +144,69 @@ public sealed class RecordingSpeedTests(ITestOutputHelper output)
         }
     }
 
+    [Theory]
+    [InlineData(600.5, "-y -ss 599 -i ", "trim=start=1.5:end=5.5")]
+    [InlineData(2, "-y -ss 1 -i ", "trim=start=1:end=5")]
+    [InlineData(1.9, "-y -i ", "trim=start=1.9:end=5.9")]
+    [InlineData(0, "-y -i ", "trim=start=0:end=4")]
+    public void WhatComesBeforeTheFirstPartIsSkipped(double from, string input, string range)
+    {
+        var timeline = RecordingTimeline.Whole(TimeSpan.FromSeconds(3600)).WithStart(TimeSpan.FromSeconds(from)).WithEnd(TimeSpan.FromSeconds(from + 4));
+        foreach (string extension in new[] { "mp4", "gif" })
+        {
+            string arguments = RecordingExporter.BuildArguments("made." + extension, "out." + extension, new RecordingInfo(timeline.Duration, new Size(1280, 720), 30, true), timeline, false, new RecordingExporter.Squeeze(), 0);
+            Assert.StartsWith(input, arguments);
+            Assert.Contains("[0:v]" + range, arguments);
+            Assert.Equal(extension == "mp4", arguments.Contains("[0:a:0]a" + range));
+        }
+    }
+
+    /// <summary>Every picture has its own brightness, far from that of its neighbors, and the sound starts at 14 seconds, so both tell where they came from.</summary>
+    [Theory]
+    [InlineData("mp4", "")]
+    [InlineData("mp4", "-output_ts_offset 5.37")]
+    [InlineData("mkv", "")]
+    public void ALatePartHasTheRightPicturesAndSound(string extension, string more)
+    {
+        if (VideoRecorder.FindFfmpeg() is not { } ffmpeg)
+            return; // nothing to encode with on this PC
+
+        string folder = Directory.CreateTempSubdirectory("oddsnap_test_").FullName;
+        try
+        {
+            string path = Path.Combine(folder, "made." + extension), copy = Path.Combine(folder, "copy." + extension);
+            // One complete frame at the start, so skipping lands far before the part.
+            Run(ffmpeg, $"-f lavfi -i \"color=black:size=64x64:rate=10:duration=20,format=yuv420p,geq=lum='20+mod(N*37,200)':cb=128:cr=128\" -f lavfi -i \"sine=frequency=440:sample_rate=48000:duration=20,volume=0:enable='lt(t,14)'\" -c:v libx264 -qp 0 -g 1000 -bf 2 -c:a aac {more} \"{path}\"");
+            var timeline = RecordingTimeline.Whole(TimeSpan.FromSeconds(20)).SplitAt(TimeSpan.FromSeconds(14.5)).SplitAt(TimeSpan.FromSeconds(16)).WithPart(1, removed: true)
+                .WithStart(TimeSpan.FromSeconds(12.3)).WithEnd(TimeSpan.FromSeconds(18));
+            RecordingExporter.Export(path, copy, new RecordingExporter.Plan(timeline, []), cancellation: TestContext.Current.CancellationToken);
+
+            byte[] pictures = Run(ffmpeg, $"-i \"{copy}\" -vf extractplanes=y,crop=2:2:32:32 -f rawvideo -");
+            int[] wanted = [.. Enumerable.Range(123, 22), .. Enumerable.Range(160, 20)];
+            Assert.Equal(wanted.Length * 4, pictures.Length);
+            for (int i = 0; i < wanted.Length; i++)
+                Assert.InRange(pictures[i * 4] - (20 + wanted[i] * 37 % 200), -8, 8);
+
+            byte[] sound = Run(ffmpeg, $"-i \"{copy}\" -ac 1 -ar 48000 -f s16le -");
+            int first = Enumerable.Range(0, sound.Length / 2).First(i => Math.Abs((int)BinaryPrimitives.ReadInt16LittleEndian(sound.AsSpan(i * 2))) > 500);
+            Assert.InRange(first / 48000d, 14 - 12.3 - 0.05, 14 - 12.3 + 0.05);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static byte[] Run(string ffmpeg, string arguments)
+    {
+        using var process = Process.Start(new ProcessStartInfo(ffmpeg, "-hide_banner -loglevel error -nostdin " + arguments) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
+        using var result = new MemoryStream();
+        process.StandardOutput.BaseStream.CopyTo(result);
+        process.WaitForExit();
+        Assert.Equal(0, process.ExitCode);
+        return result.ToArray();
+    }
+
     /// <summary>Encodes the same recording with every picture and with only the ones that are needed.</summary>
     [Theory]
     [InlineData("mp4", 60)]
@@ -166,6 +229,10 @@ public sealed class RecordingSpeedTests(ITestOutputHelper output)
             int sentNeeded = Encode(ffmpeg, codec, needed, width, height, fps, leaveOut: true);
             output.WriteLine($"sent {sentAll} and {sentNeeded}");
             Assert.True(sentNeeded < sentAll / 2);
+
+            string about = VideoRecorder.DescribeMedia(ffmpeg, all)!;
+            Assert.Contains("(tv, bt709", about);
+            Assert.DoesNotContain("bt709/", about); // the rest of what players need to know about the colors is missing
 
             string[] before = Frames(ffmpeg, all), after = Frames(ffmpeg, needed);
             Assert.Equal(5 * fps, before.Length);

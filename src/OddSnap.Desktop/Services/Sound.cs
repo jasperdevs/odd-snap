@@ -221,13 +221,21 @@ public static partial class SoundService
         return wav.ToArray();
     }
 
-    private static void PlayAndWait(byte[] wav)
+    /// <summary>Plays the sound to its end, or until the next one is waiting and enough of it was heard.</summary>
+    private static void Play(byte[] wav, Func<bool> nextIsWaiting)
     {
         using var reader = new WaveFileReader(new MemoryStream(wav));
         using var stream = AudioService.Open(SoundSource.Speaker, reader.WaveFormat);
         var buffer = new byte[reader.WaveFormat.BlockAlign * 2048];
-        for (int read; (read = reader.Read(buffer, 0, buffer.Length)) > 0;)
+        var playing = Stopwatch.StartNew();
+        bool Enough() => playing.Elapsed > HeardEnough && nextIsWaiting();
+        for (int read; !Enough() && (read = reader.Read(buffer, 0, buffer.Length)) > 0;)
             stream.Write(buffer, read);
-        stream.Drain();
+        while (!Enough() && playing.Elapsed < reader.TotalTime)
+            Thread.Sleep(10);
+        if (Enough())
+            stream.Clear();
+        else
+            stream.Drain();
     }
 }

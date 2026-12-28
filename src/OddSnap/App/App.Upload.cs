@@ -447,8 +447,9 @@ public partial class App
         }
 
         var errors = new List<string>();
+        var failed = new List<UploadDestination>();
         using var totalTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(GoogleLensTotalUploadTimeoutSeconds));
-        foreach (var candidate in candidates)
+        foreach (var candidate in UploadService.RecentlyFailedHosts.PutLast(candidates))
         {
             if (totalTimeout.IsCancellationRequested)
             {
@@ -466,9 +467,10 @@ public partial class App
             using var hostTimeout = CancellationTokenSource.CreateLinkedTokenSource(totalTimeout.Token);
             hostTimeout.CancelAfter(TimeSpan.FromSeconds(GoogleLensPerHostUploadTimeoutSeconds));
 
-            var result = await UploadService.UploadAsync(filePath, candidate, settings, hostTimeout.Token);
+            var result = await UploadService.UploadAsync(filePath, candidate, settings, hostTimeout.Token, othersToTry: true);
             if (result.Success && !string.IsNullOrWhiteSpace(result.Url))
             {
+                UploadService.RecentlyFailedHosts.Remember(failed, candidate);
                 return new GoogleLensUploadAttempt
                 {
                     Success = true,
@@ -477,6 +479,9 @@ public partial class App
                     ProviderName = string.IsNullOrWhiteSpace(result.ProviderName) ? UploadService.GetName(candidate) : result.ProviderName
                 };
             }
+
+            if (result.HostFailed || hostTimeout.IsCancellationRequested)
+                failed.Add(candidate);
 
             if (hostTimeout.IsCancellationRequested)
             {

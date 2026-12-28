@@ -45,6 +45,7 @@ internal sealed class HdrToneMapper : IDisposable
 
     private readonly ID3D11Device _device;
     private readonly ID3D11DeviceContext _context;
+    private readonly ID3D11Multithread _threads;
     private readonly ID3D11VertexShader _vertex;
     private readonly ID3D11PixelShader _pixel;
     private readonly ID3D11Buffer _settings;
@@ -59,6 +60,7 @@ internal sealed class HdrToneMapper : IDisposable
     {
         _device = device;
         _context = context;
+        _threads = context.QueryInterface<ID3D11Multithread>();
         _vertex = device.CreateVertexShader(Compiled.Value.Vertex);
         _pixel = device.CreatePixelShader(Compiled.Value.Pixel);
         _settings = device.CreateBuffer(new BufferDescription((uint)Marshal.SizeOf<Settings>(), BindFlags.ConstantBuffer));
@@ -70,8 +72,16 @@ internal sealed class HdrToneMapper : IDisposable
     /// <param name="screen">Where the monitor is on the desktop.</param>
     /// <param name="part">The part of the desktop to read, inside <paramref name="screen"/>.</param>
     /// <param name="white">How bright paper white is on this monitor, in multiples of 80 nits.</param>
-    public unsafe void Render(ID3D11Texture2D source, ModeRotation rotation, Rectangle screen, Rectangle part, float white,
+    public void Render(ID3D11Texture2D source, ModeRotation rotation, Rectangle screen, Rectangle part, float white,
         IntPtr pixels, int stride)
+    {
+        Render(source, rotation, screen, part, white);
+        Read(pixels, stride);
+    }
+
+    /// <summary>The same, but the picture stays on the graphics card.</summary>
+    /// <returns>Valid until the next picture.</returns>
+    public ID3D11Texture2D Render(ID3D11Texture2D source, ModeRotation rotation, Rectangle screen, Rectangle part, float white)
     {
         EnsureTarget(part.Size);
         var description = source.Description;
@@ -89,28 +99,39 @@ internal sealed class HdrToneMapper : IDisposable
             White = white,
             Turns = rotation switch { ModeRotation.Rotate90 => 1u, ModeRotation.Rotate180 => 2u, ModeRotation.Rotate270 => 3u, _ => 0u },
         };
-        _context.UpdateSubresource(settings, _settings);
 
         using var view = _device.CreateShaderResourceView(source);
-        _context.OMSetRenderTargets(_targetView!);
-        _context.RSSetViewport(0, 0, part.Width, part.Height);
-        _context.IASetInputLayout(null);
-        _context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
-        _context.VSSetShader(_vertex);
-        _context.PSSetShader(_pixel);
-        _context.PSSetConstantBuffer(0, _settings);
-        _context.PSSetSampler(0, sameSize ? _exact : _smooth);
-        _context.PSSetShaderResource(0, view);
-        _context.Draw(3, 0);
-        _context.PSSetShaderResource(0, null!);
-        _context.OMSetRenderTargets((ID3D11RenderTargetView)null!);
+        // Windows' capture service draws with the same device on its own thread, and may not come in between.
+        _threads.Enter();
+        try
+        {
+            _context.UpdateSubresource(settings, _settings);
+            _context.OMSetRenderTargets(_targetView!);
+            _context.RSSetViewport(0, 0, part.Width, part.Height);
+            _context.IASetInputLayout(null);
+            _context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
+            _context.VSSetShader(_vertex);
+            _context.PSSetShader(_pixel);
+            _context.PSSetConstantBuffer(0, _settings);
+            _context.PSSetSampler(0, sameSize ? _exact : _smooth);
+            _context.PSSetShaderResource(0, view);
+            _context.Draw(3, 0);
+            _context.PSSetShaderResource(0, null!);
+            _context.OMSetRenderTargets((ID3D11RenderTargetView)null!);
+        }
+        finally { _threads.Leave(); }
+        return _target!;
+    }
 
+    /// <summary>Reads the last picture.</summary>
+    public unsafe void Read(IntPtr pixels, int stride)
+    {
         _context.CopyResource(_readable!, _target!);
         var map = _context.Map(_readable!, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
         try
         {
-            int rowBytes = part.Width * 4;
-            for (int row = 0; row < part.Height; row++)
+            int rowBytes = _size.Width * 4;
+            for (int row = 0; row < _size.Height; row++)
                 Buffer.MemoryCopy((byte*)map.DataPointer + row * (long)map.RowPitch, (byte*)pixels + row * (long)stride, rowBytes, rowBytes);
         }
         finally { _context.Unmap(_readable!, 0); }
@@ -122,7 +143,7 @@ internal sealed class HdrToneMapper : IDisposable
             return;
 
         ReleaseTarget();
-        var description = new Texture2DDescription(Format.B8G8R8A8_UNorm, (uint)size.Width, (uint)size.Height, 1, 1, BindFlags.RenderTarget);
+        var description = new Texture2DDescription(Format.B8G8R8A8_UNorm, (uint)size.Width, (uint)size.Height, 1, 1, BindFlags.RenderTarget | BindFlags.ShaderResource);
         _target = _device.CreateTexture2D(description);
         _targetView = _device.CreateRenderTargetView(_target);
         description.BindFlags = BindFlags.None;
@@ -153,6 +174,7 @@ internal sealed class HdrToneMapper : IDisposable
         _settings.Dispose();
         _pixel.Dispose();
         _vertex.Dispose();
+        _threads.Dispose();
     }
 
     [StructLayout(LayoutKind.Sequential)]

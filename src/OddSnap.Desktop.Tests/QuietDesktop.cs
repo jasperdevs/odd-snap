@@ -42,6 +42,23 @@ internal sealed class QuietDesktop : IDesktop
     public bool BlendsWindows { get; set; } = true;
     public Dictionary<nint, IReadOnlyList<Rectangle>> Shapes { get; } = [];
     public void SetShape(nint window, IReadOnlyList<Rectangle> parts) => Shapes[window] = parts;
+
+    public sealed record QuietFlash(Rectangle Area, Point[]? Outline, bool IsWindow, TimeSpan Length, Func<TimeSpan, double> Level) : IDisposable
+    {
+        public bool HasEnded { get; private set; }
+        public void Dispose() => HasEnded = true;
+    }
+
+    public List<QuietFlash> Flashes { get; } = [];
+    public Action? OnFlash { get; set; }
+
+    public IDisposable? Flash(Rectangle area, Point[]? outline, bool isWindow, TimeSpan length, Func<TimeSpan, double> level)
+    {
+        OnFlash?.Invoke();
+        Flashes.Add(new QuietFlash(area, outline, isWindow, length, level));
+        return Flashes[^1];
+    }
+
     public IDisposable? RegisterHotkey(uint modifiers, uint key, Action pressed, string? name = null) => new Nothing();
     public IDisposable? WatchInput(Action<Point, MouseButtons, bool> mouse, Action<uint, uint, string?> key) => null;
     public bool IsKeyDown(uint key) => false;
@@ -55,7 +72,7 @@ internal sealed class QuietDesktop : IDesktop
     public void ShowInFolder(string path) => throw new NotSupportedException();
     public void Notify(string title, string text) { }
     public string? WallpaperPath => null;
-    public bool ReducesMotion => true;
+    public bool ReducesMotion { get; set; } = true;
     public GlassKind Glass { get; set; }
     public bool HasControls { get; set; }
     public bool HasControl(ControlKind kind) => HasControls;

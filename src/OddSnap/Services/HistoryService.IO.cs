@@ -12,7 +12,7 @@ public sealed partial class HistoryService
             entries = _entries.ToArray();
 
         // Looking at thousands of files takes a while, and saving a capture or showing history must not wait for it.
-        var files = new CaptureFiles();
+        var files = new CaptureFiles(entries.Select(entry => entry.FilePath));
         var missing = Array.FindAll(entries, entry => files.IsDeleted(entry.FilePath));
         if (missing.Length == 0)
             return;

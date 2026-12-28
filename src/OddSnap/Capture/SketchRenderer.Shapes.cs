@@ -18,7 +18,8 @@ public static partial class SketchRenderer
             return;
         }
         if (points.Count < 2) return;
-        using var path = FreehandPath(points, preservePoints);
+        using var whole = FreehandPath(points, preservePoints, out int step);
+        using var path = VisiblePart(g, whole, step, size);
         if (path.PointCount == 0) return;
         g.SmoothingMode = SmoothingMode.AntiAlias;
 
@@ -31,8 +32,10 @@ public static partial class SketchRenderer
         g.SmoothingMode = SmoothingMode.Default;
     }
 
-    private static GraphicsPath FreehandPath(List<Point> points, bool preservePoints)
+    /// <param name="step">How many points each piece of it adds: 3 for curves, 1 for straight lines.</param>
+    private static GraphicsPath FreehandPath(List<Point> points, bool preservePoints, out int step)
     {
+        step = 1;
         if (preservePoints)
         {
             var path = new GraphicsPath();
@@ -43,6 +46,7 @@ public static partial class SketchRenderer
         var simplified = SimplifyPoints(points, 2.0f);
         if (simplified.Count < 2) return new GraphicsPath();
         var smoothed = SmoothStrokePoints(simplified, minDistance: 0.8f);
+        step = smoothed.Count < 4 ? 1 : 3;
         return smoothed.Count < 2 ? new GraphicsPath() : BuildSmoothStrokePath(smoothed);
     }
 

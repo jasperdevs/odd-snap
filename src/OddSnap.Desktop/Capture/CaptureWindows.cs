@@ -82,6 +82,7 @@ internal static class CaptureWindowExclusion
 
     public static T RunWithoutIntersectingWindows<T>(Rectangle captureRegion, Func<T> capture)
     {
+        CaptureFlash.End();
         KeyValuePair<IntPtr, (bool Hide, Func<Rectangle>? Bounds)>[] windows;
         lock (Gate)
             windows = Windows.Where(window => window.Value.Hide).ToArray();
@@ -99,6 +100,39 @@ internal static class CaptureWindowExclusion
         Thread.Sleep(50);
         return capture();
     }
+}
+
+/// <summary>
+/// A short white flash over what a screenshot was taken of, like that of a camera. The main thread is busy with the picture
+/// just then, so every system shows it in a way that does not need that thread.
+/// </summary>
+internal static partial class CaptureFlash
+{
+    private static IDisposable? _shown;
+
+    /// <summary>Only Windows takes long to make the window.</summary>
+    public static void Prepare(Form overlay) { }
+
+    /// <param name="area">In pixels of the screen.</param>
+    /// <param name="outline">Of a freehand selection, from the corner of the area.</param>
+    public static void Show(Rectangle area, Point[]? outline = null, bool isWindow = false)
+    {
+        try
+        {
+            if (!IsWanted(area))
+                return;
+            End();
+            _shown = Desktop.Current.Flash(area, outline is { Length: > 2 } ? outline : null, isWindow, Length, time => LevelAt(time));
+        }
+        catch (Exception ex)
+        {
+            // The screenshot matters, not this.
+            AppDiagnostics.LogWarning("capture.flash", ex.Message, ex);
+        }
+    }
+
+    /// <summary>Before a picture of the screen, for systems that can't leave the flash out of it.</summary>
+    public static void End() => Interlocked.Exchange(ref _shown, null)?.Dispose();
 }
 
 /// <summary>Windows can only be used on the main thread here, so there is no other one for the capture screen.</summary>
@@ -141,6 +175,9 @@ internal sealed class CaptureEscapeKeyHook : IDisposable
     }
 
     public void Dispose() => _hotkey.Dispose();
+
+    /// <summary>Only Windows remembers a key that was already let go of. Here it counts while it is held down.</summary>
+    public static bool WasPressed() => Native.User32.GetAsyncKeyState((int)Native.User32.VK_ESCAPE) != 0;
 
     /// <summary>
     /// Keys that work whatever has the keyboard. Null where the capture bar takes it instead. On some Linux desktops a page
@@ -190,6 +227,8 @@ internal static class LayeredWindowSurface
 /// <summary>Copies the picture of the screen behind the overlay.</summary>
 internal sealed class GdiBlitSource : IDisposable
 {
+    private Bitmap? _drawn;
+
     public void Blit(Graphics g, Bitmap source, Rectangle rect)
     {
         if (rect.Width <= 0 || rect.Height <= 0)
@@ -200,7 +239,40 @@ internal sealed class GdiBlitSource : IDisposable
         g.CompositingMode = mode;
     }
 
-    public void Dispose() { }
+    /// <summary>For a picture that is drawn here instead of copied. It starts as whatever was there.</summary>
+    public Graphics Draw(Size size)
+    {
+        if (_drawn?.Size != size)
+        {
+            Dispose();
+            _drawn = new Bitmap(size.Width, size.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        }
+
+        return Graphics.FromImage(_drawn);
+    }
+
+    public void Blit(Graphics g, Rectangle rect) => Blit(g, _drawn!, rect);
+
+    public void Dispose()
+    {
+        _drawn?.Dispose();
+        _drawn = null;
+    }
+}
+
+/// <summary>A picture that is drawn on and shown.</summary>
+internal sealed class GdiPicture(Size size) : IDisposable
+{
+    /// <summary>Skia smooths the edges of a shape slightly differently when only a part of it is drawn.</summary>
+    public const bool CutsShapes = false;
+
+    private readonly GdiBlitSource _blit = new();
+
+    public Bitmap Bitmap { get; } = new(size.Width, size.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+
+    public void Blit(Graphics g, Rectangle rect) => _blit.Blit(g, Bitmap, rect);
+
+    public void Dispose() => Bitmap.Dispose();
 }
 
 internal static partial class WindowParts

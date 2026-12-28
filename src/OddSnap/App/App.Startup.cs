@@ -137,13 +137,17 @@ public partial class App
         CaptureOverlayThread.Start();
         if (!isNewHere)
             PerformanceTrace.LogStartup();
-        // Fast capture prepares everything up front; otherwise it is set up on first use.
+        // Fast capture prepares everything up front. Otherwise only the capture screen is, once starting is done.
         if (_settingsService.Settings.FastCapture)
         {
-            CaptureOverlayThread.Post(() => CaptureOverlayHotPathWarmup.Warm(_settingsService.Settings));
+            CaptureOverlayHotPathWarmup.Start(_settingsService.Settings);
             WarmLowLatencyCapture();
             WarmDxgiCapture();
             Helpers.FluentIcons.Preload();
+        }
+        else
+        {
+            _ = WarmCaptureScreenSoonAsync(_settingsService.Settings);
         }
 
         _ = Task.Run(GifRecorder.DeleteAbandonedFrames);
@@ -169,6 +173,13 @@ public partial class App
         if (OperatingSystem.IsWindows())
             thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
+    }
+
+    private static async Task WarmCaptureScreenSoonAsync(Models.AppSettings settings)
+    {
+        // Before the memory of the start is given back, which is after ten seconds.
+        await Task.Delay(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+        try { CaptureOverlayHotPathWarmup.Start(settings); } catch (Exception ex) { AppDiagnostics.LogError("startup.capture-overlay-warmup", ex); }
     }
 
     /// <summary>Not while everything else starts, but before the memory that is no longer needed is given back.</summary>

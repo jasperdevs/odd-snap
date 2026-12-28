@@ -67,13 +67,14 @@ internal sealed class PrivatePythonEnvironment(string directory, string diagnost
         File.WriteAllText(MarkerPath, string.Join('\n', packages));
     }
 
-    public Task<ProcessRunResult> RunAsync(IEnumerable<string> arguments, CancellationToken cancellationToken, string? standardInput = null)
-        => ProcessRunner.RunAsync(
+    private Task<ProcessRunResult> RunAsync(IEnumerable<string> arguments, CancellationToken cancellationToken)
+        => ProcessRunner.RunAsync(Command(arguments), cancellationToken);
+
+    public ProcessCommand Command(IEnumerable<string> arguments)
+        => new(
             PythonPath,
             arguments,
-            cancellationToken,
-            standardInput,
-            configure: psi =>
+            Configure: psi =>
             {
                 psi.EnvironmentVariables["PYTHONUTF8"] = "1";
                 // Keep packages from the user's own Python out of this environment.
@@ -83,8 +84,8 @@ internal sealed class PrivatePythonEnvironment(string directory, string diagnost
                 psi.StandardOutputEncoding = System.Text.Encoding.UTF8;
                 psi.StandardErrorEncoding = System.Text.Encoding.UTF8;
             },
-            startFailureMessage: "Could not start Python.",
-            onStartFailure: message => AppDiagnostics.LogWarning(diagnosticCategory, message));
+            StartFailureMessage: "Could not start Python.",
+            OnStartFailure: message => AppDiagnostics.LogWarning(diagnosticCategory, message));
 
     private static async Task<string> FindLauncherArgumentAsync(CancellationToken cancellationToken)
     {

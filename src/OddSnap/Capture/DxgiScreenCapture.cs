@@ -180,7 +180,7 @@ internal static partial class DxgiScreenCapture
         return new DeviceBundle(device, context, dxgiDevice.GetAdapter());
     }
 
-    internal static (ID3D11Device Device, ID3D11DeviceContext Context) CreateDevice()
+    internal static (ID3D11Device Device, ID3D11DeviceContext Context) CreateDevice(DriverType driver = DriverType.Hardware)
     {
         var featureLevels = new[]
         {
@@ -192,7 +192,7 @@ internal static partial class DxgiScreenCapture
 
         D3D11CreateDevice(
             null,
-            DriverType.Hardware,
+            driver,
             DeviceCreationFlags.BgraSupport,
             featureLevels,
             out ID3D11Device device,

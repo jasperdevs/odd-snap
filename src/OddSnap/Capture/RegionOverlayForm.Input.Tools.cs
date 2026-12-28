@@ -292,20 +292,20 @@ public sealed partial class RegionOverlayForm
             case CaptureMode.Draw when _isSelecting:
                 if (_currentStroke is { Count: > 0 })
                 {
-                    var oldDirty = GetDrawingInProgressExtent(e.Location);
                     if ((ModifierKeys & Keys.Shift) != 0)
                     {
+                        var oldDirty = GetDrawingInProgressExtent(e.Location);
                         var start = _currentStroke[0];
                         var constrained = GetConstrainedDrawPoint(e.Location);
                         _currentStroke.Clear();
                         _currentStroke.Add(start);
                         _currentStroke.Add(constrained);
+                        InvalidateLivePreview(oldDirty, GetDrawingInProgressExtent(e.Location), 0);
                     }
                     else
                     {
-                        _currentStroke.Add(e.Location);
+                        Invalidate(AddToCurrentStroke(_currentStroke, e.Location));
                     }
-                    InvalidateLivePreview(oldDirty, GetDrawingInProgressExtent(e.Location), 0);
                 }
                 break;
             case CaptureMode.CurvedArrow when _isCurvedArrowDragging:
@@ -353,6 +353,14 @@ public sealed partial class RegionOverlayForm
 
         if (toolbarDirty)
             RefreshToolbar();
+    }
+
+    /// <summary>Adds a point and returns what looks different now, with the thickness and shadow of the line.</summary>
+    private Rectangle AddToCurrentStroke(List<Point> stroke, Point point)
+    {
+        var change = Rectangle.Round(SketchRenderer.AddFreehandPoint(stroke, point, _preserveStrokePoints));
+        int reach = 20 + (int)(6 * _lineWeight);
+        return Rectangle.Inflate(change, reach, reach);
     }
 
     private void InvalidateLiveTransform(Rectangle oldBounds, Rectangle newBounds)

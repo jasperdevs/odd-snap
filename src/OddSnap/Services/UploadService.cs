@@ -62,6 +62,9 @@ public sealed class UploadResult
     public string Error { get; init; } = "";
     public bool IsRateLimit { get; init; }
     public string ProviderName { get; init; } = "";
+
+    /// <summary>The host is down or busy. It didn't refuse this file or these settings.</summary>
+    internal bool HostFailed { get; set; }
 }
 
 /// <summary>
@@ -76,7 +79,7 @@ public static partial class UploadService
     /// <summary>A long recording on a slow connection needs more time than a screenshot.</summary>
     internal static int UploadTimeoutSeconds(int forSmallFiles, long bytes) => forSmallFiles + (int)(bytes / 64_000);
 
-    private static readonly HttpClient Http = new()
+    private static readonly HttpClient Http = new(new UploadProgressHandler(new HttpClientHandler()))
     {
         Timeout = Timeout.InfiniteTimeSpan, // UploadAsync sets one that fits the file
         DefaultRequestHeaders = { { "User-Agent", "OddSnap/1.0" } }
@@ -151,6 +154,70 @@ public static partial class UploadService
     private static Task<HttpResponseMessage> SendUploadRequestAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         return Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+    }
+
+    internal const long AskFirstBytes = 5L * 1024 * 1024;
+
+    /// <summary>
+    /// Sends a file the way of <see cref="SendUploadRequestAsync"/>, but asks first when it is a large one ("Expect: 100-continue"),
+    /// so an expired token is refused before the file is sent and not after. A server that ignores the question
+    /// gets the file after a second, and one that can't handle it gets the request again without it.
+    /// </summary>
+    internal static async Task<HttpResponseMessage> SendFileRequestAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (request.Content is not { Headers.ContentLength: > AskFirstBytes } file)
+            return await SendUploadRequestAsync(request, cancellationToken);
+
+        // A request can be sent only once, so the question is a copy.
+        var askedContent = new AskFirstContent(file);
+        using var asking = new HttpRequestMessage(request.Method, request.RequestUri) { Content = askedContent };
+        foreach (var header in request.Headers.NonValidated)
+            asking.Headers.TryAddWithoutValidation(header.Key, header.Value);
+        asking.Headers.ExpectContinue = true;
+
+        try
+        {
+            var response = await SendUploadRequestAsync(asking, cancellationToken);
+            if (askedContent.Started || response.StatusCode is not (HttpStatusCode.ExpectationFailed or HttpStatusCode.BadRequest))
+                return response;
+            response.Dispose();
+        }
+        catch (HttpRequestException ex) when (!askedContent.Started && ex.InnerException is IOException)
+        {
+            // It hung up on the question.
+        }
+
+        return await SendUploadRequestAsync(request, cancellationToken);
+    }
+
+    /// <summary>The content of another request, that knows if any of it was sent. It leaves the other one open.</summary>
+    private sealed class AskFirstContent : HttpContent
+    {
+        private readonly HttpContent _file;
+
+        public AskFirstContent(HttpContent file)
+        {
+            _file = file;
+            foreach (var header in file.Headers.NonValidated)
+                Headers.TryAddWithoutValidation(header.Key, header.Value);
+        }
+
+        public bool Started { get; private set; }
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+            SerializeToStreamAsync(stream, context, CancellationToken.None);
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context, CancellationToken cancellationToken)
+        {
+            Started = true;
+            return _file.CopyToAsync(stream, context, cancellationToken);
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = _file.Headers.ContentLength ?? -1;
+            return length >= 0;
+        }
     }
 
     private static async Task<HttpResponseMessage> PostUploadContentAsync(string requestUri, HttpContent content, CancellationToken cancellationToken)
@@ -440,15 +507,20 @@ public static partial class UploadService
         return null;
     }
 
-    private static async Task<UploadResult> UploadTemporaryHostsAsync(string filePath, UploadSettings settings, CancellationToken cancellationToken)
+    internal static async Task<UploadResult> UploadTemporaryHostsAsync(
+        string filePath,
+        FailedHosts failedHosts,
+        Func<UploadDestination, CancellationToken, Task<UploadResult>> upload,
+        CancellationToken cancellationToken)
     {
         var errors = new List<string>();
+        var failed = new List<UploadDestination>();
         long bytes = new FileInfo(filePath).Length;
         int hostSeconds = UploadTimeoutSeconds(25, bytes), totalSeconds = UploadTimeoutSeconds(90, bytes * 2);
         using var totalTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         totalTimeout.CancelAfter(TimeSpan.FromSeconds(totalSeconds));
 
-        foreach (var destination in TemporaryHostFallbacks)
+        foreach (var destination in failedHosts.PutLast(TemporaryHostFallbacks))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (totalTimeout.IsCancellationRequested)
@@ -460,11 +532,12 @@ public static partial class UploadService
             using var hostTimeout = CancellationTokenSource.CreateLinkedTokenSource(totalTimeout.Token);
             hostTimeout.CancelAfter(TimeSpan.FromSeconds(hostSeconds));
 
-            var result = await UploadAsync(filePath, destination, settings, hostTimeout.Token);
+            var result = await upload(destination, hostTimeout.Token);
             cancellationToken.ThrowIfCancellationRequested();
 
             if (result.Success)
             {
+                failedHosts.Remember(failed, destination);
                 return new UploadResult
                 {
                     Success = true,
@@ -473,6 +546,9 @@ public static partial class UploadService
                     ProviderName = string.IsNullOrWhiteSpace(result.ProviderName) ? GetName(destination) : result.ProviderName
                 };
             }
+
+            if (result.HostFailed || hostTimeout.IsCancellationRequested)
+                failed.Add(destination);
 
             if (hostTimeout.IsCancellationRequested)
             {
@@ -498,7 +574,7 @@ public static partial class UploadService
         => LocalizationService.Format("Temp Hosts timed out after {0} seconds. Check your connection or choose a specific upload destination in Settings -> Uploads.", seconds);
 
     public static async Task<UploadResult> UploadAsync(
-        string filePath, UploadDestination dest, UploadSettings settings, CancellationToken cancellationToken = default)
+        string filePath, UploadDestination dest, UploadSettings settings, CancellationToken cancellationToken = default, bool othersToTry = false)
     {
         var uploadStarted = PerformanceTrace.Timestamp();
         try
@@ -549,7 +625,10 @@ public static partial class UploadService
                 return new UploadResult { Error = transportSecurityError };
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(UploadTimeoutSeconds(120, fileSize)));
+            var wholeUpload = TimeSpan.FromSeconds(UploadTimeoutSeconds(120, fileSize));
+            timeout.CancelAfter(wholeUpload);
+            var patience = new UploadPatience(timeout, wholeUpload, fileSize, othersToTry);
+            CurrentPatience.Value = patience;
             var token = timeout.Token;
 
             var result = dest switch
@@ -575,12 +654,19 @@ public static partial class UploadService
                 UploadDestination.WebDav => await UploadWebDav(filePath, settings, token),
                 UploadDestination.S3Compatible => await UploadS3(filePath, settings, token),
                 UploadDestination.CustomHttp => await UploadCustom(filePath, settings, token),
-                UploadDestination.TempHosts => await UploadTemporaryHostsAsync(filePath, settings, cancellationToken),
+                UploadDestination.TempHosts => await UploadTemporaryHostsAsync(
+                    filePath,
+                    RecentlyFailedHosts,
+                    (host, hostToken) => UploadAsync(filePath, host, settings, hostToken, othersToTry: true),
+                    cancellationToken),
                 _ => new UploadResult { Error = "No upload destination configured" }
             };
 
             if (!result.Success)
+            {
+                result.HostFailed = patience.HostFailed;
                 LogUploadFailure(dest, filePath, result.Error);
+            }
 
             PerformanceTrace.LogElapsed(
                 "perf.upload",
@@ -604,7 +690,7 @@ public static partial class UploadService
                 "perf.upload",
                 uploadStarted,
                 $"{GetName(dest)} failed file={Path.GetFileName(filePath)}");
-            return new UploadResult { Error = errorMessage };
+            return new UploadResult { Error = errorMessage, HostFailed = IsHostFailure(ex, CurrentPatience.Value?.LastStatus is not null) };
         }
     }
 

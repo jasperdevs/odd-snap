@@ -18,6 +18,7 @@ internal sealed class GdiBlitSource : IDisposable
     private IntPtr _memDc;
     private IntPtr _previousObject;
     private GdiScreenReader? _screen;
+    private Size _drawnSize;
 
     /// <summary>Copies <paramref name="rect"/> of <paramref name="source"/> onto <paramref name="g"/>.</summary>
     public void Blit(Graphics g, Bitmap source, Rectangle rect)
@@ -28,6 +29,26 @@ internal sealed class GdiBlitSource : IDisposable
         if (!ReferenceEquals(source, _source) || _memDc == IntPtr.Zero)
             Rebuild(source);
 
+        Blit(g, rect);
+    }
+
+    /// <summary>For a picture that is not a bitmap: what is drawn on this goes straight into the GDI memory. It starts as whatever was there.</summary>
+    public Graphics Draw(Size size)
+    {
+        if (_drawnSize != size)
+        {
+            Release();
+            _screen = new GdiScreenReader(size);
+            _memDc = _screen.Dc;
+            _drawnSize = size;
+        }
+
+        return Graphics.FromHdc(_memDc);
+    }
+
+    /// <summary>Copies <paramref name="rect"/> of what was drawn onto <paramref name="g"/>.</summary>
+    public void Blit(Graphics g, Rectangle rect)
+    {
         var hdc = g.GetHdc();
         try
         {
@@ -80,6 +101,7 @@ internal sealed class GdiBlitSource : IDisposable
         }
 
         _source = null;
+        _drawnSize = Size.Empty;
     }
 
     public void Dispose() => Release();
