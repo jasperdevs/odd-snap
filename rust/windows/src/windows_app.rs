@@ -2,7 +2,8 @@
 
 use crate::graphics_card::GraphicsCard;
 use crate::history::{self, Worker};
-use crate::overlay::Overlay;
+use crate::flash::{self, Shape};
+use crate::overlay::{Overlay, Start};
 use crate::screen::{self, Monitor};
 use crate::tray::{self, Tray};
 use crate::menu::{self, Item};
@@ -10,7 +11,8 @@ use crate::{clipboard, files, ocr, preview, window_list};
 use oddsnap_core::bar::Action;
 use oddsnap_core::capture::Outcome;
 use oddsnap_core::geometry::{Point, Rect};
-use oddsnap_core::image::Image;
+use oddsnap_core::corners;
+use oddsnap_core::image::{Format, Image};
 use oddsnap_core::key_names;
 use oddsnap_core::labels;
 use oddsnap_core::log::Log;
@@ -23,6 +25,7 @@ use oddsnap_history::{Kind as Captured, NoteKind, Places};
 use oddsnap_languages::{content_code, Arg, Texts};
 use oddsnap_pages::{Usual, Value, Values};
 use oddsnap_reading::Code;
+use oddsnap_recording::windows::screen::can_read_windows;
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -298,6 +301,22 @@ impl App {
         screen::grab_for(&mut self.card.borrow_mut(), monitor, &settings)
     }
 
+    /// Only for files that can be see-through.
+    fn round_corners(&self, image: &mut Image, window: HWND) {
+        if !matches!(self.settings.borrow().format, Format::Png) || !can_read_windows() {
+            return;
+        }
+        let card = self.card.borrow();
+        let Some(card) = card.as_ref() else { return };
+        match card.read_window(window) {
+            Ok(alone) => {
+                corners::round(image, &alone);
+            }
+            // One of a program with more rights, or one that is closed by now.
+            Err(why) => self.log.warning(&format!("capture.window-shape: {why}")),
+        }
+    }
+
     fn look(&self) -> Look {
         screen::look(Monitor::under_pointer().map_or(1.0, |monitor| monitor.scale))
     }
@@ -361,11 +380,11 @@ fn begin(app: &App, command: &'static str) {
     match command {
         "_fullscreen" => fullscreen(app, None),
         "_activeWindow" => match window_list::in_front(app.overlay.window) {
-            Ok(area) => region(app, area),
+            Ok((window, area)) => region(app, area, Some(window)),
             Err(why) => app.show(Message { kind: Kind::Error, title: app.text("Capture error"), body: app.text(why), ..Default::default() }),
         },
         "_lastRegion" => match app.settings.borrow().last_region {
-            Some(area) => region(app, area),
+            Some(area) => region(app, area, None),
             None => {
                 let title = app.text("No previous region");
                 let body = app.text("Take a region screenshot first, then use this hotkey again.");
@@ -392,8 +411,9 @@ fn choose_area(app: &App, command: &str) {
         return app.tell_error("Capture error", "OddSnap could not start the capture overlay. Try again, or check capture settings.", "");
     };
     let tool = if command.starts_with('_') || command == USUAL { app.settings.borrow().first_tool } else { command };
+    let adjust = app.settings.borrow().adjust.then(|| [app.text("Capture"), app.text("Cancel")]);
     app.area.set(area);
-    app.overlay.open(&monitor, area, picture, &app.settings.borrow(), tool, |action| app.tip(action));
+    app.overlay.open(&monitor, area, picture, &app.settings.borrow(), Start { tool, tip: &|action| app.tip(action), adjust });
 }
 
 /// All screens. `frozen` is what the capture screen covered, which stays as it was then.
@@ -415,14 +435,20 @@ fn fullscreen(app: &App, frozen: Option<(&[u32], Rect)>) {
 }
 
 /// A part of the screen that is known already.
-fn region(app: &App, area: Rect) {
+fn region(app: &App, area: Rect, window: Option<HWND>) {
     let taken = Monitor::under_pointer().and_then(|monitor| app.grab(&monitor, true)).and_then(|(pixels, all)| {
         let area = area.intersect(all);
         let part = Rect::new(area.x - all.x, area.y - all.y, area.w, area.h);
         Image::cut(&pixels, all.w, &Outcome::Area(part))
     });
     match taken {
-        Some(image) if image.width > 1 && image.height > 1 => keep(app, image),
+        Some(mut image) if image.width > 1 && image.height > 1 => {
+            // Only a window that is on the screen completely has all of its corners in the picture.
+            if let Some(window) = window.filter(|_| (image.width, image.height) == (area.w, area.h)) {
+                app.round_corners(&mut image, window);
+            }
+            keep(app, image)
+        }
         _ => app.tell("Capture error", "Active window is out of bounds. Use region capture or move the window onscreen."),
     }
 }
@@ -479,11 +505,25 @@ fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
         });
         return;
     }
+    let all = app.area.get();
+    let on_screen = |area: &Rect| Rect::new(area.x + all.x, area.y + all.y, area.w, area.h);
+    if app.settings.borrow().animations && preview::animations_are_on() {
+        match &outcome {
+            Outcome::Area(area) => flash::show(on_screen(area), Shape::Plain),
+            Outcome::Window(area) => flash::show(on_screen(area), Shape::Round),
+            Outcome::Shape(points) => {
+                if let Some(area) = oddsnap_core::shape::bounds(points) {
+                    let points = points.iter().map(|p| Point { x: p.x - area.x, y: p.y - area.y }).collect();
+                    flash::show(on_screen(&area), Shape::Drawn(points));
+                }
+            }
+            _ => {}
+        }
+    }
     match &outcome {
         Outcome::Start("_fullscreen") => return fullscreen(&app, Some((pixels, app.area.get()))),
         Outcome::Start(command) => return later(command),
-        Outcome::Area(area) => {
-            let all = app.area.get();
+        Outcome::Area(area) | Outcome::Window(area) => {
             app.set(&[
                 ("LastCaptureRegionX", area.x + all.x),
                 ("LastCaptureRegionY", area.y + all.y),
@@ -494,7 +534,12 @@ fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
         _ => {}
     }
     // Stickers are not moved yet.
-    let Some(image) = Image::cut(pixels, width, &outcome) else { return };
+    let Some(mut image) = Image::cut(pixels, width, &outcome) else { return };
+    if let Outcome::Window(area) = &outcome {
+        if let Some(window) = window_list::at(on_screen(area)) {
+            app.round_corners(&mut image, window);
+        }
+    }
     keep(&app, image);
 }
 

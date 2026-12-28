@@ -1,7 +1,6 @@
 //! Recordings: taking pictures and sound, making files of them, and editing those. No windows, and nothing here calls
 //! a system except the parts in `windows`. FFmpeg does the encoding.
 
-pub mod area;
 pub mod camera;
 pub mod captions;
 pub mod clock;

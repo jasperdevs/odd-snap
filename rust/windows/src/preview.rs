@@ -54,7 +54,7 @@ fn now() -> f64 {
     START.get_or_init(Instant::now).elapsed().as_secs_f64() * 1000.0
 }
 
-fn animations_are_on() -> bool {
+pub fn animations_are_on() -> bool {
     let mut on = 1i32;
     // SAFETY: Windows writes one BOOL.
     unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &mut on as *mut i32 as _, 0) };

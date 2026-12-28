@@ -13,12 +13,13 @@ oddsnap-core = { path = "../core" }
 oddsnap-history = { path = "../history" }
 oddsnap-languages = { path = "../languages" }
 oddsnap-pages = { path = "../pages" }
+oddsnap-recording = { path = "../recording" }
 oddsnap-reading = { path = "../reading" }
 
 # Only for what Windows has no plain calls for, such as reading text.
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62.2"
-features = ["Foundation_Collections", "Globalization", "Graphics_Imaging", "Media_Ocr", "Storage_Streams"]
+features = ["Foundation_Collections", "Globalization", "Graphics_Imaging", "Media_Ocr", "Storage_Streams", "Win32_Foundation", "Win32_System_Com", "Win32_System_Variant", "Win32_UI_Accessibility"]
 
 [target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.61.2"

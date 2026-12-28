@@ -6,6 +6,8 @@ mod clipboard;
 #[cfg(windows)]
 mod files;
 #[cfg(windows)]
+mod flash;
+#[cfg(windows)]
 mod graphics_card;
 #[cfg(windows)]
 mod history;
@@ -31,6 +33,8 @@ mod tray;
 mod white;
 #[cfg(windows)]
 mod window_list;
+#[cfg(windows)]
+mod window_parts;
 #[cfg(windows)]
 mod windows_app;
 

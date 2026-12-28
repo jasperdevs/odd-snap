@@ -34,7 +34,7 @@ impl Image {
     /// What was chosen on a frozen picture of the screen.
     pub fn cut(frozen: &[u32], width: i32, outcome: &Outcome) -> Option<Self> {
         let (area, outline) = match outcome {
-            Outcome::Area(area) => (*area, None),
+            Outcome::Area(area) | Outcome::Window(area) => (*area, None),
             Outcome::Shape(points) => (shape::bounds(points)?, Some([shape::figure(points)])),
             _ => return None,
         };

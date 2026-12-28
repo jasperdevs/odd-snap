@@ -20,6 +20,8 @@ pub struct Settings {
     pub compatible: bool,
     pub magnifier: bool,
     pub guides: bool,
+    /// An area can be changed before it is taken.
+    pub adjust: bool,
     pub center_shape: CenterShape,
     pub language: String,
     pub ocr_language: String,
@@ -89,6 +91,7 @@ impl Settings {
             compatible: on("HdrCaptureCompatibleMode", false),
             magnifier: on("ShowCaptureMagnifier", true),
             guides: on("ShowCrosshairGuides", false),
+            adjust: on("AdjustScreenshotArea", false),
             center_shape: CenterShape::from(number("CenterSelectionAspectRatio", 0)),
             language: text("InterfaceLanguage").unwrap_or("auto").to_owned(),
             ocr_language: text("OcrLanguageTag").unwrap_or("auto").to_owned(),

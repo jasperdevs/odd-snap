@@ -2,7 +2,7 @@
 //! each part took. With a folder it also writes what the capture screen looked like.
 
 use crate::graphics_card::GraphicsCard;
-use crate::overlay::Overlay;
+use crate::overlay::{Overlay, Start};
 use crate::tray;
 use crate::screen::{self, Monitor};
 use oddsnap_core::image::{Format, Image};
@@ -284,7 +284,7 @@ fn captures(times: usize, folder: Option<&str>, mut take: impl FnMut(&Monitor) -
         let monitor = Monitor::under_pointer().expect("there is a monitor");
         let (picture, took) = take(&monitor);
         let show = Instant::now();
-        assert!(overlay.open(&monitor, monitor.area, picture, &usual, "rect", |_| "A tip".into()));
+        assert!(overlay.open(&monitor, monitor.area, picture, &usual, Start { tool: "rect", tip: &|_| "A tip".into(), adjust: None }));
         let (shown, total) = (show.elapsed(), t.elapsed());
         for (list, time) in result.iter_mut().zip([took, shown, total]) {
             list.1.push(ms(time));
@@ -318,7 +318,7 @@ fn captures(times: usize, folder: Option<&str>, mut take: impl FnMut(&Monitor) -
             };
             let (w, h) = (monitor.area.w as u32, monitor.area.h as u32);
             let made_up = (0..w * h).map(|p| 0xFF00_0000 | (p % w * 160 / w + 60) << 16 | (p / w * 160 / h + 60) << 8 | 150).collect();
-            overlay.open(&monitor, monitor.area, made_up, &usual, "rect", |_| "A tip".into());
+            overlay.open(&monitor, monitor.area, made_up, &usual, Start { tool: "rect", tip: &|_| "A tip".into(), adjust: None });
             send(WM_MOUSEMOVE, 0, button.x + 5, button.y + 5);
             save("bar");
             send(WM_LBUTTONDOWN, 1, 300, 200);

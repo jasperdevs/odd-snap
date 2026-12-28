@@ -31,6 +31,17 @@ fn rect(r: RECT) -> Rect {
 }
 
 impl Monitor {
+    /// The one Windows has for it, like `\\\\.\\DISPLAY1`.
+    pub fn name(&self) -> [u16; 32] {
+        // SAFETY: Windows gets the real size.
+        unsafe {
+            let mut info: MONITORINFOEXW = std::mem::zeroed();
+            info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+            GetMonitorInfoW(self.handle, &mut info.monitorInfo);
+            info.szDevice
+        }
+    }
+
     pub fn under_pointer() -> Option<Self> {
         // SAFETY: plain calls that fill in what they are given.
         unsafe {

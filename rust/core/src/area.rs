@@ -1,6 +1,6 @@
-//! The part of the screen that is recorded, while it is being chosen.
+//! An area of the screen that can still be changed before it is used.
 
-use oddsnap_core::geometry::{Point, Rect};
+use crate::geometry::{Point, Rect};
 
 const SMALLEST: i32 = 16;
 
@@ -49,6 +49,11 @@ impl Resizer {
 
     pub fn is_dragging(&self) -> bool {
         self.drag.is_some()
+    }
+
+    /// What it is held by.
+    pub fn grip(&self) -> Option<u8> {
+        self.drag.map(|(grip, _, _)| grip)
     }
 
     /// Sides that are under the mouse, or `INSIDE`. 0 for none.

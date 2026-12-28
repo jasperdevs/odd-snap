@@ -70,7 +70,7 @@ fn size_style(look: &Look) -> Style {
     Style::bold(12.0 * look.scale)
 }
 
-fn size_text(selection: Rect) -> String {
+pub fn size_text(selection: Rect) -> String {
     format!("{} × {}", selection.w, selection.h)
 }
 

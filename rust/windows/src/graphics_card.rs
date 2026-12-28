@@ -27,6 +27,8 @@ const TEXTURE_2D: GUID = GUID::from_u128(0x6f15aaf2_d208_4e89_9ab4_489535d34f9c)
 
 const HARDWARE: i32 = 1;
 const SDK_VERSION: u32 = 7;
+/// Windows needs this to give a window alone.
+const SHARES_BGRA: u32 = 0x20;
 const BGRA: u32 = 87;
 const READABLE: u32 = 3;
 const CPU_READ: u32 = 0x20000;
@@ -150,7 +152,7 @@ impl GraphicsCard {
         // SAFETY: both are valid places for the results.
         unsafe {
             let result = D3D11CreateDevice(
-                null_mut(), HARDWARE, null_mut(), 0, null(), 0, SDK_VERSION, &mut device, null_mut(), &mut context,
+                null_mut(), HARDWARE, null_mut(), SHARES_BGRA, null(), 0, SDK_VERSION, &mut device, null_mut(), &mut context,
             );
             let (device, context) = (made(result, device), made(result, context));
             Some(Self { device: device?, context: context?, readable: None, mapper: None, treat_as_hdr: false })
@@ -181,6 +183,12 @@ impl GraphicsCard {
             }
             None
         }
+    }
+
+    /// A window alone, without the rest of the screen.
+    pub fn read_window(&self, window: windows_sys::Win32::Foundation::HWND) -> Result<oddsnap_core::image::Image, String> {
+        // SAFETY: the device lives as long as this does, and was made to share BGRA.
+        unsafe { oddsnap_recording::windows::screen::read_window(window, self.device.0) }.map_err(|why| why.to_string())
     }
 
     /// Whether the card was removed or started again, after which nothing works with it any more.

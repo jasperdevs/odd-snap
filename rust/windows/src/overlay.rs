@@ -3,9 +3,9 @@
 
 use crate::screen::{self, Monitor, Picture};
 use crate::text::WindowsFonts;
-use crate::window_list;
+use crate::{window_list, window_parts};
 use oddsnap_core::bar::{Action, Bar};
-use oddsnap_core::capture::{CaptureScreen, Change, Options, Outcome};
+use oddsnap_core::capture::{CaptureScreen, Change, Cursor, Key, Options, Outcome};
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::icons::IconCache;
 use oddsnap_core::settings::Settings;
@@ -23,7 +23,15 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 const TIP: usize = 1;
 const TIP_DELAY: u32 = 80;
 
+/// The parts of a window were found on another thread. It brings a `Parts`.
+const PARTS: u32 = WM_APP + 1;
+type Parts = (Rect, Point, Vec<Rect>);
+
 struct Open {
+    /// The part of the screen that is covered.
+    area: Rect,
+    /// The parts of a window are being looked for.
+    looking: bool,
     screen: CaptureScreen,
     frozen: Vec<u32>,
     shown: Picture,
@@ -45,6 +53,14 @@ thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
 }
 
+/// How a capture starts, with texts in the language of the user.
+pub struct Start<'a> {
+    pub tool: &'a str,
+    pub tip: &'a dyn Fn(&Action) -> String,
+    /// "Capture" and "Cancel", for changing an area before it is taken.
+    pub adjust: Option<[String; 2]>,
+}
+
 pub struct Overlay {
     pub window: HWND,
 }
@@ -63,6 +79,7 @@ impl Overlay {
         let window = unsafe {
             let module = GetModuleHandleW(null());
             RegisterClassW(&WNDCLASSW {
+                style: CS_DBLCLKS,
                 lpfnWndProc: Some(on_message),
                 hInstance: module,
                 lpszClassName: class.as_ptr(),
@@ -92,7 +109,7 @@ impl Overlay {
     }
 
     /// Shows the frozen picture with the bar on it, both at once. The bar is on the monitor with the pointer.
-    pub fn open(&self, monitor: &Monitor, area: Rect, frozen: Vec<u32>, settings: &Settings, tool: &str, tip: impl Fn(&Action) -> String) -> bool {
+    pub fn open(&self, monitor: &Monitor, area: Rect, frozen: Vec<u32>, settings: &Settings, start: Start) -> bool {
         let Some(mut shown) = Picture::new(area.w, area.h).filter(|p| p.pixels().len() == frozen.len()) else {
             return false;
         };
@@ -104,13 +121,14 @@ impl Overlay {
             magnifier: settings.magnifier,
             guides: settings.guides,
             center_shape: settings.center_shape,
+            adjust: start.adjust,
             monitors: Monitor::all().iter().map(|m| Rect::new(m.area.x - area.x, m.area.y - area.y, m.area.w, m.area.h)).collect(),
         };
         let fonts = STATE.with_borrow(|s| s.as_ref().unwrap().fonts.clone());
         let mut capture = CaptureScreen::new(area.w, area.h, Bar::new(&tools, &pinned, work, &look), look, options, fonts);
-        let tips = capture.bar().buttons.iter().map(|(action, _)| tip(action)).collect();
+        let tips = capture.bar().buttons.iter().map(|(action, _)| (start.tip)(action)).collect();
         capture.set_tips(tips);
-        capture.choose_tool(tool);
+        capture.choose_tool(start.tool);
         let all = Rect::new(0, 0, area.w, area.h);
         STATE.with_borrow_mut(|s| {
             capture.draw(&frozen, shown.pixels_mut(), &mut s.as_mut().unwrap().icons, all);
@@ -126,7 +144,7 @@ impl Overlay {
             ReleaseDC(self.window, dc);
             ValidateRect(self.window, null());
         }
-        STATE.with_borrow_mut(|s| s.as_mut().unwrap().open = Some(Open { screen: capture, frozen, shown }));
+        STATE.with_borrow_mut(|s| s.as_mut().unwrap().open = Some(Open { area, looking: false, screen: capture, frozen, shown }));
         cloak(self.window, false);
         // SAFETY: as above.
         unsafe {
@@ -189,6 +207,31 @@ fn handle(window: HWND, act: impl FnOnce(&mut CaptureScreen) -> Change) {
     }
 }
 
+/// Asks a program for the parts of its window when they are wanted.
+fn look_for_parts(window: HWND) {
+    let wanted = STATE.with_borrow_mut(|s| {
+        let open = s.as_mut()?.open.as_mut().filter(|open| !open.looking)?;
+        let wanted = open.screen.wants_parts()?;
+        open.looking = true;
+        Some((wanted, open.area))
+    });
+    let Some(((of, at), area)) = wanted else { return };
+    let to = window as isize;
+    std::thread::spawn(move || {
+        let on_screen = Rect::new(of.x + area.x, of.y + area.y, of.w, of.h);
+        let program = window_list::at(on_screen);
+        let found = program.map(|program| window_parts::around(program, Point { x: at.x + area.x, y: at.y + area.y }));
+        let parts = found.unwrap_or_default().iter().map(|r| Rect::new(r.x - area.x, r.y - area.y, r.w, r.h)).collect();
+        let parts: *mut Parts = Box::into_raw(Box::new((of, at, parts)));
+        // SAFETY: a window can get messages from every thread. If it is gone, the result comes back here.
+        unsafe {
+            if PostMessageW(to as HWND, PARTS, 0, parts as LPARAM) == 0 {
+                drop(Box::from_raw(parts));
+            }
+        }
+    });
+}
+
 /// Nothing is borrowed while the menu is open, because messages go on.
 fn show_menu(window: HWND) {
     let wanted = STATE.with_borrow_mut(|s| {
@@ -229,15 +272,18 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
             return 0;
         }
         WM_SETCURSOR => {
-            let mut p = POINT { x: 0, y: 0 };
-            GetCursorPos(&mut p);
-            ScreenToClient(window, &mut p);
-            let over_bar = STATE.with(|s| {
-                s.try_borrow().is_ok_and(|s| {
-                    s.as_ref().and_then(|s| s.open.as_ref()).is_some_and(|o| o.screen.bar().area.contains(Point { x: p.x, y: p.y }))
-                })
-            });
-            SetCursor(LoadCursorW(null_mut(), if over_bar { IDC_ARROW } else { IDC_CROSS }));
+            let cursor = STATE.with(|s| s.try_borrow().ok().and_then(|s| Some(s.as_ref()?.open.as_ref()?.screen.cursor())));
+            let cursor = match cursor.unwrap_or(Cursor::Cross) {
+                Cursor::Cross => IDC_CROSS,
+                Cursor::Arrow => IDC_ARROW,
+                Cursor::Hand => IDC_HAND,
+                Cursor::Move => IDC_SIZEALL,
+                Cursor::Sideways => IDC_SIZEWE,
+                Cursor::UpAndDown => IDC_SIZENS,
+                Cursor::Falling => IDC_SIZENWSE,
+                Cursor::Rising => IDC_SIZENESW,
+            };
+            SetCursor(LoadCursorW(null_mut(), cursor));
             return 1;
         }
         WM_MOUSEMOVE => {
@@ -250,6 +296,29 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
             if waits {
                 SetTimer(window, TIP, TIP_DELAY, None);
             }
+            look_for_parts(window);
+        }
+        WM_MOUSEWHEEL => {
+            // These are on the screen, not in the window.
+            let mut p = POINT { x: i32::from(l as i16), y: i32::from((l >> 16) as i16) };
+            ScreenToClient(window, &mut p);
+            handle(window, |s| s.wheel((w >> 16) as i16 > 0, Point { x: p.x, y: p.y }));
+            look_for_parts(window);
+        }
+        PARTS => {
+            let (of, at, parts) = *Box::from_raw(l as *mut Parts);
+            STATE.with_borrow_mut(|s| {
+                if let Some(open) = s.as_mut().and_then(|s| s.open.as_mut()) {
+                    open.looking = false;
+                }
+            });
+            handle(window, |s| s.set_parts(of, at, &parts));
+            // The pointer can be somewhere else by now.
+            look_for_parts(window);
+        }
+        WM_LBUTTONDBLCLK => {
+            SetCapture(window);
+            handle(window, |s| s.pointer_pressed_twice(point(l)));
         }
         WM_TIMER if w == TIP => {
             KillTimer(window, TIP);
@@ -265,6 +334,17 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
             show_menu(window);
         }
         WM_KEYDOWN if w == usize::from(VK_ESCAPE) => handle(window, |s| s.cancel()),
+        WM_KEYDOWN => {
+            let key = match w as u16 {
+                VK_RETURN => Key::Enter,
+                VK_LEFT => Key::Left,
+                VK_UP => Key::Up,
+                VK_RIGHT => Key::Right,
+                VK_DOWN => Key::Down,
+                _ => return DefWindowProcW(window, message, w, l),
+            };
+            handle(window, |s| s.key(key));
+        }
         // The picture no longer fits the monitor.
         WM_DISPLAYCHANGE => handle(window, |s| s.cancel()),
         WM_CLOSE => handle(window, |s| s.cancel()),

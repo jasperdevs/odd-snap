@@ -4,6 +4,7 @@
 use crate::source::{FrameSource, OpenFrames};
 use crate::{Error, Report, Result, Size};
 use oddsnap_core::geometry::Rect;
+use oddsnap_core::image::Image;
 use oddsnap_core::light::Mapper;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -13,7 +14,7 @@ use windows::Foundation::TypedEventHandler;
 use windows::Graphics::Capture::{Direct3D11CaptureFrame, Direct3D11CaptureFramePool, GraphicsCaptureItem, GraphicsCaptureSession};
 use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
 use windows::Graphics::DirectX::DirectXPixelFormat;
-use windows::Win32::Foundation::HMODULE;
+use windows::Win32::Foundation::{HMODULE, HWND};
 use windows::Win32::Graphics::Direct3D::*;
 use windows::Win32::Graphics::Direct3D11::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
@@ -240,7 +241,7 @@ impl Reader {
         // On Windows 10 this service draws a yellow border around the monitor, so there it is only used for HDR.
         let service = GraphicsCaptureSession::IsSupported().unwrap_or(false) && (monitor.is_hdr || Service::can_hide_border());
         let stream = if service {
-            Stream::Service(Service::new(card, monitor.handle, monitor.is_hdr)?)
+            Stream::Service(Service::new(&card.device, Of::Monitor(monitor.handle), monitor.is_hdr)?)
         } else if monitor.is_hdr || monitor.is_turned {
             return Err(Error::new("This monitor can only be copied."));
         } else {
@@ -389,6 +390,54 @@ fn find_output(card: &Card, monitor: HMONITOR) -> Result<IDXGIOutput1> {
     Err(Error::new("The monitor is not on the graphics card used for recording."))
 }
 
+enum Of {
+    Monitor(HMONITOR),
+    Window(HWND),
+}
+
+/// Whether Windows can give a window alone without drawing a border around it.
+pub fn can_read_windows() -> bool {
+    GraphicsCaptureSession::IsSupported().unwrap_or(false) && Service::can_hide_border()
+}
+
+/// A window without what is behind it, with colors that are multiplied by how solid they are.
+///
+/// # Safety
+/// `device` has to be a living Direct3D 11 device that can share pictures with BGRA. Making one takes longer than the
+/// rest of this, so the caller lends its own.
+pub unsafe fn read_window(window: *mut std::ffi::c_void, device: *mut std::ffi::c_void) -> Result<Image> {
+    let device = ID3D11Device::from_raw_borrowed(&device).ok_or_else(|| Error::new("There is no graphics card."))?;
+    let context = device.GetImmediateContext()?;
+    // Windows also draws with this device, on a thread of its own.
+    let _ = context.cast::<ID3D11Multithread>()?.SetMultithreadProtected(true);
+    let service = Service::new(device, Of::Window(HWND(window)), false)?;
+    let frame = service.newest(Duration::from_millis(400)).ok_or_else(|| Error::new("The window gave no picture."))?;
+    // SAFETY: the texture is only used until the frame is closed, and the memory only while it is mapped.
+    let picture = unsafe {
+        let texture: ID3D11Texture2D = frame.Surface()?.cast::<IDirect3DDxgiInterfaceAccess>()?.GetInterface()?;
+        let mut description = D3D11_TEXTURE2D_DESC::default();
+        texture.GetDesc(&mut description);
+        let (w, h) = (description.Width as usize, description.Height as usize);
+        description.Usage = D3D11_USAGE_STAGING;
+        description.BindFlags = 0;
+        description.MiscFlags = 0;
+        description.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
+        let mut readable = None;
+        device.CreateTexture2D(&description, None, Some(&mut readable))?;
+        let readable = readable.ok_or_else(|| Error::new("The graphics card gave no memory."))?;
+        context.CopyResource(&readable, &texture);
+        let mut map = D3D11_MAPPED_SUBRESOURCE::default();
+        context.Map(&readable, 0, D3D11_MAP_READ, 0, Some(&mut map))?;
+        let memory = std::slice::from_raw_parts(map.pData.cast::<u8>(), map.RowPitch as usize * (h - 1) + w * 4);
+        let mut pixels = vec![0; w * h];
+        copy_rows(memory, map.RowPitch as usize, &mut pixels, w, None);
+        context.Unmap(&readable, 0);
+        Image { pixels, width: w as i32, height: h as i32 }
+    };
+    frame.Close()?;
+    Ok(picture)
+}
+
 /// The capture service of Windows. It always has the current picture, also when a video draws straight to the screen.
 struct Service {
     device: IDirect3DDevice,
@@ -408,11 +457,15 @@ impl Service {
         Self::has("IsBorderRequired")
     }
 
-    fn new(card: &Card, monitor: HMONITOR, hdr: bool) -> Result<Self> {
+    fn new(device: &ID3D11Device, of: Of, hdr: bool) -> Result<Self> {
         // SAFETY: plain calls with objects that are alive.
         let (device, item) = unsafe {
-            let device: IDirect3DDevice = CreateDirect3D11DeviceFromDXGIDevice(&card.device.cast::<IDXGIDevice>()?)?.cast()?;
-            let item: GraphicsCaptureItem = factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()?.CreateForMonitor(monitor)?;
+            let device: IDirect3DDevice = CreateDirect3D11DeviceFromDXGIDevice(&device.cast::<IDXGIDevice>()?)?.cast()?;
+            let items = factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()?;
+            let item: GraphicsCaptureItem = match of {
+                Of::Monitor(monitor) => items.CreateForMonitor(monitor)?,
+                Of::Window(window) => items.CreateForWindow(window)?,
+            };
             (device, item)
         };
         let format = if hdr { DirectXPixelFormat::R16G16B16A16Float } else { DirectXPixelFormat::B8G8R8A8UIntNormalized };
