@@ -30,6 +30,8 @@ mod screen;
 #[cfg(windows)]
 mod scrolling;
 #[cfg(windows)]
+mod secrets;
+#[cfg(windows)]
 mod selftest;
 #[cfg(windows)]
 mod text;

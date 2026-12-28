@@ -20,4 +20,5 @@ mod page;
 mod window;
 mod xaml;
 
+pub use keys::takes_shortcut;
 pub use window::{close, handle, open, refresh, takes, Start};

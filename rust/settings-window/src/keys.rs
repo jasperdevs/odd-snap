@@ -24,6 +24,19 @@ fn modifiers() -> u32 {
     all.into_iter().filter(|(_, down)| *down).map(|(bit, _)| bit).sum()
 }
 
+/// For a shortcut that the app has taken from Windows, so the window does not hear its keys. False when nobody waits for
+/// one, and then it does what it always does.
+pub fn takes_shortcut(modifiers: u32, key: u32) -> bool {
+    let mut mine = false;
+    reported(with(|window| {
+        let Some(tool) = window.hearing.borrow().as_ref().map(|hearing| hearing.tool) else { return Ok(()) };
+        mine = true;
+        window.stop_hearing()?;
+        window.set_shortcut(tool, modifiers, key)
+    }));
+    mine
+}
+
 impl Window {
     /// After a click on this button, the next keys are the shortcut of the tool.
     pub fn listen_for_shortcut(&self, button: &ButtonBase, tool: &'static str) -> Result<()> {

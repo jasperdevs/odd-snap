@@ -1,0 +1,215 @@
+//! The window with the settings, and what its buttons do.
+
+use super::*;
+use crate::secrets::ThisUser;
+use oddsnap_pages::{ButtonState, Choice, Fact, Here, ImportError, More, Secrets, System};
+use oddsnap_recording::windows::{camera, sound};
+use oddsnap_settings_window as window;
+use serde_json::json;
+use std::sync::OnceLock;
+
+/// Shortcuts have to be taken again. Not at once, because the window still uses the settings then.
+pub(super) const CHANGED: u32 = WM_APP + 7;
+/// A button was pressed. It brings its name, a `String`.
+pub(super) const ACT: u32 = WM_APP + 8;
+/// It is known now what this PC has.
+pub(super) const DEVICES: u32 = WM_APP + 9;
+
+/// Asking for these can take longer than the window should wait.
+#[derive(Default)]
+struct Devices {
+    microphones: Vec<Choice>,
+    outputs: Vec<Choice>,
+    cameras: Vec<Choice>,
+    ffmpeg: bool,
+}
+
+struct Pages {
+    app: Rc<App>,
+    devices: Arc<OnceLock<Devices>>,
+    languages: std::cell::OnceCell<Vec<(String, String)>>,
+}
+
+pub(super) fn version() -> String {
+    concat!("v", env!("CARGO_PKG_VERSION")).to_owned()
+}
+
+pub(super) fn open(app: &Rc<App>, page: Option<&'static str>) {
+    app.read_settings();
+    let devices = Arc::new(OnceLock::new());
+    if window::handle().is_none() {
+        let (to, data) = (devices.clone(), app.settings_file.with_file_name(""));
+        in_background(DEVICES, 0, move || {
+            let named = |device: sound::Device| Choice { label: device.name, value: json!(device.id), is_name: true };
+            let list = |found: Vec<sound::Device>| found.into_iter().map(named).collect();
+            let _ = to.set(Devices {
+                microphones: list(sound::microphones()),
+                outputs: list(sound::speakers()),
+                cameras: list(camera::cameras().unwrap_or_default()),
+                ffmpeg: Finder::new(vec![data]).find().is_some(),
+            });
+        });
+    }
+    let pages = Rc::new(Pages { app: app.clone(), devices, languages: Default::default() });
+    let start = window::Start { app: pages, values: app.values.clone(), page, version: version(), dark: None };
+    if let Err(why) = window::open(start) {
+        let body = "OddSnap could not open Settings. Try again from the tray menu, or restart OddSnap if it keeps failing.";
+        app.tell_error("Settings failed to open", body, &why.message());
+    }
+}
+
+fn open_web(address: &str) {
+    if address.starts_with("https://") {
+        files::open(address);
+    }
+}
+
+impl oddsnap_pages::App for Pages {
+    fn texts(&self) -> Rc<Texts> {
+        self.app.texts.borrow().clone()
+    }
+
+    fn here(&self) -> Here {
+        let mut facts = Vec::new();
+        if let Some(devices) = self.devices.get() {
+            facts.extend((!devices.ffmpeg).then_some(Fact::NoFfmpeg));
+            facts.extend((!devices.microphones.is_empty()).then_some(Fact::HasMicrophone));
+            facts.extend((!devices.outputs.is_empty()).then_some(Fact::HasAudioOutput));
+            facts.extend((!devices.cameras.is_empty()).then_some(Fact::HasCamera));
+        }
+        Here { system: System::Windows, facts }
+    }
+
+    fn secrets(&self) -> &dyn Secrets {
+        &ThisUser
+    }
+
+    fn save(&self, values: &mut Values) -> bool {
+        self.app.write_settings(values)
+    }
+
+    fn more(&self, more: More) -> Vec<Choice> {
+        // The pages with these are only made when someone looks at them, and by then it is there.
+        let devices = self.devices.wait();
+        let copy = |list: &[Choice]| list.iter().map(|c| Choice { label: c.label.clone(), value: c.value.clone(), is_name: true }).collect();
+        match more {
+            More::Microphones => copy(&devices.microphones),
+            More::AudioOutputs => copy(&devices.outputs),
+            More::Cameras => copy(&devices.cameras),
+            More::ReadingLanguages => {
+                let languages = self.languages.get_or_init(ocr::languages);
+                languages.iter().map(|(tag, name)| Choice { label: format!("{name} ({tag})"), value: json!(tag), is_name: true }).collect()
+            }
+        }
+    }
+
+    fn live(&self, name: &str) -> Option<String> {
+        match name {
+            "version" => Some(format!("OddSnap {}", version())),
+            "reading-languages" => Some(match self.languages.get_or_init(ocr::languages).len() {
+                1 => self.app.text("1 language available from Windows"),
+                count => self.app.texts.borrow().format("{0} languages available from Windows", &[Arg::Text(&count.to_string())]),
+            }),
+            _ => None,
+        }
+    }
+
+    fn button(&self, action: &str) -> ButtonState {
+        // The others wait for parts that are not in the app yet. A button that does nothing must not look like one that does.
+        ButtonState { enabled: matches!(action, "export-settings" | "import-settings" | "reset-settings" | "reset-toolbar" | "reset-preview-buttons"), ..Default::default() }
+    }
+
+    fn act(&self, action: &str) {
+        let action = Box::into_raw(Box::new(action.to_owned()));
+        // SAFETY: the window belongs to this thread. If it is gone, the text comes back here.
+        unsafe {
+            if PostMessageW(TRAY_WINDOW.get(), ACT, 0, action as LPARAM) == 0 {
+                drop(Box::from_raw(action));
+            }
+        }
+    }
+
+    fn open_web(&self, address: &str) {
+        open_web(address);
+    }
+
+    fn tell(&self, title: &str, text: &str) {
+        self.app.show(Message { kind: Kind::Warning, title: self.app.text(title), body: self.app.text(text), ..Default::default() });
+    }
+}
+
+pub(super) fn act(app: &App, action: &str) {
+    match action {
+        "export-settings" => export(app),
+        "import-settings" => import(app),
+        "reset-settings" => {
+            let mut new = app.values.borrow().clone();
+            new.reset();
+            if replace(app, new) {
+                app.tell("Settings reset", "Defaults have been applied.");
+            }
+        }
+        _ => {}
+    }
+}
+
+const JSON: &str = "JSON\0*.json\0";
+
+fn owner() -> HWND {
+    window::handle().unwrap_or(0) as HWND
+}
+
+fn export(app: &App) {
+    app.busy.set(true);
+    let path = files::ask_to_save(owner(), "oddsnap-settings.json", JSON, "json", 1);
+    app.busy.set(false);
+    let Some(path) = path else { return };
+    let result = app.values.borrow().export(&path);
+    match result {
+        Ok(()) => app.show(Message { title: app.text("Settings exported"), body: path.display().to_string(), ..Default::default() }),
+        Err(why) => app.tell_error("Export failed", "OddSnap could not write the settings export. Choose another folder and try again.", &why.to_string()),
+    }
+}
+
+fn import(app: &App) {
+    app.busy.set(true);
+    let path = files::ask_to_open(owner(), JSON);
+    app.busy.set(false);
+    let Some(path) = path else { return };
+    let mut new = app.values.borrow().clone();
+    let result = match read_import(&path) {
+        Ok(text) => new.import(&text, &ThisUser),
+        Err(Some(why)) => return app.tell_error("Import failed", "OddSnap could not import settings. Check the file and try again.", &why.to_string()),
+        Err(None) => Err(ImportError::TooLarge),
+    };
+    let body = match result {
+        Ok(()) => {
+            if replace(app, new) {
+                app.tell("Settings imported", "Settings have been applied.");
+            }
+            return;
+        }
+        Err(ImportError::NotSettings) => "Invalid settings file.",
+        Err(ImportError::TooLarge) => "That settings file is too large. Choose a normal OddSnap settings JSON file.",
+        Err(ImportError::CannotProtect) => "OddSnap could not import settings. Check the file and try again.",
+    };
+    app.show(Message { kind: Kind::Error, title: app.text("Import failed"), body: app.text(body), ..Default::default() });
+}
+
+/// None is one that is far too large to be settings.
+fn read_import(path: &Path) -> Result<String, Option<std::io::Error>> {
+    if path.metadata().map_err(Some)?.len() > oddsnap_pages::MAX_IMPORT_BYTES as u64 {
+        return Err(None);
+    }
+    std::fs::read_to_string(path).map_err(Some)
+}
+
+/// Everything at once. False when it could not be saved, and then nothing is different.
+fn replace(app: &App, mut new: Values) -> bool {
+    let is_saved = app.write_settings(&mut new);
+    if is_saved {
+        app.values.replace(new);
+        window::refresh();
+    }
+    is_saved
+}

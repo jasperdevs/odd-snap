@@ -5,6 +5,7 @@ use regex_lite::Regex;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 const MOST_FILES: usize = 30;
@@ -15,11 +16,17 @@ pub struct Log {
     now: fn() -> Time,
     /// Whether old files were deleted since the start.
     state: Mutex<bool>,
+    is_off: AtomicBool,
 }
 
 impl Log {
     pub fn new(folder: PathBuf, now: fn() -> Time) -> Self {
-        Self { folder, now, state: Mutex::default() }
+        Self { folder, now, state: Mutex::default(), is_off: AtomicBool::new(false) }
+    }
+
+    /// The user can say that nothing is kept.
+    pub fn turn(&self, on: bool) {
+        self.is_off.store(!on, Ordering::Relaxed);
     }
 
     pub fn error(&self, what: &str) {
@@ -32,6 +39,9 @@ impl Log {
 
     /// Nobody is told when it cannot be written: that would be about nothing the user did.
     fn write(&self, level: &str, what: &str) {
+        if self.is_off.load(Ordering::Relaxed) {
+            return;
+        }
         let mut cleaned = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         let t = (self.now)();
         let path = self.folder.join(format!("oddsnap-{:04}{:02}{:02}.log", t.year, t.month, t.day));

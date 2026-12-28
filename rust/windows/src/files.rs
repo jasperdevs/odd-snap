@@ -5,7 +5,7 @@ use oddsnap_core::image::{Format, Image};
 use oddsnap_core::settings::Settings;
 use std::io::{Error, Result};
 use std::path::{Path, PathBuf};
-use std::ptr::null_mut;
+use std::ptr::{null, null_mut};
 use std::time::SystemTime;
 use oddsnap_history::Now;
 use windows_sys::core::GUID;
@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use windows_sys::Win32::System::Diagnostics::Debug::MessageBeep;
 use windows_sys::Win32::UI::Controls::Dialogs::*;
 use windows_sys::Win32::UI::Shell::*;
-use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, MB_ICONERROR};
+use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, MB_ICONERROR, SW_SHOWNORMAL};
 
 fn known(folder: &GUID) -> PathBuf {
     let mut text = null_mut();
@@ -113,15 +113,29 @@ pub fn save_to(image: &Image, path: &Path, jpeg_quality: u8) -> Result<()> {
 
 pub fn ask_where_to_save(owner: HWND, now: Option<&Path>) -> Option<PathBuf> {
     let name = now.and_then(Path::file_name).map_or("screenshot.png".into(), |name| name.to_string_lossy());
-    let mut path = crate::wide(&name);
-    path.resize(32_768, 0);
-    let types = crate::wide("PNG\0*.png\0JPEG\0*.jpg;*.jpeg\0BMP\0*.bmp\0");
-    let ending = crate::wide("png");
     let index = match now.and_then(Path::extension).and_then(|e| e.to_str()) {
         Some("jpg" | "jpeg") => 2,
         Some("bmp") => 3,
         _ => 1,
     };
+    ask_to_save(owner, &name, "PNG\0*.png\0JPEG\0*.jpg;*.jpeg\0BMP\0*.bmp\0", "png", index)
+}
+
+/// `types` are names and endings, each with a zero after it. `index` is the one that is chosen first, from 1.
+pub fn ask_to_save(owner: HWND, name: &str, types: &str, ending: &str, index: u32) -> Option<PathBuf> {
+    ask(owner, name, types, ending, index, OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST, GetSaveFileNameW)
+}
+
+pub fn ask_to_open(owner: HWND, types: &str) -> Option<PathBuf> {
+    ask(owner, "", types, "", 1, OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY, GetOpenFileNameW)
+}
+
+type Dialog = unsafe extern "system" fn(*mut OPENFILENAMEW) -> i32;
+
+fn ask(owner: HWND, name: &str, types: &str, ending: &str, index: u32, flags: u32, show: Dialog) -> Option<PathBuf> {
+    let mut path = crate::wide(name);
+    path.resize(32_768, 0);
+    let (types, ending) = (crate::wide(types), crate::wide(ending));
     // SAFETY: all texts live until the dialog is closed, and the length of the buffer is the real one.
     unsafe {
         let mut ask = OPENFILENAMEW {
@@ -132,15 +146,23 @@ pub fn ask_where_to_save(owner: HWND, now: Option<&Path>) -> Option<PathBuf> {
             lpstrFile: path.as_mut_ptr(),
             nMaxFile: path.len() as u32,
             lpstrDefExt: ending.as_ptr(),
-            Flags: OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_EXPLORER,
+            Flags: flags | OFN_NOCHANGEDIR | OFN_EXPLORER,
             ..std::mem::zeroed()
         };
-        if GetSaveFileNameW(&mut ask) == 0 {
+        if show(&mut ask) == 0 {
             return None;
         }
     }
     let length = path.iter().position(|c| *c == 0)?;
     Some(String::from_utf16_lossy(&path[..length]).into())
+}
+
+/// A page on the web or a file, with the program that the user chose for it.
+pub fn open(what: &str) -> bool {
+    // SAFETY: the texts live as long as the call. Above 32 means that it worked.
+    unsafe {
+        ShellExecuteW(null_mut(), crate::wide("open").as_ptr(), crate::wide(what).as_ptr(), null(), null(), SW_SHOWNORMAL) as usize > 32
+    }
 }
 
 pub fn show_in_folder(path: &Path) {

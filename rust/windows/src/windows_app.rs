@@ -2,6 +2,7 @@
 
 mod record;
 mod scroll;
+mod settings;
 
 use crate::graphics_card::GraphicsCard;
 use crate::history::{self, Worker};
@@ -65,6 +66,7 @@ const RECORD_GIF: &str = "_recordGif";
 const USUAL: &str = "usual";
 const QUIT: usize = 100;
 const PAUSE: usize = 101;
+const SETTINGS: usize = 102;
 
 enum Read {
     Text(Result<String, String>),
@@ -79,7 +81,7 @@ struct App {
     overlay: Overlay,
     settings_file: PathBuf,
     /// Everything in the settings file.
-    values: RefCell<Values>,
+    values: Rc<RefCell<Values>>,
     /// When the file was read or written.
     values_from: Cell<Option<SystemTime>>,
     /// The same, ready for use.
@@ -158,7 +160,7 @@ pub fn run(settings_file: PathBuf, made_up: bool) -> ExitCode {
         copy_only: Cell::default(),
         area: Cell::new(Rect::EMPTY),
         busy: Cell::default(),
-        values: RefCell::new(values),
+        values: Rc::new(RefCell::new(values)),
         values_from: Cell::new(changed(&settings_file)),
         history: Worker::new(|data| Places { folder: data.join("History"), drawings: data.join("drawings"), earlier: Vec::new() }, data, log.clone()),
         log,
@@ -172,21 +174,23 @@ pub fn run(settings_file: PathBuf, made_up: bool) -> ExitCode {
         explorer_started: unsafe { RegisterWindowMessageW(crate::wide("TaskbarCreated").as_ptr()) },
     };
     let app = Rc::new(app);
+    app.log.turn(app.values.borrow().is_on("WriteDiagnosticLogs"));
     APP.set(Some(app.clone()));
-    // On a hidden desktop shortcuts would still be taken from the user.
-    if !made_up {
-        take_shortcuts(&app);
-    }
+    take_shortcuts(&app);
     drop(app);
     // SAFETY: an ordinary message loop.
     unsafe {
         let mut message: MSG = std::mem::zeroed();
         while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
-            TranslateMessage(&message);
-            DispatchMessageW(&message);
+            if !oddsnap_settings_window::takes(&message) {
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
         }
     }
     if let Some(app) = APP.with(|app| app.borrow().clone()) {
+        // It saves what was typed last.
+        oddsnap_settings_window::close();
         scrolling::cancel();
         record::leave(&app);
     }
@@ -209,10 +213,16 @@ fn changed(file: &Path) -> Option<SystemTime> {
 }
 
 fn take_shortcuts(app: &App) {
+    // On a hidden desktop they would still be taken from the user.
+    if app.made_up {
+        return;
+    }
     let mut failed = Vec::new();
     for (i, command) in COMMANDS.iter().enumerate() {
         let (modifiers, key) = app.values.borrow().shortcut(command);
-        // SAFETY: the window belongs to this thread.
+        // SAFETY: the window belongs to this thread. The first one can be from before a change.
+        unsafe { UnregisterHotKey(TRAY_WINDOW.get(), i as i32 + 1) };
+        // SAFETY: as above.
         if key != 0 && unsafe { RegisterHotKey(TRAY_WINDOW.get(), i as i32 + 1, modifiers | MOD_NOREPEAT, key) } == 0 {
             let name = oddsnap_core::tools::ALL.iter().find(|tool| tool.id == *command).map_or("Capture", |tool| tool.label);
             failed.push(format!("{} ({})", app.text(name), app.shortcut(command).unwrap_or_default()));
@@ -239,8 +249,35 @@ impl App {
         }
         self.values_from.set(time);
         self.values.replace(open_values(&self.settings_file));
-        self.settings.replace(Settings::from(&self.values.borrow().to_json(), &usual_folder(&self.settings_file)));
-        self.texts.replace(Rc::new(Texts::new(&self.settings.borrow().language, &system_language())));
+        self.use_values(&self.values.borrow());
+        oddsnap_settings_window::refresh();
+    }
+
+    fn use_values(&self, values: &Values) {
+        let settings = Settings::from(&values.to_json(), &usual_folder(&self.settings_file));
+        if settings.language != self.settings.borrow().language {
+            self.texts.replace(Rc::new(Texts::new(&settings.language, &system_language())));
+        }
+        self.settings.replace(settings);
+        self.log.turn(values.is_on("WriteDiagnosticLogs"));
+    }
+
+    /// Saves and uses these, which are not in `values` yet. The user is told when that fails.
+    fn write_settings(&self, new: &mut Values) -> bool {
+        if let Err(why) = new.save(&self.settings_file) {
+            self.tell_error("Settings save failed", "OddSnap could not write settings.", &why.to_string());
+            return false;
+        }
+        // SAFETY: the window belongs to this thread. What waited to be saved is in these too.
+        unsafe { KillTimer(TRAY_WINDOW.get(), SAVE_SETTINGS) };
+        self.values_from.set(changed(&self.settings_file));
+        let shortcuts = |values: &Values| COMMANDS.map(|command| values.shortcut(command));
+        if shortcuts(new) != shortcuts(&self.values.borrow()) {
+            // SAFETY: a message with only numbers.
+            unsafe { PostMessageW(TRAY_WINDOW.get(), settings::CHANGED, 0, 0) };
+        }
+        self.use_values(new);
+        true
     }
 
     /// Written a moment later, so nobody waits for the disk.
@@ -500,7 +537,7 @@ fn more_tools(tools: &[Tool], chosen: &str, at: Point) -> Option<&'static str> {
     menu::show(app.overlay.window, &items, at, true, &look).map(|id| tools[id - 1].id)
 }
 
-fn tray_menu(app: &App) {
+fn tray_menu(app: &Rc<App>) {
     let settings = app.settings.borrow().clone();
     let tools = arrange(settings.tool_order.as_deref(), settings.enabled_tools.as_deref());
     let works = |tool: &&Tool| tool.kind != ToolKind::Drawing && COMMANDS.contains(&tool.id);
@@ -518,11 +555,13 @@ fn tray_menu(app: &App) {
         ]);
     }
     items.push(Item::default());
+    items.push(Item { id: SETTINGS, text: app.text("Settings"), icon: "gear", ..Default::default() });
     items.push(Item { id: QUIT, text: app.text("Quit"), icon: "close", ..Default::default() });
     match menu::show(TRAY_WINDOW.get(), &items, menu::pointer(), false, &app.look()) {
         // SAFETY: takes only a number.
         Some(QUIT) => unsafe { PostQuitMessage(0) },
         Some(PAUSE) => recording::toggle_pause(),
+        Some(SETTINGS) => settings::open(app, None),
         Some(id) => later(COMMANDS[id - 1]),
         None => {}
     }
@@ -715,6 +754,8 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
     if let Some(app) = app {
         match (message, l as u32) {
             // The first is the usual capture, whatever tool that is.
+            // Someone chooses a new shortcut, and this is one that is used already.
+            (WM_HOTKEY, keys) if oddsnap_settings_window::takes_shortcut(keys & 0xF, keys >> 16) => {}
             (WM_HOTKEY, _) if (2..=COMMANDS.len()).contains(&w) => start(&app, COMMANDS[w - 1]),
             (WM_HOTKEY, _) | (tray::MESSAGE, WM_LBUTTONUP) => start(&app, USUAL),
             (tray::MESSAGE, WM_RBUTTONUP) => tray_menu(&app),
@@ -722,10 +763,17 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
             (WM_TIMER, _) if w == SAVE_SETTINGS => app.save_settings(),
             (WM_TIMER, _) if w == record::ENCODING => record::is_encoding(&app),
             (WM_TIMER, _) => count_down(&app),
+            (settings::CHANGED, _) => take_shortcuts(&app),
+            (settings::ACT, _) => settings::act(&app, &Box::from_raw(l as *mut String)),
+            (settings::DEVICES, _) => {
+                drop(Box::from_raw(l as *mut ()));
+                oddsnap_settings_window::refresh();
+            }
             (record::NEWS, _) => record::news(&app, *Box::from_raw(l as *mut record::News)),
             (scroll::PAGE, _) => scroll::done(&app, *Box::from_raw(l as *mut Result<Image, String>)),
             // Windows ends the program after this, whatever it is doing.
             (WM_ENDSESSION, _) if w != 0 => {
+                oddsnap_settings_window::close();
                 record::leave(&app);
                 app.save_settings();
             }

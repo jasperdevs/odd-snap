@@ -1487,7 +1487,9 @@ version = "0.0.1"
 dependencies = [
  "oddsnap-core",
  "oddsnap-drawing",
+ "png",
  "serde_json",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1624,6 +1626,7 @@ dependencies = [
  "oddsnap-pictures",
  "oddsnap-reading",
  "oddsnap-recording",
+ "oddsnap-settings-window",
  "serde_json",
  "windows",
  "windows-sys 0.61.2",

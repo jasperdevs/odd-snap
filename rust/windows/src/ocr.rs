@@ -44,6 +44,17 @@ fn read_with(image: &Image, chosen: &str, own: &str) -> Result<String> {
     Ok(put_together(&lines, &result.Text()?.to_string(), &tag, right_to_left, "\r\n"))
 }
 
+/// The tags of the languages that Windows can read, and their names in the language of Windows.
+pub fn languages() -> Vec<(String, String)> {
+    let all = || -> Result<Vec<(String, String)>> {
+        OcrEngine::AvailableRecognizerLanguages()?
+            .into_iter()
+            .map(|language| Ok((language.LanguageTag()?.to_string(), language.DisplayName()?.to_string())))
+            .collect()
+    };
+    all().unwrap_or_default()
+}
+
 fn engine(chosen: &str, own: &str) -> Option<OcrEngine> {
     let of = |tag: &str| OcrEngine::TryCreateFromLanguage(&Language::CreateLanguage(&HSTRING::from(tag)).ok()?).ok();
     let chosen = Some(chosen.trim()).filter(|tag| !tag.is_empty() && *tag != "auto");
