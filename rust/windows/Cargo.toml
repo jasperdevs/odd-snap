@@ -17,6 +17,8 @@ oddsnap-pictures = { path = "../pictures" }
 oddsnap-recording = { path = "../recording" }
 oddsnap-reading = { path = "../reading" }
 oddsnap-settings-window = { path = "../settings-window" }
+oddsnap-setup = { path = "../setup" }
+oddsnap-uploads = { path = "../uploads" }
 serde_json = "1.0.157"
 
 # Only for what Windows has no plain calls for, such as reading text.

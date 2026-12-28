@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 const MOST_NOTES: usize = 200;
 
+#[derive(Clone, Debug)]
 pub struct Places {
     /// With the database, the captures that are only in history, and the thumbnails.
     pub folder: PathBuf,

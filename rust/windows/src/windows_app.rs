@@ -3,9 +3,11 @@
 mod record;
 mod scroll;
 mod settings;
+mod updates;
 
 use crate::graphics_card::GraphicsCard;
 use crate::history::{self, Worker};
+use crate::program::Program;
 use crate::flash::{self, Shape};
 use crate::overlay::{Overlay, Start};
 use crate::screen::{self, Monitor};
@@ -25,13 +27,14 @@ use oddsnap_core::message::{Kind, Message};
 use oddsnap_core::read_text::short;
 use oddsnap_core::settings::Settings;
 use oddsnap_core::tools::{arrange, icon_of, Kind as ToolKind, Tool};
-use oddsnap_history::{Kind as Captured, NoteKind, Places};
+use oddsnap_history::{Kind as Captured, NoteKind};
 use oddsnap_languages::{content_code, Arg, Texts};
 use oddsnap_pages::{Usual, Value, Values};
 use oddsnap_reading::Code;
 use oddsnap_recording::ffmpeg::Finder;
 use oddsnap_recording::settings::RecordingSettings;
 use oddsnap_recording::windows::screen::can_read_windows;
+use oddsnap_setup::{Asked, Command};
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -64,6 +67,19 @@ const RECORD: &str = "_record";
 const RECORD_GIF: &str = "_recordGif";
 /// The tool that captures start with.
 const USUAL: &str = "usual";
+/// What a click on the icon starts, and what it says about that. In the order of the settings file.
+const CLICKS: [(&str, &str); 8] = [
+    (USUAL, "OddSnap - Click to capture, right-click for menu"),
+    ("history", "OddSnap - Click for history, right-click for menu"),
+    ("_fullscreen", "OddSnap - Click for full screen capture, right-click for menu"),
+    (RECORD, "OddSnap - Click to record, right-click for menu"),
+    ("_scrollCapture", "OddSnap - Click for scroll capture, right-click for menu"),
+    ("settings", "OddSnap - Click for settings, right-click for menu"),
+    ("menu", "OddSnap - Click for menu"),
+    ("", "OddSnap - Right-click for menu"),
+];
+/// Another start of the program passed something on. It brings a `String`.
+const ASKED: u32 = WM_APP + 11;
 const QUIT: usize = 100;
 const PAUSE: usize = 101;
 const SETTINGS: usize = 102;
@@ -78,6 +94,8 @@ enum Read {
 type Saved = Result<PathBuf, (std::io::Error, Image)>;
 
 struct App {
+    program: Program,
+    updates: updates::Updates,
     overlay: Overlay,
     settings_file: PathBuf,
     /// Everything in the settings file.
@@ -100,7 +118,7 @@ struct App {
     /// The app that was in front when the capture started.
     process: RefCell<String>,
     card: RefCell<Option<GraphicsCard>>,
-    tray: Tray,
+    tray: RefCell<Tray>,
     /// For a test on a hidden desktop, where Windows lets nobody read the screen.
     made_up: bool,
     ffmpeg: Finder,
@@ -125,18 +143,22 @@ pub fn use_real_pixels() {
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
 }
 
-pub fn run(settings_file: PathBuf, made_up: bool) -> ExitCode {
+/// What another start was asked, on any thread.
+pub type Hear = Box<dyn Fn(&str) + Send>;
+
+/// `asked` is what this start was asked. `listen` gets what takes that of later ones.
+pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl FnOnce(Hear)) -> ExitCode {
+    let settings_file = program.places.settings();
     let window = tray::make_window(Some(on_message));
     TRAY_WINDOW.set(window);
     if window.is_null() {
         return ExitCode::FAILURE;
     }
     let Some(overlay) = Overlay::new(finish, more_tools) else { return ExitCode::FAILURE };
-    let data = settings_file.parent().unwrap_or(Path::new("")).to_owned();
-    let log = Arc::new(Log::new(data.join("logs"), files::now));
+    let log = Arc::new(Log::new(program.places.logs(), files::now));
     let is_new = !settings_file.exists();
-    let mut values = open_values(&settings_file);
-    if is_new {
+    let mut values = open_values(&program);
+    if is_new && !crate::program::IS_RELEASED {
         // Not the shortcuts of the released OddSnap, so both can run.
         for tool in ["ocr", "picker", "_record"] {
             values.set_shortcut(tool, 0, 0);
@@ -146,8 +168,8 @@ pub fn run(settings_file: PathBuf, made_up: bool) -> ExitCode {
             log.error(&format!("settings.save: {why}"));
         }
     }
-    let settings = Settings::from(&values.to_json(), &usual_folder(&settings_file));
-    let ffmpeg = Finder::new(vec![data.clone()]);
+    let settings = Settings::from(&values.to_json(), &program.places.captures);
+    let ffmpeg = Finder::new(vec![program.places.data.clone()]);
     let app = App {
         overlay,
         ffmpeg,
@@ -162,21 +184,40 @@ pub fn run(settings_file: PathBuf, made_up: bool) -> ExitCode {
         busy: Cell::default(),
         values: Rc::new(RefCell::new(values)),
         values_from: Cell::new(changed(&settings_file)),
-        history: Worker::new(|data| Places { folder: data.join("History"), drawings: data.join("drawings"), earlier: Vec::new() }, data, log.clone()),
+        history: Worker::new(program.history(), log.clone()),
+        updates: updates::Updates::new(&program),
+        program,
         log,
         settings: RefCell::new(settings),
         settings_file,
         process: RefCell::default(),
         card: RefCell::new(GraphicsCard::new()),
         made_up,
-        tray: Tray::new(window, "OddSnap in Rust (test)"),
+        tray: RefCell::new(Tray::new(window, "OddSnap")),
         // SAFETY: the text lives as long as the call.
         explorer_started: unsafe { RegisterWindowMessageW(crate::wide("TaskbarCreated").as_ptr()) },
     };
     let app = Rc::new(app);
     app.log.turn(app.values.borrow().is_on("WriteDiagnosticLogs"));
     APP.set(Some(app.clone()));
+    app.show_state();
     take_shortcuts(&app);
+    if !made_up {
+        updates::look_soon(&app);
+        let window = window as isize;
+        listen(Box::new(move |message| {
+            let message = Box::into_raw(Box::new(message.to_owned()));
+            // SAFETY: as in `in_background`.
+            unsafe {
+                if PostMessageW(window as HWND, ASKED, 0, message as LPARAM) == 0 {
+                    drop(Box::from_raw(message));
+                }
+            }
+        }));
+    }
+    if let Some(asked) = asked {
+        do_asked(&app, &asked);
+    }
     drop(app);
     // SAFETY: an ordinary message loop.
     unsafe {
@@ -191,6 +232,7 @@ pub fn run(settings_file: PathBuf, made_up: bool) -> ExitCode {
     if let Some(app) = APP.with(|app| app.borrow().clone()) {
         // It saves what was typed last.
         oddsnap_settings_window::close();
+        app.updates.stop();
         scrolling::cancel();
         record::leave(&app);
     }
@@ -200,12 +242,9 @@ pub fn run(settings_file: PathBuf, made_up: bool) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn usual_folder(settings_file: &Path) -> PathBuf {
-    settings_file.with_file_name("Screenshots")
-}
-
-fn open_values(settings_file: &Path) -> Values {
-    Values::open(settings_file, Usual { folder: usual_folder(settings_file), portable: true })
+fn open_values(program: &Program) -> Values {
+    let places = &program.places;
+    Values::open(&places.settings(), Usual { folder: places.captures.clone(), portable: places.is_portable })
 }
 
 fn changed(file: &Path) -> Option<SystemTime> {
@@ -248,17 +287,19 @@ impl App {
             return;
         }
         self.values_from.set(time);
-        self.values.replace(open_values(&self.settings_file));
+        self.values.replace(open_values(&self.program));
         self.use_values(&self.values.borrow());
         oddsnap_settings_window::refresh();
     }
 
     fn use_values(&self, values: &Values) {
-        let settings = Settings::from(&values.to_json(), &usual_folder(&self.settings_file));
+        let settings = Settings::from(&values.to_json(), &self.program.places.captures);
         if settings.language != self.settings.borrow().language {
             self.texts.replace(Rc::new(Texts::new(&settings.language, &system_language())));
         }
         self.settings.replace(settings);
+        // SAFETY: a message with only numbers. Not at once, because `values` can be old here.
+        unsafe { PostMessageW(TRAY_WINDOW.get(), WM_THEMECHANGED, 0, 0) };
         self.log.turn(values.is_on("WriteDiagnosticLogs"));
     }
 
@@ -287,7 +328,7 @@ impl App {
             any |= self.values.borrow_mut().set(name, Value::from(*value));
         }
         if any {
-            self.settings.replace(Settings::from(&self.values.borrow().to_json(), &usual_folder(&self.settings_file)));
+            self.settings.replace(Settings::from(&self.values.borrow().to_json(), &self.program.places.captures));
             // SAFETY: the window belongs to this thread.
             unsafe { SetTimer(TRAY_WINDOW.get(), SAVE_SETTINGS, 350, None) };
         }
@@ -306,6 +347,15 @@ impl App {
             self.log.error(&format!("settings.save: {why}"));
         }
         self.values_from.set(changed(&self.settings_file));
+    }
+
+    /// The icon by the clock.
+    fn show_state(&self) {
+        let tip = match recording::is_open() {
+            true => "OddSnap recording - click to stop, right-click for menu",
+            false => CLICKS.get(self.values.borrow().int("TrayLeftClickAction") as usize).unwrap_or(&CLICKS[0]).1,
+        };
+        self.tray.borrow_mut().change(&self.text(tip), recording::is_open());
     }
 
     /// Keeps text, a color or a code in history.
@@ -347,7 +397,7 @@ impl App {
     fn show(&self, message: Message) {
         let settings = self.settings.borrow().clone();
         if preview::tell(&message, &settings, None).is_none() {
-            self.tray.tell(&message.title, &message.body);
+            self.tray.borrow().tell(&message.title, &message.body);
         }
     }
 
@@ -526,6 +576,40 @@ fn region(app: &App, area: Rect, window: Option<HWND>) {
         }
         _ => app.tell("Capture error", "Active window is out of bounds. Use region capture or move the window onscreen."),
     }
+}
+
+fn click(app: &Rc<App>) {
+    if recording::is_open() {
+        return start(app, RECORD);
+    }
+    match CLICKS.get(app.values.borrow().int("TrayLeftClickAction") as usize).unwrap_or(&CLICKS[0]).0 {
+        "settings" => settings::open(app, None),
+        "menu" => tray_menu(app),
+        // Not moved yet.
+        "" | "history" => {}
+        command => start(app, command),
+    }
+}
+
+/// From the command line, of this start or a later one.
+fn do_asked(app: &Rc<App>, asked: &Asked) {
+    let command = match asked.command {
+        Command::OpenSettings => return settings::open(app, None),
+        Command::Capture => USUAL,
+        Command::Fullscreen => "_fullscreen",
+        Command::ActiveWindow => "_activeWindow",
+        Command::LastRegion => "_lastRegion",
+        Command::CopyOnly => "_copyOnly",
+        Command::Text => "ocr",
+        Command::Color => "picker",
+        Command::Scan => "scan",
+        Command::Scroll => "_scrollCapture",
+        Command::Record => RECORD,
+        Command::RecordGif => RECORD_GIF,
+        other => return app.log.warning(&format!("commands: {other:?} is not moved yet")),
+    };
+    // The others are read when they start.
+    start(app, command);
 }
 
 /// The menu with what is not on the bar.
@@ -757,7 +841,15 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
             // Someone chooses a new shortcut, and this is one that is used already.
             (WM_HOTKEY, keys) if oddsnap_settings_window::takes_shortcut(keys & 0xF, keys >> 16) => {}
             (WM_HOTKEY, _) if (2..=COMMANDS.len()).contains(&w) => start(&app, COMMANDS[w - 1]),
-            (WM_HOTKEY, _) | (tray::MESSAGE, WM_LBUTTONUP) => start(&app, USUAL),
+            (WM_HOTKEY, _) => start(&app, USUAL),
+            (tray::MESSAGE, WM_LBUTTONUP) => click(&app),
+            (ASKED, _) => {
+                if let Some(asked) = Asked::from_message(&Box::from_raw(l as *mut String)) {
+                    do_asked(&app, &asked);
+                }
+            }
+            // Also when only the taskbar changed between dark and light.
+            (WM_THEMECHANGED | WM_SETTINGCHANGE, _) => app.show_state(),
             (tray::MESSAGE, WM_RBUTTONUP) => tray_menu(&app),
             (START, _) if w < COMMANDS.len() => start(&app, COMMANDS[w]),
             (WM_TIMER, _) if w == SAVE_SETTINGS => app.save_settings(),
@@ -769,6 +861,7 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
                 drop(Box::from_raw(l as *mut ()));
                 oddsnap_settings_window::refresh();
             }
+            (updates::UPDATES, _) => updates::news(&app, *Box::from_raw(l as *mut updates::News)),
             (record::NEWS, _) => record::news(&app, *Box::from_raw(l as *mut record::News)),
             (scroll::PAGE, _) => scroll::done(&app, *Box::from_raw(l as *mut Result<Image, String>)),
             // Windows ends the program after this, whatever it is doing.
@@ -799,7 +892,7 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
                     }
                 }
             }
-            _ if message == app.explorer_started => app.tray.add(),
+            _ if message == app.explorer_started => app.tray.borrow().add(),
             _ => return DefWindowProcW(window, message, w, l),
         }
         return 0;

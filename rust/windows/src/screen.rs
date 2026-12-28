@@ -229,6 +229,11 @@ pub fn setting<const N: usize>(key: &str, name: &str) -> Option<[u8; N]> {
     (result == 0 && size as usize == N).then_some(value)
 }
 
+/// The taskbar can be dark while programs are light.
+pub fn is_taskbar_dark() -> bool {
+    setting::<4>(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme") != Some([1, 0, 0, 0])
+}
+
 /// Dark or light and the accent color, as chosen in the settings of Windows.
 pub fn look(scale: f32) -> Look {
     let dark = setting::<4>(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme") == Some([0; 4]);

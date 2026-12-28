@@ -3,7 +3,6 @@
 use crate::files;
 use oddsnap_core::log::Log;
 use oddsnap_history::{History, Host, Places, Retention};
-use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::thread::JoinHandle;
@@ -22,9 +21,9 @@ pub struct Worker {
 
 impl Worker {
     /// History is read when it is first used.
-    pub fn new(places: fn(PathBuf) -> Places, folder: PathBuf, log: Arc<Log>) -> Self {
+    pub fn new(places: Places, log: Arc<Log>) -> Self {
         let (jobs, waiting) = channel();
-        let thread = std::thread::spawn(move || work(&waiting, || places(folder.clone()), &log));
+        let thread = std::thread::spawn(move || work(&waiting, || places.clone(), &log));
         Self { jobs: Some(jobs), thread: Some(thread) }
     }
 

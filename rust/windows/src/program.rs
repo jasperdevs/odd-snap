@@ -1,0 +1,141 @@
+//! What happens before the app: which copy this is, what it was started for, and that only one runs.
+
+use crate::{files, windows_app};
+use oddsnap_history as history;
+use oddsnap_setup::windows::{pass_on, pipe_name, store_data, this_copy, use_app_id, Entries, Listener, OnlyOne, REGISTRY};
+use oddsnap_setup::{remove_data, start, updates, Asked, Copy, Folders, Hook, Kind, Names, Places, Start};
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+/// Turn this on at the switch. Until then this program has other names and a folder of its own, so it touches nothing
+/// of the OddSnap that is installed.
+pub const IS_RELEASED: bool = false;
+
+pub struct Program {
+    pub names: Names,
+    pub copy: Copy,
+    pub folders: Folders,
+    pub places: Places,
+}
+
+fn names() -> Names {
+    let real = Names::oddsnap();
+    if IS_RELEASED {
+        return real;
+    }
+    Names {
+        title: "OddSnap Rust test".into(),
+        package: "JasperDevs.OddSnapRustTest".into(),
+        older: Vec::new(),
+        lock: "OddSnapRustTest_SingleInstance".into(),
+        pipe: "OddSnapRustTest_Activation_".into(),
+        ..real
+    }
+}
+
+impl Program {
+    fn find(settings: Option<PathBuf>) -> std::io::Result<Self> {
+        let names = names();
+        let copy = this_copy(&names, REGISTRY)?;
+        let folders = Folders::of_this_user()?;
+        let store = (copy.kind == Kind::Store).then(store_data).and_then(Result::ok);
+        let places = match settings.or_else(|| (!IS_RELEASED).then(files::test_settings)) {
+            Some(settings) => Places {
+                is_portable: true,
+                data: settings.with_file_name(""),
+                history: settings.with_file_name("History"),
+                captures: settings.with_file_name("Screenshots"),
+            },
+            None => Places::of(&copy, &names, &folders, store),
+        };
+        Ok(Self { names, copy, folders, places })
+    }
+
+    pub fn entries(&self) -> Entries<'_> {
+        Entries::new(&self.copy, &self.names, &self.folders)
+    }
+
+    pub fn history(&self) -> history::Places {
+        // A portable copy only knows its own folder.
+        let earlier = match self.places.is_portable {
+            true => Vec::new(),
+            false => vec![
+                self.folders.app_data.join(r"OddSnap\history"),
+                self.folders.app_data.join(r"Yoink\history"),
+                self.folders.pictures.join("Yoink History"),
+            ],
+        };
+        history::Places { folder: self.places.history.clone(), drawings: self.places.data.join("drawings"), earlier }
+    }
+
+    /// Everything but captures and history. All that can go goes, and the first problem is given.
+    pub fn uninstall(&self) -> Result<(), String> {
+        if !IS_RELEASED {
+            return Err("This is a test version.".into());
+        }
+        let entries = self.entries().remove_all().map_err(|why| why.message());
+        let data = remove_data(&self.copy, &self.places).map_err(|why| why.to_string());
+        let program = if self.copy.kind == Kind::Installed { updates::remove(&self.copy).map_err(|why| why.to_string()) } else { Ok(()) };
+        entries.and(data).and(program)
+    }
+}
+
+/// `settings` is only for tests, which run beside everything else.
+pub fn run(arguments: &[String], settings: Option<PathBuf>, made_up: bool) -> ExitCode {
+    let is_apart = settings.is_some() || made_up;
+    let Ok(program) = Program::find(settings) else { return ExitCode::FAILURE };
+    if is_apart {
+        return windows_app::run(program, None, made_up, |_| {});
+    }
+    let normal = match start(&program.copy, arguments) {
+        Start::Hook(hook) => {
+            if hook == Hook::Uninstall {
+                // It has to end with 0 whatever happened, or the updater stops.
+                let _ = program.entries().remove_all();
+            }
+            return ExitCode::SUCCESS;
+        }
+        Start::Uninstall => return if program.uninstall().is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE },
+        Start::Update(package) => {
+            if updates::apply(&program.copy, &package, Some(arguments)).is_ok() {
+                return ExitCode::SUCCESS;
+            }
+            // The old version still works.
+            oddsnap_setup::Normal { asked: Asked::from_arguments(arguments), ..Default::default() }
+        }
+        Start::Normal(normal) => normal,
+    };
+    let pipe = pipe_name(&program.names);
+    let lock = OnlyOne::take(&program.names);
+    if let Ok(None) = lock {
+        let settings = || Asked { command: oddsnap_setup::Command::OpenSettings, picture: None };
+        let _ = pass_on(&pipe, &normal.asked.unwrap_or_else(settings).message());
+        return ExitCode::SUCCESS;
+    }
+    use_app_id(&program.copy);
+    program.places.rescue_old_data(&program.copy, &program.names);
+    let mut listener = None;
+    let result = windows_app::run(program, normal.asked, false, |hear| listener = Listener::start(pipe, hear).ok());
+    // Nobody passes anything on any more, and only then another copy may start.
+    drop(listener);
+    drop(lock);
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_test_version_stays_away_from_the_real_one() {
+        let (test, real) = (names(), Names::oddsnap());
+        // Look at this again at the switch.
+        const { assert!(!IS_RELEASED) };
+        assert!(test.title != real.title && test.lock != real.lock && test.pipe != real.pipe && test.package != real.package);
+        let program = Program::find(None).unwrap();
+        assert!(program.places.data.ends_with("OddSnap Rust test") && program.places.history.starts_with(&program.places.data));
+        assert!(program.uninstall().is_err() && program.history().earlier.is_empty());
+        // It never starts with Windows either.
+        assert!(program.copy.leaves_windows_alone());
+    }
+}

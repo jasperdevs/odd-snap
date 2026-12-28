@@ -121,6 +121,7 @@ pub(super) fn chosen(app: &Rc<App>, area: Rect, format: usize, put: Option<Rect>
         make: Box::new(move || record(&made_for, wanted, area, format)),
         ended,
     });
+    app.show_state();
 }
 
 fn record(app: &App, wanted: Wanted, area: Rect, format: usize) -> oddsnap_recording::Result<Running> {
@@ -204,6 +205,7 @@ fn made_up(area: Rect) -> OpenFrames {
 
 fn ended(end: End) {
     let Some(app) = APP.with(|a| a.borrow().clone()) else { return };
+    app.show_state();
     let wanted = app.improving.take();
     match end {
         End::Cancelled => {}

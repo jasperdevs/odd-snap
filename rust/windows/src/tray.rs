@@ -1,5 +1,8 @@
 //! The icon next to the clock and its menu.
 
+use oddsnap_core::image::Image;
+use oddsnap_pictures::open::read;
+use oddsnap_pictures::smaller::with_longest_side;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -19,21 +22,44 @@ fn fill(to: &mut [u16], text: &str) {
     }
 }
 
-/// The icon of OddSnap in the size that Windows wants here. Used until the program ends.
-fn own_icon() -> HICON {
-    static FILE: &[u8] = include_bytes!("../../../src/OddSnap/Assets/oddsnap.ico");
-    // SAFETY: the file is part of the program, and the offset that comes back is checked.
+/// The logo in one color, as large as Windows wants it here, with a dot while something is recorded.
+fn picture(size: i32, white: bool, dot: bool) -> Option<Image> {
+    static LOGO: &[u8] = include_bytes!("../../../src/OddSnap/Assets/oddsnap_square.png");
+    let logo = read(LOGO).ok()?;
+    let mut image = with_longest_side(&logo, size).unwrap_or(logo);
+    let color = if white { 0x00FF_FFFF } else { 0 };
+    image.pixels.iter_mut().for_each(|pixel| *pixel = *pixel & 0xFF00_0000 | color);
+    if dot {
+        let around = (size as f32 / 3.0).max(5.0);
+        let middle = size as f32 - around / 2.0 - 1.0;
+        for (i, pixel) in image.pixels.iter_mut().enumerate() {
+            let (x, y) = ((i as i32 % image.width) as f32 + 0.5 - middle, (i as i32 / image.width) as f32 + 0.5 - middle);
+            let from_middle = x.hypot(y);
+            for (radius, color) in [(around / 2.0 + 1.0, 0x00FF_FFFF), (around / 2.0, 0x00EF_4444)] {
+                *pixel = over(*pixel, color, (radius + 0.5 - from_middle).clamp(0.0, 1.0));
+            }
+        }
+    }
+    Some(image)
+}
+
+/// Puts a color on a pixel that can be see-through itself.
+fn over(under: u32, color: u32, cover: f32) -> u32 {
+    let rest = (under >> 24) as f32 / 255.0 * (1.0 - cover);
+    let all = cover + rest;
+    if all <= 0.0 {
+        return 0;
+    }
+    let part = |shift: u32| (((color >> shift & 255) as f32 * cover + (under >> shift & 255) as f32 * rest) / all).round() as u32;
+    ((all * 255.0).round() as u32) << 24 | part(16) << 16 | part(8) << 8 | part(0)
+}
+
+fn icon(dot: bool) -> HICON {
+    // SAFETY: Windows copies the picture, and only reads as much as there is.
     unsafe {
-        let (w, h) = (GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
-        // An .ico file has 6 bytes and then 16 for each size, with where its picture is at the end of those.
-        let number = |at: usize, len: usize| FILE[at..at + len].iter().rev().fold(0usize, |all, b| all << 8 | usize::from(*b));
-        let sizes = (0..number(4, 2)).map(|i| 6 + i * 16);
-        let size = |at: &usize| match FILE[*at] { 0 => 256, n => i32::from(n) };
-        let best = sizes.clone().filter(|at| size(at) >= w).min_by_key(size).or(sizes.max_by_key(size));
-        best.map_or(null_mut(), |at| {
-            let picture = &FILE[number(at + 12, 4)..][..number(at + 8, 4)];
-            CreateIconFromResourceEx(picture.as_ptr(), picture.len() as u32, 1, 0x0003_0000, w, h, LR_DEFAULTCOLOR)
-        })
+        let size = GetSystemMetrics(SM_CXSMICON);
+        let Some(png) = picture(size, crate::screen::is_taskbar_dark(), dot).and_then(|picture| picture.png()) else { return null_mut() };
+        CreateIconFromResourceEx(png.as_ptr(), png.len() as u32, 1, 0x0003_0000, size, size, LR_DEFAULTCOLOR)
     }
 }
 
@@ -46,7 +72,7 @@ impl Tray {
         data.uID = 1;
         data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         data.uCallbackMessage = MESSAGE;
-        data.hIcon = own_icon();
+        data.hIcon = icon(false);
         fill(&mut data.szTip, tip);
         let tray = Self(data);
         tray.add();
@@ -57,6 +83,18 @@ impl Tray {
     pub fn add(&self) {
         // SAFETY: the data lives as long as the call.
         unsafe { Shell_NotifyIconW(NIM_ADD, &self.0) };
+    }
+
+    /// Another picture or text, for example when Windows changes between dark and light.
+    pub fn change(&mut self, tip: &str, dot: bool) {
+        let old = self.0.hIcon;
+        self.0.hIcon = icon(dot);
+        fill(&mut self.0.szTip, tip);
+        // SAFETY: as in add. The old icon is not shown any more after the first call.
+        unsafe {
+            Shell_NotifyIconW(NIM_MODIFY, &self.0);
+            DestroyIcon(old);
+        }
     }
 
     /// A message from Windows next to the clock.
@@ -90,8 +128,21 @@ pub fn make_window(on_message: WNDPROC) -> HWND {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn the_icon_can_be_loaded() {
-        assert!(!super::own_icon().is_null());
+        assert!(!icon(false).is_null() && !icon(true).is_null());
+    }
+
+    #[test]
+    fn it_is_in_one_color_with_a_dot_in_the_corner() {
+        let plain = picture(32, true, false).unwrap();
+        assert_eq!((plain.width, plain.height), (32, 32));
+        assert!(plain.pixels.iter().all(|pixel| pixel & 0xFF_FFFF == 0xFF_FFFF));
+        assert!(plain.pixels.iter().filter(|pixel| *pixel >> 24 > 200).count() > 50);
+        let dark = picture(32, false, true).unwrap();
+        assert_eq!(dark.pixels[25 * 32 + 25], 0xFFEF_4444);
+        assert!(dark.pixels[..32 * 16].iter().all(|pixel| pixel & 0xFF_FFFF == 0));
     }
 }

@@ -24,6 +24,8 @@ mod pointer;
 #[cfg(windows)]
 mod preview;
 #[cfg(windows)]
+mod program;
+#[cfg(windows)]
 mod recording;
 #[cfg(windows)]
 mod screen;
@@ -64,9 +66,7 @@ fn main() -> std::process::ExitCode {
         Some("--test-clipboard") => selftest::clipboard(),
         _ => {
             let after = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1));
-            // Never what the released OddSnap keeps.
-            let settings = after("--settings").map_or_else(files::test_settings, std::path::PathBuf::from);
-            windows_app::run(settings, args.iter().any(|a| a == "--made-up-screen"))
+            program::run(&args, after("--settings").map(std::path::PathBuf::from), args.iter().any(|a| a == "--made-up-screen"))
         }
     }
 }

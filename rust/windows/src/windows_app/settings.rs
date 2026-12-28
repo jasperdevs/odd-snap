@@ -3,6 +3,8 @@
 use super::*;
 use crate::secrets::ThisUser;
 use oddsnap_pages::{ButtonState, Choice, Fact, Here, ImportError, More, Secrets, System};
+use oddsnap_setup::texts::Button;
+use oddsnap_setup::Kind as Installed;
 use oddsnap_recording::windows::{camera, sound};
 use oddsnap_settings_window as window;
 use serde_json::json;
@@ -30,10 +32,6 @@ struct Pages {
     languages: std::cell::OnceCell<Vec<(String, String)>>,
 }
 
-pub(super) fn version() -> String {
-    concat!("v", env!("CARGO_PKG_VERSION")).to_owned()
-}
-
 pub(super) fn open(app: &Rc<App>, page: Option<&'static str>) {
     app.read_settings();
     let devices = Arc::new(OnceLock::new());
@@ -50,8 +48,10 @@ pub(super) fn open(app: &Rc<App>, page: Option<&'static str>) {
             });
         });
     }
+    // The version is always known, and with this also whether it is the newest.
+    updates::check(app, false);
     let pages = Rc::new(Pages { app: app.clone(), devices, languages: Default::default() });
-    let start = window::Start { app: pages, values: app.values.clone(), page, version: version(), dark: None };
+    let start = window::Start { app: pages, values: app.values.clone(), page, version: updates::version(&app.program), dark: None };
     if let Err(why) = window::open(start) {
         let body = "OddSnap could not open Settings. Try again from the tray menu, or restart OddSnap if it keeps failing.";
         app.tell_error("Settings failed to open", body, &why.message());
@@ -77,6 +77,8 @@ impl oddsnap_pages::App for Pages {
             facts.extend((!devices.outputs.is_empty()).then_some(Fact::HasAudioOutput));
             facts.extend((!devices.cameras.is_empty()).then_some(Fact::HasCamera));
         }
+        facts.extend((self.app.program.copy.kind == Installed::Store).then_some(Fact::StoreVersion));
+        facts.extend(self.app.updates.is_new().then_some(Fact::NewVersion));
         Here { system: System::Windows, facts }
     }
 
@@ -105,7 +107,12 @@ impl oddsnap_pages::App for Pages {
 
     fn live(&self, name: &str) -> Option<String> {
         match name {
-            "version" => Some(format!("OddSnap {}", version())),
+            "version" => Some(format!("OddSnap {}", updates::version(&self.app.program))),
+            "update" => {
+                let row = updates::row(&self.app);
+                // The title of the row always says OddSnap.
+                Some(if row.title == "OddSnap" { row.detail } else { format!("{} {}", row.title, row.detail) })
+            }
             "reading-languages" => Some(match self.languages.get_or_init(ocr::languages).len() {
                 1 => self.app.text("1 language available from Windows"),
                 count => self.app.texts.borrow().format("{0} languages available from Windows", &[Arg::Text(&count.to_string())]),
@@ -115,6 +122,20 @@ impl oddsnap_pages::App for Pages {
     }
 
     fn button(&self, action: &str) -> ButtonState {
+        let row = || updates::row(&self.app);
+        match action {
+            "check-for-updates" => return ButtonState { label: usize::from(!row().can_press), enabled: row().can_press && row().button != Button::Cancel, ..Default::default() },
+            "update" => {
+                let row = row();
+                let label = match row.button {
+                    Button::Cancel => 2,
+                    Button::Update => 1,
+                    _ => 0,
+                };
+                return ButtonState { label, enabled: row.can_press, ..Default::default() };
+            }
+            _ => {}
+        }
         // The others wait for parts that are not in the app yet. A button that does nothing must not look like one that does.
         ButtonState { enabled: matches!(action, "export-settings" | "import-settings" | "reset-settings" | "reset-toolbar" | "reset-preview-buttons"), ..Default::default() }
     }
@@ -142,6 +163,8 @@ pub(super) fn act(app: &App, action: &str) {
     match action {
         "export-settings" => export(app),
         "import-settings" => import(app),
+        "check-for-updates" => updates::check(app, true),
+        "update" => updates::press(app),
         "reset-settings" => {
             let mut new = app.values.borrow().clone();
             new.reset();
@@ -151,6 +174,7 @@ pub(super) fn act(app: &App, action: &str) {
         }
         _ => {}
     }
+    window::refresh();
 }
 
 const JSON: &str = "JSON\0*.json\0";
