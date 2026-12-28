@@ -90,6 +90,12 @@ $file = Join-Path $data 'settings.json'
 $settings = if (Test-Path $file) { Get-Content $file -Raw | ConvertFrom-Json -AsHashtable } else { @{} }
 $settings.HasCompletedSetup = $true
 $settings.WriteDiagnosticLogs = $true
+# Ctrl+Alt+Shift+R records at once what is dragged, and again ends it.
+$settings.GifHotkeyModifiers = 7
+$settings.GifHotkeyKey = 82
+$settings.AdjustRecordingArea = $false
+$settings.RecordingCountdownSeconds = 0
+if ($IsLinux) { Copy-Item "$env:ODDSNAP_FFMPEG/ffmpeg*" $data }
 New-Item -ItemType Directory -Force $data | Out-Null
 $settings | ConvertTo-Json -Depth 20 | Set-Content $file
 $app = Start-App
@@ -153,6 +159,7 @@ if ($IsWindows) {
     Add-Type -Namespace Try -Name Mouse -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, nuint extra);
+[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte code, uint flags, nuint extra);
 '@
     [Try.Mouse]::SetCursorPos(300, 250) | Out-Null
     [Try.Mouse]::mouse_event(2, 0, 0, 0, 0)
@@ -161,6 +168,56 @@ if ($IsWindows) {
     [Try.Mouse]::mouse_event(4, 0, 0, 0, 0)
     Save-Look '8-captured' 2
     Assert-Runs $app 'after a capture'
+}
+
+function Send-RecordShortcut {
+    if ($IsLinux) { xdotool key ctrl+alt+shift+r; return }
+    $keys = 0x11, 0x12, 0x10, 0x52
+    foreach ($key in $keys) { [Try.Mouse]::keybd_event($key, 0, 0, 0) }
+    [array]::Reverse($keys)
+    foreach ($key in $keys) { [Try.Mouse]::keybd_event($key, 0, 2, 0) }
+}
+
+# From the shortcut to the film in the editor. A Mac asks its user first.
+if (-not $IsMacOS) {
+    # The preview of the capture before goes away.
+    Start-Sleep 6
+    Send-RecordShortcut
+    Start-Sleep 2
+    if ($IsLinux) {
+        xdotool mousemove 200 150 mousedown 1 mousemove 300 200 mousemove 600 450
+        Save-Look '10-area-to-record' 0.5
+        xdotool mouseup 1
+    } else {
+        [Try.Mouse]::SetCursorPos(200, 150) | Out-Null
+        [Try.Mouse]::mouse_event(2, 0, 0, 0, 0)
+        foreach ($step in 1..10) { [Try.Mouse]::SetCursorPos(200 + 40 * $step, 150 + 30 * $step) | Out-Null; Start-Sleep -Milliseconds 30 }
+        Save-Look '10-area-to-record' 0.5
+        [Try.Mouse]::mouse_event(4, 0, 0, 0, 0)
+    }
+    Save-Look '11-recording' 3
+    Assert-Runs $app 'while it records'
+    Send-RecordShortcut
+    $film = $null
+    for ($i = 0; $i -lt 60 -and -not $film; $i++) {
+        Start-Sleep -Milliseconds 500
+        if (Get-ChildItem (Join-Path $data 'logs') -Filter *.log | Select-String 'perf.recording.stop') { $film = Get-ChildItem $data -Filter *.mp4 -Recurse | Select-Object -First 1 }
+    }
+    Save-Look '12-recording-editor' 4
+    Assert-Runs $app 'after a recording'
+    if (-not $film) {
+        Get-ChildItem (Join-Path $data 'logs') | Get-Content -Tail 60 | Write-Host
+        throw 'There is no recording.'
+    }
+    $ffmpeg = if ($IsLinux) { "$data/ffmpeg" } else { (Get-ChildItem "$env:LOCALAPPDATA/Microsoft/WinGet/Packages" -Filter ffmpeg.exe -Recurse | Select-Object -First 1).FullName }
+    $about = (& $ffmpeg -hide_banner -i $film.FullName 2>&1 | Out-String)
+    $global:LASTEXITCODE = 0
+    $seconds = if ($about -match 'Duration: 00:00:(\d+\.\d+)') { [double] $Matches[1] } else { 0 }
+    if ($seconds -lt 2 -or $about -notmatch 'Video: h264.* 400x300') { throw "The recording is not right: $about" }
+    Write-Host "A recording of $seconds s, $($film.Length) bytes."
+}
+
+if ($IsWindows) {
     # As with Quit in the menu. The settings were open, and their controls have to let it end well.
     Add-Type -Namespace Try -Name Loop -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool PostThreadMessageW(uint thread, uint message, nuint w, nint l);
