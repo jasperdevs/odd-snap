@@ -1,0 +1,98 @@
+//! Colors and sizes of what OddSnap draws itself. They are those of `Theme.cs`, `Look.Windows.cs` and `UiChrome.cs`.
+
+/// Not multiplied by its alpha.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Color {
+    pub a: u8,
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+}
+
+impl Color {
+    pub const fn rgb(r: u8, g: u8, b: u8) -> Self {
+        Self { a: 255, r, g, b }
+    }
+
+    pub const fn argb(a: u8, r: u8, g: u8, b: u8) -> Self {
+        Self { a, r, g, b }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Look {
+    pub surface: Color,
+    pub hover: Color,
+    pub text: Color,
+    pub muted: Color,
+    pub accent: Color,
+    pub on_accent: Color,
+    /// 1 at 96 dots per inch, 1.5 at 150%.
+    pub scale: f32,
+}
+
+impl Look {
+    pub fn new(dark: bool, accent: Color, scale: f32) -> Self {
+        let ink = if dark { 255 } else { 0 };
+        let on_accent = if dark { Color::rgb(0, 0, 0) } else { Color::rgb(255, 255, 255) };
+        Self {
+            surface: if dark { Color::rgb(44, 44, 44) } else { Color::rgb(243, 243, 243) },
+            hover: Color::argb(if dark { 15 } else { 9 }, ink, ink, ink),
+            text: if dark { Color::rgb(255, 255, 255) } else { Color::rgb(24, 24, 24) },
+            muted: Color::argb(if dark { 135 } else { 114 }, ink, ink, ink),
+            accent: readable(accent, on_accent, if dark { 255 } else { 0 }),
+            on_accent,
+            scale,
+        }
+    }
+
+    pub fn px(&self, size: i32) -> i32 {
+        ((size as f32 * self.scale).round() as i32).max(1)
+    }
+}
+
+pub const SURFACE_RADIUS: i32 = 8;
+pub const CONTROL_RADIUS: i32 = 4;
+/// How dark it gets around a selection.
+pub const DIM: Color = Color::argb(110, 0, 0, 0);
+pub const FRAME_LINE: Color = Color::rgb(255, 255, 255);
+pub const FRAME_EDGE: Color = Color::argb(120, 0, 0, 0);
+
+/// What is on a very dark or very pale accent could not be read, so such a one gets moved towards white or black just
+/// far enough. Ordinary accents stay as they are.
+fn readable(accent: Color, on: Color, towards: u8) -> Color {
+    let mix = |from: u8, step: u8| {
+        (f64::from(from) + (f64::from(towards) - f64::from(from)) * f64::from(step) / 20.0).round_ties_even() as u8
+    };
+    (0..=20)
+        .map(|step| Color::rgb(mix(accent.r, step), mix(accent.g, step), mix(accent.b, step)))
+        .find(|color| contrast(*color, on) >= 5.0)
+        .unwrap_or(accent)
+}
+
+/// From 1, the same, to 21, black on white.
+pub fn contrast(a: Color, b: Color) -> f64 {
+    let linear = |channel: u8| {
+        let value = f64::from(channel) / 255.0;
+        if value <= 0.04045 { value / 12.92 } else { ((value + 0.055) / 1.055).powf(2.4) }
+    };
+    let light = |c: Color| 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b) + 0.05;
+    light(a).max(light(b)) / light(a).min(light(b))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn icons_can_be_read_on_every_accent() {
+        for dark in [true, false] {
+            for accent in [Color::rgb(10, 10, 10), Color::rgb(90, 90, 90), Color::rgb(250, 250, 240), Color::rgb(0, 0, 160)] {
+                let look = Look::new(dark, accent, 1.0);
+                assert!(contrast(look.accent, look.on_accent) >= 5.0, "{dark} {accent:?}");
+            }
+        }
+        let ordinary = Color::rgb(76, 194, 255);
+        assert_eq!(Look::new(true, ordinary, 1.0).accent, ordinary);
+    }
+}

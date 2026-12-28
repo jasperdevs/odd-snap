@@ -1,0 +1,108 @@
+//! Draws on the pixels of a picture: blue, green, red, alpha, from the top row down.
+
+use crate::geometry::{Point, Rect};
+use crate::look::Color;
+
+pub struct Canvas<'a> {
+    pixels: &'a mut [u32],
+    width: i32,
+    /// Nothing outside of it changes.
+    clip: Rect,
+}
+
+fn mix(under: u32, color: Color, cover: u32) -> u32 {
+    let alpha = u32::from(color.a) * cover / 255;
+    if alpha == 255 {
+        return 0xFF00_0000 | u32::from(color.r) << 16 | u32::from(color.g) << 8 | u32::from(color.b);
+    }
+    let part = |shift: u32, over: u8| ((under >> shift & 255) * (255 - alpha) + u32::from(over) * alpha + 127) / 255;
+    0xFF00_0000 | part(16, color.r) << 16 | part(8, color.g) << 8 | part(0, color.b)
+}
+
+impl<'a> Canvas<'a> {
+    pub fn new(pixels: &'a mut [u32], width: i32, height: i32, clip: Rect) -> Self {
+        assert_eq!(pixels.len(), width as usize * height as usize);
+        Self { pixels, width, clip: clip.intersect(Rect::new(0, 0, width, height)) }
+    }
+
+    fn row(&mut self, y: i32, left: i32, right: i32) -> &mut [u32] {
+        let start = y as usize * self.width as usize;
+        &mut self.pixels[start + left as usize..start + right as usize]
+    }
+
+    pub fn copy(&mut self, from: &[u32]) {
+        assert_eq!(from.len(), self.pixels.len());
+        let clip = self.clip;
+        for y in clip.y..clip.bottom() {
+            let start = y as usize * self.width as usize;
+            let part = start + clip.x as usize..start + clip.right() as usize;
+            self.pixels[part.clone()].copy_from_slice(&from[part]);
+        }
+    }
+
+    pub fn fill(&mut self, area: Rect, color: Color) {
+        let area = area.intersect(self.clip);
+        for y in area.y..area.bottom() {
+            for pixel in self.row(y, area.x, area.right()) {
+                *pixel = mix(*pixel, color, 255);
+            }
+        }
+    }
+
+    pub fn fill_round(&mut self, area: Rect, radius: f32, color: Color) {
+        let shown = area.intersect(self.clip);
+        let (hw, hh) = (area.w as f32 / 2.0, area.h as f32 / 2.0);
+        let radius = radius.min(hw).min(hh);
+        for y in shown.y..shown.bottom() {
+            let dy = ((y - area.y) as f32 + 0.5 - hh).abs() - (hh - radius);
+            for (i, pixel) in self.row(y, shown.x, shown.right()).iter_mut().enumerate() {
+                let dx = ((shown.x - area.x) as f32 + i as f32 + 0.5 - hw).abs() - (hw - radius);
+                let cover = if dx <= 0.0 || dy <= 0.0 { 1.0 } else { (radius - dx.hypot(dy) + 0.5).clamp(0.0, 1.0) };
+                *pixel = mix(*pixel, color, (cover * 255.0 + 0.5) as u32);
+            }
+        }
+    }
+
+    /// `mask` says for each pixel of a square how much of it is covered.
+    pub fn fill_mask(&mut self, mask: &[u8], size: i32, at: Point, color: Color) {
+        let shown = Rect::new(at.x, at.y, size, size).intersect(self.clip);
+        for y in shown.y..shown.bottom() {
+            let from = ((y - at.y) * size + shown.x - at.x) as usize;
+            for (pixel, cover) in self.row(y, shown.x, shown.right()).iter_mut().zip(&mask[from..]) {
+                *pixel = mix(*pixel, color, u32::from(*cover));
+            }
+        }
+    }
+}
+
+/// The screen has no transparency, but Windows leaves that part of its pixels undefined.
+pub fn make_opaque(pixels: &mut [u32]) {
+    for pixel in pixels {
+        *pixel |= 0xFF00_0000;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_outside_the_clip_changes() {
+        let mut pixels = vec![0xFF10_2030; 40 * 30];
+        let clip = Rect::new(5, 6, 7, 8);
+        let mut canvas = Canvas::new(&mut pixels, 40, 30, clip);
+        canvas.fill(Rect::new(-10, -10, 90, 90), Color::argb(100, 255, 0, 0));
+        canvas.fill_round(Rect::new(-2, -2, 30, 30), 9.0, Color::rgb(0, 255, 0));
+        canvas.fill_mask(&[255; 400], 20, Point { x: 0, y: 0 }, Color::rgb(0, 0, 255));
+        for (i, pixel) in pixels.iter().enumerate() {
+            let p = Point { x: i as i32 % 40, y: i as i32 / 40 };
+            assert_eq!(*pixel != 0xFF10_2030, clip.contains(p), "{p:?}");
+        }
+    }
+
+    #[test]
+    fn half_covered_is_half_mixed() {
+        assert_eq!(mix(0xFF00_0000, Color::rgb(255, 255, 255), 128), 0xFF80_8080);
+        assert_eq!(mix(0xFFFF_FFFF, Color::argb(110, 0, 0, 0), 255), 0xFF91_9191);
+    }
+}

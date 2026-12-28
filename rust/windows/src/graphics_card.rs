@@ -1,0 +1,252 @@
+//! Reads a monitor straight from the graphics card. That is faster than copying the screen, and also has fullscreen
+//! games that copying misses. Only the few calls that are needed are declared here.
+
+use std::ffi::c_void;
+use std::ptr::{null, null_mut};
+use std::time::{Duration, Instant};
+use windows_sys::core::{GUID, HRESULT};
+use windows_sys::Win32::Foundation::RECT;
+use windows_sys::Win32::Graphics::Gdi::HMONITOR;
+
+#[link(name = "d3d11", kind = "raw-dylib")]
+extern "system" {
+    fn D3D11CreateDevice(
+        adapter: *mut c_void, driver: i32, software: *mut c_void, flags: u32, levels: *const i32, level_count: u32,
+        sdk: u32, device: *mut *mut c_void, level: *mut i32, context: *mut *mut c_void,
+    ) -> HRESULT;
+}
+
+const DXGI_DEVICE: GUID = GUID::from_u128(0x54ec77fa_1377_44e6_8c32_88fd5f44c84c);
+const DXGI_OUTPUT_1: GUID = GUID::from_u128(0x00cddea8_939b_4b83_a340_a685226666cc);
+const DXGI_OUTPUT_6: GUID = GUID::from_u128(0x068346e8_aaec_4b84_add7_137f513f77a1);
+const TEXTURE_2D: GUID = GUID::from_u128(0x6f15aaf2_d208_4e89_9ab4_489535d34f9c);
+
+const HARDWARE: i32 = 1;
+const SDK_VERSION: u32 = 7;
+const BGRA: u32 = 87;
+const READABLE: u32 = 3;
+const CPU_READ: u32 = 0x20000;
+const MAP_READ: u32 = 1;
+const NOT_TURNED: i32 = 1;
+const HDR: u32 = 12;
+/// After this it is faster to copy the screen.
+const PATIENCE: Duration = Duration::from_millis(60);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct OutputInfo {
+    name: [u16; 32],
+    place: RECT,
+    attached: i32,
+    rotation: i32,
+    monitor: HMONITOR,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct OutputInfo1 {
+    info: OutputInfo,
+    bits_per_color: u32,
+    color_space: u32,
+    luminance_and_primaries: [f32; 11],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct FrameInfo {
+    last_present: i64,
+    last_pointer: i64,
+    frames: u32,
+    flags: [i32; 2],
+    pointer: [i32; 3],
+    metadata: u32,
+    shape: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct TextureInfo {
+    width: u32,
+    height: u32,
+    mips: u32,
+    array: u32,
+    format: u32,
+    samples: u32,
+    quality: u32,
+    usage: u32,
+    bind: u32,
+    cpu: u32,
+    misc: u32,
+}
+
+#[repr(C)]
+struct Mapped {
+    data: *const u8,
+    row: u32,
+    depth: u32,
+}
+
+/// The method in this slot of the object's table, with the object already filled in.
+macro_rules! call {
+    ($object:expr, $slot:literal, fn($($arg:ident: $type:ty),*) -> $result:ty) => {{
+        let this = $object.0;
+        let method: unsafe extern "system" fn(*mut c_void, $($type),*) -> $result =
+            std::mem::transmute(*(*(this as *const *const *const c_void)).add($slot));
+        move |$($arg: $type),*| method(this, $($arg),*)
+    }};
+}
+
+/// Holds one reference to a COM object.
+struct Com(*mut c_void);
+
+impl Drop for Com {
+    fn drop(&mut self) {
+        // SAFETY: every Com holds a reference of its own, and slot 2 of every COM object is Release.
+        unsafe { call!(self, 2, fn() -> u32)() };
+    }
+}
+
+unsafe fn made(result: HRESULT, object: *mut c_void) -> Option<Com> {
+    // Only made when there is one: dropping it calls into it.
+    if result >= 0 && !object.is_null() { Some(Com(object)) } else { None }
+}
+
+impl Com {
+    unsafe fn cast(&self, id: &GUID) -> Option<Com> {
+        let mut other = null_mut();
+        let result = call!(self, 0, fn(id: *const GUID, to: *mut *mut c_void) -> HRESULT)(id, &mut other);
+        made(result, other)
+    }
+}
+
+pub struct GraphicsCard {
+    device: Com,
+    context: Com,
+    /// Kept for the next picture, as long as that has the same size.
+    readable: Option<(Com, u32, u32)>,
+}
+
+impl GraphicsCard {
+    pub fn new() -> Option<Self> {
+        let (mut device, mut context) = (null_mut(), null_mut());
+        // SAFETY: both are valid places for the results.
+        unsafe {
+            let result = D3D11CreateDevice(
+                null_mut(), HARDWARE, null_mut(), 0, null(), 0, SDK_VERSION, &mut device, null_mut(), &mut context,
+            );
+            let (device, context) = (made(result, device), made(result, context));
+            Some(Self { device: device?, context: context?, readable: None })
+        }
+    }
+
+    /// None if it cannot be read this way: then it has to be copied from the screen.
+    pub fn read(&mut self, monitor: HMONITOR, width: u32, height: u32) -> Option<Vec<u32>> {
+        // SAFETY: the slots and types are those of dxgi.h, dxgi1_2.h, dxgi1_6.h and d3d11.h.
+        unsafe {
+            let output = self.output(monitor)?;
+            let mut duplication = null_mut();
+            // A new one always starts with a whole picture, also when nothing on the screen moves.
+            let result = call!(output, 22, fn(device: *mut c_void, to: *mut *mut c_void) -> HRESULT)(self.device.0, &mut duplication);
+            let duplication = made(result, duplication)?;
+            let start = Instant::now();
+            // The first one can be only the pointer that moved, without a picture. That is common while a video or a
+            // game draws straight to the screen: Windows first has to go back to composing the desktop.
+            while let Some(left) = PATIENCE.checked_sub(start.elapsed()).filter(|left| left.as_millis() > 0) {
+                let (mut frame, mut resource): (FrameInfo, _) = (std::mem::zeroed(), null_mut());
+                let result = call!(duplication, 8, fn(wait: u32, info: *mut FrameInfo, to: *mut *mut c_void) -> HRESULT)(
+                    left.as_millis() as u32, &mut frame, &mut resource,
+                );
+                let resource = made(result, resource)?;
+                let pixels = (frame.last_present != 0).then(|| self.copy(&resource, width, height));
+                drop(resource);
+                call!(duplication, 14, fn() -> HRESULT)();
+                if let Some(pixels) = pixels {
+                    return pixels;
+                }
+            }
+            None
+        }
+    }
+
+    /// Whether the card was removed or started again, after which nothing works with it any more.
+    pub fn is_gone(&self) -> bool {
+        // SAFETY: GetDeviceRemovedReason of d3d11.h.
+        unsafe { call!(self.device, 39, fn() -> HRESULT)() != 0 }
+    }
+
+    unsafe fn output(&self, monitor: HMONITOR) -> Option<Com> {
+        let mut adapter = null_mut();
+        let dxgi = self.device.cast(&DXGI_DEVICE)?;
+        let result = call!(dxgi, 7, fn(to: *mut *mut c_void) -> HRESULT)(&mut adapter);
+        let adapter = made(result, adapter)?;
+        for i in 0.. {
+            let mut output = null_mut();
+            let result = call!(adapter, 7, fn(i: u32, to: *mut *mut c_void) -> HRESULT)(i, &mut output);
+            let output = made(result, output)?;
+            let mut info: OutputInfo = std::mem::zeroed();
+            call!(output, 7, fn(to: *mut OutputInfo) -> HRESULT)(&mut info);
+            if info.monitor != monitor {
+                continue;
+            }
+            // Turned and HDR pictures would have to be changed first.
+            let mut more: OutputInfo1 = std::mem::zeroed();
+            if let Some(output) = output.cast(&DXGI_OUTPUT_6) {
+                call!(output, 27, fn(to: *mut OutputInfo1) -> HRESULT)(&mut more);
+            }
+            return if info.rotation > NOT_TURNED || more.color_space == HDR { None } else { output.cast(&DXGI_OUTPUT_1) };
+        }
+        None
+    }
+
+    unsafe fn copy(&mut self, resource: &Com, width: u32, height: u32) -> Option<Vec<u32>> {
+        let texture = resource.cast(&TEXTURE_2D)?;
+        let mut info = TextureInfo::default();
+        call!(texture, 10, fn(to: *mut TextureInfo) -> ())(&mut info);
+        if (info.width, info.height, info.format) != (width, height, BGRA) {
+            return None;
+        }
+        if !matches!(self.readable, Some((_, w, h)) if (w, h) == (width, height)) {
+            let wanted = TextureInfo { mips: 1, array: 1, samples: 1, quality: 0, usage: READABLE, bind: 0, cpu: CPU_READ, misc: 0, ..info };
+            let mut readable = null_mut();
+            let result = call!(self.device, 5, fn(info: *const TextureInfo, data: *const c_void, to: *mut *mut c_void) -> HRESULT)(
+                &wanted, null(), &mut readable,
+            );
+            self.readable = Some((made(result, readable)?, width, height));
+        }
+        let readable = &self.readable.as_ref()?.0;
+        call!(self.context, 47, fn(to: *mut c_void, from: *mut c_void) -> ())(readable.0, texture.0);
+        let mut mapped = Mapped { data: null(), row: 0, depth: 0 };
+        let result = call!(self.context, 14, fn(what: *mut c_void, part: u32, how: u32, flags: u32, to: *mut Mapped) -> HRESULT)(
+            readable.0, 0, MAP_READ, 0, &mut mapped,
+        );
+        if result < 0 {
+            return None;
+        }
+        let mut pixels = Vec::with_capacity(width as usize * height as usize);
+        for y in 0..height as usize {
+            let row = std::slice::from_raw_parts(mapped.data.add(y * mapped.row as usize) as *const u32, width as usize);
+            pixels.extend(row.iter().map(|pixel| pixel | 0xFF00_0000));
+        }
+        call!(self.context, 15, fn(what: *mut c_void, part: u32) -> ())(readable.0, 0);
+        Some(pixels)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_call_gives_nothing_and_does_not_crash() {
+        // SAFETY: there is no object to call into.
+        unsafe {
+            assert!(made(-1, null_mut()).is_none());
+            assert!(made(0, null_mut()).is_none());
+        }
+        // A monitor that does not exist cannot be read, and the card still works afterwards.
+        if let Some(mut card) = GraphicsCard::new() {
+            assert!(card.read(null_mut(), 10, 10).is_none());
+            assert!(!card.is_gone());
+        }
+    }
+}

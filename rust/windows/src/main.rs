@@ -1,0 +1,35 @@
+//! OddSnap in Rust, for Windows. Not released: a first part of the move from C#.
+#![cfg_attr(not(test), windows_subsystem = "windows")]
+
+#[cfg(windows)]
+mod clipboard;
+#[cfg(windows)]
+mod graphics_card;
+#[cfg(windows)]
+mod overlay;
+#[cfg(windows)]
+mod screen;
+#[cfg(windows)]
+mod selftest;
+#[cfg(windows)]
+mod tray;
+#[cfg(windows)]
+mod windows_app;
+
+#[cfg(windows)]
+fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain([0]).collect()
+}
+
+#[cfg(windows)]
+fn main() -> std::process::ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    windows_app::use_real_pixels();
+    match args.first().map(String::as_str) {
+        Some("--test") => selftest::run(args.get(1).and_then(|n| n.parse().ok()).unwrap_or(20), args.get(2).map(String::as_str)),
+        other => windows_app::run(other == Some("--made-up-screen")),
+    }
+}
+
+#[cfg(not(windows))]
+fn main() {}

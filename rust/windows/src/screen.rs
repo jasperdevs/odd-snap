@@ -1,0 +1,187 @@
+//! The monitor under the pointer, and a picture of it.
+
+use crate::graphics_card::GraphicsCard;
+use oddsnap_core::canvas::make_opaque;
+use oddsnap_core::geometry::Rect;
+use oddsnap_core::look::{Color, Look};
+use std::ptr::{null, null_mut};
+use windows_sys::Win32::Foundation::{POINT, RECT};
+use windows_sys::Win32::Graphics::Gdi::*;
+use windows_sys::Win32::System::Registry::*;
+use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
+
+#[derive(Clone, Copy)]
+pub struct Monitor {
+    pub handle: HMONITOR,
+    pub area: Rect,
+    /// Without the taskbar.
+    pub work: Rect,
+    pub scale: f32,
+}
+
+// A handle is only a number for Windows, which every thread may use.
+unsafe impl Send for Monitor {}
+
+fn rect(r: RECT) -> Rect {
+    Rect::edges(r.left, r.top, r.right, r.bottom)
+}
+
+impl Monitor {
+    pub fn under_pointer() -> Option<Self> {
+        // SAFETY: plain calls that fill in what they are given.
+        unsafe {
+            let mut p = POINT { x: 0, y: 0 };
+            GetCursorPos(&mut p); // stays 0, 0 on a hidden desktop, which is on the main monitor
+            let handle = MonitorFromPoint(p, MONITOR_DEFAULTTOPRIMARY);
+            let mut info: MONITORINFO = std::mem::zeroed();
+            info.cbSize = size_of::<MONITORINFO>() as u32;
+            if GetMonitorInfoW(handle, &mut info) == 0 {
+                return None;
+            }
+            let (mut dpi, mut same) = (96, 96);
+            GetDpiForMonitor(handle, MDT_EFFECTIVE_DPI, &mut dpi, &mut same);
+            Some(Self { handle, area: rect(info.rcMonitor), work: rect(info.rcWork), scale: dpi as f32 / 96.0 })
+        }
+    }
+}
+
+/// Also says whether it came from the graphics card.
+pub fn grab(card: &mut Option<GraphicsCard>, monitor: &Monitor) -> Option<(Vec<u32>, bool)> {
+    if card.as_ref().is_none_or(GraphicsCard::is_gone) {
+        *card = GraphicsCard::new();
+    }
+    let (w, h) = (monitor.area.w as u32, monitor.area.h as u32);
+    if let Some(pixels) = card.as_mut().and_then(|card| card.read(monitor.handle, w, h)) {
+        return Some((pixels, true));
+    }
+    copy_from_screen(monitor.area).map(|pixels| (pixels, false))
+}
+
+pub fn copy_from_screen(area: Rect) -> Option<Vec<u32>> {
+    let picture = Picture::new(area.w, area.h)?;
+    // SAFETY: the DC is given back, and the picture is as large as what is copied.
+    let copied = unsafe {
+        let screen = GetDC(null_mut());
+        let copied = BitBlt(picture.dc, 0, 0, area.w, area.h, screen, area.x, area.y, SRCCOPY);
+        ReleaseDC(null_mut(), screen);
+        if copied == 0 { eprintln!("copying the screen failed: {}", std::io::Error::last_os_error()); }
+        copied != 0
+    };
+    let mut pixels = picture.pixels().to_vec();
+    make_opaque(&mut pixels);
+    copied.then_some(pixels)
+}
+
+/// Pixels that Windows can draw into a window.
+pub struct Picture {
+    pub dc: HDC,
+    bitmap: HBITMAP,
+    before: HGDIOBJ,
+    data: *mut u32,
+    pub width: i32,
+    pub height: i32,
+}
+
+impl Picture {
+    pub fn new(width: i32, height: i32) -> Option<Self> {
+        if width <= 0 || height <= 0 {
+            return None;
+        }
+        // SAFETY: what gets made is freed in drop, or here if only a part of it could be made.
+        unsafe {
+            let info = BITMAPINFO { bmiHeader: header(width, -height), ..std::mem::zeroed() };
+            let dc = CreateCompatibleDC(null_mut());
+            let mut data = null_mut();
+            let bitmap = CreateDIBSection(null_mut(), &info, DIB_RGB_COLORS, &mut data, null_mut(), 0);
+            if dc.is_null() || bitmap.is_null() {
+                DeleteObject(bitmap);
+                DeleteDC(dc);
+                return None;
+            }
+            Some(Self { dc, bitmap, before: SelectObject(dc, bitmap), data: data as *mut u32, width, height })
+        }
+    }
+
+    fn len(&self) -> usize {
+        self.width as usize * self.height as usize
+    }
+
+    pub fn pixels(&self) -> &[u32] {
+        // SAFETY: Windows made this many pixels, and they live as long as the bitmap.
+        unsafe {
+            GdiFlush();
+            std::slice::from_raw_parts(self.data, self.len())
+        }
+    }
+
+    pub fn pixels_mut(&mut self) -> &mut [u32] {
+        // SAFETY: as above, and nobody else has them.
+        unsafe {
+            GdiFlush();
+            std::slice::from_raw_parts_mut(self.data, self.len())
+        }
+    }
+}
+
+impl Drop for Picture {
+    fn drop(&mut self) {
+        // SAFETY: all three were made in new.
+        unsafe {
+            SelectObject(self.dc, self.before);
+            DeleteObject(self.bitmap);
+            DeleteDC(self.dc);
+        }
+    }
+}
+
+/// 32 bits per pixel. With a negative height the first row is the top one.
+pub fn header(width: i32, height: i32) -> BITMAPINFOHEADER {
+    BITMAPINFOHEADER {
+        biSize: size_of::<BITMAPINFOHEADER>() as u32,
+        biWidth: width,
+        biHeight: height,
+        biPlanes: 1,
+        biBitCount: 32,
+        biCompression: BI_RGB,
+        biSizeImage: width as u32 * height.unsigned_abs() * 4,
+        biXPelsPerMeter: 0,
+        biYPelsPerMeter: 0,
+        biClrUsed: 0,
+        biClrImportant: 0,
+    }
+}
+
+fn setting<const N: usize>(key: &str, name: &str) -> Option<[u8; N]> {
+    let (key, name) = (crate::wide(key), crate::wide(name));
+    let (mut value, mut size) = ([0u8; N], N as u32);
+    // SAFETY: Windows writes at most `size` bytes.
+    let result = unsafe {
+        RegGetValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(), RRF_RT_ANY, null_mut(), value.as_mut_ptr() as _, &mut size)
+    };
+    (result == 0 && size as usize == N).then_some(value)
+}
+
+/// Dark or light and the accent color, as chosen in the settings of Windows.
+pub fn look(scale: f32) -> Look {
+    let dark = setting::<4>(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme") == Some([0; 4]);
+    // From light to dark. Windows itself uses the second one on dark and the fifth one on light.
+    let accent = setting::<32>(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent", "AccentPalette")
+        .map(|all| if dark { [all[4], all[5], all[6]] } else { [all[16], all[17], all[18]] })
+        .unwrap_or(if dark { [76, 194, 255] } else { [0, 95, 184] });
+    Look::new(dark, Color::rgb(accent[0], accent[1], accent[2]), scale)
+}
+
+/// Draws a part of a picture into a window.
+pub fn show(picture: &Picture, window: HDC, part: Rect) {
+    // SAFETY: both DCs are valid for the length of the call.
+    unsafe {
+        BitBlt(window, part.x, part.y, part.w, part.h, picture.dc, part.x, part.y, SRCCOPY);
+    }
+}
+
+pub fn invalidate(window: windows_sys::Win32::Foundation::HWND, part: Rect) {
+    let r = RECT { left: part.x, top: part.y, right: part.right(), bottom: part.bottom() };
+    // SAFETY: a window that is gone only makes this fail.
+    unsafe { InvalidateRect(window, if part.is_empty() { null() } else { &r }, 0) };
+}

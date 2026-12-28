@@ -1,0 +1,10 @@
+//! What OddSnap does on every system. Nothing in here calls a system: a small part per system gives it pictures,
+//! the pointer and the keyboard, and shows what it draws.
+
+pub mod bar;
+pub mod canvas;
+pub mod capture;
+pub mod geometry;
+pub mod icons;
+pub mod look;
+pub mod tools;
