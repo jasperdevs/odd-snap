@@ -82,5 +82,8 @@ fn tell(app: &App, kind: Kind, title: &str, body: &str) {
             settings::open(&app, Some("Stickers"));
         }
     };
+    if kind == Kind::Error {
+        app.sounds.play(Heard::Error);
+    }
     preview::tell(&message, &app.settings.borrow().clone(), Some(Box::new(open)));
 }

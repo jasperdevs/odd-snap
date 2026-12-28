@@ -124,19 +124,20 @@ pub fn ask_where_to_save(owner: HWND, now: Option<&Path>) -> Option<PathBuf> {
 
 /// `types` are names and endings, each with a zero after it. `index` is the one that is chosen first, from 1.
 pub fn ask_to_save(owner: HWND, name: &str, types: &str, ending: &str, index: u32) -> Option<PathBuf> {
-    ask(owner, name, types, ending, index, OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST, GetSaveFileNameW)
+    ask(owner, ("", name), types, ending, index, OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST, GetSaveFileNameW)
 }
 
-pub fn ask_to_open(owner: HWND, types: &str) -> Option<PathBuf> {
-    ask(owner, "", types, "", 1, OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY, GetOpenFileNameW)
+/// Without a title it is the one of Windows.
+pub fn ask_to_open(owner: HWND, title: &str, types: &str) -> Option<PathBuf> {
+    ask(owner, (title, ""), types, "", 1, OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY, GetOpenFileNameW)
 }
 
 type Dialog = unsafe extern "system" fn(*mut OPENFILENAMEW) -> i32;
 
-fn ask(owner: HWND, name: &str, types: &str, ending: &str, index: u32, flags: u32, show: Dialog) -> Option<PathBuf> {
+fn ask(owner: HWND, (title, name): (&str, &str), types: &str, ending: &str, index: u32, flags: u32, show: Dialog) -> Option<PathBuf> {
     let mut path = crate::wide(name);
     path.resize(32_768, 0);
-    let (types, ending) = (crate::wide(types), crate::wide(ending));
+    let (title, types, ending) = (crate::wide(title), crate::wide(types), crate::wide(ending));
     // SAFETY: all texts live until the dialog is closed, and the length of the buffer is the real one.
     unsafe {
         let mut ask = OPENFILENAMEW {
@@ -146,6 +147,7 @@ fn ask(owner: HWND, name: &str, types: &str, ending: &str, index: u32, flags: u3
             nFilterIndex: index,
             lpstrFile: path.as_mut_ptr(),
             nMaxFile: path.len() as u32,
+            lpstrTitle: if title.len() > 1 { title.as_ptr() } else { null_mut() },
             lpstrDefExt: ending.as_ptr(),
             Flags: flags | OFN_NOCHANGEDIR | OFN_EXPLORER,
             ..std::mem::zeroed()

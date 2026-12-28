@@ -3,6 +3,7 @@
 mod record;
 mod scroll;
 mod settings;
+mod sounds;
 mod sticker;
 mod updates;
 
@@ -36,6 +37,7 @@ use oddsnap_recording::ffmpeg::Finder;
 use oddsnap_recording::settings::RecordingSettings;
 use oddsnap_recording::windows::screen::can_read_windows;
 use oddsnap_setup::{Asked, Command};
+use oddsnap_sounds::{Event as Heard, Held, Sounds};
 use oddsnap_uploads::Stop;
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
@@ -131,6 +133,9 @@ struct App {
     /// Recordings that are being written.
     working: RefCell<Vec<std::thread::JoinHandle<()>>>,
     leaving: Cell<bool>,
+    sounds: Arc<Sounds>,
+    /// None are heard while the sound of the PC is recorded.
+    held: RefCell<Option<Held>>,
     /// For what still works on other threads when the program ends.
     stop: Stop,
     /// What Explorer sends to all windows when it started again.
@@ -182,6 +187,8 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
         working: RefCell::default(),
         leaving: Cell::default(),
         stop: Stop::default(),
+        sounds: sounds::new(&values, &log),
+        held: RefCell::default(),
         texts: RefCell::new(Rc::new(Texts::new(&settings.language, &system_language()))),
         waiting: Cell::default(),
         copy_only: Cell::default(),
@@ -243,6 +250,7 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
         record::leave(&app);
     }
     if let Some(app) = APP.take() {
+        app.sounds.close();
         app.save_settings();
     } // that also takes the icon away and writes history
     ExitCode::SUCCESS
@@ -304,6 +312,7 @@ impl App {
             self.texts.replace(Rc::new(Texts::new(&settings.language, &system_language())));
         }
         self.settings.replace(settings);
+        sounds::set(&self.sounds, values);
         // SAFETY: a message with only numbers. Not at once, because `values` can be old here.
         unsafe { PostMessageW(TRAY_WINDOW.get(), WM_THEMECHANGED, 0, 0) };
         self.log.turn(values.is_on("WriteDiagnosticLogs"));
@@ -401,6 +410,12 @@ impl App {
     }
 
     fn show(&self, message: Message) {
+        self.sounds.play(if message.kind == Kind::Error { Heard::Error } else { Heard::Capture });
+        self.show_quietly(message);
+    }
+
+    /// Without a sound.
+    fn show_quietly(&self, message: Message) {
         let settings = self.settings.borrow().clone();
         if preview::tell(&message, &settings, None).is_none() {
             self.tray.borrow().tell(&message.title, &message.body);
@@ -662,16 +677,18 @@ fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
     let Some(app) = APP.with(|a| a.borrow().clone()) else { return };
     if let Outcome::Color(at) = outcome {
         let color = labels::hex(pixels[(at.y * width + at.x) as usize]);
+        app.sounds.play(Heard::Color);
         app.note(NoteKind::Color, &color, "");
         let title = app.text(if app.copy_text(&color) { "Color copied" } else { "Color picked" });
         let [b, g, r, _] = pixels[(at.y * width + at.x) as usize].to_le_bytes();
-        app.show(Message { title, body: color, color: Some(Color::rgb(r, g, b)), ..Default::default() });
+        app.show_quietly(Message { title, body: color, color: Some(Color::rgb(r, g, b)), ..Default::default() });
         return;
     }
     if let Outcome::Use(what @ ("ocr" | "scan"), area) = outcome {
         let Some(image) = Image::cut(pixels, width, &Outcome::Area(area)) else { return };
         if what == "scan" {
-            app.tell("Scan", "Reading code...");
+            app.sounds.play(Heard::Scan);
+            app.show_quietly(Message { title: app.text("Scan"), body: app.text("Reading code..."), ..Default::default() });
         }
         let settings = app.settings.borrow().clone();
         let system = system_language();
@@ -768,7 +785,8 @@ fn keep_as(app: &App, image: Image, sticker: Option<sticker::Extra>) {
     if settings.copy && !is_copied {
         app.tell_error("Copy failed", "OddSnap could not copy the capture. The result flow will continue.", "");
     }
-    let shown = if settings.preview || !(settings.copy || settings.save || settings.history) {
+    let shown = if settings.preview || !(is_copied || settings.save || settings.history) {
+        app.sounds.play(Heard::Capture);
         preview::show(Rc::new(image.clone()), &settings, settings.pin_previews)
     } else {
         if sticker.is_some() {
@@ -852,9 +870,10 @@ fn was_read(app: &App, read: Read) {
         Read::Text(Ok(text)) if text.trim().is_empty() => app.tell("OCR", "No text found"),
         // The window with the text is not moved yet, so it is always copied.
         Read::Text(Ok(text)) => {
+            app.sounds.play(Heard::Text);
             app.note(NoteKind::Text, &text, "");
             match app.copy_text(&text) {
-                true => app.show(Message { title: app.text("OCR copied"), body: short(&text, 80), ..Default::default() }),
+                true => app.show_quietly(Message { title: app.text("OCR copied"), body: short(&text, 80), ..Default::default() }),
                 false => app.tell("OCR ready", "Clipboard copy failed."),
             }
         }
@@ -895,9 +914,11 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
             (tray::MESSAGE, WM_RBUTTONUP) => tray_menu(&app),
             (START, _) if w < COMMANDS.len() => start(&app, COMMANDS[w]),
             (WM_TIMER, _) if w == SAVE_SETTINGS => app.save_settings(),
+            (WM_TIMER, _) if w == sounds::RESTS => sounds::preview(&app),
             (WM_TIMER, _) if w == record::ENCODING => record::is_encoding(&app),
             (WM_TIMER, _) => count_down(&app),
             (settings::CHANGED, _) => take_shortcuts(&app),
+            (sounds::CHECKED, _) => sounds::checked(&app, *Box::from_raw(l as *mut sounds::Checked)),
             (settings::ACT, _) => settings::act(&app, &Box::from_raw(l as *mut String)),
             (settings::DEVICES, _) => {
                 drop(Box::from_raw(l as *mut ()));

@@ -87,7 +87,17 @@ impl oddsnap_pages::App for Pages {
     }
 
     fn save(&self, values: &mut Values) -> bool {
-        self.app.write_settings(values)
+        let is_other = sounds::are_other(&self.app.values.borrow(), values);
+        if is_other && oddsnap_sounds::own::needs_file(sounds::pack(values), values.text(sounds::OWN)) {
+            // Without a file the pack stays as it is.
+            self.act("choose-capture-sound");
+            return false;
+        }
+        let is_saved = self.app.write_settings(values);
+        if is_saved && is_other {
+            sounds::preview_soon();
+        }
+        is_saved
     }
 
     fn more(&self, more: More) -> Vec<Choice> {
@@ -107,6 +117,10 @@ impl oddsnap_pages::App for Pages {
 
     fn live(&self, name: &str) -> Option<String> {
         match name {
+            "sound-file" => {
+                let values = self.app.values.borrow();
+                oddsnap_sounds::own::shown_name(sounds::pack(&values), values.text(sounds::OWN)).map(str::to_owned)
+            }
             "version" => Some(format!("OddSnap {}", updates::version(&self.app.program))),
             "update" => {
                 let row = updates::row(&self.app);
@@ -137,7 +151,7 @@ impl oddsnap_pages::App for Pages {
             _ => {}
         }
         // The others wait for parts that are not in the app yet. A button that does nothing must not look like one that does.
-        ButtonState { enabled: matches!(action, "export-settings" | "import-settings" | "reset-settings" | "reset-toolbar" | "reset-preview-buttons"), ..Default::default() }
+        ButtonState { enabled: matches!(action, "export-settings" | "import-settings" | "reset-settings" | "reset-toolbar" | "reset-preview-buttons" | "play-capture-sound" | "choose-capture-sound"), ..Default::default() }
     }
 
     fn act(&self, action: &str) {
@@ -164,6 +178,8 @@ pub(super) fn act(app: &App, action: &str) {
         "export-settings" => export(app),
         "import-settings" => import(app),
         "check-for-updates" => updates::check(app, true),
+        "play-capture-sound" => sounds::preview(app),
+        "choose-capture-sound" => sounds::choose(app),
         "update" => updates::press(app),
         "reset-settings" => {
             let mut new = app.values.borrow().clone();
@@ -179,7 +195,7 @@ pub(super) fn act(app: &App, action: &str) {
 
 const JSON: &str = "JSON\0*.json\0";
 
-fn owner() -> HWND {
+pub(super) fn owner() -> HWND {
     window::handle().unwrap_or(0) as HWND
 }
 
@@ -197,7 +213,7 @@ fn export(app: &App) {
 
 fn import(app: &App) {
     app.busy.set(true);
-    let path = files::ask_to_open(owner(), JSON);
+    let path = files::ask_to_open(owner(), "", JSON);
     app.busy.set(false);
     let Some(path) = path else { return };
     let mut new = app.values.borrow().clone();
@@ -229,7 +245,7 @@ fn read_import(path: &Path) -> Result<String, Option<std::io::Error>> {
 }
 
 /// Everything at once. False when it could not be saved, and then nothing is different.
-fn replace(app: &App, mut new: Values) -> bool {
+pub(super) fn replace(app: &App, mut new: Values) -> bool {
     let is_saved = app.write_settings(&mut new);
     if is_saved {
         app.values.replace(new);

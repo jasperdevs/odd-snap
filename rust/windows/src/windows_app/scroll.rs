@@ -30,12 +30,14 @@ pub(super) fn start(app: &App) {
 pub(super) fn chosen(app: &App, area: Rect) {
     let texts = app.texts.borrow().clone();
     let window = TRAY_WINDOW.get() as isize;
+    let sounds = app.sounds.clone();
     let is_open = scrolling::start(scrolling::Start {
         area,
         manual: app.values.borrow().int("ScrollingCaptureMode") == 1,
         ui_scale: app.settings.borrow().ui_scale,
         text: Box::new(move |text| texts.translate(text).into_owned()),
         frames: record::screen(app, area),
+        stopped: Box::new(move || sounds.play(Heard::RecordStop)),
         done: Box::new(move |page| {
             let page = Box::into_raw(Box::new(page));
             // SAFETY: as in `in_background`.
@@ -46,7 +48,9 @@ pub(super) fn chosen(app: &App, area: Rect) {
             }
         }),
     });
-    if !is_open {
+    if is_open {
+        app.sounds.play(Heard::RecordStart);
+    } else {
         app.tell_error("Scroll capture error", "OddSnap could not start scrolling capture. Try again with a visible scrollable window.", "");
     }
 }

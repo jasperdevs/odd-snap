@@ -39,6 +39,8 @@ pub struct Start {
     pub ui_scale: f32,
     pub text: Box<dyn Fn(&str) -> String>,
     pub frames: OpenFrames,
+    /// No more pictures are taken. The page comes a moment later.
+    pub stopped: Box<dyn Fn()>,
     pub done: Done,
 }
 
@@ -53,6 +55,7 @@ struct Run {
     ask: Sender<Ask>,
     manual: bool,
     text: Box<dyn Fn(&str) -> String>,
+    stopped: Box<dyn Fn()>,
     progress: Progress,
     since: Instant,
     /// Down is held, and the page is scrolled.
@@ -98,7 +101,7 @@ pub fn start(start: Start) -> bool {
     if is_open() {
         return true;
     }
-    let Start { area, manual, ui_scale, text, frames, done } = start;
+    let Start { area, manual, ui_scale, text, frames, stopped, done } = start;
     let first = status(&*text, Says::Begin, manual);
     let Some(mut windows) = Beside::new(area, Color::rgb(255, 255, 255), ui_scale, None, first, buttons(&*text, manual), Some(on_message)) else {
         return false;
@@ -121,7 +124,7 @@ pub fn start(start: Start) -> bool {
         collect((area.w, area.h), manual, frames, &asked, &|added, count| tell(ADDED, added as usize, count), &|| tell(FAILED, 0, 0), done);
     });
     RUN.set(Some(Run {
-        windows, ask, manual, text, progress: Progress::default(), since: Instant::now(), scrolls: Arc::default(), is_over: Arc::default(),
+        windows, ask, manual, text, stopped, progress: Progress::default(), since: Instant::now(), scrolls: Arc::default(), is_over: Arc::default(),
     }));
     // It gets the keys, until the user clicks into the page.
     // SAFETY: the window belongs to this thread.
@@ -191,6 +194,7 @@ fn finish() {
     // The windows go now. The page comes when it is ready.
     if let Some(run) = RUN.with(|run| run.try_borrow_mut().ok()?.take()) {
         let _ = run.ask.send(Ask::Finish);
+        (run.stopped)();
     }
 }
 

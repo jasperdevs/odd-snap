@@ -103,6 +103,7 @@ pub(super) fn start(app: &App, format: Option<Recorded>) {
     let behind = unsafe { GetForegroundWindow() };
     *app.wanted.borrow_mut() = Some(Wanted { formats, settings, ffmpeg, behind });
     app.area.set(area);
+    app.sounds.prepare_record_start();
     let start = Start { tool: "rect", tip: &|_| String::new(), adjust, prompt: Some(prompt) };
     app.overlay.open(&monitor, area, picture, &app.settings.borrow(), start);
 }
@@ -153,7 +154,12 @@ fn record(app: &App, wanted: Wanted, area: Rect, format: usize) -> oddsnap_recor
     }
     let what = What { path, format, size: Size::new(area.w, area.h) };
     *app.improving.borrow_mut() = Some((settings.clone(), ffmpeg.clone()));
-    Ok(Box::new((Session::start(ffmpeg, what, &settings, sources, clock, report)?, watcher)))
+    // Before the start sound, which would be in the recording too.
+    let held = sources.desktop.is_some().then(|| app.sounds.hold());
+    app.sounds.play(Heard::RecordStart);
+    let session = Session::start(ffmpeg, what, &settings, sources, clock, report)?;
+    app.held.replace(held);
+    Ok(Box::new((session, watcher)))
 }
 
 fn plain_screen(app: &App, area: Rect) -> OpenFrames {
@@ -207,6 +213,7 @@ fn ended(end: End) {
     let Some(app) = APP.with(|a| a.borrow().clone()) else { return };
     app.show_state();
     let wanted = app.improving.take();
+    let held = app.held.take();
     match end {
         End::Cancelled => {}
         End::Failed(why) => {
@@ -217,8 +224,12 @@ fn ended(end: End) {
             // SAFETY: the window belongs to this thread.
             unsafe { SetTimer(TRAY_WINDOW.get(), ENCODING, 300, None) };
             let leaving = app.leaving.get();
+            let sounds = app.sounds.clone();
             app.work(move |window| {
-                let result = session.finish().map(|done| {
+                let result = session.finish();
+                drop(held);
+                sounds.play(Heard::RecordStop);
+                let result = result.map(|done| {
                     // Leaving has no time for more.
                     let unchanged = wanted.filter(|_| !leaving).and_then(|(settings, ffmpeg)| {
                         let tell = &mut |step| send_to(window, News::Step(step));
