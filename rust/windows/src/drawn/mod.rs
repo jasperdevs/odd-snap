@@ -30,6 +30,11 @@ thread_local! {
     static START: Instant = Instant::now();
 }
 
+/// The key for menus, and Shift+F10, which not every keyboard needs.
+pub fn opens_menu(input: &Input) -> bool {
+    matches!(input, Input::Key { code: 0x5D, .. }) || matches!(input, Input::Key { code: 0x79, held, .. } if held.shift && !held.ctrl && !held.alt)
+}
+
 pub fn fonts() -> SharedFonts {
     FONTS.with(|fonts| fonts.clone() as SharedFonts)
 }

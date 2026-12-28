@@ -716,6 +716,8 @@ pub mod reading {
     use oddsnap_core::image::Image;
     use oddsnap_core::read_text::Line;
 
+    pub const NAME: &str = "winocr-v2";
+
     pub fn read(_image: &Image, _chosen: &str, _own: &str) -> Result<String, String> {
         Ok(String::new())
     }

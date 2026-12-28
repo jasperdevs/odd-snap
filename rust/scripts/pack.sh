@@ -31,7 +31,7 @@ osx-x64) target=x86_64-apple-darwin whisper=macos-x64 ;;
 esac
 
 rm -rf "$work"
-mkdir -p "$out" "$work/publish/runtimes/$whisper"
+mkdir -p "$out" "$work/publish"
 # The oldest macOS that OddSnap starts on. Info.plist has it too.
 export ODDSNAP_RELEASED=1 ODDSNAP_VERSION=$version MACOSX_DEPLOYMENT_TARGET=13.0
 cargo build --manifest-path rust/Cargo.toml --locked --release -p oddsnap-windows --target "$target" --target-dir rust/target/released
@@ -48,11 +48,24 @@ if [[ $rid = linux-* ]]; then
 fi
 
 # The speech model of captions runs in a library of its own.
-package=$work/whisper.nupkg
-curl -fsSL --retry 3 https://api.nuget.org/v3-flatcontainer/whisper.net.runtime/1.9.1/whisper.net.runtime.1.9.1.nupkg -o "$package"
-sum=b5224f0dad44d5eb8233e5d83f4333a8a3fccadc77095f50f361f06d65e0736b
-[ "$( (sha256sum "$package" 2>/dev/null || shasum -a 256 "$package") | cut -d' ' -f1 | tr -d '\\')" = "$sum" ] || { echo "Whisper is not the one that was tested." >&2; exit 1; }
-unzip -q -j "$package" "build/$whisper/*" -d "$work/publish/runtimes/$whisper"
+part() { # name, version, sha256, files in it, folder
+    local package=$work/$1.nupkg sum
+    curl -fsSL --retry 3 "https://api.nuget.org/v3-flatcontainer/$1/$2/$1.$2.nupkg" -o "$package"
+    sum=$( (sha256sum "$package" 2>/dev/null || shasum -a 256 "$package") | cut -d' ' -f1 | tr -d '\\')
+    [ "$sum" = "$3" ] || { echo "$1 is not the one that was tested." >&2; exit 1; }
+    mkdir -p "$5"
+    unzip -q -j "$package" "$4" -d "$5"
+}
+part whisper.net.runtime 1.9.1 b5224f0dad44d5eb8233e5d83f4333a8a3fccadc77095f50f361f06d65e0736b "build/$whisper/*" "$work/publish/runtimes/$whisper"
+
+# What runs the models of stickers. On Windows OddSnap downloads it when someone wants one.
+onnx() { part microsoft.ml.onnxruntime "$1" "$2" "runtimes/$rid/native/libonnxruntime.*" "$work/publish/runtimes/$rid/native"; }
+case $rid in
+win-*) ;;
+# The last one that still runs on Macs with a processor from Intel.
+osx-x64) onnx 1.23.2 25fe172f7fcdf34f2b5b02c8b997f6b88abc282956849d4af4335af23d0c4e4a ;;
+*) onnx 1.32.0 a9150bc2992cbbb6722070da9910e1ffa989a8bfc67bdd5bb8e745ca755641db ;;
+esac
 
 options=(--packId JasperDevs.OddSnap --packVersion "$version" --packTitle OddSnap --packAuthors jasperdevs --mainExe "OddSnap$ending"
     --channel "$rid" --runtime "$rid" --releaseNotes docs/CHANGELOG.md --outputDir "$out")

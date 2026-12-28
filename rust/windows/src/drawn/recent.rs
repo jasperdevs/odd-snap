@@ -39,7 +39,6 @@ pub trait App {
 }
 
 const TIP: usize = 1;
-const MENU: u32 = 0x5D;
 
 struct Open {
     window: Handle,
@@ -343,7 +342,7 @@ fn hears(window: Handle, input: Input) -> bool {
             with(|open| open.recent.scroll_by(-steps * open.recent.area_of(Hit::Row(0)).h));
             draw_again();
         }
-        Input::Key { code: MENU, .. } => {
+        input if super::opens_menu(&input) => {
             let action = with(|open| {
                 let i = open.recent.rows().iter().position(|entry| Some(entry) == open.recent.selected())?;
                 Some(RecentAction::AskMore(open.recent.rows()[i].clone(), open.recent.area_of(Hit::More(i))))

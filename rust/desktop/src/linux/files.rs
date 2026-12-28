@@ -103,7 +103,12 @@ pub fn ask_to_save(owner: Handle, name: &str, types: Types, ending: &str) -> Opt
 fn save(owner: Handle, name: &str, folder: Option<&Path>, types: Types, ending: &str) -> Option<PathBuf> {
     let path = ask(owner, &translate("Save"), Wish::Save { name, folder: folder.filter(|folder| folder.is_dir()) }, types)?;
     // The desktops do not add one themselves. With it, the name can be one that is there already, and nobody was asked.
-    if path.extension().is_some() || ending.is_empty() {
+    // In "shot 10.30" the last part is not one.
+    let has_one = path.extension().is_some_and(|own| {
+        let own = own.to_string_lossy().to_lowercase();
+        own == ending || types.iter().any(|(_, endings)| endings.contains(&"*") || endings.contains(&own.as_str()))
+    });
+    if has_one || ending.is_empty() {
         return Some(path);
     }
     let whole = path.with_file_name(format!("{}.{ending}", path.file_name()?.to_string_lossy()));
@@ -157,8 +162,8 @@ pub fn seconds_here(moment: SystemTime) -> (i64, i32) {
 }
 
 pub fn delete_asked(path: &Path) -> Result<bool, i32> {
-    let is_gone = recycle(path).is_ok_and(|is_recycled| is_recycled || std::fs::remove_file(path).is_ok());
-    if is_gone { Ok(true) } else { Err(std::io::Error::last_os_error().raw_os_error().unwrap_or(0)) }
+    let gone = recycle(path).and_then(|is_recycled| if is_recycled { Ok(()) } else { std::fs::remove_file(path) });
+    gone.map(|()| true).map_err(|error| error.raw_os_error().unwrap_or(0))
 }
 
 pub fn is_in_use(_path: &Path) -> bool {

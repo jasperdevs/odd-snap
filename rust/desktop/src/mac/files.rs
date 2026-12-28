@@ -162,8 +162,8 @@ pub fn seconds_here(moment: SystemTime) -> (i64, i32) {
 }
 
 pub fn delete_asked(path: &Path) -> Result<bool, i32> {
-    let is_gone = recycle(path).is_ok_and(|is_recycled| is_recycled || std::fs::remove_file(path).is_ok());
-    if is_gone { Ok(true) } else { Err(std::io::Error::last_os_error().raw_os_error().unwrap_or(0)) }
+    let gone = recycle(path).and_then(|is_recycled| if is_recycled { Ok(()) } else { std::fs::remove_file(path) });
+    gone.map(|()| true).map_err(|error| error.raw_os_error().unwrap_or(0))
 }
 
 pub fn is_in_use(_path: &Path) -> bool {

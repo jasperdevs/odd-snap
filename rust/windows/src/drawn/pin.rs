@@ -15,9 +15,6 @@ use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
-/// The key for menus.
-const MENU: u32 = 0x5D;
-
 pub struct Pins {
     host: Rc<dyn Host>,
     open: RefCell<Vec<Rc<Pinned>>>,
@@ -196,7 +193,7 @@ impl Pinned {
             Input::Wheel { steps, .. } => (0..steps.abs()).for_each(|_| {
                 self.act(|pin| pin.wheel(steps > 0, input::pointer(), input::held()));
             }),
-            Input::Key { code: MENU, .. } => {
+            input if super::opens_menu(&input) => {
                 let place = self.pin.borrow().place();
                 self.show_menu(Point { x: place.x + place.w / 2, y: place.y + place.h / 2 });
                 return true;

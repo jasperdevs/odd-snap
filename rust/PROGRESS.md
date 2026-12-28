@@ -70,11 +70,11 @@ its last run on a hidden desktop, so **no window of the present app was seen yet
 | Everything else | see `FEATURES.md` | |
 
 ### Left on Linux
-Dragging text and pictures onto windows, trying it on real desktops.
+Trying it on real desktops.
 
 ### Left on the Mac
 Glass behind the bars that OddSnap draws, the main menu, window buttons for languages from right to left, wallpapers that
-need permission, dragging text and pictures onto windows, trying it.
+need permission, trying it.
 
 Screen readers find nothing in what OddSnap draws itself on Linux and the Mac. That is the same in the C# app.
 

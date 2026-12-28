@@ -140,6 +140,7 @@ fn hear(x: &X, overlay: &InputOverlay, event: &Event) {
             let held = [(8, ALT), (4, CTRL), (1, SHIFT), (64, WINDOWS)].into_iter().filter(|(bit, _)| state & bit != 0).map(|(_, own)| own).sum();
             overlay.press(held, layout.key(code, state), keys::typed(layout.symbol(code, state)).as_deref());
         }
+        Event::MappingNotify(_) => surface::forget_layout(),
         _ => {}
     }
 }

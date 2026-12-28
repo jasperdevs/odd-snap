@@ -7,6 +7,8 @@ use oddsnap_core::read_text::{in_lines, is_long, Line};
 use oddsnap_pictures::read::Reader;
 use std::sync::{Mutex, PoisonError};
 
+pub use system::NAME;
+
 /// One picture at a time: each needs a lot of memory, and no system is faster with more.
 static ONE: Mutex<()> = Mutex::new(());
 

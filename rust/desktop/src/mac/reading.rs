@@ -24,9 +24,12 @@ fn known() -> &'static [String] {
     })
 }
 
+/// Its name in the history. With another one, pictures are read again.
+pub const NAME: &str = "vision-v1";
+const NO_LANGUAGE: &str = "macOS has no text recognition for this language.";
+
 pub fn read(image: &Image, chosen: &str, own: &str) -> Result<String, String> {
-    // No language is no text, as on Windows.
-    let Some(tag) = names::language(known(), chosen, own) else { return Ok(String::new()) };
+    let tag = names::language(known(), chosen, own).ok_or(NO_LANGUAGE)?;
     let (w, h) = best_size(image.width, image.height, tag);
     let scaled = ((w, h) != (image.width, image.height)).then(|| image.scaled(w, h, Color::rgb(255, 255, 255)));
     let lines = recognize(scaled.as_ref().unwrap_or(image), tag)?;
@@ -35,7 +38,7 @@ pub fn read(image: &Image, chosen: &str, own: &str) -> Result<String, String> {
 }
 
 pub fn lines(image: &Image, chosen: &str, own: &str) -> Result<Vec<Line>, String> {
-    let tag = names::language(known(), chosen, own).ok_or("macOS has no text recognition for this language.")?;
+    let tag = names::language(known(), chosen, own).ok_or(NO_LANGUAGE)?;
     recognize(image, tag)
 }
 

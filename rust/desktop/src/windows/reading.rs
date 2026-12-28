@@ -9,6 +9,9 @@ use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
 use windows::Media::Ocr::OcrEngine;
 use windows::Storage::Streams::DataWriter;
 
+/// Its name in the history. With another one, pictures are read again.
+pub const NAME: &str = "winocr-v2";
+
 /// Slow, so not on the thread of the windows. `chosen` is a language tag or "auto", `own` what the user reads.
 pub fn read(image: &Image, chosen: &str, own: &str) -> std::result::Result<String, String> {
     read_with(image, chosen, own).map_err(|error| error.message())

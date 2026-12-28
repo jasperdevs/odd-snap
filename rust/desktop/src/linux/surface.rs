@@ -917,6 +917,11 @@ pub fn give_memory_back() {
 
 // What X says
 
+/// The keyboard is another one now. Each thread has to be told.
+pub fn forget_layout() {
+    LAYOUT.set(None);
+}
+
 pub fn layout(x: &X) -> Rc<Layout> {
     if let Some(layout) = LAYOUT.with_borrow(Clone::clone) {
         return layout;
@@ -972,7 +977,7 @@ pub fn handle(event: Happened) {
         Happened::FocusOut(event) => focus(x, &event, false),
         Happened::ClientMessage(event) => message(x, &event),
         Happened::MappingNotify(event) if event.request != Mapping::POINTER => {
-            LAYOUT.set(None);
+            forget_layout();
             shortcuts::keys_changed(x);
         }
         Happened::PropertyNotify(event) if event.window == x.root => {

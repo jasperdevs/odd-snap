@@ -9,6 +9,8 @@ use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
+/// Its name in the history. With another one, pictures are read again.
+pub const NAME: &str = "tesseract-v1";
 const MISSING: &str = "Text recognition needs Tesseract. Install the package tesseract-ocr with the software manager of your system and try again.";
 const LONGEST: i32 = 32_000;
 

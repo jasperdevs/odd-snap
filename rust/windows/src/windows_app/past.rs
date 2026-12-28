@@ -13,9 +13,6 @@ use std::ffi::OsString;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-/// What read the text of screenshots. What another version read is read again.
-const READER: &str = "winocr-v2";
-
 pub(super) const REREAD: usize = 7;
 /// So that it does not slow down the start.
 const REREAD_AFTER: u32 = 20_000;
@@ -82,7 +79,7 @@ fn with_index(app: &App, then: impl FnOnce(&Rc<App>) + Send + 'static) {
     let (log, earlier) = (app.log.clone(), app.program.history().earlier.first().cloned());
     app.history.jobs().run(move |history| {
         let to = log.clone();
-        let index = SearchIndex::new(history.database(), READER, Box::new(move |what| to.warning(what)));
+        let index = SearchIndex::new(history.database(), reading::NAME, Box::new(move |what| to.warning(what)));
         let read = index.load(earlier.as_deref()).or_else(|why| {
             if !why.is_damage() {
                 return Err(why);
@@ -160,7 +157,7 @@ pub(super) fn reread(app: &App) {
         return;
     }
     let log = app.log.clone();
-    app.history.jobs().run(move |history| match SearchIndex::has_older_readings(&history.database(), READER) {
+    app.history.jobs().run(move |history| match SearchIndex::has_older_readings(&history.database(), reading::NAME) {
         Ok(true) => run_here(|app| read_pictures(app, false)),
         Ok(false) => {}
         Err(why) => log.error(&format!("startup.reread-history: {why}")),

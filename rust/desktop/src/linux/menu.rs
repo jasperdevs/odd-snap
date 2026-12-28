@@ -57,7 +57,14 @@ pub fn show(_owner: Handle, rows: &[Row], at: Point, corner: Corner, right_to_le
     }
     // All of the mouse and the keyboard comes here, so a click elsewhere closes the menu and does nothing else.
     let mask = EventMask::BUTTON_PRESS | EventMask::BUTTON_RELEASE | EventMask::POINTER_MOTION;
-    let _ = x.c.grab_pointer(false, window, mask, GrabMode::ASYNC, GrabMode::ASYNC, x11rb::NONE, x11rb::NONE, x11rb::CURRENT_TIME).map(|asked| asked.reply());
+    // The program that was clicked can still have the mouse for a moment.
+    for _ in 0..20 {
+        let asked = x.c.grab_pointer(false, window, mask, GrabMode::ASYNC, GrabMode::ASYNC, x11rb::NONE, x11rb::NONE, x11rb::CURRENT_TIME);
+        match asked.ok().and_then(|asked| asked.reply().ok()) {
+            Some(reply) if reply.status != GrabStatus::SUCCESS => std::thread::sleep(std::time::Duration::from_millis(10)),
+            _ => break,
+        }
+    }
     let _ = x.c.grab_keyboard(false, window, x11rb::CURRENT_TIME, GrabMode::ASYNC, GrabMode::ASYNC).map(|asked| asked.reply());
     events::wait_until(&|| end.get().is_some());
     let _ = x.c.ungrab_pointer(x11rb::CURRENT_TIME);
