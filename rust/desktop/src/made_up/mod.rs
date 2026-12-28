@@ -582,7 +582,7 @@ pub mod recorded {
     use oddsnap_core::geometry::Rect;
     use oddsnap_recording::source::{Heard, OpenCamera, OpenFrames, SoundSource};
     use oddsnap_recording::sound::SoundFormat;
-    use oddsnap_recording::{Error, Result};
+    use oddsnap_recording::{Error, Report, Result};
 
     struct Silence;
 
@@ -607,7 +607,7 @@ pub mod recorded {
 
     pub fn cancel() {}
 
-    pub fn screen(area: Rect, _pointer: bool) -> (OpenFrames, bool) {
+    pub fn screen(area: Rect, _pointer: bool, _compatible: bool, _report: Report) -> (OpenFrames, bool) {
         (Box::new(move || Ok(Box::new(Still(area)))), false)
     }
 
@@ -646,7 +646,7 @@ pub mod open_with {
         true
     }
 
-    pub fn share(_path: &Path, _beside: Rect) -> Result<(), String> {
+    pub fn share(_path: &Path, _beside: Rect, _words: &dyn Fn(&str) -> String) -> Result<(), String> {
         Ok(())
     }
 

@@ -1,6 +1,6 @@
 //! Files and folders, and the clock.
 
-use crate::events::Handle;
+use crate::handle::Handle;
 use crate::system::files as system;
 use std::path::{Path, PathBuf};
 

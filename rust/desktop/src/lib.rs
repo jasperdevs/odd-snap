@@ -31,21 +31,22 @@ macro_rules! not_yet_for_windows {
 }
 
 not_yet_for_windows! {
-    pub mod clipboard;
-    pub mod events;
-    pub mod files;
-    pub mod input;
-    pub mod menu;
-    pub mod open_with;
-    pub mod recorded;
     pub mod screen;
-    pub mod shortcuts;
-    pub mod this_pc;
-    pub mod tray;
-    pub mod window_list;
-
-    pub use system::letters::SystemFonts;
     pub use system::reading::SystemReader;
-    pub use system::secrets::ThisUser;
-    pub use system::sounds::SystemSounds;
 }
+
+pub mod clipboard;
+pub mod events;
+pub mod files;
+pub mod input;
+pub mod menu;
+pub mod open_with;
+pub mod recorded;
+pub mod shortcuts;
+pub mod this_pc;
+pub mod tray;
+pub mod window_list;
+
+pub use system::letters::SystemFonts;
+pub use system::secrets::ThisUser;
+pub use system::sounds::SystemSounds;

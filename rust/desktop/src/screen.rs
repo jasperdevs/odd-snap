@@ -1,6 +1,6 @@
 //! The monitors, pictures of them, and how the system looks.
 
-use crate::events::Handle;
+use crate::handle::Handle;
 use crate::system::screen as system;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;

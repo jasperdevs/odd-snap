@@ -1,6 +1,6 @@
 //! Small questions to the system.
 
-use crate::events::Handle;
+use crate::handle::Handle;
 use crate::system::this_pc as system;
 
 /// The language that the system shows its texts in, such as "fr-FR".

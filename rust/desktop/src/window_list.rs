@@ -1,6 +1,6 @@
 //! The windows of all programs.
 
-use crate::events::Handle;
+use crate::handle::Handle;
 use crate::system::window_list as system;
 use oddsnap_core::capture::Window;
 use oddsnap_core::geometry::{Point, Rect};

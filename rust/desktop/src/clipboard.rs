@@ -2,20 +2,48 @@
 
 use crate::system::clipboard as system;
 use oddsnap_core::image::Image;
+use std::cell::Cell;
 use std::path::Path;
 
+/// Or why it is not copied, in English.
+pub type Copied = Result<(), &'static str>;
+const BUSY: &str = "Windows clipboard is busy or unavailable. Try again in a moment.";
+const GONE: &str = "The file is no longer on disk.";
+
+thread_local! {
+    static FAILED: Cell<Option<fn()>> = const { Cell::new(None) };
+}
+
+/// Calls this each time that the system does not let anything be copied.
+pub fn when_busy(failed: fn()) {
+    FAILED.set(Some(failed));
+}
+
+fn told(is_copied: bool) -> Copied {
+    if is_copied {
+        return Ok(());
+    }
+    if let Some(failed) = FAILED.get() {
+        failed();
+    }
+    Err(BUSY)
+}
+
 /// As a picture, and as a file for programs that take one. On Linux it is still there after OddSnap ended if a clipboard
-/// manager runs. False when the clipboard could not be used.
-pub fn copy(image: &Image, path: Option<&Path>) -> bool {
-    system::copy(image, path)
+/// manager runs.
+pub fn copy(image: &Image, path: Option<&Path>) -> Copied {
+    told(system::copy(image, path))
 }
 
-pub fn copy_text(text: &str) -> bool {
-    system::copy_text(text)
+pub fn copy_text(text: &str) -> Copied {
+    told(system::copy_text(text))
 }
 
-pub fn copy_file(path: &Path) -> bool {
-    system::copy_file(path)
+pub fn copy_file(path: &Path) -> Copied {
+    if !path.is_file() {
+        return Err(GONE);
+    }
+    told(system::copy_file(path))
 }
 
 pub fn text() -> Option<String> {

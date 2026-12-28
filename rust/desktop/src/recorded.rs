@@ -3,7 +3,7 @@
 use crate::system::recorded as system;
 use oddsnap_core::geometry::Rect;
 use oddsnap_recording::source::{OpenCamera, OpenFrames, SoundSource};
-use oddsnap_recording::Result;
+use oddsnap_recording::{Report, Result};
 
 pub struct Device {
     pub id: String,
@@ -22,9 +22,10 @@ pub fn cancel() {
 }
 
 /// Pictures of this part of the screen, one after another, without the windows of OddSnap that are not in captures.
-/// The second says whether the system puts the pointer in itself.
-pub fn screen(area: Rect, pointer: bool) -> (OpenFrames, bool) {
-    system::screen(area, pointer)
+/// The second says whether the system puts the pointer in itself. `compatible`: only the oldest way, for PCs where
+/// others go wrong. `report` hears what goes wrong meanwhile.
+pub fn screen(area: Rect, pointer: bool, compatible: bool, report: Report) -> (OpenFrames, bool) {
+    system::screen(area, pointer, compatible, report)
 }
 
 pub fn microphones() -> Vec<Device> {

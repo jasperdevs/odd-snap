@@ -1,6 +1,6 @@
 //! Menus. On macOS those of the system; on Linux, where they cannot be put anywhere, OddSnap draws them.
 
-use crate::events::Handle;
+use crate::handle::Handle;
 use crate::system::menu as system;
 use oddsnap_core::geometry::Point;
 use oddsnap_core::look::Look;

@@ -1,6 +1,6 @@
 //! Giving captures to other programs and to the printer.
 
-use crate::events::Handle;
+use crate::handle::Handle;
 use crate::system::open_with as system;
 use oddsnap_core::geometry::Rect;
 use oddsnap_core::image::Image;
@@ -10,9 +10,9 @@ pub fn can_share() -> bool {
     system::can_share()
 }
 
-/// The share menu of the system, beside this part of the screen.
-pub fn share(path: &Path, beside: Rect) -> Result<(), String> {
-    system::share(path, beside)
+/// The share menu of the system, beside this part of the screen. `words` translates what it says itself.
+pub fn share(path: &Path, beside: Rect, words: &dyn Fn(&str) -> String) -> Result<(), String> {
+    system::share(path, beside, words)
 }
 
 /// Lets the user choose the program.
