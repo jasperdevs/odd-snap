@@ -17,8 +17,22 @@ mod keys;
 mod lists;
 mod look;
 mod page;
+mod small;
 mod window;
 mod xaml;
 
-pub use keys::takes_shortcut;
-pub use window::{close, handle, open, refresh, takes, Start};
+#[doc(hidden)]
+pub use small::try_view;
+pub use small::{ask as ask_in, close as close_small, handle as handle_of_small, open as open_small, refresh as refresh_small, Small};
+pub use window::{close, handle, open, refresh, Start};
+
+/// True when the message was for the controls of one of the windows. It is done then.
+pub fn takes(message: &windows_sys::Win32::UI::WindowsAndMessaging::MSG) -> bool {
+    window::takes(message) || small::takes(message)
+}
+
+/// For a shortcut that the app has taken from Windows, so the windows do not hear its keys. False when nobody waits for
+/// one, and then it does what it always does.
+pub fn takes_shortcut(modifiers: u32, key: u32) -> bool {
+    small::takes_shortcut(modifiers, key) || keys::takes_shortcut(modifiers, key)
+}

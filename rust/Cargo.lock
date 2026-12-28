@@ -1583,6 +1583,7 @@ dependencies = [
  "oddsnap-core",
  "oddsnap-languages",
  "oddsnap-pages",
+ "oddsnap-panels",
  "serde_json",
  "windows",
  "windows-collections",

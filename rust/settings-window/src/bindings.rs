@@ -393,6 +393,17 @@ impl AutoSuggestBox {
             .ok()
         }
     }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -425,6 +436,21 @@ impl AutoSuggestBox {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -470,6 +496,16 @@ impl AutoSuggestBox {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -890,6 +926,56 @@ unsafe impl Send for AutomationProperties {}
 unsafe impl Sync for AutomationProperties {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BitmapSource(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    BitmapSource,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+windows_core::imp::required_hierarchy!(BitmapSource, ImageSource, DependencyObject);
+impl BitmapSource {
+    pub fn new() -> windows_core::Result<BitmapSource> {
+        Self::IBitmapSourceFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateInstance)(
+                windows_core::Interface::as_raw(this),
+                core::ptr::null_mut(),
+                &mut core::ptr::null_mut(),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        })
+    }
+    fn IBitmapSourceFactory<R, F: FnOnce(&IBitmapSourceFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<BitmapSource, IBitmapSourceFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+    fn IBitmapSourceStatics<R, F: FnOnce(&IBitmapSourceStatics) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<BitmapSource, IBitmapSourceStatics> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for BitmapSource {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IBitmapSource>();
+}
+unsafe impl windows_core::Interface for BitmapSource {
+    type Vtable = <IBitmapSource as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IBitmapSource as windows_core::Interface>::IID;
+}
+impl windows_core::RuntimeName for BitmapSource {
+    const NAME: &'static str = "Windows.UI.Xaml.Media.Imaging.BitmapSource";
+}
+unsafe impl Send for BitmapSource {}
+unsafe impl Sync for BitmapSource {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BringIntoViewOptions(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(
     BringIntoViewOptions,
@@ -1129,6 +1215,17 @@ impl ButtonBase {
             .ok()
         }
     }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -1161,6 +1258,21 @@ impl ButtonBase {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -1206,6 +1318,16 @@ impl ButtonBase {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -1541,6 +1663,17 @@ impl ContentControl {
             .ok()
         }
     }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -1573,6 +1706,21 @@ impl ContentControl {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -1618,6 +1766,16 @@ impl ContentControl {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -1769,6 +1927,17 @@ impl ContentDialog {
                 value.param().abi(),
             )
             .ok()
+        }
+    }
+    pub fn Title(&self) -> windows_core::Result<windows_core::IInspectable> {
+        let this = self;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Title)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
     pub fn ShowAsync(
@@ -1930,6 +2099,17 @@ impl ContentDialog {
             .ok()
         }
     }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -1962,6 +2142,21 @@ impl ContentDialog {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -2007,6 +2202,16 @@ impl ContentDialog {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -2338,6 +2543,17 @@ impl Control {
             .ok()
         }
     }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -2370,6 +2586,21 @@ impl Control {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -2415,6 +2646,16 @@ impl Control {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -2579,8 +2820,6 @@ impl DataPackageOperation {
     pub const Copy: Self = Self(1u32);
     pub const Move: Self = Self(2u32);
     pub const Link: Self = Self(4u32);
-    pub const NewTarget: Self = Self(1073741824u32);
-    pub const BackgroundTarget: Self = Self(536870912u32);
 }
 impl windows_core::TypeKind for DataPackageOperation {
     type TypeKind = windows_core::CopyType;
@@ -2823,6 +3062,17 @@ windows_core::imp::interface_hierarchy!(
 );
 windows_core::imp::required_hierarchy!(DragEventArgs, RoutedEventArgs);
 impl DragEventArgs {
+    pub fn Handled(&self) -> windows_core::Result<bool> {
+        let this = self;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Handled)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetHandled(&self, value: bool) -> windows_core::Result<()> {
         let this = self;
         unsafe {
@@ -3393,6 +3643,17 @@ impl FrameworkElement {
             .and_then(|| windows_core::Type::from_abi(result__))
         })
     }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -3425,6 +3686,21 @@ impl FrameworkElement {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -3470,6 +3746,16 @@ impl FrameworkElement {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -4752,6 +5038,62 @@ impl IBindCtx_Vtbl {
 }
 impl windows_core::RuntimeName for IBindCtx {}
 windows_core::imp::define_interface!(
+    IBitmapSource,
+    IBitmapSource_Vtbl,
+    0x23d86411_202f_41b2_8c5b_a8a3b333800b
+);
+impl windows_core::RuntimeType for IBitmapSource {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+#[doc(hidden)]
+pub struct IBitmapSource_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub PixelWidth:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut i32) -> windows_core::HRESULT,
+    pub PixelHeight:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut i32) -> windows_core::HRESULT,
+    SetSource: usize,
+    SetSourceAsync: usize,
+}
+windows_core::imp::define_interface!(
+    IBitmapSourceFactory,
+    IBitmapSourceFactory_Vtbl,
+    0xe240420e_d4a7_49a4_a0b4_a59fdd77e508
+);
+impl windows_core::RuntimeType for IBitmapSourceFactory {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+#[doc(hidden)]
+pub struct IBitmapSourceFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstance: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_interface!(
+    IBitmapSourceStatics,
+    IBitmapSourceStatics_Vtbl,
+    0x9a9c9981_827b_4e51_891b_8a15b511842d
+);
+impl windows_core::RuntimeType for IBitmapSourceStatics {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+#[doc(hidden)]
+pub struct IBitmapSourceStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    PixelWidthProperty: usize,
+    PixelHeightProperty: usize,
+}
+windows_core::imp::define_interface!(
     IBringIntoViewOptions,
     IBringIntoViewOptions_Vtbl,
     0x19bdd1b5_c7cb_46d9_a4dd_a1bbe83ef2fb
@@ -4800,6 +5142,95 @@ pub struct IBringIntoViewOptions2_Vtbl {
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
     pub SetVerticalOffset:
         unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
+}
+windows_core::imp::define_interface!(
+    IBuffer,
+    IBuffer_Vtbl,
+    0x905a0fe0_bc53_11df_8c49_001e4fc686da
+);
+impl windows_core::RuntimeType for IBuffer {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+windows_core::imp::interface_hierarchy!(
+    IBuffer,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl IBuffer {
+}
+impl windows_core::RuntimeName for IBuffer {
+    const NAME: &'static str = "Windows.Storage.Streams.IBuffer";
+}
+pub trait IBuffer_Impl: windows_core::IUnknownImpl {
+    fn Capacity(&self) -> windows_core::Result<u32>;
+    fn Length(&self) -> windows_core::Result<u32>;
+    fn SetLength(&self, value: u32) -> windows_core::Result<()>;
+}
+impl IBuffer_Vtbl {
+    pub const fn new<Identity: IBuffer_Impl, const OFFSET: isize>() -> Self {
+        unsafe extern "system" fn Capacity<Identity: IBuffer_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut u32,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity =
+                    &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IBuffer_Impl::Capacity(this) {
+                    Ok(ok__) => {
+                        result__.write(core::mem::transmute_copy(&ok__));
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => err.into(),
+                }
+            }
+        }
+        unsafe extern "system" fn Length<Identity: IBuffer_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut u32,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity =
+                    &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IBuffer_Impl::Length(this) {
+                    Ok(ok__) => {
+                        result__.write(core::mem::transmute_copy(&ok__));
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => err.into(),
+                }
+            }
+        }
+        unsafe extern "system" fn SetLength<Identity: IBuffer_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            value: u32,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity =
+                    &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                IBuffer_Impl::SetLength(this, value).into()
+            }
+        }
+        Self {
+            base__: windows_core::IInspectable_Vtbl::new::<Identity, IBuffer, OFFSET>(),
+            Capacity: Capacity::<Identity, OFFSET>,
+            Length: Length::<Identity, OFFSET>,
+            SetLength: SetLength::<Identity, OFFSET>,
+        }
+    }
+    pub fn matches(iid: &windows_core::GUID) -> bool {
+        iid == &<IBuffer as windows_core::Interface>::IID
+    }
+}
+#[repr(C)]
+#[doc(hidden)]
+pub struct IBuffer_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Capacity:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Length:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub SetLength: unsafe extern "system" fn(*mut core::ffi::c_void, u32) -> windows_core::HRESULT,
 }
 windows_core::imp::define_interface!(
     IButtonBase,
@@ -6774,8 +7205,10 @@ impl windows_core::RuntimeType for IFrameworkElementOverrides {
 #[doc(hidden)]
 pub struct IFrameworkElementOverrides_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
-    MeasureOverride: usize,
-    ArrangeOverride: usize,
+    pub MeasureOverride:
+        unsafe extern "system" fn(*mut core::ffi::c_void, Size, *mut Size) -> windows_core::HRESULT,
+    pub ArrangeOverride:
+        unsafe extern "system" fn(*mut core::ffi::c_void, Size, *mut Size) -> windows_core::HRESULT,
     pub OnApplyTemplate: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
 }
 windows_core::imp::define_interface!(
@@ -6988,6 +7421,115 @@ pub struct IGeneralTransformOverrides_Vtbl {
         *mut bool,
     ) -> windows_core::HRESULT,
     TransformBoundsCore: usize,
+}
+windows_core::imp::define_interface!(IImage, IImage_Vtbl, 0x495b7402_9af3_4e50_aa90_03388f3086d2);
+impl windows_core::RuntimeType for IImage {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+#[doc(hidden)]
+pub struct IImage_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Source: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub SetSource: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    Stretch: usize,
+    SetStretch: usize,
+    NineGrid: usize,
+    SetNineGrid: usize,
+    PlayToSource: usize,
+    ImageFailed: usize,
+    pub RemoveImageFailed:
+        unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+    pub ImageOpened: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut i64,
+    ) -> windows_core::HRESULT,
+    pub RemoveImageOpened:
+        unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+}
+windows_core::imp::define_interface!(
+    IImage2,
+    IImage2_Vtbl,
+    0xf445119e_881f_48bb_873a_64417ca4f002
+);
+impl windows_core::RuntimeType for IImage2 {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+#[doc(hidden)]
+pub struct IImage2_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    GetAsCastingSource: usize,
+}
+windows_core::imp::define_interface!(
+    IImage3,
+    IImage3_Vtbl,
+    0x06ebe792_47c2_4d92_a488_8cd685d06aca
+);
+impl windows_core::RuntimeType for IImage3 {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+#[doc(hidden)]
+pub struct IImage3_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    GetAlphaMask: usize,
+}
+windows_core::imp::define_interface!(
+    IImageSource,
+    IImageSource_Vtbl,
+    0x737ef309_ea41_4d96_a71c_98e98efcab07
+);
+impl windows_core::RuntimeType for IImageSource {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+#[doc(hidden)]
+pub struct IImageSource_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_interface!(
+    IImageSourceFactory,
+    IImageSourceFactory_Vtbl,
+    0x297ec001_2540_4e5a_ab66_88035dd3ddb5
+);
+impl windows_core::RuntimeType for IImageSourceFactory {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+#[doc(hidden)]
+pub struct IImageSourceFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_interface!(
+    IImageStatics,
+    IImageStatics_Vtbl,
+    0x89903772_c336_43d1_9d51_c3bbd5d5d691
+);
+impl windows_core::RuntimeType for IImageStatics {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+#[doc(hidden)]
+pub struct IImageStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    SourceProperty: usize,
+    StretchProperty: usize,
+    NineGridProperty: usize,
+    PlayToSourceProperty: usize,
 }
 windows_core::imp::define_interface!(
     IItemContainerMapping,
@@ -7948,6 +8490,7 @@ pub trait IPropertyValue_Impl: windows_core::IUnknownImpl {
     fn GetString(&self) -> windows_core::Result<windows_core::HSTRING>;
     fn GetGuid(&self) -> windows_core::Result<windows_core::GUID>;
     fn GetPoint(&self) -> windows_core::Result<Point>;
+    fn GetSize(&self) -> windows_core::Result<Size>;
     fn GetUInt8Array(&self, value: &mut windows_core::Array<u8>) -> windows_core::Result<()>;
     fn GetInt16Array(&self, value: &mut windows_core::Array<i16>) -> windows_core::Result<()>;
     fn GetUInt16Array(&self, value: &mut windows_core::Array<u16>) -> windows_core::Result<()>;
@@ -7972,6 +8515,7 @@ pub trait IPropertyValue_Impl: windows_core::IUnknownImpl {
         value: &mut windows_core::Array<windows_core::GUID>,
     ) -> windows_core::Result<()>;
     fn GetPointArray(&self, value: &mut windows_core::Array<Point>) -> windows_core::Result<()>;
+    fn GetSizeArray(&self, value: &mut windows_core::Array<Size>) -> windows_core::Result<()>;
 }
 impl IPropertyValue_Vtbl {
     pub const fn new<Identity: IPropertyValue_Impl, const OFFSET: isize>() -> Self {
@@ -8211,6 +8755,22 @@ impl IPropertyValue_Vtbl {
                 let this: &Identity =
                     &*((this as *const *const ()).offset(OFFSET) as *const Identity);
                 match IPropertyValue_Impl::GetPoint(this) {
+                    Ok(ok__) => {
+                        result__.write(core::mem::transmute_copy(&ok__));
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => err.into(),
+                }
+            }
+        }
+        unsafe extern "system" fn GetSize<Identity: IPropertyValue_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut Size,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity =
+                    &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IPropertyValue_Impl::GetSize(this) {
                     Ok(ok__) => {
                         result__.write(core::mem::transmute_copy(&ok__));
                         windows_core::HRESULT(0)
@@ -8534,6 +9094,27 @@ impl IPropertyValue_Vtbl {
                 .into()
             }
         }
+        unsafe extern "system" fn GetSizeArray<
+            Identity: IPropertyValue_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            value_array_size: *mut u32,
+            value: *mut *mut Size,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity =
+                    &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                IPropertyValue_Impl::GetSizeArray(
+                    this,
+                    &mut windows_core::imp::array_proxy(
+                        core::mem::transmute_copy(&value),
+                        value_array_size,
+                    ),
+                )
+                .into()
+            }
+        }
         Self {
             base__: windows_core::IInspectable_Vtbl::new::<Identity, IPropertyValue, OFFSET>(),
             Type: 0,
@@ -8554,7 +9135,7 @@ impl IPropertyValue_Vtbl {
             GetDateTime: 0,
             GetTimeSpan: 0,
             GetPoint: GetPoint::<Identity, OFFSET>,
-            GetSize: 0,
+            GetSize: GetSize::<Identity, OFFSET>,
             GetRect: 0,
             GetUInt8Array: GetUInt8Array::<Identity, OFFSET>,
             GetInt16Array: GetInt16Array::<Identity, OFFSET>,
@@ -8573,7 +9154,7 @@ impl IPropertyValue_Vtbl {
             GetDateTimeArray: 0,
             GetTimeSpanArray: 0,
             GetPointArray: GetPointArray::<Identity, OFFSET>,
-            GetSizeArray: 0,
+            GetSizeArray: GetSizeArray::<Identity, OFFSET>,
             GetRectArray: 0,
         }
     }
@@ -8622,7 +9203,8 @@ pub struct IPropertyValue_Vtbl {
     GetTimeSpan: usize,
     pub GetPoint:
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut Point) -> windows_core::HRESULT,
-    GetSize: usize,
+    pub GetSize:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut Size) -> windows_core::HRESULT,
     GetRect: usize,
     pub GetUInt8Array: unsafe extern "system" fn(
         *mut core::ffi::c_void,
@@ -8701,7 +9283,11 @@ pub struct IPropertyValue_Vtbl {
         *mut u32,
         *mut *mut Point,
     ) -> windows_core::HRESULT,
-    GetSizeArray: usize,
+    pub GetSizeArray: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut u32,
+        *mut *mut Size,
+    ) -> windows_core::HRESULT,
     GetRectArray: usize,
 }
 windows_core::imp::define_interface!(
@@ -8798,7 +9384,11 @@ pub struct IPropertyValueStatics_Vtbl {
         Point,
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
-    CreateSize: usize,
+    pub CreateSize: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        Size,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
     CreateRect: usize,
     pub CreateUInt8Array: unsafe extern "system" fn(
         *mut core::ffi::c_void,
@@ -8892,7 +9482,12 @@ pub struct IPropertyValueStatics_Vtbl {
         *const Point,
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
-    CreateSizeArray: usize,
+    pub CreateSizeArray: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        u32,
+        *const Size,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
     CreateRectArray: usize,
 }
 windows_core::imp::define_interface!(
@@ -10028,7 +10623,11 @@ pub struct ITextBox_Vtbl {
         unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
     InputScope: usize,
     SetInputScope: usize,
-    TextChanged: usize,
+    pub TextChanged: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut i64,
+    ) -> windows_core::HRESULT,
     pub RemoveTextChanged:
         unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
     pub SelectionChanged: unsafe extern "system" fn(
@@ -10399,6 +10998,20 @@ pub struct ITextBoxStatics8_Vtbl {
     DescriptionProperty: usize,
 }
 windows_core::imp::define_interface!(
+    ITextChangedEventArgs,
+    ITextChangedEventArgs_Vtbl,
+    0x4dd04f7d_7a11_4b2e_9933_577df39252b6
+);
+impl windows_core::RuntimeType for ITextChangedEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+#[doc(hidden)]
+pub struct ITextChangedEventArgs_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_interface!(
     IToggleButton,
     IToggleButton_Vtbl,
     0x589877fb_0fc7_4036_9d8b_127dfa75c16d
@@ -10642,7 +11255,8 @@ impl windows_core::RuntimeType for IUIElement {
 #[doc(hidden)]
 pub struct IUIElement_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
-    DesiredSize: usize,
+    pub DesiredSize:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut Size) -> windows_core::HRESULT,
     pub AllowDrop:
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
     pub SetAllowDrop:
@@ -10674,7 +11288,8 @@ pub struct IUIElement_Vtbl {
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut Visibility) -> windows_core::HRESULT,
     pub SetVisibility:
         unsafe extern "system" fn(*mut core::ffi::c_void, Visibility) -> windows_core::HRESULT,
-    RenderSize: usize,
+    pub RenderSize:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut Size) -> windows_core::HRESULT,
     pub UseLayoutRounding:
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
     pub SetUseLayoutRounding:
@@ -10808,7 +11423,7 @@ pub struct IUIElement_Vtbl {
     ManipulationCompleted: usize,
     pub RemoveManipulationCompleted:
         unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
-    Measure: usize,
+    pub Measure: unsafe extern "system" fn(*mut core::ffi::c_void, Size) -> windows_core::HRESULT,
     Arrange: usize,
     CapturePointer: usize,
     ReleasePointerCapture: usize,
@@ -11546,6 +12161,45 @@ pub struct IWindowsXamlManagerStatics_Vtbl {
     ) -> windows_core::HRESULT,
 }
 windows_core::imp::define_interface!(
+    IWriteableBitmap,
+    IWriteableBitmap_Vtbl,
+    0xbf0b7e6f_df7c_4a85_8413_a1216285835c
+);
+impl windows_core::RuntimeType for IWriteableBitmap {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+#[doc(hidden)]
+pub struct IWriteableBitmap_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub PixelBuffer: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub Invalidate: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_interface!(
+    IWriteableBitmapFactory,
+    IWriteableBitmapFactory_Vtbl,
+    0x5563ebb1_3ef2_42c5_9c6d_1cf5dcc041ff
+);
+impl windows_core::RuntimeType for IWriteableBitmapFactory {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+#[doc(hidden)]
+pub struct IWriteableBitmapFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstanceWithDimensions: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        i32,
+        i32,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_interface!(
     IXamlReader,
     IXamlReader_Vtbl,
     0x24374cf1_cceb_48bf_a514_41b0186f84c2
@@ -11600,7 +12254,7 @@ pub struct IXamlRoot_Vtbl {
         *mut core::ffi::c_void,
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
-    Size: usize,
+    pub Size: unsafe extern "system" fn(*mut core::ffi::c_void, *mut Size) -> windows_core::HRESULT,
     pub RasterizationScale:
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
     pub IsHostVisible:
@@ -11682,6 +12336,385 @@ pub struct IXamlSourceFocusNavigationResultFactory_Vtbl {
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
 }
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Image(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(Image, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(
+    Image,
+    IAnimationObject,
+    IVisualElement,
+    FrameworkElement,
+    UIElement,
+    DependencyObject
+);
+impl Image {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IActivationFactory(|f| f.ActivateInstance::<Self>())
+    }
+    fn IActivationFactory<
+        R,
+        F: FnOnce(&windows_core::imp::IGenericFactory) -> windows_core::Result<R>,
+    >(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<Image, windows_core::imp::IGenericFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+    pub fn SetResources<P0>(&self, value: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<ResourceDictionary>,
+    {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetResources)(
+                windows_core::Interface::as_raw(this),
+                value.param().abi(),
+            )
+            .ok()
+        }
+    }
+    pub fn SetWidth(&self, value: f64) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetWidth)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
+    pub fn SetHeight(&self, value: f64) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetHeight)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
+    pub fn FlowDirection(&self) -> windows_core::Result<FlowDirection> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).FlowDirection)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetFlowDirection(&self, value: FlowDirection) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetFlowDirection)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
+    pub fn FindName(
+        &self,
+        name: &windows_core::HSTRING,
+    ) -> windows_core::Result<windows_core::IInspectable> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).FindName)(
+                windows_core::Interface::as_raw(this),
+                core::mem::transmute_copy(name),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
+    pub fn RequestedTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement2>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).RequestedTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetRequestedTheme(&self, value: ElementTheme) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement2>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetRequestedTheme)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
+    pub fn SetSource<P0>(&self, value: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<ImageSource>,
+    {
+        let this = self;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetSource)(
+                windows_core::Interface::as_raw(this),
+                value.param().abi(),
+            )
+            .ok()
+        }
+    }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<Transform>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetRenderTransform)(
+                windows_core::Interface::as_raw(this),
+                value.param().abi(),
+            )
+            .ok()
+        }
+    }
+    pub fn Visibility(&self) -> windows_core::Result<Visibility> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Visibility)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetVisibility(&self, value: Visibility) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetVisibility)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<RoutedEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).LostFocus)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn DragOver<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<DragEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DragOver)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn Drop<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<DragEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Drop)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
+        }
+    }
+    pub fn UpdateLayout(&self) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).UpdateLayout)(windows_core::Interface::as_raw(
+                this,
+            ))
+            .ok()
+        }
+    }
+    pub fn XamlRoot(&self) -> windows_core::Result<XamlRoot> {
+        let this = &windows_core::Interface::cast::<IUIElement10>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).XamlRoot)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
+    pub fn SetXamlRoot<P0>(&self, value: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<XamlRoot>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement10>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetXamlRoot)(
+                windows_core::Interface::as_raw(this),
+                value.param().abi(),
+            )
+            .ok()
+        }
+    }
+    pub fn DragStarting<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<TypedEventHandler<UIElement, DragStartingEventArgs>>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement3>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DragStarting)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn StartBringIntoViewWithOptions<P0>(&self, options: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<BringIntoViewOptions>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement5>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).StartBringIntoViewWithOptions)(
+                windows_core::Interface::as_raw(this),
+                options.param().abi(),
+            )
+            .ok()
+        }
+    }
+    pub fn PreviewKeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement7>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PreviewKeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn PreviewKeyUp<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement7>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PreviewKeyUp)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    fn IImageStatics<R, F: FnOnce(&IImageStatics) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<Image, IImageStatics> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for Image {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IImage>();
+}
+unsafe impl windows_core::Interface for Image {
+    type Vtable = <IImage as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IImage as windows_core::Interface>::IID;
+}
+impl windows_core::RuntimeName for Image {
+    const NAME: &'static str = "Windows.UI.Xaml.Controls.Image";
+}
+unsafe impl Send for Image {}
+unsafe impl Sync for Image {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ImageSource(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    ImageSource,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+windows_core::imp::required_hierarchy!(ImageSource, DependencyObject);
+impl ImageSource {}
+impl windows_core::RuntimeType for ImageSource {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IImageSource>();
+}
+unsafe impl windows_core::Interface for ImageSource {
+    type Vtable = <IImageSource as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IImageSource as windows_core::Interface>::IID;
+}
+impl windows_core::RuntimeName for ImageSource {
+    const NAME: &'static str = "Windows.UI.Xaml.Media.ImageSource";
+}
+unsafe impl Send for ImageSource {}
+unsafe impl Sync for ImageSource {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ItemsControl(windows_core::IUnknown);
@@ -11860,6 +12893,17 @@ impl ItemsControl {
             .and_then(|| windows_core::Type::from_abi(result__))
         })
     }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -11892,6 +12936,21 @@ impl ItemsControl {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -11937,6 +12996,16 @@ impl ItemsControl {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -12210,6 +13279,17 @@ impl KeyRoutedEventArgs {
             .map(|| result__)
         }
     }
+    pub fn Handled(&self) -> windows_core::Result<bool> {
+        let this = self;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Handled)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetHandled(&self, value: bool) -> windows_core::Result<()> {
         let this = self;
         unsafe {
@@ -12435,6 +13515,17 @@ impl MenuFlyoutItem {
             .and_then(|| windows_core::Type::from_abi(result__))
         })
     }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -12467,6 +13558,21 @@ impl MenuFlyoutItem {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -12512,6 +13618,16 @@ impl MenuFlyoutItem {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -12805,6 +13921,17 @@ impl MenuFlyoutItemBase {
             .ok()
         }
     }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -12837,6 +13964,21 @@ impl MenuFlyoutItemBase {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -12882,6 +14024,16 @@ impl MenuFlyoutItemBase {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -13115,6 +14267,17 @@ impl Panel {
             .and_then(|| windows_core::Type::from_abi(result__))
         })
     }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -13147,6 +14310,21 @@ impl Panel {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -13192,6 +14370,16 @@ impl Panel {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -13501,6 +14689,17 @@ impl PasswordBox {
             .ok()
         }
     }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -13533,6 +14732,21 @@ impl PasswordBox {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -13578,6 +14792,16 @@ impl PasswordBox {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -13963,6 +15187,17 @@ impl RangeBase {
             .and_then(|| windows_core::Type::from_abi(result__))
         })
     }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -13995,6 +15230,21 @@ impl RangeBase {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -14040,6 +15290,16 @@ impl RangeBase {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -14968,6 +16228,17 @@ impl Selector {
             .map(|| result__)
         }
     }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -15000,6 +16271,21 @@ impl Selector {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -15045,6 +16331,16 @@ impl Selector {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -15159,6 +16455,19 @@ impl windows_core::RuntimeName for Selector {
 }
 unsafe impl Send for Selector {}
 unsafe impl Sync for Selector {}
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Size {
+    pub Width: f32,
+    pub Height: f32,
+}
+impl windows_core::TypeKind for Size {
+    type TypeKind = windows_core::CopyType;
+}
+impl windows_core::RuntimeType for Size {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"struct(Windows.Foundation.Size;f4;f4)");
+}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SplitView(windows_core::IUnknown);
@@ -15367,6 +16676,17 @@ impl SplitView {
             .and_then(|| windows_core::Type::from_abi(result__))
         })
     }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -15399,6 +16719,21 @@ impl SplitView {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -15444,6 +16779,16 @@ impl SplitView {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -15759,6 +17104,17 @@ impl TextBlock {
             .map(|| result__)
         }
     }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -15791,6 +17147,21 @@ impl TextBlock {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -15836,6 +17207,16 @@ impl TextBlock {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -16168,6 +17549,21 @@ impl TextBox {
             .ok()
         }
     }
+    pub fn TextChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<TextChangedEventHandler>,
+    {
+        let this = self;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).TextChanged)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SelectionChanged<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<RoutedEventHandler>,
@@ -16194,6 +17590,17 @@ impl TextBox {
             )
             .and_then(|| windows_core::Type::from_abi(result__))
         })
+    }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
     }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
@@ -16227,6 +17634,21 @@ impl TextBox {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -16272,6 +17694,16 @@ impl TextBox {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -16435,6 +17867,161 @@ impl windows_core::RuntimeName for TextBox {
 }
 unsafe impl Send for TextBox {}
 unsafe impl Sync for TextBox {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TextChangedEventArgs(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    TextChangedEventArgs,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+windows_core::imp::required_hierarchy!(TextChangedEventArgs, RoutedEventArgs);
+impl TextChangedEventArgs {
+}
+impl windows_core::RuntimeType for TextChangedEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, ITextChangedEventArgs>();
+}
+unsafe impl windows_core::Interface for TextChangedEventArgs {
+    type Vtable = <ITextChangedEventArgs as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <ITextChangedEventArgs as windows_core::Interface>::IID;
+}
+impl windows_core::RuntimeName for TextChangedEventArgs {
+    const NAME: &'static str = "Windows.UI.Xaml.Controls.TextChangedEventArgs";
+}
+unsafe impl Send for TextChangedEventArgs {}
+unsafe impl Sync for TextChangedEventArgs {}
+windows_core::imp::define_interface!(
+    TextChangedEventHandler,
+    TextChangedEventHandler_Vtbl,
+    0x8eb35b97_ad87_40e8_818b_77db24759566
+);
+impl windows_core::RuntimeType for TextChangedEventHandler {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+impl TextChangedEventHandler {
+    pub fn new<
+        F: Fn(
+                windows_core::Ref<windows_core::IInspectable>,
+                windows_core::Ref<TextChangedEventArgs>,
+            ) -> windows_core::Result<()>
+            + Send
+            + 'static,
+    >(
+        invoke: F,
+    ) -> Self {
+        let com = TextChangedEventHandlerBox {
+            vtable: &TextChangedEventHandlerBox::<F>::VTABLE,
+            count: windows_core::imp::RefCount::new(1),
+            invoke,
+        };
+        unsafe { core::mem::transmute(windows_core::imp::Box::new(com)) }
+    }
+}
+#[repr(C)]
+#[doc(hidden)]
+pub struct TextChangedEventHandler_Vtbl {
+    base__: windows_core::IUnknown_Vtbl,
+    Invoke: unsafe extern "system" fn(
+        this: *mut core::ffi::c_void,
+        sender: *mut core::ffi::c_void,
+        e: *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+#[repr(C)]
+struct TextChangedEventHandlerBox<
+    F: Fn(
+            windows_core::Ref<windows_core::IInspectable>,
+            windows_core::Ref<TextChangedEventArgs>,
+        ) -> windows_core::Result<()>
+        + Send
+        + 'static,
+> {
+    vtable: *const TextChangedEventHandler_Vtbl,
+    invoke: F,
+    count: windows_core::imp::RefCount,
+}
+impl<
+        F: Fn(
+                windows_core::Ref<windows_core::IInspectable>,
+                windows_core::Ref<TextChangedEventArgs>,
+            ) -> windows_core::Result<()>
+            + Send
+            + 'static,
+    > TextChangedEventHandlerBox<F>
+{
+    const VTABLE: TextChangedEventHandler_Vtbl = TextChangedEventHandler_Vtbl {
+        base__: windows_core::IUnknown_Vtbl {
+            QueryInterface: Self::QueryInterface,
+            AddRef: Self::AddRef,
+            Release: Self::Release,
+        },
+        Invoke: Self::Invoke,
+    };
+    unsafe extern "system" fn QueryInterface(
+        this: *mut core::ffi::c_void,
+        iid: *const windows_core::GUID,
+        interface: *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT {
+        unsafe {
+            let this = this as *mut *mut core::ffi::c_void as *mut Self;
+            if iid.is_null() || interface.is_null() {
+                return windows_core::HRESULT(-2147467261);
+            }
+            *interface = if *iid == <TextChangedEventHandler as windows_core::Interface>::IID
+                || *iid == <windows_core::IUnknown as windows_core::Interface>::IID
+                || *iid == <windows_core::imp::IAgileObject as windows_core::Interface>::IID
+            {
+                &mut (*this).vtable as *mut _ as _
+            } else if *iid == <windows_core::imp::IMarshal as windows_core::Interface>::IID {
+                (*this).count.add_ref();
+                return windows_core::imp::marshaler(
+                    core::mem::transmute(&mut (*this).vtable as *mut _ as *mut core::ffi::c_void),
+                    interface,
+                );
+            } else {
+                core::ptr::null_mut()
+            };
+            if (*interface).is_null() {
+                windows_core::HRESULT(-2147467262)
+            } else {
+                (*this).count.add_ref();
+                windows_core::HRESULT(0)
+            }
+        }
+    }
+    unsafe extern "system" fn AddRef(this: *mut core::ffi::c_void) -> u32 {
+        unsafe {
+            let this = this as *mut *mut core::ffi::c_void as *mut Self;
+            (*this).count.add_ref()
+        }
+    }
+    unsafe extern "system" fn Release(this: *mut core::ffi::c_void) -> u32 {
+        unsafe {
+            let this = this as *mut *mut core::ffi::c_void as *mut Self;
+            let remaining = (*this).count.release();
+            if remaining == 0 {
+                let _ = windows_core::imp::Box::from_raw(this);
+            }
+            remaining
+        }
+    }
+    unsafe extern "system" fn Invoke(
+        this: *mut core::ffi::c_void,
+        sender: *mut core::ffi::c_void,
+        e: *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT {
+        unsafe {
+            let this = &mut *(this as *mut *mut core::ffi::c_void as *mut Self);
+            (this.invoke)(
+                core::mem::transmute_copy(&sender),
+                core::mem::transmute_copy(&e),
+            )
+            .into()
+        }
+    }
+}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ToggleButton(windows_core::IUnknown);
@@ -16642,6 +18229,17 @@ impl ToggleButton {
             .and_then(|| windows_core::Type::from_abi(result__))
         })
     }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -16674,6 +18272,21 @@ impl ToggleButton {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -16719,6 +18332,16 @@ impl ToggleButton {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -17043,6 +18666,17 @@ impl ToggleSwitch {
             .map(|| result__)
         }
     }
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -17075,6 +18709,21 @@ impl ToggleSwitch {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -17120,6 +18769,16 @@ impl ToggleSwitch {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IUIElement>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -17439,6 +19098,17 @@ windows_core::imp::required_hierarchy!(
     DependencyObject
 );
 impl UIElement {
+    pub fn DesiredSize(&self) -> windows_core::Result<Size> {
+        let this = self;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DesiredSize)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetRenderTransform<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<Transform>,
@@ -17471,6 +19141,21 @@ impl UIElement {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn KeyDown<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<KeyEventHandler>,
+    {
+        let this = self;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KeyDown)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn LostFocus<P0>(&self, handler: P0) -> windows_core::Result<i64>
@@ -17516,6 +19201,16 @@ impl UIElement {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn Measure(&self, availablesize: Size) -> windows_core::Result<()> {
+        let this = self;
+        unsafe {
+            (windows_core::Interface::vtable(this).Measure)(
+                windows_core::Interface::as_raw(this),
+                availablesize,
+            )
+            .ok()
         }
     }
     pub fn UpdateLayout(&self) -> windows_core::Result<()> {
@@ -18032,6 +19727,80 @@ impl windows_core::RuntimeName for WindowsXamlManager {
 }
 unsafe impl Send for WindowsXamlManager {}
 unsafe impl Sync for WindowsXamlManager {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WriteableBitmap(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    WriteableBitmap,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+windows_core::imp::required_hierarchy!(
+    WriteableBitmap,
+    BitmapSource,
+    ImageSource,
+    DependencyObject
+);
+impl WriteableBitmap {
+    pub fn PixelBuffer(&self) -> windows_core::Result<IBuffer> {
+        let this = self;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).PixelBuffer)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
+    pub fn Invalidate(&self) -> windows_core::Result<()> {
+        let this = self;
+        unsafe {
+            (windows_core::Interface::vtable(this).Invalidate)(windows_core::Interface::as_raw(
+                this,
+            ))
+            .ok()
+        }
+    }
+    pub fn CreateInstanceWithDimensions(
+        pixelwidth: i32,
+        pixelheight: i32,
+    ) -> windows_core::Result<WriteableBitmap> {
+        Self::IWriteableBitmapFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateInstanceWithDimensions)(
+                windows_core::Interface::as_raw(this),
+                pixelwidth,
+                pixelheight,
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        })
+    }
+    fn IWriteableBitmapFactory<
+        R,
+        F: FnOnce(&IWriteableBitmapFactory) -> windows_core::Result<R>,
+    >(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<WriteableBitmap, IWriteableBitmapFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for WriteableBitmap {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IWriteableBitmap>();
+}
+unsafe impl windows_core::Interface for WriteableBitmap {
+    type Vtable = <IWriteableBitmap as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IWriteableBitmap as windows_core::Interface>::IID;
+}
+impl windows_core::RuntimeName for WriteableBitmap {
+    const NAME: &'static str = "Windows.UI.Xaml.Media.Imaging.WriteableBitmap";
+}
+unsafe impl Send for WriteableBitmap {}
+unsafe impl Sync for WriteableBitmap {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct XamlReader(windows_core::IUnknown);

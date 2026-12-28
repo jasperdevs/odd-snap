@@ -10,14 +10,14 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, VK_CONTROL, VK_ESCAPE, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT, VK_SNAPSHOT, VK_TAB,
 };
 
-const SHIFT: u32 = 4;
+pub const SHIFT: u32 = 4;
 
 /// Shift, Ctrl, Alt and the Windows keys, also when it is known which side.
-fn is_modifier(key: u16) -> bool {
+pub fn is_modifier(key: u16) -> bool {
     matches!(key, 0x10..=0x12 | 0x5B | 0x5C | 0xA0..=0xA5)
 }
 
-fn modifiers() -> u32 {
+pub fn modifiers() -> u32 {
     // SAFETY: only reads which keys are down.
     let down = |key: u16| unsafe { GetKeyState(i32::from(key)) } < 0;
     let all = [(1, down(VK_MENU)), (2, down(VK_CONTROL)), (SHIFT, down(VK_SHIFT)), (8, down(VK_LWIN) || down(VK_RWIN))];

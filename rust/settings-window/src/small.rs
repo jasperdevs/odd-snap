@@ -1,0 +1,963 @@
+//! The small windows: `oddsnap-panels` says what is in them, and this draws it with the controls of Windows.
+
+use crate::bindings::*;
+use crate::dialogs;
+use crate::keys::{is_modifier, modifiers, SHIFT};
+use crate::look;
+use crate::page::{own_picture, quoted};
+use crate::window::{colour, host, is_dark, wide, Hosted};
+use crate::xaml::{boxed, find, focus, load, on_click, reported, set_text, show};
+use oddsnap_core::image::Image as Picture;
+use oddsnap_panels::{Control as Shown, Event, Field, Panel, Part, Press, View};
+use std::cell::{Cell, OnceCell, RefCell};
+use std::fmt::Write;
+use std::ptr::{null, null_mut};
+use std::rc::Rc;
+use std::time::Instant;
+use windows_core::{interface, IUnknown, IUnknown_Vtbl, Interface, Ref, Result, HRESULT, HSTRING};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows_sys::Win32::Graphics::Gdi::*;
+use windows_sys::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::UI::HiDpi::*;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetFocus, VK_ESCAPE, VK_RETURN, VK_SNAPSHOT, VK_TAB};
+use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+const TICK: usize = 1;
+/// Another window came to the front. By now it is known whether it stays there.
+const LEFT: u32 = WM_APP;
+/// Around all that is in it.
+const EDGE: i32 = 24;
+
+/// `robuffer.h`. It is in no metadata.
+#[interface("905a0fef-bc53-11df-8c49-001e4fc686da")]
+unsafe trait Bytes: IUnknown {
+    fn start(&self, bytes: *mut *mut u8) -> HRESULT;
+}
+
+pub struct Small {
+    /// The name of the window. There is only one of each.
+    pub id: &'static str,
+    pub panel: Rc<dyn Panel>,
+    pub is_right_to_left: bool,
+    /// What a shortcut says while it waits, in the language of the user.
+    pub press_keys: String,
+    /// The size for everything of OddSnap, 1 is normal.
+    pub scale: f64,
+    /// `None` follows Windows.
+    pub dark: Option<bool>,
+}
+
+struct Window {
+    start: Small,
+    handle: HWND,
+    inside: HWND,
+    source: DesktopWindowXamlSource,
+    hosted: Hosted,
+    root: OnceCell<FrameworkElement>,
+    /// What the controls show now. A control that says something else was changed by the user.
+    shown: RefCell<View>,
+    opened: Instant,
+    dark: Cell<bool>,
+    hearing: RefCell<Option<(&'static str, ContentControl)>>,
+    picture: RefCell<Option<(WriteableBitmap, i32, i32)>>,
+}
+
+thread_local! {
+    static OPEN: RefCell<Vec<Rc<Window>>> = const { RefCell::new(Vec::new()) };
+}
+
+fn get(is_it: impl Fn(&Window) -> bool) -> Option<Rc<Window>> {
+    OPEN.with_borrow(|open| open.iter().find(|window| is_it(window)).cloned())
+}
+
+/// For what the controls call: they never keep the window alive.
+fn with(id: &'static str, run: impl FnOnce(&Window) -> Result<()>) -> Result<()> {
+    get(|window| window.start.id == id).map_or(Ok(()), |window| run(&window))
+}
+
+/// Shows it, or brings the one that is open to the front.
+pub fn open(start: Small) -> Result<()> {
+    if let Some(window) = get(|window| window.start.id == start.id) {
+        // SAFETY: the window is open.
+        unsafe { SetForegroundWindow(window.handle) };
+        return Ok(());
+    }
+    let view = start.panel.view();
+    let (id, quiet) = (start.id, view.is_in_corner);
+    let dark = start.dark.unwrap_or_else(is_dark);
+    // SAFETY: the texts live until the calls are done, and the class is only made once.
+    let handle = unsafe {
+        CoInitializeEx(null(), COINIT_APARTMENTTHREADED as u32);
+        let class = wide("OddSnapSmall");
+        let instance = GetModuleHandleW(null());
+        RegisterClassW(&WNDCLASSW {
+            lpfnWndProc: Some(on_message),
+            hInstance: instance,
+            hIcon: LoadIconW(instance, std::ptr::dangling()),
+            hCursor: LoadCursorW(null_mut(), IDC_ARROW),
+            lpszClassName: class.as_ptr(),
+            ..std::mem::zeroed()
+        });
+        let style = if view.smallest.is_some() { WS_OVERLAPPEDWINDOW } else { WS_CAPTION | WS_SYSMENU };
+        let more = if view.stays_on_top { WS_EX_TOPMOST } else { 0 } | if quiet { WS_EX_TOOLWINDOW } else { 0 };
+        let title = wide(&view.title);
+        let handle = CreateWindowExW(
+            more, class.as_ptr(), title.as_ptr(), style | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT, 0, 0, null_mut(), null_mut(),
+            instance, null(),
+        );
+        if handle.is_null() {
+            return Err(windows_core::Error::from_thread());
+        }
+        handle
+    };
+    let made = Window::new(start, handle, dark).and_then(|window| {
+        OPEN.with_borrow_mut(|open| open.push(window.clone()));
+        window.build(view)?;
+        window.place()
+    });
+    if let Err(error) = made {
+        // SAFETY: it was just made.
+        unsafe { DestroyWindow(handle) };
+        return Err(error);
+    }
+    // SAFETY: the window is open.
+    unsafe {
+        ShowWindow(handle, if quiet { SW_SHOWNOACTIVATE } else { SW_SHOWNORMAL });
+        if !quiet {
+            SetForegroundWindow(handle);
+        }
+    }
+    with(id, |window| {
+        window.tick()?;
+        if quiet { Ok(()) } else { window.focus_first() }
+    })
+}
+
+/// Without asking.
+pub fn close(id: &str) {
+    if let Some(window) = get(|window| window.start.id == id) {
+        // SAFETY: the window is open.
+        unsafe { DestroyWindow(window.handle) };
+    }
+}
+
+pub fn handle(id: &str) -> Option<isize> {
+    get(|window| window.start.id == id).map(|window| window.handle as isize)
+}
+
+/// Shows what is different now.
+pub fn refresh(id: &'static str) {
+    reported(with(id, |window| {
+        window.fill()?;
+        window.tick()
+    }));
+}
+
+/// Asks in this window. `then` comes after a yes to all. Each is a title, a text, yes and no.
+pub fn ask(id: &'static str, questions: Vec<[String; 4]>, danger: bool, then: impl FnOnce() + 'static) {
+    reported(with(id, |window| {
+        dialogs::ask(window.root(), questions, danger, move || {
+            then();
+            Ok(())
+        })
+    }));
+}
+
+pub fn takes(message: &MSG) -> bool {
+    // SAFETY: only compares windows.
+    let is_in = |window: &Window| unsafe { message.hwnd == window.handle || IsChild(window.handle, message.hwnd) != 0 };
+    let Some(window) = get(is_in) else { return false };
+    let mut taken = 0;
+    // SAFETY: both live until the call is done.
+    let _ = unsafe { window.hosted.takes(message, &mut taken) };
+    // As a character, Tab would make Windows beep.
+    taken != 0 || message.message == WM_CHAR && message.wParam == 9
+}
+
+/// For a shortcut that the app has taken from Windows. False when nobody waits for one.
+pub fn takes_shortcut(modifiers: u32, key: u32) -> bool {
+    let Some(window) = get(|window| window.hearing.borrow().is_some()) else { return false };
+    reported(window.heard_all(modifiers, key));
+    true
+}
+
+unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    let window = get(|window| window.handle == handle);
+    // SAFETY: Windows gives what belongs to each message, and the window is open.
+    unsafe {
+        match (message, window) {
+            (WM_GETMINMAXINFO, Some(window)) => {
+                if let Some((width, height)) = window.shown.borrow().smallest {
+                    let size = window.outside(width, height);
+                    (*(l as *mut MINMAXINFO)).ptMinTrackSize = POINT { x: size.0, y: size.1 };
+                }
+            }
+            (WM_DPICHANGED, Some(window)) => {
+                let to = &*(l as *const RECT);
+                SetWindowPos(handle, null_mut(), to.left, to.top, to.right - to.left, to.bottom - to.top, SWP_NOZORDER | SWP_NOACTIVATE);
+                reported(window.show_picture());
+            }
+            (WM_SIZE, Some(window)) => reported(window.fit()),
+            (WM_SETFOCUS, Some(window)) => {
+                SetFocus(window.inside);
+            }
+            (WM_ACTIVATE, Some(_)) if w & 0xFFFF == WA_INACTIVE as usize => {
+                PostMessageW(handle, LEFT, 0, 0);
+            }
+            (LEFT, Some(window)) => {
+                if GetForegroundWindow() != handle && IsIconic(handle) == 0 {
+                    window.tell("", Event::Left);
+                }
+                return 0;
+            }
+            (WM_TIMER, Some(window)) if w == TICK => {
+                reported(window.fill().and_then(|()| window.tick()));
+                return 0;
+            }
+            (WM_ERASEBKGND, Some(window)) => {
+                let mut area = RECT::default();
+                GetClientRect(handle, &mut area);
+                let brush = CreateSolidBrush(look::window_colour(window.dark.get()));
+                FillRect(w as HDC, &area, brush);
+                DeleteObject(brush);
+                return 1;
+            }
+            (WM_SETTINGCHANGE, Some(window)) if window.start.dark.is_none() && window.dark.get() != is_dark() => {
+                window.dark.set(is_dark());
+                reported(colour(handle, window.root(), window.dark.get()));
+            }
+            // The app decides, and then calls `close`.
+            (WM_CLOSE, Some(window)) => {
+                window.tell("", Event::Closing);
+                return 0;
+            }
+            (WM_DESTROY, Some(window)) => {
+                OPEN.with_borrow_mut(|open| open.retain(|other| other.handle != handle));
+                let _ = window.source.Close();
+            }
+            _ => {}
+        }
+        DefWindowProcW(handle, message, w, l)
+    }
+}
+
+impl Window {
+    fn new(start: Small, handle: HWND, dark: bool) -> Result<Rc<Self>> {
+        let (inside, source, hosted) = host(handle)?;
+        Ok(Rc::new(Self {
+            start,
+            handle,
+            inside,
+            source,
+            hosted,
+            root: OnceCell::new(),
+            shown: RefCell::default(),
+            opened: Instant::now(),
+            dark: Cell::new(dark),
+            hearing: RefCell::new(None),
+            picture: RefCell::new(None),
+        }))
+    }
+
+    /// What everything is in. It stays when the page changes.
+    fn root(&self) -> &FrameworkElement {
+        self.root.get().expect("it is made before the window is shown")
+    }
+
+    /// Tells the app, and shows what became of it. The app can close the window meanwhile.
+    fn tell(&self, id: &str, event: Event) {
+        self.start.panel.event(id, event);
+        refresh(self.start.id);
+    }
+
+    fn dots(&self) -> f64 {
+        // SAFETY: the window is open.
+        f64::from(unsafe { GetDpiForWindow(self.handle) }) / 96.0 * self.start.scale
+    }
+
+    /// How large the window is around this much room.
+    fn outside(&self, width: i32, height: i32) -> (i32, i32) {
+        let dots = self.dots();
+        let mut area = RECT { left: 0, top: 0, right: (f64::from(width) * dots) as i32, bottom: (f64::from(height) * dots) as i32 };
+        // SAFETY: the window is open.
+        unsafe {
+            let style = |which| GetWindowLongPtrW(self.handle, which) as u32;
+            AdjustWindowRectExForDpi(&mut area, style(GWL_STYLE), 0, style(GWL_EXSTYLE), GetDpiForWindow(self.handle));
+        }
+        (area.right - area.left, area.bottom - area.top)
+    }
+
+    /// In the middle of its monitor or in the corner, as large as it wants to be.
+    fn place(&self) -> Result<()> {
+        let (width, height, in_corner) = {
+            let view = self.shown.borrow();
+            (view.width, view.height, view.is_in_corner)
+        };
+        // SAFETY: the window is open, and the structure has its size.
+        let free = unsafe {
+            let mut monitor: MONITORINFO = std::mem::zeroed();
+            monitor.cbSize = size_of::<MONITORINFO>() as u32;
+            GetMonitorInfoW(MonitorFromWindow(self.handle, MONITOR_DEFAULTTOPRIMARY), &mut monitor);
+            monitor.rcWork
+        };
+        let height = match height {
+            Some(height) => height,
+            None => {
+                let root = self.root();
+                root.SetWidth(f64::from(width))?;
+                root.SetHeight(f64::NAN)?;
+                root.Measure(Size { Width: width as f32, Height: f32::INFINITY })?;
+                root.DesiredSize()?.Height.ceil() as i32
+            }
+        };
+        let (width, height) = self.outside(width, height);
+        let (width, height) = (width.min(free.right - free.left), height.min(free.bottom - free.top));
+        let edge = (16.0 * self.dots()) as i32;
+        let at = if in_corner {
+            (free.right - width - edge, free.bottom - height - edge)
+        } else {
+            (free.left + (free.right - free.left - width) / 2, free.top + (free.bottom - free.top - height) / 2)
+        };
+        // SAFETY: the window is open.
+        unsafe { SetWindowPos(self.handle, null_mut(), at.0, at.1, width, height, SWP_NOZORDER | SWP_NOACTIVATE) };
+        self.fit()
+    }
+
+    fn fit(&self) -> Result<()> {
+        let mut area = RECT::default();
+        // SAFETY: both windows are open.
+        unsafe {
+            GetClientRect(self.handle, &mut area);
+            SetWindowPos(self.inside, null_mut(), 0, 0, area.right, area.bottom, SWP_SHOWWINDOW | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        let Some(root) = self.root.get() else { return Ok(()) };
+        root.SetWidth(f64::from(area.right) / self.dots())?;
+        root.SetHeight(f64::from(area.bottom) / self.dots())?;
+        let scale = self.start.scale;
+        root.SetRenderTransform(&load::<Transform>(&format!("<ScaleTransform ScaleX=\"{scale}\" ScaleY=\"{scale}\"/>"))?)
+    }
+
+    /// Everything of a page.
+    fn build(&self, view: View) -> Result<()> {
+        self.hearing.replace(None);
+        self.picture.replace(None);
+        let whole: FrameworkElement = load(&write_view(&view))?;
+        if self.root.get().is_none() {
+            let root: FrameworkElement = load("<Grid Background=\"{ThemeResource WindowFill}\"/>")?;
+            let way = if self.start.is_right_to_left { FlowDirection::RightToLeft } else { FlowDirection::LeftToRight };
+            root.SetFlowDirection(way)?;
+            let _ = self.root.set(root);
+            colour(self.handle, self.root(), self.dark.get())?;
+            self.source.SetContent(&self.root().cast::<UIElement>()?)?;
+            let id = self.start.id;
+            // What a control has no use for.
+            self.root().KeyDown(&KeyEventHandler::new(move |_, key: Ref<KeyRoutedEventArgs>| {
+                let key = key.ok()?;
+                let pressed = key.Key()?.0 as u16;
+                if key.Handled()? || pressed != VK_ESCAPE && pressed != VK_RETURN {
+                    return Ok(());
+                }
+                key.SetHandled(true)?;
+                reported(with(id, |window| {
+                    let main = window.shown.borrow().buttons.iter().find(|button| button.is_main).map(|button| button.id);
+                    match main {
+                        _ if pressed == VK_ESCAPE => window.tell("", Event::Closing),
+                        Some(main) => window.tell(main, Event::Pressed),
+                        None => {}
+                    }
+                    Ok(())
+                }));
+                Ok(())
+            }))?;
+        }
+        let children = self.root().cast::<crate::bindings::Panel>()?.Children()?;
+        children.Clear()?;
+        children.Append(&whole.cast::<UIElement>()?)?;
+        // Not the texts and switches: the controls are made with nothing in them, and `show_part` fills all of them.
+        for (name, part) in parts(&view) {
+            self.wire(&whole, &name, part)?;
+            show_part(None, &whole, &name, None, part)?;
+        }
+        for button in &view.buttons {
+            self.press(&whole, button.id)?;
+            show_button(&whole, None, button)?;
+        }
+        set_text(&find(&whole, "note")?, &view.note)?;
+        // The controls tell on their own what they were filled with, and by then this is what they are compared with.
+        self.shown.replace(view);
+        self.show_picture()
+    }
+
+    /// Only what is different.
+    fn fill(&self) -> Result<()> {
+        let view = self.start.panel.view();
+        if view.page != self.shown.borrow().page || parts(&view).len() != parts(&self.shown.borrow()).len() {
+            self.build(view)?;
+            return self.focus_first();
+        }
+        let old = self.shown.replace(view.clone());
+        let root = self.root();
+        let hearing = self.hearing.borrow().as_ref().map(|(id, _)| *id);
+        for ((name, part), (_, was)) in parts(&view).iter().zip(parts(&old)) {
+            if *part != was {
+                show_part(hearing, root, name, Some(was), part)?;
+            }
+        }
+        for (button, was) in view.buttons.iter().zip(&old.buttons) {
+            if button != was {
+                show_button(root, Some(was), button)?;
+            }
+        }
+        if view.note != old.note {
+            set_text(&find(root, "note")?, &view.note)?;
+        }
+        self.show_picture()
+    }
+
+    /// Comes back when something moves or counts by itself.
+    fn tick(&self) -> Result<()> {
+        // SAFETY: the window is open.
+        unsafe {
+            match self.start.panel.changes_in(self.opened.elapsed().as_secs_f64()) {
+                Some(seconds) => SetTimer(self.handle, TICK, (seconds * 1000.0).max(10.0) as u32, None),
+                None => KillTimer(self.handle, TICK) as usize,
+            };
+        }
+        Ok(())
+    }
+
+    fn focus_first(&self) -> Result<()> {
+        let first = {
+            let view = self.shown.borrow();
+            let field = parts(&view).into_iter().find(|(_, part)| matches!(part, Part::Field(_))).map(|(name, _)| name);
+            field.or_else(|| view.buttons.iter().find(|button| button.is_main).map(|button| button.id.to_owned()))
+        };
+        self.root().UpdateLayout()?;
+        first.map_or(Ok(()), |name| focus(&find(self.root(), &name)?))
+    }
+
+    fn show_picture(&self) -> Result<()> {
+        let view = self.shown.borrow();
+        let Some((name, _)) = parts(&view).into_iter().find(|(_, part)| matches!(part, Part::Picture(_))) else { return Ok(()) };
+        let width = f64::from(view.width - 2 * EDGE) * self.dots();
+        let Some(picture) = self.start.panel.picture(width as i32, self.opened.elapsed().as_secs_f64()) else { return Ok(()) };
+        let mut kept = self.picture.borrow_mut();
+        if kept.as_ref().is_none_or(|(_, width, height)| (*width, *height) != (picture.width, picture.height)) {
+            let bitmap = WriteableBitmap::CreateInstanceWithDimensions(picture.width, picture.height)?;
+            find::<Image>(self.root(), &name)?.SetSource(&bitmap.cast::<ImageSource>()?)?;
+            *kept = Some((bitmap, picture.width, picture.height));
+        }
+        let (bitmap, ..) = kept.as_ref().expect("it was just made");
+        put(&picture, bitmap)
+    }
+
+    fn press(&self, root: &FrameworkElement, id: &'static str) -> Result<()> {
+        let window = self.start.id;
+        on_click(&find(root, id)?, move |_| {
+            with(window, |window| {
+                window.tell(id, Event::Pressed);
+                Ok(())
+            })
+        })
+    }
+
+    /// What the controls of a part tell. They are named after its id.
+    fn wire(&self, root: &FrameworkElement, name: &str, part: &Part) -> Result<()> {
+        match part {
+            Part::Row { id, control, .. } => self.wire_control(root, id, control),
+            Part::Line(items) => items.iter().try_for_each(|item| self.wire_control(root, item.id, &item.control)),
+            Part::Link { id, .. } | Part::Step { id, .. } => self.press(root, id),
+            Part::Field(field) if !field.is_read_only => {
+                let (window, id, name) = (self.start.id, field.id, name.to_owned());
+                find::<TextBox>(root, &name)?.TextChanged(&TextChangedEventHandler::new(move |sender: Ref<windows_core::IInspectable>, _| {
+                    let text = sender.ok()?.cast::<TextBox>()?.Text()?.to_string();
+                    reported(with(window, |window| {
+                        let was = parts(&window.shown.borrow()).into_iter().find(|(other, _)| *other == name).map(|(_, part)| part.clone());
+                        if !matches!(was, Some(Part::Field(field)) if as_control(&field.text) == text) {
+                            window.tell(id, Event::Typed(text.replace('\r', "\r\n")));
+                        }
+                        Ok(())
+                    }));
+                    Ok(())
+                }))?;
+                Ok(())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn wire_control(&self, root: &FrameworkElement, id: &'static str, control: &Shown) -> Result<()> {
+        let window = self.start.id;
+        match control {
+            Shown::Button { .. } => self.press(root, id),
+            Shown::Switch(_) => {
+                find::<ToggleSwitch>(root, id)?.Toggled(&crate::xaml::routed(move |sender| {
+                    let on = sender.cast::<ToggleSwitch>()?.IsOn()?;
+                    with(window, |window| {
+                        if !matches!(window.shows(id), Some(Shown::Switch(was)) if was == on) {
+                            window.tell(id, Event::Switched(on));
+                        }
+                        Ok(())
+                    })
+                }))?;
+                Ok(())
+            }
+            Shown::Choice { .. } => {
+                find::<Selector>(root, id)?.SelectionChanged(&SelectionChangedEventHandler::new(move |sender, _| {
+                    let index = sender.ok()?.cast::<Selector>()?.SelectedIndex()?;
+                    reported(with(window, |window| {
+                        let same = matches!(window.shows(id), Some(Shown::Choice { chosen, .. }) if chosen as i32 == index);
+                        if index >= 0 && !same {
+                            window.tell(id, Event::Chosen(index as usize));
+                        }
+                        Ok(())
+                    }));
+                    Ok(())
+                }))?;
+                Ok(())
+            }
+            Shown::Shortcut(_) => {
+                let button: ButtonBase = find(root, id)?;
+                on_click(&button, move |button| {
+                    with(window, |window| {
+                        window.stop_hearing()?;
+                        let button: ContentControl = button.cast()?;
+                        crate::window::show_keys(&button, &window.start.press_keys)?;
+                        window.hearing.replace(Some((id, button)));
+                        Ok(())
+                    })
+                })?;
+                button.PreviewKeyDown(&KeyEventHandler::new(move |_, key: Ref<KeyRoutedEventArgs>| {
+                    let key = key.ok()?;
+                    let mut mine = false;
+                    reported(with(window, |window| {
+                        mine = window.heard(key.Key()?.0 as u16)?;
+                        Ok(())
+                    }));
+                    key.SetHandled(mine)
+                }))?;
+                // Windows only tells that this key goes up.
+                button.PreviewKeyUp(&KeyEventHandler::new(move |_, key: Ref<KeyRoutedEventArgs>| {
+                    if key.ok()?.Key()?.0 as u16 == VK_SNAPSHOT {
+                        reported(with(window, |window| window.heard(VK_SNAPSHOT).map(drop)));
+                    }
+                    Ok(())
+                }))?;
+                button.LostFocus(&crate::xaml::routed(move |_| with(window, Window::stop_hearing)))?;
+                Ok(())
+            }
+        }
+    }
+
+    /// The control with this id, as it is shown now.
+    fn shows(&self, id: &str) -> Option<Shown> {
+        parts(&self.shown.borrow()).into_iter().find_map(|(_, part)| match part {
+            Part::Row { id: other, control, .. } if *other == id => Some(control.clone()),
+            Part::Line(items) => items.iter().find(|item| item.id == id).map(|item| item.control.clone()),
+            _ => None,
+        })
+    }
+
+    fn stop_hearing(&self) -> Result<()> {
+        match self.hearing.take() {
+            Some((id, button)) => match self.shows(id) {
+                Some(Shown::Shortcut(keys)) => crate::window::show_keys(&button, &keys),
+                _ => Ok(()),
+            },
+            None => Ok(()),
+        }
+    }
+
+    /// False when nobody waits for a key.
+    fn heard(&self, key: u16) -> Result<bool> {
+        if self.hearing.borrow().is_none() {
+            return Ok(false);
+        }
+        let modifiers = modifiers();
+        if is_modifier(key) {
+            return Ok(true);
+        }
+        if key == VK_TAB && modifiers & !SHIFT == 0 {
+            self.stop_hearing()?;
+            return Ok(false);
+        }
+        if key == VK_ESCAPE {
+            self.stop_hearing()?;
+        } else {
+            self.heard_all(modifiers, u32::from(key))?;
+        }
+        Ok(true)
+    }
+
+    fn heard_all(&self, modifiers: u32, key: u32) -> Result<()> {
+        let id = self.hearing.borrow().as_ref().map(|(id, _)| *id);
+        self.stop_hearing()?;
+        if let Some(id) = id {
+            self.tell(id, Event::Keys(modifiers, key));
+        }
+        Ok(())
+    }
+}
+
+fn put(picture: &Picture, bitmap: &WriteableBitmap) -> Result<()> {
+    let bytes: Bytes = bitmap.PixelBuffer()?.cast()?;
+    let mut to = null_mut();
+    // SAFETY: the buffer has four bytes for each of its pixels, and it is as large as the picture. Nothing in the
+    // picture is see-through, so its colors are as Windows wants them.
+    unsafe {
+        bytes.start(&mut to).ok()?;
+        std::ptr::copy_nonoverlapping(picture.pixels.as_ptr().cast(), to, picture.pixels.len() * 4);
+    }
+    bitmap.Invalidate()
+}
+
+/// All parts in their order, also those inside of others, and the name of each.
+fn parts(view: &View) -> Vec<(String, &Part)> {
+    fn add<'a>(all: &'a [Part], into: &mut Vec<(String, &'a Part)>) {
+        for part in all {
+            into.push((format!("n{}", into.len()), part));
+            if let Part::Middle(inner) = part {
+                add(inner, into);
+            }
+        }
+    }
+    let mut into = Vec::new();
+    add(&view.body, &mut into);
+    into
+}
+
+/// A field ends its lines with this.
+fn as_control(text: &str) -> String {
+    text.replace("\r\n", "\r").replace('\n', "\r")
+}
+
+fn show_button(root: &FrameworkElement, was: Option<&Press>, button: &Press) -> Result<()> {
+    let element: ContentControl = find(root, button.id)?;
+    if was.is_none_or(|was| was.label != button.label) {
+        element.SetContent(&boxed(&button.label)?)?;
+    }
+    show(&element, !button.is_hidden)
+}
+
+fn show_part(hearing: Option<&str>, root: &FrameworkElement, name: &str, was: Option<&Part>, part: &Part) -> Result<()> {
+    match part {
+        Part::Heading(text) | Part::Title(text) | Part::Quiet(text) => set_text(&find(root, name)?, text),
+        Part::Small(text) => {
+            show(&find::<UIElement>(root, name)?, !text.is_empty())?;
+            set_text(&find(root, name)?, text)
+        }
+        Part::Row { id, help, control, .. } => {
+            if let Ok(block) = find::<TextBlock>(root, &format!("{name}help")) {
+                show(&block, !help.is_empty())?;
+                set_text(&block, help)?;
+            }
+            let was = if let Some(Part::Row { control, .. }) = was { Some(control) } else { None };
+            show_control(hearing, root, id, was, control)
+        }
+        Part::Line(items) => {
+            for (i, item) in items.iter().enumerate() {
+                let was = if let Some(Part::Line(items)) = was { items.get(i) } else { None };
+                show_control(hearing, root, item.id, was.map(|was| &was.control), &item.control)?;
+                if was.is_none_or(|was| was.is_enabled != item.is_enabled) {
+                    find::<Control>(root, item.id)?.SetIsEnabled(item.is_enabled)?;
+                }
+            }
+            Ok(())
+        }
+        Part::Field(field) => {
+            let text: TextBox = find(root, name)?;
+            let new = as_control(&field.text);
+            // Not while someone writes: then it already has the text, and the cursor would jump.
+            if text.Text()? != *new {
+                text.SetText(&HSTRING::from(new))?;
+            }
+            let status: TextBlock = find(root, &format!("{name}status"))?;
+            show(&status, !field.status.is_empty())?;
+            set_text(&status, &field.status)?;
+            show(&find::<UIElement>(root, &format!("{name}busy"))?, field.is_busy)
+        }
+        Part::Link { id, label } => find::<ContentControl>(root, id)?.SetContent(&boxed(label)?),
+        Part::Step { is_marked, .. } => {
+            for (end, shown) in [("on", *is_marked), ("back", *is_marked), ("off", !is_marked)] {
+                show(&find::<UIElement>(root, &format!("{name}{end}"))?, shown)?;
+            }
+            Ok(())
+        }
+        // Their text is written with them and stays.
+        Part::Logo | Part::Middle(_) | Part::Notes(..) | Part::Picture(_) => Ok(()),
+    }
+}
+
+fn show_control(hearing: Option<&str>, root: &FrameworkElement, id: &str, was: Option<&Shown>, control: &Shown) -> Result<()> {
+    if was == Some(control) {
+        return Ok(());
+    }
+    match control {
+        Shown::Switch(on) => find::<ToggleSwitch>(root, id)?.SetIsOn(*on),
+        Shown::Choice { chosen, .. } => find::<Selector>(root, id)?.SetSelectedIndex(*chosen as i32),
+        Shown::Button { label, .. } => find::<ContentControl>(root, id)?.SetContent(&boxed(label)?),
+        Shown::Shortcut(keys) => {
+            if hearing == Some(id) {
+                return Ok(());
+            }
+            crate::window::show_keys(&find(root, id)?, keys)
+        }
+    }
+}
+
+/// Makes all controls of a view without a window and fills them, for tests. Gives how many have a name.
+#[doc(hidden)]
+pub fn try_view(view: &View) -> Result<usize> {
+    crate::window::start_controls()?;
+    let whole: FrameworkElement = load(&write_view(view))?;
+    let mut found = 0;
+    for (name, part) in parts(view) {
+        let ids: Vec<&str> = match part {
+            Part::Row { id, .. } | Part::Link { id, .. } | Part::Step { id, .. } => vec![id],
+            Part::Line(items) => items.iter().map(|item| item.id).collect(),
+            Part::Logo | Part::Middle(_) | Part::Notes(..) => Vec::new(),
+            _ => vec![&name],
+        };
+        for id in ids {
+            find::<UIElement>(&whole, id)?;
+            found += 1;
+        }
+        show_part(None, &whole, &name, None, part)?;
+    }
+    for button in &view.buttons {
+        show_button(&whole, None, button)?;
+    }
+    whole.Measure(Size { Width: view.width as f32, Height: f32::INFINITY })?;
+    Ok(found)
+}
+
+fn write_view(view: &View) -> String {
+    let mut names = 0..;
+    let grows = view.body.iter().any(|part| matches!(part, Part::Field(Field { grows: true, .. })));
+    let in_middle = matches!(view.body[..], [Part::Middle(_)]);
+    let mut body = String::new();
+    let mut rows = String::new();
+    for (row, part) in view.body.iter().enumerate() {
+        let height = if matches!(part, Part::Field(Field { grows: true, .. })) { "*" } else { "Auto" };
+        write!(rows, "<RowDefinition Height=\"{height}\"/>").unwrap();
+        write!(body, "<Grid Grid.Row=\"{row}\">").unwrap();
+        write_part(part, false, &mut names, &mut body);
+        body += "</Grid>";
+    }
+    let inner = if in_middle {
+        format!("<Grid VerticalAlignment=\"Center\" Margin=\"{EDGE}\">{body}</Grid>")
+    } else {
+        let fixed = view.height.is_none() || grows;
+        let bottom = if fixed { 0 } else { 16 };
+        let grid = format!("<Grid Margin=\"{EDGE},16,{EDGE},{bottom}\"><Grid.RowDefinitions>{rows}</Grid.RowDefinitions>{body}</Grid>");
+        if fixed { grid } else { format!("<ScrollViewer VerticalScrollBarVisibility=\"Auto\">{grid}</ScrollViewer>") }
+    };
+    let mut dots = String::new();
+    if let Some((page, all)) = view.dots {
+        for i in 0..all {
+            let opacity = if i == page { "1" } else { "0.35" };
+            write!(dots, "<Ellipse Width=\"8\" Height=\"8\" Opacity=\"{opacity}\" Fill=\"{{ThemeResource TextFirst}}\"/>").unwrap();
+        }
+    }
+    let mut buttons = String::new();
+    for button in &view.buttons {
+        let style = if button.is_main { " Style=\"{StaticResource AccentButtonStyle}\"" } else { "" };
+        write!(buttons, "<Button x:Name=\"{}\" MinWidth=\"96\"{style}/>", button.id).unwrap();
+    }
+    format!(
+        "<Grid><Grid.RowDefinitions><RowDefinition/><RowDefinition Height=\"Auto\"/></Grid.RowDefinitions>{inner}\
+         <Grid Grid.Row=\"1\" Margin=\"{EDGE},16,{EDGE},20\"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width=\"Auto\"/>\
+         </Grid.ColumnDefinitions><StackPanel Orientation=\"Horizontal\" Spacing=\"8\" VerticalAlignment=\"Center\">{dots}\
+         <TextBlock x:Name=\"note\" Style=\"{{StaticResource Small}}\" TextWrapping=\"NoWrap\"/></StackPanel>\
+         <StackPanel Grid.Column=\"1\" Orientation=\"Horizontal\" Spacing=\"8\">{buttons}</StackPanel></Grid></Grid>"
+    )
+}
+
+fn logo(width: i32, height: i32, margin: &str) -> String {
+    format!(
+        "<Viewbox Width=\"{width}\" Height=\"{height}\" HorizontalAlignment=\"Left\" Margin=\"{margin}\">\
+         <Path Width=\"40\" Height=\"36\" Fill=\"{{ThemeResource LogoFill}}\" Data=\"{}\"/></Viewbox>",
+        oddsnap_pages::LOGO
+    )
+}
+
+fn write_control(id: &str, name: &str, control: &Shown) -> String {
+    let name = quoted(name);
+    match control {
+        Shown::Switch(_) => format!("<ToggleSwitch x:Name=\"{id}\" AutomationProperties.Name=\"{name}\" OnContent=\"\" OffContent=\"\"/>"),
+        Shown::Choice { items, .. } => {
+            let items: String = items.iter().map(|item| format!("<ComboBoxItem Content=\"{}\"/>", quoted(item))).collect();
+            format!(
+                "<ComboBox x:Name=\"{id}\" AutomationProperties.Name=\"{name}\" MinWidth=\"160\" MaxDropDownHeight=\"320\" \
+                 HorizontalAlignment=\"Stretch\">{items}</ComboBox>"
+            )
+        }
+        Shown::Button { is_main, .. } => {
+            let style = if *is_main { " Style=\"{StaticResource AccentButtonStyle}\"" } else { "" };
+            format!("<Button x:Name=\"{id}\" MinWidth=\"96\"{style}/>")
+        }
+        Shown::Shortcut(_) => {
+            format!("<Button x:Name=\"{id}\" AutomationProperties.Name=\"{name}\" MinWidth=\"160\" FlowDirection=\"LeftToRight\"/>")
+        }
+    }
+}
+
+fn write_part(part: &Part, in_middle: bool, names: &mut std::ops::RangeFrom<usize>, out: &mut String) {
+    let name = format!("n{}", names.next().unwrap());
+    let middle = if in_middle { " TextAlignment=\"Center\" HorizontalAlignment=\"Center\"" } else { "" };
+    let text = |style: &str, more: &str| format!("<TextBlock x:Name=\"{name}\" Style=\"{{StaticResource {style}}}\" {more}{middle}/>");
+    *out += &match part {
+        Part::Logo => logo(56, 48, "0,0,0,12"),
+        Part::Heading(_) => text("Title", "AutomationProperties.HeadingLevel=\"Level1\""),
+        Part::Title(_) => format!(
+            "<Grid Margin=\"0,0,0,16\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"Auto\"/><ColumnDefinition/></Grid.ColumnDefinitions>{}\
+             <TextBlock Grid.Column=\"1\" x:Name=\"{name}\" Style=\"{{StaticResource Section}}\" FontSize=\"20\" VerticalAlignment=\"Center\" \
+             AutomationProperties.HeadingLevel=\"Level1\"/></Grid>",
+            logo(36, 32, "0,0,12,0")
+        ),
+        Part::Quiet(_) => text("Text", if in_middle { "Margin=\"0,12,0,8\" Opacity=\"0.8\"" } else { "Margin=\"0,4,0,20\" Opacity=\"0.8\"" }),
+        Part::Small(_) => text("Small", "Margin=\"0,4,0,8\""),
+        Part::Row { id, title, control, .. } if title.is_empty() => {
+            format!("<Grid HorizontalAlignment=\"Center\" Margin=\"0,8,0,0\">{}</Grid>", write_control(id, "", control))
+        }
+        Part::Row { id, icon, title, control, .. } => {
+            let icon = icon.map_or(String::new(), |icon| format!("<Grid Margin=\"0,0,16,0\">{}</Grid>", own_picture(icon)));
+            format!(
+                "<Border Style=\"{{StaticResource Card}}\" MinHeight=\"56\"><Grid ColumnSpacing=\"12\"><Grid.ColumnDefinitions>\
+                 <ColumnDefinition Width=\"Auto\"/><ColumnDefinition/><ColumnDefinition Width=\"Auto\"/></Grid.ColumnDefinitions>{icon}\
+                 <StackPanel Grid.Column=\"1\" VerticalAlignment=\"Center\"><TextBlock Style=\"{{StaticResource Text}}\" Text=\"{}\"/>\
+                 <TextBlock x:Name=\"{name}help\" Style=\"{{StaticResource Small}}\" TextWrapping=\"NoWrap\" TextTrimming=\"CharacterEllipsis\"/>\
+                 </StackPanel><Grid Grid.Column=\"2\" VerticalAlignment=\"Center\">{}</Grid></Grid></Border>",
+                quoted(title),
+                write_control(id, title, control)
+            )
+        }
+        // Two in each line, all as wide as they can be.
+        Part::Line(items) => {
+            let rows = "<RowDefinition Height=\"Auto\"/>".repeat(items.len().div_ceil(2));
+            let mut cells = String::new();
+            for (i, item) in items.iter().enumerate() {
+                let control = write_control(item.id, &item.name, &item.control);
+                write!(cells, "<Grid Grid.Row=\"{}\" Grid.Column=\"{}\">{control}</Grid>", i / 2, i % 2).unwrap();
+            }
+            format!(
+                "<Grid ColumnSpacing=\"8\" RowSpacing=\"8\" Margin=\"0,12,0,12\"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/>\
+                 </Grid.ColumnDefinitions><Grid.RowDefinitions>{rows}</Grid.RowDefinitions>{cells}</Grid>"
+            )
+        }
+        Part::Field(field) => {
+            let most = if field.most > 0 { format!(" MaxHeight=\"{}\"", field.most) } else { String::new() };
+            format!(
+                "<Grid><TextBox x:Name=\"{name}\" AutomationProperties.Name=\"{}\" AcceptsReturn=\"True\" TextWrapping=\"Wrap\" IsReadOnly=\"{}\" \
+                 IsSpellCheckEnabled=\"False\" MinHeight=\"{}\"{most} VerticalAlignment=\"Stretch\" TextAlignment=\"DetectFromContent\" \
+                 ScrollViewer.VerticalScrollBarVisibility=\"Auto\"/>\
+                 <TextBlock x:Name=\"{name}status\" Style=\"{{StaticResource Small}}\" Margin=\"16,0\" TextAlignment=\"Center\" \
+                 VerticalAlignment=\"Center\" IsHitTestVisible=\"False\" AutomationProperties.LiveSetting=\"Polite\" Visibility=\"Collapsed\"/>\
+                 <ProgressBar x:Name=\"{name}busy\" IsIndeterminate=\"True\" VerticalAlignment=\"Bottom\" Margin=\"8,0,8,4\" Visibility=\"Collapsed\"/></Grid>",
+                quoted(&field.name),
+                if field.is_read_only { "True" } else { "False" },
+                field.least
+            )
+        }
+        Part::Middle(all) => {
+            let mut inner = String::new();
+            for part in all {
+                write_part(part, true, names, &mut inner);
+            }
+            format!("<StackPanel HorizontalAlignment=\"Center\">{inner}</StackPanel>")
+        }
+        Part::Notes(notes, most) => {
+            let mut lines = String::new();
+            for (i, note) in notes.iter().enumerate() {
+                let words = quoted(&note.text);
+                if note.is_heading {
+                    let above = if i == 0 { 0 } else { 8 };
+                    write!(
+                        lines,
+                        "<TextBlock Style=\"{{StaticResource Section}}\" Margin=\"0,{above},0,8\" AutomationProperties.HeadingLevel=\"Level2\" \
+                         Text=\"{words}\"/>"
+                    )
+                    .unwrap();
+                    continue;
+                }
+                let label = if note.label.is_empty() { String::new() } else { format!("<Run FontWeight=\"SemiBold\" Text=\"{} \"/>", quoted(&note.label)) };
+                write!(
+                    lines,
+                    "<Grid Margin=\"0,0,0,8\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"16\"/><ColumnDefinition/></Grid.ColumnDefinitions>\
+                     <TextBlock Style=\"{{StaticResource Text}}\" Text=\"\u{2022}\"/>\
+                     <TextBlock Grid.Column=\"1\" Style=\"{{StaticResource Text}}\">{label}<Run Text=\"{words}\"/></TextBlock></Grid>"
+                )
+                .unwrap();
+            }
+            format!(
+                "<ScrollViewer MaxHeight=\"{most}\" VerticalScrollBarVisibility=\"Auto\" FlowDirection=\"LeftToRight\">\
+                 <StackPanel Margin=\"0,0,12,0\">{lines}</StackPanel></ScrollViewer>"
+            )
+        }
+        Part::Link { id, .. } => format!("<HyperlinkButton x:Name=\"{id}\" Margin=\"0,8,0,0\"/>"),
+        Part::Picture(says) => format!(
+            "<Border CornerRadius=\"8\" Margin=\"0,0,0,12\" FlowDirection=\"LeftToRight\"><Image x:Name=\"{name}\" Stretch=\"Uniform\" \
+             AutomationProperties.Name=\"{}\"/></Border>",
+            quoted(says)
+        ),
+        Part::Step { id, number, title, text, .. } => {
+            let badge = |end: &str, fill: &str, ink: &str| {
+                format!(
+                    "<Border x:Name=\"{name}{end}\" Width=\"24\" Height=\"24\" CornerRadius=\"12\" Margin=\"0,0,12,0\" VerticalAlignment=\"Center\" \
+                     Background=\"{{ThemeResource {fill}}}\"><TextBlock Text=\"{number}\" FontSize=\"12\" FontWeight=\"SemiBold\" \
+                     HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" Foreground=\"{{ThemeResource {ink}}}\"/></Border>"
+                )
+            };
+            let (title, text) = (quoted(title), quoted(text));
+            format!(
+                "<Grid Margin=\"0,0,0,2\"><Border x:Name=\"{name}back\" CornerRadius=\"4\" Background=\"{{ThemeResource CardFill}}\"/>\
+                 <Button x:Name=\"{id}\" Background=\"Transparent\" BorderBrush=\"Transparent\" HorizontalAlignment=\"Stretch\" \
+                 HorizontalContentAlignment=\"Stretch\" Padding=\"12,4\" AutomationProperties.Name=\"{number}. {title}\" \
+                 AutomationProperties.HelpText=\"{text}\"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width=\"Auto\"/><ColumnDefinition/>\
+                 </Grid.ColumnDefinitions><Grid>{}{}</Grid><StackPanel Grid.Column=\"1\"><TextBlock Style=\"{{StaticResource Text}}\" Text=\"{title}\"/>\
+                 <TextBlock Style=\"{{StaticResource Small}}\" Text=\"{text}\"/></StackPanel></Grid></Button></Grid>",
+                badge("on", "Accent", "AccentText"),
+                badge("off", "CardFillPointerOver", "TextSecond")
+            )
+        }
+    };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oddsnap_languages::Texts;
+    use oddsnap_pages::{Usual, Values};
+    use oddsnap_panels::{News, Note, Reading, Setup};
+
+    /// Every part gets one name, and in the same order as the parts are looked for later.
+    #[test]
+    fn all_parts_can_be_found_again() {
+        let (texts, values) = (Texts::new("en", "en"), Values::new(Usual { folder: "C:\\".into(), portable: false }));
+        let mut setup = Setup::default();
+        let mut views = vec![
+            Reading::new("a\"<b>".into(), &values, "en").view(&texts, 0.0),
+            News(vec![Note { text: "{a} & b".into(), label: "New".into(), is_heading: false }]).view(&texts),
+        ];
+        for _ in 0..4 {
+            views.push(setup.view(&values, &texts, 0.0, true));
+            setup.event("next", Event::Pressed, 0.0);
+        }
+        for view in views {
+            let xaml = write_view(&view);
+            for (name, part) in parts(&view) {
+                let quoted = format!("x:Name=\"{name}");
+                let expected = !matches!(part, Part::Logo | Part::Middle(_) | Part::Notes(..) | Part::Link { .. })
+                    && !matches!(part, Part::Line(_)) && !matches!(part, Part::Row { title, .. } if title.is_empty());
+                assert_eq!(xaml.contains(&format!("{quoted}\"")) || xaml.contains(&format!("{quoted}help\"")) || xaml.contains(&format!("{quoted}on\"")), expected, "{name} {part:?}");
+            }
+            for button in &view.buttons {
+                assert_eq!(xaml.matches(&format!("x:Name=\"{}\"", button.id)).count(), 1);
+            }
+            // As many ends as beginnings, so nothing was left open.
+            let count = |what: &str| xaml.matches(what).count();
+            assert_eq!(count("<") - count("</") - count("/>"), count("</"), "{xaml}");
+        }
+    }
+}

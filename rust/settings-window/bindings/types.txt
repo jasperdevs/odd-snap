@@ -4,6 +4,8 @@ Windows.Foundation.AsyncStatus
 Windows.Foundation.IReference
 Windows.Foundation.Point
 Windows.Foundation.PropertyValue
+Windows.Foundation.Size
+Windows.Storage.Streams.IBuffer
 Windows.ApplicationModel.DataTransfer.DataPackageOperation
 Windows.System.VirtualKey
 Windows.UI.Xaml.Application
@@ -32,6 +34,7 @@ Windows.UI.Xaml.Controls.ContentDialog
 Windows.UI.Xaml.Controls.ContentDialogButtonClickEventArgs
 Windows.UI.Xaml.Controls.ContentDialogResult
 Windows.UI.Xaml.Controls.Control
+Windows.UI.Xaml.Controls.Image
 Windows.UI.Xaml.Controls.ItemsControl
 Windows.UI.Xaml.Controls.MenuFlyoutItem
 Windows.UI.Xaml.Controls.MenuFlyoutItemBase
@@ -43,6 +46,8 @@ Windows.UI.Xaml.Controls.SplitView
 Windows.UI.Xaml.Controls.SplitViewDisplayMode
 Windows.UI.Xaml.Controls.TextBlock
 Windows.UI.Xaml.Controls.TextBox
+Windows.UI.Xaml.Controls.TextChangedEventArgs
+Windows.UI.Xaml.Controls.TextChangedEventHandler
 Windows.UI.Xaml.Controls.ToggleSwitch
 Windows.UI.Xaml.Controls.UIElementCollection
 Windows.UI.Xaml.Controls.Primitives.ButtonBase
@@ -59,6 +64,9 @@ Windows.UI.Xaml.Hosting.XamlSourceFocusNavigationResult
 Windows.UI.Xaml.Input.KeyEventHandler
 Windows.UI.Xaml.Input.KeyRoutedEventArgs
 Windows.UI.Xaml.Media.GeneralTransform
+Windows.UI.Xaml.Media.ImageSource
+Windows.UI.Xaml.Media.Imaging.BitmapSource
+Windows.UI.Xaml.Media.Imaging.WriteableBitmap
 Windows.UI.Xaml.Media.Transform
 Windows.UI.Xaml.Markup.XamlReader
 Windows.Win32.Foundation.HWND

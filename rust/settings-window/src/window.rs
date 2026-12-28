@@ -3,7 +3,7 @@
 use crate::bindings::*;
 use crate::page::{self, name, At, Writer};
 use crate::xaml::{boxed, find, focus, load, on_click, reported, routed, set_text, show, to_middle};
-use crate::dialogs::{choose_folder, Asked};
+use crate::dialogs::choose_folder;
 use crate::look;
 use oddsnap_core::key_names::{self, HERE};
 use oddsnap_core::preview_buttons::Button;
@@ -33,10 +33,10 @@ const SMALLEST: (i32, i32) = (500, 440);
 
 /// `windows.ui.xaml.hosting.desktopwindowxamlsource.h`. It is in no metadata.
 #[interface("e3dcd8c7-3057-4692-99c3-7b7720afda31")]
-unsafe trait Hosted: IUnknown {
-    fn attach(&self, parent: HWND) -> HRESULT;
-    fn window(&self, window: *mut HWND) -> HRESULT;
-    fn takes(&self, message: *const MSG, taken: *mut i32) -> HRESULT;
+pub unsafe trait Hosted: IUnknown {
+    pub fn attach(&self, parent: HWND) -> HRESULT;
+    pub fn window(&self, window: *mut HWND) -> HRESULT;
+    pub fn takes(&self, message: *const MSG, taken: *mut i32) -> HRESULT;
 }
 
 pub struct Start {
@@ -79,7 +79,6 @@ pub struct Window {
     pub picked: Cell<Option<Button>>,
     /// What is under the search field: the line that shows it, its page and where it is there.
     found: RefCell<Vec<(IInspectable, usize, Hit)>>,
-    pub asked: RefCell<Option<Asked>>,
 }
 
 thread_local! {
@@ -97,7 +96,7 @@ pub fn with(run: impl FnOnce(&Window) -> Result<()>) -> Result<()> {
     current().map_or(Ok(()), |window| run(&window))
 }
 
-fn wide(text: &str) -> Vec<u16> {
+pub fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
 
@@ -211,7 +210,7 @@ fn place(handle: HWND) {
     }
 }
 
-fn is_dark() -> bool {
+pub fn is_dark() -> bool {
     let (key, name) = (wide("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"), wide("AppsUseLightTheme"));
     let (mut light, mut size) = (1u32, 4u32);
     // SAFETY: the value is a number of four bytes, and nothing longer is written.
@@ -250,7 +249,7 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
             }
             (WM_SETTINGCHANGE, Some(window)) if window.start.dark.is_none() && window.dark.get() != is_dark() => {
                 window.dark.set(is_dark());
-                reported(window.colour());
+                reported(colour(handle, &window.root.borrow(), window.dark.get()));
             }
             (WM_CLOSE, Some(window)) => {
                 reported(window.keep_texts());
@@ -267,28 +266,54 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
     }
 }
 
+/// The controls can be used on this thread from now on.
+pub fn start_controls() -> Result<()> {
+    if CONTROLS.with_borrow(Option::is_none) {
+        CONTROLS.set(Some(WindowsXamlManager::InitializeForCurrentThread()?));
+        let styles: ResourceDictionary = XamlReader::Load(&HSTRING::from(look::resources()))?.cast()?;
+        Application::Current()?.SetResources(&styles)?;
+    }
+    Ok(())
+}
+
+/// Puts room for controls in a window: the window of Windows inside of it, and what belongs to that.
+pub fn host(handle: HWND) -> Result<(HWND, DesktopWindowXamlSource, Hosted)> {
+    start_controls()?;
+    let source = DesktopWindowXamlSource::new()?;
+    let hosted: Hosted = source.cast()?;
+    let mut inside = null_mut();
+    // SAFETY: the window is open, and `inside` lives until the call is done.
+    unsafe {
+        hosted.attach(handle).ok()?;
+        hosted.window(&mut inside).ok()?;
+    }
+    // After the last control comes the first one again.
+    source.TakeFocusRequested(&TypedEventHandler::new(
+        |source: windows_core::Ref<DesktopWindowXamlSource>, asked: windows_core::Ref<DesktopWindowXamlSourceTakeFocusRequestedEventArgs>| {
+            source.ok()?.NavigateFocus(&asked.ok()?.Request()?)?;
+            Ok(())
+        },
+    ))?;
+    Ok((inside, source, hosted))
+}
+
+/// Dark or light, also for the bar at the top.
+pub fn colour(handle: HWND, root: &FrameworkElement, dark: bool) -> Result<()> {
+    root.SetRequestedTheme(if dark { ElementTheme::Dark } else { ElementTheme::Light })?;
+    let set = |what: i32, value: u32| {
+        // SAFETY: every value here is four bytes. Windows 10 knows no colours and says no.
+        unsafe { DwmSetWindowAttribute(handle, what as u32, (&raw const value).cast(), 4) };
+    };
+    set(DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(dark));
+    set(DWMWA_CAPTION_COLOR, look::window_colour(dark));
+    // SAFETY: the window is open.
+    unsafe { InvalidateRect(handle, null(), 1) };
+    Ok(())
+}
+
 impl Window {
     fn new(start: Start, handle: HWND, dark: bool) -> Result<Rc<Self>> {
-        if CONTROLS.with_borrow(Option::is_none) {
-            CONTROLS.set(Some(WindowsXamlManager::InitializeForCurrentThread()?));
-            let styles: ResourceDictionary = XamlReader::Load(&HSTRING::from(look::resources()))?.cast()?;
-            Application::Current()?.SetResources(&styles)?;
-        }
-        let source = DesktopWindowXamlSource::new()?;
-        let hosted: Hosted = source.cast()?;
-        let mut inside = null_mut();
-        // SAFETY: the window is open, and `inside` lives until the call is done.
-        unsafe {
-            hosted.attach(handle).ok()?;
-            hosted.window(&mut inside).ok()?;
-        }
-        // After the last control comes the first one again.
-        source.TakeFocusRequested(&TypedEventHandler::new(
-            |source: windows_core::Ref<DesktopWindowXamlSource>, asked: windows_core::Ref<DesktopWindowXamlSourceTakeFocusRequestedEventArgs>| {
-                source.ok()?.NavigateFocus(&asked.ok()?.Request()?)?;
-                Ok(())
-            },
-        ))?;
+        let (inside, source, hosted) = host(handle)?;
         let window = Self {
             root: RefCell::new(load("<Grid/>")?),
             start,
@@ -306,7 +331,6 @@ impl Window {
             hearing: RefCell::new(None),
             picked: Cell::new(None),
             found: RefCell::default(),
-            asked: RefCell::new(None),
         };
         Ok(Rc::new(window))
     }
@@ -368,25 +392,9 @@ impl Window {
                 Ok(())
             },
         ))?;
-        self.colour()?;
+        colour(self.handle, &self.root.borrow(), self.dark.get())?;
         menu.SetSelectedIndex(page as i32)?;
         self.fit()
-    }
-
-    /// Dark or light, also for the bar at the top.
-    fn colour(&self) -> Result<()> {
-        let dark = self.dark.get();
-        let root = self.root.borrow().clone();
-        root.SetRequestedTheme(if dark { ElementTheme::Dark } else { ElementTheme::Light })?;
-        let set = |what: i32, value: u32| {
-            // SAFETY: every value here is four bytes. Windows 10 knows no colours and says no.
-            unsafe { DwmSetWindowAttribute(self.handle, what as u32, (&raw const value).cast(), 4) };
-        };
-        set(DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(dark));
-        set(DWMWA_CAPTION_COLOR, look::window_colour(dark));
-        // SAFETY: the window is open.
-        unsafe { InvalidateRect(self.handle, null(), 1) };
-        Ok(())
     }
 
     /// The controls fill the window, in the size that the user chose for everything of OddSnap.
