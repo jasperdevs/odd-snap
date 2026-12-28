@@ -8,6 +8,7 @@ pub mod keys;
 pub mod places;
 pub mod pulse_devices;
 pub mod read_files;
+pub mod sound_thread;
 pub mod tesseract;
 pub mod trash;
 pub mod tray_menu;

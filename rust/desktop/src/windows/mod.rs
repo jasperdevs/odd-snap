@@ -24,6 +24,7 @@ pub(crate) mod screen;
 pub mod secrets;
 pub(crate) mod shortcuts;
 pub mod sounds;
+pub(crate) mod speaker;
 pub(crate) mod surface;
 pub(crate) mod this_pc;
 pub(crate) mod tray;

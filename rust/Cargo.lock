@@ -2575,7 +2575,9 @@ dependencies = [
  "oddsnap-uploads",
  "percent-encoding",
  "serde_json",
+ "sha2",
  "windows",
+ "zip",
 ]
 
 [[package]]
@@ -2760,6 +2762,7 @@ name = "oddsnap-stickers"
 version = "0.0.1"
 dependencies = [
  "flate2",
+ "libc",
  "libloading",
  "md-5",
  "oddsnap-core",

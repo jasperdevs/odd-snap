@@ -1,11 +1,63 @@
-//! Runs other programs and reads what they say. Only the graphics card option needs that.
+//! Finds and runs other programs, and reads what they say. Only the graphics card option needs that here.
 
 use crate::{Error, Result};
 use oddsnap_uploads::Stop;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::time::Duration;
+use std::sync::mpsc::{channel, Receiver};
+use std::time::{Duration, Instant};
+
+/// Whose ways count. Everything that depends on it is tried on every system.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Windows,
+    Linux,
+    Mac,
+}
+
+impl Kind {
+    pub const HERE: Self = if cfg!(windows) {
+        Self::Windows
+    } else if cfg!(target_os = "macos") {
+        Self::Mac
+    } else {
+        Self::Linux
+    };
+
+    /// At the start of a sentence. One name for all of Linux would be wrong.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Windows => "Windows",
+            Self::Linux => "The system",
+            Self::Mac => "macOS",
+        }
+    }
+}
+
+/// Where programs are. One that was started from the desktop knows fewer folders than a terminal.
+fn folders() -> Vec<PathBuf> {
+    let mut folders: Vec<PathBuf> = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).filter(|folder| !folder.as_os_str().is_empty()).collect();
+    if cfg!(windows) {
+        folders.extend(std::env::var_os("SystemRoot").map(PathBuf::from));
+    } else {
+        folders.extend(["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/snap/bin", "/opt/local/bin"].map(PathBuf::from));
+    }
+    folders
+}
+
+/// The first of these folders that has the program.
+///
+/// The Python in /usr/bin of a Mac is not one: it opens a window that wants to install the tools for developers. The one
+/// that comes with those is 3.9, which is too old anyway.
+fn find_in(folders: impl IntoIterator<Item = PathBuf>, name: &str, kind: Kind) -> Option<PathBuf> {
+    let is_trap = |folder: &Path| kind == Kind::Mac && name.starts_with("python") && folder == Path::new("/usr/bin");
+    folders.into_iter().filter(|folder| !is_trap(folder)).map(|folder| folder.join(name)).find(|path| path.is_file())
+}
+
+pub fn find_program(name: &str) -> Option<PathBuf> {
+    find_in(folders(), name, Kind::HERE)
+}
 
 pub trait Programs {
     /// A program that can't be started has -1 as its code. `Err` is only for being stopped.
@@ -36,6 +88,9 @@ impl Ran {
 pub struct System;
 
 const MOST_SAID: usize = 256 * 1024;
+/// One that asked for a password belongs to the administrator then, and can't be ended.
+const LONGEST_END: Duration = Duration::from_secs(5);
+const LONGEST_LAST_WORDS: Duration = Duration::from_secs(2);
 
 impl Programs for System {
     fn run(&self, program: &Path, arguments: &[&str], variables: &[(&str, &str)], stop: &Stop) -> Result<Ran> {
@@ -49,23 +104,34 @@ impl Programs for System {
                 return Ok(Ran { code: -1, output: String::new(), errors });
             }
         };
-        let (output, errors) = (process.stdout.take(), process.stderr.take());
-        std::thread::scope(|scope| {
-            let output = scope.spawn(|| listen(output, "stdout"));
-            let errors = scope.spawn(|| listen(errors, "stderr"));
-            let code = loop {
-                if let Some(status) = process.try_wait()? {
-                    break status.code().unwrap_or(-1);
+        let output = listen_aside(process.stdout.take(), "stdout");
+        let errors = listen_aside(process.stderr.take(), "stderr");
+        let code = loop {
+            if let Some(status) = process.try_wait()? {
+                break status.code().unwrap_or(-1);
+            }
+            if stop.is_over() {
+                if !end(&mut process) {
+                    // Somebody has to hear that it ended, or the system keeps it in its list.
+                    std::thread::spawn(move || process.wait());
                 }
-                if stop.is_over() {
-                    end(&mut process);
-                    return Err(Error::Stopped);
+                // Its files are free when the last program of it let go.
+                let until = Instant::now() + LONGEST_LAST_WORDS;
+                for said in [output, errors] {
+                    let _ = said.recv_timeout(until.saturating_duration_since(Instant::now()));
                 }
-                std::thread::sleep(Duration::from_millis(50));
-            };
-            Ok(Ran { code, output: output.join().unwrap_or_default(), errors: errors.join().unwrap_or_default() })
-        })
+                return Err(Error::Stopped);
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        Ok(Ran { code, output: output.recv().unwrap_or_default(), errors: errors.recv().unwrap_or_default() })
     }
+}
+
+fn listen_aside(from: Option<impl Read + Send + 'static>, name: &'static str) -> Receiver<String> {
+    let (said, hear) = channel();
+    std::thread::spawn(move || said.send(listen(from, name)));
+    hear
 }
 
 /// Reads all of it, so the program never waits, but keeps only the start.
@@ -81,32 +147,109 @@ fn listen(from: Option<impl Read>, name: &str) -> String {
     said
 }
 
-fn hide(command: &mut Command) {
+/// Shows no window. Elsewhere it and all that it starts become one group, which can be ended together.
+pub fn hide(command: &mut Command) {
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(command, 0x0800_0000);
     #[cfg(not(windows))]
     std::os::unix::process::CommandExt::process_group(command, 0);
 }
 
-/// With everything it started, such as the real Python behind the one of an environment.
-fn end(process: &mut Child) {
-    let id = process.id().to_string();
-    let mut command = if cfg!(windows) { Command::new("taskkill") } else { Command::new("kill") };
-    if cfg!(windows) {
-        command.args(["/PID", &id, "/T", "/F"]);
-    } else {
-        command.args(["-KILL", "--", &format!("-{id}")]);
+/// With everything it started, such as the real Python behind the one of an environment. It has to be one that `hide` was
+/// for, and that did not end yet as far as this program knows. False when it goes on.
+pub fn end(process: &mut Child) -> bool {
+    #[cfg(windows)]
+    {
+        let mut command = Command::new("taskkill");
+        command.args(["/PID", &process.id().to_string(), "/T", "/F"]);
+        hide(&mut command);
+        let _ = command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
     }
-    hide(&mut command);
-    let _ = command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    #[cfg(not(windows))]
+    if let Ok(group) = libc::pid_t::try_from(process.id()) {
+        // SAFETY: only sends a signal. Nobody waited for the process, so its number is still its own.
+        unsafe { libc::kill(-group, libc::SIGKILL) };
+    }
     let _ = process.kill();
-    let _ = process.wait();
+    let start = Instant::now();
+    while matches!(process.try_wait(), Ok(None)) {
+        if start.elapsed() >= LONGEST_END {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    true
+}
+
+#[cfg(test)]
+mod finding {
+    use super::*;
+
+    #[test]
+    fn a_program_is_in_the_first_folder_that_has_it() {
+        let folder = crate::testing::Folder::new();
+        let folders = ["a", "b", "c"].map(|name| folder.path(name));
+        for place in &folders[1..] {
+            std::fs::create_dir_all(place.join("python3")).unwrap();
+            std::fs::write(place.join("brew"), b"").unwrap();
+        }
+        assert_eq!(find_in(folders.clone(), "brew", Kind::Linux), Some(folders[1].join("brew")));
+        // A folder is no program.
+        assert_eq!(find_in(folders, "python3", Kind::Linux), None);
+        assert_eq!(find_program("oddsnap-no-such-program"), None);
+    }
+
+    /// Only where there is one, which is on Linux and a Mac.
+    #[test]
+    fn the_python_of_a_mac_that_opens_a_window_is_left_alone() {
+        let place = || [PathBuf::from("/usr/bin")];
+        assert_eq!(find_in(place(), "python3", Kind::Mac), None);
+        assert_eq!(find_in(place(), "python3", Kind::Linux).is_some(), Path::new("/usr/bin/python3").is_file());
+        assert_eq!(find_in(place(), "env", Kind::Mac).is_some(), Path::new("/usr/bin/env").is_file());
+    }
+}
+
+/// The same as below with the shell of the other systems.
+#[cfg(all(test, not(windows)))]
+mod tests {
+    use super::*;
+
+    fn run(command: &str, stop: &Stop) -> Result<Ran> {
+        System.run(Path::new("sh"), &["-c", command], &[("ODDSNAP_TEST", "hello")], stop)
+    }
+
+    #[test]
+    fn reads_what_a_program_says() {
+        let ran = run("echo $ODDSNAP_TEST; echo bad >&2; exit 3", &Stop::default()).unwrap();
+        assert_eq!((ran.code, ran.output.trim(), ran.errors.trim()), (3, "hello", "bad"));
+        let missing = System.run(Path::new("oddsnap-no-such-program"), &[], &[], &Stop::default()).unwrap();
+        assert_eq!(missing.code, -1);
+    }
+
+    #[test]
+    fn stopping_ends_what_it_started_too() {
+        let start = Instant::now();
+        let stop = Stop::default().until(start + Duration::from_millis(300));
+        // The number of what it started, so it can be looked for afterwards.
+        let folder = crate::testing::Folder::new();
+        let path = folder.path("number");
+        assert_eq!(run(&format!("sleep 20 & echo $! > '{}'; wait", path.display()), &stop), Err(Error::Stopped));
+        assert!(start.elapsed() < Duration::from_secs(2));
+        let number: libc::pid_t = std::fs::read_to_string(path).unwrap().trim().parse().unwrap();
+        let is_there = || {
+            // SAFETY: signal 0 only asks.
+            unsafe { libc::kill(number, 0) == 0 }
+        };
+        while is_there() {
+            assert!(start.elapsed() < Duration::from_secs(10));
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
 }
 
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
-    use std::time::Instant;
 
     fn run(command: &str, stop: &Stop) -> Result<Ran> {
         System.run(Path::new("cmd"), &["/d", "/c", command], &[("ODDSNAP_TEST", "hello")], stop)

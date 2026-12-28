@@ -2,8 +2,8 @@
 //! translating. It is asked one thing at a time: a line of JSON goes in and a line comes back.
 
 use crate::talk::{Heard, Talk, Talks};
-use crate::threads::Gate;
 use crate::{lock, Error, Ran, Result};
+use oddsnap_stickers::turns::Gate;
 use oddsnap_uploads::Stop;
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -387,7 +387,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     /// The real script with a small translator in it, on computers that have Python.
     #[test]
     fn what_libraries_print_stays_out_of_the_answers() {
-        let own = |arguments: &[&str]| crate::python::users_own(arguments);
+        let own = |arguments: &[&str]| crate::python::users_own(&crate::ThisComputer, arguments);
         if own(&["--version"]).run(&System, &Stop::default()).unwrap().code != 0 {
             eprintln!("Python is not on this computer: not tested");
             return;

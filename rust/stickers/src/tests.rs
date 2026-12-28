@@ -6,7 +6,6 @@ use crate::*;
 use oddsnap_core::image::Image;
 use oddsnap_uploads::{english, Stop};
 use std::fs;
-use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -50,6 +49,7 @@ fn failed(errors: &str) -> Ran {
     Ran { code: 1, output: String::new(), errors: errors.to_owned() }
 }
 
+#[cfg(windows)]
 fn said(output: &str) -> Ran {
     Ran { output: output.to_owned(), ..Ran::default() }
 }
@@ -140,6 +140,7 @@ fn downloads_a_model_once() {
 #[cfg(windows)]
 #[test]
 fn the_library_comes_out_of_its_package() {
+    use std::io::{Read, Seek, SeekFrom};
     let Some(package) = package() else { return };
     let folder = Folder::new();
     let places = folder.places();

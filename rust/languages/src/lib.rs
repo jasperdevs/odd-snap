@@ -1,4 +1,11 @@
 //! What the app says, in the language of the user. The texts are the files of the C# app.
+//!
+//! The code always says what the texts are for Windows. On macOS and Linux [`Texts`] has the words of that system, also in
+//! English, so whatever is shown has to go through it.
+
+mod system;
+
+pub use system::System;
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -156,10 +163,24 @@ pub struct Texts {
 }
 
 impl Texts {
+    /// `system` is as in [`resolve`].
     pub fn new(setting: &str, system: &str) -> Self {
+        Self::on(System::HERE, setting, system)
+    }
+
+    /// With the words of another system, for tests and pictures of windows.
+    pub fn on(words: System, setting: &str, system: &str) -> Self {
         let language = resolve(setting, system);
+        let is_english = language.code == "en";
         // English is what the code says, so its file is not needed.
-        let texts = if language.code == "en" { HashMap::new() } else { serde_json::from_str(language.file).unwrap_or_default() };
+        if is_english && words == System::Windows {
+            return Self { language, texts: HashMap::new() };
+        }
+        let mut texts = serde_json::from_str(language.file).unwrap_or_default();
+        system::use_words(words, language.code, &mut texts);
+        if is_english {
+            texts.retain(|key, text| key != text);
+        }
         Self { language, texts }
     }
 
@@ -441,5 +462,74 @@ mod tests {
         assert_eq!(texts("en").singular_if_one(1, "1 captures"), "1 capture");
         assert_eq!(texts("en").singular_if_one(2, "2 captures"), "2 captures");
         assert_eq!(texts("es").singular_if_one(1, "1 capturas"), "1 capturas");
+    }
+
+    fn on(system: System, code: &str) -> Texts {
+        Texts::on(system, code, "")
+    }
+
+    const OTHERS: [System; 2] = [System::Linux, System::Mac];
+
+    #[test]
+    fn every_language_has_the_same_words_of_each_system() {
+        let english: HashMap<String, String> = serde_json::from_str(LANGUAGES[0].file).unwrap();
+        for system in OTHERS {
+            let words = system::own_words(system);
+            assert_eq!(words.keys().map(String::as_str).collect::<BTreeSet<_>>(), LANGUAGES.iter().map(|l| l.code).collect());
+            for (code, texts) in &words {
+                assert_eq!(texts.keys().collect::<BTreeSet<_>>(), words["en"].keys().collect(), "{code}");
+                for (key, text) in texts {
+                    assert!(english.contains_key(key), "{key}");
+                    assert_eq!(placeholders(text), placeholders(key), "{code}: {key}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn no_text_names_windows_elsewhere() {
+        let english: HashMap<String, String> = serde_json::from_str(LANGUAGES[0].file).unwrap();
+        for system in OTHERS {
+            let wrong: &[&str] = if system == System::Mac { &["Windows", "Explorer", "Recycle Bin", "Ctrl", "Strg"] } else { &["Windows", "Explorer", "Recycle Bin"] };
+            for language in &LANGUAGES {
+                let texts = on(system, language.code);
+                for key in english.keys().filter(|key| !["Windows only", "Windows-only detection", "Windows window"].contains(&key.as_str())) {
+                    let text = texts.translate(key);
+                    assert!(!wrong.iter().any(|name| text.contains(name)), "{}: {text}", language.code);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn windows_keeps_its_texts() {
+        assert!(on(System::Windows, "en").texts.is_empty());
+        for language in &LANGUAGES[1..] {
+            assert_eq!(on(System::Windows, language.code).texts, serde_json::from_str::<HashMap<String, String>>(language.file).unwrap());
+        }
+    }
+
+    #[test]
+    fn each_system_has_its_own_words() {
+        for (text, linux, mac) in [
+            ("Start OddSnap automatically when Windows starts.", "Start OddSnap automatically when you log in.", "Open OddSnap automatically when you log in."),
+            ("Windows could not install it. You can download it yourself instead.", "The system could not install it. You can download it yourself instead.", "macOS could not install it. You can download it yourself instead."),
+            ("Use the Windows system language for text recognition when available.", "Use the system language for text recognition when available.", "Use the macOS system language for text recognition when available."),
+            ("Export your settings to a file, or import them on another PC.", "Export your settings to a file, or import them on another PC.", "Export your settings to a file, or import them on another Mac."),
+            ("Opened {0}. Use Ctrl+V in the chat box.", "Opened {0}. Use Ctrl+V in the chat box.", "Opened {0}. Use \u{2318}V in the chat box."),
+            ("Ctrl and scroll", "Ctrl and scroll", "\u{2318} and scroll"),
+            ("Windows only", "Windows only", "Windows only"),
+            ("History", "History", "History"),
+            // A text of the user is not from here.
+            ("My Windows PC", "My Windows PC", "My Windows PC"),
+        ] {
+            assert_eq!((&*on(System::Linux, "en").translate(text), &*on(System::Mac, "en").translate(text)), (linux, mac));
+        }
+        assert_eq!(on(System::Mac, "en").format("Opened {0}. Use Ctrl+V in the chat box.", &["Ctrl+V.png".into()]), "Opened Ctrl+V.png. Use \u{2318}V in the chat box.");
+        assert_ne!(on(System::Mac, "de").translate("Ctrl and scroll"), texts_of_windows("de", "Ctrl and scroll"));
+    }
+
+    fn texts_of_windows(code: &str, text: &str) -> String {
+        on(System::Windows, code).translate(text).into_owned()
     }
 }

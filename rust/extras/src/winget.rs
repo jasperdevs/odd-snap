@@ -1,15 +1,16 @@
 //! Installs and updates programs with winget, which comes with Windows and checks every download. Elsewhere the package
 //! manager of the system does that.
 
-use crate::python::find_program;
 use crate::{failed, other, Error, Here, Ran, Result};
+use oddsnap_stickers::programs::Kind;
+use oddsnap_stickers::python::manager;
 use oddsnap_uploads::{Stop, Translate};
 use std::fs::{self, DirEntry};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-const LONGEST: Duration = Duration::from_secs(15 * 60);
+pub(crate) const LONGEST: Duration = Duration::from_secs(15 * 60);
 const LOOK: Duration = Duration::from_millis(300);
 const SMALLEST_INSTALLER: u64 = 1_000_000;
 
@@ -66,7 +67,7 @@ impl What<'_> {
 /// Waits until it is done. One that takes too long looks like one that failed.
 pub fn run(here: &Here, what: What, report: &mut (dyn FnMut(Progress) + Send), stop: &Stop) -> Result<Ran> {
     let limit = stop.until(Instant::now() + LONGEST);
-    let ran = if cfg!(windows) {
+    let ran = if here.computer.kind() == Kind::Windows {
         std::thread::scope(|scope| {
             let (done, is_done) = channel::<()>();
             scope.spawn(move || {
@@ -84,37 +85,24 @@ pub fn run(here: &Here, what: What, report: &mut (dyn FnMut(Progress) + Send), s
             ran
         })
     } else {
-        manager(what).map_or_else(
+        // How far it is can't be known.
+        report(Progress::default());
+        // FFmpeg is not from there: see `ffmpeg.rs`.
+        let found = what.package().starts_with("Python.").then(|| manager(matches!(what, What::Update(_)), &|name| here.computer.find(name))).flatten();
+        found.map_or_else(
             || Ok(Ran { code: -1, output: String::new(), errors: "No package manager was found.".to_owned() }),
             |(program, arguments)| here.run(&program, &arguments.iter().map(String::as_str).collect::<Vec<_>>(), &limit),
         )
     };
+    or_too_long(ran, stop)
+}
+
+/// One that ended because of the time was not stopped by the user.
+pub(crate) fn or_too_long(ran: Result<Ran>, stop: &Stop) -> Result<Ran> {
     match ran {
         Err(Error::Stopped) if !stop.is_over() => Ok(Ran { code: -1, output: String::new(), errors: "Timed out.".to_owned() }),
         ran => ran,
     }
-}
-
-/// What installs Python on Linux and a Mac. The one of Linux asks for the password itself.
-fn manager(what: What) -> Option<(PathBuf, Vec<String>)> {
-    if !what.package().starts_with("Python.") {
-        return None;
-    }
-    type Words = &'static [&'static str];
-    let all: [(&str, Words, Words, Words); 5] = [
-        ("brew", &["install"], &["upgrade"], &["python@3.13"]),
-        ("apt-get", &["install", "-y"], &["install", "-y", "--only-upgrade"], &["python3", "python3-venv"]),
-        ("dnf", &["install", "-y"], &["upgrade", "-y"], &["python3"]),
-        ("pacman", &["-S", "--noconfirm"], &["-S", "--noconfirm"], &["python"]),
-        ("zypper", &["--non-interactive", "install"], &["--non-interactive", "update"], &["python3"]),
-    ];
-    let (program, name, install, update, python) = all.iter().find_map(|(name, i, u, p)| Some((find_program(name)?, *name, *i, *u, *p)))?;
-    let arguments = [if matches!(what, What::Update(_)) { update } else { install }, python].concat();
-    let arguments = arguments.into_iter().map(str::to_owned);
-    if name == "brew" {
-        return Some((program, arguments.collect()));
-    }
-    Some(("pkexec".into(), std::iter::once(program.to_string_lossy().into_owned()).chain(arguments).collect()))
 }
 
 /// The newer version of an installed package. An error is when winget could not tell, which is not the same as none.
@@ -131,7 +119,7 @@ pub fn find_newest(here: &Here, package: &str, stop: &Stop) -> Result<Option<Str
 
 /// Nothing elsewhere: those systems keep their programs up to date themselves.
 fn ask(here: &Here, question: &[&str], stop: &Stop) -> Result<Option<String>> {
-    if !cfg!(windows) {
+    if here.computer.kind() != Kind::Windows {
         return Ok(None);
     }
     let ran = here.run(Path::new("winget"), &[question, &ASK[..]].concat(), stop)?;

@@ -10,7 +10,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 /// A connection where nothing moves for this long is broken.
-const LONGEST_WAIT: Duration = Duration::from_secs(120);
+pub(crate) const LONGEST_WAIT: Duration = Duration::from_secs(120);
 
 /// `data` is the folder of the settings.
 pub fn folder(data: &Path) -> PathBuf {
@@ -18,7 +18,7 @@ pub fn folder(data: &Path) -> PathBuf {
 }
 
 /// Ends when it is no longer wanted.
-struct Stopping<R>(R, Stop);
+pub(crate) struct Stopping<R>(pub R, pub Stop);
 
 impl<R: Read> Read for Stopping<R> {
     fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {

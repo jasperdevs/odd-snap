@@ -11,11 +11,12 @@ mod models;
 mod online;
 mod onnx;
 mod picture;
-mod programs;
-mod python;
+pub mod programs;
+pub mod python;
 mod runtime;
 mod scale;
 mod settings;
+pub mod turns;
 #[cfg(test)]
 mod testing;
 #[cfg(test)]

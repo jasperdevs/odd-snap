@@ -1,7 +1,7 @@
 //! Tests of all of it together, with made-up programs and servers.
 
 use crate::testing::{broke, said, wait_for, Folder, MadeUp, MadeUpComputer, Offline, Server, Set};
-use crate::{lock, Engine, Event, Log, Page, Ran, Step, ToTranslate};
+use crate::{lock, Engine, Event, Kind, Log, Page, Ran, Step, ToTranslate};
 use oddsnap_recording::speech::Model;
 use oddsnap_uploads::Stop;
 use std::path::PathBuf;
@@ -34,7 +34,6 @@ fn set(folder: Folder, answer: impl Fn(&str, &Stop) -> Ran + Send + Sync + 'stat
 }
 
 #[test]
-#[cfg(windows)]
 fn versions_are_looked_up_and_checked() {
     let folder = Folder::new();
     folder.write("ffmpeg.exe", b"");
@@ -61,7 +60,6 @@ fn versions_are_looked_up_and_checked() {
 }
 
 #[test]
-#[cfg(windows)]
 fn a_check_that_fails_says_so() {
     let folder = Folder::new();
     folder.write("ffmpeg.exe", b"");
@@ -72,7 +70,6 @@ fn a_check_that_fails_says_so() {
 }
 
 #[test]
-#[cfg(windows)]
 fn python_of_the_store_is_updated_by_the_store() {
     let programs = MadeUp::new(|line, _| match line {
         _ if line.ends_with("--list-paths") => said(" -V:3.13 * C:\\Program Files\\WindowsApps\\Python.3.13\\python.exe"),
@@ -88,7 +85,6 @@ fn python_of_the_store_is_updated_by_the_store() {
 }
 
 #[test]
-#[cfg(windows)]
 fn ffmpeg_is_installed_with_its_progress() {
     let folder = Folder::new();
     let (go_on, wait) = channel::<()>();
@@ -142,6 +138,88 @@ fn an_install_of_ffmpeg_can_fail_or_be_canceled() {
     assert_eq!(set.messages().len(), 3);
 }
 
+/// Linux and macOS download FFmpeg themselves.
+#[test]
+fn ffmpeg_elsewhere_is_downloaded_and_only_kept_when_it_is_the_right_one() {
+    for kind in [Kind::Linux, Kind::Mac] {
+        let server = Server::new(|path| {
+            assert!(path.starts_with("/files.pythonhosted.org/packages/") && path.contains("/imageio_ffmpeg-0.8.2-py3-none-"));
+            (200, 1000, vec![1; 1000])
+        });
+        let programs = MadeUp::new(|_, _| panic!("no program is needed for this"));
+        let set = Set::new(Folder::new(), programs, MadeUpComputer { kind, ..Default::default() }, server);
+        set.extras.act("install-ffmpeg");
+        wait_for("the end", || set.messages().len() == 2);
+        assert_eq!(set.messages()[1], message("FFmpeg was not installed", "Windows could not install it. You can download it yourself instead."));
+        let said = "download exit=-1 The download was damaged. Try again. ";
+        assert!(lock(&set.events).contains(&Event::Log(Log { is_error: false, about: "ffmpeg.install", text: said.into() })));
+        assert_eq!(std::fs::read_dir(set.folder.path("data")).unwrap().count(), 0);
+    }
+}
+
+#[test]
+fn elsewhere_versions_are_shown_and_the_system_updates_them() {
+    let folder = Folder::new();
+    folder.write("data/ffmpeg", b"");
+    let programs = MadeUp::new(|line, _| match line {
+        _ if line.starts_with("ffmpeg ") => said("ffmpeg version n8.0.1 Copyright"),
+        _ if line.starts_with("python3 -c") => said("3.14\n"),
+        _ if line.starts_with("python3.12 -c") => said("3.12\n"),
+        "python3.12 --version" => said("Python 3.12.7\n"),
+        _ => broke(1, ""),
+    });
+    let has = ["/usr/bin/python3", "/usr/local/bin/python3.12", "/usr/bin/apt-get"].map(PathBuf::from).to_vec();
+    let set = Set::new(folder, programs, MadeUpComputer { kind: Kind::Linux, has: has.into(), ..Default::default() }, Offline);
+    set.extras.opened(Page::About);
+    set.wait_for_row("ffmpeg", "ffmpeg", ("Version 8.0.1", 0, true));
+    set.wait_for_row("python", "python", ("Version 3.12.7 · Up to date", 0, true));
+    assert_eq!(set.programs.was_asked("winget") + set.programs.was_asked("py -"), 0);
+}
+
+#[test]
+fn elsewhere_python_comes_from_the_package_manager() {
+    for (kind, manager, asked, name) in [
+        (Kind::Mac, "/opt/homebrew/bin/brew", "brew install python@3.13", "macOS"),
+        (Kind::Linux, "/usr/bin/dnf", "pkexec /usr/bin/dnf install -y python3", "The system"),
+    ] {
+        for works in [true, false] {
+            let computer = Arc::new(MadeUpComputer { kind, has: vec![manager.into()].into(), ..Default::default() });
+            let (after, manager) = (computer.clone(), PathBuf::from(manager));
+            let programs = MadeUp::new(move |line, _| match line {
+                _ if line == asked => {
+                    if works {
+                        lock(&after.has).push(manager.with_file_name("python3.13"));
+                    }
+                    // It is there, so this does not matter.
+                    broke(1, "no")
+                }
+                _ if line.starts_with("python3.13 -c") => said("3.13\n"),
+                _ => broke(1, "strange"),
+            });
+            let log = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let told = log.clone();
+            let here = crate::Here {
+                programs: programs.clone(),
+                computer,
+                translate: Arc::new(oddsnap_uploads::english),
+                temporary: PathBuf::new(),
+                tell: Arc::new(move |event| lock(&told).push(event)),
+            };
+            let mut progress = Vec::new();
+            let done = crate::python::Installer::default().ensure(&here, &mut |text| progress.push(text.to_owned()), &Stop::default());
+            assert_eq!((progress, programs.was_asked(asked)), (vec!["This can take a minute. You can keep working.".to_owned()], 1));
+            if works {
+                assert_eq!(done.unwrap().unwrap().version, "3.13");
+                assert!(lock(&log).is_empty());
+            } else {
+                let text = format!("{name} could not install Python. Get Python 3.13 from python.org and try again.");
+                assert_eq!(done, Err(crate::Error::Other(text)));
+                assert_eq!(lock(&log).len(), 1);
+            }
+        }
+    }
+}
+
 /// Python packages and models that are only empty files.
 fn make_translators(folder: &Folder) -> impl Fn(&str, &Stop) -> Ran + Send + Sync + 'static {
     let data: PathBuf = folder.path("data");
@@ -186,7 +264,6 @@ fn translate(set: &Set, what: ToTranslate) -> Receiver<Step> {
 }
 
 #[test]
-#[cfg(windows)]
 fn translators_are_installed_used_and_removed() {
     let folder = Folder::new();
     let answer = make_translators(&folder);
@@ -222,7 +299,8 @@ fn translators_are_installed_used_and_removed() {
     assert_eq!(set.programs.was_asked("winget install"), 1);
     assert_eq!(set.programs.was_asked("-m pip install --disable-pip-version-check ctranslate2==4.7.1 transformers==5.5.4"), 1);
     assert_eq!(set.programs.was_asked("-m pip install --disable-pip-version-check argostranslate==1.11.0"), 1);
-    assert!(lock(&set.programs.asked).iter().any(|line| line.starts_with("open ") && line.ends_with(r"translate-local\env\Scripts\python.exe")));
+    let python = crate::python::python_in(&PathBuf::from("translate-local").join("env")).to_string_lossy().into_owned();
+    assert!(lock(&set.programs.asked).iter().any(|line| line.starts_with("open ") && line.ends_with(&*python)));
 
     let auto = translate(&set, to_translate(Engine::Argos, "auto", ""));
     let text = "Error: Argos Translate does not support auto-detect. Pick a source language or use Google Translate.";
@@ -231,7 +309,6 @@ fn translators_are_installed_used_and_removed() {
 }
 
 #[test]
-#[cfg(windows)]
 fn an_install_of_a_translator_can_fail_or_be_canceled() {
     let hangs = Arc::new(AtomicBool::new(true));
     let is_hanging = hangs.clone();

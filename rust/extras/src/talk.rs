@@ -1,6 +1,7 @@
 //! Programs that stay open and answer, a line for each line.
 
 use crate::{Programs, Ran, System};
+use oddsnap_stickers::programs::{end, hide};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
@@ -162,26 +163,4 @@ impl Drop for Open {
     fn drop(&mut self) {
         self.stop();
     }
-}
-
-fn hide(command: &mut Command) {
-    #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(command, 0x0800_0000);
-    #[cfg(not(windows))]
-    std::os::unix::process::CommandExt::process_group(command, 0);
-}
-
-/// With everything it started, such as the real Python behind the one of an environment.
-fn end(process: &mut Child) {
-    let id = process.id().to_string();
-    let mut command = if cfg!(windows) { Command::new("taskkill") } else { Command::new("kill") };
-    if cfg!(windows) {
-        command.args(["/PID", &id, "/T", "/F"]);
-    } else {
-        command.args(["-KILL", "--", &format!("-{id}")]);
-    }
-    hide(&mut command);
-    let _ = command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
-    let _ = process.kill();
-    let _ = process.wait();
 }

@@ -153,6 +153,14 @@ impl Drop for Held {
     }
 }
 
+/// What Whisper needs from the folder it is in, each after what it needs itself. Not every system has all of them.
+#[cfg(any(test, not(windows)))]
+fn needed(whisper: &Path) -> Vec<PathBuf> {
+    let ending = whisper.extension().unwrap_or_default().to_string_lossy();
+    let all = ["base-", "cpu-", "blas-", "metal-", ""].map(|part| whisper.with_file_name(format!("libggml-{part}whisper.{ending}")));
+    all.into_iter().filter(|path| path.is_file()).collect()
+}
+
 impl Whisper {
     /// `app` is the folder of the program. The library is in there or where its package puts it.
     pub fn find(app: &Path) -> Option<PathBuf> {
@@ -164,6 +172,14 @@ impl Whisper {
 
     /// Takes the other libraries that Whisper has next to it.
     pub fn load(path: &Path) -> Result<Self> {
+        // Those for Linux and macOS look for each other in a folder of the computer where they were built. One that is
+        // loaded already is taken instead, whichever folder it came from.
+        #[cfg(not(windows))]
+        let others = {
+            // SAFETY: as below. They only set themselves up too.
+            let load = |path: &PathBuf| unsafe { Library::new(path) }.map_err(|error| other(error.to_string()));
+            needed(path).iter().map(load).collect::<Result<Vec<_>>>()?
+        };
         // SAFETY: this is Whisper, whose start does nothing but set it up.
         #[cfg(windows)]
         let library = unsafe {
@@ -179,6 +195,8 @@ impl Whisper {
         // SAFETY: the function does nothing.
         unsafe { (calls.set_log)(Some(say_nothing), std::ptr::null_mut()) };
         std::mem::forget(library);
+        #[cfg(not(windows))]
+        std::mem::forget(others);
         Ok(Self { calls })
     }
 
@@ -270,6 +288,27 @@ mod tests {
             eprintln!("Whisper is not on this computer: not tested");
         }
         path.is_file().then_some(path)
+    }
+
+    #[test]
+    fn what_whisper_needs_is_loaded_before_it() {
+        let folder = Folder::new();
+        for name in ["libwhisper.so", "libggml-whisper.so", "libggml-cpu-whisper.so", "libggml-base-whisper.so", "libggml-base-whisper.dylib"] {
+            folder.write(name, b"");
+        }
+        assert_eq!(needed(&folder.path("libwhisper.so")), ["base-", "cpu-", ""].map(|part| folder.path(&format!("libggml-{part}whisper.so"))));
+    }
+
+    /// Looks into the package for the other systems, when it is on this computer.
+    #[test]
+    fn nothing_in_the_package_is_forgotten() {
+        let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) else { return };
+        let build = Path::new(&home).join(".nuget/packages/whisper.net.runtime/1.9.1/build");
+        for (system, ending) in [("linux-x64", "so"), ("linux-arm64", "so"), ("macos-x64", "dylib"), ("macos-arm64", "dylib")] {
+            let Ok(files) = std::fs::read_dir(build.join(system)) else { continue };
+            let found = needed(&build.join(system).join(format!("libwhisper.{ending}")));
+            assert_eq!(files.count(), found.len() + 1, "{system}");
+        }
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! What the tests share. Nothing here goes on the internet, installs anything or touches files of the user.
 
-use crate::{lock, Computer, Event, Extras, Heard, Parts, Programs, Progress, Ran, Result, Talk, Talks};
+use crate::{lock, Computer, Event, Extras, Heard, Kind, Parts, Programs, Progress, Ran, Result, Talk, Talks};
 use oddsnap_uploads::client::Internet;
 use oddsnap_uploads::{Client, Failure, FtpUpload, Limits, Request, Response, SftpUpload, Stop};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -81,7 +81,8 @@ impl MadeUp {
 
 impl Programs for MadeUp {
     fn run(&self, program: &Path, arguments: &[&str], _: &[(&str, &str)], stop: &Stop) -> Result<Ran> {
-        let line = format!("{} {}", program.file_stem().unwrap().to_string_lossy(), arguments.join(" "));
+        let name = program.file_name().unwrap().to_string_lossy();
+        let line = format!("{} {}", name.trim_end_matches(".exe"), arguments.join(" "));
         lock(&self.asked).push(line.clone());
         let ran = (self.answer)(&line, stop);
         if stop.is_over() { Err(crate::Error::Stopped) } else { Ok(ran) }
@@ -120,13 +121,29 @@ impl Talk for Echo {
     }
 }
 
-#[derive(Default)]
 pub struct MadeUpComputer {
+    pub kind: Kind,
+    /// The programs that it has. `Set` looks for FFmpeg by itself.
+    pub has: Mutex<Vec<PathBuf>>,
     pub is_in_use: std::sync::atomic::AtomicBool,
     pub has_store_update: bool,
 }
 
+impl Default for MadeUpComputer {
+    fn default() -> Self {
+        Self { kind: Kind::Windows, has: Mutex::default(), is_in_use: Default::default(), has_store_update: false }
+    }
+}
+
 impl Computer for MadeUpComputer {
+    fn kind(&self) -> Kind {
+        self.kind
+    }
+
+    fn find(&self, name: &str) -> Option<PathBuf> {
+        lock(&self.has).iter().find(|path| path.file_name().is_some_and(|own| own == name)).cloned()
+    }
+
     fn runs_from(&self, _: &Path, _: &[&str]) -> bool {
         self.is_in_use.load(Ordering::Relaxed)
     }
@@ -157,14 +174,14 @@ pub struct Set {
 impl Set {
     pub fn new(folder: Folder, programs: Arc<MadeUp>, computer: MadeUpComputer, client: impl Client + Send + Sync + 'static) -> Self {
         let events: Arc<Mutex<Vec<Event>>> = Arc::default();
-        let (all, ffmpeg) = (events.clone(), folder.path("ffmpeg.exe"));
+        let (all, ffmpeg) = (events.clone(), [folder.path("data/ffmpeg"), folder.path("ffmpeg.exe")]);
         // The app looks at everything as soon as it is told, on the same thread.
         let looks = Arc::new(OnceLock::<Extras>::new());
         let look = looks.clone();
         let extras = Extras::new(Parts {
             data: folder.path("data"),
             temporary: folder.path("temp"),
-            find_ffmpeg: Arc::new(move || Some(ffmpeg.clone()).filter(|path| path.is_file())),
+            find_ffmpeg: Arc::new(move || ffmpeg.iter().find(|path| path.is_file()).cloned()),
             programs: programs.clone(),
             computer: Arc::new(computer),
             client: Arc::new(client),

@@ -785,3 +785,40 @@ pub mod sounds {
         }
     }
 }
+
+pub mod speaker {
+    use crate::speaker::{Plays, PIECES};
+
+    /// Takes what it is given, and nothing is heard. It never gets on with it, so it is full after a while.
+    #[derive(Default)]
+    pub struct Speaker {
+        pieces: usize,
+        bytes: u64,
+    }
+
+    impl Speaker {
+        pub fn open() -> Option<Self> {
+            Some(Self::default())
+        }
+    }
+
+    impl Plays for Speaker {
+        fn has_room(&self) -> bool {
+            self.pieces < PIECES
+        }
+
+        fn write(&mut self, piece: &[u8]) -> bool {
+            self.pieces += 1;
+            self.bytes += piece.len() as u64;
+            true
+        }
+
+        fn reset(&mut self) {
+            *self = Self::default();
+        }
+
+        fn played(&self) -> u64 {
+            self.bytes
+        }
+    }
+}

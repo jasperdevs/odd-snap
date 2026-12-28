@@ -8,7 +8,7 @@ use crate::talk::Talks;
 use crate::threads::Threads;
 use crate::translators::{Argos, Local, ARGOS_MISSING, LOCAL_MISSING};
 use crate::winget::{self, What};
-use crate::{captions, google, lock, other, Computer, Engine, Error, Event, Here, Installed, Log, Message, Progress, Result, Tell};
+use crate::{captions, ffmpeg, google, lock, other, Computer, Engine, Error, Event, Here, Installed, Kind, Log, Message, Progress, Result, Tell};
 use oddsnap_pages::ButtonState;
 use oddsnap_recording::install::{DOWNLOAD_PAGE, PACKAGE};
 use oddsnap_recording::speech::Model;
@@ -459,14 +459,18 @@ impl Extras {
         }
         let title = if update.is_none() { "Installing FFmpeg" } else { "Updating FFmpeg" };
         self.tell(Event::Message(Message::new(title, "This can take a minute. You can keep working.")));
-        let what = update.map_or(What::Install(PACKAGE, None), What::Update);
         let mut report = |progress| {
             if let Some(install) = &mut lock(&self.0.state).ffmpeg_install {
                 install.progress = progress;
             }
             self.changed();
         };
-        let ran = winget::run(here, what, &mut report, stop);
+        let is_windows = here.computer.kind() == Kind::Windows;
+        let ran = if is_windows {
+            winget::run(here, update.map_or(What::Install(PACKAGE, None), What::Update), &mut report, stop)
+        } else {
+            ffmpeg::run(here, &*self.0.client, &self.0.data, &mut report, stop)
+        };
         // winget can fail although FFmpeg is there afterwards.
         let is_done = ran.as_ref().is_ok_and(|ran| update.is_none() || ran.code == 0) && (self.0.find_ffmpeg)().is_some();
         lock(&self.0.state).ffmpeg_install = None;
@@ -483,7 +487,7 @@ impl Extras {
             Ok(_) if stop.is_over() => return,
             Ok(ran) => ran,
         };
-        here.warn("ffmpeg.install", format!("winget exit={} {} {}", ran.code, ran.errors, ran.output));
+        here.warn("ffmpeg.install", format!("{} exit={} {} {}", if is_windows { "winget" } else { "download" }, ran.code, ran.errors, ran.output));
         // It may have been started during the download.
         if is_in_use() {
             in_use();

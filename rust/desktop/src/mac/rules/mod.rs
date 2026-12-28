@@ -5,5 +5,6 @@ pub mod glass;
 pub mod icon;
 pub mod keys;
 pub mod names;
+pub mod pieces;
 pub mod places;
 pub mod symbols;

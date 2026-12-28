@@ -1,10 +1,11 @@
 //! The Python that offline translation runs on. Packages never go into the user's own one, where changing a version can
 //! break their other programs: each translator has an environment of its own.
 
-use crate::threads::Gate;
 use crate::winget::{self, Progress, What};
 use crate::worker::Command;
-use crate::{failed, other, Here, Installed, Ran, Result};
+use crate::{failed, other, Computer, Here, Installed, Ran, Result};
+use oddsnap_stickers::programs::{find_program, Kind};
+use oddsnap_stickers::python::{list_programs, problem as why, PYTHON};
 use oddsnap_uploads::Stop;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -40,17 +41,6 @@ pub fn python_in(environment: &Path) -> PathBuf {
     if cfg!(windows) { environment.join("Scripts").join("python.exe") } else { environment.join("bin").join("python") }
 }
 
-/// Also when OddSnap was started from the desktop, which knows fewer folders than a terminal.
-pub fn find_program(name: &str) -> Option<PathBuf> {
-    let mut folders: Vec<PathBuf> = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).filter(|folder| !folder.as_os_str().is_empty()).collect();
-    if cfg!(windows) {
-        folders.extend(std::env::var_os("SystemRoot").map(PathBuf::from));
-    } else {
-        folders.extend(["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/snap/bin", "/opt/local/bin"].map(PathBuf::from));
-    }
-    folders.into_iter().map(|folder| folder.join(name)).find(|path| path.is_file())
-}
-
 /// One that was installed while OddSnap runs is not in its folders until it starts again.
 fn launcher() -> PathBuf {
     let own = std::env::var_os("LOCALAPPDATA").map(|folder| Path::new(&folder).join(r"Programs\Python\Launcher\py.exe"));
@@ -58,8 +48,13 @@ fn launcher() -> PathBuf {
 }
 
 /// The user's own Python. Older versions of OddSnap put the packages in there.
-pub fn users_own(arguments: &[&str]) -> Command {
-    let (program, first) = if cfg!(windows) { (launcher(), Some("-3")) } else { (find_program("python3").unwrap_or_else(|| "python3".into()), None) };
+pub fn users_own(computer: &dyn Computer, arguments: &[&str]) -> Command {
+    let (program, first) = match computer.kind() {
+        Kind::Windows => (launcher(), Some("-3")),
+        // Nothing is there when it was not found, and that is what it should say. Only a name would start the one of a Mac
+        // that opens a window.
+        Kind::Linux | Kind::Mac => (computer.find("python3").unwrap_or_else(|| "/usr/local/bin/python3".into()), None),
+    };
     Command {
         program,
         arguments: first.into_iter().chain(arguments.iter().copied()).map(str::to_owned).collect(),
@@ -69,27 +64,20 @@ pub fn users_own(arguments: &[&str]) -> Command {
 }
 
 fn list(here: &Here, stop: &Stop) -> Result<Vec<Python>> {
-    if cfg!(windows) {
-        let program = launcher();
-        for question in ["--list-paths", "-0p"] {
-            let ran = here.run(&program, &[question], stop)?;
-            let all = read_list(&format!("{}\n{}", ran.output, ran.errors));
-            if !all.is_empty() {
-                return Ok(all.into_iter().map(|(version, path)| Python { first: Some(format!("-{version}")), version, path, program: program.clone() }).collect());
-            }
-        }
-        return Ok(Vec::new());
+    if here.computer.kind() != Kind::Windows {
+        let found = list_programs(&*here.programs, &|name| here.computer.find(name), stop)?;
+        let python = |(version, program): (String, PathBuf)| Python { version, path: program.to_string_lossy().into_owned(), program, first: None };
+        return Ok(found.into_iter().map(python).collect());
     }
-    let mut found: Vec<Python> = Vec::new();
-    for name in ["python3", "python3.14", "python3.13", "python3.12", "python3.11"] {
-        let Some(program) = find_program(name) else { continue };
-        let ran = here.run(&program, &["-c", "import sys, venv, ensurepip; print('%d.%d' % sys.version_info[:2])"], stop)?;
-        let version = ran.output.trim().to_owned();
-        if ran.code == 0 && is_version(&version) && found.iter().all(|python| python.version != version) {
-            found.push(Python { version, path: program.to_string_lossy().into_owned(), program, first: None });
+    let program = launcher();
+    for question in ["--list-paths", "-0p"] {
+        let ran = here.run(&program, &[question], stop)?;
+        let all = read_list(&format!("{}\n{}", ran.output, ran.errors));
+        if !all.is_empty() {
+            return Ok(all.into_iter().map(|(version, path)| Python { first: Some(format!("-{version}")), version, path, program: program.clone() }).collect());
         }
     }
-    Ok(found)
+    Ok(Vec::new())
 }
 
 fn is_version(text: &str) -> bool {
@@ -114,10 +102,9 @@ pub fn find(here: &Here, stop: &Stop) -> Result<Option<Python>> {
     Ok(VERSIONS.iter().find_map(|version| all.iter().find(|python| python.version == *version)).cloned())
 }
 
-/// Gets Python. Both translators and the row of Python can want it at the same time.
+/// Gets Python. Both translators, stickers and the row of Python can want it at the same time.
 #[derive(Default)]
 pub struct Installer {
-    gate: Gate,
     is_updating: AtomicBool,
     is_replacing: AtomicBool,
 }
@@ -130,7 +117,7 @@ impl Installer {
 
     /// Installs Python, unless there is one that OddSnap can use. Gives that one.
     pub fn ensure(&self, here: &Here, progress: &mut (dyn FnMut(&str) + Send), stop: &Stop) -> Result<Option<Python>> {
-        let _turn = self.gate.enter(stop)?;
+        let _turn = PYTHON.enter(stop)?;
         if let Some(python) = find(here, stop)? {
             return Ok(Some(python));
         }
@@ -143,7 +130,7 @@ impl Installer {
     }
 
     pub fn update(&self, here: &Here, python: &Installed, progress: &mut (dyn FnMut(&str) + Send), stop: &Stop) -> Result<()> {
-        let _turn = self.gate.enter(stop)?;
+        let _turn = PYTHON.enter(stop)?;
         let package = python.package.as_deref().ok_or_else(|| other("Nothing can update this Python."))?;
         self.is_updating.store(true, Ordering::Relaxed);
         let done = if python.from_store {
@@ -168,8 +155,9 @@ impl Installer {
 }
 
 fn problem(here: &Here, action: &str, ran: &Ran) -> crate::Error {
-    here.warn("python.install", format!("{action}: winget exit={} {} {}", ran.code, ran.errors, ran.output));
-    other(format!("Windows could not {action} Python. Get Python 3.13 from python.org and try again."))
+    let by = if here.computer.kind() == Kind::Windows { "winget" } else { "package manager" };
+    here.warn("python.install", format!("{action}: {by} exit={} {} {}", ran.code, ran.errors, ran.output));
+    other(why(action, here.computer.kind()))
 }
 
 /// A Python environment that belongs to one translator.

@@ -14,6 +14,7 @@ pub mod screen;
 pub mod secrets;
 pub mod shortcuts;
 pub mod sounds;
+pub mod speaker;
 pub mod surface;
 pub mod this_pc;
 pub mod tray;

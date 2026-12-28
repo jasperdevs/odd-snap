@@ -17,39 +17,56 @@ const IDLE: Duration = Duration::from_secs(30);
 pub struct Finder {
     /// The folder of the program and the one with its data. An FFmpeg in there comes first.
     own: Vec<PathBuf>,
-    known: Mutex<Option<PathBuf>>,
+    known: Mutex<Known>,
+}
+
+#[derive(Default)]
+struct Known {
+    found: Option<PathBuf>,
+    /// One that cannot make every format. It is not asked again each time.
+    is_too_little: Option<PathBuf>,
 }
 
 impl Finder {
     pub fn new(own: Vec<PathBuf>) -> Self {
-        Self { own, known: Mutex::new(None) }
+        Self { own, known: Mutex::default() }
     }
 
     pub fn find(&self) -> Option<PathBuf> {
         let mut known = self.known.lock().unwrap();
         // An update can move it: the folder is often named after the version.
-        if known.as_ref().is_none_or(|path| !path.is_file()) {
-            *known = self.search();
+        if known.found.as_ref().is_none_or(|path| !path.is_file()) {
+            known.found = self.search(&mut known.is_too_little);
         }
-        known.clone()
+        known.found.clone()
     }
 
-    fn search(&self) -> Option<PathBuf> {
+    fn search(&self, is_too_little: &mut Option<PathBuf>) -> Option<PathBuf> {
         let own = self.own.iter().map(|folder| folder.join(PROGRAM)).find(|path| path.is_file());
-        own.or_else(|| if cfg!(windows) { search_windows() } else { search_path(true) })
+        // The one of Fedora cannot make an MP4.
+        let is_whole = |path: &Path| has_encoder(path, "libx264");
+        own.or_else(|| if cfg!(windows) { search_windows() } else { only_whole(search_path(&MORE_FOLDERS)?, is_too_little, is_whole) })
     }
 }
 
-fn search_path(check: bool) -> Option<PathBuf> {
+/// Programs that are started from the desktop do not always get these.
+const MORE_FOLDERS: [&str; 6] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/snap/bin", "/opt/local/bin"];
+
+fn search_path(more: &[&str]) -> Option<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
-    let mut folders: Vec<_> = std::env::split_paths(&path).filter(|folder| !folder.as_os_str().is_empty()).collect();
-    if check {
-        // Programs that are started from the Dock do not get these.
-        folders.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
+    let folders = std::env::split_paths(&path).filter(|folder| !folder.as_os_str().is_empty()).chain(more.iter().map(PathBuf::from));
+    folders.map(|folder| folder.join(PROGRAM)).find(|path| path.is_file())
+}
+
+fn only_whole(found: PathBuf, is_too_little: &mut Option<PathBuf>, is_whole: impl Fn(&Path) -> bool) -> Option<PathBuf> {
+    if is_too_little.as_ref() == Some(&found) {
+        return None;
     }
-    let found = folders.into_iter().map(|folder| folder.join(PROGRAM)).find(|path| path.is_file())?;
-    // The one of Fedora cannot make an MP4.
-    (!check || has_encoder(&found, "libx264")).then_some(found)
+    if is_whole(&found) {
+        return Some(found);
+    }
+    *is_too_little = Some(found);
+    None
 }
 
 pub fn has_encoder(ffmpeg: &Path, name: &str) -> bool {
@@ -59,7 +76,7 @@ pub fn has_encoder(ffmpeg: &Path, name: &str) -> bool {
 
 fn search_windows() -> Option<PathBuf> {
     let is_there = |path: &PathBuf| path.is_file();
-    if let Some(found) = search_path(false) {
+    if let Some(found) = search_path(&[]) {
         return Some(found);
     }
     let folder = |name| std::env::var_os(name).filter(|value| !value.is_empty()).map(PathBuf::from);
@@ -416,5 +433,18 @@ pub(crate) mod tests {
         std::fs::create_dir_all(&deep).unwrap();
         std::fs::write(deep.join(PROGRAM), "x").unwrap();
         assert_eq!(search_below(&folder.0), Some(deep.join(PROGRAM)));
+    }
+
+    #[test]
+    fn one_that_cannot_make_every_format_is_asked_once() {
+        let (mut known, asked) = (None, std::cell::Cell::new(0));
+        let is_whole = |path: &Path| {
+            asked.set(asked.get() + 1);
+            path == Path::new("/good/ffmpeg")
+        };
+        for (path, expected) in [("/usr/bin/ffmpeg", 1), ("/usr/bin/ffmpeg", 1), ("/good/ffmpeg", 2)] {
+            let found = only_whole(path.into(), &mut known, is_whole);
+            assert_eq!((found.is_some(), asked.get()), (path.starts_with("/good"), expected));
+        }
     }
 }

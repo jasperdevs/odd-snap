@@ -48,6 +48,7 @@ pub mod reading;
 pub mod recorded;
 pub mod screen;
 pub mod shortcuts;
+pub mod speaker;
 pub mod this_pc;
 pub mod tray;
 pub mod window_list;

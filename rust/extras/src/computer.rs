@@ -2,11 +2,19 @@
 
 use crate::winget::Progress;
 use crate::Result;
+use oddsnap_stickers::programs::{find_program, Kind};
 use oddsnap_uploads::Stop;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// `ThisComputer` is the real one, and tests have their own.
 pub trait Computer: Send + Sync {
+    /// Whose ways to find and install programs count.
+    fn kind(&self) -> Kind {
+        Kind::HERE
+    }
+    fn find(&self, name: &str) -> Option<PathBuf> {
+        find_program(name)
+    }
     /// Whether one of these programs runs from this folder. The names have no ending.
     fn runs_from(&self, folder: &Path, names: &[&str]) -> bool;
     /// How much of the disk a file takes, when it is one that has its full size before it is filled in.
@@ -20,11 +28,10 @@ pub struct ThisComputer;
 
 #[cfg(windows)]
 mod windows_parts {
-    use super::{Computer, Path, Progress, Result, Stop, ThisComputer};
+    use super::{Computer, Path, PathBuf, Progress, Result, Stop, ThisComputer};
     use crate::{other, Error};
     use oddsnap_setup::windows::{store_has_update, update_from_store, StoreProblem};
     use std::os::windows::fs::MetadataExt;
-    use std::path::PathBuf;
     use std::sync::mpsc::{channel, RecvTimeoutError};
     use std::time::Duration;
     use windows::core::{HSTRING, PWSTR};
@@ -144,7 +151,8 @@ mod windows_parts {
     }
 }
 
-/// Only Windows has the Store, and winget with its downloads.
+/// Only Windows has the Store and winget. Whether a program runs is only asked before it is updated, and the other systems
+/// keep their programs up to date themselves.
 #[cfg(not(windows))]
 impl Computer for ThisComputer {
     fn runs_from(&self, _: &Path, _: &[&str]) -> bool {

@@ -4,7 +4,7 @@
 use crate::python::{users_own, Environment, Installer};
 use crate::scripts::{ARGOS, LOCAL, PREPARE_LOCAL};
 use crate::worker::{script, Worker, IDLE};
-use crate::{failed, lock, other, Error, Here, Ran, Result};
+use crate::{failed, lock, other, Computer, Error, Here, Ran, Result};
 use oddsnap_uploads::Stop;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -58,18 +58,18 @@ pub struct Local {
 }
 
 /// The one of the package, or the user's own Python where older versions put the packages.
-fn command(environment: &Path, packages: &[&str], arguments: &[&str]) -> crate::worker::Command {
+fn command(computer: &dyn Computer, environment: &Path, packages: &[&str], arguments: &[&str]) -> crate::worker::Command {
     let environment = Environment(environment.to_owned());
-    if environment.has(packages) { environment.command(arguments) } else { users_own(arguments) }
+    if environment.has(packages) { environment.command(arguments) } else { users_own(computer, arguments) }
 }
 
 impl Local {
     pub fn new(here: Arc<Here>, installer: Arc<Installer>, data: &Path) -> Self {
         let root = data.join("translate-local");
-        let folder = root.clone();
+        let (folder, computer) = (root.clone(), here.computer.clone());
         let worker = Worker::new(here.programs.clone(), IDLE, move || {
             let (model, words) = (folder.join("m2m100_ct2"), folder.join("tokenizer"));
-            command(&folder.join("env"), &LOCAL_PACKAGES, &["-c", &script(LOCAL), &model.to_string_lossy(), &words.to_string_lossy()])
+            command(&*computer, &folder.join("env"), &LOCAL_PACKAGES, &["-c", &script(LOCAL), &model.to_string_lossy(), &words.to_string_lossy()])
         });
         Self { here, installer, root, worker }
     }
@@ -109,7 +109,7 @@ impl Local {
         let (model, words, mark) = (self.model(), self.words(), self.mark());
         let paths = [&model, &words, &mark].map(|path| path.to_string_lossy());
         let arguments = ["-c", PREPARE_LOCAL, &paths[0], &paths[1], &paths[2], LOCAL_VERSION];
-        let run = || command(&self.root.join("env"), &LOCAL_PACKAGES, &arguments).run(&*self.here.programs, stop);
+        let run = || command(&*self.here.computer, &self.root.join("env"), &LOCAL_PACKAGES, &arguments).run(&*self.here.programs, stop);
         let problem = |ran: &Ran| {
             let text = readable(&failed(ran, "Couldn't prepare the local translation model."));
             self.here.warn("translation.local.prepare", &text);
@@ -172,8 +172,8 @@ pub struct Argos {
 impl Argos {
     pub fn new(here: Arc<Here>, installer: Arc<Installer>, data: &Path) -> Self {
         let root = data.join("argos");
-        let folder = root.join("env");
-        let worker = Worker::new(here.programs.clone(), IDLE, move || command(&folder, &[ARGOS_PACKAGE], &["-c", &script(ARGOS)]));
+        let (folder, computer) = (root.join("env"), here.computer.clone());
+        let worker = Worker::new(here.programs.clone(), IDLE, move || command(&*computer, &folder, &[ARGOS_PACKAGE], &["-c", &script(ARGOS)]));
         Self { here, installer, root, worker, known: Mutex::default() }
     }
 
@@ -209,7 +209,7 @@ impl Argos {
     }
 
     fn run(&self, arguments: &[&str], stop: &Stop) -> Result<Ran> {
-        command(&self.environment().0, &[ARGOS_PACKAGE], arguments).run(&*self.here.programs, stop)
+        command(&*self.here.computer, &self.environment().0, &[ARGOS_PACKAGE], arguments).run(&*self.here.programs, stop)
     }
 
     pub fn is_ready(&self, stop: &Stop) -> Result<bool> {
@@ -292,5 +292,19 @@ mod tests {
             assert_eq!(readable(text), expected);
         }
         assert_eq!(readable(&"x".repeat(200)).len(), 180);
+    }
+
+    #[test]
+    fn a_mac_without_python_starts_nothing_else() {
+        use crate::testing::MadeUpComputer;
+        use crate::Kind;
+        let of = |has: &[&str]| {
+            let has = has.iter().map(std::path::PathBuf::from).collect::<Vec<_>>();
+            super::users_own(&MadeUpComputer { kind: Kind::Mac, has: has.into(), ..Default::default() }, &["--version"])
+        };
+        let found = of(&["/opt/homebrew/bin/python3"]);
+        assert_eq!((found.program.to_str(), &found.arguments[..]), (Some("/opt/homebrew/bin/python3"), &["--version".to_owned()][..]));
+        // Not just a name, which would find the one that opens a window.
+        assert_eq!(of(&[]).program.to_str(), Some("/usr/local/bin/python3"));
     }
 }

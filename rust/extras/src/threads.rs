@@ -1,9 +1,9 @@
-//! Work on threads of its own, which all ends when the app does, and taking turns.
+//! Work on threads of its own, which all ends when the app does.
 
-use crate::{lock, Error, Result};
+use crate::lock;
 use oddsnap_uploads::Stop;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 #[derive(Clone, Default)]
 pub struct Threads(Arc<(Mutex<Running>, Condvar)>);
@@ -58,44 +58,5 @@ impl Threads {
         let running = lock(&self.0 .0);
         let waited = changed.wait_timeout_while(running, longest, |running| !running.stops.is_empty());
         !waited.unwrap_or_else(PoisonError::into_inner).1.timed_out()
-    }
-}
-
-/// Lets one in at a time. Waiting for it can be stopped.
-#[derive(Default)]
-pub struct Gate {
-    is_taken: Mutex<bool>,
-    freed: Condvar,
-}
-
-pub struct Turn<'a>(&'a Gate);
-
-impl Gate {
-    pub fn enter(&self, stop: &Stop) -> Result<Turn<'_>> {
-        // A stop does not wake this, so it looks for it.
-        const LOOK: Duration = Duration::from_millis(50);
-        let mut taken = lock(&self.is_taken);
-        while *taken {
-            if stop.is_over() {
-                return Err(Error::Stopped);
-            }
-            taken = self.freed.wait_timeout(taken, LOOK).unwrap_or_else(PoisonError::into_inner).0;
-        }
-        if stop.is_over() {
-            return Err(Error::Stopped);
-        }
-        *taken = true;
-        Ok(Turn(self))
-    }
-
-    pub fn try_enter(&self) -> Option<Turn<'_>> {
-        self.enter(&Stop::default().until(Instant::now() + Duration::from_millis(1))).ok()
-    }
-}
-
-impl Drop for Turn<'_> {
-    fn drop(&mut self) {
-        *lock(&self.0.is_taken) = false;
-        self.0.freed.notify_one();
     }
 }
