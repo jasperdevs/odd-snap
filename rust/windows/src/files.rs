@@ -5,6 +5,7 @@ use oddsnap_core::image::Image;
 use oddsnap_core::settings::Settings;
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::SystemTime;
 use oddsnap_history::Now;
 use windows_sys::core::GUID;
@@ -208,7 +209,14 @@ pub fn recycle(path: &Path) -> std::io::Result<bool> {
     Ok(true)
 }
 
+static SILENT: AtomicBool = AtomicBool::new(false);
+
 /// For tests. A hidden desktop does not hide sounds.
 pub fn be_silent() {
+    SILENT.store(true, Ordering::Relaxed);
     oddsnap_sounds::be_silent();
+}
+
+pub fn is_silent() -> bool {
+    SILENT.load(Ordering::Relaxed)
 }

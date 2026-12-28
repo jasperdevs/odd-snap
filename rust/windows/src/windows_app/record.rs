@@ -30,13 +30,36 @@ pub(super) enum News {
     /// It goes on without a sound or the camera.
     Lost(String),
     Step(Step),
-    Finished(oddsnap_recording::Result<Finished>),
+    Finished(Box<oddsnap_recording::Result<Finished>>),
 }
 
 pub(super) struct Finished {
     done: Done,
     /// It is there, but not as small or with the captions that were wanted.
     unchanged: Option<oddsnap_recording::Error>,
+    /// The user edits it first, and this is still to do when nothing was changed.
+    waits: Option<Better>,
+}
+
+/// Captions and the largest size, from the settings when the recording began.
+struct Better {
+    settings: RecordingSettings,
+    ffmpeg: Option<PathBuf>,
+    data: PathBuf,
+    program: PathBuf,
+    log: Arc<Log>,
+    hurry: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl Better {
+    /// Why that did not work. Then the recording is as it was.
+    fn make(&self, path: &Path) -> Option<oddsnap_recording::Error> {
+        let tell = &mut |step| send(News::Step(step));
+        let mut speech = extras::listener(&self.settings, &self.data, &self.program, &self.log);
+        let speech = speech.as_mut().map(|(listener, folder)| (listener.as_mut() as &mut dyn oddsnap_recording::speech::Listener, folder.as_path()));
+        let mut fonts = WindowsFonts::default();
+        improve(self.ffmpeg.as_deref()?, path, &self.settings, speech, &mut LettersOf(&mut fonts), tell, &mut |_| (), &self.hurry).err()
+    }
 }
 
 /// What the area is chosen for, from the settings when that began.
@@ -215,26 +238,26 @@ fn ended(end: End) {
         End::Discarded(session) => app.work(move || session.discard()),
         End::Stopped(session) => {
             events::timer(ENCODING, 300);
-            let (leaving, hurry) = (app.leaving.get(), app.hurry.clone());
-            let (sounds, log) = (app.sounds.clone(), app.log.clone());
-            let (data, program) = (app.program.places.data.clone(), app.program.copy.program.with_file_name(""));
+            // Leaving has no time for more.
+            let better = wanted.filter(|_| !app.leaving.get()).map(|(settings, ffmpeg)| Better {
+                settings,
+                ffmpeg,
+                data: app.program.places.data.clone(),
+                program: app.program.copy.program.with_file_name(""),
+                log: app.log.clone(),
+                hurry: app.hurry.clone(),
+            });
+            let is_edited = app.values.borrow().is_on("OpenEditorAfterRecording");
+            let sounds = app.sounds.clone();
             app.work(move || {
                 let result = session.finish();
                 drop(held);
                 sounds.play(Heard::RecordStop);
-                let result = result.map(|done| {
-                    // Leaving has no time for more.
-                    let unchanged = wanted.filter(|_| !leaving).and_then(|(settings, ffmpeg)| {
-                        let tell = &mut |step| send(News::Step(step));
-                        let mut speech = extras::listener(&settings, &data, &program, &log);
-                        let speech = speech.as_mut().map(|(listener, folder)| (listener.as_mut() as &mut dyn oddsnap_recording::speech::Listener, folder.as_path()));
-                        let improved = improve(&ffmpeg?, &done.path, &settings, speech, &mut LettersOf(&mut WindowsFonts::default()), tell, &mut |_| (), &hurry)
-                            .err();
-                        improved
-                    });
-                    Finished { done, unchanged }
+                let result = result.map(|done| match better {
+                    Some(better) if is_edited => Finished { done, unchanged: None, waits: Some(better) },
+                    better => Finished { unchanged: better.and_then(|better| better.make(&done.path)), done, waits: None },
                 });
-                send(News::Finished(result));
+                send(News::Finished(Box::new(result)));
             });
         }
     }
@@ -257,13 +280,31 @@ fn news(app: &App, news: News) {
             let body = if step == Step::Captions { "Writing captions..." } else { "Making it smaller..." };
             app.tell("Finishing your recording", body);
         }
-        News::Finished(Err(why)) => {
+        News::Finished(result) => {
             stop_waiting();
+            was_finished(app, *result);
+        }
+    }
+}
+
+fn was_finished(app: &App, result: oddsnap_recording::Result<Finished>) {
+    match result {
+        Err(why) => {
             app.tell_error("Recording error", "OddSnap could not finish the recording. Try again, or check Settings -> Recording.", &why.to_string());
         }
-        News::Finished(Ok(Finished { done, unchanged })) => {
-            stop_waiting();
-            finished(app, done, unchanged);
+        Ok(Finished { done, unchanged, waits: None }) => finished(app, done, unchanged),
+        Ok(Finished { mut done, waits: Some(better), .. }) => {
+            if app.leaving.get() {
+                return finished(app, done, None);
+            }
+            edit::edit_new_recording(app, done.path.clone(), move |app, edited| {
+                let Some((path, is_changed)) = edited else { return };
+                done.path = path;
+                if is_changed || app.leaving.get() {
+                    return finished(app, done, None);
+                }
+                app.work(move || send(News::Finished(Box::new(Ok(Finished { unchanged: better.make(&done.path), done, waits: None })))));
+            });
         }
     }
 }

@@ -4,6 +4,7 @@ use super::*;
 use crate::dialogs;
 use crate::editor_window::{setup, Edited, EditedSticker, Editors, Host};
 use crate::pin::Pins;
+use crate::recording_window::{Here, Outcome as Ended, RecordingEditors, RecordingHost};
 use crate::sticker_window::StickerEditors;
 use crate::{clipboard_read, drawings};
 use oddsnap_core::file_name;
@@ -16,17 +17,18 @@ pub(super) struct Windows {
     editors: Rc<Editors>,
     stickers: Rc<StickerEditors>,
     pins: Rc<Pins>,
+    recordings: Rc<RecordingEditors>,
 }
 
 impl Windows {
     pub fn new() -> Self {
         let host: Rc<dyn Host> = Rc::new(Desk);
         let pins = Pins::new(host.clone());
-        Self { editors: Editors::new(host.clone(), pins.clone()), stickers: StickerEditors::new(host), pins }
+        Self { editors: Editors::new(host.clone(), pins.clone()), stickers: StickerEditors::new(host), pins, recordings: RecordingEditors::new(Rc::new(Desk)) }
     }
 
     pub fn have_changes(&self) -> bool {
-        self.editors.have_changes() || self.stickers.have_changes()
+        self.editors.have_changes() || self.stickers.have_changes() || self.recordings.have_changes()
     }
 }
 
@@ -60,11 +62,44 @@ pub(super) fn open_file(app: &Rc<App>, path: PathBuf) {
     if is_sticker(app, &path) { open_sticker(app, path) } else { open_picture(app, path) }
 }
 
-/// The recording editor is not moved yet.
 fn open_recording(app: &App, path: PathBuf) {
-    if !files::open(&path.to_string_lossy()) {
-        app.log.warning("recording-editor: the file could not be opened");
-    }
+    let before = path.clone();
+    app.windows.recordings.open(path, false, move |ended| {
+        let Some(app) = self::app() else { return };
+        match ended {
+            Ended::Unchanged => {}
+            Ended::Saved(path) => small::added_recording(&app, &path),
+            Ended::Deleted => deleted_recording(&app, &before),
+        }
+    });
+}
+
+/// One that was just made. `then` gets where it is now and whether it was changed, or nothing when it was deleted.
+pub(super) fn edit_new_recording(app: &App, path: PathBuf, then: impl FnOnce(&App, Option<(PathBuf, bool)>) + 'static) {
+    let before = path.clone();
+    app.windows.recordings.open(path, true, move |ended| {
+        let Some(app) = self::app() else { return };
+        match ended {
+            Ended::Unchanged => then(&app, Some((before, false))),
+            Ended::Saved(path) => then(&app, Some((path, true))),
+            Ended::Deleted => {
+                deleted_recording(&app, &before);
+                then(&app, None);
+            }
+        }
+    });
+}
+
+/// Its file is in the recycle bin already.
+fn deleted_recording(app: &App, path: &Path) {
+    let name = oddsnap_history::path_key(&path.to_string_lossy());
+    app.history.jobs().run(move |history| {
+        let entries = history.entries_of(&[Captured::Video, Captured::Gif]);
+        let entry: Vec<_> = entries.into_iter().filter(|entry| oddsnap_history::path_key(&entry.path) == name).collect();
+        history.delete(&entry);
+    });
+    let body = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    app.show(Message { title: app.text("Deleted"), body, ..Default::default() });
 }
 
 /// With the drawings that belong to it.
@@ -344,6 +379,45 @@ impl Host for Desk {
     }
 }
 
+impl RecordingHost for Desk {
+    fn ffmpeg(&self) -> Option<PathBuf> {
+        app()?.ffmpeg.find()
+    }
+
+    fn tell_no_ffmpeg(&self) {
+        if let Some(app) = app() {
+            extras::tell_no_ffmpeg(&app, "Editing recordings needs FFmpeg", "It is free and only has to be installed once.");
+        }
+    }
+
+    fn data(&self) -> PathBuf {
+        app().map_or_else(PathBuf::new, |app| app.program.places.data.clone())
+    }
+
+    fn program(&self) -> PathBuf {
+        app().map_or_else(PathBuf::new, |app| app.program.copy.program.with_file_name(""))
+    }
+
+    fn decimal(&self) -> char {
+        this_pc::decimal()
+    }
+
+    fn translator(&self) -> Arc<oddsnap_uploads::Translate> {
+        let speaker = app().map(|app| app.speaker.clone());
+        Arc::new(move |text: &str| speaker.as_ref().map_or_else(|| text.to_owned(), |speaker| speaker.say(text)))
+    }
+
+    fn run_here(&self) -> Here {
+        Arc::new(|act| run_here(move |_| act()))
+    }
+
+    fn work(&self, job: Box<dyn FnOnce() + Send>) {
+        if let Some(app) = app() {
+            app.work(job);
+        }
+    }
+}
+
 /// For drawing on the capture screen.
 pub(super) fn settings_of_app() -> Rc<dyn Fn() -> Value> {
     Rc::new(|| Desk.settings())
@@ -355,5 +429,6 @@ pub(super) fn words() -> Words {
 
 /// Before the program ends. What is not saved in them is lost: `have_changes` asks before.
 pub(super) fn close_all(app: &App) {
+    app.windows.recordings.close_all();
     app.windows.pins.close_all();
 }

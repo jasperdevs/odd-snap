@@ -20,6 +20,7 @@ pub mod pane;
 pub mod pictures;
 pub mod pin;
 pub mod questions;
+pub mod recording;
 #[cfg(test)]
 mod tests;
 mod show;

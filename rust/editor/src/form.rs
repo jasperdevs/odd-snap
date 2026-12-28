@@ -105,6 +105,8 @@ pub enum Control {
     Choice { chosen: String },
     /// One of several pictures. Only one with the same first part of the id is on.
     Tile { picture: Option<Image>, icon: Option<&'static str>, is_on: bool },
+    /// Only a place that Tab goes to. The window draws it, and gets its mouse and keys first.
+    Own,
 }
 
 #[derive(Clone, Debug)]
@@ -115,6 +117,8 @@ pub struct Item {
     pub tip: Option<String>,
     pub control: Control,
     pub is_enabled: bool,
+    /// Its tip says why it is off, so it is shown then too.
+    pub tip_when_off: bool,
     pub is_shown: bool,
     /// In the part that scrolls, `area` is counted from the top of all that is in it.
     pub scrolls: bool,
@@ -211,7 +215,7 @@ impl Form {
 
     /// The name is already as it is shown.
     pub fn add_named(&mut self, id: Id, name: String, control: Control) -> &mut Item {
-        self.items.push(Item { id, name, tip: None, control, is_enabled: true, is_shown: true, scrolls: false, area: Rect::EMPTY });
+        self.items.push(Item { id, name, tip: None, control, is_enabled: true, tip_when_off: false, is_shown: true, scrolls: false, area: Rect::EMPTY });
         self.items.last_mut().expect("it was just added")
     }
 
@@ -289,6 +293,16 @@ impl Form {
 
     pub fn has_focus(&self) -> bool {
         self.focused.is_some()
+    }
+
+    /// What the keyboard is on, if it can be used.
+    pub fn focused(&self) -> Option<Id> {
+        self.focused.filter(|index| self.can_have_focus(*index)).map(|index| self.items[index].id)
+    }
+
+    /// Where the mouse was last.
+    pub fn pointer(&self) -> Point {
+        self.pointer
     }
 
     /// The time of the last input.
@@ -442,10 +456,12 @@ impl Form {
         Rect { x, w: wide, ..area }
     }
 
+    /// What the pointer is over.
     fn at(&self, p: Point) -> Option<usize> {
         let is_there = |index: &usize| {
             let item = &self.items[*index];
-            item.is_shown && item.is_enabled && self.area_at(*index).contains(p) && (!item.scrolls || self.scroller.area.contains(p))
+            let is_seen = item.is_shown && (item.is_enabled || item.tip_when_off);
+            is_seen && self.area_at(*index).contains(p) && (!item.scrolls || self.scroller.area.contains(p))
         };
         (0..self.items.len()).find(is_there)
     }
@@ -533,7 +549,7 @@ impl Form {
             self.scroller.held = Some((p.y, self.scroller.at));
             return Some(Step { redraw: self.scroller.area, taken: true, event: None });
         }
-        let index = self.at(p)?;
+        let index = self.at(p).filter(|index| self.items[*index].is_enabled)?;
         let before = self.around(self.focused).union(self.forget_tip());
         (self.pressed, self.focused, self.shows_focus) = (Some(index), Some(index), false);
         let mut step = Step { taken: true, ..Step::default() };
@@ -589,7 +605,7 @@ impl Form {
                 Some(Event::Changed(item.id))
             }
             Control::Choice { .. } => Some(self.opened(index)),
-            Control::Slider { .. } | Control::Field { .. } => None,
+            Control::Slider { .. } | Control::Field { .. } | Control::Own => None,
         }
     }
 
@@ -881,7 +897,8 @@ impl Form {
 
     fn draw_item(&self, canvas: &mut Canvas, icons: &mut Icons, index: usize) {
         let (item, area, look) = (&self.items[index], self.area_at(index), &self.skin.look);
-        let (is_hovered, is_pressed) = (self.hovered == Some(index), self.pressed == Some(index) && self.hovered == Some(index));
+        let is_hovered = self.hovered == Some(index) && item.is_enabled;
+        let is_pressed = self.pressed == Some(index) && is_hovered;
         let is_focused = self.focused == Some(index);
         let rtl = self.skin.right_to_left;
         let shift = match &item.control {
@@ -1056,6 +1073,7 @@ impl Form {
                 }
                 return;
             }
+            Control::Own => return,
         }
         if is_focused && self.shows_focus && !matches!(item.control, Control::Field { .. }) {
             ink.focus_ring(area);

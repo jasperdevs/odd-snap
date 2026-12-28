@@ -53,6 +53,8 @@ mod recent;
 #[cfg(windows)]
 mod recording;
 #[cfg(windows)]
+mod recording_window;
+#[cfg(windows)]
 mod screen;
 #[cfg(windows)]
 mod scrolling;

@@ -237,7 +237,7 @@ pub struct SmallerQuestion {
     is_saving: bool,
 }
 
-fn file_size(bytes: u64, decimal: char) -> String {
+pub(crate) fn file_size(bytes: u64, decimal: char) -> String {
     if bytes < 1_000_000 {
         return format!("{} KB", (bytes / 1000).max(1));
     }

@@ -86,13 +86,19 @@ mod pictures {
     use oddsnap_editor::pane::Pane;
     use oddsnap_editor::pin::Pin;
     use oddsnap_editor::questions::{Question, SizeQuestion, SmallerQuestion};
+    use oddsnap_editor::recording::{Film, RecordingEditor, RecordingSetup};
     use oddsnap_editor::sticker::StickerWindow;
     use oddsnap_editor::{keys, toolset, Button, Choices, Editor, Mouse, MouseButton, Options, What};
     use oddsnap_pictures::backdrop::Style;
+    use oddsnap_recording::captions::Caption;
+    use oddsnap_recording::export::RecordingInfo;
+    use oddsnap_recording::player::Frame;
+    use oddsnap_recording::Size;
     use serde_json::json;
     use std::cell::RefCell;
     use std::path::Path;
     use std::rc::Rc;
+    use std::time::Duration;
 
     const NONE: Modifiers = Modifiers { shift: false, ctrl: false, alt: false };
 
@@ -214,10 +220,98 @@ mod pictures {
         if with_source { oddsnap_stickers::Document::new(&picture, &cut, true, true).expect("the same shape") } else { oddsnap_stickers::Document::from_sticker(cut) }
     }
 
+    /// Nothing moves in it.
+    struct Still;
+
+    impl Film for Still {
+        fn play(&mut self, _: Duration, _: f64, _: Size) {}
+        fn read_until(&self) -> Duration {
+            Duration::MAX
+        }
+        fn ended_at(&self) -> Option<Duration> {
+            None
+        }
+        fn take(&mut self, _: Duration) -> Option<Frame> {
+            None
+        }
+        fn give_back(&mut self, _: Frame) {}
+        fn stop(&mut self) {}
+        fn follow_sound(&mut self, _: Duration, _: bool) {}
+        fn stop_sound(&mut self) {}
+        fn look(&mut self, _: u64, _: Duration) {}
+        fn sharpen(&mut self, _: u64, _: Duration, _: Size) {}
+        fn stop_sharpening(&mut self) {}
+    }
+
+    fn recordings(folder: &Path, theme: &str, skin: &dyn Fn() -> Skin) {
+        let duration = Duration::from_secs(75);
+        let pane = || {
+            let info = RecordingInfo { duration, size: Size::new(1280, 720), fps: 30.0, has_sound: true };
+            let setup = RecordingSetup { info, bytes: 8_400_000, is_new: true, max_bytes: Some(5_000_000), model_megabytes: 57, decimal: '.', screen_width: 1920, film: Box::new(Still) };
+            let mut pane = RecordingEditor::new(skin(), setup);
+            pane.small(1_000_000, picture(960, 540));
+            (0..600).filter(|i| oddsnap_editor::recording::strip_wants(*i, 600)).for_each(|i| drop(pane.strip_picture(i, picture(160, 90 + (i % 7) as i32))));
+            pane
+        };
+        const SHIFT: Modifiers = Modifiers { shift: true, ..NONE };
+        let go = |pane: &mut RecordingEditor, seconds: u32| (0..seconds).for_each(|_| drop(pane.key(keys::RIGHT, SHIFT, 5000)));
+        let cut = |pane: &mut RecordingEditor| {
+            go(pane, 6);
+            pane.key(u32::from('I'), NONE, 5000);
+            go(pane, 12);
+            pane.key(keys::S, NONE, 5000);
+            go(pane, 14);
+            pane.key(keys::S, NONE, 5000);
+            pane.menu_chosen("speed 3");
+            go(pane, 20);
+            pane.key(keys::S, NONE, 5000);
+            pane.key(keys::LEFT, SHIFT, 5000);
+            pane.key(keys::DELETE, NONE, 5000);
+        };
+        let text = if theme == "rtl" { "שלום, זה סרטון על התוכנה החדשה שלנו ומה שהיא יודעת לעשות" } else { "This is a caption that is long enough for two lines in its box." };
+        let captions = || (0..12).map(|i| Caption { from: Duration::from_secs(i * 6), to: Duration::from_secs(i * 6 + 5), text: if i % 3 == 1 { text.into() } else { "Hello there.".into() } }).collect::<Vec<_>>();
+        window(folder, &format!("recording {theme} new"), pane(), |_| ());
+        window(folder, &format!("recording {theme} cut"), pane(), cut);
+        // The rest has captions beside it, so the window is wider.
+        let open = |name: &str, act: &dyn Fn(&mut RecordingEditor)| {
+            let mut pane = pane();
+            cut(&mut pane);
+            pane.mouse(at(What::Move, 1, 1, 6000));
+            (0..5).for_each(|_| drop(pane.key(keys::TAB, NONE, 6000)));
+            pane.key(keys::SPACE, NONE, 6000);
+            window(folder, &format!("recording {theme} {name}"), pane, act);
+        };
+        open("captions question", &|pane| drop(pane.start_captions(false)));
+        open("captions listening", &|pane| {
+            pane.start_captions(true);
+            pane.captions_progress(false, 0.4);
+        });
+        open("captions failed", &|pane| drop(pane.captions_failed("The disk is full, so the model could not be saved.")));
+        open("captions", &|pane| {
+            pane.captions_written(captions());
+            pane.key(keys::TAB, NONE, 7000);
+            if pane.caret_area().is_none() {
+                pane.key(keys::TAB, NONE, 7000);
+            }
+            pane.key(keys::ENTER, NONE, 7000);
+            pane.key(keys::RIGHT, Modifiers { ctrl: true, ..SHIFT }, 7000);
+        });
+        open("saving", &|pane| {
+            pane.captions_written(captions());
+            pane.key(keys::S, Modifiers { ctrl: true, ..NONE }, 7000);
+            pane.progress(0.42);
+        });
+        open("failed", &|pane| {
+            pane.key(keys::S, Modifiers { ctrl: true, ..NONE }, 7000);
+            pane.failed(&oddsnap_recording::Error::TooLong);
+        });
+    }
+
     fn windows(folder: &Path) {
         for (theme, dark, scale, right_to_left) in [("dark", true, 1.0, false), ("light", false, 1.0, false), ("rtl", true, 1.5, true)] {
             let skin = || skin(dark, scale, right_to_left);
             let name = |name: &str| format!("window {theme} {name}");
+            recordings(folder, theme, &skin);
             window(folder, &name("discard"), Question::discard(skin()), |_| ());
             window(folder, &name("resize"), SizeQuestion::new(skin(), (1920, 1080)), |_| ());
             window(folder, &name("smaller"), SmallerQuestion::new(skin(), 63_400_000, false, '.'), |pane| {

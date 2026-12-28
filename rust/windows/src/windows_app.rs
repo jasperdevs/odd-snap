@@ -262,6 +262,8 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
         small::close_all();
         recent::close();
         crate::quick_bar::close();
+        // A recording that is still edited only goes into history.
+        app.leaving.set(true);
         edit::close_all(&app);
         app.updates.stop();
         app.stop.cancel();

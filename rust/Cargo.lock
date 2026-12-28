@@ -1488,6 +1488,7 @@ dependencies = [
  "oddsnap-core",
  "oddsnap-drawing",
  "oddsnap-pictures",
+ "oddsnap-recording",
  "oddsnap-stickers",
  "png",
  "serde_json",

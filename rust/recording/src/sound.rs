@@ -3,6 +3,7 @@
 use std::fs::File;
 use std::io::{BufWriter, Error, Result, Seek, SeekFrom, Write};
 use std::path::Path;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 /// Always 16 bits.
@@ -104,6 +105,11 @@ fn header(format: SoundFormat, bytes: u32) -> Vec<u8> {
 /// Where a preview reads the sound from. It can be played from anywhere.
 pub fn preview_arguments(recording: &Path, output: &Path) -> crate::ffmpeg::Args {
     crate::ffmpeg::Args::new("-y -i").one(recording).words("-map 0:a:0 -ac 2 -ar 44100 -c:a pcm_s16le").one(output)
+}
+
+/// Waits until the sound for a preview is written.
+pub fn make_preview(ffmpeg: &Path, recording: &Path, output: &Path, cancel: &AtomicBool) -> crate::Result<()> {
+    crate::ffmpeg::run_quietly(ffmpeg, &preview_arguments(recording, output), None, cancel, |_| ())
 }
 
 #[cfg(test)]
