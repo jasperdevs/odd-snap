@@ -134,7 +134,8 @@ pub fn available(folder: &Path, name: &str, ending: &str) -> PathBuf {
         .unwrap_or_else(|| folder.join(format!("{name} ({}{}).{ending}", random(), random())))
 }
 
-/// The file is there as a whole or not at all.
+/// The file is there as a whole or not at all. Only where that is not possible, like in some folders of a network, a
+/// new one is written directly.
 pub fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
@@ -142,10 +143,11 @@ pub fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut temporary = path.as_os_str().to_owned();
     temporary.push(".tmp");
     let result = std::fs::write(&temporary, bytes).and_then(|()| std::fs::rename(&temporary, path));
-    if result.is_err() {
-        let _ = std::fs::remove_file(&temporary);
+    if result.is_ok() {
+        return result;
     }
-    result
+    let is_written = std::fs::remove_file(&temporary).is_ok();
+    if is_written && !path.exists() { std::fs::write(path, bytes) } else { result }
 }
 
 #[cfg(test)]
@@ -208,6 +210,11 @@ mod tests {
         }
         assert_eq!(std::fs::read(month.join("a.png")).unwrap(), b"a.png");
         assert_eq!(std::fs::read_dir(&month).unwrap().count(), 3);
+        // What is there stays as it is when nothing can take its place.
+        let taken = month.join("folder.png");
+        std::fs::create_dir(&taken).unwrap();
+        assert!(write(&taken, b"new").is_err());
+        assert!(taken.is_dir() && !month.join("folder.png.tmp").exists());
         std::fs::remove_dir_all(root).unwrap();
     }
 }

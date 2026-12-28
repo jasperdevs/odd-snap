@@ -7,9 +7,12 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
 
 const MOST_FILES: usize = 30;
 const LARGEST: u64 = 5 * 1024 * 1024;
+/// What stays of a file that got too large.
+const MOST_LINES: usize = 5000;
 
 pub struct Log {
     folder: PathBuf,
@@ -37,6 +40,14 @@ impl Log {
         self.write("WARN", what);
     }
 
+    /// How long something took, to find out what is slow. Nothing when that is less than `least` milliseconds.
+    pub fn took(&self, what: &str, time: Duration, least: u64, detail: &str) {
+        if time >= Duration::from_millis(least) {
+            let detail = if detail.is_empty() { String::new() } else { format!(" \u{b7} {detail}") };
+            self.write("INFO", &format!("{what}: {:.1} ms{detail}", time.as_secs_f64() * 1000.0));
+        }
+    }
+
     /// Nobody is told when it cannot be written: that would be about nothing the user did.
     fn write(&self, level: &str, what: &str) {
         if self.is_off.load(Ordering::Relaxed) {
@@ -50,10 +61,10 @@ impl Log {
             t.year, t.month, t.day, t.hour, t.minute, t.second, t.millisecond, without_secrets(what)
         );
         let _ = fs::create_dir_all(&self.folder);
+        let _ = fs::OpenOptions::new().create(true).append(true).open(&path).and_then(|mut file| file.write_all(line.as_bytes()));
         if fs::metadata(&path).is_ok_and(|file| file.len() > LARGEST) {
             let _ = keep_the_end(&path);
         }
-        let _ = fs::OpenOptions::new().create(true).append(true).open(&path).and_then(|mut file| file.write_all(line.as_bytes()));
         if !std::mem::replace(&mut *cleaned, true) {
             delete_old(&self.folder);
         }
@@ -62,8 +73,9 @@ impl Log {
 
 fn keep_the_end(path: &Path) -> std::io::Result<()> {
     let text = fs::read(path)?;
-    let half = text.len() / 2;
-    let start = text[half..].iter().position(|b| *b == b'\n').map_or(half, |i| half + i + 1);
+    let ends = text.iter().enumerate().rev().filter(|(_, byte)| **byte == b'\n');
+    // The first one is the end of the last line.
+    let start = ends.map(|(at, _)| at + 1).nth(MOST_LINES).unwrap_or(0);
     fs::write(path, &text[start..])
 }
 
@@ -124,6 +136,27 @@ mod tests {
         let text = fs::read_to_string(folder.join("oddsnap-20260203.log")).unwrap();
         assert_eq!(text, "[2026-02-03 04:05:06.007] [ERROR] save: one\r\n[2026-02-03 04:05:06.007] [WARN] save: two\r\n");
         assert_eq!(fs::read_dir(&folder).unwrap().count(), MOST_FILES + 1);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn says_how_long_things_took_and_forgets_the_oldest_lines() {
+        let folder = std::env::temp_dir().join(format!("oddsnap-rust-log-end-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("oddsnap-20260203.log");
+        let long: String = (0..6000).map(|i| format!("{i} {}\r\n", "x".repeat(1000))).collect();
+        fs::write(&path, long).unwrap();
+        let now = || Time { year: 2026, month: 2, day: 3, hour: 4, minute: 5, second: 6, millisecond: 7 };
+        let log = Log::new(folder.clone(), now);
+        log.took("perf.ocr.recognize", Duration::from_micros(312_340), 250, "80x40");
+        log.took("perf.ocr.recognize", Duration::from_millis(249), 250, "80x40");
+        log.took("perf.startup", Duration::from_millis(90), 0, "");
+        let text = fs::read_to_string(&path).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        // One more came after it got shorter.
+        assert_eq!(lines.len(), MOST_LINES + 1);
+        assert!(lines[0].starts_with("1001 "));
+        assert!(lines[4999].ends_with("[INFO] perf.ocr.recognize: 312.3 ms \u{b7} 80x40") && lines[5000].ends_with("[INFO] perf.startup: 90.0 ms"));
         fs::remove_dir_all(folder).unwrap();
     }
 }

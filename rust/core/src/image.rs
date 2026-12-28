@@ -24,7 +24,25 @@ impl Format {
     }
 }
 
-/// Pixels are either whole or empty.
+/// 96 dots per inch. PNG counts them per meter.
+const DOTS_PER_METER: u32 = 3780;
+
+/// The colors of the screen, at the size of the screen. Some apps guess when a file does not say so.
+fn describe<W: std::io::Write>(png: &mut png::Encoder<W>) {
+    png.set_pixel_dims(Some(png::PixelDimensions { xppu: DOTS_PER_METER, yppu: DOTS_PER_METER, unit: png::Unit::Meter }));
+    png.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
+}
+
+/// On white, for what knows nothing see-through. Colors are not multiplied by their alpha.
+fn on_white(pixel: u32) -> u32 {
+    let alpha = pixel >> 24;
+    if alpha == 255 {
+        return pixel;
+    }
+    let channel = |shift: u32| ((pixel >> shift & 255) * alpha + 255 * (255 - alpha) + 127) / 255 << shift;
+    0xFF00_0000 | channel(16) | channel(8) | channel(0)
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Image {
     pub pixels: Vec<u32>,
@@ -96,12 +114,21 @@ impl Image {
         self.pixels.iter().all(|p| p >> 24 == 255)
     }
 
-    /// Red, green and blue, with white where it is empty.
+    /// Red, green and blue, on white.
     fn rgb(&self) -> Vec<u8> {
-        self.pixels.iter().flat_map(|p| if p >> 24 == 0 { [255; 3] } else { [(p >> 16) as u8, (p >> 8) as u8, *p as u8] }).collect()
+        self.pixels.iter().map(|p| on_white(*p)).flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, p as u8]).collect()
     }
 
+    /// Made fast. It can be three times as large as a tight one.
     pub fn png(&self) -> Option<Vec<u8>> {
+        self.png_with(png::Compression::Fast)
+    }
+
+    pub fn tight_png(&self) -> Option<Vec<u8>> {
+        self.png_with(png::Compression::Balanced)
+    }
+
+    fn png_with(&self, compression: png::Compression) -> Option<Vec<u8>> {
         let whole = self.is_whole();
         let bytes = if whole {
             self.rgb()
@@ -111,7 +138,8 @@ impl Image {
         let mut file = Vec::new();
         let mut encoder = png::Encoder::new(&mut file, self.width as u32, self.height as u32);
         encoder.set_color(if whole { png::ColorType::Rgb } else { png::ColorType::Rgba });
-        encoder.set_compression(png::Compression::Fast);
+        encoder.set_compression(compression);
+        describe(&mut encoder);
         let mut writer = encoder.write_header().ok()?;
         writer.write_image_data(&bytes).ok()?;
         writer.finish().ok()?;
@@ -126,7 +154,7 @@ impl Image {
         }
         for row in self.pixels.chunks_exact(self.width as usize).rev() {
             for pixel in row {
-                dib.extend((if pixel >> 24 == 0 { u32::MAX } else { *pixel }).to_le_bytes());
+                dib.extend(on_white(*pixel).to_le_bytes());
             }
         }
         dib
@@ -198,6 +226,9 @@ mod tests {
         assert_eq!((image.width, image.height, image.pixels[11]), (10, 5, frozen()[5 * 30 + 4]));
         let (bytes, color) = decode(&image.png().unwrap());
         assert_eq!((bytes, color), (image.rgb(), png::ColorType::Rgb));
+        let file = image.png().unwrap();
+        let reader = png::Decoder::new(std::io::Cursor::new(&file)).read_info().unwrap();
+        assert_eq!((reader.info().pixel_dims.map(|size| size.xppu), reader.info().srgb.is_some()), (Some(3780), true));
     }
 
     #[test]
@@ -210,6 +241,14 @@ mod tests {
         assert_eq!((color, bytes[199 * 4 + 3], bytes[3]), (png::ColorType::Rgba, 0, 255));
         // Where there is no transparency it is white.
         assert_eq!(image.dib()[40 + 19 * 4..][..4], [255; 4]);
+    }
+
+    #[test]
+    fn what_is_half_see_through_is_mixed_with_white() {
+        let image = Image { pixels: vec![0x8000_0000, 0x4000_00FF, 0, 0xFF12_3456], width: 4, height: 1 };
+        let pasted: Vec<u32> = image.dib()[40..].chunks(4).map(|p| u32::from_le_bytes(p.try_into().unwrap())).collect();
+        assert_eq!(pasted, [0xFF7F_7F7F, 0xFFBF_BFFF, 0xFFFF_FFFF, 0xFF12_3456]);
+        assert_eq!(image.rgb()[..3], [0x7F; 3]);
     }
 
     #[test]

@@ -2,8 +2,6 @@
 
 use crate::paint::over;
 use crate::scale::resized;
-use image::codecs::png::{CompressionType, FilterType, PngEncoder};
-use image::{ExtendedColorType, ImageEncoder};
 use oddsnap_core::image::{Format, Image};
 
 /// None when it is small enough already, or when 0 says that any size is fine.
@@ -24,23 +22,10 @@ pub fn fill_see_through(image: &mut Image) {
     }
 }
 
-fn tight_png(image: &Image) -> Option<Vec<u8>> {
-    let whole = image.pixels.iter().all(|p| p >> 24 == 255);
-    let color = if whole { ExtendedColorType::Rgb8 } else { ExtendedColorType::Rgba8 };
-    let shifts: &[u32] = if whole { &[16, 8, 0] } else { &[16, 8, 0, 24] };
-    let bytes: Vec<u8> = image.pixels.iter().flat_map(|p| shifts.iter().map(move |s| (p >> s) as u8)).collect();
-    let mut file = Vec::new();
-    PngEncoder::new_with_quality(&mut file, CompressionType::Default, FilterType::Adaptive)
-        .write_image(&bytes, image.width as u32, image.height as u32, color)
-        .ok()?;
-    Some(file)
-}
-
 /// A file for a limit, giving up as little as possible: first as it is, then as a JPEG, then with fewer pixels.
 pub fn fit(image: &Image, most_bytes: u64) -> Option<(Vec<u8>, Format)> {
     let fits = |file: &[u8]| file.len() as u64 <= most_bytes;
-    // The usual PNG is made fast, and can be three times as large as one that took longer.
-    if let Some(file) = image.png().filter(|file| fits(file)).or_else(|| tight_png(image).filter(|file| fits(file))) {
+    if let Some(file) = image.png().filter(|file| fits(file)).or_else(|| image.tight_png().filter(|file| fits(file))) {
         return Some((file, Format::Png));
     }
     let mut solid = image.clone();

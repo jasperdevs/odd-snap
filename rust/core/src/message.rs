@@ -7,6 +7,7 @@ use crate::image::Image;
 use crate::look::{Color, Look, CONTROL_RADIUS};
 use crate::read_text::direction;
 use crate::text::{Fonts, Style};
+use std::borrow::Cow;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Kind {
@@ -80,9 +81,14 @@ fn shorten(fonts: &mut dyn Fonts, line: &str, style: &Style, width: i32) -> Stri
     format!("{}…", line[..end].trim_end())
 }
 
-fn limited(text: &str, most: usize) -> &str {
+const MOST_OF_TITLE: usize = 140;
+const MOST_OF_BODY: usize = 900;
+
+/// Says when something is missing.
+fn limited(text: &str, most: usize) -> Cow<'_, str> {
     let text = text.trim();
-    text.char_indices().nth(most).map_or(text, |(end, _)| &text[..end])
+    let end = if most == MOST_OF_TITLE { "..." } else { "\n... Details shortened." };
+    text.char_indices().nth(most).map_or(text.into(), |(at, _)| format!("{}{end}", text[..at].trim_end()).into())
 }
 
 /// A title and what is under it, broken into lines.
@@ -96,9 +102,9 @@ pub struct Text {
 
 pub fn text(title: &str, body: &str, look: &Look, fonts: &mut dyn Fonts, most: i32) -> Text {
     let is_right_to_left = direction(title).or_else(|| direction(body)) == Some(true);
-    let mut lines = |text: &str, letters, style, most_lines| if text.is_empty() { vec![] } else { wrap(fonts, limited(text, letters), style, most, most_lines) };
+    let mut lines = |text: &str, letters, style, most_lines| if text.is_empty() { vec![] } else { wrap(fonts, &limited(text, letters), style, most, most_lines) };
     let (bold, plain) = (Style::bold(FONT * look.scale), Style::plain(FONT * look.scale));
-    let (title, body) = (lines(title, 140, &bold, 2), lines(body, 900, &plain, 5));
+    let (title, body) = (lines(title, MOST_OF_TITLE, &bold, 2), lines(body, MOST_OF_BODY, &plain, 5));
     let all = title.iter().map(|l| (l, &bold)).chain(body.iter().map(|l| (l, &plain)));
     let width = all.map(|(line, style)| fonts.measure(line, style).0).max().unwrap_or(0);
     let gap = if title.is_empty() || body.is_empty() { 0 } else { look.px(2) };
@@ -139,8 +145,8 @@ pub fn draw(message: &Message, look: &Look, fonts: &mut dyn Fonts, icons: &mut I
     let close = if can_close { 36 } else { 0 };
     let most = 360 - 16 - 12 - before - close;
 
-    let title = if message.title.is_empty() { vec![] } else { wrap(fonts, limited(&message.title, 140), &bold, px(most), 2) };
-    let body = if message.body.is_empty() { vec![] } else { wrap(fonts, limited(&message.body, 900), &plain, px(most.min(292)), 5) };
+    let title = if message.title.is_empty() { vec![] } else { wrap(fonts, &limited(&message.title, MOST_OF_TITLE), &bold, px(most), 2) };
+    let body = if message.body.is_empty() { vec![] } else { wrap(fonts, &limited(&message.body, MOST_OF_BODY), &plain, px(most.min(292)), 5) };
     let action = message.action.as_ref().map(|text| (text, fonts.measure(text, &plain)));
 
     let lines = title.iter().map(|l| (l, &bold)).chain(body.iter().map(|l| (l, &plain)));
@@ -234,6 +240,14 @@ mod tests {
         assert_eq!(wrap(&mut Boxes, "one two three four", &style, 40, 2), ["one two", "three…"]);
         assert_eq!(wrap(&mut Boxes, "a\nb\nc", &style, 40, 3), ["a", "b", "c"]);
         assert_eq!(wrap(&mut Boxes, "", &style, 40, 3), [""]);
+    }
+
+    #[test]
+    fn long_texts_say_that_they_are_shortened() {
+        assert_eq!(limited(" short\n", MOST_OF_BODY), "short");
+        assert_eq!(limited(&"x".repeat(MOST_OF_BODY), MOST_OF_BODY).len(), MOST_OF_BODY);
+        assert_eq!(limited(&format!("{} y", "x".repeat(899)), MOST_OF_BODY), format!("{}\n... Details shortened.", "x".repeat(899)));
+        assert_eq!(limited(&"x".repeat(200), MOST_OF_TITLE), format!("{}...", "x".repeat(140)));
     }
 
     #[test]
