@@ -26,9 +26,11 @@ struct Pages {
 }
 
 pub(super) fn open(app: &Rc<App>, page: Option<&'static str>) {
+    let began = Instant::now();
     app.read_settings();
+    let is_new = window::handle().is_none();
     let devices = Arc::new(OnceLock::new());
-    if window::handle().is_none() {
+    if is_new {
         let (to, data) = (devices.clone(), app.settings_file.with_file_name(""));
         in_background(|_, ()| window::refresh(), move || {
             let named = |device: sound::Device| Choice { label: device.name, value: json!(device.id), is_name: true };
@@ -48,7 +50,10 @@ pub(super) fn open(app: &Rc<App>, page: Option<&'static str>) {
     let start = window::Start { app: pages, values: app.values.clone(), page, version: updates::version(&app.program), dark: None };
     if let Err(why) = window::open(start) {
         let body = "OddSnap could not open Settings. Try again from the tray menu, or restart OddSnap if it keeps failing.";
-        app.tell_error("Settings failed to open", body, &why.message());
+        return app.tell_error("Settings failed to open", body, &why.message());
+    }
+    if is_new {
+        app.log.took("perf.settings.construct", began.elapsed(), 0, "");
     }
 }
 

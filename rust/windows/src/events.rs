@@ -1,6 +1,6 @@
 //! The loop of the program: what happens outside its windows, what other threads want done here, and timers.
 
-use crate::{shortcuts, tray};
+use crate::{caught, shortcuts, tray};
 use std::cell::Cell;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -81,7 +81,8 @@ pub fn run(takes: fn(&MSG) -> bool) {
 unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     let event = match (message, l as u32) {
         (RUN, _) => {
-            Box::from_raw(l as *mut Act)();
+            let act = Box::from_raw(l as *mut Act);
+            caught::run(act);
             return 0;
         }
         (WM_HOTKEY, keys) => Event::Shortcut { id: w as i32, modifiers: keys & 0xF, key: keys >> 16 },
@@ -97,7 +98,7 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
         _ => return DefWindowProcW(window, message, w, l),
     };
     if let Some(happened) = HAPPENED.get() {
-        happened(event);
+        caught::run(|| happened(event));
     }
     0
 }

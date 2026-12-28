@@ -234,10 +234,9 @@ impl Editors {
         let later = window.clone();
         match ask {
             Ask::Copy(picture) => {
-                if clipboard::copy(handle, &picture, None) {
-                    host.tell("Copied", "");
-                } else {
-                    host.tell_error("Copy failed", "Windows clipboard is busy or unavailable. Try again in a moment.", "");
+                match clipboard::copy(handle, &picture, None) {
+                    Ok(()) => host.tell("Copied", ""),
+                    Err(why) => host.tell_error("Copy failed", why, ""),
                 }
             }
             Ask::Print(picture) => print_from(&**host, handle, picture),

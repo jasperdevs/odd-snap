@@ -2,6 +2,7 @@
 //! comes from `oddsnap_editor`. None of them waits: the answer comes later, always once unless the window it belongs to
 //! is closed before.
 
+use crate::events::NO_WINDOW;
 use crate::files;
 use crate::pane_window::{fonts, Opening, Setup, Window};
 use oddsnap_core::image::Image;
@@ -21,6 +22,7 @@ pub fn skin(opening: &Opening, words: Words, right_to_left: bool) -> Skin {
 
 /// A window that closes with its first answer. `otherwise` is the answer when Windows does not open it.
 fn ask<D: Dialog + 'static>(setup: Setup, make: impl FnOnce(Skin) -> D, otherwise: D::Ask, answer: impl FnOnce(D::Ask) + 'static) {
+    let is_alone = setup.owner == NO_WINDOW;
     let (words, right_to_left) = (setup.words.clone(), setup.right_to_left);
     let answer = std::rc::Rc::new(Cell::new(Some(answer)));
     let later = answer.clone();
@@ -31,8 +33,10 @@ fn ask<D: Dialog + 'static>(setup: Setup, make: impl FnOnce(Skin) -> D, otherwis
             answer(given);
         }
     });
-    if let (None, Some(answer)) = (window, answer.take()) {
-        answer(otherwise);
+    match window {
+        // Nothing shows that OddSnap waits for an answer when it is behind another program.
+        Some(window) => if is_alone { window.keep_on_top() },
+        None => if let Some(answer) = answer.take() { answer(otherwise) },
     }
 }
 

@@ -1,10 +1,12 @@
 //! Small questions to Windows.
 
 use std::ptr::null_mut;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use windows_sys::Win32::Foundation::FILETIME;
 use windows_sys::Win32::Globalization::{GetLocaleInfoEx, GetUserDefaultUILanguage, LCIDToLocaleName, LOCALE_SDECIMAL};
 use windows_sys::Win32::System::Memory::{GetProcessHeap, HeapCompact};
 use windows_sys::Win32::System::ProcessStatus::K32EmptyWorkingSet;
-use windows_sys::Win32::System::Threading::GetCurrentProcess;
+use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
 use windows_sys::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow;
 use windows_sys::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_RUNNING_D3D_FULL_SCREEN};
@@ -45,6 +47,18 @@ pub fn window_in_front() -> crate::events::Handle {
     unsafe { GetForegroundWindow() }
 }
 
+/// Since Windows started this program.
+pub fn running_for() -> Duration {
+    /// From 1601, where Windows starts counting, to 1970.
+    const EARLIER: Duration = Duration::from_secs(11_644_473_600);
+    let [mut start, mut end, mut system, mut user] = [FILETIME::default(); 4];
+    // SAFETY: Windows writes four times. If not, the start is 0.
+    unsafe { GetProcessTimes(GetCurrentProcess(), &mut start, &mut end, &mut system, &mut user) };
+    let start = u64::from(start.dwHighDateTime) << 32 | u64::from(start.dwLowDateTime);
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default() + EARLIER;
+    now.saturating_sub(Duration::from_nanos(start.saturating_mul(100)))
+}
+
 /// Memory that is free but still counts as that of this program.
 pub fn give_memory_back() {
     // SAFETY: both are of this process.
@@ -58,4 +72,17 @@ pub fn give_memory_back() {
 pub fn use_real_pixels() {
     // SAFETY: only a number.
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_is_known_when_this_program_started() {
+        let before = running_for();
+        std::thread::sleep(Duration::from_millis(30));
+        let later = running_for() - before;
+        assert!(before < Duration::from_secs(3600) && later >= Duration::from_millis(20), "{before:?} {later:?}");
+    }
 }

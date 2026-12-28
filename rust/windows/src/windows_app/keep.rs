@@ -232,10 +232,11 @@ fn finish(app: &App, done: Option<u64>, is_saved: bool) {
 /// Copies it and shows its preview, as the settings say.
 fn show(app: &App, image: &Image, settings: &Settings, path: Option<&Path>, then: Then, is_sticker: bool) -> Option<Handle> {
     // With its file, which is there by the time that someone pastes it. A smaller one can get another name.
-    let is_copied = settings.copy && clipboard::copy(events::window(), image, path);
-    if settings.copy && !is_copied {
-        app.tell_error("Copy failed", "OddSnap could not copy the capture. The result flow will continue.", "");
+    let copied = settings.copy.then(|| clipboard::copy(events::window(), image, path));
+    if let Some(Err(why)) = copied {
+        app.tell_error("Copy failed", "OddSnap could not copy the capture. The result flow will continue.", &app.text(why));
     }
+    let is_copied = copied == Some(Ok(()));
     if then != Then::Nothing {
         // Uploading tells how it went.
         None

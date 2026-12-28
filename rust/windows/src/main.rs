@@ -4,6 +4,8 @@
 #[cfg(windows)]
 mod beside;
 #[cfg(windows)]
+mod caught;
+#[cfg(windows)]
 mod clipboard;
 #[cfg(windows)]
 mod clipboard_read;
@@ -25,6 +27,8 @@ mod events;
 mod files;
 #[cfg(windows)]
 mod flash;
+#[cfg(windows)]
+mod frames;
 #[cfg(windows)]
 mod graphics_card;
 #[cfg(windows)]
@@ -76,6 +80,8 @@ mod sticker_window;
 mod text;
 #[cfg(windows)]
 mod this_pc;
+#[cfg(windows)]
+mod tip;
 #[cfg(windows)]
 mod tray;
 #[cfg(windows)]

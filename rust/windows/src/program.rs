@@ -85,7 +85,7 @@ pub fn run(arguments: &[String], settings: Option<PathBuf>, made_up: bool) -> Ex
     let is_apart = settings.is_some() || made_up;
     let Ok(program) = Program::find(settings) else { return ExitCode::FAILURE };
     if is_apart {
-        return windows_app::run(program, None, made_up, |_| {});
+        return windows_app::run(program, None, false, made_up, |_| {});
     }
     let normal = match start(&program.copy, arguments) {
         Start::Hook(hook) => {
@@ -115,7 +115,7 @@ pub fn run(arguments: &[String], settings: Option<PathBuf>, made_up: bool) -> Ex
     use_app_id(&program.copy);
     program.places.rescue_old_data(&program.copy, &program.names);
     let mut listener = None;
-    let result = windows_app::run(program, normal.asked, false, |hear| listener = Listener::start(pipe, hear).ok());
+    let result = windows_app::run(program, normal.asked, normal.show_setup, false, |hear| listener = Listener::start(pipe, hear).ok());
     // Nobody passes anything on any more, and only then another copy may start.
     drop(listener);
     drop(lock);

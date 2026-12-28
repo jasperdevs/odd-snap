@@ -23,10 +23,9 @@ pub(super) fn pressed(window: Handle, button: Button, image: Rc<Image>, path: Op
         (Button::Folder, Some(path)) => files::show_in_folder(&path),
         (Button::CopyPath, Some(path)) => {
             let path = path.to_string_lossy();
-            if app.copy_text(&path) {
-                app.show(Message { title: app.text("Path copied"), body: path.into_owned(), ..Default::default() });
-            } else {
-                app.show(Message { kind: Kind::Error, title: app.text("Copy failed"), ..Default::default() });
+            match app.copy_text(&path) {
+                Ok(()) => app.show(Message { title: app.text("Path copied"), body: path.into_owned(), ..Default::default() }),
+                Err(why) => app.show(Message { kind: Kind::Error, title: app.text("Copy failed"), body: why, ..Default::default() }),
             }
         }
         (Button::Delete, Some(path)) => {
@@ -77,6 +76,11 @@ pub(super) fn pressed(window: Handle, button: Button, image: Rc<Image>, path: Op
         }
         _ => {}
     }
+}
+
+/// In the language of the user.
+pub(super) fn text(text: &str) -> String {
+    APP.with(|app| app.borrow().clone()).map_or_else(|| text.to_owned(), |app| app.text(text))
 }
 
 /// Its file, or one that is only there for this. Then `act` gets it, and whether it has to be deleted later.

@@ -198,10 +198,9 @@ pub(super) fn act(app: &App, action: &str) -> bool {
         }
         "copy-sticker-error" => {
             if let Some(why) = local.failure(app, failure_details) {
-                if app.copy_text(&why) {
-                    app.tell("Copied", "Sticker details copied to clipboard.");
-                } else {
-                    app.tell_error("Copy failed", "OddSnap could not copy the sticker details. Check Settings -> Stickers and try again.", "");
+                match app.copy_text(&why) {
+                    Ok(()) => app.tell("Copied", "Sticker details copied to clipboard."),
+                    Err(why) => app.tell_error("Copy failed", "OddSnap could not copy the sticker details. Check Settings -> Stickers and try again.", &why),
                 }
             }
         }

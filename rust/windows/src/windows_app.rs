@@ -25,7 +25,7 @@ use crate::screen::{self, Monitor};
 use crate::tray::Tray;
 use crate::menu::{self, Item};
 use crate::events::{self, Event, Handle, Mouse, NO_WINDOW};
-use crate::{clipboard, clipboard_read, files, ocr, preview, recent, recording, scrolling, shortcuts, this_pc, unseen, window_list};
+use crate::{caught, clipboard, clipboard_read, files, ocr, preview, recent, recording, scrolling, shortcuts, this_pc, unseen, window_list};
 use oddsnap_core::bar::Action;
 use oddsnap_core::capture::Outcome;
 use oddsnap_core::geometry::{Point, Rect};
@@ -58,12 +58,13 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 const COUNTDOWN: usize = 1;
 const SAVE_SETTINGS: usize = 2;
+const LEAVING: usize = 5;
 
 /// What a shortcut or a menu can start. These have the names from the settings file.
 const COMMANDS: [&str; 20] =
@@ -87,6 +88,8 @@ const CLICKS: [(&str, &str); 8] = [
     ("menu", "OddSnap - Click for menu"),
     ("", "OddSnap - Right-click for menu"),
 ];
+/// The tools that the settings file remembers, with their numbers there.
+const CAPTURE_MODES: [(&str, i32); 3] = [("rect", 0), ("free", 1), ("center", 22)];
 const QUIT: usize = 100;
 const PAUSE: usize = 101;
 const SETTINGS: usize = 102;
@@ -99,7 +102,7 @@ const SHOW_HISTORY: usize = 107;
 enum Read {
     Text(Result<String, String>),
     /// Its picture is for the message.
-    Code(Option<(Code, Option<Image>)>),
+    Code(Result<Option<(Code, Option<Image>)>, String>),
 }
 
 struct App {
@@ -152,6 +155,8 @@ struct App {
     /// Recordings that are being written.
     working: RefCell<Vec<std::thread::JoinHandle<()>>>,
     leaving: Cell<bool>,
+    /// The user does not want to wait until a recording is written.
+    hurries: Cell<bool>,
     /// The same, for what makes a recording better on another thread.
     hurry: Arc<std::sync::atomic::AtomicBool>,
     sounds: Arc<Sounds>,
@@ -168,15 +173,24 @@ thread_local! {
 /// What another start was asked, on any thread.
 pub type Hear = Box<dyn Fn(&str) + Send>;
 
-/// `asked` is what this start was asked. `listen` gets what takes that of later ones.
-pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl FnOnce(Hear)) -> ExitCode {
+/// `asked` is what this start was asked. `is_installed_now`: the first start is shown again. `listen` gets what takes that of later ones.
+pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_up: bool, listen: impl FnOnce(Hear)) -> ExitCode {
     let settings_file = program.places.settings();
     if !events::start(happened) {
         return ExitCode::FAILURE;
     }
-    preview::set_press(press::pressed, press::not_dragged);
+    preview::set_press(press::pressed, press::not_dragged, press::text);
+    clipboard::when_busy(|| {
+        if let Some(app) = APP.with(|app| app.borrow().clone()) {
+            app.log.warning("clipboard.set: Windows did not let OddSnap write to the clipboard");
+        }
+    });
     let Some(overlay) = Overlay::new(finish, more_tools) else { return ExitCode::FAILURE };
     let log = Arc::new(Log::new(program.places.logs(), files::now));
+    let to = log.clone();
+    caught::listen(move |mistake| to.error(mistake), |why| {
+        run_here(move |app| app.show(Message { kind: Kind::Error, title: app.text("Something went wrong"), body: why, ..Default::default() }));
+    });
     let is_new = !settings_file.exists();
     let mut values = open_values(&program);
     if is_new && !crate::program::IS_RELEASED {
@@ -188,6 +202,9 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
         if let Err(why) = values.save(&settings_file) {
             log.error(&format!("settings.save: {why}"));
         }
+    }
+    if is_installed_now {
+        values.set("HasCompletedSetup", Value::from(false));
     }
     let settings = Settings::from(&values.to_json(), &program.places.captures);
     let ffmpeg = Arc::new(Finder::new(vec![program.places.data.clone()]));
@@ -201,6 +218,7 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
         improving: RefCell::default(),
         working: RefCell::default(),
         leaving: Cell::default(),
+        hurries: Cell::default(),
         hurry: Arc::default(),
         stop: Stop::default(),
         sounds: sounds::new(&values, &log),
@@ -243,6 +261,10 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
     if is_set_up || !small::set_up(&app) {
         small::started(&app, !is_set_up);
     }
+    if is_set_up {
+        app.log.took("perf.startup", this_pc::running_for(), 0, "");
+    }
+    past::get_ready(&app);
     if !made_up {
         updates::look_soon(&app);
         listen(Box::new(|message| {
@@ -353,7 +375,7 @@ impl App {
         sounds::set(&self.sounds, values);
         unseen::set(!values.is_on("ShowOddSnapUiInScreenshots"));
         // Not at once, because `values` can be old here.
-        run_here(|app| app.show_state());
+        run_here(|app| app.show_state_and_previews());
         self.log.turn(values.is_on("WriteDiagnosticLogs"));
     }
 
@@ -410,6 +432,12 @@ impl App {
             false => CLICKS.get(self.values.borrow().int("TrayLeftClickAction") as usize).unwrap_or(&CLICKS[0]).1,
         };
         self.tray.borrow_mut().change(&self.text(tip), recording::is_open());
+    }
+
+    /// Those that are open look and do what the settings say now.
+    fn show_state_and_previews(&self) {
+        self.show_state();
+        preview::refresh(Some(&self.settings.borrow().clone()));
     }
 
     /// Keeps text, a color or a code in history.
@@ -519,8 +547,19 @@ impl App {
         screen::look(Monitor::under_pointer().map_or(1.0, |monitor| monitor.scale))
     }
 
-    fn copy_text(&self, text: &str) -> bool {
-        clipboard::copy_text(events::window(), text)
+    /// Or why not, in the language of the user.
+    fn copy_text(&self, text: &str) -> Result<(), String> {
+        clipboard::copy_text(events::window(), text).map_err(|why| self.text(why))
+    }
+
+    /// What was read or picked. When that fails the user is told, and sees the result all the same.
+    fn copy_result(&self, text: &str) -> bool {
+        let copied = self.copy_text(text);
+        if let Err(why) = &copied {
+            let body = "OddSnap could not copy this capture result. The result will still be shown and saved when history is enabled.";
+            self.tell_error("Copy failed", body, why);
+        }
+        copied.is_ok()
     }
 }
 
@@ -566,7 +605,7 @@ fn start(app: &App, command: &'static str) {
 
 /// Whether something can start.
 fn is_idle(app: &App) -> bool {
-    !(app.is_new.get() || app.waiting.get().is_some() || app.busy.get() || scrolling::is_open())
+    !(app.is_new.get() || app.leaving.get() || app.waiting.get().is_some() || app.busy.get() || scrolling::is_open())
 }
 
 fn count_down(app: &App) {
@@ -629,14 +668,18 @@ fn later(command: &str) {
 }
 
 fn choose_area(app: &App, command: &str) {
+    let began = Instant::now();
     let Some(monitor) = Monitor::under_pointer() else { return };
     let Some((picture, area)) = app.grab(&monitor, app.settings.borrow().all_monitors) else {
         return app.tell_error("Capture error", "OddSnap could not start the capture overlay. Try again, or check capture settings.", "");
     };
     let tool = if command.starts_with('_') || command == USUAL { app.settings.borrow().first_tool } else { command };
     let adjust = app.settings.borrow().adjust.then(|| [app.text("Capture"), app.text("Cancel")]);
+    let detail = format!("{}x{} mode={tool}", area.w, area.h);
+    app.log.took("perf.capture.overlay-screenshot", began.elapsed(), 80, &detail);
     app.area.set(area);
     app.overlay.open(&monitor, area, picture, &app.settings.borrow(), Start { tool, tip: &|action| app.tip(action), adjust, prompt: None, settings: edit::settings_of_app(), words: edit::words() });
+    app.log.took("perf.capture.overlay-shown", began.elapsed(), 0, &detail);
 }
 
 /// All screens. `frozen` is what the capture screen covered, which stays as it was then.
@@ -764,7 +807,7 @@ fn tray_menu(app: &Rc<App>) {
     add(0, "", "");
     items.push(Item { id: QUIT, text: app.text("Quit"), icon: "close", ..Default::default() });
     match menu::show(events::window(), &items, menu::pointer(), TPM_LEFTALIGN, &app.look()) {
-        Some(QUIT) => edit::may_quit(app, |quits| if quits { events::quit() }),
+        Some(QUIT) => quit(app),
         Some(OPEN_PICTURE) => edit::open_any(app, None, edit::For::Editing),
         Some(EDIT_COPIED) => edit::open_copied(app, edit::For::Editing),
         Some(PIN_COPIED) => edit::open_copied(app, edit::For::Pinning),
@@ -777,10 +820,38 @@ fn tray_menu(app: &Rc<App>) {
     }
 }
 
+fn quit(app: &Rc<App>) {
+    if app.leaving.get() {
+        // Asking a second time does not wait for the recording any longer.
+        app.hurries.set(true);
+        return events::quit();
+    }
+    let app = app.clone();
+    edit::may_quit(&app.clone(), move |quits| {
+        if quits {
+            record::end(&app);
+            is_ready_to_leave(&app);
+        }
+    });
+}
+
+/// The icon stays until a recording is written, so the user can still say not to wait.
+fn is_ready_to_leave(app: &App) {
+    if record::is_writing(app) {
+        return events::timer(LEAVING, 100);
+    }
+    events::stop_timer(LEAVING);
+    events::quit();
+}
+
 fn finish(outcome: Outcome, capture: &CaptureBoard) {
     idle::wait();
     let Some(app) = APP.with(|a| a.borrow().clone()) else { return };
     app.keep_choices(capture.settings());
+    let mode = CAPTURE_MODES.iter().find(|(tool, _)| *tool == capture.screen().tool());
+    if let Some((_, mode)) = mode.filter(|_| !capture.screen().has_prompt()) {
+        app.set(&[("LastCaptureMode", *mode)]);
+    }
     let (Image { pixels, width, .. }, frozen) = (capture.picture(), capture.frozen());
     let width = *width;
     if let Outcome::Color(at) = outcome {
@@ -788,7 +859,7 @@ fn finish(outcome: Outcome, capture: &CaptureBoard) {
         let color = labels::hex(pixels[(at.y * width + at.x) as usize]);
         app.sounds.play(Heard::Color);
         app.note(NoteKind::Color, &color, "");
-        let title = app.text(if app.copy_text(&color) { "Color copied" } else { "Color picked" });
+        let title = app.text(if app.copy_result(&color) { "Color copied" } else { "Color picked" });
         let [b, g, r, _] = pixels[(at.y * width + at.x) as usize].to_le_bytes();
         app.show_quietly(Message { title, body: color, color: Some(Color::rgb(r, g, b)), ..Default::default() });
         return;
@@ -803,10 +874,10 @@ fn finish(outcome: Outcome, capture: &CaptureBoard) {
             return read_text(&app, image);
         }
         in_background(was_read, move || {
-            Read::Code(oddsnap_reading::find(&image).map(|code| {
+            Read::Code(caught::attempt(|| oddsnap_reading::find(&image).map(|code| {
                 let picture = oddsnap_reading::draw(&code);
                 (code, picture)
-            }))
+            })))
         });
         return;
     }
@@ -875,7 +946,16 @@ fn finish(outcome: Outcome, capture: &CaptureBoard) {
 fn read_text(app: &App, image: Image) {
     let settings = app.settings.borrow().clone();
     let system = this_pc::language();
-    in_background(was_read, move || Read::Text(ocr::read(&image, &settings.ocr_language, content_code(&settings.language, &system))));
+    let log = app.log.clone();
+    in_background(was_read, move || Read::Text(read_words(&log, &image, &settings.ocr_language, content_code(&settings.language, &system))));
+}
+
+/// Slow. `chosen` and `own` are as in `ocr::read`.
+fn read_words(log: &Log, image: &Image, chosen: &str, own: &str) -> Result<String, String> {
+    let began = Instant::now();
+    let read = ocr::read(image, chosen, own);
+    log.took("perf.ocr.recognize", began.elapsed(), 250, &format!("{}x{}", image.width, image.height));
+    read
 }
 
 /// Copies, saves and shows it, as the settings say, or opens it in the editor first.
@@ -923,7 +1003,7 @@ fn was_read(app: &Rc<App>, read: Read) {
             if !app.values.borrow().is_on("OcrAutoCopyToClipboard") {
                 return small::show_text(app, text);
             }
-            match app.copy_text(&text) {
+            match app.copy_result(&text) {
                 true => app.show_quietly(Message { title: app.text("OCR copied"), body: short(&text, 80), ..Default::default() }),
                 false => {
                     app.tell("OCR ready", "Clipboard copy failed.");
@@ -931,10 +1011,11 @@ fn was_read(app: &Rc<App>, read: Read) {
                 }
             }
         }
-        Read::Code(None) => app.tell("Scan", "No QR/barcode found"),
-        Read::Code(Some((code, picture))) => {
+        Read::Code(Err(why)) => app.tell_error("Scan failed", "OddSnap could not scan this region. Try a clearer QR/barcode region.", &why),
+        Read::Code(Ok(None)) => app.tell("Scan", "No QR/barcode found"),
+        Read::Code(Ok(Some((code, picture)))) => {
             app.note(NoteKind::Code, &code.text, code.format);
-            let title = app.text(match (code.format == "QR_CODE", app.copy_text(&code.text)) {
+            let title = app.text(match (code.format == "QR_CODE", app.copy_result(&code.text)) {
                 (true, true) => "QR Code copied",
                 (true, false) => "QR Code found",
                 (false, true) => "Barcode copied",
@@ -965,7 +1046,7 @@ fn happened(event: Event) {
         Event::Click(Mouse::Middle) => settings::open(&app, Some("History")),
         Event::Click(Mouse::Right) => tray_menu(&app),
         Event::IconGone => app.tray.borrow().add(),
-        Event::LooksChanged => app.show_state(),
+        Event::LooksChanged => app.show_state_and_previews(),
         Event::Timer(idle::REST) => {
             if idle::rest(&app) {
                 events::stop_timer(idle::REST);
@@ -974,6 +1055,8 @@ fn happened(event: Event) {
         Event::Timer(SAVE_SETTINGS) => app.save_settings(),
         Event::Timer(sounds::RESTS) => sounds::preview(&app),
         Event::Timer(record::ENCODING) => record::is_encoding(&app),
+        Event::Timer(LEAVING) => is_ready_to_leave(&app),
+        Event::Timer(past::REREAD) => past::reread(&app),
         Event::Timer(_) => count_down(&app),
         Event::Ends => {
             oddsnap_settings_window::close();

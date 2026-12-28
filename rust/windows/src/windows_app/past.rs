@@ -16,6 +16,13 @@ use std::time::Duration;
 /// What read the text of screenshots. What another version read is read again.
 const READER: &str = "winocr-v2";
 
+pub(super) const REREAD: usize = 7;
+/// So that it does not slow down the start.
+const REREAD_AFTER: u32 = 20_000;
+/// Small pictures that are made before someone looks at History, and the rest after each.
+const READY: usize = 24;
+const PAUSE: Duration = Duration::from_millis(45);
+
 /// Lets history forget what is too old, as the settings say.
 pub(super) fn forgetting(values: &Values) -> impl FnOnce(&history::Jobs) + Send + 'static {
     let (retention, recycle) = (values.int("HistoryRetention"), values.is_on("HistoryRetentionRecyclesFiles"));
@@ -47,7 +54,10 @@ struct Reading {
 
 impl Reads for Reading {
     fn read(&self, path: &Path, language: &str) -> Result<String, String> {
-        ocr::read(&oddsnap_pictures::open::file(path)?, language, &self.own)
+        let began = Instant::now();
+        let read = read_words(&self.log, &oddsnap_pictures::open::file(path)?, language, &self.own);
+        self.log.took("perf.history.index-record", began.elapsed(), 250, &path.file_name().unwrap_or_default().to_string_lossy());
+        read
     }
 
     fn now(&self) -> SystemTime {
@@ -111,12 +121,50 @@ pub(super) fn after_capture(app: &App) {
         recent::show(&strip(), false);
     }
     if app.settings.borrow().history && app.values.borrow().is_on("AutoIndexImages") {
-        with_index(app, |app| {
-            let Some(indexer) = app.indexer.borrow().clone() else { return };
-            let language = app.values.borrow().text("OcrLanguageTag").to_owned();
-            app.history.jobs().run(move |history| indexer.request(history.entries_of(&[Captured::Image]), &language, true));
-        });
+        read_pictures(app, true);
     }
+}
+
+/// `only_changed` is as in `Indexer::request`.
+fn read_pictures(app: &App, only_changed: bool) {
+    with_index(app, move |app| {
+        let Some(indexer) = app.indexer.borrow().clone() else { return };
+        let language = app.values.borrow().text("OcrLanguageTag").to_owned();
+        app.history.jobs().run(move |history| indexer.request(history.entries_of(&[Captured::Image]), &language, only_changed));
+    });
+}
+
+/// After the start: what makes History good before it is opened.
+pub(super) fn get_ready(app: &App) {
+    events::timer(REREAD, REREAD_AFTER);
+    if !app.settings.borrow().history || !app.values.borrow().is_on("FastCapture") {
+        return;
+    }
+    let source = pictures(app);
+    app.history.jobs().read(move |history| {
+        let newest: Vec<_> = history.map(|history| history.entries_of(&[Captured::Image])).unwrap_or_default().into_iter().take(READY).collect();
+        std::thread::spawn(move || {
+            for entry in newest {
+                // It is kept as a file.
+                oddsnap_gallery::make(&entry, &*source);
+                std::thread::sleep(PAUSE);
+            }
+        });
+    });
+}
+
+/// A version that reads text better reads all pictures again, so the search is better before History is opened.
+pub(super) fn reread(app: &App) {
+    events::stop_timer(REREAD);
+    if !app.settings.borrow().history || !app.values.borrow().is_on("AutoIndexImages") {
+        return;
+    }
+    let log = app.log.clone();
+    app.history.jobs().run(move |history| match SearchIndex::has_older_readings(&history.database(), READER) {
+        Ok(true) => run_here(|app| read_pictures(app, false)),
+        Ok(false) => {}
+        Err(why) => log.error(&format!("startup.reread-history: {why}")),
+    });
 }
 
 /// For the page in the settings.
@@ -197,7 +245,10 @@ impl Shelf for Past {
         let (texts, path) = (app.texts.borrow().clone(), PathBuf::from(&entry.path));
         let link = entry.upload_url.as_deref().filter(|link| !link.trim().is_empty());
         if let (Do::Copy, Some(link)) = (action, link) {
-            let said = if app.copy_text(link) { copied(entry, true, &texts) } else { copy_failed(entry, "", &texts) };
+            let said = match app.copy_text(link) {
+                Ok(()) => copied(entry, true, &texts),
+                Err(why) => copy_failed(entry, &why, &texts),
+            };
             return say(&app, said, None);
         }
         if action == Do::Copy {
@@ -211,8 +262,8 @@ impl Shelf for Past {
 
     fn copy_note(&self, kind: NoteKind, text: &str) {
         let Some(app) = app() else { return };
-        let done = if app.copy_text(text) { Ok(()) } else { Err("") };
-        let said = note_copied(kind, text, done, &app.texts.borrow());
+        let done = app.copy_text(text);
+        let said = note_copied(kind, text, done.as_ref().copied().map_err(String::as_str), &app.texts.borrow());
         say(&app, said, None);
     }
 
@@ -292,9 +343,8 @@ fn copy_capture(app: &App, entry: &Arc<Entry>) {
         let picture = if is_moving(&entry) { Ok(None) } else { oddsnap_pictures::open::file(&path).map(Some) };
         run_here(move |app| {
             let texts = app.texts.borrow().clone();
-            let said = match picture {
-                Ok(picture) if put(picture.as_ref(), &path) => copied(&entry, false, &texts),
-                Ok(_) => copy_failed(&entry, "", &texts),
+            let said = match picture.and_then(|picture| put(app, picture.as_ref(), &path)) {
+                Ok(()) => copied(&entry, false, &texts),
                 Err(why) => copy_failed(&entry, &why, &texts),
             };
             say(app, said, None);
@@ -302,11 +352,12 @@ fn copy_capture(app: &App, entry: &Arc<Entry>) {
     });
 }
 
-fn put(picture: Option<&Image>, path: &Path) -> bool {
-    match picture {
+fn put(app: &App, picture: Option<&Image>, path: &Path) -> Result<(), String> {
+    let copied = match picture {
         Some(picture) => clipboard::copy(events::window(), picture, Some(path)),
         None => clipboard::copy_file(events::window(), path),
-    }
+    };
+    copied.map_err(|why| app.text(why))
 }
 
 /// Everything that can be done with a capture but copying and deleting it.
@@ -314,7 +365,7 @@ fn run(app: &Rc<App>, action: Do, entry: &Arc<Entry>) -> Result<(), Said> {
     let (texts, path) = (app.texts.borrow().clone(), PathBuf::from(&entry.path));
     match action {
         Do::CopyPath => {
-            return if app.copy_text(&entry.path) { Ok(()) } else { Err(copy_failed(entry, "", &texts)) };
+            return app.copy_text(&entry.path).map_err(|why| copy_failed(entry, &why, &texts));
         }
         Do::OpenLink => {
             let link = entry.upload_url.as_deref().filter(|link| link.starts_with("https://") || link.starts_with("http://"));
@@ -418,7 +469,7 @@ impl recent::App for Past {
                 }
                 // The window says that it is copied, so it has to know.
                 let picture = if is_moving(entry) { None } else { Some(oddsnap_pictures::open::file(path)?) };
-                if put(picture.as_ref(), path) { Ok(()) } else { Err(app.text("Copy failed")) }
+                put(&app, picture.as_ref(), path)
             }
             _ => run(&app, action, entry).map_err(|said| said.title),
         }

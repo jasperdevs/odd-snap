@@ -3,6 +3,7 @@
 use crate::{drag, menu};
 use crate::screen::{self, Monitor, Picture};
 use crate::text::WindowsFonts;
+use crate::tip::Tip;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::icons::IconCache;
 use oddsnap_core::look::Look;
@@ -52,7 +53,7 @@ struct Open {
     window: HWND,
     /// Without it the window would be in the taskbar.
     owner: HWND,
-    tip: HWND,
+    tip: Tip,
     app: Rc<dyn App>,
     recent: Recent,
     shown: Option<Picture>,
@@ -133,7 +134,7 @@ fn create(app: &Rc<dyn App>) -> Option<HWND> {
     let title = crate::wide(&texts.translate("Recent captures"));
     let class = crate::wide("OddSnapRustRecent");
     // SAFETY: the texts live until the windows are made.
-    let (owner, window, tip) = unsafe {
+    let (owner, window) = unsafe {
         let module = GetModuleHandleW(null());
         RegisterClassW(&WNDCLASSW {
             style: CS_DBLCLKS,
@@ -153,10 +154,7 @@ fn create(app: &Rc<dyn App>) -> Option<HWND> {
             DestroyWindow(owner);
             return None;
         }
-        let tip = CreateWindowExW(
-            WS_EX_TOPMOST, TOOLTIPS_CLASSW, null(), WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP, 0, 0, 0, 0, window, null_mut(), module, null(),
-        );
-        (owner, window, tip)
+        (owner, window)
     };
     let look = screen::look(scale);
     let size = inside(window);
@@ -167,12 +165,10 @@ fn create(app: &Rc<dyn App>) -> Option<HWND> {
         PostMessageW(to as HWND, PICTURE, 0, 0);
     });
     OPEN.set(Some(Open {
-        window, owner, tip, app: app.clone(), recent, shown: Picture::new(size.0, size.1), thumbnails, loaded: Arc::default(),
+        window, owner, tip: Tip::new(window), app: app.clone(), recent, shown: Picture::new(size.0, size.1), thumbnails, loaded: Arc::default(),
         least: place.least, widest: place.widest,
     }));
     colour(window, &look);
-    // SAFETY: the text only has to live as long as the call.
-    unsafe { SendMessageW(tip, TTM_ADDTOOLW, 0, &tool(window, Rect::EMPTY, &mut [0]) as *const _ as LPARAM) };
     Some(window)
 }
 
@@ -193,31 +189,12 @@ fn colour(window: HWND, look: &Look) {
     }
 }
 
-fn tool(window: HWND, area: Rect, text: &mut [u16]) -> TTTOOLINFOW {
-    // SAFETY: all of it can be zero.
-    let mut tool: TTTOOLINFOW = unsafe { std::mem::zeroed() };
-    tool.cbSize = size_of::<TTTOOLINFOW>() as u32;
-    (tool.uFlags, tool.hwnd, tool.uId, tool.lpszText) = (TTF_SUBCLASS, window, 1, text.as_mut_ptr());
-    tool.rect = RECT { left: area.x, top: area.y, right: area.right(), bottom: area.bottom() };
-    tool
-}
-
 /// What the button under the pointer does. A row says it all itself.
 fn show_tip() {
-    let Some((window, tip, area, text)) = with(|open| {
+    with(|open| {
         let hit = open.recent.hovered().filter(|hit| !matches!(hit, Hit::Row(_) | Hit::New | Hit::History));
-        (open.window, open.tip, hit.map_or(Rect::EMPTY, |hit| open.recent.area_of(hit)), hit.map_or(String::new(), |hit| open.recent.tip(hit)))
-    }) else {
-        return;
-    };
-    let mut text = crate::wide(&text);
-    let tool = tool(window, area, &mut text);
-    // SAFETY: the tip copies the text.
-    unsafe {
-        SendMessageW(tip, TTM_POP, 0, 0);
-        SendMessageW(tip, TTM_UPDATETIPTEXTW, 0, &tool as *const _ as LPARAM);
-        SendMessageW(tip, TTM_NEWTOOLRECTW, 0, &tool as *const _ as LPARAM);
-    }
+        open.tip.say(hit.map_or(Rect::EMPTY, |hit| open.recent.area_of(hit)), &hit.map_or(String::new(), |hit| open.recent.tip(hit)));
+    });
 }
 
 fn draw_again() {

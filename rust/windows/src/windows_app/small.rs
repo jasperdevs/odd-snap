@@ -102,11 +102,12 @@ impl ReadingWindow {
         let app = &self.app;
         match wish {
             ReadingWish::Copy { text, is_translation } => {
-                if app.copy_text(&text) {
-                    let title = app.text(if is_translation { "Copied translation" } else { "Copied" });
-                    app.show_quietly(Message { title, body: short(&text, 80), ..Default::default() });
-                } else {
-                    app.show(Message { kind: Kind::Error, title: app.text("Copy failed"), ..Default::default() });
+                match app.copy_text(&text) {
+                    Ok(()) => {
+                        let title = app.text(if is_translation { "Copied translation" } else { "Copied" });
+                        app.show_quietly(Message { title, body: short(&text, 80), ..Default::default() });
+                    }
+                    Err(why) => app.show(Message { kind: Kind::Error, title: app.text("Copy failed"), body: why, ..Default::default() }),
                 }
             }
             ReadingWish::Tell(title, text) => app.show_quietly(Message { title: app.text(title), body: app.text(text), ..Default::default() }),

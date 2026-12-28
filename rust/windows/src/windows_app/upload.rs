@@ -87,11 +87,20 @@ pub(super) fn send(app: &App, path: PathBuf) {
         return;
     }
     app.sounds.play(Heard::UploadStart);
-    let (uploader, stop) = (app.uploads.uploader.clone(), app.stop.clone());
+    let (uploader, stop, log) = (app.uploads.uploader.clone(), app.stop.clone(), app.log.clone());
     in_background(news, move || {
-        let sent = uploader.upload(&path, to, &settings, &stop);
+        let sent = upload(&uploader, &log, &path, to, &settings, &stop);
         News::Sent(path, to, sent)
     });
+}
+
+/// Slow.
+fn upload(uploader: &Uploader, log: &Log, path: &Path, to: Destination, settings: &oddsnap_uploads::Settings, stop: &Stop) -> Sent {
+    let began = Instant::now();
+    let sent = uploader.upload(path, to, settings, stop);
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    log.took("perf.upload", began.elapsed(), 0, &format!("{} success={} file={name}", to.name(), sent.success));
+    sent
 }
 
 /// Opens it in the chosen site. `shown` is its preview, if it has one.
@@ -153,9 +162,9 @@ pub(super) fn send_again(app: &App, entry: &Arc<Entry>) {
     app.uploads.running.borrow_mut().insert(path_key(&entry.path));
     past::tell_upload(app, entry, Upload::Started);
     past::changed();
-    let (uploader, stop, entry) = (app.uploads.uploader.clone(), app.stop.clone(), Box::new(Entry::clone(entry)));
+    let (uploader, stop, log, entry) = (app.uploads.uploader.clone(), app.stop.clone(), app.log.clone(), Box::new(Entry::clone(entry)));
     in_background(news, move || {
-        let sent = uploader.upload(&path, to, &settings, &stop);
+        let sent = upload(&uploader, &log, &path, to, &settings, &stop);
         News::Again(entry, to, sent)
     });
 }
@@ -240,12 +249,15 @@ fn news(app: &Rc<App>, news: News) {
             let provider = if sent.provider_name.trim().is_empty() { to.name().to_owned() } else { sent.provider_name };
             succeeded(app, &path, sent.url.clone(), provider, true);
             let host = sent.url.split_once("://").map_or("link", |(_, rest)| rest.split(['/', '?', ':']).next().unwrap_or(rest)).to_owned();
-            if app.copy_text(&sent.url) {
-                let body = app.texts.borrow().format("Link copied \u{b7} {0}", &[Arg::Text(&host)]);
-                tell(app, "Uploaded", body, &path);
-            } else {
-                let body = "Upload succeeded, but OddSnap could not copy the link. Open History and copy the upload link manually.";
-                tell_error(app, "Copy failed", app.text(body), &path);
+            match app.copy_text(&sent.url) {
+                Ok(()) => {
+                    let body = app.texts.borrow().format("Link copied \u{b7} {0}", &[Arg::Text(&host)]);
+                    tell(app, "Uploaded", body, &path);
+                }
+                Err(why) => {
+                    let body = "Upload succeeded, but OddSnap could not copy the link. Open History and copy the upload link manually.";
+                    tell_error(app, "Copy failed", format!("{}\n{why}", app.text(body)), &path);
+                }
             }
         }
         News::Sent(path, to, sent) => {
@@ -265,8 +277,8 @@ fn news(app: &Rc<App>, news: News) {
             let provider = if sent.provider_name.trim().is_empty() { to.name() } else { sent.provider_name.as_str() };
             if sent.success {
                 app.sounds.play(Heard::UploadDone);
-                let copy_error = (!app.copy_text(&sent.url)).then_some("");
-                past::tell_upload(app, &entry, Upload::Done { provider, url: &sent.url, copy_error });
+                let copy_error = app.copy_text(&sent.url).err();
+                past::tell_upload(app, &entry, Upload::Done { provider, url: &sent.url, copy_error: copy_error.as_deref() });
             } else {
                 app.log.warning(&format!("upload.failed: {}: {}", to.name(), sent.error));
                 past::tell_upload(app, &entry, Upload::Failed { provider: to.name(), why: &clean_error(&sent.error), is_too_often: sent.is_rate_limit });
@@ -290,7 +302,7 @@ fn news(app: &Rc<App>, news: News) {
             }
         }
         News::Opened(path, site, picture) => {
-            let is_copied = picture.as_ref().is_some_and(|picture| clipboard::copy(events::window(), picture, Some(&path)));
+            let is_copied = picture.as_ref().is_some_and(|picture| clipboard::copy(events::window(), picture, Some(&path)).is_ok());
             let says = match (&picture, is_copied) {
                 (None, _) => "Opened {0}. Use Ctrl+V in the chat box.",
                 (_, true) => "Opened {0}. This toast is pinned so you can drag the image in or press Ctrl+V.",

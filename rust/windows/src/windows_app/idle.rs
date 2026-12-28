@@ -1,7 +1,6 @@
 //! Gives memory back once nothing happens, because OddSnap runs all day.
 
-use super::{events, is_idle, this_pc, App};
-use crate::recording;
+use super::{events, is_idle, record, this_pc, App};
 
 pub(super) const REST: usize = 6;
 const AFTER: u32 = 10_000;
@@ -13,7 +12,7 @@ pub(super) fn wait() {
 
 /// False when it has to be tried again later.
 pub(super) fn rest(app: &App) -> bool {
-    let is_used = app.overlay.is_open() || recording::is_open() || !is_idle(app) || app.working.borrow().iter().any(|thread| !thread.is_finished()) || app.uploads.are_running();
+    let is_used = app.overlay.is_open() || !is_idle(app) || record::is_writing(app) || app.uploads.are_running();
     if is_used || this_pc::is_in_front() {
         return false;
     }

@@ -144,6 +144,7 @@ pub(super) fn chosen(app: &Rc<App>, area: Rect, format: usize, put: Option<Rect>
 fn record(app: &App, wanted: Wanted, area: Rect, format: usize) -> oddsnap_recording::Result<Running> {
     let Wanted { formats, settings, ffmpeg, .. } = wanted;
     let format = formats.get(format).copied().unwrap_or(settings.format);
+    let began = Instant::now();
     let usual = app.settings.borrow().clone();
     let (time, random) = (files::now(), file_name::random());
     let name = file_name::format(&usual.file_name, &Facts { time, random: &random, width: 0, height: 0, process: &app.process.borrow() });
@@ -174,6 +175,7 @@ fn record(app: &App, wanted: Wanted, area: Rect, format: usize) -> oddsnap_recor
     let held = sources.desktop.is_some().then(|| app.sounds.hold());
     app.sounds.play(Heard::RecordStart);
     let session = Session::start(ffmpeg, what, &settings, sources, clock, report)?;
+    app.log.took("perf.recording.start", began.elapsed(), 0, &format!("{}x{} format={} fps={}", area.w, area.h, format.label(), settings.fps(format)));
     app.held.replace(held);
     Ok(Box::new((session, watcher)))
 }
@@ -248,7 +250,7 @@ fn ended(end: End) {
                 hurry: app.hurry.clone(),
             });
             let is_edited = app.values.borrow().is_on("OpenEditorAfterRecording");
-            let sounds = app.sounds.clone();
+            let (sounds, log, began) = (app.sounds.clone(), app.log.clone(), Instant::now());
             app.work(move || {
                 let result = session.finish();
                 drop(held);
@@ -257,6 +259,8 @@ fn ended(end: End) {
                     Some(better) if is_edited => Finished { done, unchanged: None, waits: Some(better) },
                     better => Finished { unchanged: better.and_then(|better| better.make(&done.path)), done, waits: None },
                 });
+                let name = result.as_ref().ok().and_then(|finished| finished.done.path.file_name()).map(|name| name.to_string_lossy().into_owned());
+                log.took("perf.recording.stop", began.elapsed(), 0, &name.unwrap_or_else(|| "failed".into()));
                 send(News::Finished(Box::new(result)));
             });
         }
@@ -328,7 +332,7 @@ fn finished(app: &App, done: Done, unchanged: Option<oddsnap_recording::Error>) 
         return;
     }
     let is_gif = Recorded::of(&path) == Recorded::Gif;
-    let copied = clipboard::copy_file(events::window(), &path);
+    let copied = clipboard::copy_file(events::window(), &path).inspect_err(|why| app.log.warning(&format!("recording.copy-file: {why}"))).is_ok();
     // It goes on with the recording that there is.
     let problem = match unchanged {
         _ if done.ended_early => {
@@ -392,11 +396,23 @@ impl App {
     }
 }
 
-/// Before the program ends: saves what is recorded now, and waits until everything is written.
-pub(super) fn leave(app: &App) {
+/// Before the program ends: what is recorded now is saved, without anything that takes longer.
+pub(super) fn end(app: &App) {
     app.leaving.set(true);
     app.hurry.store(true, std::sync::atomic::Ordering::Relaxed);
     recording::stop();
+}
+
+pub(super) fn is_writing(app: &App) -> bool {
+    recording::is_open() || app.working.borrow().iter().any(|thread| !thread.is_finished())
+}
+
+/// `end`, and waits until everything is written.
+pub(super) fn leave(app: &App) {
+    end(app);
+    if app.hurries.get() {
+        return;
+    }
     for thread in app.working.take() {
         let _ = thread.join();
     }
@@ -408,7 +424,7 @@ pub(super) fn leave(app: &App) {
 mod tests {
     use super::*;
     use oddsnap_recording::overlay::{Keys, CONTROL};
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     /// Without a window, a sound or the real screen.
     #[test]

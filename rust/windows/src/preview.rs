@@ -2,7 +2,8 @@
 
 use crate::screen::{Monitor, Picture};
 use crate::text::WindowsFonts;
-use crate::{clipboard, drag, files, screen, share};
+use crate::tip::Tip;
+use crate::{clipboard, drag, files, frames, screen, share};
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::icons::IconCache;
 use oddsnap_core::image::Image;
@@ -12,7 +13,7 @@ use oddsnap_core::preview::{self, Behavior, Position, Press, Preview, EDGE, STAC
 use oddsnap_core::preview_buttons::{Button, Buttons};
 use oddsnap_core::settings::Settings;
 use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::rc::Rc;
 use std::sync::OnceLock;
@@ -22,8 +23,11 @@ use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::SystemServices::MK_LBUTTON;
 use windows_sys::Win32::UI::Controls::WM_MOUSELEAVE;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+/// How wide a tip gets before it has more lines.
+const TIP_WIDTH: i32 = 360;
 
 /// Those that work already. The others stay hidden, so no button does nothing.
 const WORKING: [Button; 17] = [
@@ -51,9 +55,21 @@ type Pressed = fn(HWND, Button, Rc<Image>, Option<PathBuf>);
 /// Why something could not be dragged, in English, and its file.
 type NotDragged = fn(&str, Option<PathBuf>);
 
+/// What it is made of, to make it again when the look or the buttons change.
+enum Made {
+    Picture,
+    /// With text under it.
+    Titled(String, String),
+    Message(Box<Message>),
+}
+
 struct Open {
     window: HWND,
     preview: Preview,
+    made: Made,
+    /// What it was made with.
+    look: Look,
+    buttons: Buttons,
     /// None for a message.
     image: Option<Rc<Image>>,
     act: Option<Box<dyn FnOnce()>>,
@@ -66,10 +82,13 @@ struct Open {
     /// Where it stays, in pixels of the screen.
     home: Point,
     monitor: Monitor,
+    /// Its name, which stays when the screens change.
+    screen: [u16; 32],
     position: Position,
     settings: Settings,
-    /// Of a message.
-    kind: Option<message::Kind>,
+    tip: Option<Tip>,
+    /// What the tip says, and where.
+    said: Option<(Rect, String)>,
 }
 
 thread_local! {
@@ -77,11 +96,14 @@ thread_local! {
     static OPEN: RefCell<Vec<Open>> = const { RefCell::new(Vec::new()) };
     static PRESSED: Cell<Option<Pressed>> = const { Cell::new(None) };
     static NOT_DRAGGED: Cell<Option<NotDragged>> = const { Cell::new(None) };
+    static TRANSLATE: Cell<fn(&str) -> String> = const { Cell::new(str::to_owned) };
     static ICONS: RefCell<IconCache> = RefCell::default();
     static FONTS: RefCell<WindowsFonts> = RefCell::default();
 }
 
-pub fn set_press(pressed: Pressed, not_dragged: NotDragged) {
+/// `translate` gets English.
+pub fn set_press(pressed: Pressed, not_dragged: NotDragged, translate: fn(&str) -> String) {
+    TRANSLATE.set(translate);
     PRESSED.set(Some(pressed));
     NOT_DRAGGED.set(Some(not_dragged));
 }
@@ -100,18 +122,12 @@ pub fn animations_are_on() -> bool {
 
 /// Shows a capture. The result is for `saved`, once its file is there.
 pub fn show(image: Rc<Image>, settings: &Settings, pinned: bool) -> Option<HWND> {
-    let monitor = Monitor::under_pointer()?;
-    let (look, behavior) = usual(&monitor, settings);
-    let preview = Preview::new(&image, &buttons(settings), look, behavior, pinned, now());
-    open(preview, Some(image), None, monitor, look, settings)
+    open(Made::Picture, Some(image), None, settings, pinned)
 }
 
 /// With a title and more text under it. Both are in the language of the user.
-pub fn show_titled(image: Rc<Image>, text: (&str, &str), settings: &Settings, pinned: bool) -> Option<HWND> {
-    let monitor = Monitor::under_pointer()?;
-    let (look, behavior) = usual(&monitor, settings);
-    let preview = FONTS.with_borrow_mut(|fonts| Preview::titled(&image, text, &buttons(settings), look, behavior, pinned, now(), fonts));
-    open(preview, Some(image), None, monitor, look, settings)
+pub fn show_titled(image: Rc<Image>, (title, body): (&str, &str), settings: &Settings, pinned: bool) -> Option<HWND> {
+    open(Made::Titled(title.into(), body.into()), Some(image), None, settings, pinned)
 }
 
 fn buttons(settings: &Settings) -> Buttons {
@@ -128,26 +144,50 @@ fn usual(monitor: &Monitor, settings: &Settings) -> (Look, Behavior) {
     (screen::look(monitor.scale * settings.ui_scale), behavior)
 }
 
+impl Made {
+    fn make(&self, image: Option<&Image>, buttons: &Buttons, look: Look, behavior: Behavior, pinned: bool) -> Option<Preview> {
+        Some(match self {
+            Made::Picture => Preview::new(image?, buttons, look, behavior, pinned, now()),
+            Made::Titled(title, body) => {
+                let image = image?;
+                FONTS.with_borrow_mut(|fonts| Preview::titled(image, (title, body), buttons, look, behavior, pinned, now(), fonts))
+            }
+            Made::Message(message) => {
+                let can_close = buttons.0.iter().any(|(button, _)| *button == Button::Close);
+                let card = FONTS.with_borrow_mut(|fonts| ICONS.with_borrow_mut(|icons| message::draw(message, &look, fonts, icons, can_close)));
+                Preview::message(card, look, behavior, now())
+            }
+        })
+    }
+
+    /// Whether another message can take its place in the same window.
+    fn is_like(&self, new: &Message) -> bool {
+        matches!(self, Made::Message(old) if old.kind == new.kind && old.is_only_text() && new.is_only_text())
+    }
+}
+
 /// Shows text in the same place. `act` runs when someone clicks its button.
 pub fn tell(message: &Message, settings: &Settings, act: Option<Box<dyn FnOnce()>>) -> Option<HWND> {
     let monitor = Monitor::under_pointer()?;
-    let (look, behavior) = usual(&monitor, settings);
-    let can_close = settings.buttons.0.iter().any(|(button, _)| *button == Button::Close);
-    let card = FONTS.with_borrow_mut(|fonts| ICONS.with_borrow_mut(|icons| message::draw(message, &look, fonts, icons, can_close)));
-    let mut made = Preview::message(card, look, behavior, now());
-    let (w, h) = made.size();
+    let made = Made::Message(Box::new(message.clone()));
     // One message after another in the same window, so nothing moves while something counts down.
     let last = OPEN.with_borrow(|all| {
-        all.last().filter(|o| o.kind == Some(message.kind) && shares_stack(o, &monitor, settings.preview_position)).map(|o| o.window)
+        all.last().filter(|o| o.made.is_like(message) && shares_stack(o, &monitor, settings.preview_position)).map(|o| o.window)
     });
-    if let (Some(window), Some(shown)) = (last, Picture::new(w, h)) {
-        made.skip_entry();
-        with(window, |open| (open.preview, open.shown, open.act, open.path) = (made, shown, act, None));
-        stack(&monitor, settings.preview_position);
-        return Some(window);
-    }
-    let window = open(made, None, act, monitor, look, settings)?;
-    with(window, |open| open.kind = Some(message.kind));
+    let Some(window) = last else { return open(made, None, act, settings, false) };
+    with(window, |open| {
+        let (look, behavior) = usual(&open.monitor, settings);
+        let buttons = buttons(settings);
+        let mut preview = made.make(None, &buttons, look, behavior, false)?;
+        let (w, h) = preview.size();
+        open.shown = Picture::new(w, h)?;
+        preview.follow(&open.preview, now());
+        (open.preview, open.made, open.look, open.buttons, open.settings) = (preview, made, look, buttons, settings.clone());
+        (open.act, open.path) = (act, None);
+        Some(())
+    })??;
+    stack(&monitor, settings.preview_position);
+    show_tip(window);
     Some(window)
 }
 
@@ -156,9 +196,11 @@ pub fn close_messages() {
     close_where(|open| open.preview.is_message());
 }
 
-fn open(
-    preview: Preview, image: Option<Rc<Image>>, act: Option<Box<dyn FnOnce()>>, monitor: Monitor, look: Look, settings: &Settings,
-) -> Option<HWND> {
+fn open(made: Made, image: Option<Rc<Image>>, act: Option<Box<dyn FnOnce()>>, settings: &Settings, pinned: bool) -> Option<HWND> {
+    let monitor = Monitor::under_pointer()?;
+    let (look, behavior) = usual(&monitor, settings);
+    let buttons = buttons(settings);
+    let preview = made.make(image.as_deref(), &buttons, look, behavior, pinned)?;
     let position = settings.preview_position;
     let (w, h) = preview.size();
     let shown = Picture::new(w, h)?;
@@ -192,9 +234,8 @@ fn open(
         return None;
     }
     let open = Open {
-        kind: None,
-        window, preview, image, act, path: None, temporary: None, link: None, shown, home: Point::default(), monitor,
-        position, settings: settings.clone(),
+        window, preview, made, look, buttons, image, act, path: None, temporary: None, link: None, shown, home: Point::default(),
+        monitor, screen: monitor.name(), position, settings: settings.clone(), tip: None, said: None,
     };
     OPEN.with_borrow_mut(|all| all.push(open));
     stack(&monitor, position);
@@ -218,6 +259,76 @@ pub fn saved(window: HWND, path: Option<PathBuf>) -> bool {
     .is_some();
     update(window);
     is_open
+}
+
+/// Those that are open follow new settings, light and dark, and other screens or sizes.
+pub fn refresh(settings: Option<&Settings>) {
+    let stacks = OPEN.with(|all| {
+        let Ok(mut all) = all.try_borrow_mut() else { return Vec::new() };
+        if all.is_empty() {
+            return Vec::new();
+        }
+        let screens = Monitor::all();
+        let mut stacks: Vec<(Monitor, Position)> = Vec::new();
+        for open in all.iter_mut() {
+            open.follow(settings, &screens);
+            if stacks.iter().all(|(monitor, position)| (monitor.handle, *position) != (open.monitor.handle, open.position)) {
+                stacks.push((open.monitor, open.position));
+            }
+        }
+        stacks
+    });
+    for (monitor, position) in stacks {
+        stack(&monitor, position);
+    }
+}
+
+impl Open {
+    fn follow(&mut self, settings: Option<&Settings>, screens: &[Monitor]) {
+        if let Some(settings) = settings {
+            self.settings = settings.clone();
+        }
+        if self.preview.is_leaving() || self.preview.is_dragged() {
+            return;
+        }
+        // Another one when its own is gone.
+        let screen = screens.iter().find(|screen| screen.name() == self.screen).copied().or_else(Monitor::under_pointer);
+        self.monitor = screen.unwrap_or(self.monitor);
+        // It stays in its corner. Only the next one comes in another.
+        let (look, behavior) = usual(&self.monitor, &self.settings);
+        let behavior = Behavior { position: self.position, ..behavior };
+        self.preview.set_behavior(behavior);
+        let buttons = buttons(&self.settings);
+        if (look, &buttons) == (self.look, &self.buttons) {
+            return;
+        }
+        let Some(mut new) = self.made.make(self.image.as_deref(), &buttons, look, behavior, false) else { return };
+        let (w, h) = new.size();
+        let Some(shown) = Picture::new(w, h) else { return };
+        std::mem::swap(&mut new, &mut self.preview);
+        self.preview.take_over(new);
+        (self.shown, self.look, self.buttons, self.said) = (shown, look, buttons, None);
+    }
+
+    /// Some buttons need the file, which can be gone by now.
+    fn look_for_file(&mut self) {
+        self.preview.set_has_file(self.path.as_deref().is_some_and(Path::exists));
+    }
+}
+
+/// What is under the pointer, or nothing.
+fn show_tip(window: HWND) {
+    with(window, |open| {
+        let tip = open.preview.tip(&TRANSLATE.get());
+        if tip == open.said {
+            return;
+        }
+        let (area, text) = tip.clone().unwrap_or((Rect::EMPTY, String::new()));
+        let shown = open.tip.get_or_insert_with(|| Tip::new(window));
+        shown.set_width(open.look.px(TIP_WIDTH));
+        shown.say(area, &text);
+        open.said = tip;
+    });
 }
 
 fn shares_stack(open: &Open, monitor: &Monitor, position: Position) -> bool {
@@ -286,9 +397,12 @@ fn update(window: HWND) {
                 window, null_mut(), &at, &SIZE { cx: w, cy: h }, open.shown.dc, &POINT { x: 0, y: 0 }, 0, &blend, ULW_ALPHA,
             );
             match frame.again_in {
-                Some(wait) => SetTimer(window, 1, (wait.ceil() as u32).max(10), None) as i32,
-                None => KillTimer(window, 1),
+                Some(wait) if wait > 0.0 => SetTimer(window, 1, (wait.ceil() as u32).max(10), None) as i32,
+                _ => KillTimer(window, 1),
             };
+        }
+        if frame.again_in == Some(0.0) {
+            frames::next(window);
         }
         frame.gone
     });
@@ -327,7 +441,7 @@ fn press(window: HWND, what: Press) {
             with(window, |open| open.preview.toggle_pin(now()));
         }
         Press::Button(Button::Copy) => {
-            let worked = image.is_some_and(|image| clipboard::copy(window, &image, path.as_deref().filter(|path| path.exists())));
+            let worked = image.is_some_and(|image| clipboard::copy(window, &image, path.as_deref().filter(|path| path.exists())).is_ok());
             if worked && with(window, |open| open.settings.close_after_copy) == Some(true) {
                 return close();
             }
@@ -341,6 +455,7 @@ fn press(window: HWND, what: Press) {
         Press::Action => {}
     }
     update(window);
+    show_tip(window);
 }
 
 /// Whether it stays. Gives what it was before, or nothing when it is gone.
@@ -415,7 +530,7 @@ pub fn set_link(window: HWND, address: &str) {
 pub fn hand_over(window: HWND, address: &str) -> bool {
     let Some((image, path)) = with(window, |open| (open.image.clone(), open.path.clone())) else { return false };
     let Some(image) = image else { return false };
-    let is_copied = clipboard::copy(window, &image, path.as_deref());
+    let is_copied = clipboard::copy(window, &image, path.as_deref()).is_ok();
     with(window, |open| open.preview.show_copied(is_copied, now()));
     set_link(window, address);
     pin(window, true).is_some()
@@ -428,6 +543,9 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
             let mut track = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: window, dwHoverTime: 0 };
             TrackMouseEvent(&mut track);
             let starts = with(window, |open| {
+                if !open.preview.is_pointed_at() {
+                    open.look_for_file();
+                }
                 open.preview.pointer_moved(p, now());
                 if let (None, None, Some(image)) = (&open.path, &open.temporary, &open.image) {
                     open.temporary = Some(Rc::new(drag::TemporaryFile::prepare(image)));
@@ -436,6 +554,7 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
                 w & MK_LBUTTON as usize != 0 && (open.image.is_some() || open.path.is_some()) && open.preview.starts_drag(p, now())
             });
             update(window);
+            show_tip(window);
             if starts == Some(true) {
                 drag(window);
             }
@@ -443,7 +562,33 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
         WM_MOUSELEAVE => {
             with(window, |open| open.preview.pointer_left(now()));
             update(window);
+            show_tip(window);
         }
+        // Only a screen reader puts the keyboard here.
+        WM_SETFOCUS => {
+            with(window, |open| {
+                open.look_for_file();
+                open.preview.move_focus(false, now());
+            });
+            update(window);
+        }
+        WM_KILLFOCUS => {
+            with(window, |open| open.preview.focus_left(now()));
+            update(window);
+        }
+        WM_KEYDOWN => match w as VIRTUAL_KEY {
+            VK_TAB | VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN => {
+                let is_back = if w as VIRTUAL_KEY == VK_TAB { GetKeyState(VK_SHIFT.into()) < 0 } else { matches!(w as VIRTUAL_KEY, VK_LEFT | VK_UP) };
+                with(window, |open| open.preview.move_focus(is_back, now()));
+                update(window);
+            }
+            VK_RETURN | VK_SPACE => {
+                if let Some(Some(what)) = with(window, |open| open.preview.focused()) {
+                    press(window, what);
+                }
+            }
+            _ => return DefWindowProcW(window, message, w, l),
+        },
         WM_LBUTTONDOWN => {
             SetCapture(window);
             with(window, |open| open.preview.pointer_pressed(p));
@@ -454,7 +599,13 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
                 press(window, what);
             }
         }
-        WM_TIMER => update(window),
+        frames::FRAME => update(window),
+        WM_TIMER => {
+            update(window);
+            // The copy button says something else for a moment.
+            show_tip(window);
+        }
+        WM_DPICHANGED | WM_DISPLAYCHANGE => refresh(None),
         WM_MOUSEACTIVATE => return MA_NOACTIVATE as LRESULT,
         _ => return DefWindowProcW(window, message, w, l),
     }

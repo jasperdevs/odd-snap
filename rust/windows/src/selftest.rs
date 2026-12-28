@@ -103,7 +103,7 @@ pub fn clipboard() -> ExitCode {
         let desktop = CreateDesktopW(crate::wide("Clipboard").as_ptr(), null(), null(), 0, GENERIC_ALL, null());
         assert!(!desktop.is_null() && SetThreadDesktop(desktop) != 0, "no hidden desktop, so nothing was tested");
         let image = Image { pixels: (0..12).map(|n| if n == 5 { 0 } else { 0xFF00_0000 | (n * 99) }).collect(), width: 4, height: 3 };
-        assert!(crate::clipboard::copy(crate::events::window(), &image, None));
+        assert_eq!(crate::clipboard::copy(crate::events::window(), &image, None), Ok(()));
         let read = |format: u32| {
             assert!(OpenClipboard(null_mut()) != 0);
             let memory = GetClipboardData(format);

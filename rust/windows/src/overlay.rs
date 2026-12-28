@@ -4,7 +4,7 @@
 use crate::pane_window::{self, held, is_pen, now, Clicks};
 use crate::screen::{self, Monitor, Picture};
 use crate::text::WindowsFonts;
-use crate::{clipboard, clipboard_read, window_list, window_parts};
+use crate::{caught, clipboard, clipboard_read, window_list, window_parts};
 use oddsnap_core::bar::{Action, Bar, Side};
 use oddsnap_core::capture::{CaptureScreen, Options, Outcome};
 use oddsnap_core::geometry::{Point, Rect};
@@ -237,7 +237,7 @@ impl Overlay {
 
 /// Lets the capture screen handle something and draws what changed. False when it meant nothing, or without a capture.
 fn handle(window: HWND, act: impl FnOnce(&mut CaptureBoard) -> Step) -> bool {
-    let step = STATE.with_borrow_mut(|s| {
+    let step = caught::run(|| STATE.with_borrow_mut(|s| {
         let s = s.as_mut()?;
         let open = s.open.as_mut()?;
         let step = act(&mut open.capture);
@@ -260,11 +260,17 @@ fn handle(window: HWND, act: impl FnOnce(&mut CaptureBoard) -> Step) -> bool {
             _ => {}
         }
         Some(step)
-    });
+    }));
+    let Some(step) = step else {
+        // It covers the whole screen, so it must not stay after a mistake.
+        finish(window, Outcome::Cancelled);
+        return false;
+    };
     let Some(step) = step else { return false };
     match step.want {
         Some(Want::CopyText(text)) => {
-            clipboard::copy_text(window, &text);
+            // The log has it when that fails.
+            let _ = clipboard::copy_text(window, &text);
         }
         Some(Want::PasteText) => {
             if let Some(text) = clipboard_read::text(window) {
@@ -290,11 +296,11 @@ fn finish(window: HWND, outcome: Outcome) {
     if open.input.types {
         pane_window::allow_letters(window, false);
     }
-    open.capture.finish();
+    caught::run(|| open.capture.finish());
     // It may show messages or start a new capture, so nothing can be borrowed while it runs.
     let done = STATE.with_borrow_mut(|s| s.as_mut().map(|s| std::mem::replace(&mut s.done, Box::new(|_, _| {}))));
     if let Some(mut done) = done {
-        done(outcome, &open.capture);
+        caught::run(|| done(outcome, &open.capture));
         STATE.with_borrow_mut(|s| s.as_mut().unwrap().done = done);
     }
 }
