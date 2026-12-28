@@ -6,3 +6,5 @@ publish = false
 
 [dependencies]
 oddsnap-core = { path = "../core" }
+oddsnap-languages = { path = "../languages" }
+serde_json = "1.0.157"

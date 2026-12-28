@@ -265,7 +265,7 @@ fn captures(times: usize, folder: Option<&str>, mut take: impl FnMut(&Monitor) -
             }
         };
         *saved.borrow_mut() = Some((outcome, size, t.elapsed()));
-    })
+    }, |_, _, _| None)
     .expect("the window can be made");
     let send = |message, w, x: i32, y: i32| unsafe {
         SendMessageW(overlay.window, message, w, (y << 16 | x & 0xFFFF) as isize);
@@ -284,7 +284,7 @@ fn captures(times: usize, folder: Option<&str>, mut take: impl FnMut(&Monitor) -
         let monitor = Monitor::under_pointer().expect("there is a monitor");
         let (picture, took) = take(&monitor);
         let show = Instant::now();
-        assert!(overlay.open(&monitor, monitor.area, picture, &usual));
+        assert!(overlay.open(&monitor, monitor.area, picture, &usual, "rect"));
         let (shown, total) = (show.elapsed(), t.elapsed());
         for (list, time) in result.iter_mut().zip([took, shown, total]) {
             list.1.push(ms(time));
@@ -318,7 +318,7 @@ fn captures(times: usize, folder: Option<&str>, mut take: impl FnMut(&Monitor) -
             };
             let (w, h) = (monitor.area.w as u32, monitor.area.h as u32);
             let made_up = (0..w * h).map(|p| 0xFF00_0000 | (p % w * 160 / w + 60) << 16 | (p / w * 160 / h + 60) << 8 | 150).collect();
-            overlay.open(&monitor, monitor.area, made_up, &usual);
+            overlay.open(&monitor, monitor.area, made_up, &usual, "rect");
             send(WM_MOUSEMOVE, 0, button.x + 5, button.y + 5);
             save("bar");
             send(WM_LBUTTONDOWN, 1, 300, 200);

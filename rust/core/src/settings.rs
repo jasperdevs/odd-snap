@@ -2,6 +2,7 @@
 
 use crate::capture::CenterShape;
 use crate::file_name;
+use crate::geometry::Rect;
 use crate::image::Format;
 use crate::preview::Position;
 use crate::preview_buttons::Buttons;
@@ -23,6 +24,12 @@ pub struct Settings {
     pub language: String,
     pub ocr_language: String,
     pub ocr_copies: bool,
+    /// Seconds.
+    pub delay: u32,
+    /// The tool a capture starts with.
+    pub first_tool: &'static str,
+    /// In pixels of all screens.
+    pub last_region: Option<Rect>,
     pub preview: bool,
     pub save: bool,
     pub file_name: String,
@@ -84,6 +91,16 @@ impl Settings {
             language: text("InterfaceLanguage").unwrap_or("auto").to_owned(),
             ocr_language: text("OcrLanguageTag").unwrap_or("auto").to_owned(),
             ocr_copies: on("OcrAutoCopyToClipboard", false),
+            delay: number("CaptureDelaySeconds", 0).min(60) as u32,
+            first_tool: match number("DefaultCaptureMode", 0) {
+                1 => "free",
+                22 => "center",
+                _ => "rect",
+            },
+            last_region: {
+                let part = |name: &str| all[format!("LastCaptureRegion{name}")].as_i64().map_or(0, |n| n as i32);
+                Some(Rect::new(part("X"), part("Y"), part("Width"), part("Height"))).filter(|r| r.w > 1 && r.h > 1)
+            },
             preview: matches!(number("AfterCapture", 1), 1 | 2),
             save: on("SaveToFile", true),
             file_name: text("FileNameTemplate").unwrap_or(file_name::DEFAULT).to_owned(),

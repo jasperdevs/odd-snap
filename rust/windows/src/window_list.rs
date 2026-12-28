@@ -19,10 +19,37 @@ pub fn all(area: Rect, except: HWND) -> Vec<Window> {
     let mut windows: Vec<HWND> = Vec::new();
     // SAFETY: the list lives until EnumWindows is done.
     unsafe { EnumWindows(Some(add), &mut windows as *mut Vec<HWND> as LPARAM) };
-    windows.into_iter().filter(|window| *window != except).filter_map(|window| look_at(window, area)).collect()
+    windows.into_iter().filter(|window| *window != except).filter_map(|window| look_at(window, area, "")).collect()
 }
 
-fn look_at(window: HWND, area: Rect) -> Option<Window> {
+/// Where the window in front is on the screen, or why it cannot be captured.
+pub fn in_front(except: HWND) -> Result<Rect, &'static str> {
+    // SAFETY: these only ask, and may get a window that is gone.
+    unsafe {
+        let window = GetForegroundWindow();
+        if window.is_null() {
+            return Err("Couldn't find the active window. Focus a visible app window and try again.");
+        }
+        if window == except {
+            return Err("OddSnap cannot capture its own capture controls. Focus another visible window and try again.");
+        }
+        if IsIconic(window) != 0 {
+            return Err("The active window is minimized. Restore it and try active-window capture again.");
+        }
+        let mut hidden = 0i32;
+        DwmGetWindowAttribute(window, DWMWA_CLOAKED as u32, &mut hidden as *mut i32 as _, 4);
+        if IsWindowVisible(window) == 0 || hidden != 0 {
+            return Err("The active window is hidden or on another desktop. Focus a visible window and try again.");
+        }
+        // The window in use is meant, so it may do without a title, as some games do.
+        look_at(window, Rect::EMPTY, "untitled")
+            .filter(|window| window.can_be_taken)
+            .map(|window| window.area)
+            .ok_or("The active window is not a regular capturable window. Focus a visible app window or use region capture.")
+    }
+}
+
+fn look_at(window: HWND, area: Rect, no_title: &str) -> Option<Window> {
     // SAFETY: a window that is gone only makes these fail, and each gets the size of its buffer.
     unsafe {
         let mut hidden = 0i32;
@@ -42,7 +69,7 @@ fn look_at(window: HWND, area: Rect) -> Option<Window> {
         let length = GetClassNameW(window, text.as_mut_ptr(), 256).max(0) as usize;
         let class = String::from_utf16_lossy(&text[..length]);
         let length = GetWindowTextW(window, text.as_mut_ptr(), 256).max(0) as usize;
-        let title = String::from_utf16_lossy(&text[..length]);
+        let title = if length == 0 { no_title.to_owned() } else { String::from_utf16_lossy(&text[..length]) };
         let (style, more) = (GetWindowLongW(window, GWL_STYLE) as u32, GetWindowLongW(window, GWL_EXSTYLE) as u32);
         let can_be_taken = match judge(style, more, &class, &title) {
             Judged::Ignore => return None,

@@ -85,6 +85,7 @@ pub struct CaptureScreen {
     /// Whether Shift is down.
     shift: bool,
     pressed_button: Option<usize>,
+    wants_menu: Option<Rect>,
     from: Option<Point>,
     /// It moved far enough from there to be no click.
     dragged: bool,
@@ -114,6 +115,7 @@ impl CaptureScreen {
             pointer: None,
             shift: false,
             pressed_button: None,
+            wants_menu: None,
             from: None,
             dragged: false,
             chosen: Rect::EMPTY,
@@ -362,14 +364,34 @@ impl CaptureScreen {
             Action::Tool(tool) if tool.kind == crate::tools::Kind::Action => {
                 Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Start(tool.id)) }
             }
-            Action::Tool(tool) => {
-                self.tool = tool.id;
-                let before = self.lit();
-                self.outlined = Rect::EMPTY;
-                Change { redraw: self.changed_from(before).redraw.union(self.bar.area), outcome: None }
+            Action::Tool(tool) => self.use_tool(tool.id),
+            Action::More => {
+                self.wants_menu = Some(self.bar.buttons[i].1);
+                Change::default()
             }
-            Action::More | Action::Color => Change::default(),
+            Action::Color => Change::default(),
         }
+    }
+
+    fn use_tool(&mut self, tool: &'static str) -> Change {
+        let before = self.lit();
+        self.tool = tool;
+        self.outlined = Rect::EMPTY;
+        Change { redraw: self.changed_from(before).redraw.union(self.bar.area), outcome: None }
+    }
+
+    /// From a menu or a shortcut. While something is dragged nothing changes.
+    pub fn choose_tool(&mut self, id: &str) -> Change {
+        match crate::tools::ALL.iter().find(|tool| tool.id == id) {
+            Some(tool) if tool.kind == crate::tools::Kind::Action => Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Start(tool.id)) },
+            Some(tool) if self.from.is_none() => self.with_labels(|s| s.use_tool(tool.id)),
+            _ => Change::default(),
+        }
+    }
+
+    /// Once after a click on "more": the button, for the menu with `bar().rest` below it.
+    pub fn take_menu(&mut self) -> Option<Rect> {
+        self.wants_menu.take()
     }
 
     pub fn cancel(&mut self) -> Change {

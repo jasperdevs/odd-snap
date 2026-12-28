@@ -4,16 +4,18 @@ use crate::graphics_card::GraphicsCard;
 use crate::overlay::Overlay;
 use crate::screen::{self, Monitor};
 use crate::tray::{self, Tray};
-use crate::{clipboard, files, ocr, preview};
+use crate::menu::{self, Item};
+use crate::{clipboard, files, ocr, preview, window_list};
 use oddsnap_core::capture::Outcome;
-use oddsnap_core::geometry::Rect;
+use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
 use oddsnap_core::labels;
-use oddsnap_core::look::Color;
+use oddsnap_core::look::{Color, Look};
 use oddsnap_core::message::{Kind, Message};
 use oddsnap_core::read_text::short;
 use oddsnap_core::settings::Settings;
-use oddsnap_languages::{content_code, Texts};
+use oddsnap_core::tools::{arrange, icon_of, Kind as ToolKind, Tool};
+use oddsnap_languages::{content_code, Arg, Texts};
 use oddsnap_reading::Code;
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -33,6 +35,17 @@ const SAVED: u32 = WM_APP + 2;
 /// Text or a code was read on another thread. It brings a `Read`.
 const READ: u32 = WM_APP + 3;
 
+/// To do something a bit later, when the capture screen is gone. It brings a place in `COMMANDS`.
+const START: u32 = WM_APP + 4;
+const COUNTDOWN: usize = 1;
+
+/// What a shortcut or a menu can start. These have the names from the settings file.
+const COMMANDS: [&str; 11] =
+    ["rect", "free", "center", "ocr", "picker", "scan", "_fullscreen", "_activeWindow", "_lastRegion", "_copyOnly", USUAL];
+/// The tool that captures start with.
+const USUAL: &str = "usual";
+const QUIT: usize = 100;
+
 enum Read {
     Text(Result<String, String>),
     /// Its picture is for the message.
@@ -47,6 +60,13 @@ struct App {
     settings_file: PathBuf,
     settings: RefCell<Settings>,
     texts: RefCell<Rc<Texts>>,
+    /// What starts when the countdown ends, and how many seconds that is.
+    waiting: Cell<Option<(&'static str, u32)>>,
+    /// The next capture goes only to the clipboard.
+    copy_only: Cell<bool>,
+    /// What the capture screen covers.
+    area: Cell<Rect>,
+    last_region: Cell<Option<Rect>>,
     /// The app that was in front when the capture started.
     process: RefCell<String>,
     card: RefCell<Option<GraphicsCard>>,
@@ -77,11 +97,15 @@ pub fn run(settings_file: PathBuf, made_up: bool) -> ExitCode {
         eprintln!("Ctrl+Alt+Shift+S is taken, probably by another copy of this program.");
         return ExitCode::FAILURE;
     }
-    let Some(overlay) = Overlay::new(finish) else { return ExitCode::FAILURE };
+    let Some(overlay) = Overlay::new(finish, more_tools) else { return ExitCode::FAILURE };
     let settings = Settings::read(&settings_file, &files::pictures());
     let app = App {
         overlay,
         texts: RefCell::new(Rc::new(Texts::new(&settings.language, &system_language()))),
+        waiting: Cell::default(),
+        copy_only: Cell::default(),
+        area: Cell::new(Rect::EMPTY),
+        last_region: Cell::new(settings.last_region),
         settings: RefCell::new(settings),
         settings_file,
         process: RefCell::default(),
@@ -127,6 +151,24 @@ impl App {
         }
     }
 
+    fn tell_seconds(&self, left: u32) {
+        let title = self.texts.borrow().format("Capturing in {0}...", &[Arg::Text(&left.to_string())]);
+        self.show(Message { title, ..Default::default() });
+    }
+
+    fn grab(&self, monitor: &Monitor, all_monitors: bool) -> Option<(Vec<u32>, Rect)> {
+        if self.made_up {
+            return Some((vec![0xFF46_82B4; monitor.area.w as usize * monitor.area.h as usize], monitor.area));
+        }
+        let mut settings = self.settings.borrow().clone();
+        settings.all_monitors = all_monitors;
+        screen::grab_for(&mut self.card.borrow_mut(), monitor, &settings)
+    }
+
+    fn look(&self) -> Look {
+        screen::look(Monitor::under_pointer().map_or(1.0, |monitor| monitor.scale))
+    }
+
     fn copy_text(&self, text: &str) -> bool {
         clipboard::copy_text(TRAY_WINDOW.get(), text)
     }
@@ -140,23 +182,143 @@ fn system_language() -> String {
     String::from_utf16_lossy(&name[..(length - 1).max(0) as usize])
 }
 
-fn capture(app: &App) {
+/// From a shortcut, the tray or the bar.
+fn start(app: &App, command: &'static str) {
     if app.overlay.is_open() {
+        // The shortcut of another tool changes to it.
+        let tool = if command == USUAL { app.settings.borrow().first_tool } else { command };
+        if !tool.starts_with('_') {
+            app.overlay.choose_tool(tool);
+        }
         return;
     }
-    *app.process.borrow_mut() = files::process_in_front();
-    let Some(monitor) = Monitor::under_pointer() else { return };
+    if app.waiting.get().is_some() {
+        return;
+    }
+    menu::close();
     // Read each time, so what changes in the settings of the app counts at once.
     app.settings.replace(Settings::read(&app.settings_file, &files::pictures()));
-    let language = app.settings.borrow().language.clone();
+    let (language, delay) = (app.settings.borrow().language.clone(), app.settings.borrow().delay);
     app.texts.replace(Rc::new(Texts::new(&language, &system_language())));
-    let picture = if app.made_up {
-        Some((vec![0xFF46_82B4; monitor.area.w as usize * monitor.area.h as usize], monitor.area))
-    } else {
-        screen::grab_for(&mut app.card.borrow_mut(), &monitor, &app.settings.borrow())
+    if delay == 0 {
+        return begin(app, command);
+    }
+    app.waiting.set(Some((command, delay)));
+    app.tell_seconds(delay);
+    // SAFETY: the window belongs to this thread.
+    unsafe { SetTimer(TRAY_WINDOW.get(), COUNTDOWN, 1000, None) };
+}
+
+fn count_down(app: &App) {
+    let left = app.waiting.get().map(|(command, seconds)| (command, seconds - 1));
+    if let Some((_, seconds @ 1..)) = left {
+        app.waiting.set(left);
+        return app.tell_seconds(seconds);
+    }
+    // SAFETY: the window belongs to this thread.
+    unsafe { KillTimer(TRAY_WINDOW.get(), COUNTDOWN) };
+    app.waiting.set(None);
+    if let Some((command, _)) = left {
+        begin(app, command);
+    }
+}
+
+fn begin(app: &App, command: &'static str) {
+    preview::close_messages();
+    *app.process.borrow_mut() = files::process_in_front();
+    app.copy_only.set(command == "_copyOnly");
+    match command {
+        "_fullscreen" => fullscreen(app, None),
+        "_activeWindow" => match window_list::in_front(app.overlay.window) {
+            Ok(area) => region(app, area),
+            Err(why) => app.show(Message { kind: Kind::Error, title: app.text("Capture error"), body: app.text(why), ..Default::default() }),
+        },
+        "_lastRegion" => match app.last_region.get() {
+            Some(area) => region(app, area),
+            None => {
+                let title = app.text("No previous region");
+                let body = app.text("Take a region screenshot first, then use this hotkey again.");
+                let action = Some(app.text("Start Region Capture"));
+                let message = Message { kind: Kind::Warning, title, body, action, ..Default::default() };
+                preview::tell(&message, &app.settings.borrow().clone(), Some(Box::new(|| later(USUAL))));
+            }
+        },
+        _ => choose_area(app, command),
+    }
+}
+
+/// Starts it after what happens now, such as a menu or the capture screen going away.
+fn later(command: &str) {
+    if let Some(i) = COMMANDS.iter().position(|c| *c == command) {
+        // SAFETY: a message with only a number.
+        unsafe { PostMessageW(TRAY_WINDOW.get(), START, i, 0) };
+    }
+}
+
+fn choose_area(app: &App, command: &str) {
+    let Some(monitor) = Monitor::under_pointer() else { return };
+    let Some((picture, area)) = app.grab(&monitor, app.settings.borrow().all_monitors) else {
+        return app.tell_error("Capture error", "OddSnap could not start the capture overlay. Try again, or check capture settings.", "");
     };
-    if let Some((picture, area)) = picture {
-        app.overlay.open(&monitor, area, picture, &app.settings.borrow());
+    let tool = if command.starts_with('_') || command == USUAL { app.settings.borrow().first_tool } else { command };
+    app.area.set(area);
+    app.overlay.open(&monitor, area, picture, &app.settings.borrow(), tool);
+}
+
+/// All screens. `frozen` is what the capture screen covered, which stays as it was then.
+fn fullscreen(app: &App, frozen: Option<(&[u32], Rect)>) {
+    let everything = Monitor::all().iter().fold(Rect::EMPTY, |all, m| all.union(m.area));
+    if let Some((pixels, area)) = frozen.filter(|(_, area)| *area == everything) {
+        return keep(app, Image { pixels: pixels.to_vec(), width: area.w, height: area.h });
+    }
+    let Some((mut pixels, all)) = Monitor::under_pointer().and_then(|monitor| app.grab(&monitor, true)) else {
+        return app.tell_error("Capture error", "OddSnap could not capture the screen. Try again, or choose another capture mode.", "");
+    };
+    if let Some((frozen, area)) = frozen.filter(|(_, area)| area.intersect(all) == *area) {
+        for (y, row) in frozen.chunks_exact(area.w as usize).enumerate() {
+            let start = (area.y - all.y) as usize + y;
+            pixels[start * all.w as usize + (area.x - all.x) as usize..][..row.len()].copy_from_slice(row);
+        }
+    }
+    keep(app, Image { pixels, width: all.w, height: all.h });
+}
+
+/// A part of the screen that is known already.
+fn region(app: &App, area: Rect) {
+    let taken = Monitor::under_pointer().and_then(|monitor| app.grab(&monitor, true)).and_then(|(pixels, all)| {
+        let area = area.intersect(all);
+        let part = Rect::new(area.x - all.x, area.y - all.y, area.w, area.h);
+        Image::cut(&pixels, all.w, &Outcome::Area(part))
+    });
+    match taken {
+        Some(image) if image.width > 1 && image.height > 1 => keep(app, image),
+        _ => app.tell("Capture error", "Active window is out of bounds. Use region capture or move the window onscreen."),
+    }
+}
+
+/// The menu with what is not on the bar.
+fn more_tools(tools: &[Tool], chosen: &str, at: Point) -> Option<&'static str> {
+    let app = APP.with(|a| a.borrow().clone())?;
+    let item = |(i, tool): (usize, &Tool)| Item { id: i + 1, text: app.text(tool.label), icon: icon_of(tool.id), chosen: tool.id == chosen, ..Default::default() };
+    let items: Vec<Item> = tools.iter().enumerate().map(item).collect();
+    let look = app.look();
+    menu::show(app.overlay.window, &items, at, true, &look).map(|id| tools[id - 1].id)
+}
+
+fn tray_menu(app: &App) {
+    let settings = app.settings.borrow().clone();
+    let tools = arrange(settings.tool_order.as_deref(), settings.enabled_tools.as_deref());
+    let works = |tool: &&Tool| tool.kind != ToolKind::Drawing && COMMANDS.contains(&tool.id);
+    let mut items: Vec<Item> = tools.iter().filter(works).map(|tool| Item {
+        id: COMMANDS.iter().position(|c| *c == tool.id).unwrap_or(0) + 1, text: app.text(tool.label), icon: icon_of(tool.id), ..Default::default()
+    }).collect();
+    items.push(Item::default());
+    items.push(Item { id: QUIT, text: app.text("Quit"), icon: "close", ..Default::default() });
+    match menu::show(TRAY_WINDOW.get(), &items, menu::pointer(), false, &app.look()) {
+        // SAFETY: takes only a number.
+        Some(QUIT) => unsafe { PostQuitMessage(0) },
+        Some(id) => later(COMMANDS[id - 1]),
+        None => {}
     }
 }
 
@@ -185,13 +347,26 @@ fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
         });
         return;
     }
-    let outcome = match outcome {
-        Outcome::Start("_fullscreen") => Outcome::Area(Rect::new(0, 0, width, pixels.len() as i32 / width)),
-        other => other,
-    };
-    // Recording and the others are not moved yet.
+    match &outcome {
+        Outcome::Start("_fullscreen") => return fullscreen(&app, Some((pixels, app.area.get()))),
+        Outcome::Start(command) => return later(command),
+        Outcome::Area(area) => {
+            let all = app.area.get();
+            app.last_region.set(Some(Rect::new(area.x + all.x, area.y + all.y, area.w, area.h)));
+        }
+        _ => {}
+    }
+    // Stickers are not moved yet.
     let Some(image) = Image::cut(pixels, width, &outcome) else { return };
-    let settings = app.settings.borrow().clone();
+    keep(&app, image);
+}
+
+/// Copies, saves and shows it, as the settings say.
+fn keep(app: &App, image: Image) {
+    let mut settings = app.settings.borrow().clone();
+    if app.copy_only.take() {
+        (settings.copy, settings.save, settings.show_in_folder) = (true, false, false);
+    }
     if settings.copy && !clipboard::copy(TRAY_WINDOW.get(), &image) {
         app.tell_error("Copy failed", "OddSnap could not copy the capture. The result flow will continue.", "");
     }
@@ -254,12 +429,10 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
     let app = APP.with(|a| a.try_borrow().ok().and_then(|a| a.clone()));
     if let Some(app) = app {
         match (message, l as u32) {
-            (WM_HOTKEY, _) | (tray::MESSAGE, WM_LBUTTONUP) => capture(&app),
-            (tray::MESSAGE, WM_RBUTTONUP) => match app.tray.menu() {
-                tray::CAPTURE => capture(&app),
-                tray::QUIT => PostQuitMessage(0),
-                _ => {}
-            },
+            (WM_HOTKEY, _) | (tray::MESSAGE, WM_LBUTTONUP) => start(&app, USUAL),
+            (tray::MESSAGE, WM_RBUTTONUP) => tray_menu(&app),
+            (START, _) if w < COMMANDS.len() => start(&app, COMMANDS[w]),
+            (WM_TIMER, _) => count_down(&app),
             (READ, _) => was_read(&app, *Box::from_raw(l as *mut Read)),
             (SAVED, _) => {
                 // From `finish`, which gave it away.

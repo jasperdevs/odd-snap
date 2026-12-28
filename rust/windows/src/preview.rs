@@ -86,7 +86,24 @@ pub fn tell(message: &Message, settings: &Settings, act: Option<Box<dyn FnOnce()
     let (look, behavior) = usual(&monitor, settings);
     let can_close = settings.buttons.0.iter().any(|(button, _)| *button == Button::Close);
     let card = FONTS.with_borrow_mut(|fonts| ICONS.with_borrow_mut(|icons| message::draw(message, &look, fonts, icons, can_close)));
-    open(Preview::message(card, look, behavior, now()), None, act, monitor, look, settings)
+    let mut made = Preview::message(card, look, behavior, now());
+    let (w, h) = made.size();
+    // One message after another in the same window, so nothing moves while something counts down.
+    let last = OPEN.with_borrow(|all| {
+        all.last().filter(|o| o.preview.is_message() && shares_stack(o, &monitor, settings.preview_position)).map(|o| o.window)
+    });
+    if let (Some(window), Some(shown)) = (last, Picture::new(w, h)) {
+        made.skip_entry();
+        with(window, |open| (open.preview, open.shown, open.act) = (made, shown, act));
+        stack(&monitor, settings.preview_position);
+        return Some(window);
+    }
+    open(made, None, act, monitor, look, settings)
+}
+
+/// For a capture, so no message is in its way or in the picture.
+pub fn close_messages() {
+    close_where(|open| open.preview.is_message());
 }
 
 fn open(

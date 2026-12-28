@@ -156,6 +156,10 @@ impl Picture {
         self.width as usize * self.height as usize
     }
 
+    pub fn bitmap(&self) -> HBITMAP {
+        self.bitmap
+    }
+
     pub fn pixels(&self) -> &[u32] {
         // SAFETY: Windows made this many pixels, and they live as long as the bitmap.
         unsafe {

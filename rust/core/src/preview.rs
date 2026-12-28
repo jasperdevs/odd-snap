@@ -206,6 +206,15 @@ impl Preview {
         }
     }
 
+    /// Is there at once, because it takes the place of one that says almost the same.
+    pub fn skip_entry(&mut self) {
+        self.came = f64::MIN;
+    }
+
+    pub fn is_message(&self) -> bool {
+        self.message.is_some()
+    }
+
     pub fn size(&self) -> (i32, i32) {
         (self.picture.width, self.picture.height)
     }

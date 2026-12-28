@@ -8,6 +8,8 @@ mod files;
 #[cfg(windows)]
 mod graphics_card;
 #[cfg(windows)]
+mod menu;
+#[cfg(windows)]
 mod ocr;
 #[cfg(windows)]
 mod overlay;

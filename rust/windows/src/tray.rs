@@ -1,14 +1,12 @@
 //! The icon next to the clock and its menu.
 
 use std::ptr::{null, null_mut};
-use windows_sys::Win32::Foundation::{HWND, POINT};
+use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Shell::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 pub const MESSAGE: u32 = WM_APP + 1;
-pub const CAPTURE: usize = 1;
-pub const QUIT: usize = 2;
 
 pub struct Tray(NOTIFYICONDATAW);
 
@@ -70,23 +68,6 @@ impl Tray {
         fill(&mut data.szInfo, text);
         // SAFETY: as in add.
         unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) };
-    }
-
-    /// The chosen entry, or 0.
-    pub fn menu(&self) -> usize {
-        // SAFETY: the menu is destroyed again, and the texts live until then.
-        unsafe {
-            let menu = CreatePopupMenu();
-            for (id, text) in [(CAPTURE, "Capture"), (QUIT, "Quit")] {
-                AppendMenuW(menu, MF_STRING, id, crate::wide(text).as_ptr());
-            }
-            let mut p = POINT { x: 0, y: 0 };
-            GetCursorPos(&mut p);
-            SetForegroundWindow(self.0.hWnd); // or a click next to the menu does not close it
-            let chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, p.x, p.y, 0, self.0.hWnd, null());
-            DestroyMenu(menu);
-            chosen as usize
-        }
     }
 }
 
