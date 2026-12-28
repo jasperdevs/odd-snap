@@ -1,0 +1,306 @@
+//! The windows of the previews. What they show and when comes from `oddsnap_core::preview`.
+
+use crate::screen::{Monitor, Picture};
+use crate::{clipboard, files, screen};
+use oddsnap_core::geometry::{Point, Rect};
+use oddsnap_core::icons::IconCache;
+use oddsnap_core::image::Image;
+use oddsnap_core::preview::{self, Behavior, Position, Press, Preview, EDGE, STACK_GAP};
+use oddsnap_core::preview_buttons::{Button, Buttons};
+use oddsnap_core::settings::Settings;
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::ptr::{null, null_mut};
+use std::rc::Rc;
+use std::sync::OnceLock;
+use std::time::Instant;
+use windows_sys::Win32::Foundation::*;
+use windows_sys::Win32::Graphics::Gdi::*;
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::UI::Controls::WM_MOUSELEAVE;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT};
+use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+/// Those that work already. The others stay hidden, so no button does nothing.
+const WORKING: [Button; 7] = [Button::Close, Button::Pin, Button::Save, Button::Copy, Button::Delete, Button::Folder, Button::CopyPath];
+
+struct Open {
+    window: HWND,
+    preview: Preview,
+    image: Rc<Image>,
+    path: Option<PathBuf>,
+    shown: Picture,
+    /// Where it stays, in pixels of the screen.
+    home: Point,
+    monitor: Monitor,
+    position: Position,
+    settings: Settings,
+}
+
+thread_local! {
+    /// From the oldest to the newest. All but the last are pinned.
+    static OPEN: RefCell<Vec<Open>> = const { RefCell::new(Vec::new()) };
+    static ICONS: RefCell<IconCache> = RefCell::default();
+}
+
+fn now() -> f64 {
+    static START: OnceLock<Instant> = OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_secs_f64() * 1000.0
+}
+
+fn animations_are_on() -> bool {
+    let mut on = 1i32;
+    // SAFETY: Windows writes one BOOL.
+    unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &mut on as *mut i32 as _, 0) };
+    on != 0
+}
+
+/// Shows a capture. The result is for `saved`, once its file is there.
+pub fn show(image: Rc<Image>, settings: &Settings, pinned: bool) -> Option<HWND> {
+    let monitor = Monitor::under_pointer()?;
+    let look = screen::look(monitor.scale * settings.ui_scale);
+    let behavior = Behavior {
+        position: settings.preview_position,
+        seconds: settings.preview_seconds,
+        fade: settings.preview_fade,
+        animations: settings.animations && animations_are_on(),
+    };
+    let buttons = Buttons(settings.buttons.0.iter().copied().filter(|(b, _)| WORKING.contains(b)).collect());
+    let preview = Preview::new(&image, &buttons, look, behavior, pinned, now());
+    let (w, h) = preview.size();
+    let shown = Picture::new(w, h)?;
+
+    // Only one that is pinned stays when the next one comes.
+    close_where(|open| !open.preview.is_pinned());
+    let edge = look.px(EDGE);
+    let same: Vec<(HWND, i32)> = OPEN.with_borrow(|all| {
+        all.iter().filter(|o| shares_stack(o, &monitor, behavior.position)).map(|o| (o.window, o.preview.size().1)).collect()
+    });
+    let heights: Vec<i32> = same.iter().map(|(_, h)| *h).collect();
+    let old = preview::too_many(&heights, h, monitor.work.h - edge * 2, look.px(STACK_GAP));
+    close_where(|open| same[..old].iter().any(|(window, _)| *window == open.window));
+
+    let class = crate::wide("OddSnapRustPreview");
+    // SAFETY: the class name lives until the window is made.
+    let window = unsafe {
+        let module = GetModuleHandleW(null());
+        RegisterClassW(&WNDCLASSW {
+            lpfnWndProc: Some(on_message),
+            hInstance: module,
+            hCursor: LoadCursorW(null_mut(), IDC_HAND),
+            lpszClassName: class.as_ptr(),
+            ..std::mem::zeroed()
+        });
+        // It never takes the keyboard from what the user is doing.
+        let style = WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+        CreateWindowExW(style, class.as_ptr(), class.as_ptr(), WS_POPUP, 0, 0, w, h, null_mut(), null_mut(), module, null())
+    };
+    if window.is_null() {
+        return None;
+    }
+    let open = Open {
+        window, preview, image, path: None, shown, home: Point::default(), monitor,
+        position: behavior.position, settings: settings.clone(),
+    };
+    OPEN.with_borrow_mut(|all| all.push(open));
+    stack(&monitor, behavior.position);
+    // SAFETY: the window belongs to this thread.
+    unsafe { ShowWindow(window, SW_SHOWNOACTIVATE) };
+    Some(window)
+}
+
+/// The file of a preview is there, or it could not be saved. Then the preview stays: there is no other copy.
+/// False when it was closed already.
+pub fn saved(window: HWND, path: Option<PathBuf>) -> bool {
+    let is_open = with(window, |open| {
+        open.preview.set_has_file(path.is_some());
+        if path.is_none() {
+            open.preview.set_pinned(true, now());
+        }
+        open.path = path;
+    })
+    .is_some();
+    update(window);
+    is_open
+}
+
+fn shares_stack(open: &Open, monitor: &Monitor, position: Position) -> bool {
+    open.monitor.handle == monitor.handle && open.position == position && !open.preview.is_leaving()
+}
+
+/// Puts all previews of one corner above each other.
+fn stack(monitor: &Monitor, position: Position) {
+    let windows = OPEN.with_borrow_mut(|all| {
+        let mut below = 0;
+        let mut windows = Vec::new();
+        for open in all.iter_mut().filter(|open| shares_stack(open, monitor, position)) {
+            let (w, h) = open.preview.size();
+            let scale = monitor.scale * open.settings.ui_scale;
+            let px = |n: i32| (n as f32 * scale).round() as i32;
+            open.home = preview::place(position, w, h, monitor.work, px(EDGE), below);
+            let out = open.preview.way_out();
+            let end = Rect::new(open.home.x + out.x, open.home.y + out.y, w, h);
+            // It would slide over another screen, or over the previews before it.
+            open.preview.way_out_is_clear = (out.y == 0 || below == 0) && !screen::is_on_a_monitor(end);
+            below += h + px(STACK_GAP);
+            windows.push(open.window);
+        }
+        windows
+    });
+    windows.into_iter().for_each(update);
+}
+
+fn close_where(which: impl Fn(&Open) -> bool) {
+    let closed: Vec<Open> = OPEN.with_borrow_mut(|all| {
+        let (closed, open) = std::mem::take(all).into_iter().partition(|o| which(o));
+        *all = open;
+        closed
+    });
+    for open in &closed {
+        // SAFETY: the window belongs to this thread, and nothing is borrowed while it goes.
+        unsafe { DestroyWindow(open.window) };
+    }
+    for open in &closed {
+        stack(&open.monitor, open.position);
+    }
+}
+
+fn with<T>(window: HWND, act: impl FnOnce(&mut Open) -> T) -> Option<T> {
+    // Windows can send a message while another one is handled. That one is missed, which only costs a frame.
+    OPEN.with(|all| all.try_borrow_mut().ok()?.iter_mut().find(|o| o.window == window).map(act))
+}
+
+/// Shows how it is now, and comes back when that changes.
+fn update(window: HWND) {
+    let gone = with(window, |open| {
+        let now = now();
+        let frame = open.preview.frame(now);
+        ICONS.with_borrow_mut(|icons| open.preview.draw(open.shown.pixels_mut(), icons, now));
+        let (w, h) = open.preview.size();
+        let at = POINT { x: open.home.x + frame.offset.x, y: open.home.y + frame.offset.y };
+        let blend = BLENDFUNCTION {
+            BlendOp: AC_SRC_OVER as u8,
+            BlendFlags: 0,
+            SourceConstantAlpha: (frame.opacity * 255.0 + 0.5) as u8,
+            AlphaFormat: AC_SRC_ALPHA as u8,
+        };
+        // SAFETY: the picture is as large as the window.
+        unsafe {
+            UpdateLayeredWindow(
+                window, null_mut(), &at, &SIZE { cx: w, cy: h }, open.shown.dc, &POINT { x: 0, y: 0 }, 0, &blend, ULW_ALPHA,
+            );
+            match frame.again_in {
+                Some(wait) => SetTimer(window, 1, (wait.ceil() as u32).max(10), None) as i32,
+                None => KillTimer(window, 1),
+            };
+        }
+        frame.gone
+    });
+    if gone == Some(true) {
+        close_where(|open| open.window == window);
+    }
+}
+
+fn press(window: HWND, what: Press) {
+    let Some((image, path)) = with(window, |open| (open.image.clone(), open.path.clone())) else { return };
+    let close = || close_where(|open| open.window == window);
+    match what {
+        Press::Picture => match &path {
+            Some(path) if path.exists() => files::show_in_folder(path),
+            Some(_) => {}
+            None => {
+                with(window, |open| open.preview.dismiss(now()));
+            }
+        },
+        Press::Button(Button::Close) => close(),
+        Press::Button(Button::Pin) => {
+            with(window, |open| open.preview.toggle_pin(now()));
+        }
+        Press::Button(Button::Copy) => {
+            let worked = clipboard::copy(window, &image);
+            if worked && with(window, |open| open.settings.close_after_copy) == Some(true) {
+                return close();
+            }
+            with(window, |open| open.preview.show_copied(worked, now()));
+        }
+        Press::Button(Button::Save) => save_as(window, &image, path.as_deref()),
+        Press::Button(Button::Folder) => {
+            if let Some(path) = &path {
+                files::show_in_folder(path);
+            }
+        }
+        Press::Button(Button::CopyPath) => {
+            if let Some(path) = &path {
+                clipboard::copy_text(window, &path.to_string_lossy());
+            }
+        }
+        Press::Button(Button::Delete) => {
+            if path.is_some_and(|path| files::recycle(&path)) {
+                with(window, |open| open.preview.dismiss(now()));
+            } else {
+                files::beep();
+            }
+        }
+        Press::Button(_) => {}
+    }
+    update(window);
+}
+
+fn save_as(window: HWND, image: &Image, path: Option<&Path>) {
+    // It must not go away while its dialog is open.
+    let Some(was_pinned) = with(window, |open| {
+        let was = open.preview.is_pinned();
+        open.preview.set_pinned(true, now());
+        was
+    }) else {
+        return;
+    };
+    if let Some(chosen) = files::ask_where_to_save(window, path) {
+        if files::save_to(image, &chosen).is_err() {
+            files::beep();
+        }
+    }
+    if !was_pinned {
+        with(window, |open| open.preview.set_pinned(false, now()));
+    }
+}
+
+unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    let p = Point { x: i32::from(l as i16), y: i32::from((l >> 16) as i16) };
+    match message {
+        WM_MOUSEMOVE => {
+            let mut track = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: window, dwHoverTime: 0 };
+            TrackMouseEvent(&mut track);
+            with(window, |open| open.preview.pointer_moved(p, now()));
+            update(window);
+        }
+        WM_MOUSELEAVE => {
+            with(window, |open| open.preview.pointer_left(now()));
+            update(window);
+        }
+        WM_LBUTTONDOWN => {
+            SetCapture(window);
+            with(window, |open| open.preview.pointer_pressed(p));
+        }
+        WM_LBUTTONUP => {
+            ReleaseCapture();
+            if let Some(Some(what)) = with(window, |open| open.preview.pointer_released(p)) {
+                press(window, what);
+            }
+        }
+        WM_TIMER => update(window),
+        WM_MOUSEACTIVATE => return MA_NOACTIVATE as LRESULT,
+        _ => return DefWindowProcW(window, message, w, l),
+    }
+    0
+}
+
+/// For the test.
+pub fn windows() -> Vec<(HWND, Rect, Vec<u32>)> {
+    OPEN.with_borrow(|all| {
+        all.iter().map(|o| {
+            let (w, h) = o.preview.size();
+            (o.window, Rect::new(o.home.x, o.home.y, w, h), o.shown.pixels().to_vec())
+        }).collect()
+    })
+}

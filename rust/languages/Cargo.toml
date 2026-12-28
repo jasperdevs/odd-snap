@@ -3,3 +3,6 @@ name = "oddsnap-languages"
 version = "0.0.1"
 edition = "2021"
 publish = false
+
+[dependencies]
+serde_json = "1.0.157"

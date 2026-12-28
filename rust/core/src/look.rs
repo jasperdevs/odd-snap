@@ -23,6 +23,9 @@ impl Color {
 pub struct Look {
     pub surface: Color,
     pub hover: Color,
+    /// A button on a picture, which cannot be see-through.
+    pub button: Color,
+    pub button_hovered: Color,
     pub text: Color,
     pub muted: Color,
     pub accent: Color,
@@ -38,6 +41,8 @@ impl Look {
         Self {
             surface: if dark { Color::rgb(44, 44, 44) } else { Color::rgb(243, 243, 243) },
             hover: Color::argb(if dark { 15 } else { 9 }, ink, ink, ink),
+            button: if dark { Color::rgb(44, 44, 44) } else { Color::rgb(255, 255, 255) },
+            button_hovered: if dark { Color::rgb(40, 40, 40) } else { Color::rgb(249, 249, 249) },
             text: if dark { Color::rgb(255, 255, 255) } else { Color::rgb(24, 24, 24) },
             muted: Color::argb(if dark { 135 } else { 114 }, ink, ink, ink),
             accent: readable(accent, on_accent, if dark { 255 } else { 0 }),

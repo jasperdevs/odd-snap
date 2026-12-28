@@ -4,7 +4,7 @@ use crate::graphics_card::GraphicsCard;
 use crate::overlay::Overlay;
 use crate::screen::{self, Monitor};
 use crate::tray::{self, Tray};
-use crate::{clipboard, files};
+use crate::{clipboard, files, preview};
 use oddsnap_core::capture::Outcome;
 use oddsnap_core::image::Image;
 use oddsnap_core::settings::Settings;
@@ -18,6 +18,11 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 const SHORTCUT: i32 = 1;
+/// A capture was saved on another thread. It brings the window of the preview and a `Saved`.
+const SAVED: u32 = WM_APP + 2;
+
+/// Where it is, or why not and the picture, which is then nowhere else.
+type Saved = Result<PathBuf, (std::io::Error, Image)>;
 
 struct App {
     overlay: Overlay,
@@ -104,10 +109,24 @@ fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
     if settings.copy && !clipboard::copy(TRAY_WINDOW.get(), &image) {
         app.tray.tell("Not copied", "Another app is using the clipboard.");
     }
+    let shown = if settings.preview || !(settings.copy || settings.save) {
+        preview::show(std::rc::Rc::new(image.clone()), &settings, settings.pin_previews)
+    } else {
+        None
+    };
     if settings.save {
-        if let Err(why) = files::save(&image, &settings, &app.process.borrow()) {
-            app.tray.tell("Not saved", &format!("{}: {why}", settings.folder.display()));
-        }
+        // The preview does not wait for it.
+        let (process, window, shown) = (app.process.borrow().clone(), TRAY_WINDOW.get() as isize, shown.unwrap_or(null_mut()) as usize);
+        std::thread::spawn(move || {
+            let result: Saved = files::save(&image, &settings, &process).map_err(|why| (why, image));
+            let result = Box::into_raw(Box::new(result));
+            // SAFETY: a window can get messages from every thread. If it is gone, the result comes back here.
+            unsafe {
+                if PostMessageW(window as HWND, SAVED, shown, result as LPARAM) == 0 {
+                    drop(Box::from_raw(result));
+                }
+            }
+        });
     }
 }
 
@@ -122,6 +141,26 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
                 tray::QUIT => PostQuitMessage(0),
                 _ => {}
             },
+            (SAVED, _) => {
+                // From `finish`, which gave it away.
+                match *Box::from_raw(l as *mut Saved) {
+                    Ok(path) => {
+                        if app.settings.borrow().show_in_folder {
+                            files::show_in_folder(&path);
+                        }
+                        preview::saved(w as HWND, Some(path));
+                    }
+                    Err((why, image)) => {
+                        if !preview::saved(w as HWND, None) {
+                            let settings = app.settings.borrow().clone();
+                            if let Some(window) = preview::show(std::rc::Rc::new(image), &settings, true) {
+                                preview::saved(window, None);
+                            }
+                        }
+                        app.tray.tell("Not saved", &format!("{}: {why}", app.settings.borrow().folder.display()));
+                    }
+                }
+            }
             _ if message == app.explorer_started => app.tray.add(),
             _ => return DefWindowProcW(window, message, w, l),
         }

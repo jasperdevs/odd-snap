@@ -103,6 +103,26 @@ impl<'a> Canvas<'a> {
     }
 }
 
+/// For a window with round corners: what is outside of them becomes see-through.
+pub fn round_corners(pixels: &mut [u32], width: i32, radius: f32) {
+    let height = pixels.len() as i32 / width;
+    for y in 0..height {
+        for x in 0..width {
+            let beside = |at: i32, size: i32| (radius - (at as f32 + 0.5).min(size as f32 - at as f32 - 0.5)).max(0.0);
+            let (dx, dy) = (beside(x, width), beside(y, height));
+            if dx > 0.0 && dy > 0.0 {
+                let cover = ((radius - dx.hypot(dy) + 0.5).clamp(0.0, 1.0) * 255.0 + 0.5) as u32;
+                let pixel = &mut pixels[(y * width + x) as usize];
+                // Windows wants the colors already multiplied.
+                *pixel = [0, 8, 16, 24].iter().fold(0, |all, shift| {
+                    let channel = ((*pixel >> shift & 255) * cover + 127) / 255;
+                    all | channel << shift
+                });
+            }
+        }
+    }
+}
+
 /// The screen has no transparency, but Windows leaves that part of its pixels undefined.
 pub fn make_opaque(pixels: &mut [u32]) {
     for pixel in pixels {

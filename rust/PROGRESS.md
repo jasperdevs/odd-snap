@@ -13,17 +13,21 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
 - Settings pages, menus and dialogs are described once as data, and drawn with the real controls of each system.
   To be tried with one small page first.
 
+- A preview button that does not work yet is hidden, so none does nothing.
+- On "auto", Windows in zh-CN, zh-TW or pt-AO gets English, as in the C# app. Probably a bug there; kept for now.
+
 ## Parts
 | Part | State | Checked how |
 |---|---|---|
 | Capture screen, bar, rectangle, freeform (Windows) | one monitor, no HDR | `--test`, whole program on a hidden desktop |
 | Copy and save (PNG, JPEG, BMP) | works | tests from C#, `--test-clipboard`, hidden desktop |
-| Languages | started | |
+| Languages | all texts and rules moved, not used by the screens yet. Adds 9 MB: pack them. Mac and Linux wording left | 8 tests |
 | History files | started | |
 | Uploads | started | |
-| Preview | started | |
+| Preview (Windows) | shows, stays, pins, stacks, fades or slides, close, save, copy, delete, folder, copy path. Left: dragging it out, messages with text, share, edit, float, AI, upload, Office, print, PDF, copy text, smaller | sizes and timing against the C# tests, `--test-preview`, hidden desktop. Not run: delete, save dialog, opening the folder |
 | Builds on Mac and Linux | workflow written, never ran: the branch is not pushed | |
 | Everything else | see `FEATURES.md` | |
 
 ## Packages used
-windows-sys (MIT/Apache), png (MIT/Apache), jpeg-encoder (MIT/Apache and IJG), serde_json (MIT/Apache)
+windows-sys (MIT/Apache), png (MIT/Apache), jpeg-encoder (MIT/Apache and IJG), serde_json (MIT/Apache).
+For history, not finished: rusqlite (MIT, with SQLite, public domain), sha1 and sha2 (MIT/Apache)

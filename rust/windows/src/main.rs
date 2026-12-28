@@ -10,6 +10,8 @@ mod graphics_card;
 #[cfg(windows)]
 mod overlay;
 #[cfg(windows)]
+mod preview;
+#[cfg(windows)]
 mod screen;
 #[cfg(windows)]
 mod selftest;
@@ -29,6 +31,7 @@ fn main() -> std::process::ExitCode {
     windows_app::use_real_pixels();
     match args.first().map(String::as_str) {
         Some("--test") => selftest::run(args.get(1).and_then(|n| n.parse().ok()).unwrap_or(20), args.get(2).map(String::as_str)),
+        Some("--test-preview") => selftest::preview(args.get(1).map(String::as_str)),
         Some("--test-clipboard") => selftest::clipboard(),
         _ => {
             let after = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1));

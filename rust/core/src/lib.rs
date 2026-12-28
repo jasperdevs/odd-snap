@@ -9,6 +9,8 @@ pub mod geometry;
 pub mod icons;
 pub mod image;
 pub mod look;
+pub mod preview;
+pub mod preview_buttons;
 pub mod settings;
 pub mod shape;
 pub mod tools;

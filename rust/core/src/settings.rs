@@ -2,12 +2,15 @@
 
 use crate::file_name;
 use crate::image::Format;
+use crate::preview::Position;
+use crate::preview_buttons::Buttons;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub copy: bool,
+    pub preview: bool,
     pub save: bool,
     pub file_name: String,
     pub folder: PathBuf,
@@ -15,6 +18,15 @@ pub struct Settings {
     pub format: Format,
     pub jpeg_quality: u8,
     pub ui_scale: f32,
+    pub preview_position: Position,
+    pub preview_seconds: f64,
+    /// Seconds to fade out in. Without it a preview slides away.
+    pub preview_fade: Option<f64>,
+    pub pin_previews: bool,
+    pub close_after_copy: bool,
+    pub show_in_folder: bool,
+    pub animations: bool,
+    pub buttons: Buttons,
     pub tool_order: Option<Vec<String>>,
     pub enabled_tools: Option<Vec<String>>,
     pub pinned_tools: Option<Vec<String>>,
@@ -49,6 +61,7 @@ impl Settings {
         }
         Self {
             copy: matches!(number("AfterCapture", 1), 0 | 1),
+            preview: matches!(number("AfterCapture", 1), 1 | 2),
             save: on("SaveToFile", true),
             file_name: text("FileNameTemplate").unwrap_or(file_name::DEFAULT).to_owned(),
             folder: text("SaveDirectory").map_or_else(|| folder.to_owned(), PathBuf::from),
@@ -62,6 +75,19 @@ impl Settings {
             },
             jpeg_quality: number("JpegQuality", 85).clamp(1, 100) as u8,
             ui_scale: all["UiScale"].as_f64().unwrap_or(1.0).clamp(0.8, 1.4) as f32,
+            preview_position: match number("ToastPosition", 0) {
+                1 => Position::Left,
+                2 => Position::TopLeft,
+                3 => Position::TopRight,
+                _ => Position::Right,
+            },
+            preview_seconds: all["ToastDurationSeconds"].as_f64().unwrap_or(4.0).clamp(1.0, 10.0),
+            preview_fade: on("ToastFadeOutEnabled", false).then(|| all["ToastFadeOutSeconds"].as_f64().unwrap_or(1.0).clamp(1.0, 10.0)),
+            pin_previews: on("AutoPinPreviews", false),
+            close_after_copy: on("ClosePreviewAfterCopy", false),
+            show_in_folder: on("RevealAfterCapture", false),
+            animations: !on("DisableAnimations", false),
+            buttons: Buttons::from(&all["ToastButtons"]),
             tool_order: list("ToolbarToolOrderIds"),
             enabled_tools,
             pinned_tools: list("ToolbarPinnedToolIds"),

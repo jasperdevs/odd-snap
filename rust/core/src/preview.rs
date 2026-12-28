@@ -1,0 +1,494 @@
+//! The preview of a capture: its size and look, how long it stays, and how it comes and goes. All times are in
+//! milliseconds on a clock that the caller chooses.
+
+use crate::canvas::{round_corners, Canvas};
+use crate::geometry::{Point, Rect};
+use crate::icons::IconCache;
+use crate::image::Image;
+use crate::look::{Color, Look, CONTROL_RADIUS, SURFACE_RADIUS};
+use crate::preview_buttons::{Button, Buttons, Slot};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Position {
+    Right,
+    Left,
+    TopLeft,
+    TopRight,
+}
+
+pub const EDGE: i32 = 8;
+pub const STACK_GAP: i32 = 8;
+const BUTTON: i32 = 32;
+const BUTTON_ICON: i32 = 20;
+const COPIED_MS: f64 = 1400.0;
+const ENTRY_MS: f64 = 140.0;
+const BUTTONS_MS: f64 = 150.0;
+const SLIDE_MS: f64 = 150.0;
+/// How far it moves when something is in its way.
+const SHORT_TRAVEL: i32 = 40;
+
+/// How large the preview of a picture is, before scaling.
+pub fn size_of(width: i32, height: i32, buttons: i32) -> (i32, i32) {
+    let (most_w, most_h, least_w, least_h) = (332.0, 220.0, 140.0, 56.0);
+    let (sw, sh) = (f64::from(width.max(1)), f64::from(height.max(1)));
+    let aspect = sw / sh;
+    let (mut w, mut h) = (most_w, most_w / aspect);
+    if h > most_h {
+        (w, h) = (most_h * aspect, most_h);
+    }
+    // Small ones get at most twice as large.
+    if w > sw * 2.0 {
+        (w, h) = (sw * 2.0, sw * 2.0 / aspect);
+    }
+    if w < least_w && least_w / aspect <= most_h {
+        (w, h) = (least_w, least_w / aspect);
+    }
+    if h < least_h && least_h * aspect <= most_w {
+        (w, h) = (least_h * aspect, least_h);
+    }
+    let round = |v: f64, least: i32, most: f64| (v.clamp(1.0, most).max(f64::from(least))).round_ties_even() as i32;
+    (round(w, buttons.max(152), most_w), round(h, 100, most_h))
+}
+
+/// Where the left top corner goes. `below` is how high the previews are that are already there.
+pub fn place(position: Position, w: i32, h: i32, work: Rect, edge: i32, below: i32) -> Point {
+    let x = if matches!(position, Position::Left | Position::TopLeft) { work.x + edge } else { work.right() - w - edge };
+    let is_top = matches!(position, Position::TopLeft | Position::TopRight);
+    Point { x, y: if is_top { work.y + edge + below } else { work.bottom() - h - edge - below } }
+}
+
+/// How many of the oldest have to go so a new one fits.
+pub fn too_many(heights: &[i32], new: i32, available: i32, gap: i32) -> usize {
+    let mut total = new + heights.iter().map(|h| h + gap).sum::<i32>();
+    heights.iter().take_while(|h| {
+        let full = total > available;
+        total -= *h + gap;
+        full
+    }).count()
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Behavior {
+    pub position: Position,
+    pub seconds: f64,
+    pub fade: Option<f64>,
+    pub animations: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Frame {
+    pub opacity: f32,
+    pub offset: Point,
+    /// When there is something new to show. None: not until something happens.
+    pub again_in: Option<f64>,
+    pub gone: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Press {
+    Button(Button),
+    /// The picture itself.
+    Picture,
+}
+
+struct Leaving {
+    since: f64,
+    duration: f64,
+    travel: Point,
+    fades: bool,
+    slides: bool,
+}
+
+pub struct Preview {
+    picture: Image,
+    look: Look,
+    buttons: Vec<(Button, Rect)>,
+    behavior: Behavior,
+    has_file: bool,
+    pinned: bool,
+    /// Set by the caller: nothing else is where it slides to.
+    pub way_out_is_clear: bool,
+    came: f64,
+    /// While nobody points at it: since when, and how long it still had then.
+    counting: Option<f64>,
+    left: f64,
+    pointed_at: bool,
+    /// From how visible to how visible, and since when.
+    buttons_shown: (f32, f32, f64),
+    hovered: Option<Button>,
+    pressed: Option<Press>,
+    copied: Option<(bool, f64)>,
+    leaving: Option<Leaving>,
+    leave_after_pointing: bool,
+}
+
+fn ease_out(t: f64) -> f64 {
+    1.0 - (1.0 - t).powi(3)
+}
+
+fn ease_in_out(t: f64) -> f64 {
+    if t < 0.5 { 4.0 * t.powi(3) } else { 1.0 - (2.0 - 2.0 * t).powi(3) / 2.0 }
+}
+
+/// Things that leave speed up, but start moving right away.
+fn leave(t: f64) -> f64 {
+    let curve = |s: f64, a: f64, b: f64| 3.0 * (1.0 - s).powi(2) * s * a + 3.0 * (1.0 - s) * s * s * b + s.powi(3);
+    let (mut low, mut high) = (0.0, 1.0);
+    for _ in 0..20 {
+        let middle = (low + high) / 2.0;
+        if curve(middle, 0.4, 1.0) < t { low = middle } else { high = middle }
+    }
+    curve(low, 0.1, 0.7)
+}
+
+impl Preview {
+    pub fn new(image: &Image, buttons: &Buttons, look: Look, behavior: Behavior, pinned: bool, now: f64) -> Self {
+        let (w, h) = size_of(image.width, image.height, buttons.row_width());
+        let (pw, ph) = (look.px(w), look.px(h));
+        // As large as fits, in the middle.
+        let share = (f64::from(pw) / f64::from(image.width)).min(f64::from(ph) / f64::from(image.height));
+        let fit = |size: i32, most: i32| ((f64::from(size) * share).round() as i32).clamp(1, most);
+        let (iw, ih) = (fit(image.width, pw), fit(image.height, ph));
+        // A pixel less than the window would look like a line along its edge.
+        let (iw, ih) = (if pw - iw <= 2 { pw } else { iw }, if ph - ih <= 2 { ph } else { ih });
+        let small = image.scaled(iw, ih, look.surface);
+        let mut picture = Image { pixels: vec![pack(look.surface); (pw * ph) as usize], width: pw, height: ph };
+        for (y, row) in small.pixels.chunks_exact(iw as usize).enumerate() {
+            let start = ((y as i32 + (ph - ih) / 2) * pw + (pw - iw) / 2) as usize;
+            picture.pixels[start..start + iw as usize].copy_from_slice(row);
+        }
+        let size = look.px(BUTTON);
+        let place = |slot: Slot| {
+            let (x, y) = slot.place(w, h);
+            Rect::new(look_px(&look, x), look_px(&look, y), size, size)
+        };
+        Self {
+            picture,
+            buttons: buttons.0.iter().map(|(button, slot)| (*button, place(*slot))).collect(),
+            look,
+            behavior,
+            has_file: false,
+            pinned,
+            way_out_is_clear: true,
+            came: now,
+            counting: (!pinned).then_some(now),
+            left: behavior.seconds * 1000.0,
+            pointed_at: false,
+            buttons_shown: (0.0, 0.0, f64::MIN),
+            hovered: None,
+            pressed: None,
+            copied: None,
+            leaving: None,
+            leave_after_pointing: false,
+        }
+    }
+
+    pub fn size(&self) -> (i32, i32) {
+        (self.picture.width, self.picture.height)
+    }
+
+    pub fn is_pinned(&self) -> bool {
+        self.pinned
+    }
+
+    pub fn is_leaving(&self) -> bool {
+        self.leaving.is_some()
+    }
+
+    /// Some buttons are only there once the capture is saved.
+    pub fn set_has_file(&mut self, has_file: bool) {
+        self.has_file = has_file;
+    }
+
+    fn is_there(&self, button: Button) -> bool {
+        self.has_file || !button.needs_file()
+    }
+
+    fn at(&self, p: Point) -> Press {
+        let button = self.buttons.iter().find(|(button, place)| self.is_there(*button) && place.contains(p));
+        button.map_or(Press::Picture, |(button, _)| Press::Button(*button))
+    }
+
+    pub fn pointer_moved(&mut self, p: Point, now: f64) {
+        if !self.pointed_at {
+            self.pointed_at = true;
+            if self.leaving.take().is_some() {
+                self.leave_after_pointing = true;
+            }
+            if let Some(since) = self.counting.take() {
+                self.left = (self.left - (now - since)).max(100.0);
+            }
+            self.show_buttons(1.0, now);
+        }
+        self.hovered = match self.at(p) {
+            Press::Button(button) => Some(button),
+            Press::Picture => None,
+        };
+    }
+
+    pub fn pointer_left(&mut self, now: f64) {
+        self.pointed_at = false;
+        self.hovered = None;
+        self.pressed = None;
+        self.show_buttons(0.0, now);
+        if self.pinned {
+            return;
+        }
+        if std::mem::take(&mut self.leave_after_pointing) {
+            self.dismiss(now);
+        } else {
+            self.counting = Some(now);
+        }
+    }
+
+    pub fn pointer_pressed(&mut self, p: Point) {
+        self.pressed = Some(self.at(p));
+    }
+
+    pub fn pointer_released(&mut self, p: Point) -> Option<Press> {
+        self.pressed.take().filter(|pressed| *pressed == self.at(p))
+    }
+
+    pub fn toggle_pin(&mut self, now: f64) {
+        self.set_pinned(!self.pinned, now);
+    }
+
+    pub fn set_pinned(&mut self, pinned: bool, now: f64) {
+        self.pinned = pinned;
+        self.leave_after_pointing = false;
+        self.left = self.behavior.seconds * 1000.0;
+        self.counting = (!pinned && !self.pointed_at).then_some(now);
+    }
+
+    /// The copy button says for a moment whether it worked.
+    pub fn show_copied(&mut self, worked: bool, now: f64) {
+        self.copied = Some((worked, now));
+    }
+
+    fn show_buttons(&mut self, to: f32, now: f64) {
+        self.buttons_shown = (self.buttons_visible(now), to, now);
+    }
+
+    fn buttons_visible(&self, now: f64) -> f32 {
+        let (from, to, since) = self.buttons_shown;
+        from + (to - from) * self.progress(since, BUTTONS_MS, now, ease_out) as f32
+    }
+
+    fn progress(&self, since: f64, duration: f64, now: f64, ease: fn(f64) -> f64) -> f64 {
+        if self.behavior.animations { ease(((now - since) / duration).clamp(0.0, 1.0)) } else { 1.0 }
+    }
+
+    /// How far it goes to be off the screen.
+    pub fn way_out(&self) -> Point {
+        let (w, h) = self.size();
+        let more = self.look.px(24);
+        match self.behavior.position {
+            Position::Right => Point { x: w + more, y: 0 },
+            Position::Left => Point { x: -w - more, y: 0 },
+            Position::TopLeft | Position::TopRight => Point { x: 0, y: -h - more },
+        }
+    }
+
+    pub fn dismiss(&mut self, now: f64) {
+        if self.leaving.is_some() {
+            return;
+        }
+        self.counting = None;
+        self.leaving = Some(match self.behavior.fade {
+            Some(seconds) => Leaving { since: now, duration: seconds * 1000.0, travel: Point::default(), fades: true, slides: false },
+            None => {
+                let (out, short) = (self.way_out(), self.look.px(SHORT_TRAVEL));
+                let clear = self.way_out_is_clear;
+                let travel = if clear { out } else { Point { x: out.x.signum() * short, y: out.y.signum() * short } };
+                Leaving { since: now, duration: SLIDE_MS, travel, fades: !clear, slides: true }
+            }
+        });
+    }
+
+    pub fn frame(&mut self, now: f64) -> Frame {
+        if let Some(since) = self.counting {
+            if now - since >= self.left {
+                self.dismiss(now);
+            }
+        }
+        if self.copied.is_some_and(|(_, since)| now - since >= COPIED_MS) {
+            self.copied = None;
+        }
+        if let Some(leaving) = &self.leaving {
+            let t = self.progress(leaving.since, leaving.duration, now, if leaving.slides { leave } else { ease_in_out });
+            let gone = !self.behavior.animations || now - leaving.since >= leaving.duration;
+            let part = |v: i32| (f64::from(v) * t).round() as i32;
+            return Frame {
+                opacity: if leaving.fades { 1.0 - t as f32 } else { 1.0 },
+                offset: Point { x: part(leaving.travel.x), y: part(leaving.travel.y) },
+                again_in: (!gone).then_some(0.0),
+                gone,
+            };
+        }
+        let moving = self.behavior.animations && (now - self.came < ENTRY_MS || now - self.buttons_shown.2 < BUTTONS_MS);
+        let next = [
+            moving.then_some(0.0),
+            self.counting.map(|since| self.left - (now - since)),
+            self.copied.map(|(_, since)| COPIED_MS - (now - since)),
+        ];
+        Frame {
+            opacity: self.progress(self.came, ENTRY_MS, now, ease_out) as f32,
+            offset: Point::default(),
+            again_in: next.into_iter().flatten().reduce(f64::min),
+            gone: false,
+        }
+    }
+
+    pub fn draw(&self, to: &mut [u32], icons: &mut IconCache, now: f64) {
+        let (w, h) = self.size();
+        let mut canvas = Canvas::new(to, w, h, Rect::new(0, 0, w, h));
+        canvas.copy(&self.picture.pixels);
+        let visible = self.buttons_visible(now);
+        for (button, place) in &self.buttons {
+            // What is pinned shows that it is.
+            let is_on = *button == Button::Pin && self.pinned;
+            let opacity = if is_on { visible.max(0.7) } else { visible };
+            if opacity <= 0.0 || !self.is_there(*button) {
+                continue;
+            }
+            let (icon, active) = match self.copied {
+                Some((true, _)) if *button == Button::Copy => ("check", true),
+                Some((false, _)) if *button == Button::Copy => ("warning", false),
+                _ => (button.icon(), is_on || self.hovered == Some(*button)),
+            };
+            let faded = |c: Color| Color { a: (f32::from(c.a) * opacity + 0.5) as u8, ..c };
+            let surface = if active { self.look.button_hovered } else { self.look.button };
+            canvas.fill_round(*place, CONTROL_RADIUS as f32 * self.look.scale, faded(surface));
+            let size = self.look.px(BUTTON_ICON);
+            let at = Rect::new(place.x + (place.w - size) / 2, place.y + (place.h - size) / 2, size, size);
+            canvas.fill_mask(icons.get(icon, active, size), at, faded(self.look.text));
+        }
+        round_corners(to, w, self.look.px(SURFACE_RADIUS) as f32);
+    }
+}
+
+fn look_px(look: &Look, size: i32) -> i32 {
+    (size as f32 * look.scale).round() as i32
+}
+
+fn pack(c: Color) -> u32 {
+    0xFF00_0000 | u32::from(c.r) << 16 | u32::from(c.g) << 8 | u32::from(c.b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn preview(buttons: serde_json::Value, fade: Option<f64>) -> Preview {
+        let image = Image { pixels: vec![0xFF10_80C0; 1920 * 1080], width: 1920, height: 1080 };
+        let look = Look::new(true, Color::rgb(76, 194, 255), 1.0);
+        let behavior = Behavior { position: Position::Right, seconds: 4.0, fade, animations: true };
+        Preview::new(&image, &Buttons::from(&buttons), look, behavior, false, 0.0)
+    }
+
+    #[test]
+    fn sizes_are_those_of_csharp() {
+        for (w, h) in [(1920, 1080), (800, 600), (1000, 500), (700, 900), (600, 600)] {
+            let (pw, ph) = size_of(w, h, 0);
+            let (from, to) = (f64::from(w) / f64::from(h), f64::from(pw) / f64::from(ph));
+            assert!((to / from - 1.0).abs() < 0.06, "{w} {h}");
+        }
+        for (w, h) in [(300, 1000), (40, 40), (4000, 20), (20, 4000), (0, 0), (-5, 10)] {
+            let (pw, ph) = size_of(w, h, 0);
+            assert!((152..=332).contains(&pw) && (100..=220).contains(&ph), "{w} {h}: {pw} {ph}");
+        }
+        assert_eq!(size_of(1200, 500, 0).0, 332);
+        assert_eq!(size_of(80, 60, 0), (160, 120));
+    }
+
+    #[test]
+    fn goes_after_its_time_and_pointing_only_pauses_that() {
+        let mut p = preview(json!({}), None);
+        assert!(p.frame(50.0).opacity < 1.0);
+        assert_eq!(p.frame(1000.0), Frame { opacity: 1.0, offset: Point::default(), again_in: Some(3000.0), gone: false });
+        p.pointer_moved(Point { x: 100, y: 100 }, 3000.0);
+        assert_eq!(p.frame(60_000.0).again_in, None);
+        p.pointer_left(60_000.0);
+        assert!(!p.is_leaving());
+        p.frame(60_999.0);
+        assert!(!p.is_leaving());
+        p.frame(61_000.0);
+        let half = p.frame(61_075.0);
+        assert!(half.offset.x > 0 && half.offset.x < p.way_out().x && half.opacity == 1.0);
+        assert!(p.frame(61_150.0).gone);
+    }
+
+    #[test]
+    fn comes_back_when_pointed_at_while_it_leaves() {
+        let mut p = preview(json!({}), Some(2.0));
+        p.dismiss(0.0);
+        assert!(p.frame(1000.0).opacity < 0.6);
+        p.pointer_moved(Point { x: 1, y: 60 }, 1000.0);
+        assert_eq!(p.frame(5000.0).opacity, 1.0);
+        p.pointer_left(6000.0);
+        assert!(p.is_leaving());
+        assert!(p.frame(8000.0).gone);
+    }
+
+    #[test]
+    fn stays_while_pinned() {
+        let mut p = preview(json!({}), None);
+        p.toggle_pin(100.0);
+        assert_eq!(p.frame(1e9).again_in, None);
+        p.toggle_pin(1e9);
+        assert_eq!(p.frame(1e9 + 1.0).again_in, Some(3999.0));
+    }
+
+    #[test]
+    fn moves_only_a_little_when_something_is_in_the_way() {
+        let mut p = preview(json!({}), None);
+        p.way_out_is_clear = false;
+        p.dismiss(1000.0);
+        let end = p.frame(1149.9);
+        assert!(end.offset.x <= 40 && end.opacity < 0.1);
+    }
+
+    #[test]
+    fn buttons_count_only_when_released_on_them_and_when_they_are_there() {
+        let mut p = preview(json!({"ShowDelete": true}), None);
+        let (close, delete) = (Point { x: 332 - 20, y: 20 }, Point { x: 332 - 60, y: 20 });
+        p.pointer_pressed(close);
+        assert_eq!(p.pointer_released(close), Some(Press::Button(Button::Close)));
+        p.pointer_pressed(close);
+        assert_eq!(p.pointer_released(delete), None);
+        p.pointer_pressed(delete);
+        assert_eq!(p.pointer_released(delete), Some(Press::Picture)); // not saved yet
+        p.set_has_file(true);
+        p.pointer_pressed(delete);
+        assert_eq!(p.pointer_released(delete), Some(Press::Button(Button::Delete)));
+    }
+
+    #[test]
+    fn stack_makes_room_from_the_oldest() {
+        assert_eq!(too_many(&[200, 200, 200], 200, 1000, 8), 0);
+        assert_eq!(too_many(&[200, 200, 200], 200, 700, 8), 1);
+        assert_eq!(too_many(&[200, 200, 200], 900, 700, 8), 3);
+        let work = Rect::new(0, 0, 1000, 800);
+        assert_eq!(place(Position::Right, 300, 200, work, 8, 208), Point { x: 692, y: 384 });
+        assert_eq!(place(Position::TopLeft, 300, 200, work, 8, 208), Point { x: 8, y: 216 });
+    }
+
+    #[test]
+    fn draws_buttons_only_when_pointed_at_and_has_round_corners() {
+        let mut p = preview(json!({}), None);
+        let (w, h) = p.size();
+        let mut icons = IconCache::default();
+        let mut draw = |p: &Preview, now: f64| {
+            let mut pixels = vec![0; (w * h) as usize];
+            p.draw(&mut pixels, &mut icons, now);
+            pixels
+        };
+        let plain = draw(&p, 500.0);
+        assert_eq!((plain[0], plain[(w * h / 2 + w / 2) as usize]), (0, 0xFF10_80C0));
+        p.pointer_moved(Point { x: 150, y: 90 }, 500.0);
+        let pointed = draw(&p, 1000.0);
+        assert_eq!(pointed[(10 * w + 20) as usize], pack(p.look.button));
+        assert_ne!(plain, pointed);
+    }
+}

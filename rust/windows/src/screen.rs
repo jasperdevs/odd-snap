@@ -185,3 +185,9 @@ pub fn invalidate(window: windows_sys::Win32::Foundation::HWND, part: Rect) {
     // SAFETY: a window that is gone only makes this fail.
     unsafe { InvalidateRect(window, if part.is_empty() { null() } else { &r }, 0) };
 }
+
+pub fn is_on_a_monitor(area: Rect) -> bool {
+    let r = RECT { left: area.x, top: area.y, right: area.right(), bottom: area.bottom() };
+    // SAFETY: only reads the rectangle.
+    !unsafe { MonitorFromRect(&r, MONITOR_DEFAULTTONULL) }.is_null()
+}
