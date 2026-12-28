@@ -22,7 +22,7 @@ pub(super) fn start(app: &App) {
         smallest: 20,
     };
     app.area.set(area);
-    let start = Start { tool: "rect", tip: &|_| String::new(), adjust: None, prompt: Some(prompt) };
+    let start = Start { tool: "rect", tip: &|_| String::new(), adjust: None, prompt: Some(prompt), settings: edit::settings_of_app(), words: edit::words() };
     app.overlay.open(&monitor, area, picture, &app.settings.borrow(), start);
 }
 

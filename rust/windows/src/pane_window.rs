@@ -106,12 +106,19 @@ struct Input {
 
 /// How often a button was pressed in a row. Windows only counts to two.
 #[derive(Clone, Copy, Debug, Default)]
-struct Clicks {
+pub struct Clicks {
     last: Option<(MouseButton, Point, u64)>,
     count: u32,
 }
 
 impl Clicks {
+    /// A press, with what Windows says about a click of two.
+    pub fn press(&mut self, button: MouseButton, at: Point) -> u32 {
+        // SAFETY: only asks for settings.
+        let (longest, size) = unsafe { (u64::from(GetDoubleClickTime()), (GetSystemMetrics(SM_CXDOUBLECLK), GetSystemMetrics(SM_CYDOUBLECLK))) };
+        self.add(button, at, now(), longest, size)
+    }
+
     fn add(&mut self, button: MouseButton, at: Point, now: u64, longest: u64, (w, h): (i32, i32)) -> u32 {
         let is_next = self.last.is_some_and(|(before, p, then)| {
             before == button && now.saturating_sub(then) <= longest && (at.x - p.x).abs() * 2 <= w && (at.y - p.y).abs() * 2 <= h
@@ -123,7 +130,7 @@ impl Clicks {
 }
 
 /// Whole steps of a wheel. A turn the other way starts again.
-fn wheel_steps(rest: &mut i32, turned: i32) -> i32 {
+pub fn wheel_steps(rest: &mut i32, turned: i32) -> i32 {
     if rest.signum() * turned.signum() < 0 {
         *rest = 0;
     }
@@ -134,7 +141,7 @@ fn wheel_steps(rest: &mut i32, turned: i32) -> i32 {
 }
 
 /// Letters from the two bytes that Windows sends, of which some letters need two.
-fn letter(half: &mut Option<u16>, unit: u16) -> Option<char> {
+pub fn letter(half: &mut Option<u16>, unit: u16) -> Option<char> {
     match (half.take(), unit) {
         (_, 0xD800..=0xDBFF) => {
             *half = Some(unit);
@@ -570,18 +577,15 @@ impl<P: Pane + 'static> Inner<P> {
     }
 
     fn press(&self, button: MouseButton, at: Point) {
-        // SAFETY: only asks for settings, and the window belongs to this thread.
-        let (longest, size) = unsafe {
-            SetCapture(self.window.get());
-            (u64::from(GetDoubleClickTime()), (GetSystemMetrics(SM_CXDOUBLECLK), GetSystemMetrics(SM_CYDOUBLECLK)))
-        };
+        // SAFETY: the window belongs to this thread.
+        unsafe { SetCapture(self.window.get()) };
         let clicks = {
             let mut input = self.input.borrow_mut();
             input.pointer = at;
             if !input.held.contains(&button) {
                 input.held.push(button);
             }
-            input.clicks.add(button, at, now(), longest, size)
+            input.clicks.press(button, at)
         };
         self.mouse(What::Press(button, clicks), at);
     }
@@ -626,40 +630,23 @@ impl<P: Pane + 'static> Inner<P> {
         let window = self.window.get();
         let Some(area) = self.pane.try_borrow().ok().map(|pane| pane.caret_area()) else { return };
         if self.types.replace(area.is_some()) != area.is_some() {
-            // SAFETY: the window belongs to this thread.
-            unsafe { ImmAssociateContextEx(window, null_mut(), if area.is_some() { IACE_DEFAULT } else { 0 }) };
+            allow_letters(window, area.is_some());
         }
     }
 
     /// Where Windows shows the letters that can be chosen.
     fn place_letters(&self) {
         let Some(area) = self.pane.try_borrow().ok().and_then(|pane| pane.caret_area()) else { return };
-        with_letters(self.window.get(), |context| {
-            let area = RECT { left: area.x, top: area.y, right: area.right(), bottom: area.bottom() };
-            let at = POINT { x: area.left, y: area.bottom };
-            // SAFETY: both are only read.
-            unsafe {
-                ImmSetCompositionWindow(context, &COMPOSITIONFORM { dwStyle: CFS_POINT, ptCurrentPos: POINT { x: area.left, y: area.top }, rcArea: area });
-                ImmSetCandidateWindow(context, &CANDIDATEFORM { dwIndex: 0, dwStyle: CFS_EXCLUDE, ptCurrentPos: at, rcArea: area });
-            }
-        });
+        place_letters(self.window.get(), area);
     }
 
     fn composed(&self, what: u32) {
-        let window = self.window.get();
-        if what & GCS_RESULTSTR != 0 {
-            let text = with_letters(window, |context| composed_text(context, GCS_RESULTSTR)).unwrap_or_default();
+        let (done, composing) = composed(self.window.get(), what);
+        if let Some(text) = done {
             self.act(|pane| pane.compose("", 0));
             self.act(|pane| pane.text(&text));
         }
-        if what & GCS_COMPSTR != 0 {
-            let (text, caret) = with_letters(window, |context| {
-                // SAFETY: only asks for a number.
-                (composed_text(context, GCS_COMPSTR), unsafe { ImmGetCompositionStringW(context, GCS_CURSORPOS, null_mut(), 0) })
-            })
-            .unwrap_or_default();
-            // Windows counts halves of letters.
-            let caret = text.encode_utf16().take(caret.max(0) as usize).filter(|unit| !(0xDC00..=0xDFFF).contains(unit)).count();
+        if let Some((text, caret)) = composing {
             self.act(|pane| pane.compose(&text, caret));
         }
         self.place_letters();
@@ -692,6 +679,41 @@ impl<P: Pane + 'static> Inner<P> {
     }
 }
 
+/// Whether what puts letters together may have the keyboard.
+pub fn allow_letters(window: HWND, allows: bool) {
+    // SAFETY: the window belongs to this thread.
+    unsafe { ImmAssociateContextEx(window, null_mut(), if allows { IACE_DEFAULT } else { 0 }) };
+}
+
+/// Where Windows shows the letters that can be chosen: beside the caret.
+pub fn place_letters(window: HWND, caret: Rect) {
+    with_letters(window, |context| {
+        let area = RECT { left: caret.x, top: caret.y, right: caret.right(), bottom: caret.bottom() };
+        let at = POINT { x: area.left, y: area.bottom };
+        // SAFETY: both are only read.
+        unsafe {
+            ImmSetCompositionWindow(context, &COMPOSITIONFORM { dwStyle: CFS_POINT, ptCurrentPos: POINT { x: area.left, y: area.top }, rcArea: area });
+            ImmSetCandidateWindow(context, &CANDIDATEFORM { dwIndex: 0, dwStyle: CFS_EXCLUDE, ptCurrentPos: at, rcArea: area });
+        }
+    });
+}
+
+/// What `WM_IME_COMPOSITION` brought: letters that are done, and those that are still put together with the caret in them.
+pub fn composed(window: HWND, what: u32) -> (Option<String>, Option<(String, usize)>) {
+    let done = (what & GCS_RESULTSTR != 0).then(|| with_letters(window, |context| composed_text(context, GCS_RESULTSTR)).unwrap_or_default());
+    let composing = (what & GCS_COMPSTR != 0).then(|| {
+        let (text, caret) = with_letters(window, |context| {
+            // SAFETY: only asks for a number.
+            (composed_text(context, GCS_COMPSTR), unsafe { ImmGetCompositionStringW(context, GCS_CURSORPOS, null_mut(), 0) })
+        })
+        .unwrap_or_default();
+        // Windows counts halves of letters.
+        let caret = text.encode_utf16().take(caret.max(0) as usize).filter(|unit| !(0xDC00..=0xDFFF).contains(unit)).count();
+        (text, caret)
+    });
+    (done, composing)
+}
+
 fn with_letters<R>(window: HWND, act: impl FnOnce(HIMC) -> R) -> Option<R> {
     // SAFETY: the context is given back.
     unsafe {
@@ -716,7 +738,7 @@ fn composed_text(context: HIMC, what: u32) -> String {
 }
 
 /// Windows makes a mouse out of pens and fingers, and says so. A finger is not exact.
-fn is_pen() -> bool {
+pub fn is_pen() -> bool {
     // SAFETY: only reads a number of the last message.
     let extra = unsafe { GetMessageExtraInfo() } as u32;
     extra & 0xFFFF_FF00 == 0xFF51_5700 && extra & 0x80 == 0

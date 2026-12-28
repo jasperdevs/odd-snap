@@ -217,14 +217,8 @@ impl Host for Desk {
     }
 
     fn keep_settings(&self, changed: Vec<(&'static str, Value)>) {
-        let Some(app) = app() else { return };
-        let mut new = app.values.borrow().clone();
-        let mut any = false;
-        for (name, value) in changed {
-            any |= *new.get(name) != value && new.set(name, value);
-        }
-        if any {
-            settings::replace(&app, new);
+        if let Some(app) = app() {
+            app.keep_choices(changed);
         }
     }
 
@@ -351,6 +345,15 @@ impl Host for Desk {
         };
         keep::keep(&app, picture, with);
     }
+}
+
+/// For drawing on the capture screen.
+pub(super) fn settings_of_app() -> Rc<dyn Fn() -> Value> {
+    Rc::new(|| Desk.settings())
+}
+
+pub(super) fn words() -> Words {
+    Desk.words()
 }
 
 /// Before the program ends. What is not saved in them is lost: `have_changes` asks before.

@@ -77,6 +77,16 @@ impl CaptureBoard {
         act(&mut self.screen).into()
     }
 
+    /// The windows below, once they are known.
+    pub fn set_windows(&mut self, windows: Vec<capture::Window>) {
+        self.screen.set_windows(windows);
+    }
+
+    /// As in [`CaptureScreen`].
+    pub fn take_menu(&mut self) -> Option<Rect> {
+        self.screen.take_menu()
+    }
+
     pub fn bar(&self) -> &Bar {
         self.screen.bar()
     }
@@ -203,6 +213,7 @@ impl CaptureBoard {
 
     pub fn mouse(&mut self, mouse: Mouse) -> Step {
         let p = mouse.at;
+        self.screen.set_shift(mouse.held.shift);
         let draws = self.board.is_some() && !self.screen.is_choosing();
         match mouse.what {
             What::Move => {
@@ -260,6 +271,7 @@ impl CaptureBoard {
         if code == keys::ESCAPE {
             return self.cancel();
         }
+        self.screen.set_shift(held.shift);
         if !self.screen.is_choosing() && !self.screen.has_prompt() {
             let step = match &self.board {
                 Some(_) => self.on_board(|board| board.key(code, held, now)),

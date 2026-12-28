@@ -254,12 +254,12 @@ type Times = Vec<(&'static str, Vec<f64>)>;
 fn captures(times: usize, folder: Option<&str>, mut take: impl FnMut(&Monitor) -> (Vec<u32>, Duration)) -> Times {
     let last = Rc::new(RefCell::new(None));
     let saved = last.clone();
-    let overlay = Overlay::new(move |outcome, pixels, width| {
+    let overlay = Overlay::new(move |outcome, capture| {
         let t = Instant::now();
         let size = match &outcome {
             Outcome::Cancelled => 0,
             _ => {
-                let image = Image::cut(pixels, width, &outcome).unwrap();
+                let image = Image::cut(&capture.picture().pixels, capture.picture().width, &outcome).unwrap();
                 std::hint::black_box(image.png().unwrap());
                 image.dib().len()
             }
@@ -284,7 +284,7 @@ fn captures(times: usize, folder: Option<&str>, mut take: impl FnMut(&Monitor) -
         let monitor = Monitor::under_pointer().expect("there is a monitor");
         let (picture, took) = take(&monitor);
         let show = Instant::now();
-        assert!(overlay.open(&monitor, monitor.area, picture, &usual, Start { tool: "rect", tip: &|_| "A tip".into(), adjust: None, prompt: None }));
+        assert!(overlay.open(&monitor, monitor.area, picture, &usual, Start { tool: "rect", tip: &|_| "A tip".into(), adjust: None, prompt: None, settings: Rc::new(|| serde_json::Value::Null), words: Rc::new(str::to_owned) }));
         let (shown, total) = (show.elapsed(), t.elapsed());
         for (list, time) in result.iter_mut().zip([took, shown, total]) {
             list.1.push(ms(time));
@@ -318,7 +318,7 @@ fn captures(times: usize, folder: Option<&str>, mut take: impl FnMut(&Monitor) -
             };
             let (w, h) = (monitor.area.w as u32, monitor.area.h as u32);
             let made_up = (0..w * h).map(|p| 0xFF00_0000 | (p % w * 160 / w + 60) << 16 | (p / w * 160 / h + 60) << 8 | 150).collect();
-            overlay.open(&monitor, monitor.area, made_up, &usual, Start { tool: "rect", tip: &|_| "A tip".into(), adjust: None, prompt: None });
+            overlay.open(&monitor, monitor.area, made_up, &usual, Start { tool: "rect", tip: &|_| "A tip".into(), adjust: None, prompt: None, settings: Rc::new(|| serde_json::Value::Null), words: Rc::new(str::to_owned) });
             send(WM_MOUSEMOVE, 0, button.x + 5, button.y + 5);
             save("bar");
             send(WM_LBUTTONDOWN, 1, 300, 200);

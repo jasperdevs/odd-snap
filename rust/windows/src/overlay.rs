@@ -1,16 +1,22 @@
 //! The window of the capture screen. It is made once and stays hidden between captures, because making a window
 //! takes longer than showing one.
 
+use crate::pane_window::{self, held, is_pen, now, Clicks};
 use crate::screen::{self, Monitor, Picture};
 use crate::text::WindowsFonts;
-use crate::{window_list, window_parts};
+use crate::{clipboard, clipboard_read, window_list, window_parts};
 use oddsnap_core::bar::{Action, Bar};
-use oddsnap_core::capture::{CaptureScreen, Change, Cursor, Key, Options, Outcome};
+use oddsnap_core::capture::{CaptureScreen, Options, Outcome};
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::icons::IconCache;
+use oddsnap_core::image::Image;
 use oddsnap_core::prompt::Prompt;
 use oddsnap_core::settings::Settings;
 use oddsnap_core::tools::{arrange, Tool, PINNED};
+use oddsnap_editor::board::Words;
+use oddsnap_editor::capture_board::{CaptureBoard, Step, Want};
+use oddsnap_editor::{toolset, Choices, Mouse, MouseButton, What};
+use serde_json::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::ptr::{null, null_mut};
@@ -18,11 +24,14 @@ use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Dwm::{DwmFlush, DwmSetWindowAttribute, DWMWA_CLOAK, DWMWA_TRANSITIONS_FORCEDISABLED};
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::UI::Input::Ime::ISC_SHOWUICOMPOSITIONWINDOW;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 const TIP: usize = 1;
 const TIP_DELAY: u32 = 80;
+/// Something on the board moves on its own.
+const TICK: usize = 2;
 
 /// The parts of a window were found on another thread. It brings a `Parts`.
 const PARTS: u32 = WM_APP + 1;
@@ -33,12 +42,26 @@ struct Open {
     area: Rect,
     /// The parts of a window are being looked for.
     looking: bool,
-    screen: CaptureScreen,
-    frozen: Vec<u32>,
+    capture: CaptureBoard,
     shown: Picture,
+    input: Input,
 }
 
-type Done = Box<dyn FnMut(Outcome, &[u32], i32)>;
+#[derive(Default)]
+struct Input {
+    clicks: Clicks,
+    /// What is left of a turn of the wheel that was no whole step.
+    wheel: i32,
+    /// The first half of a letter that has two.
+    half: Option<u16>,
+    /// The key did something, so its letter is not typed.
+    skips_letter: bool,
+    types: bool,
+    /// When the timer comes.
+    due: Option<u64>,
+}
+
+type Done = Box<dyn FnMut(Outcome, &CaptureBoard)>;
 /// Shows a menu with the tools that are not on the bar, at a place on the screen. Gives the one that was chosen.
 type Menu = Rc<dyn Fn(&[Tool], &str, Point) -> Option<&'static str>>;
 
@@ -62,6 +85,9 @@ pub struct Start<'a> {
     pub adjust: Option<[String; 2]>,
     /// For a recording or scrolling, in place of the tools.
     pub prompt: Option<Prompt>,
+    /// Everything in the settings file, and the words of the user, once something is drawn.
+    pub settings: Rc<dyn Fn() -> Value>,
+    pub words: Words,
 }
 
 pub struct Overlay {
@@ -75,14 +101,13 @@ fn cloak(window: HWND, on: bool) {
 }
 
 impl Overlay {
-    /// `done` gets what was chosen, and the pixels and width of the frozen picture.
-    pub fn new(done: impl FnMut(Outcome, &[u32], i32) + 'static, menu: impl Fn(&[Tool], &str, Point) -> Option<&'static str> + 'static) -> Option<Self> {
+    /// `done` gets what was chosen, and what was drawn.
+    pub fn new(done: impl FnMut(Outcome, &CaptureBoard) + 'static, menu: impl Fn(&[Tool], &str, Point) -> Option<&'static str> + 'static) -> Option<Self> {
         let class = crate::wide("OddSnapRustCapture");
         // SAFETY: the class name lives until the window is made.
         let window = unsafe {
             let module = GetModuleHandleW(null());
             RegisterClassW(&WNDCLASSW {
-                style: CS_DBLCLKS,
                 lpfnWndProc: Some(on_message),
                 hInstance: module,
                 lpszClassName: class.as_ptr(),
@@ -96,6 +121,8 @@ impl Overlay {
         if window.is_null() {
             return None;
         }
+        // Letters choose tools until there is a text.
+        pane_window::allow_letters(window, false);
         let off = 1i32;
         // SAFETY: the value is an i32, as this attribute wants.
         unsafe { DwmSetWindowAttribute(window, DWMWA_TRANSITIONS_FORCEDISABLED as u32, &off as *const i32 as _, 4) };
@@ -109,7 +136,7 @@ impl Overlay {
 
     /// It asks for an area for something else than a screenshot.
     pub fn has_prompt(&self) -> bool {
-        STATE.with_borrow(|s| s.as_ref().and_then(|s| s.open.as_ref()).is_some_and(|open| open.screen.has_prompt()))
+        STATE.with_borrow(|s| s.as_ref().and_then(|s| s.open.as_ref()).is_some_and(|open| open.capture.screen().has_prompt()))
     }
 
     pub fn is_open(&self) -> bool {
@@ -134,13 +161,30 @@ impl Overlay {
             monitors: Monitor::all().iter().map(|m| Rect::new(m.area.x - area.x, m.area.y - area.y, m.area.w, m.area.h)).collect(),
         };
         let fonts = STATE.with_borrow(|s| s.as_ref().unwrap().fonts.clone());
-        let mut capture = CaptureScreen::new(area.w, area.h, Bar::new(&tools, &pinned, work, &look), look, options, fonts);
+        let mut capture = CaptureScreen::new(area.w, area.h, Bar::new(&tools, &pinned, work, &look), look, options, fonts.clone());
         let tips = capture.bar().buttons.iter().map(|(action, _)| (start.tip)(action)).collect();
         capture.set_tips(tips);
+        let (all_settings, words, ui_scale) = (start.settings, start.words, settings.ui_scale);
+        let make = move || {
+            let settings = all_settings();
+            let families = oddsnap_core::text::Fonts::families(&mut *fonts.borrow_mut());
+            oddsnap_editor::Options {
+                tools: tools.clone(),
+                shortcuts: toolset::shortcuts(&settings),
+                choices: Choices::read(&settings, &families),
+                in_editor: false,
+                ui_scale,
+                fonts: fonts.clone(),
+                words: words.clone(),
+            }
+        };
+        let frozen = Image { pixels: frozen, width: area.w, height: area.h };
+        // Lines drawn by hand look different each time.
+        let mut capture = CaptureBoard::new(capture, frozen, look, work, now() as i32, Box::new(make));
         capture.choose_tool(start.tool);
         let all = Rect::new(0, 0, area.w, area.h);
         STATE.with_borrow_mut(|s| {
-            capture.draw(&frozen, shown.pixels_mut(), &mut s.as_mut().unwrap().icons, all);
+            capture.draw(shown.pixels_mut(), &mut s.as_mut().unwrap().icons, all);
         });
 
         // SAFETY: the window belongs to this thread. Nothing is borrowed while Windows sends messages to it.
@@ -153,7 +197,7 @@ impl Overlay {
             ReleaseDC(self.window, dc);
             ValidateRect(self.window, null());
         }
-        STATE.with_borrow_mut(|s| s.as_mut().unwrap().open = Some(Open { area, looking: false, screen: capture, frozen, shown }));
+        STATE.with_borrow_mut(|s| s.as_mut().unwrap().open = Some(Open { area, looking: false, capture, shown, input: Input::default() }));
         cloak(self.window, false);
         // SAFETY: as above.
         unsafe {
@@ -165,7 +209,7 @@ impl Overlay {
             let windows = window_list::all(area, self.window);
             STATE.with_borrow_mut(|s| {
                 if let Some(open) = s.as_mut().and_then(|s| s.open.as_mut()) {
-                    open.screen.set_windows(windows);
+                    open.capture.set_windows(windows);
                 }
             });
         }
@@ -184,35 +228,95 @@ impl Overlay {
     }
 
     pub fn bar(&self) -> Option<Bar> {
-        STATE.with_borrow(|s| s.as_ref()?.open.as_ref().map(|o| o.screen.bar().clone()))
+        STATE.with_borrow(|s| s.as_ref()?.open.as_ref().map(|o| o.capture.bar().clone()))
     }
 }
 
-/// Lets the capture screen handle something and draws what changed. Does nothing when there is no capture.
-fn handle(window: HWND, act: impl FnOnce(&mut CaptureScreen) -> Change) {
-    let finished = STATE.with_borrow_mut(|s| {
+/// Lets the capture screen handle something and draws what changed. False when it meant nothing, or without a capture.
+fn handle(window: HWND, act: impl FnOnce(&mut CaptureBoard) -> Step) -> bool {
+    let step = STATE.with_borrow_mut(|s| {
         let s = s.as_mut()?;
         let open = s.open.as_mut()?;
-        // SAFETY: takes only a number.
-        open.screen.set_shift(unsafe { GetKeyState(i32::from(VK_SHIFT)) } < 0);
-        let change = act(&mut open.screen);
-        if !change.redraw.is_empty() {
-            open.screen.draw(&open.frozen, open.shown.pixels_mut(), &mut s.icons, change.redraw);
-            screen::invalidate(window, change.redraw);
+        let step = act(&mut open.capture);
+        if !step.redraw.is_empty() {
+            open.capture.draw(open.shown.pixels_mut(), &mut s.icons, step.redraw);
+            screen::invalidate(window, step.redraw);
         }
-        Some((change.outcome?, s.open.take()?))
+        let types = open.capture.caret_area().is_some();
+        if std::mem::replace(&mut open.input.types, types) != types {
+            pane_window::allow_letters(window, types);
+        }
+        let next = open.capture.next_tick().map(|wait| now() + wait);
+        match (next, open.input.due) {
+            // A timer that is set again with every move of the mouse would never come.
+            (Some(next), due) if due.is_none_or(|due| due > next) => {
+                open.input.due = Some(next);
+                // SAFETY: the window belongs to this thread.
+                unsafe { SetTimer(window, TICK, next.saturating_sub(now()).clamp(1, 60_000) as u32, None) };
+            }
+            _ => {}
+        }
+        Some(step)
     });
-    let Some((outcome, open)) = finished else { return };
+    let Some(step) = step else { return false };
+    match step.want {
+        Some(Want::CopyText(text)) => {
+            clipboard::copy_text(window, &text);
+        }
+        Some(Want::PasteText) => {
+            if let Some(text) = clipboard_read::text(window) {
+                handle(window, |capture| capture.text(&text));
+            }
+        }
+        None => {}
+    }
+    if let Some(outcome) = step.outcome {
+        finish(window, outcome);
+    }
+    step.taken
+}
+
+fn finish(window: HWND, outcome: Outcome) {
+    let Some(mut open) = STATE.with_borrow_mut(|s| s.as_mut().and_then(|s| s.open.take())) else { return };
     // SAFETY: the window belongs to this thread, and nothing is borrowed.
     unsafe {
+        KillTimer(window, TICK);
         ReleaseCapture();
         ShowWindow(window, SW_HIDE);
     }
+    if open.input.types {
+        pane_window::allow_letters(window, false);
+    }
+    open.capture.finish();
     // It may show messages or start a new capture, so nothing can be borrowed while it runs.
-    let done = STATE.with_borrow_mut(|s| s.as_mut().map(|s| std::mem::replace(&mut s.done, Box::new(|_, _, _| {}))));
+    let done = STATE.with_borrow_mut(|s| s.as_mut().map(|s| std::mem::replace(&mut s.done, Box::new(|_, _| {}))));
     if let Some(mut done) = done {
-        done(outcome, &open.frozen, open.shown.width);
+        done(outcome, &open.capture);
         STATE.with_borrow_mut(|s| s.as_mut().unwrap().done = done);
+    }
+}
+
+fn input<T>(act: impl FnOnce(&mut Input) -> T) -> Option<T> {
+    STATE.with_borrow_mut(|s| Some(act(&mut s.as_mut()?.open.as_mut()?.input)))
+}
+
+fn mouse(window: HWND, what: What, at: Point) -> bool {
+    let mouse = Mouse { what, at, held: held(), pen: is_pen(), now: now() };
+    handle(window, |capture| capture.mouse(mouse))
+}
+
+fn press(window: HWND, button: MouseButton, at: Point) {
+    // SAFETY: the window belongs to this thread.
+    unsafe { SetCapture(window) };
+    let clicks = input(|input| input.clicks.press(button, at)).unwrap_or(1);
+    mouse(window, What::Press(button, clicks), at);
+}
+
+/// Beside the caret, if there is one.
+fn place_letters(window: HWND) {
+    let caret = STATE.with_borrow(|s| s.as_ref()?.open.as_ref()?.capture.caret_area());
+    if let Some(caret) = caret {
+        pane_window::place_letters(window, caret);
     }
 }
 
@@ -220,7 +324,7 @@ fn handle(window: HWND, act: impl FnOnce(&mut CaptureScreen) -> Change) {
 fn look_for_parts(window: HWND) {
     let wanted = STATE.with_borrow_mut(|s| {
         let open = s.as_mut()?.open.as_mut().filter(|open| !open.looking)?;
-        let wanted = open.screen.wants_parts()?;
+        let wanted = open.capture.screen().wants_parts()?;
         open.looking = true;
         Some((wanted, open.area))
     });
@@ -245,8 +349,9 @@ fn look_for_parts(window: HWND) {
 fn show_menu(window: HWND) {
     let wanted = STATE.with_borrow_mut(|s| {
         let s = s.as_mut()?;
-        let screen = &mut s.open.as_mut()?.screen;
-        let button = screen.take_menu()?;
+        let capture = &mut s.open.as_mut()?.capture;
+        let button = capture.take_menu()?;
+        let screen = capture.screen();
         Some((s.menu.clone(), screen.bar().rest.clone(), screen.tool(), Point { x: button.right(), y: screen.bar().area.bottom() + 8 }))
     });
     let Some((menu, tools, chosen, at)) = wanted else { return };
@@ -281,26 +386,17 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
             return 0;
         }
         WM_SETCURSOR => {
-            let cursor = STATE.with(|s| s.try_borrow().ok().and_then(|s| Some(s.as_ref()?.open.as_ref()?.screen.cursor())));
-            let cursor = match cursor.unwrap_or(Cursor::Cross) {
-                Cursor::Cross => IDC_CROSS,
-                Cursor::Arrow => IDC_ARROW,
-                Cursor::Hand => IDC_HAND,
-                Cursor::Move => IDC_SIZEALL,
-                Cursor::Sideways => IDC_SIZEWE,
-                Cursor::UpAndDown => IDC_SIZENS,
-                Cursor::Falling => IDC_SIZENWSE,
-                Cursor::Rising => IDC_SIZENESW,
-            };
-            SetCursor(LoadCursorW(null_mut(), cursor));
+            let cursor = STATE.with(|s| s.try_borrow().ok().and_then(|s| Some(s.as_ref()?.open.as_ref()?.capture.cursor())));
+            pane_window::show_cursor(Some(cursor.unwrap_or(oddsnap_editor::Cursor::Cross)));
             return 1;
         }
         WM_MOUSEMOVE => {
             let mut waits = false;
+            let mouse = Mouse { what: What::Move, at: point(l), held: held(), pen: is_pen(), now: now() };
             handle(window, |s| {
-                let change = s.pointer_moved(point(l));
-                waits = s.waits_for_tip();
-                change
+                let step = s.mouse(mouse);
+                waits = s.screen().waits_for_tip();
+                step
             });
             if waits {
                 SetTimer(window, TIP, TIP_DELAY, None);
@@ -311,7 +407,10 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
             // These are on the screen, not in the window.
             let mut p = POINT { x: i32::from(l as i16), y: i32::from((l >> 16) as i16) };
             ScreenToClient(window, &mut p);
-            handle(window, |s| s.wheel((w >> 16) as i16 > 0, Point { x: p.x, y: p.y }));
+            let steps = input(|input| pane_window::wheel_steps(&mut input.wheel, i32::from((w >> 16) as i16))).unwrap_or(0);
+            for _ in 0..steps.abs() {
+                mouse(window, What::Wheel(steps > 0), Point { x: p.x, y: p.y });
+            }
             look_for_parts(window);
         }
         PARTS => {
@@ -321,43 +420,66 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
                     open.looking = false;
                 }
             });
-            handle(window, |s| s.set_parts(of, at, &parts));
+            handle(window, |s| s.with_screen(|s| s.set_parts(of, at, &parts)));
             // The pointer can be somewhere else by now.
             look_for_parts(window);
         }
-        WM_LBUTTONDBLCLK => {
-            SetCapture(window);
-            handle(window, |s| s.pointer_pressed_twice(point(l)));
-        }
         WM_TIMER if w == TIP => {
             KillTimer(window, TIP);
-            handle(window, |s| s.show_tip());
+            handle(window, |s| s.with_screen(|s| s.show_tip()));
         }
-        WM_LBUTTONDOWN => {
-            SetCapture(window);
-            handle(window, |s| s.pointer_pressed(point(l)));
+        WM_TIMER if w == TICK => {
+            KillTimer(window, TICK);
+            input(|input| input.due = None);
+            handle(window, |s| s.tick(now()));
         }
+        WM_LBUTTONDOWN => press(window, MouseButton::Left, point(l)),
+        WM_RBUTTONDOWN => press(window, MouseButton::Right, point(l)),
         WM_LBUTTONUP => {
-            handle(window, |s| s.pointer_released(point(l)));
+            mouse(window, What::Release(MouseButton::Left), point(l));
             ReleaseCapture();
             show_menu(window);
         }
-        WM_KEYDOWN if w == usize::from(VK_ESCAPE) => handle(window, |s| s.cancel()),
-        WM_KEYDOWN => {
-            let key = match w as u16 {
-                VK_RETURN => Key::Enter,
-                VK_LEFT => Key::Left,
-                VK_UP => Key::Up,
-                VK_RIGHT => Key::Right,
-                VK_DOWN => Key::Down,
-                VK_TAB => Key::Tab,
-                _ => return DefWindowProcW(window, message, w, l),
-            };
-            handle(window, |s| s.key(key));
+        WM_RBUTTONUP => {
+            mouse(window, What::Release(MouseButton::Right), point(l));
+            ReleaseCapture();
+        }
+        WM_KEYDOWN | WM_SYSKEYDOWN if w != usize::from(VK_PROCESSKEY) => {
+            let taken = handle(window, |s| s.key(w as u32, held(), now()));
+            input(|input| input.skips_letter = taken);
+            if !taken {
+                return DefWindowProcW(window, message, w, l);
+            }
+        }
+        WM_CHAR => {
+            let typed = input(|input| if input.skips_letter { None } else { pane_window::letter(&mut input.half, w as u16) });
+            if let Some(letter) = typed.flatten() {
+                handle(window, |s| s.text(letter.encode_utf8(&mut [0; 4])));
+            }
+        }
+        // Its key did something, so it must not beep.
+        WM_SYSCHAR if input(|input| input.skips_letter) == Some(true) => {}
+        // What is typed is drawn here, and only the letters that can be chosen by Windows.
+        WM_IME_SETCONTEXT => return DefWindowProcW(window, message, w, l & !(ISC_SHOWUICOMPOSITIONWINDOW as isize)),
+        WM_IME_STARTCOMPOSITION => place_letters(window),
+        WM_IME_COMPOSITION => {
+            let (done, composing) = pane_window::composed(window, l as u32);
+            if let Some(text) = done {
+                handle(window, |s| s.compose("", 0));
+                handle(window, |s| s.text(&text));
+            }
+            if let Some((text, caret)) = composing {
+                handle(window, |s| s.compose(&text, caret));
+            }
+            place_letters(window);
+        }
+        WM_IME_ENDCOMPOSITION => {
+            handle(window, |s| s.compose("", 0));
         }
         // The picture no longer fits the monitor.
-        WM_DISPLAYCHANGE => handle(window, |s| s.cancel()),
-        WM_CLOSE => handle(window, |s| s.cancel()),
+        WM_DISPLAYCHANGE | WM_CLOSE => {
+            handle(window, CaptureBoard::cancel);
+        }
         _ => return DefWindowProcW(window, message, w, l),
     }
     0

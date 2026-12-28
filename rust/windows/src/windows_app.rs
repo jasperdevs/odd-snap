@@ -35,6 +35,8 @@ use oddsnap_core::look::{Color, Look};
 use oddsnap_core::message::{Kind, Message};
 use oddsnap_core::read_text::short;
 use oddsnap_core::settings::Settings;
+use oddsnap_drawing::Document;
+use oddsnap_editor::CaptureBoard;
 use oddsnap_core::tools::{arrange, icon_of, Kind as ToolKind, Tool};
 use oddsnap_history::{Kind as Captured, NoteKind};
 use oddsnap_languages::{content_code, Arg, Texts};
@@ -443,6 +445,9 @@ impl App {
 
     fn tip(&self, action: &Action) -> String {
         match action {
+            Action::Tool(tool) if tool.kind == ToolKind::Drawing => {
+                oddsnap_editor::toolset::tip(tool, &self.text(tool.label), &oddsnap_editor::toolset::shortcuts(&self.values.borrow().to_json()), false)
+            }
             Action::Tool(tool) => match self.shortcut(tool.id) {
                 Some(shortcut) => format!("{}  ({shortcut})", self.text(tool.label)),
                 None => self.text(tool.label),
@@ -450,6 +455,18 @@ impl App {
             Action::More => self.text("More tools"),
             Action::Color => self.text("Color"),
             Action::Close => self.text("Close (Esc)"),
+        }
+    }
+
+    /// What was chosen while drawing, like the color. By the names in the settings file.
+    fn keep_choices(&self, changed: Vec<(&'static str, Value)>) {
+        let mut new = self.values.borrow().clone();
+        let mut any = false;
+        for (name, value) in changed {
+            any |= *new.get(name) != value && new.set(name, value);
+        }
+        if any {
+            settings::replace(self, new);
         }
     }
 
@@ -634,7 +651,7 @@ fn choose_area(app: &App, command: &str) {
     let tool = if command.starts_with('_') || command == USUAL { app.settings.borrow().first_tool } else { command };
     let adjust = app.settings.borrow().adjust.then(|| [app.text("Capture"), app.text("Cancel")]);
     app.area.set(area);
-    app.overlay.open(&monitor, area, picture, &app.settings.borrow(), Start { tool, tip: &|action| app.tip(action), adjust, prompt: None });
+    app.overlay.open(&monitor, area, picture, &app.settings.borrow(), Start { tool, tip: &|action| app.tip(action), adjust, prompt: None, settings: edit::settings_of_app(), words: edit::words() });
 }
 
 /// All screens. `frozen` is what the capture screen covered, which stays as it was then.
@@ -772,9 +789,13 @@ fn tray_menu(app: &Rc<App>) {
     }
 }
 
-fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
+fn finish(outcome: Outcome, capture: &CaptureBoard) {
     let Some(app) = APP.with(|a| a.borrow().clone()) else { return };
+    app.keep_choices(capture.settings());
+    let (Image { pixels, width, .. }, frozen) = (capture.picture(), capture.frozen());
+    let width = *width;
     if let Outcome::Color(at) = outcome {
+        let pixels = &frozen.pixels;
         let color = labels::hex(pixels[(at.y * width + at.x) as usize]);
         app.sounds.play(Heard::Color);
         app.note(NoteKind::Color, &color, "");
@@ -847,12 +868,19 @@ fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
         _ => {}
     }
     let Some(mut image) = Image::cut(pixels, width, &outcome) else { return };
+    let mut document = match &outcome {
+        Outcome::Area(area) | Outcome::Window(area) => capture.document(*area),
+        _ => None,
+    };
     if let Outcome::Window(area) = &outcome {
         if let Some(window) = window_list::at(on_screen(area)) {
             app.round_corners(&mut image, window);
+            if let Some(document) = &mut document {
+                app.round_corners(&mut document.picture.image, window);
+            }
         }
     }
-    keep(&app, image);
+    keep_with(&app, image, document);
 }
 
 fn read_text(app: &App, image: Image) {
@@ -863,11 +891,16 @@ fn read_text(app: &App, image: Image) {
 
 /// Copies, saves and shows it, as the settings say, or opens it in the editor first.
 fn keep(app: &App, image: Image) {
+    keep_with(app, image, None);
+}
+
+/// `document` is the same with its drawings apart.
+fn keep_with(app: &App, image: Image, document: Option<Document>) {
     // An AI gets it at once, and the editor would save one that is only copied.
     if app.values.borrow().is_on("OpenEditorAfterCapture") && !app.copy_only.get() && !app.redirects.get() {
-        return edit::open_new(app, image, None);
+        return edit::open_new(app, image, document);
     }
-    keep::keep(app, image, keep::With::default());
+    keep::keep(app, image, keep::With { document, ..Default::default() });
 }
 
 /// Does something slow on another thread. `on_message` gets this message with what it gave.

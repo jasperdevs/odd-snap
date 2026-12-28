@@ -103,7 +103,7 @@ pub(super) fn start(app: &App, format: Option<Recorded>) {
     *app.wanted.borrow_mut() = Some(Wanted { formats, settings, ffmpeg, behind });
     app.area.set(area);
     app.sounds.prepare_record_start();
-    let start = Start { tool: "rect", tip: &|_| String::new(), adjust, prompt: Some(prompt) };
+    let start = Start { tool: "rect", tip: &|_| String::new(), adjust, prompt: Some(prompt), settings: edit::settings_of_app(), words: edit::words() };
     app.overlay.open(&monitor, area, picture, &app.settings.borrow(), start);
 }
 
