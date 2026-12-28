@@ -35,6 +35,9 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
   are GTK 4 with libadwaita. On a Mac everything is AppKit.
 - A file is only deleted for good when the user said so. Without a recycle bin nothing is deleted, and that is told.
 
+- GitHub's machines use the same version of Rust as this PC (1.95.0). The first run there stopped early: a newer version had
+  a new style rule, and Linux had no GTK. So nothing was tested there yet.
+
 ## Parts
 "Never ran" means no window was opened and no sound played, since the user heard earlier tests. Those parts have tests with
 made-up windows, which keep pictures in memory. The app on Windows was switched to the windows that all systems share after
