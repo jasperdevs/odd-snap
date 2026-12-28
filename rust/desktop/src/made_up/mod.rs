@@ -70,10 +70,11 @@ pub mod events {
 
 pub mod surface {
     use crate::events::Handle;
-    use crate::surface::{Input, Listener, Readable, Start};
+    use crate::surface::{Input, Listener, Start};
     use oddsnap_core::geometry::{Point, Rect};
     use oddsnap_core::image::Image;
     use oddsnap_core::look::Color;
+    use oddsnap_core::readable::Readable;
     use oddsnap_editor::Cursor;
     use std::cell::{Cell, RefCell};
     use std::collections::BTreeMap;
@@ -87,6 +88,7 @@ pub mod surface {
         pub picture: Image,
         pub is_shown: bool,
         pub opacity: f32,
+        pub color: Option<Color>,
         pub cursor: Option<Cursor>,
         pub caret: Option<Rect>,
         pub timers: BTreeMap<usize, u32>,
@@ -137,7 +139,7 @@ pub mod surface {
         let title = if let crate::surface::Kind::Titled { title, .. } = &start.kind { title.clone() } else { String::new() };
         let picture = Image { pixels: Vec::new(), width: 0, height: 0 };
         let made = Made {
-            start, title, picture, is_shown: false, opacity: 1.0, cursor: None, caret: None, timers: BTreeMap::new(), readable: Vec::new(), wants_draw: false, listener,
+            start, title, picture, is_shown: false, opacity: 1.0, color: None, cursor: None, caret: None, timers: BTreeMap::new(), readable: Vec::new(), wants_draw: false, listener,
         };
         OPEN.with_borrow_mut(|open| open.insert(id, made));
         Some(Handle(id))
@@ -182,6 +184,12 @@ pub mod surface {
         wanted
     }
 
+    pub fn fill(window: Handle, color: Color) {
+        with(window, |made| made.color = Some(color));
+    }
+
+    pub fn keep_out(_keeps: bool) {}
+
     pub fn set_opacity(window: Handle, opacity: f32) {
         with(window, |made| made.opacity = opacity);
     }
@@ -197,7 +205,7 @@ pub mod surface {
         with(window, |made| made.start.area).unwrap_or(Rect::EMPTY)
     }
 
-    pub fn frame() -> [i32; 4] {
+    pub fn frame(_scale: f32, _can_be_sized: bool) -> [i32; 4] {
         [1, 31, 1, 1]
     }
 
@@ -300,6 +308,10 @@ pub mod screen {
 
     pub fn has_contrast() -> bool {
         false
+    }
+
+    pub fn contrast_theme(_scale: f32) -> Option<oddsnap_core::look::Look> {
+        None
     }
 
     pub fn reduces_motion() -> bool {

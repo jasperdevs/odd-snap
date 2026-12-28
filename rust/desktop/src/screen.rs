@@ -4,7 +4,7 @@ use crate::events::Handle;
 use crate::system::screen as system;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
-use oddsnap_core::look::Color;
+use oddsnap_core::look::{Color, Look};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Monitor {
@@ -61,6 +61,16 @@ pub fn accent() -> Option<Color> {
 
 pub fn has_contrast() -> bool {
     system::has_contrast()
+}
+
+/// The colors of what OddSnap draws, on a monitor with this scale.
+pub fn look(scale: f32) -> Look {
+    system::contrast_theme(scale).unwrap_or_else(|| {
+        let is_dark = is_dark();
+        let usual = if is_dark { Color::rgb(76, 194, 255) } else { Color::rgb(0, 95, 184) };
+        let look = Look::new(is_dark, accent().unwrap_or(usual), scale);
+        Look { has_contrast: has_contrast(), ..look }
+    })
 }
 
 /// The user turned movement off for the whole system.

@@ -4,6 +4,7 @@ use crate::events::Handle;
 use crate::system::surface as system;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::look::Color;
+use oddsnap_core::readable::Readable;
 use oddsnap_drawing::Modifiers;
 use oddsnap_editor::{Cursor, MouseButton};
 use std::path::PathBuf;
@@ -29,6 +30,17 @@ pub enum Kind {
     },
 }
 
+/// Whether pictures and recordings of the screen, by OddSnap or by others, have a window. Where the system cannot leave out
+/// windows, `hide_from_picture` hides them for a moment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InCaptures {
+    Always,
+    /// Unless the user wants to keep OddSnap out, see `keep_out`.
+    Usually,
+    /// Then there is no window if it cannot be left out while something is recorded.
+    Never,
+}
+
 #[derive(Clone, Debug)]
 pub struct Start {
     pub kind: Kind,
@@ -38,9 +50,7 @@ pub struct Start {
     pub blends: bool,
     /// The mouse goes to whatever is below.
     pub is_click_through: bool,
-    /// Pictures and recordings of the screen have it too. Where the system cannot leave out the others, `unseen` hides
-    /// them for a moment.
-    pub is_in_captures: bool,
+    pub in_captures: InCaptures,
     pub right_to_left: bool,
 }
 
@@ -120,6 +130,11 @@ pub fn want_draw(window: Handle) {
     system::want_draw(window);
 }
 
+/// One color all over instead of a picture, for large windows. It can be see-through with `blends`.
+pub fn fill(window: Handle, color: Color) {
+    system::fill(window, color);
+}
+
 /// How solid all of it is, from 0 to 1.
 pub fn set_opacity(window: Handle, opacity: f32) {
     system::set_opacity(window, opacity);
@@ -135,9 +150,9 @@ pub fn area(window: Handle) -> Rect {
     system::area(window)
 }
 
-/// What the frame adds on each side of a titled window: left, top, right, bottom.
-pub fn frame() -> [i32; 4] {
-    system::frame()
+/// What the frame adds on each side of a titled window on a monitor with this scale: left, top, right, bottom.
+pub fn frame(scale: f32, can_be_sized: bool) -> [i32; 4] {
+    system::frame(scale, can_be_sized)
 }
 
 /// The scale of the monitor it is on.
@@ -145,7 +160,8 @@ pub fn scale(window: Handle) -> f32 {
     system::scale(window)
 }
 
-/// In front of the other windows and with the keyboard, also when it was minimized.
+/// In front of the other windows and with the keyboard, also when it was minimized. If a window that belongs to it is
+/// open, that one gets the keyboard.
 pub fn activate(window: Handle) {
     system::activate(window);
 }
@@ -188,32 +204,22 @@ pub fn stop_timer(window: Handle, which: usize) {
     system::stop_timer(window, which);
 }
 
-/// The names and places of what is drawn in it, for screen readers. Called again when that changes.
+/// What is drawn in it, for screen readers. Called again when that changes. Pressing one with a screen reader is a click
+/// in the middle of it: `Input::Move`, `Press` and `Release`.
 pub fn set_readable(window: Handle, parts: Vec<Readable>) {
     system::set_readable(window, parts);
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Readable {
-    pub name: String,
-    pub role: Role,
-    pub area: Rect,
-    pub is_pressed: bool,
-    pub has_focus: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Role {
-    Button,
-    Toggle,
-    Text,
-    Picture,
 }
 
 /// Until the button of the mouse is up: gives a file to another program. True when one took it. `picture` is what is
 /// seen under the pointer.
 pub fn drag(window: Handle, file: &std::path::Path, picture: Option<&oddsnap_core::image::Image>) -> Result<bool, String> {
     system::drag(window, file, picture)
+}
+
+/// Leaves all windows that are `InCaptures::Usually` out of captures, now and later, and those of the settings too. Does
+/// nothing where the system cannot do that.
+pub fn keep_out(keeps: bool) {
+    system::keep_out(keeps);
 }
 
 /// Hides those that would be in a picture of the screen, for systems that cannot leave them out, until this is dropped.
