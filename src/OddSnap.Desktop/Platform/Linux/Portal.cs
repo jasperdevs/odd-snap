@@ -221,6 +221,38 @@ internal sealed class Portal
 
     public sealed record Screencast(SafeFileHandle Remote, IReadOnlyList<SharedMonitor> Monitors, bool HasPointer, Action Close);
 
+    /// <summary>The cursor modes the ScreenCast portal offers (1 hidden, 2 embedded, 4 metadata).</summary>
+    private async Task<uint?> CursorModes()
+    {
+        var value = await _bus.CallMethodAsync(Compose(Service, Root, "org.freedesktop.DBus.Properties", "Get", "ss", static (ref MessageWriter writer) =>
+        {
+            writer.WriteString(Prefix + "ScreenCast");
+            writer.WriteString("AvailableCursorModes");
+        }), static (message, _) => message.GetBodyReader().ReadVariantValue(), null);
+        var inner = value.Type == VariantValueType.Variant ? value.GetVariantValue() : value;
+        return inner.Type == VariantValueType.UInt32 ? inner.GetUInt32() : null;
+    }
+
+    /// <summary>
+    /// Which cursor mode to ask for (1 hidden, 2 embedded, 4 metadata). Without a cursor wish it is always
+    /// hidden, even if a portal offered only embedded. With one, the first offered preference wins.
+    /// </summary>
+    internal static uint ChooseCursorMode(bool pointer, uint? available)
+    {
+        if (!pointer)
+            return 1u;
+        if (available is not { } modes)
+            return 2u;
+        foreach (uint wanted in new uint[] { 2, 1, 4 })
+            if ((modes & wanted) != 0)
+                return wanted;
+        return 1u; // advertises nothing usable here: hidden is the base mode every portal answers to
+    }
+
+    private uint? _cursorModes;
+    private bool _cursorModesRead, _cursorModeWarned;
+    private DateTime _cursorModesRetryAfter;
+
     /// <summary>
     /// The screen as a stream of PipeWire. The user chooses the monitors the first time, and <paramref name="permission"/>
     /// keeps that answer for the next one.
@@ -230,9 +262,30 @@ internal sealed class Portal
         var opened = WaitForUser<(Screencast, string?)?>(async () =>
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            if (!_cursorModesRead && DateTime.UtcNow >= _cursorModesRetryAfter)
+            {
+                try
+                {
+                    _cursorModes = await CursorModes().WaitAsync(TimeSpan.FromSeconds(5), timeout.Token);
+                    _cursorModesRead = true;
+                }
+                catch (DBusErrorReplyException ex) when (ex.ErrorName is "org.freedesktop.DBus.Error.UnknownProperty" or "org.freedesktop.DBus.Error.UnknownInterface" or "org.freedesktop.DBus.Error.UnknownMethod")
+                { _cursorModes = null; _cursorModesRead = true; } // definitively not there on this portal
+                catch (Exception)
+                {
+                    _cursorModes = null; // not an answer: wait a while before paying for the question again
+                    _cursorModesRetryAfter = DateTime.UtcNow.AddSeconds(30);
+                }
+            }
             if (await OpenSession("ScreenCast", [], timeout.Token) is not { } session)
                 return null;
-            var options = new Dictionary<string, VariantValue> { ["types"] = 1u, ["multiple"] = true, ["cursor_mode"] = pointer ? 2u : 1u, ["persist_mode"] = 2u };
+            uint cursorMode = ChooseCursorMode(pointer, _cursorModes);
+            if (pointer && cursorMode != 2u && !_cursorModeWarned)
+            {
+                _cursorModeWarned = true;
+                AppDiagnostics.LogWarning("linux.cursor", "The desktop portal does not offer the cursor embedded in a screencast. Pictures and recordings go on without it.");
+            }
+            var options = new Dictionary<string, VariantValue> { ["types"] = 1u, ["multiple"] = true, ["cursor_mode"] = cursorMode, ["persist_mode"] = 2u };
             if (permission is not null)
                 options["restore_token"] = permission;
             if (await Request("ScreenCast", "SelectSources", "oa{sv}", (ref MessageWriter writer) => writer.WriteObjectPath(session), options, timeout.Token) is null
@@ -258,7 +311,7 @@ internal sealed class Portal
                 writer.WriteObjectPath(session);
                 writer.WriteDictionary(new Dictionary<string, VariantValue>());
             }), static (message, _) => message.GetBodyReader().ReadHandle<SafeFileHandle>()!, null);
-            return (new Screencast(remote, monitors, pointer, () => CloseSession(session)),
+            return (new Screencast(remote, monitors, cursorMode == 2u, () => CloseSession(session)),
                 started.TryGetValue("restore_token", out var token) ? token.GetString() : null);
         }, TimeSpan.FromMinutes(2));
         return opened;

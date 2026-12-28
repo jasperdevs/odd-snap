@@ -32,13 +32,27 @@ public static class ScreenCapture
 
     public static (Bitmap Bitmap, Rectangle Bounds) CaptureCurrentScreenLowLatency(bool includeCursor = false) => CaptureCurrentScreen(includeCursor);
 
-    public static Bitmap CaptureRegion(Rectangle region, bool includeCursor = false) => CaptureWindowExclusion.RunWithoutIntersectingWindows(region, () =>
+    /// <summary>True while a scrolling frame is captured. Only the expensive screencast picture skips its turn then, never the fast ways.</summary>
+    [ThreadStatic] internal static bool ScrollingFrame;
+
+    /// <param name="scrolling">True for one frame of a scrolling capture, where a fresh screencast per frame would be far too slow.</param>
+    public static Bitmap CaptureRegion(Rectangle region, bool includeCursor = false, bool scrolling = false) => CaptureWindowExclusion.RunWithoutIntersectingWindows(region, () =>
     {
-        var picture = Desktop.Current.Capture(region, includeCursor);
-        if (includeCursor)
-            using (var graphics = Graphics.FromImage(picture))
-                DrawPointer(graphics, region);
-        return picture;
+        bool wasScrolling = ScrollingFrame;
+        ScrollingFrame = scrolling;
+        try
+        {
+            var capture = Desktop.Current.Capture(region, includeCursor);
+            var picture = capture.Picture;
+            if (includeCursor && !capture.PointerIncluded)
+                using (var graphics = Graphics.FromImage(picture))
+                    DrawPointer(graphics, region);
+            return picture;
+        }
+        finally
+        {
+            ScrollingFrame = wasScrolling;
+        }
     });
 
     private static void DrawPointer(Graphics graphics, Rectangle region)

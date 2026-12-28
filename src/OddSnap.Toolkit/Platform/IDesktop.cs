@@ -15,6 +15,11 @@ public sealed record PointerPicture(Bitmap Picture, Point HotSpot, Point Positio
     public void Dispose() => Picture.Dispose();
 }
 
+/// <summary>A capture, and whether the system already put the pointer into it.</summary>
+/// <param name="Picture">What was on the screen.</param>
+/// <param name="PointerIncluded">True when the pointer is in <paramref name="Picture"/> and must not be drawn again.</param>
+public sealed record CaptureResult(Bitmap Picture, bool PointerIncluded);
+
 /// <summary>
 /// Everything OddSnap needs from the system that no library does for all of them. One implementation per system, and
 /// nothing else in the app asks which one it runs on.
@@ -26,11 +31,13 @@ public interface IDesktop
     IReadOnlyList<Monitor> Monitors { get; }
     Point PointerPosition { get; }
     void MovePointer(Point position);
+
+    /// <summary>The pointer right now, or null when the system cannot tell in the moment, for example on Wayland outside of an X window.</summary>
     PointerPicture? GetPointer();
 
-    /// <summary>What is on the screen now. The parts outside of every monitor are black.</summary>
+    /// <summary>What is on the screen now, and whether the pointer is already in it. The parts outside of every monitor are black.</summary>
     /// <param name="pointer">Whether to show it, for systems that draw it themselves because <see cref="GetPointer"/> can't.</param>
-    Bitmap Capture(Rectangle area, bool pointer = false);
+    CaptureResult Capture(Rectangle area, bool pointer = false);
 
     /// <summary>One window without anything in front of or behind it, see-through where it is. Null when the system can't.</summary>
     Bitmap? CaptureWindow(nint window);

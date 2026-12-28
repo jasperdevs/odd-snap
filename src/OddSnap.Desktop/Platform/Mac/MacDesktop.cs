@@ -78,7 +78,7 @@ internal sealed unsafe class MacDesktop : IDesktop
         CGRequestScreenCaptureAccess();
     });
 
-    public Bitmap Capture(Rectangle area, bool pointer = false) => MacScreen.Capture(area);
+    public CaptureResult Capture(Rectangle area, bool pointer = false) => new(MacScreen.Capture(area), false);
     public Bitmap? CaptureWindow(nint window) => NumberOf(window) is var number && number != 0 ? MacScreen.CaptureWindow(number) : null;
     public IScreenStream OpenStream(Rectangle area, bool pointer) => MacScreen.OpenStream(area, pointer);
 

@@ -18,7 +18,7 @@ internal static class Flashes
         var part = Rectangle.Inflate(area, -30, -20);
         Point inside = new(20, 20), outside = new(part.Width - 20, part.Height - 20);
         Color At(Bitmap picture, Point at) => picture.GetPixel(part.X - area.X + at.X, part.Y - area.Y + at.Y);
-        Bitmap Shoot() => Toolkit.Desktop.Current.Capture(area);
+        Bitmap Shoot() => Toolkit.Desktop.Current.Capture(area).Picture;
         int before = Find(null).Count;
 
         if (!Toolkit.Desktop.Current.BlendsWindows)
