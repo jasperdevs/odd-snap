@@ -80,6 +80,11 @@ pub fn window_in_front() -> Handle {
     if own.is_null() { window_list::active().map_or(own, |window| Handle(window.into())) } else { own }
 }
 
+pub fn set_language(chosen: &str) {
+    let texts = oddsnap_languages::Texts::new(chosen, &language());
+    *super::TEXTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(texts);
+}
+
 pub fn give_memory_back() {
     surface::give_memory_back();
     screen::give_memory_back();
@@ -89,6 +94,16 @@ pub fn give_memory_back() {
     unsafe {
         libc::malloc_trim(0);
     }
+}
+
+/// Without what it shares with other programs.
+pub fn memory_in_use() -> Option<u64> {
+    let text = std::fs::read_to_string("/proc/self/statm").ok()?;
+    let mut pages = text.split_whitespace().skip(1).map_while(|pages| pages.parse::<u64>().ok());
+    let (all, shared) = (pages.next()?, pages.next()?);
+    // SAFETY: only a question.
+    let page = u64::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }).ok()?;
+    Some(all.saturating_sub(shared) * page)
 }
 
 pub fn keep_awake(why: &str) -> portal::Awake {

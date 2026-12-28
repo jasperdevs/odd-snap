@@ -43,7 +43,7 @@ impl Drop for Handle {
 }
 
 impl Folders {
-    pub fn of_this_user() -> Result<Self> {
+    pub fn of_this_user() -> std::io::Result<Self> {
         Ok(Self {
             app_data: known_folder(&FOLDERID_RoamingAppData)?,
             local_app_data: known_folder(&FOLDERID_LocalAppData)?,
@@ -66,7 +66,7 @@ fn known_folder(id: &GUID) -> Result<PathBuf> {
 pub fn this_copy(names: &Names, registry: &str) -> std::io::Result<Copy> {
     let store = store::package_folder();
     let old = entries::old_install(names, registry);
-    Ok(Copy::find(&std::env::current_exe()?, Known { store_folder: store.as_deref(), old_install: old.as_deref() }))
+    Ok(Copy::find(&std::env::current_exe()?, Known { store_folder: store.as_deref(), old_install: old.as_deref(), ..Known::default() }))
 }
 
 /// Before the first window. The shortcut of the installer has the same, so the windows are grouped with it.

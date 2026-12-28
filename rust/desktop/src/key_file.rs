@@ -19,7 +19,8 @@ fn random<const N: usize>() -> io::Result<[u8; N]> {
 
 fn read_key(file: &Path) -> io::Result<Option<[u8; 32]>> {
     match std::fs::read(file) {
-        Ok(bytes) => Ok(bytes.try_into().ok()),
+        // Cut off, for example by a full disk.
+        Ok(bytes) => bytes.try_into().map(Some).map_err(|_| io::ErrorKind::InvalidData.into()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }
@@ -34,11 +35,17 @@ fn key(file: &Path) -> io::Result<[u8; 32]> {
     if let Some(folder) = file.parent() {
         std::fs::create_dir_all(folder)?;
     }
+    // Not there before all of it is written.
+    let next = file.with_extension("new");
     let mut options = std::fs::File::options();
     options.write(true).create(true).truncate(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    options.open(file)?.write_all(&key)?;
+    let mut open = options.open(&next)?;
+    open.write_all(&key)?;
+    open.sync_all()?;
+    drop(open);
+    std::fs::rename(&next, file)?;
     Ok(key)
 }
 
@@ -90,6 +97,17 @@ mod tests {
         }
         assert_ne!(protect(&file.0, b"a"), protect(&file.0, b"a"));
         assert_eq!(unprotect(&file.0, &[1; 20]), None);
+    }
+
+    #[test]
+    fn a_key_that_was_cut_off_is_not_replaced() {
+        let file = File::new("cut");
+        std::fs::create_dir_all(file.0.parent().unwrap()).unwrap();
+        for bytes in [&b""[..], &[7; 31]] {
+            std::fs::write(&file.0, bytes).unwrap();
+            assert_eq!((protect(&file.0, b"a"), unprotect(&file.0, &[1; 40])), (None, None));
+            assert_eq!(std::fs::read(&file.0).unwrap(), bytes);
+        }
     }
 
     /// Made with `AesGcm` of .NET as the C# app does it.

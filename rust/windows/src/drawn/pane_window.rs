@@ -55,7 +55,8 @@ struct Inner<P: Pane + 'static> {
     /// Not there any more once it is closed.
     window: Cell<Handle>,
     right_to_left: bool,
-    ui_scale: f32,
+    words: Words,
+    ui_scale: Cell<f32>,
     pane: RefCell<P>,
     shown: RefCell<Image>,
     /// What looks different since it was drawn.
@@ -70,6 +71,34 @@ struct Inner<P: Pane + 'static> {
     /// As they were last told to the window.
     cursor: Cell<Option<Option<Cursor>>>,
     caret: Cell<Option<Option<Rect>>>,
+}
+
+trait Restyled {
+    fn restyle(&self, ui_scale: f32);
+}
+
+thread_local! {
+    static OPEN: RefCell<Vec<Weak<dyn Restyled>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The language or the size for everything is another one.
+pub fn restyle_all(ui_scale: f32) {
+    let all: Vec<_> = OPEN.with_borrow(|open| open.iter().filter_map(Weak::upgrade).collect());
+    all.iter().for_each(|window| window.restyle(ui_scale));
+}
+
+impl<P: Pane + 'static> Restyled for Inner<P> {
+    fn restyle(&self, ui_scale: f32) {
+        let window = self.window.get();
+        if window.is_null() {
+            return;
+        }
+        self.ui_scale.set(ui_scale);
+        if let Ok(pane) = self.pane.try_borrow() {
+            surface::set_title(window, &(self.words)(pane.title()));
+        }
+        self.rescaled();
+    }
 }
 
 /// A window of this size in the middle of `around`, inside of `area`.
@@ -113,7 +142,8 @@ impl<P: Pane + 'static> Window<P> {
             me: me.clone(),
             window: Cell::default(),
             right_to_left,
-            ui_scale,
+            words,
+            ui_scale: Cell::new(ui_scale),
             pane: RefCell::new(pane),
             shown: RefCell::new(Image { pixels: Vec::new(), width: 0, height: 0 }),
             changed: Cell::new(Rect::EMPTY),
@@ -125,6 +155,11 @@ impl<P: Pane + 'static> Window<P> {
             due: Cell::default(),
             cursor: Cell::default(),
             caret: Cell::default(),
+        });
+        let restyled: Weak<dyn Restyled> = inner.me.clone();
+        OPEN.with_borrow_mut(|open| {
+            open.retain(|window| window.strong_count() > 0);
+            open.push(restyled);
         });
         let hears = inner.clone();
         let window = surface::open(start, Rc::new(move |_, input| hears.hears(input)))?;
@@ -312,7 +347,7 @@ impl<P: Pane + 'static> Inner<P> {
     }
 
     fn scale(&self) -> f32 {
-        surface::scale(self.window.get()) * self.ui_scale
+        surface::scale(self.window.get()) * self.ui_scale.get()
     }
 
     /// The inside has another size.
@@ -328,6 +363,15 @@ impl<P: Pane + 'static> Inner<P> {
         surface::color_title(self.window.get(), title_back(&look), look.is_dark());
         self.act(|pane| pane.set_look(look, look.has_contrast));
         self.draw_later(self.all());
+    }
+
+    fn rescaled(&self) {
+        self.follow_the_look();
+        let fixed = self.pane.try_borrow().ok().filter(|pane| pane.smallest().is_none()).map(|pane| pane.opening_size());
+        if let Some((w, h)) = fixed {
+            let area = surface::area(self.window.get());
+            surface::place(self.window.get(), Rect { w, h, ..area });
+        }
     }
 
     fn mouse(&self, what: What, at: Point, pen: bool) -> bool {
@@ -382,14 +426,7 @@ impl<P: Pane + 'static> Inner<P> {
                     self.sized(width, height);
                 }
             }
-            Input::Scaled(_) => {
-                self.follow_the_look();
-                let fixed = self.pane.try_borrow().ok().filter(|pane| pane.smallest().is_none()).map(|pane| pane.opening_size());
-                if let Some((w, h)) = fixed {
-                    let area = surface::area(self.window.get());
-                    surface::place(self.window.get(), Rect { w, h, ..area });
-                }
-            }
+            Input::Scaled(_) => self.rescaled(),
             Input::LooksChanged => self.follow_the_look(),
             Input::CloseWanted => {
                 self.act(|pane| pane.close());

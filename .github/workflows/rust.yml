@@ -21,15 +21,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, name: Windows }
+          - { os: windows-latest, rid: win-x64, name: Windows }
           # The oldest Linux and the two kinds of Mac that OddSnap has packages for.
-          - { os: ubuntu-22.04, name: Linux x64 }
-          - { os: ubuntu-22.04-arm, name: Linux Arm }
-          - { os: macos-15, name: Mac Apple silicon }
-          - { os: macos-15-intel, name: Mac Intel }
+          - { os: ubuntu-22.04, rid: linux-x64, name: Linux x64 }
+          - { os: ubuntu-22.04-arm, rid: linux-arm64, name: Linux Arm }
+          - { os: macos-15, rid: osx-arm64, name: Mac Apple silicon }
+          - { os: macos-15-intel, rid: osx-x64, name: Mac Intel }
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.name }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       CARGO_TERM_COLOR: never
       # The version this is written with. A newer one can have new rules, and then nothing is tested.
@@ -46,7 +46,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev xvfb openbox picom xdotool imagemagick tesseract-ocr pulseaudio dbus-x11 x11-xserver-utils fonts-cantarell fonts-noto-core
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev xvfb openbox picom xdotool xclip dbus libglib2.0-bin librsvg2-common libgdk-pixbuf2.0-bin imagemagick tesseract-ocr pulseaudio dbus-x11 x11-xserver-utils fonts-cantarell fonts-noto-core
       - run: rustup toolchain install 1.95.0 --profile minimal --component clippy
       - uses: actions/cache@v4
         with:
@@ -89,8 +89,10 @@ jobs:
           xsetroot -solid '#4a6fa5'
           failed=0
           GSK_RENDERER=cairo cargo test --locked -p oddsnap-settings-gtk --test pictures -- --ignored || failed=1
-          # Without this no window is see-through.
+          cargo run --locked -p oddsnap-desktop --example system_check -- "$GITHUB_WORKSPACE/pictures/system" || failed=1
+          # Without this no window is see-through, and then there is no flash.
           picom --config /dev/null --backend xrender & sleep 2
+          cargo run --locked -p oddsnap-desktop --example system_check -- "$GITHUB_WORKSPACE/pictures/system" flash || failed=1
           pwsh scripts/try.ps1 -Program target/release/oddsnap-rust -Pictures "$GITHUB_WORKSPACE/pictures/app" || failed=1
           exit $failed
           TRY
@@ -99,6 +101,7 @@ jobs:
         if: (success() || failure()) && runner.os == 'macOS'
         run: |
           failed=0
+          cargo run --locked -p oddsnap-desktop --example system_check -- "$GITHUB_WORKSPACE/pictures/system" || failed=1
           cargo run --locked -p oddsnap-settings-appkit --example pictures -- "$GITHUB_WORKSPACE/pictures/settings" || failed=1
           cargo run --locked -p oddsnap-settings-appkit --example pictures -- "$GITHUB_WORKSPACE/pictures/settings-arabic" --dark --language ar || failed=1
           pwsh scripts/try.ps1 -Program target/release/oddsnap-rust -Pictures "$GITHUB_WORKSPACE/pictures/app" || failed=1
@@ -106,7 +109,65 @@ jobs:
       - name: Pictures of the app on Windows
         if: (success() || failure()) && runner.os == 'Windows'
         shell: pwsh
-        run: scripts/try.ps1 -Program target/release/oddsnap-rust.exe -Pictures "$env:GITHUB_WORKSPACE/pictures/app"
+        run: |
+          cargo run --locked -p oddsnap-desktop --example system_check -- "$env:GITHUB_WORKSPACE/pictures/system"
+          $failed = $LASTEXITCODE
+          scripts/try.ps1 -Program target/release/oddsnap-rust.exe -Pictures "$env:GITHUB_WORKSPACE/pictures/app"
+          if ($failed) { exit $failed }
+      # With its real name and version, as a release is.
+      - name: Make the packages
+        if: success() || failure()
+        run: |
+          dotnet tool install -g vpk --version 0.0.1298
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          scripts/pack.sh ${{ matrix.rid }} 0.11.5 "$GITHUB_WORKSPACE/packages"
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: Packages ${{ matrix.name }}
+          path: packages/
+          if-no-files-found: ignore
+      - name: From the real 0.11.4 to this one and back on Windows
+        if: (success() || failure()) && runner.os == 'Windows'
+        shell: pwsh
+        run: scripts/update.ps1 -Package "$env:GITHUB_WORKSPACE/packages/OddSnap-Update-0.11.5-win-x64-full.nupkg" -Version 0.11.5 -Pictures "$env:GITHUB_WORKSPACE/pictures/update"
+      - name: Speed, memory and size next to 0.11.4
+        if: (success() || failure()) && runner.os == 'Windows'
+        shell: pwsh
+        run: scripts/measure.ps1 -New (Get-Item "$env:GITHUB_WORKSPACE/packages/*-Portable.zip").FullName -Result "$env:GITHUB_WORKSPACE/pictures/measured/result.md"
+      - name: From the real 0.11.4 to this one and back on Linux
+        if: (success() || failure()) && runner.os == 'Linux'
+        run: |
+          cat > "$RUNNER_TEMP/update.sh" <<'TRY'
+          openbox & sleep 1
+          scripts/update.sh "$GITHUB_WORKSPACE/packages" ${{ matrix.rid }} 0.11.5 "$GITHUB_WORKSPACE/pictures/update"
+          TRY
+          xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash "$RUNNER_TEMP/update.sh"
+      - name: On a Linux without GTK
+        if: (success() || failure()) && runner.os == 'Linux'
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/pictures/without-gtk"
+          cat > "$RUNNER_TEMP/bare.sh" <<'TRY'
+          set -e
+          apt-get update -q > /dev/null
+          apt-get install -yq --no-install-recommends xvfb xauth openbox imagemagick dbus-x11 procps libegl1 libgl1 fonts-dejavu-core > /dev/null
+          ! ldconfig -p | grep -q libgtk-4
+          mkdir -p ~/.config/OddSnap; echo '{"HasCompletedSetup":true,"WriteDiagnosticLogs":true}' > ~/.config/OddSnap/settings.json
+          export APPIMAGE_EXTRACT_AND_RUN=1 NO_CLEANUP=1
+          cat > /tmp/in.sh <<'IN'
+          openbox & sleep 1
+          /packages/App-OddSnap-Linux-*.AppImage & sleep 10
+          /packages/App-OddSnap-Linux-*.AppImage settings; sleep 6
+          import -window root /out/settings.png
+          tail -n 30 ~/.config/OddSnap/logs/*.log
+          pgrep oddsnap-app
+          IN
+          xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash /tmp/in.sh
+          TRY
+          docker run --rm -v "$GITHUB_WORKSPACE/packages:/packages" -v "$GITHUB_WORKSPACE/pictures/without-gtk:/out" -v "$RUNNER_TEMP/bare.sh:/bare.sh" ubuntu:24.04 bash /bare.sh
+      - name: From the real 0.11.4 to this one and back on a Mac
+        if: (success() || failure()) && runner.os == 'macOS'
+        run: scripts/update.sh "$GITHUB_WORKSPACE/packages" ${{ matrix.rid }} 0.11.5 "$GITHUB_WORKSPACE/pictures/update"
       - name: Pictures of the editor
         if: success() || failure()
         run: cargo run --locked -p oddsnap-desktop --example editor_pictures -- "$GITHUB_WORKSPACE/pictures/editor"

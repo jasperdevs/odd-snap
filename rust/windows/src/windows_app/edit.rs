@@ -280,8 +280,8 @@ impl Host for Desk {
     }
 
     fn words(&self) -> Words {
-        let texts = app().map(|app| app.texts.borrow().clone());
-        Rc::new(move |text: &str| texts.as_ref().map_or_else(|| text.to_owned(), |texts| texts.translate(text).into_owned()))
+        // Asked each time, because the language can change while a window is open.
+        Rc::new(|text: &str| app().map_or_else(|| text.to_owned(), |app| app.text(text)))
     }
 
     fn is_right_to_left(&self) -> bool {
@@ -449,6 +449,10 @@ pub(super) fn settings_of_app() -> Rc<dyn Fn() -> Value> {
 
 pub(super) fn words() -> Words {
     Desk.words()
+}
+
+pub(super) fn restyle_pins(app: &App) {
+    app.windows.pins.restyle_all();
 }
 
 /// Before the program ends. What is not saved in them is lost: `have_changes` asks before.

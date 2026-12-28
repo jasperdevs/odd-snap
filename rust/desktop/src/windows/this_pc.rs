@@ -8,7 +8,7 @@ use windows_sys::Win32::Foundation::{FILETIME, SYSTEMTIME};
 use windows_sys::Win32::Globalization::{GetDateFormatEx, GetLocaleInfoEx, GetTimeFormatEx, GetUserDefaultUILanguage, LCIDToLocaleName, DATE_SHORTDATE, LOCALE_SDECIMAL, TIME_NOSECONDS};
 use windows_sys::Win32::System::Memory::{GetProcessHeap, HeapCompact};
 use windows_sys::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED};
-use windows_sys::Win32::System::ProcessStatus::K32EmptyWorkingSet;
+use windows_sys::Win32::System::ProcessStatus::{K32EmptyWorkingSet, K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX};
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
 use windows_sys::Win32::System::Time::FileTimeToSystemTime;
 use windows_sys::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
@@ -95,6 +95,9 @@ pub fn window_in_front() -> Handle {
 }
 
 /// Memory that is free but still counts as that of this program.
+/// Everything that this system says for OddSnap is translated before.
+pub fn set_language(_chosen: &str) {}
+
 pub fn give_memory_back() {
     super::screen::let_go_of_card();
     // SAFETY: both are of this process.
@@ -102,6 +105,14 @@ pub fn give_memory_back() {
         HeapCompact(GetProcessHeap(), 0);
         K32EmptyWorkingSet(GetCurrentProcess());
     }
+}
+
+pub fn memory_in_use() -> Option<u64> {
+    let size = size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
+    let mut found = PROCESS_MEMORY_COUNTERS_EX { cb: size, ..Default::default() };
+    // SAFETY: Windows gets the real size, and takes the longer kind too.
+    let done = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), (&raw mut found).cast(), size) };
+    (done != 0).then_some(found.PrivateUsage as u64)
 }
 
 /// Since Windows started this program.

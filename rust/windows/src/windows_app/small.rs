@@ -45,6 +45,9 @@ fn open(app: &App, id: &'static str, panel: Rc<dyn Panel>) -> bool {
 /// The language or the size for everything is another one.
 pub(super) fn restyle(app: &App) {
     window::restyle_all(app.texts.borrow().language.right_to_left, &app.text(words::PRESS_KEYS), f64::from(app.settings.borrow().ui_scale));
+    crate::drawn::pane_window::restyle_all(app.settings.borrow().ui_scale);
+    edit::restyle_pins(app);
+    crate::drawn::recent::follow();
 }
 
 /// The windows that are open, for what comes from other threads. With a number, because an older one can be meant.

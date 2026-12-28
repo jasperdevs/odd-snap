@@ -396,6 +396,12 @@ pub mod shortcuts {
 
     pub fn release(_most: i32) {}
 
+    pub fn release_one(_id: i32) {}
+
+    pub fn can_take_for_now() -> bool {
+        true
+    }
+
     pub fn take(_id: i32, _word: &'static str, _modifiers: u32, _key: u32, _name: &str) -> bool {
         true
     }
@@ -528,7 +534,13 @@ pub mod this_pc {
         NO_WINDOW
     }
 
+    pub fn set_language(_chosen: &str) {}
+
     pub fn give_memory_back() {}
+
+    pub fn memory_in_use() -> Option<u64> {
+        None
+    }
 
     pub fn keep_awake(_why: &str) -> impl Send + 'static {}
 }
@@ -630,7 +642,9 @@ pub mod recorded {
         }
     }
 
-    pub fn prepare(_pointer: bool) {}
+    pub fn prepare(_pointer: bool) -> std::result::Result<(), String> {
+        Ok(())
+    }
 
     pub fn cancel() {}
 
@@ -743,4 +757,15 @@ pub mod secrets {
 
 pub mod sounds {
     pub struct SystemSounds;
+
+    /// It never makes a sound.
+    impl oddsnap_sounds::System for SystemSounds {
+        fn play(&self, _sound: &oddsnap_sounds::Sound, _enough: &dyn Fn(std::time::Duration) -> bool) -> oddsnap_sounds::Result<()> {
+            Ok(())
+        }
+
+        fn read(&self, _path: &std::path::Path, _longest: std::time::Duration) -> oddsnap_sounds::Result<oddsnap_sounds::Sound> {
+            Ok(oddsnap_sounds::Sound { rate: oddsnap_sounds::sound::RATE, channels: 1, samples: Vec::new() })
+        }
+    }
 }

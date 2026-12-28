@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Builds OddSnap and makes what people download, and the files that automatic updates use.
+#
+#   rust/scripts/pack.sh win-x64|win-x86|win-arm64|linux-x64|linux-arm64|osx-arm64|osx-x64 <version> [folder for the result]
+#
+# Each system makes its own packages. Needs Rust and "dotnet tool install -g vpk --version 0.0.1298", which is only a tool
+# for the packages: nothing of .NET is in them.
+#
+# Without a certificate a Mac asks people to allow OddSnap in System Settings. To sign, set MAC_SIGN_APP to the name of
+# the "Developer ID Application" certificate and MAC_NOTARY_PROFILE to a notarytool profile, and MAC_KEYCHAIN when they
+# are not in the usual keychain. On Windows, WINDOWS_SIGN is what signtool gets.
+set -euo pipefail
+
+rid=${1:?which system}
+version=${2:?which version}
+cd "$(dirname "$0")/../.."
+out=${3:-artifacts/$rid}
+work=artifacts/build-$rid
+processor=${rid#*-}
+assets=src/OddSnap.Desktop/Assets
+
+case $rid in
+win-x64) target=x86_64-pc-windows-msvc whisper=win-x64 ;;
+win-x86) target=i686-pc-windows-msvc whisper=win-x86 ;;
+win-arm64) target=aarch64-pc-windows-msvc whisper=win-arm64 ;;
+linux-x64) target=x86_64-unknown-linux-gnu whisper=linux-x64 ;;
+linux-arm64) target=aarch64-unknown-linux-gnu whisper=linux-arm64 ;;
+osx-arm64) target=aarch64-apple-darwin whisper=macos-arm64 ;;
+osx-x64) target=x86_64-apple-darwin whisper=macos-x64 ;;
+*) echo "OddSnap has no package for $rid." >&2; exit 1 ;;
+esac
+
+rm -rf "$work"
+mkdir -p "$out" "$work/publish/runtimes/$whisper"
+# The oldest macOS that OddSnap starts on. Info.plist has it too.
+export ODDSNAP_RELEASED=1 ODDSNAP_VERSION=$version MACOSX_DEPLOYMENT_TARGET=13.0
+cargo build --manifest-path rust/Cargo.toml --locked --release -p oddsnap-windows --target "$target" --target-dir rust/target/released
+ending=
+[[ $rid != win-* ]] || ending=.exe
+cp "rust/target/released/$target/release/oddsnap-rust$ending" "$work/publish/OddSnap$ending"
+
+if [[ $rid = linux-* ]]; then
+    # What is started looks first whether the system has GTK and libadwaita. See rust/launcher.
+    mv "$work/publish/OddSnap" "$work/publish/oddsnap-app"
+    cargo build --manifest-path rust/Cargo.toml --locked --release -p oddsnap-launcher --target "$target" --target-dir rust/target/released
+    cp "rust/target/released/$target/release/oddsnap-launcher" "$work/publish/OddSnap"
+    rust/scripts/parts.sh "$work/publish/oddsnap-app" "$work/publish/parts"
+fi
+
+# The speech model of captions runs in a library of its own.
+package=$work/whisper.nupkg
+curl -fsSL --retry 3 https://api.nuget.org/v3-flatcontainer/whisper.net.runtime/1.9.1/whisper.net.runtime.1.9.1.nupkg -o "$package"
+sum=b5224f0dad44d5eb8233e5d83f4333a8a3fccadc77095f50f361f06d65e0736b
+[ "$( (sha256sum "$package" 2>/dev/null || shasum -a 256 "$package") | cut -d' ' -f1 | tr -d '\\')" = "$sum" ] || { echo "Whisper is not the one that was tested." >&2; exit 1; }
+unzip -q -j "$package" "build/$whisper/*" -d "$work/publish/runtimes/$whisper"
+
+options=(--packId JasperDevs.OddSnap --packVersion "$version" --packTitle OddSnap --packAuthors jasperdevs --mainExe "OddSnap$ending"
+    --channel "$rid" --runtime "$rid" --releaseNotes docs/CHANGELOG.md --outputDir "$out")
+
+case $rid in
+win-*)
+    options+=(--icon src/OddSnap/Assets/oddsnap.ico --framework "vcredist143-$processor")
+    [ -z "${WINDOWS_SIGN:-}" ] || options+=(--signParams "$WINDOWS_SIGN")
+    vpk pack "${options[@]}" --packDir "$work/publish"
+    mv "$out"/*-Setup.exe "$out/App-OddSnap-Setup-$processor.exe"
+    ;;
+linux-*)
+    vpk pack "${options[@]}" --packDir "$work/publish" --icon $assets/oddsnap.png --categories 'Utility;Graphics'
+    mv "$out"/*.AppImage "$out/App-OddSnap-Linux-$processor.AppImage"
+    ;;
+osx-*)
+    app=$work/OddSnap.app
+    mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+    cp -R "$work/publish/." "$app/Contents/MacOS/"
+    # macOS gives its newest look, Liquid Glass, only to programs that say they were made for it.
+    vtool -set-build-version macos 13.0 26.0 -replace -output "$app/Contents/MacOS/OddSnap" "$app/Contents/MacOS/OddSnap"
+    cp $assets/oddsnap.icns "$app/Contents/Resources/"
+    sed "s/@VERSION@/$version/" scripts/desktop/Info.plist > "$app/Contents/Info.plist"
+    # "-" signs without a certificate, so that the program runs under the same rules everywhere.
+    options+=(--noInst --signAppIdentity "${MAC_SIGN_APP:--}" --signEntitlements rust/scripts/OddSnap.entitlements)
+    [ -z "${MAC_NOTARY_PROFILE:-}" ] || options+=(--notaryProfile "$MAC_NOTARY_PROFILE")
+    [ -z "${MAC_KEYCHAIN:-}" ] || options+=(--keychain "$MAC_KEYCHAIN")
+    vpk pack "${options[@]}" --packDir "$app"
+
+    # The download: a disk image with OddSnap and the Applications folder to drag it to.
+    image=$out/App-OddSnap-Mac-$processor.dmg
+    mkdir "$work/image"
+    ditto -x -k "$out"/*-Portable.zip "$work/image"
+    rm "$out"/*-Portable.zip
+    ln -s /Applications "$work/image/Applications"
+    # macOS sometimes still looks at the new files, and then it fails with "Resource busy".
+    for try in 1 2 3 4 5; do
+        hdiutil create -volname OddSnap -srcfolder "$work/image" -fs HFS+ -format ULFO -ov "$image" && break
+        [ "$try" -lt 5 ] || exit 1
+        sleep $((try * 5))
+    done
+    if [ -n "${MAC_SIGN_APP:-}" ]; then
+        # The time comes from a server of Apple that sometimes doesn't answer.
+        for try in 1 2 3 4 5; do
+            codesign --force --sign "$MAC_SIGN_APP" --timestamp ${MAC_KEYCHAIN:+--keychain "$MAC_KEYCHAIN"} "$image" && break
+            [ "$try" -lt 5 ] || exit 1
+            sleep $((try * 15))
+        done
+    fi
+    if [ -n "${MAC_NOTARY_PROFILE:-}" ]; then
+        xcrun notarytool submit "$image" --wait --keychain-profile "$MAC_NOTARY_PROFILE" ${MAC_KEYCHAIN:+--keychain "$MAC_KEYCHAIN"}
+        xcrun stapler staple "$image"
+        spctl --assess --type open --context context:primary-signature --verbose "$image"
+    fi
+    ;;
+esac
+
+# The names of the downloads stay the same in every release, so that links to the newest one work.
+full=OddSnap-Update-$version-$rid-full.nupkg
+before=$(basename "$(ls "$out"/*-full.nupkg | grep -F -- "$version" | head -1)")
+if [ "$before" != "$full" ]; then
+    mv "$out/$before" "$out/$full"
+    sed -i.bak "s/$before/$full/g" "$out/releases.$rid.json"
+    rm "$out/releases.$rid.json.bak"
+fi
+ls -l "$out"

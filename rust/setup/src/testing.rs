@@ -66,6 +66,25 @@ pub fn install(root: &Path, version: &str, is_portable: bool) -> Copy {
     Copy::find(&program, Known::default())
 }
 
+fn unix_program(temp: &Temp, folder: &Path, updater: &str, version: &str, image: Option<&Path>) -> Copy {
+    fs::create_dir_all(folder).unwrap();
+    for (name, content) in [("OddSnapRustTest", "program"), (updater, "old updater"), ("sq.version", &manifest(version))] {
+        fs::write(folder.join(name), content).unwrap();
+    }
+    Copy::find(&folder.join("OddSnapRustTest"), Known { image, updates: Some(&temp.path("velopack")), ..Known::default() })
+}
+
+/// An AppImage, with what is in it mounted beside it.
+pub fn app_image(temp: &Temp, name: &str, version: &str) -> Copy {
+    let image = temp.path(name);
+    fs::write(&image, "image").unwrap();
+    unix_program(temp, &temp.path(&format!("mount {name}")).join("usr/bin"), "UpdateNix", version, Some(&image))
+}
+
+pub fn bundle(temp: &Temp, name: &str, version: &str) -> Copy {
+    unix_program(temp, &temp.path(name).join("Contents/MacOS"), "UpdateMac", version, None)
+}
+
 /// An update as the release has it.
 pub fn package(version: &str) -> Vec<u8> {
     let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));

@@ -54,12 +54,26 @@ pub fn window_in_front() -> Handle {
     front().map_or(NO_WINDOW, |window| window.handle)
 }
 
+/// Everything that this system says for OddSnap is translated before.
+pub fn set_language(_chosen: &str) {}
+
 pub fn give_memory_back() {
     extern "C" {
         fn malloc_zone_pressure_relief(zone: *mut std::ffi::c_void, goal: usize) -> usize;
     }
     // SAFETY: nothing means all of it.
     unsafe { malloc_zone_pressure_relief(std::ptr::null_mut(), 0) };
+}
+
+pub fn memory_in_use() -> Option<u64> {
+    let size = size_of::<libc::proc_taskinfo>() as i32;
+    // SAFETY: only numbers, which macOS fills in. It gets the real size and says how much it wrote.
+    let (found, written) = unsafe {
+        let mut found: libc::proc_taskinfo = std::mem::zeroed();
+        let written = libc::proc_pidinfo(libc::getpid(), libc::PROC_PIDTASKINFO, 0, (&raw mut found).cast(), size);
+        (found, written)
+    };
+    (written == size).then_some(found.pti_resident_size)
 }
 
 struct Awake(u32);

@@ -2,15 +2,22 @@
 
 use crate::windows_app;
 use oddsnap_history as history;
-use oddsnap_setup::windows::{pass_on, pipe_name, store_data, this_copy, use_app_id, Entries, Listener, OnlyOne, REGISTRY};
-use oddsnap_setup::{remove_data, start, updates, Asked, Copy, Folders, Hook, Kind, Names, Places, Start};
+use oddsnap_setup::here::{pass_on, pipe_name, store_data, this_copy, use_app_id, Entries, Listener, OnlyOne, StoreStart};
+use oddsnap_setup::{remove_data, remove_program, start, updates, Asked, Copy, Folders, Hook, Kind, Names, Places, Start};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-/// Turn this on at the switch. Until then this program has other names and a folder of its own, so it touches nothing
-/// of the OddSnap that is installed.
-pub const IS_RELEASED: bool = false;
+/// Builds with `ODDSNAP_RELEASED` are the real OddSnap, for releases and for GitHub's machines. Until the switch any
+/// other build has other names and a folder of its own, so it touches nothing of the OddSnap that is installed.
+pub const IS_RELEASED: bool = option_env!("ODDSNAP_RELEASED").is_some();
 
+/// Releases say which one they are.
+pub const VERSION: &str = match option_env!("ODDSNAP_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
+#[derive(Clone)]
 pub struct Program {
     pub names: Names,
     pub copy: Copy,
@@ -36,7 +43,7 @@ fn names() -> Names {
 impl Program {
     fn find(settings: Option<PathBuf>) -> std::io::Result<Self> {
         let names = names();
-        let copy = this_copy(&names, REGISTRY)?;
+        let copy = this_copy(&names)?;
         let folders = Folders::of_this_user()?;
         let store = (copy.kind == Kind::Store).then(store_data).and_then(Result::ok);
         let places = match settings.or_else(|| (!IS_RELEASED).then(|| folders.app_data.join("OddSnap Rust test").join("settings.json"))) {
@@ -69,8 +76,8 @@ impl Program {
         let earlier = match self.places.is_portable {
             true => Vec::new(),
             false => vec![
-                self.folders.app_data.join(r"OddSnap\history"),
-                self.folders.app_data.join(r"Yoink\history"),
+                self.folders.app_data.join("OddSnap").join("history"),
+                self.folders.app_data.join("Yoink").join("history"),
                 self.folders.pictures.join("Yoink History"),
             ],
         };
@@ -82,9 +89,10 @@ impl Program {
         if !IS_RELEASED {
             return Err("This is a test version.".into());
         }
-        let entries = self.entries().remove_all().map_err(|why| why.message());
+        oddsnap_desktop::shortcuts::forget();
+        let entries = self.entries().remove_all().map_err(|why| why.to_string());
         let data = remove_data(&self.copy, &self.places).map_err(|why| why.to_string());
-        let program = if self.copy.kind == Kind::Installed { updates::remove(&self.copy).map_err(|why| why.to_string()) } else { Ok(()) };
+        let program = remove_program(&self.copy, &self.names, oddsnap_desktop::files::recycle).map_err(|why| why.to_string());
         entries.and(data).and(program)
     }
 }
@@ -117,6 +125,10 @@ pub fn run(arguments: &[String], settings: Option<PathBuf>, made_up: bool) -> Ex
     let pipe = pipe_name(&program.names);
     let lock = OnlyOne::take(&program.names);
     if let Ok(None) = lock {
+        // Started by Windows at sign-in, when another copy was there first. Nobody asked for the settings then.
+        if program.copy.kind == Kind::Store && StoreStart::was_it() {
+            return ExitCode::SUCCESS;
+        }
         let settings = || Asked { command: oddsnap_setup::Command::OpenSettings, picture: None };
         let _ = pass_on(&pipe, &normal.asked.unwrap_or_else(settings).message());
         return ExitCode::SUCCESS;

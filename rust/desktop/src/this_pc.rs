@@ -50,9 +50,19 @@ pub fn running_for() -> std::time::Duration {
     START.get_or_init(std::time::Instant::now).elapsed()
 }
 
+/// The language that the user chose, for the few texts that a system part says by itself. "auto" is that of the system.
+pub fn set_language(chosen: &str) {
+    system::set_language(chosen);
+}
+
 /// Memory that is free but still counts as that of this program.
 pub fn give_memory_back() {
     system::give_memory_back();
+}
+
+/// Of this program alone, in bytes. None when the system does not say.
+pub fn memory_in_use() -> Option<u64> {
+    system::memory_in_use()
 }
 
 /// The screen stays on until this is dropped.

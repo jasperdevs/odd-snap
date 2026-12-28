@@ -33,7 +33,14 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
   made-up one in memory, so windows are tested without opening any. The app on Windows uses them too.
 - On Linux what OddSnap draws goes through X11 or Xwayland, because Wayland lets no program place its windows. Settings
   are GTK 4 with libadwaita. On a Mac everything is AppKit.
-- A file is only deleted for good when the user said so. Without a recycle bin nothing is deleted, and that is told.
+- Deleting a capture yourself puts it in the recycle bin, and on a drive without one it is gone for good, as in the C# app.
+  What OddSnap deletes by itself, such as old captures, stays when there is no recycle bin.
+- Linux: the program needs GTK 4 and libadwaita, which the C# app did not. The AppImage brings its own, and
+  `launcher` only uses them where the system has none.
+- A test build never writes into the entries of the real OddSnap (starting with the system, menu, uninstalling). Only a build with
+  `ODDSNAP_RELEASED` has that name, folder and shortcut.
+- Not taken over on purpose: a smaller copy of the picture in a preview (it only lives for seconds), a gray "(not
+  translated yet)" (every language has texts), and language files that somebody puts into the folder of the program.
 
 - GitHub's machines use the same version of Rust as this PC (1.95.0). The first run there stopped early: a newer version had
   a new style rule, and Linux had no GTK. So nothing was tested there yet.
@@ -57,23 +64,30 @@ its last run on a hidden desktop, so **no window of the present app was seen yet
 | Stickers, installs, translation, captions | in the app | tests with made-up programs; a tiny speech model gave the same as Whisper.net. No real install, model or translation |
 | Sounds | all packs and events, own files, the picture of a sound | tests; all 117 made sounds are the same as in C#. Never played |
 | Languages | all texts. Adds 9 MB: pack them | tests |
-| Setup and updates (Windows) | what 0.11.4 needs is at the top of `setup/src/lib.rs`. Entries for starting with Windows, the Start menu and uninstalling wait for the switch (`IS_RELEASED`) | with the real `Update.exe` and a made-up program: C# to Rust, Rust to Rust, Rust to C#, a damaged package. Not tried: the real 0.11.4, Setup.exe, the Store, ARM64 |
+| Setup and updates (Windows) | what 0.11.4 needs is at the top of `setup/src/lib.rs`. Starting with Windows, the Start menu and uninstalling work in a build with `ODDSNAP_RELEASED` | with the real `Update.exe` and a made-up program: C# to Rust, Rust to Rust, Rust to C#, a damaged package. Not tried: the real 0.11.4, Setup.exe, the Store, ARM64 |
 | Linux and Mac | `desktop` has all system functions, and the whole app is type checked for both | **Never linked and never ran.** It needs GitHub's machines, so a push |
+| Setup and updates (Linux, Mac) | finding the copy, one at a time, entries, updating and removing an AppImage or .app | tests with made-up folders on Windows; the parts for the systems are type checked only |
 | Everything else | see `FEATURES.md` | |
 
 ### Left on Linux
-Screen readers, dragging text and pictures out, a small program that checks the system, trying it on real desktops.
+Dragging text and pictures onto windows, trying it on real desktops.
 
 ### Left on the Mac
 Glass behind the bars that OddSnap draws, the main menu, window buttons for languages from right to left, wallpapers that
-need permission, dragging text and pictures out, a small program that checks the system, packing it, trying it.
+need permission, dragging text and pictures onto windows, trying it.
+
+Screen readers find nothing in what OddSnap draws itself on Linux and the Mac. That is the same in the C# app.
+
+## How GitHub's machines try it
+`.github/workflows/rust.yml`: clippy and tests; `desktop/examples/system_check.rs` tries every function of the system;
+`scripts/try.ps1` uses the app and takes pictures; `scripts/pack.sh` makes the packages; `scripts/update.ps1` and `update.sh`
+go from the real 0.11.4 to them and back. The scripts refuse to run without `CI`, because they open windows.
 
 ## To do for the release files, at the switch
-- `release.yml`: put the Rust `OddSnap.exe` with icon and version in `publish`, drop the .NET runtime from `--framework`, and
-  take the version from somewhere else than `OddSnap.csproj`.
+- `release.yml` can use `scripts/pack.sh`, which already signs and names the files. It does not make small updates (delta) yet.
+- Take the version from somewhere else than `OddSnap.csproj`.
 - `scripts/windows/try.ps1` waits for "perf.startup" in the log. The winget script asks for .NET. `Build-Msix.ps1` runs
   `dotnet publish`.
-- Before a release: go from a real 0.11.4 to Rust and back on a spare PC.
 - Needs the user: signing, releases, winget and Store.
 
 ## Found in the C# app, not fixed there

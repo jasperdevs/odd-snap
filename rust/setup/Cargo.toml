@@ -15,6 +15,9 @@ sha2 = "0.11.3"
 flate2 = "1.1.11"
 zip = { version = "2.6.1", default-features = false, features = ["deflate-flate2", "flate2"] }
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [target.'cfg(windows)'.dependencies]
 windows-core = "0.62.2"
 windows-future = "0.3.2"

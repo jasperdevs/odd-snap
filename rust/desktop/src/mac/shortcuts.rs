@@ -68,6 +68,14 @@ pub fn listen(starts: bool) {
     IS_LISTENING.set(starts);
 }
 
+pub fn can_take_for_now() -> bool {
+    true
+}
+
+pub fn release_one(id: i32) {
+    TAKEN.with_borrow_mut(|taken| taken.remove(&id));
+}
+
 pub fn release(most: i32) {
     TAKEN.with_borrow_mut(|taken| taken.retain(|id, _| *id > most));
 }

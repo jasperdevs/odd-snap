@@ -39,6 +39,7 @@ pub fn start(happened: fn(Event)) -> Result<(), String> {
     if let Err(error) = libadwaita::init() {
         super::log("dialogs", error);
     }
+    keep_own_parts();
     listen_to_x(x);
     for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
         glib::unix_signal_add_local(signal, || {
@@ -50,6 +51,20 @@ pub fn start(happened: fn(Event)) -> Result<(), String> {
     super::cosmic_cursor::follow();
     super::screen::follow();
     Ok(())
+}
+
+/// Where the system has no GTK, `oddsnap-launcher` says where that of OddSnap is. Programs that are started from here must
+/// not get it. This program has read all of it by now, or reads it here.
+fn keep_own_parts() {
+    if std::env::var_os("ODDSNAP_PARTS").is_none() {
+        return;
+    }
+    let _ = gtk4::gio::SettingsSchemaSource::default();
+    let _ = gtk4::gdk_pixbuf::Pixbuf::formats();
+    let _ = glib::system_data_dirs();
+    for name in ["ODDSNAP_PARTS", "LD_LIBRARY_PATH", "GSETTINGS_SCHEMA_DIR", "GDK_PIXBUF_MODULE_FILE"] {
+        std::env::remove_var(name);
+    }
 }
 
 fn end() {

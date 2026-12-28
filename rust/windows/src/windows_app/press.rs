@@ -31,7 +31,10 @@ pub(super) fn pressed(window: Handle, button: Button, image: Rc<Image>, path: Op
             }
         }
         (Button::Delete, Some(path)) => {
+            // They have what is below everything that was drawn, also what was hidden. Found by what is in the file, so before.
+            let drawings = oddsnap_history::drawings::files_for(&app.program.history().drawings, &path.to_string_lossy());
             if files::delete(&path) {
+                crate::drawings::delete(&drawings, &app.log);
                 preview::dismiss(window);
                 app.show(Message { title: app.text("Deleted"), body: name_of(&path), ..Default::default() });
             } else {

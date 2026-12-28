@@ -26,7 +26,9 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 /// The user allowed all of it when they allowed captures.
-pub fn prepare(_pointer: bool) {}
+pub fn prepare(_pointer: bool) -> std::result::Result<(), String> {
+    Ok(())
+}
 
 pub fn cancel() {}
 

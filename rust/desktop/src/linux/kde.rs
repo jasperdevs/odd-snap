@@ -66,8 +66,13 @@ fn monitor_picture(bus: &Connection, monitor: &str, pointer: bool) -> Option<Ima
     drop(to);
     let number = |name: &str| about.get(name).and_then(|value| value.downcast_ref::<u32>().ok());
     let (width, height, stride, format) = (number("width")?, number("height")?, number("stride")?, number("format")?);
-    let mut bytes = Vec::with_capacity(stride as usize * height as usize);
-    from.read_to_end(&mut bytes).ok()?;
+    let (send, read) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut bytes = Vec::with_capacity(stride as usize * height as usize);
+        let _ = send.send(from.read_to_end(&mut bytes).map(|_| bytes));
+    });
+    // It must not wait forever for a desktop that has a problem.
+    let bytes = read.recv_timeout(std::time::Duration::from_secs(3)).inspect_err(|error| super::log("pictures of KDE", error)).ok()?.ok()?;
     kde_picture::read(&bytes, width, height, stride, format)
 }
 

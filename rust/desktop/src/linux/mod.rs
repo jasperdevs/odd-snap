@@ -81,10 +81,12 @@ fn write_private(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(path)?.write_all(bytes)
 }
 
+static TEXTS: std::sync::Mutex<Option<oddsnap_languages::Texts>> = std::sync::Mutex::new(None);
+
 /// Most texts are translated before they come here. These few are only said by the parts for Linux.
 fn translate(text: &str) -> String {
-    static TEXTS: std::sync::OnceLock<oddsnap_languages::Texts> = std::sync::OnceLock::new();
-    TEXTS.get_or_init(|| oddsnap_languages::Texts::new("auto", &this_pc::language())).translate(text).into_owned()
+    let mut texts = TEXTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    texts.get_or_insert_with(|| oddsnap_languages::Texts::new("auto", &this_pc::language())).translate(text).into_owned()
 }
 
 /// For the terminal, which is where the log of a desktop session has it.

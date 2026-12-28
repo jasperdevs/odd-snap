@@ -12,6 +12,7 @@ mod scroll;
 mod settings;
 mod small;
 mod sounds;
+mod starting;
 mod sticker;
 mod updates;
 mod upload;
@@ -156,6 +157,8 @@ struct App {
     leaving: Cell<bool>,
     /// The user does not want to wait until a recording is written.
     hurries: Cell<bool>,
+    /// Uninstall when everything has ended.
+    removes: Cell<bool>,
     /// The same, for what makes a recording better on another thread.
     hurry: Arc<std::sync::atomic::AtomicBool>,
     sounds: Arc<Sounds>,
@@ -227,6 +230,7 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
         working: RefCell::default(),
         leaving: Cell::default(),
         hurries: Cell::default(),
+        removes: Cell::default(),
         hurry: Arc::default(),
         stop: Stop::default(),
         sounds: sounds::new(&values, &log),
@@ -273,6 +277,7 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
         app.log.took("perf.startup", this_pc::running_for(), 0, "");
     }
     past::get_ready(&app);
+    starting::follow(&app, is_new);
     if !made_up {
         updates::look_soon(&app);
         listen(Box::new(|message| {
@@ -297,14 +302,21 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
         edit::close_all(&app);
         app.updates.stop();
         app.stop.cancel();
+        upload::stop_test(&app);
         scrolling::cancel();
         record::leave(&app);
         app.extras.close(std::time::Duration::from_secs(2));
     }
+    let mut removed = None;
     if let Some(app) = APP.take() {
         app.sounds.close();
         app.save_settings();
+        removed = app.removes.get().then(|| app.program.clone());
     } // that also takes the icon away and writes history
+    if let Some(program) = removed {
+        // What cannot go stays, and there is nobody left to tell.
+        let _ = program.uninstall();
+    }
     ExitCode::SUCCESS
 }
 
@@ -369,6 +381,7 @@ impl App {
         self.values_from.set(time);
         self.values.replace(open_values(&self.program));
         self.use_values(&self.values.borrow());
+        starting::follow(self, false);
         settings_window::refresh();
     }
 
@@ -377,6 +390,7 @@ impl App {
         if settings.language != self.settings.borrow().language {
             self.texts.replace(Rc::new(Texts::new(&settings.language, &this_pc::language())));
             self.speaker.set_language(&settings.language);
+            this_pc::set_language(&settings.language);
         }
         screen::be_compatible(settings.compatible);
         self.settings.replace(settings);
@@ -644,7 +658,18 @@ fn begin_with(app: &App, command: &str, act: impl FnOnce(&App)) {
     act(app);
 }
 
+/// A Mac only gives pictures of the screen once its user allowed it. Then this asks for that.
+fn may_capture() -> bool {
+    screen::can_capture() || {
+        screen::ask_to_capture();
+        screen::can_capture()
+    }
+}
+
 fn begin(app: &App, command: &'static str) {
+    if !app.made_up && !may_capture() {
+        return;
+    }
     begin_with(app, command, |app| match command {
         "_scrollCapture" => scroll::start(app),
         RECORD => record::start(app, None),
@@ -902,7 +927,9 @@ fn finish(outcome: Outcome, capture: &CaptureBoard) {
         return;
     }
     if outcome == Outcome::Cancelled {
-        app.wanted.take();
+        if app.wanted.take().is_some() {
+            oddsnap_desktop::recorded::cancel();
+        }
         return;
     }
     if let Outcome::Prepared(area, format, put) = outcome {
@@ -1055,7 +1082,7 @@ fn happened(event: Event) {
         // Someone chooses a new shortcut, and this can be one that is used already.
         Event::Keys(modifiers, key) => drop(settings_window::takes_shortcut(modifiers, key)),
         Event::Shortcut { modifiers, key, .. } if settings_window::takes_shortcut(modifiers, key) => {}
-        Event::Shortcut { id, .. } if recording::shortcut(id) => {}
+        Event::Shortcut { id, .. } if recording::shortcut(id) || scrolling::shortcut(id) || overlay::shortcut(id) => {}
         Event::Shortcut { id, .. } => start(&app, of_shortcut(id)),
         Event::Click(Mouse::Left) => click(&app),
         Event::Click(Mouse::Middle) => settings::open(&app, Some("History")),

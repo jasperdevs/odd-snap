@@ -1,6 +1,7 @@
 //! Looks for a new version, and puts it in place when the user says so.
 
 use super::*;
+use crate::program::VERSION;
 use oddsnap_setup::texts::{self, Row, Step};
 use oddsnap_setup::updates::{apply, Found, Problem, Updater};
 use oddsnap_setup::version::{channel, label};
@@ -64,7 +65,7 @@ pub(super) fn translator(setting: &str) -> impl Fn(&str) -> String + Send + Sync
 impl Updates {
     pub fn new(program: &Program) -> Self {
         let own = program.copy.package.as_ref();
-        let version = own.map_or_else(|| env!("CARGO_PKG_VERSION").parse().expect("cargo checks it"), |own| own.version.clone());
+        let version = own.map_or_else(|| VERSION.parse().expect("a build with another one fails"), |own| own.version.clone());
         let channel = own.map(|own| own.channel.as_str()).filter(|name| !name.is_empty()).unwrap_or(channel());
         let updater = Updater::new(Box::new(Internet), program.names.clone(), version, channel);
         Self { updater: Arc::new(updater), state: RefCell::default(), found: RefCell::default(), stop: RefCell::default() }
@@ -82,7 +83,7 @@ impl Updates {
 }
 
 pub(super) fn version(program: &Program) -> String {
-    program.copy.package.as_ref().map_or_else(|| concat!("v", env!("CARGO_PKG_VERSION")).to_owned(), |own| label(&own.version))
+    program.copy.package.as_ref().map_or_else(|| format!("v{VERSION}"), |own| label(&own.version))
 }
 
 /// Once after the start, when the setting is on. The Store does its own updates.

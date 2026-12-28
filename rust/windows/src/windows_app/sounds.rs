@@ -1,7 +1,8 @@
 //! The sounds of the app, and choosing them in the settings.
 
 use super::*;
-use oddsnap_sounds::{own, wave, windows::Windows, Pack, Sound};
+use oddsnap_desktop::SystemSounds;
+use oddsnap_sounds::{own, wave, Pack, Sound};
 use std::time::{Duration, Instant};
 
 /// The volume is heard once the slider rests, not at every step.
@@ -11,7 +12,7 @@ pub(super) const OWN: &str = "CustomCaptureSoundPath";
 
 pub(super) fn new(values: &Values, log: &Arc<Log>) -> Arc<Sounds> {
     let log = log.clone();
-    let sounds = Sounds::new(Windows, move |what| log.warning(&format!("sounds: {what}")));
+    let sounds = Sounds::new(SystemSounds, move |what| log.warning(&format!("sounds: {what}")));
     set(&sounds, values);
     Arc::new(sounds)
 }

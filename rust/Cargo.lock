@@ -2607,6 +2607,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "oddsnap-launcher"
+version = "0.0.1"
+dependencies = [
+ "libloading",
+]
+
+[[package]]
 name = "oddsnap-pages"
 version = "0.0.1"
 dependencies = [
@@ -2729,6 +2736,7 @@ name = "oddsnap-setup"
 version = "0.0.1"
 dependencies = [
  "flate2",
+ "libc",
  "oddsnap-uploads",
  "semver",
  "serde_json",
@@ -2799,6 +2807,8 @@ dependencies = [
  "oddsnap-pictures",
  "oddsnap-reading",
  "oddsnap-recording",
+ "oddsnap-settings-appkit",
+ "oddsnap-settings-gtk",
  "oddsnap-settings-window",
  "oddsnap-setup",
  "oddsnap-sounds",

@@ -33,6 +33,8 @@ struct State {
     menu: Item,
     /// How often the menu changed.
     changes: u32,
+    /// How often OddSnap gave it, also when it was the same.
+    answers: u32,
 }
 
 #[derive(Default)]
@@ -49,9 +51,9 @@ impl Shared {
 
     /// Lets OddSnap fill the menu, but does not wait long for that: the panel waits too.
     fn fill(&self) {
-        let before = self.read(|state| state.changes);
+        let before = self.read(|state| state.answers);
         happen(Event::MenuOpens);
-        let is_old = |state: &mut Option<State>| state.as_ref().is_some_and(|state| state.changes == before);
+        let is_old = |state: &mut Option<State>| state.as_ref().is_some_and(|state| state.answers == before);
         drop(self.1.wait_timeout_while(self.state(), Duration::from_millis(300), is_old));
     }
 }
@@ -264,7 +266,7 @@ fn picture(dot: bool) -> Picture {
 
 impl Tray {
     pub fn new(tip: &str) -> Self {
-        let state = State { tip: tip.to_owned(), picture: picture(false), menu: Item::default(), changes: 1 };
+        let state = State { tip: tip.to_owned(), picture: picture(false), menu: Item::default(), changes: 1, answers: 0 };
         Self { shared: Arc::new(Shared(Mutex::new(Some(state)), Condvar::new())), bus: Arc::default() }
     }
 
@@ -306,6 +308,9 @@ impl Tray {
         let menu = tray_menu::build(&rows);
         let changes = {
             let mut state = self.shared.state();
+            if let Some(state) = state.as_mut() {
+                state.answers += 1;
+            }
             let Some(state) = state.as_mut().filter(|state| state.menu != menu || state.changes == 1) else {
                 self.shared.1.notify_all();
                 return;

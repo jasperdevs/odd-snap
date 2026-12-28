@@ -1,8 +1,9 @@
-//! Looks for a new version, downloads it and hands it to Update.exe, which puts it in place.
+//! Looks for a new version, downloads it and hands it to the updater, which puts it in place: Update.exe on Windows,
+//! UpdateNix on Linux and UpdateMac on macOS.
 
 use crate::files::{hex, patiently};
 use crate::names::Names;
-use crate::place::{Copy, Package};
+use crate::place::{Copy, Kind, Package};
 use crate::version::{installer_name, label, plan, read_feed, Asset, Plan};
 use crate::texts::fill;
 use oddsnap_uploads::{Client, Failure, Limits, Request, Response, Stop, Translate};
@@ -129,6 +130,9 @@ impl Updater {
     pub fn download(&self, copy: &Copy, found: &Found, stop: &Stop, progress: &mut dyn FnMut(u8)) -> Result<PathBuf, Problem> {
         let folder = copy.packages();
         fs::create_dir_all(&folder)?;
+        if !is_ours(&folder) {
+            return Err(Problem::Failed("The folder for updates belongs to another user.".into()));
+        }
         let _lock = lock(&folder)?;
         let here = newest(&folder);
         let plan = plan(&found.assets, here.as_ref().map(|(_, package)| &package.version))
@@ -150,8 +154,11 @@ impl Updater {
             patiently(|| fs::rename(&partial, &target))?;
         }
         progress(100);
-        // Newer versions may bring a newer one. The one that is here can do it too.
-        let _ = take_updater(&target, &copy.updater());
+        // Newer versions may bring a newer one. The one that is here can do it too. In an AppImage and in a bundle it is a
+        // part of the program: a bundle that was changed would not start any more.
+        if !matches!(copy.kind, Kind::AppImage | Kind::Bundle) {
+            let _ = take_updater(&target, &copy.updater());
+        }
         // One that is older is of no use, and one that is newer would undo going back.
         clear(&folder, &target);
         Ok(target)
@@ -256,7 +263,23 @@ fn lock(folder: &Path) -> Result<File, Problem> {
     options.write(true).create(true).truncate(false);
     #[cfg(windows)]
     std::os::windows::fs::OpenOptionsExt::share_mode(&mut options, 0);
-    options.open(folder.join(".velopack_lock")).map_err(|_| Problem::Busy)
+    let file = options.open(folder.join(".velopack_lock")).map_err(|_| Problem::Busy)?;
+    // The updater asks for it this way, which does not see the locks of `File::lock`.
+    // SAFETY: the file is open.
+    #[cfg(unix)]
+    if unsafe { libc::lockf(std::os::fd::AsRawFd::as_raw_fd(&file), libc::F_TLOCK, 0) } != 0 {
+        return Err(Problem::Busy);
+    }
+    Ok(file)
+}
+
+/// On Linux updates wait in a folder that everyone can write to, and another user must not put one there.
+fn is_ours(path: &Path) -> bool {
+    #[cfg(unix)]
+    // SAFETY: takes nothing and can't fail.
+    return fs::metadata(path).is_ok_and(|about| std::os::unix::fs::MetadataExt::uid(&about) == unsafe { libc::geteuid() });
+    #[cfg(not(unix))]
+    path.exists()
 }
 
 fn check_file(path: &Path, asset: &Asset) -> Result<(), Problem> {
@@ -298,7 +321,7 @@ fn packages(folder: &Path) -> Vec<PathBuf> {
 }
 
 fn newest(folder: &Path) -> Option<(PathBuf, Package)> {
-    let full = packages(folder).into_iter().filter(|path| path.to_string_lossy().ends_with("-full.nupkg"));
+    let full = packages(folder).into_iter().filter(|path| path.to_string_lossy().ends_with("-full.nupkg") && is_ours(path));
     full.filter_map(|path| read_package(&path).map(|package| (path, package))).max_by(|a, b| a.1.version.cmp(&b.1.version))
 }
 
@@ -329,11 +352,11 @@ fn take_updater(package: &Path, updater: &Path) -> io::Result<()> {
 /// A newer version that was downloaded and not put in place.
 pub(crate) fn waiting(copy: &Copy) -> Option<PathBuf> {
     let own = copy.package.as_ref()?;
-    let (path, package) = newest(&copy.packages())?;
+    let (path, package) = newest(&copy.packages()).filter(|_| is_ours(&copy.packages()))?;
     (package.id.eq_ignore_ascii_case(&own.id) && package.version > own.version).then_some(path)
 }
 
-/// What Update.exe is told. Without `restart` the program stays closed. It waits up to a minute for this one to end.
+/// What the updater is told, the same on every system. Without `restart` the program stays closed. It waits up to a minute for this one to end.
 fn apply_arguments(package: &Path, process: u32, restart: Option<&[String]>) -> Vec<std::ffi::OsString> {
     let mut all: Vec<std::ffi::OsString> = vec!["apply".into(), "--waitPid".into(), process.to_string().into(), "--package".into(), package.into()];
     match restart {
@@ -359,8 +382,12 @@ pub fn apply(copy: &Copy, package: &Path, restart: Option<&[String]>) -> io::Res
     still_runs(&mut child)
 }
 
-/// Removes the program, its entry in the list of apps and its shortcuts. It ends every program in its folder.
+/// Removes the program, its entry in the list of apps and its shortcuts. It ends every program in its folder. Only the
+/// updater for Windows can do it: [`crate::remove_program`] is for every system.
 pub fn remove(copy: &Copy) -> io::Result<()> {
+    if matches!(copy.kind, Kind::AppImage | Kind::Bundle | Kind::Bare) {
+        return Err(io::ErrorKind::Unsupported.into());
+    }
     let mut command = Command::new(copy.updater());
     // The folder that a program runs in can't be deleted.
     command.args(["--uninstall", "--silent"]).current_dir(std::env::temp_dir());

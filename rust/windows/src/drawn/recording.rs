@@ -22,7 +22,7 @@ const ENTER: u32 = 0x0D;
 const ESCAPE: u32 = 0x1B;
 
 /// What runs, with what has to go on as long as it does.
-pub type Running = Box<(Session, Option<Watcher>)>;
+pub type Running = Box<(Session, Option<Watcher>, Option<Box<dyn Send>>)>;
 
 pub struct Start {
     /// On the screen.
@@ -118,8 +118,7 @@ pub fn start(start: Start) {
     }
     with(|run| run.windows.set_timer(TICK, SECOND));
     // Only until it records. From then on these keys belong to what is recorded.
-    shortcuts::take(START_NOW, "_startNow", 0, ENTER, "Start now");
-    shortcuts::take(CANCEL, "_cancelStart", 0, ESCAPE, "Cancel");
+    shortcuts::take_for_now(&[(START_NOW, "_startNow", ENTER, "Start now"), (CANCEL, "_cancelStart", ESCAPE, "Cancel")]);
 }
 
 impl Run {

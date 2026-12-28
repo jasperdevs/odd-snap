@@ -1,17 +1,20 @@
 //! A made-up program to try updates with, made into packages with vpk and served on this computer. It writes what
-//! happens to `log.txt` next to Update.exe. Its name is never the one of the real program.
+//! happens to `log.txt` next to Update.exe, or in the temporary folder on Linux and macOS. Its name is never the one of the real program.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 use oddsnap_setup::updates::{apply, Updater};
-use oddsnap_setup::{start, Copy, Known, Names, Start};
+use oddsnap_setup::here::{pass_on, pipe_name, this_copy, Listener, OnlyOne};
+use oddsnap_setup::{start, Names, Start};
 use oddsnap_uploads::{client::Internet, english, Stop};
 use std::error::Error;
 use std::io::Write;
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let copy = Copy::find(&std::env::current_exe()?, Known::default());
+    let copy = this_copy(&Names { title: "OddSnapRustTest".into(), ..Names::oddsnap() })?;
+    // An AppImage can't be written to, and a bundle must not change.
+    let folder = if cfg!(windows) { copy.root.clone() } else { std::env::temp_dir() };
     let log = |text: String| {
-        let file = std::fs::File::options().create(true).append(true).open(copy.root.join("log.txt"));
+        let file = std::fs::File::options().create(true).append(true).open(folder.join("log.txt"));
         file.and_then(|mut file| writeln!(file, "Rust {text}")).unwrap_or_default();
     };
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -27,25 +30,23 @@ fn main() -> Result<(), Box<dyn Error>> {
         ["update", source] => {
             let own = copy.package.clone().ok_or("not a package")?;
             let names = Names { title: "OddSnapRustTest".into(), package: own.id.clone(), ..Names::oddsnap() };
-            let updater = Updater::from(Box::new(Internet), names, own.version, "win-x64", source.to_owned());
+            let updater = Updater::from(Box::new(Internet), names, own.version, &own.channel, source.to_owned());
             let found = updater.check(false, &english)?;
             log(format!("found {} {}", found.label, found.is_update));
             let package = updater.download(&copy, &found, &Stop::default(), &mut |_| {});
             log(format!("downloaded {package:?}"));
             apply(&copy, &package.map_err(|problem| format!("{problem:?}"))?, Some(&["updated".to_owned()]))?;
         }
-        #[cfg(windows)]
         ["hear" | "tell", ..] => {
-            use oddsnap_setup::windows::{pass_on, pipe_name, Listener, OnlyOne};
             let names = Names { lock: "OddSnapRustTrial_SingleInstance".into(), pipe: "OddSnapRustTrial_Activation_".into(), ..Names::oddsnap() };
             let lock = OnlyOne::take(&names)?;
             log(format!("lock {}", lock.is_some()));
             if arguments[0] == "tell" {
                 log(format!("told {:?}", pass_on(&pipe_name(&names), &arguments[1])));
             } else {
-                let root = copy.root.clone();
+                let folder = folder.clone();
                 let _listener = Listener::start(pipe_name(&names), move |message| {
-                    let _ = std::fs::write(root.join("heard.txt"), message);
+                    let _ = std::fs::write(folder.join("heard.txt"), message);
                 })?;
                 std::thread::sleep(std::time::Duration::from_secs(4));
             }

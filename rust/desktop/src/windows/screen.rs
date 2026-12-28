@@ -178,7 +178,7 @@ pub fn draw_pointer(pixels: &mut [u32], area: Rect) {
 }
 
 pub fn is_dark() -> bool {
-    setting::<4>(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme") == Some([0; 4])
+    setting::<4>(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme").is_none_or(|light| light == [0; 4])
 }
 
 pub fn accent() -> Option<Color> {

@@ -1,9 +1,18 @@
 //! Gives memory back once nothing happens, because OddSnap runs all day.
 
 use super::{events, is_idle, record, this_pc, App};
+use std::cell::Cell;
+use std::time::{Duration, Instant};
 
 pub(super) const REST: usize = 6;
 const AFTER: u32 = 10_000;
+const AT_MOST_EVERY: Duration = Duration::from_secs(20);
+/// With "Fast capture" it is only given back above this.
+const MUCH: u64 = 384 * 1024 * 1024;
+
+thread_local! {
+    static LAST: Cell<Option<Instant>> = const { Cell::new(None) };
+}
 
 /// After everything that uses memory. Doing more puts it off.
 pub(super) fn wait() {
@@ -16,10 +25,14 @@ pub(super) fn rest(app: &App) -> bool {
     if is_used || this_pc::is_in_front() {
         return false;
     }
+    if LAST.get().is_some_and(|last| last.elapsed() < AT_MOST_EVERY) {
+        return false;
+    }
     // Then everything stays ready.
-    if app.values.borrow().is_on("FastCapture") {
+    if app.values.borrow().is_on("FastCapture") && this_pc::memory_in_use().is_none_or(|bytes| bytes < MUCH) {
         return true;
     }
+    LAST.set(Some(Instant::now()));
     this_pc::give_memory_back();
     true
 }

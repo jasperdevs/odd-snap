@@ -96,7 +96,16 @@ pub(super) fn start(app: &App, format: Option<Recorded>) {
     let Some(monitor) = monitor_under_pointer() else { return };
     let failed = || app.tell_error("Recording error", "OddSnap could not start recording. Try again, or check Settings -> Recording.", "");
     overlay::was_escape_pressed();
-    let Some((picture, area)) = app.grab(&monitor, true) else { return failed() };
+    // Some systems ask the user which screen to record. That comes before our windows cover the question.
+    if !app.made_up {
+        if let Err(why) = recorded::prepare(settings.pointer) {
+            return app.tell_error("Recording error", &why, "");
+        }
+    }
+    let Some((picture, area)) = app.grab_to_choose(&monitor, true) else {
+        recorded::cancel();
+        return failed();
+    };
     // Without FFmpeg there is nothing to switch to.
     let formats = if ffmpeg.is_some() { Recorded::ALL.to_vec() } else { vec![Recorded::Gif] };
     let takes_windows = app.settings.borrow().detect_windows;
@@ -119,6 +128,8 @@ pub(super) fn start(app: &App, format: Option<Recorded>) {
     let start = Start { tool: "rect", names: Vec::new(), right_to_left: false, adjust, prompt: Some(prompt), settings: edit::settings_of_app(), words: edit::words() };
     let is_open = app.overlay.open(&monitor, area, picture, &app.settings.borrow(), start);
     if !is_open {
+        app.wanted.take();
+        recorded::cancel();
         failed();
     }
 }
@@ -172,7 +183,8 @@ fn record(app: &App, wanted: Wanted, area: Rect, format: usize) -> oddsnap_recor
     let session = Session::start(ffmpeg, what, &settings, sources, clock, report)?;
     app.log.took("perf.recording.start", began.elapsed(), 0, &format!("{}x{} format={} fps={}", area.w, area.h, format.label(), settings.fps(format)));
     app.held.replace(held);
-    Ok(Box::new((session, watcher)))
+    let awake = (!app.made_up).then(|| Box::new(this_pc::keep_awake("Recording the screen")) as Box<dyn Send>);
+    Ok(Box::new((session, watcher, awake)))
 }
 
 /// With the pointer, if the user wants it in pictures.
@@ -227,6 +239,7 @@ fn made_up(area: Rect) -> OpenFrames {
 fn ended(end: End) {
     let Some(app) = APP.with(|a| a.borrow().clone()) else { return };
     app.show_state();
+    recorded::cancel();
     let wanted = app.improving.take();
     let held = app.held.take();
     match end {

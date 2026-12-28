@@ -5,7 +5,9 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 use std::time::Duration;
+#[cfg(windows)]
 use windows_sys::Win32::Media::Audio::*;
+#[cfg(windows)]
 use windows_sys::Win32::Media::{MMTIME, TIME_BYTES};
 
 /// What `oddsnap_recording::sound::make_preview` writes: 44100 times a second, two channels with two bytes each.
@@ -14,6 +16,7 @@ const BLOCK: u32 = 4;
 /// Sixty milliseconds.
 const PIECE: usize = (RATE * BLOCK) as usize * 60 / 1000;
 /// Half a second, so a window that is busy for a moment is not heard.
+#[cfg(windows)]
 const PIECES: usize = 8;
 
 /// What makes it heard.
@@ -108,20 +111,24 @@ impl<S: Speaker> Sound<S> {
     }
 }
 
+#[cfg(windows)]
 struct Piece {
     header: WAVEHDR,
     data: Vec<u8>,
 }
 
 /// The speakers that Windows uses.
-pub struct WaveOut {
+#[cfg(not(windows))] pub struct WaveOut; #[cfg(not(windows))] impl WaveOut { pub fn open() -> Option<Self> { None } } #[cfg(not(windows))] impl Speaker for WaveOut { fn has_room(&self)->bool{false} fn write(&mut self,_:&[u8])->bool{false} fn reset(&mut self){} fn played(&self)->u64{0} }
+#[cfg(windows)] pub struct WaveOut {
     out: HWAVEOUT,
     /// Windows knows where they are, so they never move.
     pieces: Box<[Piece]>,
 }
 
+#[cfg(windows)]
 const HEADER: u32 = size_of::<WAVEHDR>() as u32;
 
+#[cfg(windows)]
 impl WaveOut {
     /// None without speakers.
     pub fn open() -> Option<Self> {
@@ -158,6 +165,7 @@ impl WaveOut {
     }
 }
 
+#[cfg(windows)]
 impl Speaker for WaveOut {
     fn has_room(&self) -> bool {
         self.free().is_some()
@@ -186,6 +194,7 @@ impl Speaker for WaveOut {
     }
 }
 
+#[cfg(windows)]
 impl Drop for WaveOut {
     fn drop(&mut self) {
         // SAFETY: after the reset Windows no longer uses the pieces.

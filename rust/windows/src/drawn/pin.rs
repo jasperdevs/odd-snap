@@ -52,6 +52,12 @@ impl Pins {
         Rc::new(Self { host, open: RefCell::default() })
     }
 
+    /// The language or the size for everything is another one.
+    pub fn restyle_all(&self) {
+        let all = self.open.borrow().clone();
+        all.iter().for_each(|pinned| pinned.follow());
+    }
+
     pub fn close_all(&self) {
         // Closing one takes it out of the list.
         let all = self.open.borrow().clone();
@@ -83,11 +89,17 @@ impl Pins {
         surface::set_title(window, &self.host.words()(pin::TITLE));
         self.open.borrow_mut().push(pinned.clone());
         pinned.draw();
+        surface::add_shadow(window);
         surface::show(window, true);
     }
 }
 
 impl Pinned {
+    fn follow(&self) {
+        let look = look(surface::scale(self.window.get()), &*self.host);
+        self.act(|pin| pin.set_look(look, all_screens()));
+    }
+
     fn act(&self, act: impl FnOnce(&mut Pin) -> Moved) -> bool {
         // The system can say something while it moves the window, for what is done already.
         let Ok(mut pin) = self.pin.try_borrow_mut() else { return false };
@@ -191,8 +203,7 @@ impl Pinned {
             }
             Input::Key { code, held, .. } => return self.act(|pin| pin.key(code, held)),
             Input::Scaled(_) | Input::ScreensChanged | Input::LooksChanged => {
-                let look = look(surface::scale(self.window.get()), &*self.host);
-                self.act(|pin| pin.set_look(look, all_screens()));
+                self.follow();
             }
             Input::CloseWanted => surface::close(self.window.get()),
             Input::Gone => {

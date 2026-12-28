@@ -11,9 +11,9 @@ pub struct Device {
 }
 
 /// Asks the user for what the next `screen` needs, while no window of OddSnap is in the way. Does nothing where nothing is
-/// asked.
-pub fn prepare(pointer: bool) {
-    system::prepare(pointer);
+/// asked. An error is for the user: then nothing can be recorded.
+pub fn prepare(pointer: bool) -> std::result::Result<(), String> {
+    system::prepare(pointer)
 }
 
 /// There will be no recording after `prepare`.

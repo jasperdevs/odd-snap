@@ -1,0 +1,550 @@
+//! Tries everything that is different on every system, for real, and says what does not work. It opens windows, moves the
+//! pointer, presses keys and changes the clipboard, so it only runs on GitHub's machines.
+//!
+//! `cargo run -p oddsnap-desktop --example system_check -- <folder for pictures> [flash]`
+
+use oddsnap_core::look::Color;
+use oddsnap_core::geometry::{Point, Rect};
+use oddsnap_core::image::Image;
+use oddsnap_core::text::{Fonts, Style};
+use oddsnap_desktop::events::{self, Event};
+use oddsnap_desktop::surface::{self, InCaptures, Input, Kind, Start};
+use oddsnap_desktop::{clipboard, files, input, reading, recorded, screen, shortcuts, this_pc, tray, window_list, Handle, SystemFonts, NO_WINDOW};
+use oddsnap_recording::clock::SystemClock;
+use oddsnap_recording::ffmpeg::{describe, Finder};
+use oddsnap_recording::overlay::{InputOverlay, Keys};
+use oddsnap_recording::session::{Session, What};
+use oddsnap_recording::settings::RecordingSettings;
+use oddsnap_recording::source::Sources;
+use oddsnap_recording::{Format, Size};
+use std::cell::{Cell, RefCell};
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+const RED: Color = Color::rgb(200, 30, 40);
+const RED_PIXEL: u32 = 0xFFC8_1E28;
+const ALT: u32 = 1;
+const SHIFT: u32 = 4;
+const TEXT: &str = "Hello OddSnap 2468";
+
+enum Problem {
+    /// This system does not have it, or does not allow it here.
+    NotHere(String),
+    Wrong(String),
+}
+
+type Checked = Result<(), Problem>;
+
+impl From<String> for Problem {
+    fn from(why: String) -> Self {
+        Self::Wrong(why)
+    }
+}
+
+impl From<&str> for Problem {
+    fn from(why: &str) -> Self {
+        Self::Wrong(why.into())
+    }
+}
+
+fn not_here(why: &str) -> Problem {
+    Problem::NotHere(why.into())
+}
+
+fn require(is_true: bool, otherwise: impl Into<String>) -> Checked {
+    if is_true { Ok(()) } else { Err(Problem::Wrong(otherwise.into())) }
+}
+
+thread_local! {
+    static PRESSED: Cell<usize> = const { Cell::new(0) };
+}
+
+fn happened(event: Event) {
+    if let Event::Shortcut { .. } = event {
+        PRESSED.set(PRESSED.get() + 1);
+    }
+}
+
+/// Lets the windows work for a while.
+fn pump(milliseconds: u64) {
+    let start = Instant::now();
+    events::wait_until(&|| start.elapsed() >= Duration::from_millis(milliseconds));
+}
+
+struct Checks {
+    folder: PathBuf,
+    problems: Vec<&'static str>,
+}
+
+impl Checks {
+    fn check(&mut self, what: &'static str, check: impl FnOnce(&Path) -> Checked) {
+        match check(&self.folder) {
+            Ok(()) => println!("ok   {what}"),
+            Err(Problem::NotHere(why)) => println!("-    {what}: {why}"),
+            Err(Problem::Wrong(why)) => {
+                println!("FAIL {what}: {why}");
+                self.problems.push(what);
+            }
+        }
+    }
+}
+
+fn color(image: &Image, x: i32, y: i32) -> (u8, u8, u8) {
+    let [b, g, r, _] = image.pixels[(y * image.width + x) as usize].to_le_bytes();
+    (r, g, b)
+}
+
+/// Not exactly: a Mac turns colors into those of its screen.
+fn is_red((r, g, b): (u8, u8, u8)) -> bool {
+    r > 150 && g < 90 && b < 100
+}
+
+fn require_red(image: &Image, x: i32, y: i32) -> Checked {
+    let found = color(image, x, y);
+    require(is_red(found), format!("the color is {found:?}"))
+}
+
+fn save(folder: &Path, image: &Image, name: &str) -> Checked {
+    let png = image.png().ok_or("no PNG")?;
+    std::fs::write(folder.join(format!("{name}.png")), png).map_err(|why| why.to_string().into())
+}
+
+fn output(program: &str, arguments: &[&str]) -> Result<String, Problem> {
+    let done = Command::new(program).args(arguments).output().map_err(|why| format!("{program}: {why}"))?;
+    Ok(String::from_utf8_lossy(&done.stdout).into_owned())
+}
+
+/// Red, with white text in the middle.
+fn page(width: i32, height: i32, scale: f32) -> Vec<u32> {
+    let mut pixels = vec![RED_PIXEL; (width * height) as usize];
+    let mask = SystemFonts::default().draw(TEXT, &Style::bold(26.0 * scale));
+    let (left, top) = ((width - mask.width) / 2, (height - mask.height) / 2);
+    for y in 0..mask.height {
+        for x in 0..mask.width {
+            let cover = u32::from(mask.cover[(y * mask.width + x) as usize]);
+            let (x, y) = (left + x, top + y);
+            if cover > 0 && (0..width).contains(&x) && (0..height).contains(&y) {
+                let mix = |from: u8| (u32::from(from) * (255 - cover) + 255 * cover) / 255;
+                pixels[(y * width + x) as usize] = 0xFF00_0000 | mix(RED.r) << 16 | mix(RED.g) << 8 | mix(RED.b);
+            }
+        }
+    }
+    pixels
+}
+
+/// What a window heard.
+type Heard = Rc<RefCell<Vec<Input>>>;
+
+fn red_window(area: Rect, scale: f32) -> Option<(Handle, Heard)> {
+    let heard = Heard::default();
+    let start = Start { kind: Kind::Float, area, blends: false, is_click_through: false, in_captures: InCaptures::Always, right_to_left: false };
+    let (pixels, hears, size) = (page(area.w, area.h, scale), heard.clone(), (area.w, area.h));
+    let window = surface::open(start, Rc::new(move |window, input| {
+        if matches!(input, Input::Draw) {
+            surface::draw(window, &pixels, size, Rect::new(0, 0, size.0, size.1));
+        }
+        hears.borrow_mut().push(input);
+        false
+    }))?;
+    surface::show(window, true);
+    surface::want_draw(window);
+    Some((window, heard))
+}
+
+/// Presses a key as if somebody did.
+#[cfg(target_os = "linux")]
+fn press(key: char, modifiers: u32) -> Checked {
+    let mut keys = String::new();
+    for (bit, name) in [(ALT, "alt+"), (SHIFT, "shift+")] {
+        if modifiers & bit != 0 {
+            keys.push_str(name);
+        }
+    }
+    keys.push(key.to_ascii_lowercase());
+    output("xdotool", &["key", &keys]).map(drop)
+}
+
+/// It has to be allowed under Accessibility.
+#[cfg(target_os = "macos")]
+fn press(key: char, modifiers: u32) -> Checked {
+    use objc2_core_graphics::{CGEvent, CGEventFlags, CGEventTapLocation};
+    let code = match key {
+        'K' => 40,
+        'B' => 11,
+        _ => return Err("the number of this key is not known here".into()),
+    };
+    let mut flags = CGEventFlags(0);
+    if modifiers & ALT != 0 {
+        flags |= CGEventFlags::MaskAlternate;
+    }
+    if modifiers & SHIFT != 0 {
+        flags |= CGEventFlags::MaskShift;
+    }
+    for down in [true, false] {
+        let press = CGEvent::new_keyboard_event(None, code, down).ok_or("no key")?;
+        CGEvent::set_flags(Some(&press), flags);
+        CGEvent::post(CGEventTapLocation::HIDEventTap, Some(&press));
+        std::thread::sleep(Duration::from_millis(40));
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn press(key: char, modifiers: u32) -> Checked {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{keybd_event, KEYEVENTF_KEYUP, VK_MENU, VK_SHIFT};
+    let held = [(ALT, VK_MENU), (SHIFT, VK_SHIFT)].into_iter().filter(|(bit, _)| modifiers & bit != 0).map(|(_, code)| code as u8);
+    let keys: Vec<u8> = held.chain([key as u8]).collect();
+    // SAFETY: only numbers.
+    unsafe {
+        keys.iter().for_each(|key| keybd_event(*key, 0, 0, 0));
+        std::thread::sleep(Duration::from_millis(40));
+        keys.iter().rev().for_each(|key| keybd_event(*key, 0, KEYEVENTF_KEYUP, 0));
+    }
+    Ok(())
+}
+
+/// A Mac only lets programs press keys that the user allowed to.
+#[cfg(target_os = "macos")]
+fn may_press() -> bool {
+    // SAFETY: only a question.
+    unsafe { objc2_application_services::AXIsProcessTrusted() }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn may_press() -> bool {
+    true
+}
+
+fn try_shortcut() -> Checked {
+    if !may_press() {
+        return Err(not_here("not allowed under Accessibility"));
+    }
+    PRESSED.set(0);
+    shortcuts::listen(true);
+    require(shortcuts::take(1, "check", ALT | SHIFT, u32::from(b'K'), "OddSnap check"), "it was not given")?;
+    require(shortcuts::update(), "it was not given in the end")?;
+    pump(300);
+    press('K', ALT | SHIFT)?;
+    pump(1000);
+    let first = PRESSED.get();
+    shortcuts::release(1);
+    shortcuts::update();
+    pump(300);
+    press('K', ALT | SHIFT)?;
+    pump(500);
+    shortcuts::listen(false);
+    require(first == 1, format!("called {first} times"))?;
+    require(PRESSED.get() == first, "still there after it was given back")
+}
+
+fn try_keys(area: Rect) -> Checked {
+    // A Mac only tells about keys that go to other programs.
+    if cfg!(target_os = "macos") {
+        output("open", &["-a", "Finder"])?;
+        pump(1000);
+    }
+    let overlay = Arc::new(InputOverlay::new(true, Some(Keys::All), SystemClock::shared()));
+    let watcher = input::watch(overlay.clone()).map_err(|why| not_here(&why.to_string()))?;
+    pump(300);
+    press('B', 0)?;
+    pump(300);
+    let seen = overlay.observe(area, None).map(|moment| moment.keys).unwrap_or_default();
+    drop(watcher);
+    if !may_press() {
+        return Err(not_here("not allowed under Accessibility"));
+    }
+    require(seen.eq_ignore_ascii_case("b"), format!("seen: '{seen}'"))
+}
+
+fn try_wheel(area: Rect, heard: &Heard) -> Checked {
+    if !input::can_scroll() || !may_press() {
+        return Err(not_here("not allowed"));
+    }
+    input::move_pointer(Point { x: area.x + area.w / 2, y: area.y + area.h / 2 });
+    pump(300);
+    heard.borrow_mut().clear();
+    // Five notches, in the small steps of a scrolling capture.
+    for _ in 0..40 {
+        input::scroll(-15);
+        pump(16);
+    }
+    pump(500);
+    let steps: i32 = heard.borrow().iter().map(|input| if let Input::Wheel { steps, .. } = input { *steps } else { 0 }).sum();
+    println!("     {steps} steps");
+    // A Mac scrolls in pixels, so its steps are not notches.
+    require(if cfg!(target_os = "macos") { steps < 0 } else { (-6..=-4).contains(&steps) }, format!("{steps} steps instead of -5"))
+}
+
+/// Always as strong, so that it can be looked at.
+fn level(_: f64) -> f64 {
+    0.18
+}
+
+fn try_flash(folder: &Path, area: Rect) -> Checked {
+    const LONG: f64 = 900.0;
+    let part = Rect::new(area.x + 30, area.y + 20, area.w - 60, area.h - 40);
+    if !surface::can_blend() {
+        return Err(not_here("nothing puts windows together here, so there is none"));
+    }
+    let plain = screen::grab(area, false)?;
+    let windows = window_list::all(screen::monitors()[0].area, NO_WINDOW).len();
+    let start = Instant::now();
+    surface::flash(part, Some(vec![Point { x: 0, y: 0 }, Point { x: part.w, y: 0 }, Point { x: 0, y: part.h }]), false, LONG, level);
+    let took = start.elapsed();
+    println!("     showing it took {:.1} ms", took.as_secs_f64() * 1000.0);
+    pump(300);
+    let with = screen::grab(area, false)?;
+    save(folder, &with, "flash")?;
+    let (inside, outside) = (color(&with, 60, 50), color(&with, area.w - 60, area.h - 50));
+    println!("     {outside:?} below, {inside:?} in the flash");
+    // Elsewhere the system leaves it out of pictures.
+    if cfg!(target_os = "linux") {
+        let more = |a: u8, b: u8| (20..60).contains(&(i32::from(a) - i32::from(b)));
+        require(more(inside.1, outside.1) && more(inside.2, outside.2), format!("{outside:?} becomes {inside:?}"))?;
+    } else {
+        require(inside == color(&plain, 60, 50), "it is in the picture")?;
+    }
+    pump(1200);
+    let after = screen::grab(area, false)?;
+    require(color(&after, 60, 50) == color(&plain, 60, 50), "it did not go away")?;
+    // The next capture has none of it.
+    surface::flash(part, None, false, LONG, level);
+    pump(20);
+    let hidden = surface::hide_from_picture();
+    let next = screen::grab(area, false)?;
+    drop(hidden);
+    save(folder, &next, "flash-next")?;
+    require(color(&next, 60, 50) == color(&plain, 60, 50), "it is in the next picture")?;
+    pump(1200);
+    for _ in 0..20 {
+        surface::flash(part, None, false, 110.0, level);
+        pump(30);
+    }
+    pump(800);
+    let left = window_list::all(screen::monitors()[0].area, NO_WINDOW).len();
+    require(left <= windows, format!("{} are left of many", left.saturating_sub(windows)))?;
+    require(took < Duration::from_millis(100), "it takes too long")
+}
+
+fn record(folder: &Path, area: Rect, format: Format, time: u64) -> Result<PathBuf, Problem> {
+    let ffmpeg = Finder::new(Vec::new()).find();
+    if ffmpeg.is_none() && format != Format::Gif {
+        return Err(not_here("there is no FFmpeg"));
+    }
+    let settings = RecordingSettings::from(&serde_json::json!({ "RecordingFps": 30, "GifFps": 15 }));
+    let path = folder.join(format!("recording.{}", format.ending()));
+    let report: oddsnap_recording::Report = Arc::new(|event| match event {
+        oddsnap_recording::Event::Lost(what) => println!("     lost: {what}"),
+        oddsnap_recording::Event::Log(place, what) => println!("     {place}: {what}"),
+    });
+    recorded::prepare(true)?;
+    let (frames, _) = recorded::screen(area, true, false, report.clone());
+    let what = What { path, format, size: Size::new(area.w, area.h) };
+    let session = Session::start(ffmpeg, what, &settings, Sources::silent(frames), SystemClock::shared(), report).map_err(|why| why.to_string())?;
+    pump(time);
+    let done = session.finish().map_err(|why| why.to_string())?;
+    require(!done.ended_early, "it ended early")?;
+    let length = std::fs::metadata(&done.path).map_err(|why| why.to_string())?.len();
+    require(length > 500, format!("the file has {length} bytes"))?;
+    require(done.picture.is_some(), "there is no picture of it")?;
+    Ok(done.path)
+}
+
+fn frames_in(video: &Path) -> Result<usize, Problem> {
+    let ffmpeg = Finder::new(Vec::new()).find().ok_or("there is no FFmpeg")?;
+    let done = Command::new(ffmpeg).args(["-hide_banner", "-i"]).arg(video).args(["-map", "0:v", "-f", "null", "-"]).output().map_err(|why| why.to_string())?;
+    let about = String::from_utf8_lossy(&done.stderr).into_owned();
+    let count = about.rsplit("frame=").next().and_then(|rest| rest.split_whitespace().next()).and_then(|count| count.parse().ok());
+    count.ok_or(Problem::Wrong(about))
+}
+
+fn find_window(near: Rect) -> Option<Rect> {
+    let is_near = |found: Rect| (found.x - near.x).abs() < 4 && (found.y - near.y).abs() < 4 && (found.w - near.w).abs() < 4;
+    window_list::all(screen::monitors()[0].area, NO_WINDOW).into_iter().map(|window| window.area).find(|area| is_near(*area))
+}
+
+/// None where the system cannot be asked.
+#[cfg(target_os = "linux")]
+fn has_icon() -> Option<bool> {
+    let name = "string:org.kde.StatusNotifierWatcher";
+    let question = ["--session", "--print-reply", "--dest=org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher", "org.freedesktop.DBus.Properties.Get", name, "string:RegisteredStatusNotifierItems"];
+    let done = Command::new("dbus-send").args(question).output().ok().filter(|done| done.status.success())?;
+    Some(String::from_utf8_lossy(&done.stdout).contains("StatusNotifierItem"))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn has_icon() -> Option<bool> {
+    None
+}
+
+fn main() -> ExitCode {
+    if std::env::var_os("CI").is_none() {
+        eprintln!("This uses the pointer, the keys and the clipboard, so it only runs on GitHub's machines.");
+        return ExitCode::FAILURE;
+    }
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let folder = PathBuf::from(arguments.first().map_or("system-check", String::as_str));
+    std::fs::create_dir_all(&folder).expect("a folder for the pictures");
+    events::start(happened).expect("the system has no windows");
+    println!("{}, accent {:?}, wallpaper {:?}, language {}", if screen::is_dark() { "dark" } else { "light" }, screen::accent(), screen::wallpaper(), this_pc::language());
+    let monitors = screen::monitors();
+    monitors.iter().for_each(|monitor| println!("{monitor:?}"));
+    let mut checks = Checks { folder, problems: Vec::new() };
+
+    checks.check("There is a monitor", |_| require(monitors.first().is_some_and(|monitor| monitor.area.w > 100), "none"));
+    let Some(monitor) = monitors.first().copied() else { return ExitCode::FAILURE };
+    checks.check("Pictures of the screen are allowed", |_| {
+        if !screen::can_capture() {
+            screen::ask_to_capture();
+        }
+        require(screen::can_capture(), "the system says no")
+    });
+    let area = Rect::new(monitor.work.x + 100, monitor.work.y + 100, 400, 300);
+    let Some((window, heard)) = red_window(area, monitor.scale.min(1.4)) else {
+        eprintln!("FAIL A window opens");
+        return ExitCode::FAILURE;
+    };
+    pump(1500);
+    checks.check("A screenshot flashes", |folder| try_flash(folder, area));
+    if !arguments.iter().any(|argument| argument == "flash") {
+        everything(&mut checks, area, window, &heard);
+    }
+    surface::close(window);
+    pump(200);
+    if checks.problems.is_empty() {
+        println!("Everything works.");
+        return ExitCode::SUCCESS;
+    }
+    println!("{} do not work: {}", checks.problems.len(), checks.problems.join("; "));
+    ExitCode::FAILURE
+}
+
+fn everything(checks: &mut Checks, area: Rect, window: Handle, heard: &Heard) {
+    checks.check("The icon is in the panel", |_| {
+        let icon = tray::Tray::new("OddSnap check");
+        icon.add();
+        pump(1500);
+        match has_icon() {
+            Some(is_there) => require(is_there, "it is not there"),
+            None => Err(not_here("nobody can be asked for it, but nothing went wrong")),
+        }
+    });
+    checks.check("A picture of the screen has the right pixels", |folder| {
+        let picture = screen::grab(area, false)?;
+        save(folder, &picture, "area")?;
+        require((picture.width, picture.height) == (area.w, area.h), format!("size {} x {}", picture.width, picture.height))?;
+        require_red(&picture, 20, 20)?;
+        require_red(&picture, area.w - 20, area.h - 20)
+    });
+    checks.check("The whole screen", |folder| save(folder, &screen::grab(screen::monitors()[0].area, true)?, "screen"));
+    checks.check("Windows are found where they are", |_| {
+        let all = window_list::all(screen::monitors()[0].area, NO_WINDOW);
+        all.iter().for_each(|window| println!("     {window:?}"));
+        require(find_window(area).is_some(), format!("none is at {area:?}"))
+    });
+    checks.check("The window in use", |_| {
+        surface::activate(window);
+        pump(500);
+        window_list::in_front(NO_WINDOW).map(drop).map_err(Problem::from)
+    });
+    checks.check("One window alone", |folder| {
+        let found = window_list::at(Rect::new(area.x + 20, area.y + 20, 10, 10)).ok_or("there is none")?;
+        let picture = screen::grab_window(found)?;
+        save(folder, &picture, "window")?;
+        require_red(&picture, picture.width / 2, 20)
+    });
+    checks.check("The pointer moves", |_| {
+        let to = Point { x: area.x + 50, y: area.y + 60 };
+        input::move_pointer(to);
+        pump(200);
+        let at = input::pointer();
+        require((at.x - to.x).abs() <= 2 && (at.y - to.y).abs() <= 2, format!("{at:?} instead of {to:?}"))?;
+        require(screen::pointer_picture().is_some_and(|(picture, _)| picture.width > 4), "it has no picture")
+    });
+    checks.check("A shortcut works in every program", |_| try_shortcut());
+    checks.check("Keys are seen for recordings", |_| try_keys(area));
+    surface::activate(window);
+    pump(500);
+    checks.check("A page is scrolled at the pace of a mouse wheel", |_| try_wheel(area, heard));
+    checks.check("Text in the clipboard", |_| {
+        clipboard::copy_text("Zażółć 日本語")?;
+        pump(300);
+        let text = clipboard::text();
+        require(text.as_deref() == Some("Zażółć 日本語"), format!("{text:?}"))
+    });
+    checks.check("A picture in the clipboard", |_| {
+        let picture = Image { pixels: vec![RED_PIXEL; 60 * 40], width: 60, height: 40 };
+        clipboard::copy(&picture, None)?;
+        pump(300);
+        require(clipboard::has_picture(), "it is not noticed")?;
+        let back = clipboard::picture()?.ok_or("nothing")?;
+        require((back.width, back.height) == (60, 40), format!("size {} x {}", back.width, back.height))?;
+        require_red(&back, 30, 20)?;
+        if cfg!(target_os = "linux") {
+            // It asks this program, which has to answer meanwhile.
+            let asked = std::thread::spawn(|| Command::new("xclip").args(["-selection", "clipboard", "-t", "TARGETS", "-o"]).output());
+            events::wait_until(&|| asked.is_finished());
+            let answer = asked.join().map_err(|_| "xclip")?.map_err(|why| why.to_string())?;
+            require(String::from_utf8_lossy(&answer.stdout).contains("image/png"), "other programs don't see a PNG")?;
+        }
+        Ok(())
+    });
+    checks.check("Text is read from a picture", |_| {
+        println!("     languages: {:?}", reading::languages());
+        let picture = screen::grab(area, false)?;
+        let text = reading::read(&picture, "en-US", "en-US")?;
+        require(text.contains("OddSnap") && text.contains("2468"), format!("'{text}'"))
+    });
+    checks.check("Many pictures in a row", |_| {
+        let start = Instant::now();
+        let mut last = None;
+        for _ in 0..60 {
+            last = Some(screen::grab(area, false)?);
+        }
+        println!("     {:.1} ms each", start.elapsed().as_secs_f64() * 1000.0 / 60.0);
+        require_red(&last.ok_or("none")?, 20, 20)
+    });
+    checks.check("A video is recorded", |folder| {
+        let video = record(folder, area, Format::Mp4, 2500)?;
+        let ffmpeg = Finder::new(Vec::new()).find().ok_or("there is no FFmpeg")?;
+        let about = describe(&ffmpeg, &video).unwrap_or_default();
+        let frames = frames_in(&video)?;
+        println!("     {frames} pictures");
+        require(about.contains("Video: h264") && about.contains(" 400x300") && frames > 45, format!("{frames} pictures, {about}"))
+    });
+    checks.check("A GIF is recorded", |folder| record(folder, area, Format::Gif, 1500).map(drop));
+    checks.check("The sound cards are listed", |_| {
+        println!("     {} speakers, {} microphones", recorded::speakers().len(), recorded::microphones().len());
+        Ok(())
+    });
+    checks.check("Files go to the trash", |folder| {
+        let file = std::path::absolute(folder.join("trash me.txt")).map_err(|why| why.to_string())?;
+        std::fs::write(&file, "x").map_err(|why| why.to_string())?;
+        let is_recycled = files::recycle(&file).map_err(|why| why.to_string())?;
+        if !is_recycled {
+            return Err(not_here("there is no trash"));
+        }
+        require(!file.exists(), "it is still there")
+    });
+    checks.check("The screen stays on", |_| {
+        drop(this_pc::keep_awake("OddSnap check"));
+        Ok(())
+    });
+    checks.check("A window is kept out of pictures", |folder| {
+        let start = Start { kind: Kind::Float, area, blends: false, is_click_through: false, in_captures: InCaptures::Never, right_to_left: false };
+        let secret = surface::open(start, Rc::new(|_, _| false)).ok_or("no window")?;
+        surface::show(secret, false);
+        surface::fill(secret, Color::rgb(20, 220, 60));
+        pump(500);
+        let hidden = surface::hide_from_picture();
+        let picture = screen::grab(area, false);
+        drop(hidden);
+        surface::close(secret);
+        let picture = picture?;
+        save(folder, &picture, "kept-out")?;
+        require_red(&picture, 20, 20)
+    });
+}

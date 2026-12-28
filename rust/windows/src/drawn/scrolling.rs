@@ -5,7 +5,7 @@ use oddsnap_core::controls::Button;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
 use oddsnap_core::look::Color;
-use oddsnap_desktop::{events, input};
+use oddsnap_desktop::{events, input, shortcuts};
 use oddsnap_pictures::scroll::{Added, Stitcher};
 use oddsnap_pictures::scrolling::{Next, Progress, Says, READ_FIRST};
 use oddsnap_recording::source::OpenFrames;
@@ -23,6 +23,12 @@ const FINISH: usize = 1;
 /// The capture screen is gone from the monitor only after the next picture of the system.
 const UNTIL_GONE: Duration = Duration::from_millis(50);
 const DOWN: u32 = 0x28;
+const ENTER: u32 = 0x0D;
+const ESCAPE: u32 = 0x1B;
+const SPACE: u32 = 0x20;
+/// Below those of the app and of the recording. No two of these are used at once.
+const FIRST_KEY: i32 = -10;
+const LAST_KEY: i32 = FIRST_KEY + 3;
 
 /// Gets the page, or why there is none, on another thread. Not called when the user cancels.
 pub type Done = Box<dyn FnOnce(Result<Image, String>) + Send>;
@@ -67,6 +73,7 @@ struct Run {
 impl Drop for Run {
     fn drop(&mut self) {
         self.is_over.store(true, Ordering::Relaxed);
+        shortcuts::release(LAST_KEY);
     }
 }
 
@@ -92,7 +99,7 @@ fn buttons(text: &dyn Fn(&str) -> String, manual: bool) -> Vec<Button> {
 }
 
 fn status(text: &dyn Fn(&str) -> String, says: Says, manual: bool) -> String {
-    let text = text(says.text(manual, true));
+    let text = text(says.text(manual, input::can_scroll()));
     if let Says::Frames(count) = says { text.replace("{0}", &count.to_string()) } else { text }
 }
 
@@ -107,8 +114,14 @@ pub fn start(start: Start) -> bool {
         return false;
     };
     windows.show();
-    // It gets the keys, until the user clicks into the page.
-    windows.take_keyboard();
+    // On Linux a page can get the keyboard when it is scrolled, and a bar that has it goes below the windows around it.
+    let keys = [(ENTER, "Finish"), (ESCAPE, "Cancel"), (DOWN, "Scroll"), (SPACE, "Capture frame")];
+    let keys: Vec<_> = keys.into_iter().zip(["_finishScroll", "_cancelScroll", "_scrollDown", "_takeFrame"]).enumerate()
+        .map(|(i, ((key, name), word))| (FIRST_KEY + i as i32, word, key, name)).take(if manual { 4 } else { 3 }).collect();
+    if !cfg!(target_os = "linux") || !shortcuts::take_for_now(&keys) {
+        // It gets the keys, until the user clicks into the page.
+        windows.take_keyboard();
+    }
     let (ask, asked) = mpsc::channel();
     let number = NEXT.fetch_add(1, Ordering::Relaxed);
     std::thread::spawn(move || {
@@ -240,13 +253,26 @@ fn added(what: Added, count: usize) {
     }
 }
 
+/// For the keys of it that come like shortcuts. False when it is none of them.
+pub fn shortcut(id: i32) -> bool {
+    let key = match id - FIRST_KEY {
+        0 => ENTER,
+        1 => ESCAPE,
+        2 => DOWN,
+        3 => SPACE,
+        _ => return false,
+    };
+    hears(Heard::Key(key));
+    true
+}
+
 fn hears(heard: Heard) {
     match heard {
         Heard::Clicked("take") => take(),
-        Heard::Clicked("finish") | Heard::Timer(FINISH) | Heard::Key(0x0D) => finish(),
-        Heard::Clicked(_) | Heard::Key(0x1B) => cancel(),
+        Heard::Clicked("finish") | Heard::Timer(FINISH) | Heard::Key(ENTER) => finish(),
+        Heard::Clicked(_) | Heard::Key(ESCAPE) => cancel(),
         Heard::Key(DOWN) => hold(),
-        Heard::Key(0x20) if with(|run| run.manual) == Some(true) => take(),
+        Heard::Key(SPACE) if with(|run| run.manual) == Some(true) => take(),
         Heard::Key(_) | Heard::Timer(_) => {}
     }
 }

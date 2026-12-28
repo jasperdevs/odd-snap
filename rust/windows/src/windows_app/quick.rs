@@ -1,12 +1,12 @@
 //! The quick toolbar: when it opens, and what its buttons start.
 
-use super::{begin_with, capture_tools, fullscreen, is_idle, later, monitor_under_pointer, quick_bar, screen, App, APP};
+use super::{begin_with, capture_tools, fullscreen, is_idle, later, may_capture, monitor_under_pointer, quick_bar, screen, App, APP};
 use oddsnap_core::text::Fonts;
 use oddsnap_core::quick_bar::QuickBar;
 use oddsnap_core::tools::Tool;
 
 pub(super) fn toggle(app: &App) {
-    if quick_bar::close() || app.overlay.is_open() || !is_idle(app) {
+    if quick_bar::close() || app.overlay.is_open() || !is_idle(app) || !may_capture() {
         return;
     }
     let Some(monitor) = monitor_under_pointer() else { return };

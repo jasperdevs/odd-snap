@@ -28,12 +28,14 @@ pub(super) struct Uploads {
     running: RefCell<HashSet<String>>,
     /// Whether a test from the settings runs.
     test: Cell<bool>,
+    /// Ends that test. The user closed the settings and wants to hear no more of it.
+    test_stop: RefCell<Option<Stop>>,
 }
 
 impl Uploads {
     pub fn new(speaker: &extras::Speaker) -> Self {
         let speaker = speaker.clone();
-        Self { uploader: Arc::new(Uploader::new(Internet).with_translation(move |text: &str| speaker.say(text))), running: RefCell::default(), test: Cell::default() }
+        Self { uploader: Arc::new(Uploader::new(Internet).with_translation(move |text: &str| speaker.say(text))), running: RefCell::default(), test: Cell::default(), test_stop: RefCell::default() }
     }
 
     pub fn are_running(&self) -> bool {
@@ -169,6 +171,13 @@ pub(super) fn send_again(app: &App, entry: &Arc<Entry>) {
 }
 
 /// Sends a tiny picture, or opens the site. `is_ai`: the button for "AI Redirect".
+/// The settings closed.
+pub(super) fn stop_test(app: &App) {
+    if let Some(stop) = app.uploads.test_stop.take() {
+        stop.cancel();
+    }
+}
+
 pub(super) fn test(app: &App, is_ai: bool) {
     if app.uploads.test.get() {
         return;
@@ -182,8 +191,9 @@ pub(super) fn test(app: &App, is_ai: bool) {
         return;
     }
     let settings = settings(&app.values.borrow());
-    let (uploader, stop) = (app.uploads.uploader.clone(), app.stop.until(Instant::now() + LONGEST_TEST));
+    let (uploader, stop) = (app.uploads.uploader.clone(), Stop::default().until(Instant::now() + LONGEST_TEST));
     app.uploads.test.set(true);
+    app.uploads.test_stop.replace(Some(stop.clone()));
     let over = stop.clone();
     in_background(move |app, sent| tested(app, is_ai, to, sent, over.is_over()), move || {
         let path = std::env::temp_dir().join(format!("oddsnap_test_{}.png", std::process::id()));
@@ -197,6 +207,9 @@ pub(super) fn test(app: &App, is_ai: bool) {
 
 fn tested(app: &Rc<App>, is_ai: bool, to: Destination, sent: Result<Sent, String>, is_over: bool) {
     app.uploads.test.set(false);
+    if app.uploads.test_stop.take().is_none() {
+        return;
+    }
     settings_window::refresh();
     let sent = match sent {
         Ok(sent) => sent,

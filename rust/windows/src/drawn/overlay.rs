@@ -12,7 +12,7 @@ use oddsnap_core::settings::Settings;
 use oddsnap_core::tools::{arrange, PINNED};
 use oddsnap_desktop::screen::{self, Monitor};
 use oddsnap_desktop::surface::{self, InCaptures, Input, Kind};
-use oddsnap_desktop::{caught, clipboard, events, input, window_list, Handle, NO_WINDOW};
+use oddsnap_desktop::{caught, clipboard, events, input, shortcuts, window_list, Handle, NO_WINDOW};
 use oddsnap_editor::board::Words;
 use oddsnap_editor::capture_board::{CaptureBoard, Step, Want};
 use oddsnap_editor::{toolset, Choices, Mouse, What};
@@ -27,6 +27,8 @@ const TICK: usize = 2;
 /// Escape was pressed before anyone saw it.
 const NEVER_MIND: usize = 3;
 const ESCAPE: u32 = 0x1B;
+/// The number of Escape as a shortcut.
+const CANCEL: i32 = -20;
 
 struct Open {
     /// The part of the screen that is covered.
@@ -177,6 +179,10 @@ impl Overlay {
             return true;
         }
         surface::show(self.window, true);
+        // Also while another program has the keyboard. Windows is asked in another way.
+        if cfg!(unix) {
+            shortcuts::take_for_now(&[(CANCEL, "_cancelCapture", ESCAPE, "Cancel")]);
+        }
         // Not earlier, so nobody waits for it. No input can come in between.
         if settings.detect_windows {
             let windows = window_list::all(area, self.window);
@@ -253,6 +259,7 @@ fn finish(outcome: Outcome) {
     for timer in [TIP, TICK, NEVER_MIND] {
         surface::stop_timer(window, timer);
     }
+    shortcuts::release(CANCEL);
     surface::hide(window);
     surface::set_caret(window, None);
     caught::run(|| open.capture.finish());
@@ -262,6 +269,14 @@ fn finish(outcome: Outcome) {
         caught::run(|| done(outcome, &open.capture));
         STATE.with_borrow_mut(|s| s.as_mut().unwrap().done = done);
     }
+}
+
+/// For Escape where it comes like a shortcut. False when it is something else.
+pub fn shortcut(id: i32) -> bool {
+    if id == CANCEL {
+        handle(|capture| capture.key(ESCAPE, input::held(), now()));
+    }
+    id == CANCEL
 }
 
 fn mouse(what: What, at: Point) -> bool {

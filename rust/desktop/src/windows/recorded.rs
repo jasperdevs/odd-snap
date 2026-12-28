@@ -8,7 +8,9 @@ use oddsnap_recording::windows::{camera as cameras_here, screen as screen_here, 
 use oddsnap_recording::{Report, Result};
 
 /// Windows asks nothing.
-pub fn prepare(_pointer: bool) {}
+pub fn prepare(_pointer: bool) -> std::result::Result<(), String> {
+    Ok(())
+}
 
 pub fn cancel() {}
 

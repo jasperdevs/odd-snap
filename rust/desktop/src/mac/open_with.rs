@@ -1,6 +1,6 @@
 use super::files;
 use super::kit::{main_thread, url, whole};
-use super::surface;
+use super::surface::{self, Lowered};
 use crate::events::Handle;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol};
@@ -34,6 +34,7 @@ pub fn share(path: &Path, beside: Rect, _words: &dyn Fn(&str) -> String) -> Resu
     let place = super::kit::to_appkit(beside);
     let window = view.window().ok_or("There is no window to open the share menu from.")?;
     let inside = view.convertRect_fromView(window.convertRectFromScreen(place), None);
+    let _lowered = Lowered::below_menus();
     picker.showRelativeToRect_ofView_preferredEdge(inside, &view, NSRectEdge::MinY);
     PICKER.set(Some(picker));
     Ok(())

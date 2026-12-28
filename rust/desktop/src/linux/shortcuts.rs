@@ -72,9 +72,34 @@ pub fn listen(starts: bool) {
     STATE.with_borrow_mut(|state| state.listens = starts);
 }
 
+/// The others know a shortcut only from their settings.
+pub fn can_take_for_now() -> bool {
+    !is_wayland() || is_desktop("KDE")
+}
+
 pub fn release(most: i32) {
+    release_all(|id| id <= most);
+}
+
+pub fn release_one(id: i32) {
+    release_all(|other| other == id);
+}
+
+/// OddSnap is removed. Nothing may be left that starts it.
+pub fn forget() {
+    if is_from_a_build() || !is_wayland() {
+        return;
+    }
+    if is_desktop("GNOME") {
+        set_gnome(&[]);
+    } else if is_desktop("COSMIC") {
+        set_cosmic(&[]);
+    }
+}
+
+fn release_all(which: impl Fn(i32) -> bool) {
     let gone: Vec<Taken> = STATE.with_borrow_mut(|state| {
-        let (gone, stay) = std::mem::take(&mut state.all).into_iter().partition(|taken| taken.id <= most);
+        let (gone, stay) = std::mem::take(&mut state.all).into_iter().partition(|taken| which(taken.id));
         state.all = stay;
         gone
     });

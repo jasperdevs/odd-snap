@@ -51,12 +51,18 @@ fn ask(pointer: bool) -> std::result::Result<Screencast, String> {
     Ok(cast)
 }
 
-pub fn prepare(pointer: bool) {
+pub fn prepare(pointer: bool) -> std::result::Result<(), String> {
     cancel();
     if is_wayland() && (!kde::gives_pictures() || gstreamer_program().is_some()) {
         let answer = ask(pointer);
+        // KDE has another way.
+        let problem = answer.as_ref().err().filter(|_| !kde::gives_pictures()).cloned();
+        if let Some(problem) = problem {
+            return Err(problem);
+        }
         *SHARED.lock().unwrap_or_else(PoisonError::into_inner) = Some(answer);
     }
+    Ok(())
 }
 
 pub fn cancel() {

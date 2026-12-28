@@ -3,12 +3,20 @@
 use super::*;
 use oddsnap_pages::{ButtonState, Choice, Fact, Here, ImportError, More, Saving, Secrets, System};
 use oddsnap_setup::texts::Button;
-use oddsnap_setup::windows::StoreStart;
+use oddsnap_setup::here::StoreStart;
 use oddsnap_setup::Kind as Installed;
 use oddsnap_desktop::recorded;
 use crate::settings_window as window;
 use serde_json::json;
 use std::sync::OnceLock;
+
+const SYSTEM: System = if cfg!(windows) {
+    System::Windows
+} else if cfg!(target_os = "macos") {
+    System::Mac
+} else {
+    System::Linux
+};
 
 /// Asking for these can take longer than the window should wait.
 #[derive(Default)]
@@ -47,6 +55,9 @@ pub(super) fn open(app: &Rc<App>, page: Option<&'static str>) {
     updates::check(app, false);
     let pages = Rc::new(Pages { app: app.clone(), devices, languages: Default::default() });
     past::prepare(app);
+    if is_new {
+        past::forget_old(app);
+    }
     sounds::show(app);
     read_store_start(app);
     let start = window::Start { app: pages, values: app.values.clone(), page, version: updates::version(&app.program), dark: None };
@@ -77,7 +88,7 @@ fn read_store_start(app: &App) {
                 window::refresh();
             }
         }),
-        Err(why) => run_here(move |app| app.log.warning(&format!("settings.store-start: {}", why.message()))),
+        Err(why) => run_here(move |app| app.log.warning(&format!("settings.store-start: {why}"))),
     });
 }
 
@@ -99,7 +110,7 @@ impl oddsnap_pages::App for Pages {
         facts.extend(self.app.extras.is_loading_speech_model().then_some(Fact::LoadsSpeechModel));
         facts.extend(self.app.updates.is_new().then_some(Fact::NewVersion));
         facts.extend(sticker::facts(&self.app));
-        Here { system: System::Windows, facts }
+        Here { system: SYSTEM, facts }
     }
 
     fn secrets(&self) -> &dyn Secrets {
@@ -113,7 +124,7 @@ impl oddsnap_pages::App for Pages {
             self.act("choose-capture-sound");
             return Saving::Asks;
         }
-        if write(&self.app, values) { Saving::Done } else { Saving::Failed }
+        if starting::switched(&self.app, values) && write(&self.app, values) { Saving::Done } else { Saving::Failed }
     }
 
     fn wave(&self) -> Option<(Vec<(f64, f64)>, bool)> {
@@ -177,6 +188,7 @@ impl oddsnap_pages::App for Pages {
                 return ButtonState { label: is_running.into(), enabled: !is_running, ..Default::default() };
             }
             "reset-search-index" => return ButtonState::default(),
+            "uninstall" => return ButtonState { enabled: starting::can_remove(), ..Default::default() },
             _ => {}
         }
         if let Some(state) = self.app.extras.button(action) {
@@ -194,6 +206,9 @@ impl oddsnap_pages::App for Pages {
 
     fn opened(&self, page: Option<&'static str>) {
         self.app.extras.opened(extras::page(page));
+        if page.is_none() {
+            upload::stop_test(&self.app);
+        }
     }
 
     fn open_web(&self, address: &str) {
@@ -221,6 +236,7 @@ fn act(app: &Rc<App>, action: &str) {
         "play-capture-sound" => sounds::preview(app),
         "choose-capture-sound" => sounds::choose(app),
         "update" => updates::press(app),
+        "uninstall" => starting::remove(app),
         "choose-background" => edit::choose_look(app),
         "reset-settings" => {
             let mut new = app.values.borrow().clone();
@@ -333,6 +349,7 @@ pub(super) fn replace(app: &App, mut new: Values) -> bool {
     let is_saved = write(app, &mut new);
     if is_saved {
         app.values.replace(new);
+        starting::follow(app, false);
         window::refresh();
     }
     is_saved

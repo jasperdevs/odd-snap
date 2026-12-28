@@ -250,8 +250,9 @@ fn ask(window: Handle, app: &dyn App, list: &[Row], area: Rect) -> Option<usize>
 }
 
 /// After another monitor, theme, size or language.
-fn follow() {
+pub fn follow() {
     with(|open| {
+        surface::set_title(open.window, &open.app.texts().translate("Recent captures"));
         let look = screen::look(surface::scale(open.window) * open.app.ui_scale());
         open.look = look;
         open.recent.set_look(look, open.app.texts(), &mut *fonts().borrow_mut());

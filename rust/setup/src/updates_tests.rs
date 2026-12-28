@@ -1,5 +1,5 @@
 use super::*;
-use crate::testing::{install, package, Temp};
+use crate::testing::{app_image, bundle, install, package, Temp};
 use oddsnap_uploads::{client::Internet, english};
 use std::io::{BufRead, BufReader};
 use std::net::TcpListener;
@@ -141,6 +141,22 @@ fn an_update_is_downloaded_with_its_updater() {
     let count = server.count();
     updater.download(&copy, &found, &Stop::default(), &mut |_| {}).unwrap();
     assert_eq!(server.count(), count);
+}
+
+#[test]
+fn an_app_image_and_a_bundle_keep_their_updater() {
+    let (temp, server) = (Temp::new(), Server::new());
+    server.release(&["1.0.1"]);
+    for copy in [app_image(&temp, "a.AppImage", "1.0.0"), bundle(&temp, "OddSnapRustTest.app", "1.0.0")] {
+        let _ = fs::remove_dir_all(copy.packages());
+        let updater = server.updater(&temp, "1.0.0");
+        let found = updater.check(false, &english).unwrap();
+        let ready = updater.download(&copy, &found, &Stop::default(), &mut |_| {}).unwrap();
+        assert_eq!(ready, temp.path("velopack").join("Test.OddSnapRustTest").join("packages").join("Update-1.0.1-full.nupkg"));
+        assert_eq!(fs::read_to_string(copy.updater()).unwrap(), "old updater");
+        assert_eq!(waiting(&copy), Some(ready));
+        assert!(remove(&copy).is_err());
+    }
 }
 
 #[test]
