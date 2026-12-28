@@ -6,10 +6,11 @@ const STRENGTH: f64 = 0.18;
 /// In milliseconds.
 pub const LENGTH: f64 = 110.0;
 
-/// A whole white screen is too much, also when it was dragged from corner to corner and misses a pixel.
-pub fn is_wanted(area: Rect, screens: &[Rect]) -> bool {
+/// Not when animations are off. A whole white screen is too much, also when it was dragged from corner to corner and
+/// misses a pixel.
+pub fn is_wanted(area: Rect, screens: &[Rect], animations: bool) -> bool {
     let close = area.grow(2);
-    !area.is_empty() && !screens.iter().any(|screen| close.intersect(*screen) == *screen)
+    animations && !area.is_empty() && !screens.iter().any(|screen| close.intersect(*screen) == *screen)
 }
 
 /// How white it is, from 0 to 1: at once, then gone quickly at first and softly at the end. White looks stronger on a
@@ -33,7 +34,8 @@ mod tests {
             (Rect::new(0, 0, 3200, 1080), false),
             (Rect::EMPTY, false),
         ] {
-            assert_eq!(is_wanted(area, &screens), wanted, "{area:?}");
+            assert_eq!(is_wanted(area, &screens, true), wanted, "{area:?}");
+            assert!(!is_wanted(area, &screens, false), "{area:?}");
         }
         assert_eq!((level(0.0, false), level(LENGTH, false), level(500.0, true)), (STRENGTH, 0.0, 0.0));
         assert!(level(30.0, false) > level(60.0, false) && level(30.0, true) < level(30.0, false));

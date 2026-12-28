@@ -4067,8 +4067,8 @@ Not counted above. Copy them only on purpose.
 ### What the system check tries on a real computer
 - [~] Prints the system, light or dark, accent, wallpaper and monitors (OddSnap.SystemCheck/Program.cs:48; M/L)
 - [~] Tray icon shows (OddSnap.SystemCheck/Program.cs:58; M/L)
-- [ ] Apple's controls change the settings (OddSnap.SystemCheck/Program.cs:68; M) **Not yet:** desktop/examples/system_check.rs the check does not use the settings window
-- [ ] A search for "fps" and Enter opens Recording (OddSnap.SystemCheck/Controls.cs:116; M) **Not yet:** desktop/examples/system_check.rs the check does not use the settings window
+- [~] Apple's controls change the settings (OddSnap.SystemCheck/Program.cs:68; M) **Tried in:** settings-appkit/examples/pictures.rs
+- [~] A search for "fps" and Enter opens Recording (OddSnap.SystemCheck/Controls.cs:116; M) **Tried in:** settings-appkit/examples/pictures.rs
 - [~] There is a monitor (OddSnap.SystemCheck/Program.cs:72; M/L)
 - [~] Capture is allowed (OddSnap.SystemCheck/Program.cs:73; M/L)
 - [~] A picture has the right pixels (OddSnap.SystemCheck/Program.cs:107; M/L)
@@ -4081,7 +4081,7 @@ Not counted above. Copy them only on purpose.
 - [~] The flash is not in the next picture (OddSnap.SystemCheck/Flashes.cs:68; M/L)
 - [~] Clicks go through the flash (OddSnap.SystemCheck/Flashes.cs:80; M/L)
 - [~] 20 flashes in a row leave none behind (OddSnap.SystemCheck/Flashes.cs:101; M/L)
-- [ ] No flash with animations off (OddSnap.SystemCheck/Flashes.cs:45; M/L) **Not yet:** desktop/examples/system_check.rs not tried
+- [~] No flash with animations off (OddSnap.SystemCheck/Flashes.cs:45; M/L) **Tried in:** core/src/flash.rs, a test
 - [~] The pointer can be moved (OddSnap.SystemCheck/Program.cs:143; M/L)
 - [~] A shortcut works, and is given back (OddSnap.SystemCheck/Program.cs:153; M/L)
 - [~] Pressed keys are seen for recordings (OddSnap.SystemCheck/Program.cs:167; M/L)
@@ -4090,7 +4090,7 @@ Not counted above. Copy them only on purpose.
 - [~] A picture goes through the clipboard, as PNG for others on Linux (OddSnap.SystemCheck/Program.cs:218; M/L)
 - [~] Text in a picture is read (OddSnap.SystemCheck/Program.cs:231; M/L)
 - [~] 60 pictures in a row work (OddSnap.SystemCheck/Program.cs:238; M/L)
-- [ ] FFmpeg downloads (OddSnap.SystemCheck/Program.cs:248; M/L) **Not yet:** desktop/examples/system_check.rs the download is not tried; FFmpeg has to be there
+- [~] FFmpeg downloads (OddSnap.SystemCheck/Program.cs:248; M/L) **Tried in:** .github/workflows/rust.yml with extras/examples/get_ffmpeg.rs
 - [~] A 2.5 s video at 30 frames has over 45 frames (OddSnap.SystemCheck/Program.cs:256; M/L)
 - [~] A GIF is made (OddSnap.SystemCheck/Program.cs:270; M/L)
 - [ ] Sound is recorded (OddSnap.SystemCheck/Program.cs:279; M/L) **In part:** desktop/examples/system_check.rs:518 only lists the sound devices

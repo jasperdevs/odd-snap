@@ -947,14 +947,15 @@ fn finish(outcome: Outcome, capture: &CaptureBoard) {
     }
     let all = app.area.get();
     let on_screen = |area: &Rect| Rect::new(area.x + all.x, area.y + all.y, area.w, area.h);
-    if app.settings.borrow().animations && !screen::reduces_motion() && !recording::is_open() {
+    let animations = app.settings.borrow().animations && !screen::reduces_motion();
+    if !recording::is_open() {
         match &outcome {
-            Outcome::Area(area) => flash::show(on_screen(area), Shape::Plain),
-            Outcome::Window(area) => flash::show(on_screen(area), Shape::Round),
+            Outcome::Area(area) => flash::show(on_screen(area), Shape::Plain, animations),
+            Outcome::Window(area) => flash::show(on_screen(area), Shape::Round, animations),
             Outcome::Shape(points) => {
                 if let Some(area) = oddsnap_core::shape::bounds(points) {
                     let points = points.iter().map(|p| Point { x: p.x - area.x, y: p.y - area.y }).collect();
-                    flash::show(on_screen(&area), Shape::Drawn(points));
+                    flash::show(on_screen(&area), Shape::Drawn(points), animations);
                 }
             }
             _ => {}

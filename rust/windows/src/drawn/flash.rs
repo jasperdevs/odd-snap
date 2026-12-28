@@ -13,9 +13,9 @@ pub enum Shape {
 }
 
 /// The capture goes on meanwhile.
-pub fn show(area: Rect, shape: Shape) {
+pub fn show(area: Rect, shape: Shape, animations: bool) {
     let monitors = screen::monitors();
-    if !is_wanted(area, &monitors.iter().map(|monitor| monitor.area).collect::<Vec<_>>()) {
+    if !is_wanted(area, &monitors.iter().map(|monitor| monitor.area).collect::<Vec<_>>(), animations) {
         return;
     }
     let is_whole = monitors.iter().any(|monitor| area.intersect(monitor.work) == monitor.work);

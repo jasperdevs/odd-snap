@@ -2,14 +2,18 @@
 //!
 //! `pictures <folder> [--dark] [--language ar]`
 //!
+//! In English it also uses the controls, as somebody would with the mouse, and looks whether the settings follow.
+//!
 //! The windows can be seen while it runs. macOS takes the pictures when the program may record the screen, because only
 //! those have the glass and the thumbnails in them. Otherwise the windows draw themselves.
 
 #[cfg(target_os = "macos")]
 mod program {
-    use objc2::MainThreadMarker;
+    use objc2::rc::Retained;
+    use objc2::runtime::AnyObject;
+    use objc2::{msg_send, sel, MainThreadMarker, Message};
     use objc2_app_kit::*;
-    use objc2_foundation::{NSDate, NSDefaultRunLoopMode, NSDictionary};
+    use objc2_foundation::{NSDate, NSDefaultRunLoopMode, NSDictionary, NSString};
     use oddsnap_core::image::Image;
     use oddsnap_gallery::{Data, Indexer, Source, Tab};
     use oddsnap_history::{Entry, Kind, Moment, Note, NoteKind};
@@ -200,7 +204,7 @@ mod program {
         }
     }
 
-    fn save(number: Option<u64>, whole: Option<objc2::rc::Retained<NSView>>, to: &Path) {
+    fn save(number: Option<u64>, whole: Option<Retained<NSView>>, to: &Path) {
         let number = number.expect("the window is open");
         // -x makes no sound, -o leaves the shadow out.
         let taken = Command::new("screencapture").args(["-x", "-o", &format!("-l{number}")]).arg(to).status();
@@ -215,6 +219,91 @@ mod program {
         let bytes = unsafe { picture.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new()) };
         std::fs::write(to, bytes.expect("it can be a PNG").to_vec()).expect("the folder can be written to");
         println!("{} drawn by itself", to.display());
+    }
+
+    /// All of one kind that can be seen in the window.
+    fn all<T: objc2::DowncastTarget + Message>() -> Vec<Retained<T>> {
+        fn add<T: objc2::DowncastTarget + Message>(view: &NSView, to: &mut Vec<Retained<T>>) {
+            for below in view.subviews().iter().filter(|below| !below.isHidden()) {
+                add(&below, to);
+                to.extend(below.downcast::<T>().ok());
+            }
+        }
+        let mut found = Vec::new();
+        add(&window::pictures::whole().expect("the window is open"), &mut found);
+        found
+    }
+
+    /// As when somebody used it.
+    fn used(control: &NSControl) {
+        // SAFETY: both are its own.
+        unsafe { control.sendAction_to(control.action(), control.target().as_deref()) };
+    }
+
+    fn use_controls(app: &NSApplication, texts: &Texts, values: &RefCell<Values>, start: window::Start) {
+        let first = oddsnap_pages::pages()[0].title;
+        window::open(start).expect("the window opens");
+        wait(app, 0.5);
+        let now = || values.borrow().to_json();
+
+        let mut worked = 0;
+        for switch in all::<NSSwitch>() {
+            let before = now();
+            // SAFETY: nobody has to be told who did it.
+            let press = || unsafe { switch.performClick(None) };
+            press();
+            wait(app, 0.1);
+            if now() == before {
+                // It is for the system, and not a setting of the file.
+                continue;
+            }
+            press();
+            wait(app, 0.1);
+            assert!(now() == before, "a switch does not go back");
+            worked += 1;
+        }
+        println!("{worked} switches change a setting");
+        assert!(worked > 0, "no switch changes a setting");
+
+        // Those with many choices are languages, which would build the window again.
+        let list = all::<NSPopUpButton>().into_iter().find(|list| (2..8).contains(&list.numberOfItems())).expect("a list is on the first page");
+        let (before, was) = (now(), list.indexOfSelectedItem());
+        for (choice, is_same) in [(isize::from(was == 0), false), (was, true)] {
+            list.selectItemAtIndex(choice);
+            used(&list);
+            wait(app, 0.2);
+            assert_eq!(now() == before, is_same, "the list does not change the setting");
+        }
+
+        let number = window::handle().expect("the window is open");
+        let shown = app.windows().iter().find(|window| window.windowNumber() as u64 == number).expect("the program has it");
+        let is_open = |page: &str| shown.title().to_string() == texts.translate(page);
+
+        let search = all::<NSSearchField>().pop().expect("there is a field to search in");
+        search.setStringValue(&NSString::from_str("fps"));
+        used(&search);
+        wait(app, 0.5);
+        let here = MainThreadMarker::new().expect("this is the main thread");
+        // SAFETY: what the field itself asks when Enter is pressed.
+        let is_taken: bool = unsafe {
+            let listener: Option<Retained<AnyObject>> = msg_send![&*search, delegate];
+            let listener = listener.expect("somebody listens to it");
+            msg_send![&*listener, control: &*search, textView: &*NSTextView::new(here), doCommandBySelector: sel!(insertNewline:)]
+        };
+        wait(app, 0.8);
+        assert!(is_taken && is_open("Recording"), "Enter opened {}", shown.title());
+        assert!(search.stringValue().length() == 0, "the field is not empty again");
+
+        let ways = shown.toolbar().expect("it has one").items().iter().find_map(|item| item.downcast::<NSToolbarItemGroup>().ok());
+        let ways = ways.expect("back and forward are there").subitems();
+        for (n, page) in [(0, first), (1, "Recording")] {
+            let way = ways.objectAtIndex(n);
+            // SAFETY: both are its own.
+            unsafe { app.sendAction_to_from(way.action().expect("it does something"), way.target().as_deref(), Some(&way)) };
+            wait(app, 0.5);
+            assert!(is_open(page), "{} is open instead of {page}", shown.title());
+        }
+        println!("the controls work");
     }
 
     fn panels(texts: &Texts, values: &Values) -> Vec<(&'static str, View)> {
@@ -273,6 +362,11 @@ mod program {
             window::pictures::show_history_settings();
             wait(&app, 0.5);
             save_as("History settings");
+        }
+        if language == "en" {
+            let app_of = Rc::new(Pretend { texts: texts.clone(), path: path.clone() });
+            let page = Some(oddsnap_pages::pages()[0].title);
+            use_controls(&app, &texts, &values, window::Start { app: app_of, values: values.clone(), page, version: "v0.0.1".into(), dark: Some(dark) });
         }
         window::close();
         wait(&app, 0.3);

@@ -351,13 +351,13 @@ fn try_flash(folder: &Path, area: Rect) -> Checked {
     require(took < Duration::from_millis(100), "it takes too long")
 }
 
-fn record(folder: &Path, area: Rect, format: Format, time: u64) -> Result<PathBuf, Problem> {
+fn record(folder: &Path, area: Rect, format: Format, time: u64, sound: bool) -> Result<PathBuf, Problem> {
     let ffmpeg = Finder::new(ffmpeg_folder()).find();
     if ffmpeg.is_none() && format != Format::Gif {
         return Err(not_here("there is no FFmpeg"));
     }
     let settings = RecordingSettings::from(&serde_json::json!({ "RecordingFps": 30, "GifFps": 15 }));
-    let path = folder.join(format!("recording.{}", format.ending()));
+    let path = folder.join(format!("recording{}.{}", if sound { " with sound" } else { "" }, format.ending()));
     let report: oddsnap_recording::Report = Arc::new(|event| match event {
         oddsnap_recording::Event::Lost(what) => println!("     lost: {what}"),
         oddsnap_recording::Event::Log(place, what) => println!("     {place}: {what}"),
@@ -365,7 +365,9 @@ fn record(folder: &Path, area: Rect, format: Format, time: u64) -> Result<PathBu
     recorded::prepare(true)?;
     let (frames, _) = recorded::screen(area, true, false, report.clone());
     let what = What { path, format, size: Size::new(area.w, area.h) };
-    let session = Session::start(ffmpeg, what, &settings, Sources::silent(frames), SystemClock::shared(), report).map_err(|why| why.to_string())?;
+    let mut sources = Sources::silent(frames);
+    sources.desktop = sound.then(|| recorded::desktop_sound(None));
+    let session = Session::start(ffmpeg, what, &settings, sources, SystemClock::shared(), report).map_err(|why| why.to_string())?;
     pump(time);
     let done = session.finish().map_err(|why| why.to_string())?;
     require(!done.ended_early, "it ended early")?;
@@ -373,6 +375,50 @@ fn record(folder: &Path, area: Rect, format: Format, time: u64) -> Result<PathBu
     require(length > 500, format!("the file has {length} bytes"))?;
     require(done.picture.is_some(), "there is no picture of it")?;
     Ok(done.path)
+}
+
+/// A tone of so many seconds, as a file that every system can play.
+fn tone(seconds: u32) -> Vec<u8> {
+    const RATE: u32 = 44_100;
+    let length = RATE * seconds * 2;
+    let mut file = b"RIFF".to_vec();
+    file.extend((36 + length).to_le_bytes());
+    file.extend(b"WAVEfmt \x10\0\0\0\x01\0\x01\0");
+    file.extend(RATE.to_le_bytes());
+    file.extend((RATE * 2).to_le_bytes());
+    file.extend(b"\x02\0\x10\0data");
+    file.extend(length.to_le_bytes());
+    let turn = f64::from(RATE) / 440.0 / std::f64::consts::TAU;
+    file.extend((0..RATE * seconds).flat_map(|n| (((f64::from(n) / turn).sin() * 8000.0) as i16).to_le_bytes()));
+    file
+}
+
+/// Another program plays a tone, which has to be in the recording.
+fn try_recorded_sound(folder: &Path, area: Rect) -> Checked {
+    if recorded::speakers().is_empty() {
+        return Err(not_here("no speakers"));
+    }
+    let file = folder.join("tone.wav");
+    std::fs::write(&file, tone(8)).map_err(|why| why.to_string())?;
+    let mut player = if cfg!(windows) {
+        let mut player = Command::new("powershell");
+        player.args(["-NoProfile", "-Command", "(New-Object Media.SoundPlayer $env:TONE).PlaySync()"]).env("TONE", &file);
+        player
+    } else {
+        let mut player = Command::new(if cfg!(target_os = "macos") { "afplay" } else { "paplay" });
+        player.arg(&file);
+        player
+    };
+    let mut player = player.spawn().map_err(|why| format!("nothing plays the tone: {why}"))?;
+    let video = record(folder, area, Format::Mp4, 4000, true);
+    let _ = player.kill();
+    let _ = player.wait();
+    let ffmpeg = Finder::new(ffmpeg_folder()).find().ok_or("there is no FFmpeg")?;
+    let done = Command::new(ffmpeg).args(["-hide_banner", "-i"]).arg(video?).args(["-map", "0:a", "-af", "volumedetect", "-f", "null", "-"]).output();
+    let about = String::from_utf8_lossy(&done.map_err(|why| why.to_string())?.stderr).into_owned();
+    let loudest = about.split("max_volume: ").nth(1).and_then(|rest| rest.split_whitespace().next()).and_then(|db| db.parse::<f64>().ok());
+    println!("     the loudest is {loudest:?} dB");
+    require(loudest.is_some_and(|db| db > -40.0), format!("the tone is not in it: {about}"))
 }
 
 fn frames_in(video: &Path) -> Result<usize, Problem> {
@@ -568,19 +614,20 @@ fn everything(checks: &mut Checks, area: Rect, red: Handle, heard: &Heard) {
         require_red(&last.ok_or("none")?, 20, 20)
     });
     checks.check("A video is recorded", |folder| {
-        let video = record(folder, area, Format::Mp4, 2500)?;
+        let video = record(folder, area, Format::Mp4, 2500, false)?;
         let ffmpeg = Finder::new(ffmpeg_folder()).find().ok_or("there is no FFmpeg")?;
         let about = describe(&ffmpeg, &video).unwrap_or_default();
         let frames = frames_in(&video)?;
         println!("     {frames} pictures");
         require(about.contains("Video: h264") && about.contains(" 400x300") && frames > 45, format!("{frames} pictures, {about}"))
     });
-    checks.check("A GIF is recorded", |folder| record(folder, area, Format::Gif, 1500).map(drop));
+    checks.check("A GIF is recorded", |folder| record(folder, area, Format::Gif, 1500, false).map(drop));
     checks.check("The sound cards are listed", |_| {
         println!("     {} speakers, {} microphones", recorded::speakers().len(), recorded::microphones().len());
         Ok(())
     });
     checks.check("Sound is played", |_| try_speaker());
+    checks.check("Sound is recorded", |folder| try_recorded_sound(folder, area));
     checks.check("Files go to the trash", |folder| {
         let file = std::path::absolute(folder.join("trash me.txt")).map_err(|why| why.to_string())?;
         std::fs::write(&file, "x").map_err(|why| why.to_string())?;
