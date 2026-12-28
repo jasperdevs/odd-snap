@@ -19,7 +19,7 @@ use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Dwm::*;
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows_sys::Win32::UI::Controls::WM_MOUSELEAVE;
+use windows_sys::Win32::UI::Controls::{SetWindowThemeAttribute, WM_MOUSELEAVE, WTA_NONCLIENT, WTA_OPTIONS, WTNCA_NODRAWICON};
 use windows_sys::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow};
 use windows_sys::Win32::UI::Input::Ime::ISC_SHOWUICOMPOSITIONWINDOW;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
@@ -166,6 +166,7 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
         Kind::Titled { title, owner, is_tool, .. } => (title.clone(), of(*owner), *is_tool),
         _ => (String::new(), null_mut(), false),
     };
+    let has_title = matches!(start.kind, Kind::Titled { .. });
     let (class, title) = (wide("OddSnapSurface"), wide(&title));
     let in_captures = start.in_captures;
     let is_cover = start.kind == Kind::Cover;
@@ -225,6 +226,11 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
         }
         if is_cover {
             cover::no_transitions(window);
+        }
+        if has_title {
+            // Only the title is in the bar, as in Windows Settings. The taskbar still shows the icon.
+            let no_icon = WTA_OPTIONS { dwFlags: WTNCA_NODRAWICON, dwMask: WTNCA_NODRAWICON };
+            SetWindowThemeAttribute(window, WTA_NONCLIENT, (&raw const no_icon).cast(), size_of::<WTA_OPTIONS>() as u32);
         }
     }
     Some(handle(window))
