@@ -310,10 +310,7 @@ public static class TranslationService
 
         if (model == TranslationModel.OpenSourceLocal)
         {
-            if (OpenSourceTranslationRuntimeService.TryGetCachedStatus(out var localReady, out _))
-                return localReady ? null : "Open-source local translation is not installed. Install it in Settings -> OCR.";
-
-            return await OpenSourceTranslationRuntimeService.IsRuntimeReadyAsync(cancellationToken).ConfigureAwait(false)
+            return OpenSourceTranslationRuntimeService.LooksReady
                 ? null
                 : "Open-source local translation is not installed. Install it in Settings -> OCR.";
         }
