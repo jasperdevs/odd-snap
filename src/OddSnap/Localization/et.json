@@ -2614,5 +2614,7 @@
   "Show the changes once when a new version is installed.": "Kuva muudatused üks kord, kui uus versioon on installitud.",
   "The camera could not start. The recording goes on without it.": "Kaamerat ei saanud käivitada. Salvestamine jätkub ilma selleta.",
   "Allow screenshots": "Luba ekraanipildid",
-  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME küsib ühe korra, kas OddSnap tohib ekraanist pilte teha."
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME küsib ühe korra, kas OddSnap tohib ekraanist pilte teha.",
+  "Sound volume": "Helitugevus",
+  "How loud all sounds of OddSnap are.": "Kui valjud on kõik OddSnapi helid."
 }

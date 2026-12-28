@@ -2499,6 +2499,29 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <Border Style="{StaticResource SettingIconFrame}">
+                            <TextBlock Text="&#xE767;" Style="{StaticResource SettingIconGlyph}"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Sound volume" Style="{StaticResource SettingTitle}"/>
+                            <TextBlock Text="How loud all sounds of OddSnap are." Style="{StaticResource SettingDescription}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="SoundVolumeText" Text="100%" MinWidth="40" Margin="0,0,8,0" TextAlignment="Right" VerticalAlignment="Center"/>
+                            <Slider x:Name="SoundVolumeSlider" Width="160" Maximum="100" Value="100" SmallChange="5" LargeChange="10"
+                                    TickFrequency="5" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" VerticalAlignment="Center"
+                                    AutomationProperties.Name="Sound volume"
+                                    ValueChanged="SoundVolumeSlider_ValueChanged"/>
+                        </StackPanel>
+                    </Grid>
+                    </Border>
+                    <Border Style="{StaticResource SettingCard}">
+                        <Grid Style="{StaticResource SettingRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource SettingIconFrame}">
                             <TextBlock Text="&#xE74F;" Style="{StaticResource SettingIconGlyph}"/>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">

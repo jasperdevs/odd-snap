@@ -99,6 +99,7 @@ public partial class SettingsWindow
         StartWithWindowsCheck.IsChecked = s.StartWithWindows;
         CreateStartMenuShortcutCheck.IsChecked = s.CreateStartMenuShortcut;
         MuteSoundsCheck.IsChecked = s.MuteSounds;
+        SoundVolumeSlider.Value = s.SoundVolume;
         DisableAnimationsCheck.IsChecked = s.DisableAnimations;
         SelectUiScale(s.UiScale);
         SelectSoundPackInCombo(s.SoundPack);

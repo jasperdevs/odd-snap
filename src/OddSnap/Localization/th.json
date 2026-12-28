@@ -2614,5 +2614,7 @@
   "Show the changes once when a new version is installed.": "แสดงการเปลี่ยนแปลงหนึ่งครั้งเมื่อติดตั้งเวอร์ชันใหม่",
   "The camera could not start. The recording goes on without it.": "ไม่สามารถเริ่มกล้องได้ การบันทึกจะดำเนินต่อไปโดยไม่มีกล้อง",
   "Allow screenshots": "อนุญาตให้จับภาพหน้าจอ",
-  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME จะถามหนึ่งครั้งว่า OddSnap จับภาพหน้าจอได้หรือไม่"
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME จะถามหนึ่งครั้งว่า OddSnap จับภาพหน้าจอได้หรือไม่",
+  "Sound volume": "ระดับเสียง",
+  "How loud all sounds of OddSnap are.": "ความดังของเสียงทั้งหมดใน OddSnap"
 }

@@ -51,6 +51,16 @@ internal static class Controls
                 require(mute.IsChecked == on && settings.MuteSounds == on && Send(muteView, "state") == (on ? 1 : 0), $"The switch did not go {(on ? "on" : "off")}.");
             }
 
+            // A slider, and back
+            nint volume = Real("NSSlider", Named<Slider>("SoundVolumeSlider"));
+            foreach (int to in (int[])[40, 100])
+            {
+                Send(volume, "setDoubleValue:", (double)to);
+                Send(volume, "sendAction:to:", Send(volume, "action"), Send(volume, "target"));
+                pump(800);
+                require(settings.SoundVolume == to, $"The volume is {settings.SoundVolume} instead of {to}.");
+            }
+
             // A list
             var action = Named<ComboBox>("TrayLeftClickActionCombo");
             nint list = Real("NSPopUpButton", action);

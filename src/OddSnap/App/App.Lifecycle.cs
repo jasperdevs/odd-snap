@@ -183,6 +183,7 @@ public partial class App
         if (Volatile.Read(ref _isShuttingDown) != 0) return;
         var settings = _settingsService!.Settings;
         SoundService.Muted = settings.MuteSounds;
+        SoundService.Volume = settings.SoundVolume;
         SoundService.SetPack(settings.SoundPack);
         SoundService.SetCustomCaptureSound(settings.CustomCaptureSoundPath);
         AppDiagnostics.Enabled = settings.WriteDiagnosticLogs;

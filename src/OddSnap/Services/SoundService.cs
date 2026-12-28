@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using NAudio.Wave;
 using OddSnap.Models;
 
@@ -7,10 +8,13 @@ namespace OddSnap.Services;
 public static partial class SoundService
 {
     private const int SampleRate = 44_100;
-    private static readonly SoundQueue Queue = new(Play);
+    private static readonly SoundQueue Queue = new((wav, nextIsWaiting) => Play(AtVolume(wav, Volume), nextIsWaiting));
     private static int _suppressionDepth;
 
     public static bool Muted { get; set; }
+
+    /// <summary>From 0 to 100, for every sound, also those that wait already.</summary>
+    public static int Volume { get; set; } = 100;
     internal static bool IsPlaybackSuppressed => Muted || Volatile.Read(ref _suppressionDepth) > 0;
 
     /// <summary>A pack and its sounds, each made when it is first heard.</summary>
@@ -110,6 +114,25 @@ public static partial class SoundService
         double loudest = levels.Max();
         // As ears hear it: half as strong is not half as loud.
         return loudest == 0 ? levels : [.. levels.Select(level => Math.Pow(level / loudest, 0.7))];
+    }
+
+    internal static byte[] AtVolume(byte[] wav, int volume)
+    {
+        if (volume >= 100)
+            return wav;
+        using var reader = new WaveFileReader(new MemoryStream(wav));
+        if (reader.WaveFormat.BitsPerSample != 16)
+            return wav;
+        var bytes = new byte[reader.Length];
+        reader.ReadExactly(bytes);
+        // As ears hear it: half as strong is not half as loud.
+        double strength = Math.Pow(Math.Max(volume, 0) / 100.0, 2);
+        foreach (ref short sample in MemoryMarshal.Cast<byte, short>(bytes))
+            sample = (short)(sample * strength);
+        using var quieter = new MemoryStream();
+        using (var writer = new WaveFileWriter(quieter, reader.WaveFormat))
+            writer.Write(bytes, 0, bytes.Length);
+        return quieter.ToArray();
     }
 
     public static TimeSpan GetLength(byte[] wav)
