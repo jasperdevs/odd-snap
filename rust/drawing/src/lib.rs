@@ -1,1 +1,23 @@
-//! Not written yet.
+//! Everything about drawings on a capture that is not a window: what they are, picking and changing them, undo, how
+//! they look, and the file they are kept in.
+
+pub mod document;
+pub mod drawing;
+pub mod drawings;
+mod hit;
+mod paint;
+pub mod painter;
+mod path;
+mod random;
+mod sketch;
+mod surface;
+#[cfg(test)]
+mod tests;
+pub mod turn;
+pub mod view;
+
+pub use document::{Backdrop, Document, Picture};
+pub use drawing::{Drawing, Kind, Text, TextBox};
+pub use drawings::{Drawings, Modifiers, Pressed, Style, Tool};
+pub use painter::Painter;
+pub use view::View;
