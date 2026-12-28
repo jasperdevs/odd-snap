@@ -329,7 +329,11 @@ fn try_flash(folder: &Path, area: Rect) -> Checked {
     let after = screen::grab(area, false)?;
     require(color(&after, 60, 50) == color(&plain, 60, 50), "it did not go away")?;
     // The next capture has none of it.
+    let start = Instant::now();
     surface::flash(part, None, false, LONG, level);
+    // The first one also gets everything ready, which a slow machine takes its time for.
+    let took = took.min(start.elapsed());
+    println!("     the next one took {:.1} ms", took.as_secs_f64() * 1000.0);
     pump(20);
     let hidden = surface::hide_from_picture();
     let next = screen::grab(area, false)?;

@@ -56,20 +56,40 @@ function Measure-One([string] $name) {
         [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
         Start-Sleep -Milliseconds 700
     }
+    $app.Refresh()
+    $rightAfter = $app.PrivateMemorySize64 / 1MB
+    Start-Sleep 30
+    $app.Refresh()
+    $captured = $app.PrivateMemorySize64 / 1MB
     Start-Process $program -ArgumentList settings -Wait
-    Start-Sleep 4
-    Start-Sleep 25
+    Start-Sleep 30
     $app.Refresh()
     $later = $app.PrivateMemorySize64 / 1MB
+    # The first one also loads what they are made of.
+    foreach ($n in 1..4) {
+        $app.CloseMainWindow() | Out-Null
+        Start-Sleep 2
+        Start-Process $program -ArgumentList settings -Wait
+        Start-Sleep 3
+        $app.Refresh()
+    }
+    $app.CloseMainWindow() | Out-Null
+    Start-Sleep 40
+    $app.Refresh()
+    $closed = $app.PrivateMemorySize64 / 1MB
     $lines = Get-ChildItem $places -Filter *.log -Recurse -ErrorAction Ignore | Get-Content
     $lines | Set-Content (Join-Path (Split-Path $Result) "log-$name.txt")
     $found = [ordered]@{
         'Start until the shortcuts work, ms' = Get-Middle (Read-Log 'perf.startup')
         'Shortcut until the bar is there, ms' = Get-Middle (Read-Log 'perf.capture.overlay-shown')
+        'Settings for the first time, ms' = @(Read-Log 'perf.settings.construct')[0]
         'Settings, ms' = Get-Middle (Read-Log 'perf.settings.construct')
         'Memory of its own when idle, MB' = $idle[0]
         'In use when idle, MB' = $idle[1]
-        'Memory of its own after 12 captures and the settings, MB' = $later
+        'Memory of its own right after 12 captures, MB' = $rightAfter
+        'And 30 s later, MB' = $captured
+        'With the settings open, MB' = $later
+        'And 40 s after closing them, MB' = $closed
         'Processor when idle, ms per second' = $used
         'Download, MB' = (Get-Item "$work\$name.zip").Length / 1MB
         'Installed, MB' = (Get-ChildItem (Split-Path $program) -Recurse -File | Where-Object FullName -notmatch '\\logs\\' | Measure-Object Length -Sum).Sum / 1MB

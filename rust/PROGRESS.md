@@ -53,35 +53,34 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
   a new style rule, and Linux had no GTK. So nothing was tested there yet.
 
 ## Parts
-"Never ran" means no window was opened and no sound played, since the user heard earlier tests. Those parts have tests with
-made-up windows, which keep pictures in memory. The app on Windows was switched to the windows that all systems share after
-its last run on a hidden desktop, so **no window of the present app was seen yet**.
+"Seen on GitHub" means that the app ran on a machine there and pictures of it were looked at. On this PC no window is
+opened and no sound played, since the user heard earlier tests. So **nobody has used the app with their own hands yet**.
 
 | Part | State | Checked how |
 |---|---|---|
-| Capture screen and bar | area, freeform, windows, center, colors, text and codes, stickers, drawing, whole screen, active window, last region, copy only, delay, tips, lens, guides, menus, changing the area first | tests. The version before the switch also ran on a hidden desktop with one monitor. Not tried: a second, turned or HDR monitor |
+| Capture screen and bar | area, freeform, windows, center, colors, text and codes, stickers, drawing, whole screen, active window, last region, copy only, delay, tips, lens, guides, menus, changing the area first | tests. Seen on GitHub: the bar, dragging an area (Windows, Linux) and the whole screen on all three. Not tried: a second, turned or HDR monitor |
 | Copy and save | PNG, JPEG, BMP, WebP, largest side and file size, PDF, print, share, Office, open with, dragging out | tests from C#. Not tried: printing, sharing, Office, dragging |
-| Preview, messages, pins, recent captures, quick toolbar, bar at every edge | all in the app | tests, pictures. Never ran since the switch |
-| Editor and drawing | all tools, text, stickers, backdrops, drawings kept with a capture | tests, 22 pictures; 18,000 random steps against a full redraw. Never ran. Not tried: pen, typing Chinese or Japanese |
-| Recording and its editor | area or window, countdown, border, bar, pointer, clicks, keys, sound, camera, GIF; cuts, speed, crop, captions | tests with FFmpeg and made-up pictures. Never ran. Not tried: microphone, camera, HDR, long ones |
+| Preview, messages, pins, recent captures, quick toolbar, bar at every edge | all in the app | tests, pictures. Seen on GitHub: the preview after a capture |
+| Editor and drawing | all tools, text, stickers, backdrops, drawings kept with a capture | tests, 22 pictures; 18,000 random steps against a full redraw. Its pictures are also made on all systems. Never used as a window. Not tried: pen, typing Chinese or Japanese |
+| Recording and its editor | area or window, countdown, border, bar, pointer, clicks, keys, sound, camera, GIF; cuts, speed, crop, captions | tests with FFmpeg and made-up pictures. On GitHub the parts recorded an MP4 and a GIF of a real screen; recording from the bar was not tried there. Not tried: microphone, camera, HDR, long ones |
 | Scrolling captures | automatic and by hand | tests with a made-up page. Never ran |
-| History | files as in 0.11.4, search, the page in the settings, reading text for the search | tests both ways with the C# code. Never seen since the switch |
-| Settings and small windows | Windows (XAML), Linux (GTK), Mac (AppKit) have the same pages. The app uses all three | tests of the pages. Windows: most pages looked at earlier. **Linux and Mac: type checked only** |
+| History | files as in 0.11.4, search, the page in the settings, reading text for the search | tests both ways with the C# code. Seen on GitHub on all three, and it keeps its captures from 0.11.4 and back |
+| Settings and small windows | Windows (XAML), Linux (GTK), Mac (AppKit) have the same pages. The app uses all three | tests of the pages. Seen on GitHub: all pages on Linux and the Mac in several languages; on Windows a program goes through the pages (`check` in `settings-window`) |
 | Uploads | all 23 services, AI Redirect, Google Lens | tests with servers on this PC. No real service was tried |
 | Stickers, installs, translation, captions | in the app | tests with made-up programs; a tiny speech model gave the same as Whisper.net. No real install, model or translation |
 | Sounds | all packs and events, own files, the picture of a sound | tests; all 117 made sounds are the same as in C#. Never played |
 | Languages | all texts, packed to 2 MB | tests |
-| Setup and updates (Windows) | what 0.11.4 needs is at the top of `setup/src/lib.rs`. Starting with Windows, the Start menu and uninstalling work in a build with `ODDSNAP_RELEASED` | with the real `Update.exe` and a made-up program: C# to Rust, Rust to Rust, Rust to C#, a damaged package. Not tried: the real 0.11.4, Setup.exe, the Store, ARM64 |
-| Linux and Mac | `desktop` has all system functions, and the whole app is type checked for both | **Never linked and never ran.** It needs GitHub's machines, so a push |
-| The parts of 0.11.4 that were missing | since the last run: settings on Windows move and hold still like before, colours of recordings are changed on the graphics card, sound in the recording editor, FFmpeg and Python on Linux and Mac, glass and the main menu of a Mac, colours of GNOME and macOS, undo and the menu in text fields | 1,010 tests on Windows. **Never seen in the app** |
-| Setup and updates (Linux, Mac) | finding the copy, one at a time, entries, updating and removing an AppImage or .app | tests with made-up folders on Windows; the parts for the systems are type checked only |
+| Setup and updates (Windows) | what 0.11.4 needs is at the top of `setup/src/lib.rs`. Starting with Windows, the Start menu and uninstalling work in a build with `ODDSNAP_RELEASED` | with the real `Update.exe` and a made-up program: C# to Rust, Rust to Rust, Rust to C#, a damaged package. On GitHub: from the real 0.11.4 to this one and back. Not tried: Setup.exe, the Store, ARM64 |
+| Linux and Mac | `desktop` has all system functions | on GitHub: all tests, `system_check` and the app on Linux (x64, ARM64) and on a Mac (Intel, Apple silicon). Linux only with X11 and openbox: no GNOME, KDE or Wayland |
+| The parts of 0.11.4 that were missing | since the last run: settings on Windows move and hold still like before, colours of recordings are changed on the graphics card, sound in the recording editor, FFmpeg and Python on Linux and Mac, glass and the main menu of a Mac, colours of GNOME and macOS, undo and the menu in text fields | 1,010 tests on Windows. Never seen in the app |
+| Setup and updates (Linux, Mac) | finding the copy, one at a time, entries, updating and removing an AppImage or .app | tests with made-up folders. On GitHub: from the real 0.11.4 to this one and back on both; the AppImage also starts on an Ubuntu without GTK |
 | Everything else | see `FEATURES.md` | |
 
 ### Left on Linux
-Trying it on real desktops.
+Trying it on real desktops: GNOME, KDE, Wayland.
 
 ### Left on the Mac
-Trying it.
+Trying it by hand, with the permissions that macOS asks for.
 
 Screen readers find nothing in what OddSnap draws itself on Linux and the Mac. That is the same in the C# app.
 
@@ -96,7 +95,19 @@ go from the real 0.11.4 to them and back. The scripts refuse to run without `CI`
 | Installer | 19.1 MB | 16.5 MB |
 | Portable | 16.5 MB | 13.9 MB |
 
-The program itself is 22.9 MB. 0.11.4 also needs .NET. Speed and memory are not measured yet.
+The program itself is 22.9 MB. 0.11.4 also needs .NET. 
+
+## Speed and memory next to 0.11.4
+`scripts/measure.ps1`, both one after the other on the same machine of GitHub (Windows, no graphics card, 28 December 2026).
+| | 0.11.4 | Rust |
+|---|---|---|
+| Start until the shortcuts work | 447 ms | 65 ms |
+| Shortcut until the bar is there | 55 ms | 20 ms |
+| Settings | 213 ms | 241 ms |
+| Memory of its own when idle | 28.4 MB | 4.4 MB |
+| The same after 12 captures, with the settings open | 122 MB | 165 MB |
+
+The last row is worse than in 0.11.4. Not explained yet.
 
 ## To do for the release files, at the switch
 - `release.yml` can use `scripts/pack.sh`, which already signs and names the files. It does not make small updates (delta) yet.
