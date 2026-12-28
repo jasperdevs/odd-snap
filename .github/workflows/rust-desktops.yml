@@ -1,0 +1,91 @@
+name: Rust on Linux desktops
+
+# What the Linux machines of GitHub do not have by themselves: a second monitor, a microphone, a camera and the Wayland
+# desktops GNOME and KDE.
+on:
+  push:
+    branches: ["claude/rust-**"]
+    paths: ["rust/**", ".github/workflows/rust-desktops.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-desktops-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  RUSTUP_TOOLCHAIN: 1.95.0
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  linux:
+    runs-on: ubuntu-26.04
+    name: Linux, devices
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install what the build and the desktops need
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev xvfb openbox xdotool xclip dbus-x11 imagemagick ffmpeg gdb tesseract-ocr pulseaudio-utils pipewire pipewire-pulse wireplumber gstreamer1.0-pipewire gstreamer1.0-tools gstreamer1.0-plugins-good gstreamer1.0-plugins-base gnome-shell xdg-desktop-portal xdg-desktop-portal-gnome xdg-desktop-portal-gtk kwin-wayland plasma-workspace plasma-desktop kde-spectacle xdg-desktop-portal-kde xwayland "linux-headers-$(uname -r)"
+          # Newer ones have the part for cameras already.
+          sudo apt-get install -y "linux-modules-extra-$(uname -r)" || true
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-1.95.0-ubuntu-26.04-devices-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-1.95.0-ubuntu-26.04-devices-${{ hashFiles('rust/Cargo.lock') }}-
+      - name: Build
+        id: build
+        timeout-minutes: 40
+        run: |
+          cargo build --locked --release -p oddsnap-windows
+          cargo build --locked -p oddsnap-desktop --example system_check
+      - name: A second monitor, a microphone and a camera
+        timeout-minutes: 12
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        run: |
+          git clone -q --depth 1 --branch v0.15.3 https://github.com/v4l2loopback/v4l2loopback "$RUNNER_TEMP/camera" || git clone -q https://github.com/v4l2loopback/v4l2loopback "$RUNNER_TEMP/camera"
+          (cd "$RUNNER_TEMP/camera" && make > make.txt 2>&1 || tail -20 make.txt; sudo modprobe videodev; sudo insmod v4l2loopback.ko devices=1 exclusive_caps=1 card_label="Made-up camera")
+          sudo chmod a+rw /dev/video* || echo "::warning::There is no camera."
+          ffmpeg -loglevel error -re -f lavfi -i testsrc=size=1280x720:rate=30 -pix_fmt yuyv422 -f v4l2 /dev/video0 & sleep 2
+          cat > "$RUNNER_TEMP/devices.sh" <<'TRY'
+          export XDG_RUNTIME_DIR=$(mktemp -d)
+          openbox & pipewire & sleep 1; wireplumber & pipewire-pulse & sleep 2
+          pactl load-module module-null-sink sink_name=speaker
+          pactl load-module module-remap-source master=speaker.monitor source_name=microphone source_properties=device.description=Microphone
+          pactl set-default-sink speaker; pactl set-default-source microphone
+          pactl list short sources
+          # Two monitors beside each other on the one screen of the server.
+          xrandr --setmonitor Left 1600/423x1000/265+0+0 screen
+          xrandr --setmonitor Right 1200/318x1000/265+1600+0 none
+          xrandr --listmonitors
+          scripts/within.sh 300 cargo run --locked -p oddsnap-desktop --example system_check -- "$GITHUB_WORKSPACE/pictures/devices" devices
+          TRY
+          xvfb-run -a -s '-screen 0 2800x1000x24' dbus-run-session -- bash "$RUNNER_TEMP/devices.sh"
+      - name: GNOME on Wayland
+        timeout-minutes: 12
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        run: dbus-run-session -- bash scripts/wayland.sh gnome target/release/oddsnap-rust "$GITHUB_WORKSPACE/pictures/gnome"
+      - name: KDE on Wayland
+        timeout-minutes: 12
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        run: dbus-run-session -- bash scripts/wayland.sh kde target/release/oddsnap-rust "$GITHUB_WORKSPACE/pictures/kde"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Devices Linux
+          path: pictures/
+          if-no-files-found: ignore
