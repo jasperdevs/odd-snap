@@ -1,7 +1,8 @@
 //! Tries everything that is different on every system, for real, and says what does not work. It opens windows, moves the
 //! pointer, presses keys and changes the clipboard, so it only runs on GitHub's machines.
 //!
-//! `cargo run -p oddsnap-desktop --example system_check -- <folder for pictures> [flash]`
+//! `cargo run -p oddsnap-desktop --example system_check -- <folder for pictures> [flash|devices]`
+//! `devices` is for a machine that scripts/devices.ps1 or the workflow gave a second monitor, a microphone and a camera.
 
 // The fonts are an empty type only on some systems, and some things have nothing to do when they go.
 #![allow(clippy::default_constructed_unit_structs, clippy::drop_non_drop)]
@@ -14,6 +15,7 @@ use oddsnap_desktop::speaker::{Plays, Speaker, PIECE};
 use oddsnap_desktop::events::{self, Event};
 use oddsnap_desktop::surface::{self, InCaptures, Input, Kind, Start};
 use oddsnap_desktop::{clipboard, files, input, reading, recorded, screen, shortcuts, this_pc, tray, window_list, Handle, SystemFonts, NO_WINDOW};
+use oddsnap_recording::camera::{CameraOptions, CameraSize, Corner};
 use oddsnap_recording::clock::SystemClock;
 use oddsnap_recording::ffmpeg::{describe, Finder};
 use oddsnap_recording::overlay::{InputOverlay, Keys};
@@ -82,17 +84,28 @@ fn pump(milliseconds: u64) {
     events::stop_timer(TICKS);
 }
 
+/// What a recording is made from, besides the screen.
+#[derive(Clone, Copy, PartialEq)]
+enum With {
+    Nothing,
+    Sound,
+    Microphone,
+    Camera,
+}
+
 struct Checks {
     folder: PathBuf,
     problems: Vec<&'static str>,
+    /// Whatever is not here is a problem as well.
+    needs_all: bool,
 }
 
 impl Checks {
     fn check(&mut self, what: &'static str, check: impl FnOnce(&Path) -> Checked) {
         match check(&self.folder) {
             Ok(()) => println!("ok   {what}"),
-            Err(Problem::NotHere(why)) => println!("-    {what}: {why}"),
-            Err(Problem::Wrong(why)) => {
+            Err(Problem::NotHere(why)) if !self.needs_all => println!("-    {what}: {why}"),
+            Err(Problem::Wrong(why) | Problem::NotHere(why)) => {
                 println!("FAIL {what}: {why}");
                 self.problems.push(what);
             }
@@ -351,13 +364,14 @@ fn try_flash(folder: &Path, area: Rect) -> Checked {
     require(took < Duration::from_millis(100), "it takes too long")
 }
 
-fn record(folder: &Path, area: Rect, format: Format, time: u64, sound: bool) -> Result<PathBuf, Problem> {
+fn record(folder: &Path, area: Rect, format: Format, time: u64, with: With) -> Result<PathBuf, Problem> {
     let ffmpeg = Finder::new(ffmpeg_folder()).find();
     if ffmpeg.is_none() && format != Format::Gif {
         return Err(not_here("there is no FFmpeg"));
     }
     let settings = RecordingSettings::from(&serde_json::json!({ "RecordingFps": 30, "GifFps": 15 }));
-    let path = folder.join(format!("recording{}.{}", if sound { " with sound" } else { "" }, format.ending()));
+    let name = ["recording", "recording with sound", "recording with microphone", "recording with camera"][with as usize];
+    let path = folder.join(format!("{name}.{}", format.ending()));
     let report: oddsnap_recording::Report = Arc::new(|event| match event {
         oddsnap_recording::Event::Lost(what) => println!("     lost: {what}"),
         oddsnap_recording::Event::Log(place, what) => println!("     {place}: {what}"),
@@ -366,7 +380,9 @@ fn record(folder: &Path, area: Rect, format: Format, time: u64, sound: bool) -> 
     let (frames, _) = recorded::screen(area, true, false, report.clone());
     let what = What { path, format, size: Size::new(area.w, area.h) };
     let mut sources = Sources::silent(frames);
-    sources.desktop = sound.then(|| recorded::desktop_sound(None));
+    sources.desktop = (with == With::Sound).then(|| recorded::desktop_sound(None));
+    sources.microphone = (with == With::Microphone).then(|| recorded::microphone(None));
+    sources.camera = (with == With::Camera).then(|| (recorded::camera(None), CameraOptions { corner: Corner::BottomRight, size: CameraSize::Large, mirror: false }));
     let session = Session::start(ffmpeg, what, &settings, sources, SystemClock::shared(), report).map_err(|why| why.to_string())?;
     pump(time);
     let done = session.finish().map_err(|why| why.to_string())?;
@@ -393,10 +409,14 @@ fn tone(seconds: u32) -> Vec<u8> {
     file
 }
 
-/// Another program plays a tone, which has to be in the recording.
-fn try_recorded_sound(folder: &Path, area: Rect) -> Checked {
+/// Another program plays a tone, which has to be in the recording. The microphones of these machines hear the same tone,
+/// or one of their own.
+fn try_recorded_sound(folder: &Path, area: Rect, with: With) -> Checked {
     if recorded::speakers().is_empty() {
         return Err(not_here("no speakers"));
+    }
+    if with == With::Microphone && recorded::microphones().is_empty() {
+        return Err(not_here("no microphone"));
     }
     let file = folder.join("tone.wav");
     std::fs::write(&file, tone(8)).map_err(|why| why.to_string())?;
@@ -410,7 +430,7 @@ fn try_recorded_sound(folder: &Path, area: Rect) -> Checked {
         player
     };
     let mut player = player.spawn().map_err(|why| format!("nothing plays the tone: {why}"))?;
-    let video = record(folder, area, Format::Mp4, 4000, true);
+    let video = record(folder, area, Format::Mp4, 4000, with);
     let _ = player.kill();
     let _ = player.wait();
     let ffmpeg = Finder::new(ffmpeg_folder()).find().ok_or("there is no FFmpeg")?;
@@ -419,6 +439,55 @@ fn try_recorded_sound(folder: &Path, area: Rect) -> Checked {
     let loudest = about.split("max_volume: ").nth(1).and_then(|rest| rest.split_whitespace().next()).and_then(|db| db.parse::<f64>().ok());
     println!("     the loudest is {loudest:?} dB");
     require(loudest.is_some_and(|db| db > -40.0), format!("the tone is not in it: {about}"))
+}
+
+/// The camera covers a corner of the red window with its own picture.
+fn try_camera(folder: &Path, area: Rect) -> Checked {
+    let all = recorded::cameras().map_err(|why| why.to_string())?;
+    all.iter().for_each(|camera| println!("     {} ({})", camera.name, camera.id));
+    if all.is_empty() {
+        return Err(not_here("no camera"));
+    }
+    // One takes a few seconds to start.
+    let video = record(folder, area, Format::Mp4, 9000, With::Camera)?;
+    let ffmpeg = Finder::new(ffmpeg_folder()).find().ok_or("there is no FFmpeg")?;
+    let still = folder.join("camera.png");
+    let done = Command::new(ffmpeg).args(["-hide_banner", "-loglevel", "error", "-y", "-ss", "7", "-i"]).arg(video).args(["-frames:v", "1"]).arg(&still).output();
+    let done = done.map_err(|why| why.to_string())?;
+    require(done.status.success(), String::from_utf8_lossy(&done.stderr))?;
+    let picture = oddsnap_pictures::open::file(&still).map_err(|why| why.to_string())?;
+    require_red(&picture, 20, 20)?;
+    let corner = color(&picture, picture.width - 70, picture.height - 50);
+    require(!is_red(corner), format!("no camera is in the corner, only {corner:?}"))
+}
+
+/// A window and a picture on the monitor beside the main one.
+fn try_second_monitor(folder: &Path) -> Checked {
+    let monitors = screen::monitors();
+    let Some(second) = monitors.iter().find(|monitor| !monitor.is_main).copied() else { return Err(not_here("no second monitor")) };
+    let area = Rect::new(second.work.x + 60, second.work.y + 60, 400, 300);
+    let (window, _) = red_window(Kind::Float, area, second.scale.min(1.4)).ok_or("no window opens there")?;
+    pump(1200);
+    let checked = (|| {
+        let picture = screen::grab(area, false)?;
+        save(folder, &picture, "second monitor")?;
+        require_red(&picture, 20, 20)?;
+        let whole = screen::grab(second.area, false)?;
+        require((whole.width, whole.height) == (second.area.w, second.area.h), format!("size {} x {}", whole.width, whole.height))?;
+        // Over the edge between the two, as the capture screen does.
+        let main = monitors.iter().find(|monitor| monitor.is_main).copied().unwrap_or(second);
+        let left = main.area.x.min(second.area.x);
+        let top = main.area.y.min(second.area.y);
+        let all = Rect::new(left, top, main.area.right().max(second.area.right()) - left, main.area.bottom().max(second.area.bottom()) - top);
+        let both = screen::grab(all, false)?;
+        save(folder, &both, "both monitors")?;
+        require_red(&both, area.x - all.x + 20, area.y - all.y + 20)?;
+        let video = record(folder, area, Format::Mp4, 2500, With::Nothing)?;
+        let frames = frames_in(&video)?;
+        require(frames > 45, format!("{frames} pictures"))
+    })();
+    surface::close(window);
+    checked
 }
 
 fn frames_in(video: &Path) -> Result<usize, Problem> {
@@ -484,7 +553,7 @@ fn main() -> ExitCode {
     println!("{}, accent {:?}, wallpaper {:?}, language {}", if screen::is_dark() { "dark" } else { "light" }, screen::accent(), screen::wallpaper(), this_pc::language());
     let monitors = screen::monitors();
     monitors.iter().for_each(|monitor| println!("{monitor:?}"));
-    let mut checks = Checks { folder, problems: Vec::new() };
+    let mut checks = Checks { folder, problems: Vec::new(), needs_all: false };
 
     checks.check("There is a monitor", |_| require(monitors.first().is_some_and(|monitor| monitor.area.w > 100), "none"));
     let Some(monitor) = monitors.first().copied() else { return ExitCode::FAILURE };
@@ -501,7 +570,16 @@ fn main() -> ExitCode {
     };
     pump(1500);
     checks.check("A screenshot flashes", |folder| try_flash(folder, area));
-    if !arguments.iter().any(|argument| argument == "flash") {
+    let has = |what: &str| arguments.iter().any(|argument| argument == what);
+    if has("devices") {
+        // Here they have to be there.
+        checks.needs_all = true;
+        checks.check("A second monitor", try_second_monitor);
+        checks.check("Sound is played", |_| try_speaker());
+        checks.check("Sound is recorded", |folder| try_recorded_sound(folder, area, With::Sound));
+        checks.check("The microphone is recorded", |folder| try_recorded_sound(folder, area, With::Microphone));
+        checks.check("The camera is recorded", |folder| try_camera(folder, area));
+    } else if !has("flash") {
         everything(&mut checks, area, window, &heard);
     }
     surface::close(window);
@@ -614,20 +692,20 @@ fn everything(checks: &mut Checks, area: Rect, red: Handle, heard: &Heard) {
         require_red(&last.ok_or("none")?, 20, 20)
     });
     checks.check("A video is recorded", |folder| {
-        let video = record(folder, area, Format::Mp4, 2500, false)?;
+        let video = record(folder, area, Format::Mp4, 2500, With::Nothing)?;
         let ffmpeg = Finder::new(ffmpeg_folder()).find().ok_or("there is no FFmpeg")?;
         let about = describe(&ffmpeg, &video).unwrap_or_default();
         let frames = frames_in(&video)?;
         println!("     {frames} pictures");
         require(about.contains("Video: h264") && about.contains(" 400x300") && frames > 45, format!("{frames} pictures, {about}"))
     });
-    checks.check("A GIF is recorded", |folder| record(folder, area, Format::Gif, 1500, false).map(drop));
+    checks.check("A GIF is recorded", |folder| record(folder, area, Format::Gif, 1500, With::Nothing).map(drop));
     checks.check("The sound cards are listed", |_| {
         println!("     {} speakers, {} microphones", recorded::speakers().len(), recorded::microphones().len());
         Ok(())
     });
     checks.check("Sound is played", |_| try_speaker());
-    checks.check("Sound is recorded", |folder| try_recorded_sound(folder, area));
+    checks.check("Sound is recorded", |folder| try_recorded_sound(folder, area, With::Sound));
     checks.check("Files go to the trash", |folder| {
         let file = std::path::absolute(folder.join("trash me.txt")).map_err(|why| why.to_string())?;
         std::fs::write(&file, "x").map_err(|why| why.to_string())?;
