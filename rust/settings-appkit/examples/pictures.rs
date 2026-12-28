@@ -265,8 +265,8 @@ mod program {
         println!("{worked} switches change a setting");
         assert!(worked > 0, "no switch changes a setting");
 
-        // Those with many choices are languages, which would build the window again.
-        let list = all::<NSPopUpButton>().into_iter().find(|list| (2..8).contains(&list.numberOfItems())).expect("a list is on the first page");
+        // What a click on the icon does. The language and the scale would build the window again.
+        let list = all::<NSPopUpButton>().into_iter().find(|list| list.numberOfItems() == 8).expect("the list is on the first page");
         let (before, was) = (now(), list.indexOfSelectedItem());
         for (choice, is_same) in [(isize::from(was == 0), false), (was, true)] {
             list.selectItemAtIndex(choice);

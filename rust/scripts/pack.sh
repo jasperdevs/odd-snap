@@ -66,7 +66,10 @@ part() { # name, version, sha256, files in it, folder
         cp "$work/$1"/$4 "$5/"
     fi
 }
-part whisper.net.runtime 1.9.1 b5224f0dad44d5eb8233e5d83f4333a8a3fccadc77095f50f361f06d65e0736b "build/$whisper/*" "$work/publish/runtimes/$whisper"
+# On Windows it is next to the program: a small update cannot bring files for a folder that was not there before.
+speech=$work/publish/runtimes/$whisper
+[[ $rid != win-* ]] || speech=$work/publish
+part whisper.net.runtime 1.9.1 b5224f0dad44d5eb8233e5d83f4333a8a3fccadc77095f50f361f06d65e0736b "build/$whisper/*" "$speech"
 
 # What runs the models of stickers. On Windows OddSnap downloads it when someone wants one.
 onnx() { part microsoft.ml.onnxruntime "$1" "$2" "runtimes/$rid/native/libonnxruntime.*" "$work/publish/runtimes/$rid/native"; }
