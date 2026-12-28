@@ -43,7 +43,7 @@ pub use dialogs::try_question;
 #[doc(hidden)]
 pub use motion::{try_slides, try_to_hold};
 #[doc(hidden)]
-pub use window::{try_leaving, try_page};
+pub use window::try_page;
 pub use window::{close, follow, handle, keep_out, open, refresh, Start};
 
 /// True when the message was for the controls of one of the windows. It is done then.

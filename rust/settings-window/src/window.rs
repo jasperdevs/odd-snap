@@ -17,6 +17,7 @@ use oddsnap_pages::{pages, picture_of, search, words, App, Choice, Control as Se
 use serde_json::json;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::mem::ManuallyDrop;
 use std::ptr::{null, null_mut};
 use std::rc::Rc;
 use windows_collections::IVectorView;
@@ -118,8 +119,9 @@ pub struct Window {
 
 thread_local! {
     static OPEN: RefCell<Option<Rc<Window>>> = const { RefCell::new(None) };
-    /// The controls work as long as this is there. It stays, so the next time opens quicker.
-    static CONTROLS: RefCell<Option<WindowsXamlManager>> = const { RefCell::new(None) };
+    /// The controls work as long as this is there. It stays, so the next time opens quicker. It is never dropped: Windows
+    /// ends a program with an error when that happens while the thread goes away.
+    static CONTROLS: RefCell<Option<ManuallyDrop<WindowsXamlManager>>> = const { RefCell::new(None) };
 }
 
 fn current() -> Option<Rc<Window>> {
@@ -379,33 +381,12 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
 /// The controls can be used on this thread from now on.
 pub fn start_controls() -> Result<()> {
     if CONTROLS.with_borrow(Option::is_none) {
-        CONTROLS.set(Some(WindowsXamlManager::InitializeForCurrentThread()?));
+        CONTROLS.set(Some(ManuallyDrop::new(WindowsXamlManager::InitializeForCurrentThread()?)));
         let styles: ResourceDictionary = XamlReader::Load(&HSTRING::from(look::resources()))?.cast()?;
         Application::Current()?.SetResources(&styles)?;
         look::use_styles()?;
     }
     Ok(())
-}
-
-/// Different ways to end, to see which of them Windows takes.
-#[doc(hidden)]
-pub fn try_leaving(how: &str) {
-    let Some(controls) = CONTROLS.take() else { return };
-    match how {
-        "forget" => std::mem::forget(controls),
-        "close" => {
-            let _ = controls.Close();
-            drop(controls);
-            // SAFETY: an ordinary loop for the messages that are there.
-            unsafe {
-                let mut message: MSG = std::mem::zeroed();
-                while PeekMessageW(&mut message, null_mut(), 0, 0, PM_REMOVE) != 0 {
-                    DispatchMessageW(&message);
-                }
-            }
-        }
-        _ => CONTROLS.set(Some(controls)),
-    }
 }
 
 pub fn has_controls() -> bool {

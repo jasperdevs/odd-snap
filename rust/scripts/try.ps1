@@ -168,7 +168,8 @@ if ($IsWindows) {
     $first = $app.Threads | Sort-Object StartTime | Select-Object -First 1
     [Try.Loop]::PostThreadMessageW($first.Id, 0x12, 0, 0) | Out-Null
     $hasEnded = $app.WaitForExit(15000)
-    Write-Host "leaving: OddSnap ended: $hasEnded, with $(if ($hasEnded) { $app.ExitCode })"
+    if (-not $hasEnded) { throw 'It does not end.' }
+    if ($app.ExitCode) { throw "It ended with $($app.ExitCode)." }
 }
 Stop-App $app
 

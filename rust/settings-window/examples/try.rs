@@ -169,7 +169,6 @@ mod program {
             read_messages(1000);
             println!("memory closed {:?} MB", memory());
         }
-        window::try_leaving(&after("--leave").unwrap_or_default());
     }
 }
 

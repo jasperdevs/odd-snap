@@ -101,16 +101,18 @@ The program itself is 22.9 MB. 0.11.4 also needs .NET.
 `scripts/measure.ps1`, both one after the other on the same machine of GitHub (Windows, no graphics card, 28 December 2026).
 | | 0.11.4 | Rust |
 |---|---|---|
-| Start until the shortcuts work | 381 ms | 56 ms |
-| Shortcut until the bar is there | 46 ms | 13 ms |
-| Memory of its own when idle | 29.6 MB | 4.3 MB |
-| Right after 12 captures | 43.6 MB | 8.4 MB |
-| With the settings open | 93 MB | 162 MB |
-| 40 s after closing them | 72 MB | 55 MB |
+| Start until the shortcuts work | 321 ms | 41 ms |
+| Shortcut until the bar is there | 41 ms | 12 ms |
+| Settings, the first time | 354 ms | 293 ms |
+| Settings, again | 166 ms | 199 ms |
+| Memory of its own when idle | 29.0 MB | 5.7 MB |
+| Right after 12 captures | 43.7 MB | 9.5 MB |
+| With the settings open | 84 MB | 164 MB |
+| 40 s after closing them | 62 MB | 74 MB |
 
-One row is worse: the controls of Windows (XAML) take that memory while the settings are open, with all pages built ahead
-like in 0.11.4. How fast the settings open was measured wrong before: 0.11.4 stops its clock before the window is shown.
-`measure.ps1` now looks at the window itself.
+The settings are what is worse: the controls of Windows (XAML) take that memory while they are open, with all pages built
+ahead like in 0.11.4. Opened and closed 16 times, what stays stops growing at about 63 MB after ten times.
+`measure.ps1` looks at the window itself, because the logs of the two stop their clocks at different moments.
 
 ## To do for the release files, at the switch
 - `release.yml` can use `scripts/pack.sh`, which already signs and names the files. For small updates give it the last package as `LAST`.
