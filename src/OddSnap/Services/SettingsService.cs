@@ -622,6 +622,7 @@ public sealed class SettingsService : IDisposable
         settings.CaptureMaxLongEdge = settings.CaptureMaxLongEdge <= 0
             ? 0
             : Math.Clamp(settings.CaptureMaxLongEdge, 128, 16_384);
+        settings.SoundVolume = Math.Clamp(settings.SoundVolume, 0, 100);
         settings.JpegQuality = Math.Clamp(settings.JpegQuality, 1, 100);
         settings.MaxScreenshotMegabytes = Math.Clamp(settings.MaxScreenshotMegabytes, 0, 10_000);
         settings.MaxRecordingMegabytes = Math.Clamp(settings.MaxRecordingMegabytes, 0, 10_000);

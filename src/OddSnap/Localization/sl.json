@@ -2614,5 +2614,7 @@
   "Show the changes once when a new version is installed.": "Ko je nameščena nova različica, enkrat prikaže spremembe.",
   "The camera could not start. The recording goes on without it.": "Kamere ni bilo mogoče zagnati. Snemanje se nadaljuje brez nje.",
   "Allow screenshots": "Dovoli posnetke zaslona",
-  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME enkrat vpraša, ali sme OddSnap zajemati slike zaslona."
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME enkrat vpraša, ali sme OddSnap zajemati slike zaslona.",
+  "Sound volume": "Glasnost zvokov",
+  "How loud all sounds of OddSnap are.": "Kako glasni so vsi zvoki OddSnap."
 }

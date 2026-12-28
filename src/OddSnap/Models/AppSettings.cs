@@ -248,6 +248,8 @@ public sealed class AppSettings
     public int CaptureDelaySeconds { get; set; }
     public bool SaveHistory { get; set; } = true;
     public bool MuteSounds { get; set; }
+    /// <summary>From 0 to 100, for every sound of the app.</summary>
+    public int SoundVolume { get; set; } = 100;
     public bool DisableAnimations { get; set; }
     public double UiScale { get; set; } = DefaultUiScale;
     public string InterfaceLanguage { get; set; } = "auto";

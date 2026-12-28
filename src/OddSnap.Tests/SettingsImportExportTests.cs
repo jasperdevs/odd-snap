@@ -16,6 +16,7 @@ public sealed class SettingsImportExportTests : IDisposable
         {
             UiScale = 1.25,
             MuteSounds = true,
+            SoundVolume = 40,
             ShowRecentCapturesAfterCapture = true,
             ClosePreviewAfterCopy = true,
             InterfaceLanguage = "ja",
@@ -40,6 +41,7 @@ public sealed class SettingsImportExportTests : IDisposable
         Assert.True(SettingsService.TryDeserializeImport(json, current, out var imported));
         Assert.Equal(1.25, imported.UiScale);
         Assert.True(imported.MuteSounds);
+        Assert.Equal(40, imported.SoundVolume);
         Assert.True(imported.ShowRecentCapturesAfterCapture);
         Assert.True(imported.ClosePreviewAfterCopy);
         Assert.True(imported.ToastButtons.ShowCopy);

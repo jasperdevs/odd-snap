@@ -41,8 +41,10 @@ internal static class Controls
                 return found;
             }
 
-            // A switch, there and back
+            // A switch, there and back. macOS only has those that can be seen, and some screens are too low for this one.
             var mute = Named<Wpf.Ui.Controls.ToggleSwitch>("MuteSoundsCheck");
+            mute.BringIntoView();
+            pump(500);
             nint muteView = Real("NSSwitch", mute);
             foreach (bool on in (bool[])[true, false])
             {
@@ -50,6 +52,19 @@ internal static class Controls
                 pump(500);
                 require(mute.IsChecked == on && settings.MuteSounds == on && Send(muteView, "state") == (on ? 1 : 0), $"The switch did not go {(on ? "on" : "off")}.");
             }
+
+            // A slider, and back
+            nint volume = Real("NSSlider", Named<Slider>("SoundVolumeSlider"));
+            foreach (int to in (int[])[40, 100])
+            {
+                Send(volume, "setDoubleValue:", (double)to);
+                Send(volume, "sendAction:to:", Send(volume, "action"), Send(volume, "target"));
+                pump(800);
+                require(settings.SoundVolume == to, $"The volume is {settings.SoundVolume} instead of {to}.");
+            }
+
+            Named<ScrollViewer>("SettingsPanel").ScrollToVerticalOffset(0);
+            pump(500);
 
             // A list
             var action = Named<ComboBox>("TrayLeftClickActionCombo");

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using OddSnap.Models;
 using OddSnap.Services;
 
@@ -83,6 +84,44 @@ public partial class SettingsWindow
         {
             AppDiagnostics.LogWarning("settings.sound-wave", "Could not show the capture sound.", ex);
         }
+    }
+
+    private DispatcherTimer? _volumeTimer;
+
+    private void SoundVolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        SoundVolumeText.Text = $"{e.NewValue:0}%";
+        if (!IsLoaded || _suppressGeneralPreferenceChange) return;
+
+        // Saved and heard once the slider rests, not at every step.
+        if (_volumeTimer is null)
+        {
+            _volumeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _volumeTimer.Tick += (_, _) => SaveSoundVolume(play: true);
+            Closed += (_, _) =>
+            {
+                if (_volumeTimer.IsEnabled)
+                    SaveSoundVolume(play: false);
+            };
+        }
+
+        _volumeTimer.Stop();
+        _volumeTimer.Start();
+    }
+
+    private void SaveSoundVolume(bool play)
+    {
+        _volumeTimer?.Stop();
+        UpdateGeneralPreference(
+            "settings.sound-volume",
+            "Sound volume",
+            _settingsService.Settings.SoundVolume,
+            (int)Math.Round(SoundVolumeSlider.Value),
+            value => _settingsService.Settings.SoundVolume = value,
+            value => SoundVolumeSlider.Value = value,
+            value => SoundService.Volume = value);
+        if (play)
+            ShowCaptureSound(play: true);
     }
 
     private void ChooseCaptureSoundButton_Click(object sender, RoutedEventArgs e)

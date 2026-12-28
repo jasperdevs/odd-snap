@@ -2614,5 +2614,7 @@
   "Show the changes once when a new version is installed.": "Näytä muutokset kerran, kun uusi versio on asennettu.",
   "The camera could not start. The recording goes on without it.": "Kameraa ei voitu käynnistää. Tallennus jatkuu ilman sitä.",
   "Allow screenshots": "Salli kuvakaappaukset",
-  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME kysyy kerran, saako OddSnap ottaa kuvia näytöstä."
+  "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME kysyy kerran, saako OddSnap ottaa kuvia näytöstä.",
+  "Sound volume": "Äänenvoimakkuus",
+  "How loud all sounds of OddSnap are.": "Kuinka kovaa kaikki OddSnapin äänet kuuluvat."
 }

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using OddSnap.Services;
 using OddSnap.UI;
@@ -67,6 +68,69 @@ public class InputTests
         toggle.Focus(); // on a Mac a click leaves the keyboard where it is
         AppThread.Press(window, PhysicalKey.Space);
         Assert.False(toggle.IsChecked);
+    });
+
+    [Theory]
+    [MemberData(nameof(Looks))]
+    public void TheVolumeIsSavedOnceTheSliderRests(bool mac, bool dark) => InSettings(mac, dark, (window, settings) =>
+    {
+        var slider = (Slider)window.FindName("SoundVolumeSlider")!;
+        try
+        {
+            Assert.Equal(100, slider.Value);
+            slider.BringIntoView();
+            AppThread.Settle();
+            AppThread.Click(slider); // in its middle
+            Assert.Equal(50, slider.Value);
+            Assert.Equal(100, settings.Settings.SoundVolume);
+            AppThread.Wait(600);
+            Assert.Equal(50, settings.Settings.SoundVolume);
+            Assert.Equal(50, SoundService.Volume);
+            Assert.Equal("50%", ((TextBlock)window.FindName("SoundVolumeText")!).Text);
+            AppThread.Save(window, Look(mac, dark) + "-Volume");
+
+            slider.Focus();
+            AppThread.Press(window, PhysicalKey.ArrowLeft);
+            Assert.Equal(45, slider.Value);
+            window.Close(); // right away: it is saved all the same
+            Assert.Equal(45, settings.Settings.SoundVolume);
+        }
+        finally
+        {
+            SoundService.Volume = 100;
+        }
+    });
+
+    [Fact]
+    public void TheSoundIsShownWithoutAnimationsToo() => AppThread.Run(() =>
+    {
+        AppThread.UseLook(mac: false, dark: false);
+        bool before = Motion.Disabled;
+        var wave = new OddSnap.UI.Controls.SoundWave();
+        var window = new Window { Width = 200, Height = 100, Content = wave };
+        try
+        {
+            Motion.Disabled = true;
+            window.Show();
+            AppThread.Settle();
+            byte[] flat = Picture();
+            wave.Show(SoundService.GetCaptureSound(null));
+            AppThread.Settle();
+            Assert.NotEqual(flat, Picture());
+        }
+        finally
+        {
+            Motion.Disabled = before;
+            window.Close();
+            AppThread.Settle();
+        }
+
+        byte[] Picture()
+        {
+            using var stream = new MemoryStream();
+            Avalonia.Controls.TopLevel.GetTopLevel(((ViewSurface)window.Surface!).View)!.CaptureRenderedFrame()!.Save(stream, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+            return stream.ToArray();
+        }
     });
 
     [Theory]
