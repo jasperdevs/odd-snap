@@ -12,6 +12,15 @@ pub const QUIT: usize = 2;
 
 pub struct Tray(NOTIFYICONDATAW);
 
+/// As much of the text as there is room for, and a zero at the end.
+fn fill(to: &mut [u16], text: &str) {
+    let room = to.len() - 1;
+    to.fill(0);
+    for (to, from) in to[..room].iter_mut().zip(text.encode_utf16()) {
+        *to = from;
+    }
+}
+
 /// The icon of OddSnap in the size that Windows wants here. Used until the program ends.
 fn own_icon() -> HICON {
     static FILE: &[u8] = include_bytes!("../../../src/OddSnap/Assets/oddsnap.ico");
@@ -40,11 +49,7 @@ impl Tray {
         data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         data.uCallbackMessage = MESSAGE;
         data.hIcon = own_icon();
-        let tip = crate::wide(tip);
-        let room = data.szTip.len() - 1;
-        for (to, from) in data.szTip.iter_mut().zip(tip.into_iter().take(room)) {
-            *to = from;
-        }
+        fill(&mut data.szTip, tip);
         let tray = Self(data);
         tray.add();
         tray
@@ -54,6 +59,17 @@ impl Tray {
     pub fn add(&self) {
         // SAFETY: the data lives as long as the call.
         unsafe { Shell_NotifyIconW(NIM_ADD, &self.0) };
+    }
+
+    /// A message from Windows next to the clock.
+    pub fn tell(&self, title: &str, text: &str) {
+        let mut data = self.0;
+        data.uFlags = NIF_INFO;
+        data.dwInfoFlags = NIIF_WARNING;
+        fill(&mut data.szInfoTitle, title);
+        fill(&mut data.szInfo, text);
+        // SAFETY: as in add.
+        unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) };
     }
 
     /// The chosen entry, or 0.

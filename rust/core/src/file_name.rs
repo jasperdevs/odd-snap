@@ -1,0 +1,213 @@
+//! Names and places of saved files. The placeholders are those of `FileNameTemplate.cs`.
+
+use std::path::{Path, PathBuf};
+
+pub const DEFAULT: &str = "{year}-{month}-{day}-{hour}-{min}-{sec}-{rand}";
+const LEGACY_DEFAULT: &str = "oddsnap_{year}-{month}-{day}_{hour}-{min}-{sec}_{rand}";
+
+/// Local time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Time {
+    pub year: u16,
+    pub month: u16,
+    pub day: u16,
+    pub hour: u16,
+    pub minute: u16,
+    pub second: u16,
+    pub millisecond: u16,
+}
+
+pub struct Facts<'a> {
+    pub time: Time,
+    pub random: &'a str,
+    pub width: i32,
+    pub height: i32,
+    /// The app that was in front.
+    pub process: &'a str,
+}
+
+pub fn random() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    // Every RandomState has its own keys, from the random numbers of the system.
+    let number = std::hash::RandomState::new().build_hasher().finish();
+    format!("{:04x}", number & 0xFFFF)
+}
+
+/// Without the ending.
+pub fn format(template: &str, facts: &Facts) -> String {
+    let t = facts.time;
+    let template = match template.trim() {
+        "" => DEFAULT.to_owned(),
+        LEGACY_DEFAULT if template == LEGACY_DEFAULT => template.to_owned(),
+        _ => with_braces(&with_braces(template, "rand"), "datetime"),
+    };
+    let date = format!("{:04}{:02}{:02}", t.year, t.month, t.day);
+    let time = format!("{:02}{:02}{:02}", t.hour, t.minute, t.second);
+    let size = |n: i32| if n > 0 { n.to_string() } else { String::new() };
+    let process = facts.process.trim();
+    let values = [
+        ("{datetime}", format!("{date}_{time}")),
+        ("{date}", date),
+        ("{time}", time),
+        ("{year}", format!("{:04}", t.year)),
+        ("{month}", format!("{:02}", t.month)),
+        ("{day}", format!("{:02}", t.day)),
+        ("{hour}", format!("{:02}", t.hour)),
+        ("{min}", format!("{:02}", t.minute)),
+        ("{sec}", format!("{:02}", t.second)),
+        ("{ms}", format!("{:03}", t.millisecond)),
+        ("{process}", if process.is_empty() { "unknown".into() } else { process.into() }),
+        ("{w}", size(facts.width)),
+        ("{h}", size(facts.height)),
+        ("{aspect}", aspect(facts.width, facts.height)),
+        ("{rand}", facts.random.into()),
+    ];
+    let mut name = values.iter().fold(template, |name, (key, value)| name.replace(key, value));
+    // Those of Windows on every system, so files can be moved between them.
+    name = name.replace(|c: char| c < ' ' || r#"<>:"/\|?*"#.contains(c), "_");
+    while name.contains("__") {
+        name = name.replace("__", "_");
+    }
+    let name = name.trim_matches(['_', '-', '.', ' ']);
+    if name.trim().is_empty() || name.eq_ignore_ascii_case("oddsnap") {
+        return format!(
+            "oddsnap_{:04}-{:02}-{:02}_{:02}-{:02}-{:02}_{}",
+            t.year, t.month, t.day, t.hour, t.minute, t.second, facts.random
+        );
+    }
+    name.to_owned()
+}
+
+/// Early versions had `(rand)`, `[rand]` or just the word instead of `{rand}`.
+fn with_braces(template: &str, word: &str) -> String {
+    let lower = template.to_ascii_lowercase(); // keeps every byte in its place
+    let (mut result, mut done) = (String::new(), 0);
+    for (at, _) in lower.match_indices(word) {
+        let end = at + word.len();
+        if at < done {
+            continue;
+        }
+        let before = lower[done..at].trim_end();
+        let after = lower[end..].trim_start();
+        let (mut from, mut to) = (at, end);
+        let wrapped = [('(', ')'), ('[', ']')].iter().any(|(open, close)| before.ends_with(*open) && after.starts_with(*close));
+        if wrapped {
+            from = done + before.len() - 1;
+            to = lower.len() - after.len() + 1;
+        } else {
+            let part = |c: Option<char>, braces: &str| c.is_some_and(|c| c.is_ascii_alphanumeric() || braces.contains(c));
+            if part(lower[..at].chars().next_back(), "{[(") || part(lower[end..].chars().next(), "}])") {
+                continue;
+            }
+        }
+        result += &template[done..from];
+        result += &format!("{{{word}}}");
+        done = to;
+    }
+    result + &template[done..]
+}
+
+fn aspect(width: i32, height: i32) -> String {
+    if width <= 0 || height <= 0 {
+        return String::new();
+    }
+    let (mut a, mut b) = (width, height);
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    format!("{}x{}", width / a, height / a)
+}
+
+pub fn folder(root: &Path, monthly: bool, time: Time) -> PathBuf {
+    if monthly { root.join(format!("{:04}-{:02}", time.year, time.month)) } else { root.to_owned() }
+}
+
+/// Never the name of a file that is already there.
+pub fn available(folder: &Path, name: &str, ending: &str) -> PathBuf {
+    let first = folder.join(format!("{name}.{ending}"));
+    if !first.exists() {
+        return first;
+    }
+    (2..10_000)
+        .map(|i| folder.join(format!("{name} ({i}).{ending}")))
+        .find(|path| !path.exists())
+        .unwrap_or_else(|| folder.join(format!("{name} ({}{}).{ending}", random(), random())))
+}
+
+/// The file is there as a whole or not at all.
+pub fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let mut temporary = path.as_os_str().to_owned();
+    temporary.push(".tmp");
+    let result = std::fs::write(&temporary, bytes).and_then(|()| std::fs::rename(&temporary, path));
+    if result.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TIME: Time = Time { year: 2026, month: 4, day: 5, hour: 14, minute: 30, second: 52, millisecond: 627 };
+
+    fn example(template: &str) -> String {
+        format(template, &Facts { time: TIME, random: "a3f1", width: 1920, height: 1080, process: "game" })
+    }
+
+    #[test]
+    fn same_names_as_in_csharp() {
+        let fallback = "oddsnap_2026-04-05_14-30-52_a3f1";
+        for (template, expected) in [
+            (DEFAULT, "2026-04-05-14-30-52-a3f1"),
+            (LEGACY_DEFAULT, fallback),
+            ("{datetime}", "20260405_143052"),
+            ("{date}", "20260405"),
+            ("{time}", "143052"),
+            ("{ms}", "627"),
+            ("{process}", "game"),
+            ("{w}x{h}", "1920x1080"),
+            ("w{aspect}", "w16x9"),
+            ("", "2026-04-05-14-30-52-a3f1"),
+            ("   ", "2026-04-05-14-30-52-a3f1"),
+            ("{foo}", "{foo}"),
+            ("a<b>c:d", "a_b_c_d"),
+            ("a::b", "a_b"),
+            ("-.shot_ ", "shot"),
+            ("shot rand", "shot a3f1"),
+            ("(rand)", "a3f1"),
+            ("[ Rand ]", "a3f1"),
+            ("[datetime]", "20260405_143052"),
+            ("brand", "brand"),
+            ("é rand é", "é a3f1 é"),
+            ("oddsnap", fallback),
+            ("ODDSNAP", fallback),
+            ("___", fallback),
+            ("<>:", fallback),
+        ] {
+            assert_eq!(example(template), expected, "{template}");
+        }
+        let nothing = Facts { time: TIME, random: "a3f1", width: 0, height: 0, process: " " };
+        assert_eq!(format("shot_{w}{h}{aspect}", &nothing), "shot");
+        assert_eq!(format("shot_{process}", &nothing), "shot_unknown");
+        assert!((0..20).map(|_| random()).collect::<std::collections::HashSet<_>>().len() > 15);
+    }
+
+    #[test]
+    fn never_writes_over_a_file() {
+        let root = std::env::temp_dir().join(format!("oddsnap-rust-{}-{}", std::process::id(), random()));
+        let month = folder(&root, true, TIME);
+        assert_eq!(month, root.join("2026-04"));
+        for expected in ["a.png", "a (2).png", "a (3).png"] {
+            let path = available(&month, "a", "png");
+            assert_eq!(path, month.join(expected));
+            write(&path, expected.as_bytes()).unwrap();
+        }
+        assert_eq!(std::fs::read(month.join("a.png")).unwrap(), b"a.png");
+        assert_eq!(std::fs::read_dir(&month).unwrap().count(), 3);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}

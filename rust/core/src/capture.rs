@@ -4,6 +4,7 @@ use crate::bar::{Action, Bar};
 use crate::canvas::Canvas;
 use crate::geometry::{Point, Rect};
 use crate::icons::IconCache;
+use crate::shape;
 use crate::look::{Color, Look, DIM, FRAME_EDGE, FRAME_LINE};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -11,6 +12,8 @@ pub enum Outcome {
     Cancelled,
     /// In pixels of the picture.
     Area(Rect),
+    /// Drawn by hand: a closed line in pixels of the picture.
+    Shape(Vec<Point>),
     /// Starts something else, like a recording.
     Start(&'static str),
 }
@@ -32,6 +35,8 @@ pub struct CaptureScreen {
     pressed_button: Option<usize>,
     from: Option<Point>,
     chosen: Rect,
+    /// What is drawn with the freeform tool.
+    drawn: Vec<Point>,
 }
 
 /// A smaller one is a click that slipped.
@@ -49,6 +54,7 @@ impl CaptureScreen {
             pressed_button: None,
             from: None,
             chosen: Rect::EMPTY,
+            drawn: Vec::new(),
         }
     }
 
@@ -77,6 +83,14 @@ impl CaptureScreen {
                 canvas.fill(part, FRAME_LINE);
             }
         }
+        if encloses(&self.drawn) {
+            canvas.fill_outside(&self.drawn, DIM);
+        }
+        if self.drawn.len() > 1 {
+            let (line, closed) = (self.look.px(2) as f32, encloses(&self.drawn));
+            canvas.line(&self.drawn, closed, line + 2.0, FRAME_EDGE);
+            canvas.line(&self.drawn, closed, line, FRAME_LINE);
+        }
         if !self.bar_is_hidden() {
             self.bar.draw(&mut canvas, icons, &self.look, self.tool, self.hovered, self.color);
         }
@@ -90,13 +104,13 @@ impl CaptureScreen {
     }
 
     fn bar_is_hidden(&self) -> bool {
-        is_shown(self.chosen)
+        is_shown(self.chosen) || encloses(&self.drawn)
     }
 
     pub fn pointer_moved(&mut self, p: Point) -> Change {
         if let Some(from) = self.from {
             let p = Point { x: p.x.clamp(0, self.size.w), y: p.y.clamp(0, self.size.h) };
-            return self.choose(Rect::between(from, p));
+            return if self.tool == "free" { self.draw_on(p) } else { self.choose(Rect::between(from, p)) };
         }
         let hovered = self.bar.button_at(p);
         if hovered == self.hovered {
@@ -112,6 +126,9 @@ impl CaptureScreen {
             self.pressed_button = self.bar.button_at(p);
         } else {
             self.from = Some(p);
+            if self.tool == "free" {
+                self.drawn = vec![p];
+            }
         }
         Change::default()
     }
@@ -120,6 +137,10 @@ impl CaptureScreen {
         if self.from.is_some() {
             self.pointer_moved(p);
             self.from = None;
+            if shape::bounds(&self.drawn).is_some_and(is_shown) {
+                let shape = std::mem::take(&mut self.drawn);
+                return Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Shape(shape)) };
+            }
             let area = if is_shown(self.chosen) { self.chosen } else { self.size };
             return Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Area(area)) };
         }
@@ -143,6 +164,22 @@ impl CaptureScreen {
         Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Cancelled) }
     }
 
+    fn draw_on(&mut self, p: Point) -> Change {
+        let last = self.drawn[self.drawn.len() - 1];
+        if (p.x - last.x).pow(2) + (p.y - last.y).pow(2) < 9 {
+            return Change::default();
+        }
+        let enclosed = encloses(&self.drawn);
+        self.drawn.push(p);
+        let redraw = match shape::bounds(&self.drawn) {
+            // From here on it is dark around it.
+            _ if encloses(&self.drawn) != enclosed => self.size,
+            Some(bounds) => bounds.grow(self.look.px(2) + 4).intersect(self.size),
+            None => Rect::EMPTY,
+        };
+        Change { redraw, outcome: None }
+    }
+
     fn choose(&mut self, chosen: Rect) -> Change {
         let before = std::mem::replace(&mut self.chosen, chosen);
         let redraw = match (is_shown(before), is_shown(chosen)) {
@@ -160,6 +197,11 @@ fn is_shown(chosen: Rect) -> bool {
     chosen.w >= SMALLEST && chosen.h >= SMALLEST
 }
 
+/// Whether a line drawn by hand goes around something.
+fn encloses(drawn: &[Point]) -> bool {
+    drawn.len() >= 4 && shape::bounds(drawn).is_some_and(|b| b.w >= 14 && b.h >= 14)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -170,7 +212,7 @@ mod tests {
 
     fn screen() -> CaptureScreen {
         let look = Look::new(true, Color::rgb(76, 194, 255), 1.0);
-        CaptureScreen::new(W, H, Bar::new(&PINNED, Rect::new(0, 0, W, H), &look), look)
+        CaptureScreen::new(W, H, Bar::new(&crate::tools::ALL, &PINNED, Rect::new(0, 0, W, H), &look), look)
     }
 
     fn p(x: i32, y: i32) -> Point {
@@ -230,5 +272,31 @@ mod tests {
         let close = s.bar().buttons.last().unwrap().1;
         s.pointer_pressed(p(close.x, close.y));
         assert_eq!(s.pointer_released(p(close.x, close.y)).outcome, Some(Outcome::Cancelled));
+    }
+
+    #[test]
+    fn freeform_draws_the_same_in_parts_and_gives_its_shape() {
+        let frozen = vec![0xFF80_8080; (W * H) as usize];
+        let (mut s, mut icons) = (screen(), IconCache::default());
+        s.tool = "free";
+        let all = Rect::new(0, 0, W, H);
+        let mut shown = vec![0; frozen.len()];
+        s.draw(&frozen, &mut shown, &mut icons, all);
+        s.pointer_pressed(p(100, 100));
+        let corners = [p(101, 100), p(300, 110), p(310, 300), p(150, 250), p(90, 320), p(-20, 200)];
+        for at in corners {
+            let change = s.pointer_moved(at);
+            if !change.redraw.is_empty() {
+                s.draw(&frozen, &mut shown, &mut icons, change.redraw);
+            }
+            let mut expected = vec![0; frozen.len()];
+            s.draw(&frozen, &mut expected, &mut icons, all);
+            assert!(shown == expected, "different at {at:?}");
+        }
+        let at = |x: i32, y: i32| shown[(y * W + x) as usize];
+        assert_eq!((at(200, 200), at(600, 200)), (0xFF80_8080, 0xFF49_4949));
+        let Some(Outcome::Shape(shape)) = s.pointer_released(p(0, 200)).outcome else { panic!("no shape") };
+        assert_eq!(shape.len(), 6); // without the first small step, and inside of the screen
+        assert_eq!(shape[5], p(0, 200));
     }
 }

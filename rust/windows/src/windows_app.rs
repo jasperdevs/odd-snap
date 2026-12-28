@@ -4,9 +4,12 @@ use crate::graphics_card::GraphicsCard;
 use crate::overlay::Overlay;
 use crate::screen::{self, Monitor};
 use crate::tray::{self, Tray};
-use crate::clipboard;
+use crate::{clipboard, files};
 use oddsnap_core::capture::Outcome;
+use oddsnap_core::image::Image;
+use oddsnap_core::settings::Settings;
 use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::ptr::null_mut;
 use windows_sys::Win32::Foundation::*;
@@ -18,6 +21,10 @@ const SHORTCUT: i32 = 1;
 
 struct App {
     overlay: Overlay,
+    settings_file: PathBuf,
+    settings: RefCell<Settings>,
+    /// The app that was in front when the capture started.
+    process: RefCell<String>,
     card: RefCell<Option<GraphicsCard>>,
     tray: Tray,
     /// For a test on a hidden desktop, where Windows lets nobody read the screen.
@@ -36,18 +43,22 @@ pub fn use_real_pixels() {
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
 }
 
-pub fn run(made_up: bool) -> ExitCode {
+pub fn run(settings_file: PathBuf, made_up: bool) -> ExitCode {
     let window = tray::make_window(Some(on_message));
     TRAY_WINDOW.set(window);
-    // Not the shortcut of the released OddSnap, so both can run.
+    // Not the shortcut of the released OddSnap, so both can run. A test sends the message for it itself.
     // SAFETY: the window belongs to this thread.
-    if window.is_null() || unsafe { RegisterHotKey(window, SHORTCUT, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, u32::from(b'S')) } == 0 {
+    let ready = made_up || unsafe { RegisterHotKey(window, SHORTCUT, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, u32::from(b'S')) } != 0;
+    if window.is_null() || !ready {
         eprintln!("Ctrl+Alt+Shift+S is taken, probably by another copy of this program.");
         return ExitCode::FAILURE;
     }
     let Some(overlay) = Overlay::new(finish) else { return ExitCode::FAILURE };
     let app = App {
         overlay,
+        settings: RefCell::new(Settings::read(&settings_file, &files::pictures())),
+        settings_file,
+        process: RefCell::default(),
         card: RefCell::new(GraphicsCard::new()),
         made_up,
         tray: Tray::new(window, "OddSnap in Rust (test): Ctrl+Alt+Shift+S"),
@@ -71,6 +82,7 @@ fn capture(app: &App) {
     if app.overlay.is_open() {
         return;
     }
+    *app.process.borrow_mut() = files::process_in_front();
     let Some(monitor) = Monitor::under_pointer() else { return };
     let picture = if app.made_up {
         Some((vec![0xFF46_82B4; monitor.area.w as usize * monitor.area.h as usize], false))
@@ -78,14 +90,24 @@ fn capture(app: &App) {
         screen::grab(&mut app.card.borrow_mut(), &monitor)
     };
     if let Some((picture, _)) = picture {
-        app.overlay.open(&monitor, picture);
+        // Read each time, so what changes in the settings of the app counts at once.
+        app.settings.replace(Settings::read(&app.settings_file, &files::pictures()));
+        app.overlay.open(&monitor, picture, &app.settings.borrow());
     }
 }
 
 fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
     // Recording and the others are not moved yet.
-    if let Outcome::Area(area) = outcome {
-        clipboard::copy(TRAY_WINDOW.get(), &clipboard::as_dib(pixels, width, area));
+    let Some(image) = Image::cut(pixels, width, &outcome) else { return };
+    let Some(app) = APP.with(|a| a.borrow().clone()) else { return };
+    let settings = app.settings.borrow().clone();
+    if settings.copy && !clipboard::copy(TRAY_WINDOW.get(), &image) {
+        app.tray.tell("Not copied", "Another app is using the clipboard.");
+    }
+    if settings.save {
+        if let Err(why) = files::save(&image, &settings, &app.process.borrow()) {
+            app.tray.tell("Not saved", &format!("{}: {why}", settings.folder.display()));
+        }
     }
 }
 

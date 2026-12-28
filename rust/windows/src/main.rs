@@ -4,6 +4,8 @@
 #[cfg(windows)]
 mod clipboard;
 #[cfg(windows)]
+mod files;
+#[cfg(windows)]
 mod graphics_card;
 #[cfg(windows)]
 mod overlay;
@@ -27,7 +29,12 @@ fn main() -> std::process::ExitCode {
     windows_app::use_real_pixels();
     match args.first().map(String::as_str) {
         Some("--test") => selftest::run(args.get(1).and_then(|n| n.parse().ok()).unwrap_or(20), args.get(2).map(String::as_str)),
-        other => windows_app::run(other == Some("--made-up-screen")),
+        Some("--test-clipboard") => selftest::clipboard(),
+        _ => {
+            let after = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1));
+            let settings = after("--settings").map_or_else(files::settings, std::path::PathBuf::from);
+            windows_app::run(settings, args.iter().any(|a| a == "--made-up-screen"))
+        }
     }
 }
 

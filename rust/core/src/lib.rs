@@ -4,7 +4,11 @@
 pub mod bar;
 pub mod canvas;
 pub mod capture;
+pub mod file_name;
 pub mod geometry;
 pub mod icons;
+pub mod image;
 pub mod look;
+pub mod settings;
+pub mod shape;
 pub mod tools;

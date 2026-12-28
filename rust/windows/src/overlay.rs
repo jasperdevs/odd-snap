@@ -6,7 +6,8 @@ use oddsnap_core::bar::Bar;
 use oddsnap_core::capture::{CaptureScreen, Change, Outcome};
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::icons::IconCache;
-use oddsnap_core::tools::PINNED;
+use oddsnap_core::settings::Settings;
+use oddsnap_core::tools::{arrange, PINNED};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::*;
@@ -77,14 +78,16 @@ impl Overlay {
     }
 
     /// Shows the frozen picture with the bar on it, both at once.
-    pub fn open(&self, monitor: &Monitor, frozen: Vec<u32>) -> bool {
+    pub fn open(&self, monitor: &Monitor, frozen: Vec<u32>, settings: &Settings) -> bool {
         let area = monitor.area;
         let Some(mut shown) = Picture::new(area.w, area.h).filter(|p| p.pixels().len() == frozen.len()) else {
             return false;
         };
-        let look = screen::look(monitor.scale);
+        let look = screen::look(monitor.scale * settings.ui_scale);
         let work = Rect::new(monitor.work.x - area.x, monitor.work.y - area.y, monitor.work.w, monitor.work.h);
-        let capture = CaptureScreen::new(area.w, area.h, Bar::new(&PINNED, work, &look), look);
+        let tools = arrange(settings.tool_order.as_deref(), settings.enabled_tools.as_deref());
+        let pinned: Vec<&str> = settings.pinned_tools.as_ref().map_or(PINNED.to_vec(), |ids| ids.iter().map(String::as_str).collect());
+        let capture = CaptureScreen::new(area.w, area.h, Bar::new(&tools, &pinned, work, &look), look);
         let all = Rect::new(0, 0, area.w, area.h);
         STATE.with_borrow_mut(|s| {
             capture.draw(&frozen, shown.pixels_mut(), &mut s.as_mut().unwrap().icons, all);

@@ -136,7 +136,7 @@ impl Drop for Picture {
 }
 
 /// 32 bits per pixel. With a negative height the first row is the top one.
-pub fn header(width: i32, height: i32) -> BITMAPINFOHEADER {
+fn header(width: i32, height: i32) -> BITMAPINFOHEADER {
     BITMAPINFOHEADER {
         biSize: size_of::<BITMAPINFOHEADER>() as u32,
         biWidth: width,

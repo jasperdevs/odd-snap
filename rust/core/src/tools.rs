@@ -67,6 +67,18 @@ pub fn icon_of(id: &str) -> &str {
     id.strip_prefix('_').unwrap_or(id)
 }
 
+/// The tools that are turned on, in the order the user put them. `None` is how it is when they never changed it.
+pub fn arrange(order: Option<&[String]>, enabled: Option<&[String]>) -> Vec<Tool> {
+    let has = |list: &[String], id: &str| list.iter().any(|i| i.eq_ignore_ascii_case(id));
+    // Actions are always there: only pinning puts them on the bar or behind "more".
+    let is_on = |t: &Tool| t.kind == Kind::Action || enabled.is_none_or(|list| has(list, t.id));
+    let place = |t: &Tool| order.unwrap_or(&[]).iter().position(|i| i.eq_ignore_ascii_case(t.id)).unwrap_or(usize::MAX);
+    let mut tools: Vec<Tool> = ALL.into_iter().filter(is_on).collect();
+    // Select comes first, wherever it was put.
+    tools.sort_by_key(|t| (t.id != "select", place(t)));
+    tools
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -78,5 +90,14 @@ mod tests {
             assert!(crate::icons::outline(icon_of(t.id), false).is_some(), "{}", t.id);
         }
         assert!(PINNED.iter().all(|id| ALL.iter().any(|t| t.id == *id)));
+    }
+
+    #[test]
+    fn keeps_the_order_of_the_user_and_puts_new_tools_last() {
+        assert_eq!(arrange(None, None), ALL);
+        let list = |ids: &[&str]| ids.iter().map(|i| i.to_string()).collect::<Vec<_>>();
+        let tools = arrange(Some(&list(&["OCR", "gone", "select", "rect"])), Some(&list(&["rect", "ocr", "select", "blur"])));
+        let ids: Vec<&str> = tools.iter().map(|t| t.id).collect();
+        assert_eq!(ids, ["select", "ocr", "rect", "_fullscreen", "_activeWindow", "_scrollCapture", "_record", "blur"]);
     }
 }

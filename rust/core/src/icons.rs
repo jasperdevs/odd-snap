@@ -35,28 +35,12 @@ pub fn render(path: &str, size: usize) -> Vec<u8> {
     let detail = size * POINTS;
     let figures = flatten(path, detail as f32 / GRID);
     let mut inside = vec![0u16; size * size];
-    let mut crossings: Vec<(f32, i32)> = Vec::new();
+    let mut spans = Vec::new();
     for line in 0..detail {
-        let y = line as f32 + 0.5;
-        crossings.clear();
-        for figure in &figures {
-            for (i, &a) in figure.iter().enumerate() {
-                let b = figure[(i + 1) % figure.len()];
-                if (a.1 <= y) != (b.1 <= y) {
-                    crossings.push((a.0 + (y - a.1) * (b.0 - a.0) / (b.1 - a.1), if a.1 < b.1 { 1 } else { -1 }));
-                }
-            }
-        }
-        crossings.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut winding = 0;
-        for pair in crossings.windows(2) {
-            winding += if even_odd { 1 } else { pair[0].1 };
-            if if even_odd { winding % 2 == 0 } else { winding == 0 } {
-                continue;
-            }
-            let edge = |x: f32| ((x - 0.5).ceil().max(0.0) as usize).min(detail);
-            for x in edge(pair[0].0)..edge(pair[1].0) {
-                inside[line / POINTS * size + x / POINTS] += 1;
+        crate::shape::spans(&figures, line as f32 + 0.5, even_odd, &mut spans);
+        for (from, to) in &spans {
+            for x in (*from).clamp(0, detail as i32)..(*to).clamp(0, detail as i32) {
+                inside[line / POINTS * size + x as usize / POINTS] += 1;
             }
         }
     }
@@ -111,7 +95,7 @@ impl Reader<'_> {
     }
 }
 
-type P = (f32, f32);
+use crate::shape::P;
 
 fn flatten(path: &str, scale: f32) -> Vec<Vec<P>> {
     let mut r = Reader { text: path.as_bytes(), at: 0 };

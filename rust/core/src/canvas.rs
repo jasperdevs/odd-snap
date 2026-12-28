@@ -63,15 +63,43 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// `mask` says for each pixel of a square how much of it is covered.
-    pub fn fill_mask(&mut self, mask: &[u8], size: i32, at: Point, color: Color) {
-        let shown = Rect::new(at.x, at.y, size, size).intersect(self.clip);
+    /// `mask` says for each pixel of an area how much of it is covered.
+    pub fn fill_mask(&mut self, mask: &[u8], area: Rect, color: Color) {
+        let shown = area.intersect(self.clip);
         for y in shown.y..shown.bottom() {
-            let from = ((y - at.y) * size + shown.x - at.x) as usize;
+            let from = ((y - area.y) * area.w + shown.x - area.x) as usize;
             for (pixel, cover) in self.row(y, shown.x, shown.right()).iter_mut().zip(&mask[from..]) {
-                *pixel = mix(*pixel, color, u32::from(*cover));
+                if *cover != 0 {
+                    *pixel = mix(*pixel, color, u32::from(*cover));
+                }
             }
         }
+    }
+
+    /// Everything but what is inside of a shape.
+    pub fn fill_outside(&mut self, outline: &[Point], color: Color) {
+        let figure = [crate::shape::figure(outline)];
+        let mut spans = Vec::new();
+        for y in self.clip.y..self.clip.bottom() {
+            crate::shape::spans(&figure, y as f32 + 0.5, true, &mut spans);
+            let mut left = self.clip.x;
+            for (from, to) in &spans {
+                self.fill(Rect::edges(left, y, *from, y + 1), color);
+                left = left.max(*to);
+            }
+            self.fill(Rect::edges(left, y, self.clip.right(), y + 1), color);
+        }
+    }
+
+    /// One line through all points with round corners. Where it crosses itself it is not darker.
+    pub fn line(&mut self, points: &[Point], closed: bool, width: f32, color: Color) {
+        let Some(bounds) = crate::shape::bounds(points) else { return };
+        let area = bounds.grow(width as i32 / 2 + 2).intersect(self.clip);
+        if area.is_empty() {
+            return;
+        }
+        let mask = crate::shape::line_mask(points, closed, width, area);
+        self.fill_mask(&mask, area, color);
     }
 }
 
@@ -93,7 +121,7 @@ mod tests {
         let mut canvas = Canvas::new(&mut pixels, 40, 30, clip);
         canvas.fill(Rect::new(-10, -10, 90, 90), Color::argb(100, 255, 0, 0));
         canvas.fill_round(Rect::new(-2, -2, 30, 30), 9.0, Color::rgb(0, 255, 0));
-        canvas.fill_mask(&[255; 400], 20, Point { x: 0, y: 0 }, Color::rgb(0, 0, 255));
+        canvas.fill_mask(&[255; 400], Rect::new(0, 0, 20, 20), Color::rgb(0, 0, 255));
         for (i, pixel) in pixels.iter().enumerate() {
             let p = Point { x: i as i32 % 40, y: i as i32 / 40 };
             assert_eq!(*pixel != 0xFF10_2030, clip.contains(p), "{p:?}");

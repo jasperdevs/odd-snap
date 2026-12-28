@@ -4,7 +4,7 @@ use crate::canvas::Canvas;
 use crate::geometry::{Point, Rect};
 use crate::icons::IconCache;
 use crate::look::{Color, Look, CONTROL_RADIUS, SURFACE_RADIUS};
-use crate::tools::{icon_of, Kind, Tool, ALL};
+use crate::tools::{icon_of, Kind, Tool};
 
 const HEIGHT: i32 = 44;
 const BUTTON: i32 = 36;
@@ -33,9 +33,9 @@ pub struct Bar {
 
 impl Bar {
     /// `screen` is the part of the picture that windows may cover, without the taskbar.
-    pub fn new(pinned: &[&str], screen: Rect, look: &Look) -> Self {
+    pub fn new(tools: &[Tool], pinned: &[&str], screen: Rect, look: &Look) -> Self {
         let (mut main, mut rest): (Vec<Tool>, Vec<Tool>) =
-            ALL.iter().partition(|t| t.id == "select" || pinned.contains(&t.id));
+            tools.iter().partition(|t| t.id == "select" || pinned.contains(&t.id));
         let available = (screen.w - look.px(16)).max(1);
         while main.len() > 1 && span(&main, !rest.is_empty(), look) > available {
             rest.insert(0, main.pop().unwrap());
@@ -91,8 +91,8 @@ impl Bar {
                 }
             };
             let size = place.w - 2 * look.px(ICON_INSET);
-            let at = Point { x: place.x + (place.w - size) / 2, y: place.y + (place.h - size) / 2 };
-            to.fill_mask(icons.get(icon, is_chosen, size), size, at, ink);
+            let at = Rect::new(place.x + (place.w - size) / 2, place.y + (place.h - size) / 2, size, size);
+            to.fill_mask(icons.get(icon, is_chosen, size), at, ink);
         }
     }
 }
@@ -121,7 +121,7 @@ fn span(main: &[Tool], more: bool, look: &Look) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tools::PINNED;
+    use crate::tools::{ALL, PINNED};
 
     fn look(scale: f32) -> Look {
         Look::new(true, Color::rgb(76, 194, 255), scale)
@@ -131,7 +131,7 @@ mod tests {
     fn buttons_fill_the_bar_at_every_scale() {
         for scale in [1.0, 1.25, 1.5, 2.0] {
             let screen = Rect::new(0, 0, 2560, 1400);
-            let bar = Bar::new(&PINNED, screen, &look(scale));
+            let bar = Bar::new(&ALL, &PINNED, screen, &look(scale));
             assert_eq!(bar.buttons.len(), 16);
             let last = bar.buttons.last().unwrap();
             assert_eq!(last.0, Action::Close);
@@ -142,10 +142,10 @@ mod tests {
 
     #[test]
     fn what_does_not_fit_goes_behind_more() {
-        let bar = Bar::new(&PINNED, Rect::new(0, 0, 400, 800), &look(1.0));
+        let bar = Bar::new(&ALL, &PINNED, Rect::new(0, 0, 400, 800), &look(1.0));
         assert!(bar.area.w <= 400 - 16);
         assert_eq!(bar.rest.len() + bar.buttons.len() - 3, ALL.len());
         let everything: Vec<&str> = ALL.iter().map(|t| t.id).collect();
-        assert!(Bar::new(&everything, Rect::new(0, 0, 4000, 800), &look(1.0)).rest.is_empty());
+        assert!(Bar::new(&ALL, &everything, Rect::new(0, 0, 4000, 800), &look(1.0)).rest.is_empty());
     }
 }

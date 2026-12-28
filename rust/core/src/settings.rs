@@ -1,0 +1,105 @@
+//! The settings file of the C# app. It is only read, so nothing in it can get lost.
+
+use crate::file_name;
+use crate::image::Format;
+use serde_json::Value;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Settings {
+    pub copy: bool,
+    pub save: bool,
+    pub file_name: String,
+    pub folder: PathBuf,
+    pub monthly_folders: bool,
+    pub format: Format,
+    pub jpeg_quality: u8,
+    pub ui_scale: f32,
+    pub tool_order: Option<Vec<String>>,
+    pub enabled_tools: Option<Vec<String>>,
+    pub pinned_tools: Option<Vec<String>>,
+}
+
+impl Settings {
+    /// `folder` is where captures go when none was chosen.
+    pub fn read(path: &Path, folder: &Path) -> Self {
+        // The app keeps the last file that was good, for when a PC stops in the middle of writing.
+        let mut backup = path.as_os_str().to_owned();
+        backup.push(".bak");
+        let read = |path: &Path| serde_json::from_slice::<Value>(&std::fs::read(path).ok()?).ok().filter(Value::is_object);
+        Self::from(&read(path).or_else(|| read(Path::new(&backup))).unwrap_or(Value::Null), folder)
+    }
+
+    fn from(all: &Value, folder: &Path) -> Self {
+        let on = |name: &str, usual: bool| all[name].as_bool().unwrap_or(usual);
+        let number = |name: &str, usual: u64| all[name].as_u64().unwrap_or(usual);
+        let text = |name: &str| all[name].as_str().filter(|t| !t.trim().is_empty());
+        let list = |name: &str| {
+            let list = all[name].as_array()?;
+            Some(list.iter().filter_map(|i| i.as_str().map(str::to_owned)).collect::<Vec<_>>())
+        };
+        let mut enabled_tools = list("EnabledTools").filter(|list| !list.is_empty());
+        if let Some(enabled) = &mut enabled_tools {
+            // Added in an update, after this list was made: each is turned on once.
+            for (tool, seen) in [("cutout", "CutOutToolIntroduced"), ("blackout", "BlackoutToolIntroduced"), ("spotlight", "SpotlightToolIntroduced")] {
+                if !on(seen, false) {
+                    enabled.push(tool.to_owned());
+                }
+            }
+        }
+        Self {
+            copy: matches!(number("AfterCapture", 1), 0 | 1),
+            save: on("SaveToFile", true),
+            file_name: text("FileNameTemplate").unwrap_or(file_name::DEFAULT).to_owned(),
+            folder: text("SaveDirectory").map_or_else(|| folder.to_owned(), PathBuf::from),
+            monthly_folders: on("SaveInMonthlyFolders", true),
+            // WebP needs a part that is not moved yet. Until then it is PNG, as when that part is missing.
+            format: match number("CaptureImageFormat", 0) {
+                0 if on("CompressHistory", false) => Format::Jpeg,
+                1 => Format::Jpeg,
+                2 => Format::Bmp,
+                _ => Format::Png,
+            },
+            jpeg_quality: number("JpegQuality", 85).clamp(1, 100) as u8,
+            ui_scale: all["UiScale"].as_f64().unwrap_or(1.0).clamp(0.8, 1.4) as f32,
+            tool_order: list("ToolbarToolOrderIds"),
+            enabled_tools,
+            pinned_tools: list("ToolbarPinnedToolIds"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn from(json: &str) -> Settings {
+        Settings::from(&serde_json::from_str(json).unwrap(), Path::new("usual"))
+    }
+
+    #[test]
+    fn reads_what_the_app_wrote_and_survives_what_is_wrong() {
+        let usual = from("{}");
+        assert!(usual.copy && usual.save && usual.monthly_folders);
+        assert_eq!((usual.format, usual.folder.as_path()), (Format::Png, Path::new("usual")));
+        assert_eq!(from(r#"{"AfterCapture":"x","SaveToFile":3,"SaveDirectory":null,"JpegQuality":-4,"EnabledTools":7}"#), usual);
+        let changed = from(
+            r#"{"AfterCapture":2,"SaveToFile":false,"SaveDirectory":"D:\\Shots","CaptureImageFormat":1,"JpegQuality":500,
+            "EnabledTools":["rect"],"CutOutToolIntroduced":true,"SpotlightToolIntroduced":true}"#,
+        );
+        assert!(!changed.copy && !changed.save);
+        assert_eq!((changed.format, changed.jpeg_quality), (Format::Jpeg, 100));
+        assert_eq!(changed.enabled_tools.unwrap(), ["rect", "blackout"]);
+    }
+
+    #[test]
+    fn uses_the_backup_when_the_file_is_broken() {
+        let folder = std::env::temp_dir().join(format!("oddsnap-rust-settings-{}", std::process::id()));
+        let path = folder.join("settings.json");
+        file_name::write(&path, b"{ half").unwrap();
+        file_name::write(&folder.join("settings.json.bak"), br#"{"SaveToFile":false}"#).unwrap();
+        assert!(!Settings::read(&path, Path::new("usual")).save);
+        assert!(Settings::read(&folder.join("none.json"), Path::new("usual")).save);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+}

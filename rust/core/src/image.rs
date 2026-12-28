@@ -1,0 +1,169 @@
+//! A captured picture, and the files made of it.
+
+use crate::capture::Outcome;
+use crate::geometry::Rect;
+use crate::shape;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Format {
+    Png,
+    Jpeg,
+    Bmp,
+}
+
+impl Format {
+    pub fn ending(self) -> &'static str {
+        match self {
+            Format::Png => "png",
+            Format::Jpeg => "jpg",
+            Format::Bmp => "bmp",
+        }
+    }
+}
+
+/// Pixels are either whole or empty.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Image {
+    pub pixels: Vec<u32>,
+    pub width: i32,
+    pub height: i32,
+}
+
+impl Image {
+    /// What was chosen on a frozen picture of the screen.
+    pub fn cut(frozen: &[u32], width: i32, outcome: &Outcome) -> Option<Self> {
+        let (area, outline) = match outcome {
+            Outcome::Area(area) => (*area, None),
+            Outcome::Shape(points) => (shape::bounds(points)?, Some([shape::figure(points)])),
+            _ => return None,
+        };
+        let area = area.intersect(Rect::new(0, 0, width, frozen.len() as i32 / width));
+        if area.is_empty() {
+            return None;
+        }
+        let mut pixels = Vec::with_capacity(area.w as usize * area.h as usize);
+        let mut spans = Vec::new();
+        for y in area.y..area.bottom() {
+            let row = &frozen[y as usize * width as usize..][..width as usize];
+            let start = pixels.len();
+            pixels.extend_from_slice(&row[area.x as usize..area.right() as usize]);
+            if let Some(outline) = &outline {
+                shape::spans(outline, y as f32 + 0.5, true, &mut spans);
+                for (x, pixel) in (area.x..).zip(&mut pixels[start..]) {
+                    if !spans.iter().any(|(from, to)| (*from..*to).contains(&x)) {
+                        *pixel = 0;
+                    }
+                }
+            }
+        }
+        Some(Self { pixels, width: area.w, height: area.h })
+    }
+
+    fn is_whole(&self) -> bool {
+        self.pixels.iter().all(|p| p >> 24 == 255)
+    }
+
+    /// Red, green and blue, with white where it is empty.
+    fn rgb(&self) -> Vec<u8> {
+        self.pixels.iter().flat_map(|p| if p >> 24 == 0 { [255; 3] } else { [(p >> 16) as u8, (p >> 8) as u8, *p as u8] }).collect()
+    }
+
+    pub fn png(&self) -> Option<Vec<u8>> {
+        let whole = self.is_whole();
+        let bytes = if whole {
+            self.rgb()
+        } else {
+            self.pixels.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8, (p >> 24) as u8]).collect()
+        };
+        let mut file = Vec::new();
+        let mut encoder = png::Encoder::new(&mut file, self.width as u32, self.height as u32);
+        encoder.set_color(if whole { png::ColorType::Rgb } else { png::ColorType::Rgba });
+        encoder.set_compression(png::Compression::Fast);
+        let mut writer = encoder.write_header().ok()?;
+        writer.write_image_data(&bytes).ok()?;
+        writer.finish().ok()?;
+        Some(file)
+    }
+
+    /// A header and then the rows from the bottom up, which every Windows app can paste.
+    pub fn dib(&self) -> Vec<u8> {
+        let mut dib = Vec::with_capacity(40 + self.pixels.len() * 4);
+        for n in [40, self.width as u32, self.height as u32, 32 << 16 | 1, 0, self.pixels.len() as u32 * 4, 0, 0, 0, 0] {
+            dib.extend(n.to_le_bytes());
+        }
+        for row in self.pixels.chunks_exact(self.width as usize).rev() {
+            for pixel in row {
+                dib.extend((if pixel >> 24 == 0 { u32::MAX } else { *pixel }).to_le_bytes());
+            }
+        }
+        dib
+    }
+
+    pub fn file(&self, format: Format, jpeg_quality: u8) -> Option<Vec<u8>> {
+        match format {
+            Format::Png => self.png(),
+            Format::Bmp => {
+                let dib = self.dib();
+                let mut file = b"BM".to_vec();
+                for n in [dib.len() as u32 + 14, 0, 54] {
+                    file.extend(n.to_le_bytes());
+                }
+                file.extend(dib);
+                Some(file)
+            }
+            Format::Jpeg => {
+                let mut file = Vec::new();
+                jpeg_encoder::Encoder::new(&mut file, jpeg_quality)
+                    .encode(&self.rgb(), self.width.try_into().ok()?, self.height.try_into().ok()?, jpeg_encoder::ColorType::Rgb)
+                    .ok()?;
+                Some(file)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geometry::Point;
+
+    fn frozen() -> Vec<u32> {
+        (0..30 * 20).map(|i| 0xFF00_0000 | (i * 7919)).collect()
+    }
+
+    fn decode(png: &[u8]) -> (Vec<u8>, png::ColorType) {
+        let mut reader = png::Decoder::new(std::io::Cursor::new(png)).read_info().unwrap();
+        let mut bytes = vec![0; reader.output_buffer_size().unwrap()];
+        let info = reader.next_frame(&mut bytes).unwrap();
+        (bytes, info.color_type)
+    }
+
+    #[test]
+    fn png_has_exactly_the_pixels_of_the_area() {
+        let image = Image::cut(&frozen(), 30, &Outcome::Area(Rect::new(3, 4, 10, 5))).unwrap();
+        assert_eq!((image.width, image.height, image.pixels[11]), (10, 5, frozen()[5 * 30 + 4]));
+        let (bytes, color) = decode(&image.png().unwrap());
+        assert_eq!((bytes, color), (image.rgb(), png::ColorType::Rgb));
+    }
+
+    #[test]
+    fn a_shape_is_empty_around_it() {
+        let shape = [(2, 2), (22, 2), (2, 12)].map(|(x, y)| Point { x, y }).to_vec();
+        let image = Image::cut(&frozen(), 30, &Outcome::Shape(shape)).unwrap();
+        assert_eq!((image.width, image.height), (20, 10));
+        assert_eq!((image.pixels[0], image.pixels[199]), (frozen()[2 * 30 + 2], 0));
+        let (bytes, color) = decode(&image.png().unwrap());
+        assert_eq!((color, bytes[199 * 4 + 3], bytes[3]), (png::ColorType::Rgba, 0, 255));
+        // Where there is no transparency it is white.
+        assert_eq!(image.dib()[40 + 19 * 4..][..4], [255; 4]);
+    }
+
+    #[test]
+    fn dib_goes_from_the_bottom_up() {
+        let image = Image { pixels: (1..=6).map(|n| 0xFF00_0000 | n).collect(), width: 2, height: 3 };
+        let numbers: Vec<u8> = image.dib()[40..].iter().copied().step_by(4).collect();
+        assert_eq!(numbers, [5, 6, 3, 4, 1, 2]);
+        assert_eq!(image.file(Format::Bmp, 0).unwrap().len(), 54 + 24);
+        assert_eq!(image.file(Format::Jpeg, 85).unwrap()[..2], [0xFF, 0xD8]);
+    }
+}

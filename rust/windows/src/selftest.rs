@@ -3,8 +3,10 @@
 
 use crate::graphics_card::GraphicsCard;
 use crate::overlay::Overlay;
+use crate::tray;
 use crate::screen::{self, Monitor};
-use crate::clipboard;
+use oddsnap_core::image::{Format, Image};
+use oddsnap_core::settings::Settings;
 use oddsnap_core::capture::Outcome;
 use oddsnap_core::geometry::Rect;
 use std::cell::RefCell;
@@ -14,7 +16,9 @@ use std::rc::Rc;
 use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::GENERIC_ALL;
-use windows_sys::Win32::System::StationsAndDesktops::{CreateDesktopW, SetThreadDesktop};
+use windows_sys::Win32::System::DataExchange::*;
+use windows_sys::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+use windows_sys::Win32::System::StationsAndDesktops::*;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
@@ -61,6 +65,34 @@ fn compare(card: &mut Option<GraphicsCard>) {
     println!("copying the screen took {took:.1?}; {same}% of it is the same as the other picture (from the card: {from_card})");
 }
 
+/// `--test-clipboard` copies a picture and reads it back. It does so on a window station of its own, which has its own
+/// clipboard, so what the user copied stays there.
+pub fn clipboard() -> ExitCode {
+    // SAFETY: this program has no windows yet, and the memory of the clipboard is only read while it is open.
+    unsafe {
+        let station = CreateWindowStationW(null(), 0, GENERIC_ALL, null());
+        assert!(!station.is_null() && SetProcessWindowStation(station) != 0, "no other clipboard, so nothing was tested");
+        let desktop = CreateDesktopW(crate::wide("Clipboard").as_ptr(), null(), null(), 0, GENERIC_ALL, null());
+        assert!(!desktop.is_null() && SetThreadDesktop(desktop) != 0, "no hidden desktop, so nothing was tested");
+        let image = Image { pixels: (0..12).map(|n| if n == 5 { 0 } else { 0xFF00_0000 | (n * 99) }).collect(), width: 4, height: 3 };
+        assert!(crate::clipboard::copy(tray::make_window(Some(DefWindowProcW)), &image));
+        let read = |format: u32| {
+            assert!(OpenClipboard(null_mut()) != 0);
+            let memory = GetClipboardData(format);
+            assert!(!memory.is_null());
+            let bytes = std::slice::from_raw_parts(GlobalLock(memory) as *const u8, GlobalSize(memory)).to_vec();
+            GlobalUnlock(memory);
+            CloseClipboard();
+            bytes
+        };
+        // Windows may round the size up.
+        assert!(read(8).starts_with(&image.dib()));
+        assert!(read(RegisterClipboardFormatW(crate::wide("PNG").as_ptr())).starts_with(&image.png().unwrap()));
+    }
+    println!("the clipboard had the right picture and PNG");
+    ExitCode::SUCCESS
+}
+
 fn hide() {
     let name = crate::wide(&format!("OddSnapRustTest{}", std::process::id()));
     // SAFETY: this thread has no windows yet. The desktop goes away with the program.
@@ -78,8 +110,12 @@ fn captures(times: usize, folder: Option<&str>, mut take: impl FnMut(&Monitor) -
     let overlay = Overlay::new(move |outcome, pixels, width| {
         let t = Instant::now();
         let size = match &outcome {
-            Outcome::Area(area) => clipboard::as_dib(pixels, width, *area).len(),
-            _ => 0,
+            Outcome::Cancelled => 0,
+            _ => {
+                let image = Image::cut(pixels, width, &outcome).unwrap();
+                std::hint::black_box(image.png().unwrap());
+                image.dib().len()
+            }
         };
         *saved.borrow_mut() = Some((outcome, size, t.elapsed()));
     })
@@ -92,15 +128,16 @@ fn captures(times: usize, folder: Option<&str>, mut take: impl FnMut(&Monitor) -
         }
     };
     let ms = |t: Duration| t.as_secs_f64() * 1000.0;
-    let mut result: Times = ["take the picture", "show it with the bar", "both, from shortcut to bar", "move while dragging", "make it ready for pasting"]
+    let mut result: Times = ["take the picture", "show it with the bar", "both, from shortcut to bar", "move while dragging", "cut it out, for pasting and as PNG"]
         .map(|name| (name, Vec::new()))
         .into();
+    let usual = Settings::read(std::path::Path::new(""), std::path::Path::new(""));
     for i in 0..times.max(1) {
         let t = Instant::now();
         let monitor = Monitor::under_pointer().expect("there is a monitor");
         let (picture, took) = take(&monitor);
         let show = Instant::now();
-        assert!(overlay.open(&monitor, picture));
+        assert!(overlay.open(&monitor, picture, &usual));
         let (shown, total) = (show.elapsed(), t.elapsed());
         for (list, time) in result.iter_mut().zip([took, shown, total]) {
             list.1.push(ms(time));
@@ -127,19 +164,14 @@ fn captures(times: usize, folder: Option<&str>, mut take: impl FnMut(&Monitor) -
             let save = |name: &str| {
                 if let Some(folder) = folder {
                     let (pixels, width) = overlay.picture().unwrap();
-                    let area = Rect::new(0, 0, width, pixels.len() as i32 / width);
-                    let dib = clipboard::as_dib(&pixels, width, area);
-                    let mut file = b"BM".to_vec();
-                    for n in [dib.len() as u32 + 14, 0, 54] {
-                        file.extend(n.to_le_bytes());
-                    }
-                    file.extend(dib);
+                    let height = pixels.len() as i32 / width;
+                    let file = Image { pixels, width, height }.file(Format::Bmp, 0).unwrap();
                     std::fs::write(format!("{folder}/{name}.bmp"), file).unwrap();
                 }
             };
             let (w, h) = (monitor.area.w as u32, monitor.area.h as u32);
             let made_up = (0..w * h).map(|p| 0xFF00_0000 | (p % w * 160 / w + 60) << 16 | (p / w * 160 / h + 60) << 8 | 150).collect();
-            overlay.open(&monitor, made_up);
+            overlay.open(&monitor, made_up, &usual);
             send(WM_MOUSEMOVE, 0, button.x + 5, button.y + 5);
             save("bar");
             send(WM_LBUTTONDOWN, 1, 300, 200);
