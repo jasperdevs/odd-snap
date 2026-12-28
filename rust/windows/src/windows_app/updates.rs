@@ -58,7 +58,7 @@ impl State {
 }
 
 /// Texts belong to one thread, so another one makes its own.
-fn translator(setting: &str) -> impl Fn(&str) -> String + Send + Sync {
+pub(super) fn translator(setting: &str) -> impl Fn(&str) -> String + Send + Sync {
     let texts = Texts::new(setting, &system_language());
     move |text: &str| texts.translate(text).into_owned()
 }

@@ -91,12 +91,13 @@ pub fn process_in_front() -> String {
 }
 
 /// A name that is still free.
-pub fn name_for(image: &Image, settings: &Settings, process: &str) -> PathBuf {
+/// `after` goes at the end of the name.
+pub fn name_for(image: &Image, settings: &Settings, process: &str, after: &str) -> PathBuf {
     let (time, random) = (now(), file_name::random());
     let facts = Facts { time, random: &random, width: image.width, height: image.height, process };
     let name = file_name::format(&settings.file_name, &facts);
     let folder = file_name::folder(&settings.folder, settings.monthly_folders, time);
-    file_name::available(&folder, &name, settings.format.ending())
+    file_name::available(&folder, &format!("{name}{after}"), settings.format.ending())
 }
 
 /// In the format that its ending says.
@@ -193,6 +194,7 @@ static SILENT: AtomicBool = AtomicBool::new(false);
 /// For tests. A hidden desktop does not hide sounds.
 pub fn be_silent() {
     SILENT.store(true, Ordering::Relaxed);
+    oddsnap_sounds::be_silent();
 }
 
 pub fn is_silent() -> bool {

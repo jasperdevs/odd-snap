@@ -1650,6 +1650,8 @@ dependencies = [
  "oddsnap-recording",
  "oddsnap-settings-window",
  "oddsnap-setup",
+ "oddsnap-sounds",
+ "oddsnap-stickers",
  "oddsnap-uploads",
  "serde_json",
  "windows",

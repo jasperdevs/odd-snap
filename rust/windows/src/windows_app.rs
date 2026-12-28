@@ -3,6 +3,7 @@
 mod record;
 mod scroll;
 mod settings;
+mod sticker;
 mod updates;
 
 use crate::graphics_card::GraphicsCard;
@@ -35,6 +36,7 @@ use oddsnap_recording::ffmpeg::Finder;
 use oddsnap_recording::settings::RecordingSettings;
 use oddsnap_recording::windows::screen::can_read_windows;
 use oddsnap_setup::{Asked, Command};
+use oddsnap_uploads::Stop;
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -60,8 +62,8 @@ const COUNTDOWN: usize = 1;
 const SAVE_SETTINGS: usize = 2;
 
 /// What a shortcut or a menu can start. These have the names from the settings file.
-const COMMANDS: [&str; 14] =
-    ["rect", "free", "center", "ocr", "picker", "scan", "_fullscreen", "_activeWindow", "_lastRegion", "_copyOnly", "_scrollCapture", RECORD, RECORD_GIF, USUAL];
+const COMMANDS: [&str; 15] =
+    ["rect", "free", "center", "ocr", "picker", "scan", "sticker", "_fullscreen", "_activeWindow", "_lastRegion", "_copyOnly", "_scrollCapture", RECORD, RECORD_GIF, USUAL];
 /// Starts a recording, or ends the one that runs.
 const RECORD: &str = "_record";
 const RECORD_GIF: &str = "_recordGif";
@@ -129,6 +131,8 @@ struct App {
     /// Recordings that are being written.
     working: RefCell<Vec<std::thread::JoinHandle<()>>>,
     leaving: Cell<bool>,
+    /// For what still works on other threads when the program ends.
+    stop: Stop,
     /// What Explorer sends to all windows when it started again.
     explorer_started: u32,
 }
@@ -177,6 +181,7 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
         improving: RefCell::default(),
         working: RefCell::default(),
         leaving: Cell::default(),
+        stop: Stop::default(),
         texts: RefCell::new(Rc::new(Texts::new(&settings.language, &system_language()))),
         waiting: Cell::default(),
         copy_only: Cell::default(),
@@ -233,6 +238,7 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
         // It saves what was typed last.
         oddsnap_settings_window::close();
         app.updates.stop();
+        app.stop.cancel();
         scrolling::cancel();
         record::leave(&app);
     }
@@ -603,6 +609,7 @@ fn do_asked(app: &Rc<App>, asked: &Asked) {
         Command::Text => "ocr",
         Command::Color => "picker",
         Command::Scan => "scan",
+        Command::Sticker => "sticker",
         Command::Scroll => "_scrollCapture",
         Command::Record => RECORD,
         Command::RecordGif => RECORD_GIF,
@@ -677,6 +684,12 @@ fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
         });
         return;
     }
+    if let Outcome::Use("sticker", area) = outcome {
+        if let Some(image) = Image::cut(pixels, width, &Outcome::Area(area)) {
+            sticker::make(&app, image);
+        }
+        return;
+    }
     if outcome == Outcome::Cancelled {
         app.wanted.take();
         return;
@@ -717,7 +730,6 @@ fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
         }
         _ => {}
     }
-    // Stickers are not moved yet.
     let Some(mut image) = Image::cut(pixels, width, &outcome) else { return };
     if let Outcome::Window(area) = &outcome {
         if let Some(window) = window_list::at(on_screen(area)) {
@@ -729,11 +741,20 @@ fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
 
 /// Copies, saves and shows it, as the settings say.
 fn keep(app: &App, image: Image) {
+    keep_as(app, image, None);
+}
+
+/// `sticker` is for one.
+fn keep_as(app: &App, image: Image, sticker: Option<sticker::Extra>) {
     let mut settings = app.settings.borrow().clone();
+    if sticker.is_some() {
+        // Only this one can be see-through everywhere.
+        settings.format = Format::Png;
+    }
     if app.copy_only.take() {
         (settings.copy, settings.save, settings.history, settings.show_in_folder) = (true, false, false, false);
     }
-    let mut path = settings.save.then(|| files::name_for(&image, &settings, &app.process.borrow()));
+    let mut path = settings.save.then(|| files::name_for(&image, &settings, &app.process.borrow(), if sticker.is_some() { "_sticker" } else { "" }));
     if settings.save && settings.ask_name {
         app.busy.set(true);
         path = files::ask_where_to_save(TRAY_WINDOW.get(), path.as_deref());
@@ -743,12 +764,16 @@ fn keep(app: &App, image: Image) {
             return;
         }
     }
-    if settings.copy && !clipboard::copy(TRAY_WINDOW.get(), &image) {
+    let is_copied = settings.copy && clipboard::copy(TRAY_WINDOW.get(), &image);
+    if settings.copy && !is_copied {
         app.tell_error("Copy failed", "OddSnap could not copy the capture. The result flow will continue.", "");
     }
     let shown = if settings.preview || !(settings.copy || settings.save || settings.history) {
         preview::show(Rc::new(image.clone()), &settings, settings.pin_previews)
     } else {
+        if sticker.is_some() {
+            app.tell(if is_copied { "Sticker copied" } else { "Sticker ready" }, "");
+        }
         None
     };
     if settings.save || settings.history {
@@ -756,7 +781,7 @@ fn keep(app: &App, image: Image) {
         let (jobs, log) = (app.history.jobs(), app.log.clone());
         let (retention, recycle) = (app.values.borrow().int("HistoryRetention"), app.values.borrow().is_on("HistoryRetentionRecyclesFiles"));
         in_background(SAVED, shown.unwrap_or(null_mut()) as usize, move || -> Saved {
-            let saved = store(&image, path, &settings, &jobs, &log).map_err(|why| (why, image));
+            let saved = store(&image, path, &settings, sticker, &jobs, &log).map_err(|why| (why, image));
             history::forget_old(&jobs, retention, recycle);
             saved
         });
@@ -764,28 +789,45 @@ fn keep(app: &App, image: Image) {
 }
 
 /// Saves it as a file and in history. Without a file it is only in history.
-fn store(image: &Image, path: Option<PathBuf>, settings: &Settings, jobs: &history::Jobs, log: &Arc<Log>) -> std::io::Result<PathBuf> {
+fn store(image: &Image, path: Option<PathBuf>, settings: &Settings, sticker: Option<sticker::Extra>, jobs: &history::Jobs, log: &Arc<Log>) -> std::io::Result<PathBuf> {
     let (width, height) = (image.width, image.height);
     if let Some(path) = path {
         files::save_to(image, &path, settings.jpeg_quality)?;
         if settings.history {
             let name = path.to_string_lossy().into_owned();
             let log = log.clone();
+            let provider = sticker.as_ref().map(|sticker| sticker.provider.clone());
             jobs.run(move |history| {
-                if let Err(why) = history.track(&name, width, height, Captured::Image, None) {
+                let kind = if provider.is_some() { Captured::Sticker } else { Captured::Image };
+                if let Err(why) = history.track(&name, width, height, kind, provider.as_deref()) {
                     log.error(&format!("history.track: {why}"));
                 }
             });
         }
+        keep_document(sticker, &path, log);
         return Ok(path);
     }
     let (bytes, ending) = image
         .file(settings.format, settings.jpeg_quality)
         .map(|bytes| (bytes, settings.format.ending()))
         .ok_or_else(|| std::io::Error::other("this picture cannot be saved in the chosen format"))?;
-    let entry = jobs.ask(move |history| history.save_capture(&bytes, ending, width, height));
+    let provider = sticker.as_ref().map(|sticker| sticker.provider.clone());
+    let entry = jobs.ask(move |history| match provider {
+        Some(provider) => history.save_sticker(&bytes, width, height, Some(&provider)),
+        None => history.save_capture(&bytes, ending, width, height),
+    });
     let entry = entry.ok_or_else(|| std::io::Error::other("history could not be read"))??;
-    Ok(PathBuf::from(&entry.path))
+    let path = PathBuf::from(&entry.path);
+    keep_document(sticker, &path, log);
+    Ok(path)
+}
+
+/// So the sticker can be changed later. Without it that is only less good.
+fn keep_document(sticker: Option<sticker::Extra>, path: &Path, log: &Log) {
+    let Some(sticker::Extra { document: Some(document), folder, .. }) = sticker else { return };
+    if let Err(why) = oddsnap_stickers::save(&folder, path, &document) {
+        log.warning(&format!("stickers.keep: {why}"));
+    }
 }
 
 /// Does something slow on another thread. `on_message` gets this message with what it gave.
@@ -861,6 +903,7 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
                 drop(Box::from_raw(l as *mut ()));
                 oddsnap_settings_window::refresh();
             }
+            (sticker::STICKER, _) => sticker::done(&app, *Box::from_raw(l as *mut sticker::Made)),
             (updates::UPDATES, _) => updates::news(&app, *Box::from_raw(l as *mut updates::News)),
             (record::NEWS, _) => record::news(&app, *Box::from_raw(l as *mut record::News)),
             (scroll::PAGE, _) => scroll::done(&app, *Box::from_raw(l as *mut Result<Image, String>)),
