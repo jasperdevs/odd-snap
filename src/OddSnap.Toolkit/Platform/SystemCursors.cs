@@ -13,6 +13,9 @@ internal static class SystemCursors
     public static void Reload()
     {
         Made.Clear();
+        foreach (var window in System.Windows.Application.OpenWindows)
+            if (window.Host is { } host)
+                host.Cursor = Get(StandardCursorType.Arrow);
         System.Windows.Input.Mouse.ShowCursor();
         foreach (var form in System.Windows.Forms.Form.OpenForms)
             form.ShowCursor();

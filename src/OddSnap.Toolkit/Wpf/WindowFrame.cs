@@ -32,6 +32,8 @@ internal sealed class WindowFrame : IWindowDrawnDecorationsTemplate
     {
         _window = window;
         _hasBar = hasBar;
+        // Without one, the buttons and the bar would take the X server's own cursor, in its own size instead of the system's.
+        window.Cursor = SystemCursors.Get(StandardCursorType.Arrow);
         _bar.PointerPressed += (_, e) => Hold(e);
         Arrange(Desktop.Current.WindowButtons);
         var theme = new Avalonia.Styling.ControlTheme(typeof(WindowDrawnDecorations));
