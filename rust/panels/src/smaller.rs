@@ -95,7 +95,7 @@ impl Smaller {
 
     /// From 0 to 1.
     pub fn progress(&mut self, done: f64, texts: &Texts) {
-        self.status = Some(texts.format("Saving, {0}%", &[((done * 100.0) as u32).to_string().as_str().into()]));
+        self.status = Some(texts.format("Saving, {0}%", &[oddsnap_recording::percent(done).to_string().as_str().into()]));
     }
 
     /// It can be tried again. `why` is in the language of the user.

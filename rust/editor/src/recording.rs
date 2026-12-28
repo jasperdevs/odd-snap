@@ -791,7 +791,7 @@ impl RecordingEditor {
         let word = |text| self.form.skin.word(text);
         match (self.saving, &self.failure) {
             (Some(None), _) => word("Saving..."),
-            (Some(Some(done)), _) => word("Saving, {0}%").replace("{0}", &((done * 100.0) as i32).to_string()),
+            (Some(Some(done)), _) => word("Saving, {0}%").replace("{0}", &oddsnap_recording::percent(done).to_string()),
             (None, Some(failure)) => failure.clone(),
             (None, None) => self.lengths(self.bar.timeline.result_length()),
         }

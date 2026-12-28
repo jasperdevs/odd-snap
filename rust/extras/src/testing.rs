@@ -59,6 +59,8 @@ type Answer = Box<dyn Fn(&str, &Stop) -> Ran + Send + Sync>;
 pub struct MadeUp {
     answer: Answer,
     pub asked: Mutex<Vec<String>>,
+    /// The translators cannot find their packages.
+    pub lacks_packages: std::sync::atomic::AtomicBool,
 }
 
 pub fn said(output: &str) -> Ran {
@@ -71,7 +73,7 @@ pub fn broke(code: i32, errors: &str) -> Ran {
 
 impl MadeUp {
     pub fn new(answer: impl Fn(&str, &Stop) -> Ran + Send + Sync + 'static) -> Arc<Self> {
-        Arc::new(Self { answer: Box::new(answer), asked: Mutex::default() })
+        Arc::new(Self { answer: Box::new(answer), asked: Mutex::default(), lacks_packages: Default::default() })
     }
 
     pub fn was_asked(&self, part: &str) -> usize {
@@ -90,18 +92,18 @@ impl Programs for MadeUp {
 }
 
 /// Answers with what it was asked.
-struct Echo(Mutex<Option<String>>);
+struct Echo(Mutex<Option<String>>, bool);
 
 impl Talks for MadeUp {
     fn open(&self, program: &Path, _: &[&str], _: &[(&str, &str)]) -> std::io::Result<Box<dyn Talk>> {
         lock(&self.asked).push(format!("open {}", program.display()));
-        Ok(Box::new(Echo(Mutex::default())))
+        Ok(Box::new(Echo(Mutex::default(), self.lacks_packages.load(std::sync::atomic::Ordering::Relaxed))))
     }
 }
 
 impl Talk for Echo {
     fn say(&self, line: &str) {
-        *lock(&self.0) = Some(line.to_owned());
+        *lock(&self.0) = (!self.1).then(|| line.to_owned());
     }
 
     fn hear(&self, _: Duration) -> Heard {
@@ -117,7 +119,7 @@ impl Talk for Echo {
     fn stop(&self) {}
 
     fn last_words(&self) -> Ran {
-        broke(-1, "")
+        if self.1 { broke(1, "ModuleNotFoundError: No module named 'ctranslate2'") } else { broke(-1, "") }
     }
 }
 

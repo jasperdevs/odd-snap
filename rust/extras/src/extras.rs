@@ -616,7 +616,7 @@ impl Extras {
 
     fn load_speech_model(&self, model: Model, stop: &Stop) -> Result<()> {
         let mut progress = |done: f64| {
-            let percent = Some((done * 100.0) as u32);
+            let percent = Some(oddsnap_recording::percent(done));
             if std::mem::replace(&mut lock(&self.0.state).speech.percent, percent) != percent {
                 self.changed();
             }

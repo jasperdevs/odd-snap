@@ -31,6 +31,12 @@ fn has(text: &str, part: &str) -> bool {
     text.to_lowercase().contains(&part.to_lowercase())
 }
 
+/// Python packages are missing or broken.
+fn lacks_packages(ran: &Ran) -> bool {
+    let text = failed(ran, "");
+    has(&text, "No module named") || has(&text, "ImportError")
+}
+
 /// The error of a Python program in one sentence.
 fn readable(text: &str) -> String {
     let text = text.replace('\r', "\n");
@@ -86,6 +92,17 @@ impl Local {
         self.root.join("runtime.version")
     }
 
+    fn environment(&self) -> Environment {
+        Environment(self.root.join("env"))
+    }
+
+    fn delete(&self, path: &Path) {
+        let removed = if path.is_dir() { fs::remove_dir_all(path) } else if path.exists() { fs::remove_file(path) } else { Ok(()) };
+        if let Err(error) = removed {
+            self.here.warn("translation.local.cleanup", error.to_string());
+        }
+    }
+
     pub fn is_ready(&self) -> bool {
         let size = |path: PathBuf| fs::metadata(path).ok().filter(|file| file.is_file()).map_or(0, |file| file.len());
         size(self.model().join("model.bin")) >= SMALLEST_MODEL
@@ -99,7 +116,7 @@ impl Local {
         }
         self.worker.while_stopped(stop, || {
             progress("Installing local translation dependencies...");
-            Environment(self.root.join("env")).install(&self.here, &self.installer, &LOCAL_PACKAGES, stop)?;
+            self.environment().install(&self.here, &self.installer, &LOCAL_PACKAGES, stop)?;
             progress("Preparing local translation model...");
             self.prepare(progress, stop)
         })
@@ -109,7 +126,7 @@ impl Local {
         let (model, words, mark) = (self.model(), self.words(), self.mark());
         let paths = [&model, &words, &mark].map(|path| path.to_string_lossy());
         let arguments = ["-c", PREPARE_LOCAL, &paths[0], &paths[1], &paths[2], LOCAL_VERSION];
-        let run = || command(&*self.here.computer, &self.root.join("env"), &LOCAL_PACKAGES, &arguments).run(&*self.here.programs, stop);
+        let run = || command(&*self.here.computer, &self.environment().0, &LOCAL_PACKAGES, &arguments).run(&*self.here.programs, stop);
         let problem = |ran: &Ran| {
             let text = readable(&failed(ran, "Couldn't prepare the local translation model."));
             self.here.warn("translation.local.prepare", &text);
@@ -119,15 +136,19 @@ impl Local {
         if ran.code == 0 {
             return Ok(());
         }
-        let text = readable(&failed(&ran, ""));
-        if !has(&text, "incomplete") && !has(&text, "output directory") {
-            return Err(problem(&ran));
-        }
-        progress("Repairing local translation files...");
-        for path in [&model, &words, &mark] {
-            let removed = if path.is_dir() { fs::remove_dir_all(path) } else if path.exists() { fs::remove_file(path) } else { Ok(()) };
-            if let Err(error) = removed {
-                self.here.warn("translation.local.cleanup", error.to_string());
+        if lacks_packages(&ran) {
+            // The model is fine.
+            progress("Repairing local translation files...");
+            self.environment().forget(&self.here);
+            self.environment().install(&self.here, &self.installer, &LOCAL_PACKAGES, stop)?;
+        } else {
+            let text = readable(&failed(&ran, ""));
+            if !has(&text, "incomplete") && !has(&text, "output directory") {
+                return Err(problem(&ran));
+            }
+            progress("Repairing local translation files...");
+            for path in [&model, &words, &mark] {
+                self.delete(path);
             }
         }
         let ran = run()?;
@@ -149,6 +170,11 @@ impl Local {
         let ran = self.worker.translate(text, from, to, stop)?;
         if ran.code == 0 {
             return Ok(ran.output.trim_end().to_owned());
+        }
+        if lacks_packages(&ran) {
+            // The settings offer to install it again.
+            self.delete(&self.mark());
+            self.environment().forget(&self.here);
         }
         let text = readable(&failed(&ran, "Local translation failed."));
         self.here.warn("translation.local.translate", &text);
@@ -231,6 +257,8 @@ impl Argos {
         if self.is_ready(stop)? {
             return Ok(());
         }
+        // It was just asked, so what is there does not work.
+        self.environment().forget(&self.here);
         progress("Installing Argos Translate...");
         self.worker.while_stopped(stop, || self.environment().install(&self.here, &self.installer, &[ARGOS_PACKAGE], stop))?;
         self.write_mark();
@@ -263,7 +291,7 @@ impl Argos {
             return Ok(ran.output.trim_end().to_owned());
         }
         let text = failed(&ran, "Translation failed.");
-        if has(&text, "No module named") {
+        if lacks_packages(&ran) {
             self.remove_mark();
             self.remember(false);
         }

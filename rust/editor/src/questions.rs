@@ -300,7 +300,7 @@ impl SmallerQuestion {
 
     /// `done` goes from 0 to 1.
     pub fn progress(&mut self, done: f64) -> Reaction<Smaller> {
-        let text = self.form.skin.word("Saving, {0}%").replace("{0}", &((done * 100.0) as i32).to_string());
+        let text = self.form.skin.word("Saving, {0}%").replace("{0}", &oddsnap_recording::percent(done).to_string());
         self.say(text)
     }
 

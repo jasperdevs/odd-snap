@@ -309,6 +309,35 @@ fn translators_are_installed_used_and_removed() {
 }
 
 #[test]
+fn broken_packages_of_a_translator_are_installed_again() {
+    let folder = Folder::new();
+    let answer = make_translators(&folder);
+    let set = set(folder, answer);
+    for (engine, live, action, package) in [
+        (Engine::Local, "local-translation", "install-local-translation", "ctranslate2==4.7.1"),
+        (Engine::Argos, "argos", "install-argos", "argostranslate==1.11.0"),
+    ] {
+        let installs = || set.programs.was_asked(&format!("-m pip install --disable-pip-version-check {package}"));
+        set.extras.opened(Page::Translation);
+        set.wait_for_row(live, action, ("Not installed", 0, true));
+        assert!(set.extras.act(action));
+        set.wait_for_row(live, action, ("Installed", 2, true));
+
+        set.programs.lacks_packages.store(true, Ordering::Relaxed);
+        assert!(matches!(translate(&set, to_translate(engine, "en-US", "")).iter().last(), Some(Step::Failed(_))));
+        set.programs.lacks_packages.store(false, Ordering::Relaxed);
+        set.extras.opened(Page::Translation);
+        set.wait_for_row(live, action, ("Not installed", 0, true));
+        assert_eq!(installs(), 1);
+        assert!(set.extras.act(action));
+        set.wait_for_row(live, action, ("Installed", 2, true));
+        assert_eq!(installs(), 2);
+        let done = translate(&set, to_translate(engine, "en-US", "")).iter().last();
+        assert!(matches!(done, Some(Step::Done(_))), "{done:?}");
+    }
+}
+
+#[test]
 fn an_install_of_a_translator_can_fail_or_be_canceled() {
     let hangs = Arc::new(AtomicBool::new(true));
     let is_hanging = hangs.clone();

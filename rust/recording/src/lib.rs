@@ -27,6 +27,11 @@ pub mod windows;
 
 use std::path::{Path, PathBuf};
 
+/// For "Saving, {0}%", from a number from 0 to 1. Never more than there is, but 0.29 * 100 is a little less than 29.
+pub fn percent(done: f64) -> u32 {
+    (done * 100.0 + 1e-6) as u32
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Size {
     pub w: i32,
@@ -195,5 +200,16 @@ fn delete(path: &Path, what: &str, report: &Report) {
             report(Event::Log("recording.temp-cleanup", &format!("Could not delete {what}: {error}")));
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_percent_is_never_one_too_low() {
+        for whole in 0..=100 {
+            assert_eq!(super::percent(f64::from(whole) / 100.0), whole);
+        }
+        assert_eq!((super::percent(0.299), super::percent(0.999)), (29, 99));
     }
 }

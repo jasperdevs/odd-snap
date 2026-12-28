@@ -173,6 +173,13 @@ impl Environment {
         python_in(&self.0).is_file() && fs::read_to_string(self.mark()).is_ok_and(|mark| mark == packages.join("\n"))
     }
 
+    /// For packages that do not work any more: they are no longer used, and the next install makes everything again.
+    pub fn forget(&self, here: &Here) {
+        if let Some(error) = fs::remove_file(self.mark()).err().filter(|error| error.kind() != std::io::ErrorKind::NotFound) {
+            here.warn("translation.python-start", format!("Could not mark broken packages: {error}"));
+        }
+    }
+
     pub fn install(&self, here: &Here, installer: &Installer, packages: &[&str], stop: &Stop) -> Result<()> {
         if self.has(packages) {
             return Ok(());
