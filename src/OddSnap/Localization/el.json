@@ -2616,5 +2616,8 @@
   "Allow screenshots": "Να επιτρέπονται στιγμιότυπα",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "Το GNOME ρωτά μία φορά αν το OddSnap μπορεί να τραβά εικόνες της οθόνης.",
   "Sound volume": "Ένταση ήχου",
-  "How loud all sounds of OddSnap are.": "Πόσο δυνατοί είναι όλοι οι ήχοι του OddSnap."
+  "How loud all sounds of OddSnap are.": "Πόσο δυνατοί είναι όλοι οι ήχοι του OddSnap.",
+  "Audio files": "Αρχεία ήχου",
+  "All files": "Όλα τα αρχεία",
+  "Invalid color": "Μη έγκυρο χρώμα"
 }

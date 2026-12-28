@@ -2616,5 +2616,8 @@
   "Allow screenshots": "Atļaut ekrānuzņēmumus",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME vienreiz jautā, vai OddSnap drīkst uzņemt ekrāna attēlus.",
   "Sound volume": "Skaļums",
-  "How loud all sounds of OddSnap are.": "Cik skaļas ir visas OddSnap skaņas."
+  "How loud all sounds of OddSnap are.": "Cik skaļas ir visas OddSnap skaņas.",
+  "Audio files": "Audio faili",
+  "All files": "Visi faili",
+  "Invalid color": "Nederīga krāsa"
 }

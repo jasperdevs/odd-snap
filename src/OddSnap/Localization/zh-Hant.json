@@ -2616,5 +2616,8 @@
   "Allow screenshots": "允許螢幕截圖",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME 會詢問一次是否允許 OddSnap 擷取螢幕影像。",
   "Sound volume": "音量",
-  "How loud all sounds of OddSnap are.": "OddSnap 所有音效的大小。"
+  "How loud all sounds of OddSnap are.": "OddSnap 所有音效的大小。",
+  "Audio files": "音訊檔案",
+  "All files": "所有檔案",
+  "Invalid color": "無效的顏色"
 }

@@ -21,7 +21,7 @@ public partial class SettingsWindow
         {
             var dlg = new Microsoft.Win32.SaveFileDialog
             {
-                Filter = "JSON files (*.json)|*.json",
+                Filter = "JSON (*.json)|*.json",
                 FileName = "oddsnap-settings.json"
             };
             if (dlg.ShowDialog(this) != true) return;
@@ -57,7 +57,7 @@ public partial class SettingsWindow
         {
             var dlg = new Microsoft.Win32.OpenFileDialog
             {
-                Filter = "JSON files (*.json)|*.json"
+                Filter = "JSON (*.json)|*.json"
             };
             if (dlg.ShowDialog(this) != true) return;
 

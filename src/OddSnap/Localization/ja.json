@@ -2616,5 +2616,8 @@
   "Allow screenshots": "スクリーンショットを許可",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "OddSnap が画面を撮影してよいか、GNOME が一度だけ確認します。",
   "Sound volume": "音量",
-  "How loud all sounds of OddSnap are.": "OddSnap のすべての音の大きさです。"
+  "How loud all sounds of OddSnap are.": "OddSnap のすべての音の大きさです。",
+  "Audio files": "音声ファイル",
+  "All files": "すべてのファイル",
+  "Invalid color": "無効な色"
 }

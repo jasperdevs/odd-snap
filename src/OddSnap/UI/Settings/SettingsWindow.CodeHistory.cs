@@ -170,7 +170,7 @@ public partial class SettingsWindow
 
         var infoStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
 
-        var formatLabel = HumanizeBarcodeFormat(entry.Format);
+        var formatLabel = LocalizationService.Translate(HumanizeBarcodeFormat(entry.Format));
         var isUrl = TryNormalizeUrl(entry.Text, out var url);
         var capturedText = entry.Text ?? "";
         AutomationProperties.SetName(card, string.Format(LocalizationService.Translate("{0} history item"), formatLabel));
@@ -190,7 +190,7 @@ public partial class SettingsWindow
         };
         primary.SetResourceReference(TextBlock.ForegroundProperty, "ThemeTextPrimaryBrush");
         primary.ToolTip = BuildTextHistoryTooltip(capturedText);
-        AutomationProperties.SetName(primary, $"{formatLabel} text");
+        AutomationProperties.SetName(primary, $"{formatLabel}: {LocalizationService.Translate("Text")}");
         AutomationProperties.SetHelpText(primary, BuildTextHistoryHelpText(capturedText));
         infoStack.Children.Add(primary);
 
@@ -373,7 +373,8 @@ public partial class SettingsWindow
         {
             entry.Text,
             entry.Format,
-            HumanizeBarcodeFormat(entry.Format)
+            HumanizeBarcodeFormat(entry.Format),
+            LocalizationService.Translate(HumanizeBarcodeFormat(entry.Format))
         };
 
         if (TryNormalizeUrl(entry.Text, out var url) && !string.IsNullOrEmpty(url))

@@ -198,13 +198,14 @@ public partial class SettingsWindow
             g.Clear(System.Drawing.Color.FromArgb(30, 30, 30));
 
             using var badgeBg = new SolidBrush(System.Drawing.Color.FromArgb(180, 0, 0, 0));
-            var badgeRect = new RectangleF(bmp.Width / 2f - 46, bmp.Height / 2f - 22, 92, 44);
-            g.FillRoundedRectangle(badgeBg, badgeRect, Look.SurfaceRadius);
 
             using var badgeText = new SolidBrush(System.Drawing.Color.FromArgb(235, 255, 255, 255));
             using var font = new System.Drawing.Font(System.Drawing.SystemFonts.DefaultFont.FontFamily, 13f, System.Drawing.FontStyle.Bold, GraphicsUnit.Point);
-            var text = "VIDEO";
+            var text = LocalizationService.Translate("video").ToUpperInvariant();
             var size = g.MeasureString(text, font);
+            float width = Math.Max(92, size.Width + 24);
+            var badgeRect = new RectangleF((bmp.Width - width) / 2f, bmp.Height / 2f - 22, width, 44);
+            g.FillRoundedRectangle(badgeBg, badgeRect, Look.SurfaceRadius);
             g.DrawString(text, font, badgeText, badgeRect.X + (badgeRect.Width - size.Width) / 2f,
                 badgeRect.Y + (badgeRect.Height - size.Height) / 2f - 1f);
         }
@@ -289,7 +290,7 @@ public partial class SettingsWindow
     {
         string logoPath = isPath ? (providerOrPath ?? string.Empty) : UploadService.GetHistoryLogoPath(providerOrPath);
         var providerName = string.IsNullOrWhiteSpace(providerOrPath)
-            ? "Unknown provider"
+            ? LocalizationService.Translate("Unknown provider")
             : isPath
                 ? Path.GetFileNameWithoutExtension(providerOrPath)
                 : providerOrPath.Trim();
@@ -310,10 +311,10 @@ public partial class SettingsWindow
                 };
             }
 
-            return CreatePictureBadge(text, $"{providerName} upload provider badge", helpText);
+            return CreatePictureBadge(text, $"{LocalizationService.Translate("Upload provider")}: {providerName}", helpText);
         }
 
-        return CreatePictureBadge(logo, $"{providerName} upload provider badge", helpText);
+        return CreatePictureBadge(logo, $"{LocalizationService.Translate("Upload provider")}: {providerName}", helpText);
     }
 
     private static string FormatStorageSize(long bytes)

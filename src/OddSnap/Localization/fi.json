@@ -2616,5 +2616,8 @@
   "Allow screenshots": "Salli kuvakaappaukset",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME kysyy kerran, saako OddSnap ottaa kuvia näytöstä.",
   "Sound volume": "Äänenvoimakkuus",
-  "How loud all sounds of OddSnap are.": "Kuinka kovaa kaikki OddSnapin äänet kuuluvat."
+  "How loud all sounds of OddSnap are.": "Kuinka kovaa kaikki OddSnapin äänet kuuluvat.",
+  "Audio files": "Äänitiedostot",
+  "All files": "Kaikki tiedostot",
+  "Invalid color": "Virheellinen väri"
 }

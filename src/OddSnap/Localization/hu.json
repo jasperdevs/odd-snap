@@ -2616,5 +2616,8 @@
   "Allow screenshots": "Képernyőképek engedélyezése",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "A GNOME egyszer megkérdezi, hogy az OddSnap készíthet-e képeket a képernyőről.",
   "Sound volume": "Hangerő",
-  "How loud all sounds of OddSnap are.": "Milyen hangos az OddSnap összes hangja."
+  "How loud all sounds of OddSnap are.": "Milyen hangos az OddSnap összes hangja.",
+  "Audio files": "Hangfájlok",
+  "All files": "Minden fájl",
+  "Invalid color": "Érvénytelen szín"
 }
