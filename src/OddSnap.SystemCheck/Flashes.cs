@@ -31,9 +31,28 @@ internal static class Flashes
 
         using var plain = Shoot();
 
+        // The Macs of GitHub have animations turned off. The app shows none there, so the system is asked for the same one.
+        bool still = Toolkit.Desktop.Current.ReducesMotion;
+        IDisposable? asked = null;
+        void Show()
+        {
+            if (still)
+                asked = Toolkit.Desktop.Current.Flash(part, null, false, CaptureFlash.Length, time => CaptureFlash.LevelAt(time));
+            else
+                CaptureFlash.Show(part);
+        }
+
+        if (still)
+        {
+            CaptureFlash.Show(part);
+            Thread.Sleep(50);
+            require(Find(part).Count == 0, "there is one although animations are turned off");
+            Console.WriteLine("     animations are turned off here");
+        }
+
         // As it is in the app
         var watch = Stopwatch.StartNew();
-        CaptureFlash.Show(part);
+        Show();
         double took = watch.Elapsed.TotalMilliseconds;
         while (Find(part).Count == 0 && watch.ElapsedMilliseconds < 100)
             Thread.Sleep(1);
@@ -43,8 +62,9 @@ internal static class Flashes
         require(Find(part).Count == 0 && Find(null).Count == before, "it did not go away");
 
         // The next capture
-        CaptureFlash.Show(part);
+        Show();
         Thread.Sleep(20);
+        asked?.Dispose(); // the app does this by itself with its own
         using (var next = ScreenCapture.CaptureRegion(area))
         {
             save(next, "flash-next");
@@ -80,7 +100,7 @@ internal static class Flashes
 
         for (int i = 0; i < 20; i++)
         {
-            CaptureFlash.Show(part);
+            Show();
             pump(30);
         }
 
