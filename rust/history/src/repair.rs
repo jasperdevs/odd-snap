@@ -33,6 +33,17 @@ pub(crate) fn is_needed(database: &Path) -> bool {
     marker(database).exists()
 }
 
+/// Puts the repaired database in place when that was interrupted, or a virus scanner held it. It is finished then: the
+/// damaged one is only moved away after that. A new database in its place would lose everything.
+pub(crate) fn finish(database: &Path) -> Result<(), Error> {
+    let repaired = with_end(database, ".repaired");
+    if !database.exists() && repaired.exists() {
+        std::fs::rename(repaired, database)?;
+        remove(&marker(database))?;
+    }
+    Ok(())
+}
+
 /// Whether all of it could be read. If not, the damaged database is kept as `history.damaged.db`.
 pub(crate) fn run(database: &Path) -> Result<bool, Error> {
     let repaired = with_end(database, ".repaired");
@@ -98,6 +109,7 @@ fn copy_table(database: &Path, target: &Transaction, table: &str) -> bool {
 
         let mut copy = |which: &str| -> (bool, Option<i64>) {
             let mut last = None;
+            let mut left_out = false;
             let mut rows = || -> rusqlite::Result<()> {
                 let mut select = source.prepare(&format!("SELECT rowid, {names} FROM {table} NOT INDEXED WHERE 1 {which};"))?;
                 let mut rows = select.query([])?;
@@ -106,16 +118,16 @@ fn copy_table(database: &Path, target: &Transaction, table: &str) -> bool {
                         insert.raw_bind_parameter(i + 1, row.get_ref(i)?)?;
                     }
                     last = Some(row.get(0)?);
-                    // A damaged row can miss what every row has.
+                    // A damaged row can miss what every row has. It is only in the old database then.
                     match insert.raw_execute() {
                         Err(error) if is_damage(&error) => return Err(error),
-                        _ => {}
+                        result => left_out |= !matches!(result, Ok(1)),
                     }
                 }
                 Ok(())
             };
             let complete = rows().is_ok();
-            (complete, last)
+            (complete && !left_out, last)
         };
 
         let (complete, last) = copy("ORDER BY rowid");

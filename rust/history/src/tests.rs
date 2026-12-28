@@ -661,6 +661,49 @@ fn damage_found_while_running_is_repaired_the_next_time() {
 }
 
 #[test]
+fn a_repair_that_was_interrupted_is_finished() {
+    // Before the repaired database was put in place, with and without the file that asks for a repair.
+    for marked in [false, true] {
+        for running in [false, true] {
+            let folder = Folder::new();
+            let (one, two) = (folder.file("one.png", ""), folder.file("two.png", ""));
+            let database = folder.database();
+            track(&folder.history(), &one);
+            let interrupt = || {
+                std::fs::rename(&database, folder.0.join("history/history.db.repaired")).unwrap();
+                folder.file("history/history.damaged.db", "what could not be read");
+                if marked {
+                    folder.file("history/history.db.damaged", "");
+                }
+            };
+            if running {
+                let history = folder.history();
+                interrupt();
+                track(&history, &two);
+                history.flush().unwrap();
+            } else {
+                interrupt();
+            }
+            assert_eq!(folder.history().entries().len(), 1 + usize::from(running), "{marked} {running}");
+            assert!(folder.0.join("history/history.damaged.db").exists());
+            assert!(!repair::is_needed(&database));
+        }
+    }
+}
+
+#[test]
+fn a_repair_that_leaves_out_a_row_keeps_the_old_database() {
+    let folder = Folder::new();
+    folder.history().add_note(NoteKind::Text, "whole", "");
+    let database = folder.database();
+    sql(&database, "DROP TABLE code_entries; CREATE TABLE code_entries(id INTEGER PRIMARY KEY, text TEXT, format TEXT, captured_at_ticks INTEGER); INSERT INTO code_entries VALUES(1, NULL, 'QR_CODE', 5), (2, 'code', 'QR_CODE', 6);");
+    folder.file("history/history.db.damaged", "");
+    let history = folder.history();
+    assert_eq!((history.notes(NoteKind::Text).len(), history.notes(NoteKind::Code).len()), (1, 1));
+    assert_eq!(value(&folder.0.join("history/history.damaged.db"), "SELECT count(*) FROM code_entries"), "2");
+}
+
+#[test]
 fn a_deleted_picture_takes_its_drawings_along_and_no_others() {
     let folder = Folder::new();
     folder.file("drawings/other.drawing", "");

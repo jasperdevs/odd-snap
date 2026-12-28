@@ -8,6 +8,8 @@ const SECOND: i64 = 10_000_000;
 const DAY: i64 = 86_400 * SECOND;
 /// 1970 in ticks since the year 1.
 const EPOCH: i64 = 621_355_968_000_000_000;
+/// `DateTime.MaxValue.Ticks`. The C# app cannot open a database with a later date in it.
+const LAST: i64 = 3_155_378_975_999_999_999;
 
 /// `DateTime.ToBinary()`: 100 ns ticks since the year 1. With the highest bit it was a local time and the ticks are in
 /// UTC, with the second highest it was UTC, and with neither the time zone is not known.
@@ -113,6 +115,9 @@ impl Moment {
             return None;
         }
         let utc = ticks - sign * offset * 60 * SECOND;
+        if utc > LAST {
+            return None;
+        }
         Some(Self(((utc & (UTC - 1) as i64) as u64 | LOCAL) as i64))
     }
 
@@ -178,7 +183,8 @@ mod tests {
         assert_eq!(Moment::parse("2025-04-01T12:00:00.12345678Z"), Some(Moment((NOON + 1_234_567) | UTC as i64)));
         assert_eq!(Moment::parse("0001-01-01T00:00:00"), Some(Moment(0)));
         assert_eq!(Moment::parse("1970-01-01"), Some(Moment(EPOCH)));
-        for wrong in ["", "yesterday", "2025-02-29T00:00:00", "2025-04-01 12:00:00", "2025-04-01T25:00:00", "2025-04-01T12:00:00.", "2025-04-01T12:00:00+2", "é025-04-01"] {
+        assert_eq!(Moment::parse("9999-12-31T23:59:59.9999999+00:00"), local(LAST));
+        for wrong in ["9999-12-31T23:59:59-10:00", "", "yesterday", "2025-02-29T00:00:00", "2025-04-01 12:00:00", "2025-04-01T25:00:00", "2025-04-01T12:00:00.", "2025-04-01T12:00:00+2", "é025-04-01"] {
             assert_eq!(Moment::parse(wrong), None, "{wrong}");
         }
         let moment = local(NOON).unwrap();

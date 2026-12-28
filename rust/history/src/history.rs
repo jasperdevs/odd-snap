@@ -209,6 +209,7 @@ impl History {
     pub fn load(&self) -> Result<(), Error> {
         let _writing = lock(&self.writing);
         let database = self.database();
+        repair::finish(&database)?;
         if repair::is_needed(&database) {
             self.repair_database()?;
         }
@@ -298,7 +299,7 @@ impl History {
     fn write_changes(&self) -> Result<(), Error> {
         // The database can be in use for seconds, and saving a capture must not wait for it.
         let Some(changes) = lock(&self.state).take_changes() else { return Ok(()) };
-        let result = self.create_folders().map_err(Error::from).and_then(|()| store::write(&self.database(), &changes));
+        let result = self.create_folders().map_err(Error::from).and_then(|()| repair::finish(&self.database())).and_then(|()| store::write(&self.database(), &changes));
         if let Err(error) = &result {
             repair::repair_next_time(&self.database(), error);
             lock(&self.state).return_changes(changes);
