@@ -11,8 +11,8 @@ use oddsnap_core::message::{self, Message};
 use oddsnap_core::preview::{self, Behavior, Position, Press, Preview, EDGE, STACK_GAP};
 use oddsnap_core::preview_buttons::{Button, Buttons};
 use oddsnap_core::settings::Settings;
-use std::cell::RefCell;
-use std::path::{Path, PathBuf};
+use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
 use std::ptr::{null, null_mut};
 use std::rc::Rc;
 use std::sync::OnceLock;
@@ -25,7 +25,22 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 /// Those that work already. The others stay hidden, so no button does nothing.
-const WORKING: [Button; 7] = [Button::Close, Button::Pin, Button::Save, Button::Copy, Button::Delete, Button::Folder, Button::CopyPath];
+const WORKING: [Button; 11] = [
+    Button::Close,
+    Button::Pin,
+    Button::Save,
+    Button::Copy,
+    Button::Delete,
+    Button::Folder,
+    Button::CopyPath,
+    Button::Upload,
+    Button::Ai,
+    Button::CopyText,
+    Button::Pdf,
+];
+
+/// What the other buttons do comes from the app.
+type Pressed = fn(HWND, Button, Rc<Image>, Option<PathBuf>);
 
 struct Open {
     window: HWND,
@@ -34,6 +49,8 @@ struct Open {
     image: Option<Rc<Image>>,
     act: Option<Box<dyn FnOnce()>>,
     path: Option<PathBuf>,
+    /// The page that a click opens.
+    link: Option<String>,
     shown: Picture,
     /// Where it stays, in pixels of the screen.
     home: Point,
@@ -45,8 +62,13 @@ struct Open {
 thread_local! {
     /// From the oldest to the newest. All but the last are pinned.
     static OPEN: RefCell<Vec<Open>> = const { RefCell::new(Vec::new()) };
+    static PRESSED: Cell<Option<Pressed>> = const { Cell::new(None) };
     static ICONS: RefCell<IconCache> = RefCell::default();
     static FONTS: RefCell<WindowsFonts> = RefCell::default();
+}
+
+pub fn set_press(pressed: Pressed) {
+    PRESSED.set(Some(pressed));
 }
 
 fn now() -> f64 {
@@ -65,9 +87,20 @@ pub fn animations_are_on() -> bool {
 pub fn show(image: Rc<Image>, settings: &Settings, pinned: bool) -> Option<HWND> {
     let monitor = Monitor::under_pointer()?;
     let (look, behavior) = usual(&monitor, settings);
-    let buttons = Buttons(settings.buttons.0.iter().copied().filter(|(b, _)| WORKING.contains(b)).collect());
-    let preview = Preview::new(&image, &buttons, look, behavior, pinned, now());
+    let preview = Preview::new(&image, &buttons(settings), look, behavior, pinned, now());
     open(preview, Some(image), None, monitor, look, settings)
+}
+
+/// With a title and more text under it. Both are in the language of the user.
+pub fn show_titled(image: Rc<Image>, text: (&str, &str), settings: &Settings, pinned: bool) -> Option<HWND> {
+    let monitor = Monitor::under_pointer()?;
+    let (look, behavior) = usual(&monitor, settings);
+    let preview = FONTS.with_borrow_mut(|fonts| Preview::titled(&image, text, &buttons(settings), look, behavior, pinned, now(), fonts));
+    open(preview, Some(image), None, monitor, look, settings)
+}
+
+fn buttons(settings: &Settings) -> Buttons {
+    Buttons(settings.buttons.0.iter().copied().filter(|(b, _)| WORKING.contains(b)).collect())
 }
 
 fn usual(monitor: &Monitor, settings: &Settings) -> (Look, Behavior) {
@@ -94,7 +127,7 @@ pub fn tell(message: &Message, settings: &Settings, act: Option<Box<dyn FnOnce()
     });
     if let (Some(window), Some(shown)) = (last, Picture::new(w, h)) {
         made.skip_entry();
-        with(window, |open| (open.preview, open.shown, open.act) = (made, shown, act));
+        with(window, |open| (open.preview, open.shown, open.act, open.path) = (made, shown, act, None));
         stack(&monitor, settings.preview_position);
         return Some(window);
     }
@@ -142,7 +175,7 @@ fn open(
         return None;
     }
     let open = Open {
-        window, preview, image, act, path: None, shown, home: Point::default(), monitor,
+        window, preview, image, act, path: None, link: None, shown, home: Point::default(), monitor,
         position, settings: settings.clone(),
     };
     OPEN.with_borrow_mut(|all| all.push(open));
@@ -157,6 +190,7 @@ fn open(
 pub fn saved(window: HWND, path: Option<PathBuf>) -> bool {
     let is_open = with(window, |open| {
         open.preview.set_has_file(path.is_some());
+        open.preview.set_recording(path.as_deref().is_some_and(|path| oddsnap_pictures::save::format_of(path).is_none()));
         if path.is_none() {
             open.preview.set_pinned(true, now());
         }
@@ -253,9 +287,10 @@ fn press(window: HWND, what: Press) {
         }
         return;
     }
-    let Some((image, path)) = with(window, |open| (open.image.clone(), open.path.clone())) else { return };
-    let close = || close_where(|open| open.window == window);
+    let Some((image, path, link)) = with(window, |open| (open.image.clone(), open.path.clone(), open.link.clone())) else { return };
+    let close = || close(window);
     match what {
+        Press::Picture if link.as_deref().is_some_and(files::open) => {}
         Press::Picture => match &path {
             Some(path) if path.exists() => files::show_in_folder(path),
             Some(_) => {}
@@ -268,56 +303,58 @@ fn press(window: HWND, what: Press) {
             with(window, |open| open.preview.toggle_pin(now()));
         }
         Press::Button(Button::Copy) => {
-            let worked = image.is_some_and(|image| clipboard::copy(window, &image));
+            let worked = image.is_some_and(|image| clipboard::copy(window, &image, path.as_deref().filter(|path| path.exists())));
             if worked && with(window, |open| open.settings.close_after_copy) == Some(true) {
                 return close();
             }
             with(window, |open| open.preview.show_copied(worked, now()));
         }
-        Press::Button(Button::Save) => {
-            if let Some(image) = &image {
-                save_as(window, image, path.as_deref());
+        Press::Button(button) => {
+            if let (Some(pressed), Some(image)) = (PRESSED.get(), image) {
+                pressed(window, button, image, path);
             }
         }
-        Press::Button(Button::Folder) => {
-            if let Some(path) = &path {
-                files::show_in_folder(path);
-            }
-        }
-        Press::Button(Button::CopyPath) => {
-            if let Some(path) = &path {
-                clipboard::copy_text(window, &path.to_string_lossy());
-            }
-        }
-        Press::Button(Button::Delete) => {
-            if path.is_some_and(|path| files::recycle(&path)) {
-                with(window, |open| open.preview.dismiss(now()));
-            } else {
-                files::beep();
-            }
-        }
-        Press::Button(_) | Press::Action => {}
+        Press::Action => {}
     }
     update(window);
 }
 
-fn save_as(window: HWND, image: &Image, path: Option<&Path>) {
-    // It must not go away while its dialog is open.
-    let Some(was_pinned) = with(window, |open| {
+/// Whether it stays. Gives what it was before, or nothing when it is gone.
+pub fn pin(window: HWND, pinned: bool) -> Option<bool> {
+    let was = with(window, |open| {
         let was = open.preview.is_pinned();
-        open.preview.set_pinned(true, now());
-        was
-    }) else {
-        return;
-    };
-    if let Some(chosen) = files::ask_where_to_save(window, path) {
-        if files::save_to(image, &chosen, 92).is_err() {
-            files::beep();
+        if was != pinned {
+            open.preview.set_pinned(pinned, now());
         }
-    }
-    if !was_pinned {
-        with(window, |open| open.preview.set_pinned(false, now()));
-    }
+        was
+    });
+    update(window);
+    was
+}
+
+pub fn dismiss(window: HWND) {
+    with(window, |open| open.preview.dismiss(now()));
+    update(window);
+}
+
+pub fn close(window: HWND) {
+    close_where(|open| open.window == window);
+}
+
+/// A click opens this page from now on.
+pub fn set_link(window: HWND, address: &str) {
+    with(window, |open| open.link = Some(address.to_owned()));
+}
+
+/// Its picture goes into a page that was just opened: it is copied, and stays so it can be dragged there. False when it
+/// is gone.
+pub fn hand_over(window: HWND, address: &str) -> bool {
+    let Some((image, path)) = with(window, |open| (open.image.clone(), open.path.clone())) else { return false };
+    let Some(image) = image else { return false };
+    let is_copied = clipboard::copy(window, &image, path.as_deref());
+    with(window, |open| open.preview.show_copied(is_copied, now()));
+    set_link(window, address);
+    pin(window, true).is_some()
 }
 
 unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -358,4 +395,37 @@ pub fn windows() -> Vec<(HWND, Rect, Vec<u32>)> {
             (o.window, Rect::new(o.home.x, o.home.y, w, h), o.shown.pixels().to_vec())
         }).collect()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oddsnap_core::look::Color;
+
+    /// Writes pictures to look at, without a window: `ODDSNAP_PICTURES` is the folder.
+    #[test]
+    #[ignore = "only for looking at"]
+    fn how_it_looks() {
+        let folder = PathBuf::from(std::env::var("ODDSNAP_PICTURES").unwrap());
+        let pixels = (0..1280 * 720).map(|i| 0xFF00_0000 | (i % 1280 / 5) << 16 | (i / 1280 / 3) << 8 | 90).collect();
+        let image = Image { pixels, width: 1280, height: 720 };
+        let texts = [
+            ("Video recorded", "File copied to clipboard"),
+            ("AI Redirect Ready", "Opened ChatGPT. This toast is pinned so you can drag the image in or press Ctrl+V."),
+            ("\u{5d4}\u{5e7}\u{5dc}\u{5d8}\u{5d4} \u{5e0}\u{5e9}\u{5de}\u{5e8}\u{5d4}", "\u{5d4}\u{5e7}\u{5d5}\u{5d1}\u{5e5} \u{5d4}\u{5d5}\u{5e2}\u{5ea}\u{5e7}"),
+        ];
+        for (i, text) in texts.into_iter().enumerate() {
+            for (name, dark, scale) in [("dark", true, 1.0), ("light", false, 1.5)] {
+                let look = Look::new(dark, Color::rgb(76, 194, 255), scale);
+                let behavior = Behavior { position: Position::Right, seconds: 4.0, fade: None, animations: false };
+                let buttons = Buttons(vec![]);
+                let preview = Preview::titled(&image, text, &buttons, look, behavior, true, 0.0, &mut WindowsFonts::default());
+                let (width, height) = preview.size();
+                let mut pixels = vec![0; (width * height) as usize];
+                preview.draw(&mut pixels, &mut IconCache::default(), 0.0);
+                let png = Image { pixels, width, height }.png().unwrap();
+                std::fs::write(folder.join(format!("titled {i} {name}.png")), png).unwrap();
+            }
+        }
+    }
 }

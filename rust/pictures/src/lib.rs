@@ -10,6 +10,7 @@ pub mod paint;
 pub mod pdf;
 pub mod private;
 pub mod read;
+pub mod save;
 pub mod scale;
 pub mod scroll;
 pub mod scrolling;

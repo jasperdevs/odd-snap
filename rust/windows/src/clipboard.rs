@@ -11,13 +11,17 @@ const CF_HDROP: u32 = 15;
 const CF_UNICODETEXT: u32 = 13;
 
 /// As a picture that every app can paste, and as PNG for those that also want what is transparent.
-pub fn copy(owner: HWND, image: &Image) -> bool {
+/// With `path` it can be pasted as that file too.
+pub fn copy(owner: HWND, image: &Image, path: Option<&Path>) -> bool {
     let (dib, png) = (image.dib(), image.png());
     fill(owner, || {
         let copied = put(CF_DIB, &dib);
         if let Some(png) = &png {
             // SAFETY: the text lives as long as the call.
             put(unsafe { RegisterClipboardFormatW(crate::wide("PNG").as_ptr()) }, png);
+        }
+        if let Some(path) = path {
+            put(CF_HDROP, &file_list(path));
         }
         copied
     })

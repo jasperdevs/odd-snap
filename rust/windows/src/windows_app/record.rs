@@ -17,6 +17,7 @@ use oddsnap_recording::windows::camera::WindowsCamera;
 use oddsnap_recording::windows::input::Watcher;
 use oddsnap_recording::windows::screen as recorded_screen;
 use oddsnap_recording::windows::sound::Listener;
+use oddsnap_uploads::Destination;
 use oddsnap_recording::{Event, Format as Recorded, Report, Size};
 use std::sync::atomic::AtomicBool;
 
@@ -297,9 +298,24 @@ fn finished(app: &App, done: Done, unchanged: Option<String>) {
         app.log.error(&format!("recording.finish: {why}"));
         return app.show(Message { kind: Kind::Error, title: app.text("The recording was saved without changes"), body: why, ..Default::default() });
     }
+    let values = app.values.borrow();
+    let uploads = values.is_on(if is_gif { "AutoUploadGifs" } else { "AutoUploadVideos" }) && upload::destination(&values) != Destination::None;
+    drop(values);
+    if uploads {
+        return upload::send(app, path);
+    }
     let title = app.text(if is_gif { "GIF recorded" } else { "Video recorded" });
     let body = app.text(if copied { "File copied to clipboard" } else { "Saved; clipboard copy failed" });
-    app.show(Message { title, body, picture: done.picture, ..Default::default() });
+    app.sounds.play(Heard::Capture);
+    match done.picture {
+        Some(picture) => {
+            let settings = app.settings.borrow().clone();
+            if let Some(window) = preview::show_titled(Rc::new(picture), (&title, &body), &settings, false) {
+                preview::saved(window, Some(path));
+            }
+        }
+        None => app.show_quietly_with(Message { title, body, ..Default::default() }, &path),
+    }
 }
 
 impl App {

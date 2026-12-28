@@ -93,8 +93,13 @@ impl Button {
         }
     }
 
+    /// Not for a recording.
+    pub fn needs_picture(self) -> bool {
+        matches!(self, Button::CopyText | Button::Print | Button::Pdf)
+    }
+
     pub fn needs_file(self) -> bool {
-        matches!(self, Button::Delete | Button::Upload | Button::Folder | Button::Smaller | Button::CopyPath)
+        matches!(self, Button::Ai | Button::Delete | Button::Upload | Button::Folder | Button::Smaller | Button::CopyPath)
     }
 }
 

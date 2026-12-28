@@ -24,11 +24,16 @@ fn read_with(image: &Image, chosen: &str, own: &str) -> Result<String> {
     let share = (f64::from(most) / f64::from(w.max(h))).min(1.0);
     let (w, h) = (((f64::from(w) * share) as i32).max(1), ((f64::from(h) * share) as i32).max(1));
     let scaled = if (w, h) == (image.width, image.height) { None } else { Some(image.scaled(w, h, Color::rgb(255, 255, 255))) };
-    let picture = scaled.as_ref().unwrap_or(image);
+    let (lines, whole) = recognize(&engine, scaled.as_ref().unwrap_or(image))?;
+    let right_to_left = language.LayoutDirection()? == LanguageLayoutDirection::Rtl;
+    Ok(put_together(&lines, &whole, &tag, right_to_left, "\r\n"))
+}
 
+/// The lines as they are in this picture, and all of its text.
+fn recognize(engine: &OcrEngine, picture: &Image) -> Result<(Vec<Line>, String)> {
     let writer = DataWriter::new()?;
     writer.WriteBytes(&picture.pixels.iter().flat_map(|p| p.to_le_bytes()).collect::<Vec<u8>>())?;
-    let bitmap = SoftwareBitmap::CreateCopyFromBuffer(&writer.DetachBuffer()?, BitmapPixelFormat::Bgra8, w, h)?;
+    let bitmap = SoftwareBitmap::CreateCopyFromBuffer(&writer.DetachBuffer()?, BitmapPixelFormat::Bgra8, picture.width, picture.height)?;
     let result = engine.RecognizeAsync(&bitmap)?.join()?;
     let mut lines = Vec::new();
     for line in result.Lines()? {
@@ -40,8 +45,19 @@ fn read_with(image: &Image, chosen: &str, own: &str) -> Result<String> {
         }
         lines.push(Line { text: line.Text()?.to_string(), words });
     }
-    let right_to_left = language.LayoutDirection()? == LanguageLayoutDirection::Rtl;
-    Ok(put_together(&lines, &result.Text()?.to_string(), &tag, right_to_left, "\r\n"))
+    Ok((lines, result.Text()?.to_string()))
+}
+
+/// The words of a picture with their places. Unlike `read` it is an error when Windows has no language for it, because
+/// "there is nothing" would be wrong.
+pub fn lines(image: &Image, chosen: &str, own: &str) -> std::result::Result<Vec<Line>, String> {
+    let engine = engine(chosen, own).ok_or("Windows has no language for reading text")?;
+    recognize(&engine, image).map(|(lines, _)| lines).map_err(|error| error.message())
+}
+
+/// Of a picture that can be read.
+pub fn longest_side() -> i32 {
+    OcrEngine::MaxImageDimension().map_or(2600, |most| most as i32)
 }
 
 /// The tags of the languages that Windows can read, and their names in the language of Windows.

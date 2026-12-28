@@ -1,7 +1,7 @@
 //! A card with text where the previews are: what was copied, what went wrong, or what to do next.
 
 use crate::canvas::Canvas;
-use crate::geometry::Rect;
+use crate::geometry::{Point, Rect};
 use crate::icons::IconCache;
 use crate::image::Image;
 use crate::look::{Color, Look, CONTROL_RADIUS};
@@ -83,6 +83,48 @@ fn shorten(fonts: &mut dyn Fonts, line: &str, style: &Style, width: i32) -> Stri
 fn limited(text: &str, most: usize) -> &str {
     let text = text.trim();
     text.char_indices().nth(most).map_or(text, |(end, _)| &text[..end])
+}
+
+/// A title and what is under it, broken into lines.
+pub struct Text {
+    title: Vec<String>,
+    body: Vec<String>,
+    pub width: i32,
+    pub height: i32,
+    pub is_right_to_left: bool,
+}
+
+pub fn text(title: &str, body: &str, look: &Look, fonts: &mut dyn Fonts, most: i32) -> Text {
+    let is_right_to_left = direction(title).or_else(|| direction(body)) == Some(true);
+    let mut lines = |text: &str, letters, style, most_lines| if text.is_empty() { vec![] } else { wrap(fonts, limited(text, letters), style, most, most_lines) };
+    let (bold, plain) = (Style::bold(FONT * look.scale), Style::plain(FONT * look.scale));
+    let (title, body) = (lines(title, 140, &bold, 2), lines(body, 900, &plain, 5));
+    let all = title.iter().map(|l| (l, &bold)).chain(body.iter().map(|l| (l, &plain)));
+    let width = all.map(|(line, style)| fonts.measure(line, style).0).max().unwrap_or(0);
+    let gap = if title.is_empty() || body.is_empty() { 0 } else { look.px(2) };
+    let height = (title.len() + body.len()) as i32 * look.px(LINE) + gap;
+    Text { title, body, width, height, is_right_to_left }
+}
+
+impl Text {
+    pub fn draw(&self, picture: &mut Image, at: Point, look: &Look, fonts: &mut dyn Fonts) {
+        let (w, h) = (picture.width, picture.height);
+        let mut to = Canvas::new(&mut picture.pixels, w, h, Rect::new(0, 0, w, h));
+        let (bold, plain) = (Style::bold(FONT * look.scale), Style::plain(FONT * look.scale));
+        let ink = look.text.r;
+        let quiet = Color::argb(if ink > 128 { 197 } else { 158 }, ink, ink, ink);
+        let mut y = at.y;
+        let lines = self.title.iter().map(|l| (l, &bold, look.text)).chain(self.body.iter().map(|l| (l, &plain, quiet)));
+        for (i, (line, style, color)) in lines.enumerate() {
+            if i > 0 && i == self.title.len() {
+                y += look.px(2);
+            }
+            let text = fonts.draw(line, style);
+            let x = if self.is_right_to_left { at.x + self.width - text.width } else { at.x };
+            to.fill_mask(&text.cover, Rect::new(x, y + (look.px(LINE) - text.height) / 2, text.width, text.height), color);
+            y += look.px(LINE);
+        }
+    }
 }
 
 pub fn draw(message: &Message, look: &Look, fonts: &mut dyn Fonts, icons: &mut IconCache, can_close: bool) -> Card {

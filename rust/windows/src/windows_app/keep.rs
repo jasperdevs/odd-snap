@@ -1,0 +1,311 @@
+//! What happens with a picture that was taken: what is private is hidden, then it is copied, saved, shown or uploaded,
+//! as the settings say.
+
+use super::*;
+use oddsnap_core::file_name;
+use oddsnap_pictures::backdrop::{self, Style};
+use oddsnap_pictures::read::Reader;
+use oddsnap_pictures::{hide, open, save, smaller};
+
+/// Changes that a picture needed are done. It brings a `Changed`.
+pub(super) const CHANGED: u32 = WM_APP + 15;
+
+/// Where it is, or why not and the picture, which is then nowhere else.
+type Result = std::result::Result<PathBuf, (std::io::Error, Image)>;
+
+/// It was saved on another thread, or not.
+pub(super) struct Saved {
+    result: Result,
+    then: Then,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Then {
+    Nothing,
+    Upload,
+    /// To the site that was chosen for "AI Redirect".
+    Redirect,
+}
+
+/// How this one is kept.
+#[derive(Clone)]
+struct Plan {
+    settings: Settings,
+    path: Option<PathBuf>,
+    sticker: Option<sticker::Extra>,
+    then: Then,
+    most_bytes: Option<u64>,
+}
+
+/// What a picture still needs before anyone gets it.
+struct Changes {
+    /// Words to hide, and whether to look for more by itself.
+    private: Option<(String, bool)>,
+    backdrop: Option<Style>,
+    longest_side: i32,
+    languages: (String, String),
+}
+
+pub(super) struct Changed {
+    image: Image,
+    plan: Box<Plan>,
+    /// Why nobody knows whether something private is still in it.
+    unchecked: Option<String>,
+}
+
+/// `sticker` is for one.
+pub(super) fn keep(app: &App, image: Image, sticker: Option<sticker::Extra>) {
+    let mut settings = app.settings.borrow().clone();
+    if sticker.is_some() {
+        // Only this one can be see-through everywhere.
+        settings.format = Format::Png;
+    }
+    if app.copy_only.take() {
+        (settings.copy, settings.save, settings.history, settings.show_in_folder) = (true, false, false, false);
+    }
+    let redirects = app.redirects.take();
+    let after = if sticker.is_some() { "_sticker" } else { "" };
+    let mut path = settings.save.then(|| files::name_for(&image, &settings, &app.process.borrow(), after));
+    if settings.save && settings.ask_name {
+        app.busy.set(true);
+        path = files::ask_where_to_save(TRAY_WINDOW.get(), path.as_deref());
+        app.busy.set(false);
+        // The capture is not wanted after all.
+        if path.is_none() {
+            return;
+        }
+    }
+    let values = app.values.borrow();
+    let has_file = settings.save || settings.history;
+    let then = match upload::destination(&values) {
+        _ if redirects && has_file => Then::Redirect,
+        to if oddsnap_uploads::uploads_screenshot(to, values.is_on("AutoUploadScreenshots"), has_file, redirects) => Then::Upload,
+        _ => Then::Nothing,
+    };
+    let most_bytes = u64::try_from(values.int("MaxScreenshotMegabytes")).ok().filter(|most| *most > 0 && sticker.is_none());
+    let changes = Changes {
+        private: (values.is_on("HidePrivateInfo") && sticker.is_none())
+            .then(|| (values.text("PrivateInfoKeywords").to_owned(), values.is_on("FindPrivateInfo")))
+            .filter(|(words, by_itself)| *by_itself || !words.trim().is_empty()),
+        backdrop: (values.is_on("AddBackdrop") && sticker.is_none() && !redirects).then(|| Style::from_json(&values.to_json()["Backdrop"])),
+        longest_side: values.int("CaptureMaxLongEdge") as i32,
+        languages: (settings.ocr_language.clone(), content_code(&settings.language, &system_language()).to_owned()),
+    };
+    drop(values);
+    let plan = Plan { settings, path, sticker, then, most_bytes: most_bytes.map(|most| most * 1_000_000) };
+    if changes.are_none(&image) {
+        return go_on(app, image, plan);
+    }
+    // Before it is copied, shown or saved, so nobody gets to see what has to be hidden.
+    let log = app.log.clone();
+    in_background(CHANGED, 0, move || {
+        let (image, unchecked) = changes.make(image, &log);
+        Changed { image, plan: Box::new(plan), unchecked }
+    });
+}
+
+impl Changes {
+    fn are_none(&self, image: &Image) -> bool {
+        self.private.is_none() && self.backdrop.is_none() && (self.longest_side <= 0 || image.width.max(image.height) <= self.longest_side)
+    }
+
+    fn make(&self, mut image: Image, log: &Log) -> (Image, Option<String>) {
+        let mut unchecked = None;
+        if let Some((words, by_itself)) = &self.private {
+            let mut read = |part: &Image| ocr::lines(part, &self.languages.0, &self.languages.1);
+            let mut reader = Reader { longest_side: ocr::longest_side(), read: &mut read };
+            if let Err(why) = hide::hide(&mut image, words, *by_itself, &mut reader) {
+                log.error(&format!("capture.hide-private-info: {why}"));
+                unchecked = Some(why);
+            }
+        }
+        if let Some(style) = &self.backdrop {
+            let file = if style.background == Style::WALLPAPER { files::wallpaper() } else { style.image_path.clone().map(PathBuf::from) };
+            let picture = file.filter(|_| style.needs_picture()).and_then(|file| open::file(&file).ok());
+            match backdrop::render(&image, style, picture.as_ref()) {
+                Some(with_it) => image = with_it,
+                // The plain screenshot is better than none.
+                None => log.error("capture.backdrop: it could not be made"),
+            }
+        }
+        (smaller::with_longest_side(&image, self.longest_side).unwrap_or(image), unchecked)
+    }
+}
+
+pub(super) fn changed(app: &App, changed: Changed) {
+    let Changed { image, mut plan, unchecked } = changed;
+    if unchecked.is_some() {
+        // Not to the internet, as long as nobody looked at it.
+        plan.then = Then::Nothing;
+    }
+    go_on(app, image, *plan);
+    if unchecked.is_some() {
+        let body = "OddSnap could not read the text in this screenshot, so it was not uploaded. Check it before you share it.";
+        app.show(Message { kind: Kind::Error, title: app.text("Private info was not hidden"), body: app.text(body), ..Default::default() });
+    }
+}
+
+fn go_on(app: &App, image: Image, plan: Plan) {
+    let settings = &plan.settings;
+    // With its file, which is there by the time that someone pastes it. A smaller one can get another name.
+    let is_copied = settings.copy && clipboard::copy(TRAY_WINDOW.get(), &image, plan.path.as_deref().filter(|_| plan.most_bytes.is_none()));
+    if settings.copy && !is_copied {
+        app.tell_error("Copy failed", "OddSnap could not copy the capture. The result flow will continue.", "");
+    }
+    let shown = if plan.then != Then::Nothing {
+        // Uploading tells how it went.
+        None
+    } else if settings.preview || !(is_copied || settings.save || settings.history) {
+        app.sounds.play(Heard::Capture);
+        preview::show(Rc::new(image.clone()), settings, settings.pin_previews)
+    } else {
+        if plan.sticker.is_some() {
+            app.tell(if is_copied { "Sticker copied" } else { "Sticker ready" }, "");
+        }
+        None
+    };
+    if settings.save || settings.history {
+        // The preview does not wait for it.
+        let (jobs, log) = (app.history.jobs(), app.log.clone());
+        let (retention, recycle) = (app.values.borrow().int("HistoryRetention"), app.values.borrow().is_on("HistoryRetentionRecyclesFiles"));
+        in_background(SAVED, shown.unwrap_or(null_mut()) as usize, move || -> Saved {
+            let then = plan.then;
+            let result = store(&image, plan, &jobs, &log).map_err(|why| (why, image));
+            history::forget_old(&jobs, retention, recycle);
+            Saved { result, then }
+        });
+    }
+}
+
+/// Saves it as a file and in history. Without a file it is only in history.
+fn store(image: &Image, plan: Plan, jobs: &history::Jobs, log: &Arc<Log>) -> std::io::Result<PathBuf> {
+    let Plan { settings, path, sticker, most_bytes, .. } = plan;
+    let (width, height) = (image.width, image.height);
+    let not_possible = || std::io::Error::other("this picture cannot be saved in the chosen format");
+    if let Some(mut path) = path {
+        let format = save::format_of(&path).unwrap_or(settings.format);
+        let mut bytes = save::file(image, format, settings.jpeg_quality).ok_or_else(not_possible)?;
+        if let Some(most) = most_bytes.filter(|most| bytes.len() as u64 > *most) {
+            let (smaller, format) = smaller::fit(image, most).ok_or_else(not_possible)?;
+            if Some(format) != save::format_of(&path) {
+                let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+                path = file_name::available(&path.with_file_name(""), &name, format.ending());
+            }
+            bytes = smaller;
+        }
+        file_name::write(&path, &bytes)?;
+        if settings.history {
+            let kind = if sticker.is_some() { Captured::Sticker } else { Captured::Image };
+            track(jobs, log, &path, (width, height), kind, sticker.as_ref().map(|sticker| sticker.provider.clone()));
+        }
+        keep_document(sticker, &path, log);
+        return Ok(path);
+    }
+    let ending = settings.format.ending();
+    let bytes = save::file(image, settings.format, settings.jpeg_quality).ok_or_else(not_possible)?;
+    let provider = sticker.as_ref().map(|sticker| sticker.provider.clone());
+    let entry = jobs.ask(move |history| match provider {
+        Some(provider) => history.save_sticker(&bytes, width, height, Some(&provider)),
+        None => history.save_capture(&bytes, ending, width, height),
+    });
+    let entry = entry.ok_or_else(|| std::io::Error::other("history could not be read"))??;
+    let path = PathBuf::from(&entry.path);
+    keep_document(sticker, &path, log);
+    Ok(path)
+}
+
+/// Puts a file that is there in history.
+fn track(jobs: &history::Jobs, log: &Arc<Log>, path: &Path, (width, height): (i32, i32), kind: Captured, provider: Option<String>) {
+    let (name, log) = (path.to_string_lossy().into_owned(), log.clone());
+    jobs.run(move |history| {
+        if let Err(why) = history.track(&name, width, height, kind, provider.as_deref()) {
+            log.error(&format!("history.track: {why}"));
+        }
+    });
+}
+
+/// So the sticker can be changed later. Without it that is only less good.
+fn keep_document(sticker: Option<sticker::Extra>, path: &Path, log: &Log) {
+    let Some(sticker::Extra { document: Some(document), folder, .. }) = sticker else { return };
+    if let Err(why) = oddsnap_stickers::save(&folder, path, &document) {
+        log.warning(&format!("stickers.keep: {why}"));
+    }
+}
+
+/// `window` is its preview, if it has one.
+pub(super) fn saved(app: &App, window: HWND, saved: Saved) {
+    match saved.result {
+        Ok(path) => {
+            if app.settings.borrow().show_in_folder {
+                files::show_in_folder(&path);
+            }
+            match saved.then {
+                Then::Nothing => {
+                    preview::saved(window, Some(path));
+                }
+                Then::Upload => upload::send(app, path),
+                Then::Redirect => upload::redirect(app, path, None),
+            }
+        }
+        Err((why, image)) => {
+            if !preview::saved(window, None) {
+                let settings = app.settings.borrow().clone();
+                if let Some(window) = preview::show(Rc::new(image), &settings, true) {
+                    preview::saved(window, None);
+                }
+            }
+            not_saved(app, &format!("{}: {why}", app.settings.borrow().folder.display()));
+        }
+    }
+}
+
+pub(super) fn not_saved(app: &App, details: &str) {
+    app.tell_error("Save failed", "OddSnap could not save the preview. Choose another folder or check write permissions.", details);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn changes() -> Changes {
+        Changes { private: None, backdrop: None, longest_side: 0, languages: ("auto".into(), "en-US".into()) }
+    }
+
+    #[test]
+    fn a_picture_only_waits_when_something_has_to_change() {
+        let image = Image { pixels: vec![0xFF20_4060; 60 * 40], width: 60, height: 40 };
+        let log = Log::new(std::env::temp_dir(), files::now);
+        assert!(changes().are_none(&image));
+        assert!(Changes { longest_side: 60, ..changes() }.are_none(&image));
+        let small = Changes { longest_side: 30, ..changes() };
+        assert!(!small.are_none(&image));
+        let (made, unchecked) = small.make(image.clone(), &log);
+        assert_eq!((made.width, made.height, unchecked), (30, 20, None));
+        let on_blue = Changes { backdrop: Some(Style::default()), ..changes() };
+        let (made, _) = on_blue.make(image.clone(), &log);
+        assert!(made.width > 60 && made.height > 40);
+    }
+
+    #[test]
+    fn a_private_word_is_gone_before_anyone_gets_the_picture() {
+        use crate::text::WindowsFonts;
+        use oddsnap_core::text::{Fonts, Style as Letters};
+        if ocr::languages().is_empty() {
+            eprintln!("NOT TESTED: this Windows has no language for reading text");
+            return;
+        }
+        let mask = WindowsFonts::default().draw("The password is hunter2024", &Letters::plain(24.0));
+        let (width, height) = (mask.width + 40, mask.height + 40);
+        let mut image = Image { pixels: vec![0xFFFF_FFFF; (width * height) as usize], width, height };
+        for (i, cover) in mask.cover.iter().enumerate() {
+            let (x, y) = (i as i32 % mask.width + 20, i as i32 / mask.width + 20);
+            image.pixels[(y * width + x) as usize] = 0xFF00_0000 | (u32::from(255 - cover) * 0x01_0101);
+        }
+        let log = Log::new(std::env::temp_dir(), files::now);
+        let hides = Changes { private: Some(("hunter2024".into(), false)), ..changes() };
+        let (made, unchecked) = hides.make(image, &log);
+        assert_eq!(unchecked, None);
+        let left = ocr::read(&made, "auto", "en-US").unwrap();
+        assert!(left.contains("password") && !left.contains("hunter"), "{left}");
+    }
+}

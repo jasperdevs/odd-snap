@@ -1,0 +1,265 @@
+//! Uploads in the app, and opening captures in the sites for "AI Redirect".
+
+use super::*;
+use crate::secrets::ThisUser;
+use oddsnap_history::{Entry, History};
+use oddsnap_uploads::client::Internet;
+use oddsnap_uploads::{clean_error, google_lens_url, AiChat, Destination, Outcome as Sent, Uploader};
+use std::sync::Mutex;
+
+/// An upload is done, or a capture is ready for a site. It brings a `News`.
+pub(super) const UPLOADED: u32 = WM_APP + 14;
+
+const NO_NEWS: &str = "Upload failed";
+
+pub(super) enum News {
+    Sent(PathBuf, Destination, Sent),
+    Lens(PathBuf, Sent),
+    /// Its picture, so it can be dragged into the site that was opened.
+    Opened(PathBuf, AiChat, Option<Image>),
+}
+
+/// One for the whole program, because it remembers which hosts are down.
+pub(super) struct Uploads {
+    uploader: Arc<Uploader>,
+    language: Arc<Mutex<String>>,
+}
+
+impl Uploads {
+    pub fn new(language: &str) -> Self {
+        let language = Arc::new(Mutex::new(language.to_owned()));
+        let now = language.clone();
+        let translate = move |text: &str| updates::translator(&now.lock().unwrap_or_else(|gone| gone.into_inner()))(text);
+        Self { uploader: Arc::new(Uploader::new(Internet).with_translation(translate)), language }
+    }
+
+    pub fn set_language(&self, language: &str) {
+        *self.language.lock().unwrap_or_else(|gone| gone.into_inner()) = language.to_owned();
+    }
+}
+
+pub(super) fn destination(values: &Values) -> Destination {
+    Destination::from_setting(values.int("ImageUploadDestination")).unwrap_or(Destination::None)
+}
+
+fn settings(values: &Values) -> oddsnap_uploads::Settings {
+    let mut all = values.to_json()["ImageUploadSettings"].take();
+    for name in oddsnap_uploads::SECRETS {
+        let plain = values.secret(&format!("ImageUploadSettings.{name}"), &ThisUser).unwrap_or_default();
+        all[name] = plain.into();
+    }
+    oddsnap_uploads::Settings::from_json(&all)
+}
+
+pub(super) fn site(values: &Values) -> AiChat {
+    AiChat::from_setting(values.int("ImageUploadSettings.AiChatProvider"))
+}
+
+pub(super) fn send(app: &App, path: PathBuf) {
+    let to = destination(&app.values.borrow());
+    if to == Destination::AiChat {
+        return redirect(app, path, None);
+    }
+    let settings = settings(&app.values.borrow());
+    if let Some(why) = to.setup_error(&settings, &updates::translator(&app.settings.borrow().language)) {
+        failed(app, &path, to.name(), &why);
+        let body = format!("{}\n{why}", saved_to(app, &path));
+        let action = Some(app.text("Open Upload Settings"));
+        let message = Message { kind: Kind::Warning, title: app.text("Upload setup needed"), body, action, ..Default::default() };
+        let open = || {
+            if let Some(app) = APP.with(|app| app.borrow().clone()) {
+                super::settings::open(&app, Some("Uploads"));
+            }
+        };
+        preview::tell(&message, &app.settings.borrow().clone(), Some(Box::new(open)));
+        return;
+    }
+    app.sounds.play(Heard::UploadStart);
+    let (uploader, stop) = (app.uploads.uploader.clone(), app.stop.clone());
+    in_background(UPLOADED, 0, move || {
+        let sent = uploader.upload(&path, to, &settings, &stop);
+        News::Sent(path, to, sent)
+    });
+}
+
+/// Opens it in the chosen site. `shown` is its preview, if it has one.
+pub(super) fn redirect(app: &App, path: PathBuf, shown: Option<HWND>) {
+    let site = site(&app.values.borrow());
+    app.sounds.play(Heard::UploadStart);
+    if site == AiChat::GoogleLens {
+        let settings = settings(&app.values.borrow());
+        let (uploader, stop) = (app.uploads.uploader.clone(), app.stop.clone());
+        return in_background(UPLOADED, 0, move || {
+            let sent = uploader.upload_for_google_lens(&path, &settings, &stop);
+            News::Lens(path, sent)
+        });
+    }
+    if site.start_url().is_empty() {
+        let why = app.text("Choose an AI Redirect provider in Settings -> Uploads.");
+        failed(app, &path, site.name(), &why);
+        return tell_error(app, "AI Redirect not configured", format!("{}\n{why}", saved_to(app, &path)), &path);
+    }
+    if !open_site(app, site.start_url()) {
+        return;
+    }
+    app.sounds.play(Heard::UploadDone);
+    if let Some(window) = shown {
+        // It is copied, stays, and can be dragged in.
+        if preview::hand_over(window, site.start_url()) {
+            return;
+        }
+    }
+    in_background(UPLOADED, 0, move || {
+        let picture = oddsnap_pictures::open::file(&path).ok();
+        News::Opened(path, site, picture)
+    });
+}
+
+fn open_site(app: &App, address: &str) -> bool {
+    let is_open = files::open(address);
+    if !is_open {
+        app.show(Message { kind: Kind::Error, title: app.text("Open failed"), body: app.text("Windows did not open the browser."), ..Default::default() });
+    }
+    is_open
+}
+
+pub(super) fn news(app: &App, news: News) {
+    match news {
+        News::Sent(path, to, sent) if sent.success => {
+            app.sounds.play(Heard::UploadDone);
+            let provider = if sent.provider_name.trim().is_empty() { to.name().to_owned() } else { sent.provider_name };
+            succeeded(app, &path, sent.url.clone(), provider, true);
+            let host = sent.url.split_once("://").map_or("link", |(_, rest)| rest.split(['/', '?', ':']).next().unwrap_or(rest)).to_owned();
+            if app.copy_text(&sent.url) {
+                let body = app.texts.borrow().format("Link copied \u{b7} {0}", &[Arg::Text(&host)]);
+                tell(app, "Uploaded", body, &path);
+            } else {
+                let body = "Upload succeeded, but OddSnap could not copy the link. Open History and copy the upload link manually.";
+                tell_error(app, "Copy failed", app.text(body), &path);
+            }
+        }
+        News::Sent(path, to, sent) => {
+            app.log.warning(&format!("upload.failed: {}: {}", to.name(), sent.error));
+            let why = clean_error(&sent.error);
+            failed(app, &path, to.name(), &why);
+            let advice = if sent.is_rate_limit {
+                app.text("Try another upload destination or wait before retrying.")
+            } else {
+                app.texts.borrow().format("Check {0} settings or try another upload destination.", &[Arg::Text(to.name())])
+            };
+            let title = if sent.is_rate_limit { "Upload rate-limited" } else { "Upload failed" };
+            tell_error(app, title, format!("{}\n{}: {why}\n{advice}", saved_to(app, &path), to.name()), &path);
+        }
+        News::Lens(path, sent) => {
+            let address = if sent.success { google_lens_url(&sent.url).map_err(str::to_owned) } else { Err(clean_error(&sent.error)) };
+            let address = match address {
+                Ok(address) => address,
+                Err(why) => {
+                    failed(app, &path, AiChat::GoogleLens.name(), &why);
+                    return tell_error(app, "Google Lens upload failed", format!("{}\n{why}", saved_to(app, &path)), &path);
+                }
+            };
+            succeeded(app, &path, sent.url, sent.provider_name.clone(), false);
+            if open_site(app, &address) {
+                app.sounds.play(Heard::UploadDone);
+                let body = app.texts.borrow().format("Opened from {0}.", &[Arg::Text(&sent.provider_name)]);
+                tell(app, "Google Lens Ready", body, &path);
+            }
+        }
+        News::Opened(path, site, picture) => {
+            let is_copied = picture.as_ref().is_some_and(|picture| clipboard::copy(TRAY_WINDOW.get(), picture, Some(&path)));
+            let says = match (&picture, is_copied) {
+                (None, _) => "Opened {0}. Use Ctrl+V in the chat box.",
+                (_, true) => "Opened {0}. This toast is pinned so you can drag the image in or press Ctrl+V.",
+                (_, false) => "Opened {0}. Clipboard copy failed; drag the image from this pinned toast.",
+            };
+            let body = app.texts.borrow().format(says, &[Arg::Text(site.name())]);
+            match picture {
+                Some(picture) => {
+                    let settings = app.settings.borrow().clone();
+                    if let Some(window) = preview::show_titled(Rc::new(picture), (&app.text("AI Redirect Ready"), &body), &settings, true) {
+                        preview::saved(window, Some(path));
+                        preview::set_link(window, site.start_url());
+                    }
+                }
+                None => tell(app, "AI Redirect Ready", body, &path),
+            }
+        }
+    }
+    oddsnap_settings_window::refresh();
+}
+
+fn name_of(path: &Path) -> String {
+    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
+}
+
+fn saved_to(app: &App, path: &Path) -> String {
+    app.texts.borrow().format("Saved to {0}", &[Arg::Text(&name_of(path))])
+}
+
+/// `body` is in the language of the user. A click shows the file.
+fn tell(app: &App, title: &str, body: String, path: &Path) {
+    app.show_quietly_with(Message { title: app.text(title), body, ..Default::default() }, path);
+}
+
+fn tell_error(app: &App, title: &str, body: String, path: &Path) {
+    app.sounds.play(Heard::Error);
+    app.show_quietly_with(Message { kind: Kind::Error, title: app.text(title), body, ..Default::default() }, path);
+}
+
+/// Changes what history knows about this file, if it is in there.
+fn change(app: &App, path: &Path, edit: impl FnOnce(&mut Entry) + Send + 'static) {
+    let path = path.to_string_lossy().to_lowercase();
+    app.history.jobs().run(move |history: &History| {
+        if let Some(entry) = history.entries().into_iter().find(|entry| entry.path.to_lowercase() == path) {
+            let mut entry = (*entry).clone();
+            edit(&mut entry);
+            history.update(entry);
+        }
+    });
+}
+
+fn failed(app: &App, path: &Path, provider: &str, why: &str) {
+    let (provider, why) = (provider.to_owned(), if why.trim().is_empty() { NO_NEWS } else { why }.to_owned());
+    change(app, path, move |entry| (entry.upload_provider, entry.upload_error) = (Some(provider), Some(why)));
+}
+
+fn succeeded(app: &App, path: &Path, link: String, provider: String, names_file: bool) {
+    change(app, path, move |entry| uploaded(entry, link, provider, names_file));
+}
+
+fn uploaded(entry: &mut Entry, link: String, provider: String, names_file: bool) {
+    let was = entry.upload_provider.replace(provider.clone());
+    if names_file && was.is_none_or(|was| was.trim().is_empty()) {
+        // History shows where it went. The file itself keeps its name.
+        let (name, start) = (name_of(Path::new(&entry.path)), format!("{}_", provider.to_lowercase()));
+        entry.file_name = if name.to_lowercase().starts_with(&start) { name } else { start + &name };
+    }
+    (entry.upload_url, entry.upload_error) = (Some(link), None);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn history_knows_where_a_capture_went() {
+        let mut entry = Entry {
+            file_name: "a.png".into(),
+            path: "C:\\x\\a.png".into(),
+            captured_at: files::moment().moment(),
+            width: 1,
+            height: 1,
+            size: 1,
+            kind: Captured::Image,
+            upload_url: None,
+            upload_provider: None,
+            upload_error: Some("no".into()),
+        };
+        uploaded(&mut entry, "https://a/b".into(), "Imgur".into(), true);
+        assert_eq!((entry.file_name.as_str(), entry.upload_url.as_deref(), &entry.upload_error), ("imgur_a.png", Some("https://a/b"), &None));
+        // Only the first upload names it.
+        uploaded(&mut entry, "https://c".into(), "Catbox".into(), true);
+        assert_eq!((entry.file_name.as_str(), entry.upload_provider.as_deref()), ("imgur_a.png", Some("Catbox")));
+    }
+}

@@ -113,11 +113,11 @@ impl Settings {
             file_name: text("FileNameTemplate").unwrap_or(file_name::DEFAULT).to_owned(),
             folder: text("SaveDirectory").map_or_else(|| folder.to_owned(), PathBuf::from),
             monthly_folders: on("SaveInMonthlyFolders", true),
-            // WebP needs a part that is not moved yet. Until then it is PNG, as when that part is missing.
             format: match number("CaptureImageFormat", 0) {
                 0 if on("CompressHistory", false) => Format::Jpeg,
                 1 => Format::Jpeg,
                 2 => Format::Bmp,
+                3 => Format::Webp,
                 _ => Format::Png,
             },
             jpeg_quality: number("JpegQuality", 85).clamp(1, 100) as u8,

@@ -1,11 +1,14 @@
 //! Waits for the shortcut or a click on the icon, and starts a capture.
 
+mod keep;
+mod press;
 mod record;
 mod scroll;
 mod settings;
 mod sounds;
 mod sticker;
 mod updates;
+mod upload;
 
 use crate::graphics_card::GraphicsCard;
 use crate::history::{self, Worker};
@@ -31,6 +34,7 @@ use oddsnap_core::settings::Settings;
 use oddsnap_core::tools::{arrange, icon_of, Kind as ToolKind, Tool};
 use oddsnap_history::{Kind as Captured, NoteKind};
 use oddsnap_languages::{content_code, Arg, Texts};
+use oddsnap_pages::AI_REDIRECT;
 use oddsnap_pages::{Usual, Value, Values};
 use oddsnap_reading::Code;
 use oddsnap_recording::ffmpeg::Finder;
@@ -64,8 +68,8 @@ const COUNTDOWN: usize = 1;
 const SAVE_SETTINGS: usize = 2;
 
 /// What a shortcut or a menu can start. These have the names from the settings file.
-const COMMANDS: [&str; 15] =
-    ["rect", "free", "center", "ocr", "picker", "scan", "sticker", "_fullscreen", "_activeWindow", "_lastRegion", "_copyOnly", "_scrollCapture", RECORD, RECORD_GIF, USUAL];
+const COMMANDS: [&str; 16] =
+    [AI_REDIRECT, "rect", "free", "center", "ocr", "picker", "scan", "sticker", "_fullscreen", "_activeWindow", "_lastRegion", "_copyOnly", "_scrollCapture", RECORD, RECORD_GIF, USUAL];
 /// Starts a recording, or ends the one that runs.
 const RECORD: &str = "_record";
 const RECORD_GIF: &str = "_recordGif";
@@ -94,12 +98,10 @@ enum Read {
     Code(Option<(Code, Option<Image>)>),
 }
 
-/// Where it is, or why not and the picture, which is then nowhere else.
-type Saved = Result<PathBuf, (std::io::Error, Image)>;
-
 struct App {
     program: Program,
     updates: updates::Updates,
+    uploads: upload::Uploads,
     overlay: Overlay,
     settings_file: PathBuf,
     /// Everything in the settings file.
@@ -115,6 +117,8 @@ struct App {
     waiting: Cell<Option<(&'static str, u32)>>,
     /// The next capture goes only to the clipboard.
     copy_only: Cell<bool>,
+    /// The next capture is opened in the site for "AI Redirect".
+    redirects: Cell<bool>,
     /// A window asks something, so no capture can start.
     busy: Cell<bool>,
     /// What the capture screen covers.
@@ -163,6 +167,7 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
     if window.is_null() {
         return ExitCode::FAILURE;
     }
+    preview::set_press(press::pressed);
     let Some(overlay) = Overlay::new(finish, more_tools) else { return ExitCode::FAILURE };
     let log = Arc::new(Log::new(program.places.logs(), files::now));
     let is_new = !settings_file.exists();
@@ -192,12 +197,14 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
         texts: RefCell::new(Rc::new(Texts::new(&settings.language, &system_language()))),
         waiting: Cell::default(),
         copy_only: Cell::default(),
+        redirects: Cell::default(),
         area: Cell::new(Rect::EMPTY),
         busy: Cell::default(),
         values: Rc::new(RefCell::new(values)),
         values_from: Cell::new(changed(&settings_file)),
         history: Worker::new(program.history(), log.clone()),
         updates: updates::Updates::new(&program),
+        uploads: upload::Uploads::new(&settings.language),
         program,
         log,
         settings: RefCell::new(settings),
@@ -277,7 +284,7 @@ fn take_shortcuts(app: &App) {
         unsafe { UnregisterHotKey(TRAY_WINDOW.get(), i as i32 + 1) };
         // SAFETY: as above.
         if key != 0 && unsafe { RegisterHotKey(TRAY_WINDOW.get(), i as i32 + 1, modifiers | MOD_NOREPEAT, key) } == 0 {
-            let name = oddsnap_core::tools::ALL.iter().find(|tool| tool.id == *command).map_or("Capture", |tool| tool.label);
+            let name = oddsnap_core::tools::ALL.iter().find(|tool| tool.id == *command).map_or(if *command == AI_REDIRECT { "AI redirects" } else { "Capture" }, |tool| tool.label);
             failed.push(format!("{} ({})", app.text(name), app.shortcut(command).unwrap_or_default()));
         }
     }
@@ -310,6 +317,7 @@ impl App {
         let settings = Settings::from(&values.to_json(), &self.program.places.captures);
         if settings.language != self.settings.borrow().language {
             self.texts.replace(Rc::new(Texts::new(&settings.language, &system_language())));
+            self.uploads.set_language(&settings.language);
         }
         self.settings.replace(settings);
         sounds::set(&self.sounds, values);
@@ -414,6 +422,15 @@ impl App {
         self.show_quietly(message);
     }
 
+    /// Without a sound. A click shows the file.
+    fn show_quietly_with(&self, message: Message, path: &Path) {
+        let settings = self.settings.borrow().clone();
+        match preview::tell(&message, &settings, None) {
+            Some(window) => drop(preview::saved(window, Some(path.to_owned()))),
+            None => self.tray.borrow().tell(&message.title, &message.body),
+        }
+    }
+
     /// Without a sound.
     fn show_quietly(&self, message: Message) {
         let settings = self.settings.borrow().clone();
@@ -481,7 +498,7 @@ fn start(app: &App, command: &'static str) {
             return;
         }
         // The shortcut of another tool changes to it.
-        let tool = if command == USUAL { app.settings.borrow().first_tool } else { command };
+        let tool = if matches!(command, USUAL | AI_REDIRECT) { app.settings.borrow().first_tool } else { command };
         if !tool.starts_with('_') {
             app.overlay.choose_tool(tool);
         }
@@ -520,6 +537,7 @@ fn begin(app: &App, command: &'static str) {
     preview::close_messages();
     *app.process.borrow_mut() = files::process_in_front();
     app.copy_only.set(command == "_copyOnly");
+    app.redirects.set(command == AI_REDIRECT);
     match command {
         "_scrollCapture" => scroll::start(app),
         RECORD => record::start(app, None),
@@ -690,14 +708,14 @@ fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
             app.sounds.play(Heard::Scan);
             app.show_quietly(Message { title: app.text("Scan"), body: app.text("Reading code..."), ..Default::default() });
         }
-        let settings = app.settings.borrow().clone();
-        let system = system_language();
-        in_background(READ, 0, move || match what {
-            "ocr" => Read::Text(ocr::read(&image, &settings.ocr_language, content_code(&settings.language, &system))),
-            _ => Read::Code(oddsnap_reading::find(&image).map(|code| {
+        if what == "ocr" {
+            return read_text(&app, image);
+        }
+        in_background(READ, 0, move || {
+            Read::Code(oddsnap_reading::find(&image).map(|code| {
                 let picture = oddsnap_reading::draw(&code);
                 (code, picture)
-            })),
+            }))
         });
         return;
     }
@@ -756,96 +774,15 @@ fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
     keep(&app, image);
 }
 
+fn read_text(app: &App, image: Image) {
+    let settings = app.settings.borrow().clone();
+    let system = system_language();
+    in_background(READ, 0, move || Read::Text(ocr::read(&image, &settings.ocr_language, content_code(&settings.language, &system))));
+}
+
 /// Copies, saves and shows it, as the settings say.
 fn keep(app: &App, image: Image) {
-    keep_as(app, image, None);
-}
-
-/// `sticker` is for one.
-fn keep_as(app: &App, image: Image, sticker: Option<sticker::Extra>) {
-    let mut settings = app.settings.borrow().clone();
-    if sticker.is_some() {
-        // Only this one can be see-through everywhere.
-        settings.format = Format::Png;
-    }
-    if app.copy_only.take() {
-        (settings.copy, settings.save, settings.history, settings.show_in_folder) = (true, false, false, false);
-    }
-    let mut path = settings.save.then(|| files::name_for(&image, &settings, &app.process.borrow(), if sticker.is_some() { "_sticker" } else { "" }));
-    if settings.save && settings.ask_name {
-        app.busy.set(true);
-        path = files::ask_where_to_save(TRAY_WINDOW.get(), path.as_deref());
-        app.busy.set(false);
-        // The capture is not wanted after all.
-        if path.is_none() {
-            return;
-        }
-    }
-    let is_copied = settings.copy && clipboard::copy(TRAY_WINDOW.get(), &image);
-    if settings.copy && !is_copied {
-        app.tell_error("Copy failed", "OddSnap could not copy the capture. The result flow will continue.", "");
-    }
-    let shown = if settings.preview || !(is_copied || settings.save || settings.history) {
-        app.sounds.play(Heard::Capture);
-        preview::show(Rc::new(image.clone()), &settings, settings.pin_previews)
-    } else {
-        if sticker.is_some() {
-            app.tell(if is_copied { "Sticker copied" } else { "Sticker ready" }, "");
-        }
-        None
-    };
-    if settings.save || settings.history {
-        // The preview does not wait for it.
-        let (jobs, log) = (app.history.jobs(), app.log.clone());
-        let (retention, recycle) = (app.values.borrow().int("HistoryRetention"), app.values.borrow().is_on("HistoryRetentionRecyclesFiles"));
-        in_background(SAVED, shown.unwrap_or(null_mut()) as usize, move || -> Saved {
-            let saved = store(&image, path, &settings, sticker, &jobs, &log).map_err(|why| (why, image));
-            history::forget_old(&jobs, retention, recycle);
-            saved
-        });
-    }
-}
-
-/// Saves it as a file and in history. Without a file it is only in history.
-fn store(image: &Image, path: Option<PathBuf>, settings: &Settings, sticker: Option<sticker::Extra>, jobs: &history::Jobs, log: &Arc<Log>) -> std::io::Result<PathBuf> {
-    let (width, height) = (image.width, image.height);
-    if let Some(path) = path {
-        files::save_to(image, &path, settings.jpeg_quality)?;
-        if settings.history {
-            let name = path.to_string_lossy().into_owned();
-            let log = log.clone();
-            let provider = sticker.as_ref().map(|sticker| sticker.provider.clone());
-            jobs.run(move |history| {
-                let kind = if provider.is_some() { Captured::Sticker } else { Captured::Image };
-                if let Err(why) = history.track(&name, width, height, kind, provider.as_deref()) {
-                    log.error(&format!("history.track: {why}"));
-                }
-            });
-        }
-        keep_document(sticker, &path, log);
-        return Ok(path);
-    }
-    let (bytes, ending) = image
-        .file(settings.format, settings.jpeg_quality)
-        .map(|bytes| (bytes, settings.format.ending()))
-        .ok_or_else(|| std::io::Error::other("this picture cannot be saved in the chosen format"))?;
-    let provider = sticker.as_ref().map(|sticker| sticker.provider.clone());
-    let entry = jobs.ask(move |history| match provider {
-        Some(provider) => history.save_sticker(&bytes, width, height, Some(&provider)),
-        None => history.save_capture(&bytes, ending, width, height),
-    });
-    let entry = entry.ok_or_else(|| std::io::Error::other("history could not be read"))??;
-    let path = PathBuf::from(&entry.path);
-    keep_document(sticker, &path, log);
-    Ok(path)
-}
-
-/// So the sticker can be changed later. Without it that is only less good.
-fn keep_document(sticker: Option<sticker::Extra>, path: &Path, log: &Log) {
-    let Some(sticker::Extra { document: Some(document), folder, .. }) = sticker else { return };
-    if let Err(why) = oddsnap_stickers::save(&folder, path, &document) {
-        log.warning(&format!("stickers.keep: {why}"));
-    }
+    keep::keep(app, image, None);
 }
 
 /// Does something slow on another thread. `on_message` gets this message with what it gave.
@@ -935,27 +872,10 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
                 app.save_settings();
             }
             (READ, _) => was_read(&app, *Box::from_raw(l as *mut Read)),
-            (SAVED, _) => {
-                // From `finish`, which gave it away.
-                match *Box::from_raw(l as *mut Saved) {
-                    Ok(path) => {
-                        if app.settings.borrow().show_in_folder {
-                            files::show_in_folder(&path);
-                        }
-                        preview::saved(w as HWND, Some(path));
-                    }
-                    Err((why, image)) => {
-                        if !preview::saved(w as HWND, None) {
-                            let settings = app.settings.borrow().clone();
-                            if let Some(window) = preview::show(Rc::new(image), &settings, true) {
-                                preview::saved(window, None);
-                            }
-                        }
-                        let details = format!("{}: {why}", app.settings.borrow().folder.display());
-                        app.tell_error("Save failed", "OddSnap could not save the preview. Choose another folder or check write permissions.", &details);
-                    }
-                }
-            }
+            (SAVED, _) => keep::saved(&app, w as HWND, *Box::from_raw(l as *mut keep::Saved)),
+            (keep::CHANGED, _) => keep::changed(&app, *Box::from_raw(l as *mut keep::Changed)),
+            (upload::UPLOADED, _) => upload::news(&app, *Box::from_raw(l as *mut upload::News)),
+            (press::DONE, _) => press::done(&app, *Box::from_raw(l as *mut press::Done)),
             _ if message == app.explorer_started => app.tray.borrow().add(),
             _ => return DefWindowProcW(window, message, w, l),
         }

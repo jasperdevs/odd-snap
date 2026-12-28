@@ -1,9 +1,8 @@
 //! Folders, the clock and names from Windows, and saving a capture.
 
 use oddsnap_core::file_name::{self, Facts, Time};
-use oddsnap_core::image::{Format, Image};
+use oddsnap_core::image::Image;
 use oddsnap_core::settings::Settings;
-use std::io::{Error, Result};
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::time::SystemTime;
@@ -15,10 +14,9 @@ use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::System::SystemInformation::{GetLocalTime, GetSystemTimeAsFileTime};
 use windows_sys::Win32::System::Threading::*;
 use std::sync::atomic::{AtomicBool, Ordering};
-use windows_sys::Win32::System::Diagnostics::Debug::MessageBeep;
 use windows_sys::Win32::UI::Controls::Dialogs::*;
 use windows_sys::Win32::UI::Shell::*;
-use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, MB_ICONERROR, SW_SHOWNORMAL};
+use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, SystemParametersInfoW, SPI_GETDESKWALLPAPER, SW_SHOWNORMAL};
 
 fn known(folder: &GUID) -> PathBuf {
     let mut text = null_mut();
@@ -100,26 +98,24 @@ pub fn name_for(image: &Image, settings: &Settings, process: &str, after: &str) 
     file_name::available(&folder, &format!("{name}{after}"), settings.format.ending())
 }
 
-/// In the format that its ending says.
-pub fn save_to(image: &Image, path: &Path, jpeg_quality: u8) -> Result<()> {
-    let ending = path.extension().unwrap_or_default().to_ascii_lowercase();
-    let format = match ending.to_str() {
-        Some("jpg" | "jpeg") => Format::Jpeg,
-        Some("bmp") => Format::Bmp,
-        _ => Format::Png,
-    };
-    let bytes = image.file(format, jpeg_quality).ok_or_else(|| Error::other("this picture cannot be saved in that format"))?;
-    file_name::write(path, &bytes)
+/// The picture on the desktop.
+pub fn wallpaper() -> Option<PathBuf> {
+    let mut path = [0u16; 1024];
+    // SAFETY: the length is that of the buffer.
+    let known = unsafe { SystemParametersInfoW(SPI_GETDESKWALLPAPER, path.len() as u32, path.as_mut_ptr() as _, 0) } != 0;
+    let end = path.iter().position(|letter| *letter == 0)?;
+    Some(PathBuf::from(String::from_utf16_lossy(&path[..end]))).filter(|_| known && end > 0)
 }
 
 pub fn ask_where_to_save(owner: HWND, now: Option<&Path>) -> Option<PathBuf> {
     let name = now.and_then(Path::file_name).map_or("screenshot.png".into(), |name| name.to_string_lossy());
     let index = match now.and_then(Path::extension).and_then(|e| e.to_str()) {
         Some("jpg" | "jpeg") => 2,
-        Some("bmp") => 3,
+        Some("webp") => 3,
+        Some("bmp") => 4,
         _ => 1,
     };
-    ask_to_save(owner, &name, "PNG\0*.png\0JPEG\0*.jpg;*.jpeg\0BMP\0*.bmp\0", "png", index)
+    ask_to_save(owner, &name, "PNG\0*.png\0JPEG\0*.jpg;*.jpeg\0WebP\0*.webp\0BMP\0*.bmp\0PDF\0*.pdf\0", "png", index)
 }
 
 /// `types` are names and endings, each with a zero after it. `index` is the one that is chosen first, from 1.
@@ -201,12 +197,4 @@ pub fn be_silent() {
 
 pub fn is_silent() -> bool {
     SILENT.load(Ordering::Relaxed)
-}
-
-/// Until there are messages that say what went wrong.
-pub fn beep() {
-    if !is_silent() {
-        // SAFETY: takes only a number.
-        unsafe { MessageBeep(MB_ICONERROR) };
-    }
 }

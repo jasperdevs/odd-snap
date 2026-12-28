@@ -10,6 +10,7 @@ pub enum Format {
     Png,
     Jpeg,
     Bmp,
+    Webp,
 }
 
 impl Format {
@@ -18,6 +19,7 @@ impl Format {
             Format::Png => "png",
             Format::Jpeg => "jpg",
             Format::Bmp => "bmp",
+            Format::Webp => "webp",
         }
     }
 }
@@ -130,8 +132,10 @@ impl Image {
         dib
     }
 
+    /// WebP needs more than is here, so it is none.
     pub fn file(&self, format: Format, jpeg_quality: u8) -> Option<Vec<u8>> {
         match format {
+            Format::Webp => None,
             Format::Png => self.png(),
             Format::Bmp => {
                 let dib = self.dib();

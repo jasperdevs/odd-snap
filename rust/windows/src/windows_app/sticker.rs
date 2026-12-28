@@ -63,7 +63,7 @@ pub(super) fn done(app: &App, made: Made) {
         Made::Ready(sticker) => {
             let Sticker { image, document, provider } = *sticker;
             let folder = app.program.history().drawings;
-            keep_as(app, image, Some(Extra { document, provider, folder }));
+            keep::keep(app, image, Some(Extra { document, provider, folder }));
         }
         Made::Missing(what) => tell(app, Kind::Warning, "Sticker setup needed", what),
         Made::Failed(oddsnap_stickers::Error::Stopped) => {}

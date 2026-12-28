@@ -6,8 +6,9 @@ use crate::geometry::{Point, Rect};
 use crate::icons::IconCache;
 use crate::image::Image;
 use crate::look::{Color, Look, CONTROL_RADIUS, SURFACE_RADIUS};
-use crate::message::Card;
+use crate::message::{self, Card};
 use crate::preview_buttons::{Button, Buttons, Slot};
+use crate::text::Fonts;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Position {
@@ -111,6 +112,8 @@ pub struct Preview {
     message: Option<Rect>,
     points_at_action: bool,
     has_file: bool,
+    /// Its picture is only the first one, so there is nothing to print or read.
+    is_recording: bool,
     pinned: bool,
     /// Set by the caller: nothing else is where it slides to.
     pub way_out_is_clear: bool,
@@ -151,6 +154,34 @@ impl Preview {
     pub fn new(image: &Image, buttons: &Buttons, look: Look, behavior: Behavior, pinned: bool, now: f64) -> Self {
         let (w, h) = size_of(image.width, image.height, buttons.row_width());
         let (pw, ph) = (look.px(w), look.px(h));
+        let picture = Image { pixels: vec![pack(look.surface); (pw * ph) as usize], width: pw, height: ph };
+        Self::with_picture(image, picture, (w, h), buttons, look, behavior, pinned, now)
+    }
+
+    /// With a title and a line or more under the picture.
+    #[allow(clippy::too_many_arguments)]
+    pub fn titled(
+        image: &Image, (title, body): (&str, &str), buttons: &Buttons, look: Look, behavior: Behavior, pinned: bool, now: f64,
+        fonts: &mut dyn Fonts,
+    ) -> Self {
+        let aspect = f64::from(image.width.max(1)) / f64::from(image.height.max(1));
+        let w = (180.0 * aspect).clamp(200.0, 340.0) as i32;
+        let h = (f64::from(w) / aspect.max(0.35)).clamp(80.0, 200.0) as i32;
+        let text = message::text(title, body, &look, fonts, look.px(w - 28));
+        let (pw, ph) = (look.px(w), look.px(h) + look.px(24) + text.height);
+        let mut picture = Image { pixels: vec![pack(look.surface); (pw * ph) as usize], width: pw, height: ph };
+        // Texts from right to left start at the other side.
+        let x = if text.is_right_to_left { pw - look.px(16) - text.width } else { look.px(16) };
+        text.draw(&mut picture, Point { x, y: look.px(h) + look.px(12) }, &look, fonts);
+        Self::with_picture(image, picture, (w, h), buttons, look, behavior, pinned, now)
+    }
+
+    /// Puts the image at the top of `picture`, `w` by `h` before scaling, with the buttons on it.
+    #[allow(clippy::too_many_arguments)]
+    fn with_picture(
+        image: &Image, mut picture: Image, (w, h): (i32, i32), buttons: &Buttons, look: Look, behavior: Behavior, pinned: bool, now: f64,
+    ) -> Self {
+        let (pw, ph) = (look.px(w), look.px(h));
         // As large as fits, in the middle.
         let share = (f64::from(pw) / f64::from(image.width)).min(f64::from(ph) / f64::from(image.height));
         let fit = |size: i32, most: i32| ((f64::from(size) * share).round() as i32).clamp(1, most);
@@ -158,7 +189,6 @@ impl Preview {
         // A pixel less than the window would look like a line along its edge.
         let (iw, ih) = (if pw - iw <= 2 { pw } else { iw }, if ph - ih <= 2 { ph } else { ih });
         let small = image.scaled(iw, ih, look.surface);
-        let mut picture = Image { pixels: vec![pack(look.surface); (pw * ph) as usize], width: pw, height: ph };
         for (y, row) in small.pixels.chunks_exact(iw as usize).enumerate() {
             let start = ((y as i32 + (ph - ih) / 2) * pw + (pw - iw) / 2) as usize;
             picture.pixels[start..start + iw as usize].copy_from_slice(row);
@@ -191,6 +221,7 @@ impl Preview {
             look,
             behavior,
             has_file: false,
+            is_recording: false,
             pinned,
             way_out_is_clear: true,
             came: now,
@@ -232,8 +263,12 @@ impl Preview {
         self.has_file = has_file;
     }
 
+    pub fn set_recording(&mut self, is_recording: bool) {
+        self.is_recording = is_recording;
+    }
+
     fn is_there(&self, button: Button) -> bool {
-        self.has_file || !button.needs_file()
+        (self.has_file || !button.needs_file()) && !(self.is_recording && button.needs_picture())
     }
 
     fn at(&self, p: Point) -> Press {
@@ -431,6 +466,7 @@ fn pack(c: Color) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::text::Boxes;
     use serde_json::json;
 
     fn preview(buttons: serde_json::Value, fade: Option<f64>) -> Preview {
@@ -453,6 +489,24 @@ mod tests {
         }
         assert_eq!(size_of(1200, 500, 0).0, 332);
         assert_eq!(size_of(80, 60, 0), (160, 120));
+    }
+
+    #[test]
+    fn one_with_text_has_it_under_the_picture_and_its_buttons_on_it() {
+        let image = Image { pixels: vec![0xFF10_80C0; 1920 * 1080], width: 1920, height: 1080 };
+        let look = Look::new(true, Color::rgb(76, 194, 255), 1.0);
+        let behavior = Behavior { position: Position::Right, seconds: 4.0, fade: None, animations: true };
+        let buttons = Buttons::from(&json!({"Extra": {"Print": 9}}));
+        let mut p = Preview::titled(&image, ("Video recorded", "File copied to clipboard"), &buttons, look, behavior, false, 0.0, &mut Boxes);
+        assert_eq!(p.size(), (320, 180 + 24 + 20 + 2 + 20));
+        assert!(!p.is_message() && p.buttons.iter().all(|(_, place)| place.bottom() <= 180));
+        let at = |p: &Preview, x: i32, y: i32| p.picture.pixels[(y * 320 + x) as usize];
+        assert_eq!((at(&p, 100, 100), at(&p, 5, 190)), (0xFF10_80C0, pack(p.look.surface)));
+        assert_ne!(at(&p, 20, 180 + 12 + 8), pack(p.look.surface));
+        // A recording has no picture to print.
+        assert!(p.is_there(Button::Print));
+        p.set_recording(true);
+        assert!(!p.is_there(Button::Print) && p.is_there(Button::Copy));
     }
 
     #[test]
