@@ -2,7 +2,7 @@
 
 use crate::later::{guarded, later};
 use crate::places::Area;
-use objc2::rc::Retained;
+use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject, Sel};
 use objc2::{define_class, ffi, msg_send, sel, AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, Message};
 use objc2_app_kit::*;
@@ -60,6 +60,16 @@ pub fn on_act(control: &NSControl, run: impl Fn() + 'static) {
         control.setTarget(Some(&target));
         control.setAction(Some(action));
     }
+}
+
+/// The same, and gives the control. It must not be in `run` itself: it keeps `run`, and both would stay forever.
+pub fn on_use<T: Message + AsRef<NSControl> + 'static>(control: &Retained<T>, run: impl Fn(&T) + 'static) {
+    let of = Weak::from(&**control);
+    on_act((**control).as_ref(), move || {
+        if let Some(control) = of.load() {
+            run(&control);
+        }
+    });
 }
 
 pub fn on_item(item: &NSMenuItem, run: impl Fn() + 'static) {

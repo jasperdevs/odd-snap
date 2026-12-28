@@ -8,7 +8,7 @@ use crate::later::{guarded, later, on_main, Timer};
 use crate::lists::open_below;
 use crate::look::{announce, bits, high, say, set_text, set_title, Ink, Look};
 use crate::places::Area;
-use crate::views::{keep, ns, on_act, on_typing, put, size_of, Room, Typing};
+use crate::views::{keep, ns, on_act, on_typing, on_use, put, size_of, Room, Typing};
 use crate::window::{with, Window};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
@@ -371,9 +371,8 @@ impl Controls {
     }
 
     fn listen(&self) {
-        let of = self.ways.clone();
-        on_act(&self.ways, move || {
-            let settings = of.selectedSegment() == 1;
+        on_use(&self.ways, |ways| {
+            let settings = ways.selectedSegment() == 1;
             with_history(|window, history| history.show_settings(window, settings));
         });
         on_act(&self.select, || {
@@ -393,9 +392,8 @@ impl Controls {
             });
         });
         let chosen = |list: &Retained<NSPopUpButton>, run: fn(&Gallery, &Window, usize)| {
-            let of = list.clone();
-            on_act(list, move || {
-                if let Ok(index) = usize::try_from(of.indexOfSelectedItem()) {
+            on_use(list, move |list| {
+                if let Ok(index) = usize::try_from(list.indexOfSelectedItem()) {
                     with_history(|window, history| run(history, window, index));
                 }
             });
@@ -433,11 +431,10 @@ impl Controls {
                 ..Typing::default()
             },
         );
-        let of = self.filters.clone();
         // The button that empties it does not count as typing.
         on_act(&self.search, typed);
-        on_act(&self.filters, move || {
-            with_history(|window, history| open_below(&history.filter_menu(window), &of));
+        on_use(&self.filters, |button| {
+            with_history(|window, history| open_below(&history.filter_menu(window), button));
         });
     }
 }

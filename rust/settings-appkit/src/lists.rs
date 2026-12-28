@@ -6,7 +6,7 @@ use crate::cards::Said;
 use crate::order::{drop_tool, nearest, PREVIEW};
 use crate::places::{grid, Area, SIDE};
 use crate::symbols;
-use crate::views::{as_view, on_act, put, size_of, DragButton, List as Table, Room, Rows};
+use crate::views::{as_view, on_act, on_use, put, size_of, DragButton, List as Table, Room, Rows};
 use crate::window::{with, Window};
 use objc2::rc::Retained;
 use objc2_app_kit::*;
@@ -274,18 +274,16 @@ fn tool_view(look: Look, row: &ToolRow, list: List, texts: &Texts) -> ToolView {
     let on = row.on.map(|_| {
         let on = switch(look);
         on.setAccessibilityLabel(Some(&NSString::from_str(&spoken(texts, words::ENABLE_TOOL, &label))));
-        let of = on.clone();
-        on_act(&on, move || with(|window| window.turn_tool(id, of.state() == NSControlStateValueOn)));
+        on_use(&on, move |on| with(|window| window.turn_tool(id, on.state() == NSControlStateValueOn)));
         on
     });
     let more = look.icon_button("ellipsis.circle", 14.0, &texts.translate(words::MORE_OPTIONS));
     more.setAccessibilityLabel(Some(&NSString::from_str(&spoken(texts, words::MORE_OPTIONS, &label))));
     more.setAccessibilityRole(Some(&NSString::from_str("AXMenuButton")));
-    let of = more.clone();
-    on_act(&more, move || {
+    on_use(&more, move |more| {
         let menu = look.menu();
         with(|window| window.fill_tool_menu(&menu, id, list));
-        open_below(&menu, &of);
+        open_below(&menu, more);
     });
     for view in [&**icon as &NSView, &title, &keys, &more].into_iter().chain(on.iter().map(|on| &***on as &NSView)) {
         room.addSubview(view);

@@ -9,9 +9,9 @@ use crate::look::{announce, bits, high, list_size, set_dark, set_text, set_title
 use crate::page::{back, scrolling, separator};
 use crate::places::{column, grid, row, Area, Row};
 use crate::symbols;
-use crate::views::{ns, on_act, on_typing, on_writing, put, size_of, Room, Typing, Watcher, WindowParts};
+use crate::views::{ns, on_act, on_typing, on_use, on_writing, put, size_of, Room, Typing, Watcher, WindowParts};
 use crate::window::{main_thread, to_front, Error};
-use objc2::rc::Retained;
+use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
 use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadOnly};
 use objc2_app_kit::*;
@@ -172,23 +172,27 @@ impl Knob {
         let knob = match control {
             Control::Switch(_) => {
                 let made = switch(look);
-                let of = made.clone();
-                on_act(&made, move || tell(window, id, Event::Switched(of.state() == NSControlStateValueOn)));
+                on_use(&made, move |of| tell(window, id, Event::Switched(of.state() == NSControlStateValueOn)));
                 Self::Switch(made)
             }
             Control::Choice { items, .. } => {
-                let list = if items.len() > LONG { Retained::into_super(LongList::new(look.here)) } else { NSPopUpButton::new(look.here) };
+                let long = (items.len() > LONG).then(|| LongList::new(look.here));
+                let list = long.clone().map_or_else(|| NSPopUpButton::new(look.here), Retained::into_super);
                 look.choices(&list, items.iter().map(String::as_str));
                 look.fit(&list);
                 if is_quiet {
                     quiet_list(look, &list);
                 }
-                let of = list.clone();
-                on_act(&list, move || {
-                    if let Ok(chosen) = usize::try_from(of.indexOfSelectedItem()) {
+                let of = Weak::from(&*list);
+                let chosen = move || {
+                    if let Some(chosen) = of.load().and_then(|list| usize::try_from(list.indexOfSelectedItem()).ok()) {
                         tell(window, id, Event::Chosen(chosen));
                     }
-                });
+                };
+                match &long {
+                    Some(long) => long.listen(look, chosen),
+                    None => on_act(&list, chosen),
+                }
                 Self::Choice(list)
             }
             Control::Button { is_main, .. } => {
@@ -357,8 +361,9 @@ impl Made {
                 look.fit(&field);
                 look.align(&field);
                 field.setAccessibilityLabel(Some(&NSString::from_str(name)));
-                let (id, most, of) = (*id, *most, field.clone());
+                let (id, most, of) = (*id, *most, Weak::from(&*field));
                 let changed = move || {
+                    let Some(of) = of.load() else { return };
                     let typed = of.stringValue().to_string();
                     if typed.chars().count() > most {
                         let cut: String = typed.chars().take(most).collect();
@@ -425,9 +430,13 @@ impl Made {
         let (scroll, text) = text_view(look, false);
         text.setEditable(!field.is_read_only);
         text.setAccessibilityLabel(Some(&NSString::from_str(&field.name)));
-        let (id, of) = (field.id, text.clone());
+        let (id, of) = (field.id, Weak::from(&*text));
         let typing = Typing {
-            changed: Some(Rc::new(move || tell(window, id, Event::Typed(of.string().to_string())))),
+            changed: Some(Rc::new(move || {
+                if let Some(text) = of.load() {
+                    tell(window, id, Event::Typed(text.string().to_string()));
+                }
+            })),
             // Escape would offer words to end the one that is written.
             command: Some(Box::new(move |command| {
                 let is_escape = command == sel!(cancelOperation:) || command == sel!(complete:);

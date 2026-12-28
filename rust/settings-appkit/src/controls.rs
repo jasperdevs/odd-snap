@@ -5,7 +5,7 @@ use crate::finder::LongList;
 use crate::look::{list_size, say, set_text, set_title, solid, Ink, Look};
 use crate::page::{At, Maker};
 use crate::places::{grid, Area};
-use crate::views::{on_act, on_writing, put, size_of, Typing};
+use crate::views::{on_act, on_use, on_writing, put, size_of, Typing};
 use crate::window::with;
 use objc2::rc::Retained;
 use objc2_app_kit::*;
@@ -246,9 +246,8 @@ impl Piece {
             Self::Colour(well) => on_act(well, changed),
             Self::Number { field, steps, .. } => {
                 on_act(field, changed);
-                let (field, steps) = (field.clone(), steps.clone());
-                let of = steps.clone();
-                on_act(&of, move || {
+                let field = field.clone();
+                on_use(steps, move |steps| {
                     set_text(&field, &(steps.doubleValue().round() as i64).to_string());
                     changed();
                 });
