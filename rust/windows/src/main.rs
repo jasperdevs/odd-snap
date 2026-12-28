@@ -2,6 +2,8 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 #[cfg(windows)]
+mod beside;
+#[cfg(windows)]
 mod clipboard;
 #[cfg(windows)]
 mod files;
@@ -25,6 +27,8 @@ mod preview;
 mod recording;
 #[cfg(windows)]
 mod screen;
+#[cfg(windows)]
+mod scrolling;
 #[cfg(windows)]
 mod selftest;
 #[cfg(windows)]

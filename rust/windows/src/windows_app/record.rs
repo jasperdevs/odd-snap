@@ -139,11 +139,7 @@ fn record(app: &App, wanted: Wanted, area: Rect, format: usize) -> oddsnap_recor
     let watcher = marks.clone().filter(|_| !app.made_up).and_then(|marks| {
         Watcher::start(marks).inspect_err(|why| report(Event::Log("recording.input", &why.to_string()))).ok()
     });
-    let frames = match app.made_up {
-        true => made_up(area),
-        false => recorded_screen::open(area, usual.compatible, white::level, report.clone()),
-    };
-    let frames = drawn(frames, area, settings.pointer && !app.made_up, marks);
+    let frames = drawn(plain_screen(app, area), area, settings.pointer && !app.made_up, marks);
     let mut sources = Sources::silent(frames);
     if format != Recorded::Gif && !app.made_up {
         let listen = |listener: Listener| Box::new(listener) as Box<dyn SoundSource>;
@@ -157,6 +153,18 @@ fn record(app: &App, wanted: Wanted, area: Rect, format: usize) -> oddsnap_recor
     let what = What { path, format, size: Size::new(area.w, area.h) };
     *app.improving.borrow_mut() = Some((settings.clone(), ffmpeg.clone()));
     Ok(Box::new((Session::start(ffmpeg, what, &settings, sources, clock, report)?, watcher)))
+}
+
+fn plain_screen(app: &App, area: Rect) -> OpenFrames {
+    match app.made_up {
+        true => made_up(area),
+        false => recorded_screen::open(area, app.settings.borrow().compatible, white::level, report(app)),
+    }
+}
+
+/// With the pointer, if the user wants it in pictures.
+pub(super) fn screen(app: &App, area: Rect) -> OpenFrames {
+    drawn(plain_screen(app, area), area, app.settings.borrow().show_pointer && !app.made_up, None)
 }
 
 /// The pointer, clicks and keys on top of the screen.

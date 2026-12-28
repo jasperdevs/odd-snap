@@ -1621,6 +1621,7 @@ dependencies = [
  "oddsnap-history",
  "oddsnap-languages",
  "oddsnap-pages",
+ "oddsnap-pictures",
  "oddsnap-reading",
  "oddsnap-recording",
  "serde_json",

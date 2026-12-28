@@ -12,5 +12,6 @@ pub mod private;
 pub mod read;
 pub mod scale;
 pub mod scroll;
+pub mod scrolling;
 pub mod smaller;
 pub mod webp;

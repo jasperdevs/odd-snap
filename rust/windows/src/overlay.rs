@@ -107,6 +107,11 @@ impl Overlay {
         handle(self.window, |s| s.choose_tool(tool));
     }
 
+    /// It asks for an area for something else than a screenshot.
+    pub fn has_prompt(&self) -> bool {
+        STATE.with_borrow(|s| s.as_ref().and_then(|s| s.open.as_ref()).is_some_and(|open| open.screen.has_prompt()))
+    }
+
     pub fn is_open(&self) -> bool {
         STATE.with_borrow(|s| s.as_ref().is_some_and(|s| s.open.is_some()))
     }

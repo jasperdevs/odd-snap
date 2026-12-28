@@ -13,6 +13,7 @@ oddsnap-core = { path = "../core" }
 oddsnap-history = { path = "../history" }
 oddsnap-languages = { path = "../languages" }
 oddsnap-pages = { path = "../pages" }
+oddsnap-pictures = { path = "../pictures" }
 oddsnap-recording = { path = "../recording" }
 oddsnap-reading = { path = "../reading" }
 

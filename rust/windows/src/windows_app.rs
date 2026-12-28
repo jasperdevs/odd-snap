@@ -1,6 +1,7 @@
 //! Waits for the shortcut or a click on the icon, and starts a capture.
 
 mod record;
+mod scroll;
 
 use crate::graphics_card::GraphicsCard;
 use crate::history::{self, Worker};
@@ -9,7 +10,7 @@ use crate::overlay::{Overlay, Start};
 use crate::screen::{self, Monitor};
 use crate::tray::{self, Tray};
 use crate::menu::{self, Item};
-use crate::{clipboard, files, ocr, preview, recording, window_list};
+use crate::{clipboard, files, ocr, preview, recording, scrolling, window_list};
 use oddsnap_core::bar::Action;
 use oddsnap_core::capture::Outcome;
 use oddsnap_core::geometry::{Point, Rect};
@@ -55,8 +56,8 @@ const COUNTDOWN: usize = 1;
 const SAVE_SETTINGS: usize = 2;
 
 /// What a shortcut or a menu can start. These have the names from the settings file.
-const COMMANDS: [&str; 13] =
-    ["rect", "free", "center", "ocr", "picker", "scan", "_fullscreen", "_activeWindow", "_lastRegion", "_copyOnly", RECORD, RECORD_GIF, USUAL];
+const COMMANDS: [&str; 14] =
+    ["rect", "free", "center", "ocr", "picker", "scan", "_fullscreen", "_activeWindow", "_lastRegion", "_copyOnly", "_scrollCapture", RECORD, RECORD_GIF, USUAL];
 /// Starts a recording, or ends the one that runs.
 const RECORD: &str = "_record";
 const RECORD_GIF: &str = "_recordGif";
@@ -186,6 +187,7 @@ pub fn run(settings_file: PathBuf, made_up: bool) -> ExitCode {
         }
     }
     if let Some(app) = APP.with(|app| app.borrow().clone()) {
+        scrolling::cancel();
         record::leave(&app);
     }
     if let Some(app) = APP.take() {
@@ -366,8 +368,8 @@ fn start(app: &App, command: &'static str) {
         return record::start(app, None);
     }
     if app.overlay.is_open() {
-        // The area for a recording is being chosen.
-        if app.wanted.borrow().is_some() {
+        // An area for something else is being chosen.
+        if app.overlay.has_prompt() {
             return;
         }
         // The shortcut of another tool changes to it.
@@ -377,7 +379,7 @@ fn start(app: &App, command: &'static str) {
         }
         return;
     }
-    if app.waiting.get().is_some() || app.busy.get() {
+    if app.waiting.get().is_some() || app.busy.get() || scrolling::is_open() {
         return;
     }
     menu::close();
@@ -411,6 +413,7 @@ fn begin(app: &App, command: &'static str) {
     *app.process.borrow_mut() = files::process_in_front();
     app.copy_only.set(command == "_copyOnly");
     match command {
+        "_scrollCapture" => scroll::start(app),
         RECORD => record::start(app, None),
         RECORD_GIF => record::start(app, Some(oddsnap_recording::Format::Gif)),
         "_fullscreen" => fullscreen(app, None),
@@ -558,6 +561,9 @@ fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
     if let Outcome::Prepared(area, format, put) = outcome {
         let all = app.area.get();
         let on_screen = |r: Rect| Rect::new(r.x + all.x, r.y + all.y, r.w, r.h);
+        if app.wanted.borrow().is_none() {
+            return scroll::chosen(&app, on_screen(area));
+        }
         return record::chosen(&app, on_screen(area), format, put.map(on_screen));
     }
     let all = app.area.get();
@@ -717,6 +723,7 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
             (WM_TIMER, _) if w == record::ENCODING => record::is_encoding(&app),
             (WM_TIMER, _) => count_down(&app),
             (record::NEWS, _) => record::news(&app, *Box::from_raw(l as *mut record::News)),
+            (scroll::PAGE, _) => scroll::done(&app, *Box::from_raw(l as *mut Result<Image, String>)),
             // Windows ends the program after this, whatever it is doing.
             (WM_ENDSESSION, _) if w != 0 => {
                 record::leave(&app);

@@ -1,29 +1,19 @@
-//! The small windows while something is recorded. None of them is in the recording, and only the bar takes the mouse.
+//! Runs a recording with the small windows beside it: the countdown, and the bar with its buttons.
 
-use crate::screen::{self, Monitor, Picture};
-use crate::text::WindowsFonts;
+use crate::beside::{Beside, Float};
+use crate::screen;
 use oddsnap_core::beside;
-use oddsnap_core::controls::{Button, Controls};
+use oddsnap_core::controls::Button;
 use oddsnap_core::geometry::{Point, Rect};
-use oddsnap_core::icons::IconCache;
-use oddsnap_core::image::Image;
-use oddsnap_core::look::DIM;
 use oddsnap_recording::session::Session;
 use oddsnap_recording::windows::input::Watcher;
 use oddsnap_recording::{Error, Result};
 use std::cell::RefCell;
-use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::*;
-use windows_sys::Win32::Graphics::Gdi::*;
-use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows_sys::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 const TICK: usize = 1;
-const TIP: usize = 2;
-const ON_TOP: usize = 3;
-const TIP_DELAY: u32 = 80;
 const START_NOW: i32 = 1;
 const CANCEL: i32 = 2;
 
@@ -56,94 +46,18 @@ pub enum End {
     Stopped(Session),
 }
 
-/// A window that shows one picture. It goes when this is dropped.
-struct Float(HWND);
-
-impl Drop for Float {
-    fn drop(&mut self) {
-        // SAFETY: made on this thread.
-        unsafe { DestroyWindow(self.0) };
-    }
-}
-
-impl Float {
-    /// Not shown yet. None when Windows would have it in the recording.
-    fn new(area: Rect, takes_mouse: bool) -> Option<Self> {
-        let class = crate::wide("OddSnapRustBeside");
-        let through = if takes_mouse { 0 } else { WS_EX_TRANSPARENT };
-        // SAFETY: the name lives until the window is made.
-        unsafe {
-            let module = GetModuleHandleW(null());
-            RegisterClassW(&WNDCLASSW {
-                lpfnWndProc: Some(on_message),
-                hInstance: module,
-                hbrBackground: GetStockObject(BLACK_BRUSH) as HBRUSH,
-                lpszClassName: class.as_ptr(),
-                ..std::mem::zeroed()
-            });
-            let style = WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED | through;
-            let window = CreateWindowExW(style, class.as_ptr(), null(), WS_POPUP, area.x, area.y, area.w, area.h, null_mut(), null_mut(), module, null());
-            if window.is_null() {
-                return None;
-            }
-            let float = Self(window);
-            (SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE) != 0).then_some(float)
-        }
-    }
-
-    fn dark(area: Rect) -> Option<Self> {
-        let float = Self::new(area, false)?;
-        // SAFETY: the window belongs to this thread.
-        unsafe { SetLayeredWindowAttributes(float.0, 0, DIM.a, LWA_ALPHA) };
-        float.appear();
-        Some(float)
-    }
-
-    fn picture(at: Point, picture: &Image) -> Option<Self> {
-        let float = Self::new(Rect::new(at.x, at.y, picture.width, picture.height), false)?;
-        float.show(at, picture);
-        float.appear();
-        Some(float)
-    }
-
-    fn appear(&self) {
-        // SAFETY: the window belongs to this thread.
-        unsafe { ShowWindow(self.0, SW_SHOWNOACTIVATE) };
-    }
-
-    /// The window becomes as large as the picture.
-    fn show(&self, at: Point, picture: &Image) {
-        let Some(mut shown) = Picture::new(picture.width, picture.height) else { return };
-        shown.pixels_mut().copy_from_slice(&picture.pixels);
-        let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: AC_SRC_ALPHA as u8 };
-        let (at, size) = (POINT { x: at.x, y: at.y }, SIZE { cx: picture.width, cy: picture.height });
-        // SAFETY: the picture has this size.
-        unsafe { UpdateLayeredWindow(self.0, null_mut(), &at, &size, shown.dc, &POINT { x: 0, y: 0 }, 0, &blend, ULW_ALPHA) };
-    }
-}
-
 enum Step {
     Countdown { left: u32, make: Box<dyn FnOnce() -> Result<Running>> },
     Recording(Running),
 }
 
 struct Run {
-    // The order in which they go.
-    tip: Option<Float>,
-    bar: Float,
-    seconds: Option<Float>,
-    sides: Vec<Float>,
-    dark: Vec<Float>,
-    area: Rect,
-    scale: f32,
-    controls: Controls,
+    windows: Beside,
     /// None only while it changes.
     step: Option<Step>,
     behind: HWND,
     text: Box<dyn Fn(&str) -> String>,
     ended: fn(End),
-    fonts: WindowsFonts,
-    icons: IconCache,
 }
 
 thread_local! {
@@ -185,101 +99,45 @@ pub fn start(start: Start) {
     if is_open() {
         return;
     }
-    let ended = start.ended;
-    let countdown = start.countdown;
-    let Some(run) = open(start) else {
+    let Start { area, put, countdown, ui_scale, behind, text, make, ended } = start;
+    let Some(windows) = Beside::new(area, beside::RED, ui_scale, put, text("Get ready"), buttons(&*text, None), Some(on_message)) else {
         return ended(End::Failed(Error::new("OddSnap could not show its controls.")));
     };
-    let bar = run.bar.0;
-    RUN.set(Some(run));
-    with(Run::draw);
-    // SAFETY: the window belongs to this thread.
-    unsafe {
-        ShowWindow(bar, SW_SHOWNOACTIVATE);
-        SetTimer(bar, ON_TOP, 100, None);
-        if countdown > 0 {
-            SetTimer(bar, TICK, 1000, None);
-            // Only until it records. From then on these keys belong to what is recorded.
-            RegisterHotKey(bar, START_NOW, MOD_NOREPEAT, u32::from(VK_RETURN));
-            RegisterHotKey(bar, CANCEL, MOD_NOREPEAT, u32::from(VK_ESCAPE));
-        }
-    }
-    if countdown == 0 {
-        begin();
-    }
-}
-
-fn open(start: Start) -> Option<Run> {
-    let Start { area, put, countdown, ui_scale, behind, text, make, ended } = start;
-    let monitors = Monitor::all();
-    let shared = |monitor: &&Monitor| {
-        let part = monitor.area.intersect(area);
-        i64::from(part.w) * i64::from(part.h)
-    };
-    let monitor = monitors.iter().max_by_key(shared)?;
-    let scale = monitor.scale * ui_scale;
-    let look = screen::look(scale);
-    let mut fonts = WindowsFonts::default();
-    let status = text("Get ready");
-    let mut controls = Controls::new(look, &mut fonts, status, None, buttons(&*text, None), area, monitor.area);
-    if let Some(put) = put {
-        let middle = Point { x: put.x + put.w / 2, y: put.y + put.h / 2 };
-        controls.stay_at(put, monitors.iter().find(|m| m.area.contains(middle)).unwrap_or(monitor).area);
-    }
-    let screens: Vec<Rect> = monitors.iter().map(|m| m.area).collect();
-    // The first ones are at the bottom. A missing pane or side is no reason to record nothing.
-    let dark = beside::surroundings(area, &screens).into_iter().filter_map(Float::dark).collect();
-    let line = (2.0 * scale).round().max(1.0) as i32;
-    let sides = beside::sides(area, line, beside::RED);
-    let sides = sides.iter().filter_map(|side| Float::picture(Point { x: side.area.x, y: side.area.y }, &side.picture)).collect();
-    let bar = Float::new(controls.area, true)?;
-    let mut run = Run {
-        tip: None, bar, seconds: None, sides, dark, area, scale, controls, behind, text, ended, fonts,
-        step: Some(Step::Countdown { left: countdown, make }),
-        icons: IconCache::default(),
-    };
+    let bar = windows.bar.0;
+    let mut run = Run { windows, step: Some(Step::Countdown { left: countdown, make }), behind, text, ended };
     if countdown > 0 {
         run.count(countdown);
     }
-    Some(run)
+    run.windows.show();
+    RUN.set(Some(run));
+    if countdown == 0 {
+        return begin();
+    }
+    // SAFETY: the window belongs to this thread.
+    unsafe {
+        SetTimer(bar, TICK, 1000, None);
+        // Only until it records. From then on these keys belong to what is recorded.
+        RegisterHotKey(bar, START_NOW, MOD_NOREPEAT, u32::from(VK_RETURN));
+        RegisterHotKey(bar, CANCEL, MOD_NOREPEAT, u32::from(VK_ESCAPE));
+    }
 }
 
 impl Run {
-    fn draw(&mut self) {
-        let picture = self.controls.picture(&mut self.icons, &mut self.fonts);
-        self.bar.show(Point { x: self.controls.area.x, y: self.controls.area.y }, &picture);
-    }
-
     fn count(&mut self, left: u32) {
-        let place = beside::countdown_place(self.area, self.scale);
+        let place = beside::countdown_place(self.windows.area, self.windows.scale);
         let at = Point { x: place.x, y: place.y };
-        let picture = beside::countdown(left, place.w, &mut self.fonts);
-        match &self.seconds {
+        let picture = beside::countdown(left, place.w, &mut self.windows.fonts);
+        match &self.windows.over {
             Some(seconds) => seconds.show(at, &picture),
-            None => self.seconds = Float::picture(at, &picture),
+            None => self.windows.over = Float::picture(at, &picture),
         }
     }
 
     fn show_state(&mut self) {
         let Some(Step::Recording(running)) = &self.step else { return };
-        let session = &running.0;
-        let (paused, status) = (session.is_paused(), session.status(&(self.text)("Paused")));
-        let dot = if paused { screen::look(self.scale).muted } else { beside::RED };
-        self.controls.set_buttons(&mut self.fonts, Some(dot), buttons(&*self.text, Some(paused)));
-        self.controls.set_status(&mut self.fonts, status);
-        self.tip = None;
-        self.draw();
-    }
-
-    /// Something can come above the windows that stay on top, also one of the program that is recorded.
-    fn stay_on_top(&self) {
-        let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
-        // The last one is the highest.
-        let all = self.dark.iter().chain(&self.sides).chain(&self.seconds).chain([&self.bar]).chain(&self.tip);
-        for float in all {
-            // SAFETY: the window belongs to this thread.
-            unsafe { SetWindowPos(float.0, HWND_TOPMOST, 0, 0, 0, 0, flags) };
-        }
+        let (paused, status) = (running.0.is_paused(), running.0.status(&(self.text)("Paused")));
+        let dot = if paused { screen::look(self.windows.scale).muted } else { beside::RED };
+        self.windows.set_buttons(Some(dot), buttons(&*self.text, Some(paused)), status);
     }
 }
 
@@ -301,9 +159,9 @@ fn begin() {
                 return None;
             }
         };
-        free_keys(run.bar.0);
-        run.seconds = None;
-        Some((make, run.bar.0, run.behind))
+        free_keys(run.windows.bar.0);
+        run.windows.over = None;
+        Some((make, run.windows.bar.0, run.behind))
     });
     let Some((make, bar, behind)) = taken.flatten() else { return };
     // SAFETY: a window that is gone by now only makes this fail.
@@ -328,7 +186,7 @@ fn begin() {
 /// Takes all windows away first.
 fn end(how: impl FnOnce(Option<Session>) -> End) {
     let Some(mut run) = RUN.with(|run| run.try_borrow_mut().ok()?.take()) else { return };
-    free_keys(run.bar.0);
+    free_keys(run.windows.bar.0);
     let session = match run.step.take() {
         Some(Step::Recording(running)) => Some(running.0),
         _ => None,
@@ -372,9 +230,7 @@ fn tick() {
         Some(Step::Recording(running)) if !running.0.is_recording() => Next::Stop,
         Some(Step::Recording(running)) => {
             let status = running.0.status(&(run.text)("Paused"));
-            if run.controls.set_status(&mut run.fonts, status) {
-                run.draw();
-            }
+            run.windows.set_status(status);
             Next::Nothing
         }
         None => Next::Nothing,
@@ -396,74 +252,19 @@ fn press(button: &str) {
 }
 
 unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-    // On the screen. Taken from Windows, because the bar moves under the pointer.
-    let pointer = || {
-        let mut p = POINT { x: 0, y: 0 };
-        GetCursorPos(&mut p);
-        Point { x: p.x, y: p.y }
-    };
     match message {
         WM_TIMER if w == TICK => tick(),
-        WM_TIMER if w == ON_TOP => {
-            with(|run| run.stay_on_top());
-        }
-        WM_TIMER if w == TIP => {
-            KillTimer(window, TIP);
-            with(|run| {
-                let tip = run.controls.tip_picture(&mut run.fonts);
-                run.tip = tip.and_then(|(at, picture)| Float::picture(Point { x: at.x, y: at.y }, &picture));
-            });
-        }
         WM_HOTKEY if w == START_NOW as usize => begin(),
         WM_HOTKEY => press("cancel"),
-        WM_MOUSEMOVE => {
-            let mut track = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: window, dwHoverTime: 0 };
-            TrackMouseEvent(&mut track);
-            let area = Monitor::under_pointer().map(|monitor| monitor.area);
-            with(|run| {
-                if area.is_some_and(|area| run.controls.pointer_moved(pointer(), area)) {
-                    run.tip = None;
-                    run.draw();
-                    if run.controls.is_over_button() {
-                        SetTimer(window, TIP, TIP_DELAY, None);
-                    }
+        _ => match with(|run| run.windows.takes(message, w)).flatten() {
+            Some((answer, clicked)) => {
+                if let Some(button) = clicked {
+                    press(button);
                 }
-            });
-        }
-        WM_MOUSELEAVE => {
-            with(|run| {
-                run.tip = None;
-                if run.controls.pointer_moved(Point { x: i32::MIN / 2, y: i32::MIN / 2 }, run.area) {
-                    run.draw();
-                }
-            });
-        }
-        WM_LBUTTONDOWN => {
-            SetCapture(window);
-            with(|run| {
-                run.tip = None;
-                run.controls.pointer_pressed(pointer());
-                run.draw();
-            });
-        }
-        WM_LBUTTONUP => {
-            ReleaseCapture();
-            let pressed = with(|run| {
-                let pressed = run.controls.pointer_released(pointer());
-                run.draw();
-                pressed
-            });
-            if let Some(button) = pressed.flatten() {
-                press(button);
+                return answer;
             }
-        }
-        WM_SETCURSOR => {
-            let hand = with(|run| run.controls.is_over_button()).unwrap_or(false);
-            SetCursor(LoadCursorW(null_mut(), if hand { IDC_HAND } else { IDC_ARROW }));
-            return 1;
-        }
-        WM_MOUSEACTIVATE => return MA_NOACTIVATE as LRESULT,
-        _ => return DefWindowProcW(window, message, w, l),
+            None => return DefWindowProcW(window, message, w, l),
+        },
     }
     0
 }
@@ -471,8 +272,12 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::text::WindowsFonts;
     use oddsnap_core::canvas::Canvas;
-    use oddsnap_core::look::{Color, Look};
+    use oddsnap_core::controls::Controls;
+    use oddsnap_core::icons::IconCache;
+    use oddsnap_core::image::Image;
+    use oddsnap_core::look::{Color, Look, DIM};
 
     /// Only in a file, for whoever wants to look: `cargo test -p oddsnap-windows -- --ignored how_it_looks`.
     #[test]

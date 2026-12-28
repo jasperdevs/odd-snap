@@ -347,6 +347,10 @@ impl CaptureScreen {
         })
     }
 
+    pub fn has_prompt(&self) -> bool {
+        self.prompt.is_some()
+    }
+
     fn detail(&self) -> Option<&str> {
         self.prompt.as_ref()?.detail()
     }
