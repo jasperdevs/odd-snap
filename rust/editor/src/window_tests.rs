@@ -130,7 +130,8 @@ fn a_question_is_answered_with_the_mouse_or_the_keyboard() {
         one.mouse(What::Press(LEFT, 1), yes, NONE);
         one.mouse(What::Move, no, NONE);
         assert_eq!(one.mouse(What::Release(LEFT), no, NONE), None);
-        assert!(one.middle("Discard").x < one.middle("Cancel").x || rtl);
+        // Windows has the answer that does something first, and the others have it last.
+        assert_eq!(one.middle("Discard").x < one.middle("Cancel").x, cfg!(windows) != rtl);
     }
 }
 

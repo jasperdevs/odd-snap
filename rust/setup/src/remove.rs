@@ -23,21 +23,18 @@ pub fn remove_data(copy: &Copy, places: &Places) -> io::Result<()> {
     #[cfg(unix)]
     crate::unix::stop_programs_in(&places.data);
 
-    // The first versions had the history in here.
-    let history = places.data.join("History");
-    let is_kept = if same(&history, &places.history) {
-        true
-    } else {
-        history.is_dir() && copy_all(&history, &places.history).is_err()
-    };
-    if !is_kept {
+    let entries: Vec<_> = fs::read_dir(&places.data)?.collect::<Result<_, _>>()?;
+    let entries = entries.into_iter().map(|entry| (entry.path(), entry.file_name().eq_ignore_ascii_case("history")));
+    // The first versions had the history in here, as "history". A portable copy still has it, as "History".
+    let (kept, rest): (Vec<_>, Vec<_>) = entries.partition(|(path, is_history)| {
+        *is_history && path.is_dir() && (same(path, &places.history) || copy_all(path, &places.history).is_err())
+    });
+    if kept.is_empty() {
         return delete_folder(&places.data);
     }
     let mut result = Ok(());
-    for entry in fs::read_dir(&places.data)?.flatten() {
-        if !same(&entry.path(), &history) {
-            result = result.and(delete(&entry.path()));
-        }
+    for (path, _) in &rest {
+        result = result.and(delete(path));
     }
     // Only works when it is empty.
     let _ = fs::remove_dir(&places.data);

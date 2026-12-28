@@ -737,7 +737,8 @@ mod tests {
         let mut page = page(Tab::Images, Data::Files { entries: entries(2, Kind::Image), elsewhere: true });
         let asked = page.ask_clear(true, &en);
         assert_eq!(asked.iter().map(|q| &*q[0]).collect::<Vec<_>>(), ["Delete 2 screenshots (1/3)", "Delete 2 screenshots (2/3)", "Delete 2 screenshots (3/3)"]);
-        assert_eq!(asked[2][1], "This cannot be undone. Delete all 2 screenshots?\nFiles you saved in other folders are moved to the Recycle Bin, if their drive has one.");
+        let bin = if cfg!(windows) { "Recycle Bin" } else { "Trash" };
+        assert_eq!(asked[2][1], format!("This cannot be undone. Delete all 2 screenshots?\nFiles you saved in other folders are moved to the {bin}, if their drive has one."));
         assert!(page.ask_clear(false, &en)[2][1].ends_with("\nFiles you saved in other folders stay."));
         page.load(files(vec![]));
         assert!(page.ask_clear(true, &en).is_empty() && !page.buttons(&en).can_delete);

@@ -222,6 +222,7 @@ mod tests {
     use super::*;
     use crate::testing::{app_image, bundle, install, Temp};
 
+    #[cfg(windows)]
     #[test]
     fn only_the_copy_in_its_own_package_folder_is_the_one_of_the_store() {
         let store = Path::new(r"C:\Program Files\WindowsApps\Jasper.OddSnap_1.10.22.0_x64__abc");
@@ -229,7 +230,7 @@ mod tests {
         let is_store = |folder, program: &str| Copy::find(Path::new(program), Known { store_folder: folder, ..Known::default() }).kind == Kind::Store;
         let installed = r"C:\Users\nobody\AppData\Local\JasperDevs.OddSnap\current\OddSnap.exe";
         assert!(is_store(Some(store), r"C:\Program Files\WindowsApps\Jasper.OddSnap_1.10.22.0_x64__abc\OddSnap.exe"));
-        assert!(!cfg!(windows) || is_store(Some(store), r"c:\program files\windowsapps\jasper.oddsnap_1.10.22.0_x64__abc\ODDSNAP.EXE"));
+        assert!(is_store(Some(store), r"c:\program files\windowsapps\jasper.oddsnap_1.10.22.0_x64__abc\ODDSNAP.EXE"));
         assert!(!is_store(None, installed));
         // Started from a packaged terminal.
         assert!(!is_store(Some(other), installed));

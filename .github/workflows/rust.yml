@@ -77,6 +77,14 @@ jobs:
           run=(cargo test --locked --workspace --no-fail-fast)
           if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a dbus-run-session -- "${run[@]}"); fi
           "${run[@]}"
+      - name: Where the tests crash on Linux
+        timeout-minutes: 10
+        if: failure() && matrix.part == 'tests' && runner.os == 'Linux'
+        run: |
+          for program in $(find target/debug/deps -maxdepth 1 -name 'oddsnap_*' -type f -executable ! -name '*.so'); do
+            xvfb-run -a gdb -batch -ex run -ex 'backtrace 40' "$program" > one.txt 2>&1 || true
+            if grep -q 'received signal SIG' one.txt; then echo "== $program"; tail -60 one.txt; fi
+          done
       - name: Build the app
         timeout-minutes: 30
         if: (success() || failure()) && matrix.part == 'app'
