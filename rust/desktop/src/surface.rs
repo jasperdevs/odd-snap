@@ -1,6 +1,6 @@
 //! A window that OddSnap draws itself: the capture screen, previews, the editor, pinned captures, bars.
 
-use crate::Handle;
+use crate::{caught, Handle};
 use crate::system::surface as system;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::look::Color;
@@ -101,7 +101,8 @@ pub type Listener = dyn Fn(Handle, Input) -> bool;
 
 /// Not seen until `show`. None when the system has no window for it.
 pub fn open(start: Start, listener: std::rc::Rc<Listener>) -> Option<Handle> {
-    system::open(start, listener)
+    // A mistake in it ends only what it was doing.
+    system::open(start, std::rc::Rc::new(move |window, input| caught::run(|| listener(window, input)).unwrap_or(false)))
 }
 
 /// Without asking. Without a window this and everything below does nothing.
@@ -200,6 +201,11 @@ pub fn set_timer(window: Handle, which: usize, milliseconds: u32) {
     system::set_timer(window, which, milliseconds);
 }
 
+/// `Input::Timer` comes once, when the monitor shows its next picture. For something that moves.
+pub fn next_frame(window: Handle, which: usize) {
+    system::next_frame(window, which);
+}
+
 pub fn stop_timer(window: Handle, which: usize) {
     system::stop_timer(window, which);
 }
@@ -212,7 +218,6 @@ pub fn set_readable(window: Handle, parts: Vec<Readable>) {
 
 /// Until the button of the mouse is up: gives a file to another program. True when one took it. `picture` is what is
 /// seen under the pointer.
-#[cfg(any(not(windows), feature = "made-up"))]
 pub fn drag(window: Handle, file: &std::path::Path, picture: Option<&oddsnap_core::image::Image>) -> Result<bool, String> {
     system::drag(window, file, picture)
 }
@@ -240,7 +245,6 @@ impl Drop for Hidden {
 /// White over a part of the screen for a moment, that no picture of the screen has. `level` says how solid it is after so
 /// many milliseconds, for `length`. Nobody waits for it. `outline` is from the corner of the area, `is_window` for one
 /// with the round corners of a window.
-#[cfg(any(not(windows), feature = "made-up"))]
 pub fn flash(area: Rect, outline: Option<Vec<Point>>, is_window: bool, length: f64, level: fn(f64) -> f64) {
     system::flash(area, outline, is_window, length, level);
 }

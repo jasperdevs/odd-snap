@@ -1,15 +1,18 @@
+use super::frames::FRAME;
 use super::letters_typed::{self, letter};
 use super::picture::Picture;
 use super::wide;
+pub use super::flash::flash;
 use crate::surface::{InCaptures, Input, Kind, Listener, Start};
 use crate::Handle;
 use oddsnap_core::geometry::{Point, Rect};
+use oddsnap_core::image::Image;
 use oddsnap_core::look::Color;
 use oddsnap_core::readable::Readable;
 use oddsnap_drawing::Modifiers;
 use oddsnap_editor::{Cursor, MouseButton};
 use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::rc::Rc;
 use windows_sys::Win32::Foundation::*;
@@ -218,7 +221,7 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
     Some(handle(window))
 }
 
-unsafe fn dpi_of(monitor: HMONITOR) -> u32 {
+pub unsafe fn dpi_of(monitor: HMONITOR) -> u32 {
     use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
     let (mut dpi, mut same) = (96, 96);
     GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut same);
@@ -424,6 +427,15 @@ pub fn take_files(window: Handle) {
 pub fn set_timer(window: Handle, which: usize, milliseconds: u32) {
     // SAFETY: the window belongs to this thread.
     unsafe { SetTimer(of(window), which + TIMERS, milliseconds, None) };
+}
+
+pub fn next_frame(window: Handle, which: usize) {
+    super::frames::next(of(window), which);
+}
+
+/// The system takes the mouse from the window itself.
+pub fn drag(_window: Handle, file: &Path, picture: Option<&Image>) -> Result<bool, String> {
+    super::drag::start(file, picture)
 }
 
 pub fn stop_timer(window: Handle, which: usize) {
@@ -720,6 +732,9 @@ impl Surface {
             WM_TIMER => {
                 KillTimer(window, w);
                 self.tell(Input::Timer(w - TIMERS));
+            }
+            FRAME => {
+                self.tell(Input::Timer(w));
             }
             WM_DROPFILES => {
                 let files = files_of(w as _);

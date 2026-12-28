@@ -1,6 +1,7 @@
 //! The loop of the program: what happens outside its windows, what other threads want done here, and timers.
 
-use crate::{caught, shortcuts, tray};
+use oddsnap_desktop::caught;
+use crate::{shortcuts, tray};
 use std::cell::Cell;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicIsize, Ordering};

@@ -7,7 +7,7 @@ use crate::icons::IconCache;
 use crate::image::Image;
 use crate::look::{Color, Look, CONTROL_RADIUS, SURFACE_RADIUS};
 use crate::message::{self, Card};
-use crate::named::{Named, Role};
+use crate::readable::{Readable, Role};
 use crate::preview_buttons::{Button, Buttons, Slot};
 use crate::text::Fonts;
 
@@ -114,7 +114,7 @@ pub struct Preview {
     /// Where the button with text of a message is. None in a preview, which has other buttons.
     message: Option<Rect>,
     /// What it is or says, besides its buttons. The names are English.
-    named: Vec<Named>,
+    named: Vec<Readable>,
     points_at_action: bool,
     has_file: bool,
     /// Its picture is only the first one, so there is nothing to print or read.
@@ -217,7 +217,7 @@ impl Preview {
             Rect::new(look_px(&look, x), look_px(&look, y), size, size)
         };
         let buttons = buttons.0.iter().map(|(button, slot)| (*button, place(*slot))).collect();
-        let named = vec![Named::new(Role::Picture, "Toast preview image", "Toast preview image", Rect::new(0, 0, pw, ph))];
+        let named = vec![Readable::new(Role::Picture, "Toast preview image", "Toast preview image", Rect::new(0, 0, pw, ph))];
         Self::made(picture, buttons, None, named, look, behavior, pinned, now)
     }
 
@@ -231,7 +231,7 @@ impl Preview {
 
     #[allow(clippy::too_many_arguments)]
     fn made(
-        picture: Image, buttons: Vec<(Button, Rect)>, message: Option<Rect>, named: Vec<Named>, look: Look, behavior: Behavior, pinned: bool, now: f64,
+        picture: Image, buttons: Vec<(Button, Rect)>, message: Option<Rect>, named: Vec<Readable>, look: Look, behavior: Behavior, pinned: bool, now: f64,
     ) -> Self {
         Self {
             picture,
@@ -324,7 +324,7 @@ impl Preview {
     }
 
     /// Everything on it, for tips and screen readers. `translate` gets English.
-    pub fn named(&self, translate: &dyn Fn(&str) -> String) -> Vec<Named> {
+    pub fn readable(&self, translate: &dyn Fn(&str) -> String) -> Vec<Readable> {
         let says = |button: Button| match (button, self.copied) {
             (Button::Close, _) if self.is_message() => ("Close notification", "Close this notification."),
             (Button::Copy, Some((true, _))) => ("Copied", "Image copied to clipboard."),
@@ -333,9 +333,9 @@ impl Preview {
         };
         let buttons = self.buttons.iter().filter(|(button, _)| self.is_there(*button)).map(|(button, place)| {
             let (name, help) = says(*button);
-            Named { is_on: *button == Button::Pin && self.pinned, has_focus: self.focused == Some(Press::Button(*button)), ..Named::new(Role::Button, name, help, *place) }
+            Readable { is_on: *button == Button::Pin && self.pinned, has_focus: self.focused == Some(Press::Button(*button)), ..Readable::new(Role::Button, name, help, *place) }
         });
-        let mut all: Vec<Named> = self.named.iter().cloned().chain(buttons).collect();
+        let mut all: Vec<Readable> = self.named.iter().cloned().chain(buttons).collect();
         for part in &mut all {
             (part.name, part.help) = (translate(&part.name), translate(&part.help));
         }
@@ -344,8 +344,8 @@ impl Preview {
 
     /// The tip for where someone points, and what it is about.
     pub fn tip(&self, translate: &dyn Fn(&str) -> String) -> Option<(Rect, String)> {
-        let on_picture = |part: &Named| part.role == Role::Picture && !self.is_message();
-        let all = self.named(translate);
+        let on_picture = |part: &Readable| part.role == Role::Picture && !self.is_message();
+        let all = self.readable(translate);
         // Buttons are on top of the rest.
         let part = all.into_iter().rev().find(|part| self.pointed_at && part.place.contains(self.pointer))?;
         (!on_picture(&part)).then_some((part.place, part.help))
@@ -714,7 +714,7 @@ mod tests {
         let at = |p: &Preview, x: i32, y: i32| p.picture.pixels[(y * 320 + x) as usize];
         assert_eq!((at(&p, 100, 100), at(&p, 5, 190)), (0xFF10_80C0, pack(p.look.surface)));
         assert_ne!(at(&p, 20, 180 + 12 + 8), pack(p.look.surface));
-        let texts: Vec<String> = p.named(&str::to_owned).into_iter().filter(|part| part.role == Role::Text).map(|part| part.help).collect();
+        let texts: Vec<String> = p.readable(&str::to_owned).into_iter().filter(|part| part.role == Role::Text).map(|part| part.help).collect();
         assert_eq!(texts, ["Video recorded", "File copied to clipboard"]);
         // A recording has no picture to print.
         assert!(p.is_there(Button::Print));
@@ -770,7 +770,7 @@ mod tests {
     #[test]
     fn buttons_have_names_and_tips() {
         let mut p = preview(json!({"ShowCopy": true, "ShowDelete": true}), None);
-        let named = |p: &Preview| p.named(&|text| format!("<{text}>"));
+        let named = |p: &Preview| p.readable(&|text| format!("<{text}>"));
         let names = |p: &Preview| named(p).into_iter().filter(|part| part.role == Role::Button).map(|part| part.name).collect::<Vec<_>>();
         assert_eq!(names(&p), ["<Close preview>", "<Keep open>", "<Save preview>", "<Copy image>", "<Share>", "<Pin on top>"]);
         p.set_has_file(true);

@@ -243,6 +243,10 @@ pub mod surface {
         with(window, |made| made.timers.insert(which, milliseconds));
     }
 
+    pub fn next_frame(window: Handle, which: usize) {
+        set_timer(window, which, 16);
+    }
+
     pub fn stop_timer(window: Handle, which: usize) {
         with(window, |made| made.timers.remove(&which));
     }

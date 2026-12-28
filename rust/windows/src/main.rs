@@ -4,8 +4,6 @@
 #[cfg(windows)]
 mod beside;
 #[cfg(windows)]
-mod caught;
-#[cfg(windows)]
 mod clipboard;
 #[cfg(windows)]
 mod clipboard_read;
@@ -57,6 +55,7 @@ mod print;
 mod program;
 #[cfg(windows)]
 mod quick_bar;
+#[cfg(windows)]
 mod recent;
 #[cfg(windows)]
 mod recording;

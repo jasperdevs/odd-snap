@@ -133,8 +133,8 @@ impl Pinned {
                 }
             }
             PinAsk::Copy => {
-                if !clipboard::copy(&picture(), self.path.as_deref().filter(|path| path.is_file())) {
-                    self.host.tell_error("Copy failed", "Windows clipboard is busy or unavailable. Try again in a moment.", "");
+                if let Err(why) = clipboard::copy(&picture(), self.path.as_deref().filter(|path| path.is_file())) {
+                    self.host.tell_error("Copy failed", why, "");
                 }
             }
             PinAsk::Edit => {

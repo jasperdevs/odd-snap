@@ -4,7 +4,8 @@
 use crate::pane_window::{self, held, is_pen, now, Clicks};
 use crate::screen::{self, Monitor, Picture};
 use crate::text::WindowsFonts;
-use crate::{caught, clipboard, clipboard_read, window_list, window_parts};
+use oddsnap_desktop::caught;
+use crate::{clipboard, clipboard_read, window_list, window_parts};
 use oddsnap_core::bar::{Action, Bar, Side};
 use oddsnap_core::capture::{CaptureScreen, Options, Outcome};
 use oddsnap_core::geometry::{Point, Rect};

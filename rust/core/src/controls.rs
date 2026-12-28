@@ -230,8 +230,8 @@ impl Controls {
             name: button.label.clone(),
             shortcut: button.shortcut.to_owned(),
             place: Rect::new(place.x - corner.x, place.y - corner.y, place.w, place.h),
-            is_on: false,
             has_focus: self.focused == Some(i),
+            ..Readable::default()
         };
         self.buttons.iter().enumerate().map(one).collect()
     }

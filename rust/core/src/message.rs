@@ -5,7 +5,7 @@ use crate::geometry::{Point, Rect};
 use crate::icons::IconCache;
 use crate::image::Image;
 use crate::look::{Color, Look, CONTROL_RADIUS};
-use crate::named::{Named, Role};
+use crate::readable::{Readable, Role};
 use crate::read_text::direction;
 use crate::text::{Fonts, Style};
 use std::borrow::Cow;
@@ -35,7 +35,7 @@ pub struct Card {
     pub close: Option<Rect>,
     pub action: Option<Rect>,
     /// What is on it besides these two. Its names are English.
-    pub named: Vec<Named>,
+    pub named: Vec<Readable>,
 }
 
 /// A message that has nothing but text can take the place of another one like it.
@@ -45,9 +45,9 @@ impl Message {
     }
 }
 
-fn named_texts(title: (&str, Rect), body: (&str, Rect)) -> impl Iterator<Item = Named> {
+fn named_texts(title: (&str, Rect), body: (&str, Rect)) -> impl Iterator<Item = Readable> {
     let all = [("Toast title", title), ("Toast message", body)];
-    all.map(|(name, (text, place))| Named::new(Role::Text, name, text.trim(), place)).into_iter().filter(|text| !text.help.is_empty())
+    all.map(|(name, (text, place))| Readable::new(Role::Text, name, text.trim(), place)).into_iter().filter(|text| !text.help.is_empty())
 }
 
 const LINE: i32 = 20;
@@ -130,7 +130,7 @@ pub fn text(title: &str, body: &str, look: &Look, fonts: &mut dyn Fonts, most: i
 }
 
 impl Text {
-    pub fn named(&self, at: Point, look: &Look) -> Vec<Named> {
+    pub fn named(&self, at: Point, look: &Look) -> Vec<Readable> {
         let title = Rect::new(at.x, at.y, self.width, self.title.len() as i32 * look.px(LINE));
         let h = self.body.len() as i32 * look.px(LINE);
         named_texts((&self.whole.0, title), (&self.whole.1, Rect::new(at.x, at.y + self.height - h, self.width, h))).collect()
@@ -213,14 +213,14 @@ pub fn draw(message: &Message, look: &Look, fonts: &mut dyn Fonts, icons: &mut I
         let place = turned(Rect::new(x, (h - px(28)) / 2, px(28), px(28)));
         to.fill_round(place, radius, color);
         let help = if message.body.trim().is_empty() { "Color preview." } else { &message.body };
-        named.push(Named::new(Role::Picture, "Toast color swatch", help, place));
+        named.push(Readable::new(Role::Picture, "Toast color swatch", help, place));
         x += px(40);
     }
     if let Some(picture) = &message.picture {
         let place = turned(Rect::new(x, (h - px(inline.1)) / 2, px(inline.0), px(inline.1)));
         to.fill_round(place, radius, look.hover);
         to.edge(place, radius, look);
-        named.push(Named::new(Role::Picture, "Inline toast preview", "Preview image shown inside this notification.", place));
+        named.push(Readable::new(Role::Picture, "Inline toast preview", "Preview image shown inside this notification.", place));
         let room = place.grow(-px(inline.2));
         let share = (f64::from(room.w) / f64::from(picture.width.max(1))).min(f64::from(room.h) / f64::from(picture.height.max(1)));
         let fit = |size: i32, most: i32| ((f64::from(size) * share).round() as i32).clamp(1, most.max(1));
@@ -239,7 +239,6 @@ pub fn draw(message: &Message, look: &Look, fonts: &mut dyn Fonts, icons: &mut I
     let title_place = Rect::new(x, y, text_w, title_h);
     let body_place = Rect::new(x, y + title_h + if gap > 0 { px(gap) } else { 0 }, text_w, body.len() as i32 * px(LINE));
     named.extend(named_texts((&message.title, turned(title_place)), (&message.body, turned(body_place))));
-    let lines = title.iter().map(|l| (l, &bold, look.text)).chain(body.iter().map(|l| (l, &plain, quiet)));
     for (i, (line, style, color)) in lines.enumerate() {
         if i == title.len() && gap > 0 {
             y += px(gap);

@@ -137,6 +137,11 @@ impl<P: Pane + 'static> Window<P> {
         Some(Self(inner))
     }
 
+    /// Above the windows of all programs.
+    pub fn keep_on_top(&self) {
+        surface::raise(self.handle());
+    }
+
     /// `NO_WINDOW` once it is closed.
     pub fn handle(&self) -> Handle {
         self.0.window.get()
@@ -208,7 +213,8 @@ impl<P: Pane + 'static> Inner<P> {
         match reaction.want {
             None => {}
             Some(Want::CopyText(text)) => {
-                clipboard::copy_text(&text);
+                // The log has it when that fails.
+                let _ = clipboard::copy_text(&text);
             }
             Some(Want::PasteText) => {
                 if let Some(text) = clipboard::text() {

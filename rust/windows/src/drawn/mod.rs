@@ -4,10 +4,12 @@ pub mod beside;
 pub mod flash;
 pub mod pane_window;
 pub mod pin;
+pub mod preview;
 pub mod quick_bar;
 pub mod recent;
 pub mod recording;
 pub mod scrolling;
+pub mod temporary;
 pub mod tip;
 
 use oddsnap_core::geometry::{Point, Rect};

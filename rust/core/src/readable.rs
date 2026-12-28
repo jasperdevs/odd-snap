@@ -1,12 +1,22 @@
-//! What a screen reader is told about something that OddSnap draws itself. The window part gives it to the system.
+//! What tips and screen readers say about something that OddSnap draws itself. The window part gives it to the system.
 
 use crate::geometry::{Point, Rect};
 
-/// A button.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Role {
+    #[default]
+    Button,
+    Text,
+    Picture,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Readable {
     /// In the language of the user.
     pub name: String,
+    /// The tip, when it says more than the name. Of a text it is all of it, also when that was too long to show.
+    pub help: String,
+    pub role: Role,
     /// The key that does the same, or nothing.
     pub shortcut: String,
     /// In the window.
@@ -18,6 +28,10 @@ pub struct Readable {
 }
 
 impl Readable {
+    pub fn new(role: Role, name: &str, help: &str, place: Rect) -> Self {
+        Self { name: name.into(), help: help.into(), role, place, ..Self::default() }
+    }
+
     /// Where a click means this button.
     pub fn middle(&self) -> Point {
         Point { x: self.place.x + self.place.w / 2, y: self.place.y + self.place.h / 2 }

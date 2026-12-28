@@ -4,6 +4,8 @@ pub mod clipboard;
 mod drag;
 pub mod events;
 pub mod files;
+mod flash;
+mod frames;
 pub mod input;
 pub mod letters;
 pub mod letters_typed;

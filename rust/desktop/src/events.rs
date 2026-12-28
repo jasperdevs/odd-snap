@@ -1,7 +1,9 @@
 //! The loop of the program: what happens outside its windows, what other threads want done here, and timers.
 
 pub use crate::handle::{Handle, NO_WINDOW};
+use crate::caught;
 use crate::system::events as system;
+use std::cell::Cell;
 
 /// What happens outside the windows.
 pub enum Event {
@@ -35,9 +37,21 @@ pub enum Mouse {
     Right,
 }
 
+thread_local! {
+    static HAPPENED: Cell<Option<fn(Event)>> = const { Cell::new(None) };
+}
+
+/// A mistake in it ends only that.
+fn happened_safely(event: Event) {
+    if let Some(happened) = HAPPENED.get() {
+        caught::run(|| happened(event));
+    }
+}
+
 /// Before everything else. This thread is the main one from now on. An error, in English, when there is no screen.
 pub fn start(happened: fn(Event)) -> Result<(), String> {
-    system::start(happened)
+    HAPPENED.set(Some(happened));
+    system::start(happened_safely)
 }
 
 /// Until `quit`.
@@ -52,7 +66,9 @@ pub fn quit() {
 
 /// From any thread: does it on the main one, after what happens there now. Also while a menu or a question is open.
 pub fn post(act: impl FnOnce() + Send + 'static) {
-    system::post(Box::new(act));
+    system::post(Box::new(|| {
+        caught::run(act);
+    }));
 }
 
 /// What other threads wanted until now, for when the loop has ended.
