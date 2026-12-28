@@ -7,6 +7,7 @@ use oddsnap_core::look::Color;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
 use oddsnap_core::text::{Fonts, Style};
+use oddsnap_desktop::speaker::{Plays, Speaker, PIECE};
 use oddsnap_desktop::events::{self, Event};
 use oddsnap_desktop::surface::{self, InCaptures, Input, Kind, Start};
 use oddsnap_desktop::{clipboard, files, input, reading, recorded, screen, shortcuts, this_pc, tray, window_list, Handle, SystemFonts, NO_WINDOW};
@@ -330,7 +331,7 @@ fn try_flash(folder: &Path, area: Rect) -> Checked {
 }
 
 fn record(folder: &Path, area: Rect, format: Format, time: u64) -> Result<PathBuf, Problem> {
-    let ffmpeg = Finder::new(Vec::new()).find();
+    let ffmpeg = Finder::new(ffmpeg_folder()).find();
     if ffmpeg.is_none() && format != Format::Gif {
         return Err(not_here("there is no FFmpeg"));
     }
@@ -354,7 +355,7 @@ fn record(folder: &Path, area: Rect, format: Format, time: u64) -> Result<PathBu
 }
 
 fn frames_in(video: &Path) -> Result<usize, Problem> {
-    let ffmpeg = Finder::new(Vec::new()).find().ok_or("there is no FFmpeg")?;
+    let ffmpeg = Finder::new(ffmpeg_folder()).find().ok_or("there is no FFmpeg")?;
     let done = Command::new(ffmpeg).args(["-hide_banner", "-i"]).arg(video).args(["-map", "0:v", "-f", "null", "-"]).output().map_err(|why| why.to_string())?;
     let about = String::from_utf8_lossy(&done.stderr).into_owned();
     let count = about.rsplit("frame=").next().and_then(|rest| rest.split_whitespace().next()).and_then(|count| count.parse().ok());
@@ -378,6 +379,29 @@ fn has_icon() -> Option<bool> {
 #[cfg(not(target_os = "linux"))]
 fn has_icon() -> Option<bool> {
     None
+}
+
+/// Where `get_ffmpeg` of `oddsnap-extras` put one.
+fn ffmpeg_folder() -> Vec<PathBuf> {
+    std::env::var_os("ODDSNAP_FFMPEG").map(PathBuf::from).into_iter().collect()
+}
+
+/// Plays silence through the sound system, as the recording editor plays a film.
+fn try_speaker() -> Checked {
+    let mut speaker = Speaker::open().ok_or_else(|| not_here("no speakers"))?;
+    let start = Instant::now();
+    let mut written = 0;
+    while speaker.played() < 44_100 && start.elapsed() < Duration::from_secs(5) {
+        while speaker.has_room() && written < 88_200 {
+            require(speaker.write(&vec![0; PIECE]), "it takes no sound")?;
+            written += PIECE;
+        }
+        pump(20);
+    }
+    println!("     {} of {written} bytes after {:.2} s", speaker.played(), start.elapsed().as_secs_f64());
+    require(speaker.played() >= 44_100, "it does not go on")?;
+    speaker.reset();
+    require(speaker.played() < 44_100, "it goes on after a reset")
 }
 
 fn main() -> ExitCode {
@@ -509,7 +533,7 @@ fn everything(checks: &mut Checks, area: Rect, window: Handle, heard: &Heard) {
     });
     checks.check("A video is recorded", |folder| {
         let video = record(folder, area, Format::Mp4, 2500)?;
-        let ffmpeg = Finder::new(Vec::new()).find().ok_or("there is no FFmpeg")?;
+        let ffmpeg = Finder::new(ffmpeg_folder()).find().ok_or("there is no FFmpeg")?;
         let about = describe(&ffmpeg, &video).unwrap_or_default();
         let frames = frames_in(&video)?;
         println!("     {frames} pictures");
@@ -520,6 +544,7 @@ fn everything(checks: &mut Checks, area: Rect, window: Handle, heard: &Heard) {
         println!("     {} speakers, {} microphones", recorded::speakers().len(), recorded::microphones().len());
         Ok(())
     });
+    checks.check("Sound is played", |_| try_speaker());
     checks.check("Files go to the trash", |folder| {
         let file = std::path::absolute(folder.join("trash me.txt")).map_err(|why| why.to_string())?;
         std::fs::write(&file, "x").map_err(|why| why.to_string())?;

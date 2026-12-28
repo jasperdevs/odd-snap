@@ -83,6 +83,15 @@ if ($IsLinux) {
     xdotool mouseup 1
     Save-Look '8-captured' 2
     Assert-Runs $app 'after a capture'
+    # Once more with the shortcut of the test version.
+    $before = @(Get-ChildItem $data -Filter *.png -Recurse).Count
+    xdotool key ctrl+alt+shift+s
+    Start-Sleep 2
+    xdotool mousemove 300 200 mousedown 1 mousemove 400 300 mousemove 700 500
+    Save-Look '9-by-shortcut' 1
+    xdotool mouseup 1
+    Start-Sleep 3
+    if (@(Get-ChildItem $data -Filter *.png -Recurse).Count -le $before) { throw 'The shortcut took no picture.' }
 }
 if ($IsWindows) {
     Add-Type -Namespace Try -Name Mouse -MemberDefinition @'

@@ -76,6 +76,14 @@ jobs:
         if: success() || failure()
         run: cargo build --locked --release -p oddsnap-windows
 
+      # Everything after this uses the one that OddSnap got by itself.
+      - name: OddSnap installs FFmpeg
+        if: success() || failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/ffmpeg"
+          echo "ODDSNAP_FFMPEG=$RUNNER_TEMP/ffmpeg" >> "$GITHUB_ENV"
+          cargo run --locked -p oddsnap-extras --example get_ffmpeg -- "$RUNNER_TEMP/ffmpeg" || { [ "$RUNNER_OS" = Windows ] && echo "::warning::winget did not install FFmpeg."; }
+
       # On a screen that is only in memory, with a window manager and a sound card.
       - name: Pictures of the settings and the app on Linux
         if: (success() || failure()) && runner.os == 'Linux'

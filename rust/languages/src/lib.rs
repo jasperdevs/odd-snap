@@ -7,8 +7,10 @@ mod system;
 
 pub use system::System;
 
+use flate2::read::DeflateDecoder;
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::io::BufReader;
 
 pub const AUTO: &str = "auto";
 
@@ -21,7 +23,14 @@ pub struct Language {
     /// Between the thousands of a number.
     group: &'static str,
     minus: &'static str,
-    file: &'static str,
+    /// Packed by `build.rs`.
+    file: &'static [u8],
+}
+
+impl Language {
+    fn texts(&self) -> serde_json::Result<HashMap<String, String>> {
+        serde_json::from_reader(BufReader::new(DeflateDecoder::new(self.file)))
+    }
 }
 
 macro_rules! language {
@@ -33,7 +42,7 @@ macro_rules! language {
             right_to_left: $right_to_left,
             group: $group,
             minus: $minus,
-            file: include_str!(concat!("../../../src/OddSnap/Localization/", $code, ".json")),
+            file: include_bytes!(concat!(env!("OUT_DIR"), "/", $code, ".packed")),
         }
     };
 }
@@ -176,7 +185,7 @@ impl Texts {
         if is_english && words == System::Windows {
             return Self { language, texts: HashMap::new() };
         }
-        let mut texts = serde_json::from_str(language.file).unwrap_or_default();
+        let mut texts = language.texts().unwrap_or_default();
         system::use_words(words, language.code, &mut texts);
         if is_english {
             texts.retain(|key, text| key != text);
@@ -398,7 +407,7 @@ mod tests {
 
     #[test]
     fn every_file_has_every_text_with_the_placeholders_of_english() {
-        let read = |l: &Language| serde_json::from_str::<HashMap<String, String>>(l.file).unwrap_or_else(|e| panic!("{}: {e}", l.code));
+        let read = |l: &Language| l.texts().unwrap_or_else(|e| panic!("{}: {e}", l.code));
         let english = read(&LANGUAGES[0]);
         for language in &LANGUAGES {
             let texts = read(language);
@@ -472,7 +481,7 @@ mod tests {
 
     #[test]
     fn every_language_has_the_same_words_of_each_system() {
-        let english: HashMap<String, String> = serde_json::from_str(LANGUAGES[0].file).unwrap();
+        let english: HashMap<String, String> = LANGUAGES[0].texts().unwrap();
         for system in OTHERS {
             let words = system::own_words(system);
             assert_eq!(words.keys().map(String::as_str).collect::<BTreeSet<_>>(), LANGUAGES.iter().map(|l| l.code).collect());
@@ -488,7 +497,7 @@ mod tests {
 
     #[test]
     fn no_text_names_windows_elsewhere() {
-        let english: HashMap<String, String> = serde_json::from_str(LANGUAGES[0].file).unwrap();
+        let english: HashMap<String, String> = LANGUAGES[0].texts().unwrap();
         for system in OTHERS {
             let wrong: &[&str] = if system == System::Mac { &["Windows", "Explorer", "Recycle Bin", "Ctrl", "Strg"] } else { &["Windows", "Explorer", "Recycle Bin"] };
             for language in &LANGUAGES {
@@ -505,7 +514,7 @@ mod tests {
     fn windows_keeps_its_texts() {
         assert!(on(System::Windows, "en").texts.is_empty());
         for language in &LANGUAGES[1..] {
-            assert_eq!(on(System::Windows, language.code).texts, serde_json::from_str::<HashMap<String, String>>(language.file).unwrap());
+            assert_eq!(on(System::Windows, language.code).texts, language.texts().unwrap());
         }
     }
 

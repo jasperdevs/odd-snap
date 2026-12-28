@@ -49,8 +49,8 @@ fi
 
 # The speech model of captions runs in a library of its own.
 part() { # name, version, sha256, files in it, folder
-    local package=$work/$1.nupkg sum
-    curl -fsSL --retry 3 "https://api.nuget.org/v3-flatcontainer/$1/$2/$1.$2.nupkg" -o "$package"
+    local package=$work/$1.nupkg sum here=${NUGET_PACKAGES:-$HOME/.nuget/packages}/$1/$2/$1.$2.nupkg
+    [ -f "$here" ] && cp "$here" "$package" || curl -fsSL --retry 3 "https://api.nuget.org/v3-flatcontainer/$1/$2/$1.$2.nupkg" -o "$package"
     sum=$( (sha256sum "$package" 2>/dev/null || shasum -a 256 "$package") | cut -d' ' -f1 | tr -d '\\')
     [ "$sum" = "$3" ] || { echo "$1 is not the one that was tested." >&2; exit 1; }
     mkdir -p "$5"

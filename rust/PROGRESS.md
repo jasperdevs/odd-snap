@@ -42,6 +42,13 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
 - Not taken over on purpose: a smaller copy of the picture in a preview (it only lives for seconds), a gray "(not
   translated yet)" (every language has texts), and language files that somebody puts into the folder of the program.
 
+- `FEATURES.md` is filled in by a script from a line by line comparison with the C# code. Only what was seen in the running
+  app gets an `x`, so there is none yet.
+- The settings on Windows keep the title bar of Windows, with "Settings" and without an icon.
+- Short lists in the settings on Linux work like in other programs of GNOME: typing a letter does not jump.
+- While typing on a picture, undo takes back the typed text first and then drawings. In C# it was drawings first.
+- Keys that only count for a while (Escape, Enter while something is chosen or recorded) are not taken on Wayland outside
+  KDE, because the desktop would ask the user for each.
 - GitHub's machines use the same version of Rust as this PC (1.95.0). The first run there stopped early: a newer version had
   a new style rule, and Linux had no GTK. So nothing was tested there yet.
 
@@ -63,9 +70,10 @@ its last run on a hidden desktop, so **no window of the present app was seen yet
 | Uploads | all 23 services, AI Redirect, Google Lens | tests with servers on this PC. No real service was tried |
 | Stickers, installs, translation, captions | in the app | tests with made-up programs; a tiny speech model gave the same as Whisper.net. No real install, model or translation |
 | Sounds | all packs and events, own files, the picture of a sound | tests; all 117 made sounds are the same as in C#. Never played |
-| Languages | all texts. Adds 9 MB: pack them | tests |
+| Languages | all texts, packed to 2 MB | tests |
 | Setup and updates (Windows) | what 0.11.4 needs is at the top of `setup/src/lib.rs`. Starting with Windows, the Start menu and uninstalling work in a build with `ODDSNAP_RELEASED` | with the real `Update.exe` and a made-up program: C# to Rust, Rust to Rust, Rust to C#, a damaged package. Not tried: the real 0.11.4, Setup.exe, the Store, ARM64 |
 | Linux and Mac | `desktop` has all system functions, and the whole app is type checked for both | **Never linked and never ran.** It needs GitHub's machines, so a push |
+| The parts of 0.11.4 that were missing | since the last run: settings on Windows move and hold still like before, colours of recordings are changed on the graphics card, sound in the recording editor, FFmpeg and Python on Linux and Mac, glass and the main menu of a Mac, colours of GNOME and macOS, undo and the menu in text fields | 1,010 tests on Windows. **Never seen in the app** |
 | Setup and updates (Linux, Mac) | finding the copy, one at a time, entries, updating and removing an AppImage or .app | tests with made-up folders on Windows; the parts for the systems are type checked only |
 | Everything else | see `FEATURES.md` | |
 
@@ -73,8 +81,7 @@ its last run on a hidden desktop, so **no window of the present app was seen yet
 Trying it on real desktops.
 
 ### Left on the Mac
-Glass behind the bars that OddSnap draws, the main menu, window buttons for languages from right to left, wallpapers that
-need permission, trying it.
+Trying it.
 
 Screen readers find nothing in what OddSnap draws itself on Linux and the Mac. That is the same in the C# app.
 
@@ -82,6 +89,14 @@ Screen readers find nothing in what OddSnap draws itself on Linux and the Mac. T
 `.github/workflows/rust.yml`: clippy and tests; `desktop/examples/system_check.rs` tries every function of the system;
 `scripts/try.ps1` uses the app and takes pictures; `scripts/pack.sh` makes the packages; `scripts/update.ps1` and `update.sh`
 go from the real 0.11.4 to them and back. The scripts refuse to run without `CI`, because they open windows.
+
+## Size on Windows (x64), made with `pack.sh` on this PC
+| | 0.11.4 | Rust |
+|---|---|---|
+| Installer | 19.1 MB | 16.5 MB |
+| Portable | 16.5 MB | 13.9 MB |
+
+The program itself is 22.9 MB. 0.11.4 also needs .NET. Speed and memory are not measured yet.
 
 ## To do for the release files, at the switch
 - `release.yml` can use `scripts/pack.sh`, which already signs and names the files. It does not make small updates (delta) yet.
