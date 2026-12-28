@@ -51,6 +51,10 @@ pub trait Pane {
 
     /// In English.
     fn title(&self) -> &'static str;
+    /// Also in captures by those who want OddSnap to be left out, because it is a window like that of any other app.
+    fn is_always_seen(&self) -> bool {
+        false
+    }
     /// The smallest that the inside may be. None for a window that always has the same size.
     fn smallest(&self) -> Option<(i32, i32)>;
     /// How large the inside is when it opens.
@@ -95,6 +99,10 @@ impl From<Change> for Reaction<Ask> {
 
 impl Pane for Editor {
     type Ask = Ask;
+
+    fn is_always_seen(&self) -> bool {
+        true
+    }
 
     fn title(&self) -> &'static str {
         Editor::title()

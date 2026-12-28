@@ -10,6 +10,7 @@ path = "src/main.rs"
 
 [dependencies]
 oddsnap-core = { path = "../core" }
+oddsnap-desktop = { path = "../desktop" }
 oddsnap-drawing = { path = "../drawing" }
 oddsnap-extras = { path = "../extras" }
 oddsnap-panels = { path = "../panels" }
@@ -27,6 +28,9 @@ oddsnap-sounds = { path = "../sounds" }
 oddsnap-stickers = { path = "../stickers" }
 oddsnap-uploads = { path = "../uploads" }
 serde_json = "1.0.157"
+
+[dev-dependencies]
+oddsnap-desktop = { path = "../desktop", features = ["made-up"] }
 
 # Only for what Windows has no plain calls for, such as reading text.
 [target.'cfg(windows)'.dependencies.windows]

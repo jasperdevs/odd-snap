@@ -12,26 +12,40 @@ mod system;
 #[cfg(all(target_os = "macos", not(feature = "made-up")))]
 #[path = "mac/mod.rs"]
 mod system;
-// Windows moves here too. Until then it only has the made-up one.
-#[cfg(any(windows, feature = "made-up"))]
+#[cfg(all(windows, not(feature = "made-up")))]
+#[path = "windows/mod.rs"]
+pub mod system;
+#[cfg(feature = "made-up")]
 #[path = "made_up/mod.rs"]
 pub mod system;
 
-pub mod clipboard;
-pub mod events;
-pub mod files;
-pub mod input;
-pub mod menu;
-pub mod open_with;
-pub mod recorded;
-pub mod screen;
-pub mod shortcuts;
+mod handle;
 pub mod surface;
-pub mod this_pc;
-pub mod tray;
-pub mod window_list;
+pub mod turn_cursor;
 
-pub use system::letters::SystemFonts;
-pub use system::reading::SystemReader;
-pub use system::secrets::ThisUser;
-pub use system::sounds::SystemSounds;
+pub use handle::{Handle, NO_WINDOW};
+
+/// Not there yet for Windows, where it is still part of the program.
+macro_rules! not_yet_for_windows {
+    ($($item:item)*) => { $(#[cfg(any(not(windows), feature = "made-up"))] $item)* };
+}
+
+not_yet_for_windows! {
+    pub mod clipboard;
+    pub mod events;
+    pub mod files;
+    pub mod input;
+    pub mod menu;
+    pub mod open_with;
+    pub mod recorded;
+    pub mod screen;
+    pub mod shortcuts;
+    pub mod this_pc;
+    pub mod tray;
+    pub mod window_list;
+
+    pub use system::letters::SystemFonts;
+    pub use system::reading::SystemReader;
+    pub use system::secrets::ThisUser;
+    pub use system::sounds::SystemSounds;
+}

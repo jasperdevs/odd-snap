@@ -13,6 +13,10 @@ mod dialogs;
 mod drag;
 #[cfg(windows)]
 mod drawings;
+// Those of all systems. Windows still has its own ones, until its part of `oddsnap-desktop` is complete.
+#[cfg(any(test, not(windows)))]
+#[cfg_attr(windows, allow(dead_code))]
+mod drawn;
 #[cfg(windows)]
 mod editor_window;
 #[cfg(windows)]

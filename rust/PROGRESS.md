@@ -21,12 +21,18 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
 - On "auto", Windows in zh-CN, zh-TW or pt-AO gets English, as in the C# app. Probably a bug there; kept for now.
 
 - Tests open no windows and make no sound unless the user agreed: a hidden desktop does not hide beeps. This also goes
+  for `check` in `settings-window`. What needs a window stays "not seen" here.
 - Google Lens gets a link through the same upload everywhere. In the C# app the button of the preview and the shortcut did it in two ways.
 - Private info is hidden before a capture is copied or shown, on another thread. When the text cannot be read, nothing is uploaded and a message says so.
 - A capture that can still become smaller for the size limit is copied as a picture only, because its file can get another name.
 - Setup saves every change at once, like the settings, and not when a page is left.
 - The lists with languages in the text window jump to what is typed. In the C# app they could be filtered.
-  for `check` in `settings-window`. What needs a window stays "not seen" here.
+- What OddSnap draws itself gets one set of windows for all systems (`windows/src/drawn`). `desktop` says what each system
+  has to do for them: `surface.rs` is a window that takes pixels. It has a part for Windows, macOS and Linux, and a
+  made-up one in memory, so windows are tested without opening any.
+- On Linux what OddSnap draws goes through X11 or Xwayland, because Wayland lets no program place its windows. Settings
+  are GTK 4 with libadwaita. On a Mac everything is AppKit.
+- A file is only deleted for good when the user said so. Without a recycle bin nothing is deleted, and that is told.
 
 ## Parts
 | Part | State | Checked how |
@@ -45,15 +51,19 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
 | Icon by the clock (Windows) | white or black, a red dot while recording, tips, what a click does. Left: History, middle click | 2 tests, only as a picture |
 | Log | a file per day, without secrets | tests |
 | Scrolling captures (Windows) | in the app: choosing, automatic and by hand, holding Down, status, end of the page, joining. Left: its sounds | 5 tests: a made-up page that moves is joined pixel for pixel, by hand, and failing pictures. **Its windows never ran**, for the same reason as recording. Not tried: a real page, holding Down |
-| Recording (Windows) | in the app: area or window, format, changing the area, countdown, border, bar with pause and discard, pointer, clicks and keys, sound, camera, saving, history, clipboard, tray menu, GIF shortcut; one that runs is saved when the program ends. Left: its editor, installing FFmpeg from the message, captions, uploads, the start and stop sounds, a preview with buttons, HDR on the graphics card, sources on Mac and Linux | 71 tests, and one in the app that makes a GIF with keys on it through the same way as the app. The bar, border and countdown looked at as a picture in memory. **The windows themselves never ran**: tests may not open windows now. Not tried: microphone, camera, clicks, HDR, long ones, a real screen from start to end |
+| Recording (Windows) | in the app: area or window, format, changing the area, countdown, border, bar with pause and discard, pointer, clicks and keys, sound, camera, saving, history, clipboard, tray menu, GIF shortcut; one that runs is saved when the program ends. Left: HDR on the graphics card, sources on Mac and Linux | 71 tests, and one in the app that makes a GIF with keys on it through the same way as the app. The bar, border and countdown looked at as a picture in memory. **The windows themselves never ran**: tests may not open windows now. Not tried: microphone, camera, clicks, HDR, long ones, a real screen from start to end |
 | Drawings | all tools, picking, turning, changing, undo, and the file they are kept in. Not used by the app yet. Left: typing with a caret, the bars and pickers | 39 tests, 18,000 random steps against a full redraw. Lines, shapes, pen and highlight compared with pixels of the C# app; the rest looked at. Not tried: files between both apps |
 | Stickers | cutting out on this PC and with both services, Python way, models and downloads, brush, outline, shadow, kept stickers. In the app: making one, what is missing, saving, history. Left: the window to change one, downloads from the settings, jobs that go on in the background | 29 tests; compared with the C# code on 8 pictures: outline, shadow and brush are the same, a cutout differs by at most 2.6 of 255 to the eye. Not tried: a real model, graphics card, real services |
 | Setup and updates (Windows) | what 0.11.4 needs is at the top of `setup/src/lib.rs`: its own updater can install a Rust version, and that can go back. Also start with Windows, one copy at a time, commands, removal, Store. In the app: one copy at a time, commands, the steps of the updater, looking for and installing an update from the settings. Entries for starting with Windows and the Start menu wait for the switch, and so does the button to uninstall. `IS_RELEASED` in `windows/src/program.rs` turns the test names off. Left: when "What's new" is due, and the release files listed below | 44 tests. With the real `Update.exe`, a made-up program and a server on this PC: C# to Rust, Rust to Rust, Rust to C#, a damaged package. Not tried: the real 0.11.4 and its packages, Setup.exe, entries that `Update.exe` writes, the Store, ARM64 |
 | Picture tools | sizes, WebP, opening files, backdrops, hiding private info, joining a scrolled page, PDF, Office. In the app: WebP, hiding private info, backdrop, longest side and largest file size after a capture, PDF. Left in the app: Office | 49 tests, and one in the app that reads a picture with a word hidden; compared with the C# code on made-up pictures: WebP, hiding and joining give the same, backdrops differ by under 0.3 of 255 in all but three. Differs: photos are turned as their EXIF data says. Not tried: text read by Windows, Office |
-| Editor and drawing on captures | `Board` for the capture screen, `Editor` for its window: all tools, bars, colors, fonts, typing, crop, zoom, background, saving. Not used by the app yet. Left: the windows, dialogs, and emoji pictures | 59 tests, and 22 pictures with real letters, 16 of them looked at. 4K: 3 ms per mouse move, 280 ms to open. Not tried: a real window, pen, typing Chinese or Japanese, next to the C# editor |
+| Editor and drawing on captures | in the app on Windows: the editor, drawing on the capture screen, stickers, pins, background, and drawings that are kept with a capture. Letters that are put together are taken from Windows | 110 tests, and 22 pictures with real letters, 16 of them looked at. 4K: 3 ms per mouse move, 280 ms to open. **The windows never ran.** Not tried: pen, typing Chinese or Japanese, next to the C# editor |
+| Recording editor | in the app on Windows: cuts, speed, crop, sound, captions, saving, and opening by itself after a recording. Differs: one drag is one step to undo | tests with FFmpeg and a made-up recording. **The window never ran**, and no sound was played |
+| Quick toolbar, bar at every edge | in the app on Windows | tests, pictures; the window never ran |
+| Windows for all systems | pins, quick toolbar, recent captures, editor windows and dialogs, recording, scrolling, flash. Left: the capture screen and the preview, and moving Windows onto them | tests with made-up windows |
+| Mac and Linux | what each has to do is written down (`desktop/src`). Being written: both systems, and the settings with GTK and AppKit | only type checks on this PC. **Nothing ran.** It needs GitHub's machines, so a push |
 | Sounds | all packs and events, own files, volume, silence while the sound of the PC is recorded. In the app: captures, messages, text, codes, colors, recordings, uploads, and choosing and hearing them in the settings. Left: the picture of the sound in the settings. `src/OddSnap/Assets` has three recordings that have to move with it | 27 tests; all 117 made sounds are the same as in C#, own files in 6 formats nearly so. **Never played.** Mac and Linux left |
 | Everything else | see `FEATURES.md` | |
-| Installs, translation, captions | FFmpeg and Python with winget, the three translators, the speech model, background jobs, and the texts and buttons of the settings for them. Not used by the app yet. FFmpeg on Mac and Linux left. The four Whisper files have to come with the app | 33 tests with made-up programs; a tiny speech model gave the same as Whisper.net. No real install, translation or speech was tried |
+| Installs, translation, captions | FFmpeg and Python with winget, the three translators, the speech model, background jobs, and the texts and buttons of the settings for them. In the app on Windows. FFmpeg on Mac and Linux left. The four Whisper files have to come with the app | 33 tests with made-up programs; a tiny speech model gave the same as Whisper.net. No real install, translation or speech was tried |
 | Small windows | what is in them and what they do: the text window with translation, setup, what's new, how it works with its moving picture. Each system still has to draw them | 10 tests; five pictures of the demo looked at |
 
 ## To do for the release files, at the switch
@@ -69,6 +79,7 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
 - Two copies that are open at once write over each other's lists of texts, colors and codes.
 
 ## Packages used
+- Linux: gtk4, gdk4-x11, libadwaita, x11rb, zbus, libloading (ISC). macOS: the objc2 packages, block2, dispatch2 (MIT, or Zlib or Apache)
 All MIT or Apache, some with BSD-3, ISC or Unicode-3.0 parts below them.
 - System calls: windows-sys, windows, and for the settings window windows-core, -collections, -future, -numerics
 - Codes: rxing (the same library as now, in Rust; brings chrono, num, regex, encoding_rs, codepage-437)

@@ -1,6 +1,6 @@
 //! A window that OddSnap draws itself: the capture screen, previews, the editor, pinned captures, bars.
 
-use crate::events::Handle;
+use crate::Handle;
 use crate::system::surface as system;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::look::Color;
@@ -212,6 +212,7 @@ pub fn set_readable(window: Handle, parts: Vec<Readable>) {
 
 /// Until the button of the mouse is up: gives a file to another program. True when one took it. `picture` is what is
 /// seen under the pointer.
+#[cfg(any(not(windows), feature = "made-up"))]
 pub fn drag(window: Handle, file: &std::path::Path, picture: Option<&oddsnap_core::image::Image>) -> Result<bool, String> {
     system::drag(window, file, picture)
 }
@@ -239,6 +240,7 @@ impl Drop for Hidden {
 /// White over a part of the screen for a moment, that no picture of the screen has. `level` says how solid it is after so
 /// many milliseconds, for `length`. Nobody waits for it. `outline` is from the corner of the area, `is_window` for one
 /// with the round corners of a window.
+#[cfg(any(not(windows), feature = "made-up"))]
 pub fn flash(area: Rect, outline: Option<Vec<Point>>, is_window: bool, length: f64, level: fn(f64) -> f64) {
     system::flash(area, outline, is_window, length, level);
 }

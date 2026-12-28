@@ -2300,6 +2300,7 @@ dependencies = [
  "oddsnap-pictures",
  "oddsnap-recording",
  "oddsnap-sounds",
+ "windows-sys 0.61.2",
  "x11rb",
  "zbus",
 ]
@@ -2507,6 +2508,7 @@ name = "oddsnap-windows"
 version = "0.0.1"
 dependencies = [
  "oddsnap-core",
+ "oddsnap-desktop",
  "oddsnap-drawing",
  "oddsnap-editor",
  "oddsnap-extras",
