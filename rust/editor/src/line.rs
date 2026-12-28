@@ -41,9 +41,14 @@ impl Line {
         Self { caret: text.len(), anchor: text.len(), text, composing: None }
     }
 
-    #[cfg(test)]
-    fn text(&self) -> String {
+    pub fn text(&self) -> String {
         self.text.iter().collect()
+    }
+
+    /// Lets go of what is too much, at the end.
+    pub fn limit(&mut self, most: usize) {
+        self.text.truncate(most);
+        (self.caret, self.anchor) = (self.caret.min(most), self.anchor.min(most));
     }
 
     /// With what is still being put together.
@@ -228,10 +233,9 @@ pub fn closest(carets: &[i32], x: i32) -> usize {
 }
 
 /// From where to where a selection reaches. Text in two directions can need several parts.
-pub fn parts(carets: &[i32], selection: Range<usize>) -> Vec<(i32, i32)> {
+pub fn parts(edges: &[(i32, i32)], selection: Range<usize>) -> Vec<(i32, i32)> {
     let mut parts: Vec<(i32, i32)> = Vec::new();
-    for i in selection {
-        let (Some(a), Some(b)) = (carets.get(i), carets.get(i + 1)) else { break };
+    for (a, b) in edges.iter().skip(selection.start).take(selection.len()) {
         let (left, right) = (*a.min(b), *a.max(b));
         match parts.last_mut() {
             Some(last) if last.0 <= right && left <= last.1 => *last = (last.0.min(left), last.1.max(right)),
@@ -308,8 +312,11 @@ mod tests {
     fn clicks_and_selections_work_from_the_right_too() {
         let hebrew = [30, 20, 10, 0];
         assert_eq!((closest(&hebrew, 40), closest(&hebrew, 18), closest(&hebrew, -5)), (0, 1, 3));
-        assert_eq!(parts(&hebrew, 0..2), [(10, 30)]);
-        assert_eq!(parts(&[0, 10, 40, 30, 20, 50], 1..3), [(10, 40)]);
-        assert_eq!(parts(&[0, 10], 0..0), []);
+        assert_eq!(parts(&[(30, 20), (20, 10), (10, 0)], 0..2), [(10, 30)]);
+        // Two letters from the left, then three from the right.
+        let mixed = [(0, 10), (10, 20), (50, 40), (40, 30), (30, 20)];
+        assert_eq!(parts(&mixed, 0..2), [(0, 20)]);
+        assert_eq!(parts(&mixed, 1..3), [(10, 20), (40, 50)]);
+        assert_eq!(parts(&mixed, 0..0), []);
     }
 }

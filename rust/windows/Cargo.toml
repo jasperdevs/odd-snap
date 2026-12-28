@@ -13,6 +13,8 @@ oddsnap-core = { path = "../core" }
 oddsnap-drawing = { path = "../drawing" }
 oddsnap-extras = { path = "../extras" }
 oddsnap-panels = { path = "../panels" }
+oddsnap-editor = { path = "../editor" }
+oddsnap-gallery = { path = "../gallery" }
 oddsnap-history = { path = "../history" }
 oddsnap-languages = { path = "../languages" }
 oddsnap-pages = { path = "../pages" }

@@ -16,6 +16,18 @@ const LAST: i64 = 3_155_378_975_999_999_999;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Moment(pub i64);
 
+/// A moment as people read it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Clock {
+    pub year: i32,
+    pub month: u32,
+    pub day: u32,
+    pub hour: u32,
+    pub minute: u32,
+    /// One more for every day, to tell which day is before another.
+    pub day_number: i64,
+}
+
 /// The clock and time zone of the user, asked for by the app.
 #[derive(Clone, Copy, Debug)]
 pub struct Now {
@@ -44,6 +56,19 @@ impl Moment {
     /// As `DateTime.Now` and the dates of files are saved.
     pub fn local(time: SystemTime) -> Self {
         Self((utc_ticks(time) as u64 | LOCAL) as i64)
+    }
+
+    /// From ticks in UTC, as the search index counts.
+    pub fn from_utc_ticks(ticks: i64) -> Self {
+        Self((ticks as u64 | UTC) as i64)
+    }
+
+    /// The day and time that a clock shows which is this far ahead of UTC.
+    pub fn on_clock(self, offset_minutes: i32) -> Clock {
+        let ticks = self.utc_ticks(offset_minutes) + minutes(offset_minutes);
+        let day_number = ticks.div_euclid(DAY);
+        let ((year, month, day), minute) = (date(day_number), ticks.rem_euclid(DAY) / SECOND / 60);
+        Clock { year: year as i32, month: month as u32, day: day as u32, hour: (minute / 60) as u32, minute: (minute % 60) as u32, day_number }
     }
 
     /// The offset is only needed for a date without a time zone, which is taken as local time.
@@ -203,6 +228,17 @@ mod tests {
             let (year, month, date) = date(day);
             assert_eq!(days(year, month, date), day);
         }
+    }
+
+    #[test]
+    fn a_clock_shows_local_time() {
+        let late = Moment::parse("2026-12-31T23:30:05Z").unwrap();
+        let clock = late.on_clock(60);
+        assert_eq!((clock.year, clock.month, clock.day, clock.hour, clock.minute), (2027, 1, 1, 0, 30));
+        assert_eq!(late.on_clock(0).day_number + 1, clock.day_number);
+        assert_eq!(Moment::from_utc_ticks(late.utc_ticks(0)), late);
+        // Without a time zone it is what the clock showed.
+        assert_eq!(Moment::parse("2026-07-01T08:15:00").unwrap().on_clock(-300).hour, 8);
     }
 
     #[test]

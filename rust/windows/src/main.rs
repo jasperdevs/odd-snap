@@ -6,7 +6,13 @@ mod beside;
 #[cfg(windows)]
 mod clipboard;
 #[cfg(windows)]
+mod clipboard_read;
+#[cfg(windows)]
+mod dialogs;
+#[cfg(windows)]
 mod drag;
+#[cfg(windows)]
+mod editor_window;
 #[cfg(windows)]
 mod files;
 #[cfg(windows)]
@@ -24,13 +30,21 @@ mod office;
 #[cfg(windows)]
 mod overlay;
 #[cfg(windows)]
+mod pane_window;
+#[cfg(windows)]
+mod pin;
+#[cfg(windows)]
 mod pointer;
+#[cfg(windows)]
+mod popup;
 #[cfg(windows)]
 mod preview;
 #[cfg(windows)]
 mod print;
 #[cfg(windows)]
 mod program;
+#[cfg(windows)]
+mod recent;
 #[cfg(windows)]
 mod recording;
 #[cfg(windows)]
@@ -43,6 +57,8 @@ mod secrets;
 mod selftest;
 #[cfg(windows)]
 mod share;
+#[cfg(windows)]
+mod sticker_window;
 #[cfg(windows)]
 mod text;
 #[cfg(windows)]

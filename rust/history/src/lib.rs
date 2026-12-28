@@ -48,8 +48,8 @@ mod tests;
 pub use entry::{kind_for_path, Entry, Kind, Note, NoteKind};
 pub use history::{delete_recording, History, Host, Places, Recycle, Retention};
 pub use matching::{normalize, score};
-pub use moment::{Moment, Now};
-pub use paths::stable_key;
+pub use moment::{Clock, Moment, Now};
+pub use paths::{key as path_key, stable_key};
 pub use search::{ReadState, Record, SearchIndex, Sources};
 
 #[derive(Debug)]

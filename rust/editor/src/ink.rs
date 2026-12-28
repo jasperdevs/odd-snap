@@ -71,6 +71,12 @@ pub fn canvas_back(look: &Look) -> u8 {
     if is_dark(look) { 32 } else { 243 }
 }
 
+/// For the title of a window.
+pub fn title_back(look: &Look) -> Color {
+    let back = canvas_back(look);
+    Color::rgb(back, back, back)
+}
+
 /// Behind the buttons at the bottom of the editor.
 pub fn window_back(look: &Look) -> Color {
     if is_dark(look) { Color::rgb(28, 28, 28) } else { Color::rgb(245, 245, 245) }

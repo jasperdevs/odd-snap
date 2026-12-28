@@ -81,7 +81,14 @@ mod pictures {
     use oddsnap_core::tools::ALL;
     use oddsnap_drawing::{Document, Modifiers};
     use oddsnap_editor::editor::{opening_size, Settings};
+    use oddsnap_editor::background::{BackgroundWindow, Setup};
+    use oddsnap_editor::form::Skin;
+    use oddsnap_editor::pane::Pane;
+    use oddsnap_editor::pin::Pin;
+    use oddsnap_editor::questions::{Question, SizeQuestion, SmallerQuestion};
+    use oddsnap_editor::sticker::StickerWindow;
     use oddsnap_editor::{keys, toolset, Button, Choices, Editor, Mouse, MouseButton, Options, What};
+    use oddsnap_pictures::backdrop::Style;
     use serde_json::json;
     use std::cell::RefCell;
     use std::path::Path;
@@ -172,7 +179,93 @@ mod pictures {
         }
     }
 
+    fn skin(dark: bool, scale: f32, right_to_left: bool) -> Skin {
+        let look = Look::new(dark, if dark { Color::rgb(76, 194, 255) } else { Color::rgb(0, 103, 192) }, scale);
+        let fonts = Rc::new(RefCell::new(super::text::WindowsFonts::default()));
+        Skin { look, has_contrast: false, fonts, words: Rc::new(str::to_owned), right_to_left }
+    }
+
+    /// A window as it opens, after some input.
+    fn window<P: Pane>(folder: &Path, name: &str, mut pane: P, input: impl FnOnce(&mut P)) {
+        let (width, height) = pane.opening_size();
+        pane.resize(width, height);
+        input(&mut pane);
+        let mut pixels = vec![0; (width * height) as usize];
+        pane.draw(&mut pixels, Rect::new(0, 0, width, height));
+        save(folder, name, &pixels, width, height);
+    }
+
+    fn save(folder: &Path, name: &str, pixels: &[u32], width: i32, height: i32) {
+        let bytes: Vec<u8> = pixels.iter().flat_map(|pixel| [(pixel >> 16) as u8, (pixel >> 8) as u8, *pixel as u8]).collect();
+        let file = std::fs::File::create(folder.join(format!("{name}.png"))).expect("a file");
+        let mut png = png::Encoder::new(file, width as u32, height as u32);
+        png.set_color(png::ColorType::Rgb);
+        png.write_header().and_then(|mut to| to.write_image_data(&bytes)).expect("a picture");
+    }
+
+    fn at(what: What, x: i32, y: i32, now: u64) -> Mouse {
+        Mouse { what, at: Point { x, y }, held: NONE, pen: false, now }
+    }
+
+    fn sticker(with_source: bool) -> oddsnap_stickers::Document {
+        let picture = picture(500, 360);
+        let is_in = |i: usize| ((i % 500) as f32 - 230.0).hypot((i / 500) as f32 - 180.0) < 130.0;
+        let cut = Image { pixels: picture.pixels.iter().enumerate().map(|(i, pixel)| if is_in(i) { *pixel } else { 0 }).collect(), ..picture };
+        if with_source { oddsnap_stickers::Document::new(&picture, &cut, true, true).expect("the same shape") } else { oddsnap_stickers::Document::from_sticker(cut) }
+    }
+
+    fn windows(folder: &Path) {
+        for (theme, dark, scale, right_to_left) in [("dark", true, 1.0, false), ("light", false, 1.0, false), ("rtl", true, 1.5, true)] {
+            let skin = || skin(dark, scale, right_to_left);
+            let name = |name: &str| format!("window {theme} {name}");
+            window(folder, &name("discard"), Question::discard(skin()), |_| ());
+            window(folder, &name("resize"), SizeQuestion::new(skin(), (1920, 1080)), |_| ());
+            window(folder, &name("smaller"), SmallerQuestion::new(skin(), 63_400_000, false, '.'), |pane| {
+                let (x, y) = ((100.0 * scale) as i32, (70.0 * scale) as i32);
+                pane.mouse(at(What::Move, x, y, 1000));
+            });
+            window(folder, &name("smaller saving"), SmallerQuestion::new(skin(), 63_400_000, true, ','), |pane| {
+                pane.key(keys::ENTER, NONE, 5);
+                pane.progress(0.42);
+            });
+            let setup = |look: Style| Setup { screenshot: picture(900, 560), look, action: "Apply", can_remove: true, for_every: Some(false), wallpaper: None, own_picture: None };
+            window(folder, &name("background"), BackgroundWindow::new(skin(), setup(Style::default())), |_| ());
+            let own = Style { own_color_list: Some("#FF8A5C, #7A5CFF".into()), ..Style::of(Style::OWN_COLORS) };
+            window(folder, &name("background colors"), BackgroundWindow::new(skin(), setup(own)), |pane| {
+                let (x, y) = (pane.opening_size().0 / 2, (300.0 * scale) as i32);
+                let x = if right_to_left { x / 4 } else { x + x / 2 };
+                pane.mouse(at(What::Move, x, y, 1000));
+                (0..5).for_each(|_| drop(pane.mouse(at(What::Wheel(false), x, y, 1000))));
+                pane.key(keys::TAB, NONE, 1000);
+            });
+            window(folder, &name("background none"), BackgroundWindow::new(skin(), setup(Style::of(Style::TRANSPARENT))), |pane| {
+                let x = if right_to_left { 60 } else { 700 };
+                pane.mouse(at(What::Move, x, (90.0 * scale) as i32, 1000));
+                pane.tick(2000);
+            });
+            window(folder, &name("sticker"), StickerWindow::new(skin(), sticker(true)), |pane| {
+                pane.mouse(at(What::Move, 600, 300, 1000));
+                pane.mouse(at(What::Press(MouseButton::Left, 1), 600, 300, 1000));
+                pane.mouse(at(What::Move, 700, 420, 1000));
+                pane.mouse(at(What::Release(MouseButton::Left), 700, 420, 1000));
+            });
+            window(folder, &name("sticker alone"), StickerWindow::new(skin(), sticker(false)), |pane| {
+                pane.mouse(at(What::Move, 420, 300, 1000));
+                pane.mouse(at(What::Press(MouseButton::Left, 1), 420, 300, 1000));
+                pane.mouse(at(What::Move, 520, 300, 1000));
+            });
+        }
+        let look = skin(true, 1.0, false).look;
+        let mut pin = Pin::new(picture(500, 300), look, Rect::new(0, 0, 800, 500), Rect::new(0, 0, 800, 500));
+        pin.moved(Point { x: 400, y: 250 });
+        let place = pin.place();
+        let mut pixels = vec![0; (place.w * place.h) as usize];
+        pin.draw(&mut pixels);
+        save(folder, "window pin", &pixels, place.w, place.h);
+    }
+
     pub fn all(folder: &Path) {
+        windows(folder);
         for (dark, theme) in [(true, "dark"), (false, "light")] {
             let mut on = Try::new(folder, dark, 1.0, picture(900, 560));
             on.drag((300, 300), (500, 220));

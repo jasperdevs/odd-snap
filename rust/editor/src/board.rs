@@ -1315,13 +1315,13 @@ impl Board {
     /// The caret, then what is selected, then a line below letters that are still being put together. Each with how much
     /// of it is seen.
     pub(crate) fn caret(&self, typed: &Typed, line: &Line) -> Vec<(Rect, u8)> {
-        let carets = self.with_fonts(|fonts| fonts.carets(&line.shown(), &typed.style));
+        let (carets, edges) = self.with_fonts(|fonts| (fonts.carets(&line.shown(), &typed.style), fonts.edges(&line.shown(), &typed.style)));
         let (top, bottom) = (typed.frame.y + 3, typed.frame.bottom() - 3);
         let place = |(left, right): (i32, i32), top: i32, bottom: i32| Rect::edges(typed.start.x + left, top, typed.start.x + right, bottom);
         let at = typed.start.x + carets.get(line.caret()).copied().unwrap_or(0) - 1;
         let caret = (Rect::new(at, top, 2, (bottom - top).max(1)), self.caret_alpha());
-        let selected = line::parts(&carets, line.selection()).into_iter().map(|part| (place(part, top, top + (bottom - top).max(16)), 90));
-        let composed = line::parts(&carets, line.composed()).into_iter().map(|part| (place(part, bottom - 2, bottom), 255));
+        let selected = line::parts(&edges, line.selection()).into_iter().map(|part| (place(part, top, top + (bottom - top).max(16)), 90));
+        let composed = line::parts(&edges, line.composed()).into_iter().map(|part| (place(part, bottom - 2, bottom), 255));
         std::iter::once(caret).chain(selected).chain(composed).collect()
     }
 

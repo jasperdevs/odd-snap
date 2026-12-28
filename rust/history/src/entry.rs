@@ -75,6 +75,12 @@ pub struct Note {
     pub(crate) id: Option<i64>,
 }
 
+impl Note {
+    pub fn new(text: &str, format: &str, captured_at: Moment) -> Self {
+        Self { text: text.into(), format: format.into(), captured_at, id: None }
+    }
+}
+
 pub(crate) fn is_supported(path: &str) -> bool {
     matches!(paths::ending(path).as_str(), "png" | "jpg" | "jpeg" | "bmp" | "gif" | "webp" | "mp4" | "webm" | "mkv")
 }

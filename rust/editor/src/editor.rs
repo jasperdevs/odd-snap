@@ -238,6 +238,11 @@ impl Editor {
         &self.board
     }
 
+    /// The inside of the window.
+    pub fn size(&self) -> (i32, i32) {
+        self.size
+    }
+
     /// The English title of the window.
     pub fn title() -> &'static str {
         "Edit picture"
@@ -977,7 +982,8 @@ impl Editor {
                 _ => {}
             }
         }
-        if held.ctrl && code == keys::S {
+        // Both together write a letter on many keyboards.
+        if held.ctrl && !held.alt && code == keys::S {
             return self.save(held.shift);
         }
         let tool = self.board.tool();

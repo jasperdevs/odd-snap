@@ -17,10 +17,11 @@ pub fn name((group, row, control): At) -> String {
     format!("c{group}_{row}_{control}")
 }
 
-/// For between quotes. A { at the start would be a command.
+/// For between quotes. A { at the start would be a command. Codes and texts from pictures can have signs that XML forbids.
 pub fn quoted(text: &str) -> String {
     let start = if text.starts_with('{') { "{}" } else { "" };
-    let text = text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\n', "&#10;");
+    let is_forbidden = |c: char| (c < ' ' && c != '\n' && c != '\t') || matches!(c, '\u{fffe}' | '\u{ffff}');
+    let text = text.replace("\r\n", "\n").replace(is_forbidden, " ").replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\n', "&#10;");
     format!("{start}{text}")
 }
 
@@ -316,12 +317,12 @@ pub fn menu(pages: &[Page], texts: &Texts) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use oddsnap_pages::pages;
 
     /// Good enough for what is written here: every element ends, and no attribute is there twice.
-    fn check(xaml: &str) {
+    pub fn check(xaml: &str) {
         let mut open: Vec<&str> = Vec::new();
         for part in xaml.split('<').skip(1) {
             let (tag, _) = part.split_once('>').expect(part);
@@ -360,6 +361,7 @@ mod tests {
     #[test]
     fn text_never_becomes_a_command() {
         assert_eq!(quoted("{year}"), "{}{year}");
+        assert_eq!(quoted("a\r\n\u{1d}\0b"), "a&#10;  b");
         assert_eq!(quoted("a \"b\" <c> & d\ne"), "a &quot;b&quot; &lt;c&gt; &amp; d&#10;e");
     }
 }

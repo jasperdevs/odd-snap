@@ -1,9 +1,11 @@
 //! The window itself, its menu and its pages. There is one at a time, on the thread that opened it.
 
 use crate::bindings::*;
+use crate::cards;
 use crate::page::{self, name, At, Writer};
 use crate::xaml::{boxed, find, focus, load, on_click, reported, routed, set_text, show, to_middle};
 use crate::dialogs::choose_folder;
+use crate::history::{self, Gallery, Mail};
 use crate::look;
 use oddsnap_core::key_names::{self, HERE};
 use oddsnap_core::preview_buttons::Button;
@@ -58,7 +60,7 @@ pub struct Hearing {
 
 pub struct Window {
     pub start: Start,
-    handle: HWND,
+    pub handle: HWND,
     /// The window of Windows with the controls in it.
     inside: HWND,
     source: DesktopWindowXamlSource,
@@ -79,6 +81,9 @@ pub struct Window {
     pub picked: Cell<Option<Button>>,
     /// What is under the search field: the line that shows it, its page and where it is there.
     found: RefCell<Vec<(IInspectable, usize, Hit)>>,
+    /// The captures, once someone looked at them.
+    pub history: RefCell<Option<Rc<Gallery>>>,
+    pub mail: Mail,
 }
 
 thread_local! {
@@ -251,6 +256,15 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
                 window.dark.set(is_dark());
                 reported(colour(handle, &window.root.borrow(), window.dark.get()));
             }
+            (history::MAIL, Some(window)) => {
+                window.mail.open(&window);
+                return 0;
+            }
+            (WM_TIMER, Some(window)) => {
+                KillTimer(handle, w);
+                reported(window.history_timer(w));
+                return 0;
+            }
             (WM_CLOSE, Some(window)) => {
                 reported(window.keep_texts());
                 DestroyWindow(handle);
@@ -332,6 +346,8 @@ impl Window {
             hearing: RefCell::new(None),
             picked: Cell::new(None),
             found: RefCell::default(),
+            history: RefCell::new(None),
+            mail: Mail::new(handle),
         };
         Ok(Rc::new(window))
     }
@@ -358,6 +374,7 @@ impl Window {
         root.SetFlowDirection(if texts.language.right_to_left { FlowDirection::RightToLeft } else { FlowDirection::LeftToRight })?;
         self.built.borrow_mut().clear();
         self.lists.borrow_mut().clear();
+        self.history.replace(None);
         self.root.replace(root.clone());
         self.source.SetContent(&root)?;
         // SAFETY: the window is open.
@@ -451,13 +468,19 @@ impl Window {
         if split.DisplayMode()? == SplitViewDisplayMode::Overlay {
             split.SetIsPaneOpen(false)?;
         }
-        self.refresh()
+        self.refresh()?;
+        self.history_shown(p)
     }
 
     fn build(&self, p: usize) -> Result<FrameworkElement> {
         let (texts, app) = (self.texts(), &self.start.app);
         let writer = Writer { texts: &texts, more: &|more| app.more(more) };
-        let page: FrameworkElement = load(&writer.page(&pages()[p]))?;
+        let is_history = history::is_there(p);
+        let mut text = writer.page(&pages()[p]);
+        if is_history {
+            text = cards::frame(&text, &texts);
+        }
+        let page: FrameworkElement = load(&text)?;
         for (at, row, control) in controls(&pages()[p]) {
             if let Kind::Choice { more: Some(more), .. } = control.kind {
                 self.more.borrow_mut().insert((p, at), app.more(more));
@@ -483,6 +506,9 @@ impl Window {
             }
         }
         self.built.borrow_mut().insert(p, page.clone());
+        if is_history {
+            self.start_history(&page)?;
+        }
         Ok(page)
     }
 
@@ -668,6 +694,7 @@ impl Window {
         let done = self.fill_page(p, &page);
         self.filling.set(false);
         self.fit()?;
+        self.history_follows()?;
         done
     }
 
@@ -852,6 +879,9 @@ impl Window {
                 let groups = &pages()[p].groups;
                 let of = |g: usize| groups[g].rows.iter().position(|r| std::ptr::eq(r, *row)).map(|r| (g, r));
                 let Some((g, r)) = (0..groups.len()).find_map(of) else { return Ok(()) };
+                if history::is_there(p) {
+                    history::show_settings(&page, true)?;
+                }
                 if groups[g].fold.is_some() {
                     let first = (0..=g).rev().take_while(|n| groups[*n].fold == groups[g].fold).last().unwrap_or(g);
                     unfold(&page, first, Some(true))?;

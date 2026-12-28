@@ -149,7 +149,7 @@ impl Layout {
             let hint = ink.shortened(hint, &font, inside.w);
             ink.text(&hint, &font, inside, Side::Left, look.muted);
         } else {
-            for (left, right) in crate::line::parts(&carets, search.selection()) {
+            for (left, right) in crate::line::parts(&ink.fonts.edges(&shown, &font), search.selection()) {
                 let part = Rect::edges(inside.x + left - shift, area.y + self.px(7), inside.x + right - shift, area.bottom() - self.px(7));
                 ink.to.fill(part.intersect(inside), faded(look.accent, 90));
             }
@@ -209,7 +209,7 @@ impl Layout {
 }
 
 /// The columns of a mask from `shift` on.
-fn cut(cover: &[u8], width: i32, shift: i32, wide: i32) -> Vec<u8> {
+pub fn cut(cover: &[u8], width: i32, shift: i32, wide: i32) -> Vec<u8> {
     if wide <= 0 || width <= 0 {
         return Vec::new();
     }

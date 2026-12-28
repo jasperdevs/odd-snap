@@ -1,8 +1,9 @@
 //! The picture in the window of the editor, larger or smaller than it is, with squares around it.
 
+use oddsnap_core::canvas::Canvas;
 use oddsnap_core::geometry::Rect;
 use oddsnap_core::image::Image;
-use oddsnap_core::look::Look;
+use oddsnap_core::look::{Color, Look};
 use std::collections::VecDeque;
 
 /// From here on the pixels themselves are shown.
@@ -54,8 +55,6 @@ pub fn renew(window: &mut Image, area: Rect, picture: &Image, place: Rect, look:
     if area.is_empty() || picture.width < 1 || picture.height < 1 {
         return;
     }
-    let across = shares(picture.width, place.x, place.w, area.x..area.right());
-    let down = shares(picture.height, place.y, place.h, area.y..area.bottom());
     let over = |pixel: u32| {
         let part = |shift: u32| (pixel >> shift & 255) as f32;
         match pixel >> 24 {
@@ -67,8 +66,23 @@ pub fn renew(window: &mut Image, area: Rect, picture: &Image, place: Rect, look:
             }
         }
     };
+    sample(picture, place, area, true, over, |x, y, color| {
+        let [b, g, r] = color.map(|v| v.round().clamp(0.0, 255.0) as u32);
+        window.pixels[y as usize * stride + x as usize] = 0xFF00_0000 | r << 16 | g << 8 | b;
+    });
+}
+
+/// Gives the pixels of an area where a picture is shown at `place`. `read` takes one of the picture apart, and `put`
+/// gets what they are together. `sharp` shows the pixels themselves when it is much larger.
+pub fn sample<const N: usize>(picture: &Image, place: Rect, area: Rect, sharp: bool, read: impl Fn(u32) -> [f32; N], mut put: impl FnMut(i32, i32, [f32; N])) {
+    let area = area.intersect(place);
+    if area.is_empty() || picture.width < 1 || picture.height < 1 {
+        return;
+    }
+    let across = shares(picture.width, place.x, place.w, area.x..area.right(), sharp);
+    let down = shares(picture.height, place.y, place.h, area.y..area.bottom(), sharp);
     // Rows that are already as wide as they are shown. The next row needs most of them again.
-    let mut rows: VecDeque<Vec<[f32; 3]>> = VecDeque::new();
+    let mut rows: VecDeque<Vec<[f32; N]>> = VecDeque::new();
     let mut first = 0;
     for ((from, parts), y) in down.iter().zip(area.y..) {
         while first < *from && !rows.is_empty() {
@@ -81,26 +95,52 @@ pub fn renew(window: &mut Image, area: Rect, picture: &Image, place: Rect, look:
         while first + rows.len() < from + parts.len() {
             let start = (first + rows.len()) * picture.width as usize;
             let row = &picture.pixels[start..start + picture.width as usize];
-            rows.push_back(across.iter().map(|(from, parts)| sum(row[*from..].iter().zip(parts).map(|(pixel, part)| (over(*pixel), *part)))).collect());
+            rows.push_back(across.iter().map(|(from, parts)| sum(row[*from..].iter().zip(parts).map(|(pixel, part)| (read(*pixel), *part)))).collect());
         }
-        let row = &mut window.pixels[y as usize * stride + area.x as usize..][..area.w as usize];
-        for (x, pixel) in row.iter_mut().enumerate() {
-            let [b, g, r] = sum(rows.iter().zip(parts).map(|(row, part)| (row[x], *part))).map(|v| v.round().clamp(0.0, 255.0) as u32);
-            *pixel = 0xFF00_0000 | r << 16 | g << 8 | b;
+        for (i, x) in (area.x..area.right()).enumerate() {
+            put(x, y, sum(rows.iter().zip(parts).map(|(row, part)| (row[i], *part))));
         }
     }
 }
 
-fn sum(parts: impl Iterator<Item = ([f32; 3], f32)>) -> [f32; 3] {
-    parts.fold([0.0; 3], |all, (color, part)| [all[0] + color[0] * part, all[1] + color[1] * part, all[2] + color[2] * part])
+/// A picture that can be see-through over what is there already. `is_multiplied` when its colors are multiplied by its
+/// alpha, and `opacity` goes to 1.
+pub fn put(to: &mut Canvas, picture: &Image, is_multiplied: bool, place: Rect, clip: Rect, opacity: f32) {
+    let area = clip.intersect(place);
+    if area.is_empty() {
+        return;
+    }
+    let mut colors = Vec::with_capacity(area.w as usize * area.h as usize);
+    let read = |pixel: u32| {
+        let alpha = (pixel >> 24) as f32;
+        let part = |shift: u32| (pixel >> shift & 255) as f32 * if is_multiplied { 1.0 } else { alpha / 255.0 };
+        [part(0), part(8), part(16), alpha]
+    };
+    sample(picture, place, area, false, read, |_, _, [b, g, r, a]| {
+        let part = |v: f32| if a > 0.0 { (v * 255.0 / a).round().clamp(0.0, 255.0) as u8 } else { 0 };
+        colors.push(Color::argb((a * opacity).round().clamp(0.0, 255.0) as u8, part(r), part(g), part(b)));
+    });
+    to.fill_round_with(area, 0.0, |x, y| colors[((y - area.y) * area.w + x - area.x) as usize]);
+}
+
+/// Squares behind what is see-through.
+pub fn checkerboard(to: &mut Canvas, area: Rect, square: i32, squares: [Color; 2]) {
+    to.fill_round_with(area, 0.0, |x, y| squares[((x / square + y / square) % 2) as usize]);
+}
+
+fn sum<const N: usize>(parts: impl Iterator<Item = ([f32; N], f32)>) -> [f32; N] {
+    parts.fold([0.0; N], |mut all, (color, part)| {
+        all.iter_mut().zip(color).for_each(|(all, color)| *all += color * part);
+        all
+    })
 }
 
 /// For each pixel of the window the first one of the picture it shows, and how much of each from there on.
-fn shares(size: i32, start: i32, shown: i32, pixels: std::ops::Range<i32>) -> Vec<(usize, Vec<f32>)> {
+fn shares(size: i32, start: i32, shown: i32, pixels: std::ops::Range<i32>, sharp: bool) -> Vec<(usize, Vec<f32>)> {
     let step = size as f32 / shown.max(1) as f32;
     let share = |x: i32| {
         let middle = (x - start) as f32 * step + step / 2.0;
-        if step == 1.0 || step <= 1.0 / SHARP_FROM {
+        if step == 1.0 || sharp && step <= 1.0 / SHARP_FROM {
             return ((middle as i32).clamp(0, size - 1) as usize, vec![1.0]);
         }
         let (reach, wide) = if step > 1.0 { (2.0 * step, step) } else { (1.0, 1.0) };

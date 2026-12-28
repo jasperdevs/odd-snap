@@ -4,7 +4,7 @@ use sha1::{Digest, Sha1};
 use std::path::{Component, Path, PathBuf};
 
 /// The same for paths that only differ in upper and lower case, like `StringComparer.OrdinalIgnoreCase`.
-pub(crate) fn key(path: &str) -> String {
+pub fn key(path: &str) -> String {
     let upper = |c: char| {
         let mut upper = c.to_uppercase();
         match (upper.next(), upper.next()) {

@@ -39,6 +39,11 @@ pub trait Fonts {
     /// Where the caret is before each character and after the last one, in pixels from the left of its line.
     fn carets(&mut self, line: &str, style: &Style) -> Vec<i32>;
 
+    /// Where each character starts and ends. In a text with both directions of writing the next one can be elsewhere.
+    fn edges(&mut self, line: &str, style: &Style) -> Vec<(i32, i32)> {
+        self.carets(line, style).windows(2).map(|two| (two[0], two[1])).collect()
+    }
+
     /// One emoji in its own colors, as pixels with see-through parts not multiplied. None if the system has no picture.
     fn emoji(&mut self, emoji: &str, size: i32) -> Option<crate::image::Image>;
 
