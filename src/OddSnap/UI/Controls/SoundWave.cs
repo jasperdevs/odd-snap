@@ -35,6 +35,7 @@ public sealed class SoundWave : FrameworkElement
         _before = [.. _levels.Select((level, i) => Between(_before[i], level, changed))];
         _levels = SoundService.GetLevels(wav, Bars);
         Move(ChangedProperty, 0, 1, Change);
+        InvalidateVisual(); // without animations nothing else has changed
     }
 
     public void Play(TimeSpan length)

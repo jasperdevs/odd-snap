@@ -14,6 +14,7 @@
 - The first press of the capture shortcut after a start is no longer ignored when Fast capture is on.
 - Escape cancels a capture while the bar is still opening.
 - The editor no longer freezes for seconds when it opens the captions of a long recording.
+- The sound in Settings is no longer a flat line when animations are off.
 - Uploads no longer wait for the same broken host every time.
 - **Linux and Mac:** The timeline of the recording editor can be dragged.
 - **Linux:** On COSMIC, buttons no longer flicker, the preview opens in its corner, and the pointer has the right look and size.
