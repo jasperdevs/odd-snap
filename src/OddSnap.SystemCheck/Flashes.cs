@@ -83,7 +83,7 @@ internal static class Flashes
             using (var without = Shoot())
                 require(At(without, inside) == At(plain, inside), "it is in the picture");
             ObjC.Send(flash, "setSharingType:", 1);
-            Thread.Sleep(100);
+            pump(200); // only then does macOS put it into pictures
         }
 
         using (var with = OperatingSystem.IsMacOS() ? MacScreen.CaptureOwnWindows(area) : Shoot())
