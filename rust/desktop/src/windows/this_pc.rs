@@ -2,7 +2,7 @@
 
 use super::surface::handle;
 use crate::handle::Handle;
-use std::ptr::{null, null_mut};
+use std::ptr::null;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use windows_sys::Win32::Foundation::{FILETIME, SYSTEMTIME};
 use windows_sys::Win32::Globalization::{GetDateFormatEx, GetTimeFormatEx, GetUserDefaultUILanguage, LCIDToLocaleName, DATE_SHORTDATE, TIME_NOSECONDS};
