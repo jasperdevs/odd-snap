@@ -4,7 +4,6 @@
 //! `done` of `open` comes once, on the thread of the app, when the window is closed and the file can be used.
 
 mod film;
-mod sound;
 
 use crate::dialogs::skin;
 use crate::editor_window::{is_same, setup, Host};

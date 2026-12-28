@@ -254,7 +254,7 @@ mod pictures {
                 pane.key(keys::ENTER, NONE, 5);
                 pane.progress(0.42);
             });
-            let setup = |look: Style| Setup { screenshot: picture(900, 560), look, action: "Apply", can_remove: true, for_every: Some(false), wallpaper: None, own_picture: None };
+            let setup = |look: Style| Setup { screenshot: picture(900, 560), look, action: "Apply", can_remove: true, for_every: Some(false), wallpaper: None, asks_for_wallpaper: false, own_picture: None };
             window(folder, &name("background"), BackgroundWindow::new(skin(), setup(Style::default())), |_| ());
             let own = Style { own_color_list: Some("#FF8A5C, #7A5CFF".into()), ..Style::of(Style::OWN_COLORS) };
             window(folder, &name("background colors"), BackgroundWindow::new(skin(), setup(own)), |pane| {

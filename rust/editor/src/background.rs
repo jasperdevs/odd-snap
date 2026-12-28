@@ -41,6 +41,8 @@ const TILE: (i32, i32) = (60, 48);
 pub enum Chosen {
     /// The user picks a file. Give it to `picture_chosen`.
     PickPicture,
+    /// The system asks whether OddSnap may see the wallpaper. Give it to `wallpaper_chosen`.
+    AskWallpaper,
     /// `for_every` is for `backdrop::remember`, together with what `BackgroundWindow::was_for_every` says.
     Look { look: Box<Style>, for_every: bool },
     Remove,
@@ -58,6 +60,8 @@ pub struct Setup {
     /// None when there is nothing to choose, because it always is.
     pub for_every: Option<bool>,
     pub wallpaper: Option<Image>,
+    /// There is one, but the system asks the user before OddSnap can see it.
+    pub asks_for_wallpaper: bool,
     /// The picture at the `image_path` of the look.
     pub own_picture: Option<Image>,
 }
@@ -100,23 +104,25 @@ fn covering(picture: &Image, (width, height): (i32, i32)) -> Image {
 
 impl BackgroundWindow {
     pub fn new(skin: Skin, setup: Setup) -> Self {
-        let Setup { screenshot, look, action, can_remove, for_every, wallpaper, own_picture } = setup;
+        let Setup { screenshot, look, action, can_remove, for_every, wallpaper, asks_for_wallpaper, own_picture } = setup;
         let sample = with_longest_side(&screenshot, PREVIEW).unwrap_or(screenshot);
         let mut form = Form::new(skin);
 
         let (mut backgrounds, mut swatches) = (Vec::new(), Vec::new());
         for (name, text) in backdrop::backgrounds() {
-            if name == Style::WALLPAPER && wallpaper.is_none() {
+            if name == Style::WALLPAPER && wallpaper.is_none() && !asks_for_wallpaper {
                 continue;
             }
             let icon = match name {
                 Style::MATCH => Some("picker"),
                 Style::OWN_COLORS => Some("edit"),
                 Style::OWN_IMAGE => Some("plus"),
+                Style::WALLPAPER if wallpaper.is_none() => Some("fullscreen"),
                 _ => None,
             };
             let picture = match name {
                 Style::OWN_COLORS | Style::OWN_IMAGE | Style::TRANSPARENT => None,
+                Style::WALLPAPER if wallpaper.is_none() => None,
                 _ => backdrop::render_background(&sample, &Style::of(name), wallpaper.as_ref(), 96, 96),
             };
             let item = form.add((BACKGROUND, backgrounds.len()), &text, Control::Tile { picture: None, icon, is_on: look.background == name });
@@ -190,6 +196,15 @@ impl BackgroundWindow {
         if let Some((path, picture)) = picture {
             (self.look.image_path, self.own_picture) = (Some(path), Some(picture));
             self.set_background(Style::OWN_IMAGE);
+        }
+        Reaction::redraw(self.form.all())
+    }
+
+    /// None when the user said no.
+    pub fn wallpaper_chosen(&mut self, picture: Option<Image>) -> Reaction<Chosen> {
+        if let Some(picture) = picture {
+            self.wallpaper = Some(picture);
+            self.set_background(Style::WALLPAPER);
         }
         Reaction::redraw(self.form.all())
     }
@@ -388,6 +403,9 @@ impl Dialog for BackgroundWindow {
                 let name = self.backgrounds[index];
                 if name == Style::OWN_IMAGE {
                     return Reaction::own(Chosen::PickPicture);
+                }
+                if name == Style::WALLPAPER && self.wallpaper.is_none() {
+                    return Reaction::own(Chosen::AskWallpaper);
                 }
                 self.set_background(name);
             }

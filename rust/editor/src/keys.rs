@@ -103,6 +103,13 @@ fn shown_as(shortcut: &str, style: Style) -> String {
         None => shortcut.rsplit_once('+').unwrap_or(("", shortcut)),
     };
     let signs = [("Alt", '\u{2325}'), ("Shift", '\u{21E7}'), ("Ctrl", '\u{2318}')];
+    let key = match key {
+        "Up" => "\u{2191}",
+        "Down" => "\u{2193}",
+        "Left" => "\u{2190}",
+        "Right" => "\u{2192}",
+        key => key,
+    };
     signs.iter().filter(|(name, _)| held.split('+').any(|key| key == *name)).map(|(_, sign)| *sign).chain(key.chars()).collect()
 }
 
@@ -115,6 +122,7 @@ mod tests {
         let all = |shortcut| [Style::Windows, Style::Linux, Style::Mac].map(|style| shown_as(shortcut, style));
         assert_eq!(all("Ctrl+Y"), ["Ctrl+Y", "Ctrl+Shift+Z", "\u{21E7}\u{2318}Z"]);
         assert_eq!(all("Ctrl++"), ["Ctrl++", "Ctrl++", "\u{2318}+"]);
+        assert_eq!(all("Alt+Up"), ["Alt+Up", "Alt+Up", "\u{2325}\u{2191}"]);
         assert_eq!(all("Del"), ["Del"; 3]);
     }
 }

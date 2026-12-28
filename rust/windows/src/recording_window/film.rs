@@ -4,8 +4,8 @@
 //! Only what holds `gate` may have the recording open. Before the file is replaced everything else has to let go of it, or
 //! Windows does not allow it. If saving fails they go on by themselves.
 
-use super::sound::{Sound, WaveOut};
 use crate::files;
+use oddsnap_desktop::speaker::{Sound, Speaker};
 use oddsnap_desktop::SystemFonts;
 use oddsnap_core::image::Image;
 use oddsnap_editor::recording::{picture_count, pictures_per_second, strip_wants, Film, STRIP_WIDTH};
@@ -340,7 +340,7 @@ fn steps(mut tell: impl FnMut(f64)) -> impl FnMut(f64) {
 /// The pictures and the sound for the window.
 pub struct Playing {
     player: Player,
-    sound: Option<Sound<WaveOut>>,
+    sound: Option<Sound>,
     /// No speakers, for example. The picture still plays.
     is_silent: bool,
     reading: Arc<Reading>,
@@ -383,7 +383,7 @@ impl Film for Playing {
             return;
         }
         if self.sound.is_none() && plays {
-            self.sound = Sound::open(&self.reading.sound_file(), WaveOut::open);
+            self.sound = Sound::open(&self.reading.sound_file(), Speaker::open);
             self.is_silent = self.sound.is_none();
         }
         if self.sound.as_mut().is_some_and(|sound| !sound.follow(time, plays)) {

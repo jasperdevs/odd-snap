@@ -291,11 +291,12 @@ impl<P: Pane + 'static> Inner<P> {
     }
 
     fn show_menu(&self, menu: &Menu) {
-        let row = |(i, entry): (usize, &oddsnap_editor::Entry)| {
+        let rows = |(i, entry): (usize, &oddsnap_editor::Entry)| {
             let (text, shortcut) = (entry.label.clone(), entry.shortcut.clone());
-            Row::Entry(Entry { id: i + 1, text, shortcut, icon: entry.icon, is_chosen: entry.is_chosen, is_off: !entry.is_enabled })
+            let line = entry.starts_group.then_some(Row::Line);
+            line.into_iter().chain([Row::Entry(Entry { id: i + 1, text, shortcut, icon: entry.icon, is_chosen: entry.is_chosen, is_off: !entry.is_enabled })])
         };
-        let rows: Vec<Row> = menu.entries.iter().enumerate().map(row).collect();
+        let rows: Vec<Row> = menu.entries.iter().enumerate().flat_map(rows).collect();
         let area = surface::area(self.window.get());
         // Its button is pressed, but the menu gets it when it is let go.
         self.let_go();

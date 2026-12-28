@@ -252,7 +252,7 @@ fn a_smaller_file_has_a_limit_below_its_size() {
 }
 
 fn background(look: Style, for_every: Option<bool>) -> Rig<BackgroundWindow> {
-    let setup = Setup { screenshot: picture(300, 200), look, action: "Apply", can_remove: true, for_every, wallpaper: None, own_picture: None };
+    let setup = Setup { screenshot: picture(300, 200), look, action: "Apply", can_remove: true, for_every, wallpaper: None, asks_for_wallpaper: true, own_picture: None };
     Rig::new(BackgroundWindow::new(skin(false), setup))
 }
 
@@ -290,6 +290,15 @@ fn own_colors_and_pictures() {
     one.wait(30);
     let look = chosen(one.click("Apply")).0;
     assert_eq!((&*look.background, look.own_color_list.as_deref()), ("colors", Some("#FF8A5C, #7A5CFF")));
+    assert_eq!(one.click("Desktop wallpaper"), own(Chosen::AskWallpaper));
+    let reaction = one.pane.wallpaper_chosen(None);
+    one.follow(reaction);
+    assert_eq!(chosen(one.click("Apply")).0.background, "colors");
+    let reaction = one.pane.wallpaper_chosen(Some(picture(50, 50)));
+    one.follow(reaction);
+    assert_eq!(chosen(one.click("Apply")).0.background, Style::WALLPAPER);
+    assert!(one.pane.picture().is_some());
+    one.click("Your own colors");
     // Nothing changes until there is a picture.
     assert_eq!(one.click("Choose a picture..."), own(Chosen::PickPicture));
     let reaction = one.pane.picture_chosen(None);

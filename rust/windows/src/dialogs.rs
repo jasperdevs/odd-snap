@@ -88,7 +88,7 @@ pub fn background(setup: Setup, about: About, failed: impl Fn(String) + 'static,
     let wallpaper = screen::wallpaper().and_then(|path| open::file(&path).ok());
     let own_picture = look.image_path.as_ref().filter(|_| look.background == Style::OWN_IMAGE).and_then(|path| open::file(path.as_ref()).ok());
     let make = |opening: &Opening| {
-        let about = background::Setup { screenshot, look, action, can_remove, for_every, wallpaper, own_picture };
+        let about = background::Setup { screenshot, look, action, can_remove, for_every, wallpaper, asks_for_wallpaper: screen::asks_for_wallpaper(), own_picture };
         BackgroundWindow::new(skin(opening, words, right_to_left), about)
     };
     let answer = std::rc::Rc::new(Cell::new(Some(answer)));
@@ -105,6 +105,11 @@ pub fn background(setup: Setup, about: About, failed: impl Fn(String) + 'static,
                     }
                 });
                 window.tell(|pane| pane.picture_chosen(picture));
+                return;
+            }
+            Chosen::AskWallpaper => {
+                let picture = screen::wallpaper_anyway().and_then(|path| open::file(&path).ok());
+                window.tell(|pane| pane.wallpaper_chosen(picture));
                 return;
             }
             Chosen::Look { look, for_every } => {
