@@ -43,7 +43,7 @@ struct Button {
 }
 
 pub struct QuickBar {
-    look: Look,
+    pub look: Look,
     /// On the screen.
     pub place: Rect,
     buttons: Vec<Button>,

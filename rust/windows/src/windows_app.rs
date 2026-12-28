@@ -267,6 +267,7 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
     settings_window::keep_out(!app.values.borrow().is_on("ShowOddSnapUiInScreenshots"));
     settings_window::follow(app.texts.borrow().language.code, !app.settings.borrow().animations);
     this_pc::set_language(&app.settings.borrow().language);
+    this_pc::set_direction(app.texts.borrow().language.right_to_left);
     settings_window::when_listening(shortcuts::listen);
     idle::wait();
     past::forget_old(&app);
@@ -393,6 +394,7 @@ impl App {
             self.texts.replace(Rc::new(Texts::new(&settings.language, &this_pc::language())));
             self.speaker.set_language(&settings.language);
             this_pc::set_language(&settings.language);
+            this_pc::set_direction(self.texts.borrow().language.right_to_left);
         }
         screen::be_compatible(settings.compatible);
         self.settings.replace(settings);

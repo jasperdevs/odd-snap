@@ -293,6 +293,14 @@ impl Preview {
         self.message.is_some()
     }
 
+    /// Where its surface can be glass: nowhere when it is only a picture. And the pictures, which stay as they are.
+    pub fn glass(&self) -> (Rect, Vec<Rect>) {
+        let (w, h) = self.size();
+        let pictures: Vec<Rect> = self.readable(&str::to_owned).iter().filter(|part| part.role == Role::Picture).map(|part| part.place).collect();
+        let all = Rect::new(0, 0, w, h);
+        if pictures.contains(&all) { (Rect::EMPTY, Vec::new()) } else { (all, pictures) }
+    }
+
     pub fn size(&self) -> (i32, i32) {
         (self.picture.width, self.picture.height)
     }

@@ -27,7 +27,7 @@ pub struct Button {
 
 pub struct Controls {
     pub area: Rect,
-    look: Look,
+    pub look: Look,
     status: String,
     dot: Option<Color>,
     buttons: Vec<(Button, Rect)>,

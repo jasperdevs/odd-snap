@@ -177,7 +177,7 @@ impl Changes {
             }
         }
         if let Some(style) = &self.backdrop {
-            let file = if style.background == Style::WALLPAPER { screen::wallpaper() } else { style.image_path.clone().map(PathBuf::from) };
+            let file = if style.background == Style::WALLPAPER { screen::wallpaper_anyway() } else { style.image_path.clone().map(PathBuf::from) };
             let picture = file.filter(|_| style.needs_picture()).and_then(|file| open::file(&file).ok());
             match backdrop::render(&image, style, picture.as_ref()) {
                 Some(with_it) => {

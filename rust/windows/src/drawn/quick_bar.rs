@@ -70,6 +70,7 @@ impl Open {
     fn draw(&self) {
         let bar = self.bar.borrow();
         let image = bar.picture(&mut self.icons.borrow_mut(), &mut *fonts().borrow_mut());
+        surface::set_glass(self.window.get(), &bar.look, Rect::new(0, 0, image.width, image.height), &[]);
         put(self.window.get(), corner(bar.place), &image);
         surface::set_readable(self.window.get(), bar.readable());
     }

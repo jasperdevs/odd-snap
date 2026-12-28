@@ -8,8 +8,8 @@ use oddsnap_core::look::{Look, CONTROL_RADIUS};
 use oddsnap_desktop::surface::{self, InCaptures};
 use oddsnap_desktop::Handle;
 
-/// As long as Windows waits.
-const DELAY: u32 = 500;
+/// Shorter than what Windows waits.
+const DELAY: u32 = 80;
 
 #[derive(Default)]
 pub struct Tip {

@@ -328,13 +328,14 @@ fn update(window: Handle) {
         let (width, height) = open.preview.size();
         let mut picture = Image { pixels: vec![0; width as usize * height as usize], width, height };
         ICONS.with_borrow_mut(|icons| open.preview.draw(&mut picture.pixels, icons, now));
-        (frame, Point { x: open.home.x + frame.offset.x, y: open.home.y + frame.offset.y }, picture)
+        (frame, Point { x: open.home.x + frame.offset.x, y: open.home.y + frame.offset.y }, picture, open.look, open.preview.glass())
     });
-    let Some((frame, at, picture)) = shown else { return };
+    let Some((frame, at, picture, look, (glass, solid))) = shown else { return };
     if frame.gone {
         return close(window);
     }
     surface::set_opacity(window, frame.opacity);
+    surface::set_glass(window, &look, glass, &solid);
     put(window, at, &picture);
     match frame.again_in {
         Some(wait) if wait > 0.0 => surface::set_timer(window, CHANGE, (wait.ceil() as u32).max(10)),

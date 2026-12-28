@@ -145,6 +145,7 @@ impl Inside {
         let parts = &mut *self.parts.borrow_mut();
         let picture = parts.controls.picture(&mut parts.icons, &mut *fonts().borrow_mut());
         let bar = corner(parts.controls.area);
+        surface::set_glass(self.bar.get(), &parts.controls.look, Rect::new(0, 0, picture.width, picture.height), &[]);
         put(self.bar.get(), bar, &picture);
         surface::set_readable(self.bar.get(), parts.controls.readable(bar));
     }
