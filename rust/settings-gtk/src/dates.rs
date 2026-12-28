@@ -85,7 +85,8 @@ impl Language {
             let name = CString::new(name).ok()?;
             // SAFETY: the name lives until the call is done, and there is nothing to change.
             let made = unsafe { libc::newlocale(libc::LC_TIME_MASK | libc::LC_CTYPE_MASK, name.as_ptr(), std::ptr::null_mut()) };
-            (!made.is_null()).then_some(Self(made))
+            // Not `then_some`: that would make one of nothing, and freeing it ends the program.
+            (!made.is_null()).then(|| Self(made))
         })
     }
 

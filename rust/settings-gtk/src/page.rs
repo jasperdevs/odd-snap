@@ -512,10 +512,8 @@ impl Writer<'_> {
                     }
                     None => gtk4::DropDown::builder().model(&labels).valign(middle).build().upcast(),
                 };
-                if pictures.iter().any(Option::is_some) {
-                    list.set_property("factory", with_pictures(pictures.clone(), self.scale, false));
-                    list.set_property("list-factory", with_pictures(pictures, self.scale, true));
-                }
+                list.set_property("factory", lines(pictures.clone(), self.scale, false));
+                list.set_property("list-factory", lines(pictures, self.scale, true));
                 Made::Choice(list)
             }
             Kind::Number { min, max } => {
@@ -627,13 +625,15 @@ impl Writer<'_> {
     }
 }
 
-/// Lines of a list with the picture of each before it. In the open list, the one that is chosen has a sign.
-fn with_pictures(pictures: Rc<Vec<Option<Picture>>>, scale: Scale, is_open: bool) -> gtk4::SignalListItemFactory {
+/// Lines of a list, with the picture of each before it if there are any. In the open list, the one that is chosen has a
+/// sign. Those of GTK itself get so little room next to a long text that only the start of a short name is left.
+fn lines(pictures: Rc<Vec<Option<Picture>>>, scale: Scale, is_open: bool) -> gtk4::SignalListItemFactory {
     let lines = gtk4::SignalListItemFactory::new();
+    let has_pictures = pictures.iter().any(Option::is_some);
     lines.connect_setup(move |_, item| {
         let Some(item) = item.downcast_ref::<gtk4::ListItem>() else { return };
         let line = gtk4::Box::builder().spacing(scale.of(8)).build();
-        line.append(&adw::Bin::new());
+        line.append(&adw::Bin::builder().visible(has_pictures).build());
         let text = label("", &[]);
         text.set_wrap(false);
         line.append(&text);
@@ -654,7 +654,12 @@ fn with_pictures(pictures: Rc<Vec<Option<Picture>>>, scale: Scale, is_open: bool
         let (Some(place), Some(text)) = (place, text) else { return };
         let shown = pictures.get(item.position() as usize).copied().flatten().and_then(|one| picture(one, scale.of(16)));
         place.set_child(shown.as_ref());
-        text.set_text(&item.item().and_downcast::<gtk4::StringObject>().map(|text| text.string()).unwrap_or_default());
+        let says = item.item().and_downcast::<gtk4::StringObject>().map(|text| text.string()).unwrap_or_default();
+        text.set_text(&says);
+        if !is_open {
+            // The names of microphones can be much longer.
+            text.set_width_chars(says.chars().count().min(20) as i32);
+        }
     });
     lines
 }

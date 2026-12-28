@@ -430,7 +430,7 @@ pub(super) fn make_smaller(app: &Rc<App>, path: PathBuf) {
         number: next_number(),
         path,
         is_recording,
-        smaller: RefCell::new(Smaller::new(file.len(), is_recording, this_pc::decimal())),
+        smaller: RefCell::new(Smaller::new(file.len(), is_recording, app.texts.borrow().language.decimal)),
         cancel: Arc::default(),
     });
     if let Some(old) = OPEN_SMALLER.replace(Some(shown.clone())) {
@@ -544,7 +544,7 @@ pub(super) fn added_recording(app: &App, path: &Path) {
         record::track(app, path);
     }
     let size = path.metadata().map_or(0, |file| file.len());
-    let body = format!("{} \u{b7} {}", path.file_name().unwrap_or_default().to_string_lossy(), oddsnap_panels::size_text(size, this_pc::decimal()));
+    let body = format!("{} \u{b7} {}", path.file_name().unwrap_or_default().to_string_lossy(), oddsnap_panels::size_text(size, app.texts.borrow().language.decimal));
     app.sounds.play(Heard::Capture);
     app.show_quietly_with(Message { title: app.text("Recording saved"), body, ..Default::default() }, path);
 }

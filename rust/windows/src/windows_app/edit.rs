@@ -423,7 +423,7 @@ impl RecordingHost for Desk {
     }
 
     fn decimal(&self) -> char {
-        this_pc::decimal()
+        app().map_or('.', |app| app.texts.borrow().language.decimal)
     }
 
     fn translator(&self) -> Arc<oddsnap_uploads::Translate> {

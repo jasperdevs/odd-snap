@@ -524,10 +524,6 @@ pub mod this_pc {
 
     pub fn set_direction(_right_to_left: bool) {}
 
-    pub fn decimal() -> char {
-        '.'
-    }
-
     pub fn date(moment: std::time::SystemTime) -> String {
         format!("{} days", super::files::seconds_here(moment).0 / 86400)
     }

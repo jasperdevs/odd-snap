@@ -176,11 +176,9 @@ pub fn open(start: Start) -> Result<()> {
         if handle.is_null() {
             return Err(windows_core::Error::from_thread());
         }
-        // Only the title is in the bar. The taskbar still shows the icon.
-        let no_icon = WTA_OPTIONS { dwFlags: WTNCA_NODRAWICON, dwMask: WTNCA_NODRAWICON };
-        SetWindowThemeAttribute(handle, WTA_NONCLIENT, (&raw const no_icon).cast(), size_of::<WTA_OPTIONS>() as u32);
         handle
     };
+    hide_icon(handle);
     let page = start.page.and_then(|title| pages().iter().position(|p| p.title == title)).unwrap_or(0);
     let made = Window::new(start, handle, look).and_then(|window| {
         OPEN.set(Some(window.clone()));
@@ -219,6 +217,13 @@ pub fn keep_out(keeps: bool) {
     KEEPS_OUT.set(keeps);
     current().iter().for_each(|window| leave_out(window.handle));
     crate::small::all().into_iter().for_each(leave_out);
+}
+
+/// Only the title is in the bar. The taskbar still shows the icon.
+pub(crate) fn hide_icon(handle: HWND) {
+    let no_icon = WTA_OPTIONS { dwFlags: WTNCA_NODRAWICON, dwMask: WTNCA_NODRAWICON };
+    // SAFETY: the window is open, and the size is that of the options.
+    unsafe { SetWindowThemeAttribute(handle, WTA_NONCLIENT, (&raw const no_icon).cast(), size_of::<WTA_OPTIONS>() as u32) };
 }
 
 pub(crate) fn leave_out(handle: HWND) {

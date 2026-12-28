@@ -26,10 +26,6 @@ pub fn set_direction(right_to_left: bool) {
     }
 }
 
-pub fn decimal() -> char {
-    NSLocale::currentLocale().decimalSeparator().to_string().chars().next().unwrap_or('.')
-}
-
 fn written(moment: SystemTime, date: NSDateFormatterStyle, time: NSDateFormatterStyle) -> String {
     let since = moment.duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64());
     NSDateFormatter::localizedStringFromDate_dateStyle_timeStyle(&NSDate::dateWithTimeIntervalSince1970(since), date, time).to_string()
@@ -100,5 +96,5 @@ pub fn keep_awake(why: &str) -> impl Send + 'static {
     let what = CFString::from_static_str("PreventUserIdleDisplaySleep");
     // SAFETY: texts, and a place for the number that is given back later.
     let done = unsafe { IOPMAssertionCreateWithName(Some(&what), ON, Some(&CFString::from_str(why)), &mut made) };
-    (done == 0).then_some(Awake(made))
+    (done == 0).then(|| Awake(made))
 }

@@ -507,7 +507,7 @@ impl Page {
                 }
             }
         };
-        format!("{says} \u{b7} {}", size(self.bytes))
+        format!("{says} \u{b7} {}", size(self.bytes, texts.language.decimal))
     }
 
     /// None when there are cards.
@@ -641,7 +641,7 @@ mod tests {
         assert_eq!(pictures(1).count(&en), "1 capture \u{b7} 2.0 KB");
         let mut page = pictures(3);
         assert_eq!(page.count(&en), "3 captures \u{b7} 6.0 KB");
-        assert_eq!(page.count(&texts("de")), "3 Aufnahmen \u{b7} 6.0 KB");
+        assert_eq!(page.count(&texts("de")), "3 Aufnahmen \u{b7} 6,0 KB");
         page.set_uploads(Uploads::Failed);
         assert_eq!(page.count(&en), "0 of 3 captures shown by filter \u{b7} 0 B");
         assert_eq!(page.empty(&en).unwrap().title, "No screenshots match this filter");

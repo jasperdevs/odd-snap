@@ -16,7 +16,7 @@
 <Style TargetType="ToggleMenuFlyoutItem"><Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}"/></Style>
 <Style TargetType="ToggleSwitch"><Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}"/></Style>
 <Style TargetType="AutoSuggestBox"><Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}"/></Style>
-<Style x:Key="MainButton" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}"><Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}"/></Style>
+<Style x:Key="MainButton" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}"><Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}"/><Setter Property="CornerRadius" Value="4"/><Setter Property="MinHeight" Value="32"/><Setter Property="Padding" Value="11,5,11,6"/></Style>
 <Style TargetType="ListViewItem"><Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}"/></Style>
 <Style TargetType="ContentDialog"><Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}"/><Setter Property="CornerRadius" Value="8"/></Style>
 <Style x:Key="Text" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}"/><Setter Property="Foreground" Value="{ThemeResource TextFirst}"/><Setter Property="TextWrapping" Value="Wrap"/></Style>

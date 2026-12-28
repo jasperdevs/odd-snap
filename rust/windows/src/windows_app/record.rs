@@ -357,7 +357,7 @@ fn finished(app: &App, done: Done, unchanged: Option<oddsnap_recording::Error>) 
         None => {
             let ending = path.extension().unwrap_or_default().to_string_lossy().to_uppercase();
             let title = app.texts.borrow().format("{0} recorded", &[Arg::Text(&ending)]);
-            (title, format!("{} \u{b7} {} \u{b7} {copied}", path.file_name().unwrap_or_default().to_string_lossy(), size(&path)))
+            (title, format!("{} \u{b7} {} \u{b7} {copied}", path.file_name().unwrap_or_default().to_string_lossy(), size(&path, app.texts.borrow().language.decimal)))
         }
     };
     match done.picture {
@@ -372,10 +372,10 @@ fn finished(app: &App, done: Done, unchanged: Option<oddsnap_recording::Error>) 
 }
 
 /// As people read it.
-fn size(path: &Path) -> String {
+fn size(path: &Path, decimal: char) -> String {
     let bytes = path.metadata().map_or(0, |file| file.len());
     if bytes > 1024 * 1024 {
-        return format!("{:.1} MB", bytes as f64 / 1024.0 / 1024.0).replace('.', &this_pc::decimal().to_string());
+        return format!("{:.1} MB", bytes as f64 / 1024.0 / 1024.0).replace('.', &decimal.to_string());
     }
     format!("{} KB", bytes / 1024)
 }

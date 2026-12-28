@@ -62,6 +62,12 @@ function Assert-Runs($app, [string] $when) {
     throw "It closed $when, with $($app.ExitCode)."
 }
 
+# What a window could not do is only written down, because the app goes on.
+function Assert-Quiet {
+    $said = Get-ChildItem $Pictures -Filter output-*.txt | Get-Content | Select-String 'nothing has the keyboard|settings window: '
+    if ($said) { $said | Write-Host; throw 'A window could not do something.' }
+}
+
 function Stop-App($app) {
     if (-not $app.HasExited) { $app.Kill(); $app.WaitForExit() }
     Start-Sleep 1
@@ -70,6 +76,13 @@ function Stop-App($app) {
 $app = Start-App
 Save-Look '1-first-start' 8
 Assert-Runs $app 'at the first start'
+if ($IsWindows) {
+    # The button that goes on has the keyboard.
+    Add-Type -AssemblyName System.Windows.Forms
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    Save-Look '1-next-page' 2
+    Assert-Runs $app 'on the second page'
+}
 Stop-App $app
 
 # The first start saved the shortcut of the test version, which stays.
@@ -135,6 +148,7 @@ if (Test-Path $logs) {
 }
 $saved = @(Get-ChildItem $data -Filter *.png -Recurse -ErrorAction Ignore)
 "Saved: $($saved.FullName -join ', ')"
+if ($IsWindows) { Assert-Quiet }
 # A Mac asks its user first, and on GitHub's machines nobody answers.
 if ($saved.Count -eq 0) {
     if ($IsMacOS) { Write-Host '::warning::No picture was saved.' } else { throw 'No picture was saved.' }

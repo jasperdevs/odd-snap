@@ -71,14 +71,16 @@ pub fn ago(moment: Moment, dates: &dyn Dates, texts: &Texts) -> String {
     }
 }
 
-pub fn size(bytes: i64) -> String {
+/// `decimal` is the sign of the language.
+pub fn size(bytes: i64, decimal: char) -> String {
     let of = |unit: i64| bytes as f64 / unit as f64;
-    match bytes {
+    let text = match bytes {
         ..1024 => format!("{bytes} B"),
         1024..1_048_576 => format!("{:.1} KB", of(1024)),
         1_048_576..1_073_741_824 => format!("{:.1} MB", of(1_048_576)),
         _ => format!("{:.2} GB", of(1_073_741_824)),
-    }
+    };
+    text.replace('.', decimal.encode_utf8(&mut [0; 4]))
 }
 
 #[cfg(test)]
@@ -105,7 +107,8 @@ mod tests {
     #[test]
     fn sizes() {
         for (bytes, text) in [(0, "0 B"), (1023, "1023 B"), (1536, "1.5 KB"), (5 << 20, "5.0 MB"), (3 << 30, "3.00 GB")] {
-            assert_eq!(size(bytes), text);
+            assert_eq!(size(bytes, '.'), text);
         }
+        assert_eq!(size(1536, texts("de").language.decimal), "1,5 KB");
     }
 }

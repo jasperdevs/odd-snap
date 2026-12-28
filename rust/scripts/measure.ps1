@@ -45,7 +45,7 @@ function Measure-One([string] $name) {
     # It gives memory back when nothing happened for a while.
     Start-Sleep 25
     $app = Get-Process OddSnap | Sort-Object WorkingSet64 -Descending | Select-Object -First 1
-    $idle = $app.PrivateMemorySize64 / 1MB, ($app.WorkingSet64 / 1MB)
+    $idle = ($app.PrivateMemorySize64 / 1MB), ($app.WorkingSet64 / 1MB)
     $before = $app.TotalProcessorTime
     Start-Sleep 20
     $app.Refresh()

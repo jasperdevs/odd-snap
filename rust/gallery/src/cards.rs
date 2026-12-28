@@ -216,7 +216,7 @@ pub fn info(entry: &Entry, status: &str, found: &str, dates: &dyn Dates, texts: 
     let when = ago(entry.captured_at, dates, texts);
     let mut lines = Vec::new();
     if is_moving(entry.kind) {
-        lines.push(line(format!("{} \u{b7} {when}", size(entry.size)), "Media capture time"));
+        lines.push(line(format!("{} \u{b7} {when}", size(entry.size, texts.language.decimal)), "Media capture time"));
     } else if matches!(status, "OCR ready" | "Indexed" | "No text" | "OCR error" | "OCR failed") {
         lines.push(line(format!("{when} \u{b7} {}", translate(status)), "History capture time and search status"));
     } else {

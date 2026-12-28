@@ -22,12 +22,6 @@ pub fn language() -> String {
 
 pub fn set_direction(_right_to_left: bool) {}
 
-pub fn decimal() -> char {
-    // SAFETY: the C library keeps this text until the locale is set again, which only GTK does, at the start.
-    let text = unsafe { CStr::from_ptr(libc::nl_langinfo(libc::RADIXCHAR)) };
-    text.to_str().ok().and_then(|text| text.chars().next()).unwrap_or('.')
-}
-
 /// The time here at that moment.
 pub fn local(moment: SystemTime) -> Option<DateTime> {
     let seconds = moment.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_secs();
@@ -44,7 +38,7 @@ pub fn date(moment: SystemTime) -> String {
 
 /// Without the seconds, which `%X` has.
 pub fn time(moment: SystemTime) -> String {
-    // SAFETY: as in `decimal`.
+    // SAFETY: the C library keeps these texts until the locale is set again, which only GTK does, at the start.
     let has_halves = unsafe { !CStr::from_ptr(libc::nl_langinfo(libc::T_FMT_AMPM)).is_empty() && CStr::from_ptr(libc::nl_langinfo(libc::T_FMT)).to_bytes().windows(2).any(|two| matches!(two, b"%r" | b"%I" | b"%p")) };
     format(moment, if has_halves { "%-I:%M %p" } else { "%H:%M" })
 }

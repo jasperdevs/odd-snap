@@ -142,6 +142,9 @@ jobs:
         run: |
           cargo run --locked -p oddsnap-desktop --example system_check -- "$env:GITHUB_WORKSPACE/pictures/system"
           $failed = $LASTEXITCODE
+          cargo build --locked -p oddsnap-settings-window --examples
+          cargo run --locked -p oddsnap-settings-window --example check -- "$env:GITHUB_WORKSPACE/pictures/settings"
+          if ($LASTEXITCODE) { $failed = $LASTEXITCODE }
           scripts/try.ps1 -Program target/release/oddsnap-rust.exe -Pictures "$env:GITHUB_WORKSPACE/pictures/app"
           if ($failed) { exit $failed }
       # With its real name and version, as a release is.

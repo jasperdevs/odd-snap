@@ -5,7 +5,7 @@ use crate::handle::Handle;
 use std::ptr::{null, null_mut};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use windows_sys::Win32::Foundation::{FILETIME, SYSTEMTIME};
-use windows_sys::Win32::Globalization::{GetDateFormatEx, GetLocaleInfoEx, GetTimeFormatEx, GetUserDefaultUILanguage, LCIDToLocaleName, DATE_SHORTDATE, LOCALE_SDECIMAL, TIME_NOSECONDS};
+use windows_sys::Win32::Globalization::{GetDateFormatEx, GetTimeFormatEx, GetUserDefaultUILanguage, LCIDToLocaleName, DATE_SHORTDATE, TIME_NOSECONDS};
 use windows_sys::Win32::System::Memory::{GetProcessHeap, HeapCompact};
 use windows_sys::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED};
 use windows_sys::Win32::System::ProcessStatus::{K32EmptyWorkingSet, K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX};
@@ -25,14 +25,6 @@ pub fn language() -> String {
 }
 
 pub fn set_direction(_right_to_left: bool) {}
-
-/// Between whole numbers and the rest, as the user chose in Windows.
-pub fn decimal() -> char {
-    let mut sign = [0u16; 4];
-    // SAFETY: the length is that of the buffer.
-    unsafe { GetLocaleInfoEx(null_mut(), LOCALE_SDECIMAL, sign.as_mut_ptr(), sign.len() as i32) };
-    char::from_u32(u32::from(sign[0])).filter(|sign| *sign != '\0').unwrap_or('.')
-}
 
 /// How the clock is here at that moment.
 fn here(moment: SystemTime) -> SYSTEMTIME {

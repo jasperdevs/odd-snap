@@ -14,11 +14,6 @@ pub fn set_direction(right_to_left: bool) {
     system::set_direction(right_to_left);
 }
 
-/// Between whole numbers and the rest.
-pub fn decimal() -> char {
-    system::decimal()
-}
-
 /// A date and a time as the user wants them, short.
 pub fn date(moment: std::time::SystemTime) -> String {
     system::date(moment)

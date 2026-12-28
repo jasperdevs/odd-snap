@@ -57,6 +57,8 @@ struct Window {
     source: DesktopWindowXamlSource,
     hosted: Hosted,
     root: OnceCell<FrameworkElement>,
+    /// What the page shows now, in `root`. Its controls are only found from here: it was loaded on its own.
+    whole: RefCell<Option<FrameworkElement>>,
     /// What the controls show now. A control that says something else was changed by the user.
     shown: RefCell<View>,
     opened: Instant,
@@ -132,6 +134,7 @@ pub fn open(start: Small) -> Result<()> {
         return Err(error);
     }
     crate::window::leave_out(handle);
+    crate::window::hide_icon(handle);
     // SAFETY: the window is open.
     unsafe {
         ShowWindow(handle, if quiet { SW_SHOWNOACTIVATE } else { SW_SHOWNORMAL });
@@ -300,6 +303,7 @@ impl Window {
             source,
             hosted,
             root: OnceCell::new(),
+            whole: RefCell::default(),
             shown: RefCell::default(),
             scale: Cell::new(scale),
             wanted_scale: Cell::new(scale),
@@ -317,6 +321,10 @@ impl Window {
     /// What everything is in. It stays when the page changes.
     fn root(&self) -> &FrameworkElement {
         self.root.get().expect("it is made before the window is shown")
+    }
+
+    fn whole(&self) -> FrameworkElement {
+        self.whole.borrow().clone().expect("it is made before the window is shown")
     }
 
     fn hold_still(&self) -> Result<()> {
@@ -455,6 +463,7 @@ impl Window {
         let children = self.root().cast::<crate::bindings::Panel>()?.Children()?;
         children.Clear()?;
         children.Append(&whole.cast::<UIElement>()?)?;
+        self.whole.replace(Some(whole.clone()));
         // Not the texts and switches: the controls are made with nothing in them, and `show_part` fills all of them.
         for (name, part) in parts(&view) {
             self.wire(&whole, &name, part)?;
@@ -477,12 +486,12 @@ impl Window {
             let (old, new) = (self.shown.borrow().page, view.page);
             self.build(view)?;
             if new != old {
-                motion::slide(&find::<FrameworkElement>(self.root(), "page")?, if new > old { motion::From::End } else { motion::From::Start })?;
+                motion::slide(&find::<FrameworkElement>(&self.whole(), "page")?, if new > old { motion::From::End } else { motion::From::Start })?;
             }
             return self.focus_first();
         }
         let old = self.shown.replace(view.clone());
-        let root = self.root();
+        let root = &self.whole();
         let hearing = self.hearing.borrow().as_ref().map(|(id, _)| *id);
         for ((name, part), (_, was)) in parts(&view).iter().zip(parts(&old)) {
             if *part != was {
@@ -519,7 +528,7 @@ impl Window {
             field.or_else(|| view.buttons.iter().find(|button| button.is_main).map(|button| button.id.to_owned()))
         };
         self.root().UpdateLayout()?;
-        first.map_or(Ok(()), |name| focus(&find(self.root(), &name)?))
+        first.map_or(Ok(()), |name| focus(&find(&self.whole(), &name)?))
     }
 
     fn show_picture(&self) -> Result<()> {
@@ -530,7 +539,7 @@ impl Window {
         let mut kept = self.picture.borrow_mut();
         if kept.as_ref().is_none_or(|(_, width, height)| (*width, *height) != (picture.width, picture.height)) {
             let bitmap = WriteableBitmap::CreateInstanceWithDimensions(picture.width, picture.height)?;
-            find::<Image>(self.root(), &name)?.SetSource(&bitmap.cast::<ImageSource>()?)?;
+            find::<Image>(&self.whole(), &name)?.SetSource(&bitmap.cast::<ImageSource>()?)?;
             *kept = Some((bitmap, picture.width, picture.height));
         }
         let (bitmap, ..) = kept.as_ref().expect("it was just made");
@@ -595,7 +604,7 @@ impl Window {
                 move || {
                     let window = get(|other| other.start.id == window)?;
                     let Some(Shown::Languages { items, codes, .. }) = window.shows(id) else { return None };
-                    Some((window.root().clone(), items.into_iter().zip(codes.into_iter().map(str::to_owned)).collect()))
+                    Some((window.whole(), items.into_iter().zip(codes.into_iter().map(str::to_owned)).collect()))
                 },
                 move |place| {
                     with(window, |window| {
