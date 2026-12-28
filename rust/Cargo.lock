@@ -1534,6 +1534,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "oddsnap-panels"
+version = "0.0.1"
+dependencies = [
+ "oddsnap-core",
+ "oddsnap-drawing",
+ "oddsnap-extras",
+ "oddsnap-languages",
+ "oddsnap-pages",
+ "oddsnap-pictures",
+ "serde_json",
+]
+
+[[package]]
 name = "oddsnap-pictures"
 version = "0.0.1"
 dependencies = [

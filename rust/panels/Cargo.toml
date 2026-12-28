@@ -1,0 +1,16 @@
+[package]
+name = "oddsnap-panels"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+oddsnap-core = { path = "../core" }
+oddsnap-drawing = { path = "../drawing" }
+oddsnap-extras = { path = "../extras" }
+oddsnap-languages = { path = "../languages" }
+oddsnap-pages = { path = "../pages" }
+serde_json = "1.0.157"
+
+[dev-dependencies]
+oddsnap-pictures = { path = "../pictures" }

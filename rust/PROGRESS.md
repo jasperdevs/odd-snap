@@ -24,6 +24,8 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
 - Google Lens gets a link through the same upload everywhere. In the C# app the button of the preview and the shortcut did it in two ways.
 - Private info is hidden before a capture is copied or shown, on another thread. When the text cannot be read, nothing is uploaded and a message says so.
 - A capture that can still become smaller for the size limit is copied as a picture only, because its file can get another name.
+- Setup saves every change at once, like the settings, and not when a page is left.
+- The lists with languages in the text window jump to what is typed. In the C# app they could be filtered.
   for `check` in `settings-window`. What needs a window stays "not seen" here.
 
 ## Parts
@@ -51,6 +53,8 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
 | Editor and drawing on captures | `Board` for the capture screen, `Editor` for its window: all tools, bars, colors, fonts, typing, crop, zoom, background, saving. Not used by the app yet. Left: the windows, dialogs, and emoji pictures | 59 tests, and 22 pictures with real letters, 16 of them looked at. 4K: 3 ms per mouse move, 280 ms to open. Not tried: a real window, pen, typing Chinese or Japanese, next to the C# editor |
 | Sounds | all packs and events, own files, volume, silence while the sound of the PC is recorded. In the app: captures, messages, text, codes, colors, recordings, uploads, and choosing and hearing them in the settings. Left: the picture of the sound in the settings. `src/OddSnap/Assets` has three recordings that have to move with it | 27 tests; all 117 made sounds are the same as in C#, own files in 6 formats nearly so. **Never played.** Mac and Linux left |
 | Everything else | see `FEATURES.md` | |
+| Installs, translation, captions | FFmpeg and Python with winget, the three translators, the speech model, background jobs, and the texts and buttons of the settings for them. Not used by the app yet. FFmpeg on Mac and Linux left. The four Whisper files have to come with the app | 33 tests with made-up programs; a tiny speech model gave the same as Whisper.net. No real install, translation or speech was tried |
+| Small windows | what is in them and what they do: the text window with translation, setup, what's new, how it works with its moving picture. Each system still has to draw them | 10 tests; five pictures of the demo looked at |
 
 ## To do for the release files, at the switch
 - `release.yml`: put the Rust `OddSnap.exe` with icon and version in `publish`, drop the .NET runtime from `--framework`, and
@@ -72,6 +76,7 @@ All MIT or Apache, some with BSD-3, ISC or Unicode-3.0 parts below them.
 - Drawings: zip, png, serde_json
 - History: rusqlite (with SQLite, public domain), sha1, sha2
 - Picture tools: fancy-regex, flate2, image, libwebp-sys (the libwebp in it is BSD-3; needs a C compiler), serde_json
+- Installs, translation, captions: libloading (ISC), percent-encoding, windows, serde_json
 - Setup: semver, serde_json, sha1, sha2, zip, flate2, windows, windows-core, windows-future
 - Sounds: windows
 - Stickers: flate2, libloading (ISC), md-5, sha2, png, zip, zune-jpeg (or Zlib), serde_json. Also downloads onnxruntime when the user asks, as now

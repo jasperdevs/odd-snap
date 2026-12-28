@@ -7,10 +7,10 @@ pub mod drawings;
 mod hit;
 mod paint;
 pub mod painter;
-mod path;
+pub mod path;
 mod random;
 mod sketch;
-mod surface;
+pub mod surface;
 #[cfg(test)]
 mod tests;
 pub mod turn;
