@@ -104,6 +104,25 @@ public class RecordingPlaybackTests
         Assert.False(Directory.Exists(window.Folder));
     });
 
+    /// <summary>Saving a copy that failed asks for the sound again, while it may still be read.</summary>
+    [Fact]
+    public void TheSoundIsReadOnce_AndAgainOnlyAfterItWasStopped() => Edit(20, (window, _, film) =>
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(film)!, "sound")).FullName;
+        using var sound = new RecordingSound(film, folder, hasSound: true);
+        sound.Prepare(new CancellationToken(canceled: true));
+        var stopped = sound.Making;
+        Assert.True(stopped.Wait(TimeSpan.FromSeconds(20)));
+
+        sound.Prepare(CancellationToken.None);
+        var reading = sound.Making;
+        Assert.NotSame(stopped, reading);
+        sound.Prepare(CancellationToken.None);
+        var asked = sound.Making;
+        Assert.True(Task.WaitAll([reading, asked], TimeSpan.FromSeconds(20)));
+        Assert.Same(reading, asked);
+    });
+
     [Fact]
     public void ClosingRightAfterTheRecordingWasReplaced_StillSaysSo() => Edit(4, (window, bar, film) =>
     {

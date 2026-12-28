@@ -677,7 +677,7 @@ internal sealed class RecordingEditorWindow : Window
     }
 
     internal string Folder => _folder;
-    internal bool HasReadRecording => _process is { HasExited: true } && _sound.HasPrepared;
+    internal bool HasReadRecording => _process is { HasExited: true } && _sound.Making.IsCompleted;
 
     private void Cleanup()
     {

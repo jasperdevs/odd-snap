@@ -22,7 +22,7 @@ internal sealed class RecordingSound(string recording, string folder, bool hasSo
     /// <summary>Copies the sound to a file that can be played from anywhere. Until it is there, the preview is silent.</summary>
     public void Prepare(CancellationToken cancellation)
     {
-        if (_ready || !hasSound || VideoRecorder.FindFfmpeg() is not { } ffmpeg)
+        if (_ready || !_making.IsCompleted || !hasSound || VideoRecorder.FindFfmpeg() is not { } ffmpeg)
             return;
 
         var stopMaking = _stopMaking = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
@@ -48,7 +48,7 @@ internal sealed class RecordingSound(string recording, string folder, bool hasSo
         }, CancellationToken.None);
     }
 
-    internal bool HasPrepared => _making.IsCompleted;
+    internal Task Making => _making;
 
     /// <summary>Lets go of the recording. When the file was not finished, <see cref="Prepare"/> starts again.</summary>
     public Task StopPreparing()
