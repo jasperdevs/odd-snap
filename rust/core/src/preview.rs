@@ -129,6 +129,11 @@ pub struct Preview {
     copied: Option<(bool, f64)>,
     leaving: Option<Leaving>,
     leave_after_pointing: bool,
+    pressed_at: Point,
+    /// Someone drags it into another app.
+    dragged: bool,
+    /// It is a bit smaller then. From how much to how much, and since when.
+    drag_shown: (f32, f32, f64),
 }
 
 fn ease_out(t: f64) -> f64 {
@@ -234,6 +239,9 @@ impl Preview {
             copied: None,
             leaving: None,
             leave_after_pointing: false,
+            pressed_at: Point::default(),
+            dragged: false,
+            drag_shown: (0.0, 0.0, f64::MIN),
         }
     }
 
@@ -303,7 +311,7 @@ impl Preview {
         self.points_at_action = false;
         self.pressed = None;
         self.show_buttons(0.0, now);
-        if self.pinned {
+        if self.pinned || self.dragged {
             return;
         }
         if std::mem::take(&mut self.leave_after_pointing) {
@@ -315,6 +323,36 @@ impl Preview {
 
     pub fn pointer_pressed(&mut self, p: Point) {
         self.pressed = Some(self.at(p));
+        self.pressed_at = p;
+    }
+
+    /// True once, when it is moved far enough with the button down. Then it is dragged until `drag_ended`.
+    pub fn starts_drag(&mut self, p: Point, now: f64) -> bool {
+        let far = self.look.px(5);
+        let is_far = (p.x - self.pressed_at.x).abs() >= far || (p.y - self.pressed_at.y).abs() >= far;
+        if self.dragged || !is_far || self.pressed != Some(Press::Picture) {
+            return false;
+        }
+        (self.pressed, self.dragged, self.counting) = (None, true, None);
+        self.drag_shown = (self.drag_visible(now), 1.0, now);
+        true
+    }
+
+    /// One that should stay can be dragged into several apps. Any other goes when an app took it.
+    pub fn drag_ended(&mut self, was_dropped: bool, is_pointed_at: bool, now: f64) {
+        self.drag_shown = (self.drag_visible(now), 0.0, now);
+        self.dragged = false;
+        if was_dropped && !self.pinned {
+            return self.dismiss(now);
+        }
+        if !is_pointed_at {
+            self.pointer_left(now);
+        }
+    }
+
+    fn drag_visible(&self, now: f64) -> f32 {
+        let (from, to, since) = self.drag_shown;
+        from + (to - from) * self.progress(since, BUTTONS_MS, now, ease_out) as f32
     }
 
     pub fn pointer_released(&mut self, p: Point) -> Option<Press> {
@@ -386,6 +424,7 @@ impl Preview {
         if self.copied.is_some_and(|(_, since)| now - since >= COPIED_MS) {
             self.copied = None;
         }
+        let dragged = 1.0 - 0.12 * self.drag_visible(now);
         if let Some(leaving) = &self.leaving {
             let t = self.progress(leaving.since, leaving.duration, now, if leaving.slides { leave } else { ease_in_out });
             let gone = !self.behavior.animations || now - leaving.since >= leaving.duration;
@@ -397,14 +436,14 @@ impl Preview {
                 gone,
             };
         }
-        let moving = self.behavior.animations && (now - self.came < ENTRY_MS || now - self.buttons_shown.2 < BUTTONS_MS);
+        let moving = self.behavior.animations && (now - self.came < ENTRY_MS || now - self.buttons_shown.2 < BUTTONS_MS || now - self.drag_shown.2 < BUTTONS_MS);
         let next = [
             moving.then_some(0.0),
             self.counting.map(|since| self.left - (now - since)),
             self.copied.map(|(_, since)| COPIED_MS - (now - since)),
         ];
         Frame {
-            opacity: self.progress(self.came, ENTRY_MS, now, ease_out) as f32,
+            opacity: self.progress(self.came, ENTRY_MS, now, ease_out) as f32 * dragged,
             offset: Point::default(),
             again_in: next.into_iter().flatten().reduce(f64::min),
             gone: false,
@@ -452,6 +491,39 @@ impl Preview {
             canvas.fill_mask(icons.get(icon, active, size), at, faded(self.look.text));
         }
         round_corners(to, w, self.look.px(SURFACE_RADIUS) as f32);
+        let dragged = self.drag_visible(now);
+        if dragged > 0.0 {
+            shrink(to, w, h, 1.0 - 0.04 * dragged);
+        }
+    }
+
+    /// Where a button is in the window, for a menu under it.
+    pub fn place_of(&self, button: Button) -> Option<Rect> {
+        self.buttons.iter().find(|(other, _)| *other == button).map(|(_, place)| *place)
+    }
+}
+
+/// Makes the picture smaller around its middle. Its colors are multiplied by how solid they are.
+fn shrink(pixels: &mut [u32], w: i32, h: i32, scale: f32) {
+    let from = pixels.to_vec();
+    let get = |x: i32, y: i32| if x < 0 || y < 0 || x >= w || y >= h { 0 } else { from[(y * w + x) as usize] };
+    let source = |at: i32, size: i32| (at as f32 + 0.5 - size as f32 / 2.0) / scale + size as f32 / 2.0 - 0.5;
+    for y in 0..h {
+        let sy = source(y, h);
+        let (top, down) = (sy.floor(), sy - sy.floor());
+        for x in 0..w {
+            let sx = source(x, w);
+            let (left, right) = (sx.floor(), sx - sx.floor());
+            let (left, top) = (left as i32, top as i32);
+            let parts = [
+                (get(left, top), (1.0 - right) * (1.0 - down)),
+                (get(left + 1, top), right * (1.0 - down)),
+                (get(left, top + 1), (1.0 - right) * down),
+                (get(left + 1, top + 1), right * down),
+            ];
+            let channel = |shift: u32| parts.iter().map(|(pixel, share)| (pixel >> shift & 255) as f32 * share).sum::<f32>() + 0.5;
+            pixels[(y * w + x) as usize] = (channel(24) as u32) << 24 | (channel(16) as u32) << 16 | (channel(8) as u32) << 8 | channel(0) as u32;
+        }
     }
 }
 
@@ -569,6 +641,41 @@ mod tests {
         p.set_has_file(true);
         p.pointer_pressed(delete);
         assert_eq!(p.pointer_released(delete), Some(Press::Button(Button::Delete)));
+    }
+
+    #[test]
+    fn dragging_makes_it_smaller_and_an_app_that_takes_it_ends_it() {
+        let made = || {
+            let mut preview = preview(json!({}), None);
+            preview.pointer_moved(Point { x: 60, y: 60 }, 500.0);
+            preview.pointer_pressed(Point { x: 60, y: 60 });
+            preview
+        };
+        let mut preview = made();
+        assert!(!preview.starts_drag(Point { x: 64, y: 56 }, 600.0));
+        assert!(preview.starts_drag(Point { x: 65, y: 60 }, 600.0));
+        assert!(!preview.starts_drag(Point { x: 90, y: 60 }, 610.0));
+        preview.pointer_left(700.0);
+        // It waits as long as it is dragged.
+        let frame = preview.frame(60_000.0);
+        assert!(!frame.gone && frame.again_in.is_none() && (frame.opacity - 0.88).abs() < 0.001);
+        let (w, h) = preview.size();
+        let mut pixels = vec![0; (w * h) as usize];
+        preview.draw(&mut pixels, &mut IconCache::default(), 60_000.0);
+        let middle = (h / 2 * w) as usize;
+        assert_eq!((pixels[middle] >> 24, pixels[middle + w as usize / 2] >> 24), (0, 255));
+        preview.drag_ended(true, false, 60_000.0);
+        assert!(preview.is_leaving());
+
+        let mut preview = made();
+        assert!(preview.starts_drag(Point { x: 60, y: 90 }, 600.0));
+        preview.drag_ended(false, false, 700.0);
+        assert!(!preview.is_leaving() && preview.frame(60_000.0).again_in.is_some());
+        // A button is not dragged.
+        let mut preview = made();
+        let button = preview.place_of(Button::Close).unwrap();
+        preview.pointer_pressed(Point { x: button.x + 2, y: button.y + 2 });
+        assert!(!preview.starts_drag(Point { x: 5, y: 90 }, 600.0));
     }
 
     #[test]

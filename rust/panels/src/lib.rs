@@ -8,11 +8,13 @@ mod demo;
 mod news;
 mod reading;
 mod setup;
+mod smaller;
 
-pub use demo::{Demo, LOOP_STARTS};
-pub use news::{is_due, News, Note, Seen};
-pub use reading::{Reading, Wish as ReadingWish};
-pub use setup::{how_it_works, ready_text, Setup, Wish as SetupWish};
+pub use demo::{time as demo_time, Demo, LOOP_STARTS};
+pub use news::{is_due, News, Note, Seen, Wish as NewsWish};
+pub use reading::{engine_setting, Reading, Wish as ReadingWish};
+pub use setup::{how_it_works, pressed_step, ready_text, Setup, Wish as SetupWish};
+pub use smaller::{size_text, Smaller, Wish as SmallerWish};
 
 /// All texts are in the language of the user.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -43,6 +45,8 @@ pub struct Press {
     /// Has the color, and Enter presses it.
     pub is_main: bool,
     pub is_hidden: bool,
+    /// It is there, but cannot be pressed now.
+    pub is_off: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -55,6 +59,7 @@ pub enum Part {
     Title(String),
     /// Under a heading, in the second color.
     Quiet(String),
+    Text(String),
     /// Small and in the second color. There is no room for it while it is empty.
     Small(String),
     /// A row like those of the settings.
@@ -62,6 +67,10 @@ pub enum Part {
     /// Next to each other, and on a new line where they don't fit.
     Line(Vec<Item>),
     Field(Field),
+    /// Values to choose for the field under them, next to each other.
+    Presets(Vec<Press>),
+    /// Text over one line, no longer than `most` letters, with its unit after it. The name is only for screen readers.
+    Short { id: &'static str, name: String, text: String, after: String, most: usize, is_enabled: bool },
     /// In the middle of the window, and each in the middle of its line.
     Middle(Vec<Part>),
     /// At most this high, and then it scrolls. Always from left to right, because it is in English.

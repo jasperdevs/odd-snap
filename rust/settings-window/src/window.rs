@@ -258,6 +258,7 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
             }
             (WM_DESTROY, Some(window)) => {
                 OPEN.set(None);
+                window.start.app.opened(None);
                 let _ = window.source.Close();
             }
             _ => {}
@@ -435,6 +436,7 @@ impl Window {
         self.keep_texts()?;
         self.picked.set(None);
         self.page.set(p);
+        self.start.app.opened(Some(pages()[p].title));
         let root = self.root.borrow().clone();
         let built = self.built.borrow().get(&p).cloned();
         let page = match built {

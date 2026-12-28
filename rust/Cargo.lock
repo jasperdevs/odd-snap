@@ -1543,6 +1543,7 @@ dependencies = [
  "oddsnap-languages",
  "oddsnap-pages",
  "oddsnap-pictures",
+ "oddsnap-recording",
  "serde_json",
 ]
 
@@ -1656,9 +1657,12 @@ name = "oddsnap-windows"
 version = "0.0.1"
 dependencies = [
  "oddsnap-core",
+ "oddsnap-drawing",
+ "oddsnap-extras",
  "oddsnap-history",
  "oddsnap-languages",
  "oddsnap-pages",
+ "oddsnap-panels",
  "oddsnap-pictures",
  "oddsnap-reading",
  "oddsnap-recording",

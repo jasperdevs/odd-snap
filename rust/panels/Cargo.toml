@@ -10,6 +10,7 @@ oddsnap-drawing = { path = "../drawing" }
 oddsnap-extras = { path = "../extras" }
 oddsnap-languages = { path = "../languages" }
 oddsnap-pages = { path = "../pages" }
+oddsnap-recording = { path = "../recording" }
 serde_json = "1.0.157"
 
 [dev-dependencies]

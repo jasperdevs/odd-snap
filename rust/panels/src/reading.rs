@@ -11,6 +11,11 @@ const MODEL: &str = "TranslationModel";
 const ENGINES: [(Engine, i64, &str); 3] =
     [(Engine::Local, 2, "Local model"), (Engine::Argos, 0, "Argos (offline)"), (Engine::Google, 1, "Google Translate")];
 
+/// Its number in the settings.
+pub fn engine_setting(engine: Engine) -> i64 {
+    ENGINES.iter().find(|(other, ..)| *other == engine).map_or(2, |(_, number, _)| *number)
+}
+
 /// What the app has to do.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Wish {

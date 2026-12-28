@@ -3,7 +3,7 @@
 
 use oddsnap_languages::Texts;
 use oddsnap_pages::{Usual, Values};
-use oddsnap_panels::{how_it_works, Event, News, Note, Reading, Setup, View};
+use oddsnap_panels::{how_it_works, Event, News, Note, Reading, Setup, Smaller, View};
 use oddsnap_settings_window::try_view;
 
 #[test]
@@ -17,6 +17,7 @@ fn windows_can_read_the_small_windows() {
         let notes = notes.map(|(text, label, is_heading)| Note { text: text.into(), label: label.into(), is_heading });
         all.push((format!("{language} news"), News(notes.to_vec()).view(&texts)));
         all.push((format!("{language} how"), how_it_works(&texts, 3.0)));
+        all.push((format!("{language} smaller"), Smaller::new(70_000_000, true, ',').view(&texts)));
         let mut setup = Setup::default();
         for page in 0..4 {
             all.push((format!("{language} setup {page}"), setup.view(&values, &texts, 0.0, false)));

@@ -10,6 +10,9 @@ path = "src/main.rs"
 
 [dependencies]
 oddsnap-core = { path = "../core" }
+oddsnap-drawing = { path = "../drawing" }
+oddsnap-extras = { path = "../extras" }
+oddsnap-panels = { path = "../panels" }
 oddsnap-history = { path = "../history" }
 oddsnap-languages = { path = "../languages" }
 oddsnap-pages = { path = "../pages" }
@@ -26,13 +29,13 @@ serde_json = "1.0.157"
 # Only for what Windows has no plain calls for, such as reading text.
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62.2"
-features = ["Foundation_Collections", "Globalization", "Graphics_Imaging", "Media_Ocr", "Storage_Streams", "Win32_Foundation", "Win32_System_Com", "Win32_System_Variant", "Win32_UI_Accessibility"]
+features = ["ApplicationModel_Activation", "ApplicationModel_DataTransfer", "Foundation", "Foundation_Collections", "Globalization", "Graphics_Imaging", "Media_Ocr", "Storage", "Storage_Streams", "Win32_Foundation", "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common", "Win32_Graphics_DirectWrite", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Ole", "Win32_System_SystemServices", "Win32_System_Variant", "Win32_UI_Accessibility", "Win32_UI_Shell"]
 
 [target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.61.2"
 features = [
-  "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem",
-  "Win32_System_DataExchange", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Memory",
+  "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_Storage_Xps",
+  "Win32_System_DataExchange", "Win32_System_Com", "Win32_System_Environment", "Win32_System_LibraryLoader", "Win32_System_SystemServices", "Win32_System_Memory",
   "Win32_System_Registry", "Win32_System_StationsAndDesktops", "Win32_System_SystemInformation", "Win32_System_Threading",
-  "Win32_Devices_Display", "Win32_System_Diagnostics_Debug", "Win32_UI_Controls", "Win32_UI_Controls_Dialogs", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+  "Win32_Devices_Display", "Win32_System_Diagnostics_Debug", "Win32_UI_Accessibility", "Win32_UI_Controls", "Win32_UI_Controls_Dialogs", "Win32_UI_HiDpi", "Win32_UI_Input_Ime", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
 ]

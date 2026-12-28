@@ -26,5 +26,6 @@ pub mod read_text;
 pub mod preview_buttons;
 pub mod settings;
 pub mod shape;
+pub mod sheets;
 pub mod text;
 pub mod tools;

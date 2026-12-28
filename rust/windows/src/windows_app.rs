@@ -1,10 +1,12 @@
 //! Waits for the shortcut or a click on the icon, and starts a capture.
 
+mod extras;
 mod keep;
 mod press;
 mod record;
 mod scroll;
 mod settings;
+mod small;
 mod sounds;
 mod sticker;
 mod updates;
@@ -61,6 +63,10 @@ const SAVED: u32 = WM_APP + 2;
 
 /// Text or a code was read on another thread. It brings a `Read`.
 const READ: u32 = WM_APP + 3;
+
+/// Another thread wants something done on this one. It brings a `Box<Here>`.
+const RUN: u32 = WM_APP + 17;
+type Here = Box<dyn FnOnce(&Rc<App>) + Send>;
 
 /// To do something a bit later, when the capture screen is gone. It brings a place in `COMMANDS`.
 const START: u32 = WM_APP + 4;
@@ -129,7 +135,11 @@ struct App {
     tray: RefCell<Tray>,
     /// For a test on a hidden desktop, where Windows lets nobody read the screen.
     made_up: bool,
-    ffmpeg: Finder,
+    ffmpeg: Arc<Finder>,
+    extras: oddsnap_extras::Extras,
+    speaker: extras::Speaker,
+    /// The first start is not over, so nothing works yet.
+    is_new: Cell<bool>,
     /// While the area for a recording is chosen.
     wanted: RefCell<Option<record::Wanted>>,
     /// What has to be done with the recording that runs when it is over.
@@ -167,7 +177,7 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
     if window.is_null() {
         return ExitCode::FAILURE;
     }
-    preview::set_press(press::pressed);
+    preview::set_press(press::pressed, press::not_dragged);
     let Some(overlay) = Overlay::new(finish, more_tools) else { return ExitCode::FAILURE };
     let log = Arc::new(Log::new(program.places.logs(), files::now));
     let is_new = !settings_file.exists();
@@ -183,10 +193,13 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
         }
     }
     let settings = Settings::from(&values.to_json(), &program.places.captures);
-    let ffmpeg = Finder::new(vec![program.places.data.clone()]);
+    let ffmpeg = Arc::new(Finder::new(vec![program.places.data.clone()]));
+    let speaker = extras::Speaker::new(&settings.language);
     let app = App {
         overlay,
+        extras: extras::new(&program, &ffmpeg, &speaker),
         ffmpeg,
+        is_new: Cell::default(),
         wanted: RefCell::default(),
         improving: RefCell::default(),
         working: RefCell::default(),
@@ -204,7 +217,8 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
         values_from: Cell::new(changed(&settings_file)),
         history: Worker::new(program.history(), log.clone()),
         updates: updates::Updates::new(&program),
-        uploads: upload::Uploads::new(&settings.language),
+        uploads: upload::Uploads::new(&speaker),
+        speaker,
         program,
         log,
         settings: RefCell::new(settings),
@@ -220,7 +234,10 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
     app.log.turn(app.values.borrow().is_on("WriteDiagnosticLogs"));
     APP.set(Some(app.clone()));
     app.show_state();
-    take_shortcuts(&app);
+    let is_set_up = made_up || app.values.borrow().is_on("HasCompletedSetup");
+    if is_set_up || !small::set_up(&app) {
+        small::started(&app, !is_set_up);
+    }
     if !made_up {
         updates::look_soon(&app);
         let window = window as isize;
@@ -251,10 +268,12 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
     if let Some(app) = APP.with(|app| app.borrow().clone()) {
         // It saves what was typed last.
         oddsnap_settings_window::close();
+        small::close_all();
         app.updates.stop();
         app.stop.cancel();
         scrolling::cancel();
         record::leave(&app);
+        app.extras.close(std::time::Duration::from_secs(2));
     }
     if let Some(app) = APP.take() {
         app.sounds.close();
@@ -272,10 +291,11 @@ fn changed(file: &Path) -> Option<SystemTime> {
     file.metadata().and_then(|file| file.modified()).ok()
 }
 
-fn take_shortcuts(app: &App) {
+/// False when another app has one of them.
+fn take_shortcuts(app: &App) -> bool {
     // On a hidden desktop they would still be taken from the user.
-    if app.made_up {
-        return;
+    if app.made_up || app.is_new.get() {
+        return true;
     }
     let mut failed = Vec::new();
     for (i, command) in COMMANDS.iter().enumerate() {
@@ -290,8 +310,16 @@ fn take_shortcuts(app: &App) {
     }
     if !failed.is_empty() {
         let body = app.texts.borrow().format("{0} - already in use by another app", &[Arg::Text(&failed.join(", "))]);
-        app.show(Message { kind: Kind::Warning, title: app.text("Hotkey conflict"), body, ..Default::default() });
+        let message = Message { kind: Kind::Warning, title: app.text("Hotkey conflict"), body, action: Some(app.text("Open Keyboard Shortcuts")), ..Default::default() };
+        let open = || {
+            if let Some(app) = APP.with(|app| app.borrow().clone()) {
+                settings::open(&app, Some("Tools"));
+            }
+        };
+        app.sounds.play(Heard::Capture);
+        preview::tell(&message, &app.settings.borrow().clone(), Some(Box::new(open)));
     }
+    failed.is_empty()
 }
 
 impl App {
@@ -317,7 +345,7 @@ impl App {
         let settings = Settings::from(&values.to_json(), &self.program.places.captures);
         if settings.language != self.settings.borrow().language {
             self.texts.replace(Rc::new(Texts::new(&settings.language, &system_language())));
-            self.uploads.set_language(&settings.language);
+            self.speaker.set_language(&settings.language);
         }
         self.settings.replace(settings);
         sounds::set(&self.sounds, values);
@@ -504,7 +532,7 @@ fn start(app: &App, command: &'static str) {
         }
         return;
     }
-    if app.waiting.get().is_some() || app.busy.get() || scrolling::is_open() {
+    if app.is_new.get() || app.waiting.get().is_some() || app.busy.get() || scrolling::is_open() {
         return;
     }
     menu::close();
@@ -799,19 +827,35 @@ fn in_background<T: 'static>(message: u32, w: WPARAM, act: impl FnOnce() -> T + 
     });
 }
 
-fn was_read(app: &App, read: Read) {
+/// From any thread. `window` is `TRAY_WINDOW`.
+fn run_here(window: isize, act: impl FnOnce(&Rc<App>) + Send + 'static) {
+    let act: *mut Here = Box::into_raw(Box::new(Box::new(act)));
+    // SAFETY: as in `in_background`.
+    unsafe {
+        if PostMessageW(window as HWND, RUN, 0, act as LPARAM) == 0 {
+            drop(Box::from_raw(act));
+        }
+    }
+}
+
+fn was_read(app: &Rc<App>, read: Read) {
     match read {
         Read::Text(Err(why)) => {
             app.tell_error("OCR error", "OddSnap could not read text from this capture. Try a clearer region, or check Settings -> OCR.", &why)
         }
         Read::Text(Ok(text)) if text.trim().is_empty() => app.tell("OCR", "No text found"),
-        // The window with the text is not moved yet, so it is always copied.
         Read::Text(Ok(text)) => {
             app.sounds.play(Heard::Text);
             app.note(NoteKind::Text, &text, "");
+            if !app.values.borrow().is_on("OcrAutoCopyToClipboard") {
+                return small::show_text(app, text);
+            }
             match app.copy_text(&text) {
                 true => app.show_quietly(Message { title: app.text("OCR copied"), body: short(&text, 80), ..Default::default() }),
-                false => app.tell("OCR ready", "Clipboard copy failed."),
+                false => {
+                    app.tell("OCR ready", "Clipboard copy failed.");
+                    small::show_text(app, text);
+                }
             }
         }
         Read::Code(None) => app.tell("Scan", "No QR/barcode found"),
@@ -854,7 +898,8 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
             (WM_TIMER, _) if w == sounds::RESTS => sounds::preview(&app),
             (WM_TIMER, _) if w == record::ENCODING => record::is_encoding(&app),
             (WM_TIMER, _) => count_down(&app),
-            (settings::CHANGED, _) => take_shortcuts(&app),
+            (settings::CHANGED, _) => drop(take_shortcuts(&app)),
+            (RUN, _) => Box::from_raw(l as *mut Here)(&app),
             (sounds::CHECKED, _) => sounds::checked(&app, *Box::from_raw(l as *mut sounds::Checked)),
             (settings::ACT, _) => settings::act(&app, &Box::from_raw(l as *mut String)),
             (settings::DEVICES, _) => {

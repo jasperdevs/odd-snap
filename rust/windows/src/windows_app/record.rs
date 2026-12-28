@@ -77,10 +77,8 @@ pub(super) fn start(app: &App, format: Option<Recorded>) {
     settings.format = format.unwrap_or(settings.format);
     let ffmpeg = app.ffmpeg.find();
     if settings.format != Recorded::Gif && ffmpeg.is_none() {
-        // Installing it from here comes with the settings.
         let body = "It is free and only has to be installed once. GIF works without it.";
-        let message = Message { kind: Kind::Warning, title: app.text("Video recording needs FFmpeg"), body: app.text(body), ..Default::default() };
-        return app.show(message);
+        return extras::tell_no_ffmpeg(app, "Video recording needs FFmpeg", body);
     }
     let Some(monitor) = Monitor::under_pointer() else { return };
     let Some((picture, area)) = app.grab(&monitor, true) else {
@@ -225,7 +223,8 @@ fn ended(end: End) {
             // SAFETY: the window belongs to this thread.
             unsafe { SetTimer(TRAY_WINDOW.get(), ENCODING, 300, None) };
             let leaving = app.leaving.get();
-            let sounds = app.sounds.clone();
+            let (sounds, log) = (app.sounds.clone(), app.log.clone());
+            let (data, program) = (app.program.places.data.clone(), app.program.copy.program.with_file_name(""));
             app.work(move |window| {
                 let result = session.finish();
                 drop(held);
@@ -234,9 +233,11 @@ fn ended(end: End) {
                     // Leaving has no time for more.
                     let unchanged = wanted.filter(|_| !leaving).and_then(|(settings, ffmpeg)| {
                         let tell = &mut |step| send_to(window, News::Step(step));
-                        improve(&ffmpeg?, &done.path, &settings, None, &mut LettersOf(&mut WindowsFonts::default()), tell, &mut |_| (), &AtomicBool::new(false))
-                            .err()
-                            .map(|why| why.to_string())
+                        let mut speech = extras::listener(&settings, &data, &program, &log);
+                        let speech = speech.as_mut().map(|(listener, folder)| (listener.as_mut() as &mut dyn oddsnap_recording::speech::Listener, folder.as_path()));
+                        let improved = improve(&ffmpeg?, &done.path, &settings, speech, &mut LettersOf(&mut WindowsFonts::default()), tell, &mut |_| (), &AtomicBool::new(false))
+                            .err();
+                        improved.map(|why| why.to_string())
                     });
                     Finished { done, unchanged }
                 });
@@ -275,15 +276,20 @@ pub(super) fn news(app: &App, news: News) {
     }
 }
 
+/// Puts it in history.
+pub(super) fn track(app: &App, path: &Path) {
+    let (name, log) = (path.to_string_lossy().into_owned(), app.log.clone());
+    app.history.jobs().run(move |history| {
+        if let Err(why) = history.track_recording(&name) {
+            log.error(&format!("history.track-recording: {why}"));
+        }
+    });
+}
+
 fn finished(app: &App, done: Done, unchanged: Option<String>) {
     let path = done.path;
     if app.settings.borrow().history {
-        let (name, log) = (path.to_string_lossy().into_owned(), app.log.clone());
-        app.history.jobs().run(move |history| {
-            if let Err(why) = history.track_recording(&name) {
-                log.error(&format!("history.track-recording: {why}"));
-            }
-        });
+        track(app, &path);
     }
     if app.leaving.get() {
         return;
@@ -320,7 +326,7 @@ fn finished(app: &App, done: Done, unchanged: Option<String>) {
 
 impl App {
     /// Something slow that has to be over before the program ends. It gets the window for its messages.
-    fn work(&self, act: impl FnOnce(isize) + Send + 'static) {
+    pub(super) fn work(&self, act: impl FnOnce(isize) + Send + 'static) {
         let window = TRAY_WINDOW.get() as isize;
         let mut working = self.working.borrow_mut();
         working.retain(|thread| !thread.is_finished());

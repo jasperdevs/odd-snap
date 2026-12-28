@@ -2,7 +2,9 @@
 
 use super::*;
 use oddsnap_core::file_name;
+use crate::{office, print, share};
 use oddsnap_core::preview_buttons::Button;
+use oddsnap_pictures::office::Target;
 use oddsnap_pictures::read::Reader;
 use oddsnap_pictures::{pdf, save};
 
@@ -44,6 +46,13 @@ pub(super) fn pressed(window: HWND, button: Button, image: Rc<Image>, path: Opti
             preview::close(window);
         }
         (Button::Ai, Some(path)) => upload::redirect(&app, path, Some(window)),
+        (Button::Smaller, Some(path)) => {
+            small::make_smaller(&app, path);
+            preview::close(window);
+        }
+        (Button::Share, path) => send_to_share(&app, window, image, path),
+        (Button::Office, path) => office_menu(&app, window, image, path),
+        (Button::Print, _) => print_it(&app, Image::clone(&image)),
         (Button::CopyText, _) => read_text(&app, Image::clone(&image)),
         (Button::Pdf, path) => {
             let settings = app.settings.borrow().clone();
@@ -59,6 +68,138 @@ pub(super) fn pressed(window: HWND, button: Button, image: Rc<Image>, path: Opti
             write(&app, Image::clone(&image), name);
         }
         _ => {}
+    }
+}
+
+/// Its file, or one that is only there for this. Then `act` gets it, and whether it has to be deleted later.
+fn with_file(app: &Rc<App>, image: Rc<Image>, path: Option<PathBuf>, act: impl FnOnce(&Rc<App>, Result<(PathBuf, bool), String>) + Send + 'static) {
+    if let Some(path) = path.filter(|path| path.exists()) {
+        return act(app, Ok((path, false)));
+    }
+    let (image, window) = (Image::clone(&image), TRAY_WINDOW.get() as isize);
+    std::thread::spawn(move || {
+        let random: String = (0..4).map(|_| file_name::random()).collect();
+        let path = std::env::temp_dir().join(format!("oddsnap_{random}.png"));
+        let made = image.png().ok_or_else(|| "this picture cannot be saved in that format".to_owned());
+        let made = made.and_then(|bytes| std::fs::write(&path, bytes).map_err(|why| why.to_string()));
+        run_here(window, move |app| act(app, made.map(|()| (path, true))));
+    });
+}
+
+fn send_to_share(app: &Rc<App>, window: HWND, image: Rc<Image>, path: Option<PathBuf>) {
+    let (window, saved) = (window as isize, path.clone());
+    with_file(app, image, path, move |app, file| {
+        let is_open = preview::is_open(window as HWND);
+        let area = Monitor::under_pointer().map_or(Rect::EMPTY, |monitor| monitor.work);
+        let shown = file.and_then(|(path, is_temporary)| {
+            let shown = if is_open { share::show(&path, area, |text| app.text(text)) } else { Ok(()) };
+            if is_temporary {
+                office::delete_later(path);
+            }
+            shown
+        });
+        if let Err(why) = shown {
+            app.log.warning(&format!("preview.share: {why}"));
+            if is_open {
+                tell_about(app, Kind::Error, "Share failed", app.text("Windows could not open sharing. Save or copy the capture instead."), saved.as_deref());
+            }
+        }
+    });
+}
+
+/// `body` is in the language of the user. A click shows the file, if there is one.
+fn tell_about(app: &App, kind: Kind, title: &str, body: String, path: Option<&Path>) {
+    if kind == Kind::Error {
+        app.sounds.play(Heard::Error);
+    }
+    let message = Message { kind, title: app.text(title), body, ..Default::default() };
+    match path.filter(|path| path.exists()) {
+        Some(path) => app.show_quietly_with(message, path),
+        None => app.show_quietly(message),
+    }
+}
+
+/// `why` can come from Windows, in its own language.
+pub(super) fn not_dragged(why: &str, path: Option<PathBuf>) {
+    let Some(app) = APP.with(|app| app.borrow().clone()) else { return };
+    tell_about(&app, Kind::Error, "Drag failed", app.text(why), path.as_deref());
+}
+
+/// Other apps that can get it.
+fn office_menu(app: &Rc<App>, window: HWND, image: Rc<Image>, path: Option<PathBuf>) {
+    if app.busy.get() {
+        return;
+    }
+    let is_picture = path.as_deref().is_none_or(|path| !is_recording(path));
+    let targets = if is_picture { office::installed() } else { Vec::new() };
+    let mut items = vec![Item { id: 1, text: app.text("Open with..."), ..Default::default() }];
+    if !targets.is_empty() {
+        items.push(Item::default());
+        items.extend(targets.iter().enumerate().map(|(i, target)| Item { id: i + 2, text: app.text(&format!("Insert into {}", target.name())), ..Default::default() }));
+    }
+    // It must not go away under its menu, or before it is known whether this worked.
+    let Some(was_pinned) = preview::pin(window, true) else { return };
+    let at = preview::under(window, Button::Office).unwrap_or_else(menu::pointer);
+    let chosen = menu::show(TRAY_WINDOW.get(), &items, at, false, &app.look());
+    let (id, saved) = (window as isize, path.clone());
+    let end = move |app: &App, told: Option<(Kind, &str, String)>| {
+        app.busy.set(false);
+        if let Some((kind, title, body)) = told.filter(|_| preview::is_open(id as HWND)) {
+            tell_about(app, kind, title, body, saved.as_deref());
+        }
+        preview::pin(id as HWND, was_pinned);
+    };
+    let Some(chosen) = chosen else { return end(app, None) };
+    app.busy.set(true);
+    with_file(app, image, path, move |app, file| match (file, chosen) {
+        (Err(why), _) => end(app, Some((Kind::Error, if chosen == 1 { "Open with failed" } else { "Office send failed" }, why))),
+        (Ok((path, is_temporary)), 1) => {
+            let apps = app.values.borrow().get("OpenWithApps").clone();
+            let opened = office::open_with(&path, &apps);
+            if is_temporary {
+                office::delete_later(path);
+            }
+            end(app, match opened {
+                Ok(office::Opened::With(name)) => Some((Kind::default(), "Open with", app.texts.borrow().format("Opened {0}.", &[Arg::Text(&name)]))),
+                Ok(office::Opened::Asked) => Some((Kind::default(), "Open with", app.text("Choose an app from Windows."))),
+                Ok(office::Opened::Cancelled) => None,
+                Err(why) => {
+                    let body = "OddSnap could not open the image with another app. Save the capture or open it from History, then try Windows Open with.";
+                    Some((Kind::Error, "Open with failed", format!("{}\n{}", app.text(body), app.text(&why))))
+                }
+            });
+        }
+        (Ok((path, is_temporary)), _) => {
+            let (target, tray): (Target, _) = (targets[chosen - 2], TRAY_WINDOW.get() as isize);
+            std::thread::spawn(move || {
+                let sent = office::send(&path, target);
+                if is_temporary {
+                    let _ = std::fs::remove_file(&path);
+                }
+                run_here(tray, move |app| {
+                    end(app, Some(match sent {
+                        Ok(()) => (Kind::default(), "Sent to Office", target.name().to_owned()),
+                        Err(why) => {
+                            let body = "OddSnap could not send the image to Office. Save the capture and insert it manually, or try another Office target.";
+                            (Kind::Error, "Office send failed", format!("{}\n{}", app.text(body), app.text(&why)))
+                        }
+                    }));
+                });
+            });
+        }
+    });
+}
+
+fn print_it(app: &Rc<App>, image: Image) {
+    if app.busy.replace(true) {
+        return;
+    }
+    let tray = TRAY_WINDOW.get() as isize;
+    let failed = move |why: String| run_here(tray, move |app| app.show(Message { kind: Kind::Error, title: app.text("Printing failed"), body: why, ..Default::default() }));
+    let asked = print::print(null_mut(), image, failed);
+    app.busy.set(false);
+    if let Err(why) = asked {
+        failed(why);
     }
 }
 

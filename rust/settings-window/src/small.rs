@@ -360,7 +360,7 @@ impl Window {
                 }
                 key.SetHandled(true)?;
                 reported(with(id, |window| {
-                    let main = window.shown.borrow().buttons.iter().find(|button| button.is_main).map(|button| button.id);
+                    let main = window.shown.borrow().buttons.iter().find(|button| button.is_main && !button.is_off).map(|button| button.id);
                     match main {
                         _ if pressed == VK_ESCAPE => window.tell("", Event::Closing),
                         Some(main) => window.tell(main, Event::Pressed),
@@ -430,7 +430,7 @@ impl Window {
     fn focus_first(&self) -> Result<()> {
         let first = {
             let view = self.shown.borrow();
-            let field = parts(&view).into_iter().find(|(_, part)| matches!(part, Part::Field(_))).map(|(name, _)| name);
+            let field = parts(&view).into_iter().find(|(_, part)| matches!(part, Part::Field(_) | Part::Short { .. })).map(|(name, _)| name);
             field.or_else(|| view.buttons.iter().find(|button| button.is_main).map(|button| button.id.to_owned()))
         };
         self.root().UpdateLayout()?;
@@ -468,13 +468,14 @@ impl Window {
             Part::Row { id, control, .. } => self.wire_control(root, id, control),
             Part::Line(items) => items.iter().try_for_each(|item| self.wire_control(root, item.id, &item.control)),
             Part::Link { id, .. } | Part::Step { id, .. } => self.press(root, id),
-            Part::Field(field) if !field.is_read_only => {
-                let (window, id, name) = (self.start.id, field.id, name.to_owned());
+            Part::Presets(all) => all.iter().try_for_each(|button| self.press(root, button.id)),
+            Part::Field(Field { id, is_read_only: false, .. }) | Part::Short { id, .. } => {
+                let (window, id, name) = (self.start.id, *id, name.to_owned());
                 find::<TextBox>(root, &name)?.TextChanged(&TextChangedEventHandler::new(move |sender: Ref<windows_core::IInspectable>, _| {
                     let text = sender.ok()?.cast::<TextBox>()?.Text()?.to_string();
                     reported(with(window, |window| {
                         let was = parts(&window.shown.borrow()).into_iter().find(|(other, _)| *other == name).map(|(_, part)| part.clone());
-                        if !matches!(was, Some(Part::Field(field)) if as_control(&field.text) == text) {
+                        if !matches!(was, Some(Part::Field(Field { text: was, .. }) | Part::Short { text: was, .. }) if as_control(&was) == text) {
                             window.tell(id, Event::Typed(text.replace('\r', "\r\n")));
                         }
                         Ok(())
@@ -637,12 +638,15 @@ fn show_button(root: &FrameworkElement, was: Option<&Press>, button: &Press) -> 
     if was.is_none_or(|was| was.label != button.label) {
         element.SetContent(&boxed(&button.label)?)?;
     }
+    if was.is_none_or(|was| was.is_off != button.is_off) {
+        element.cast::<Control>()?.SetIsEnabled(!button.is_off)?;
+    }
     show(&element, !button.is_hidden)
 }
 
 fn show_part(hearing: Option<&str>, root: &FrameworkElement, name: &str, was: Option<&Part>, part: &Part) -> Result<()> {
     match part {
-        Part::Heading(text) | Part::Title(text) | Part::Quiet(text) => set_text(&find(root, name)?, text),
+        Part::Text(text) | Part::Heading(text) | Part::Title(text) | Part::Quiet(text) => set_text(&find(root, name)?, text),
         Part::Small(text) => {
             show(&find::<UIElement>(root, name)?, !text.is_empty())?;
             set_text(&find(root, name)?, text)
@@ -676,6 +680,17 @@ fn show_part(hearing: Option<&str>, root: &FrameworkElement, name: &str, was: Op
             show(&status, !field.status.is_empty())?;
             set_text(&status, &field.status)?;
             show(&find::<UIElement>(root, &format!("{name}busy"))?, field.is_busy)
+        }
+        Part::Presets(all) => {
+            let was = if let Some(Part::Presets(was)) = was { &was[..] } else { &[] };
+            all.iter().enumerate().try_for_each(|(i, button)| show_button(root, was.get(i), button))
+        }
+        Part::Short { text, is_enabled, .. } => {
+            let field: TextBox = find(root, name)?;
+            if field.Text()? != **text {
+                field.SetText(&HSTRING::from(text))?;
+            }
+            field.cast::<Control>()?.SetIsEnabled(*is_enabled)
         }
         Part::Link { id, label } => find::<ContentControl>(root, id)?.SetContent(&boxed(label)?),
         Part::Step { is_marked, .. } => {
@@ -716,6 +731,7 @@ pub fn try_view(view: &View) -> Result<usize> {
         let ids: Vec<&str> = match part {
             Part::Row { id, .. } | Part::Link { id, .. } | Part::Step { id, .. } => vec![id],
             Part::Line(items) => items.iter().map(|item| item.id).collect(),
+            Part::Presets(all) => all.iter().map(|button| button.id).collect(),
             Part::Logo | Part::Middle(_) | Part::Notes(..) => Vec::new(),
             _ => vec![&name],
         };
@@ -809,6 +825,17 @@ fn write_part(part: &Part, in_middle: bool, names: &mut std::ops::RangeFrom<usiz
     let text = |style: &str, more: &str| format!("<TextBlock x:Name=\"{name}\" Style=\"{{StaticResource {style}}}\" {more}{middle}/>");
     *out += &match part {
         Part::Logo => logo(56, 48, "0,0,0,12"),
+        Part::Text(_) => text("Text", "Margin=\"0,0,0,8\""),
+        Part::Presets(all) => {
+            let all: String = all.iter().map(|button| format!("<Button x:Name=\"{}\"/>", button.id)).collect();
+            format!("<StackPanel Orientation=\"Horizontal\" Spacing=\"8\" Margin=\"0,0,0,8\">{all}</StackPanel>")
+        }
+        Part::Short { name: says, after, most, .. } => format!(
+            "<StackPanel Orientation=\"Horizontal\" Spacing=\"8\" Margin=\"0,0,0,8\"><TextBox x:Name=\"{name}\" Width=\"96\" MaxLength=\"{most}\" \
+             AutomationProperties.Name=\"{}\"/><TextBlock Style=\"{{StaticResource Text}}\" VerticalAlignment=\"Center\" Text=\"{}\"/></StackPanel>",
+            quoted(says),
+            quoted(after)
+        ),
         Part::Heading(_) => text("Title", "AutomationProperties.HeadingLevel=\"Level1\""),
         Part::Title(_) => format!(
             "<Grid Margin=\"0,0,0,16\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"Auto\"/><ColumnDefinition/></Grid.ColumnDefinitions>{}\
@@ -817,7 +844,7 @@ fn write_part(part: &Part, in_middle: bool, names: &mut std::ops::RangeFrom<usiz
             logo(36, 32, "0,0,12,0")
         ),
         Part::Quiet(_) => text("Text", if in_middle { "Margin=\"0,12,0,8\" Opacity=\"0.8\"" } else { "Margin=\"0,4,0,20\" Opacity=\"0.8\"" }),
-        Part::Small(_) => text("Small", "Margin=\"0,4,0,8\""),
+        Part::Small(_) => text("Small", "Margin=\"0,4,0,8\" AutomationProperties.LiveSetting=\"Polite\""),
         Part::Row { id, title, control, .. } if title.is_empty() => {
             format!("<Grid HorizontalAlignment=\"Center\" Margin=\"0,8,0,0\">{}</Grid>", write_control(id, "", control))
         }
@@ -948,7 +975,7 @@ mod tests {
             let xaml = write_view(&view);
             for (name, part) in parts(&view) {
                 let quoted = format!("x:Name=\"{name}");
-                let expected = !matches!(part, Part::Logo | Part::Middle(_) | Part::Notes(..) | Part::Link { .. })
+                let expected = !matches!(part, Part::Logo | Part::Middle(_) | Part::Notes(..) | Part::Link { .. } | Part::Presets(_))
                     && !matches!(part, Part::Line(_)) && !matches!(part, Part::Row { title, .. } if title.is_empty());
                 assert_eq!(xaml.contains(&format!("{quoted}\"")) || xaml.contains(&format!("{quoted}help\"")) || xaml.contains(&format!("{quoted}on\"")), expected, "{name} {part:?}");
             }

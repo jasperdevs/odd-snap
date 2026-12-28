@@ -22,6 +22,8 @@ pub trait App {
     /// Every question was answered with yes.
     fn act(&self, action: &str);
     fn open_web(&self, address: &str);
+    /// This page is shown now, or none when the window goes away.
+    fn opened(&self, _page: Option<&'static str>) {}
     /// In English, both are translated by the app.
     fn tell(&self, title: &str, text: &str);
 }

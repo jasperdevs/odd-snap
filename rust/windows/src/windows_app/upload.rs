@@ -5,7 +5,6 @@ use crate::secrets::ThisUser;
 use oddsnap_history::{Entry, History};
 use oddsnap_uploads::client::Internet;
 use oddsnap_uploads::{clean_error, google_lens_url, AiChat, Destination, Outcome as Sent, Uploader};
-use std::sync::Mutex;
 
 /// An upload is done, or a capture is ready for a site. It brings a `News`.
 pub(super) const UPLOADED: u32 = WM_APP + 14;
@@ -22,19 +21,12 @@ pub(super) enum News {
 /// One for the whole program, because it remembers which hosts are down.
 pub(super) struct Uploads {
     uploader: Arc<Uploader>,
-    language: Arc<Mutex<String>>,
 }
 
 impl Uploads {
-    pub fn new(language: &str) -> Self {
-        let language = Arc::new(Mutex::new(language.to_owned()));
-        let now = language.clone();
-        let translate = move |text: &str| updates::translator(&now.lock().unwrap_or_else(|gone| gone.into_inner()))(text);
-        Self { uploader: Arc::new(Uploader::new(Internet).with_translation(translate)), language }
-    }
-
-    pub fn set_language(&self, language: &str) {
-        *self.language.lock().unwrap_or_else(|gone| gone.into_inner()) = language.to_owned();
+    pub fn new(speaker: &extras::Speaker) -> Self {
+        let speaker = speaker.clone();
+        Self { uploader: Arc::new(Uploader::new(Internet).with_translation(move |text: &str| speaker.say(text))) }
     }
 }
 

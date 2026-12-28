@@ -24,6 +24,7 @@ mod xaml;
 #[doc(hidden)]
 pub use small::try_view;
 pub use small::{ask as ask_in, close as close_small, handle as handle_of_small, open as open_small, refresh as refresh_small, Small};
+pub use dialogs::choose_folder;
 pub use window::{close, handle, open, refresh, Start};
 
 /// True when the message was for the controls of one of the windows. It is done then.

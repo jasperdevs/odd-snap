@@ -6,6 +6,8 @@ mod beside;
 #[cfg(windows)]
 mod clipboard;
 #[cfg(windows)]
+mod drag;
+#[cfg(windows)]
 mod files;
 #[cfg(windows)]
 mod flash;
@@ -18,11 +20,15 @@ mod menu;
 #[cfg(windows)]
 mod ocr;
 #[cfg(windows)]
+mod office;
+#[cfg(windows)]
 mod overlay;
 #[cfg(windows)]
 mod pointer;
 #[cfg(windows)]
 mod preview;
+#[cfg(windows)]
+mod print;
 #[cfg(windows)]
 mod program;
 #[cfg(windows)]
@@ -35,6 +41,8 @@ mod scrolling;
 mod secrets;
 #[cfg(windows)]
 mod selftest;
+#[cfg(windows)]
+mod share;
 #[cfg(windows)]
 mod text;
 #[cfg(windows)]

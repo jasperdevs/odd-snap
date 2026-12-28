@@ -72,7 +72,8 @@ impl oddsnap_pages::App for Pages {
     fn here(&self) -> Here {
         let mut facts = Vec::new();
         if let Some(devices) = self.devices.get() {
-            facts.extend((!devices.ffmpeg).then_some(Fact::NoFfmpeg));
+            let has_ffmpeg = self.app.extras.has_ffmpeg().unwrap_or(devices.ffmpeg);
+            facts.extend((!has_ffmpeg).then_some(Fact::NoFfmpeg));
             facts.extend((!devices.microphones.is_empty()).then_some(Fact::HasMicrophone));
             facts.extend((!devices.outputs.is_empty()).then_some(Fact::HasAudioOutput));
             facts.extend((!devices.cameras.is_empty()).then_some(Fact::HasCamera));
@@ -93,7 +94,15 @@ impl oddsnap_pages::App for Pages {
             self.act("choose-capture-sound");
             return false;
         }
+        let captions = |values: &Values| {
+            let settings = RecordingSettings::from(&values.to_json());
+            (settings.captions, settings.caption_model)
+        };
+        let (old, new) = (captions(&self.app.values.borrow()), captions(values));
         let is_saved = self.app.write_settings(values);
+        if is_saved && old != new {
+            self.app.extras.want_speech_model(new.0, new.1);
+        }
         if is_saved && is_other {
             sounds::preview_soon();
         }
@@ -131,7 +140,7 @@ impl oddsnap_pages::App for Pages {
                 1 => self.app.text("1 language available from Windows"),
                 count => self.app.texts.borrow().format("{0} languages available from Windows", &[Arg::Text(&count.to_string())]),
             }),
-            _ => None,
+            _ => self.app.extras.live(name),
         }
     }
 
@@ -150,8 +159,11 @@ impl oddsnap_pages::App for Pages {
             }
             _ => {}
         }
+        if let Some(state) = self.app.extras.button(action) {
+            return state;
+        }
         // The others wait for parts that are not in the app yet. A button that does nothing must not look like one that does.
-        ButtonState { enabled: matches!(action, "export-settings" | "import-settings" | "reset-settings" | "reset-toolbar" | "reset-preview-buttons" | "play-capture-sound" | "choose-capture-sound"), ..Default::default() }
+        ButtonState { enabled: matches!(action, "how-it-works" | "export-settings" | "import-settings" | "reset-settings" | "reset-toolbar" | "reset-preview-buttons" | "play-capture-sound" | "choose-capture-sound"), ..Default::default() }
     }
 
     fn act(&self, action: &str) {
@@ -164,8 +176,14 @@ impl oddsnap_pages::App for Pages {
         }
     }
 
+    fn opened(&self, page: Option<&'static str>) {
+        self.app.extras.opened(extras::page(page));
+    }
+
     fn open_web(&self, address: &str) {
-        open_web(address);
+        // It depends on the one that is installed.
+        let python = address.starts_with("https://www.python.org/").then(|| self.app.extras.page("python")).flatten();
+        open_web(python.unwrap_or(address));
     }
 
     fn tell(&self, title: &str, text: &str) {
@@ -173,8 +191,10 @@ impl oddsnap_pages::App for Pages {
     }
 }
 
-pub(super) fn act(app: &App, action: &str) {
+pub(super) fn act(app: &Rc<App>, action: &str) {
     match action {
+        _ if app.extras.act(action) => {}
+        "how-it-works" => small::show_how(app),
         "export-settings" => export(app),
         "import-settings" => import(app),
         "check-for-updates" => updates::check(app, true),

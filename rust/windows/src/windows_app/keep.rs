@@ -215,7 +215,7 @@ fn store(image: &Image, plan: Plan, jobs: &history::Jobs, log: &Arc<Log>) -> std
 }
 
 /// Puts a file that is there in history.
-fn track(jobs: &history::Jobs, log: &Arc<Log>, path: &Path, (width, height): (i32, i32), kind: Captured, provider: Option<String>) {
+pub(super) fn track(jobs: &history::Jobs, log: &Arc<Log>, path: &Path, (width, height): (i32, i32), kind: Captured, provider: Option<String>) {
     let (name, log) = (path.to_string_lossy().into_owned(), log.clone());
     jobs.run(move |history| {
         if let Err(why) = history.track(&name, width, height, kind, provider.as_deref()) {

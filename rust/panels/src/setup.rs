@@ -62,8 +62,8 @@ fn steps(texts: &Texts, marked: usize) -> Vec<Part> {
     parts
 }
 
-/// The step that was pressed.
-fn pressed_step(id: &str) -> Option<usize> {
+/// The step that was pressed, of the demo.
+pub fn pressed_step(id: &str) -> Option<usize> {
     STEPS.iter().position(|(step, ..)| *step == id)
 }
 
@@ -122,7 +122,7 @@ impl Setup {
             ])],
         };
         let is_last = self.page == PAGES - 1;
-        let press = |id, label, is_hidden| Press { id, label: say(label), is_main: id == "next", is_hidden };
+        let press = |id, label, is_hidden| Press { id, label: say(label), is_main: id == "next", is_hidden, ..Press::default() };
         View {
             title: "OddSnap".to_owned(),
             width: 520,

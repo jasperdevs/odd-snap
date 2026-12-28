@@ -2,7 +2,7 @@
 
 use crate::screen::{Monitor, Picture};
 use crate::text::WindowsFonts;
-use crate::{clipboard, files, screen};
+use crate::{clipboard, drag, files, screen, share};
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::icons::IconCache;
 use oddsnap_core::image::Image;
@@ -20,12 +20,13 @@ use std::time::Instant;
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::SystemServices::MK_LBUTTON;
 use windows_sys::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 /// Those that work already. The others stay hidden, so no button does nothing.
-const WORKING: [Button; 11] = [
+const WORKING: [Button; 15] = [
     Button::Close,
     Button::Pin,
     Button::Save,
@@ -37,10 +38,16 @@ const WORKING: [Button; 11] = [
     Button::Ai,
     Button::CopyText,
     Button::Pdf,
+    Button::Share,
+    Button::Office,
+    Button::Print,
+    Button::Smaller,
 ];
 
 /// What the other buttons do comes from the app.
 type Pressed = fn(HWND, Button, Rc<Image>, Option<PathBuf>);
+/// Why something could not be dragged, in English, and its file.
+type NotDragged = fn(&str, Option<PathBuf>);
 
 struct Open {
     window: HWND,
@@ -49,6 +56,8 @@ struct Open {
     image: Option<Rc<Image>>,
     act: Option<Box<dyn FnOnce()>>,
     path: Option<PathBuf>,
+    /// For dragging one that is not saved. It is made when someone points at it.
+    temporary: Option<Rc<drag::TemporaryFile>>,
     /// The page that a click opens.
     link: Option<String>,
     shown: Picture,
@@ -63,12 +72,14 @@ thread_local! {
     /// From the oldest to the newest. All but the last are pinned.
     static OPEN: RefCell<Vec<Open>> = const { RefCell::new(Vec::new()) };
     static PRESSED: Cell<Option<Pressed>> = const { Cell::new(None) };
+    static NOT_DRAGGED: Cell<Option<NotDragged>> = const { Cell::new(None) };
     static ICONS: RefCell<IconCache> = RefCell::default();
     static FONTS: RefCell<WindowsFonts> = RefCell::default();
 }
 
-pub fn set_press(pressed: Pressed) {
+pub fn set_press(pressed: Pressed, not_dragged: NotDragged) {
     PRESSED.set(Some(pressed));
+    NOT_DRAGGED.set(Some(not_dragged));
 }
 
 fn now() -> f64 {
@@ -100,7 +111,7 @@ pub fn show_titled(image: Rc<Image>, text: (&str, &str), settings: &Settings, pi
 }
 
 fn buttons(settings: &Settings) -> Buttons {
-    Buttons(settings.buttons.0.iter().copied().filter(|(b, _)| WORKING.contains(b)).collect())
+    Buttons(settings.buttons.0.iter().copied().filter(|(b, _)| WORKING.contains(b) && (*b != Button::Share || share::is_supported())).collect())
 }
 
 fn usual(monitor: &Monitor, settings: &Settings) -> (Look, Behavior) {
@@ -175,7 +186,7 @@ fn open(
         return None;
     }
     let open = Open {
-        window, preview, image, act, path: None, link: None, shown, home: Point::default(), monitor,
+        window, preview, image, act, path: None, temporary: None, link: None, shown, home: Point::default(), monitor,
         position, settings: settings.clone(),
     };
     OPEN.with_borrow_mut(|all| all.push(open));
@@ -195,6 +206,7 @@ pub fn saved(window: HWND, path: Option<PathBuf>) -> bool {
             open.preview.set_pinned(true, now());
         }
         open.path = path;
+        open.temporary = None;
     })
     .is_some();
     update(window);
@@ -332,6 +344,46 @@ pub fn pin(window: HWND, pinned: bool) -> Option<bool> {
     was
 }
 
+/// Lets go of what is dragged, or gives it to an app. It waits until then.
+fn drag(window: HWND) {
+    let Some((image, path, temporary)) = with(window, |open| (open.image.clone(), open.path.clone(), open.temporary.clone())) else { return };
+    // SAFETY: Windows takes the pointer itself now.
+    unsafe { ReleaseCapture() };
+    let made = temporary.filter(|_| path.is_none());
+    let file = match (&path, &made) {
+        (Some(path), _) if path.exists() => Ok(path.clone()),
+        (Some(_), _) => Err("The saved file is no longer on disk.".into()),
+        (None, Some(made)) => made.path(),
+        (None, None) => Err("No preview file is available to drag.".into()),
+    };
+    let result = file.and_then(|file| drag::start(&file, image.as_deref()));
+    let was_dropped = result == Ok(true);
+    if let Some(made) = made.filter(|_| was_dropped) {
+        made.was_dropped();
+    }
+    let mut pointer = POINT { x: 0, y: 0 };
+    // SAFETY: Windows writes one point.
+    unsafe { GetCursorPos(&mut pointer) };
+    with(window, |open| {
+        let (w, h) = open.preview.size();
+        let is_over = Rect::new(open.home.x, open.home.y, w, h).contains(Point { x: pointer.x, y: pointer.y });
+        open.preview.drag_ended(was_dropped, is_over, now());
+    });
+    update(window);
+    if let (Err(why), Some(tell)) = (result, NOT_DRAGGED.get()) {
+        tell(&why, path);
+    }
+}
+
+/// Under this button, in pixels of the screen.
+pub fn under(window: HWND, button: Button) -> Option<Point> {
+    with(window, |open| open.preview.place_of(button).map(|place| Point { x: open.home.x + place.x, y: open.home.y + place.bottom() })).flatten()
+}
+
+pub fn is_open(window: HWND) -> bool {
+    with(window, |_| ()).is_some()
+}
+
 pub fn dismiss(window: HWND) {
     with(window, |open| open.preview.dismiss(now()));
     update(window);
@@ -363,8 +415,18 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
         WM_MOUSEMOVE => {
             let mut track = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: window, dwHoverTime: 0 };
             TrackMouseEvent(&mut track);
-            with(window, |open| open.preview.pointer_moved(p, now()));
+            let starts = with(window, |open| {
+                open.preview.pointer_moved(p, now());
+                if let (None, None, Some(image)) = (&open.path, &open.temporary, &open.image) {
+                    open.temporary = Some(Rc::new(drag::TemporaryFile::prepare(image)));
+                }
+                // Text without a file has nothing to give.
+                w & MK_LBUTTON as usize != 0 && (open.image.is_some() || open.path.is_some()) && open.preview.starts_drag(p, now())
+            });
             update(window);
+            if starts == Some(true) {
+                drag(window);
+            }
         }
         WM_MOUSELEAVE => {
             with(window, |open| open.preview.pointer_left(now()));
