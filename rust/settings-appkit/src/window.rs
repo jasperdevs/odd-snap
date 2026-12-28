@@ -13,7 +13,7 @@ use crate::views::{ns, on_tool, put, Room, Watcher, WindowParts};
 use crate::visits::Visits;
 use crate::wave::Bars;
 use objc2::rc::Retained;
-use objc2::{available, MainThreadMarker, MainThreadOnly};
+use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::*;
 use objc2_foundation::{ns_string, NSArray, NSPoint, NSRect, NSSize, NSString};
 use oddsnap_core::preview_buttons::Button;
@@ -95,13 +95,9 @@ pub fn main_thread() -> Result<MainThreadMarker, Error> {
 
 /// A program without a window of its own does not come to the front by itself.
 pub fn to_front(here: MainThreadMarker) {
-    let app = NSApplication::sharedApplication(here);
-    if available!(macos = 14.0) {
-        app.activate();
-    } else {
-        #[expect(deprecated, reason = "macOS 13 has no other")]
-        app.activateIgnoringOtherApps(true);
-    }
+    // What came for this in macOS 14 only asks the program in front, so the window would stay behind it.
+    #[expect(deprecated, reason = "the new one does something else")]
+    NSApplication::sharedApplication(here).activateIgnoringOtherApps(true);
 }
 
 /// Shows the window, or the page in the window that is open already. The program needs a main menu, or nothing hears the

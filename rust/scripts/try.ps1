@@ -96,6 +96,29 @@ $app = Start-App
 Save-Look '2-started' 5
 Assert-Runs $app 'with settings'
 
+# Without its icon nobody finds the menu.
+function Test-Icon($app) {
+    if ($IsLinux) { return [bool] (dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.ListNames | Select-String "StatusNotifierItem-$($app.Id)-") }
+    if ($IsMacOS) {
+        $all = osascript -l JavaScript -e "ObjC.import('CoreGraphics'); ObjC.deepUnwrap(ObjC.castRefToObject(`$.CGWindowListCopyWindowInfo(1, 0))).filter(w => w.kCGWindowLayer == 25).map(w => w.kCGWindowOwnerPID).join(' ')"
+        Write-Host "In the menu bar: $all. OddSnap is $($app.Id)."
+        return $all -split ' ' -contains "$($app.Id)"
+    }
+    Add-Type -Namespace Try -Name Icon -MemberDefinition @'
+[StructLayout(LayoutKind.Sequential)] public struct Which { public int Size; public IntPtr Window; public int Id; public Guid Guid; }
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowW(string kind, string title);
+[DllImport("shell32.dll")] static extern int Shell_NotifyIconGetRect(ref Which which, int[] place);
+public static int Find() {
+    var which = new Which { Size = Marshal.SizeOf<Which>(), Window = FindWindowW("OddSnapRustTray", null), Id = 1 };
+    return Shell_NotifyIconGetRect(ref which, new int[4]);
+}
+'@
+    # 1 is behind the arrow.
+    return [Try.Icon]::Find() -in 0, 1
+}
+if (-not (Test-Icon $app)) { throw 'The icon is not there.' }
+'The icon is there.'
+
 # Each of these goes to the one that runs.
 $steps = @(@('settings', 4), @('fullscreen', 1.5), @('history', 3), @('capture', 3))
 $number = 3

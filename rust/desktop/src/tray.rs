@@ -11,7 +11,7 @@ impl Tray {
         Self(system::Tray::new(tip))
     }
 
-    /// Also after `Event::IconGone`.
+    /// Shows it. Also after `Event::IconGone`.
     pub fn add(&self) {
         self.0.add();
     }

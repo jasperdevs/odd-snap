@@ -336,6 +336,7 @@ impl Panel for HowWindow {
 
 /// After the setup, or at once when that is done already.
 pub(super) fn started(app: &Rc<App>, is_new_here: bool) {
+    app.tray.borrow().add();
     let all_shortcuts_work = take_shortcuts(app);
     let version = updates::version(&app.program);
     let due = {
