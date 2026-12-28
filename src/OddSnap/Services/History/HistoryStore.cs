@@ -21,7 +21,36 @@ internal sealed record HistoryFlushRequest(
     IReadOnlyCollection<string> PendingEntryDeletes,
     bool OcrDirty,
     bool ColorDirty,
-    bool CodeDirty);
+    bool CodeDirty)
+{
+    // Another copy of OddSnap can write to the same lists, so only what changed here is written.
+    public ListChanges<OcrHistoryEntry> OcrChanges { get; init; } = new();
+    public ListChanges<ColorHistoryEntry> ColorChanges { get; init; } = new();
+    public ListChanges<CodeHistoryEntry> CodeChanges { get; init; } = new();
+}
+
+/// <summary>What was added to a list of texts, colors or codes and removed from it since it was last written.</summary>
+internal sealed class ListChanges<T> where T : class
+{
+    public List<T> Added { get; } = [];
+    public List<T> Removed { get; } = [];
+    public bool Any => Added.Count > 0 || Removed.Count > 0;
+
+    public void Add(T entry) => Added.Add(entry);
+
+    public void Remove(T entry)
+    {
+        if (!Added.Remove(entry))
+            Removed.Add(entry);
+    }
+
+    /// <summary>These could not be written, so they are still new. What changed in the meantime is newer.</summary>
+    public void Return(ListChanges<T> older)
+    {
+        Added.InsertRange(0, older.Added.Except(Removed));
+        Removed.AddRange(older.Removed);
+    }
+}
 
 internal sealed record HistoryFlushResult(
     bool EntriesRewriteCommitted,
@@ -32,6 +61,9 @@ internal sealed record HistoryFlushResult(
 
 internal static class HistoryStore
 {
+    /// <summary>How many texts, colors and codes are kept.</summary>
+    public const int MaxListEntries = 200;
+
     public static void EnsureDatabase(string databasePath)
     {
         using var connection = OpenConnection(databasePath);
@@ -213,9 +245,6 @@ internal static class HistoryStore
         using var transaction = connection.BeginTransaction();
         var wroteEntryRewrite = request.EntriesRewritePending;
         var wroteEntryDelta = !wroteEntryRewrite && (request.PendingEntryUpserts.Count > 0 || request.PendingEntryDeletes.Count > 0);
-        var wroteOcr = request.OcrDirty;
-        var wroteColor = request.ColorDirty;
-        var wroteCode = request.CodeDirty;
 
         if (wroteEntryRewrite)
         {
@@ -251,79 +280,66 @@ internal static class HistoryStore
         if (wroteEntryRewrite || request.PendingEntryDeletes.Count > 0)
             RemoveSearchTextWithoutCapture(connection, transaction);
 
-        if (wroteOcr)
-        {
-            using var clearOcr = connection.CreateCommand();
-            clearOcr.Transaction = transaction;
-            clearOcr.CommandText = "DELETE FROM ocr_entries;";
-            clearOcr.ExecuteNonQuery();
-
-            using var insertOcr = connection.CreateCommand();
-            insertOcr.Transaction = transaction;
-            insertOcr.CommandText = """
-                INSERT INTO ocr_entries(text, captured_at_ticks)
-                VALUES($text, $capturedAtTicks);
-                """;
-            var ocrText = insertOcr.Parameters.Add("$text", SqliteType.Text);
-            var ocrCapturedAtTicks = insertOcr.Parameters.Add("$capturedAtTicks", SqliteType.Integer);
-            foreach (var entry in request.OcrEntries)
-            {
-                ocrText.Value = entry.Text;
-                ocrCapturedAtTicks.Value = entry.CapturedAt.ToBinary();
-                insertOcr.ExecuteNonQuery();
-            }
-        }
-
-        if (wroteColor)
-        {
-            using var clearColor = connection.CreateCommand();
-            clearColor.Transaction = transaction;
-            clearColor.CommandText = "DELETE FROM color_entries;";
-            clearColor.ExecuteNonQuery();
-
-            using var insertColor = connection.CreateCommand();
-            insertColor.Transaction = transaction;
-            insertColor.CommandText = """
-                INSERT INTO color_entries(hex, captured_at_ticks)
-                VALUES($hex, $capturedAtTicks);
-                """;
-            var colorHex = insertColor.Parameters.Add("$hex", SqliteType.Text);
-            var colorCapturedAtTicks = insertColor.Parameters.Add("$capturedAtTicks", SqliteType.Integer);
-            foreach (var entry in request.ColorEntries)
-            {
-                colorHex.Value = entry.Hex;
-                colorCapturedAtTicks.Value = entry.CapturedAt.ToBinary();
-                insertColor.ExecuteNonQuery();
-            }
-        }
-
-        if (wroteCode)
-        {
-            using var clearCode = connection.CreateCommand();
-            clearCode.Transaction = transaction;
-            clearCode.CommandText = "DELETE FROM code_entries;";
-            clearCode.ExecuteNonQuery();
-
-            using var insertCode = connection.CreateCommand();
-            insertCode.Transaction = transaction;
-            insertCode.CommandText = """
-                INSERT INTO code_entries(text, format, captured_at_ticks)
-                VALUES($text, $format, $capturedAtTicks);
-                """;
-            var codeText = insertCode.Parameters.Add("$text", SqliteType.Text);
-            var codeFormat = insertCode.Parameters.Add("$format", SqliteType.Text);
-            var codeCapturedAtTicks = insertCode.Parameters.Add("$capturedAtTicks", SqliteType.Integer);
-            foreach (var entry in request.CodeEntries)
-            {
-                codeText.Value = entry.Text;
-                codeFormat.Value = entry.Format ?? "";
-                codeCapturedAtTicks.Value = entry.CapturedAt.ToBinary();
-                insertCode.ExecuteNonQuery();
-            }
-        }
+        var wroteOcr = WriteList(connection, transaction, "ocr_entries", ["text", "captured_at_ticks"],
+            request.OcrDirty, request.OcrEntries, request.OcrChanges, entry => [entry.Text, entry.CapturedAt.ToBinary()]);
+        var wroteColor = WriteList(connection, transaction, "color_entries", ["hex", "captured_at_ticks"],
+            request.ColorDirty, request.ColorEntries, request.ColorChanges, entry => [entry.Hex, entry.CapturedAt.ToBinary()]);
+        var wroteCode = WriteList(connection, transaction, "code_entries", ["text", "format", "captured_at_ticks"],
+            request.CodeDirty, request.CodeEntries, request.CodeChanges, entry => [entry.Text, entry.Format ?? "", entry.CapturedAt.ToBinary()]);
 
         transaction.Commit();
         return new HistoryFlushResult(wroteEntryRewrite, wroteEntryDelta, wroteOcr, wroteColor, wroteCode);
+    }
+
+    /// <summary>Writes the whole list, or only what changed in it.</summary>
+    private static bool WriteList<T>(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        string table,
+        string[] columns,
+        bool rewrite,
+        IReadOnlyList<T> entries,
+        ListChanges<T> changes,
+        Func<T, object[]> values) where T : class
+    {
+        if (!rewrite && !changes.Any)
+            return false;
+
+        if (rewrite)
+            Execute($"DELETE FROM {table};");
+        else
+            ForEach(changes.Removed, $"DELETE FROM {table} WHERE {string.Join(" AND ", columns.Select(column => $"{column} = ${column}"))};");
+
+        ForEach(
+            rewrite ? entries : changes.Added,
+            $"INSERT INTO {table}({string.Join(", ", columns)}) VALUES({string.Join(", ", columns.Select(column => "$" + column))});");
+
+        // Two copies together can have more than each of them.
+        if (!rewrite && changes.Added.Count > 0)
+            Execute($"DELETE FROM {table} WHERE id NOT IN (SELECT id FROM {table} ORDER BY captured_at_ticks DESC, id DESC LIMIT {MaxListEntries});");
+        return true;
+
+        void Execute(string sql)
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = sql;
+            command.ExecuteNonQuery();
+        }
+
+        void ForEach(IEnumerable<T> list, string sql)
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = sql;
+            foreach (var entry in list)
+            {
+                command.Parameters.Clear();
+                foreach (var (column, value) in columns.Zip(values(entry)))
+                    command.Parameters.AddWithValue("$" + column, value);
+                command.ExecuteNonQuery();
+            }
+        }
     }
 
     /// <summary>Removes the text that was read from captures that are not in history any more.</summary>

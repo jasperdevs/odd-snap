@@ -388,6 +388,144 @@ public sealed class HistoryIndexTests : IDisposable
         Assert.Single(again.Entries);
     }
 
+    [Fact]
+    public void RepairInterruptedAfterTheDamagedDatabaseWasMovedAway_IsFinished()
+    {
+        var history = Path.Combine(_directory, "history");
+        var database = Path.Combine(history, "history.db");
+        using (var service = new HistoryService(history))
+        {
+            service.Load();
+            service.TrackExistingCapture(Picture("one.png").FilePath, 1, 1);
+            service.SaveColorEntry("112233");
+        }
+
+        SqliteConnection.ClearAllPools();
+        File.Copy(database, database + ".repaired");
+        File.Move(database, Path.Combine(history, "history.damaged.db"));
+
+        using var again = new HistoryService(history);
+        again.Load();
+        Assert.Single(again.Entries);
+        Assert.Equal("112233", Assert.Single(again.ColorEntries).Hex);
+        Assert.False(HistoryRepair.IsNeeded(database));
+        Assert.False(File.Exists(database + ".repaired"));
+        Assert.True(File.Exists(Path.Combine(history, "history.damaged.db")));
+    }
+
+    [Fact]
+    public void RepairInterruptedBeforeTheDamagedDatabaseWasMovedAway_StartsAgainWithEverything()
+    {
+        var history = Path.Combine(_directory, "history");
+        var database = Path.Combine(history, "history.db");
+        var damaged = Path.Combine(history, "history.damaged.db");
+        Directory.CreateDirectory(history);
+        HistoryStore.EnsureDatabase(database);
+        // What was written last is still in the file next to the database.
+        using (var open = HistoryStore.OpenConnection(database))
+        {
+            using var command = open.CreateCommand();
+            command.CommandText = "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA wal_autocheckpoint=0; INSERT INTO color_entries(hex, captured_at_ticks) VALUES('112233', 1);";
+            command.ExecuteNonQuery();
+            foreach (var end in new[] { "", "-wal" })
+                CopyOpen(database + end, database + end + ".kept");
+        }
+
+        SqliteConnection.ClearAllPools();
+        File.Move(database + ".kept", database, overwrite: true);
+        File.Move(database + "-wal.kept", damaged + "-wal");
+        File.WriteAllText(database + ".damaged", "");
+        File.WriteAllText(database + ".repaired", "half of it");
+
+        Assert.True(HistoryRepair.Run(database));
+        Assert.Equal("112233", Assert.Single(HistoryStore.Load(database).ColorEntries).Hex);
+        Assert.False(HistoryRepair.IsNeeded(database));
+        Assert.False(File.Exists(damaged + "-wal"));
+
+        static void CopyOpen(string from, string to)
+        {
+            using var source = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var target = File.Create(to);
+            source.CopyTo(target);
+        }
+    }
+
+    [Fact]
+    public void RepairThatLeavesOutARow_KeepsTheDamagedDatabase_AndLaterRepairsToo()
+    {
+        var history = Path.Combine(_directory, "history");
+        var database = Path.Combine(history, "history.db");
+        var damaged = Path.Combine(history, "history.damaged.db");
+        Directory.CreateDirectory(history);
+        HistoryStore.EnsureDatabase(database);
+        using (var open = HistoryStore.OpenConnection(database))
+        {
+            using var command = open.CreateCommand();
+            command.CommandText = """
+                DROP TABLE color_entries;
+                CREATE TABLE color_entries(id INTEGER PRIMARY KEY AUTOINCREMENT, hex TEXT NULL, captured_at_ticks INTEGER NOT NULL);
+                INSERT INTO color_entries(hex, captured_at_ticks) VALUES('112233', 1), (NULL, 2), ('445566', 3);
+                """;
+            command.ExecuteNonQuery();
+        }
+
+        Assert.False(HistoryRepair.Run(database));
+        Assert.Equal(["445566", "112233"], HistoryStore.Load(database).ColorEntries.Select(entry => entry.Hex));
+        var original = File.ReadAllBytes(damaged);
+
+        // Nothing is lost this time, which says nothing about the first one.
+        Assert.True(HistoryRepair.Run(database));
+        Assert.Equal(original, File.ReadAllBytes(damaged));
+        Assert.Equal([damaged], Directory.GetFiles(history, "history.damaged*"));
+    }
+
+    [Fact]
+    public void TwoOpenCopies_KeepEachOthersTextsColorsAndCodes()
+    {
+        var history = Path.Combine(_directory, "history");
+        using (var before = new HistoryService(history))
+        {
+            before.Load();
+            before.SaveColorEntry("old");
+            before.SaveColorEntry("deleted");
+        }
+
+        using (var one = new HistoryService(history))
+        using (var two = new HistoryService(history))
+        {
+            one.Load();
+            two.Load();
+            foreach (var (service, name) in new[] { (one, "one"), (two, "two") })
+            {
+                service.SaveOcrEntry(name);
+                service.SaveColorEntry(name);
+                service.SaveCodeEntry(name, "QR");
+                service.FlushPendingWrites();
+            }
+
+            one.DeleteColorEntries(one.ColorEntries.Where(entry => entry.Hex == "deleted"));
+            two.SaveColorEntry("last");
+            two.DeleteColorEntries(two.ColorEntries.Where(entry => entry.Hex == "last")); // before it was written
+        }
+
+        var saved = HistoryStore.Load(Path.Combine(history, "history.db"));
+        Assert.Equal(["two", "one"], saved.OcrEntries.Select(entry => entry.Text));
+        Assert.Equal(["two", "one", "old"], saved.ColorEntries.Select(entry => entry.Hex));
+        Assert.Equal(["two", "one"], saved.CodeEntries.Select(entry => entry.Text));
+
+        using (var clearing = new HistoryService(history))
+        {
+            clearing.Load();
+            for (int i = 0; i < 205; i++)
+                clearing.SaveOcrEntry($"{i}");
+            clearing.ClearColors();
+        }
+
+        saved = HistoryStore.Load(Path.Combine(history, "history.db"));
+        Assert.Equal(Enumerable.Range(5, 200).Reverse().Select(i => $"{i}"), saved.OcrEntries.Select(entry => entry.Text));
+        Assert.Empty(saved.ColorEntries);
+    }
+
     /// <summary>Overwrites one page of a table, or the start of the file.</summary>
     private static void Damage(string database, string table)
     {
