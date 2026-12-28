@@ -97,6 +97,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "oddsnap-history"
+version = "0.0.1"
+
+[[package]]
+name = "oddsnap-languages"
+version = "0.0.1"
+
+[[package]]
+name = "oddsnap-uploads"
+version = "0.0.1"
+
+[[package]]
 name = "oddsnap-windows"
 version = "0.0.1"
 dependencies = [

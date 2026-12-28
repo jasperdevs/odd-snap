@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["core", "windows"]
+members = ["core", "history", "languages", "uploads", "windows"]
 
 [profile.release]
 opt-level = 3
