@@ -71,6 +71,37 @@ public class InputTests
 
     [Theory]
     [MemberData(nameof(Looks))]
+    public void TheVolumeIsSavedOnceTheSliderRests(bool mac, bool dark) => InSettings(mac, dark, (window, settings) =>
+    {
+        var slider = (Slider)window.FindName("SoundVolumeSlider")!;
+        try
+        {
+            Assert.Equal(100, slider.Value);
+            slider.BringIntoView();
+            AppThread.Settle();
+            AppThread.Click(slider); // in its middle
+            Assert.Equal(50, slider.Value);
+            Assert.Equal(100, settings.Settings.SoundVolume);
+            AppThread.Wait(600);
+            Assert.Equal(50, settings.Settings.SoundVolume);
+            Assert.Equal(50, SoundService.Volume);
+            Assert.Equal("50%", ((TextBlock)window.FindName("SoundVolumeText")!).Text);
+            AppThread.Save(window, Look(mac, dark) + "-Volume");
+
+            slider.Focus();
+            AppThread.Press(window, PhysicalKey.ArrowLeft);
+            Assert.Equal(45, slider.Value);
+            window.Close(); // right away: it is saved all the same
+            Assert.Equal(45, settings.Settings.SoundVolume);
+        }
+        finally
+        {
+            SoundService.Volume = 100;
+        }
+    });
+
+    [Theory]
+    [MemberData(nameof(Looks))]
     public void SearchingFindsASetting(bool mac, bool dark) => InSettings(mac, dark, (window, _) =>
     {
         var box = (TextBox)window.FindName("SettingsSearchBox")!;
