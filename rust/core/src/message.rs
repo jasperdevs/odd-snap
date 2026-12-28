@@ -5,6 +5,7 @@ use crate::geometry::{Point, Rect};
 use crate::icons::IconCache;
 use crate::image::Image;
 use crate::look::{Color, Look, CONTROL_RADIUS};
+use crate::named::{Named, Role};
 use crate::read_text::direction;
 use crate::text::{Fonts, Style};
 use std::borrow::Cow;
@@ -33,6 +34,20 @@ pub struct Card {
     pub picture: Image,
     pub close: Option<Rect>,
     pub action: Option<Rect>,
+    /// What is on it besides these two. Its names are English.
+    pub named: Vec<Named>,
+}
+
+/// A message that has nothing but text can take the place of another one like it.
+impl Message {
+    pub fn is_only_text(&self) -> bool {
+        self.color.is_none() && self.picture.is_none()
+    }
+}
+
+fn named_texts(title: (&str, Rect), body: (&str, Rect)) -> impl Iterator<Item = Named> {
+    let all = [("Toast title", title), ("Toast message", body)];
+    all.map(|(name, (text, place))| Named::new(Role::Text, name, text.trim(), place)).into_iter().filter(|text| !text.help.is_empty())
 }
 
 const LINE: i32 = 20;
@@ -93,6 +108,7 @@ fn limited(text: &str, most: usize) -> Cow<'_, str> {
 
 /// A title and what is under it, broken into lines.
 pub struct Text {
+    whole: (String, String),
     title: Vec<String>,
     body: Vec<String>,
     pub width: i32,
@@ -102,6 +118,7 @@ pub struct Text {
 
 pub fn text(title: &str, body: &str, look: &Look, fonts: &mut dyn Fonts, most: i32) -> Text {
     let is_right_to_left = direction(title).or_else(|| direction(body)) == Some(true);
+    let whole = [title, body];
     let mut lines = |text: &str, letters, style, most_lines| if text.is_empty() { vec![] } else { wrap(fonts, &limited(text, letters), style, most, most_lines) };
     let (bold, plain) = (Style::bold(FONT * look.scale), Style::plain(FONT * look.scale));
     let (title, body) = (lines(title, MOST_OF_TITLE, &bold, 2), lines(body, MOST_OF_BODY, &plain, 5));
@@ -109,10 +126,16 @@ pub fn text(title: &str, body: &str, look: &Look, fonts: &mut dyn Fonts, most: i
     let width = all.map(|(line, style)| fonts.measure(line, style).0).max().unwrap_or(0);
     let gap = if title.is_empty() || body.is_empty() { 0 } else { look.px(2) };
     let height = (title.len() + body.len()) as i32 * look.px(LINE) + gap;
-    Text { title, body, width, height, is_right_to_left }
+    Text { whole: whole.map(str::to_owned).into(), title, body, width, height, is_right_to_left }
 }
 
 impl Text {
+    pub fn named(&self, at: Point, look: &Look) -> Vec<Named> {
+        let title = Rect::new(at.x, at.y, self.width, self.title.len() as i32 * look.px(LINE));
+        let h = self.body.len() as i32 * look.px(LINE);
+        named_texts((&self.whole.0, title), (&self.whole.1, Rect::new(at.x, at.y + self.height - h, self.width, h))).collect()
+    }
+
     pub fn draw(&self, picture: &mut Image, at: Point, look: &Look, fonts: &mut dyn Fonts) {
         let (w, h) = (picture.width, picture.height);
         let mut to = Canvas::new(&mut picture.pixels, w, h, Rect::new(0, 0, w, h));
@@ -166,6 +189,7 @@ pub fn draw(message: &Message, look: &Look, fonts: &mut dyn Fonts, icons: &mut I
     // Everything but the pictures and signs themselves is the other way around then.
     let turned = |r: Rect| if is_right_to_left { Rect::new(w - r.right(), r.y, r.w, r.h) } else { r };
     let radius = CONTROL_RADIUS as f32 * look.scale;
+    let mut named = Vec::new();
     let mut x = px(16);
     if icon > 0 {
         let color = match (message.kind, look.is_dark()) {
@@ -186,13 +210,17 @@ pub fn draw(message: &Message, look: &Look, fonts: &mut dyn Fonts, icons: &mut I
         x += px(28);
     }
     if let Some(color) = message.color {
-        to.fill_round(turned(Rect::new(x, (h - px(28)) / 2, px(28), px(28))), radius, color);
+        let place = turned(Rect::new(x, (h - px(28)) / 2, px(28), px(28)));
+        to.fill_round(place, radius, color);
+        let help = if message.body.trim().is_empty() { "Color preview." } else { &message.body };
+        named.push(Named::new(Role::Picture, "Toast color swatch", help, place));
         x += px(40);
     }
     if let Some(picture) = &message.picture {
         let place = turned(Rect::new(x, (h - px(inline.1)) / 2, px(inline.0), px(inline.1)));
         to.fill_round(place, radius, look.hover);
         to.edge(place, radius, look);
+        named.push(Named::new(Role::Picture, "Inline toast preview", "Preview image shown inside this notification.", place));
         let room = place.grow(-px(inline.2));
         let share = (f64::from(room.w) / f64::from(picture.width.max(1))).min(f64::from(room.h) / f64::from(picture.height.max(1)));
         let fit = |size: i32, most: i32| ((f64::from(size) * share).round() as i32).clamp(1, most.max(1));
@@ -207,6 +235,11 @@ pub fn draw(message: &Message, look: &Look, fonts: &mut dyn Fonts, icons: &mut I
 
     let mut y = (h - text_h) / 2;
     let lines = title.iter().map(|l| (l, &bold, look.text)).chain(body.iter().map(|l| (l, &plain, look.quiet())));
+    let title_h = title.len() as i32 * px(LINE);
+    let title_place = Rect::new(x, y, text_w, title_h);
+    let body_place = Rect::new(x, y + title_h + if gap > 0 { px(gap) } else { 0 }, text_w, body.len() as i32 * px(LINE));
+    named.extend(named_texts((&message.title, turned(title_place)), (&message.body, turned(body_place))));
+    let lines = title.iter().map(|l| (l, &bold, look.text)).chain(body.iter().map(|l| (l, &plain, quiet)));
     for (i, (line, style, color)) in lines.enumerate() {
         if i == title.len() && gap > 0 {
             y += px(gap);
@@ -224,7 +257,7 @@ pub fn draw(message: &Message, look: &Look, fonts: &mut dyn Fonts, icons: &mut I
         place
     });
     let close = can_close.then(|| turned(Rect::new(w - px(12) - px(32) + px(4), px(8), px(32), px(32))));
-    Card { picture: Image { pixels, width: w, height: h }, close, action }
+    Card { picture: Image { pixels, width: w, height: h }, close, action, named }
 }
 
 #[cfg(test)]
@@ -251,6 +284,18 @@ mod tests {
     }
 
     #[test]
+    fn a_card_says_what_is_on_it() {
+        let look = Look::new(true, Color::rgb(76, 194, 255), 1.0);
+        let message = Message { title: "Saved".into(), body: "word ".repeat(300), color: Some(Color::rgb(1, 2, 3)), ..Default::default() };
+        let named = draw(&message, &look, &mut Boxes, &mut IconCache::default(), true).named;
+        let names: Vec<&str> = named.iter().map(|part| part.name.as_str()).collect();
+        assert_eq!(names, ["Toast color swatch", "Toast title", "Toast message"]);
+        // Also what did not fit.
+        assert_eq!((named[1].help.as_str(), named[2].help.as_str()), ("Saved", message.body.trim()));
+        assert!(named[1].place.bottom() <= named[2].place.y && named[0].place.right() <= named[1].place.x);
+    }
+
+    #[test]
     fn cards_hold_everything_at_every_scale() {
         for scale in [1.0, 1.25, 1.5, 2.0] {
             let look = Look::new(true, Color::rgb(76, 194, 255), scale);
@@ -264,7 +309,7 @@ mod tests {
                 let made = card(message);
                 let all = Rect::new(0, 0, made.picture.width, made.picture.height);
                 assert!(all.w >= look.px(196) - 8 && all.w <= look.px(360) + 8 && all.h <= look.px(24 + 7 * 20 + 2 + 40) + 8, "{all:?}");
-                for part in made.action.into_iter().chain(made.close) {
+                for part in made.action.into_iter().chain(made.close).chain(made.named.iter().map(|part| part.place)) {
                     assert_eq!(part.intersect(all), part);
                 }
             }

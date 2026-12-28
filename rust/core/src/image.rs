@@ -39,7 +39,7 @@ fn on_white(pixel: u32) -> u32 {
     if alpha == 255 {
         return pixel;
     }
-    let channel = |shift: u32| ((pixel >> shift & 255) * alpha + 255 * (255 - alpha) + 127) / 255 << shift;
+    let channel = |shift: u32| (((pixel >> shift & 255) * alpha + 255 * (255 - alpha) + 127) / 255) << shift;
     0xFF00_0000 | channel(16) | channel(8) | channel(0)
 }
 

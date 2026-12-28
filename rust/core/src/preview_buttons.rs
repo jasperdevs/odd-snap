@@ -93,6 +93,31 @@ impl Button {
         }
     }
 
+    /// Its name and its tip, in English.
+    pub fn says(self, is_pinned: bool, is_recording: bool) -> (&'static str, &'static str) {
+        match self {
+            Button::Close => ("Close preview", "Close this preview."),
+            Button::Pin if is_pinned => ("Let it close", "Let this preview close by itself again."),
+            Button::Pin => ("Keep open", "Keep this preview in its corner until you close it."),
+            Button::Save => ("Save preview", "Save this preview image."),
+            Button::Copy => ("Copy image", "Copy this preview image to the clipboard."),
+            Button::Office => ("Open with or send to Office", "Open this preview with another app or send it to Office."),
+            Button::Ai => ("Open in AI", "Open this preview in the configured AI destination."),
+            Button::Delete => ("Delete file", "Delete the saved file for this preview."),
+            Button::Share => ("Share", "Share this capture with a person or another app."),
+            Button::Edit if is_recording => ("Edit", "Cut this recording, change its speed, or add captions."),
+            Button::Edit => ("Edit", "Draw on this capture or crop it."),
+            Button::Float => ("Pin on top", "Float this capture above other windows. Drag to move it, scroll to resize it."),
+            Button::Upload => ("Upload", "Upload this capture and copy its link."),
+            Button::Folder => ("Show in folder", "Show this file in File Explorer."),
+            Button::CopyText => ("Copy text", "Copy the text in this capture."),
+            Button::Print => ("Print", "Print this capture."),
+            Button::Smaller => ("Make smaller", "Save a copy that fits into the size you choose."),
+            Button::CopyPath => ("Copy file path", "Copy where this file is saved."),
+            Button::Pdf => ("Save as PDF", "Save a PDF of this capture next to it."),
+        }
+    }
+
     /// Not for a recording.
     pub fn needs_picture(self) -> bool {
         matches!(self, Button::CopyText | Button::Print | Button::Pdf | Button::Float)

@@ -19,6 +19,7 @@ pub mod light;
 pub mod log;
 pub mod look;
 pub mod message;
+pub mod named;
 pub mod parts;
 pub mod prompt;
 pub mod preview;

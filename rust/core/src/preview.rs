@@ -7,6 +7,7 @@ use crate::icons::IconCache;
 use crate::image::Image;
 use crate::look::{Color, Look, CONTROL_RADIUS, SURFACE_RADIUS};
 use crate::message::{self, Card};
+use crate::named::{Named, Role};
 use crate::preview_buttons::{Button, Buttons, Slot};
 use crate::text::Fonts;
 
@@ -24,6 +25,8 @@ const BUTTON: i32 = 32;
 const BUTTON_ICON: i32 = 20;
 const COPIED_MS: f64 = 1400.0;
 const ENTRY_MS: f64 = 140.0;
+/// When only the text in it is new.
+const SWAP_MS: f64 = 100.0;
 const BUTTONS_MS: f64 = 150.0;
 const SLIDE_MS: f64 = 150.0;
 /// How far it moves when something is in its way.
@@ -110,6 +113,8 @@ pub struct Preview {
     behavior: Behavior,
     /// Where the button with text of a message is. None in a preview, which has other buttons.
     message: Option<Rect>,
+    /// What it is or says, besides its buttons. The names are English.
+    named: Vec<Named>,
     points_at_action: bool,
     has_file: bool,
     /// Its picture is only the first one, so there is nothing to print or read.
@@ -118,10 +123,15 @@ pub struct Preview {
     /// Set by the caller: nothing else is where it slides to.
     pub way_out_is_clear: bool,
     came: f64,
+    entry: f64,
     /// While nobody points at it: since when, and how long it still had then.
     counting: Option<f64>,
     left: f64,
     pointed_at: bool,
+    /// Where someone pointed last.
+    pointer: Point,
+    /// What the keyboard is on.
+    focused: Option<Press>,
     /// From how visible to how visible, and since when.
     buttons_shown: (f32, f32, f64),
     hovered: Option<Button>,
@@ -177,8 +187,11 @@ impl Preview {
         let mut picture = Image { pixels: vec![pack(look.surface); (pw * ph) as usize], width: pw, height: ph };
         // Texts from right to left start at the other side.
         let x = if text.is_right_to_left { pw - look.px(16) - text.width } else { look.px(16) };
-        text.draw(&mut picture, Point { x, y: look.px(h) + look.px(12) }, &look, fonts);
-        Self::with_picture(image, picture, (w, h), buttons, look, behavior, pinned, now)
+        let at = Point { x, y: look.px(h) + look.px(12) };
+        text.draw(&mut picture, at, &look, fonts);
+        let mut made = Self::with_picture(image, picture, (w, h), buttons, look, behavior, pinned, now);
+        made.named.extend(text.named(at, &look));
+        made
     }
 
     /// Puts the image at the top of `picture`, `w` by `h` before scaling, with the buttons on it.
@@ -204,7 +217,8 @@ impl Preview {
             Rect::new(look_px(&look, x), look_px(&look, y), size, size)
         };
         let buttons = buttons.0.iter().map(|(button, slot)| (*button, place(*slot))).collect();
-        Self::made(picture, buttons, None, look, behavior, pinned, now)
+        let named = vec![Named::new(Role::Picture, "Toast preview image", "Toast preview image", Rect::new(0, 0, pw, ph))];
+        Self::made(picture, buttons, None, named, look, behavior, pinned, now)
     }
 
     pub fn message(card: Card, look: Look, mut behavior: Behavior, now: f64) -> Self {
@@ -212,16 +226,18 @@ impl Preview {
             behavior.seconds = behavior.seconds.max(10.0);
         }
         let buttons = card.close.map(|place| (Button::Close, place)).into_iter().collect();
-        Self::made(card.picture, buttons, Some(card.action.unwrap_or(Rect::EMPTY)), look, behavior, false, now)
+        Self::made(card.picture, buttons, Some(card.action.unwrap_or(Rect::EMPTY)), card.named, look, behavior, false, now)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn made(
-        picture: Image, buttons: Vec<(Button, Rect)>, message: Option<Rect>, look: Look, behavior: Behavior, pinned: bool, now: f64,
+        picture: Image, buttons: Vec<(Button, Rect)>, message: Option<Rect>, named: Vec<Named>, look: Look, behavior: Behavior, pinned: bool, now: f64,
     ) -> Self {
         Self {
             picture,
             buttons,
             message,
+            named,
             points_at_action: false,
             look,
             behavior,
@@ -230,9 +246,12 @@ impl Preview {
             pinned,
             way_out_is_clear: true,
             came: now,
+            entry: ENTRY_MS,
             counting: (!pinned).then_some(now),
             left: behavior.seconds * 1000.0,
             pointed_at: false,
+            pointer: Point::default(),
+            focused: None,
             buttons_shown: (0.0, 0.0, f64::MIN),
             hovered: None,
             pressed: None,
@@ -245,9 +264,26 @@ impl Preview {
         }
     }
 
-    /// Is there at once, because it takes the place of one that says almost the same.
-    pub fn skip_entry(&mut self) {
-        self.came = f64::MIN;
+    /// Its text takes the place of another one in the same window, under a pointer that does not move.
+    pub fn follow(&mut self, before: &Self, now: f64) {
+        self.entry = SWAP_MS;
+        if before.pointed_at {
+            self.pointer_moved(before.pointer, now);
+        }
+    }
+
+    /// It is the same one with another size, look or buttons, and goes on where it was.
+    pub fn take_over(&mut self, before: Self) {
+        let new = std::mem::replace(self, before);
+        (self.picture, self.look, self.buttons, self.behavior) = (new.picture, new.look, new.buttons, new.behavior);
+        (self.message, self.named) = (new.message, new.named);
+        // Something else can be under the pointer now.
+        (self.pressed, self.hovered, self.points_at_action) = (None, None, false);
+    }
+
+    /// For what changes nothing about how it looks now.
+    pub fn set_behavior(&mut self, behavior: Behavior) {
+        self.behavior = behavior;
     }
 
     pub fn is_message(&self) -> bool {
@@ -260,6 +296,14 @@ impl Preview {
 
     pub fn is_pinned(&self) -> bool {
         self.pinned
+    }
+
+    pub fn is_pointed_at(&self) -> bool {
+        self.pointed_at
+    }
+
+    pub fn is_dragged(&self) -> bool {
+        self.dragged
     }
 
     pub fn is_leaving(&self) -> bool {
@@ -279,6 +323,65 @@ impl Preview {
         (self.has_file || !button.needs_file()) && !(self.is_recording && button.needs_picture())
     }
 
+    /// Everything on it, for tips and screen readers. `translate` gets English.
+    pub fn named(&self, translate: &dyn Fn(&str) -> String) -> Vec<Named> {
+        let says = |button: Button| match (button, self.copied) {
+            (Button::Close, _) if self.is_message() => ("Close notification", "Close this notification."),
+            (Button::Copy, Some((true, _))) => ("Copied", "Image copied to clipboard."),
+            (Button::Copy, Some((false, _))) => ("Copy failed", "Could not copy the image. Try again."),
+            _ => button.says(self.pinned, self.is_recording),
+        };
+        let buttons = self.buttons.iter().filter(|(button, _)| self.is_there(*button)).map(|(button, place)| {
+            let (name, help) = says(*button);
+            Named { is_on: *button == Button::Pin && self.pinned, has_focus: self.focused == Some(Press::Button(*button)), ..Named::new(Role::Button, name, help, *place) }
+        });
+        let mut all: Vec<Named> = self.named.iter().cloned().chain(buttons).collect();
+        for part in &mut all {
+            (part.name, part.help) = (translate(&part.name), translate(&part.help));
+        }
+        all
+    }
+
+    /// The tip for where someone points, and what it is about.
+    pub fn tip(&self, translate: &dyn Fn(&str) -> String) -> Option<(Rect, String)> {
+        let on_picture = |part: &Named| part.role == Role::Picture && !self.is_message();
+        let all = self.named(translate);
+        // Buttons are on top of the rest.
+        let part = all.into_iter().rev().find(|part| self.pointed_at && part.place.contains(self.pointer))?;
+        (!on_picture(&part)).then_some((part.place, part.help))
+    }
+
+    /// What the keyboard can go to.
+    fn stops(&self) -> Vec<Press> {
+        let action = self.message.filter(|action| !action.is_empty()).map(|_| Press::Action);
+        action.into_iter().chain(self.buttons.iter().filter(|(button, _)| self.is_there(*button)).map(|(button, _)| Press::Button(*button))).collect()
+    }
+
+    /// It waits as long as the keyboard is on it.
+    pub fn move_focus(&mut self, back: bool, now: f64) {
+        let stops = self.stops();
+        let count = stops.len();
+        if count == 0 {
+            return;
+        }
+        let next = match self.focused.and_then(|focused| stops.iter().position(|stop| *stop == focused)) {
+            Some(at) => (at + if back { count - 1 } else { 1 }) % count,
+            None => if back { count - 1 } else { 0 },
+        };
+        self.focused = Some(stops[next]);
+        self.hold(now);
+    }
+
+    pub fn focused(&self) -> Option<Press> {
+        self.focused.filter(|focused| self.stops().contains(focused))
+    }
+
+    pub fn focus_left(&mut self, now: f64) {
+        if self.focused.take().is_some() && !self.pointed_at {
+            self.let_go(now);
+        }
+    }
+
     fn at(&self, p: Point) -> Press {
         if self.message.is_some_and(|action| action.contains(p)) {
             return Press::Action;
@@ -288,15 +391,10 @@ impl Preview {
     }
 
     pub fn pointer_moved(&mut self, p: Point, now: f64) {
+        self.pointer = p;
         if !self.pointed_at {
             self.pointed_at = true;
-            if self.leaving.take().is_some() {
-                self.leave_after_pointing = true;
-            }
-            if let Some(since) = self.counting.take() {
-                self.left = (self.left - (now - since)).max(100.0);
-            }
-            self.show_buttons(1.0, now);
+            self.hold(now);
         }
         self.points_at_action = self.at(p) == Press::Action;
         self.hovered = match self.at(p) {
@@ -305,11 +403,30 @@ impl Preview {
         };
     }
 
+    /// Someone uses it, so it does not go now.
+    fn hold(&mut self, now: f64) {
+        if self.leaving.take().is_some() {
+            self.leave_after_pointing = true;
+        }
+        if let Some(since) = self.counting.take() {
+            self.left = (self.left - (now - since)).max(100.0);
+        }
+        if self.buttons_shown.1 < 1.0 {
+            self.show_buttons(1.0, now);
+        }
+    }
+
     pub fn pointer_left(&mut self, now: f64) {
         self.pointed_at = false;
         self.hovered = None;
         self.points_at_action = false;
         self.pressed = None;
+        if self.focused.is_none() {
+            self.let_go(now);
+        }
+    }
+
+    fn let_go(&mut self, now: f64) {
         self.show_buttons(0.0, now);
         if self.pinned || self.dragged {
             return;
@@ -367,7 +484,7 @@ impl Preview {
         self.pinned = pinned;
         self.leave_after_pointing = false;
         self.left = self.behavior.seconds * 1000.0;
-        self.counting = (!pinned && !self.pointed_at).then_some(now);
+        self.counting = (!pinned && !self.pointed_at && self.focused.is_none()).then_some(now);
     }
 
     /// The copy button says for a moment whether it worked.
@@ -436,14 +553,14 @@ impl Preview {
                 gone,
             };
         }
-        let moving = self.behavior.animations && (now - self.came < ENTRY_MS || now - self.buttons_shown.2 < BUTTONS_MS || now - self.drag_shown.2 < BUTTONS_MS);
+        let moving = self.behavior.animations && (now - self.came < self.entry || now - self.buttons_shown.2 < BUTTONS_MS || now - self.drag_shown.2 < BUTTONS_MS);
         let next = [
             moving.then_some(0.0),
             self.counting.map(|since| self.left - (now - since)),
             self.copied.map(|(_, since)| COPIED_MS - (now - since)),
         ];
         Frame {
-            opacity: self.progress(self.came, ENTRY_MS, now, ease_out) as f32 * dragged,
+            opacity: self.progress(self.came, self.entry, now, ease_out) as f32 * dragged,
             offset: Point::default(),
             again_in: next.into_iter().flatten().reduce(f64::min),
             gone: false,
@@ -469,6 +586,7 @@ impl Preview {
                 canvas.fill_mask(icons.get(button.icon(), false, size), at, self.look.text);
             }
             canvas.edge(Rect::new(0, 0, w, h), self.look.px(SURFACE_RADIUS) as f32, &self.look);
+            self.draw_focus(&mut canvas);
             return round_corners(to, w, self.look.px(SURFACE_RADIUS) as f32);
         }
         let visible = self.buttons_visible(now);
@@ -497,10 +615,24 @@ impl Preview {
             canvas.fill_mask(icons.get(icon, active, size), at, faded(self.look.text));
         }
         canvas.edge(Rect::new(0, 0, w, h), self.look.px(SURFACE_RADIUS) as f32, &self.look);
+        self.draw_focus(&mut canvas);
         round_corners(to, w, self.look.px(SURFACE_RADIUS) as f32);
         let dragged = self.drag_visible(now);
         if dragged > 0.0 {
             shrink(to, w, h, 1.0 - 0.04 * dragged);
+        }
+    }
+
+    fn draw_focus(&self, canvas: &mut Canvas) {
+        let place = match self.focused() {
+            Some(Press::Button(button)) => self.place_of(button),
+            Some(Press::Action) => self.message,
+            _ => None,
+        };
+        if let Some(place) = place {
+            let around = place.grow(self.look.px(2));
+            let corners = [(around.x, around.y), (around.right(), around.y), (around.right(), around.bottom()), (around.x, around.bottom())];
+            canvas.line(&corners.map(|(x, y)| Point { x, y }), true, 2.0 * self.look.scale, self.look.text);
         }
     }
 
@@ -582,6 +714,8 @@ mod tests {
         let at = |p: &Preview, x: i32, y: i32| p.picture.pixels[(y * 320 + x) as usize];
         assert_eq!((at(&p, 100, 100), at(&p, 5, 190)), (0xFF10_80C0, pack(p.look.surface)));
         assert_ne!(at(&p, 20, 180 + 12 + 8), pack(p.look.surface));
+        let texts: Vec<String> = p.named(&str::to_owned).into_iter().filter(|part| part.role == Role::Text).map(|part| part.help).collect();
+        assert_eq!(texts, ["Video recorded", "File copied to clipboard"]);
         // A recording has no picture to print.
         assert!(p.is_there(Button::Print));
         p.set_recording(true);
@@ -624,6 +758,94 @@ mod tests {
         assert_eq!(p.frame(1e9).again_in, None);
         p.toggle_pin(1e9);
         assert_eq!(p.frame(1e9 + 1.0).again_in, Some(3999.0));
+    }
+
+    fn message(title: &str, buttons_action: Option<&str>) -> Preview {
+        let look = Look::new(true, Color::rgb(76, 194, 255), 1.0);
+        let behavior = Behavior { position: Position::Right, seconds: 4.0, fade: None, animations: true };
+        let message = crate::message::Message { title: title.into(), action: buttons_action.map(str::to_owned), ..Default::default() };
+        Preview::message(message::draw(&message, &look, &mut Boxes, &mut IconCache::default(), true), look, behavior, 0.0)
+    }
+
+    #[test]
+    fn buttons_have_names_and_tips() {
+        let mut p = preview(json!({"ShowCopy": true, "ShowDelete": true}), None);
+        let named = |p: &Preview| p.named(&|text| format!("<{text}>"));
+        let names = |p: &Preview| named(p).into_iter().filter(|part| part.role == Role::Button).map(|part| part.name).collect::<Vec<_>>();
+        assert_eq!(names(&p), ["<Close preview>", "<Keep open>", "<Save preview>", "<Copy image>", "<Share>", "<Pin on top>"]);
+        p.set_has_file(true);
+        p.toggle_pin(0.0);
+        p.show_copied(true, 0.0);
+        assert_eq!(names(&p), ["<Close preview>", "<Let it close>", "<Save preview>", "<Copied>", "<Open in AI>", "<Delete file>", "<Share>", "<Pin on top>"]);
+        assert!(named(&p).iter().all(|part| part.is_on == (part.name == "<Let it close>")));
+        let tip = |p: &Preview| p.tip(&str::to_owned).map(|(_, text)| text);
+        assert_eq!(tip(&p), None);
+        p.pointer_moved(Point { x: 20, y: 20 }, 10.0);
+        assert_eq!(tip(&p).unwrap(), "Let this preview close by itself again.");
+        // The picture itself needs none.
+        p.pointer_moved(Point { x: 150, y: 90 }, 10.0);
+        assert_eq!(tip(&p), None);
+        let long = "word ".repeat(80);
+        let mut m = message(&long, None);
+        m.pointer_moved(Point { x: 30, y: 20 }, 10.0);
+        assert_eq!(tip(&m).as_deref(), Some(long.trim()));
+    }
+
+    #[test]
+    fn the_keyboard_goes_around_and_holds_it() {
+        let mut p = preview(json!({}), None);
+        assert_eq!(p.focused(), None);
+        p.move_focus(false, 1000.0);
+        assert_eq!(p.focused(), Some(Press::Button(Button::Close)));
+        p.move_focus(true, 1000.0);
+        assert_eq!(p.focused(), Some(Press::Button(Button::Float)));
+        assert_eq!(p.frame(60_000.0).again_in, None);
+        p.pointer_moved(Point { x: 100, y: 90 }, 60_000.0);
+        p.pointer_left(60_000.0);
+        assert_eq!(p.frame(61_000.0).again_in, None);
+        let (w, h) = p.size();
+        let mut pixels = vec![0; (w * h) as usize];
+        p.draw(&mut pixels, &mut IconCache::default(), 61_000.0);
+        let place = p.place_of(Button::Float).unwrap();
+        assert_eq!(pixels[((place.y - 2) * w + place.x + 16) as usize], pack(p.look.text));
+        p.focus_left(61_000.0);
+        assert_eq!((p.focused(), p.frame(61_000.0).again_in.is_some()), (None, true));
+        let mut m = message("Nothing to pin yet", Some("Start"));
+        m.move_focus(false, 0.0);
+        assert_eq!(m.focused(), Some(Press::Action));
+        // A button that is not there any more has no keyboard either.
+        let mut p = preview(json!({"ShowDelete": true}), None);
+        p.set_has_file(true);
+        while p.focused() != Some(Press::Button(Button::Delete)) {
+            p.move_focus(false, 0.0);
+        }
+        p.set_has_file(false);
+        assert_eq!(p.focused(), None);
+    }
+
+    #[test]
+    fn a_new_text_comes_faster_and_stays_while_pointed_at() {
+        let mut old = message("one", None);
+        old.pointer_moved(Point { x: 30, y: 20 }, 500.0);
+        let mut new = message("two", None);
+        new.came = 1000.0;
+        new.follow(&old, 1000.0);
+        assert!(new.frame(1050.0).opacity < 1.0);
+        assert_eq!((new.frame(1100.0).opacity, new.frame(60_000.0).again_in), (1.0, None));
+        assert!(!new.is_leaving());
+    }
+
+    #[test]
+    fn one_that_is_made_again_goes_on_where_it_was() {
+        let mut old = preview(json!({}), None);
+        old.toggle_pin(100.0);
+        old.set_has_file(true);
+        let image = Image { pixels: vec![0xFF10_80C0; 1920 * 1080], width: 1920, height: 1080 };
+        let mut new = Preview::new(&image, &Buttons::from(&json!({"ShowClose": false})), Look { scale: 2.0, ..old.look }, old.behavior, false, 5000.0);
+        new.take_over(old);
+        assert_eq!(new.size(), (664, 374));
+        assert!(new.is_pinned() && new.has_file && new.place_of(Button::Close).is_none());
+        assert_eq!(new.frame(5000.0), Frame { opacity: 1.0, offset: Point::default(), again_in: None, gone: false });
     }
 
     #[test]
