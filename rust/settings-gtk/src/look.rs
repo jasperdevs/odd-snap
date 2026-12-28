@@ -1,0 +1,278 @@
+//! What every window here needs: the start of GTK, icons, pictures and texts.
+
+use crate::{glyphs, sizes, styles};
+use gtk4::prelude::*;
+use gtk4::{gdk, glib};
+use libadwaita as adw;
+use oddsnap_core::image::Image;
+use oddsnap_pages::Icon;
+use std::cell::Cell;
+use std::fmt;
+
+/// Why a window could not be opened, in English.
+#[derive(Clone, Debug)]
+pub struct Error(String);
+
+impl Error {
+    pub fn new(why: impl fmt::Display) -> Self {
+        Self(why.to_string())
+    }
+
+    pub fn message(&self) -> String {
+        self.0.clone()
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, to: &mut fmt::Formatter) -> fmt::Result {
+        to.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Error {}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// On the thread of the windows, before anything else of GTK. The app can have started it already.
+pub fn start(dark: Option<bool>, right_to_left: bool) -> Result<()> {
+    thread_local! {
+        static STARTED: Cell<bool> = const { Cell::new(false) };
+    }
+    if !STARTED.get() {
+        gtk4::init().map_err(Error::new)?;
+        adw::init().map_err(Error::new)?;
+        let display = gdk::Display::default().ok_or_else(|| Error::new("There is no display."))?;
+        let css = gtk4::CssProvider::new();
+        css.load_from_data(&styles::css());
+        gtk4::style_context_add_provider_for_display(&display, &css, gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION);
+        STARTED.set(true);
+    }
+    adw::StyleManager::default().set_color_scheme(match dark {
+        Some(true) => adw::ColorScheme::ForceDark,
+        Some(false) => adw::ColorScheme::ForceLight,
+        None => adw::ColorScheme::Default,
+    });
+    // Widgets do not ask what they are in for this.
+    gtk4::Widget::set_default_direction(if right_to_left { gtk4::TextDirection::Rtl } else { gtk4::TextDirection::Ltr });
+    Ok(())
+}
+
+/// The size of everything in a window, 1 is normal.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Scale(pub i32);
+
+impl Scale {
+    pub fn new(scale: f64) -> Self {
+        Self(sizes::percent(scale))
+    }
+
+    pub fn of(self, normal: i32) -> i32 {
+        (normal * self.0 + 50) / 100
+    }
+
+    pub fn times(self) -> f64 {
+        f64::from(self.0) / 100.0
+    }
+
+    pub fn put_on(self, window: &impl IsA<gtk4::Widget>) {
+        for class in window.css_classes().iter().filter(|class| class.starts_with("oddsnap-size-")) {
+            window.remove_css_class(class);
+        }
+        window.add_css_class(&styles::size_class(self.0));
+    }
+}
+
+type Outlines = Vec<(Option<u32>, &'static str)>;
+
+mod drawing {
+    use super::*;
+    use gtk4::subclass::prelude::*;
+    use gtk4::{cairo, graphene};
+    use std::cell::RefCell;
+
+    #[derive(Default)]
+    pub struct Drawing {
+        pub outlines: RefCell<Outlines>,
+        /// How many units of the outlines there are from side to side.
+        pub grid: Cell<f32>,
+        pub size: Cell<i32>,
+        /// White on dark and blue on light, instead of the color of text.
+        pub is_logo: Cell<bool>,
+        masks: RefCell<Option<(i32, Vec<cairo::ImageSurface>)>>,
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for Drawing {
+        const NAME: &'static str = "OddSnapDrawing";
+        type Type = super::Drawing;
+        type ParentType = gtk4::Widget;
+    }
+
+    impl ObjectImpl for Drawing {}
+
+    impl WidgetImpl for Drawing {
+        fn measure(&self, _: gtk4::Orientation, _: i32) -> (i32, i32, i32, i32) {
+            (self.size.get(), self.size.get(), -1, -1)
+        }
+
+        fn snapshot(&self, to: &gtk4::Snapshot) {
+            let widget = self.obj();
+            let (width, height) = (f64::from(widget.width()), f64::from(widget.height()));
+            let dots = widget.scale_factor();
+            if self.masks.borrow().as_ref().is_none_or(|(of, _)| *of != dots) {
+                self.masks.replace(Some((dots, self.render(dots))));
+            }
+            let picture = to.append_cairo(&graphene::Rect::new(0.0, 0.0, width as f32, height as f32));
+            let size = f64::from(self.size.get());
+            let (x, y) = (((width - size) / 2.0).round(), ((height - size) / 2.0).round());
+            let ink = match (self.is_logo.get(), adw::StyleManager::default().is_dark()) {
+                (true, true) => gdk::RGBA::WHITE,
+                (true, false) => gdk::RGBA::new(11.0 / 255.0, 47.0 / 255.0, 184.0 / 255.0, 1.0),
+                _ => widget.style_context().color(),
+            };
+            let masks = self.masks.borrow();
+            let masks = masks.iter().flat_map(|(_, masks)| masks);
+            for ((color, _), mask) in self.outlines.borrow().iter().zip(masks) {
+                let part = |shift: u32| color.map(|color| f64::from(color >> shift & 255) / 255.0);
+                picture.set_source_rgba(
+                    part(16).unwrap_or(ink.red().into()),
+                    part(8).unwrap_or(ink.green().into()),
+                    part(0).unwrap_or(ink.blue().into()),
+                    part(24).unwrap_or(ink.alpha().into()),
+                );
+                // A picture that cannot be drawn leaves its place empty.
+                let _ = picture.mask_surface(mask, x, y);
+            }
+        }
+    }
+
+    impl Drawing {
+        fn render(&self, dots: i32) -> Vec<cairo::ImageSurface> {
+            let size = self.size.get() * dots;
+            let mask = |(_, path): &(Option<u32>, &'static str)| {
+                let ink = oddsnap_core::icons::render_on(path, self.grid.get(), size as usize);
+                let line = cairo::Format::A8.stride_for_width(size as u32).ok()?;
+                let mut lines = vec![0; (line * size) as usize];
+                for (to, from) in lines.chunks_exact_mut(line as usize).zip(ink.chunks_exact(size as usize)) {
+                    to[..from.len()].copy_from_slice(from);
+                }
+                let mask = cairo::ImageSurface::create_for_data(lines, cairo::Format::A8, size, size, line).ok()?;
+                mask.set_device_scale(dots.into(), dots.into());
+                Some(mask)
+            };
+            self.outlines.borrow().iter().filter_map(mask).collect()
+        }
+    }
+}
+
+glib::wrapper! {
+    /// Outlines in the color of the text around them, sharp on every screen.
+    pub struct Drawing(ObjectSubclass<drawing::Drawing>)
+        @extends gtk4::Widget,
+        @implements gtk4::Accessible, gtk4::Buildable, gtk4::ConstraintTarget;
+}
+
+impl Drawing {
+    fn new(outlines: Outlines, grid: f32, size: i32) -> Self {
+        let made: Self = glib::Object::builder().property("accessible-role", gtk4::AccessibleRole::Presentation).build();
+        let inside = glib::subclass::prelude::ObjectSubclassIsExt::imp(&made);
+        inside.outlines.replace(outlines);
+        inside.grid.set(grid);
+        inside.size.set(size);
+        made.set_halign(gtk4::Align::Center);
+        made.set_valign(gtk4::Align::Center);
+        made
+    }
+}
+
+pub fn glyph(glyph: char, size: i32) -> Drawing {
+    Drawing::new(glyphs::outline(glyph).map(|path| (None, path)).into_iter().collect(), 20.0, size)
+}
+
+/// One of the icons of the tools.
+pub fn own_icon(id: &str, size: i32) -> Drawing {
+    Drawing::new(oddsnap_core::icons::outline(id, false).map(|path| (None, path)).into_iter().collect(), 20.0, size)
+}
+
+pub fn icon(icon: Icon, size: i32) -> Drawing {
+    match icon {
+        Icon::Glyph(one) => glyph(one, size),
+        Icon::Drawing(outlines) => Drawing::new(outlines.to_vec(), 16.0, size),
+    }
+}
+
+pub fn logo(width: i32) -> Drawing {
+    let logo = Drawing::new(vec![(None, oddsnap_pages::LOGO)], 40.0, width);
+    glib::subclass::prelude::ObjectSubclassIsExt::imp(&logo).is_logo.set(true);
+    logo
+}
+
+pub fn texture(image: &Image) -> gdk::Texture {
+    let bytes: Vec<u8> = image.pixels.iter().flat_map(|pixel| pixel.to_le_bytes()).collect();
+    let line = image.width as usize * 4;
+    gdk::MemoryTexture::new(image.width, image.height, gdk::MemoryFormat::B8g8r8a8, &glib::Bytes::from_owned(bytes), line).upcast()
+}
+
+/// A text of more lines, from the start of the line.
+pub fn label(text: &str, classes: &[&str]) -> gtk4::Label {
+    let label = gtk4::Label::builder().label(text).xalign(0.0).wrap(true).wrap_mode(gtk4::pango::WrapMode::WordChar).build();
+    for class in classes {
+        label.add_css_class(class);
+    }
+    label
+}
+
+pub fn heading(text: &str, class: &str) -> gtk4::Label {
+    let heading = gtk4::Label::builder().label(text).xalign(0.0).wrap(true).accessible_role(gtk4::AccessibleRole::Heading).build();
+    heading.add_css_class(class);
+    heading
+}
+
+/// Texts of rows are markup in libadwaita.
+pub fn quoted(text: &str) -> glib::GString {
+    glib::markup_escape_text(text)
+}
+
+/// What a screen reader says. An empty help is left out.
+pub fn describe(widget: &impl IsA<gtk4::Accessible>, name: &str, help: &str) {
+    widget.update_property(&[gtk4::accessible::Property::Label(name)]);
+    if !help.is_empty() {
+        widget.update_property(&[gtk4::accessible::Property::Description(help)]);
+    }
+}
+
+pub fn tip(widget: &impl IsA<gtk4::Widget>, text: &str) {
+    widget.set_tooltip_text(Some(text).filter(|text| !text.is_empty()));
+}
+
+/// Someone is in it with the keyboard.
+pub fn is_in(widget: &impl IsA<gtk4::Widget>) -> bool {
+    widget.state_flags().contains(gtk4::StateFlags::FOCUS_WITHIN)
+}
+
+/// The wheel is for the page, and must not change what the pointer happens to be over.
+pub fn leave_wheel(widget: &impl IsA<gtk4::Widget>) {
+    let all = widget.observe_controllers();
+    let all: Vec<_> = (0..all.n_items()).filter_map(|n| all.item(n)?.downcast::<gtk4::EventControllerScroll>().ok()).collect();
+    for wheel in all {
+        widget.remove_controller(&wheel);
+    }
+}
+
+pub fn empty(of: &gtk4::Box) {
+    while let Some(child) = of.first_child() {
+        of.remove(&child);
+    }
+}
+
+/// Once the widgets have their places, which new ones do not have yet.
+pub fn soon(run: impl FnOnce() + 'static) {
+    glib::timeout_add_local_once(std::time::Duration::from_millis(60), run);
+}
+
+/// Scrolls so that this is in the middle.
+pub fn to_middle(scroll: &gtk4::ScrolledWindow, widget: &impl IsA<gtk4::Widget>) {
+    let Some((_, y)) = scroll.child().and_then(|inside| widget.translate_coordinates(&inside, 0.0, 0.0)) else { return };
+    let way = scroll.vadjustment();
+    way.set_value(way.value() + y - (way.page_size() - f64::from(widget.height())) / 2.0);
+}

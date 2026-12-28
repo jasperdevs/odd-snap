@@ -2659,6 +2659,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "oddsnap-settings-gtk"
+version = "0.0.1"
+dependencies = [
+ "gdk4-x11",
+ "gtk4",
+ "libadwaita",
+ "libc",
+ "oddsnap-core",
+ "oddsnap-gallery",
+ "oddsnap-history",
+ "oddsnap-languages",
+ "oddsnap-pages",
+ "oddsnap-panels",
+ "oddsnap-reading",
+ "serde_json",
+ "x11rb",
+]
+
+[[package]]
 name = "oddsnap-settings-window"
 version = "0.0.1"
 dependencies = [

@@ -1,0 +1,69 @@
+//! What GTK 4 cannot do: put a window somewhere, and keep it above the others. OddSnap runs with X11, also in Wayland.
+
+use gdk4_x11::X11Surface;
+use gtk4::prelude::*;
+use x11rb::connection::Connection;
+use x11rb::protocol::xproto::*;
+use x11rb::wrapper::ConnectionExt as _;
+
+/// The number that a window has for the rest of the system. 0 when it has none.
+pub fn number(window: &impl IsA<gtk4::Native>) -> u64 {
+    window.surface().and_then(|surface| surface.downcast::<X11Surface>().ok()).map_or(0, |surface| surface.xid())
+}
+
+/// Before it is shown: not in the list of windows, and it does not take the keyboard from anyone.
+pub fn stay_quiet(window: &gtk4::Window) {
+    WidgetExt::realize(window);
+    if let Some(surface) = window.surface().and_then(|surface| surface.downcast::<X11Surface>().ok()) {
+        surface.set_skip_taskbar_hint(true);
+        surface.set_skip_pager_hint(true);
+        surface.set_user_time(0);
+    }
+}
+
+fn atom(server: &impl Connection, name: &str) -> Option<u32> {
+    Some(server.intern_atom(false, name.as_bytes()).ok()?.reply().ok()?.atom)
+}
+
+/// After it is shown. Without X11 the system decides, and that is all right too.
+pub fn keep_above(window: &gtk4::Window) {
+    let number = number(window) as u32;
+    if number == 0 {
+        return;
+    }
+    let send = || {
+        let (server, screen) = x11rb::connect(None).ok()?;
+        let root = server.setup().roots[screen].root;
+        let (state, above) = (atom(&server, "_NET_WM_STATE")?, atom(&server, "_NET_WM_STATE_ABOVE")?);
+        let message = ClientMessageEvent::new(32, number, state, [1, above, 0, 1, 0]);
+        server.send_event(false, root, EventMask::SUBSTRUCTURE_NOTIFY | EventMask::SUBSTRUCTURE_REDIRECT, message).ok()?;
+        server.sync().ok()
+    };
+    // The window then is where the system puts it.
+    let _ = send();
+}
+
+/// Into the corner at the bottom right of what the panels of the desktop leave free. `edge` is how far from it.
+pub fn to_corner(window: &gtk4::Window, edge: i32) {
+    let number = number(window) as u32;
+    let Some(monitor) = window.surface().and_then(|surface| RootExt::display(window).monitor_at_surface(&surface)) else { return };
+    let (of, dots) = (monitor.geometry(), window.scale_factor());
+    let send = || {
+        let (server, screen) = x11rb::connect(None).ok()?;
+        let root = server.setup().roots[screen].root;
+        let work = server.get_property(false, root, atom(&server, "_NET_WORKAREA")?, AtomEnum::CARDINAL, 0, 4).ok()?.reply().ok();
+        let work: Vec<i32> = work.iter().flat_map(|work| work.value32().into_iter().flatten()).map(|n| n as i32).collect();
+        // It is for all monitors together, so only what is on this one counts.
+        let (mut right, mut bottom) = ((of.x() + of.width()) * dots, (of.y() + of.height()) * dots);
+        if let [x, y, width, height] = work[..] {
+            (right, bottom) = (right.min(x + width), bottom.min(y + height));
+        }
+        let size = server.get_geometry(number).ok()?.reply().ok()?;
+        let at = (right - i32::from(size.width) - edge * dots, bottom - i32::from(size.height) - edge * dots);
+        server.configure_window(number, &ConfigureWindowAux::new().x(at.0).y(at.1)).ok()?;
+        server.sync().ok()
+    };
+    if number != 0 {
+        let _ = send();
+    }
+}
