@@ -302,3 +302,12 @@ pub fn to_middle(scroll: &gtk4::ScrolledWindow, widget: &impl IsA<gtk4::Widget>)
     let way = scroll.vadjustment();
     way.set_value(way.value() + y - (way.page_size() - f64::from(widget.height())) / 2.0);
 }
+
+/// "Disable animations". Those that the system turned off stay off.
+pub fn hold_still(is_still: bool) {
+    static OF_THE_SYSTEM: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if let Some(settings) = gtk4::Settings::default() {
+        let moves = *OF_THE_SYSTEM.get_or_init(|| settings.is_gtk_enable_animations());
+        settings.set_gtk_enable_animations(moves && !is_still);
+    }
+}

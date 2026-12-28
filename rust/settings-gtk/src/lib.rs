@@ -48,7 +48,7 @@ mod all {
     pub use crate::dialogs::choose_folder;
     pub use crate::history::{history_changed, index_changed, set_history, Answer, Delete, Shelf};
     pub use crate::keys::when_listening;
-    pub use crate::look::{Error, Result};
+    pub use crate::look::{hold_still, Error, Result};
     pub use crate::small::{
         ask as ask_in, close as close_small, handle as handle_of_small, open as open_small, refresh as refresh_small, restyle_all, Small,
     };

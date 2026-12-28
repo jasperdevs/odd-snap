@@ -265,6 +265,8 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
     APP.set(Some(app.clone()));
     app.show_state();
     settings_window::keep_out(!app.values.borrow().is_on("ShowOddSnapUiInScreenshots"));
+    settings_window::follow(app.texts.borrow().language.code, !app.settings.borrow().animations);
+    this_pc::set_language(&app.settings.borrow().language);
     settings_window::when_listening(shortcuts::listen);
     idle::wait();
     past::forget_old(&app);
@@ -396,6 +398,7 @@ impl App {
         self.settings.replace(settings);
         sounds::set(&self.sounds, values);
         settings_window::keep_out(!values.is_on("ShowOddSnapUiInScreenshots"));
+        settings_window::follow(self.texts.borrow().language.code, !self.settings.borrow().animations);
         // Not at once, because `values` can be old here.
         run_here(|app| app.show_state_and_previews());
         self.log.turn(values.is_on("WriteDiagnosticLogs"));

@@ -54,6 +54,15 @@ pub fn keep_out(keeps: bool) {
     native::keep_out(keeps);
 }
 
+/// The language of the app and "Disable animations", also for the small windows. A Mac only has its own setting.
+#[cfg_attr(not(windows), allow(unused_variables))]
+pub fn follow(language: &str, is_still: bool) {
+    #[cfg(windows)]
+    native::follow(language, is_still);
+    #[cfg(target_os = "linux")]
+    native::hold_still(is_still);
+}
+
 /// Windows does this itself for one that opens.
 fn look_at_new() {
     if !cfg!(windows) && KEEPS_OUT.get() {
