@@ -3,6 +3,7 @@
 
 pub mod area;
 pub mod bar;
+pub mod beside;
 pub mod canvas;
 pub mod capture;
 pub mod controls;
