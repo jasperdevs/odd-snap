@@ -75,6 +75,38 @@ pub fn draw_pointer(pixels: &mut [u32], area: Rect) {
     system::draw_pointer(pixels, area);
 }
 
+/// The pointer as it is now, to draw it a little later.
+#[cfg(all(windows, not(feature = "made-up")))]
+pub(crate) use system::{see_pointer, Shown as Pointer};
+
+#[cfg(any(not(windows), feature = "made-up"))]
+pub(crate) struct Pointer {
+    /// On the screen.
+    pub place: Rect,
+    shape: Image,
+}
+
+#[cfg(any(not(windows), feature = "made-up"))]
+impl Pointer {
+    /// The same number as long as it looks the same and stays where it is.
+    pub fn look(&self) -> u64 {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut look = DefaultHasher::new();
+        (self.place.x, self.place.y, self.shape.width, &self.shape.pixels).hash(&mut look);
+        look.finish()
+    }
+
+    pub fn draw(&self, pixels: &mut [u32], area: Rect) {
+        put_pointer(pixels, area, (self.shape.clone(), Point { x: self.place.x, y: self.place.y }));
+    }
+}
+
+/// None while no pointer is seen.
+#[cfg(any(not(windows), feature = "made-up"))]
+pub(crate) fn see_pointer() -> Option<Pointer> {
+    pointer_picture().map(|(shape, at)| Pointer { place: Rect::new(at.x, at.y, shape.width, shape.height), shape })
+}
+
 /// For systems that only give a picture of it.
 #[cfg(any(test, not(windows), feature = "made-up"))]
 pub(crate) fn put_pointer(pixels: &mut [u32], area: Rect, (shape, at): (Image, Point)) {

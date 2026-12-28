@@ -160,6 +160,17 @@ impl Moment {
         (self.picture.w.min(self.picture.h) as f32 / 900.0).clamp(0.8, 2.2)
     }
 
+    /// Everything that `paint` can cover.
+    pub fn areas(&self) -> Vec<Rect> {
+        let reach = (40.0 * self.scale()).ceil() as i32;
+        let mut areas: Vec<_> = self.clicks.iter().map(|click| Rect::new(click.at.x - reach, click.at.y - reach, reach * 2, reach * 2)).collect();
+        if !self.keys.is_empty() {
+            let height = (120.0 * self.scale()).ceil() as i32;
+            areas.push(Rect::new(0, self.picture.h - height, self.picture.w, height));
+        }
+        areas
+    }
+
     pub fn circles(&self) -> Vec<Circle> {
         let scale = self.scale();
         let mut circles = Vec::new();

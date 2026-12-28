@@ -1,11 +1,14 @@
 //! Pictures of a part of the screen. Windows hands over each new one as it is drawn, which is much faster than copying
 //! the screen. Where that does not work, the screen is copied.
 
-use crate::source::{FrameSource, OpenFrames};
+use super::converted::Converting;
+use super::on_card::Normal;
+use crate::source::{ConvertedFrames, FrameSource, OpenFrames};
 use crate::{Error, Report, Result, Size};
 use oddsnap_core::geometry::Rect;
 use oddsnap_core::image::Image;
 use oddsnap_core::light::Mapper;
+use std::rc::Rc;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 use windows::core::{factory, IInspectable, Interface, HSTRING};
@@ -32,15 +35,19 @@ const REFRESH: Duration = Duration::from_secs(1);
 pub type White = fn(&[u16; 32]) -> f32;
 
 pub struct Screen {
-    area: Rect,
+    pub(super) area: Rect,
     /// Only copies the screen, for PCs where anything else goes wrong.
     compatible: bool,
     white: White,
-    report: Report,
-    card: Option<Card>,
+    pub(super) report: Report,
+    card: Option<Rc<Card>>,
     monitors: Vec<Reader>,
     refreshed: Option<Instant>,
     copy: Option<Copied>,
+    /// Pictures stay on the graphics card until they are asked for.
+    pub(super) converting: Option<Converting>,
+    #[cfg(test)]
+    pub(super) made_up: Option<tests::MadeUp>,
     _pixels: super::RealPixels,
     _awake: Awake,
 }
@@ -48,23 +55,65 @@ pub struct Screen {
 /// For a recording of this part of the screen.
 pub fn open(area: Rect, compatible: bool, white: White, report: Report) -> OpenFrames {
     Box::new(move || {
-        let (pixels, awake) = (super::RealPixels::new(), Awake::new());
-        let mut screen = Screen {
-            area, compatible, white, report, card: None, monitors: Vec::new(), refreshed: None, copy: None, _pixels: pixels, _awake: awake,
-        };
+        let mut screen = Screen::new(area, compatible, white, report);
         screen.refresh();
         Ok(Box::new(screen))
     })
 }
 
+/// Whether the graphics card can convert pictures of this part of the screen: it is on one monitor, which can be read
+/// without copying the screen, and has even sides.
+pub fn can_convert(area: Rect, compatible: bool) -> bool {
+    let _pixels = super::RealPixels::new();
+    !compatible && crate::nv12::is_even(Size::new(area.w, area.h)) && is_on_one(&find_monitors(area).unwrap_or_default(), area)
+}
+
+fn is_on_one(monitors: &[Monitor], area: Rect) -> bool {
+    matches!(monitors, [monitor] if monitor.place.intersect(area) == area && (!monitor.is_hdr || GraphicsCaptureSession::IsSupported().unwrap_or(false)))
+}
+
 impl FrameSource for Screen {
     fn take(&mut self, pixels: &mut [u32]) -> Result<()> {
-        if self.refreshed.is_none_or(|last| last.elapsed() >= REFRESH) || self.card.as_ref().is_some_and(Card::is_lost) {
+        let covered = self.update();
+        self.copy(covered, pixels)
+    }
+
+    fn converted(&mut self) -> Option<&mut dyn ConvertedFrames> {
+        if self.converting.is_none() {
+            self.prepare_to_convert();
+        }
+        Some(self)
+    }
+}
+
+impl Screen {
+    pub(super) fn new(area: Rect, compatible: bool, white: White, report: Report) -> Self {
+        Self {
+            area,
+            compatible,
+            white,
+            report,
+            card: None,
+            monitors: Vec::new(),
+            refreshed: None,
+            copy: None,
+            converting: None,
+            #[cfg(test)]
+            made_up: None,
+            _pixels: super::RealPixels::new(),
+            _awake: Awake::new(),
+        }
+    }
+
+    /// Looks for new pictures. Whether the monitors show all of the area: otherwise it has to be copied.
+    pub(super) fn update(&mut self) -> bool {
+        if self.refreshed.is_none_or(|last| last.elapsed() >= REFRESH) || self.card.as_ref().is_some_and(|card| card.is_lost()) {
             self.refresh();
         }
         let mut covered = 0;
         for monitor in &mut self.monitors {
-            if let Err(error) = monitor.update(self.card.as_ref(), Duration::ZERO) {
+            monitor.has_changed = false;
+            if let Err(error) = monitor.update(self.card.as_deref(), Duration::ZERO) {
                 // Locked, another mode, or a secure dialog. An old picture is never kept.
                 (self.report)(crate::Event::Log("capture.stream", &error.to_string()));
                 monitor.lose();
@@ -73,10 +122,43 @@ impl FrameSource for Screen {
                 covered += monitor.part.w as usize * monitor.part.h as usize;
             }
         }
-        if covered == pixels.len() {
-            for monitor in &self.monitors {
+        covered == self.area.w as usize * self.area.h as usize
+    }
+
+    /// Whether `update` found another picture than the one before.
+    pub(super) fn has_changed(&self) -> bool {
+        self.monitors.iter().any(|monitor| monitor.has_changed)
+    }
+
+    /// The picture of the whole area, if there is one on the graphics card. `update` changes it.
+    pub(super) fn picture_on_card(&self) -> Option<(Rc<Card>, ID3D11Texture2D)> {
+        let [monitor] = &self.monitors[..] else { return None };
+        let kept = monitor.kept.as_ref().filter(|_| monitor.has_picture && monitor.part == self.area)?;
+        Some((self.card.clone()?, kept.picture.clone()))
+    }
+
+    pub(super) fn keep_on_card(&mut self) {
+        let Some(card) = &self.card else { return };
+        for monitor in self.monitors.iter_mut().filter(|monitor| monitor.kept.is_none()) {
+            if let Err(error) = monitor.keep_on_card(card) {
+                (self.report)(crate::Event::Log("recording.convert", &error.to_string()));
+            }
+        }
+    }
+
+    pub(super) fn copy(&mut self, covered: bool, pixels: &mut [u32]) -> Result<()> {
+        if covered {
+            for monitor in &mut self.monitors {
+                if let Some(card) = &self.card {
+                    monitor.read_kept(card)?;
+                }
                 monitor.copy_to(pixels, self.area);
             }
+            return Ok(());
+        }
+        #[cfg(test)]
+        if self.made_up.is_some() {
+            pixels.fill(0xFF00_0000);
             return Ok(());
         }
         if self.copy.is_none() {
@@ -84,20 +166,21 @@ impl FrameSource for Screen {
         }
         self.copy.as_ref().map_or(Ok(()), |copy| copy.take(self.area, pixels))
     }
-}
 
-impl Screen {
-    fn refresh(&mut self) {
+    pub(super) fn refresh(&mut self) {
         self.refreshed = Some(Instant::now());
         if self.compatible {
             return;
         }
-        if self.card.as_ref().is_some_and(Card::is_lost) {
+        if self.card.as_ref().is_some_and(|card| card.is_lost()) {
             // The driver was updated or crashed. This one never gives another picture, but a new one does.
             self.monitors.clear();
             self.card = None;
         }
+        #[cfg(not(test))]
         let found = find_monitors(self.area).unwrap_or_default();
+        #[cfg(test)]
+        let found = self.made_up.as_ref().map_or_else(|| find_monitors(self.area).unwrap_or_default(), |made_up| vec![made_up.monitor()]);
         self.monitors.retain(|reader| found.contains(&reader.monitor));
         for monitor in found {
             let white = (self.white)(&monitor.name);
@@ -108,14 +191,26 @@ impl Screen {
             let part = monitor.place.intersect(self.area);
             let mut start = || -> Result<Reader> {
                 if self.card.is_none() {
-                    self.card = Some(Card::new()?);
+                    #[cfg(test)]
+                    let kind = if self.made_up.is_some() { D3D_DRIVER_TYPE_WARP } else { D3D_DRIVER_TYPE_HARDWARE };
+                    #[cfg(not(test))]
+                    let kind = D3D_DRIVER_TYPE_HARDWARE;
+                    self.card = Some(Rc::new(Card::new(kind)?));
                 }
-                Reader::new(self.card.as_ref().unwrap(), monitor, part, white)
+                let card = self.card.as_ref().unwrap();
+                #[cfg(test)]
+                if let Some(made_up) = &self.made_up {
+                    return Reader::with(card, monitor, part, white, Stream::MadeUp(made_up.next.clone()));
+                }
+                Reader::new(card, monitor, part, white)
             };
             match start() {
                 Ok(reader) => self.monitors.push(reader),
                 Err(error) => (self.report)(crate::Event::Log("capture.stream", &error.to_string())),
             }
+        }
+        if self.converting.is_some() {
+            self.keep_on_card();
         }
     }
 }
@@ -139,7 +234,7 @@ impl Drop for Awake {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Monitor {
+pub(super) struct Monitor {
     handle: HMONITOR,
     name: [u16; 32],
     place: Rect,
@@ -176,19 +271,19 @@ fn find_monitors(area: Rect) -> Result<Vec<Monitor>> {
     Ok(found)
 }
 
-struct Card {
-    device: ID3D11Device,
-    context: ID3D11DeviceContext,
+pub(super) struct Card {
+    pub device: ID3D11Device,
+    pub context: ID3D11DeviceContext,
 }
 
 impl Card {
-    fn new() -> Result<Self> {
+    pub fn new(kind: D3D_DRIVER_TYPE) -> Result<Self> {
         let (mut device, mut context) = (None, None);
         let levels = [D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0];
         // SAFETY: both are valid places for the results.
         unsafe {
             D3D11CreateDevice(
-                None, D3D_DRIVER_TYPE_HARDWARE, HMODULE::default(), D3D11_CREATE_DEVICE_BGRA_SUPPORT, Some(&levels), D3D11_SDK_VERSION,
+                None, kind, HMODULE::default(), D3D11_CREATE_DEVICE_BGRA_SUPPORT, Some(&levels), D3D11_SDK_VERSION,
                 Some(&mut device), None, Some(&mut context),
             )?;
         }
@@ -223,6 +318,18 @@ enum Stream {
     Service(Service),
     /// Desktop duplication, and what it is made from after it was lost.
     Copies(IDXGIOutput1, Option<IDXGIOutputDuplication>),
+    #[cfg(test)]
+    MadeUp(tests::Next),
+}
+
+/// The picture on the graphics card, for one that is not read at once.
+struct Kept {
+    picture: ID3D11Texture2D,
+    readable: ID3D11Texture2D,
+    /// For a monitor with HDR.
+    normal: Option<Normal>,
+    /// The pixels are of an older one.
+    is_newer: bool,
 }
 
 /// One monitor. Windows only sends a picture when something changed, so the last one is kept.
@@ -234,6 +341,8 @@ struct Reader {
     mapper: Option<Mapper>,
     pixels: Vec<u32>,
     has_picture: bool,
+    has_changed: bool,
+    kept: Option<Kept>,
 }
 
 impl Reader {
@@ -247,26 +356,40 @@ impl Reader {
         } else {
             Stream::Copies(find_output(card, monitor.handle)?, None)
         };
-        let description = D3D11_TEXTURE2D_DESC {
-            Width: part.w as u32,
-            Height: part.h as u32,
-            MipLevels: 1,
-            ArraySize: 1,
-            Format: if monitor.is_hdr { DXGI_FORMAT_R16G16B16A16_FLOAT } else { DXGI_FORMAT_B8G8R8A8_UNORM },
-            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
-            Usage: D3D11_USAGE_STAGING,
-            CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
-            ..Default::default()
-        };
-        let mut readable = None;
-        // SAFETY: the description is complete, and the result has a place.
-        unsafe { card.device.CreateTexture2D(&description, None, Some(&mut readable)) }?;
-        let readable = readable.ok_or_else(|| Error::new("The graphics card gave no memory."))?;
+        Self::with(card, monitor, part, white, stream)
+    }
+
+    fn with(card: &Card, monitor: Monitor, part: Rect, white: f32, stream: Stream) -> Result<Self> {
+        let format = if monitor.is_hdr { DXGI_FORMAT_R16G16B16A16_FLOAT } else { DXGI_FORMAT_B8G8R8A8_UNORM };
+        let readable = card.readable(format, Size::new(part.w, part.h))?;
         let mapper = monitor.is_hdr.then(|| Mapper::new(white));
         let pixels = vec![0; part.w as usize * part.h as usize];
-        let mut reader = Self { monitor, part, stream, readable, mapper, pixels, has_picture: false };
+        let mut reader = Self { monitor, part, stream, readable, mapper, pixels, has_picture: false, has_changed: false, kept: None };
         reader.update(Some(card), FIRST_PICTURE)?;
         Ok(reader)
+    }
+
+    /// From now on pictures stay on the graphics card until they are asked for.
+    fn keep_on_card(&mut self, card: &Rc<Card>) -> Result<()> {
+        let size = Size::new(self.part.w, self.part.h);
+        let normal = self.monitor.is_hdr.then(|| Normal::new(card)).transpose()?;
+        let target = if normal.is_some() { D3D11_BIND_RENDER_TARGET } else { D3D11_BIND_FLAG(0) };
+        let picture = card.texture(DXGI_FORMAT_B8G8R8A8_UNORM, size, D3D11_BIND_SHADER_RESOURCE | target)?;
+        // SAFETY: the pixels are exactly one picture of this size.
+        unsafe { card.context.UpdateSubresource(&picture, 0, None, self.pixels.as_ptr().cast(), size.w as u32 * 4, 0) };
+        self.kept = Some(Kept { picture, readable: card.readable(DXGI_FORMAT_B8G8R8A8_UNORM, size)?, normal, is_newer: false });
+        Ok(())
+    }
+
+    fn read_kept(&mut self, card: &Card) -> Result<()> {
+        let Some(kept) = self.kept.as_mut().filter(|kept| kept.is_newer && self.has_picture) else { return Ok(()) };
+        // SAFETY: both have the same size and kind.
+        unsafe { card.context.CopyResource(&kept.readable, &kept.picture) };
+        if let Some(memory) = card.map(&kept.readable, true)? {
+            memory.copy_rows(crate::bytes_mut(&mut self.pixels), self.part.w as usize * 4);
+        }
+        kept.is_newer = false;
+        Ok(())
     }
 
     fn set_white(&mut self, white: f32) {
@@ -285,6 +408,8 @@ impl Reader {
     fn update(&mut self, card: Option<&Card>, wait: Duration) -> Result<()> {
         let Some(card) = card else { return Ok(()) };
         match &mut self.stream {
+            #[cfg(test)]
+            Stream::MadeUp(next) => next.clone()(card).map_or(Ok(()), |texture| self.read(card, &texture)),
             Stream::Service(service) => {
                 if let Some(frame) = service.newest(wait) {
                     // SAFETY: the texture is only used until the frame is closed.
@@ -332,6 +457,18 @@ impl Reader {
             frame.GetDesc(&mut description);
             // Windows describes some monitors with another scale in other pixels. Copying the screen handles those.
             if (description.Width, description.Height) != (place.w as u32, place.h as u32) {
+                return Ok(());
+            }
+            self.has_changed = true;
+            if let Some(kept) = &mut self.kept {
+                kept.is_newer = true;
+                if let (Some(normal), Some(mapper)) = (&kept.normal, &self.mapper) {
+                    normal.paint(frame, (x as i32, y as i32), mapper.white(), &kept.picture, Size::new(part.w, part.h))?;
+                } else {
+                    let part = D3D11_BOX { left: x, top: y, front: 0, right: x + w as u32, bottom: y + h as u32, back: 1 };
+                    card.context.CopySubresourceRegion(&kept.picture, 0, 0, 0, 0, frame, 0, Some(&part));
+                }
+                self.has_picture = true;
                 return Ok(());
             }
             let part = D3D11_BOX { left: x, top: y, front: 0, right: x + w as u32, bottom: y + h as u32, back: 1 };
@@ -395,7 +532,7 @@ pub fn read_monitor(area: Rect, only_hdr: bool, white: White) -> Result<Vec<u32>
     let _pixels = super::RealPixels::new();
     let monitor = find_monitors(area)?.into_iter().find(|monitor| monitor.place == area && (monitor.is_hdr || !only_hdr));
     let monitor = monitor.ok_or_else(|| Error::new("There is no such monitor."))?;
-    let reader = Reader::new(&Card::new()?, monitor, area, white(&monitor.name))?;
+    let reader = Reader::new(&Card::new(D3D_DRIVER_TYPE_HARDWARE)?, monitor, area, white(&monitor.name))?;
     if reader.has_picture { Ok(reader.pixels) } else { Err(Error::new("The monitor gave no picture.")) }
 }
 
@@ -582,8 +719,37 @@ impl Drop for Copied {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
+
+    pub type Next = Rc<dyn Fn(&Card) -> Option<ID3D11Texture2D>>;
+
+    /// A monitor whose pictures a test makes, on a graphics card that is only in memory.
+    #[derive(Clone)]
+    pub struct MadeUp {
+        pub place: Rect,
+        pub is_hdr: bool,
+        /// None when it is still the same.
+        pub next: Next,
+    }
+
+    impl MadeUp {
+        pub(super) fn monitor(&self) -> Monitor {
+            Monitor { handle: HMONITOR::default(), name: [0; 32], place: self.place, is_hdr: self.is_hdr, is_turned: false }
+        }
+    }
+
+    #[test]
+    fn only_an_area_on_one_monitor_is_converted_on_the_card() {
+        let monitor = |x| MadeUp { place: Rect::new(x, 0, 100, 80), is_hdr: false, next: Rc::new(|_| None) }.monitor();
+        let area = Rect::new(10, 10, 50, 50);
+        assert!(is_on_one(&[monitor(0)], area));
+        assert!(!is_on_one(&[monitor(20)], area)); // a part of it is on none
+        assert!(!is_on_one(&[monitor(0), monitor(50)], area) && !is_on_one(&[], area));
+        for (area, compatible) in [(Rect::new(0, 0, 51, 50), false), (Rect::new(0, 0, 50, 51), false), (Rect::new(0, 0, 50, 50), true)] {
+            assert!(!can_convert(area, compatible));
+        }
+    }
 
     #[test]
     fn rows_are_read_without_what_is_between_them() {
@@ -619,7 +785,7 @@ mod tests {
         let mut wanted = Vec::new();
         let _pixels = crate::windows::RealPixels::new();
         for monitor in find_monitors(Rect::new(-20000, -20000, 40000, 40000)).unwrap() {
-            let card = Card::new().unwrap();
+            let card = Card::new(D3D_DRIVER_TYPE_HARDWARE).unwrap();
             let reader = Reader::new(&card, monitor, monitor.place, 1.0).unwrap();
             println!("{:?} hdr={} service={}", monitor.place, monitor.is_hdr, matches!(reader.stream, Stream::Service(_)));
             wanted.push(reader.has_picture);

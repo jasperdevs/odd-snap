@@ -11,6 +11,7 @@ pub mod gif;
 pub mod install;
 pub mod matroska;
 pub mod marks;
+pub mod nv12;
 pub mod overlay;
 pub mod player;
 pub mod session;

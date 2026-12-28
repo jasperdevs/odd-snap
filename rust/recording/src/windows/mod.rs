@@ -1,7 +1,9 @@
 //! Where Windows has pictures and sound for a recording.
 
 pub mod camera;
+mod converted;
 pub mod input;
+mod on_card;
 pub mod screen;
 pub mod sound;
 

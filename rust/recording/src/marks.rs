@@ -78,6 +78,20 @@ mod tests {
     }
 
     #[test]
+    fn nothing_is_painted_outside_of_the_areas() {
+        for (w, h) in [(300, 260), (900, 900), (2560, 1440)] {
+            let click = |x, y, held, progress| ClickMark { at: Point { x, y }, left: true, held, progress };
+            let clicks = vec![click(100, 60, true, 0.99), click(w - 3, 2, false, 0.9), click(200, 100, true, 0.0)];
+            let moment = Moment { picture: Size::new(w, h), ..moment(clicks, "Ctrl + Shift + S") };
+            let areas = moment.areas();
+            for (i, pixel) in painted(&moment).into_iter().enumerate() {
+                let at = Point { x: i as i32 % w, y: i as i32 / w };
+                assert!(pixel == GRAY || areas.iter().any(|area| area.contains(at)), "{at:?} in {w}x{h}");
+            }
+        }
+    }
+
+    #[test]
     fn keys_are_in_a_box_at_the_bottom() {
         let pixels = painted(&moment(Vec::new(), "Ctrl + S"));
         let changed: Vec<usize> = (0..pixels.len()).filter(|i| pixels[*i] != GRAY).collect();

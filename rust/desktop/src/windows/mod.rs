@@ -14,7 +14,7 @@ pub(crate) mod letters_typed;
 pub(crate) mod menu;
 pub(crate) mod open_with;
 pub(crate) mod picture;
-mod pointer;
+pub(crate) mod pointer;
 mod print;
 mod readable;
 pub mod reading;

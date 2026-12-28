@@ -5,6 +5,7 @@ use super::registry::setting;
 use super::wide;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ptr::null_mut;
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_SZ};
@@ -20,12 +21,30 @@ const OF_WINDOWS: [(u16, &str); 14] = [
 const FOLDER: &str = r"Control Panel\Cursors";
 
 /// What is on the screen now, as large as it is there.
-struct Shown {
+pub struct Shown {
     pointer: HCURSOR,
+    /// What programs get, which stays the same while a larger one is loaded each time.
+    handed: HCURSOR,
     /// It was loaded here, and is freed at the end.
     is_own: bool,
     /// On the screen.
-    place: Rect,
+    pub place: Rect,
+}
+
+impl Shown {
+    /// The same number as long as it looks the same and stays where it is.
+    pub fn look(&self) -> u64 {
+        let mut look = DefaultHasher::new();
+        (self.handed as usize, self.place.x, self.place.y, self.place.w, self.place.h).hash(&mut look);
+        look.finish()
+    }
+
+    /// `area` is what the picture shows of the screen.
+    pub fn draw(&self, pixels: &mut [u32], area: Rect) {
+        let place = Rect::new(self.place.x - area.x, self.place.y - area.y, self.place.w, self.place.h);
+        // SAFETY: the pointer lives as long as this, and the picture is as large as `area`.
+        unsafe { draw_at(pixels, area, self.pointer, place) };
+    }
 }
 
 impl Drop for Shown {
@@ -38,7 +57,7 @@ impl Drop for Shown {
 }
 
 /// None while no pointer is seen.
-fn find() -> Option<Shown> {
+pub fn find() -> Option<Shown> {
     // SAFETY: every handle that is made here is freed by who gets it.
     unsafe {
         let mut now: CURSORINFO = std::mem::zeroed();
@@ -57,16 +76,15 @@ fn find() -> Option<Shown> {
             (tip_x, tip_y) = (x, y);
         }
         let place = Rect::new(now.ptScreenPos.x - tip_x, now.ptScreenPos.y - tip_y, w, h);
-        Some(Shown { pointer: sharp.map_or(now.hCursor, |(pointer, ..)| pointer), is_own: sharp.is_some(), place })
+        Some(Shown { pointer: sharp.map_or(now.hCursor, |(pointer, ..)| pointer), handed: now.hCursor, is_own: sharp.is_some(), place })
     }
 }
 
 /// `area` is what the picture shows of the screen.
 pub fn draw(pixels: &mut [u32], area: Rect) {
-    let Some(shown) = find() else { return };
-    let place = Rect::new(shown.place.x - area.x, shown.place.y - area.y, shown.place.w, shown.place.h);
-    // SAFETY: the pointer lives until the end, and the picture is as large as `area`.
-    unsafe { draw_at(pixels, area, shown.pointer, place) };
+    if let Some(shown) = find() {
+        shown.draw(pixels, area);
+    }
 }
 
 /// The pointer alone, not multiplied, and where its corner is on the screen.
@@ -161,8 +179,15 @@ unsafe fn scale(now: &CURSORINFO) -> f64 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// The arrow of Windows with its corner here.
+    pub fn arrow(x: i32, y: i32) -> Shown {
+        // SAFETY: Windows keeps its own pointers.
+        let pointer = unsafe { LoadCursorW(null_mut(), 32512usize as _) };
+        Shown { pointer, handed: pointer, is_own: false, place: Rect::new(x, y, 32, 32) }
+    }
 
     #[test]
     fn the_color_of_a_pointer_without_what_is_below() {

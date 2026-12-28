@@ -173,6 +173,8 @@ pub fn pointer_picture() -> Option<(Image, Point)> {
     pointer::picture()
 }
 
+pub use pointer::{find as see_pointer, Shown};
+
 pub fn draw_pointer(pixels: &mut [u32], area: Rect) {
     pointer::draw(pixels, area);
 }

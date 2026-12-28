@@ -5,8 +5,8 @@ use crate::clock::{Clock, Pause};
 use crate::ffmpeg::{self, Args, Running, Said};
 use crate::matroska::TimedFrameWriter;
 use crate::sound::{RecordedSound, SoundFormat, DESKTOP, MICROPHONE};
-use crate::source::{FrameSource, Heard, OpenFrames, SoundSource, Sources};
-use crate::{beside, delete, encode, is_filled, Error, Event, Format, Report, Result, Size};
+use crate::source::{ConvertedFrames, FrameSource, Heard, OpenFrames, Preview, SoundSource, Sources};
+use crate::{beside, delete, encode, is_filled, nv12, Error, Event, Format, Report, Result, Size};
 use oddsnap_core::image::Image;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -70,14 +70,34 @@ impl Buffers {
         None
     }
 
+    /// Waits as long as it takes: the encoder gives every one back, also after it failed.
+    fn take_at_the_end(&self) -> Vec<u32> {
+        let mut free = self.returned.wait_while(self.free.lock().unwrap(), |free| free.is_empty()).unwrap();
+        free.pop().unwrap_or_default()
+    }
+
+    fn take_if_free(&self) -> Option<Vec<u32>> {
+        self.free.lock().unwrap().pop()
+    }
+
     fn give(&self, buffer: Vec<u32>) {
         self.free.lock().unwrap().push(buffer);
         self.returned.notify_one();
     }
 }
 
+/// For how long to wait for the graphics card, and for an encoder that is behind.
+#[derive(Clone, Copy, PartialEq)]
+enum Wait {
+    No,
+    UntilStop,
+    Always,
+}
+
 struct Shared {
     options: VideoOptions,
+    /// The pictures already have the colors of the video.
+    nv12: bool,
     clock: Arc<dyn Clock>,
     pause: Pause,
     stop: AtomicBool,
@@ -122,7 +142,9 @@ impl VideoRecorder {
             std::fs::create_dir_all(folder)?;
         }
         let output = encode::output_size(options.size, options.max_height);
-        let args = encode::recording(options.format, options.fps, options.size, output, path);
+        // Scaling, cutting off a line and drawing the camera all need the original colors.
+        let nv12 = sources.converts && output == options.size && nv12::is_even(options.size) && sources.camera.is_none();
+        let args = encode::recording(options.format, options.fps, options.size, output, nv12, path);
         let mut process =
             Running(ffmpeg::command(ffmpeg).args(args.0).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn()?);
         let said = process.0.stderr.take().map(Said::listen).unwrap_or_default();
@@ -141,6 +163,7 @@ impl VideoRecorder {
             dropped: AtomicU32::new(0),
             report,
             options,
+            nv12,
             clock,
         });
         *shared.buffers.free.lock().unwrap() = vec![Vec::new(); BUFFERS];
@@ -378,15 +401,22 @@ impl Drop for VideoRecorder {
 
 impl Shared {
     fn capture(&self, open: OpenFrames, camera: Option<CameraOptions>, input: ChildStdin, ready: mpsc::SyncSender<()>) {
-        let frames = open();
+        let frames = open().and_then(|mut frames| match self.nv12 && frames.converted().is_none() {
+            true => Err(Error::new("The screen gave pictures of another kind.")),
+            false => Ok(frames),
+        });
         let _ = ready.send(());
         match frames {
-            Ok(frames) => {
+            Ok(mut frames) => {
                 self.clock.sleep(self.options.warm_up);
                 let (send, receive) = mpsc::channel();
                 std::thread::scope(|scope| {
                     scope.spawn(|| self.encode(input, receive));
-                    self.take_frames(frames, camera, send);
+                    if !self.nv12 {
+                        self.take_frames(frames, camera, send);
+                    } else if let Some(frames) = frames.converted() {
+                        self.take_converted(frames, send);
+                    }
                 });
             }
             // The recording ends, and saving it reports this.
@@ -424,26 +454,85 @@ impl Shared {
         *self.recorded.lock().unwrap() = self.pause.active(start);
     }
 
+    /// As `take_frames`, for pictures that are read a moment after they were taken.
+    fn take_converted(&self, frames: &mut dyn ConvertedFrames, send: mpsc::Sender<(Vec<u32>, i64)>) {
+        let VideoOptions { size, fps, longest, .. } = self.options;
+        let start = self.pause.start();
+        *self.start.lock().unwrap() = Some(start);
+        let (mut frame, mut sent) = (-1, None);
+        while !self.stop.load(Ordering::Relaxed) && self.pause.active(start) < longest {
+            self.pause.wait_until(start, Duration::from_secs_f64((frame + 1) as f64 / f64::from(fps)), &self.stop);
+            if !frames.has_room() {
+                self.hand_over(frames, Wait::UntilStop, &send);
+                if !frames.has_room() {
+                    break; // it stopped while the encoder was behind
+                }
+            }
+            frame = frame_number(self.pause.active(start), frame, fps);
+            let mut first = self.first.lock().unwrap();
+            let mut keep = |pixels: &[u32]| *first = Some(crate::smaller(pixels, size, PREVIEW));
+            let preview: Preview = if sent.is_none() { Some(&mut keep) } else { None };
+            match frames.take(frame, sent.is_none_or(|sent| is_due(frame, sent, fps)), None, preview) {
+                Ok(is_new) => {
+                    self.taken.fetch_add(1, Ordering::Relaxed);
+                    sent = if is_new { Some(frame) } else { sent };
+                }
+                Err(_) => _ = self.dropped.fetch_add(1, Ordering::Relaxed),
+            }
+            drop(first);
+            while self.hand_over(frames, Wait::No, &send) {}
+        }
+        *self.recorded.lock().unwrap() = self.pause.active(start);
+        while self.hand_over(frames, Wait::Always, &send) {}
+        // The graphics card can fail with the very last pictures too. The recording still ends with the newest.
+        if let Err(error) = frames.take_lost(None) {
+            (self.report)(Event::Log("recording.last-picture", &error.to_string()));
+        }
+        while self.hand_over(frames, Wait::Always, &send) {}
+    }
+
+    /// Gives the encoder the oldest picture that was taken. False when there was none, or it was not ready.
+    fn hand_over(&self, frames: &mut dyn ConvertedFrames, wait: Wait, send: &mpsc::Sender<(Vec<u32>, i64)>) -> bool {
+        let buffer = match wait {
+            Wait::No => self.buffers.take_if_free(),
+            Wait::UntilStop => self.buffers.take(&self.stop),
+            Wait::Always => Some(self.buffers.take_at_the_end()),
+        };
+        let Some(mut pixels) = buffer else { return false };
+        let length = nv12::length(self.options.size);
+        pixels.resize(length.div_ceil(4), 0);
+        let frame = frames.read(&mut crate::bytes_mut(&mut pixels)[..length], wait != Wait::No);
+        match frame {
+            Some(frame) => _ = send.send((pixels, frame)),
+            None => self.buffers.give(pixels),
+        }
+        frame.is_some()
+    }
+
     /// Next to the taking of pictures, so neither waits for the other.
     fn encode(&self, input: ChildStdin, frames: mpsc::Receiver<(Vec<u32>, i64)>) {
         if let Err(error) = self.write_frames(input, &frames) {
             // FFmpeg is gone, for example because the disk is full. Nothing more would be kept, so the recording stops.
             (self.report)(Event::Log("recording.encoder-write", &error.to_string()));
             self.stop.store(true, Ordering::Relaxed);
+            for (pixels, _) in frames {
+                self.buffers.give(pixels);
+            }
         }
     }
 
     fn write_frames(&self, input: impl Write, frames: &mpsc::Receiver<(Vec<u32>, i64)>) -> std::io::Result<()> {
         let fps = self.options.fps;
         let at = |frame: i64| Duration::from_secs_f64(frame as f64 / f64::from(fps));
-        let mut writer = TimedFrameWriter::new(input, self.options.size, fps)?;
+        let mut writer = TimedFrameWriter::new(input, self.options.size, fps, self.nv12)?;
+        let length = if self.nv12 { nv12::length(self.options.size) } else { self.options.size.pixels() * 4 };
         let mut last: Option<(Vec<u32>, i64)> = None;
         for (pixels, frame) in frames {
             if last.as_ref().is_some_and(|(sent, sent_frame)| !needs_sending(&pixels, frame, sent, *sent_frame, fps)) {
                 self.buffers.give(pixels);
                 continue;
             }
-            writer.write(crate::bytes(&pixels), at(frame))?;
+            writer.write(&crate::bytes(&pixels)[..length], at(frame))?;
             if let Some((sent, _)) = last.replace((pixels, frame)) {
                 self.buffers.give(sent);
             }
@@ -451,7 +540,7 @@ impl Shared {
         if let Some((pixels, frame)) = last {
             let end = expected_frames(*self.recorded.lock().unwrap(), fps) - 1;
             if end > frame {
-                writer.write(crate::bytes(&pixels), at(end))?;
+                writer.write(&crate::bytes(&pixels)[..length], at(end))?;
             }
         }
         Ok(())
@@ -501,7 +590,11 @@ impl Shared {
 /// FFmpeg repeats the last picture by itself until the next one, so one that is the same only costs time. It still gets
 /// one a few times a second, or a crash during a quiet moment would cost more of the recording.
 fn needs_sending(pixels: &[u32], frame: i64, sent: &[u32], sent_frame: i64, fps: i32) -> bool {
-    frame - sent_frame >= i64::from((fps / 4).max(1)) || pixels != sent
+    is_due(frame, sent_frame, fps) || pixels != sent
+}
+
+fn is_due(frame: i64, sent_frame: i64, fps: i32) -> bool {
+    frame - sent_frame >= i64::from((fps / 4).max(1))
 }
 
 /// The frame that belongs to a moment. Every frame is used at most once.

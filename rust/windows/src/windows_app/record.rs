@@ -11,7 +11,7 @@ use oddsnap_recording::clock::SystemClock;
 use oddsnap_recording::overlay::InputOverlay;
 use oddsnap_recording::session::{improve, Done, Session, Step, What};
 use oddsnap_recording::settings::{new_path, RecordingSettings};
-use oddsnap_recording::source::{Drawn, FrameSource, OpenFrames, Sources};
+use oddsnap_recording::source::{FrameSource, OpenFrames, Sources};
 use oddsnap_uploads::Destination;
 use oddsnap_recording::{Event, Format as Recorded, Report, Size};
 
@@ -175,6 +175,7 @@ fn record(app: &App, wanted: Wanted, area: Rect, format: usize) -> oddsnap_recor
         sources.microphone = settings.microphone.then(|| recorded::microphone(settings.microphone_id.clone()));
         sources.camera = settings.camera.map(|options| (recorded::camera(settings.camera_id.clone()), options));
     }
+    sources.converts = !app.made_up && recorded::can_convert(area, app.settings.borrow().compatible);
     let what = What { path, format, size: Size::new(area.w, area.h) };
     *app.improving.borrow_mut() = Some((settings.clone(), ffmpeg.clone()));
     // Before the start sound, which would be in the recording too.
@@ -199,25 +200,7 @@ fn drawn(app: &App, area: Rect, pointer: bool, marks: Option<Arc<InputOverlay>>)
         true => (made_up(area), true),
         false => recorded::screen(area, pointer, app.settings.borrow().compatible, report(app)),
     };
-    with_marks(frames, area, pointer && !has_pointer, marks)
-}
-
-fn with_marks(frames: OpenFrames, area: Rect, pointer: bool, marks: Option<Arc<InputOverlay>>) -> OpenFrames {
-    if !pointer && marks.is_none() {
-        return frames;
-    }
-    Box::new(move || {
-        let mut fonts = SystemFonts::default();
-        let draw = move |pixels: &mut [u32], area: Rect| {
-            if pointer {
-                screen::draw_pointer(pixels, area);
-            }
-            if let Some(moment) = marks.as_ref().and_then(|marks| marks.observe(area, Some(input::pointer()))) {
-                moment.paint(pixels, &mut fonts);
-            }
-        };
-        Ok(Box::new(Drawn { frames: frames()?, area, draw }))
-    })
+    recorded::with_marks(frames, area, pointer && !has_pointer, marks)
 }
 
 /// For a test: nobody can read a screen that is not shown.
@@ -446,7 +429,7 @@ mod tests {
         let path = std::env::temp_dir().join(format!("oddsnap-rust-record-{}.gif", std::process::id()));
         let settings = RecordingSettings::from(&serde_json::from_str("{}").unwrap());
         let what = What { path: path.clone(), format: Recorded::Gif, size: Size::new(area.w, area.h) };
-        let frames = with_marks(made_up(area), area, false, Some(marks));
+        let frames = recorded::with_marks(made_up(area), area, false, Some(marks));
         let session = Session::start(None, what, &settings, Sources::silent(frames), clock, Arc::new(|_| ())).unwrap();
         let start = Instant::now();
         while session.elapsed() < Duration::from_millis(400) && start.elapsed() < Duration::from_secs(20) {

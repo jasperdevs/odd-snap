@@ -76,8 +76,8 @@ pub fn sound_codec(format: Format) -> &'static str {
     if format == Format::WebM { "libopus" } else { "aac" }
 }
 
-pub fn recording(format: Format, fps: i32, input: Size, output: Size, path: &Path) -> Args {
-    Args::new("-y -f matroska -i pipe:0").and(recording_codec(format, fps, input, output, false)).one(path)
+pub fn recording(format: Format, fps: i32, input: Size, output: Size, nv12: bool, path: &Path) -> Args {
+    Args::new("-y -f matroska -i pipe:0").and(recording_codec(format, fps, input, output, nv12)).one(path)
 }
 
 /// Joins picture and sound.
@@ -132,17 +132,20 @@ mod tests {
         let colors = "-color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709";
         let filter = "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709,fps=60:start_time=0";
         assert_eq!(
-            recording(Format::Mp4, 60, HD, HD, Path::new("a b.mp4")).text(),
+            recording(Format::Mp4, 60, HD, HD, false, Path::new("a b.mp4")).text(),
             format!("-y -f matroska -i pipe:0 -c:v libx264 -preset veryfast -profile:v high -crf 15 -pix_fmt yuv420p -g 120 -threads 0 {colors} -maxrate 19906560 -bufsize 39813120 -vf {filter} -movflags +frag_keyframe+empty_moov+default_base_moof a b.mp4")
         );
         assert_eq!(
-            recording(Format::WebM, 60, HD, HD, Path::new("a.webm")).text(),
+            recording(Format::WebM, 60, HD, HD, false, Path::new("a.webm")).text(),
             format!("-y -f matroska -i pipe:0 -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -row-mt 1 -threads 0 -crf 22 -b:v 0 -pix_fmt yuv420p -g 120 {colors} -vf {filter} a.webm")
         );
-        assert!(!recording(Format::Mkv, 60, HD, HD, Path::new("a.mkv")).text().contains("movflags"));
+        assert!(!recording(Format::Mkv, 60, HD, HD, false, Path::new("a.mkv")).text().contains("movflags"));
         let small = recording_codec(Format::Mp4, 60, HD, output_size(HD, 720), false).text();
         assert!(small.contains("-vf scale=1280:720:flags=lanczos+accurate_rnd+full_chroma_int,scale=out_color_matrix"));
-        assert!(recording_codec(Format::Mkv, 30, HD, HD, true).text().contains("-pix_fmt nv12 -g 60"));
+        assert_eq!(
+            recording(Format::Mkv, 30, HD, HD, true, Path::new("a.mkv")).text(),
+            format!("-y -f matroska -i pipe:0 -c:v libx264 -preset veryfast -profile:v high -crf 15 -pix_fmt nv12 -g 60 -threads 0 {colors} -maxrate 9953280 -bufsize 19906560 -vf {} a.mkv", "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709,fps=30:start_time=0")
+        );
         assert!(finished_codec(Format::Mp4, 30, HD).ends_with("-movflags +faststart") && finished_codec(Format::Mp4, 30, HD).contains("-preset faster"));
     }
 

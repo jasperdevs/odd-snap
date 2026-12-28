@@ -8,7 +8,7 @@ use std::time::Duration;
 pub struct TimedFrameWriter<W>(W);
 
 impl<W: Write> TimedFrameWriter<W> {
-    pub fn new(mut output: W, size: Size, fps: i32) -> Result<Self> {
+    pub fn new(mut output: W, size: Size, fps: i32, nv12: bool) -> Result<Self> {
         let header = [element(0x4282, b"matroska"), element(0x4287, &[4]), element(0x4285, &[2])].concat();
         output.write_all(&element(0x1A45_DFA3, &header))?;
         output.write_all(&[0x18, 0x53, 0x80, 0x67, 1, 255, 255, 255, 255, 255, 255, 255])?; // open until the recording stops
@@ -16,7 +16,7 @@ impl<W: Write> TimedFrameWriter<W> {
         let picture = [
             element(0xB0, &shortest(size.w as u64)),
             element(0xBA, &shortest(size.h as u64)),
-            element(0x2E_B524, b"BGRA"),
+            element(0x2E_B524, if nv12 { b"NV12" } else { b"BGRA" }),
         ];
         let track = [
             element(0xD7, &[1]),
@@ -69,9 +69,15 @@ mod tests {
     #[test]
     fn a_picture_comes_with_its_time() {
         let mut file = Vec::new();
-        let mut writer = TimedFrameWriter::new(&mut file, Size::new(2, 1), 60).unwrap();
+        let mut writer = TimedFrameWriter::new(&mut file, Size::new(2, 1), 60, false).unwrap();
         writer.write(&[7; 8], Duration::from_secs_f64(1.0 / 60.0)).unwrap();
         let cluster = [&[0x1F, 0x43, 0xB6, 0x75][..], &length(31), &[0xE7], &length(1), &[17, 0xA3], &length(12), &[0x81, 0, 0, 0x80], &[7; 8]].concat();
         assert!(file.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) && file.ends_with(&cluster));
+        let colors = |nv12| {
+            let mut file = Vec::new();
+            TimedFrameWriter::new(&mut file, Size::new(2, 2), 60, nv12).unwrap();
+            file[file.len() - 4..].to_vec()
+        };
+        assert_eq!([colors(false), colors(true)], [b"BGRA", b"NV12"]);
     }
 }

@@ -19,6 +19,8 @@ pub fn screen(area: Rect, _pointer: bool, compatible: bool, report: Report) -> (
     (screen_here::open(area, compatible, white::level, report), false)
 }
 
+pub use screen_here::can_convert;
+
 fn list(found: Vec<sound::Device>) -> Vec<Device> {
     found.into_iter().map(|sound::Device { id, name }| Device { id, name }).collect()
 }
