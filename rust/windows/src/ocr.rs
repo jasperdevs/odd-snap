@@ -2,16 +2,37 @@
 
 use oddsnap_core::image::Image;
 use oddsnap_core::look::Color;
-use oddsnap_core::read_text::{best_size, put_together, Line, Word};
+use oddsnap_core::read_text::{best_size, in_lines, is_long, put_together, Line, Word};
+use oddsnap_pictures::read::Reader;
+use std::sync::{Mutex, PoisonError};
 use windows::core::{Result, HSTRING};
 use windows::Globalization::{Language, LanguageLayoutDirection};
 use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
 use windows::Media::Ocr::OcrEngine;
 use windows::Storage::Streams::DataWriter;
 
+/// One picture at a time: each needs a lot of memory, and Windows is not faster with more.
+static ONE: Mutex<()> = Mutex::new(());
+
 /// Slow, so not on the thread of the windows. `chosen` is a language tag or "auto", `own` what the user reads.
 pub fn read(image: &Image, chosen: &str, own: &str) -> std::result::Result<String, String> {
     read_with(image, chosen, own).map_err(|error| error.message())
+}
+
+/// For the search in history. A long scrolling capture is read in strips: small letters are lost when it is shrunk.
+pub fn read_for_search(image: &Image, chosen: &str, own: &str) -> std::result::Result<String, String> {
+    if !is_long(image.width, image.height) {
+        return read(image, chosen, own);
+    }
+    let Some(engine) = engine(chosen, own) else { return Ok(String::new()) };
+    let mut one = |strip: &Image| recognize(&engine, strip).map(|(lines, _)| lines).map_err(|error| error.message());
+    let lines = Reader { longest_side: longest_side(), read: &mut one }.words(image, 1.0, false)?;
+    let language = || -> Result<(String, bool)> {
+        let language = engine.RecognizerLanguage()?;
+        Ok((language.LanguageTag()?.to_string(), language.LayoutDirection()? == LanguageLayoutDirection::Rtl))
+    };
+    let (tag, right_to_left) = language().map_err(|error| error.message())?;
+    Ok(in_lines(&lines, &tag, right_to_left, "\r\n"))
 }
 
 fn read_with(image: &Image, chosen: &str, own: &str) -> Result<String> {
@@ -31,6 +52,7 @@ fn read_with(image: &Image, chosen: &str, own: &str) -> Result<String> {
 
 /// The lines as they are in this picture, and all of its text.
 fn recognize(engine: &OcrEngine, picture: &Image) -> Result<(Vec<Line>, String)> {
+    let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
     let writer = DataWriter::new()?;
     writer.WriteBytes(&picture.pixels.iter().flat_map(|p| p.to_le_bytes()).collect::<Vec<u8>>())?;
     let bitmap = SoftwareBitmap::CreateCopyFromBuffer(&writer.DetachBuffer()?, BitmapPixelFormat::Bgra8, picture.width, picture.height)?;
@@ -100,7 +122,14 @@ mod tests {
             let (x, y) = (i as i32 % mask.width + 30, i as i32 / mask.width + 30);
             pixels[(y * w + x) as usize] = 0xFF00_0000 | (u32::from(255 - cover) * 0x01_0101);
         }
-        assert_eq!(read(&Image { pixels, width: w, height: h }, "auto", "en-US").unwrap(), "Capture the screen\r\nwith OddSnap 2026");
+        let image = Image { pixels, width: w, height: h };
+        assert_eq!(read(&image, "auto", "en-US").unwrap(), "Capture the screen\r\nwith OddSnap 2026");
+        // The same at the end of a long capture.
+        let mut long = Image { pixels: vec![0xFFFF_FFFF; (w * 6100) as usize], width: w, height: 6100 };
+        let end = long.pixels.len() - image.pixels.len();
+        long.pixels[end..].copy_from_slice(&image.pixels);
+        let found = read_for_search(&long, "auto", "en-US").unwrap();
+        assert!(found.contains("Capture the screen") && found.contains("OddSnap 2026"), "{found}");
         assert_eq!(read(&Image { pixels: vec![0xFFFF_FFFF; 40 * 40], width: 40, height: 40 }, "xx", "en-US").unwrap(), "");
     }
 }

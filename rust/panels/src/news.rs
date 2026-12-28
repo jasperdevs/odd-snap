@@ -60,6 +60,7 @@ impl News {
             width: 480,
             stays_on_top: true,
             is_in_corner: true,
+            is_left_to_right: true,
             body: vec![
                 Part::Title(say("What's new in OddSnap")),
                 Part::Notes(self.0.clone(), 260),

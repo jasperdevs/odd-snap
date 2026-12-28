@@ -28,6 +28,10 @@ pub struct View {
     pub stays_on_top: bool,
     /// In the corner where messages are, and it does not take the keyboard. In the middle otherwise.
     pub is_in_corner: bool,
+    /// It is in English, so it is never turned for languages that are read from right to left.
+    pub is_left_to_right: bool,
+    /// Every place without a control moves the window, not only the bar at the top.
+    pub moves_anywhere: bool,
     pub page: usize,
     pub body: Vec<Part>,
     /// Which of how many pages, as dots in the footer.
@@ -86,6 +90,8 @@ pub enum Part {
 pub enum Control {
     Switch(bool),
     Choice { items: Vec<String>, chosen: usize },
+    /// A long one that gets shorter while someone types a part of a name or of a code. `none` is there when nothing is left.
+    Languages { items: Vec<String>, codes: Vec<&'static str>, none: String, chosen: usize },
     Button { label: String, is_main: bool },
     /// The keys, or what to do when there are none. After a click it says "Press keys...".
     Shortcut(String),

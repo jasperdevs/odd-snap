@@ -2,6 +2,7 @@
 
 use crate::bindings::*;
 use crate::dialogs;
+use crate::filter;
 use crate::keys::{is_modifier, modifiers, SHIFT};
 use crate::look;
 use crate::page::{own_picture, quoted};
@@ -20,7 +21,7 @@ use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::HiDpi::*;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetFocus, VK_ESCAPE, VK_RETURN, VK_SNAPSHOT, VK_TAB};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetFocus, VK_ESCAPE, VK_RETURN, VK_SNAPSHOT, VK_TAB};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 const TICK: usize = 1;
@@ -59,6 +60,11 @@ struct Window {
     shown: RefCell<View>,
     opened: Instant,
     dark: Cell<bool>,
+    /// As it was asked for, or less when the monitor is too small for that.
+    scale: Cell<f64>,
+    is_right_to_left: Cell<bool>,
+    press_keys: RefCell<String>,
+    wanted_scale: Cell<f64>,
     hearing: RefCell<Option<(&'static str, ContentControl)>>,
     picture: RefCell<Option<(WriteableBitmap, i32, i32)>>,
 }
@@ -154,6 +160,19 @@ pub fn refresh(id: &'static str) {
     }));
 }
 
+/// The language or the size for everything of OddSnap is another one. Everything that is open is made again.
+pub fn restyle_all(is_right_to_left: bool, press_keys: &str, scale: f64) {
+    for window in OPEN.with_borrow(Clone::clone) {
+        let view = window.start.panel.view();
+        // SAFETY: the window is open.
+        unsafe { SetWindowTextW(window.handle, wide(&view.title).as_ptr()) };
+        window.is_right_to_left.set(is_right_to_left);
+        window.press_keys.replace(press_keys.to_owned());
+        let is_resized = window.wanted_scale.replace(scale) != scale;
+        reported(window.build(view).and_then(|()| if is_resized { window.place() } else { window.fit() }));
+    }
+}
+
 /// Asks in this window. `then` comes after a yes to all. Each is a title, a text, yes and no.
 pub fn ask(id: &'static str, questions: Vec<[String; 4]>, danger: bool, then: impl FnOnce() + 'static) {
     reported(with(id, |window| {
@@ -245,6 +264,7 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
 impl Window {
     fn new(start: Small, handle: HWND, dark: bool) -> Result<Rc<Self>> {
         let (inside, source, hosted) = host(handle)?;
+        let (scale, is_right_to_left, press_keys) = (start.scale, start.is_right_to_left, start.press_keys.clone());
         Ok(Rc::new(Self {
             start,
             handle,
@@ -253,6 +273,10 @@ impl Window {
             hosted,
             root: OnceCell::new(),
             shown: RefCell::default(),
+            scale: Cell::new(scale),
+            wanted_scale: Cell::new(scale),
+            is_right_to_left: Cell::new(is_right_to_left),
+            press_keys: RefCell::new(press_keys),
             opened: Instant::now(),
             dark: Cell::new(dark),
             hearing: RefCell::new(None),
@@ -273,7 +297,7 @@ impl Window {
 
     fn dots(&self) -> f64 {
         // SAFETY: the window is open.
-        f64::from(unsafe { GetDpiForWindow(self.handle) }) / 96.0 * self.start.scale
+        f64::from(unsafe { GetDpiForWindow(self.handle) }) / 96.0 * self.scale.get()
     }
 
     /// How large the window is around this much room.
@@ -311,6 +335,7 @@ impl Window {
                 root.DesiredSize()?.Height.ceil() as i32
             }
         };
+        self.scale.set(scale_that_fits(self.wanted_scale.get(), self.dots() / self.scale.get(), height, free.bottom - free.top));
         let (width, height) = self.outside(width, height);
         let (width, height) = (width.min(free.right - free.left), height.min(free.bottom - free.top));
         let edge = (16.0 * self.dots()) as i32;
@@ -334,7 +359,7 @@ impl Window {
         let Some(root) = self.root.get() else { return Ok(()) };
         root.SetWidth(f64::from(area.right) / self.dots())?;
         root.SetHeight(f64::from(area.bottom) / self.dots())?;
-        let scale = self.start.scale;
+        let scale = self.scale.get();
         root.SetRenderTransform(&load::<Transform>(&format!("<ScaleTransform ScaleX=\"{scale}\" ScaleY=\"{scale}\"/>"))?)
     }
 
@@ -347,12 +372,27 @@ impl Window {
         let whole: FrameworkElement = load(&write_view(&view))?;
         if self.root.get().is_none() {
             let root: FrameworkElement = load("<Grid Background=\"{ThemeResource WindowFill}\"/>")?;
-            let way = if self.start.is_right_to_left { FlowDirection::RightToLeft } else { FlowDirection::LeftToRight };
-            root.SetFlowDirection(way)?;
             let _ = self.root.set(root);
             colour(self.handle, self.root(), self.dark.get())?;
             self.source.SetContent(&self.root().cast::<UIElement>()?)?;
             let id = self.start.id;
+            if view.moves_anywhere {
+                self.root().PointerPressed(&PointerEventHandler::new(move |_, pointer: Ref<PointerRoutedEventArgs>| {
+                    let pointer = pointer.ok()?;
+                    let is_left = pointer.GetCurrentPoint(None::<&UIElement>)?.Properties()?.IsLeftButtonPressed()?;
+                    if is_left && !pointer.Handled()? {
+                        reported(with(id, |window| {
+                            // SAFETY: the window is open. Windows moves it as if the bar at the top was held.
+                            unsafe {
+                                ReleaseCapture();
+                                PostMessageW(window.handle, WM_NCLBUTTONDOWN, HTCAPTION as usize, 0);
+                            }
+                            Ok(())
+                        }));
+                    }
+                    Ok(())
+                }))?;
+            }
             // What a control has no use for.
             self.root().KeyDown(&KeyEventHandler::new(move |_, key: Ref<KeyRoutedEventArgs>| {
                 let key = key.ok()?;
@@ -373,6 +413,8 @@ impl Window {
                 Ok(())
             }))?;
         }
+        let is_turned = self.is_right_to_left.get() && !view.is_left_to_right;
+        self.root().SetFlowDirection(if is_turned { FlowDirection::RightToLeft } else { FlowDirection::LeftToRight })?;
         let children = self.root().cast::<crate::bindings::Panel>()?.Children()?;
         children.Clear()?;
         children.Append(&whole.cast::<UIElement>()?)?;
@@ -506,6 +548,21 @@ impl Window {
                 }))?;
                 Ok(())
             }
+            Shown::Languages { .. } => filter::listen(
+                root,
+                id.to_owned(),
+                move || {
+                    let window = get(|other| other.start.id == window)?;
+                    let Some(Shown::Languages { items, codes, .. }) = window.shows(id) else { return None };
+                    Some((window.root().clone(), items.into_iter().zip(codes.into_iter().map(str::to_owned)).collect()))
+                },
+                move |place| {
+                    with(window, |window| {
+                        window.tell(id, Event::Chosen(place));
+                        Ok(())
+                    })
+                },
+            ),
             Shown::Choice { .. } => {
                 find::<Selector>(root, id)?.SelectionChanged(&SelectionChangedEventHandler::new(move |sender, _| {
                     let index = sender.ok()?.cast::<Selector>()?.SelectedIndex()?;
@@ -526,7 +583,7 @@ impl Window {
                     with(window, |window| {
                         window.stop_hearing()?;
                         let button: ContentControl = button.cast()?;
-                        crate::window::show_keys(&button, &window.start.press_keys)?;
+                        crate::window::show_keys(&button, &window.press_keys.borrow())?;
                         window.hearing.replace(Some((id, button)));
                         crate::keys::listens(true);
                         Ok(())
@@ -617,6 +674,13 @@ fn put(picture: &Picture, bitmap: &WriteableBitmap) -> Result<()> {
         std::ptr::copy_nonoverlapping(picture.pixels.as_ptr().cast(), to, picture.pixels.len() * 4);
     }
     bitmap.Invalidate()
+}
+
+/// Less than the scale of the user when the window would be higher than its monitor, but never less than normal.
+fn scale_that_fits(wanted: f64, dots: f64, height: i32, free: i32) -> f64 {
+    const AROUND: f64 = 56.0;
+    let most = (f64::from(free) / dots - AROUND) / f64::from(height.max(1));
+    if wanted > 1.0 { most.clamp(1.0, wanted) } else { wanted }
 }
 
 /// All parts in their order, also those inside of others, and the name of each.
@@ -716,6 +780,9 @@ fn show_control(hearing: Option<&str>, root: &FrameworkElement, id: &str, was: O
     }
     match control {
         Shown::Switch(on) => find::<ToggleSwitch>(root, id)?.SetIsOn(*on),
+        Shown::Languages { items, chosen, .. } => {
+            filter::show_chosen(root, id, items.get(*chosen).map_or("", |item| item))
+        }
         Shown::Choice { chosen, .. } => find::<Selector>(root, id)?.SetSelectedIndex(*chosen as i32),
         Shown::Button { label, .. } => find::<ContentControl>(root, id)?.SetContent(&boxed(label)?),
         Shown::Shortcut(keys) => {
@@ -807,6 +874,9 @@ fn logo(width: i32, height: i32, margin: &str) -> String {
 fn write_control(id: &str, name: &str, control: &Shown) -> String {
     let name = quoted(name);
     match control {
+        Shown::Languages { none, .. } => {
+            filter::write(id, &format!("x:Name=\"{id}\" AutomationProperties.Name=\"{name}\""), none)
+        }
         Shown::Switch(_) => format!("<ToggleSwitch x:Name=\"{id}\" AutomationProperties.Name=\"{name}\" OnContent=\"\" OffContent=\"\"/>"),
         Shown::Choice { items, .. } => {
             let items: String = items.iter().map(|item| format!("<ComboBoxItem Content=\"{}\"/>", quoted(item))).collect();
@@ -963,6 +1033,14 @@ mod tests {
     use oddsnap_languages::Texts;
     use oddsnap_pages::{Usual, Values};
     use oddsnap_panels::{News, Note, Reading, Setup};
+
+    #[test]
+    fn a_large_scale_gives_way_to_a_small_monitor() {
+        assert_eq!(scale_that_fits(1.4, 1.0, 400, 1040), 1.4);
+        assert_eq!(scale_that_fits(1.4, 1.0, 600, 776), 1.2);
+        assert_eq!(scale_that_fits(1.4, 2.0, 600, 1000), 1.0);
+        assert_eq!(scale_that_fits(0.8, 1.0, 2000, 700), 0.8);
+    }
 
     /// Every part gets one name, and in the same order as the parts are looked for later.
     #[test]

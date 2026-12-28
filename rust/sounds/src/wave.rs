@@ -13,7 +13,7 @@ pub const WIDTH: f64 = BARS as f64 * (BAR_WIDTH + GAP) - GAP;
 
 // Most of the sounds are over in a tenth of a second, which nobody could follow.
 const SHORTEST: Duration = Duration::from_millis(500);
-const CHANGE: Duration = Duration::from_millis(220);
+pub const CHANGE: Duration = Duration::from_millis(220);
 const FADE: Duration = Duration::from_millis(260);
 
 /// A new volume is saved and heard once the slider rests for this long, or without a sound when the window closes.

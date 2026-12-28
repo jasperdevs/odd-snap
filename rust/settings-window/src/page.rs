@@ -1,8 +1,9 @@
 //! Writes pages as XAML, the text format for the controls of Windows. What has a name in it is filled in, shown and
 //! hidden later, by `window.rs`.
 
+use crate::{filter, logos, wave};
 use oddsnap_languages::Texts;
-use oddsnap_pages::{Choice, Control, Group, Icon, Kind, List, More, Page, Row};
+use oddsnap_pages::{picture_of, words, Choice, Control, Group, Icon, Kind, List, More, Page, Row, NO_LANGUAGES, PLAY_SOUND};
 use std::fmt::Write;
 
 const NAMESPACES: &str = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" \
@@ -104,8 +105,9 @@ impl Writer<'_> {
         if !group.title.is_empty() {
             write!(
                 text,
-                "<StackPanel Orientation=\"Horizontal\" Spacing=\"8\" Margin=\"0,0,0,8\"><TextBlock \
+                "<StackPanel Orientation=\"Horizontal\" Spacing=\"8\" Margin=\"0,0,0,8\">{}<TextBlock \
                  Style=\"{{StaticResource Section}}\" AutomationProperties.HeadingLevel=\"Level2\" Text=\"{}\"/>",
+                if group.logo().is_some() { logos::place(&format!("g{g}logo"), 20) } else { String::new() },
                 self.text(group.title)
             )
             .unwrap();
@@ -137,13 +139,21 @@ impl Writer<'_> {
                 "<Border x:Name=\"r{g}_{r}\" Style=\"{{StaticResource Card}}\" Padding=\"0\"><StackPanel x:Name=\"l{g}_{r}\"/></Border>"
             );
         }
-        let mut inside = String::from(
-            "<Grid VerticalAlignment=\"Center\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"Auto\"/>\
+        let mut inside = format!(
+            "<Grid x:Name=\"i{g}_{r}\" VerticalAlignment=\"Center\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"Auto\"/>\
              <ColumnDefinition MinWidth=\"140\"/><ColumnDefinition Width=\"Auto\"/></Grid.ColumnDefinitions>\
              <Grid.RowDefinitions><RowDefinition/><RowDefinition Height=\"Auto\"/></Grid.RowDefinitions>",
         );
         if let Some(icon) = row.icon {
             inside += &picture(icon);
+        } else if row.live == Some(oddsnap_pages::VERSION) {
+            write!(
+                inside,
+                "<Viewbox Width=\"28\" Height=\"24\" Margin=\"0,0,16,0\"><Path Width=\"40\" Height=\"36\" Fill=\"{{ThemeResource LogoFill}}\" \
+                 Data=\"{}\"/></Viewbox>",
+                oddsnap_pages::LOGO
+            )
+            .unwrap();
         }
         inside += "<StackPanel Grid.Column=\"1\" VerticalAlignment=\"Center\" Margin=\"0,0,16,0\">";
         if !row.title.is_empty() {
@@ -209,12 +219,16 @@ impl Writer<'_> {
         let common = format!("x:Name=\"{name}\" {}", self.spoken(row, control));
         match &control.kind {
             Kind::Switch => format!("<ToggleSwitch {common} OnContent=\"\" OffContent=\"\" Margin=\"0,0,-10,0\"/>"),
+            Kind::Choice { filter: true, .. } => filter::write(&name, &common, &self.texts.translate(NO_LANGUAGES)),
             Kind::Choice { choices, more, .. } => {
                 let more = more.map(|more| (self.more)(more)).unwrap_or_default();
                 let mut items = String::new();
-                for choice in choices.iter().chain(&more) {
-                    let label = if choice.is_name { quoted(&choice.label) } else { self.text(&choice.label) };
-                    write!(items, "<ComboBoxItem Content=\"{label}\"/>").unwrap();
+                for (n, choice) in choices.iter().chain(&more).enumerate() {
+                    let label = quoted(&label_of(choice, self.texts));
+                    match picture_of(control.setting, &choice.value) {
+                        Some(picture) => items += &logos::choice(&format!("{name}logo{n}"), picture, &label),
+                        None => write!(items, "<ComboBoxItem Content=\"{label}\"/>").unwrap(),
+                    }
                 }
                 format!("<ComboBox {common} MaxWidth=\"280\" MaxDropDownHeight=\"400\">{items}</ComboBox>")
             }
@@ -230,7 +244,12 @@ impl Writer<'_> {
                     (true, false) => "Margin=\"0,8,0,4\"",
                     _ => "Width=\"240\"",
                 };
-                let direction = if *code { " FlowDirection=\"LeftToRight\"" } else { "" };
+                // Free text goes the way of its first letter. In one line there are paths, names and codes.
+                let direction = match (*code, *lines) {
+                    (true, _) => " FlowDirection=\"LeftToRight\"",
+                    (_, true) => " TextReadingOrder=\"DetectFromContent\" TextAlignment=\"DetectFromContent\"",
+                    _ => " FlowDirection=\"LeftToRight\"",
+                };
                 let mut text =
                     format!("<TextBox {common} {size}{direction} PlaceholderText=\"{}\" IsSpellCheckEnabled=\"False\"/>", self.text(placeholder));
                 if !tags.is_empty() {
@@ -245,16 +264,29 @@ impl Writer<'_> {
                         )
                         .unwrap();
                     }
-                    text += "</VariableSizedWrapGrid>";
+                    write!(
+                        text,
+                        "</VariableSizedWrapGrid><TextBlock x:Name=\"{name}example\" Style=\"{{StaticResource Small}}\" Margin=\"0,4,0,4\"/>"
+                    )
+                    .unwrap();
                 }
                 text
             }
             Kind::Secret => {
                 let size = if is_below(row, control) { "Margin=\"0,8,0,4\"" } else { "Width=\"240\"" };
-                format!("<PasswordBox {common} {size} PasswordRevealMode=\"Hidden\"/>")
+                format!("<PasswordBox {common} {size} FlowDirection=\"LeftToRight\" PasswordRevealMode=\"Hidden\"/>")
             }
-            Kind::Shortcut => format!("<Button {common} MinWidth=\"140\" FlowDirection=\"LeftToRight\"/>"),
+            Kind::Shortcut => format!(
+                "<Button {common} MinWidth=\"140\" FlowDirection=\"LeftToRight\"/><Button x:Name=\"{name}clear\" \
+                 Style=\"{{StaticResource Quiet}}\" FontSize=\"12\" Content=\"&#xE711;\" ToolTipService.ToolTip=\"{0}\" AutomationProperties.Name=\"{0}\"/>",
+                self.text(words::CLEAR_SHORTCUT)
+            ),
             Kind::Folder(label) => format!("<Button {common} Content=\"{}\"/>", self.text(label)),
+            Kind::Button { action: PLAY_SOUND, .. } => format!(
+                "<Button {common} Background=\"Transparent\" BorderBrush=\"Transparent\" Padding=\"8,0\"><StackPanel Orientation=\"Horizontal\">\
+                 <TextBlock Style=\"{{StaticResource Icon}}\" FontSize=\"16\" Text=\"{PLAY}\"/>{}</StackPanel></Button>",
+                wave::write()
+            ),
             Kind::Button { label, danger, .. } => {
                 let look = match (label.is_empty(), danger) {
                     (true, _) => format!(" FontFamily=\"{{StaticResource Icons}}\" Content=\"{PLAY}\""),
@@ -267,6 +299,11 @@ impl Writer<'_> {
             Kind::Link(_) | Kind::List(_) | Kind::Colour => String::new(),
         }
     }
+}
+
+/// As the user sees it.
+pub fn label_of(choice: &Choice, texts: &Texts) -> String {
+    if choice.is_name { choice.label.clone() } else { texts.translate(&choice.label).into_owned() }
 }
 
 /// On a square of 20.

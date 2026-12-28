@@ -7,14 +7,23 @@ use oddsnap_core::tools::Kind;
 use oddsnap_languages::{Texts, AUTO};
 use std::rc::Rc;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Saving {
+    Done,
+    /// The app told the user why.
+    Failed,
+    /// The app asks for something first, and saves on its own after that.
+    Asks,
+}
+
 /// Everything is asked again after a change and when the app says that something is different, so the window keeps nothing.
 pub trait App {
     /// In the language that is set now.
     fn texts(&self) -> Rc<Texts>;
     fn here(&self) -> Here;
     fn secrets(&self) -> &dyn Secrets;
-    /// After every change. False when it could not be saved, which the app tells the user: the change is taken back.
-    fn save(&self, values: &mut Values) -> bool;
+    /// After every change. Unless it is done, the change is taken back.
+    fn save(&self, values: &mut Values) -> Saving;
     fn more(&self, more: More) -> Vec<Choice>;
     /// The text for `Row::live`, already translated. `None` leaves the description.
     fn live(&self, name: &str) -> Option<String>;

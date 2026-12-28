@@ -1,5 +1,6 @@
 //! Writes the History page and its cards as XAML. What has a name in it is used by `history.rs`.
 
+use crate::logos;
 use crate::page::quoted;
 use oddsnap_gallery::{ago, code_name, code_shape, color_of, color_text, link_in, long_text, Code, Info, Menu, MenuItem, Tab, Uploads, Words};
 use oddsnap_gallery::{Action, Dates};
@@ -152,7 +153,17 @@ pub fn file(entry: &Entry, info: &Info, details: &str, picture: f64, texts: &Tex
         sign(text, "Left", says);
     }
     if let Some((text, says)) = &info.provider {
-        sign(text, "Right", says);
+        match info.logo {
+            // `history.rs` puts the picture in it.
+            Some(_) => write!(
+                signs,
+                "{SIGN} HorizontalAlignment=\"Right\" VerticalAlignment=\"Bottom\"{}>{}</Border>",
+                said("", says, ""),
+                logos::place("logo", 16)
+            )
+            .unwrap(),
+            None => sign(text, "Right", says),
+        }
     }
     let mut lines = String::new();
     for line in &info.lines {

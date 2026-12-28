@@ -134,16 +134,33 @@ fn without_added_spaces(text: &str, language: &str) -> String {
     result + rest
 }
 
+/// The largest picture that is read at once.
+const LONGEST: i32 = 6000;
+const MOST_PIXELS: i64 = 12_000_000;
+
+/// Too large to be read at once without losing small letters, like a long scrolling capture.
+pub fn is_long(width: i32, height: i32) -> bool {
+    width.max(height) > LONGEST || i64::from(width) * i64::from(height) > MOST_PIXELS
+}
+
+/// Only the words, line for line, for a picture that was read in strips.
+pub fn in_lines(lines: &[Line], language: &str, right_to_left: bool, new_line: &str) -> String {
+    let one = |line: &Line| match right_to_left {
+        true => from_the_right(&line.words),
+        false => line.words.iter().map(|word| &*word.text).collect::<Vec<_>>().join(" "),
+    };
+    without_added_spaces(&lines.iter().map(one).collect::<Vec<_>>().join(new_line), language)
+}
+
 /// How large the picture should be for reading: small Japanese, Chinese and Korean twice as large, huge ones smaller.
 pub fn best_size(width: i32, height: i32, language: &str) -> (i32, i32) {
-    const LONGEST: f64 = 6000.0;
-    const PIXELS: f64 = 12_000_000.0;
+    let (longest, most) = (f64::from(LONGEST), MOST_PIXELS as f64);
     let (w, h) = (f64::from(width), f64::from(height));
     let is_east_asian = matches!(language.split('-').next().unwrap_or("").to_ascii_lowercase().as_str(), "ja" | "zh" | "ko");
-    if is_east_asian && width.max(height) <= 1600 && w * h * 4.0 <= PIXELS {
+    if is_east_asian && width.max(height) <= 1600 && w * h * 4.0 <= most {
         return (width * 2, height * 2);
     }
-    let share = (LONGEST / w.max(h)).min((PIXELS / (w * h)).sqrt());
+    let share = (longest / w.max(h)).min((most / (w * h)).sqrt());
     if share >= 1.0 {
         return (width, height);
     }
@@ -169,6 +186,17 @@ mod tests {
 
     fn line(text: &str, x: f64, y: f64) -> Line {
         Line { text: text.into(), words: vec![Word { text: text.into(), x, y, w: text.len() as f64 * 8.0, h: 16.0 }] }
+    }
+
+    #[test]
+    fn long_captures_are_read_line_for_line() {
+        assert!(!is_long(4000, 3000) && is_long(4000, 3001) && is_long(100, 6001));
+        let word = |text: &str, x: f64| Word { text: text.into(), x, y: 0.0, w: 10.0, h: 10.0 };
+        let line = |words: Vec<Word>| Line { text: String::new(), words };
+        let lines = [line(vec![word("a", 0.0), word("b", 20.0)]), line(vec![word("\u{65e5}", 0.0), word("\u{672c}", 20.0)])];
+        assert_eq!(in_lines(&lines, "en", false, "\n"), "a b\n\u{65e5} \u{672c}");
+        assert_eq!(in_lines(&lines, "ja", false, "\n"), "a b\n\u{65e5}\u{672c}");
+        assert_eq!(in_lines(&[line(vec![word("\u{5d1}", 0.0), word("\u{5d0}", 20.0)])], "he", true, "\n"), "\u{5d0} \u{5d1}");
     }
 
     #[test]

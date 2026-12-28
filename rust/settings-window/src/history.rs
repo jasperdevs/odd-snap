@@ -4,6 +4,7 @@
 use crate::bindings::*;
 use crate::cards::{self, CARDS};
 use crate::dates::WindowsDates;
+use crate::logos;
 use crate::window::{with, Window};
 use crate::xaml::{boxed, find, load, on_click, reported, routed, set_text, show};
 use oddsnap_core::image::Image;
@@ -16,11 +17,12 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use windows_collections::IVectorView;
 use windows_core::{interface, IInspectable, IUnknown, IUnknown_Vtbl, Interface, Ref, Result, HRESULT, HSTRING};
 use windows_sys::Win32::Foundation::{HWND, POINT};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
-use windows_sys::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetSystemMetrics, PostMessageW, SetTimer, SM_SWAPBUTTON, WM_APP};
+use windows_sys::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetSystemMetrics, PostMessageW, SM_SWAPBUTTON, WM_APP};
 
 /// Can be called from every thread. After the window closed it does nothing.
 pub type Answer<T> = Box<dyn FnOnce(T) + Send>;
@@ -38,6 +40,10 @@ pub enum Delete {
 pub trait Shelf {
     /// Reads all of a tab, newest first, without making the window wait. An error is only for the log of the app.
     fn load(&self, tab: Tab, answer: Answer<Option<Data>>);
+    /// Calls `history_changed` when files were changed or deleted since the last time. Nothing is told the first time.
+    fn look_at_files(&self, is_first: bool);
+    /// When to do that the next time, with this many captures on the page.
+    fn look_again_after(&self, count: usize) -> Duration;
     /// None: screenshots cannot be searched.
     fn indexer(&self) -> Option<Arc<Indexer>>;
     fn pictures(&self) -> Arc<dyn Source>;
@@ -65,7 +71,7 @@ pub fn set_history(shelf: Rc<dyn Shelf>) {
 /// A capture is new, changed or gone. Many of these in a row read history once. On the thread of the window.
 pub fn history_changed() {
     reported(with_history(|window, _| {
-        window.timer(CHANGED, 300);
+        window.set_timer(CHANGED, 300);
         Ok(())
     }));
 }
@@ -74,7 +80,7 @@ pub fn history_changed() {
 pub fn index_changed() {
     reported(with_history(|window, history| {
         if !history.index_waits.replace(true) {
-            window.timer(INDEX, 1250);
+            window.set_timer(INDEX, 1250);
         }
         history.show_status(window)
     }));
@@ -86,6 +92,7 @@ pub const MAIL: u32 = WM_APP + 0x51;
 const TYPED: usize = 0x51;
 const CHANGED: usize = 0x52;
 const INDEX: usize = 0x53;
+const FILES: usize = 0x54;
 
 type Letter = Box<dyn FnOnce(&Window) -> Result<()> + Send>;
 
@@ -122,7 +129,7 @@ unsafe trait Bytes: IUnknown {
 }
 
 /// A picture for the controls. They want colors that are multiplied with how much of them there is.
-fn picture(image: &Image) -> Result<WriteableBitmap> {
+pub fn picture(image: &Image) -> Result<WriteableBitmap> {
     let bitmap = WriteableBitmap::CreateInstanceWithDimensions(image.width, image.height)?;
     let buffer = bitmap.PixelBuffer()?;
     let bytes = multiplied(&image.pixels);
@@ -252,14 +259,14 @@ fn code_picture(note: &Note) -> Option<Image> {
 }
 
 impl Window {
-    fn timer(&self, id: usize, ms: u32) {
-        // SAFETY: the window is open. The same number starts it again.
-        unsafe { SetTimer(self.handle, id, ms, None) };
-    }
-
     pub fn history_timer(&self, id: usize) -> Result<()> {
         with_history(|window, history| match id {
             TYPED => history.typed(window),
+            FILES if is_there(window.page.get()) => {
+                history.shelf.look_at_files(false);
+                history.look_again(window);
+                Ok(())
+            }
             CHANGED => history.load(window),
             INDEX => {
                 history.index_waits.set(false);
@@ -274,7 +281,14 @@ impl Window {
 
     /// Someone looks at the page now, and what is on it can be old.
     pub fn history_shown(&self, p: usize) -> Result<()> {
-        if is_there(p) { with_history(|window, history| history.load(window)) } else { Ok(()) }
+        if !is_there(p) {
+            return Ok(());
+        }
+        with_history(|window, history| {
+            history.shelf.look_at_files(true);
+            history.look_again(window);
+            history.load(window)
+        })
     }
 
     /// A setting can be different.
@@ -364,7 +378,7 @@ impl Gallery {
         search.TextChanged(&TextChangedEventHandler::new(|_, _| {
             reported(with_history(|window, history| {
                 if !history.filling.get() {
-                    window.timer(TYPED, history.page.borrow().patience_ms());
+                    window.set_timer(TYPED, history.page.borrow().patience_ms());
                 }
                 Ok(())
             }));
@@ -454,6 +468,11 @@ impl Gallery {
             self.count_unread(window);
         }
         self.changed(window)
+    }
+
+    /// Files can be changed by others while someone looks at them here.
+    fn look_again(&self, window: &Window) {
+        window.set_timer(FILES, self.shelf.look_again_after(self.page.borrow().all().len()).as_millis() as u32);
     }
 
     fn read_screenshots(&self, window: &Window) {
@@ -728,6 +747,11 @@ impl Gallery {
         self.made.borrow_mut().insert(n, card);
         if is_new {
             self.find::<Panel>(CARDS)?.Children()?.Append(&element)?;
+            if let Some(Item::File(entry)) = &item {
+                if let Some(logo) = entry.upload_provider.as_deref().and_then(oddsnap_uploads::history_logo).filter(|_| find::<UIElement>(&element, "logo").is_ok()) {
+                    logos::fill(&element, "logo", logo, window.is_dark())?;
+                }
+            }
             if let Some(Item::Note(note)) = &item {
                 if self.page.borrow().tab() == Tab::Codes {
                     if let Some(image) = code_picture(note) {

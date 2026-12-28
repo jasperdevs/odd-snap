@@ -11,6 +11,7 @@ use oddsnap_recording::ffmpeg;
 use oddsnap_settings_window::{self as window, Answer, Delete, Shelf};
 use oddsnap_uploads::AiChat;
 use std::ffi::OsString;
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 /// What read the text of screenshots. What another version read is read again.
@@ -55,7 +56,7 @@ struct Reading {
 impl Reads for Reading {
     fn read(&self, path: &Path, language: &str) -> Result<String, String> {
         let began = Instant::now();
-        let read = read_words(&self.log, &oddsnap_pictures::open::file(path)?, language, &self.own);
+        let read = read_words(&self.log, ocr::read_for_search, &oddsnap_pictures::open::file(path)?, language, &self.own);
         self.log.took("perf.history.index-record", began.elapsed(), 250, &path.file_name().unwrap_or_default().to_string_lossy());
         read
     }
@@ -176,6 +177,14 @@ pub(super) fn prepare(app: &App) {
 /// The app is looked up each time, so nothing holds on to it.
 struct Past;
 
+/// With more, looking at every file takes too long to do it often.
+const MANY: usize = 1000;
+const LOOK_AGAIN: Duration = Duration::from_millis(2500);
+const LOOK_AGAIN_AT_MANY: Duration = Duration::from_secs(20);
+
+/// How the files of history were when they were last looked at.
+static FILES: Mutex<Option<u64>> = Mutex::new(None);
+
 fn app() -> Option<Rc<App>> {
     APP.with(|app| app.try_borrow().ok()?.clone())
 }
@@ -225,6 +234,23 @@ impl Shelf for Past {
                 }
             }));
         });
+    }
+
+    fn look_at_files(&self, is_first: bool) {
+        let Some(app) = app() else { return };
+        app.history.jobs().read(move |history| {
+            let Some(history) = history else { return };
+            let now = Some(history.disk_fingerprint());
+            let before = std::mem::replace(&mut *FILES.lock().unwrap_or_else(PoisonError::into_inner), now);
+            if !is_first && before != now {
+                history.prune_missing();
+                run_here(|_| changed());
+            }
+        });
+    }
+
+    fn look_again_after(&self, count: usize) -> Duration {
+        if count > MANY { LOOK_AGAIN_AT_MANY } else { LOOK_AGAIN }
     }
 
     fn indexer(&self) -> Option<Arc<Indexer>> {

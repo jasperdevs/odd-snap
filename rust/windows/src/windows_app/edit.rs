@@ -10,6 +10,7 @@ use crate::{clipboard_read, drawings};
 use oddsnap_core::file_name;
 use oddsnap_drawing::Document;
 use oddsnap_editor::board::Words;
+use oddsnap_pictures::backdrop::Style;
 use oddsnap_pictures::open;
 use oddsnap_stickers::Document as Sticker;
 
@@ -235,6 +236,29 @@ pub(super) fn may_quit(app: &App, answer: impl FnOnce(bool) + 'static) {
     }
     let texts = ("Discard changes?", "Your changes to this image have not been saved.", "Discard", "Cancel");
     dialogs::confirm(setup(&Desk, NO_WINDOW), texts, answer);
+}
+
+/// The background that every screenshot gets. The newest one shows best what it will do.
+pub(super) fn choose_look(app: &App) {
+    app.history.jobs().read(|history| {
+        let newest = history.and_then(|history| history.entries_of(&[Captured::Image]).into_iter().find(|entry| Path::new(&entry.path).exists()));
+        let picture = newest.and_then(|entry| open::file(Path::new(&entry.path)).ok());
+        run_here(move |app| {
+            let Some(screenshot) = picture.or_else(|| open::read(include_bytes!("../../../../src/OddSnap/Assets/wallpaper.png")).ok()) else { return };
+            let look = Style::from_json(&app.values.borrow().to_json()["Backdrop"]);
+            let about = dialogs::About { screenshot, look, action: "Save", can_remove: false, for_every: None };
+            let failed = |why: String| {
+                if let Some(app) = self::app() {
+                    app.tell_error("Edit failed", "OddSnap could not open this image.", &why);
+                }
+            };
+            dialogs::background(setup(&Desk, settings::owner()), about, failed, |answer| {
+                if let (dialogs::Background::Look { look, .. }, Some(app)) = (answer, self::app()) {
+                    app.keep_choices(vec![("Backdrop", look.to_json())]);
+                }
+            });
+        });
+    });
 }
 
 /// What the windows need of the app. It is looked up each time, so nothing holds on to it.

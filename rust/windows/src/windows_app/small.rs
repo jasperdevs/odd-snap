@@ -42,6 +42,11 @@ fn open(app: &App, id: &'static str, panel: Rc<dyn Panel>) -> bool {
     window::open_small(start).inspect_err(|why| app.log.error(&format!("{id}.open: {}", why.message()))).is_ok()
 }
 
+/// The language or the size for everything is another one.
+pub(super) fn restyle(app: &App) {
+    window::restyle_all(app.texts.borrow().language.right_to_left, &app.text(words::PRESS_KEYS), f64::from(app.settings.borrow().ui_scale));
+}
+
 /// The windows that are open, for what comes from other threads. With a number, because an older one can be meant.
 macro_rules! kept {
     ($name:ident, $type:ty) => {
@@ -104,6 +109,7 @@ impl ReadingWindow {
             ReadingWish::Copy { text, is_translation } => {
                 match app.copy_text(&text) {
                     Ok(()) => {
+                        app.sounds.play(Heard::Text);
                         let title = app.text(if is_translation { "Copied translation" } else { "Copied" });
                         app.show_quietly(Message { title, body: short(&text, 80), ..Default::default() });
                     }
@@ -130,7 +136,11 @@ impl ReadingWindow {
                 }
             }
             ReadingWish::Stop => self.stop(),
-            ReadingWish::Set(key, value) => set(app, key, value),
+            ReadingWish::Set(key, value) => {
+                if !set(app, key, value) {
+                    self.reading.borrow_mut().not_saved(key, &app.values.borrow(), &app.texts.borrow());
+                }
+            }
             ReadingWish::Close => {
                 self.stop();
                 OPEN_READING.take();
@@ -155,12 +165,10 @@ impl Panel for ReadingWindow {
     }
 }
 
-/// One setting, at once and everywhere.
-fn set(app: &App, key: &str, value: Value) {
+/// One setting, at once and everywhere. False when it could not be saved.
+fn set(app: &App, key: &str, value: Value) -> bool {
     let mut new = app.values.borrow().clone();
-    if new.set(key, value) {
-        settings::replace(app, new);
-    }
+    !new.set(key, value) || settings::replace(app, new)
 }
 
 /// The pictures of the demo.
@@ -211,13 +219,17 @@ impl SetupWindow {
     fn act(&self, wish: SetupWish) {
         let app = &self.app;
         match wish {
-            SetupWish::Set(key, value) => set(app, key, value),
+            SetupWish::Set(key, value) => {
+                set(app, key, value);
+            }
             SetupWish::Shortcut(tool, modifiers, key) => ask_shortcut(app, tool, modifiers, key),
             SetupWish::ChooseFolder => {
                 let old = app.values.borrow().text("SaveDirectory").to_owned();
                 let owner = window::handle_of_small(SETUP).unwrap_or(0);
                 match window::choose_folder(owner, &old) {
-                    Ok(Some(folder)) => set(app, "SaveDirectory", folder.into()),
+                    Ok(Some(folder)) => {
+                        set(app, "SaveDirectory", folder.into());
+                    }
                     Ok(None) => {}
                     Err(why) => app.log.error(&format!("setup.folder: {}", why.message())),
                 }
@@ -332,7 +344,9 @@ pub(super) fn started(app: &Rc<App>, is_new_here: bool) {
         }
     };
     match due {
-        Seen::Remember => set(app, "LastNewsSeen", version.into()),
+        Seen::Remember => {
+            set(app, "LastNewsSeen", version.into());
+        }
         Seen::No => {
             let (names, log) = (app.program.names.clone(), app.log.clone());
             std::thread::spawn(move || match oddsnap_setup::load_notes(&Internet, &names, &version) {
@@ -382,7 +396,9 @@ impl Panel for NewsWindow {
             NewsWish::OpenAndClose(page) => {
                 files::open(page);
             }
-            NewsWish::Never => set(&self.app, "ShowNewsAfterUpdate", false.into()),
+            NewsWish::Never => {
+                set(&self.app, "ShowNewsAfterUpdate", false.into());
+            }
             NewsWish::Close => {}
         }
         window::close_small(NEWS);

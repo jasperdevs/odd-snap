@@ -22,6 +22,7 @@ use crate::program::Program;
 use crate::flash::{self, Shape};
 use crate::overlay::{self, Overlay, Start};
 use crate::screen::{self, Monitor};
+use crate::secrets::ThisUser;
 use crate::tray::Tray;
 use crate::menu::{self, Item};
 use crate::events::{self, Event, Handle, Mouse, NO_WINDOW};
@@ -161,6 +162,7 @@ struct App {
     /// The same, for what makes a recording better on another thread.
     hurry: Arc<std::sync::atomic::AtomicBool>,
     sounds: Arc<Sounds>,
+    wave: RefCell<sounds::Picture>,
     /// None are heard while the sound of the PC is recorded.
     held: RefCell<Option<Held>>,
     /// For what still works on other threads when the program ends.
@@ -192,6 +194,11 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
     caught::listen(move |mistake| to.error(mistake), |why| {
         run_here(move |app| app.show(Message { kind: Kind::Error, title: app.text("Something went wrong"), body: why, ..Default::default() }));
     });
+    match oddsnap_pages::copy_older(&settings_file, &program.older_settings()) {
+        Ok(true) => log.warning("settings.migrate: the settings of an older version are used"),
+        Ok(false) => {}
+        Err(why) => log.error(&format!("settings.migrate: {why}")),
+    }
     let is_new = !settings_file.exists();
     let mut values = open_values(&program);
     if is_new && !crate::program::IS_RELEASED {
@@ -231,6 +238,7 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
         area: Cell::new(Rect::EMPTY),
         busy: Cell::default(),
         values: Rc::new(RefCell::new(values)),
+        wave: RefCell::default(),
         values_from: Cell::new(changed(&settings_file)),
         history: Worker::new(program.history(), log.clone(), move || run_here(|_| past::changed())),
         indexer: RefCell::default(),
@@ -382,6 +390,7 @@ impl App {
 
     /// Saves and uses these, which are not in `values` yet. The user is told when that fails.
     fn write_settings(&self, new: &mut Values) -> bool {
+        new.protect_old(&ThisUser);
         if let Err(why) = new.save(&self.settings_file) {
             self.tell_error("Settings save failed", "OddSnap could not write settings.", &why.to_string());
             return false;
@@ -420,6 +429,7 @@ impl App {
         if changed(&self.settings_file) != self.values_from.get() {
             return;
         }
+        self.values.borrow_mut().protect_old(&ThisUser);
         if let Err(why) = self.values.borrow_mut().save(&self.settings_file) {
             self.log.error(&format!("settings.save: {why}"));
         }
@@ -945,13 +955,13 @@ fn read_text(app: &App, image: Image) {
     let settings = app.settings.borrow().clone();
     let system = this_pc::language();
     let log = app.log.clone();
-    in_background(was_read, move || Read::Text(read_words(&log, &image, &settings.ocr_language, content_code(&settings.language, &system))));
+    in_background(was_read, move || Read::Text(read_words(&log, ocr::read, &image, &settings.ocr_language, content_code(&settings.language, &system))));
 }
 
 /// Slow. `chosen` and `own` are as in `ocr::read`.
-fn read_words(log: &Log, image: &Image, chosen: &str, own: &str) -> Result<String, String> {
+fn read_words(log: &Log, read: fn(&Image, &str, &str) -> Result<String, String>, image: &Image, chosen: &str, own: &str) -> Result<String, String> {
     let began = Instant::now();
-    let read = ocr::read(image, chosen, own);
+    let read = read(image, chosen, own);
     log.took("perf.ocr.recognize", began.elapsed(), 250, &format!("{}x{}", image.width, image.height));
     read
 }

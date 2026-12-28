@@ -1,14 +1,16 @@
 <Grid Background="{ThemeResource WindowFill}">
-<SplitView x:Name="split" OpenPaneLength="228" IsPaneOpen="True" PaneBackground="Transparent">
+<SplitView x:Name="split" OpenPaneLength="220" IsPaneOpen="True" PaneBackground="Transparent">
 <SplitView.Pane><Grid><Border x:Name="back" Background="{ThemeResource PaneFill}" BorderBrush="{ThemeResource PaneStroke}" BorderThickness="0,0,1,0" Visibility="Collapsed"/><Grid Padding="12,8,8,0"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
 <StackPanel Orientation="Horizontal" Spacing="12" Margin="4,0,4,16"><Path Width="40" Height="36" Fill="{ThemeResource LogoFill}" Data="LOGO"/><StackPanel VerticalAlignment="Center"><TextBlock Style="{StaticResource Section}" Text="OddSnap"/><TextBlock x:Name="version" Style="{StaticResource Small}"/></StackPanel></StackPanel>
 <AutoSuggestBox x:Name="search" Grid.Row="1" Margin="0,0,0,12" QueryIcon="Find" UpdateTextOnSelect="False" MaxSuggestionListHeight="340" PlaceholderText="FIND" AutomationProperties.Name="SEARCH"/>
 <ListView x:Name="menu" Grid.Row="2" SelectionMode="Single" SingleSelectionFollowsFocus="True" AutomationProperties.Name="SETTINGS">MENU</ListView>
 </Grid></Grid></SplitView.Pane>
-<Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+<Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
 <StackPanel Orientation="Horizontal" Margin="24,4,24,4">
 <Button x:Name="open" Style="{StaticResource Quiet}" Margin="-10,0,8,0" VerticalAlignment="Center" Visibility="Collapsed" Content="&#xE700;" AutomationProperties.Name="OPEN" ToolTipService.ToolTip="OPEN"/>
+<Button x:Name="find" Style="{StaticResource Quiet}" Margin="-4,0,8,0" VerticalAlignment="Center" Visibility="Collapsed" Content="&#xE721;" AutomationProperties.Name="SEARCH" ToolTipService.ToolTip="SEARCH"/>
 <TextBlock x:Name="title" Style="{StaticResource Title}" AutomationProperties.HeadingLevel="Level1" TextWrapping="NoWrap"/>
 </StackPanel>
-<Grid x:Name="page" Grid.Row="1"/>
+<TextBlock x:Name="problem" Grid.Row="1" Style="{StaticResource Small}" Margin="24,0,24,8" Foreground="{ThemeResource DangerText}" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive"/>
+<Grid x:Name="page" Grid.Row="2"/><Grid x:Name="over" Grid.Row="2"/>
 </Grid></SplitView></Grid>

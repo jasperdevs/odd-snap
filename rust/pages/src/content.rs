@@ -338,7 +338,7 @@ fn general() -> Vec<Group> {
                     '\u{e767}',
                     "Sound pack",
                     "Choose the sounds OddSnap plays.",
-                    button("", "play-capture-sound").name("Play the capture sound").hint("Play the capture sound"),
+                    button("", crate::PLAY_SOUND).name("Play the capture sound").hint("Play the capture sound"),
                 )
                 .live("sound-file")
                 .with(
@@ -1371,7 +1371,7 @@ fn about() -> Vec<Group> {
                 )]),
             )],
         ),
-        // The logo is above it, and the version is after the name.
-        group("", vec![info(None, "OddSnap", "Free and open source screenshot tool").live("version")]),
+        // The logo is before it, and the version is after the name.
+        group("", vec![info(None, "OddSnap", "Free and open source screenshot tool").live(crate::VERSION)]),
     ]
 }

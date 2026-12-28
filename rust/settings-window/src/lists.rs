@@ -1,15 +1,18 @@
 //! The tools with their shortcuts, and where the buttons of a preview are.
 
 use crate::bindings::*;
+use crate::drag;
+use crate::keys::{modifiers, ALT};
 use crate::page::{own_picture, quoted};
 use crate::window::{with, Window};
-use crate::xaml::{find, focus, load, on_click, reported, routed, to_middle};
+use crate::xaml::{find, focus, load, on_click, reported, routed, show, to_middle};
 use oddsnap_core::preview_buttons::{Button, Slot};
 use oddsnap_core::tools::icon_of;
 use oddsnap_languages::Texts;
 use oddsnap_pages::{words, List, ToolRow, BUTTONS, DRAG_HERE, DROP_HERE, SPOTS};
 use std::fmt::Write;
 use windows_core::{Interface, Ref, Result, HSTRING};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_DOWN, VK_UP};
 
 /// The preview in the picture, in the same proportions as a real one.
 const PREVIEW: (i32, i32) = (320, 180);
@@ -18,19 +21,37 @@ fn spoken(texts: &Texts, what: &str, of: &str) -> String {
     quoted(&format!("{}: {of}", texts.translate(what)))
 }
 
+/// Everything but Select can have another place.
+fn can_move(id: &str, list: List) -> bool {
+    list != List::OtherShortcuts && id != "select"
+}
+
 /// The rows of the tools, without what is on and their shortcuts: those can change while the rows stay.
 fn tools(rows: &[ToolRow], list: List, texts: &Texts) -> String {
     let mut text = String::from("<StackPanel>");
     for (n, row) in rows.iter().enumerate() {
         let (id, label) = (row.tool.id, texts.translate(row.tool.label));
         let title = quoted(&label);
+        // It also makes the whole left part of the row something that can be held.
+        let hint = quoted(&texts.translate(words::DRAG));
+        let (tip, grip) = match can_move(id, list) {
+            true => (
+                format!(" ToolTipService.ToolTip=\"{hint}\""),
+                format!("<TextBlock x:Name=\"{id}grip\" Style=\"{{StaticResource Icon}}\" FontSize=\"12\" Margin=\"-14,0,2,0\" Opacity=\"0\" Text=\"&#xE76F;\"/>"),
+            ),
+            false => Default::default(),
+        };
         write!(
             text,
             "<Border x:Name=\"{id}\" MinHeight=\"44\" Padding=\"16,4,8,4\" BorderThickness=\"0,{},0,0\" \
-             BorderBrush=\"{{ThemeResource LineFill}}\"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width=\"Auto\"/>\
+             BorderBrush=\"{{ThemeResource LineFill}}\" Background=\"Transparent\"><Grid x:Name=\"{id}inside\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"Auto\"/>\
              <ColumnDefinition/><ColumnDefinition Width=\"Auto\"/><ColumnDefinition Width=\"60\"/><ColumnDefinition \
-             Width=\"Auto\"/></Grid.ColumnDefinitions><Border Margin=\"0,0,16,0\">{}</Border>\
-             <TextBlock Grid.Column=\"1\" Style=\"{{StaticResource Text}}\" VerticalAlignment=\"Center\" Text=\"{title}\"/>\
+             Width=\"Auto\"/></Grid.ColumnDefinitions>\
+             <Grid x:Name=\"{id}hold\" Grid.ColumnSpan=\"2\" Background=\"Transparent\"{tip}><Grid.ColumnDefinitions><ColumnDefinition Width=\"Auto\"/>\
+             <ColumnDefinition/></Grid.ColumnDefinitions>{grip}<Border Margin=\"0,0,16,0\">{}</Border>\
+             <TextBlock x:Name=\"{id}title\" Grid.Column=\"1\" Style=\"{{StaticResource Text}}\" VerticalAlignment=\"Center\" Text=\"{title}\"/>\
+             <TextBlock x:Name=\"{id}off\" Grid.Column=\"1\" Style=\"{{StaticResource Text}}\" VerticalAlignment=\"Center\" Text=\"{title}\" \
+             Foreground=\"{{ThemeResource TextSecond}}\" Visibility=\"Collapsed\"/></Grid>\
              <Button x:Name=\"{id}keys\" Grid.Column=\"2\" MinWidth=\"120\" Margin=\"8,0\" FlowDirection=\"LeftToRight\" \
              AutomationProperties.Name=\"{}\"/>",
             i32::from(n > 0),
@@ -48,7 +69,12 @@ fn tools(rows: &[ToolRow], list: List, texts: &Texts) -> String {
             .unwrap();
         }
         let item = |name: &str, label: &str| {
-            format!("<MenuFlyoutItem x:Name=\"{id}{name}\" Text=\"{}\"/>", quoted(&texts.translate(label)))
+            let keys = match name {
+                "up" => " KeyboardAcceleratorTextOverride=\"Alt+Up\"",
+                "down" => " KeyboardAcceleratorTextOverride=\"Alt+Down\"",
+                _ => "",
+            };
+            format!("<MenuFlyoutItem x:Name=\"{id}{name}\" Text=\"{}\"{keys}/>", quoted(&texts.translate(label)))
         };
         let mut items = String::new();
         if list != List::OtherShortcuts {
@@ -62,7 +88,7 @@ fn tools(rows: &[ToolRow], list: List, texts: &Texts) -> String {
         write!(
             text,
             "<Button x:Name=\"{id}more\" Grid.Column=\"4\" Style=\"{{StaticResource Quiet}}\" Content=\"&#xE712;\" \
-             ToolTipService.ToolTip=\"{}\" AutomationProperties.Name=\"{}\"><Button.Flyout><MenuFlyout>{items}</MenuFlyout>\
+             ToolTipService.ToolTip=\"{}\" AutomationProperties.Name=\"{}\"><Button.Flyout><MenuFlyout x:Name=\"{id}menu\">{items}</MenuFlyout>\
              </Button.Flyout></Button></Grid></Border>",
             quoted(&texts.translate(words::MORE_OPTIONS)),
             spoken(texts, words::MORE_OPTIONS, &label)
@@ -78,6 +104,14 @@ fn label_of(button: Button) -> &'static str {
 
 fn number_of(button: Button) -> usize {
     BUTTONS.iter().position(|b| b.button == button).unwrap_or(0)
+}
+
+/// What a screen reader says about a button. It gets the focus again when it is picked, so that is heard at once.
+fn help(button: Button, picked: Option<Button>, texts: &Texts) -> String {
+    quoted(&match picked == Some(button) {
+        true => texts.format(words::SELECTED, &[(&*texts.translate(label_of(button))).into()]),
+        false => texts.translate(words::CHOOSE_SPOT).into_owned(),
+    })
 }
 
 /// A small preview with its buttons. While one is picked, the free places are there too.
@@ -101,7 +135,7 @@ fn preview(at: &dyn Fn(Slot) -> Option<Button>, picked: Option<Button>, texts: &
                      BorderBrush=\"{{ThemeResource {edge}}}\" ToolTipService.ToolTip=\"{label}\" \
                      AutomationProperties.Name=\"{label}\" AutomationProperties.HelpText=\"{}\">{}</Button>",
                     number_of(button),
-                    quoted(&texts.translate(words::CHOOSE_SPOT)),
+                    help(button, picked, texts),
                     own_picture(button.icon())
                 )
                 .unwrap();
@@ -144,7 +178,7 @@ fn unused(buttons: &[Button], picked: Option<Button>, texts: &Texts) -> String {
              Text=\"{}\"/></StackPanel></Button>",
             number_of(*button),
             quoted(&texts.format(words::NOT_SHOWN, &[(&*label).into()])),
-            quoted(&texts.translate(words::CHOOSE_SPOT)),
+            help(*button, picked, texts),
             own_picture(button.icon()),
             quoted(&label)
         )
@@ -204,6 +238,8 @@ impl Window {
             if switch.IsOn()? != on {
                 switch.SetIsOn(on)?;
             }
+            show(&find::<UIElement>(made, &format!("{id}title"))?, on)?;
+            show(&find::<UIElement>(made, &format!("{id}off"))?, !on)?;
         }
         self.show_shortcut(&find(made, &format!("{id}keys"))?, id, texts)?;
         let has_keys = row.shortcut.1 != 0;
@@ -213,7 +249,7 @@ impl Window {
         if list != List::OtherShortcuts {
             // Select is always the first on the toolbar.
             let first = usize::from(list == List::ToolbarTools);
-            let is_free = id != "select";
+            let is_free = can_move(id, list);
             states.extend([("up", is_free && n > first), ("down", is_free && n < last), ("pin", is_free)]);
         }
         for (name, enabled) in states {
@@ -236,6 +272,38 @@ impl Window {
             item.Click(&routed(move |_| with(|window| run(window, id, list))))?;
             Ok(())
         };
+        let row: UIElement = find(made, id)?;
+        row.ContextRequested(&TypedEventHandler::new(move |_, asked: Ref<ContextRequestedEventArgs>| {
+            reported(with(|window| {
+                window.in_list::<FlyoutBase>(&format!("{id}menu"))?.ShowAt(&window.in_list::<FrameworkElement>(&format!("{id}more"))?)
+            }));
+            asked.ok()?.SetHandled(true)
+        }))?;
+        if can_move(id, list) {
+            let grip = move |opacity: f64| {
+                PointerEventHandler::new(move |_, _| {
+                    reported(with(|window| window.in_list::<UIElement>(&format!("{id}grip"))?.SetOpacity(opacity)));
+                    Ok(())
+                })
+            };
+            row.PointerEntered(&grip(1.0))?;
+            row.PointerExited(&grip(0.0))?;
+            drag::listen(&find(made, &format!("{id}hold"))?, id, list)?;
+            row.PreviewKeyDown(&KeyEventHandler::new(move |_, key: Ref<KeyRoutedEventArgs>| {
+                let key = key.ok()?;
+                let way = match key.Key()?.0 as u16 {
+                    VK_UP => -1,
+                    VK_DOWN => 1,
+                    _ => return Ok(()),
+                };
+                if modifiers() != ALT {
+                    return Ok(());
+                }
+                key.SetHandled(true)?;
+                reported(with(|window| window.move_tool(id, |values| values.move_tool(id, way))));
+                Ok(())
+            }))?;
+        }
         if list != List::OtherShortcuts {
             item("up", |window, id, _| window.move_tool(id, |values| values.move_tool(id, -1)))?;
             item("down", |window, id, _| window.move_tool(id, |values| values.move_tool(id, 1)))?;
@@ -251,12 +319,21 @@ impl Window {
             focus(&keys.cast()?)?;
             window.hear(id, keys)
         })?;
-        item("clear", |window, id, _| {
-            window.change(|values| {
-                values.set_shortcut(id, 0, 0);
-                true
-            })
-        })
+        item("clear", |window, id, _| window.clear_shortcut(id))
+    }
+
+    /// A row that looks like the one in the list, for under the pointer.
+    pub fn copy_of_tool(&self, row: &ToolRow, list: List, width: f64, height: f64) -> Result<FrameworkElement> {
+        let texts = self.texts();
+        let inside = tools(std::slice::from_ref(row), list, &texts);
+        let copy: FrameworkElement = load(&format!(
+            "<Border Width=\"{width}\" Height=\"{height}\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\" CornerRadius=\"4\" \
+             BorderThickness=\"1\" IsHitTestVisible=\"False\" Background=\"{{ThemeResource PaneFill}}\" \
+             BorderBrush=\"{{ThemeResource ControlStroke}}\">{inside}</Border>"
+        ))?;
+        self.fill_tool(&copy, row, list, (0, 0), &texts)?;
+        find::<UIElement>(&copy, &format!("{}grip", row.tool.id))?.SetOpacity(1.0)?;
+        Ok(copy)
     }
 
     fn turn_tool(&self, id: &str, on: bool) -> Result<()> {
@@ -275,14 +352,14 @@ impl Window {
     }
 
     /// The keyboard stays on the tool that moved.
-    fn move_tool(&self, id: &str, edit: impl FnOnce(&mut oddsnap_pages::Values) -> bool) -> Result<()> {
+    pub fn move_tool(&self, id: &str, edit: impl FnOnce(&mut oddsnap_pages::Values) -> bool) -> Result<()> {
         self.change(edit)?;
         self.root.borrow().UpdateLayout()?;
         focus(&self.in_list(&format!("{id}more"))?)
     }
 
     /// Something in one of the lists of the page that is open.
-    fn in_list<T: Interface>(&self, name: &str) -> Result<T> {
+    pub fn in_list<T: Interface>(&self, name: &str) -> Result<T> {
         let p = self.page.get();
         let page = self.built.borrow().get(&p).cloned().ok_or_else(windows_core::Error::empty)?;
         let mut last = Err(windows_core::Error::empty());

@@ -4,10 +4,16 @@
 use oddsnap_languages::Texts;
 use oddsnap_pages::{Usual, Values};
 use oddsnap_panels::{how_it_works, Event, News, Note, Reading, Setup, Smaller, View};
-use oddsnap_settings_window::try_view;
+use oddsnap_settings_window::{try_page, try_view};
 
+/// One test, because the controls only work on one thread at a time.
 #[test]
-fn windows_can_read_the_small_windows() {
+fn windows_can_read_what_is_written() {
+    read_small_windows();
+    read_every_page();
+}
+
+fn read_small_windows() {
     let values = Values::new(Usual { folder: "C:\\{Captures} & \"more\"".into(), portable: false });
     let mut all: Vec<(String, View)> = Vec::new();
     for language in ["en", "de", "ar"] {
@@ -27,5 +33,16 @@ fn windows_can_read_the_small_windows() {
     for (name, view) in all {
         let found = try_view(&view).unwrap_or_else(|error| panic!("{name}: {error}"));
         assert!(found > 0, "{name}");
+    }
+}
+
+fn read_every_page() {
+    for language in ["en", "de", "ar"] {
+        let texts = Texts::new(language, language);
+        for page in oddsnap_pages::pages() {
+            for dark in [true, false] {
+                try_page(page, &texts, dark).unwrap_or_else(|error| panic!("{language} {}: {error}", page.title));
+            }
+        }
     }
 }

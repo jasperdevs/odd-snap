@@ -15,22 +15,29 @@ mod bindings;
 mod cards;
 mod dates;
 mod dialogs;
+mod drag;
+mod filter;
 mod history;
 mod keys;
 mod lists;
+mod logos;
 mod look;
 mod page;
 mod small;
+mod tags;
+mod wave;
 mod window;
 mod xaml;
 
 #[doc(hidden)]
 pub use small::try_view;
-pub use small::{ask as ask_in, close as close_small, handle as handle_of_small, open as open_small, refresh as refresh_small, Small};
+pub use small::{ask as ask_in, close as close_small, handle as handle_of_small, open as open_small, refresh as refresh_small, restyle_all, Small};
 pub use dates::WindowsDates;
 pub use dialogs::choose_folder;
 pub use history::{history_changed, index_changed, set_history, Answer, Delete, Shelf};
 pub use keys::when_listening;
+#[doc(hidden)]
+pub use window::try_page;
 pub use window::{close, handle, open, refresh, Start};
 
 /// True when the message was for the controls of one of the windows. It is done then.

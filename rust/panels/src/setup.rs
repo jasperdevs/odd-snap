@@ -127,6 +127,7 @@ impl Setup {
             title: "OddSnap".to_owned(),
             width: 520,
             height: Some(672),
+            moves_anywhere: true,
             stays_on_top: true,
             page: self.page,
             body,

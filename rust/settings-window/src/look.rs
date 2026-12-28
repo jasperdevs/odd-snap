@@ -3,7 +3,7 @@
 
 /// Dark, light, and the controls that have it. An accent colour has how much of it there is.
 const COLOURS: &[(&str, &str, &str)] = &[
-    ("#202020", "#F3F3F3", "WindowFill"),
+    ("#1F1F1F", "#F3F3F3", "WindowFill"),
     ("#0DFFFFFF", "#B3FFFFFF", "CardFill"),
     ("#15FFFFFF", "#80F9F9F9", "CardFillPointerOver"),
     ("#08FFFFFF", "#4DF9F9F9", "CardFillPressed"),
@@ -193,5 +193,5 @@ pub fn resources() -> String {
 
 /// The window around the controls, as Windows wants its colours: blue, green, red.
 pub fn window_colour(dark: bool) -> u32 {
-    if dark { 0x0020_2020 } else { 0x00F3_F3F3 }
+    if dark { 0x001F_1F1F } else { 0x00F3_F3F3 }
 }

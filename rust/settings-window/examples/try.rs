@@ -7,7 +7,7 @@
 #[cfg(windows)]
 mod program {
     use oddsnap_languages::Texts;
-    use oddsnap_pages::{App, ButtonState, Choice, Fact, Here, More, Secrets, System, Usual, Values};
+    use oddsnap_pages::{App, ButtonState, Choice, Fact, Here, More, Saving, Secrets, System, Usual, Values};
     use oddsnap_settings_window as window;
     use serde_json::json;
     use std::cell::RefCell;
@@ -49,12 +49,18 @@ mod program {
         fn secrets(&self) -> &dyn Secrets {
             &Turned
         }
-        fn save(&self, values: &mut Values) -> bool {
+        fn save(&self, values: &mut Values) -> Saving {
             let language = values.text("InterfaceLanguage");
             if language != self.texts.borrow().language.code && language != "auto" {
                 self.texts.replace(Rc::new(Texts::new(language, "en")));
             }
-            values.save(&self.path).inspect_err(|error| println!("save {error}")).is_ok()
+            match values.save(&self.path) {
+                Ok(()) => Saving::Done,
+                Err(error) => {
+                    println!("save {error}");
+                    Saving::Failed
+                }
+            }
         }
         fn more(&self, more: More) -> Vec<Choice> {
             let names: &[&str] = match more {

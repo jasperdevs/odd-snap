@@ -30,6 +30,15 @@ Windows.UI.Xaml.Controls.AutoSuggestionBoxTextChangeReason
 Windows.UI.Xaml.Automation.AutomationProperties
 Windows.UI.Xaml.BringIntoViewOptions
 Windows.UI.Xaml.Controls.ContentControl
+Windows.UI.Xaml.Controls.ItemClickEventArgs
+Windows.UI.Xaml.Controls.ItemClickEventHandler
+Windows.UI.Xaml.Controls.ListViewBase
+Windows.UI.Xaml.Media.Animation.TransitionCollection
+Windows.UI.Xaml.Thickness
+Windows.UI.Xaml.Vector3Transition
+Windows.UI.Input.PointerPoint
+Windows.UI.Input.PointerPointProperties
+Windows.UI.Xaml.Input.Pointer
 Windows.UI.Xaml.Controls.ContentDialog
 Windows.UI.Xaml.Controls.ContentDialogButtonClickEventArgs
 Windows.UI.Xaml.Controls.ContentDialogResult
@@ -100,4 +109,3 @@ Windows.Win32.UI.Shell.FOS_FORCEFILESYSTEM
 Windows.Win32.UI.Shell.FOS_PICKFOLDERS
 Windows.Win32.UI.Shell.IFileOpenDialog
 !Windows.Foundation.Numerics
-!Windows.UI.Input

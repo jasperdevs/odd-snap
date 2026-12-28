@@ -2,8 +2,9 @@
 
 use super::*;
 use crate::secrets::ThisUser;
-use oddsnap_pages::{ButtonState, Choice, Fact, Here, ImportError, More, Secrets, System};
+use oddsnap_pages::{ButtonState, Choice, Fact, Here, ImportError, More, Saving, Secrets, System};
 use oddsnap_setup::texts::Button;
+use oddsnap_setup::windows::StoreStart;
 use oddsnap_setup::Kind as Installed;
 use oddsnap_recording::windows::{camera, sound};
 use oddsnap_settings_window as window;
@@ -47,6 +48,8 @@ pub(super) fn open(app: &Rc<App>, page: Option<&'static str>) {
     updates::check(app, false);
     let pages = Rc::new(Pages { app: app.clone(), devices, languages: Default::default() });
     past::prepare(app);
+    sounds::show(app);
+    read_store_start(app);
     let start = window::Start { app: pages, values: app.values.clone(), page, version: updates::version(&app.program), dark: None };
     if let Err(why) = window::open(start) {
         let body = "OddSnap could not open Settings. Try again from the tray menu, or restart OddSnap if it keeps failing.";
@@ -57,10 +60,26 @@ pub(super) fn open(app: &Rc<App>, page: Option<&'static str>) {
     }
 }
 
-fn open_web(address: &str) {
-    if address.starts_with("https://") {
-        files::open(address);
+fn open_web(app: &App, address: &str) {
+    if address.starts_with("https://") && !files::open(address) {
+        app.tell_error("Open failed", "Windows did not open the support link. Copy the link from Settings -> About and open it manually.", "");
     }
+}
+
+/// Windows Settings can turn it off for the Store copy, and what it says there counts.
+fn read_store_start(app: &App) {
+    if app.program.copy.kind != Installed::Store {
+        return;
+    }
+    let task = app.program.names.startup_task.clone();
+    std::thread::spawn(move || match (StoreStart { task }).is_on() {
+        Ok(is_on) => run_here(move |app| {
+            if app.values.borrow_mut().set("StartWithWindows", is_on.into()) {
+                window::refresh();
+            }
+        }),
+        Err(why) => run_here(move |app| app.log.warning(&format!("settings.store-start: {}", why.message()))),
+    });
 }
 
 impl oddsnap_pages::App for Pages {
@@ -78,6 +97,7 @@ impl oddsnap_pages::App for Pages {
             facts.extend((!devices.cameras.is_empty()).then_some(Fact::HasCamera));
         }
         facts.extend((self.app.program.copy.kind == Installed::Store).then_some(Fact::StoreVersion));
+        facts.extend(self.app.extras.is_loading_speech_model().then_some(Fact::LoadsSpeechModel));
         facts.extend(self.app.updates.is_new().then_some(Fact::NewVersion));
         facts.extend(sticker::facts(&self.app));
         Here { system: System::Windows, facts }
@@ -87,38 +107,18 @@ impl oddsnap_pages::App for Pages {
         &ThisUser
     }
 
-    fn save(&self, values: &mut Values) -> bool {
+    fn save(&self, values: &mut Values) -> Saving {
         let is_other = sounds::are_other(&self.app.values.borrow(), values);
         if is_other && oddsnap_sounds::own::needs_file(sounds::pack(values), values.text(sounds::OWN)) {
             // Without a file the pack stays as it is.
             self.act("choose-capture-sound");
-            return false;
+            return Saving::Asks;
         }
-        let captions = |values: &Values| {
-            let settings = RecordingSettings::from(&values.to_json());
-            (settings.captions, settings.caption_model)
-        };
-        let (old, new) = (captions(&self.app.values.borrow()), captions(values));
-        let keeps = |values: &Values| values.is_on("KeepDrawingsChangeable");
-        let forgets_drawings = keeps(&self.app.values.borrow()) && !keeps(values);
-        let forgetting = |values: &Values| (values.int("HistoryRetention"), values.is_on("HistoryRetentionRecyclesFiles"));
-        let forgets = forgetting(&self.app.values.borrow()) != forgetting(values);
-        let is_saved = self.app.write_settings(values);
-        if is_saved && forgets {
-            // The setting is only read again after this.
-            run_here(|app| past::forget_old(app));
-        }
-        if is_saved && forgets_drawings {
-            let (folder, log) = (self.app.program.history().drawings, self.app.log.clone());
-            std::thread::spawn(move || crate::drawings::clear(&folder, &log));
-        }
-        if is_saved && old != new {
-            self.app.extras.want_speech_model(new.0, new.1);
-        }
-        if is_saved && is_other {
-            sounds::preview_soon();
-        }
-        is_saved
+        if write(&self.app, values) { Saving::Done } else { Saving::Failed }
+    }
+
+    fn wave(&self) -> Option<(Vec<(f64, f64)>, bool)> {
+        Some(self.app.wave.borrow().bars(!self.app.values.borrow().is_on("DisableAnimations")))
     }
 
     fn more(&self, more: More) -> Vec<Choice> {
@@ -184,7 +184,7 @@ impl oddsnap_pages::App for Pages {
             return state;
         }
         // The others wait for parts that are not in the app yet. A button that does nothing must not look like one that does.
-        ButtonState { enabled: matches!(action, "how-it-works" | "export-settings" | "import-settings" | "reset-settings" | "reset-toolbar" | "reset-preview-buttons" | "play-capture-sound" | "choose-capture-sound"), ..Default::default() }
+        ButtonState { enabled: matches!(action, "how-it-works" | "export-settings" | "import-settings" | "reset-settings" | "reset-toolbar" | "reset-preview-buttons" | "play-capture-sound" | "choose-capture-sound" | "choose-background"), ..Default::default() }
     }
 
     fn act(&self, action: &str) {
@@ -200,7 +200,7 @@ impl oddsnap_pages::App for Pages {
     fn open_web(&self, address: &str) {
         // It depends on the one that is installed.
         let python = address.starts_with("https://www.python.org/").then(|| self.app.extras.page("python")).flatten();
-        open_web(python.unwrap_or(address));
+        open_web(&self.app, python.unwrap_or(address));
     }
 
     fn tell(&self, title: &str, text: &str) {
@@ -222,6 +222,7 @@ fn act(app: &Rc<App>, action: &str) {
         "play-capture-sound" => sounds::preview(app),
         "choose-capture-sound" => sounds::choose(app),
         "update" => updates::press(app),
+        "choose-background" => edit::choose_look(app),
         "reset-settings" => {
             let mut new = app.values.borrow().clone();
             new.reset();
@@ -285,9 +286,52 @@ fn read_import(path: &Path) -> Result<String, Option<std::io::Error>> {
     std::fs::read_to_string(path).map_err(Some)
 }
 
+/// Saves these, and does what follows from what is different. False when it could not be saved.
+fn write(app: &App, values: &mut Values) -> bool {
+    let captions = |values: &Values| {
+        let settings = RecordingSettings::from(&values.to_json());
+        (settings.captions, settings.caption_model)
+    };
+    let forgetting = |values: &Values| (values.int("HistoryRetention"), values.is_on("HistoryRetentionRecyclesFiles"));
+    let look = |values: &Values| (values.text("InterfaceLanguage").to_owned(), values.number("UiScale"));
+    values.follow_language(&this_pc::language());
+    let (new_captions, is_other, forgets, forgets_drawings, looks_different) = {
+        let old = app.values.borrow();
+        let new = captions(values);
+        (
+            (captions(&old) != new).then_some(new),
+            sounds::are_other(&old, values),
+            forgetting(&old) != forgetting(values),
+            old.is_on("KeepDrawingsChangeable") && !values.is_on("KeepDrawingsChangeable"),
+            look(&old) != look(values),
+        )
+    };
+    if !app.write_settings(values) {
+        return false;
+    }
+    if forgets {
+        // The setting is only read again after this.
+        run_here(|app| past::forget_old(app));
+    }
+    if forgets_drawings {
+        let (folder, log) = (app.program.history().drawings, app.log.clone());
+        std::thread::spawn(move || crate::drawings::clear(&folder, &log));
+    }
+    if let Some((captions, model)) = new_captions {
+        app.extras.want_speech_model(captions, model);
+    }
+    if is_other {
+        sounds::preview_soon();
+    }
+    if looks_different {
+        run_here(|app| small::restyle(app));
+    }
+    true
+}
+
 /// Everything at once. False when it could not be saved, and then nothing is different.
 pub(super) fn replace(app: &App, mut new: Values) -> bool {
-    let is_saved = app.write_settings(&mut new);
+    let is_saved = write(app, &mut new);
     if is_saved {
         app.values.replace(new);
         window::refresh();

@@ -9,3 +9,4 @@ oddsnap-core = { path = "../core" }
 oddsnap-history = { path = "../history" }
 oddsnap-languages = { path = "../languages" }
 oddsnap-pictures = { path = "../pictures" }
+oddsnap-uploads = { path = "../uploads", default-features = false }

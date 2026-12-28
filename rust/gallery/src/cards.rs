@@ -1,5 +1,6 @@
 //! What the card of a capture says, and what its menu offers.
 
+use oddsnap_uploads::history_logo;
 use crate::dates::{ago, size, Dates};
 use crate::tabs::filled;
 use oddsnap_history::{Entry, Kind};
@@ -184,6 +185,8 @@ pub struct Info {
     pub plays: Option<String>,
     /// Who has the upload, in at most four letters, and as a sentence.
     pub provider: Option<(String, String)>,
+    /// The picture for it, for `oddsnap_pages::logo`. Without one there are the letters.
+    pub logo: Option<&'static str>,
     pub more_name: String,
 }
 
@@ -238,6 +241,7 @@ pub fn info(entry: &Entry, status: &str, found: &str, dates: &dyn Dates, texts: 
         ),
         mark: (entry.kind == Kind::Gif).then(|| ("GIF", translate("This history item is an animated GIF."))),
         plays: (entry.kind == Kind::Video).then(|| translate("This history item is a video. Press Enter or Space to open it.")),
+        logo: filled(&entry.upload_provider).and_then(history_logo),
         provider,
         more_name: translate("Open history item actions"),
     }
@@ -289,6 +293,7 @@ mod tests {
         assert_eq!(lines(&one, ""), ["5m ago", "https://example.com/a"]);
         assert_eq!((lines_of(&one), lines_of(&entry("b", Kind::Gif, 0))), (2, 1));
         assert_eq!(info(&one, "", "", &dates(), &en).provider.unwrap(), ("CATB".into(), "Uploaded with Catbox.".into()));
+        assert_eq!(info(&one, "", "", &dates(), &en).logo, Some("catbox_sq.png"));
         one.upload_error = Some("Too large".into());
         assert!(info(&one, "", "Match: OCR", &dates(), &en).lines[1].is_error);
         let gif = info(&entry("a.gif", Kind::Gif, 5), "", "", &dates(), &en);

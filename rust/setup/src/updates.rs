@@ -17,7 +17,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 const MOST_OF_A_FEED: u64 = 1024 * 1024;
-const CHECK: Duration = Duration::from_secs(8);
+const CHECK: Duration = Duration::from_secs(20);
 /// A whole package on a slow connection can take minutes, so only standing still counts.
 const STALL: Duration = Duration::from_secs(60);
 const PATCHING: Duration = Duration::from_secs(5 * 60);

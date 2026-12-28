@@ -55,6 +55,15 @@ impl Program {
         Entries::new(&self.copy, &self.names, &self.folders)
     }
 
+    /// Where settings of older versions can be, the newest first. A portable copy only knows its own folder.
+    pub fn older_settings(&self) -> Vec<PathBuf> {
+        if self.places.is_portable {
+            return Vec::new();
+        }
+        let names = std::iter::once(&self.names.title).chain(&self.names.older);
+        names.map(|name| self.folders.app_data.join(name).join("settings.json")).collect()
+    }
+
     pub fn history(&self) -> history::Places {
         // A portable copy only knows its own folder.
         let earlier = match self.places.is_portable {
@@ -135,6 +144,7 @@ mod tests {
         let program = Program::find(None).unwrap();
         assert!(program.places.data.ends_with("OddSnap Rust test") && program.places.history.starts_with(&program.places.data));
         assert!(program.uninstall().is_err() && program.history().earlier.is_empty());
+        assert!(program.older_settings().iter().all(|file| file.parent().unwrap().ends_with("OddSnap Rust test")));
         // It never starts with Windows either.
         assert!(program.copy.leaves_windows_alone());
     }

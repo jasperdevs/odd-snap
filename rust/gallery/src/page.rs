@@ -89,7 +89,7 @@ pub struct SearchButton {
     pub is_busy: bool,
 }
 
-/// With this many, the button would only be in the way: the app reads them by itself.
+/// With this many it takes too long to count again and again what is left to read.
 const MANY: usize = 120;
 
 pub struct Page {
@@ -387,7 +387,11 @@ impl Page {
         if progress.is_running() {
             return button(progress.text(texts), texts.translate("Image search indexing is already running.").into_owned(), true);
         }
-        if unread == 0 || self.all.len() >= MANY {
+        if self.all.len() >= MANY {
+            let help = texts.translate("Refresh the image search index for all screenshot history items.").into_owned();
+            return button(texts.translate("Refresh index").into_owned(), help, false);
+        }
+        if unread == 0 {
             return None;
         }
         let count = Arg::Number(unread as i64);
@@ -749,7 +753,10 @@ mod tests {
         let busy = Progress { status: Status::Reading { done: 1, total: 3 } };
         let button = page.index_button(&busy, 2, &en).unwrap();
         assert!(button.is_busy && !button.enabled && button.label == "Indexing screenshots 1/3");
-        assert_eq!(pictures(120).index_button(&ready, 2, &en), None);
+        for unread in [0, 2] {
+            let button = pictures(120).index_button(&ready, unread, &en).unwrap();
+            assert!(button.label == "Refresh index" && button.enabled);
+        }
         assert_eq!(page.search_words(true).unwrap().label, "Search screenshots (indexing...)");
     }
 }

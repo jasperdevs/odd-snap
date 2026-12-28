@@ -2,6 +2,8 @@
 
 use crate::bindings::*;
 use crate::cards;
+use crate::drag::{self, Drag};
+use crate::{filter, logos, wave};
 use crate::page::{self, name, At, Writer};
 use crate::xaml::{boxed, find, focus, load, on_click, reported, routed, set_text, show, to_middle};
 use crate::dialogs::choose_folder;
@@ -10,7 +12,7 @@ use crate::look;
 use oddsnap_core::key_names::{self, HERE};
 use oddsnap_core::preview_buttons::Button;
 use oddsnap_languages::Texts;
-use oddsnap_pages::{pages, search, words, App, Choice, Control as Setting, Here, Hit, Kind, Page, Row, Value, Values};
+use oddsnap_pages::{pages, picture_of, search, words, App, Choice, Control as Setting, Here, Hit, Kind, Page, Picture, Row, Saving, Value, Values, NOTHING_FOUND};
 use serde_json::json;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -25,13 +27,23 @@ use windows_sys::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Registry::*;
 use windows_sys::Win32::UI::HiDpi::*;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetFocus, VK_ESCAPE};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 /// The sizes of the C# window. In a window narrower than this the menu opens over the page.
 const NARROW: i32 = 760;
-const SIZE: (i32, i32) = (800, 640);
+const WIDTH: i32 = 800;
 const SMALLEST: (i32, i32) = (500, 440);
+const HEIGHTS: (f64, f64) = (480.0, 634.0);
+
+/// Text is saved a moment after someone wrote it.
+const TEXT: usize = 0x61;
+const TEXT_RESTS_MS: u32 = 450;
+/// How long the frame around what was found stays.
+const MARK: usize = 0x62;
+const MARK_MS: u32 = 1200;
+
+const COMES_UP: &str = "<TransitionCollection><EntranceThemeTransition FromVerticalOffset=\"28\"/></TransitionCollection>";
 
 /// `windows.ui.xaml.hosting.desktopwindowxamlsource.h`. It is in no metadata.
 #[interface("e3dcd8c7-3057-4692-99c3-7b7720afda31")]
@@ -84,6 +96,13 @@ pub struct Window {
     /// The captures, once someone looked at them.
     pub history: RefCell<Option<Rc<Gallery>>>,
     pub mail: Mail,
+    pub drag: RefCell<Option<Drag>>,
+    /// The bars that are drawn now.
+    pub wave: RefCell<String>,
+    /// The size for everything of OddSnap, as the window has it now.
+    scale: Cell<f64>,
+    /// The frame around what was found, and what it is in.
+    mark: RefCell<Option<(Panel, UIElement)>>,
 }
 
 thread_local! {
@@ -158,7 +177,9 @@ pub fn open(start: Start) -> Result<()> {
         unsafe { DestroyWindow(handle) };
         return Err(error);
     }
-    place(handle);
+    if let Some(window) = current() {
+        window.place();
+    }
     // SAFETY: the window is open.
     unsafe {
         ShowWindow(handle, SW_SHOWNORMAL);
@@ -188,6 +209,9 @@ pub fn refresh() {
 pub fn takes(message: &MSG) -> bool {
     let mut taken = 0;
     if let Some(window) = current() {
+        if window.drag_takes(message) {
+            return true;
+        }
         // SAFETY: both live until the call is done.
         let _ = unsafe { window.hosted.takes(message, &mut taken) };
         // Tab only ever moves. As a character it would land in the search field, or make Windows beep.
@@ -200,24 +224,30 @@ pub fn takes(message: &MSG) -> bool {
     taken != 0
 }
 
-/// In the middle of the monitor it is on, for the dots of that monitor.
-fn place(handle: HWND) {
+/// The room that the monitor of this window has, without the taskbar.
+fn free_area(handle: HWND) -> RECT {
     // SAFETY: the window is open, and the structure has its size.
     unsafe {
         let mut monitor: MONITORINFO = std::mem::zeroed();
         monitor.cbSize = size_of::<MONITORINFO>() as u32;
         GetMonitorInfoW(MonitorFromWindow(handle, MONITOR_DEFAULTTOPRIMARY), &mut monitor);
-        let (free, dots) = (monitor.rcWork, GetDpiForWindow(handle) as i32);
-        let (width, height) = (free.right - free.left, free.bottom - free.top);
-        let size = ((SIZE.0 * dots / 96).min(width), (SIZE.1 * dots / 96).min(height));
-        let at = (free.left + (width - size.0) / 2, free.top + (height - size.1) / 2);
-        SetWindowPos(handle, null_mut(), at.0, at.1, size.0, size.1, SWP_NOZORDER | SWP_NOACTIVATE);
+        monitor.rcWork
     }
+}
+
+/// How large the window is at first, and the least it can be. `free` is what the monitor has, and all are in its dots.
+fn sizes(free: (i32, i32), dots: f64, scale: f64) -> [(i32, i32); 2] {
+    let most = (f64::from(free.0) / dots - 24.0, f64::from(free.1) / dots - 24.0);
+    let height = (f64::from(free.1) / dots * 0.75).clamp(HEIGHTS.0, HEIGHTS.1);
+    let fits = |(width, height): (f64, f64)| ((width.min(most.0) * dots).round() as i32, (height.min(most.1) * dots).round() as i32);
+    let least = (f64::from(SMALLEST.0).max(320.0 / scale), f64::from(SMALLEST.1).max(240.0 / scale));
+    [fits((f64::from(WIDTH) * scale, height * scale)), fits((least.0 * scale, least.1 * scale))]
 }
 
 pub fn is_dark() -> bool {
     let (key, name) = (wide("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"), wide("AppsUseLightTheme"));
-    let (mut light, mut size) = (1u32, 4u32);
+    // Dark when Windows does not say.
+    let (mut light, mut size) = (0u32, 4u32);
     // SAFETY: the value is a number of four bytes, and nothing longer is written.
     unsafe {
         RegGetValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(), RRF_RT_REG_DWORD, null_mut(), (&raw mut light).cast(), &mut size)
@@ -230,9 +260,9 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
     // SAFETY: Windows gives what belongs to each message, and the window is open.
     unsafe {
         match (message, window) {
-            (WM_GETMINMAXINFO, _) => {
-                let dots = GetDpiForWindow(handle) as i32;
-                (*(l as *mut MINMAXINFO)).ptMinTrackSize = POINT { x: SMALLEST.0 * dots / 96, y: SMALLEST.1 * dots / 96 };
+            (WM_GETMINMAXINFO, Some(window)) => {
+                let [_, (x, y)] = window.sizes();
+                (*(l as *mut MINMAXINFO)).ptMinTrackSize = POINT { x, y };
             }
             (WM_DPICHANGED, Some(_)) => {
                 let to = &*(l as *const RECT);
@@ -254,7 +284,8 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
             }
             (WM_SETTINGCHANGE, Some(window)) if window.start.dark.is_none() && window.dark.get() != is_dark() => {
                 window.dark.set(is_dark());
-                reported(colour(handle, &window.root.borrow(), window.dark.get()));
+                // Some logos are other pictures now.
+                reported(window.keep_texts().and_then(|()| window.fill(window.page.get())));
             }
             (history::MAIL, Some(window)) => {
                 window.mail.open(&window);
@@ -262,7 +293,7 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
             }
             (WM_TIMER, Some(window)) => {
                 KillTimer(handle, w);
-                reported(window.history_timer(w));
+                reported(window.timer(w));
                 return 0;
             }
             (WM_CLOSE, Some(window)) => {
@@ -348,7 +379,12 @@ impl Window {
             found: RefCell::default(),
             history: RefCell::new(None),
             mail: Mail::new(handle),
+            drag: RefCell::new(None),
+            wave: RefCell::default(),
+            scale: Cell::new(1.0),
+            mark: RefCell::new(None),
         };
+        window.scale.set(window.wanted_scale());
         Ok(Rc::new(window))
     }
 
@@ -360,17 +396,72 @@ impl Window {
         self.start.values.borrow()
     }
 
+    pub fn is_dark(&self) -> bool {
+        self.dark.get()
+    }
+
+    fn wanted_scale(&self) -> f64 {
+        self.values().number("UiScale").clamp(0.8, 1.4)
+    }
+
+    pub fn set_timer(&self, id: usize, milliseconds: u32) {
+        // SAFETY: the window is open, and it hears of it in `on_message`.
+        unsafe { SetTimer(self.handle, id, milliseconds, None) };
+    }
+
+    fn timer(&self, id: usize) -> Result<()> {
+        match id {
+            TEXT => self.keep_written(false),
+            MARK => self.remove_mark(),
+            wave::FRAME => self.draw_wave(),
+            drag::FRAME => self.drag_timer(),
+            id => self.history_timer(id),
+        }
+    }
+
+    fn sizes(&self) -> [(i32, i32); 2] {
+        let free = free_area(self.handle);
+        // SAFETY: the window is open.
+        let dots = f64::from(unsafe { GetDpiForWindow(self.handle) }) / 96.0;
+        sizes((free.right - free.left, free.bottom - free.top), dots, self.scale.get())
+    }
+
+    /// In the middle of its monitor.
+    fn place(&self) {
+        let (free, [(width, height), _]) = (free_area(self.handle), self.sizes());
+        let at = (free.left + (free.right - free.left - width) / 2, free.top + (free.bottom - free.top - height) / 2);
+        // SAFETY: the window is open.
+        unsafe { SetWindowPos(self.handle, null_mut(), at.0, at.1, width, height, SWP_NOZORDER | SWP_NOACTIVATE) };
+    }
+
+    /// The window gets as much larger as everything in it, around the same middle.
+    fn rescale(&self) {
+        let (old, new) = (self.scale.get(), self.wanted_scale());
+        if old == new {
+            return;
+        }
+        self.scale.set(new);
+        let (free, [_, least], mut now) = (free_area(self.handle), self.sizes(), RECT::default());
+        // SAFETY: the window is open.
+        unsafe {
+            if IsZoomed(self.handle) != 0 || IsIconic(self.handle) != 0 {
+                return;
+            }
+            GetWindowRect(self.handle, &mut now);
+            let other = |size: i32, least: i32, room: i32| ((f64::from(size) * new / old).round() as i32).max(least).min(room);
+            let width = other(now.right - now.left, least.0, free.right - free.left);
+            let height = other(now.bottom - now.top, least.1, free.bottom - free.top);
+            let left = ((now.left + now.right - width) / 2).clamp(free.left, free.right - width);
+            let top = ((now.top + now.bottom - height) / 2).clamp(free.top, free.bottom - height);
+            SetWindowPos(self.handle, null_mut(), left, top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+
     /// Everything around the pages, in the language that is set.
     fn fill(&self, page: usize) -> Result<()> {
         let texts = self.texts();
         self.language.set(texts.language.code);
-        let mut shell = include_str!("shell.xaml").replace("MENU", &page::menu(pages(), &texts)).replace("LOGO", oddsnap_pages::LOGO);
-        for (place, text) in
-            [("FIND", words::FIND), ("SEARCH", words::SEARCH), ("OPEN", words::OPEN_MENU), ("SETTINGS", words::SETTINGS)]
-        {
-            shell = shell.replace(&format!("\"{place}\""), &format!("\"{}\"", page::quoted(&texts.translate(text))));
-        }
-        let root: FrameworkElement = load(&shell)?;
+        let root: FrameworkElement = load(&shell(&texts))?;
         root.SetFlowDirection(if texts.language.right_to_left { FlowDirection::RightToLeft } else { FlowDirection::LeftToRight })?;
         self.built.borrow_mut().clear();
         self.lists.borrow_mut().clear();
@@ -394,7 +485,22 @@ impl Window {
                 focus(&find(&root, "menu")?)
             })
         })?;
+        on_click(&find(&root, "find")?, |_| {
+            with(|window| {
+                let root = window.root.borrow().clone();
+                find::<SplitView>(&root, "split")?.SetIsPaneOpen(true)?;
+                focus(&find(&root, "search")?)
+            })
+        })?;
         let search: AutoSuggestBox = find(&root, "search")?;
+        search.PreviewKeyDown(&KeyEventHandler::new(|_, key: windows_core::Ref<KeyRoutedEventArgs>| {
+            let key = key.ok()?;
+            if key.Key()?.0 as u16 == VK_ESCAPE {
+                key.SetHandled(true)?;
+                reported(with(Self::empty_search));
+            }
+            Ok(())
+        }))?;
         search.TextChanged(&TypedEventHandler::new(
             |_, change: windows_core::Ref<AutoSuggestBoxTextChangedEventArgs>| {
                 if change.ok()?.Reason()? == AutoSuggestionBoxTextChangeReason::UserInput {
@@ -424,7 +530,7 @@ impl Window {
             SetWindowPos(self.inside, null_mut(), 0, 0, area.right, area.bottom, SWP_SHOWWINDOW | SWP_NOZORDER | SWP_NOACTIVATE);
             GetDpiForWindow(self.handle)
         };
-        let scale = self.values().number("UiScale").clamp(0.8, 1.4);
+        let scale = self.scale.get();
         let root = self.root.borrow().clone();
         let size = |dotted: i32| f64::from(dotted) * 96.0 / f64::from(dots) / scale;
         root.SetWidth(size(area.right))?;
@@ -439,6 +545,7 @@ impl Window {
             split.SetIsPaneOpen(!narrow)?;
             show(&find::<UIElement>(&root, "back")?, narrow)?;
             show(&find::<UIElement>(&root, "open")?, narrow)?;
+            show(&find::<UIElement>(&root, "find")?, narrow)?;
         }
         Ok(())
     }
@@ -446,11 +553,18 @@ impl Window {
     pub fn go_to_page(&self, title: &str) -> Result<()> {
         let index = pages().iter().position(|page| page.title == title).unwrap_or(0);
         let root = self.root.borrow().clone();
-        find::<Selector>(&root, "menu")?.SetSelectedIndex(index as i32)
+        find::<Selector>(&root, "menu")?.SetSelectedIndex(index as i32)?;
+        let page = self.built.borrow().get(&index).cloned();
+        if let Some(viewer) = page.and_then(|page| page.cast::<ScrollViewer>().ok()) {
+            viewer.ScrollToVerticalOffset(0.0)?;
+        }
+        Ok(())
     }
 
     fn show_page(&self, p: usize) -> Result<()> {
+        self.drop_tool(false)?;
         self.keep_texts()?;
+        self.say_problem("")?;
         self.picked.set(None);
         self.page.set(p);
         self.start.app.opened(Some(pages()[p].title));
@@ -462,6 +576,10 @@ impl Window {
         };
         let host: Panel = find(&root, "page")?;
         host.Children()?.Clear()?;
+        // The page comes up a little, unless that is turned off.
+        let moves = !self.values().is_on("DisableAnimations");
+        let moving = moves.then(|| load::<TransitionCollection>(COMES_UP)).transpose()?;
+        host.SetChildrenTransitions(moving.as_ref())?;
         host.Children()?.Append(&page)?;
         set_text(&find(&root, "title")?, &self.texts().translate(pages()[p].title))?;
         let split: SplitView = find(&root, "split")?;
@@ -496,6 +614,7 @@ impl Window {
                 }));
             }
         }
+        reported(fill_logos(&page, &pages()[p], self.dark.get()));
         for (g, group) in pages()[p].groups.iter().enumerate() {
             let starts_fold = group.fold.is_some() && (g == 0 || pages()[p].groups[g - 1].fold != group.fold);
             if starts_fold {
@@ -520,6 +639,18 @@ impl Window {
             Kind::Switch => {
                 find::<ToggleSwitch>(page, &name)?.Toggled(&routed(move |_| changed()))?;
             }
+            Kind::Choice { filter: true, .. } => {
+                filter::listen(
+                    page,
+                    name,
+                    move || {
+                        let window = current()?;
+                        let page = window.built.borrow().get(&p).cloned()?;
+                        Some((page, window.labels(p, at, control)))
+                    },
+                    move |place| with(|window| window.choose(p, at, control, place)),
+                )?;
+            }
             Kind::Choice { .. } => {
                 find::<Selector>(page, &name)?.SelectionChanged(&SelectionChangedEventHandler::new(move |_, _| {
                     reported(changed());
@@ -534,15 +665,22 @@ impl Window {
             }
             Kind::Number { .. } | Kind::Text { .. } | Kind::Secret => {
                 find::<UIElement>(page, &name)?.LostFocus(&routed(move |_| changed()))?;
-                if let Kind::Text { tags, .. } = control.kind {
-                    for (n, (tag, _)) in tags.iter().enumerate() {
-                        on_click(&find(page, &format!("{name}tag{n}"))?, move |_| with(|window| window.add_tag(p, at, control, tag)))?;
+                if let Kind::Text { tags, .. } = &control.kind {
+                    if !tags.is_empty() {
+                        self.listen_to_tags(page, p, at, control, tags)?;
                     }
+                    find::<TextBox>(page, &name)?.TextChanged(&TextChangedEventHandler::new(move |_, _| {
+                        reported(with(|window| window.written(p, &crate::page::name(at))));
+                        Ok(())
+                    }))?;
+                } else if matches!(control.kind, Kind::Secret) {
+                    find::<PasswordBox>(page, &name)?.PasswordChanged(&routed(move |_| with(|window| window.written(p, &crate::page::name(at)))))?;
                 }
             }
             Kind::Shortcut => {
                 if let oddsnap_pages::Setting::Shortcut(tool) = control.setting {
                     self.listen_for_shortcut(&find(page, &name)?, tool)?;
+                    on_click(&find(page, &format!("{name}clear"))?, move |_| with(|window| window.clear_shortcut(tool)))?;
                 }
             }
             Kind::Button { .. } | Kind::Folder(_) | Kind::Link(_) => {
@@ -553,11 +691,29 @@ impl Window {
         Ok(())
     }
 
-    /// Where the cursor is.
-    fn add_tag(&self, p: usize, at: At, control: &Setting, tag: &str) -> Result<()> {
-        let Some(page) = self.built.borrow().get(&p).cloned() else { return Ok(()) };
-        find::<TextBox>(&page, &name(at))?.SetSelectedText(&HSTRING::from(tag))?;
-        self.changed(p, at, control)
+    /// Someone writes. Not when the window filled the box itself.
+    fn written(&self, p: usize, name: &str) -> Result<()> {
+        if let Some(page) = self.built.borrow().get(&p).cloned() {
+            self.show_example(&page, name)?;
+        }
+        if !self.filling.get() {
+            self.set_timer(TEXT, TEXT_RESTS_MS);
+        }
+        Ok(())
+    }
+
+    /// The choices of a long list, each with its code.
+    fn labels(&self, p: usize, at: At, control: &Setting) -> filter::Choices {
+        let Kind::Choice { choices, .. } = &control.kind else { return Vec::new() };
+        let (more, texts) = (self.more.borrow(), self.texts());
+        let all = self.choices(&more, p, at, choices).into_iter();
+        all.map(|choice| (page::label_of(choice, &texts), choice.value.as_str().unwrap_or("").to_owned())).collect()
+    }
+
+    fn choose(&self, p: usize, at: At, control: &Setting, place: usize) -> Result<()> {
+        let Kind::Choice { choices, .. } = &control.kind else { return Ok(()) };
+        let value = self.choices(&self.more.borrow(), p, at, choices).get(place).map(|choice| choice.value.clone());
+        value.map_or(Ok(()), |value| self.change_of(title(p, at), |values| values.write(control.setting, value)))
     }
 
     fn pressed(&self, control: &'static Setting) -> Result<()> {
@@ -596,8 +752,15 @@ impl Window {
     }
 
     /// Writes what the control shows. Nothing when that is what is set already.
-    fn changed(&self, p: usize, at: At, control: &Setting) -> Result<()> {
-        self.keep(p, &[(at, control)])
+    pub fn changed(&self, p: usize, at: At, control: &Setting) -> Result<()> {
+        let before = self.values().read(control.setting);
+        self.keep(p, &[(at, control)])?;
+        let next = self.values().next_after(control.setting).filter(|_| self.values().read(control.setting) != before);
+        let next = next.and_then(|next| controls(&pages()[p]).find(|(.., other)| other.setting == next));
+        let Some((at, ..)) = next else { return Ok(()) };
+        let Some(page) = self.built.borrow().get(&p).cloned() else { return Ok(()) };
+        self.root.borrow().UpdateLayout()?;
+        focus(&find(&page, &name(at))?)
     }
 
     /// Reads all of them before it saves one: after that, every control shows what is saved.
@@ -606,11 +769,12 @@ impl Window {
             return Ok(());
         }
         let Some(page) = self.built.borrow().get(&p).cloned() else { return Ok(()) };
-        let mut new = Vec::new();
+        let (mut new, mut changed) = (Vec::new(), None);
         for (at, control) in controls {
             let Some(value) = self.value_in(p, &page, *at, control)? else { return self.refresh() };
             if self.shown(control) != Some(value.clone()) {
                 new.push((control.setting, value));
+                changed.get_or_insert(title(p, *at));
             }
         }
         if new.is_empty() {
@@ -618,17 +782,21 @@ impl Window {
             return self.refresh();
         }
         let app = self.start.app.clone();
-        self.change(|values| {
+        let (what, mut is_kept) = (changed.unwrap_or(words::SETTINGS), true);
+        self.change_of(what, |values| {
             // One that cannot be saved does not stop the others.
             new.into_iter().fold(false, |any, (setting, value)| {
                 any | match setting {
                     oddsnap_pages::Setting::Key(key) if setting.is_secret() => {
-                        values.set_secret(key, value.as_str().unwrap_or(""), app.secrets())
+                        let is_new = values.set_secret(key, value.as_str().unwrap_or(""), app.secrets());
+                        is_kept &= is_new;
+                        is_new
                     }
                     setting => values.write(setting, value),
                 }
             })
-        })
+        })?;
+        if is_kept { Ok(()) } else { self.not_saved(what) }
     }
 
     /// What the control says now. `None` when that is no value, like letters in a number.
@@ -665,26 +833,56 @@ impl Window {
 
     /// Saves what `edit` does, or takes it back.
     pub fn change(&self, edit: impl FnOnce(&mut Values) -> bool) -> Result<()> {
+        self.change_of(words::SETTINGS, edit)
+    }
+
+    /// `what` is changed, in English.
+    fn change_of(&self, what: &str, edit: impl FnOnce(&mut Values) -> bool) -> Result<()> {
         let mut new = self.values().clone();
-        if edit(&mut new) && self.start.app.save(&mut new) {
-            self.start.values.replace(new);
+        if edit(&mut new) {
+            match self.start.app.save(&mut new) {
+                Saving::Done => {
+                    self.start.values.replace(new);
+                    self.say_problem("")?;
+                }
+                Saving::Failed => self.not_saved(what)?,
+                Saving::Asks => {}
+            }
         }
         self.refresh()
     }
 
+    fn not_saved(&self, what: &str) -> Result<()> {
+        let texts = self.texts();
+        self.say_problem(&texts.format(words::NOT_SAVED, &[(&*texts.translate(what)).into()]))
+    }
+
+    /// Above the page. Nothing takes it away.
+    fn say_problem(&self, text: &str) -> Result<()> {
+        let problem: TextBlock = find(&self.root.borrow(), "problem")?;
+        show(&problem, !text.is_empty())?;
+        set_text(&problem, text)
+    }
+
     /// Text is written when the keyboard leaves it, which does not happen when the window or the page goes away.
     fn keep_texts(&self) -> Result<()> {
+        self.keep_written(true)
+    }
+
+    /// Not the numbers while someone still writes: half of one is another number.
+    fn keep_written(&self, with_numbers: bool) -> Result<()> {
         let p = self.page.get();
         if !self.built.borrow().contains_key(&p) {
             return Ok(());
         }
-        let is_text = |control: &Setting| matches!(control.kind, Kind::Text { .. } | Kind::Secret | Kind::Number { .. });
+        let is_text = |control: &Setting| matches!(control.kind, Kind::Text { .. } | Kind::Secret) || with_numbers && matches!(control.kind, Kind::Number { .. });
         let texts: Vec<_> = controls(&pages()[p]).filter(|(.., control)| is_text(control)).map(|(at, _, control)| (at, control)).collect();
         self.keep(p, &texts)
     }
 
     /// Fills, shows and hides everything on the page that is open. It is quick enough to do after every change.
     pub fn refresh(&self) -> Result<()> {
+        self.rescale();
         if self.texts().language.code != self.language.get() {
             return self.fill(self.page.get());
         }
@@ -694,6 +892,7 @@ impl Window {
         let done = self.fill_page(p, &page);
         self.filling.set(false);
         self.fit()?;
+        self.draw_wave()?;
         self.history_follows()?;
         done
     }
@@ -767,6 +966,12 @@ impl Window {
                     switch.SetIsOn(value == true)?;
                 }
             }
+            Kind::Choice { filter: true, choices, .. } => {
+                let all = self.labels(p, at, control);
+                let more = self.more.borrow();
+                let index = self.choices(&more, p, at, choices).iter().position(|choice| choice.value == value).unwrap_or(0);
+                filter::show_chosen(page, &name, all.get(index).map_or("", |(label, _)| label))?;
+            }
             Kind::Choice { choices, .. } => {
                 let more = self.more.borrow();
                 let all = self.choices(&more, p, at, choices);
@@ -795,9 +1000,11 @@ impl Window {
                 if !writing && field.Text()? != text {
                     field.SetText(&HSTRING::from(text))?;
                 }
+                self.show_example(page, &name)?;
             }
             Kind::Shortcut => {
                 if let oddsnap_pages::Setting::Shortcut(tool) = control.setting {
+                    show(&find::<UIElement>(page, &format!("{name}clear"))?, self.values().shortcut(tool).1 != 0)?;
                     self.show_shortcut(&element.cast()?, tool, texts)?;
                 }
             }
@@ -830,7 +1037,8 @@ impl Window {
         let root = self.root.borrow().clone();
         let search_box: AutoSuggestBox = find(&root, "search")?;
         let texts = self.texts();
-        let found = search(&search_box.Text()?.to_string(), &texts, &self.values(), &self.start.app.here());
+        let typed = search_box.Text()?.to_string();
+        let found = search(&typed, &texts, &self.values(), &self.start.app.here());
         let mut lines = Vec::new();
         for one in found {
             let title = page::quoted(&texts.translate(one.title));
@@ -847,11 +1055,26 @@ impl Window {
             let p = pages().iter().position(|p| std::ptr::eq(p, one.page)).unwrap_or(0);
             lines.push((line, p, one.hit));
         }
-        let items: Vec<_> = lines.iter().map(|(line, ..)| Some(line.clone())).collect();
+        let mut items: Vec<_> = lines.iter().map(|(line, ..)| Some(line.clone())).collect();
+        if items.is_empty() && !typed.trim().is_empty() {
+            // It leads nowhere, because it is not in `found`.
+            let none = page::quoted(&texts.translate(NOTHING_FOUND));
+            items.push(Some(load(&format!("<TextBlock Style=\"{{StaticResource Small}}\" Margin=\"0,8\" Text=\"{none}\"/>"))?));
+        }
+        let is_open = !items.is_empty();
         search_box.SetItemsSource(&IVectorView::<IInspectable>::from(items))?;
-        search_box.SetIsSuggestionListOpen(!lines.is_empty())?;
+        search_box.SetIsSuggestionListOpen(is_open)?;
         self.found.replace(lines);
         Ok(())
+    }
+
+    fn empty_search(&self) -> Result<()> {
+        let root = self.root.borrow().clone();
+        let search_box: AutoSuggestBox = find(&root, "search")?;
+        self.found.take();
+        search_box.SetText(&HSTRING::new())?;
+        search_box.SetIsSuggestionListOpen(false)?;
+        search_box.SetItemsSource(None)
     }
 
     /// Goes to the one that was chosen, or to the best one after Enter.
@@ -860,10 +1083,7 @@ impl Window {
         let Some((_, p, hit)) = found.into_iter().find(|(line, ..)| chosen.as_ref().is_none_or(|chosen| chosen == line)) else {
             return Ok(());
         };
-        let root = self.root.borrow().clone();
-        let search_box: AutoSuggestBox = find(&root, "search")?;
-        search_box.SetText(&HSTRING::new())?;
-        search_box.SetItemsSource(None)?;
+        self.empty_search()?;
         self.go_to_page(pages()[p].title)?;
         self.show_hit(p, &hit)
     }
@@ -874,7 +1094,10 @@ impl Window {
         self.root.borrow().UpdateLayout()?;
         match hit {
             Hit::Page => Ok(()),
-            Hit::Tool(id) => self.show_tool(id),
+            Hit::Tool(id) => {
+                self.show_tool(id)?;
+                self.put_mark(&self.in_list(id)?, &self.in_list(&format!("{id}inside"))?)
+            }
             Hit::Row(row) => {
                 let groups = &pages()[p].groups;
                 let of = |g: usize| groups[g].rows.iter().position(|r| std::ptr::eq(r, *row)).map(|r| (g, r));
@@ -895,10 +1118,92 @@ impl Window {
                         break;
                     }
                 }
-                to_middle(&find(&page, &whole)?)
+                to_middle(&find(&page, &whole)?)?;
+                self.put_mark(&find(&page, &whole)?, &find(&page, &format!("i{g}_{r}"))?)
             }
         }
     }
+
+    /// A frame around a row for a moment. `inside` is what fills the row.
+    fn put_mark(&self, row: &FrameworkElement, inside: &Panel) -> Result<()> {
+        self.remove_mark()?;
+        self.root.borrow().UpdateLayout()?;
+        let (width, height) = (row.ActualWidth()?, row.ActualHeight()?);
+        // It is larger than what it is in, and must not make that larger.
+        let out = width.max(height);
+        let mark: UIElement = load(&format!(
+            "<Border Width=\"{width}\" Height=\"{height}\" Margin=\"-{out}\" Grid.ColumnSpan=\"9\" Grid.RowSpan=\"9\" HorizontalAlignment=\"Center\" \
+             VerticalAlignment=\"Center\" CornerRadius=\"4\" BorderThickness=\"2\" BorderBrush=\"{{ThemeResource Accent}}\" IsHitTestVisible=\"False\"/>"
+        ))?;
+        inside.Children()?.Append(&mark)?;
+        self.mark.replace(Some((inside.clone(), mark)));
+        self.set_timer(MARK, MARK_MS);
+        Ok(())
+    }
+
+    fn remove_mark(&self) -> Result<()> {
+        let Some((inside, mark)) = self.mark.take() else { return Ok(()) };
+        let (all, mut place) = (inside.Children()?, 0);
+        if all.IndexOf(&mark, &mut place)? { all.RemoveAt(place) } else { Ok(()) }
+    }
+}
+
+/// What the control is called in a sentence, in English.
+fn title(p: usize, (g, r, c): At) -> &'static str {
+    let row = &pages()[p].groups[g].rows[r];
+    if row.title.is_empty() { row.controls[c].name } else { row.title }
+}
+
+fn fill_logos(root: &FrameworkElement, page: &'static Page, dark: bool) -> Result<()> {
+    for (g, group) in page.groups.iter().enumerate() {
+        if let Some(logo) = group.logo() {
+            logos::fill(root, &format!("g{g}logo"), logo, dark)?;
+        }
+    }
+    for (at, _, control) in controls(page) {
+        let Kind::Choice { choices, .. } = &control.kind else { continue };
+        for (n, choice) in choices.iter().enumerate() {
+            if let Some(Picture::Logo(logo)) = picture_of(control.setting, &choice.value) {
+                logos::fill(root, &format!("{}logo{n}", name(at)), logo, dark)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn shell(texts: &Texts) -> String {
+    let mut shell = include_str!("shell.xaml").replace("MENU", &page::menu(pages(), texts)).replace("LOGO", oddsnap_pages::LOGO);
+    for (place, text) in
+        [("FIND", words::FIND), ("SEARCH", words::SEARCH), ("OPEN", words::OPEN_MENU), ("SETTINGS", words::SETTINGS)]
+    {
+        shell = shell.replace(&format!("\"{place}\""), &format!("\"{}\"", page::quoted(&texts.translate(text))));
+    }
+    shell
+}
+
+/// Makes the controls of a page without a window, for tests. Gives how many have a name.
+#[doc(hidden)]
+pub fn try_page(page: &'static Page, texts: &Texts, dark: bool) -> Result<usize> {
+    start_controls()?;
+    load::<FrameworkElement>(&shell(texts))?;
+    load::<TransitionCollection>(COMES_UP)?;
+    let root: FrameworkElement = load(&Writer { texts, more: &|_| Vec::new() }.page(page))?;
+    fill_logos(&root, page, dark)?;
+    let mut found = 0;
+    for (at, row, control) in controls(page) {
+        let name = name(at);
+        if page::list_of(row).is_some() {
+            continue;
+        }
+        find::<UIElement>(&root, &name)?;
+        found += 1;
+        if let Kind::Choice { filter: true, .. } = control.kind {
+            filter::listen(&root, name.clone(), || None, |_| Ok(()))?;
+            filter::show_chosen(&root, &name, "x")?;
+        }
+    }
+    root.Measure(Size { Width: 600.0, Height: f32::INFINITY })?;
+    Ok(found)
 }
 
 /// A screen reader says the name of the tool, and then this.
@@ -923,4 +1228,18 @@ fn controls(page: &'static Page) -> impl Iterator<Item = (At, &'static Row, &'st
             row.controls.iter().enumerate().map(move |(c, control)| ((g, r, c), row, control))
         })
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_window_grows_with_the_scale_and_stays_on_the_monitor() {
+        assert_eq!(sizes((1920, 1040), 1.0, 1.0), [(800, 634), (500, 440)]);
+        assert_eq!(sizes((1920, 1040), 1.0, 1.4), [(1120, 888), (700, 616)]);
+        assert_eq!(sizes((3840, 2080), 2.0, 1.0), [(1600, 1268), (1000, 880)]);
+        assert_eq!(sizes((1280, 680), 1.0, 1.0), [(800, 510), (500, 440)]);
+        assert_eq!(sizes((1024, 600), 1.0, 1.4), [(1000, 576), (700, 576)]);
+    }
 }

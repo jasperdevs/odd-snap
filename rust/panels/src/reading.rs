@@ -3,7 +3,7 @@
 use crate::{Control, Event, Field, Item, Part, Press, View};
 use oddsnap_extras::{busy_text, source_language, target_language, Engine, Step, LANGUAGES};
 use oddsnap_languages::Texts;
-use oddsnap_pages::{Value, Values};
+use oddsnap_pages::{Value, Values, NO_LANGUAGES};
 
 const FROM: &str = "OcrDefaultTranslateFrom";
 const TO: &str = "OcrDefaultTranslateTo";
@@ -73,12 +73,30 @@ impl Reading {
         }
     }
 
+    /// The setting could not be saved, so the choice goes back to what is in `values`.
+    pub fn not_saved(&mut self, key: &str, values: &Values, texts: &Texts) {
+        let old = Self::new(String::new(), values, &self.reads);
+        (self.from, self.to, self.engine) = (old.from, old.to, old.engine);
+        let name = texts.translate(match key {
+            FROM => "Source language",
+            TO => "Target language",
+            _ => "Translation model",
+        });
+        self.status = texts.format("{0} failed. Previous option restored.", &[(&*name).into()]);
+    }
+
     /// `now` is in seconds and only goes up.
     pub fn view(&self, texts: &Texts, now: f64) -> View {
         let say = |text: &str| texts.translate(text).into_owned();
         let is_idle = !matches!(self.job, Job::Translating(_));
         let languages = |auto: &str| LANGUAGES.iter().map(|(code, name)| say(if *code == "auto" { auto } else { name })).collect();
-        let list = |id, name, items, chosen| Item { id, name: say(name), control: Control::Choice { items, chosen }, is_enabled: is_idle };
+        let languages = |auto, chosen| Control::Languages {
+            items: languages(auto),
+            codes: LANGUAGES.iter().map(|(code, _)| *code).collect(),
+            none: say(NO_LANGUAGES),
+            chosen,
+        };
+        let list = |id, name, control| Item { id, name: say(name), control, is_enabled: is_idle };
         let place = |code: &str| LANGUAGES.iter().position(|(known, _)| *known == code).unwrap_or(0);
         let engine = ENGINES.iter().position(|(engine, ..)| *engine == self.engine).unwrap_or(0);
         let translate = if self.job == Job::None { "Translate" } else { "Cancel" };
@@ -99,9 +117,9 @@ impl Reading {
             body: vec![
                 Part::Field(Field { id: "text", name: say("Recognized text"), text: self.text.clone(), grows: true, least: 80, ..Field::default() }),
                 Part::Line(vec![
-                    list("from", "Translate from", languages("Auto-detect"), place(self.from)),
-                    list("to", "Translate to", languages("Interface language"), place(self.to)),
-                    list("engine", "Translation model", ENGINES.iter().map(|(_, _, name)| say(name)).collect(), engine),
+                    list("from", "Translate from", languages("Auto-detect", place(self.from))),
+                    list("to", "Translate to", languages("Interface language", place(self.to))),
+                    list("engine", "Translation model", Control::Choice { items: ENGINES.iter().map(|(_, _, name)| say(name)).collect(), chosen: engine }),
                     Item { id: "translate", name: String::new(), control: Control::Button { label: say(translate), is_main: true }, is_enabled: true },
                 ]),
                 Part::Field(Field {
@@ -220,6 +238,16 @@ mod tests {
         let view = reading.view(texts, now);
         let Part::Field(field) = &view.body[2] else { panic!() };
         (field.text.clone(), field.status.clone(), view.buttons[0].is_hidden)
+    }
+
+    #[test]
+    fn a_choice_goes_back_when_it_is_not_saved() {
+        let (mut reading, texts) = made("Hello");
+        let place = LANGUAGES.iter().position(|(code, _)| *code == "fr").unwrap();
+        let wishes = reading.event("to", Event::Chosen(place), &texts);
+        assert_eq!((wishes, reading.to), (vec![Wish::Set(TO, "fr".into())], "fr"));
+        reading.not_saved(TO, &values("{}"), &texts);
+        assert_eq!((reading.to, &*reading.status), ("auto", "Target language failed. Previous option restored."));
     }
 
     #[test]

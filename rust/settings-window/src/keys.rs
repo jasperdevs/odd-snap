@@ -10,6 +10,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, VK_CONTROL, VK_ESCAPE, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT, VK_SNAPSHOT, VK_TAB,
 };
 
+pub const ALT: u32 = 1;
 pub const SHIFT: u32 = 4;
 
 /// Shift, Ctrl, Alt and the Windows keys, also when it is known which side.
@@ -20,7 +21,7 @@ pub fn is_modifier(key: u16) -> bool {
 pub fn modifiers() -> u32 {
     // SAFETY: only reads which keys are down.
     let down = |key: u16| unsafe { GetKeyState(i32::from(key)) } < 0;
-    let all = [(1, down(VK_MENU)), (2, down(VK_CONTROL)), (SHIFT, down(VK_SHIFT)), (8, down(VK_LWIN) || down(VK_RWIN))];
+    let all = [(ALT, down(VK_MENU)), (2, down(VK_CONTROL)), (SHIFT, down(VK_SHIFT)), (8, down(VK_LWIN) || down(VK_RWIN))];
     all.into_iter().filter(|(_, down)| *down).map(|(bit, _)| bit).sum()
 }
 
@@ -107,6 +108,13 @@ impl Window {
             self.set_shortcut(tool, modifiers, u32::from(key))?;
         }
         Ok(true)
+    }
+
+    pub fn clear_shortcut(&self, tool: &str) -> Result<()> {
+        self.change(|values| {
+            values.set_shortcut(tool, 0, 0);
+            true
+        })
     }
 
     fn set_shortcut(&self, tool: &'static str, modifiers: u32, key: u32) -> Result<()> {

@@ -2586,6 +2586,7 @@ dependencies = [
  "oddsnap-history",
  "oddsnap-languages",
  "oddsnap-pictures",
+ "oddsnap-uploads",
 ]
 
 [[package]]
@@ -2660,6 +2661,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "oddsnap-settings-appkit"
+version = "0.0.1"
+dependencies = [
+ "block2",
+ "dispatch2",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "oddsnap-core",
+ "oddsnap-gallery",
+ "oddsnap-history",
+ "oddsnap-languages",
+ "oddsnap-pages",
+ "oddsnap-panels",
+ "oddsnap-reading",
+ "serde_json",
+]
+
+[[package]]
 name = "oddsnap-settings-gtk"
 version = "0.0.1"
 dependencies = [
@@ -2688,7 +2711,9 @@ dependencies = [
  "oddsnap-languages",
  "oddsnap-pages",
  "oddsnap-panels",
+ "oddsnap-pictures",
  "oddsnap-reading",
+ "oddsnap-uploads",
  "serde_json",
  "windows",
  "windows-collections",

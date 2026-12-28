@@ -34,6 +34,22 @@ pub struct ToolRow {
     pub shortcut: (u32, u32),
 }
 
+/// The place among the other rows for one that is dragged, with its middle here. Each row is where it starts and its height.
+pub fn drop_place(others: impl IntoIterator<Item = (f64, f64)>, middle: f64) -> usize {
+    others.into_iter().filter(|(top, height)| top + height / 2.0 < middle).count()
+}
+
+/// How far a page scrolls in a second while a row is dragged. Faster close to an edge, and not at all away from it.
+pub fn drag_scroll(y: f64, height: f64) -> f64 {
+    const EDGE: f64 = 56.0;
+    const FASTEST: f64 = 900.0;
+    if y < EDGE {
+        -FASTEST * ((EDGE - y) / EDGE).min(1.0)
+    } else {
+        FASTEST * ((y - height + EDGE) / EDGE).clamp(0.0, 1.0)
+    }
+}
+
 impl Values {
     pub fn tool_is_on(&self, id: &str) -> bool {
         self.get("EnabledTools").as_array().is_none_or(|list| list.iter().any(|tool| tool == id))
@@ -151,6 +167,13 @@ mod tests {
         assert_eq!(*values.toolbar().0.last().unwrap(), "blur");
         values.reset_toolbar();
         assert_eq!(values.toolbar().0, PINNED);
+    }
+
+    #[test]
+    fn a_dragged_tool_finds_its_place_and_scrolls_at_the_edges() {
+        let rows = [(0.0, 40.0), (40.0, 40.0), (120.0, 40.0)];
+        assert_eq!([-5.0, 21.0, 100.0, 141.0].map(|middle| drop_place(rows, middle)), [0, 1, 2, 3]);
+        assert_eq!([-90.0, 0.0, 28.0, 56.0, 200.0, 372.0, 999.0].map(|y| drag_scroll(y, 400.0)), [-900.0, -900.0, -450.0, 0.0, 0.0, 450.0, 900.0]);
     }
 
     #[test]
