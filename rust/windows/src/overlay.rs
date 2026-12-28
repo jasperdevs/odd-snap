@@ -4,7 +4,7 @@
 use crate::screen::{self, Monitor, Picture};
 use crate::text::WindowsFonts;
 use crate::window_list;
-use oddsnap_core::bar::Bar;
+use oddsnap_core::bar::{Action, Bar};
 use oddsnap_core::capture::{CaptureScreen, Change, Options, Outcome};
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::icons::IconCache;
@@ -19,6 +19,9 @@ use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+const TIP: usize = 1;
+const TIP_DELAY: u32 = 80;
 
 struct Open {
     screen: CaptureScreen,
@@ -89,7 +92,7 @@ impl Overlay {
     }
 
     /// Shows the frozen picture with the bar on it, both at once. The bar is on the monitor with the pointer.
-    pub fn open(&self, monitor: &Monitor, area: Rect, frozen: Vec<u32>, settings: &Settings, tool: &str) -> bool {
+    pub fn open(&self, monitor: &Monitor, area: Rect, frozen: Vec<u32>, settings: &Settings, tool: &str, tip: impl Fn(&Action) -> String) -> bool {
         let Some(mut shown) = Picture::new(area.w, area.h).filter(|p| p.pixels().len() == frozen.len()) else {
             return false;
         };
@@ -105,6 +108,8 @@ impl Overlay {
         };
         let fonts = STATE.with_borrow(|s| s.as_ref().unwrap().fonts.clone());
         let mut capture = CaptureScreen::new(area.w, area.h, Bar::new(&tools, &pinned, work, &look), look, options, fonts);
+        let tips = capture.bar().buttons.iter().map(|(action, _)| tip(action)).collect();
+        capture.set_tips(tips);
         capture.choose_tool(tool);
         let all = Rect::new(0, 0, area.w, area.h);
         STATE.with_borrow_mut(|s| {
@@ -235,7 +240,21 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
             SetCursor(LoadCursorW(null_mut(), if over_bar { IDC_ARROW } else { IDC_CROSS }));
             return 1;
         }
-        WM_MOUSEMOVE => handle(window, |s| s.pointer_moved(point(l))),
+        WM_MOUSEMOVE => {
+            let mut waits = false;
+            handle(window, |s| {
+                let change = s.pointer_moved(point(l));
+                waits = s.waits_for_tip();
+                change
+            });
+            if waits {
+                SetTimer(window, TIP, TIP_DELAY, None);
+            }
+        }
+        WM_TIMER if w == TIP => {
+            KillTimer(window, TIP);
+            handle(window, |s| s.show_tip());
+        }
         WM_LBUTTONDOWN => {
             SetCapture(window);
             handle(window, |s| s.pointer_pressed(point(l)));

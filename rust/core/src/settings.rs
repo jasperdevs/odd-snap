@@ -32,6 +32,8 @@ pub struct Settings {
     pub last_region: Option<Rect>,
     pub preview: bool,
     pub save: bool,
+    pub ask_name: bool,
+    pub history: bool,
     pub file_name: String,
     pub folder: PathBuf,
     pub monthly_folders: bool,
@@ -62,7 +64,7 @@ impl Settings {
         Self::from(&read(path).or_else(|| read(Path::new(&backup))).unwrap_or(Value::Null), folder)
     }
 
-    fn from(all: &Value, folder: &Path) -> Self {
+    pub fn from(all: &Value, folder: &Path) -> Self {
         let on = |name: &str, usual: bool| all[name].as_bool().unwrap_or(usual);
         let number = |name: &str, usual: u64| all[name].as_u64().unwrap_or(usual);
         let text = |name: &str| all[name].as_str().filter(|t| !t.trim().is_empty());
@@ -103,6 +105,8 @@ impl Settings {
             },
             preview: matches!(number("AfterCapture", 1), 1 | 2),
             save: on("SaveToFile", true),
+            ask_name: on("AskForFileNameOnSave", false),
+            history: on("SaveHistory", true),
             file_name: text("FileNameTemplate").unwrap_or(file_name::DEFAULT).to_owned(),
             folder: text("SaveDirectory").map_or_else(|| folder.to_owned(), PathBuf::from),
             monthly_folders: on("SaveInMonthlyFolders", true),

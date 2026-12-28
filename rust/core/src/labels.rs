@@ -42,6 +42,30 @@ pub fn place(look: &Look, pointer: Point, selection: Rect, (w, h): (i32, i32), a
     Rect::new(keep(x, area.x, area.right(), w), keep(y, area.y, area.bottom(), h), w, h)
 }
 
+/// A tip under a button, or above it when there is no room.
+pub fn place_tip(look: &Look, (w, h): (i32, i32), button: Rect, bar: Rect, area: Rect) -> Rect {
+    let (gap, margin) = (look.px(8), look.px(4));
+    let below = bar.bottom() + gap;
+    let y = if below + h > area.bottom() - margin { bar.y - gap - h } else { below };
+    let x = button.x + (button.w - w) / 2;
+    Rect::new(x.clamp(area.x + margin, (area.x + margin).max(area.right() - w - margin)), y, w, h)
+}
+
+fn tip_style(look: &Look) -> Style {
+    Style::plain(12.0 * look.scale)
+}
+
+pub fn tip(look: &Look, fonts: &mut dyn Fonts, text: &str) -> (i32, i32) {
+    let (w, h) = fonts.measure(text, &tip_style(look));
+    (w + look.px(8) * 2, h + look.px(4) * 2)
+}
+
+pub fn draw_tip(to: &mut Canvas, look: &Look, fonts: &mut dyn Fonts, text: &str, at: Rect) {
+    to.fill_round(at, CONTROL_RADIUS as f32 * look.scale, look.surface);
+    let mask = fonts.draw(text, &tip_style(look));
+    to.fill_mask(&mask.cover, Rect::new(at.x + look.px(8), at.y + look.px(4), mask.width, mask.height), look.text);
+}
+
 fn size_style(look: &Look) -> Style {
     Style::bold(12.0 * look.scale)
 }

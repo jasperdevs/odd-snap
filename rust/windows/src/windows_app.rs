@@ -1,34 +1,41 @@
 //! Waits for the shortcut or a click on the icon, and starts a capture.
 
 use crate::graphics_card::GraphicsCard;
+use crate::history::{self, Worker};
 use crate::overlay::Overlay;
 use crate::screen::{self, Monitor};
 use crate::tray::{self, Tray};
 use crate::menu::{self, Item};
 use crate::{clipboard, files, ocr, preview, window_list};
+use oddsnap_core::bar::Action;
 use oddsnap_core::capture::Outcome;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
+use oddsnap_core::key_names;
 use oddsnap_core::labels;
+use oddsnap_core::log::Log;
 use oddsnap_core::look::{Color, Look};
 use oddsnap_core::message::{Kind, Message};
 use oddsnap_core::read_text::short;
 use oddsnap_core::settings::Settings;
 use oddsnap_core::tools::{arrange, icon_of, Kind as ToolKind, Tool};
+use oddsnap_history::{Kind as Captured, NoteKind, Places};
 use oddsnap_languages::{content_code, Arg, Texts};
+use oddsnap_pages::{Usual, Value, Values};
 use oddsnap_reading::Code;
 use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::rc::Rc;
 use std::ptr::null_mut;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::SystemTime;
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Globalization::GetUserDefaultLocaleName;
 use windows_sys::Win32::UI::HiDpi::*;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-const SHORTCUT: i32 = 1;
 /// A capture was saved on another thread. It brings the window of the preview and a `Saved`.
 const SAVED: u32 = WM_APP + 2;
 
@@ -38,6 +45,7 @@ const READ: u32 = WM_APP + 3;
 /// To do something a bit later, when the capture screen is gone. It brings a place in `COMMANDS`.
 const START: u32 = WM_APP + 4;
 const COUNTDOWN: usize = 1;
+const SAVE_SETTINGS: usize = 2;
 
 /// What a shortcut or a menu can start. These have the names from the settings file.
 const COMMANDS: [&str; 11] =
@@ -58,15 +66,23 @@ type Saved = Result<PathBuf, (std::io::Error, Image)>;
 struct App {
     overlay: Overlay,
     settings_file: PathBuf,
+    /// Everything in the settings file.
+    values: RefCell<Values>,
+    /// When the file was read or written.
+    values_from: Cell<Option<SystemTime>>,
+    /// The same, ready for use.
     settings: RefCell<Settings>,
+    history: Worker,
+    log: Arc<Log>,
     texts: RefCell<Rc<Texts>>,
     /// What starts when the countdown ends, and how many seconds that is.
     waiting: Cell<Option<(&'static str, u32)>>,
     /// The next capture goes only to the clipboard.
     copy_only: Cell<bool>,
+    /// A window asks something, so no capture can start.
+    busy: Cell<bool>,
     /// What the capture screen covers.
     area: Cell<Rect>,
-    last_region: Cell<Option<Rect>>,
     /// The app that was in front when the capture started.
     process: RefCell<String>,
     card: RefCell<Option<GraphicsCard>>,
@@ -90,32 +106,52 @@ pub fn use_real_pixels() {
 pub fn run(settings_file: PathBuf, made_up: bool) -> ExitCode {
     let window = tray::make_window(Some(on_message));
     TRAY_WINDOW.set(window);
-    // Not the shortcut of the released OddSnap, so both can run. A test sends the message for it itself.
-    // SAFETY: the window belongs to this thread.
-    let ready = made_up || unsafe { RegisterHotKey(window, SHORTCUT, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, u32::from(b'S')) } != 0;
-    if window.is_null() || !ready {
-        eprintln!("Ctrl+Alt+Shift+S is taken, probably by another copy of this program.");
+    if window.is_null() {
         return ExitCode::FAILURE;
     }
     let Some(overlay) = Overlay::new(finish, more_tools) else { return ExitCode::FAILURE };
-    let settings = Settings::read(&settings_file, &files::pictures());
+    let data = settings_file.parent().unwrap_or(Path::new("")).to_owned();
+    let log = Arc::new(Log::new(data.join("logs"), files::now));
+    let is_new = !settings_file.exists();
+    let mut values = open_values(&settings_file);
+    if is_new {
+        // Not the shortcuts of the released OddSnap, so both can run.
+        for tool in ["ocr", "picker", "_record"] {
+            values.set_shortcut(tool, 0, 0);
+        }
+        values.set_shortcut("rect", MOD_CONTROL | MOD_ALT | MOD_SHIFT, u32::from(b'S'));
+        if let Err(why) = values.save(&settings_file) {
+            log.error(&format!("settings.save: {why}"));
+        }
+    }
+    let settings = Settings::from(&values.to_json(), &usual_folder(&settings_file));
     let app = App {
         overlay,
         texts: RefCell::new(Rc::new(Texts::new(&settings.language, &system_language()))),
         waiting: Cell::default(),
         copy_only: Cell::default(),
         area: Cell::new(Rect::EMPTY),
-        last_region: Cell::new(settings.last_region),
+        busy: Cell::default(),
+        values: RefCell::new(values),
+        values_from: Cell::new(changed(&settings_file)),
+        history: Worker::new(|data| Places { folder: data.join("History"), drawings: data.join("drawings"), earlier: Vec::new() }, data, log.clone()),
+        log,
         settings: RefCell::new(settings),
         settings_file,
         process: RefCell::default(),
         card: RefCell::new(GraphicsCard::new()),
         made_up,
-        tray: Tray::new(window, "OddSnap in Rust (test): Ctrl+Alt+Shift+S"),
+        tray: Tray::new(window, "OddSnap in Rust (test)"),
         // SAFETY: the text lives as long as the call.
         explorer_started: unsafe { RegisterWindowMessageW(crate::wide("TaskbarCreated").as_ptr()) },
     };
-    APP.set(Some(Rc::new(app)));
+    let app = Rc::new(app);
+    APP.set(Some(app.clone()));
+    // On a hidden desktop shortcuts would still be taken from the user.
+    if !made_up {
+        take_shortcuts(&app);
+    }
+    drop(app);
     // SAFETY: an ordinary message loop.
     unsafe {
         let mut message: MSG = std::mem::zeroed();
@@ -124,11 +160,107 @@ pub fn run(settings_file: PathBuf, made_up: bool) -> ExitCode {
             DispatchMessageW(&message);
         }
     }
-    APP.set(None); // takes the icon away
+    if let Some(app) = APP.take() {
+        app.save_settings();
+    } // that also takes the icon away and writes history
     ExitCode::SUCCESS
 }
 
+fn usual_folder(settings_file: &Path) -> PathBuf {
+    settings_file.with_file_name("Screenshots")
+}
+
+fn open_values(settings_file: &Path) -> Values {
+    Values::open(settings_file, Usual { folder: usual_folder(settings_file), portable: true })
+}
+
+fn changed(file: &Path) -> Option<SystemTime> {
+    file.metadata().and_then(|file| file.modified()).ok()
+}
+
+fn take_shortcuts(app: &App) {
+    let mut failed = Vec::new();
+    for (i, command) in COMMANDS.iter().enumerate() {
+        let (modifiers, key) = app.values.borrow().shortcut(command);
+        // SAFETY: the window belongs to this thread.
+        if key != 0 && unsafe { RegisterHotKey(TRAY_WINDOW.get(), i as i32 + 1, modifiers | MOD_NOREPEAT, key) } == 0 {
+            let name = oddsnap_core::tools::ALL.iter().find(|tool| tool.id == *command).map_or("Capture", |tool| tool.label);
+            failed.push(format!("{} ({})", app.text(name), app.shortcut(command).unwrap_or_default()));
+        }
+    }
+    if !failed.is_empty() {
+        let body = app.texts.borrow().format("{0} - already in use by another app", &[Arg::Text(&failed.join(", "))]);
+        app.show(Message { kind: Kind::Warning, title: app.text("Hotkey conflict"), body, ..Default::default() });
+    }
+}
+
 impl App {
+    /// Its shortcut as people read it, if it has one.
+    fn shortcut(&self, tool: &str) -> Option<String> {
+        let (modifiers, key) = self.values.borrow().shortcut(tool);
+        key_names::shortcut(modifiers, key, key_names::HERE)
+    }
+
+    /// The file can be changed by hand while this runs.
+    fn read_settings(&self) {
+        let time = changed(&self.settings_file);
+        if time == self.values_from.get() {
+            return;
+        }
+        self.values_from.set(time);
+        self.values.replace(open_values(&self.settings_file));
+        self.settings.replace(Settings::from(&self.values.borrow().to_json(), &usual_folder(&self.settings_file)));
+        self.texts.replace(Rc::new(Texts::new(&self.settings.borrow().language, &system_language())));
+    }
+
+    /// Written a moment later, so nobody waits for the disk.
+    fn set(&self, changes: &[(&str, i32)]) {
+        let mut any = false;
+        for (name, value) in changes {
+            any |= self.values.borrow_mut().set(name, Value::from(*value));
+        }
+        if any {
+            self.settings.replace(Settings::from(&self.values.borrow().to_json(), &usual_folder(&self.settings_file)));
+            // SAFETY: the window belongs to this thread.
+            unsafe { SetTimer(TRAY_WINDOW.get(), SAVE_SETTINGS, 350, None) };
+        }
+    }
+
+    fn save_settings(&self) {
+        // SAFETY: as above. Without the timer everything is saved.
+        if unsafe { KillTimer(TRAY_WINDOW.get(), SAVE_SETTINGS) } == 0 {
+            return;
+        }
+        // Someone else wrote it in the meantime, and what they changed counts.
+        if changed(&self.settings_file) != self.values_from.get() {
+            return;
+        }
+        if let Err(why) = self.values.borrow_mut().save(&self.settings_file) {
+            self.log.error(&format!("settings.save: {why}"));
+        }
+        self.values_from.set(changed(&self.settings_file));
+    }
+
+    /// Keeps text, a color or a code in history.
+    fn note(&self, kind: NoteKind, text: &str, format: &str) {
+        if self.settings.borrow().history {
+            let (text, format) = (text.to_owned(), format.to_owned());
+            self.history.jobs().run(move |history| history.add_note(kind, &text, &format));
+        }
+    }
+
+    fn tip(&self, action: &Action) -> String {
+        match action {
+            Action::Tool(tool) => match self.shortcut(tool.id) {
+                Some(shortcut) => format!("{}  ({shortcut})", self.text(tool.label)),
+                None => self.text(tool.label),
+            },
+            Action::More => self.text("More tools"),
+            Action::Color => self.text("Color"),
+            Action::Close => self.text("Close (Esc)"),
+        }
+    }
+
     fn text(&self, text: &str) -> String {
         self.texts.borrow().translate(text).into_owned()
     }
@@ -140,6 +272,7 @@ impl App {
 
     /// `details` are from the system, in its own language.
     fn tell_error(&self, title: &str, body: &str, details: &str) {
+        self.log.error(&format!("{title}: {details}"));
         let body = format!("{}\n{details}", self.text(body));
         self.show(Message { kind: Kind::Error, title: self.text(title), body, ..Default::default() });
     }
@@ -192,14 +325,12 @@ fn start(app: &App, command: &'static str) {
         }
         return;
     }
-    if app.waiting.get().is_some() {
+    if app.waiting.get().is_some() || app.busy.get() {
         return;
     }
     menu::close();
-    // Read each time, so what changes in the settings of the app counts at once.
-    app.settings.replace(Settings::read(&app.settings_file, &files::pictures()));
-    let (language, delay) = (app.settings.borrow().language.clone(), app.settings.borrow().delay);
-    app.texts.replace(Rc::new(Texts::new(&language, &system_language())));
+    app.read_settings();
+    let delay = app.settings.borrow().delay;
     if delay == 0 {
         return begin(app, command);
     }
@@ -233,7 +364,7 @@ fn begin(app: &App, command: &'static str) {
             Ok(area) => region(app, area),
             Err(why) => app.show(Message { kind: Kind::Error, title: app.text("Capture error"), body: app.text(why), ..Default::default() }),
         },
-        "_lastRegion" => match app.last_region.get() {
+        "_lastRegion" => match app.settings.borrow().last_region {
             Some(area) => region(app, area),
             None => {
                 let title = app.text("No previous region");
@@ -262,7 +393,7 @@ fn choose_area(app: &App, command: &str) {
     };
     let tool = if command.starts_with('_') || command == USUAL { app.settings.borrow().first_tool } else { command };
     app.area.set(area);
-    app.overlay.open(&monitor, area, picture, &app.settings.borrow(), tool);
+    app.overlay.open(&monitor, area, picture, &app.settings.borrow(), tool, |action| app.tip(action));
 }
 
 /// All screens. `frozen` is what the capture screen covered, which stays as it was then.
@@ -299,7 +430,7 @@ fn region(app: &App, area: Rect) {
 /// The menu with what is not on the bar.
 fn more_tools(tools: &[Tool], chosen: &str, at: Point) -> Option<&'static str> {
     let app = APP.with(|a| a.borrow().clone())?;
-    let item = |(i, tool): (usize, &Tool)| Item { id: i + 1, text: app.text(tool.label), icon: icon_of(tool.id), chosen: tool.id == chosen, ..Default::default() };
+    let item = |(i, tool): (usize, &Tool)| Item { id: i + 1, text: app.text(tool.label), shortcut: app.shortcut(tool.id).unwrap_or_default(), icon: icon_of(tool.id), chosen: tool.id == chosen };
     let items: Vec<Item> = tools.iter().enumerate().map(item).collect();
     let look = app.look();
     menu::show(app.overlay.window, &items, at, true, &look).map(|id| tools[id - 1].id)
@@ -310,7 +441,7 @@ fn tray_menu(app: &App) {
     let tools = arrange(settings.tool_order.as_deref(), settings.enabled_tools.as_deref());
     let works = |tool: &&Tool| tool.kind != ToolKind::Drawing && COMMANDS.contains(&tool.id);
     let mut items: Vec<Item> = tools.iter().filter(works).map(|tool| Item {
-        id: COMMANDS.iter().position(|c| *c == tool.id).unwrap_or(0) + 1, text: app.text(tool.label), icon: icon_of(tool.id), ..Default::default()
+        id: COMMANDS.iter().position(|c| *c == tool.id).unwrap_or(0) + 1, text: app.text(tool.label), shortcut: app.shortcut(tool.id).unwrap_or_default(), icon: icon_of(tool.id), ..Default::default()
     }).collect();
     items.push(Item::default());
     items.push(Item { id: QUIT, text: app.text("Quit"), icon: "close", ..Default::default() });
@@ -326,6 +457,7 @@ fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
     let Some(app) = APP.with(|a| a.borrow().clone()) else { return };
     if let Outcome::Color(at) = outcome {
         let color = labels::hex(pixels[(at.y * width + at.x) as usize]);
+        app.note(NoteKind::Color, &color, "");
         let title = app.text(if app.copy_text(&color) { "Color copied" } else { "Color picked" });
         let [b, g, r, _] = pixels[(at.y * width + at.x) as usize].to_le_bytes();
         app.show(Message { title, body: color, color: Some(Color::rgb(r, g, b)), ..Default::default() });
@@ -352,7 +484,12 @@ fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
         Outcome::Start(command) => return later(command),
         Outcome::Area(area) => {
             let all = app.area.get();
-            app.last_region.set(Some(Rect::new(area.x + all.x, area.y + all.y, area.w, area.h)));
+            app.set(&[
+                ("LastCaptureRegionX", area.x + all.x),
+                ("LastCaptureRegionY", area.y + all.y),
+                ("LastCaptureRegionWidth", area.w),
+                ("LastCaptureRegionHeight", area.h),
+            ]);
         }
         _ => {}
     }
@@ -365,23 +502,61 @@ fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
 fn keep(app: &App, image: Image) {
     let mut settings = app.settings.borrow().clone();
     if app.copy_only.take() {
-        (settings.copy, settings.save, settings.show_in_folder) = (true, false, false);
+        (settings.copy, settings.save, settings.history, settings.show_in_folder) = (true, false, false, false);
+    }
+    let mut path = settings.save.then(|| files::name_for(&image, &settings, &app.process.borrow()));
+    if settings.save && settings.ask_name {
+        app.busy.set(true);
+        path = files::ask_where_to_save(TRAY_WINDOW.get(), path.as_deref());
+        app.busy.set(false);
+        // The capture is not wanted after all.
+        if path.is_none() {
+            return;
+        }
     }
     if settings.copy && !clipboard::copy(TRAY_WINDOW.get(), &image) {
         app.tell_error("Copy failed", "OddSnap could not copy the capture. The result flow will continue.", "");
     }
-    let shown = if settings.preview || !(settings.copy || settings.save) {
+    let shown = if settings.preview || !(settings.copy || settings.save || settings.history) {
         preview::show(Rc::new(image.clone()), &settings, settings.pin_previews)
     } else {
         None
     };
-    if settings.save {
+    if settings.save || settings.history {
         // The preview does not wait for it.
-        let process = app.process.borrow().clone();
+        let (jobs, log) = (app.history.jobs(), app.log.clone());
+        let (retention, recycle) = (app.values.borrow().int("HistoryRetention"), app.values.borrow().is_on("HistoryRetentionRecyclesFiles"));
         in_background(SAVED, shown.unwrap_or(null_mut()) as usize, move || -> Saved {
-            files::save(&image, &settings, &process).map_err(|why| (why, image))
+            let saved = store(&image, path, &settings, &jobs, &log).map_err(|why| (why, image));
+            history::forget_old(&jobs, retention, recycle);
+            saved
         });
     }
+}
+
+/// Saves it as a file and in history. Without a file it is only in history.
+fn store(image: &Image, path: Option<PathBuf>, settings: &Settings, jobs: &history::Jobs, log: &Arc<Log>) -> std::io::Result<PathBuf> {
+    let (width, height) = (image.width, image.height);
+    if let Some(path) = path {
+        files::save_to(image, &path, settings.jpeg_quality)?;
+        if settings.history {
+            let name = path.to_string_lossy().into_owned();
+            let log = log.clone();
+            jobs.run(move |history| {
+                if let Err(why) = history.track(&name, width, height, Captured::Image, None) {
+                    log.error(&format!("history.track: {why}"));
+                }
+            });
+        }
+        return Ok(path);
+    }
+    let (bytes, ending) = image
+        .file(settings.format, settings.jpeg_quality)
+        .map(|bytes| (bytes, settings.format.ending()))
+        .ok_or_else(|| std::io::Error::other("this picture cannot be saved in the chosen format"))?;
+    let entry = jobs.ask(move |history| history.save_capture(&bytes, ending, width, height));
+    let entry = entry.ok_or_else(|| std::io::Error::other("history could not be read"))??;
+    Ok(PathBuf::from(&entry.path))
 }
 
 /// Does something slow on another thread. `on_message` gets this message with what it gave.
@@ -405,12 +580,16 @@ fn was_read(app: &App, read: Read) {
         }
         Read::Text(Ok(text)) if text.trim().is_empty() => app.tell("OCR", "No text found"),
         // The window with the text is not moved yet, so it is always copied.
-        Read::Text(Ok(text)) => match app.copy_text(&text) {
-            true => app.show(Message { title: app.text("OCR copied"), body: short(&text, 80), ..Default::default() }),
-            false => app.tell("OCR ready", "Clipboard copy failed."),
-        },
+        Read::Text(Ok(text)) => {
+            app.note(NoteKind::Text, &text, "");
+            match app.copy_text(&text) {
+                true => app.show(Message { title: app.text("OCR copied"), body: short(&text, 80), ..Default::default() }),
+                false => app.tell("OCR ready", "Clipboard copy failed."),
+            }
+        }
         Read::Code(None) => app.tell("Scan", "No QR/barcode found"),
         Read::Code(Some((code, picture))) => {
+            app.note(NoteKind::Code, &code.text, code.format);
             let title = app.text(match (code.format == "QR_CODE", app.copy_text(&code.text)) {
                 (true, true) => "QR Code copied",
                 (true, false) => "QR Code found",
@@ -429,9 +608,12 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
     let app = APP.with(|a| a.try_borrow().ok().and_then(|a| a.clone()));
     if let Some(app) = app {
         match (message, l as u32) {
+            // The first is the usual capture, whatever tool that is.
+            (WM_HOTKEY, _) if (2..=COMMANDS.len()).contains(&w) => start(&app, COMMANDS[w - 1]),
             (WM_HOTKEY, _) | (tray::MESSAGE, WM_LBUTTONUP) => start(&app, USUAL),
             (tray::MESSAGE, WM_RBUTTONUP) => tray_menu(&app),
             (START, _) if w < COMMANDS.len() => start(&app, COMMANDS[w]),
+            (WM_TIMER, _) if w == SAVE_SETTINGS => app.save_settings(),
             (WM_TIMER, _) => count_down(&app),
             (READ, _) => was_read(&app, *Box::from_raw(l as *mut Read)),
             (SAVED, _) => {

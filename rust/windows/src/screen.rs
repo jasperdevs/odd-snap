@@ -156,7 +156,10 @@ impl Picture {
         self.width as usize * self.height as usize
     }
 
+    /// For a menu. Windows does not draw one that is still in use here, so nothing can be drawn with `dc` after this.
     pub fn bitmap(&self) -> HBITMAP {
+        // SAFETY: both were made in new.
+        unsafe { SelectObject(self.dc, self.before) };
         self.bitmap
     }
 

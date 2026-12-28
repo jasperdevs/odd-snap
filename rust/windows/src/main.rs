@@ -8,6 +8,8 @@ mod files;
 #[cfg(windows)]
 mod graphics_card;
 #[cfg(windows)]
+mod history;
+#[cfg(windows)]
 mod menu;
 #[cfg(windows)]
 mod ocr;
@@ -47,7 +49,8 @@ fn main() -> std::process::ExitCode {
         Some("--test-clipboard") => selftest::clipboard(),
         _ => {
             let after = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1));
-            let settings = after("--settings").map_or_else(files::settings, std::path::PathBuf::from);
+            // Never what the released OddSnap keeps.
+            let settings = after("--settings").map_or_else(files::test_settings, std::path::PathBuf::from);
             windows_app::run(settings, args.iter().any(|a| a == "--made-up-screen"))
         }
     }

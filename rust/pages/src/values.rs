@@ -118,6 +118,10 @@ impl Values {
         write_whole(path, &text).or_else(|_| fs::write(path, &text))
     }
 
+    pub fn to_json(&self) -> Value {
+        Value::Object(self.all.clone())
+    }
+
     /// Null for a name that does not exist. A secret is as it is in the file.
     pub fn get(&self, key: &str) -> &Value {
         get(&self.all, key).unwrap_or(&NULL)

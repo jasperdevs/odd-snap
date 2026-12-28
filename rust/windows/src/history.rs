@@ -1,0 +1,122 @@
+//! History on a thread of its own, so nobody waits for the database. Things happen in the order they were asked for.
+
+use crate::files;
+use oddsnap_core::log::Log;
+use oddsnap_history::{History, Host, Places, Retention};
+use std::path::PathBuf;
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::Arc;
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+/// It gets nothing when history could not be read.
+type Job = Box<dyn FnOnce(Option<&History>) + Send>;
+
+/// Looking for captures whose file is gone takes a while.
+const LOOK_AGAIN: Duration = Duration::from_secs(600);
+
+pub struct Worker {
+    jobs: Option<Sender<Job>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Worker {
+    /// History is read when it is first used.
+    pub fn new(places: fn(PathBuf) -> Places, folder: PathBuf, log: Arc<Log>) -> Self {
+        let (jobs, waiting) = channel();
+        let thread = std::thread::spawn(move || work(&waiting, || places(folder.clone()), &log));
+        Self { jobs: Some(jobs), thread: Some(thread) }
+    }
+
+    /// The jobs can come from every thread.
+    pub fn jobs(&self) -> Jobs {
+        Jobs(self.jobs.clone().expect("only gone in drop"))
+    }
+}
+
+impl Drop for Worker {
+    /// Waits until everything is written.
+    fn drop(&mut self) {
+        self.jobs = None;
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct Jobs(Sender<Job>);
+
+impl Jobs {
+    pub fn run(&self, job: impl FnOnce(&History) + Send + 'static) {
+        self.send(Box::new(|history| {
+            history.map(job);
+        }));
+    }
+
+    /// Waits for what it gives. None when history could not be read.
+    pub fn ask<T: Send + 'static>(&self, job: impl FnOnce(&History) -> T + Send + 'static) -> Option<T> {
+        let (answer, wait) = channel();
+        self.send(Box::new(move |history| {
+            let _ = answer.send(history.map(job));
+        }));
+        wait.recv().ok().flatten()
+    }
+
+    fn send(&self, job: Job) {
+        // The thread only ends after the last sender is gone.
+        let _ = self.0.send(job);
+    }
+}
+
+fn work(jobs: &Receiver<Job>, places: impl Fn() -> Places, log: &Arc<Log>) {
+    let mut history: Option<History> = None;
+    let mut looked: Option<Instant> = None;
+    while let Ok(job) = jobs.recv() {
+        let mut next = Some(job);
+        while let Some(job) = next {
+            if history.is_none() {
+                history = open(places(), log);
+            }
+            job(history.as_ref());
+            // A moment later, so many changes are written at once.
+            next = jobs.recv_timeout(Duration::from_millis(250)).ok();
+        }
+        let Some(history) = &history else { continue };
+        if let Err(error) = history.flush() {
+            log.error(&format!("history.save: {error}"));
+        }
+        if looked.is_none_or(|time| time.elapsed() > LOOK_AGAIN) {
+            looked = Some(Instant::now());
+            history.prune_missing();
+        }
+        history.clean_up();
+    }
+}
+
+fn open(places: Places, log: &Arc<Log>) -> Option<History> {
+    let to = log.clone();
+    let host = Host {
+        now: Box::new(files::moment),
+        recycle: Box::new(|path| Ok(files::recycle(path))),
+        log: Box::new(move |what| to.warning(what)),
+    };
+    let history = History::new(places, host);
+    match history.load() {
+        Ok(()) => Some(history),
+        Err(error) => {
+            log.error(&format!("history.load: {error}"));
+            // It would look empty, and be saved like that.
+            history.abandon();
+            None
+        }
+    }
+}
+
+/// How long history is kept, with the numbers of the settings file.
+pub fn forget_old(jobs: &Jobs, retention: i64, recycle: bool) {
+    let retention = Retention::from_number(retention as u64);
+    if retention != Retention::Always {
+        jobs.run(move |history| history.prune(retention, recycle));
+    }
+}

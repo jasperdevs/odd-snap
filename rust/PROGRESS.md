@@ -14,28 +14,37 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
   To be tried with one small page first.
 
 - A preview button that does not work yet is hidden, so none does nothing.
+- The test program keeps everything in `%APPDATA%\OddSnap Rust test` and its shortcut is Ctrl+Alt+Shift+S, so it never
+  touches the released OddSnap. At the switch that folder and the way to start change.
 - On "auto", Windows in zh-CN, zh-TW or pt-AO gets English, as in the C# app. Probably a bug there; kept for now.
 
 ## Parts
 | Part | State | Checked how |
 |---|---|---|
-| Capture screen, bar, rectangle, freeform, picking a window, all monitors, turned and HDR monitors, pointer in the picture (Windows) | works on one ordinary monitor. Not tried on a real second, turned or HDR monitor. Center select, color picker, size label, lens and guides work too. Reading text and codes works. Left: stickers, drawing, scrolling, active window, delay, resizing first, parts of windows, round corners of windows | `--test`, whole program on a hidden desktop |
+| Capture screen, bar, rectangle, freeform, picking a window, all monitors, turned and HDR monitors, pointer in the picture (Windows) | works on one ordinary monitor. Not tried on a real second, turned or HDR monitor. Center select, color picker, size label, lens and guides work too. Reading text and codes, whole screen, active window, last region, copy only, delay, tips on the bar, and the menus of the tray and of "more" work. Shortcuts are taken from the settings. Left: stickers, drawing, scrolling, resizing first, parts of windows, round corners of windows, largest size and file size, shortcuts with the Win key that Windows holds | `--test`, whole program on a hidden desktop. Active window only up to its message (there are no other windows there), and no shortcut was pressed on a real keyboard |
 | Copy and save (PNG, JPEG, BMP) | works | tests from C#, `--test-clipboard`, hidden desktop |
-| Languages | all texts and rules moved, not used by the screens yet. Adds 9 MB: pack them. Mac and Linux wording left | 8 tests |
-| History files | database, search and moving old lists work; not used by the app yet | 50 tests. Being checked both ways with the C# code |
+| Languages | all texts and rules moved and used by what is shown so far. Adds 9 MB: pack them. Mac and Linux wording left | 8 tests |
+| History files | database, search and moving old lists work, and captures, colors, texts and codes are kept in it. Left: the window with history, reading text in pictures for the search, forgetting one that is deleted from its preview | 52 tests. Both ways with the C# code: all fields, 144 searches, 176 damaged files |
 | Uploads | all 23 services, not used by the app yet. Secrets still have to be opened by the Windows part | 65 tests with servers on this PC. No real service was tried |
 | Preview (Windows) | shows, stays, pins, stacks, fades or slides, close, save, copy, delete, folder, copy path. Left: dragging it out, messages with text, share, edit, float, AI, upload, Office, print, PDF, copy text, smaller | sizes and timing against the C# tests, `--test-preview`, hidden desktop. Not run: delete, save dialog, opening the folder |
 | Builds on Mac and Linux | workflow written, never ran: the branch is not pushed | |
 | Messages | cards with text, color, picture and a button, translated | Shown on a hidden desktop and looked at, also in Arabic |
 | Reading text and codes | Windows reads the text; the window with the text and the languages to choose from are left | A test reads back what Windows wrote. 11 kinds of codes are found |
-| Drawing tools, recording, settings pages as data | started | |
+| Settings file and pages as data | every setting, type, usual value and text; the last region is saved. Left: drawing the pages (being tried), secrets with the encryption of Windows | 39 tests, checked against the C# settings |
+| Log | a file per day, without secrets | tests |
+| Recording | the engine: MP4, WebM, MKV, GIF, sound, pausing, trimming, captions, FFmpeg. Left: all windows for it, listening with Whisper, HDR on the graphics card, sources on Mac and Linux | 74 tests; four short recordings of made-up pictures measured with ffprobe. Not tried: microphone, camera, clicks and keys, HDR, long ones, a real screen from start to end |
+| Drawing tools, stickers | started | |
 | Everything else | see `FEATURES.md` | |
+
+## Found in the C# app, not fixed there
+- History: a repair that is interrupted loses everything, and one that skips a row deletes the damaged original.
+- Two copies that are open at once write over each other's lists of texts, colors and codes.
 
 ## Packages used
 All MIT or Apache, some with BSD-3, ISC or Unicode-3.0 parts below them.
 - System calls: windows-sys, windows
 - Codes: rxing (the same library as now, in Rust; brings chrono, num, regex, encoding_rs, codepage-437)
-- Pictures and settings: png, jpeg-encoder (also IJG), serde_json
+- Pictures and settings: png, jpeg-encoder (also IJG), serde_json, regex-lite (for the log)
 - History: rusqlite (with SQLite, public domain), sha1, sha2
 - Uploads: ureq, native-tls, suppaftp, russh, russh-sftp, tokio, url, percent-encoding, base64, hmac, getrandom
 

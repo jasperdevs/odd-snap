@@ -1349,6 +1349,7 @@ version = "0.0.1"
 dependencies = [
  "jpeg-encoder",
  "png",
+ "regex-lite",
  "serde_json",
 ]
 
@@ -1430,7 +1431,9 @@ name = "oddsnap-windows"
 version = "0.0.1"
 dependencies = [
  "oddsnap-core",
+ "oddsnap-history",
  "oddsnap-languages",
+ "oddsnap-pages",
  "oddsnap-reading",
  "windows",
  "windows-sys 0.61.2",
@@ -1765,6 +1768,12 @@ dependencies = [
  "memchr",
  "regex-syntax",
 ]
+
+[[package]]
+name = "regex-lite"
+version = "0.1.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cab834c73d247e67f4fae452806d17d3c7501756d98c8808d7c9c7aa7d18f973"
 
 [[package]]
 name = "regex-syntax"

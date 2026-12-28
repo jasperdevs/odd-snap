@@ -311,7 +311,7 @@ fn save_as(window: HWND, image: &Image, path: Option<&Path>) {
         return;
     };
     if let Some(chosen) = files::ask_where_to_save(window, path) {
-        if files::save_to(image, &chosen).is_err() {
+        if files::save_to(image, &chosen, 92).is_err() {
             files::beep();
         }
     }

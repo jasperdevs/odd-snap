@@ -6,10 +6,13 @@ use oddsnap_core::settings::Settings;
 use std::io::{Error, Result};
 use std::path::{Path, PathBuf};
 use std::ptr::null_mut;
+use std::time::SystemTime;
+use oddsnap_history::Now;
 use windows_sys::core::GUID;
-use windows_sys::Win32::Foundation::{CloseHandle, HWND};
+use windows_sys::Win32::Foundation::{CloseHandle, FILETIME, HWND};
+use windows_sys::Win32::Storage::FileSystem::FileTimeToLocalFileTime;
 use windows_sys::Win32::System::Com::CoTaskMemFree;
-use windows_sys::Win32::System::SystemInformation::GetLocalTime;
+use windows_sys::Win32::System::SystemInformation::{GetLocalTime, GetSystemTimeAsFileTime};
 use windows_sys::Win32::System::Threading::*;
 use windows_sys::Win32::System::Diagnostics::Debug::MessageBeep;
 use windows_sys::Win32::UI::Controls::Dialogs::*;
@@ -31,14 +34,23 @@ fn known(folder: &GUID) -> PathBuf {
     }
 }
 
-/// Where the installed app keeps its settings.
-pub fn settings() -> PathBuf {
-    known(&FOLDERID_RoamingAppData).join("OddSnap").join("settings.json")
+/// Until this replaces the released OddSnap it has a folder of its own, and touches nothing of the other one.
+pub fn test_settings() -> PathBuf {
+    known(&FOLDERID_RoamingAppData).join("OddSnap Rust test").join("settings.json")
 }
 
-/// Where captures go when no other folder was chosen.
-pub fn pictures() -> PathBuf {
-    known(&FOLDERID_Pictures).join("OddSnap")
+/// For history: the time, and how far it is ahead of UTC here.
+pub fn moment() -> Now {
+    let utc = SystemTime::now();
+    let count = |t: FILETIME| i64::from(t.dwHighDateTime) << 32 | i64::from(t.dwLowDateTime);
+    // SAFETY: only fills in numbers.
+    let ahead = unsafe {
+        let (mut here, mut time) = (std::mem::zeroed(), std::mem::zeroed());
+        GetSystemTimeAsFileTime(&mut time);
+        FileTimeToLocalFileTime(&time, &mut here);
+        count(here) - count(time)
+    };
+    Now { utc, offset_minutes: (ahead / 600_000_000) as i32 }
 }
 
 pub fn now() -> Time {
@@ -77,28 +89,24 @@ pub fn process_in_front() -> String {
     }
 }
 
-pub fn save(image: &Image, settings: &Settings, process: &str) -> Result<PathBuf> {
+/// A name that is still free.
+pub fn name_for(image: &Image, settings: &Settings, process: &str) -> PathBuf {
     let (time, random) = (now(), file_name::random());
     let facts = Facts { time, random: &random, width: image.width, height: image.height, process };
     let name = file_name::format(&settings.file_name, &facts);
     let folder = file_name::folder(&settings.folder, settings.monthly_folders, time);
-    let bytes = image
-        .file(settings.format, settings.jpeg_quality)
-        .ok_or_else(|| Error::other("this picture cannot be saved in the chosen format"))?;
-    let path = file_name::available(&folder, &name, settings.format.ending());
-    file_name::write(&path, &bytes)?;
-    Ok(path)
+    file_name::available(&folder, &name, settings.format.ending())
 }
 
 /// In the format that its ending says.
-pub fn save_to(image: &Image, path: &Path) -> Result<()> {
+pub fn save_to(image: &Image, path: &Path, jpeg_quality: u8) -> Result<()> {
     let ending = path.extension().unwrap_or_default().to_ascii_lowercase();
     let format = match ending.to_str() {
         Some("jpg" | "jpeg") => Format::Jpeg,
         Some("bmp") => Format::Bmp,
         _ => Format::Png,
     };
-    let bytes = image.file(format, 92).ok_or_else(|| Error::other("this picture cannot be saved in that format"))?;
+    let bytes = image.file(format, jpeg_quality).ok_or_else(|| Error::other("this picture cannot be saved in that format"))?;
     file_name::write(path, &bytes)
 }
 

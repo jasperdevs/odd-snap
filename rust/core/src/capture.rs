@@ -81,6 +81,9 @@ pub struct CaptureScreen {
     tool: &'static str,
     color: Color,
     hovered: Option<usize>,
+    /// What each button of the bar does, in the language of the user.
+    tips: Vec<String>,
+    tip_is_shown: bool,
     pointer: Option<Point>,
     /// Whether Shift is down.
     shift: bool,
@@ -112,6 +115,8 @@ impl CaptureScreen {
             tool: "rect",
             color: Color::rgb(255, 0, 0),
             hovered: None,
+            tips: Vec::new(),
+            tip_is_shown: false,
             pointer: None,
             shift: false,
             pressed_button: None,
@@ -139,6 +144,31 @@ impl CaptureScreen {
 
     pub fn set_shift(&mut self, shift: bool) {
         self.shift = shift;
+    }
+
+    /// One for each button of the bar.
+    pub fn set_tips(&mut self, tips: Vec<String>) {
+        self.tips = tips;
+    }
+
+    /// Whether `show_tip` should be called a moment later, if the pointer is still there.
+    pub fn waits_for_tip(&self) -> bool {
+        self.hovered.is_some() && !self.tip_is_shown
+    }
+
+    pub fn show_tip(&mut self) -> Change {
+        self.with_labels(|s| {
+            s.tip_is_shown = s.hovered.is_some();
+            Change::default()
+        })
+    }
+
+    /// The tip next to its button, and its text.
+    fn tip(&self) -> Option<(Rect, &str)> {
+        let button = self.hovered.filter(|_| self.tip_is_shown && !self.bar_is_hidden())?;
+        let text = self.tips.get(button)?;
+        let size = labels::tip(&self.look, &mut *self.fonts.borrow_mut(), text);
+        Some((labels::place_tip(&self.look, size, self.bar.buttons[button].1, self.bar.area, self.size), text))
     }
 
     pub fn bar(&self) -> &Bar {
@@ -177,6 +207,9 @@ impl CaptureScreen {
         }
         if !self.bar_is_hidden() {
             self.bar.draw(&mut canvas, icons, &self.look, self.tool, self.hovered, self.color);
+        }
+        if let Some((at, text)) = self.tip() {
+            labels::draw_tip(&mut canvas, &self.look, &mut *self.fonts.borrow_mut(), text, at);
         }
         let Some(pointer) = self.pointer else { return };
         let (size, lens) = self.labels();
@@ -230,12 +263,12 @@ impl CaptureScreen {
 
     /// Does something and adds what changes because the labels follow the pointer.
     fn with_labels(&mut self, act: impl FnOnce(&mut Self) -> Change) -> Change {
-        let state = |s: &Self| (s.labels(), s.guides_are_shown().then_some(s.pointer));
+        let state = |s: &Self| (s.labels(), s.guides_are_shown().then_some(s.pointer), s.tip().map_or(Rect::EMPTY, |(at, _)| at));
         let before = state(self);
         let mut change = act(self);
         let after = state(self);
         if before != after || change.redraw != Rect::EMPTY {
-            for part in [before.0 .0, before.0 .1, after.0 .0, after.0 .1] {
+            for part in [before.0 .0, before.0 .1, before.2, after.0 .0, after.0 .1, after.2] {
                 change.redraw = change.redraw.union(part);
             }
         }
@@ -291,6 +324,8 @@ impl CaptureScreen {
         }
         let redraw = [self.hovered, hovered].iter().flatten().fold(Rect::EMPTY, |all, i| all.union(self.bar.buttons[*i].1));
         self.hovered = hovered;
+        // From one button to the next it goes along.
+        self.tip_is_shown &= hovered.is_some();
         Change { redraw: redraw.union(outline.redraw), outcome: None }
     }
 
@@ -494,6 +529,28 @@ mod tests {
 
     fn p(x: i32, y: i32) -> Point {
         Point { x, y }
+    }
+
+    #[test]
+    fn a_tip_comes_with_the_pointer_and_goes_away() {
+        let mut s = screen();
+        s.set_tips((0..s.bar().buttons.len()).map(|i| format!("Tool {i}")).collect());
+        let middle = |s: &CaptureScreen, i: usize| {
+            let b = s.bar().buttons[i].1;
+            p(b.x + b.w / 2, b.y + b.h / 2)
+        };
+        s.pointer_moved(middle(&s, 1));
+        assert!(s.waits_for_tip() && s.tip().is_none());
+        let change = s.show_tip();
+        let (first, text) = s.tip().map(|(at, text)| (at, text.to_owned())).unwrap();
+        assert_eq!((text.as_str(), change.redraw), ("Tool 1", first));
+        assert!(!s.waits_for_tip() && first.y > s.bar().area.bottom());
+        let change = s.pointer_moved(middle(&s, 2));
+        let (second, text) = s.tip().unwrap();
+        assert_eq!(text, "Tool 2");
+        assert_eq!(change.redraw.intersect(first.union(second)), first.union(second));
+        s.pointer_moved(p(5, H - 5));
+        assert!(s.tip().is_none() && !s.waits_for_tip());
     }
 
     #[test]
