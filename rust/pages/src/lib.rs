@@ -13,6 +13,7 @@
 //! - Mac and Linux: AES-256-GCM. The key is the 32 bytes of `secrets.key` next to the settings file, which only the user
 //!   can read. The bytes are a nonce of 12, a tag of 16 and then the text, with `ENTROPY` as associated data.
 
+mod app;
 mod base64;
 mod buttons;
 mod clean;
@@ -25,8 +26,10 @@ mod tests;
 mod tools;
 mod uploads;
 mod values;
+pub mod words;
 
-pub use buttons::{PreviewButton, BUTTONS, DRAG_HERE, DROP_HERE};
+pub use app::{ask, App, ButtonState, Concern};
+pub use buttons::{PreviewButton, BUTTONS, DRAG_HERE, DROP_HERE, SPOTS};
 pub use content::pages;
 pub use keys::is_secret;
 pub use search::{search, Found, Hit};
@@ -104,6 +107,9 @@ pub enum Icon {
     /// Filled outlines on a square of 16, with their colours. `None` is the colour of text.
     Drawing(&'static [(Option<u32>, &'static str)]),
 }
+
+/// OddSnap without the tile around it, 40 wide and 35 high. White on dark, and #0B2FB8 on light.
+pub const LOGO: &str = "M0.3,1.8 L0.0,2.4 L0.2,3.1 L6.8,11.9 L7.1,12.7 L7.0,13.4 L6.3,14.2 L1.1,15.5 L0.9,15.7 L0.6,16.3 L0.6,18.9 L0.9,19.4 L1.3,19.7 L6.0,20.8 L6.7,21.3 L7.1,22.1 L7.0,22.7 L6.8,23.1 L0.1,32.1 L0.1,33.0 L1.8,34.9 L2.3,35.1 L3.1,34.9 L13.1,27.9 L14.0,27.5 L14.7,27.6 L15.4,28.2 L17.9,34.0 L18.5,34.5 L21.3,34.5 L21.8,34.3 L22.2,33.8 L24.4,28.3 L25.0,27.7 L25.7,27.5 L26.6,27.7 L37.1,35.0 L37.6,35.1 L38.0,35.0 L39.7,33.3 L40.0,32.7 L39.8,32.0 L33.2,23.2 L32.9,22.4 L33.0,21.7 L33.7,20.9 L38.8,19.6 L39.1,19.4 L39.4,18.9 L39.4,16.2 L39.1,15.7 L38.7,15.4 L33.9,14.3 L33.2,13.8 L32.9,13.0 L32.9,12.4 L33.1,12.0 L39.9,3.0 L39.9,2.1 L38.1,0.2 L37.6,0.0 L36.9,0.2 L26.8,7.2 L26.0,7.6 L25.3,7.5 L24.5,6.9 L22.1,1.1 L21.5,0.6 L18.7,0.6 L18.1,0.8 L17.7,1.3 L15.5,6.8 L14.9,7.4 L14.3,7.6 L13.4,7.4 L2.9,0.1 L2.3,0.0 L2.0,0.1z M12.0,12.4 L12.4,12.0 L12.9,11.8 L27.1,11.8 L27.5,12.0 L28.1,12.8 L28.1,22.3 L28.0,22.7 L27.6,23.1 L27.1,23.3 L12.8,23.3 L12.4,23.1 L11.9,22.3 L11.9,12.8z";
 
 pub struct Page {
     pub title: &'static str,

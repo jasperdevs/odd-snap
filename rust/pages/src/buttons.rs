@@ -56,6 +56,20 @@ pub const BUTTONS: [PreviewButton; 17] = [
 pub const DRAG_HERE: &str = "Drag a button here to take it off the preview.";
 pub const DROP_HERE: &str = "Drop to take it off";
 
+/// Where a button can be, in the order that the keyboard goes through them, with the text for "{0} spot".
+pub const SPOTS: [(Slot, &str); 10] = [
+    (Slot::TopLeft, "top-left"),
+    (Slot::TopInnerLeft, "top inner-left"),
+    (Slot::TopCenter, "top center"),
+    (Slot::TopInnerRight, "top inner-right"),
+    (Slot::TopRight, "top-right"),
+    (Slot::BottomLeft, "bottom-left"),
+    (Slot::BottomInnerLeft, "bottom inner-left"),
+    (Slot::BottomCenter, "bottom center"),
+    (Slot::BottomInnerRight, "bottom inner-right"),
+    (Slot::BottomRight, "bottom-right"),
+];
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Layout([(bool, i64); 17]);
 

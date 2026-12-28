@@ -1,0 +1,365 @@
+//! Writes pages as XAML, the text format for the controls of Windows. What has a name in it is filled in, shown and
+//! hidden later, by `window.rs`.
+
+use oddsnap_languages::Texts;
+use oddsnap_pages::{Choice, Control, Group, Icon, Kind, List, More, Page, Row};
+use std::fmt::Write;
+
+const NAMESPACES: &str = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" \
+                          xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"";
+const OPENS_PAGE: char = '\u{e8a7}';
+const PLAY: char = '\u{e768}';
+
+/// Where a control is: its group, its row and its own number.
+pub type At = (usize, usize, usize);
+
+pub fn name((group, row, control): At) -> String {
+    format!("c{group}_{row}_{control}")
+}
+
+/// For between quotes. A { at the start would be a command.
+pub fn quoted(text: &str) -> String {
+    let start = if text.starts_with('{') { "{}" } else { "" };
+    let text = text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\n', "&#10;");
+    format!("{start}{text}")
+}
+
+/// Adds the names of the formats to the first element.
+pub fn whole(xaml: &str) -> String {
+    let at = xaml.find([' ', '>', '/']).unwrap_or(xaml.len());
+    format!("{} {NAMESPACES}{}", &xaml[..at], &xaml[at..])
+}
+
+/// A list that `lists.rs` fills.
+pub fn list_of(row: &Row) -> Option<List> {
+    row.controls.iter().find_map(|c| if let Kind::List(list) = c.kind { Some(list) } else { None })
+}
+
+/// The whole row is one button.
+pub fn is_button(row: &Row) -> bool {
+    match &row.controls[..] {
+        [Control { kind: Kind::Link(_), .. }] => true,
+        [Control { kind: Kind::Button { label, .. }, .. }] => label.is_empty(),
+        _ => false,
+    }
+}
+
+/// Text needs all the room it can get, unless the row has an icon and could hold it.
+fn is_below(row: &Row, control: &Control) -> bool {
+    match control.kind {
+        Kind::Text { lines, tags, .. } => lines || !tags.is_empty() || row.icon.is_none(),
+        Kind::Secret => row.icon.is_none(),
+        _ => false,
+    }
+}
+
+pub struct Writer<'a> {
+    pub texts: &'a Texts,
+    pub more: &'a dyn Fn(More) -> Vec<Choice>,
+}
+
+impl Writer<'_> {
+    fn text(&self, text: &str) -> String {
+        quoted(&self.texts.translate(text))
+    }
+
+    pub fn page(&self, page: &Page) -> String {
+        let mut groups = String::new();
+        let mut fold = None;
+        for (g, group) in page.groups.iter().enumerate() {
+            if fold != group.fold {
+                if fold.is_some() {
+                    groups += "</StackPanel>";
+                }
+                if let Some(title) = group.fold {
+                    let title = self.text(title);
+                    write!(
+                        groups,
+                        "<ToggleButton x:Name=\"f{g}\" Style=\"{{StaticResource CardButton}}\" Margin=\"0,20,0,4\" \
+                         AutomationProperties.Name=\"{title}\"><Grid><Grid.ColumnDefinitions><ColumnDefinition/>\
+                         <ColumnDefinition Width=\"Auto\"/></Grid.ColumnDefinitions>\
+                         <TextBlock Style=\"{{StaticResource Text}}\" Text=\"{title}\" VerticalAlignment=\"Center\"/>\
+                         <TextBlock x:Name=\"f{g}arrow\" Grid.Column=\"1\" Style=\"{{StaticResource Icon}}\" FontSize=\"12\" \
+                         Text=\"&#xE70D;\"/></Grid></ToggleButton><StackPanel x:Name=\"p{g}\" Visibility=\"Collapsed\">"
+                    )
+                    .unwrap();
+                }
+                fold = group.fold;
+            }
+            groups += &self.group(g, group);
+        }
+        if fold.is_some() {
+            groups += "</StackPanel>";
+        }
+        format!(
+            "<ScrollViewer IsTabStop=\"False\" HorizontalScrollMode=\"Disabled\" VerticalScrollBarVisibility=\"Auto\">\
+             <Grid Margin=\"24,0,24,24\"><Grid.ColumnDefinitions><ColumnDefinition MaxWidth=\"1000\"/></Grid.ColumnDefinitions>\
+             <StackPanel>{groups}</StackPanel></Grid></ScrollViewer>"
+        )
+    }
+
+    fn group(&self, g: usize, group: &Group) -> String {
+        let mut text = format!("<StackPanel x:Name=\"g{g}\" Margin=\"0,{},0,0\">", if g == 0 { 4 } else { 20 });
+        if !group.title.is_empty() {
+            write!(
+                text,
+                "<StackPanel Orientation=\"Horizontal\" Spacing=\"8\" Margin=\"0,0,0,8\"><TextBlock \
+                 Style=\"{{StaticResource Section}}\" AutomationProperties.HeadingLevel=\"Level2\" Text=\"{}\"/>",
+                self.text(group.title)
+            )
+            .unwrap();
+            for badge in group.badges {
+                write!(
+                    text,
+                    "<Border Background=\"{{ThemeResource TagFill}}\" CornerRadius=\"4\" Padding=\"6,1,6,2\">\
+                     <TextBlock Style=\"{{StaticResource Small}}\" Text=\"{}\"/></Border>",
+                    self.text(badge)
+                )
+                .unwrap();
+            }
+            text += "</StackPanel>";
+        }
+        if !group.description.is_empty() {
+            let description = self.text(group.description);
+            write!(text, "<TextBlock Style=\"{{StaticResource Small}}\" Margin=\"0,-6,0,8\" Text=\"{description}\"/>").unwrap();
+        }
+        for (r, row) in group.rows.iter().enumerate() {
+            text += &self.row(g, r, row);
+        }
+        text + "</StackPanel>"
+    }
+
+    fn row(&self, g: usize, r: usize, row: &Row) -> String {
+        let is_tools = matches!(list_of(row), Some(List::ToolbarTools | List::MoreTools | List::OtherShortcuts));
+        if is_tools {
+            return format!(
+                "<Border x:Name=\"r{g}_{r}\" Style=\"{{StaticResource Card}}\" Padding=\"0\"><StackPanel x:Name=\"l{g}_{r}\"/></Border>"
+            );
+        }
+        let mut inside = String::from(
+            "<Grid VerticalAlignment=\"Center\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"Auto\"/>\
+             <ColumnDefinition MinWidth=\"140\"/><ColumnDefinition Width=\"Auto\"/></Grid.ColumnDefinitions>\
+             <Grid.RowDefinitions><RowDefinition/><RowDefinition Height=\"Auto\"/></Grid.RowDefinitions>",
+        );
+        if let Some(icon) = row.icon {
+            inside += &picture(icon);
+        }
+        inside += "<StackPanel Grid.Column=\"1\" VerticalAlignment=\"Center\" Margin=\"0,0,16,0\">";
+        if !row.title.is_empty() {
+            let title = self.text(row.title);
+            let title_block = format!("<TextBlock Style=\"{{StaticResource Text}}\" Text=\"{title}\"/>");
+            inside += &match row.web {
+                Some(_) => format!(
+                    "<HyperlinkButton x:Name=\"w{g}_{r}\" AutomationProperties.Name=\"{title}\">{title_block}</HyperlinkButton>"
+                ),
+                None => title_block,
+            };
+        }
+        write!(inside, "<TextBlock x:Name=\"d{g}_{r}\" Style=\"{{StaticResource Small}}\" Margin=\"0,2,0,0\"/></StackPanel>").unwrap();
+
+        if is_button(row) {
+            let (control, glyph) = match row.controls[0].kind {
+                Kind::Link(_) => (&row.controls[0], OPENS_PAGE),
+                _ => (&row.controls[0], PLAY),
+            };
+            return format!(
+                "<Button x:Name=\"{}\" Style=\"{{StaticResource CardButton}}\" {}>{inside}<TextBlock Grid.Column=\"2\" \
+                 Style=\"{{StaticResource Icon}}\" FontSize=\"16\" Text=\"{glyph}\"/></Grid></Button>",
+                name((g, r, 0)),
+                self.spoken(row, control)
+            );
+        }
+        let (mut right, mut below) = (String::new(), String::new());
+        for (c, control) in row.controls.iter().enumerate() {
+            let side = if is_below(row, control) { &mut below } else { &mut right };
+            *side += &self.control((g, r, c), row, control);
+        }
+        if let Some(list) = list_of(row) {
+            let side = if list == List::PreviewButtons || list == List::UnusedButtons { &mut below } else { &mut right };
+            write!(side, "<StackPanel x:Name=\"l{g}_{r}\" Margin=\"0,8,0,4\"/>").unwrap();
+        }
+        write!(
+            inside,
+            "<StackPanel Grid.Column=\"2\" Orientation=\"Horizontal\" Spacing=\"8\" VerticalAlignment=\"Center\">{right}</StackPanel>\
+             <StackPanel Grid.Row=\"1\" Grid.ColumnSpan=\"3\">{below}</StackPanel></Grid>"
+        )
+        .unwrap();
+        // A row that only says something needs less room.
+        let height = if row.controls.is_empty() { " MinHeight=\"0\"" } else { "" };
+        format!("<Border x:Name=\"r{g}_{r}\" Style=\"{{StaticResource Card}}\"{height}>{inside}</Border>")
+    }
+
+    /// What a screen reader says, and what appears when the pointer is on it.
+    fn spoken(&self, row: &Row, control: &Control) -> String {
+        let title = if control.name.is_empty() { row.title } else { control.name };
+        let help = if control.hint.is_empty() { row.description } else { control.hint };
+        let mut text = format!("AutomationProperties.Name=\"{}\"", self.text(title));
+        if !help.is_empty() {
+            write!(text, " AutomationProperties.HelpText=\"{}\"", self.text(help)).unwrap();
+        }
+        if !control.hint.is_empty() {
+            write!(text, " ToolTipService.ToolTip=\"{}\"", self.text(control.hint)).unwrap();
+        }
+        text
+    }
+
+    fn control(&self, at: At, row: &Row, control: &Control) -> String {
+        let name = name(at);
+        let common = format!("x:Name=\"{name}\" {}", self.spoken(row, control));
+        match &control.kind {
+            Kind::Switch => format!("<ToggleSwitch {common} OnContent=\"\" OffContent=\"\" Margin=\"0,0,-10,0\"/>"),
+            Kind::Choice { choices, more, .. } => {
+                let more = more.map(|more| (self.more)(more)).unwrap_or_default();
+                let mut items = String::new();
+                for choice in choices.iter().chain(&more) {
+                    let label = if choice.is_name { quoted(&choice.label) } else { self.text(&choice.label) };
+                    write!(items, "<ComboBoxItem Content=\"{label}\"/>").unwrap();
+                }
+                format!("<ComboBox {common} MaxWidth=\"280\" MaxDropDownHeight=\"400\">{items}</ComboBox>")
+            }
+            Kind::Number { .. } => format!("<TextBox {common} Width=\"120\" InputScope=\"Number\"/>"),
+            Kind::Slider { min, max, step, .. } => format!(
+                "<TextBlock x:Name=\"{name}text\" Style=\"{{StaticResource Text}}\" VerticalAlignment=\"Center\"/>\
+                 <Slider {common} Width=\"160\" Minimum=\"{min}\" Maximum=\"{max}\" StepFrequency=\"{step}\" \
+                 SmallChange=\"{step}\" LargeChange=\"{step}\" IsThumbToolTipEnabled=\"False\"/>"
+            ),
+            Kind::Text { placeholder, lines, code, tags } => {
+                let size = match (is_below(row, control), lines) {
+                    (true, true) => "Margin=\"0,8,0,4\" MinHeight=\"76\" MaxHeight=\"200\" AcceptsReturn=\"True\" TextWrapping=\"Wrap\"",
+                    (true, false) => "Margin=\"0,8,0,4\"",
+                    _ => "Width=\"240\"",
+                };
+                let direction = if *code { " FlowDirection=\"LeftToRight\"" } else { "" };
+                let mut text =
+                    format!("<TextBox {common} {size}{direction} PlaceholderText=\"{}\" IsSpellCheckEnabled=\"False\"/>", self.text(placeholder));
+                if !tags.is_empty() {
+                    text += "<VariableSizedWrapGrid Orientation=\"Horizontal\" ItemWidth=\"128\" ItemHeight=\"36\" Margin=\"0,4,0,0\">";
+                    for (n, (tag, label)) in tags.iter().enumerate() {
+                        write!(
+                            text,
+                            "<Button x:Name=\"{name}tag{n}\" HorizontalAlignment=\"Stretch\" Margin=\"0,0,4,4\" Padding=\"4,2,4,4\" \
+                             MinHeight=\"0\" FontSize=\"12\" ToolTipService.ToolTip=\"{}\" Content=\"{}\"/>",
+                            quoted(tag),
+                            self.text(label)
+                        )
+                        .unwrap();
+                    }
+                    text += "</VariableSizedWrapGrid>";
+                }
+                text
+            }
+            Kind::Secret => {
+                let size = if is_below(row, control) { "Margin=\"0,8,0,4\"" } else { "Width=\"240\"" };
+                format!("<PasswordBox {common} {size} PasswordRevealMode=\"Hidden\"/>")
+            }
+            Kind::Shortcut => format!("<Button {common} MinWidth=\"140\" FlowDirection=\"LeftToRight\"/>"),
+            Kind::Folder(label) => format!("<Button {common} Content=\"{}\"/>", self.text(label)),
+            Kind::Button { label, danger, .. } => {
+                let look = match (label.is_empty(), danger) {
+                    (true, _) => format!(" FontFamily=\"{{StaticResource Icons}}\" Content=\"{PLAY}\""),
+                    (_, true) => " Foreground=\"{ThemeResource DangerText}\"".to_owned(),
+                    _ => String::new(),
+                };
+                format!("<Button {common}{look}/>")
+            }
+            // No page has a colour yet, and the others are not in a row.
+            Kind::Link(_) | Kind::List(_) | Kind::Colour => String::new(),
+        }
+    }
+}
+
+/// On a square of 20.
+fn picture(icon: Icon) -> String {
+    match icon {
+        Icon::Glyph(glyph) => {
+            format!("<TextBlock Style=\"{{StaticResource Icon}}\" Margin=\"0,0,20,0\" Text=\"{glyph}\"/>")
+        }
+        Icon::Drawing(parts) => {
+            let mut paths = String::new();
+            for (colour, path) in parts {
+                let colour = colour.map_or("{ThemeResource TextFirst}".to_owned(), |c| format!("#{c:08X}"));
+                write!(paths, "<Path Fill=\"{colour}\" Data=\"{path}\"/>").unwrap();
+            }
+            format!("<Viewbox Width=\"20\" Height=\"20\" Margin=\"0,0,20,0\"><Canvas Width=\"16\" Height=\"16\">{paths}</Canvas></Viewbox>")
+        }
+    }
+}
+
+/// One of the Fluent icons that OddSnap brings, which are not in the font of Windows.
+pub fn own_picture(id: &str) -> String {
+    let path = oddsnap_core::icons::outline(id, false).unwrap_or_default();
+    format!(
+        "<Viewbox Width=\"16\" Height=\"16\"><Canvas Width=\"20\" Height=\"20\"><Path Fill=\"{{ThemeResource TextFirst}}\" \
+         Data=\"{path}\"/></Canvas></Viewbox>"
+    )
+}
+
+/// The item of the menu for a page. A line above it is its own item, which nothing can choose.
+pub fn menu(pages: &[Page], texts: &Texts) -> String {
+    let mut items = String::new();
+    for page in pages {
+        let Icon::Glyph(glyph) = page.icon else { continue };
+        let title = quoted(&texts.translate(page.title));
+        let line = "BorderThickness=\"0,1,0,0\" BorderBrush=\"{ThemeResource LineFill}\" Margin=\"0,6,0,0\" Padding=\"0,6,0,0\"";
+        write!(
+            items,
+            "<ListViewItem Style=\"{{StaticResource MenuItem}}\" AutomationProperties.Name=\"{title}\" {}>\
+             <Grid><Grid.ColumnDefinitions><ColumnDefinition Width=\"32\"/><ColumnDefinition/></Grid.ColumnDefinitions>\
+             <TextBlock Style=\"{{StaticResource Icon}}\" FontSize=\"16\" Text=\"{glyph}\"/>\
+             <TextBlock Grid.Column=\"1\" Style=\"{{StaticResource Text}}\" TextWrapping=\"NoWrap\" \
+             TextTrimming=\"CharacterEllipsis\" VerticalAlignment=\"Center\" Text=\"{title}\"/></Grid></ListViewItem>",
+            if page.line_before { line } else { "" },
+        )
+        .unwrap();
+    }
+    items
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oddsnap_pages::pages;
+
+    /// Good enough for what is written here: every element ends, and no attribute is there twice.
+    fn check(xaml: &str) {
+        let mut open: Vec<&str> = Vec::new();
+        for part in xaml.split('<').skip(1) {
+            let (tag, _) = part.split_once('>').expect(part);
+            if let Some(name) = tag.strip_prefix('/') {
+                assert_eq!(open.pop(), Some(name), "{part}");
+                continue;
+            }
+            let name = tag.split([' ', '/']).next().unwrap();
+            let quotes: Vec<&str> = tag.split('"').collect();
+            assert!(quotes.len() % 2 == 1, "{tag}");
+            let mut names: Vec<&str> = quotes.iter().step_by(2).map(|a| a.trim_matches([' ', '=', '/'])).collect();
+            names[0] = names[0].split_whitespace().last().unwrap();
+            names.retain(|name| !name.is_empty());
+            names.sort_unstable();
+            assert!(names.windows(2).all(|pair| pair[0] != pair[1]), "twice: {tag}");
+            if !tag.ends_with('/') {
+                open.push(name);
+            }
+        }
+        assert!(open.is_empty(), "{open:?}");
+    }
+
+    #[test]
+    fn every_page_is_good_xaml_in_every_language() {
+        for language in &oddsnap_languages::LANGUAGES {
+            let texts = Texts::new(language.code, "en");
+            let more = |_: More| vec![Choice { label: "A \"mic\" <1> & {2}".to_owned(), value: "x".into(), is_name: true }];
+            let writer = Writer { texts: &texts, more: &more };
+            for page in pages() {
+                check(&whole(&writer.page(page)));
+            }
+            check(&whole(&format!("<Grid>{}</Grid>", menu(pages(), &texts))));
+        }
+    }
+
+    #[test]
+    fn text_never_becomes_a_command() {
+        assert_eq!(quoted("{year}"), "{}{year}");
+        assert_eq!(quoted("a \"b\" <c> & d\ne"), "a &quot;b&quot; &lt;c&gt; &amp; d&#10;e");
+    }
+}

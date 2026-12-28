@@ -1,0 +1,11 @@
+[package]
+name = "oddsnap-settings-window-bindings"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+windows-bindgen = "0.65.0"
+
+# On its own: only for whoever changes the window, and the window cannot be built before it ran.
+[workspace]

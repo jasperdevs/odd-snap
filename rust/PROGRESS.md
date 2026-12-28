@@ -11,12 +11,17 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
 ## Decisions
 - What OddSnap draws itself (capture screen, bar, editor, preview) is one shared renderer in `core`.
 - Settings pages, menus and dialogs are described once as data, and drawn with the real controls of each system.
-  To be tried with one small page first.
+  Tried with the settings on Windows: one description of the pages, drawn with the controls that are part of Windows
+  (XAML). It opens in about 0.2 s and needs 19 to 44 MB while open, most of which stays after closing. WinUI 3 would add
+  about 40 MB of files. Plain old controls were not tried: they have no switches or cards.
 
 - A preview button that does not work yet is hidden, so none does nothing.
 - The test program keeps everything in `%APPDATA%\OddSnap Rust test` and its shortcut is Ctrl+Alt+Shift+S, so it never
   touches the released OddSnap. At the switch that folder and the way to start change.
 - On "auto", Windows in zh-CN, zh-TW or pt-AO gets English, as in the C# app. Probably a bug there; kept for now.
+
+- Tests open no windows and make no sound unless the user agreed: a hidden desktop does not hide beeps. This also goes
+  for `check` in `settings-window`. What needs a window stays "not seen" here.
 
 ## Parts
 | Part | State | Checked how |
@@ -30,11 +35,12 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
 | Builds on Mac and Linux | workflow written, never ran: the branch is not pushed | |
 | Messages | cards with text, color, picture and a button, translated | Shown on a hidden desktop and looked at, also in Arabic |
 | Reading text and codes | Windows reads the text; the window with the text and the languages to choose from are left | A test reads back what Windows wrote. 11 kinds of codes are found |
-| Settings file and pages as data | every setting, type, usual value and text; the last region is saved. Left: drawing the pages (being tried), secrets with the encryption of Windows | 39 tests, checked against the C# settings |
+| Settings file and pages as data | every setting, type, usual value and text; the last region is saved. Left: secrets with the encryption of Windows | 42 tests, checked against the C# settings |
+| Settings window (Windows) | all pages, search, shortcuts and lists. Not used by the app yet. Open: Tab has one extra stop without a name before the search field. Differs: long lists jump instead of filter, tools move by a menu instead of dragging, no Win key shortcuts yet | 2 tests, every page in every language as text; most pages looked at on a hidden desktop. A tab character in the search field is fixed, but not tried since. Not seen: OCR, Stickers, History, Uploads, About, other scales, right to left on screen, contrast themes, Windows 10, a real keyboard or screen reader |
 | Log | a file per day, without secrets | tests |
 | Recording | the engine: MP4, WebM, MKV, GIF, sound, pausing, trimming, captions, FFmpeg. Left: all windows for it, listening with Whisper, HDR on the graphics card, sources on Mac and Linux | 74 tests; four short recordings of made-up pictures measured with ffprobe. Not tried: microphone, camera, clicks and keys, HDR, long ones, a real screen from start to end |
 | Drawings | all tools, picking, turning, changing, undo, and the file they are kept in. Not used by the app yet. Left: typing with a caret, the bars and pickers | 39 tests, 18,000 random steps against a full redraw. Lines, shapes, pen and highlight compared with pixels of the C# app; the rest looked at. Not tried: files between both apps |
-| Stickers, sizes and backdrops, setup and updates, settings window | started | |
+| Stickers, sizes and backdrops, setup and updates, editor | started | |
 | Everything else | see `FEATURES.md` | |
 
 ## Found in the C# app, not fixed there
@@ -43,7 +49,7 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
 
 ## Packages used
 All MIT or Apache, some with BSD-3, ISC or Unicode-3.0 parts below them.
-- System calls: windows-sys, windows
+- System calls: windows-sys, windows, and for the settings window windows-core, -collections, -future, -numerics
 - Codes: rxing (the same library as now, in Rust; brings chrono, num, regex, encoding_rs, codepage-437)
 - Pictures and settings: png, jpeg-encoder (also IJG), serde_json, regex-lite (for the log)
 - Drawings: zip, png, serde_json

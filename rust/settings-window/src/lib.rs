@@ -1,0 +1,23 @@
+//! The window with the settings on Windows. `oddsnap-pages` says what is on the pages, and this draws them with the
+//! controls that Windows has itself (Windows.UI.Xaml), so nothing has to be installed.
+//!
+//! The program needs these two lines in its manifest, under `compatibility` and `application`. Without the second,
+//! Windows refuses to put the controls in a window of a desktop program:
+//! ```xml
+//! <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}" />
+//! <maxversiontested Id="10.0.18362.0" />
+//! ```
+//! Every loop that reads messages asks `takes` first, or Tab and shortcuts do nothing in the window.
+#![cfg(windows)]
+
+#[allow(warnings, clippy::all)]
+mod bindings;
+mod dialogs;
+mod keys;
+mod lists;
+mod look;
+mod page;
+mod window;
+mod xaml;
+
+pub use window::{close, handle, open, refresh, takes, Start};

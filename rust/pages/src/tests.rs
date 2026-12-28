@@ -399,6 +399,8 @@ fn every_text_is_in_the_language_files() {
         );
     }
     texts.extend([crate::NEEDS_MODIFIER.0, crate::NEEDS_MODIFIER.1, crate::DRAG_HERE, crate::DROP_HERE]);
+    texts.extend(crate::words::ALL);
+    texts.extend(crate::SPOTS.map(|(_, name)| name));
     texts.extend(crate::BUTTONS.iter().map(|b| b.label));
     texts.extend(crate::tools::all().map(|t| t.label));
     let missing: BTreeSet<&str> = texts
