@@ -296,7 +296,7 @@ pub trait Rows {
     fn count(&self) -> usize;
     fn height(&self, n: usize) -> f64;
     fn view(&self, n: usize) -> Retained<NSView>;
-    fn can_choose(&self) -> bool {
+    fn can_choose(&self, _n: usize) -> bool {
         true
     }
     /// Also when it was not the user.
@@ -369,8 +369,8 @@ define_class!(
         }
 
         #[unsafe(method(tableView:shouldSelectRow:))]
-        fn can_choose(&self, _: &NSTableView, _: NSInteger) -> bool {
-            guarded(|| self.ivars().can_choose())
+        fn can_choose(&self, _: &NSTableView, row: NSInteger) -> bool {
+            guarded(|| usize::try_from(row).is_ok_and(|n| self.ivars().can_choose(n)))
         }
 
         #[unsafe(method(tableViewSelectionDidChange:))]

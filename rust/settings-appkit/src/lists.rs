@@ -52,7 +52,7 @@ impl Rows for Tools {
         as_view(&*self.views.borrow()[n].room)
     }
 
-    fn can_choose(&self) -> bool {
+    fn can_choose(&self, _: usize) -> bool {
         false
     }
 

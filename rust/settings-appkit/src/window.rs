@@ -118,6 +118,10 @@ pub fn open(start: Start) -> Result<(), Error> {
     OPEN.set(Some(window.clone()));
     window.fill(page);
     window.window.center();
+    // Not the field to search in, which would be the first.
+    if let Some(side) = &*window.side.borrow() {
+        window.window.setInitialFirstResponder(Some(&side.list));
+    }
     to_front(here);
     window.window.makeKeyAndOrderFront(None);
     // By now it is known how high the bar of the window is.
@@ -346,8 +350,8 @@ impl Window {
 
     /// The one that is marked in the list.
     pub fn chose_page(&self) {
-        let chosen = self.side.borrow().as_ref().filter(|side| !side.is_found()).map(|side| side.list.selectedRow());
-        if let Some(p) = chosen.and_then(|row| usize::try_from(row).ok()).filter(|p| *p != self.page.get()) {
+        let chosen = self.side.borrow().as_ref().and_then(|side| side.marked());
+        if let Some(p) = chosen.filter(|p| *p != self.page.get()) {
             self.show_page(p);
             if let Some(built) = self.shown_page() {
                 built.to_top();

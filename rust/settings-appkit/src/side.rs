@@ -23,13 +23,19 @@ struct Line {
     /// Where it was found. Pages have none.
     place: String,
     symbol: Option<&'static str>,
-    /// The first of its kind.
-    space: bool,
+}
+
+/// Rows for the pages. `None` is room between two kinds, as a row of its own, so the mark around a page does not cover it.
+fn rows(starts_kind: impl Iterator<Item = bool>) -> Vec<Option<usize>> {
+    starts_kind.enumerate().flat_map(|(p, starts)| starts.then_some(None).into_iter().chain([Some(p)])).collect()
 }
 
 struct Lines {
     look: Look,
-    lines: RefCell<Vec<Line>>,
+    /// `None` is only room.
+    lines: RefCell<Vec<Option<Line>>>,
+    /// Which page each row is.
+    pages: Vec<Option<usize>>,
     /// The lines are what was found, and not the pages.
     is_found: std::cell::Cell<bool>,
 }
@@ -69,13 +75,22 @@ impl Rows for Lines {
     }
 
     fn height(&self, n: usize) -> f64 {
-        let line = &self.lines.borrow()[n];
-        (if line.place.is_empty() { 32.0 } else { 44.0 } + if line.space { 13.0 } else { 0.0 }) * self.look.scale
+        let height = match &self.lines.borrow()[n] {
+            None => 13.0,
+            Some(line) if line.place.is_empty() => 32.0,
+            Some(_) => 44.0,
+        };
+        height * self.look.scale
+    }
+
+    fn can_choose(&self, n: usize) -> bool {
+        self.lines.borrow().get(n).is_some_and(Option::is_some)
     }
 
     fn view(&self, n: usize) -> Retained<NSView> {
         let (look, scale) = (self.look, self.look.scale);
-        let line = &self.lines.borrow()[n];
+        let lines = self.lines.borrow();
+        let Some(line) = &lines[n] else { return as_view(&*Room::new(look.here)) };
         let icon = line.symbol.map(|symbol| look.image(look.symbol(symbol, 15.0).as_deref()));
         let this = Cell::alloc(look.here).set_ivars(CellParts { icon: icon.clone() });
         // SAFETY: the usual start of a view.
@@ -92,18 +107,17 @@ impl Rows for Lines {
         for view in place.iter().map(|place| as_view(&**place)).chain(icon.iter().map(|icon| as_view(&**icon))) {
             room.addSubview(&view);
         }
-        let space = if line.space { 13.0 * scale } else { 0.0 };
         room.set_place(move |size| {
             let at = |view: &NSView, x: f64, y: f64, w: f64, h: f64| put(view, Area::new(x, y.round(), w, h).turned(look.turn, size.width));
             let start = if let Some(icon) = &icon {
-                at(icon, 2.0, space + (size.height - space - 20.0 * scale) / 2.0, 20.0 * scale, 20.0 * scale);
+                at(icon, 2.0, (size.height - 20.0 * scale) / 2.0, 20.0 * scale, 20.0 * scale);
                 30.0 * scale
             } else {
                 2.0
             };
             let (high, wide) = (size_of(&title).1, size.width - start - 2.0);
             let low = place.as_ref().map_or(0.0, |place| size_of(place).1);
-            let top = space + (size.height - space - high - low) / 2.0;
+            let top = (size.height - high - low) / 2.0;
             at(&title, start, top, wide, high);
             if let Some(place) = &place {
                 at(place, start, top + high, wide, low);
@@ -142,7 +156,7 @@ impl Side {
         let logo = look.logo(32.0 * look.scale);
         let name = look.line("OddSnap", 13.0, true, Ink::First);
         let about = look.line(version, 11.0, false, Ink::Second);
-        let lines = Rc::new(Lines { look, lines: RefCell::default(), is_found: std::cell::Cell::new(false) });
+        let lines = Rc::new(Lines { look, lines: RefCell::default(), pages: rows(pages().iter().map(|page| page.line_before)), is_found: std::cell::Cell::new(false) });
         let list = List::new(look.here, lines.clone(), false);
         list.setStyle(NSTableViewStyle::SourceList);
         list.setAllowsEmptySelection(false);
@@ -212,16 +226,15 @@ impl Side {
     }
 
     pub fn show_pages(&self) {
-        let lines = pages().iter().map(|page| Line {
+        let line = |page: &oddsnap_pages::Page| Line {
             title: self.texts.translate(page.title).into_owned(),
             place: String::new(),
             symbol: match page.mac_icon.unwrap_or(page.icon) {
                 Icon::Glyph(glyph) => Some(symbols::of_glyph(glyph)),
                 Icon::Drawing(_) => None,
             },
-            space: page.line_before,
-        });
-        self.lines.lines.replace(lines.collect());
+        };
+        self.lines.lines.replace(self.lines.pages.iter().map(|p| p.map(|p| line(&pages()[p]))).collect());
         self.lines.is_found.set(false);
         self.list.setAllowsEmptySelection(false);
         self.list.reloadData();
@@ -233,11 +246,11 @@ impl Side {
             if !one.group.is_empty() {
                 place += &format!(" \u{203a} {}", self.texts.translate(one.group));
             }
-            Line { title: self.texts.translate(one.title).into_owned(), place, symbol: None, space: false }
+            Line { title: self.texts.translate(one.title).into_owned(), place, symbol: None }
         });
-        let mut lines: Vec<_> = lines.collect();
+        let mut lines: Vec<_> = lines.map(Some).collect();
         if lines.is_empty() {
-            lines.push(Line { title: self.texts.translate(NOTHING_FOUND).into_owned(), place: String::new(), symbol: None, space: false });
+            lines.push(Some(Line { title: self.texts.translate(NOTHING_FOUND).into_owned(), place: String::new(), symbol: None }));
         }
         self.lines.lines.replace(lines);
         self.lines.is_found.set(true);
@@ -252,10 +265,29 @@ impl Side {
         self.lines.is_found.get()
     }
 
+    /// The page that is marked, unless the list has what was found.
+    pub fn marked(&self) -> Option<usize> {
+        let row = usize::try_from(self.list.selectedRow()).ok().filter(|_| !self.is_found())?;
+        self.lines.pages.get(row).copied().flatten()
+    }
+
     /// Marks the page that is open.
     pub fn mark(&self, p: usize) {
-        if !self.is_found() && self.list.selectedRow() != p as isize {
-            choose(&self.list, p as isize);
+        if self.is_found() || self.marked() == Some(p) {
+            return;
         }
+        if let Some(row) = self.lines.pages.iter().position(|page| *page == Some(p)) {
+            choose(&self.list, row as isize);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn room_between_two_kinds_is_a_row_of_its_own() {
+        assert_eq!(rows([false, false, true, false, true].into_iter()), [Some(0), Some(1), None, Some(2), Some(3), None, Some(4)]);
     }
 }

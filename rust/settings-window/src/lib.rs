@@ -39,6 +39,7 @@ pub use history::{history_changed, index_changed, set_history, Answer, Delete, S
 pub use keys::when_listening;
 #[doc(hidden)]
 pub use look::try_fonts;
+pub use dialogs::try_question;
 #[doc(hidden)]
 pub use motion::{try_slides, try_to_hold};
 #[doc(hidden)]

@@ -4,9 +4,9 @@ use crate::bindings::*;
 use crate::page::quoted;
 use crate::window::{with, Window};
 use crate::motion::Held;
-use crate::xaml::{load, reported};
+use crate::xaml::{load, part, reported};
 use std::cell::RefCell;
-use windows_core::{Result, HSTRING};
+use windows_core::{Interface, Result, HSTRING};
 use windows_future::AsyncOperationCompletedHandler;
 
 type Then = Box<dyn FnOnce() -> Result<()>>;
@@ -34,6 +34,26 @@ pub fn ask(root: &FrameworkElement, questions: Vec<[String; 4]>, danger: bool, t
     ask_next(Asked { root: root.clone(), rest: questions, danger, then: Box::new(then) })
 }
 
+/// How many buttons of a question have round corners, for tests.
+#[doc(hidden)]
+pub fn try_question() -> Result<usize> {
+    crate::window::start_controls()?;
+    round(&load("<ContentDialog PrimaryButtonText=\"Yes\" CloseButtonText=\"No\" DefaultButton=\"Primary\"/>")?)
+}
+
+/// Its buttons, like all others. The style that Windows gives them has corners.
+fn round(dialog: &ContentDialog) -> Result<usize> {
+    dialog.ApplyTemplate()?;
+    let mut found = 0;
+    for name in ["PrimaryButton", "CloseButton"] {
+        if let Some(button) = part(&dialog.cast()?, name)? {
+            button.cast::<Control>()?.SetCornerRadius(CornerRadius { TopLeft: 4.0, TopRight: 4.0, BottomRight: 4.0, BottomLeft: 4.0 })?;
+            found += 1;
+        }
+    }
+    Ok(found)
+}
+
 fn ask_next(mut asked: Asked) -> Result<()> {
     if asked.rest.is_empty() {
         return (asked.then)();
@@ -49,6 +69,7 @@ fn ask_next(mut asked: Asked) -> Result<()> {
     dialog.SetRequestedTheme(asked.root.RequestedTheme()?)?;
     dialog.SetFlowDirection(asked.root.FlowDirection()?)?;
     Held::default().hold(&dialog)?;
+    round(&dialog)?;
     let answer = dialog.ShowAsync()?;
     ASKED.set(Some(asked));
     answer.SetCompleted(&AsyncOperationCompletedHandler::new(|answer, _| {

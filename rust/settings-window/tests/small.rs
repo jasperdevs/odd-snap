@@ -4,7 +4,7 @@
 use oddsnap_languages::Texts;
 use oddsnap_pages::{Usual, Values};
 use oddsnap_panels::{how_it_works, Event, News, Note, Reading, Setup, Smaller, View};
-use oddsnap_settings_window::{try_fonts, try_page, try_slides, try_to_hold, try_view};
+use oddsnap_settings_window::{try_fonts, try_page, try_question, try_slides, try_to_hold, try_view};
 
 /// One test, because the controls only work on one thread at a time.
 #[test]
@@ -12,6 +12,7 @@ fn windows_can_read_what_is_written() {
     read_small_windows();
     read_every_page();
     try_slides().unwrap();
+    assert_eq!(try_question().unwrap(), 2);
     hold_what_windows_moves();
     letters_follow_the_language();
 }

@@ -343,6 +343,16 @@ impl AutoSuggestBox {
             .map(|| result__)
         }
     }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
         let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
         unsafe {
@@ -1653,6 +1663,16 @@ impl Button {
             .map(|| result__)
         }
     }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
         let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
         unsafe {
@@ -2404,6 +2424,16 @@ impl ButtonBase {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
         }
     }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
@@ -3869,6 +3899,16 @@ impl ComboBox {
             .map(|| result__)
         }
     }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
         let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
         unsafe {
@@ -4723,6 +4763,16 @@ impl ContentControl {
             .map(|| result__)
         }
     }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
         let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
         unsafe {
@@ -5486,6 +5536,16 @@ impl ContentDialog {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
         }
     }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
@@ -6312,6 +6372,16 @@ impl Control {
             .map(|| result__)
         }
     }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn new() -> windows_core::Result<Control> {
         Self::IControlFactory(|this| unsafe {
             let mut result__ = core::mem::zeroed();
@@ -6963,6 +7033,22 @@ impl windows_core::RuntimeName for Control {
 }
 unsafe impl Send for Control {}
 unsafe impl Sync for Control {}
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CornerRadius {
+    pub TopLeft: f64,
+    pub TopRight: f64,
+    pub BottomRight: f64,
+    pub BottomLeft: f64,
+}
+impl windows_core::TypeKind for CornerRadius {
+    type TypeKind = windows_core::CopyType;
+}
+impl windows_core::RuntimeType for CornerRadius {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
+        b"struct(Windows.UI.Xaml.CornerRadius;f8;f8;f8;f8)",
+    );
+}
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct DataPackageOperation(pub u32);
@@ -6971,6 +7057,8 @@ impl DataPackageOperation {
     pub const Copy: Self = Self(1u32);
     pub const Move: Self = Self(2u32);
     pub const Link: Self = Self(4u32);
+    pub const NewTarget: Self = Self(1073741824u32);
+    pub const BackgroundTarget: Self = Self(536870912u32);
 }
 impl windows_core::TypeKind for DataPackageOperation {
     type TypeKind = windows_core::CopyType;
@@ -11398,8 +11486,12 @@ pub struct IControl7_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
     BackgroundSizing: usize,
     SetBackgroundSizing: usize,
-    CornerRadius: usize,
-    SetCornerRadius: usize,
+    pub CornerRadius: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut CornerRadius,
+    ) -> windows_core::HRESULT,
+    pub SetCornerRadius:
+        unsafe extern "system" fn(*mut core::ffi::c_void, CornerRadius) -> windows_core::HRESULT,
 }
 windows_core::imp::define_interface!(
     IControlFactory,
@@ -22104,6 +22196,16 @@ impl ItemsControl {
             .map(|| result__)
         }
     }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
         let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
         unsafe {
@@ -23052,6 +23154,16 @@ impl ListViewBase {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
         }
     }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
@@ -24075,6 +24187,16 @@ impl MenuFlyoutItem {
             .map(|| result__)
         }
     }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
         let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
         unsafe {
@@ -24841,6 +24963,16 @@ impl MenuFlyoutItemBase {
             .map(|| result__)
         }
     }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
         let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
         unsafe {
@@ -25539,6 +25671,16 @@ impl MenuFlyoutSubItem {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
         }
     }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
@@ -26934,6 +27076,16 @@ impl PasswordBox {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
         }
     }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
@@ -28707,6 +28859,16 @@ impl ProgressBar {
             .map(|| result__)
         }
     }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
         let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
         unsafe {
@@ -29509,6 +29671,16 @@ impl RangeBase {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
         }
     }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
@@ -30761,6 +30933,16 @@ impl ScrollViewer {
             .map(|| result__)
         }
     }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
         let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
         unsafe {
@@ -31736,6 +31918,16 @@ impl Selector {
             .map(|| result__)
         }
     }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
         let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
         unsafe {
@@ -32697,6 +32889,16 @@ impl SplitView {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
         }
     }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
@@ -34310,6 +34512,16 @@ impl TextBox {
             .map(|| result__)
         }
     }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
         let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
         unsafe {
@@ -35649,6 +35861,16 @@ impl ToggleButton {
             .map(|| result__)
         }
     }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
         let this = &windows_core::Interface::cast::<IFrameworkElement>(self)?;
         unsafe {
@@ -36387,6 +36609,16 @@ impl ToggleMenuFlyoutItem {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
         }
     }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {
@@ -37168,6 +37400,16 @@ impl ToggleSwitch {
                 &mut result__,
             )
             .map(|| result__)
+        }
+    }
+    pub fn SetCornerRadius(&self, value: CornerRadius) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IControl7>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetCornerRadius)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
         }
     }
     pub fn Resources(&self) -> windows_core::Result<ResourceDictionary> {

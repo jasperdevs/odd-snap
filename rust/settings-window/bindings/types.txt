@@ -99,6 +99,7 @@ Windows.UI.Xaml.Controls.Button
 Windows.UI.Xaml.Controls.ComboBox
 Windows.UI.Xaml.Controls.Flyout
 Windows.UI.Xaml.Controls.Primitives.Popup
+Windows.UI.Xaml.CornerRadius
 Windows.UI.Xaml.Duration
 Windows.UI.Xaml.DurationType
 Windows.UI.Xaml.Media.Animation.Storyboard

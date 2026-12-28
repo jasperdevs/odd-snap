@@ -101,13 +101,17 @@ The program itself is 22.9 MB. 0.11.4 also needs .NET.
 `scripts/measure.ps1`, both one after the other on the same machine of GitHub (Windows, no graphics card, 28 December 2026).
 | | 0.11.4 | Rust |
 |---|---|---|
-| Start until the shortcuts work | 447 ms | 65 ms |
-| Shortcut until the bar is there | 55 ms | 20 ms |
-| Settings | 213 ms | 241 ms |
-| Memory of its own when idle | 28.4 MB | 4.4 MB |
-| The same after 12 captures, with the settings open | 122 MB | 165 MB |
+| Start until the shortcuts work | 381 ms | 56 ms |
+| Shortcut until the bar is there | 46 ms | 13 ms |
+| Settings, the first time | 227 ms | 188 ms |
+| Settings, again | 54 ms | 134 ms |
+| Memory of its own when idle | 29.6 MB | 4.3 MB |
+| Right after 12 captures | 43.6 MB | 8.4 MB |
+| With the settings open | 93 MB | 162 MB |
+| 40 s after closing them | 72 MB | 55 MB |
 
-The last row is worse than in 0.11.4. Not explained yet.
+Two rows are worse, both because of the settings window. The controls of Windows (XAML) take that memory while it is open,
+with all pages built ahead like in 0.11.4, and each time it opens they are made again.
 
 ## To do for the release files, at the switch
 - `release.yml` can use `scripts/pack.sh`, which already signs and names the files. It does not make small updates (delta) yet.
