@@ -1,5 +1,7 @@
 //! Waits for the shortcut or a click on the icon, and starts a capture.
 
+mod record;
+
 use crate::graphics_card::GraphicsCard;
 use crate::history::{self, Worker};
 use crate::flash::{self, Shape};
@@ -7,7 +9,7 @@ use crate::overlay::{Overlay, Start};
 use crate::screen::{self, Monitor};
 use crate::tray::{self, Tray};
 use crate::menu::{self, Item};
-use crate::{clipboard, files, ocr, preview, window_list};
+use crate::{clipboard, files, ocr, preview, recording, window_list};
 use oddsnap_core::bar::Action;
 use oddsnap_core::capture::Outcome;
 use oddsnap_core::geometry::{Point, Rect};
@@ -25,6 +27,8 @@ use oddsnap_history::{Kind as Captured, NoteKind, Places};
 use oddsnap_languages::{content_code, Arg, Texts};
 use oddsnap_pages::{Usual, Value, Values};
 use oddsnap_reading::Code;
+use oddsnap_recording::ffmpeg::Finder;
+use oddsnap_recording::settings::RecordingSettings;
 use oddsnap_recording::windows::screen::can_read_windows;
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
@@ -51,11 +55,15 @@ const COUNTDOWN: usize = 1;
 const SAVE_SETTINGS: usize = 2;
 
 /// What a shortcut or a menu can start. These have the names from the settings file.
-const COMMANDS: [&str; 11] =
-    ["rect", "free", "center", "ocr", "picker", "scan", "_fullscreen", "_activeWindow", "_lastRegion", "_copyOnly", USUAL];
+const COMMANDS: [&str; 13] =
+    ["rect", "free", "center", "ocr", "picker", "scan", "_fullscreen", "_activeWindow", "_lastRegion", "_copyOnly", RECORD, RECORD_GIF, USUAL];
+/// Starts a recording, or ends the one that runs.
+const RECORD: &str = "_record";
+const RECORD_GIF: &str = "_recordGif";
 /// The tool that captures start with.
 const USUAL: &str = "usual";
 const QUIT: usize = 100;
+const PAUSE: usize = 101;
 
 enum Read {
     Text(Result<String, String>),
@@ -92,6 +100,14 @@ struct App {
     tray: Tray,
     /// For a test on a hidden desktop, where Windows lets nobody read the screen.
     made_up: bool,
+    ffmpeg: Finder,
+    /// While the area for a recording is chosen.
+    wanted: RefCell<Option<record::Wanted>>,
+    /// What has to be done with the recording that runs when it is over.
+    improving: RefCell<Option<(RecordingSettings, Option<PathBuf>)>>,
+    /// Recordings that are being written.
+    working: RefCell<Vec<std::thread::JoinHandle<()>>>,
+    leaving: Cell<bool>,
     /// What Explorer sends to all windows when it started again.
     explorer_started: u32,
 }
@@ -128,8 +144,14 @@ pub fn run(settings_file: PathBuf, made_up: bool) -> ExitCode {
         }
     }
     let settings = Settings::from(&values.to_json(), &usual_folder(&settings_file));
+    let ffmpeg = Finder::new(vec![data.clone()]);
     let app = App {
         overlay,
+        ffmpeg,
+        wanted: RefCell::default(),
+        improving: RefCell::default(),
+        working: RefCell::default(),
+        leaving: Cell::default(),
         texts: RefCell::new(Rc::new(Texts::new(&settings.language, &system_language()))),
         waiting: Cell::default(),
         copy_only: Cell::default(),
@@ -162,6 +184,9 @@ pub fn run(settings_file: PathBuf, made_up: bool) -> ExitCode {
             TranslateMessage(&message);
             DispatchMessageW(&message);
         }
+    }
+    if let Some(app) = APP.with(|app| app.borrow().clone()) {
+        record::leave(&app);
     }
     if let Some(app) = APP.take() {
         app.save_settings();
@@ -336,7 +361,15 @@ fn system_language() -> String {
 
 /// From a shortcut, the tray or the bar.
 fn start(app: &App, command: &'static str) {
+    // Also when something else is going on.
+    if matches!(command, RECORD | RECORD_GIF) && recording::is_open() {
+        return record::start(app, None);
+    }
     if app.overlay.is_open() {
+        // The area for a recording is being chosen.
+        if app.wanted.borrow().is_some() {
+            return;
+        }
         // The shortcut of another tool changes to it.
         let tool = if command == USUAL { app.settings.borrow().first_tool } else { command };
         if !tool.starts_with('_') {
@@ -378,6 +411,8 @@ fn begin(app: &App, command: &'static str) {
     *app.process.borrow_mut() = files::process_in_front();
     app.copy_only.set(command == "_copyOnly");
     match command {
+        RECORD => record::start(app, None),
+        RECORD_GIF => record::start(app, Some(oddsnap_recording::Format::Gif)),
         "_fullscreen" => fullscreen(app, None),
         "_activeWindow" => match window_list::in_front(app.overlay.window) {
             Ok((window, area)) => region(app, area, Some(window)),
@@ -469,11 +504,22 @@ fn tray_menu(app: &App) {
     let mut items: Vec<Item> = tools.iter().filter(works).map(|tool| Item {
         id: COMMANDS.iter().position(|c| *c == tool.id).unwrap_or(0) + 1, text: app.text(tool.label), shortcut: app.shortcut(tool.id).unwrap_or_default(), icon: icon_of(tool.id), ..Default::default()
     }).collect();
+    if let Some(paused) = recording::is_paused() {
+        let stop = COMMANDS.iter().position(|command| *command == RECORD).unwrap_or(0) + 1;
+        items.retain(|item| item.id != stop);
+        let (text, icon) = if paused { ("Resume", "play") } else { ("Pause", "pause") };
+        items.splice(0..0, [
+            Item { id: stop, text: app.text("Stop recording"), icon: "stopSquare", ..Default::default() },
+            Item { id: PAUSE, text: app.text(text), icon, ..Default::default() },
+            Item::default(),
+        ]);
+    }
     items.push(Item::default());
     items.push(Item { id: QUIT, text: app.text("Quit"), icon: "close", ..Default::default() });
     match menu::show(TRAY_WINDOW.get(), &items, menu::pointer(), false, &app.look()) {
         // SAFETY: takes only a number.
         Some(QUIT) => unsafe { PostQuitMessage(0) },
+        Some(PAUSE) => recording::toggle_pause(),
         Some(id) => later(COMMANDS[id - 1]),
         None => {}
     }
@@ -505,9 +551,18 @@ fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
         });
         return;
     }
+    if outcome == Outcome::Cancelled {
+        app.wanted.take();
+        return;
+    }
+    if let Outcome::Prepared(area, format, put) = outcome {
+        let all = app.area.get();
+        let on_screen = |r: Rect| Rect::new(r.x + all.x, r.y + all.y, r.w, r.h);
+        return record::chosen(&app, on_screen(area), format, put.map(on_screen));
+    }
     let all = app.area.get();
     let on_screen = |area: &Rect| Rect::new(area.x + all.x, area.y + all.y, area.w, area.h);
-    if app.settings.borrow().animations && preview::animations_are_on() {
+    if app.settings.borrow().animations && preview::animations_are_on() && !recording::is_open() {
         match &outcome {
             Outcome::Area(area) => flash::show(on_screen(area), Shape::Plain),
             Outcome::Window(area) => flash::show(on_screen(area), Shape::Round),
@@ -659,7 +714,14 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
             (tray::MESSAGE, WM_RBUTTONUP) => tray_menu(&app),
             (START, _) if w < COMMANDS.len() => start(&app, COMMANDS[w]),
             (WM_TIMER, _) if w == SAVE_SETTINGS => app.save_settings(),
+            (WM_TIMER, _) if w == record::ENCODING => record::is_encoding(&app),
             (WM_TIMER, _) => count_down(&app),
+            (record::NEWS, _) => record::news(&app, *Box::from_raw(l as *mut record::News)),
+            // Windows ends the program after this, whatever it is doing.
+            (WM_ENDSESSION, _) if w != 0 => {
+                record::leave(&app);
+                app.save_settings();
+            }
             (READ, _) => was_read(&app, *Box::from_raw(l as *mut Read)),
             (SAVED, _) => {
                 // From `finish`, which gave it away.

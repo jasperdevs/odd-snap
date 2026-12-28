@@ -2,6 +2,7 @@
 //! seconds before it starts. All of it goes in small windows beside the area. One across it would take the mouse on some
 //! systems, or leave the recording blank.
 
+use crate::canvas::Canvas;
 use crate::geometry::Rect;
 use crate::image::Image;
 use crate::look::{Color, FRAME_EDGE};
@@ -41,6 +42,25 @@ pub fn sides(area: Rect, line: i32, color: Color) -> Vec<Side> {
 pub fn surroundings(area: Rect, screens: &[Rect]) -> Vec<Rect> {
     let touched = screens.iter().filter(|screen| !screen.intersect(area).is_empty());
     touched.flat_map(|screen| screen.around(area.intersect(*screen))).filter(|part| !part.is_empty()).collect()
+}
+
+/// A small window by itself, with round corners. `draw` gets one that is filled with `color`, and its colors are
+/// multiplied afterwards like those of a `Side`.
+pub fn round_window((w, h): (i32, i32), radius: i32, color: Color, draw: impl FnOnce(&mut Canvas)) -> Image {
+    let mut pixels = vec![pixel(color) | 0xFF00_0000; w as usize * h as usize];
+    draw(&mut Canvas::new(&mut pixels, w, h, Rect::new(0, 0, w, h)));
+    let (hw, hh) = (w as f32 / 2.0, h as f32 / 2.0);
+    let radius = (radius as f32).min(hw).min(hh);
+    for (i, pixel) in pixels.iter_mut().enumerate() {
+        let dx = ((i as i32 % w) as f32 + 0.5 - hw).abs() - (hw - radius);
+        let dy = ((i as i32 / w) as f32 + 0.5 - hh).abs() - (hh - radius);
+        if dx > 0.0 && dy > 0.0 {
+            let cover = ((radius - dx.hypot(dy) + 0.5).clamp(0.0, 1.0) * 255.0 + 0.5) as u32;
+            let part = |shift: u32| (((*pixel >> shift & 255) * cover + 127) / 255) << shift;
+            *pixel = cover << 24 | part(16) | part(8) | part(0);
+        }
+    }
+    Image { pixels, width: w, height: h }
 }
 
 /// In the middle of what is recorded.
@@ -96,6 +116,15 @@ mod tests {
         let ring = |outer: Rect, inner: Rect| (outer.w * outer.h - inner.w * inner.h) as usize;
         assert_eq!(colors(0xFFE8_3838), ring(AREA.grow(3), AREA.grow(1)));
         assert_eq!(colors(0x7800_0000), ring(AREA.grow(4), AREA.grow(3)));
+    }
+
+    #[test]
+    fn a_window_is_round_and_see_through_only_at_its_corners() {
+        let window = round_window((60, 40), 8, Color::rgb(44, 44, 44), |to| to.fill(Rect::new(20, 10, 5, 5), Color::rgb(255, 255, 255)));
+        let at = |x: usize, y: usize| window.pixels[y * 60 + x];
+        assert_eq!((at(0, 0), at(59, 39), at(30, 0), at(0, 20), at(22, 12)), (0, 0, 0xFF2C_2C2C, 0xFF2C_2C2C, 0xFFFF_FFFF));
+        assert!(window.pixels.iter().all(|p| p >> 24 >= p & 255), "multiplied");
+        assert_eq!((at(2, 1), at(57, 38)), (at(57, 1), at(2, 38)));
     }
 
     #[test]

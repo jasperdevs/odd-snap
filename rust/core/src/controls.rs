@@ -1,9 +1,12 @@
 //! The bar next to an area: how far it is, and what can be done. For resizing, recording and scrolling. It works in the
 //! coordinates of the area, whether that is a picture or the screen.
 
+use crate::beside::round_window;
 use crate::canvas::Canvas;
 use crate::geometry::{Point, Rect};
 use crate::icons::IconCache;
+use crate::image::Image;
+use crate::labels;
 use crate::look::{Color, Look, CONTROL_RADIUS, SURFACE_RADIUS};
 use crate::text::{Fonts, Style};
 
@@ -168,6 +171,21 @@ impl Controls {
                 to.fill_mask(&label.cover, Rect::new(x + icon + look.px(8), middle(label.height), label.width, label.height), ink);
             }
         }
+    }
+
+    /// As a window by itself.
+    pub fn picture(&self, icons: &mut IconCache, fonts: &mut dyn Fonts) -> Image {
+        let corner = Point { x: self.area.x, y: self.area.y };
+        round_window((self.area.w, self.area.h), self.look.px(SURFACE_RADIUS), self.look.surface, |to| self.draw(to, icons, fonts, corner))
+    }
+
+    /// The tip of the button under the pointer as a window by itself, and its place.
+    pub fn tip_picture(&self, fonts: &mut dyn Fonts) -> Option<(Rect, Image)> {
+        let (text, button) = self.tip()?;
+        let place = labels::place_tip(&self.look, labels::tip(&self.look, fonts, &text), button, self.area, self.screen);
+        let radius = self.look.px(CONTROL_RADIUS);
+        let here = Rect::new(0, 0, place.w, place.h);
+        Some((place, round_window((place.w, place.h), radius, self.look.surface, |to| labels::draw_tip(to, &self.look, fonts, &text, here))))
     }
 
     fn button_at(&self, p: Point) -> Option<usize> {

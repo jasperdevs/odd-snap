@@ -22,6 +22,8 @@ mod pointer;
 #[cfg(windows)]
 mod preview;
 #[cfg(windows)]
+mod recording;
+#[cfg(windows)]
 mod screen;
 #[cfg(windows)]
 mod selftest;

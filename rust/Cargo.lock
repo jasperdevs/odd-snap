@@ -1482,6 +1482,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "oddsnap-editor"
+version = "0.0.1"
+dependencies = [
+ "oddsnap-core",
+ "oddsnap-drawing",
+ "serde_json",
+]
+
+[[package]]
 name = "oddsnap-history"
 version = "0.0.1"
 dependencies = [
@@ -1614,6 +1623,7 @@ dependencies = [
  "oddsnap-pages",
  "oddsnap-reading",
  "oddsnap-recording",
+ "serde_json",
  "windows",
  "windows-sys 0.61.2",
 ]
