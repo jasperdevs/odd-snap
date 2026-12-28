@@ -380,6 +380,10 @@ mod program {
         // SAFETY: an ordinary call.
         unsafe { window.find("Search settings").unwrap().SetFocus() }.unwrap();
         window.type_text("webcam");
+        let start = Instant::now();
+        while window.count("Recording \u{203a}") == 0 && start.elapsed() < Duration::from_secs(5) {
+            wait();
+        }
         check("search shows what it found", window.count("Recording \u{203a}") > 0);
         window.picture(&folder.join("search.png"));
         window.key(VK_RETURN);

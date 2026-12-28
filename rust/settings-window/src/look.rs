@@ -322,10 +322,13 @@ pub fn try_fonts(language: &str) -> Result<Vec<(&'static str, String)>> {
     Ok(found)
 }
 
-/// Takes the shadow off the list that is open in this control. Other lists and menus have a setting for it.
+/// Takes the shadow off the list that is open in this control. Other lists and menus have a setting for it. The list is
+/// dark or light like its control, and not like Windows was when the program started.
 pub fn flatten(control: &impl Interface) -> Result<()> {
     if let Some(list) = crate::xaml::popup_in(&control.cast()?)? {
-        list.Child()?.SetShadow(None)?;
+        let child = list.Child()?;
+        child.SetShadow(None)?;
+        child.cast::<FrameworkElement>()?.SetRequestedTheme(control.cast::<FrameworkElement>()?.ActualTheme()?)?;
     }
     Ok(())
 }

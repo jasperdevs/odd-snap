@@ -522,6 +522,17 @@ impl AutoSuggestBox {
             .ok()
         }
     }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn ContainerFromIndex(&self, index: i32) -> windows_core::Result<DependencyObject> {
         let this = &windows_core::Interface::cast::<IItemContainerMapping>(self)?;
         unsafe {
@@ -1842,6 +1853,17 @@ impl Button {
             .ok()
         }
     }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn DesiredSize(&self) -> windows_core::Result<Size> {
         let this = &windows_core::Interface::cast::<IUIElement>(self)?;
         unsafe {
@@ -2605,6 +2627,17 @@ impl ButtonBase {
             .ok()
         }
     }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn DesiredSize(&self) -> windows_core::Result<Size> {
         let this = &windows_core::Interface::cast::<IUIElement>(self)?;
         unsafe {
@@ -3296,6 +3329,17 @@ impl Canvas {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn Children(&self) -> windows_core::Result<UIElementCollection> {
@@ -4076,6 +4120,17 @@ impl ComboBox {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn ContainerFromIndex(&self, index: i32) -> windows_core::Result<DependencyObject> {
@@ -4942,6 +4997,17 @@ impl ContentControl {
             .ok()
         }
     }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn DesiredSize(&self) -> windows_core::Result<Size> {
         let this = &windows_core::Interface::cast::<IUIElement>(self)?;
         unsafe {
@@ -5715,6 +5781,17 @@ impl ContentDialog {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn DesiredSize(&self) -> windows_core::Result<Size> {
@@ -6563,6 +6640,17 @@ impl Control {
             .ok()
         }
     }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn DesiredSize(&self) -> windows_core::Result<Size> {
         let this = &windows_core::Interface::cast::<IUIElement>(self)?;
         unsafe {
@@ -7057,8 +7145,6 @@ impl DataPackageOperation {
     pub const Copy: Self = Self(1u32);
     pub const Move: Self = Self(2u32);
     pub const Link: Self = Self(4u32);
-    pub const NewTarget: Self = Self(1073741824u32);
-    pub const BackgroundTarget: Self = Self(536870912u32);
 }
 impl windows_core::TypeKind for DataPackageOperation {
     type TypeKind = windows_core::CopyType;
@@ -8369,6 +8455,17 @@ impl FrameworkElement {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn new() -> windows_core::Result<FrameworkElement> {
@@ -21370,6 +21467,17 @@ impl Image {
             .ok()
         }
     }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn Source(&self) -> windows_core::Result<ImageSource> {
         let this = self;
         unsafe {
@@ -22375,6 +22483,17 @@ impl ItemsControl {
             .ok()
         }
     }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn ContainerFromIndex(&self, index: i32) -> windows_core::Result<DependencyObject> {
         let this = &windows_core::Interface::cast::<IItemContainerMapping>(self)?;
         unsafe {
@@ -23333,6 +23452,17 @@ impl ListViewBase {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn ContainerFromIndex(&self, index: i32) -> windows_core::Result<DependencyObject> {
@@ -24366,6 +24496,17 @@ impl MenuFlyoutItem {
             .ok()
         }
     }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn Text(&self) -> windows_core::Result<windows_core::HSTRING> {
         let this = self;
         unsafe {
@@ -25142,6 +25283,17 @@ impl MenuFlyoutItemBase {
             .ok()
         }
     }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn DesiredSize(&self) -> windows_core::Result<Size> {
         let this = &windows_core::Interface::cast::<IUIElement>(self)?;
         unsafe {
@@ -25852,6 +26004,17 @@ impl MenuFlyoutSubItem {
             .ok()
         }
     }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn Items(&self) -> windows_core::Result<windows_collections::IVector<MenuFlyoutItemBase>> {
         let this = self;
         unsafe {
@@ -26509,6 +26672,17 @@ impl Panel {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn Children(&self) -> windows_core::Result<UIElementCollection> {
@@ -27255,6 +27429,17 @@ impl PasswordBox {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn Password(&self) -> windows_core::Result<windows_core::HSTRING> {
@@ -28278,6 +28463,17 @@ impl Popup {
             .ok()
         }
     }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn Child(&self) -> windows_core::Result<UIElement> {
         let this = self;
         unsafe {
@@ -29036,6 +29232,17 @@ impl ProgressBar {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn SetIsIndeterminate(&self, value: bool) -> windows_core::Result<()> {
@@ -29850,6 +30057,17 @@ impl RangeBase {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn Value(&self) -> windows_core::Result<f64> {
@@ -31112,6 +31330,17 @@ impl ScrollViewer {
             .ok()
         }
     }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn VerticalOffset(&self) -> windows_core::Result<f64> {
         let this = self;
         unsafe {
@@ -32097,6 +32326,17 @@ impl Selector {
             .ok()
         }
     }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn ContainerFromIndex(&self, index: i32) -> windows_core::Result<DependencyObject> {
         let this = &windows_core::Interface::cast::<IItemContainerMapping>(self)?;
         unsafe {
@@ -33070,6 +33310,17 @@ impl SplitView {
             .ok()
         }
     }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn Content(&self) -> windows_core::Result<UIElement> {
         let this = self;
         unsafe {
@@ -33896,6 +34147,17 @@ impl TextBlock {
             .ok()
         }
     }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn FontFamily(&self) -> windows_core::Result<FontFamily> {
         let this = self;
         unsafe {
@@ -34689,6 +34951,17 @@ impl TextBox {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn Text(&self) -> windows_core::Result<windows_core::HSTRING> {
@@ -36040,6 +36313,17 @@ impl ToggleButton {
             .ok()
         }
     }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn SetIsChecked<P0>(&self, value: P0) -> windows_core::Result<()>
     where
         P0: windows_core::Param<IReference<bool>>,
@@ -36788,6 +37072,17 @@ impl ToggleMenuFlyoutItem {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn Text(&self) -> windows_core::Result<windows_core::HSTRING> {
@@ -37579,6 +37874,17 @@ impl ToggleSwitch {
                 value,
             )
             .ok()
+        }
+    }
+    pub fn ActualTheme(&self) -> windows_core::Result<ElementTheme> {
+        let this = &windows_core::Interface::cast::<IFrameworkElement6>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ActualTheme)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
         }
     }
     pub fn IsOn(&self) -> windows_core::Result<bool> {
