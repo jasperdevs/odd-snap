@@ -28,6 +28,7 @@ internal sealed class TimelineBar : FrameworkElement
     private Grab _grab;
     private int _grabbedSeam;
     private double _grabOffset;
+    private int _drags;
 
     private enum Grab { None, Start, End, Seam, Position }
 
@@ -234,6 +235,7 @@ internal sealed class TimelineBar : FrameworkElement
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         Focus();
+        _drags++;
         double x = e.GetPosition(this).X;
         (_grab, _grabbedSeam) = HitTest(x);
         _grabOffset = _grab switch
@@ -272,7 +274,7 @@ internal sealed class TimelineBar : FrameworkElement
             _ => _timeline,
         };
         if (!ReferenceEquals(next, _timeline))
-            Changing?.Invoke(next, $"{_grab}{_grabbedSeam}");
+            Changing?.Invoke(next, $"{_drags}");
 
         // The picture follows whatever is being dragged, so you see where the cut is.
         MoveTo(_grab switch { Grab.Start => _timeline.Start, Grab.End => _timeline.End, Grab.Seam => _timeline.Parts[_grabbedSeam].To, _ => time });
