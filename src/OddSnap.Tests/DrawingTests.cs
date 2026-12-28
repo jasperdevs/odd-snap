@@ -237,4 +237,33 @@ public sealed class DrawingTests
         Assert.Equal(height, arranged.Sum(sheet => sheet.Part.Height), 0.5f);
         Assert.All(arranged, sheet => Assert.True(paper.Contains(RectangleF.Inflate(sheet.Place, -0.1f, -0.1f)) && sheet.Place.Width <= width * 100f / 96 + 0.1f));
     }
+
+    [Fact]
+    public void PrintingCountsFromWhereThePrinterStarts()
+    {
+        using var picture = new Bitmap(20, 20);
+        using (var fill = Graphics.FromImage(picture))
+            fill.Clear(Color.Red);
+        using var paper = new Bitmap(100, 100);
+        using (var g = Graphics.FromImage(paper))
+            PrintService.Draw(g, picture, new PrintService.Sheet(new(0, 0, 20, 20), new(40, 40, 20, 20)), new PointF(15, 10));
+        Assert.Equal(0, paper.GetPixel(23, 40).A);
+        Assert.Equal(0, paper.GetPixel(35, 28).A);
+        Assert.Equal(Color.Red.ToArgb(), paper.GetPixel(27, 32).ToArgb());
+        Assert.Equal(Color.Red.ToArgb(), paper.GetPixel(43, 48).ToArgb());
+        Assert.Equal(0, paper.GetPixel(47, 40).A);
+    }
+
+    [Theory]
+    [InlineData(80, 400)]
+    [InlineData(60, 60)]
+    [InlineData(827, 1169)]
+    public void SmallPaperHasRoomForThePicture(int width, int height)
+    {
+        var inside = PrintService.Inside(new SizeF(width, height));
+        Assert.True(inside.Width >= width * 0.79f && inside.Height >= height * 0.79f);
+        Assert.Equal(width, inside.Left + inside.Right, 0.01f);
+        Assert.True(inside.Left <= 40 && inside.Top <= 40);
+        Assert.All(PrintService.Arrange(new Size(300, 200), inside), sheet => Assert.True(sheet.Place.Width > 1 && sheet.Place.Height > 1));
+    }
 }
