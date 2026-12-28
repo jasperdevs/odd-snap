@@ -1,20 +1,15 @@
-//! Puts a picture into Word, PowerPoint or Excel, and opens a file with another program.
+//! Puts a picture into Word, PowerPoint or Excel.
 
-use crate::drag::Ole;
-use oddsnap_pages::Value;
-use oddsnap_pictures::office::{on_slide, open_with_ending, Target};
+use oddsnap_pictures::office::{on_slide, Target};
 use std::mem::ManuallyDrop;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::ptr::null_mut;
 use std::time::Duration;
 use windows::core::{Error, IUnknown, Interface, Result, BSTR, GUID, HRESULT, HSTRING, PCWSTR};
-use windows::Win32::Foundation::{DISP_E_EXCEPTION, ERROR_CANCELLED, RPC_E_CALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER};
+use windows::Win32::Foundation::{DISP_E_EXCEPTION, RPC_E_CALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER};
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Ole::{GetActiveObject, DISPID_PROPERTYPUT};
 use windows::Win32::System::Variant::VARIANT;
-use windows_sys::Win32::System::Environment::ExpandEnvironmentStringsW;
-use windows_sys::Win32::UI::Shell::*;
-use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 pub fn is_installed(target: Target) -> bool {
     id_of(target).is_ok()
@@ -185,112 +180,9 @@ fn patiently<T>(mut act: impl FnMut() -> Result<T>) -> Result<T> {
     act()
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum Opened {
-    /// With the program the user chose before. Its name, for "Opened {0}."
-    With(String),
-    /// The user chose one now: "Choose an app from Windows."
-    Asked,
-    Cancelled,
-}
-
-/// Opens a file with the program chosen for its kind, or asks for one. Then it waits for the user, and other messages
-/// are still handled, so nothing may be borrowed. `apps` is the setting "OpenWithApps".
-/// A temporary file has to stay for a while: give it to `delete_later`.
-pub fn open_with(path: &Path, apps: &Value) -> std::result::Result<Opened, String> {
-    if !path.is_file() {
-        return Err("The file to open is no longer on disk.".into());
-    }
-    let path = std::path::absolute(path).map_err(|error| error.to_string())?;
-    let _ole = Ole::open();
-    if let Some(app) = chosen_app(apps, &path) {
-        // A path has no quotes in it.
-        run(None, &app, Some(&format!("\"{}\"", path.display())))?;
-        return Ok(Opened::With(name_of(&app, &path)));
-    }
-    match ask(&path) {
-        Ok(()) => Ok(Opened::Asked),
-        Err(code) if code == ERROR_CANCELLED.to_hresult() => Ok(Opened::Cancelled),
-        Err(_) => run(Some("openas"), &path, None).map(|()| Opened::Asked),
-    }
-}
-
-/// None when nothing was chosen for this kind of file, or the program is gone.
-pub fn chosen_app(apps: &Value, path: &Path) -> Option<PathBuf> {
-    let ending = open_with_ending(path.extension()?.to_str()?)?;
-    let app = apps.as_object()?.iter().find(|(key, _)| open_with_ending(key) == Some(ending))?.1.as_str()?;
-    Some(expanded(app.trim().trim_matches('"'))).filter(|app| app.is_file())
-}
-
-/// With what Windows knows for names like %ProgramFiles%.
-fn expanded(path: &str) -> PathBuf {
-    let from = crate::wide(path);
-    let mut to = vec![0u16; 32_768];
-    // SAFETY: Windows gets the real length. The answer counts the zero at the end.
-    let length = unsafe { ExpandEnvironmentStringsW(from.as_ptr(), to.as_mut_ptr(), to.len() as u32) } as usize;
-    if length == 0 || length > to.len() {
-        return path.into();
-    }
-    String::from_utf16_lossy(&to[..length - 1]).into()
-}
-
-fn name_of(app: &Path, path: &Path) -> String {
-    let name = app.file_stem().unwrap_or_default().to_string_lossy();
-    if name.trim().is_empty() {
-        return path.extension().unwrap_or_default().to_string_lossy().to_uppercase();
-    }
-    name.into_owned()
-}
-
-fn ask(path: &Path) -> std::result::Result<(), HRESULT> {
-    let file = crate::wide(&path.to_string_lossy());
-    let about = OPENASINFO { pcszFile: file.as_ptr(), pcszClass: null_mut(), oaifInFlags: OAIF_ALLOW_REGISTRATION | OAIF_EXEC };
-    // SAFETY: the text lives until the dialog is closed.
-    HRESULT(unsafe { SHOpenWithDialog(null_mut(), &about) }).ok().map_err(|error| error.code())
-}
-
-fn run(verb: Option<&str>, file: &Path, with: Option<&str>) -> std::result::Result<(), String> {
-    let [verb, with] = [verb, with].map(|text| text.map(crate::wide));
-    let file = crate::wide(&file.to_string_lossy());
-    let start = |text: &Option<Vec<u16>>| text.as_ref().map_or(null_mut(), |text| text.as_ptr().cast_mut());
-    // SAFETY: the texts live as long as the call, and the structure has its size.
-    unsafe {
-        let mut about: SHELLEXECUTEINFOW = std::mem::zeroed();
-        about.cbSize = size_of::<SHELLEXECUTEINFOW>() as u32;
-        // The app itself says what went wrong. This thread may end soon, so Windows has to be done by then.
-        about.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
-        about.lpVerb = start(&verb);
-        about.lpFile = file.as_ptr();
-        about.lpParameters = start(&with);
-        about.nShow = SW_SHOWNORMAL;
-        if ShellExecuteExW(&mut about) == 0 {
-            return Err(Error::from_thread().message());
-        }
-    }
-    Ok(())
-}
-
-/// For a file that another program may still open. It stays when OddSnap ends before that.
-pub fn delete_later(path: PathBuf) {
-    std::thread::spawn(move || delete_after(&path, Duration::from_secs(10 * 60), Duration::from_secs(60)));
-}
-
-/// Tries three times, because the other program can have it open. True when it is gone.
-fn delete_after(path: &Path, wait: Duration, again: Duration) -> bool {
-    std::thread::sleep(wait);
-    (0..3).any(|attempt| {
-        if attempt > 0 {
-            std::thread::sleep(again);
-        }
-        !path.exists() || std::fs::remove_file(path).is_ok()
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
-    use std::os::windows::fs::OpenOptionsExt;
 
     /// A list that every Windows has, without a window, that is called in the same way as Office.
     fn list() -> Object {
@@ -334,37 +226,5 @@ mod tests {
     fn a_file_that_is_gone_starts_nothing() {
         let gone = Path::new("C:\\not there\\a.png");
         assert_eq!(send(gone, Target::Word).unwrap_err(), "The image file is no longer on disk.");
-        assert_eq!(open_with(gone, &json!({})).unwrap_err(), "The file to open is no longer on disk.");
-    }
-
-    #[test]
-    fn the_chosen_app_is_found() {
-        let folder = std::env::temp_dir().join(format!("oddsnap-rust-office-{}", std::process::id()));
-        std::fs::create_dir_all(&folder).unwrap();
-        let app = folder.join("My Editor.exe");
-        std::fs::write(&app, "").unwrap();
-        let quoted = format!("\"%TEMP%\\{}\\My Editor.exe\"", folder.file_name().unwrap().to_string_lossy());
-        let apps = json!({ ".png": app, "mp4": quoted, ".gif": folder.join("gone.exe"), ".bmp": 5 });
-        let found = |name: &str| chosen_app(&apps, Path::new(name));
-        assert_eq!(found("a.PNG"), Some(app.clone()));
-        assert!(found("a.mp4").is_some_and(|app| app.is_file()));
-        for none in ["a.gif", "a.bmp", "a.jpg", "a.txt", "a"] {
-            assert_eq!(found(none), None, "{none}");
-        }
-        assert_eq!(chosen_app(&Value::Null, Path::new("a.png")), None);
-        assert_eq!(name_of(&app, Path::new("a.png")), "My Editor");
-        std::fs::remove_dir_all(folder).unwrap();
-    }
-
-    #[test]
-    fn a_temporary_file_goes_when_nobody_has_it_open() {
-        let path = std::env::temp_dir().join(format!("oddsnap-rust-later-{}.png", std::process::id()));
-        std::fs::write(&path, "").unwrap();
-        let open = std::fs::OpenOptions::new().read(true).share_mode(0).open(&path).unwrap();
-        let (none, short) = (Duration::ZERO, Duration::from_millis(1));
-        assert!(!delete_after(&path, none, short));
-        drop(open);
-        assert!(delete_after(&path, none, short) && !path.exists());
-        assert!(delete_after(&path, none, short));
     }
 }

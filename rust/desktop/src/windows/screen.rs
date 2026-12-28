@@ -73,6 +73,11 @@ pub fn monitors() -> Vec<Monitor> {
     all
 }
 
+/// The next picture takes a new one, which is slower.
+pub fn let_go_of_card() {
+    *CARD.lock().unwrap_or_else(PoisonError::into_inner) = None;
+}
+
 pub fn can_span() -> bool {
     true
 }
@@ -166,6 +171,10 @@ pub fn grab_window(window: Handle) -> Result<Image, String> {
 
 pub fn pointer_picture() -> Option<(Image, Point)> {
     pointer::picture()
+}
+
+pub fn draw_pointer(pixels: &mut [u32], area: Rect) {
+    pointer::draw(pixels, area);
 }
 
 pub fn is_dark() -> bool {

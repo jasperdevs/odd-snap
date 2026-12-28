@@ -1,13 +1,12 @@
 //! The window with the settings, and what its buttons do.
 
 use super::*;
-use crate::secrets::ThisUser;
 use oddsnap_pages::{ButtonState, Choice, Fact, Here, ImportError, More, Saving, Secrets, System};
 use oddsnap_setup::texts::Button;
 use oddsnap_setup::windows::StoreStart;
 use oddsnap_setup::Kind as Installed;
-use oddsnap_recording::windows::{camera, sound};
-use oddsnap_settings_window as window;
+use oddsnap_desktop::recorded;
+use crate::settings_window as window;
 use serde_json::json;
 use std::sync::OnceLock;
 
@@ -29,17 +28,17 @@ struct Pages {
 pub(super) fn open(app: &Rc<App>, page: Option<&'static str>) {
     let began = Instant::now();
     app.read_settings();
-    let is_new = window::handle().is_none();
+    let is_new = window::handle().is_null();
     let devices = Arc::new(OnceLock::new());
     if is_new {
         let (to, data) = (devices.clone(), app.settings_file.with_file_name(""));
         in_background(|_, ()| window::refresh(), move || {
-            let named = |device: sound::Device| Choice { label: device.name, value: json!(device.id), is_name: true };
-            let list = |found: Vec<sound::Device>| found.into_iter().map(named).collect();
+            let named = |device: recorded::Device| Choice { label: device.name, value: json!(device.id), is_name: true };
+            let list = |found: Vec<recorded::Device>| found.into_iter().map(named).collect();
             let _ = to.set(Devices {
-                microphones: list(sound::microphones()),
-                outputs: list(sound::speakers()),
-                cameras: list(camera::cameras().unwrap_or_default()),
+                microphones: list(recorded::microphones()),
+                outputs: list(recorded::speakers()),
+                cameras: list(recorded::cameras().unwrap_or_default()),
                 ffmpeg: Finder::new(vec![data]).find().is_some(),
             });
         });
@@ -53,7 +52,7 @@ pub(super) fn open(app: &Rc<App>, page: Option<&'static str>) {
     let start = window::Start { app: pages, values: app.values.clone(), page, version: updates::version(&app.program), dark: None };
     if let Err(why) = window::open(start) {
         let body = "OddSnap could not open Settings. Try again from the tray menu, or restart OddSnap if it keeps failing.";
-        return app.tell_error("Settings failed to open", body, &why.message());
+        return app.tell_error("Settings failed to open", body, &why);
     }
     if is_new {
         app.log.took("perf.settings.construct", began.elapsed(), 0, "");
@@ -130,7 +129,7 @@ impl oddsnap_pages::App for Pages {
             More::AudioOutputs => copy(&devices.outputs),
             More::Cameras => copy(&devices.cameras),
             More::ReadingLanguages => {
-                let languages = self.languages.get_or_init(ocr::languages);
+                let languages = self.languages.get_or_init(reading::languages);
                 languages.iter().map(|(tag, name)| Choice { label: format!("{name} ({tag})"), value: json!(tag), is_name: true }).collect()
             }
         }
@@ -148,7 +147,7 @@ impl oddsnap_pages::App for Pages {
                 // The title of the row always says OddSnap.
                 Some(if row.title == "OddSnap" { row.detail } else { format!("{} {}", row.title, row.detail) })
             }
-            "reading-languages" => Some(match self.languages.get_or_init(ocr::languages).len() {
+            "reading-languages" => Some(match self.languages.get_or_init(reading::languages).len() {
                 1 => self.app.text("1 language available from Windows"),
                 count => self.app.texts.borrow().format("{0} languages available from Windows", &[Arg::Text(&count.to_string())]),
             }),
@@ -235,15 +234,15 @@ fn act(app: &Rc<App>, action: &str) {
     window::refresh();
 }
 
-const JSON: &str = "JSON\0*.json\0";
+const JSON: files::Types = &[("JSON", &["json"])];
 
 pub(super) fn owner() -> Handle {
-    window::handle().map_or(NO_WINDOW, |window| window as Handle)
+    window::handle()
 }
 
 fn export(app: &App) {
     app.busy.set(true);
-    let path = files::ask_to_save(owner(), "oddsnap-settings.json", JSON, "json", 1);
+    let path = files::ask_to_save(owner(), "oddsnap-settings.json", JSON, "json");
     app.busy.set(false);
     let Some(path) = path else { return };
     let result = app.values.borrow().export(&path);

@@ -91,7 +91,7 @@ pub fn release(most: i32) {
 }
 
 /// The desktops have no difference between those of the user and the usual ones.
-pub fn take(id: i32, word: &'static str, modifiers: u32, key: u32, _is_own: bool, name: &str) -> bool {
+pub fn take(id: i32, word: &'static str, modifiers: u32, key: u32, name: &str) -> bool {
     let Some(x) = x::main() else { return false };
     let word = custom_shortcuts::lasting_word(word);
     let is_double = STATE.with_borrow(|state| state.all.iter().any(|taken| (taken.modifiers, taken.key) == (modifiers, key)));

@@ -96,6 +96,7 @@ pub fn window_in_front() -> Handle {
 
 /// Memory that is free but still counts as that of this program.
 pub fn give_memory_back() {
+    super::screen::let_go_of_card();
     // SAFETY: both are of this process.
     unsafe {
         HeapCompact(GetProcessHeap(), 0);

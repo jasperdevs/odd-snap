@@ -1,14 +1,13 @@
 //! Scrolling captures in the app.
 
 use super::*;
-use crate::scrolling;
 use oddsnap_core::prompt::Prompt;
 
 pub(super) fn start(app: &App) {
-    let Some(monitor) = Monitor::under_pointer() else { return };
+    let Some(monitor) = monitor_under_pointer() else { return };
     let failed = || app.tell_error("Scroll capture error", "OddSnap could not start scrolling capture. Try again with a visible scrollable window.", "");
     overlay::was_escape_pressed();
-    let Some((picture, area)) = app.grab(&monitor, app.settings.borrow().all_monitors) else { return failed() };
+    let Some((picture, area)) = app.grab_to_choose(&monitor, app.settings.borrow().all_monitors) else { return failed() };
     let prompt = Prompt {
         text: app.text("Drag to select scrolling area"),
         monitor: Rect::new(monitor.area.x - area.x, monitor.area.y - area.y, monitor.area.w, monitor.area.h),

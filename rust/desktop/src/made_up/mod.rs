@@ -6,6 +6,9 @@ pub mod events {
     use std::collections::BTreeMap;
     use std::sync::Mutex;
 
+    /// Only Windows has this.
+    pub fn look_first<F>(_takes: F) {}
+
     type Act = Box<dyn FnOnce() + Send>;
     static WAITING: Mutex<Vec<(std::thread::ThreadId, Act)>> = Mutex::new(Vec::new());
     static MAIN: Mutex<Option<std::thread::ThreadId>> = Mutex::new(None);
@@ -304,6 +307,12 @@ pub mod screen {
         None
     }
 
+    pub fn draw_pointer(pixels: &mut [u32], area: Rect) {
+        if let Some(pointer) = pointer_picture() {
+            crate::screen::put_pointer(pixels, area, pointer);
+        }
+    }
+
     pub fn is_dark() -> bool {
         true
     }
@@ -387,7 +396,7 @@ pub mod shortcuts {
 
     pub fn release(_most: i32) {}
 
-    pub fn take(_id: i32, _word: &'static str, _modifiers: u32, _key: u32, _is_own: bool, _name: &str) -> bool {
+    pub fn take(_id: i32, _word: &'static str, _modifiers: u32, _key: u32, _name: &str) -> bool {
         true
     }
 
@@ -466,6 +475,14 @@ pub mod files {
     }
 
     pub fn show_in_folder(_path: &Path) {}
+
+    pub fn delete_asked(_path: &Path) -> Result<bool, i32> {
+        Ok(true)
+    }
+
+    pub fn is_in_use(_path: &Path) -> bool {
+        false
+    }
 
     pub fn recycle(_path: &Path) -> std::io::Result<bool> {
         Ok(false)
@@ -664,6 +681,14 @@ pub mod open_with {
         Ok(false)
     }
 
+    pub fn with(_path: &Path, _program: &Path) -> Result<(), String> {
+        Ok(())
+    }
+
+    pub fn whole_path(path: &str) -> std::path::PathBuf {
+        path.into()
+    }
+
     pub fn print(_owner: Handle, _picture: Image, _failed: Box<dyn FnOnce(String) + Send>) -> Result<bool, String> {
         Ok(false)
     }
@@ -685,6 +710,10 @@ pub mod reading {
         Ok(Vec::new())
     }
 
+    pub fn language(_chosen: &str, _own: &str) -> Option<(String, bool)> {
+        Some(("en-US".into(), false))
+    }
+
     pub fn longest_side() -> i32 {
         16384
     }
@@ -696,6 +725,17 @@ pub mod reading {
 
 pub mod secrets {
     pub struct ThisUser;
+
+    /// Everybody could read these.
+    impl oddsnap_pages::Secrets for ThisUser {
+        fn protect(&self, plain: &[u8]) -> Option<Vec<u8>> {
+            Some(plain.iter().rev().copied().collect())
+        }
+
+        fn unprotect(&self, kept: &[u8]) -> Option<Vec<u8>> {
+            self.protect(kept)
+        }
+    }
 }
 
 pub mod sounds {

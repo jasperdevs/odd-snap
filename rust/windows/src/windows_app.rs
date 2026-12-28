@@ -16,18 +16,17 @@ mod sticker;
 mod updates;
 mod upload;
 
-use crate::graphics_card::GraphicsCard;
 use crate::history::{self, Worker};
 use crate::program::Program;
-use crate::flash::{self, Shape};
-use crate::overlay::{self, Overlay, Start};
-use crate::screen::{self, Monitor};
-use crate::secrets::ThisUser;
-use crate::tray::Tray;
-use crate::menu::{self, Item};
-use crate::events::{self, Event, Handle, Mouse, NO_WINDOW};
-use oddsnap_desktop::caught;
-use crate::{clipboard, clipboard_read, files, ocr, preview, recent, recording, scrolling, shortcuts, this_pc, unseen, window_list};
+use crate::drawn::flash::{self, Shape};
+use crate::drawn::overlay::{self, Overlay, Start};
+use crate::drawn::{all_screens, monitor_under_pointer, preview, quick_bar, recent, recording, scrolling};
+use crate::{files, settings_window};
+use oddsnap_desktop::events::{self, Event, Mouse};
+use oddsnap_desktop::menu::{self, Corner, Entry as Item, Row};
+use oddsnap_desktop::screen::{self, Monitor};
+use oddsnap_desktop::tray::Tray;
+use oddsnap_desktop::{caught, clipboard, input, reading, shortcuts, surface, this_pc, window_list, Handle, ThisUser, NO_WINDOW};
 use oddsnap_core::bar::Action;
 use oddsnap_core::capture::{Named, Outcome};
 use oddsnap_core::geometry::{Point, Rect};
@@ -50,7 +49,6 @@ use oddsnap_pages::{Usual, Value, Values};
 use oddsnap_reading::Code;
 use oddsnap_recording::ffmpeg::Finder;
 use oddsnap_recording::settings::RecordingSettings;
-use oddsnap_recording::windows::screen::can_read_windows;
 use oddsnap_setup::{Asked, Command};
 use oddsnap_sounds::{Event as Heard, Held, Sounds};
 use oddsnap_uploads::Stop;
@@ -61,12 +59,12 @@ use std::process::ExitCode;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Instant, SystemTime};
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
-use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 const COUNTDOWN: usize = 1;
 const SAVE_SETTINGS: usize = 2;
 const LEAVING: usize = 5;
+/// Ctrl+Alt+Shift, as the settings file has them.
+const ALL_THREE: u32 = 7;
 
 /// What a shortcut or a menu can start. These have the names from the settings file.
 const COMMANDS: [&str; 20] =
@@ -141,7 +139,6 @@ struct App {
     area: Cell<Rect>,
     /// The app that was in front when the capture started.
     process: RefCell<String>,
-    card: RefCell<Option<GraphicsCard>>,
     tray: RefCell<Tray>,
     /// For a test on a hidden desktop, where Windows lets nobody read the screen.
     made_up: bool,
@@ -179,13 +176,15 @@ pub type Hear = Box<dyn Fn(&str) + Send>;
 /// `asked` is what this start was asked. `is_installed_now`: the first start is shown again. `listen` gets what takes that of later ones.
 pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_up: bool, listen: impl FnOnce(Hear)) -> ExitCode {
     let settings_file = program.places.settings();
-    if !events::start(happened) {
+    if let Err(why) = events::start(happened) {
+        eprintln!("{why}");
         return ExitCode::FAILURE;
     }
+    settings_window::get_ready();
     preview::set_press(press::pressed, press::not_dragged, press::text);
     clipboard::when_busy(|| {
         if let Some(app) = APP.with(|app| app.borrow().clone()) {
-            app.log.warning("clipboard.set: Windows did not let OddSnap write to the clipboard");
+            app.log.warning("clipboard.set: OddSnap could not write to the clipboard");
         }
     });
     let Some(overlay) = Overlay::new(finish) else { return ExitCode::FAILURE };
@@ -206,7 +205,7 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
         for tool in ["ocr", "picker", "_record"] {
             values.set_shortcut(tool, 0, 0);
         }
-        values.set_shortcut("rect", MOD_CONTROL | MOD_ALT | MOD_SHIFT, u32::from(b'S'));
+        values.set_shortcut("rect", ALL_THREE, u32::from(b'S'));
         if let Err(why) = values.save(&settings_file) {
             log.error(&format!("settings.save: {why}"));
         }
@@ -215,6 +214,7 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
         values.set("HasCompletedSetup", Value::from(false));
     }
     let settings = Settings::from(&values.to_json(), &program.places.captures);
+    screen::be_compatible(settings.compatible);
     let ffmpeg = Arc::new(Finder::new(vec![program.places.data.clone()]));
     let speaker = extras::Speaker::new(&settings.language);
     let app = App {
@@ -253,7 +253,6 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
         settings: RefCell::new(settings),
         settings_file,
         process: RefCell::default(),
-        card: RefCell::new(GraphicsCard::new()),
         made_up,
         tray: RefCell::new(Tray::new("OddSnap")),
     };
@@ -261,8 +260,8 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
     app.log.turn(app.values.borrow().is_on("WriteDiagnosticLogs"));
     APP.set(Some(app.clone()));
     app.show_state();
-    unseen::set(!app.values.borrow().is_on("ShowOddSnapUiInScreenshots"));
-    oddsnap_settings_window::when_listening(shortcuts::listen);
+    settings_window::keep_out(!app.values.borrow().is_on("ShowOddSnapUiInScreenshots"));
+    settings_window::when_listening(shortcuts::listen);
     idle::wait();
     past::forget_old(&app);
     std::thread::spawn(oddsnap_recording::gif::delete_abandoned);
@@ -286,13 +285,13 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
         do_asked(&app, &asked);
     }
     drop(app);
-    events::run(oddsnap_settings_window::takes);
+    events::run();
     if let Some(app) = APP.with(|app| app.borrow().clone()) {
         // It saves what was typed last.
-        oddsnap_settings_window::close();
+        settings_window::close();
         small::close_all();
         recent::close();
-        crate::quick_bar::close();
+        quick_bar::close();
         // A recording that is still edited only goes into history.
         app.leaving.set(true);
         edit::close_all(&app);
@@ -324,22 +323,21 @@ fn take_shortcuts(app: &App) -> bool {
     if app.made_up || app.is_new.get() {
         return true;
     }
-    let (mut failed, mut own) = (Vec::new(), Vec::new());
+    let mut failed = Vec::new();
     shortcuts::release(COMMANDS.len() as i32);
     for (i, command) in COMMANDS.iter().enumerate() {
         let (modifiers, key) = app.values.borrow().shortcut(command);
         if key == 0 {
             continue;
         }
-        if shortcuts::take(i as i32 + 1, modifiers, key, own.contains(&(modifiers, key))) {
-            own.push((modifiers, key));
-        } else {
-            let name = oddsnap_core::tools::ALL.iter().chain(&oddsnap_pages::OTHER_SHORTCUTS).find(|tool| tool.id == *command).map_or(if *command == AI_REDIRECT { "AI redirects" } else { "Capture" }, |tool| tool.label);
-            failed.push(format!("{} ({})", app.text(name), app.shortcut(command).unwrap_or_default()));
+        let of_tool = ALL.iter().chain(&oddsnap_pages::OTHER_SHORTCUTS).find(|tool| tool.id == *command).map(|tool| tool.label);
+        let name = app.text(of_tool.unwrap_or(if *command == AI_REDIRECT { "AI redirects" } else { "Capture" }));
+        if !shortcuts::take(i as i32 + 1, command, modifiers, key, &name) {
+            failed.push(format!("{name} ({})", app.shortcut(command).unwrap_or_default()));
         }
     }
     if !shortcuts::update() {
-        app.log.warning("shortcuts: Windows does not let OddSnap hear shortcuts with the Windows key");
+        app.log.warning("shortcuts: the system does not let OddSnap hear all shortcuts");
     }
     if !failed.is_empty() {
         let body = app.texts.borrow().format("{0} - already in use by another app", &[Arg::Text(&failed.join(", "))]);
@@ -371,7 +369,7 @@ impl App {
         self.values_from.set(time);
         self.values.replace(open_values(&self.program));
         self.use_values(&self.values.borrow());
-        oddsnap_settings_window::refresh();
+        settings_window::refresh();
     }
 
     fn use_values(&self, values: &Values) {
@@ -380,9 +378,10 @@ impl App {
             self.texts.replace(Rc::new(Texts::new(&settings.language, &this_pc::language())));
             self.speaker.set_language(&settings.language);
         }
+        screen::be_compatible(settings.compatible);
         self.settings.replace(settings);
         sounds::set(&self.sounds, values);
-        unseen::set(!values.is_on("ShowOddSnapUiInScreenshots"));
+        settings_window::keep_out(!values.is_on("ShowOddSnapUiInScreenshots"));
         // Not at once, because `values` can be old here.
         run_here(|app| app.show_state_and_previews());
         self.log.turn(values.is_on("WriteDiagnosticLogs"));
@@ -530,23 +529,26 @@ impl App {
         self.show(Message { title, ..Default::default() });
     }
 
-    fn grab(&self, monitor: &Monitor, all_monitors: bool) -> Option<(Vec<u32>, Rect)> {
+    fn grab(&self, monitor: &Monitor, all_monitors: bool) -> Option<(Image, Rect)> {
+        let area = if all_monitors && !self.made_up { all_screens() } else { monitor.area };
         if self.made_up {
-            return Some((vec![0xFF46_82B4; monitor.area.w as usize * monitor.area.h as usize], monitor.area));
+            return Some((Image { pixels: vec![0xFF46_82B4; area.w as usize * area.h as usize], width: area.w, height: area.h }, area));
         }
-        let mut settings = self.settings.borrow().clone();
-        settings.all_monitors = all_monitors;
-        screen::grab_for(&mut self.card.borrow_mut(), monitor, &settings)
+        let picture = screen::grab(area, self.settings.borrow().show_pointer);
+        picture.map(|picture| (picture, area)).inspect_err(|why| self.log.error(&format!("capture.screen: {why}"))).ok()
+    }
+
+    /// What the capture screen covers.
+    fn grab_to_choose(&self, monitor: &Monitor, all_monitors: bool) -> Option<(Image, Rect)> {
+        self.grab(monitor, all_monitors && screen::can_span())
     }
 
     /// Only for files that can be see-through.
     fn round_corners(&self, image: &mut Image, window: Handle) {
-        if !matches!(self.settings.borrow().format, Format::Png | Format::Webp) || !can_read_windows() {
+        if !matches!(self.settings.borrow().format, Format::Png | Format::Webp) {
             return;
         }
-        let card = self.card.borrow();
-        let Some(card) = card.as_ref() else { return };
-        match card.read_window(window) {
+        match screen::grab_window(window) {
             Ok(alone) => {
                 corners::round(image, &alone);
             }
@@ -556,12 +558,12 @@ impl App {
     }
 
     fn look(&self) -> Look {
-        screen::look(Monitor::under_pointer().map_or(1.0, |monitor| monitor.scale))
+        screen::look(monitor_under_pointer().map_or(1.0, |monitor| monitor.scale))
     }
 
     /// Or why not, in the language of the user.
     fn copy_text(&self, text: &str) -> Result<(), String> {
-        clipboard::copy_text(events::window(), text).map_err(|why| self.text(why))
+        clipboard::copy_text(text).map_err(|why| self.text(why))
     }
 
     /// What was read or picked. When that fails the user is told, and sees the result all the same.
@@ -668,7 +670,7 @@ fn begin(app: &App, command: &'static str) {
 
 /// Screens can be gone.
 fn is_on_screen(area: &Rect) -> bool {
-    let part = Monitor::all().iter().fold(Rect::EMPTY, |all, monitor| all.union(monitor.area)).intersect(*area);
+    let part = all_screens().intersect(*area);
     part.w > 1 && part.h > 1
 }
 
@@ -681,10 +683,10 @@ fn later(command: &str) {
 
 fn choose_area(app: &App, command: &str) {
     let began = Instant::now();
-    let Some(monitor) = Monitor::under_pointer() else { return };
+    let Some(monitor) = monitor_under_pointer() else { return };
     let failed = || app.tell_error("Capture error", "OddSnap could not start the capture overlay. Try again, or check capture settings.", "");
     overlay::was_escape_pressed();
-    let Some((picture, area)) = app.grab(&monitor, app.settings.borrow().all_monitors) else { return failed() };
+    let Some((picture, area)) = app.grab_to_choose(&monitor, app.settings.borrow().all_monitors) else { return failed() };
     let tool = if command.starts_with('_') || command == USUAL { app.settings.borrow().first_tool } else { command };
     let adjust = app.settings.borrow().adjust.then(|| [app.text("Capture"), app.text("Cancel")]);
     let detail = format!("{}x{} mode={tool}", area.w, area.h);
@@ -700,29 +702,28 @@ fn choose_area(app: &App, command: &str) {
 }
 
 /// All screens. `frozen` is what the capture screen covered, which stays as it was then.
-fn fullscreen(app: &App, frozen: Option<(&[u32], Rect)>) {
-    let everything = Monitor::all().iter().fold(Rect::EMPTY, |all, m| all.union(m.area));
-    if let Some((pixels, area)) = frozen.filter(|(_, area)| *area == everything) {
-        return keep(app, Image { pixels: pixels.to_vec(), width: area.w, height: area.h });
+fn fullscreen(app: &App, frozen: Option<(&Image, Rect)>) {
+    if let Some((picture, _)) = frozen.filter(|(_, area)| *area == all_screens()) {
+        return keep(app, picture.clone());
     }
-    let Some((mut pixels, all)) = Monitor::under_pointer().and_then(|monitor| app.grab(&monitor, true)) else {
+    let Some((mut picture, all)) = monitor_under_pointer().and_then(|monitor| app.grab(&monitor, true)) else {
         return app.tell_error("Capture error", "OddSnap could not capture the screen. Try again, or choose another capture mode.", "");
     };
     if let Some((frozen, area)) = frozen.filter(|(_, area)| area.intersect(all) == *area) {
-        for (y, row) in frozen.chunks_exact(area.w as usize).enumerate() {
+        for (y, row) in frozen.pixels.chunks_exact(area.w as usize).enumerate() {
             let start = (area.y - all.y) as usize + y;
-            pixels[start * all.w as usize + (area.x - all.x) as usize..][..row.len()].copy_from_slice(row);
+            picture.pixels[start * all.w as usize + (area.x - all.x) as usize..][..row.len()].copy_from_slice(row);
         }
     }
-    keep(app, Image { pixels, width: all.w, height: all.h });
+    keep(app, picture);
 }
 
 /// A part of the screen that is known already.
 fn region(app: &App, area: Rect, window: Option<Handle>) {
-    let taken = Monitor::under_pointer().and_then(|monitor| app.grab(&monitor, true)).and_then(|(pixels, all)| {
+    let taken = monitor_under_pointer().and_then(|monitor| app.grab(&monitor, true)).and_then(|(picture, all)| {
         let area = area.intersect(all);
         let part = Rect::new(area.x - all.x, area.y - all.y, area.w, area.h);
-        Image::cut(&pixels, all.w, &Outcome::Area(part))
+        Image::cut(&picture.pixels, all.w, &Outcome::Area(part))
     });
     match taken {
         Some(mut image) if image.width > 1 && image.height > 1 => {
@@ -787,44 +788,49 @@ fn capture_tools(app: &App) -> Vec<Tool> {
     tools.into_iter().filter(|tool| tool.kind != ToolKind::Drawing && COMMANDS.contains(&tool.id)).collect()
 }
 
-fn tray_menu(app: &Rc<App>) {
-    let mut items: Vec<Item> = capture_tools(app).iter().map(|tool| Item {
-        id: COMMANDS.iter().position(|c| *c == tool.id).unwrap_or(0) + 1, text: app.text(tool.label), shortcut: app.shortcut(tool.id).unwrap_or_default(), icon: icon_of(tool.id), ..Default::default()
-    }).collect();
-    if let Some(paused) = recording::is_paused() {
-        let stop = COMMANDS.iter().position(|command| *command == RECORD).unwrap_or(0) + 1;
-        items.retain(|item| item.id != stop);
+/// The menu of the icon.
+fn tray_rows(app: &App) -> Vec<Row> {
+    let id_of = |command: &str| COMMANDS.iter().position(|other| *other == command).unwrap_or(0) + 1;
+    let row = |id, text: &str, icon| Row::Entry(Item { id, text: app.text(text), icon: Some(icon), ..Default::default() });
+    let paused = recording::is_paused();
+    let mut rows = Vec::new();
+    if let Some(paused) = paused {
         let (text, icon) = if paused { ("Resume", "play") } else { ("Pause", "pause") };
-        items.splice(0..0, [
-            Item { id: stop, text: app.text("Stop recording"), icon: "stopSquare", ..Default::default() },
-            Item { id: PAUSE, text: app.text(text), icon, ..Default::default() },
-            Item::default(),
-        ]);
+        rows.extend([row(id_of(RECORD), "Stop recording", "stopSquare"), row(PAUSE, text, icon), Row::Line]);
     }
-    let mut add = |id, text: &str, icon| items.push(Item { id, text: app.text(text), icon, ..Default::default() });
-    add(0, "", "");
-    add(OPEN_PICTURE, "Open image...", "addImage");
-    if clipboard_read::has_picture() {
-        add(EDIT_COPIED, "Edit copied image", "edit");
-        add(PIN_COPIED, "Pin copied image", "pin");
+    rows.extend(capture_tools(app).iter().filter(|tool| paused.is_none() || tool.id != RECORD).map(|tool| {
+        Row::Entry(Item { id: id_of(tool.id), text: app.text(tool.label), shortcut: app.shortcut(tool.id).unwrap_or_default(), icon: Some(icon_of(tool.id)), ..Default::default() })
+    }));
+    rows.extend([Row::Line, row(OPEN_PICTURE, "Open image...", "addImage")]);
+    if clipboard::has_picture() {
+        rows.extend([row(EDIT_COPIED, "Edit copied image", "edit"), row(PIN_COPIED, "Pin copied image", "pin")]);
     }
-    add(0, "", "");
-    add(SETTINGS, "Settings", "gear");
-    add(SHOW_RECENT, "Recent captures", "folder");
-    add(SHOW_HISTORY, "History", "folder");
-    add(0, "", "");
-    items.push(Item { id: QUIT, text: app.text("Quit"), icon: "close", ..Default::default() });
-    match menu::show(events::window(), &items, menu::pointer(), TPM_LEFTALIGN, &app.look()) {
-        Some(QUIT) => quit(app),
-        Some(OPEN_PICTURE) => edit::open_any(app, None, edit::For::Editing),
-        Some(EDIT_COPIED) => edit::open_copied(app, edit::For::Editing),
-        Some(PIN_COPIED) => edit::open_copied(app, edit::For::Pinning),
-        Some(SHOW_RECENT) => past::show_recent(),
-        Some(SHOW_HISTORY) => settings::open(app, Some("History")),
-        Some(PAUSE) => recording::toggle_pause(),
-        Some(SETTINGS) => settings::open(app, None),
-        Some(id) => later(COMMANDS[id - 1]),
-        None => {}
+    rows.extend([Row::Line, row(SETTINGS, "Settings", "gear"), row(SHOW_RECENT, "Recent captures", "folder"), row(SHOW_HISTORY, "History", "folder")]);
+    rows.extend([Row::Line, row(QUIT, "Quit", "close")]);
+    rows
+}
+
+/// For systems that do not open the menu of the icon themselves.
+fn tray_menu(app: &Rc<App>) {
+    let right_to_left = app.texts.borrow().language.right_to_left;
+    if let Some(id) = menu::show(NO_WINDOW, &tray_rows(app), input::pointer(), Corner::Top, right_to_left, &app.look()) {
+        chosen(app, id);
+    }
+}
+
+fn chosen(app: &Rc<App>, id: usize) {
+    match id {
+        QUIT => quit(app),
+        OPEN_PICTURE => edit::open_any(app, None, edit::For::Editing),
+        EDIT_COPIED => edit::open_copied(app, edit::For::Editing),
+        PIN_COPIED => edit::open_copied(app, edit::For::Pinning),
+        SHOW_RECENT => past::show_recent(),
+        SHOW_HISTORY => settings::open(app, Some("History")),
+        PAUSE => recording::toggle_pause(),
+        SETTINGS => settings::open(app, None),
+        id => if let Some(command) = COMMANDS.get(id - 1) {
+            later(command);
+        },
     }
 }
 
@@ -909,7 +915,7 @@ fn finish(outcome: Outcome, capture: &CaptureBoard) {
     }
     let all = app.area.get();
     let on_screen = |area: &Rect| Rect::new(area.x + all.x, area.y + all.y, area.w, area.h);
-    if app.settings.borrow().animations && preview::animations_are_on() && !recording::is_open() {
+    if app.settings.borrow().animations && !screen::reduces_motion() && !recording::is_open() {
         match &outcome {
             Outcome::Area(area) => flash::show(on_screen(area), Shape::Plain),
             Outcome::Window(area) => flash::show(on_screen(area), Shape::Round),
@@ -923,7 +929,7 @@ fn finish(outcome: Outcome, capture: &CaptureBoard) {
         }
     }
     match &outcome {
-        Outcome::Start("_fullscreen") => return fullscreen(&app, Some((pixels, app.area.get()))),
+        Outcome::Start("_fullscreen") => return fullscreen(&app, Some((capture.picture(), app.area.get()))),
         Outcome::Start(command) => return later(command),
         Outcome::Area(area) | Outcome::Window(area) => {
             app.set(&[
@@ -955,10 +961,10 @@ fn read_text(app: &App, image: Image) {
     let settings = app.settings.borrow().clone();
     let system = this_pc::language();
     let log = app.log.clone();
-    in_background(was_read, move || Read::Text(read_words(&log, ocr::read, &image, &settings.ocr_language, content_code(&settings.language, &system))));
+    in_background(was_read, move || Read::Text(read_words(&log, reading::read, &image, &settings.ocr_language, content_code(&settings.language, &system))));
 }
 
-/// Slow. `chosen` and `own` are as in `ocr::read`.
+/// Slow. `chosen` and `own` are as in `reading::read`.
 fn read_words(log: &Log, read: fn(&Image, &str, &str) -> Result<String, String>, image: &Image, chosen: &str, own: &str) -> Result<String, String> {
     let began = Instant::now();
     let read = read(image, chosen, own);
@@ -1047,14 +1053,21 @@ fn happened(event: Event) {
     let Some(app) = APP.with(|app| app.try_borrow().ok().and_then(|app| app.clone())) else { return };
     match event {
         // Someone chooses a new shortcut, and this can be one that is used already.
-        Event::Keys(modifiers, key) => drop(oddsnap_settings_window::takes_shortcut(modifiers, key)),
-        Event::Shortcut { modifiers, key, .. } if oddsnap_settings_window::takes_shortcut(modifiers, key) => {}
+        Event::Keys(modifiers, key) => drop(settings_window::takes_shortcut(modifiers, key)),
+        Event::Shortcut { modifiers, key, .. } if settings_window::takes_shortcut(modifiers, key) => {}
+        Event::Shortcut { id, .. } if recording::shortcut(id) => {}
         Event::Shortcut { id, .. } => start(&app, of_shortcut(id)),
         Event::Click(Mouse::Left) => click(&app),
         Event::Click(Mouse::Middle) => settings::open(&app, Some("History")),
         Event::Click(Mouse::Right) => tray_menu(&app),
         Event::IconGone => app.tray.borrow().add(),
+        Event::MenuOpens => app.tray.borrow().set_menu(tray_rows(&app)),
+        Event::Chosen(id) => chosen(&app, id),
+        // Windows hear of other monitors themselves.
+        Event::ScreensChanged => {}
         Event::LooksChanged => app.show_state_and_previews(),
+        Event::Open(files) => files.into_iter().for_each(|file| edit::open_any(&app, Some(file), edit::For::Editing)),
+        Event::StartedAgain => settings::open(&app, None),
         Event::Timer(idle::REST) => {
             if idle::rest(&app) {
                 events::stop_timer(idle::REST);
@@ -1067,7 +1080,7 @@ fn happened(event: Event) {
         Event::Timer(past::REREAD) => past::reread(&app),
         Event::Timer(_) => count_down(&app),
         Event::Ends => {
-            oddsnap_settings_window::close();
+            settings_window::close();
             record::leave(&app);
             app.save_settings();
         }

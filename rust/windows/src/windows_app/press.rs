@@ -1,8 +1,10 @@
 //! What the buttons of a preview do, as far as they need more than the preview.
 
 use super::*;
+use crate::drawn::temporary::delete_later;
 use oddsnap_core::file_name;
-use crate::{office, print, share};
+use crate::{office, opening};
+use oddsnap_desktop::open_with;
 use oddsnap_core::preview_buttons::Button;
 use oddsnap_pictures::office::Target;
 use oddsnap_pictures::read::Reader;
@@ -99,14 +101,14 @@ fn with_file(app: &Rc<App>, image: Rc<Image>, path: Option<PathBuf>, act: impl F
 }
 
 fn send_to_share(app: &Rc<App>, window: Handle, image: Rc<Image>, path: Option<PathBuf>) {
-    let (window, saved) = (events::sent(window), path.clone());
+    let saved = path.clone();
     with_file(app, image, path, move |app, file| {
-        let is_open = preview::is_open(window.back());
-        let area = Monitor::under_pointer().map_or(Rect::EMPTY, |monitor| monitor.work);
+        let is_open = preview::is_open(window);
+        let area = monitor_under_pointer().map_or(Rect::EMPTY, |monitor| monitor.work);
         let shown = file.and_then(|(path, is_temporary)| {
-            let shown = if is_open { share::show(&path, area, |text| app.text(text)) } else { Ok(()) };
+            let shown = if is_open { open_with::share(&path, area, &|text| app.text(text)) } else { Ok(()) };
             if is_temporary {
-                office::delete_later(path);
+                delete_later(path);
             }
             shown
         });
@@ -144,22 +146,23 @@ fn office_menu(app: &Rc<App>, window: Handle, image: Rc<Image>, path: Option<Pat
     }
     let is_picture = path.as_deref().is_none_or(|path| !is_recording(path));
     let targets = if is_picture { office::installed() } else { Vec::new() };
-    let mut items = vec![Item { id: 1, text: app.text("Open with..."), ..Default::default() }];
+    let row = |id, text: &str| Row::Entry(Item { id, text: app.text(text), ..Default::default() });
+    let mut rows = vec![row(1, "Open with...")];
     if !targets.is_empty() {
-        items.push(Item::default());
-        items.extend(targets.iter().enumerate().map(|(i, target)| Item { id: i + 2, text: app.text(&format!("Insert into {}", target.name())), ..Default::default() }));
+        rows.push(Row::Line);
+        rows.extend(targets.iter().enumerate().map(|(i, target)| row(i + 2, &format!("Insert into {}", target.name()))));
     }
     // It must not go away under its menu, or before it is known whether this worked.
     let Some(was_pinned) = preview::pin(window, true) else { return };
-    let at = preview::under(window, Button::Office).unwrap_or_else(menu::pointer);
-    let chosen = menu::show(events::window(), &items, at, TPM_LEFTALIGN, &app.look());
-    let (id, saved) = (events::sent(window), path.clone());
+    let at = preview::under(window, Button::Office).unwrap_or_else(input::pointer);
+    let chosen = menu::show(window, &rows, at, Corner::Top, app.texts.borrow().language.right_to_left, &app.look());
+    let saved = path.clone();
     let end = move |app: &App, told: Option<(Kind, &str, String)>| {
         app.busy.set(false);
-        if let Some((kind, title, body)) = told.filter(|_| preview::is_open(id.back())) {
+        if let Some((kind, title, body)) = told.filter(|_| preview::is_open(window)) {
             tell_about(app, kind, title, body, saved.as_deref());
         }
-        preview::pin(id.back(), was_pinned);
+        preview::pin(window, was_pinned);
     };
     let Some(chosen) = chosen else { return end(app, None) };
     app.busy.set(true);
@@ -167,14 +170,14 @@ fn office_menu(app: &Rc<App>, window: Handle, image: Rc<Image>, path: Option<Pat
         (Err(why), _) => end(app, Some((Kind::Error, if chosen == 1 { "Open with failed" } else { "Office send failed" }, why))),
         (Ok((path, is_temporary)), 1) => {
             let apps = app.values.borrow().get("OpenWithApps").clone();
-            let opened = office::open_with(&path, &apps);
+            let opened = opening::open_with(&path, &apps);
             if is_temporary {
-                office::delete_later(path);
+                delete_later(path);
             }
             end(app, match opened {
-                Ok(office::Opened::With(name)) => Some((Kind::default(), "Open with", app.texts.borrow().format("Opened {0}.", &[Arg::Text(&name)]))),
-                Ok(office::Opened::Asked) => Some((Kind::default(), "Open with", app.text("Choose an app from Windows."))),
-                Ok(office::Opened::Cancelled) => None,
+                Ok(opening::Opened::With(name)) => Some((Kind::default(), "Open with", app.texts.borrow().format("Opened {0}.", &[Arg::Text(&name)]))),
+                Ok(opening::Opened::Asked) => Some((Kind::default(), "Open with", app.text("Choose an app from Windows."))),
+                Ok(opening::Opened::Cancelled) => None,
                 Err(why) => {
                     let body = "OddSnap could not open the image with another app. Save the capture or open it from History, then try Windows Open with.";
                     Some((Kind::Error, "Open with failed", format!("{}\n{}", app.text(body), app.text(&why))))
@@ -207,7 +210,7 @@ pub(super) fn print_it(app: &Rc<App>, image: Image) {
         return;
     }
     let failed = move |why: String| run_here(move |app| app.show(Message { kind: Kind::Error, title: app.text("Printing failed"), body: why, ..Default::default() }));
-    let asked = print::print(NO_WINDOW, image, failed);
+    let asked = open_with::print(NO_WINDOW, image, Box::new(failed));
     app.busy.set(false);
     if let Err(why) = asked {
         failed(why);
@@ -231,8 +234,7 @@ fn save_as(app: &App, window: Handle, image: Rc<Image>, path: Option<PathBuf>) {
     let chosen = match &recording {
         Some(path) => {
             let ending = path.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
-            let types = format!("{}\0*.{ending}\0", ending.to_uppercase());
-            files::ask_to_save(window, &name_of(path), &types, &ending, 1)
+            files::ask_to_save(window, &name_of(path), &[(&ending.to_uppercase(), &[&ending])], &ending)
         }
         None => files::ask_where_to_save(window, path.as_deref()),
     };
@@ -241,7 +243,7 @@ fn save_as(app: &App, window: Handle, image: Rc<Image>, path: Option<PathBuf>) {
     let Some(chosen) = chosen else { return };
     match recording {
         Some(from) => in_background(done, move || -> Done {
-            // Windows has more than one way to write the same place, and copying a file to itself empties it.
+            // There is more than one way to write the same place, and copying a file to itself empties it.
             let is_same = from.canonicalize().ok().is_some_and(|from| chosen.canonicalize().ok() == Some(from));
             if !is_same {
                 std::fs::copy(&from, &chosen).map_err(|why| why.to_string())?;
@@ -259,8 +261,8 @@ pub(super) fn write(app: &App, image: Image, path: PathBuf) {
     in_background(done, move || -> Done {
         let is_pdf = path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("pdf"));
         let bytes = if is_pdf {
-            let mut read = |part: &Image| ocr::lines(part, &settings.ocr_language, &own);
-            let words = Reader { longest_side: ocr::longest_side(), read: &mut read }.words(&image, 2.0, false);
+            let mut read = |part: &Image| reading::lines(part, &settings.ocr_language, &own);
+            let words = Reader { longest_side: reading::longest_side(), read: &mut read }.words(&image, 2.0, false);
             // A PDF where nothing can be searched is better than none.
             let words = words.unwrap_or_else(|why| {
                 log.warning(&format!("pdf.text: {why}"));

@@ -1,14 +1,13 @@
 //! History and the recent captures in the app.
 
 use super::*;
-use crate::{drag, recent};
 use oddsnap_gallery::{
     after_upload, copied, copy_failed, delete_failed, missing, note_copied, open_failed, Action as Do, Ai, Data, Indexer, Opens, Question, Reads,
     RecentAction, Said, Source, Tab, Upload,
 };
 use oddsnap_history::{path_key, Entry, Error, Note, NoteKind, SearchIndex};
 use oddsnap_recording::ffmpeg;
-use oddsnap_settings_window::{self as window, Answer, Delete, Shelf};
+use crate::settings_window::{self as window, Answer, Delete, Shelf};
 use oddsnap_uploads::AiChat;
 use std::ffi::OsString;
 use std::sync::{Mutex, PoisonError};
@@ -56,7 +55,7 @@ struct Reading {
 impl Reads for Reading {
     fn read(&self, path: &Path, language: &str) -> Result<String, String> {
         let began = Instant::now();
-        let read = read_words(&self.log, ocr::read_for_search, &oddsnap_pictures::open::file(path)?, language, &self.own);
+        let read = read_words(&self.log, reading::read_for_search, &oddsnap_pictures::open::file(path)?, language, &self.own);
         self.log.took("perf.history.index-record", began.elapsed(), 250, &path.file_name().unwrap_or_default().to_string_lossy());
         read
     }
@@ -302,7 +301,8 @@ impl Shelf for Past {
 
     fn drag(&self, entry: &Arc<Entry>) {
         let path = Path::new(&entry.path);
-        let result = if path.exists() { drag::start(path, None).map(drop) } else { Err("The saved file is no longer on disk.".into()) };
+        let from = settings::owner();
+        let result = if path.exists() { surface::drag(from, path, None).map(drop) } else { Err("The saved file is no longer on disk.".into()) };
         if let Err(why) = result {
             press::not_dragged(&why, Some(path.to_owned()));
         }
@@ -380,8 +380,8 @@ fn copy_capture(app: &App, entry: &Arc<Entry>) {
 
 fn put(app: &App, picture: Option<&Image>, path: &Path) -> Result<(), String> {
     let copied = match picture {
-        Some(picture) => clipboard::copy(events::window(), picture, Some(path)),
-        None => clipboard::copy_file(events::window(), path),
+        Some(picture) => clipboard::copy(picture, Some(path)),
+        None => clipboard::copy_file(path),
     };
     copied.map_err(|why| app.text(why))
 }
@@ -456,6 +456,10 @@ impl recent::App for Past {
         if let Some(app) = app() {
             app.history.jobs().read(move |history| answer(history.map(|history| history.entries()).ok_or_else(String::new)));
         }
+    }
+
+    fn dates(&self) -> Rc<dyn oddsnap_gallery::Dates> {
+        Rc::new(window::SystemDates)
     }
 
     fn pictures(&self) -> Arc<dyn Source> {

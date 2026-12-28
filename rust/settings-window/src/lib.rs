@@ -38,7 +38,7 @@ pub use history::{history_changed, index_changed, set_history, Answer, Delete, S
 pub use keys::when_listening;
 #[doc(hidden)]
 pub use window::try_page;
-pub use window::{close, handle, open, refresh, Start};
+pub use window::{close, handle, keep_out, open, refresh, Start};
 
 /// True when the message was for the controls of one of the windows. It is done then.
 pub fn takes(message: &windows_sys::Win32::UI::WindowsAndMessaging::MSG) -> bool {

@@ -212,3 +212,9 @@ pub fn wallpaper() -> Option<PathBuf> {
     let _ = std::fs::remove_file(&copy);
     None
 }
+
+pub fn draw_pointer(pixels: &mut [u32], area: Rect) {
+    if let Some(pointer) = pointer_picture() {
+        crate::screen::put_pointer(pixels, area, pointer);
+    }
+}

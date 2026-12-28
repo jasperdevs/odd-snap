@@ -173,3 +173,15 @@ pub fn print(owner: Handle, picture: Image, failed: Box<dyn FnOnce(String) + Sen
     });
     Ok(is_printed)
 }
+
+pub fn with(path: &Path, program: &Path) -> Result<(), String> {
+    let file = url(path)?;
+    let program = url(program)?;
+    let how = NSWorkspaceOpenConfiguration::configuration();
+    NSWorkspace::sharedWorkspace().openURLs_withApplicationAtURL_configuration_completionHandler(&NSArray::from_retained_slice(&[file]), &program, &how, None);
+    Ok(())
+}
+
+pub fn whole_path(path: &str) -> std::path::PathBuf {
+    path.into()
+}

@@ -101,7 +101,7 @@ pub(super) fn keep(app: &App, image: Image, with: With) {
     let mut path = replace.or_else(|| settings.save.then(|| files::name_for(&image, &settings, &app.process.borrow(), after)));
     if settings.save && settings.ask_name && !is_replaced {
         app.busy.set(true);
-        path = files::ask_where_to_save(events::window(), path.as_deref());
+        path = files::ask_where_to_save(NO_WINDOW, path.as_deref());
         app.busy.set(false);
         // The capture is not wanted after all.
         if path.is_none() {
@@ -161,8 +161,8 @@ impl Changes {
     fn make(&self, mut image: Image, document: &mut Option<Document>, log: &Log) -> (Image, Option<String>) {
         let mut unchecked = None;
         if let Some((words, by_itself)) = &self.private {
-            let mut read = |part: &Image| ocr::lines(part, &self.languages.0, &self.languages.1);
-            let mut reader = Reader { longest_side: ocr::longest_side(), read: &mut read };
+            let mut read = |part: &Image| reading::lines(part, &self.languages.0, &self.languages.1);
+            let mut reader = Reader { longest_side: reading::longest_side(), read: &mut read };
             let mut hidden = hide::hide(&mut image, words, *by_itself, &mut reader);
             if let (Ok(1..), Some(document)) = (&hidden, document.as_mut()) {
                 document.original = None;
@@ -177,7 +177,7 @@ impl Changes {
             }
         }
         if let Some(style) = &self.backdrop {
-            let file = if style.background == Style::WALLPAPER { files::wallpaper() } else { style.image_path.clone().map(PathBuf::from) };
+            let file = if style.background == Style::WALLPAPER { screen::wallpaper() } else { style.image_path.clone().map(PathBuf::from) };
             let picture = file.filter(|_| style.needs_picture()).and_then(|file| open::file(&file).ok());
             match backdrop::render(&image, style, picture.as_ref()) {
                 Some(with_it) => {
@@ -232,7 +232,7 @@ fn finish(app: &App, done: Option<u64>, is_saved: bool) {
 /// Copies it and shows its preview, as the settings say.
 fn show(app: &App, image: &Image, settings: &Settings, path: Option<&Path>, then: Then, is_sticker: bool) -> Option<Handle> {
     // With its file, which is there by the time that someone pastes it. A smaller one can get another name.
-    let copied = settings.copy.then(|| clipboard::copy(events::window(), image, path));
+    let copied = settings.copy.then(|| clipboard::copy(image, path));
     if let Some(Err(why)) = copied {
         app.tell_error("Copy failed", "OddSnap could not copy the capture. The result flow will continue.", &app.text(why));
     }
@@ -252,10 +252,10 @@ fn show(app: &App, image: &Image, settings: &Settings, path: Option<&Path>, then
 }
 
 fn save_soon(app: &App, shown: Option<Handle>, image: Image, plan: Plan) {
-    let shown = events::sent(shown.unwrap_or(NO_WINDOW));
+    let shown = shown.unwrap_or(NO_WINDOW);
     let (jobs, log) = (app.history.jobs(), app.log.clone());
     let forget = past::forgetting(&app.values.borrow());
-    in_background(move |app, result| saved(app, shown.back(), result), move || -> Saved {
+    in_background(move |app, result| saved(app, shown, result), move || -> Saved {
         let (then, is_copy_only) = (plan.then, plan.is_copy_only);
         let waits = plan.done.map(|done| Box::new((done, image.clone(), plan.settings.clone(), plan.sticker.is_some())));
         let result = store(&image, plan, &jobs, &log).map_err(|why| (why, image));
@@ -407,13 +407,13 @@ mod tests {
 
     #[test]
     fn a_private_word_is_gone_before_anyone_gets_the_picture() {
-        use crate::text::WindowsFonts;
+        use oddsnap_desktop::SystemFonts;
         use oddsnap_core::text::{Fonts, Style as Letters};
-        if ocr::languages().is_empty() {
+        if reading::languages().is_empty() {
             eprintln!("NOT TESTED: this Windows has no language for reading text");
             return;
         }
-        let mask = WindowsFonts::default().draw("The password is hunter2024", &Letters::plain(24.0));
+        let mask = SystemFonts::default().draw("The password is hunter2024", &Letters::plain(24.0));
         let (width, height) = (mask.width + 40, mask.height + 40);
         let mut image = Image { pixels: vec![0xFFFF_FFFF; (width * height) as usize], width, height };
         for (i, cover) in mask.cover.iter().enumerate() {
@@ -424,7 +424,7 @@ mod tests {
         let hides = Changes { private: Some(("hunter2024".into(), false)), ..changes() };
         let (made, unchecked) = hides.make(image, &mut None, &log);
         assert_eq!(unchecked, None);
-        let left = ocr::read(&made, "auto", "en-US").unwrap();
+        let left = reading::read(&made, "auto", "en-US").unwrap();
         assert!(left.contains("password") && !left.contains("hunter"), "{left}");
     }
 }

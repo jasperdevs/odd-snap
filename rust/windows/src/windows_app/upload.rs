@@ -1,7 +1,6 @@
 //! Uploads in the app, and opening captures in the sites for "AI Redirect".
 
 use super::*;
-use crate::secrets::ThisUser;
 use oddsnap_gallery::Upload;
 use oddsnap_history::{path_key, Entry, History};
 use oddsnap_uploads::client::Internet;
@@ -198,7 +197,7 @@ pub(super) fn test(app: &App, is_ai: bool) {
 
 fn tested(app: &Rc<App>, is_ai: bool, to: Destination, sent: Result<Sent, String>, is_over: bool) {
     app.uploads.test.set(false);
-    oddsnap_settings_window::refresh();
+    settings_window::refresh();
     let sent = match sent {
         Ok(sent) => sent,
         Err(why) => return app.tell_error("Test upload failed", "OddSnap could not complete the test upload. Check Settings -> Uploads or try another destination.", &why),
@@ -302,7 +301,7 @@ fn news(app: &Rc<App>, news: News) {
             }
         }
         News::Opened(path, site, picture) => {
-            let is_copied = picture.as_ref().is_some_and(|picture| clipboard::copy(events::window(), picture, Some(&path)).is_ok());
+            let is_copied = picture.as_ref().is_some_and(|picture| clipboard::copy(picture, Some(&path)).is_ok());
             let says = match (&picture, is_copied) {
                 (None, _) => "Opened {0}. Use Ctrl+V in the chat box.",
                 (_, true) => "Opened {0}. This toast is pinned so you can drag the image in or press Ctrl+V.",
@@ -321,7 +320,7 @@ fn news(app: &Rc<App>, news: News) {
             }
         }
     }
-    oddsnap_settings_window::refresh();
+    settings_window::refresh();
 }
 
 fn name_of(path: &Path) -> String {

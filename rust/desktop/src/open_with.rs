@@ -4,7 +4,7 @@ use crate::handle::Handle;
 use crate::system::open_with as system;
 use oddsnap_core::geometry::Rect;
 use oddsnap_core::image::Image;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub fn can_share() -> bool {
     system::can_share()
@@ -18,6 +18,16 @@ pub fn share(path: &Path, beside: Rect, words: &dyn Fn(&str) -> String) -> Resul
 /// Lets the user choose the program.
 pub fn choose(path: &Path) -> Result<bool, String> {
     system::choose(path)
+}
+
+/// With this program.
+pub fn with(path: &Path, program: &Path) -> Result<(), String> {
+    system::with(path, program)
+}
+
+/// The path of a program as the settings have it: on Windows there can be names like %ProgramFiles% in it.
+pub fn whole_path(path: &str) -> PathBuf {
+    system::whole_path(path)
 }
 
 /// Asks for the printer. False when the user cancels. What goes wrong later comes to `failed`.

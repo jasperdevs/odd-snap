@@ -3,12 +3,12 @@
 
 use crate::dialogs::{self, skin};
 use crate::editor_window::{is_same, setup, EditedSticker, Host};
-use crate::pane_window::Window;
+use crate::drawn::pane_window::Window;
+use oddsnap_desktop::NO_WINDOW;
 use oddsnap_editor::sticker::{StickerAsk, StickerWindow};
 use oddsnap_stickers::Document;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-use std::ptr::null_mut;
 use std::rc::Rc;
 
 pub struct StickerEditors {
@@ -44,7 +44,7 @@ impl StickerEditors {
         if self.bring_forward(&path) {
             return;
         }
-        let setup = setup(&*self.host, null_mut());
+        let setup = setup(&*self.host, NO_WINDOW);
         let (words, right_to_left) = (setup.words.clone(), setup.right_to_left);
         let (me, from) = (self.clone(), path.clone());
         let window = Window::open(setup, |opening| StickerWindow::new(skin(opening, words, right_to_left), sticker), move |window, ask| me.answer(window, ask, &from));

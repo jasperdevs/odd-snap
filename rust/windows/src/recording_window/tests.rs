@@ -2,6 +2,8 @@
 //! Without FFmpeg on this PC these tests do nothing.
 
 use super::*;
+#[cfg(windows)]
+use std::os::windows::fs::OpenOptionsExt;
 use oddsnap_core::geometry::Rect;
 use oddsnap_core::look::{Color, Look};
 use oddsnap_core::text::Boxes;
@@ -259,22 +261,4 @@ fn what_is_no_recording_cannot_be_shown() {
     assert!(matches!(news.recv_timeout(LONG), Ok(News::CannotShow)));
     reading.close();
     threads.into_iter().for_each(|thread| thread.join().unwrap());
-}
-
-#[test]
-fn a_file_in_use_is_not_deleted_yet() {
-    let path = std::env::temp_dir().join(format!("oddsnap_in_use_{}.txt", std::process::id()));
-    assert!(!is_in_use(&path));
-    std::fs::write(&path, b"x").unwrap();
-    let file = std::fs::File::open(&path).unwrap();
-    assert!(!wait_until_free(&path, Duration::from_millis(150)));
-    drop(file);
-    assert!(wait_until_free(&path, Duration::ZERO));
-    std::fs::remove_file(path).unwrap();
-}
-
-#[test]
-fn a_no_in_the_question_of_windows_is_no_error() {
-    let all = [(0, false), (0, true), (0x75, true), (0x4C7, true), (0x20, true)].map(|(code, is_there)| how_it_went(code, is_there));
-    assert_eq!(all, [Deletion::Gone, Deletion::Kept, Deletion::Kept, Deletion::Kept, Deletion::Failed(0x20)]);
 }

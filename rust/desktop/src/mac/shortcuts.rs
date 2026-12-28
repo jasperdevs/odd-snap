@@ -72,7 +72,7 @@ pub fn release(most: i32) {
     TAKEN.with_borrow_mut(|taken| taken.retain(|id, _| *id > most));
 }
 
-pub fn take(id: i32, _word: &'static str, modifiers: u32, key: u32, _is_own: bool, _name: &str) -> bool {
+pub fn take(id: i32, _word: &'static str, modifiers: u32, key: u32, _name: &str) -> bool {
     let Some(code) = to_code(key, typed_by) else { return false };
     TAKEN.with_borrow_mut(|taken| taken.remove(&id));
     let mut made = null_mut();

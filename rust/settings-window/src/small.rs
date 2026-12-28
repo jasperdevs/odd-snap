@@ -127,6 +127,7 @@ pub fn open(start: Small) -> Result<()> {
         unsafe { DestroyWindow(handle) };
         return Err(error);
     }
+    crate::window::leave_out(handle);
     // SAFETY: the window is open.
     unsafe {
         ShowWindow(handle, if quiet { SW_SHOWNOACTIVATE } else { SW_SHOWNORMAL });
@@ -150,6 +151,10 @@ pub fn close(id: &str) {
 
 pub fn handle(id: &str) -> Option<isize> {
     get(|window| window.start.id == id).map(|window| window.handle as isize)
+}
+
+pub(crate) fn all() -> Vec<HWND> {
+    OPEN.with_borrow(|open| open.iter().map(|window| window.handle).collect())
 }
 
 /// Shows what is different now.

@@ -180,6 +180,7 @@ pub fn open(start: Start) -> Result<()> {
     if let Some(window) = current() {
         window.place();
     }
+    leave_out(handle);
     // SAFETY: the window is open.
     unsafe {
         ShowWindow(handle, SW_SHOWNORMAL);
@@ -193,6 +194,22 @@ pub fn close() {
         // SAFETY: the window is open.
         unsafe { SendMessageW(window.handle, WM_CLOSE, 0, 0) };
     }
+}
+
+thread_local! {
+    static KEEPS_OUT: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Leaves these windows and the small ones out of pictures and recordings of the screen, those that come later too.
+pub fn keep_out(keeps: bool) {
+    KEEPS_OUT.set(keeps);
+    current().iter().for_each(|window| leave_out(window.handle));
+    crate::small::all().into_iter().for_each(leave_out);
+}
+
+pub(crate) fn leave_out(handle: HWND) {
+    // SAFETY: the window belongs to this thread.
+    unsafe { SetWindowDisplayAffinity(handle, if KEEPS_OUT.get() { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE }) };
 }
 
 /// The window, for dialogs of the app that belong to it.

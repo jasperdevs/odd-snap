@@ -1,6 +1,7 @@
 //! The settings file. The names and types are those of the C# app, so both can use the same file. Names that are not
 //! known here stay in it.
 
+use oddsnap_core::file_name::Time;
 use crate::keys::{find, is_secret, KEYS};
 use crate::{base64, clean, Setting};
 use serde_json::{json, Map, Value};
@@ -338,17 +339,8 @@ pub fn copy_older(path: &Path, older: &[PathBuf]) -> io::Result<bool> {
 /// For the name of a file: the date and the time in UTC, such as 20260405-143052-627.
 fn name_of(time: SystemTime) -> String {
     let since = time.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();
-    let (days, second) = ((since.as_secs() / 86_400) as i64, since.as_secs() % 86_400);
-    // Howard Hinnant's civil_from_days. Years start in March, so the leap day is the last.
-    let days = days + 719_468;
-    let (era, day) = (days / 146_097, days % 146_097);
-    let year = (day - day / 1460 + day / 36_524 - day / 146_096) / 365;
-    let day = day - (365 * year + year / 4 - year / 100);
-    let month = (5 * day + 2) / 153;
-    let day = day - (153 * month + 2) / 5 + 1;
-    let month = if month < 10 { month + 3 } else { month - 9 };
-    let year = year + era * 400 + i64::from(month <= 2);
-    format!("{year:04}{month:02}{day:02}-{:02}{:02}{:02}-{:03}", second / 3600, second / 60 % 60, second % 60, since.subsec_millis())
+    let t = Time::from_seconds(since.as_secs() as i64, since.subsec_millis() as u16);
+    format!("{:04}{:02}{:02}-{:02}{:02}{:02}-{:03}", t.year, t.month, t.day, t.hour, t.minute, t.second, t.millisecond)
 }
 
 fn with_ending(path: &Path, ending: &str) -> PathBuf {

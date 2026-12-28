@@ -66,7 +66,7 @@ fn draw(app: &App, sound: &Sound, is_played: bool) {
         picture.played = Some((Instant::now(), long));
     }
     drop(picture);
-    oddsnap_settings_window::refresh();
+    settings_window::refresh();
 }
 
 pub(super) fn preview_soon() {
@@ -83,10 +83,9 @@ pub(super) fn preview(app: &App) {
 }
 
 pub(super) fn choose(app: &App) {
-    let endings = own::ENDINGS.map(|ending| format!("*.{ending}")).join(";");
-    let types = format!("{}\0{endings}\0{}\0*.*\0", own::AUDIO_FILES, own::ALL_FILES);
+    let types: files::Types = &[(own::AUDIO_FILES, &own::ENDINGS), (own::ALL_FILES, &[])];
     app.busy.set(true);
-    let path = files::ask_to_open(settings::owner(), &app.text(own::CHOOSE), &types);
+    let path = files::ask_to_open(settings::owner(), &app.text(own::CHOOSE), types);
     app.busy.set(false);
     let Some(path) = path.map(|path| path.to_string_lossy().into_owned()) else { return };
     let chosen = path.clone();

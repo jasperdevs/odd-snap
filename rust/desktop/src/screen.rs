@@ -70,6 +70,27 @@ pub fn pointer_picture() -> Option<(Image, Point)> {
     system::pointer_picture()
 }
 
+/// Puts the pointer into a picture of this part of the screen.
+pub fn draw_pointer(pixels: &mut [u32], area: Rect) {
+    system::draw_pointer(pixels, area);
+}
+
+/// For systems that only give a picture of it.
+#[cfg(any(test, not(windows), feature = "made-up"))]
+pub(crate) fn put_pointer(pixels: &mut [u32], area: Rect, (shape, at): (Image, Point)) {
+    let place = Rect::new(at.x, at.y, shape.width, shape.height);
+    let part = place.intersect(area);
+    for y in part.y..part.bottom() {
+        for x in part.x..part.right() {
+            let color = shape.pixels[((y - at.y) * shape.width + x - at.x) as usize];
+            let below = &mut pixels[((y - area.y) * area.w + x - area.x) as usize];
+            let solid = color >> 24;
+            let mixed = |shift: u32| (((color >> shift & 255) * solid + (*below >> shift & 255) * (255 - solid) + 127) / 255) << shift;
+            *below = 0xFF00_0000 | mixed(16) | mixed(8) | mixed(0);
+        }
+    }
+}
+
 pub fn is_dark() -> bool {
     system::is_dark()
 }

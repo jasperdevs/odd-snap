@@ -4,7 +4,7 @@ use super::drag::Ole;
 use oddsnap_core::geometry::Rect;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::sync::OnceLock;
 use windows::core::{factory, Error, Interface, Result, HRESULT, HSTRING};
@@ -16,6 +16,7 @@ use windows::Storage::{IStorageItem, StorageFile};
 use windows::Win32::Foundation::ERROR_CANCELLED;
 use windows::Win32::UI::Shell::IDataTransferManagerInterop;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows_sys::Win32::System::Environment::ExpandEnvironmentStringsW;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Shell::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
@@ -161,6 +162,22 @@ pub fn choose(path: &Path) -> std::result::Result<bool, String> {
     }
 }
 
+pub fn with(path: &Path, program: &Path) -> std::result::Result<(), String> {
+    // A path has no quotes in it.
+    run(None, program, Some(&format!("\"{}\"", path.display())))
+}
+
+pub fn whole_path(path: &str) -> PathBuf {
+    let from = super::wide(path);
+    let mut to = vec![0u16; 32_768];
+    // SAFETY: Windows gets the real length. The answer counts the zero at the end.
+    let length = unsafe { ExpandEnvironmentStringsW(from.as_ptr(), to.as_mut_ptr(), to.len() as u32) } as usize;
+    if length == 0 || length > to.len() {
+        return path.into();
+    }
+    String::from_utf16_lossy(&to[..length - 1]).into()
+}
+
 fn ask_for_program(path: &Path) -> std::result::Result<(), HRESULT> {
     let file = super::wide(&path.to_string_lossy());
     let about = OPENASINFO { pcszFile: file.as_ptr(), pcszClass: null_mut(), oaifInFlags: OAIF_ALLOW_REGISTRATION | OAIF_EXEC };
@@ -169,7 +186,7 @@ fn ask_for_program(path: &Path) -> std::result::Result<(), HRESULT> {
 }
 
 /// Starts `file`, or opens it. `with` is what it gets.
-pub fn run(verb: Option<&str>, file: &Path, with: Option<&str>) -> std::result::Result<(), String> {
+fn run(verb: Option<&str>, file: &Path, with: Option<&str>) -> std::result::Result<(), String> {
     let [verb, with] = [verb, with].map(|text| text.map(super::wide));
     let file = super::wide(&file.to_string_lossy());
     let start = |text: &Option<Vec<u16>>| text.as_ref().map_or(null_mut(), |text| text.as_ptr().cast_mut());
@@ -194,6 +211,12 @@ pub fn run(verb: Option<&str>, file: &Path, with: Option<&str>) -> std::result::
 mod tests {
     use super::*;
     use windows::ApplicationModel::DataTransfer::StandardDataFormats;
+
+    #[test]
+    fn names_of_windows_in_a_path() {
+        assert_eq!(whole_path("%TEMP%\\a.exe"), std::env::temp_dir().join("a.exe"));
+        assert_eq!(whole_path("C:\\a b.exe"), Path::new("C:\\a b.exe"));
+    }
 
     #[test]
     fn a_picture_is_shared_as_file_and_picture() {

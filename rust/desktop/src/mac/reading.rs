@@ -1,5 +1,5 @@
 use super::kit::{whole, why};
-use super::rules::names::{is_right_to_left, language, words};
+use super::rules::names::{self, is_right_to_left, words};
 use objc2::rc::autoreleasepool;
 use objc2::AnyThread;
 use objc2_core_foundation::CGRect;
@@ -26,7 +26,7 @@ fn known() -> &'static [String] {
 
 pub fn read(image: &Image, chosen: &str, own: &str) -> Result<String, String> {
     // No language is no text, as on Windows.
-    let Some(tag) = language(known(), chosen, own) else { return Ok(String::new()) };
+    let Some(tag) = names::language(known(), chosen, own) else { return Ok(String::new()) };
     let (w, h) = best_size(image.width, image.height, tag);
     let scaled = ((w, h) != (image.width, image.height)).then(|| image.scaled(w, h, Color::rgb(255, 255, 255)));
     let lines = recognize(scaled.as_ref().unwrap_or(image), tag)?;
@@ -35,8 +35,12 @@ pub fn read(image: &Image, chosen: &str, own: &str) -> Result<String, String> {
 }
 
 pub fn lines(image: &Image, chosen: &str, own: &str) -> Result<Vec<Line>, String> {
-    let tag = language(known(), chosen, own).ok_or("macOS has no text recognition for this language.")?;
+    let tag = names::language(known(), chosen, own).ok_or("macOS has no text recognition for this language.")?;
     recognize(image, tag)
+}
+
+pub fn language(chosen: &str, own: &str) -> Option<(String, bool)> {
+    names::language(known(), chosen, own).map(|tag| (tag.to_owned(), is_right_to_left(tag)))
 }
 
 pub fn longest_side() -> i32 {

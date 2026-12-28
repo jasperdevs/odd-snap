@@ -2,10 +2,11 @@
 //! comes from `oddsnap_editor`. None of them waits: the answer comes later, always once unless the window it belongs to
 //! is closed before.
 
-use crate::events::NO_WINDOW;
 use crate::files;
-use crate::pane_window::{fonts, Opening, Setup, Window};
+use crate::drawn::fonts;
+use crate::drawn::pane_window::{Opening, Setup, Window};
 use oddsnap_core::image::Image;
+use oddsnap_desktop::{screen, NO_WINDOW};
 use oddsnap_editor::background::{self, BackgroundWindow, Chosen};
 use oddsnap_editor::board::Words;
 use oddsnap_editor::form::Skin;
@@ -20,7 +21,7 @@ pub fn skin(opening: &Opening, words: Words, right_to_left: bool) -> Skin {
     Skin { look: opening.look, has_contrast: opening.has_contrast, fonts: fonts(), words, right_to_left }
 }
 
-/// A window that closes with its first answer. `otherwise` is the answer when Windows does not open it.
+/// A window that closes with its first answer. `otherwise` is the answer when the system does not open it.
 fn ask<D: Dialog + 'static>(setup: Setup, make: impl FnOnce(Skin) -> D, otherwise: D::Ask, answer: impl FnOnce(D::Ask) + 'static) {
     let is_alone = setup.owner == NO_WINDOW;
     let (words, right_to_left) = (setup.words.clone(), setup.right_to_left);
@@ -81,10 +82,10 @@ pub struct About {
 /// `failed` gets why a file cannot be used.
 pub fn background(setup: Setup, about: About, failed: impl Fn(String) + 'static, answer: impl FnOnce(Background) + 'static) {
     let (words, right_to_left) = (setup.words.clone(), setup.right_to_left);
-    let types = format!("{}\0*.png;*.jpg;*.jpeg;*.bmp;*.webp\0", words("Pictures"));
+    let types = words("Pictures");
     let title = words("Choose a picture...");
     let About { screenshot, look, action, can_remove, for_every } = about;
-    let wallpaper = files::wallpaper().and_then(|path| open::file(&path).ok());
+    let wallpaper = screen::wallpaper().and_then(|path| open::file(&path).ok());
     let own_picture = look.image_path.as_ref().filter(|_| look.background == Style::OWN_IMAGE).and_then(|path| open::file(path.as_ref()).ok());
     let make = |opening: &Opening| {
         let about = background::Setup { screenshot, look, action, can_remove, for_every, wallpaper, own_picture };
@@ -95,7 +96,7 @@ pub fn background(setup: Setup, about: About, failed: impl Fn(String) + 'static,
     let window = Window::open(setup, make, move |window: &Window<BackgroundWindow>, chosen| {
         let given = match chosen {
             Chosen::PickPicture => {
-                let path = files::ask_to_open(window.handle(), &title, &types);
+                let path = files::ask_to_open(window.handle(), &title, &[(&types, &files::PICTURES)]);
                 let picture = path.and_then(|path| match open::file(&path) {
                     Ok(picture) => Some((path.to_string_lossy().into_owned(), picture)),
                     Err(why) => {

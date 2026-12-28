@@ -70,7 +70,7 @@ fn heard(app: &Rc<App>, event: News) {
             if log.is_error { app.log.error(&line) } else { app.log.warning(&line) }
         }
     }
-    oddsnap_settings_window::refresh();
+    settings_window::refresh();
 }
 
 /// The page of the settings with this title is shown.

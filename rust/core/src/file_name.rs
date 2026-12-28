@@ -17,6 +17,24 @@ pub struct Time {
     pub millisecond: u16,
 }
 
+impl Time {
+    /// `seconds` since 1970, already moved to the time zone it is for.
+    pub fn from_seconds(seconds: i64, millisecond: u16) -> Self {
+        let (days, second) = (seconds.div_euclid(86_400), seconds.rem_euclid(86_400));
+        // Howard Hinnant's civil_from_days. Years start in March, so the leap day is the last.
+        let days = days + 719_468;
+        let (era, day) = (days.div_euclid(146_097), days.rem_euclid(146_097));
+        let year = (day - day / 1460 + day / 36_524 - day / 146_096) / 365;
+        let day = day - (365 * year + year / 4 - year / 100);
+        let month = (5 * day + 2) / 153;
+        let day = day - (153 * month + 2) / 5 + 1;
+        let month = if month < 10 { month + 3 } else { month - 9 };
+        let year = year + era * 400 + i64::from(month <= 2);
+        let [month, day, hour, minute, second] = [month, day, second / 3600, second / 60 % 60, second % 60].map(|part| part as u16);
+        Self { year: year as u16, month, day, hour, minute, second, millisecond }
+    }
+}
+
 pub struct Facts<'a> {
     pub time: Time,
     pub random: &'a str,

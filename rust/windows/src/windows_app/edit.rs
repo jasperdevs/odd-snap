@@ -3,10 +3,10 @@
 use super::*;
 use crate::dialogs;
 use crate::editor_window::{setup, Edited, EditedSticker, Editors, Host};
-use crate::pin::Pins;
+use crate::drawn::pin::Pins;
 use crate::recording_window::{Here, Outcome as Ended, RecordingEditors, RecordingHost};
 use crate::sticker_window::StickerEditors;
-use crate::{clipboard_read, drawings};
+use crate::drawings;
 use oddsnap_core::file_name;
 use oddsnap_drawing::Document;
 use oddsnap_editor::board::Words;
@@ -182,7 +182,7 @@ pub(super) enum For {
 pub(super) fn open_any(app: &Rc<App>, path: Option<PathBuf>, what: For) {
     let path = path.or_else(|| {
         app.busy.set(true);
-        let path = files::ask_to_open(NO_WINDOW, "", &format!("{}\0*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.gif\0", app.text("Images")));
+        let path = files::ask_to_open(NO_WINDOW, "", &[(&app.text("Images"), &files::PICTURES_AND_GIF)]);
         app.busy.set(false);
         path
     });
@@ -202,7 +202,7 @@ pub(super) fn open_any(app: &Rc<App>, path: Option<PathBuf>, what: For) {
 }
 
 pub(super) fn open_copied(app: &App, what: For) {
-    let picture = clipboard_read::picture(events::window()).unwrap_or_else(|why| {
+    let picture = clipboard::picture().unwrap_or_else(|why| {
         app.log.warning(&format!("clipboard.read-picture: {why}"));
         None
     });

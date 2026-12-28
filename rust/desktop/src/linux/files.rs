@@ -155,3 +155,12 @@ pub fn seconds_here(moment: SystemTime) -> (i64, i32) {
     let seconds = moment.duration_since(SystemTime::UNIX_EPOCH).map_or(0, |since| since.as_secs() as i64);
     (seconds, this_pc::local(moment).map_or(0, |time| time.utc_offset().as_seconds() as i32))
 }
+
+pub fn delete_asked(path: &Path) -> Result<bool, i32> {
+    let is_gone = recycle(path).is_ok_and(|is_recycled| is_recycled || std::fs::remove_file(path).is_ok());
+    if is_gone { Ok(true) } else { Err(std::io::Error::last_os_error().raw_os_error().unwrap_or(0)) }
+}
+
+pub fn is_in_use(_path: &Path) -> bool {
+    false
+}

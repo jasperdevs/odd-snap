@@ -1,7 +1,6 @@
 //! Stickers in the app.
 
 use super::*;
-use crate::secrets::ThisUser;
 use oddsnap_extras::{failure, failure_details, Job};
 use oddsnap_extras::Error as SetupError;
 use oddsnap_pages::{ButtonState, Fact};
@@ -187,7 +186,7 @@ pub(super) fn act(app: &App, action: &str) -> bool {
                 } else {
                     app.tell_error("Sticker runtime error", "The rembg runtime was not removed. Close active sticker captures and try again from Settings -> Stickers.", "");
                 }
-                oddsnap_settings_window::refresh();
+                settings_window::refresh();
             };
             in_background(after, move || local.places.remove_runtime(local.runs_on));
         }

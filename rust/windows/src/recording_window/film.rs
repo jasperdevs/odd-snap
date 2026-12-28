@@ -6,7 +6,7 @@
 
 use super::sound::{Sound, WaveOut};
 use crate::files;
-use crate::text::WindowsFonts;
+use oddsnap_desktop::SystemFonts;
 use oddsnap_core::image::Image;
 use oddsnap_editor::recording::{picture_count, pictures_per_second, strip_wants, Film, STRIP_WIDTH};
 use oddsnap_extras::captions::{download, folder};
@@ -314,7 +314,7 @@ impl Reading {
     pub fn save(&self, plan: &Plan, as_new: bool) {
         let output = if as_new { edited_name(&self.path) } else { self.path.clone() };
         let gate = (!as_new).then(|| self.let_go());
-        let mut fonts = WindowsFonts::default();
+        let mut fonts = SystemFonts::default();
         let mut told = steps(|done| (self.news)(News::Saving(done)));
         let result = save(&self.ffmpeg, &self.path, &output, plan, &mut LettersOf(&mut fonts), &mut told, &self.closed);
         if result.is_ok() {

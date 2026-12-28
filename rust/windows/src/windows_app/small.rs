@@ -1,7 +1,7 @@
 //! The small windows in the app: text that was read, the first start, what is new, how it works and making smaller.
 
 use super::*;
-use crate::text::WindowsFonts;
+use oddsnap_desktop::SystemFonts;
 use oddsnap_core::file_name;
 use oddsnap_extras::{Step, ToTranslate};
 use oddsnap_languages::content_code;
@@ -13,7 +13,7 @@ use oddsnap_panels::{
 use oddsnap_recording::captions::LettersOf;
 use oddsnap_recording::export;
 use oddsnap_recording::timeline::Timeline;
-use oddsnap_settings_window as window;
+use crate::settings_window as window;
 use oddsnap_uploads::client::Internet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
@@ -39,7 +39,7 @@ fn open(app: &App, id: &'static str, panel: Rc<dyn Panel>) -> bool {
     };
     // Another one of it has something else in it.
     window::close_small(id);
-    window::open_small(start).inspect_err(|why| app.log.error(&format!("{id}.open: {}", why.message()))).is_ok()
+    window::open_panel(start).inspect_err(|why| app.log.error(&format!("{id}.open: {why}"))).is_ok()
 }
 
 /// The language or the size for everything is another one.
@@ -119,7 +119,7 @@ impl ReadingWindow {
             ReadingWish::Tell(title, text) => app.show_quietly(Message { title: app.text(title), body: app.text(text), ..Default::default() }),
             ReadingWish::Translate { run, text, from, to, engine } => {
                 self.stop();
-                let google_key = app.values.borrow().secret("GoogleTranslateApiKey", &crate::secrets::ThisUser).unwrap_or_default();
+                let google_key = app.values.borrow().secret("GoogleTranslateApiKey", &ThisUser).unwrap_or_default();
                 let what = ToTranslate { text, from: from.into(), to: to.into(), reads: to.into(), engine, google_key };
                 let number = self.number;
                 let started = app.extras.translate(what, move |step| {
@@ -176,7 +176,7 @@ struct Moving {
     app: Rc<App>,
     wallpaper: Option<Image>,
     demo: RefCell<Demo>,
-    fonts: RefCell<WindowsFonts>,
+    fonts: RefCell<SystemFonts>,
 }
 
 impl Moving {
@@ -186,7 +186,7 @@ impl Moving {
     }
 
     fn moves(&self) -> bool {
-        self.app.settings.borrow().animations && preview::animations_are_on()
+        self.app.settings.borrow().animations && !screen::reduces_motion()
     }
 
     fn draw(&self, width: i32, time: f64) -> Option<Image> {
@@ -225,13 +225,12 @@ impl SetupWindow {
             SetupWish::Shortcut(tool, modifiers, key) => ask_shortcut(app, tool, modifiers, key),
             SetupWish::ChooseFolder => {
                 let old = app.values.borrow().text("SaveDirectory").to_owned();
-                let owner = window::handle_of_small(SETUP).unwrap_or(0);
-                match window::choose_folder(owner, &old) {
+                match window::choose_folder(SETUP, &old) {
                     Ok(Some(folder)) => {
                         set(app, "SaveDirectory", folder.into());
                     }
                     Ok(None) => {}
-                    Err(why) => app.log.error(&format!("setup.folder: {}", why.message())),
+                    Err(why) => app.log.error(&format!("setup.folder: {why}")),
                 }
             }
             SetupWish::Finish(opens_settings) => {
@@ -521,7 +520,7 @@ fn shrink_recording(ffmpeg: &Finder, path: &Path, limit: u64, cancel: &AtomicBoo
     let info = export::read(&ffmpeg, path).ok_or("OddSnap could not open this recording.")?;
     let plan = export::Plan { timeline: Timeline::whole(info.duration), captions: Vec::new(), max_bytes: Some(limit) };
     let to = export::small_name(path);
-    export::export(&ffmpeg, path, &to, &plan, &mut LettersOf(&mut WindowsFonts::default()), progress, cancel).map_err(|why| why.to_string())?;
+    export::export(&ffmpeg, path, &to, &plan, &mut LettersOf(&mut SystemFonts::default()), progress, cancel).map_err(|why| why.to_string())?;
     Ok(to)
 }
 

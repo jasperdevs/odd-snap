@@ -8,12 +8,13 @@
 //! What the app has to do by itself: load the drawings that belong to a file, and in `save` keep them again.
 
 use crate::dialogs::{self, About, Background};
-use crate::pane_window::{fonts, now, Opening, Setup, Window};
-use crate::pin::Pins;
-use crate::{clipboard, clipboard_read, files, print};
-use crate::unseen;
+use crate::drawn::{fonts, now};
+use crate::drawn::pane_window::{Opening, Setup, Window};
+use crate::drawn::pin::Pins;
+use crate::files;
 use oddsnap_core::image::Image;
 use oddsnap_core::tools::{Tool, ALL};
+use oddsnap_desktop::{clipboard, open_with, Handle, NO_WINDOW};
 use oddsnap_drawing::Document;
 use oddsnap_editor::background::around;
 use oddsnap_editor::board::Words;
@@ -24,9 +25,7 @@ use oddsnap_pictures::open;
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-use std::ptr::null_mut;
 use std::rc::Rc;
-use windows_sys::Win32::Foundation::HWND;
 
 /// What only the app can do. Texts for `tell` and `tell_error` are in English, and the app translates them.
 pub trait Host {
@@ -87,7 +86,7 @@ pub struct EditedSticker {
     pub replaces: bool,
 }
 
-pub fn setup(host: &dyn Host, owner: HWND) -> Setup {
+pub fn setup(host: &dyn Host, owner: Handle) -> Setup {
     Setup { owner, words: host.words(), right_to_left: host.is_right_to_left(), ui_scale: host.ui_scale() }
 }
 
@@ -190,13 +189,12 @@ impl Editors {
             Editor::new(document, size, settings, now() as i32)
         };
         let (me, from) = (self.clone(), path.clone());
-        let window = Window::open(setup(&*self.host, null_mut()), make, move |window, ask| me.answer(window, ask, from.as_deref()));
+        let window = Window::open(setup(&*self.host, NO_WINDOW), make, move |window, ask| me.answer(window, ask, from.as_deref()));
         let Some(window) = window else {
             let why = std::io::Error::last_os_error().to_string();
             self.host.tell_error("Edit failed", "OddSnap could not open the editor. Try again.", &why);
             return;
         };
-        unseen::is_always_seen(window.handle());
         self.open.borrow_mut().push(Open { path, window: window.clone() });
         let (me, closing) = (self.clone(), window.clone());
         window.when_closed(move || {
@@ -217,16 +215,16 @@ impl Editors {
         open::file(path).map_err(|why| self.host.warn(&format!("editor.add-picture: {why}"))).ok()
     }
 
-    fn pasted(&self, window: &Window<Editor>) -> Option<Image> {
-        clipboard_read::picture(window.handle()).unwrap_or_else(|why| {
+    fn pasted(&self) -> Option<Image> {
+        clipboard::picture().unwrap_or_else(|why| {
             self.host.warn(&format!("clipboard.read-picture: {why}"));
             None
         })
     }
 
     fn picked(&self, window: &Window<Editor>) -> Option<Image> {
-        let types = format!("{}\0*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.gif\0", self.host.words()("Pictures"));
-        self.picture(&files::ask_to_open(window.handle(), "", &types)?)
+        let types = self.host.words()("Pictures");
+        self.picture(&files::ask_to_open(window.handle(), "", &[(&types, &files::PICTURES_AND_GIF)])?)
     }
 
     fn answer(self: &Rc<Self>, window: &Window<Editor>, ask: Ask, from: Option<&Path>) {
@@ -234,7 +232,7 @@ impl Editors {
         let later = window.clone();
         match ask {
             Ask::Copy(picture) => {
-                match clipboard::copy(handle, &picture, None) {
+                match clipboard::copy(&picture, None) {
                     Ok(()) => host.tell("Copied", ""),
                     Err(why) => host.tell_error("Copy failed", why, ""),
                 }
@@ -243,7 +241,7 @@ impl Editors {
             Ask::Pdf(picture) => {
                 let name = from.map_or_else(|| host.name_for(&picture), Path::to_path_buf).with_extension("pdf");
                 // With its folder, which is where the dialog starts.
-                if let Some(path) = files::ask_to_save(handle, &name.to_string_lossy(), "PDF\0*.pdf\0", "pdf", 1) {
+                if let Some(path) = files::ask_to_save(handle, &name.to_string_lossy(), &[("PDF", &["pdf"])], "pdf") {
                     host.save_pdf(picture, path);
                 }
             }
@@ -264,13 +262,13 @@ impl Editors {
             }
             Ask::Background(question) => self.ask_background(window, *question),
             Ask::PasteOnTop | Ask::FileOnTop => {
-                let picture = if ask == Ask::PasteOnTop { self.pasted(window) } else { self.picked(window) };
+                let picture = if ask == Ask::PasteOnTop { self.pasted() } else { self.picked(window) };
                 if let Some(picture) = picture {
                     window.tell(|editor| editor.add_on_top(picture).into());
                 }
             }
             Ask::PasteBeside | Ask::FileBeside => {
-                let picture = if ask == Ask::PasteBeside { self.pasted(window) } else { self.picked(window) };
+                let picture = if ask == Ask::PasteBeside { self.pasted() } else { self.picked(window) };
                 if let Some(picture) = picture {
                     window.tell(|editor| editor.add_beside(picture).into());
                 }
@@ -315,7 +313,7 @@ impl Editors {
         }
         let me = self.clone();
         let texts = ("Delete the original too?", "It still shows what you blacked out.", "Delete", "Keep");
-        dialogs::confirm(setup(&*self.host, null_mut()), texts, move |deletes| {
+        dialogs::confirm(setup(&*self.host, NO_WINDOW), texts, move |deletes| {
             if deletes && !me.host.delete(&path) {
                 me.host.tell_error("Delete failed", "The original could not be deleted. You can delete it in History.", "");
             }
@@ -323,8 +321,8 @@ impl Editors {
     }
 }
 
-pub fn print_from(host: &dyn Host, owner: HWND, picture: Image) {
-    if let Err(why) = print::print(owner, picture, host.when_printing_fails()) {
+pub fn print_from(host: &dyn Host, owner: Handle, picture: Image) {
+    if let Err(why) = open_with::print(owner, picture, host.when_printing_fails()) {
         host.tell_error("Printing failed", "", &why);
     }
 }

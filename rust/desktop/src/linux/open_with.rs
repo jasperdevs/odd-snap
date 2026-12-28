@@ -52,3 +52,14 @@ fn forget_old() {
         }
     }
 }
+
+pub fn with(path: &Path, program: &Path) -> Result<(), String> {
+    let mut started = std::process::Command::new(program).arg(path).spawn().map_err(|error| error.to_string())?;
+    // Else it stays in the list of programs after it ended.
+    std::thread::spawn(move || started.wait());
+    Ok(())
+}
+
+pub fn whole_path(path: &str) -> std::path::PathBuf {
+    path.into()
+}

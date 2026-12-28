@@ -21,6 +21,12 @@ pub fn lines(image: &Image, chosen: &str, own: &str) -> std::result::Result<Vec<
     recognize(&engine, image).map(|(lines, _)| lines).map_err(|error| error.message())
 }
 
+/// The one that is used for these: its tag, and whether it is written from the right.
+pub fn language(chosen: &str, own: &str) -> Option<(String, bool)> {
+    let language = engine(chosen, own)?.RecognizerLanguage().ok()?;
+    Some((language.LanguageTag().ok()?.to_string(), language.LayoutDirection().ok()? == LanguageLayoutDirection::Rtl))
+}
+
 /// Of a picture that can be read.
 pub fn longest_side() -> i32 {
     OcrEngine::MaxImageDimension().map_or(2600, |most| most as i32)

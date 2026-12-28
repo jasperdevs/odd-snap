@@ -8,9 +8,10 @@ mod sound;
 
 use crate::dialogs::skin;
 use crate::editor_window::{is_same, setup, Host};
-use crate::pane_window::Window;
-use crate::{files, screen};
+use crate::drawn::pane_window::Window;
+use crate::files;
 use film::{Ears, News, Playing, Reading};
+use oddsnap_desktop::NO_WINDOW;
 use oddsnap_editor::pane::Pane;
 use oddsnap_editor::recording::{RecordingAsk, RecordingEditor, RecordingSetup};
 use oddsnap_recording::captions::to_srt;
@@ -19,16 +20,10 @@ use oddsnap_recording::settings::RecordingSettings;
 use oddsnap_recording::Error;
 use oddsnap_uploads::Translate;
 use std::cell::{Cell, RefCell};
-use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::ptr::null_mut;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use windows_sys::Win32::Foundation::RECT;
-use windows_sys::Win32::Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONEAREST};
-use windows_sys::Win32::UI::Shell::*;
-use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 /// How long to wait until nothing uses a recording that is to be deleted.
 const PATIENCE: Duration = Duration::from_secs(5);
@@ -200,9 +195,9 @@ impl Open {
         *self.reading.borrow_mut() = Some(reading.clone());
         let settings = RecordingSettings::from(&self.host.settings());
         let film = Box::new(Playing::new(reading.clone()));
-        let setup = setup(&*self.host, null_mut());
+        let setup = setup(&*self.host, NO_WINDOW);
         let (words, right_to_left) = (setup.words.clone(), setup.right_to_left);
-        let make = |opening: &crate::pane_window::Opening| {
+        let make = |opening: &crate::drawn::pane_window::Opening| {
             let about = RecordingSetup {
                 info: reading.info,
                 bytes,
@@ -271,7 +266,7 @@ impl Open {
 
     fn save_captions(&self, window: &Window<RecordingEditor>) {
         let name = self.path.with_extension("srt");
-        let Some(path) = files::ask_to_save(window.handle(), &name.to_string_lossy(), "SubRip (*.srt)\0*.srt\0", "srt", 1) else { return };
+        let Some(path) = files::ask_to_save(window.handle(), &name.to_string_lossy(), &[("SubRip (*.srt)", &["srt"])], "srt") else { return };
         let Some(captions) = window.with(RecordingEditor::captions_for_result) else { return };
         if let Err(why) = oddsnap_core::file_name::write(&path, to_srt(&captions).as_bytes()) {
             self.host.tell_error("Save failed", "", &why.to_string());
@@ -367,23 +362,8 @@ impl Open {
 
 /// The captions need room beside the picture.
 fn make_wide_enough(window: &Window<RecordingEditor>) {
-    let Some((needed, _)) = window.with(|pane| pane.smallest()).flatten() else { return };
-    let handle = window.handle();
-    // SAFETY: the window belongs to this thread, and Windows fills in the rectangles.
-    unsafe {
-        let (mut inside, mut outside) = (RECT::default(), RECT::default());
-        GetClientRect(handle, &mut inside);
-        GetWindowRect(handle, &mut outside);
-        let missing = needed - inside.right;
-        if missing <= 0 || IsZoomed(handle) != 0 {
-            return;
-        }
-        let on = MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST);
-        let monitor = screen::Monitor::all().into_iter().find(|one| one.handle == on);
-        let width = outside.right - outside.left + missing;
-        // To the left when there is no room on the right.
-        let x = monitor.map_or(outside.left, |monitor| outside.left.min((monitor.work.right() - width).max(monitor.work.x)));
-        SetWindowPos(handle, null_mut(), x, outside.top, width, outside.bottom - outside.top, SWP_NOZORDER | SWP_NOACTIVATE);
+    if let Some((needed, _)) = window.with(|pane| pane.smallest()).flatten() {
+        window.widen(needed);
     }
 }
 
@@ -396,32 +376,16 @@ enum Deletion {
     Failed(i32),
 }
 
-fn is_in_use(path: &Path) -> bool {
-    let nobody_else = std::fs::OpenOptions::new().read(true).share_mode(0).open(path);
-    nobody_else.is_err_and(|error| error.kind() != std::io::ErrorKind::NotFound)
-}
-
 /// Waits until the file is free. False when that takes too long.
 fn wait_until_free(path: &Path, patience: Duration) -> bool {
     let start = Instant::now();
-    while is_in_use(path) {
+    while files::is_in_use(path) {
         if start.elapsed() >= patience {
             return false;
         }
         std::thread::sleep(Duration::from_millis(100));
     }
     true
-}
-
-/// Windows can report success after a no, so the file itself is what counts.
-fn how_it_went(code: i32, is_still_there: bool) -> Deletion {
-    const NO: i32 = 0x75;
-    const NO_FROM_THE_USER: i32 = 0x4C7;
-    match (code, is_still_there) {
-        (NO | NO_FROM_THE_USER, _) | (0, true) => Deletion::Kept,
-        (0, false) => Deletion::Gone,
-        (code, _) => Deletion::Failed(code),
-    }
 }
 
 /// Into the recycle bin. Where there is none, Windows asks before the file is gone for good.
@@ -433,19 +397,11 @@ fn delete(path: &Path) -> Deletion {
     if !path.exists() {
         return Deletion::Gone;
     }
-    // A list of files, which ends with an empty one.
-    let mut from = crate::wide(&path.to_string_lossy());
-    from.push(0);
-    // SAFETY: the list lives as long as the call.
-    let code = unsafe {
-        SHFileOperationW(&mut SHFILEOPSTRUCTW {
-            wFunc: FO_DELETE,
-            pFrom: from.as_ptr(),
-            fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_WANTNUKEWARNING) as u16,
-            ..std::mem::zeroed()
-        })
-    };
-    how_it_went(code, path.exists())
+    match files::delete_asked(path) {
+        Ok(true) => Deletion::Gone,
+        Ok(false) => Deletion::Kept,
+        Err(code) => Deletion::Failed(code),
+    }
 }
 
 #[cfg(test)]

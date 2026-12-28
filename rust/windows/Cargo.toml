@@ -32,20 +32,14 @@ serde_json = "1.0.157"
 [dev-dependencies]
 oddsnap-desktop = { path = "../desktop", features = ["made-up"] }
 
-# `implement` of the next one needs it.
 [target.'cfg(windows)'.dependencies]
 windows-core = "0.62.2"
 
-# Only for what Windows has no plain calls for, such as reading text.
+# Only to put pictures into Office.
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62.2"
-features = ["ApplicationModel_Activation", "ApplicationModel_DataTransfer", "Foundation", "Foundation_Collections", "Globalization", "Graphics_Imaging", "Media_Ocr", "Storage", "Storage_Streams", "Win32_Foundation", "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common", "Win32_Graphics_DirectWrite", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Ole", "Win32_System_SystemServices", "Win32_System_Variant", "Win32_UI_Accessibility", "Win32_UI_Shell"]
+features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Variant"]
 
 [target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.61.2"
-features = [
-  "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media", "Win32_Media_Audio", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_Storage_Xps",
-  "Win32_System_DataExchange", "Win32_System_Com", "Win32_System_Environment", "Win32_System_LibraryLoader", "Win32_System_ProcessStatus", "Win32_System_SystemServices", "Win32_System_Memory",
-  "Win32_System_Registry", "Win32_System_StationsAndDesktops", "Win32_System_SystemInformation", "Win32_System_Threading",
-  "Win32_Devices_Display", "Win32_System_Diagnostics_Debug", "Win32_UI_Accessibility", "Win32_UI_Controls", "Win32_UI_Controls_Dialogs", "Win32_UI_HiDpi", "Win32_UI_Input_Ime", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
-]
+features = ["Win32_Foundation", "Win32_Media", "Win32_Media_Audio", "Win32_System_Diagnostics_Debug", "Win32_UI_WindowsAndMessaging"]

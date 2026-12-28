@@ -120,18 +120,7 @@ pub fn recycle(path: &Path) -> std::io::Result<bool> {
     if !has_recycle_bin(path) {
         return Ok(false);
     }
-    // A list of files, which ends with an empty one.
-    let mut from = super::wide(&path.to_string_lossy());
-    from.push(0);
-    // SAFETY: the list lives as long as the call.
-    let result = unsafe {
-        SHFileOperationW(&mut SHFILEOPSTRUCTW {
-            wFunc: FO_DELETE,
-            pFrom: from.as_ptr(),
-            fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING) as u16,
-            ..std::mem::zeroed()
-        })
-    };
+    let result = to_the_bin(path, FOF_NOERRORUI);
     // Windows can say that it worked after someone said no to deleting it for good.
     if result != 0 || path.exists() {
         return Err(std::io::Error::other(format!("Windows did not move it to the recycle bin (error 0x{result:X})")));
@@ -139,6 +128,41 @@ pub fn recycle(path: &Path) -> std::io::Result<bool> {
     Ok(true)
 }
 
+fn to_the_bin(path: &Path, more: u32) -> i32 {
+    // A list of files, which ends with an empty one.
+    let mut from = super::wide(&path.to_string_lossy());
+    from.push(0);
+    // SAFETY: the list lives as long as the call.
+    unsafe {
+        SHFileOperationW(&mut SHFILEOPSTRUCTW {
+            wFunc: FO_DELETE,
+            pFrom: from.as_ptr(),
+            fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_WANTNUKEWARNING | more) as u16,
+            ..std::mem::zeroed()
+        })
+    }
+}
+
+pub fn delete_asked(path: &Path) -> Result<bool, i32> {
+    how_it_went(to_the_bin(path, 0), path.exists())
+}
+
+/// Windows can report success after a no, so the file itself is what counts.
+fn how_it_went(code: i32, is_still_there: bool) -> Result<bool, i32> {
+    const NO: i32 = 0x75;
+    const NO_FROM_THE_USER: i32 = 0x4C7;
+    match code {
+        NO | NO_FROM_THE_USER => Ok(false),
+        0 => Ok(!is_still_there),
+        code => Err(code),
+    }
+}
+
+pub fn is_in_use(path: &Path) -> bool {
+    use std::os::windows::fs::OpenOptionsExt;
+    let nobody_else = std::fs::OpenOptions::new().read(true).share_mode(0).open(path);
+    nobody_else.is_err_and(|error| error.kind() != std::io::ErrorKind::NotFound)
+}
 
 pub fn seconds_here(moment: SystemTime) -> (i64, i32) {
     let since = match moment.duration_since(UNIX_EPOCH) {
@@ -166,6 +190,24 @@ pub fn seconds_here(moment: SystemTime) -> (i64, i32) {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn a_no_in_the_question_of_windows_is_no_error() {
+        let all = [(0, false), (0, true), (0x75, true), (0x4C7, true), (0x20, true)].map(|(code, is_there)| how_it_went(code, is_there));
+        assert_eq!(all, [Ok(true), Ok(false), Ok(false), Ok(false), Err(0x20)]);
+    }
+
+    #[test]
+    fn a_file_that_is_open_is_in_use() {
+        let path = std::env::temp_dir().join(format!("oddsnap_in_use_{}.txt", std::process::id()));
+        assert!(!is_in_use(&path));
+        std::fs::write(&path, b"x").unwrap();
+        let file = std::fs::File::open(&path).unwrap();
+        assert!(is_in_use(&path));
+        drop(file);
+        assert!(!is_in_use(&path));
+        std::fs::remove_file(path).unwrap();
+    }
 
     #[test]
     fn types_are_as_windows_wants_them() {

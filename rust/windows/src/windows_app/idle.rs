@@ -20,7 +20,6 @@ pub(super) fn rest(app: &App) -> bool {
     if app.values.borrow().is_on("FastCapture") {
         return true;
     }
-    *app.card.borrow_mut() = None;
     this_pc::give_memory_back();
     true
 }

@@ -186,12 +186,9 @@ impl Overlay {
     }
 
     /// What the window shows now.
+    #[cfg(test)]
     pub fn picture(&self) -> Option<Image> {
         with(|open| Image { pixels: open.shown.clone(), width: open.area.w, height: open.area.h })
-    }
-
-    pub fn bar(&self) -> Option<Bar> {
-        with(|open| open.capture.bar().clone())
     }
 }
 

@@ -134,11 +134,6 @@ impl Beside {
         self.inside.draw();
     }
 
-    /// Where the user put the bar, if they did.
-    pub fn put(&self) -> Option<Rect> {
-        self.inside.parts.borrow().controls.put()
-    }
-
     /// `Heard::Timer` comes once.
     pub fn set_timer(&self, which: usize, milliseconds: u32) {
         surface::set_timer(self.inside.bar.get(), which, milliseconds);

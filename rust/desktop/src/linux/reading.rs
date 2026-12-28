@@ -67,6 +67,11 @@ pub fn lines(image: &Image, chosen: &str, own: &str) -> Result<Vec<Line>, String
     recognize(&engine(chosen, own)?, image)
 }
 
+/// The one that is used for these: its tag, and whether it is written from the right.
+pub fn language(chosen: &str, own: &str) -> Option<(String, bool)> {
+    engine(chosen, own).ok().map(|engine| (engine.tag.to_owned(), tesseract::is_right_to_left(engine.tag)))
+}
+
 /// Of a picture that can be read.
 pub fn longest_side() -> i32 {
     LONGEST

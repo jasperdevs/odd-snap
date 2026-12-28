@@ -1,6 +1,6 @@
 //! What happens before the app: which copy this is, what it was started for, and that only one runs.
 
-use crate::{files, windows_app};
+use crate::windows_app;
 use oddsnap_history as history;
 use oddsnap_setup::windows::{pass_on, pipe_name, store_data, this_copy, use_app_id, Entries, Listener, OnlyOne, REGISTRY};
 use oddsnap_setup::{remove_data, start, updates, Asked, Copy, Folders, Hook, Kind, Names, Places, Start};
@@ -39,7 +39,7 @@ impl Program {
         let copy = this_copy(&names, REGISTRY)?;
         let folders = Folders::of_this_user()?;
         let store = (copy.kind == Kind::Store).then(store_data).and_then(Result::ok);
-        let places = match settings.or_else(|| (!IS_RELEASED).then(files::test_settings)) {
+        let places = match settings.or_else(|| (!IS_RELEASED).then(|| folders.app_data.join("OddSnap Rust test").join("settings.json"))) {
             Some(settings) => Places {
                 is_portable: true,
                 data: settings.with_file_name(""),

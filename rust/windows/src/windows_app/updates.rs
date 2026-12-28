@@ -149,7 +149,7 @@ pub(super) fn press(app: &App) {
 
 fn install(app: &App, package: &Path) {
     // It waits for this program to end, and ends it after a minute.
-    oddsnap_settings_window::close();
+    settings_window::close();
     app.save_settings();
     match apply(&app.program.copy, package, Some(&[])) {
         Ok(()) => events::quit(),
@@ -201,7 +201,7 @@ fn news(app: &Rc<App>, news: News) {
                     install(&app, &package);
                 } else {
                     app.updates.state.replace(State::Available);
-                    oddsnap_settings_window::refresh();
+                    settings_window::refresh();
                 }
             });
         }
@@ -212,7 +212,7 @@ fn news(app: &Rc<App>, news: News) {
             tell(app, message);
         }
     }
-    oddsnap_settings_window::refresh();
+    settings_window::refresh();
 }
 
 fn tell(app: &App, message: texts::Message) {

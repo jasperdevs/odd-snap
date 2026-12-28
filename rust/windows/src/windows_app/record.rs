@@ -1,10 +1,9 @@
 //! Recordings in the app: choosing the area, what is recorded, and what happens with the file.
 
 use super::*;
-use crate::pointer;
-use crate::recording::{self, End, Running};
-use crate::text::WindowsFonts;
-use crate::white;
+use crate::drawn::recording::{End, Running};
+use oddsnap_desktop::recorded;
+use oddsnap_desktop::SystemFonts;
 use oddsnap_core::file_name::{self, Facts};
 use oddsnap_core::prompt::Prompt;
 use oddsnap_recording::captions::LettersOf;
@@ -12,11 +11,7 @@ use oddsnap_recording::clock::SystemClock;
 use oddsnap_recording::overlay::InputOverlay;
 use oddsnap_recording::session::{improve, Done, Session, Step, What};
 use oddsnap_recording::settings::{new_path, RecordingSettings};
-use oddsnap_recording::source::{Drawn, FrameSource, OpenFrames, SoundSource, Sources};
-use oddsnap_recording::windows::camera::WindowsCamera;
-use oddsnap_recording::windows::input::Watcher;
-use oddsnap_recording::windows::screen as recorded_screen;
-use oddsnap_recording::windows::sound::Listener;
+use oddsnap_recording::source::{Drawn, FrameSource, OpenFrames, Sources};
 use oddsnap_uploads::Destination;
 use oddsnap_recording::{Event, Format as Recorded, Report, Size};
 
@@ -57,7 +52,7 @@ impl Better {
         let tell = &mut |step| send(News::Step(step));
         let mut speech = extras::listener(&self.settings, &self.data, &self.program, &self.log);
         let speech = speech.as_mut().map(|(listener, folder)| (listener.as_mut() as &mut dyn oddsnap_recording::speech::Listener, folder.as_path()));
-        let mut fonts = WindowsFonts::default();
+        let mut fonts = SystemFonts::default();
         improve(self.ffmpeg.as_deref()?, path, &self.settings, speech, &mut LettersOf(&mut fonts), tell, &mut |_| (), &self.hurry).err()
     }
 }
@@ -98,7 +93,7 @@ pub(super) fn start(app: &App, format: Option<Recorded>) {
         let body = "It is free and only has to be installed once. GIF works without it.";
         return extras::tell_no_ffmpeg(app, "Video recording needs FFmpeg", body);
     }
-    let Some(monitor) = Monitor::under_pointer() else { return };
+    let Some(monitor) = monitor_under_pointer() else { return };
     let failed = || app.tell_error("Recording error", "OddSnap could not start recording. Try again, or check Settings -> Recording.", "");
     overlay::was_escape_pressed();
     let Some((picture, area)) = app.grab(&monitor, true) else { return failed() };
@@ -160,18 +155,14 @@ fn record(app: &App, wanted: Wanted, area: Rect, format: usize) -> oddsnap_recor
     let marks = (settings.clicks || settings.keys.is_some()).then(|| Arc::new(InputOverlay::new(settings.clicks, settings.keys, clock.clone())));
     // Without its hooks the recording is still fine.
     let watcher = marks.clone().filter(|_| !app.made_up).and_then(|marks| {
-        Watcher::start(marks).inspect_err(|why| report(Event::Log("recording.input", &why.to_string()))).ok()
+        input::watch(marks).inspect_err(|why| report(Event::Log("recording.input", &why.to_string()))).ok()
     });
-    let frames = drawn(plain_screen(app, area), area, settings.pointer && !app.made_up, marks);
+    let frames = drawn(app, area, settings.pointer, marks);
     let mut sources = Sources::silent(frames);
     if format != Recorded::Gif && !app.made_up {
-        let listen = |listener: Listener| Box::new(listener) as Box<dyn SoundSource>;
-        sources.desktop = settings.desktop_audio.then(|| listen(Listener::desktop(settings.desktop_audio_id.clone())));
-        sources.microphone = settings.microphone.then(|| listen(Listener::microphone(settings.microphone_id.clone())));
-        let id = settings.camera_id.clone();
-        sources.camera = settings.camera.map(|options| -> (oddsnap_recording::source::OpenCamera, _) {
-            (Box::new(move || Ok(Box::new(WindowsCamera::open(id.as_deref())?))), options)
-        });
+        sources.desktop = settings.desktop_audio.then(|| recorded::desktop_sound(settings.desktop_audio_id.clone()));
+        sources.microphone = settings.microphone.then(|| recorded::microphone(settings.microphone_id.clone()));
+        sources.camera = settings.camera.map(|options| (recorded::camera(settings.camera_id.clone()), options));
     }
     let what = What { path, format, size: Size::new(area.w, area.h) };
     *app.improving.borrow_mut() = Some((settings.clone(), ffmpeg.clone()));
@@ -184,30 +175,32 @@ fn record(app: &App, wanted: Wanted, area: Rect, format: usize) -> oddsnap_recor
     Ok(Box::new((session, watcher)))
 }
 
-fn plain_screen(app: &App, area: Rect) -> OpenFrames {
-    match app.made_up {
-        true => made_up(area),
-        false => recorded_screen::open(area, app.settings.borrow().compatible, white::level, report(app)),
-    }
-}
-
 /// With the pointer, if the user wants it in pictures.
 pub(super) fn screen(app: &App, area: Rect) -> OpenFrames {
-    drawn(plain_screen(app, area), area, app.settings.borrow().show_pointer && !app.made_up, None)
+    let pointer = app.settings.borrow().show_pointer;
+    drawn(app, area, pointer, None)
 }
 
 /// The pointer, clicks and keys on top of the screen.
-fn drawn(frames: OpenFrames, area: Rect, pointer: bool, marks: Option<Arc<InputOverlay>>) -> OpenFrames {
+fn drawn(app: &App, area: Rect, pointer: bool, marks: Option<Arc<InputOverlay>>) -> OpenFrames {
+    let (frames, has_pointer) = match app.made_up {
+        true => (made_up(area), true),
+        false => recorded::screen(area, pointer, app.settings.borrow().compatible, report(app)),
+    };
+    with_marks(frames, area, pointer && !has_pointer, marks)
+}
+
+fn with_marks(frames: OpenFrames, area: Rect, pointer: bool, marks: Option<Arc<InputOverlay>>) -> OpenFrames {
     if !pointer && marks.is_none() {
         return frames;
     }
     Box::new(move || {
-        let mut fonts = WindowsFonts::default();
+        let mut fonts = SystemFonts::default();
         let draw = move |pixels: &mut [u32], area: Rect| {
             if pointer {
-                pointer::draw(pixels, area);
+                screen::draw_pointer(pixels, area);
             }
-            if let Some(moment) = marks.as_ref().and_then(|marks| marks.observe(area, Some(menu::pointer()))) {
+            if let Some(moment) = marks.as_ref().and_then(|marks| marks.observe(area, Some(input::pointer()))) {
                 moment.paint(pixels, &mut fonts);
             }
         };
@@ -336,7 +329,7 @@ fn finished(app: &App, done: Done, unchanged: Option<oddsnap_recording::Error>) 
         return;
     }
     let is_gif = Recorded::of(&path) == Recorded::Gif;
-    let copied = clipboard::copy_file(events::window(), &path).inspect_err(|why| app.log.warning(&format!("recording.copy-file: {why}"))).is_ok();
+    let copied = clipboard::copy_file(&path).inspect_err(|why| app.log.warning(&format!("recording.copy-file: {why}"))).is_ok();
     // It goes on with the recording that there is.
     let problem = match unchanged {
         _ if done.ended_early => {
@@ -440,7 +433,7 @@ mod tests {
         let path = std::env::temp_dir().join(format!("oddsnap-rust-record-{}.gif", std::process::id()));
         let settings = RecordingSettings::from(&serde_json::from_str("{}").unwrap());
         let what = What { path: path.clone(), format: Recorded::Gif, size: Size::new(area.w, area.h) };
-        let frames = drawn(made_up(area), area, false, Some(marks));
+        let frames = with_marks(made_up(area), area, false, Some(marks));
         let session = Session::start(None, what, &settings, Sources::silent(frames), clock, Arc::new(|_| ())).unwrap();
         let start = Instant::now();
         while session.elapsed() < Duration::from_millis(400) && start.elapsed() < Duration::from_secs(20) {

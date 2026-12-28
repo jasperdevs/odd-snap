@@ -77,11 +77,6 @@ pub fn is_open() -> bool {
     with(|_| ()).is_some()
 }
 
-/// Where the user put the bar, if they did.
-pub fn put() -> Option<Rect> {
-    with(|run| run.windows.put()).flatten()
-}
-
 /// None when nothing is recorded yet, else whether it is paused.
 pub fn is_paused() -> Option<bool> {
     with(|run| match &run.step {
@@ -123,8 +118,8 @@ pub fn start(start: Start) {
     }
     with(|run| run.windows.set_timer(TICK, SECOND));
     // Only until it records. From then on these keys belong to what is recorded.
-    shortcuts::take(START_NOW, "_startNow", 0, ENTER, false, "Start now");
-    shortcuts::take(CANCEL, "_cancelStart", 0, ESCAPE, false, "Cancel");
+    shortcuts::take(START_NOW, "_startNow", 0, ENTER, "Start now");
+    shortcuts::take(CANCEL, "_cancelStart", 0, ESCAPE, "Cancel");
 }
 
 impl Run {

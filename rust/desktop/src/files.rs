@@ -35,6 +35,17 @@ pub fn recycle(path: &Path) -> std::io::Result<bool> {
     system::recycle(path)
 }
 
+/// Into the trash, for what the user said yes to. Where there is none, Windows asks before it is gone for good. Says whether
+/// it is gone; the error is the number that Windows gives.
+pub fn delete_asked(path: &Path) -> Result<bool, i32> {
+    system::delete_asked(path)
+}
+
+/// Another program has it open in a way that it cannot be deleted. Only Windows has that.
+pub fn is_in_use(path: &Path) -> bool {
+    system::is_in_use(path)
+}
+
 /// The name of the program that has the keyboard, for file names. Empty when it is not known.
 pub fn process_in_front() -> String {
     system::process_in_front()
