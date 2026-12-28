@@ -130,6 +130,48 @@ public sealed class SoundPackTests
     }
 
     [Fact]
+    public void AWavWithNothingInItIsRejected()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"oddsnap-empty-{Guid.NewGuid():N}.wav");
+        try
+        {
+            using (new WaveFileWriter(path, new WaveFormat(44_100, 16, 2))) { }
+            Assert.ThrowsAny<Exception>(() => SoundService.LoadSoundFile(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task ASlowOlderSoundFileDoesNotReplaceANewerOne()
+    {
+        using var goOn = new ManualResetEventSlim();
+        byte[] old = [1], newer = [2];
+        try
+        {
+            var slow = SoundService.SetCustomCaptureSound("old.wav", _ => { goOn.Wait(TimeSpan.FromSeconds(20)); return old; });
+            await SoundService.SetCustomCaptureSound("new.wav", _ => newer);
+            goOn.Set();
+            await slow;
+            Assert.Same(newer, SoundService.CustomCaptureSound);
+
+            goOn.Reset();
+            slow = SoundService.SetCustomCaptureSound("old.wav", _ => { goOn.Wait(TimeSpan.FromSeconds(20)); return old; });
+            SoundService.SetCustomCaptureSound(null);
+            goOn.Set();
+            await slow;
+            Assert.Null(SoundService.CustomCaptureSound);
+        }
+        finally
+        {
+            goOn.Set();
+            SoundService.SetCustomCaptureSound(null);
+        }
+    }
+
+    [Fact]
     public void NonAudioFilesAreRejected()
     {
         var path = Path.Combine(Path.GetTempPath(), $"oddsnap-not-audio-{Guid.NewGuid():N}.mp3");
