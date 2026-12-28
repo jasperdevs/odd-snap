@@ -6,7 +6,9 @@ use crate::screen::{self, Monitor};
 use crate::tray::{self, Tray};
 use crate::{clipboard, files, preview};
 use oddsnap_core::capture::Outcome;
+use oddsnap_core::geometry::Rect;
 use oddsnap_core::image::Image;
+use oddsnap_core::labels;
 use oddsnap_core::settings::Settings;
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -102,9 +104,20 @@ fn capture(app: &App) {
 }
 
 fn finish(outcome: Outcome, pixels: &[u32], width: i32) {
+    let Some(app) = APP.with(|a| a.borrow().clone()) else { return };
+    if let Outcome::Color(at) = outcome {
+        let color = labels::hex(pixels[(at.y * width + at.x) as usize]);
+        if clipboard::copy_text(TRAY_WINDOW.get(), &color) {
+            app.tray.tell("Color copied", &color);
+        }
+        return;
+    }
+    let outcome = match outcome {
+        Outcome::Start("_fullscreen") => Outcome::Area(Rect::new(0, 0, width, pixels.len() as i32 / width)),
+        other => other,
+    };
     // Recording and the others are not moved yet.
     let Some(image) = Image::cut(pixels, width, &outcome) else { return };
-    let Some(app) = APP.with(|a| a.borrow().clone()) else { return };
     let settings = app.settings.borrow().clone();
     if settings.copy && !clipboard::copy(TRAY_WINDOW.get(), &image) {
         app.tray.tell("Not copied", "Another app is using the clipboard.");

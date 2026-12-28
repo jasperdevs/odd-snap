@@ -18,6 +18,8 @@ mod screen;
 #[cfg(windows)]
 mod selftest;
 #[cfg(windows)]
+mod text;
+#[cfg(windows)]
 mod tray;
 #[cfg(windows)]
 mod white;

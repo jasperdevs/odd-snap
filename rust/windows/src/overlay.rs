@@ -2,14 +2,16 @@
 //! takes longer than showing one.
 
 use crate::screen::{self, Monitor, Picture};
+use crate::text::WindowsFonts;
 use crate::window_list;
 use oddsnap_core::bar::Bar;
-use oddsnap_core::capture::{CaptureScreen, Change, Outcome};
+use oddsnap_core::capture::{CaptureScreen, Change, Options, Outcome};
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::icons::IconCache;
 use oddsnap_core::settings::Settings;
 use oddsnap_core::tools::{arrange, PINNED};
 use std::cell::RefCell;
+use std::rc::Rc;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Dwm::{DwmFlush, DwmSetWindowAttribute, DWMWA_CLOAK, DWMWA_TRANSITIONS_FORCEDISABLED};
@@ -29,6 +31,7 @@ type Done = Box<dyn FnMut(Outcome, &[u32], i32)>;
 struct State {
     open: Option<Open>,
     icons: IconCache,
+    fonts: Rc<RefCell<WindowsFonts>>,
     done: Done,
 }
 
@@ -70,7 +73,7 @@ impl Overlay {
         let off = 1i32;
         // SAFETY: the value is an i32, as this attribute wants.
         unsafe { DwmSetWindowAttribute(window, DWMWA_TRANSITIONS_FORCEDISABLED as u32, &off as *const i32 as _, 4) };
-        STATE.set(Some(State { open: None, icons: IconCache::default(), done: Box::new(done) }));
+        STATE.set(Some(State { open: None, icons: IconCache::default(), fonts: Rc::default(), done: Box::new(done) }));
         Some(Self { window })
     }
 
@@ -87,7 +90,14 @@ impl Overlay {
         let work = Rect::new(monitor.work.x - area.x, monitor.work.y - area.y, monitor.work.w, monitor.work.h);
         let tools = arrange(settings.tool_order.as_deref(), settings.enabled_tools.as_deref());
         let pinned: Vec<&str> = settings.pinned_tools.as_ref().map_or(PINNED.to_vec(), |ids| ids.iter().map(String::as_str).collect());
-        let capture = CaptureScreen::new(area.w, area.h, Bar::new(&tools, &pinned, work, &look), look);
+        let options = Options {
+            magnifier: settings.magnifier,
+            guides: settings.guides,
+            center_shape: settings.center_shape,
+            monitors: Monitor::all().iter().map(|m| Rect::new(m.area.x - area.x, m.area.y - area.y, m.area.w, m.area.h)).collect(),
+        };
+        let fonts = STATE.with_borrow(|s| s.as_ref().unwrap().fonts.clone());
+        let capture = CaptureScreen::new(area.w, area.h, Bar::new(&tools, &pinned, work, &look), look, options, fonts);
         let all = Rect::new(0, 0, area.w, area.h);
         STATE.with_borrow_mut(|s| {
             capture.draw(&frozen, shown.pixels_mut(), &mut s.as_mut().unwrap().icons, all);
@@ -143,6 +153,8 @@ fn handle(window: HWND, act: impl FnOnce(&mut CaptureScreen) -> Change) {
     let finished = STATE.with_borrow_mut(|s| {
         let s = s.as_mut()?;
         let open = s.open.as_mut()?;
+        // SAFETY: takes only a number.
+        open.screen.set_shift(unsafe { GetKeyState(i32::from(VK_SHIFT)) } < 0);
         let change = act(&mut open.screen);
         if !change.redraw.is_empty() {
             open.screen.draw(&open.frozen, open.shown.pixels_mut(), &mut s.icons, change.redraw);

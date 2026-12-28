@@ -50,6 +50,11 @@ impl<'a> Canvas<'a> {
     }
 
     pub fn fill_round(&mut self, area: Rect, radius: f32, color: Color) {
+        self.fill_round_with(area, radius, |_, _| color);
+    }
+
+    /// `color` gives the color of each pixel.
+    pub fn fill_round_with(&mut self, area: Rect, radius: f32, color: impl Fn(i32, i32) -> Color) {
         let shown = area.intersect(self.clip);
         let (hw, hh) = (area.w as f32 / 2.0, area.h as f32 / 2.0);
         let radius = radius.min(hw).min(hh);
@@ -58,7 +63,9 @@ impl<'a> Canvas<'a> {
             for (i, pixel) in self.row(y, shown.x, shown.right()).iter_mut().enumerate() {
                 let dx = ((shown.x - area.x) as f32 + i as f32 + 0.5 - hw).abs() - (hw - radius);
                 let cover = if dx <= 0.0 || dy <= 0.0 { 1.0 } else { (radius - dx.hypot(dy) + 0.5).clamp(0.0, 1.0) };
-                *pixel = mix(*pixel, color, (cover * 255.0 + 0.5) as u32);
+                if cover > 0.0 {
+                    *pixel = mix(*pixel, color(shown.x + i as i32, y), (cover * 255.0 + 0.5) as u32);
+                }
             }
         }
     }

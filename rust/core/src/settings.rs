@@ -1,5 +1,6 @@
 //! The settings file of the C# app. It is only read, so nothing in it can get lost.
 
+use crate::capture::CenterShape;
 use crate::file_name;
 use crate::image::Format;
 use crate::preview::Position;
@@ -16,6 +17,9 @@ pub struct Settings {
     pub show_pointer: bool,
     /// Leaves HDR and the graphics card alone, for PCs where that goes wrong.
     pub compatible: bool,
+    pub magnifier: bool,
+    pub guides: bool,
+    pub center_shape: CenterShape,
     pub preview: bool,
     pub save: bool,
     pub file_name: String,
@@ -71,6 +75,9 @@ impl Settings {
             detect_windows: number("WindowDetection", 1) != 0,
             show_pointer: on("ShowCursor", false),
             compatible: on("HdrCaptureCompatibleMode", false),
+            magnifier: on("ShowCaptureMagnifier", true),
+            guides: on("ShowCrosshairGuides", false),
+            center_shape: CenterShape::from(number("CenterSelectionAspectRatio", 0)),
             preview: matches!(number("AfterCapture", 1), 1 | 2),
             save: on("SaveToFile", true),
             file_name: text("FileNameTemplate").unwrap_or(file_name::DEFAULT).to_owned(),

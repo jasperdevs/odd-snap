@@ -24,6 +24,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup component add clippy
+      - name: Make a key for the tests of secure connections
+        shell: bash
+        working-directory: rust/uploads/test-data
+        run: MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout localhost-key.pem -out localhost.pem
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - name: Copy a picture and read it back

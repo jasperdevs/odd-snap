@@ -4,7 +4,11 @@ use crate::bar::{Action, Bar};
 use crate::canvas::Canvas;
 use crate::geometry::{Point, Rect};
 use crate::icons::IconCache;
+use crate::labels;
 use crate::shape;
+use crate::text::Fonts;
+use std::cell::RefCell;
+use std::rc::Rc;
 use crate::look::{Color, Look, DIM, FRAME_EDGE, FRAME_LINE};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -12,6 +16,10 @@ pub enum Outcome {
     Cancelled,
     /// In pixels of the picture.
     Area(Rect),
+    /// The same, but to read text or a code from it, or to make a sticker of it: `ocr`, `scan` or `sticker`.
+    Use(&'static str, Rect),
+    /// The color of this pixel.
+    Color(Point),
     /// Drawn by hand: a closed line in pixels of the picture.
     Shape(Vec<Point>),
     /// Starts something else, like a recording.
@@ -33,13 +41,49 @@ pub struct Window {
     pub can_be_taken: bool,
 }
 
+/// The shape of an area that is chosen from its middle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CenterShape {
+    Free,
+    /// Width and height, like 16 and 9.
+    Ratio(u8, u8),
+}
+
+impl CenterShape {
+    /// The numbers of the settings file.
+    pub fn from(number: u64) -> Self {
+        match number {
+            1 => Self::Ratio(1, 1),
+            2 => Self::Ratio(16, 9),
+            3 => Self::Ratio(4, 3),
+            4 => Self::Ratio(3, 2),
+            5 => Self::Ratio(9, 16),
+            _ => Self::Free,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Options {
+    pub magnifier: bool,
+    pub guides: bool,
+    pub center_shape: CenterShape,
+    /// In pixels of the picture.
+    pub monitors: Vec<Rect>,
+}
+
 pub struct CaptureScreen {
     size: Rect,
     look: Look,
+    options: Options,
+    fonts: Rc<RefCell<dyn Fonts>>,
     bar: Bar,
     tool: &'static str,
     color: Color,
     hovered: Option<usize>,
+    pointer: Option<Point>,
+    /// Whether Shift is down.
+    shift: bool,
     pressed_button: Option<usize>,
     from: Option<Point>,
     /// It moved far enough from there to be no click.
@@ -57,14 +101,18 @@ pub struct CaptureScreen {
 const SMALLEST: i32 = 3;
 
 impl CaptureScreen {
-    pub fn new(width: i32, height: i32, bar: Bar, look: Look) -> Self {
+    pub fn new(width: i32, height: i32, bar: Bar, look: Look, options: Options, fonts: Rc<RefCell<dyn Fonts>>) -> Self {
         Self {
             size: Rect::new(0, 0, width, height),
             look,
+            options,
+            fonts,
             bar,
             tool: "rect",
             color: Color::rgb(255, 0, 0),
             hovered: None,
+            pointer: None,
+            shift: false,
             pressed_button: None,
             from: None,
             dragged: false,
@@ -85,6 +133,10 @@ impl CaptureScreen {
     /// What stays light: what is dragged, or else the window that a click takes.
     fn lit(&self) -> Rect {
         if self.dragged { self.chosen } else { self.outlined }
+    }
+
+    pub fn set_shift(&mut self, shift: bool) {
+        self.shift = shift;
     }
 
     pub fn bar(&self) -> &Bar {
@@ -124,6 +176,71 @@ impl CaptureScreen {
         if !self.bar_is_hidden() {
             self.bar.draw(&mut canvas, icons, &self.look, self.tool, self.hovered, self.color);
         }
+        let Some(pointer) = self.pointer else { return };
+        let (size, lens) = self.labels();
+        let fonts = &mut *self.fonts.borrow_mut();
+        if self.guides_are_shown() {
+            let (gap, color) = (5, Color { a: 150, ..self.look.accent });
+            canvas.fill(Rect::edges(0, pointer.y, pointer.x - gap, pointer.y + 1), color);
+            canvas.fill(Rect::edges(pointer.x + gap, pointer.y, self.size.w, pointer.y + 1), color);
+            canvas.fill(Rect::edges(pointer.x, 0, pointer.x + 1, pointer.y - gap), color);
+            canvas.fill(Rect::edges(pointer.x, pointer.y + gap, pointer.x + 1, self.size.h), color);
+        }
+        if !size.is_empty() {
+            labels::draw_size(&mut canvas, &self.look, fonts, self.chosen, size);
+        }
+        if !lens.is_empty() {
+            let pixel = |p: Point| self.size.contains(p).then(|| frozen[(p.y * self.size.w + p.x) as usize]);
+            labels::draw_lens(&mut canvas, &self.look, fonts, lens, self.on_picture(pointer), self.tool == "picker", pixel);
+        }
+    }
+
+    fn on_picture(&self, p: Point) -> Point {
+        Point { x: p.x.clamp(0, self.size.w - 1), y: p.y.clamp(0, self.size.h - 1) }
+    }
+
+    fn is_over_bar(&self, p: Point) -> bool {
+        !self.bar_is_hidden() && self.bar.area.contains(p)
+    }
+
+    fn guides_are_shown(&self) -> bool {
+        self.options.guides && self.tool != "picker" && self.pointer.is_some_and(|p| !self.is_over_bar(p))
+    }
+
+    /// Where the size of the selection and the lens are. Each can be empty.
+    fn labels(&self) -> (Rect, Rect) {
+        let Some(pointer) = self.pointer.filter(|p| !self.is_over_bar(*p)) else { return (Rect::EMPTY, Rect::EMPTY) };
+        let selection = if self.dragged { self.chosen } else { Rect::EMPTY };
+        let place = |size, margin, beyond| labels::place(&self.look, pointer, selection, size, self.size, margin, beyond);
+        let size = match is_shown(selection) && self.from.is_some() {
+            true => place(labels::size_label(&self.look, &mut *self.fonts.borrow_mut(), selection), 3, Rect::EMPTY),
+            false => Rect::EMPTY,
+        };
+        let is_picker = self.tool == "picker";
+        let has_lens = is_picker || self.options.magnifier && self.shows_lens();
+        (size, if has_lens { place(labels::lens(&self.look, is_picker), 12, size) } else { Rect::EMPTY })
+    }
+
+    fn shows_lens(&self) -> bool {
+        const NOT: [&str; 7] = ["select", "curvedArrow", "draw", "text", "step", "emoji", "magnifier"];
+        !NOT.contains(&self.tool)
+    }
+
+    /// Does something and adds what changes because the labels follow the pointer.
+    fn with_labels(&mut self, act: impl FnOnce(&mut Self) -> Change) -> Change {
+        let state = |s: &Self| (s.labels(), s.guides_are_shown().then_some(s.pointer));
+        let before = state(self);
+        let mut change = act(self);
+        let after = state(self);
+        if before != after || change.redraw != Rect::EMPTY {
+            for part in [before.0 .0, before.0 .1, after.0 .0, after.0 .1] {
+                change.redraw = change.redraw.union(part);
+            }
+        }
+        if before.1 != after.1 {
+            change.redraw = self.size;
+        }
+        change
     }
 
     /// Whole pixels just outside of what is chosen, so nothing that is captured is covered.
@@ -138,9 +255,32 @@ impl CaptureScreen {
     }
 
     pub fn pointer_moved(&mut self, p: Point) -> Change {
+        self.with_labels(|s| {
+            s.pointer = Some(p);
+            s.moved(p)
+        })
+    }
+
+    pub fn pointer_pressed(&mut self, p: Point) -> Change {
+        self.with_labels(|s| s.pressed(p))
+    }
+
+    pub fn pointer_released(&mut self, p: Point) -> Change {
+        self.with_labels(|s| {
+            s.pointer = Some(p);
+            s.released(p)
+        })
+    }
+
+    fn moved(&mut self, p: Point) -> Change {
         if let Some(from) = self.from {
             let p = Point { x: p.x.clamp(0, self.size.w), y: p.y.clamp(0, self.size.h) };
-            return if self.tool == "free" { self.draw_on(p) } else { self.choose(Rect::between(from, p)) };
+            return match self.tool {
+                "free" => self.draw_on(p),
+                "center" => self.choose(self.around_center(from, p)),
+                "rect" if self.shift => self.choose(square(from, p).intersect(self.size)),
+                _ => self.choose(self.reach_edges(Rect::between(from, p), p)),
+            };
         }
         let hovered = self.bar.button_at(p);
         let outline = self.outline_at(p);
@@ -154,7 +294,7 @@ impl CaptureScreen {
 
     fn outline_at(&mut self, p: Point) -> Change {
         // It stays on the way to a button, so the screen does not get light and dark again.
-        if self.tool == "free" || self.bar.area.contains(p) {
+        if matches!(self.tool, "free" | "center" | "picker") || self.bar.area.contains(p) {
             return Change::default();
         }
         let window = self.windows.iter().find(|w| w.area.contains(p)).filter(|w| w.can_be_taken).map_or(Rect::EMPTY, |w| w.area);
@@ -163,9 +303,11 @@ impl CaptureScreen {
         self.changed_from(before)
     }
 
-    pub fn pointer_pressed(&mut self, p: Point) -> Change {
+    fn pressed(&mut self, p: Point) -> Change {
         if self.bar.area.contains(p) {
             self.pressed_button = self.bar.button_at(p);
+        } else if self.tool == "picker" {
+            return Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Color(self.on_picture(p))) };
         } else {
             // Only what was outlined can be taken, never something that nobody saw.
             let before = self.lit();
@@ -185,9 +327,9 @@ impl CaptureScreen {
         Change::default()
     }
 
-    pub fn pointer_released(&mut self, p: Point) -> Change {
+    fn released(&mut self, p: Point) -> Change {
         if self.from.is_some() {
-            self.pointer_moved(p);
+            self.moved(p);
             self.from = None;
             if shape::bounds(&self.drawn).is_some_and(is_shown) {
                 let shape = std::mem::take(&mut self.drawn);
@@ -195,11 +337,16 @@ impl CaptureScreen {
             }
             let area = match self.dragged {
                 true => self.chosen,
+                // From the middle a click has no size.
+                false if self.tool == "center" => Rect::EMPTY,
                 false if self.outlined.contains(p) => self.outlined,
                 false => self.size,
             };
             if is_shown(area) && self.drawn.len() < 2 {
-                return Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Area(area)) };
+                return Change { redraw: Rect::EMPTY, outcome: Some(match self.tool {
+                    "ocr" | "scan" | "sticker" => Outcome::Use(self.tool, area),
+                    _ => Outcome::Area(area),
+                }) };
             }
             // Too small to be meant.
             self.dragged = false;
@@ -245,6 +392,32 @@ impl CaptureScreen {
         Change { redraw, outcome: None }
     }
 
+    fn around_center(&self, center: Point, p: Point) -> Rect {
+        let (mut w, mut h) = (f64::from((p.x - center.x).abs()), f64::from((p.y - center.y).abs()));
+        let shape = if self.shift { CenterShape::Ratio(1, 1) } else { self.options.center_shape };
+        if w == 0.0 && h == 0.0 {
+            return Rect::EMPTY;
+        }
+        if let CenterShape::Ratio(across, down) = shape {
+            let ratio = f64::from(across) / f64::from(down);
+            if w / h.max(1.0) >= ratio { h = (w / ratio).round().max(1.0) } else { w = (h * ratio).round().max(1.0) }
+        }
+        // It stays in the middle and in shape, so at an edge all of it stops growing.
+        let (most_w, most_h) = (center.x.min(self.size.w - center.x), center.y.min(self.size.h - center.y));
+        let fits = (f64::from(most_w) / w.max(1.0)).min(f64::from(most_h) / h.max(1.0)).min(1.0);
+        let (w, h) = ((w * fits) as i32, (h * fits) as i32);
+        Rect::new(center.x - w, center.y - h, w * 2, h * 2)
+    }
+
+    /// The pointer stops on the last pixel of a screen, so a whole screen could never be chosen without this.
+    fn reach_edges(&self, mut area: Rect, end: Point) -> Rect {
+        if let Some(monitor) = self.options.monitors.iter().find(|m| m.contains(end)).filter(|_| !area.is_empty()) {
+            area.w += i32::from(end.x == monitor.right() - 1 && area.right() == end.x);
+            area.h += i32::from(end.y == monitor.bottom() - 1 && area.bottom() == end.y);
+        }
+        area
+    }
+
     fn choose(&mut self, chosen: Rect) -> Change {
         let before = self.lit();
         self.chosen = chosen;
@@ -266,6 +439,13 @@ impl CaptureScreen {
     }
 }
 
+fn square(from: Point, p: Point) -> Rect {
+    let (dx, dy) = (p.x - from.x, p.y - from.y);
+    let size = dx.abs().max(dy.abs());
+    let end = |start: i32, d: i32| if d < 0 { start - size } else { start + size };
+    Rect::between(from, Point { x: end(from.x, dx), y: end(from.y, dy) })
+}
+
 fn is_shown(chosen: Rect) -> bool {
     chosen.w >= SMALLEST && chosen.h >= SMALLEST
 }
@@ -285,7 +465,9 @@ mod tests {
 
     fn screen() -> CaptureScreen {
         let look = Look::new(true, Color::rgb(76, 194, 255), 1.0);
-        CaptureScreen::new(W, H, Bar::new(&crate::tools::ALL, &PINNED, Rect::new(0, 0, W, H), &look), look)
+        let options = Options { magnifier: true, guides: false, center_shape: CenterShape::Free, monitors: vec![Rect::new(0, 0, W, H)] };
+        let fonts = Rc::new(RefCell::new(crate::text::Boxes));
+        CaptureScreen::new(W, H, Bar::new(&crate::tools::ALL, &PINNED, Rect::new(0, 0, W, H), &look), look, options, fonts)
     }
 
     fn p(x: i32, y: i32) -> Point {
@@ -329,10 +511,41 @@ mod tests {
     }
 
     #[test]
+    fn center_and_square_keep_their_shape_at_the_edges() {
+        let mut s = screen();
+        assert_eq!(s.around_center(p(500, 200), p(550, 180)), Rect::new(450, 180, 100, 40));
+        assert_eq!(s.around_center(p(100, 200), p(400, 230)), Rect::new(0, 190, 200, 20));
+        s.options.center_shape = CenterShape::from(2);
+        assert_eq!(s.around_center(p(500, 200), p(660, 210)), Rect::new(340, 110, 320, 180));
+        assert_eq!(square(p(100, 100), p(80, 140)), Rect::new(60, 100, 40, 40));
+        // The last pixel of the screen counts when dragging up to it.
+        s.pointer_pressed(p(900, 300));
+        assert_eq!(s.pointer_released(p(W - 1, H - 1)).outcome, Some(Outcome::Area(Rect::new(900, 300, 100, 100))));
+    }
+
+    #[test]
+    fn picker_and_readers_say_what_was_chosen() {
+        let mut s = screen();
+        s.tool = "picker";
+        assert_eq!(s.pointer_pressed(p(-5, 200)).outcome, Some(Outcome::Color(p(0, 200))));
+        let mut s = screen();
+        s.tool = "ocr";
+        s.pointer_pressed(p(100, 200));
+        assert_eq!(s.pointer_released(p(200, 300)).outcome, Some(Outcome::Use("ocr", Rect::new(100, 200, 100, 100))));
+    }
+
+    #[test]
     fn drawing_only_what_changed_gives_the_same_picture_as_drawing_all() {
+        for (tool, guides) in [("rect", false), ("rect", true), ("center", false), ("draw", false)] {
+            draws_the_same_in_parts(tool, guides);
+        }
+    }
+
+    fn draws_the_same_in_parts(tool: &'static str, guides: bool) {
         let frozen: Vec<u32> = (0..W * H).map(|i| 0xFF00_0000 | (i as u32).wrapping_mul(2654435761) >> 8).collect();
         let (mut s, mut icons) = (screen(), IconCache::default());
         s.set_windows(vec![Window { area: Rect::new(450, 150, 120, 200), can_be_taken: true }]);
+        (s.tool, s.options.guides) = (tool, guides);
         let all = Rect::new(0, 0, W, H);
         let mut shown = vec![0; frozen.len()];
         s.draw(&frozen, &mut shown, &mut icons, all);
@@ -349,7 +562,7 @@ mod tests {
             }
             let mut expected = vec![0; frozen.len()];
             s.draw(&frozen, &mut expected, &mut icons, all);
-            assert!(shown == expected, "different after move {i}");
+            assert!(shown == expected, "different after move {i} with {tool}");
         }
     }
 
