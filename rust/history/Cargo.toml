@@ -3,3 +3,10 @@ name = "oddsnap-history"
 version = "0.0.1"
 edition = "2021"
 publish = false
+
+[dependencies]
+# SQLite itself is built in, with the full text index the C# app also uses.
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde_json = "1.0.157"
+sha1 = "0.11.0"
+sha2 = "0.11.0"
