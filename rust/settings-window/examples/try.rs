@@ -1,6 +1,8 @@
 //! Tries the window without the app: made-up facts and devices, and a settings file of its own.
 //!
-//! `try <settings.json> [--page Capture] [--language de] [--light | --dark] [--seconds 5] [--visible]`
+//! `try <settings.json> [--page Capture] [--language de] [--light | --dark] [--seconds 5] [--visible] [--times 5]`
+//!
+//! `--times` opens and closes it so often, and says how long it took and how much memory it has.
 //!
 //! Without `--visible` it is on a desktop that nobody sees, unless `check` started it on one.
 
@@ -96,20 +98,20 @@ mod program {
         text.encode_utf16().chain([0]).collect()
     }
 
-    /// What Task Manager shows, and with everything that is shared. In MB.
-    fn memory() -> (usize, usize) {
+    /// What Task Manager shows, with everything that is shared, and all of its own, also what is not in use. In MB.
+    fn memory() -> (usize, usize, usize) {
         // SAFETY: the size is that of the structure.
         unsafe {
             let mut memory: PROCESS_MEMORY_COUNTERS_EX2 = std::mem::zeroed();
             let size = size_of::<PROCESS_MEMORY_COUNTERS_EX2>() as u32;
             GetProcessMemoryInfo(GetCurrentProcess(), (&raw mut memory).cast::<PROCESS_MEMORY_COUNTERS>(), size);
-            (memory.PrivateWorkingSetSize >> 20, memory.WorkingSetSize >> 20)
+            (memory.PrivateWorkingSetSize >> 20, memory.WorkingSetSize >> 20, memory.PrivateUsage >> 20)
         }
     }
 
-    /// Until it has been quiet for a moment, so everything is drawn. Or for so many milliseconds.
+    /// For so many milliseconds, or until the window closes that is open now.
     fn read_messages(milliseconds: u128) {
-        let start = Instant::now();
+        let (start, is_open) = (Instant::now(), window::handle().is_some());
         // SAFETY: an ordinary loop for messages.
         unsafe {
             let mut message: MSG = std::mem::zeroed();
@@ -123,7 +125,7 @@ mod program {
                         DispatchMessageW(&message);
                     }
                 }
-                if window::handle().is_none() {
+                if is_open && window::handle().is_none() {
                     return;
                 }
                 MsgWaitForMultipleObjects(0, null(), 0, 10, QS_ALLINPUT);
@@ -155,13 +157,13 @@ mod program {
         let start = || window::Start { app: app.clone(), values: values.clone(), page, version: "v0.0.1".to_owned(), dark };
 
         let seconds: u128 = after("--seconds").map_or(5, |n| n.parse().unwrap());
-        let rounds = if has("--times") { 5 } else { 1 };
+        let rounds = after("--times").map_or(1, |n| n.parse().unwrap());
         println!("memory before {:?} MB", memory());
         for _ in 0..rounds {
             let time = Instant::now();
             window::open(start()).expect("the window opens");
             println!("open {:.0} ms", time.elapsed().as_secs_f64() * 1000.0);
-            read_messages(if rounds == 1 { seconds * 1000 } else { 1000 });
+            read_messages(if rounds == 1 { seconds * 1000 } else { 2000 });
             println!("memory open {:?} MB", memory());
             window::close();
             read_messages(1000);

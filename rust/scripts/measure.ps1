@@ -150,14 +150,17 @@ function Measure-One([string] $name) {
     # What the command itself takes, with the window there already.
     $alone = Get-Middle (1..5 | ForEach-Object { [Watch]::Open($program, $app.Id)[0] })
     # The first one also loads what they are made of.
+    $kept = [System.Collections.Generic.List[double]]::new()
     $again = foreach ($n in 1..7) {
         $app.CloseMainWindow() | Out-Null
         Start-Sleep 2
+        $app.Refresh()
+        $kept.Add([math]::Round($app.PrivateMemorySize64 / 1MB, 1))
         [Watch]::Open($program, $app.Id)[1]
         Start-Sleep 3
         $app.Refresh()
     }
-    Write-Host "$name settings: first $first, again $again, the command alone $alone"
+    Write-Host "$name settings: first $first, again $again, the command alone $alone. MB after each closing: $kept"
     $app.CloseMainWindow() | Out-Null
     Start-Sleep 40
     $app.Refresh()
