@@ -6,14 +6,12 @@
 //! needs its message loop. Nothing is borrowed while a `Host` is called, so it may open windows and ask things.
 //!
 //! What the app has to do by itself: load the drawings that belong to a file, and in `save` keep them again.
-#![allow(dead_code)] // The app does not open an editor yet.
 
 use crate::dialogs::{self, About, Background};
 use crate::pane_window::{fonts, now, Opening, Setup, Window};
 use crate::pin::Pins;
 use crate::{clipboard, clipboard_read, files, print};
 use oddsnap_core::image::Image;
-use oddsnap_core::look::Color;
 use oddsnap_core::tools::{Tool, ALL};
 use oddsnap_drawing::Document;
 use oddsnap_editor::background::around;
@@ -28,7 +26,6 @@ use std::path::{Path, PathBuf};
 use std::ptr::null_mut;
 use std::rc::Rc;
 use windows_sys::Win32::Foundation::HWND;
-use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
 /// What only the app can do. Texts for `tell` and `tell_error` are in English, and the app translates them.
 pub trait Host {
@@ -75,8 +72,6 @@ pub struct Edited {
     /// The same with the drawings apart. When `replace` is there it also has the file as it was before it was first
     /// edited, unless something was blacked out.
     pub document: Document,
-    /// The file it came from.
-    pub from: Option<PathBuf>,
     /// The file to write again. Otherwise it is a new one.
     pub replace: Option<PathBuf>,
     /// A picture that is no file yet gets a background if every capture gets one. This one has or does not want one.
@@ -146,7 +141,7 @@ fn edited(saved: Saved, from: Option<PathBuf>) -> (Edited, bool) {
     let keeps_background = from.is_some() || document.backdrop.is_some();
     // The original is not part of the new file, so it still shows everything.
     let shows_more = blacked_out && replace.is_none() && from.is_some();
-    (Edited { picture, document, from, replace, keeps_background }, shows_more)
+    (Edited { picture, document, replace, keeps_background }, shows_more)
 }
 
 impl Editors {
@@ -166,17 +161,6 @@ impl Editors {
     /// Whether closing the app would lose something.
     pub fn have_changes(&self) -> bool {
         self.open.borrow().iter().any(|open| open.window.with(Editor::has_changes).unwrap_or(true))
-    }
-
-    /// A color that was picked from the screen, for the editor in front. False when there is none.
-    pub fn set_color(&self, color: Color) -> bool {
-        // SAFETY: only asks for a window.
-        let front = unsafe { GetForegroundWindow() };
-        let window = self.open.borrow().iter().find(|open| open.window.handle() == front).map(|open| open.window.clone());
-        if let Some(window) = &window {
-            window.tell(|editor| editor.set_color(color, now()).into());
-        }
-        window.is_some()
     }
 
     /// `path` is the file it comes from. A picture without drawings is `Document::new(picture, Vec::new())`.

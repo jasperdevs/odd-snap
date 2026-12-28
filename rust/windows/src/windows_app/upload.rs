@@ -2,9 +2,11 @@
 
 use super::*;
 use crate::secrets::ThisUser;
-use oddsnap_history::{Entry, History};
+use oddsnap_gallery::Upload;
+use oddsnap_history::{path_key, Entry, History};
 use oddsnap_uploads::client::Internet;
 use oddsnap_uploads::{clean_error, google_lens_url, AiChat, Destination, Outcome as Sent, Uploader};
+use std::collections::HashSet;
 
 /// An upload is done, or a capture is ready for a site. It brings a `News`.
 pub(super) const UPLOADED: u32 = WM_APP + 14;
@@ -14,6 +16,8 @@ const NO_NEWS: &str = "Upload failed";
 pub(super) enum News {
     Sent(PathBuf, Destination, Sent),
     Lens(PathBuf, Sent),
+    /// Once more, from History.
+    Again(Box<Entry>, Destination, Sent),
     /// Its picture, so it can be dragged into the site that was opened.
     Opened(PathBuf, AiChat, Option<Image>),
 }
@@ -21,12 +25,18 @@ pub(super) enum News {
 /// One for the whole program, because it remembers which hosts are down.
 pub(super) struct Uploads {
     uploader: Arc<Uploader>,
+    /// Those from History, by `path_key`.
+    running: RefCell<HashSet<String>>,
 }
 
 impl Uploads {
     pub fn new(speaker: &extras::Speaker) -> Self {
         let speaker = speaker.clone();
-        Self { uploader: Arc::new(Uploader::new(Internet).with_translation(move |text: &str| speaker.say(text))) }
+        Self { uploader: Arc::new(Uploader::new(Internet).with_translation(move |text: &str| speaker.say(text))), running: RefCell::default() }
+    }
+
+    pub fn is_running(&self, path: &Path) -> bool {
+        self.running.borrow().contains(&path_key(&path.to_string_lossy()))
     }
 }
 
@@ -77,6 +87,10 @@ pub(super) fn send(app: &App, path: PathBuf) {
 /// Opens it in the chosen site. `shown` is its preview, if it has one.
 pub(super) fn redirect(app: &App, path: PathBuf, shown: Option<HWND>) {
     let site = site(&app.values.borrow());
+    open_in(app, path, shown, site);
+}
+
+pub(super) fn open_in(app: &App, path: PathBuf, shown: Option<HWND>, site: AiChat) {
     app.sounds.play(Heard::UploadStart);
     if site == AiChat::GoogleLens {
         let settings = settings(&app.values.borrow());
@@ -104,6 +118,34 @@ pub(super) fn redirect(app: &App, path: PathBuf, shown: Option<HWND>) {
     in_background(UPLOADED, 0, move || {
         let picture = oddsnap_pictures::open::file(&path).ok();
         News::Opened(path, site, picture)
+    });
+}
+
+/// From History, which tells more about it and shows that it runs.
+pub(super) fn send_again(app: &App, entry: &Arc<Entry>) {
+    let path = PathBuf::from(&entry.path);
+    if app.uploads.is_running(&path) {
+        return past::tell_upload(app, entry, Upload::Running);
+    }
+    if !path.exists() {
+        return past::tell_upload(app, entry, Upload::Missing);
+    }
+    let to = destination(&app.values.borrow());
+    if matches!(to, Destination::None | Destination::AiChat) {
+        let provider = (to == Destination::AiChat).then(|| to.name());
+        return past::tell_upload(app, entry, Upload::NotChosen { provider });
+    }
+    let settings = settings(&app.values.borrow());
+    if let Some(why) = to.setup_error(&settings, &updates::translator(&app.settings.borrow().language)) {
+        return past::tell_upload(app, entry, Upload::NotReady { provider: to.name(), why: &why });
+    }
+    app.uploads.running.borrow_mut().insert(path_key(&entry.path));
+    past::tell_upload(app, entry, Upload::Started);
+    past::changed();
+    let (uploader, stop, entry) = (app.uploads.uploader.clone(), app.stop.clone(), Box::new(Entry::clone(entry)));
+    in_background(UPLOADED, 0, move || {
+        let sent = uploader.upload(&path, to, &settings, &stop);
+        News::Again(entry, to, sent)
     });
 }
 
@@ -141,6 +183,19 @@ pub(super) fn news(app: &App, news: News) {
             };
             let title = if sent.is_rate_limit { "Upload rate-limited" } else { "Upload failed" };
             tell_error(app, title, format!("{}\n{}: {why}\n{advice}", saved_to(app, &path), to.name()), &path);
+        }
+        News::Again(entry, to, sent) => {
+            app.uploads.running.borrow_mut().remove(&path_key(&entry.path));
+            let provider = if sent.provider_name.trim().is_empty() { to.name() } else { sent.provider_name.as_str() };
+            if sent.success {
+                app.sounds.play(Heard::UploadDone);
+                let copy_error = (!app.copy_text(&sent.url)).then_some("");
+                past::tell_upload(app, &entry, Upload::Done { provider, url: &sent.url, copy_error });
+            } else {
+                app.log.warning(&format!("upload.failed: {}: {}", to.name(), sent.error));
+                past::tell_upload(app, &entry, Upload::Failed { provider: to.name(), why: &clean_error(&sent.error), is_too_often: sent.is_rate_limit });
+            }
+            past::changed();
         }
         News::Lens(path, sent) => {
             let address = if sent.success { google_lens_url(&sent.url).map_err(str::to_owned) } else { Err(clean_error(&sent.error)) };

@@ -1,6 +1,5 @@
 //! Menus of Windows for the editor and pinned captures. They can have entries that are off, and a second level, which
 //! those of `menu.rs` do not have.
-#![allow(dead_code)] // The app does not open an editor yet.
 
 use crate::screen::Picture;
 use oddsnap_core::geometry::Point;

@@ -51,6 +51,7 @@ pub(super) fn open(app: &Rc<App>, page: Option<&'static str>) {
     // The version is always known, and with this also whether it is the newest.
     updates::check(app, false);
     let pages = Rc::new(Pages { app: app.clone(), devices, languages: Default::default() });
+    past::prepare(app);
     let start = window::Start { app: pages, values: app.values.clone(), page, version: updates::version(&app.program), dark: None };
     if let Err(why) = window::open(start) {
         let body = "OddSnap could not open Settings. Try again from the tray menu, or restart OddSnap if it keeps failing.";
@@ -99,7 +100,13 @@ impl oddsnap_pages::App for Pages {
             (settings.captions, settings.caption_model)
         };
         let (old, new) = (captions(&self.app.values.borrow()), captions(values));
+        let keeps = |values: &Values| values.is_on("KeepDrawingsChangeable");
+        let forgets_drawings = keeps(&self.app.values.borrow()) && !keeps(values);
         let is_saved = self.app.write_settings(values);
+        if is_saved && forgets_drawings {
+            let (folder, log) = (self.app.program.history().drawings, self.app.log.clone());
+            std::thread::spawn(move || crate::drawings::clear(&folder, &log));
+        }
         if is_saved && old != new {
             self.app.extras.want_speech_model(new.0, new.1);
         }

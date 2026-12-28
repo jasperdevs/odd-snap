@@ -2,10 +2,13 @@
 //! as the settings say.
 
 use super::*;
+use crate::drawings;
 use oddsnap_core::file_name;
+use oddsnap_drawing::Document;
 use oddsnap_pictures::backdrop::{self, Style};
 use oddsnap_pictures::read::Reader;
 use oddsnap_pictures::{hide, open, save, smaller};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Changes that a picture needed are done. It brings a `Changed`.
 pub(super) const CHANGED: u32 = WM_APP + 15;
@@ -17,7 +20,26 @@ type Result = std::result::Result<PathBuf, (std::io::Error, Image)>;
 pub(super) struct Saved {
     result: Result,
     then: Then,
+    /// For one from an editor, which only goes on when it is saved.
+    waits: Option<Box<(u64, Image, Settings, bool)>>,
+    is_copy_only: bool,
 }
+
+/// More about a picture than what it looks like.
+#[derive(Default)]
+pub(super) struct With {
+    pub sticker: Option<sticker::Extra>,
+    /// The same picture with its drawings apart.
+    pub document: Option<Document>,
+    /// The file that is written again.
+    pub replace: Option<PathBuf>,
+    /// Without the background that every capture gets.
+    pub keeps_background: bool,
+    /// The editor it came from is told whether it is saved.
+    pub done: Option<Done>,
+}
+
+pub(super) type Done = Box<dyn FnOnce(bool)>;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Then {
@@ -33,6 +55,13 @@ struct Plan {
     settings: Settings,
     path: Option<PathBuf>,
     sticker: Option<sticker::Extra>,
+    document: Option<Document>,
+    is_replaced: bool,
+    /// Its number in `App::finishing`.
+    done: Option<u64>,
+    is_copy_only: bool,
+    /// Where drawings are, and whether new ones are kept.
+    drawings: (PathBuf, bool),
     then: Then,
     most_bytes: Option<u64>,
 }
@@ -53,25 +82,31 @@ pub(super) struct Changed {
     unchecked: Option<String>,
 }
 
-/// `sticker` is for one.
-pub(super) fn keep(app: &App, image: Image, sticker: Option<sticker::Extra>) {
+pub(super) fn keep(app: &App, image: Image, with: With) {
+    let With { sticker, document, replace, keeps_background, done } = with;
     let mut settings = app.settings.borrow().clone();
     if sticker.is_some() {
         // Only this one can be see-through everywhere.
         settings.format = Format::Png;
     }
-    if app.copy_only.take() {
+    let is_copy_only = app.copy_only.take() && done.is_none();
+    if is_copy_only {
         (settings.copy, settings.save, settings.history, settings.show_in_folder) = (true, false, false, false);
     }
     let redirects = app.redirects.take();
     let after = if sticker.is_some() { "_sticker" } else { "" };
-    let mut path = settings.save.then(|| files::name_for(&image, &settings, &app.process.borrow(), after));
-    if settings.save && settings.ask_name {
+    settings.save |= replace.is_some();
+    let is_replaced = replace.is_some();
+    let mut path = replace.or_else(|| settings.save.then(|| files::name_for(&image, &settings, &app.process.borrow(), after)));
+    if settings.save && settings.ask_name && !is_replaced {
         app.busy.set(true);
         path = files::ask_where_to_save(TRAY_WINDOW.get(), path.as_deref());
         app.busy.set(false);
         // The capture is not wanted after all.
         if path.is_none() {
+            if let Some(done) = done {
+                done(false);
+            }
             return;
         }
     }
@@ -82,24 +117,36 @@ pub(super) fn keep(app: &App, image: Image, sticker: Option<sticker::Extra>) {
         to if oddsnap_uploads::uploads_screenshot(to, values.is_on("AutoUploadScreenshots"), has_file, redirects) => Then::Upload,
         _ => Then::Nothing,
     };
-    let most_bytes = u64::try_from(values.int("MaxScreenshotMegabytes")).ok().filter(|most| *most > 0 && sticker.is_none());
+    let most_bytes = u64::try_from(values.int("MaxScreenshotMegabytes")).ok().filter(|most| *most > 0 && sticker.is_none() && !is_replaced);
     let changes = Changes {
         private: (values.is_on("HidePrivateInfo") && sticker.is_none())
             .then(|| (values.text("PrivateInfoKeywords").to_owned(), values.is_on("FindPrivateInfo")))
             .filter(|(words, by_itself)| *by_itself || !words.trim().is_empty()),
-        backdrop: (values.is_on("AddBackdrop") && sticker.is_none() && !redirects).then(|| Style::from_json(&values.to_json()["Backdrop"])),
+        backdrop: (values.is_on("AddBackdrop") && sticker.is_none() && !redirects && !keeps_background).then(|| Style::from_json(&values.to_json()["Backdrop"])),
         longest_side: values.int("CaptureMaxLongEdge") as i32,
         languages: (settings.ocr_language.clone(), content_code(&settings.language, &system_language()).to_owned()),
     };
+    let drawings = (app.program.history().drawings, values.is_on("KeepDrawingsChangeable"));
     drop(values);
-    let plan = Plan { settings, path, sticker, then, most_bytes: most_bytes.map(|most| most * 1_000_000) };
+    let done = done.map(|done| {
+        static LAST: AtomicU64 = AtomicU64::new(0);
+        let number = LAST.fetch_add(1, Ordering::Relaxed);
+        app.finishing.borrow_mut().insert(number, done);
+        number
+    });
+    let most_bytes = most_bytes.map(|most| most * 1_000_000);
+    let mut plan = Plan { settings, path, sticker, document, is_replaced, done, is_copy_only, drawings, then, most_bytes };
     if changes.are_none(&image) {
         return go_on(app, image, plan);
     }
     // Before it is copied, shown or saved, so nobody gets to see what has to be hidden.
     let log = app.log.clone();
     in_background(CHANGED, 0, move || {
-        let (image, unchecked) = changes.make(image, &log);
+        let (image, unchecked) = changes.make(image, &mut plan.document, &log);
+        if unchecked.is_some() {
+            // What is kept for later must not show it either.
+            plan.document = None;
+        }
         Changed { image, plan: Box::new(plan), unchecked }
     });
 }
@@ -109,12 +156,20 @@ impl Changes {
         self.private.is_none() && self.backdrop.is_none() && (self.longest_side <= 0 || image.width.max(image.height) <= self.longest_side)
     }
 
-    fn make(&self, mut image: Image, log: &Log) -> (Image, Option<String>) {
+    fn make(&self, mut image: Image, document: &mut Option<Document>, log: &Log) -> (Image, Option<String>) {
         let mut unchecked = None;
         if let Some((words, by_itself)) = &self.private {
             let mut read = |part: &Image| ocr::lines(part, &self.languages.0, &self.languages.1);
             let mut reader = Reader { longest_side: ocr::longest_side(), read: &mut read };
-            if let Err(why) = hide::hide(&mut image, words, *by_itself, &mut reader) {
+            let mut hidden = hide::hide(&mut image, words, *by_itself, &mut reader);
+            if let (Ok(1..), Some(document)) = (&hidden, document.as_mut()) {
+                document.original = None;
+                let before = document.backdrop.as_mut().map(|before| &mut Arc::make_mut(&mut before.picture).image);
+                for picture in [Some(&mut document.picture.image), before].into_iter().flatten() {
+                    hidden = hidden.and_then(|_| hide::hide(picture, words, *by_itself, &mut reader));
+                }
+            }
+            if let Err(why) = hidden {
                 log.error(&format!("capture.hide-private-info: {why}"));
                 unchecked = Some(why);
             }
@@ -123,7 +178,15 @@ impl Changes {
             let file = if style.background == Style::WALLPAPER { files::wallpaper() } else { style.image_path.clone().map(PathBuf::from) };
             let picture = file.filter(|_| style.needs_picture()).and_then(|file| open::file(&file).ok());
             match backdrop::render(&image, style, picture.as_ref()) {
-                Some(with_it) => image = with_it,
+                Some(with_it) => {
+                    image = with_it;
+                    // Without memory for it, the drawings are part of the picture from now on.
+                    *document = document.take().and_then(|document| {
+                        let plain = &document.picture.image;
+                        let (whole, place) = (backdrop::render(plain, style, picture.as_ref())?, backdrop::place(plain, style));
+                        Some(document.on_backdrop(style.to_json(), whole, place))
+                    });
+                }
                 // The plain screenshot is better than none.
                 None => log.error("capture.backdrop: it could not be made"),
             }
@@ -146,40 +209,62 @@ pub(super) fn changed(app: &App, changed: Changed) {
 }
 
 fn go_on(app: &App, image: Image, plan: Plan) {
-    let settings = &plan.settings;
+    if plan.done.is_some() && (plan.settings.save || plan.settings.history) {
+        return save_soon(app, None, image, plan);
+    }
+    finish(app, plan.done, true);
+    let shown = show(app, &image, &plan.settings, plan.path.as_deref().filter(|_| plan.most_bytes.is_none()), plan.then, plan.sticker.is_some());
+    if plan.settings.save || plan.settings.history {
+        // The preview does not wait for it.
+        save_soon(app, shown, image, plan);
+    }
+}
+
+fn finish(app: &App, done: Option<u64>, is_saved: bool) {
+    let done = done.and_then(|done| app.finishing.borrow_mut().remove(&done));
+    if let Some(done) = done {
+        done(is_saved);
+    }
+}
+
+/// Copies it and shows its preview, as the settings say.
+fn show(app: &App, image: &Image, settings: &Settings, path: Option<&Path>, then: Then, is_sticker: bool) -> Option<HWND> {
     // With its file, which is there by the time that someone pastes it. A smaller one can get another name.
-    let is_copied = settings.copy && clipboard::copy(TRAY_WINDOW.get(), &image, plan.path.as_deref().filter(|_| plan.most_bytes.is_none()));
+    let is_copied = settings.copy && clipboard::copy(TRAY_WINDOW.get(), image, path);
     if settings.copy && !is_copied {
         app.tell_error("Copy failed", "OddSnap could not copy the capture. The result flow will continue.", "");
     }
-    let shown = if plan.then != Then::Nothing {
+    if then != Then::Nothing {
         // Uploading tells how it went.
         None
     } else if settings.preview || !(is_copied || settings.save || settings.history) {
         app.sounds.play(Heard::Capture);
         preview::show(Rc::new(image.clone()), settings, settings.pin_previews)
     } else {
-        if plan.sticker.is_some() {
+        if is_sticker {
             app.tell(if is_copied { "Sticker copied" } else { "Sticker ready" }, "");
         }
         None
-    };
-    if settings.save || settings.history {
-        // The preview does not wait for it.
-        let (jobs, log) = (app.history.jobs(), app.log.clone());
-        let (retention, recycle) = (app.values.borrow().int("HistoryRetention"), app.values.borrow().is_on("HistoryRetentionRecyclesFiles"));
-        in_background(SAVED, shown.unwrap_or(null_mut()) as usize, move || -> Saved {
-            let then = plan.then;
-            let result = store(&image, plan, &jobs, &log).map_err(|why| (why, image));
-            history::forget_old(&jobs, retention, recycle);
-            Saved { result, then }
-        });
     }
+}
+
+fn save_soon(app: &App, shown: Option<HWND>, image: Image, plan: Plan) {
+    let (jobs, log) = (app.history.jobs(), app.log.clone());
+    let (retention, recycle) = (app.values.borrow().int("HistoryRetention"), app.values.borrow().is_on("HistoryRetentionRecyclesFiles"));
+    in_background(SAVED, shown.unwrap_or(null_mut()) as usize, move || -> Saved {
+        let (then, is_copy_only) = (plan.then, plan.is_copy_only);
+        let waits = plan.done.map(|done| Box::new((done, image.clone(), plan.settings.clone(), plan.sticker.is_some())));
+        let result = store(&image, plan, &jobs, &log).map_err(|why| (why, image));
+        history::forget_old(&jobs, retention, recycle);
+        Saved { result, then, waits, is_copy_only }
+    });
 }
 
 /// Saves it as a file and in history. Without a file it is only in history.
 fn store(image: &Image, plan: Plan, jobs: &history::Jobs, log: &Arc<Log>) -> std::io::Result<PathBuf> {
-    let Plan { settings, path, sticker, most_bytes, .. } = plan;
+    let Plan { settings, path, sticker, document, is_replaced, drawings: (all_drawings, are_kept), most_bytes, .. } = plan;
+    let extra = Kept { sticker, document, folder: are_kept.then(|| all_drawings.clone()) };
+    let sticker = extra.sticker.as_ref();
     let (width, height) = (image.width, image.height);
     let not_possible = || std::io::Error::other("this picture cannot be saved in the chosen format");
     if let Some(mut path) = path {
@@ -193,24 +278,27 @@ fn store(image: &Image, plan: Plan, jobs: &history::Jobs, log: &Arc<Log>) -> std
             }
             bytes = smaller;
         }
+        // Found by the old content of the file, and only gone once the new one is there.
+        let before = if is_replaced { oddsnap_history::drawings::files_for(&all_drawings, &path.to_string_lossy()) } else { Vec::new() };
         file_name::write(&path, &bytes)?;
+        drawings::delete(&before, log);
         if settings.history {
             let kind = if sticker.is_some() { Captured::Sticker } else { Captured::Image };
-            track(jobs, log, &path, (width, height), kind, sticker.as_ref().map(|sticker| sticker.provider.clone()));
+            track(jobs, log, &path, (width, height), kind, sticker.map(|sticker| sticker.provider.clone()));
         }
-        keep_document(sticker, &path, log);
+        extra.keep(&path, log);
         return Ok(path);
     }
     let ending = settings.format.ending();
     let bytes = save::file(image, settings.format, settings.jpeg_quality).ok_or_else(not_possible)?;
-    let provider = sticker.as_ref().map(|sticker| sticker.provider.clone());
+    let provider = sticker.map(|sticker| sticker.provider.clone());
     let entry = jobs.ask(move |history| match provider {
         Some(provider) => history.save_sticker(&bytes, width, height, Some(&provider)),
         None => history.save_capture(&bytes, ending, width, height),
     });
     let entry = entry.ok_or_else(|| std::io::Error::other("history could not be read"))??;
     let path = PathBuf::from(&entry.path);
-    keep_document(sticker, &path, log);
+    extra.keep(&path, log);
     Ok(path)
 }
 
@@ -224,16 +312,43 @@ pub(super) fn track(jobs: &history::Jobs, log: &Arc<Log>, path: &Path, (width, h
     });
 }
 
-/// So the sticker can be changed later. Without it that is only less good.
-fn keep_document(sticker: Option<sticker::Extra>, path: &Path, log: &Log) {
-    let Some(sticker::Extra { document: Some(document), folder, .. }) = sticker else { return };
-    if let Err(why) = oddsnap_stickers::save(&folder, path, &document) {
-        log.warning(&format!("stickers.keep: {why}"));
+/// So it can be changed later. Without this that is only less good.
+struct Kept {
+    sticker: Option<sticker::Extra>,
+    document: Option<Document>,
+    folder: Option<PathBuf>,
+}
+
+impl Kept {
+    fn keep(self, path: &Path, log: &Log) {
+        let Some(folder) = self.folder else { return };
+        if let Some(document) = self.sticker.and_then(|sticker| sticker.document) {
+            if let Err(why) = oddsnap_stickers::save(&folder, path, &document) {
+                log.warning(&format!("stickers.keep: {why}"));
+            }
+        }
+        if let Some(mut document) = self.document.filter(drawings::has_any) {
+            if let Err(why) = drawings::save(&folder, path, &mut document) {
+                log.warning(&format!("drawings.keep: {why}"));
+            }
+        }
     }
 }
 
 /// `window` is its preview, if it has one.
-pub(super) fn saved(app: &App, window: HWND, saved: Saved) {
+pub(super) fn saved(app: &Rc<App>, mut window: HWND, saved: Saved) {
+    if let Some(waits) = saved.waits {
+        let (done, image, settings, is_sticker) = *waits;
+        finish(app, Some(done), saved.result.is_ok());
+        match &saved.result {
+            Ok(path) => window = show(app, &image, &settings, Some(path), saved.then, is_sticker).unwrap_or(null_mut()),
+            // It is still open where it came from.
+            Err((why, _)) => return not_saved(app, &why.to_string()),
+        }
+    }
+    if saved.result.is_ok() && !saved.is_copy_only {
+        past::after_capture(app);
+    }
     match saved.result {
         Ok(path) => {
             if app.settings.borrow().show_in_folder {
@@ -279,10 +394,10 @@ mod tests {
         assert!(Changes { longest_side: 60, ..changes() }.are_none(&image));
         let small = Changes { longest_side: 30, ..changes() };
         assert!(!small.are_none(&image));
-        let (made, unchecked) = small.make(image.clone(), &log);
+        let (made, unchecked) = small.make(image.clone(), &mut None, &log);
         assert_eq!((made.width, made.height, unchecked), (30, 20, None));
         let on_blue = Changes { backdrop: Some(Style::default()), ..changes() };
-        let (made, _) = on_blue.make(image.clone(), &log);
+        let (made, _) = on_blue.make(image.clone(), &mut None, &log);
         assert!(made.width > 60 && made.height > 40);
     }
 
@@ -303,7 +418,7 @@ mod tests {
         }
         let log = Log::new(std::env::temp_dir(), files::now);
         let hides = Changes { private: Some(("hunter2024".into(), false)), ..changes() };
-        let (made, unchecked) = hides.make(image, &log);
+        let (made, unchecked) = hides.make(image, &mut None, &log);
         assert_eq!(unchecked, None);
         let left = ocr::read(&made, "auto", "en-US").unwrap();
         assert!(left.contains("password") && !left.contains("hunter"), "{left}");

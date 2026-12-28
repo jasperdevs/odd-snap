@@ -1,5 +1,4 @@
 //! Text and pictures from the clipboard.
-#![allow(dead_code)] // The app does not open an editor yet.
 
 use oddsnap_core::image::Image;
 use oddsnap_pictures::open;
@@ -79,6 +78,15 @@ pub fn text(owner: HWND) -> Option<String> {
     let bytes = Open::new(owner)?.bytes(CF_UNICODETEXT)?;
     let letters: Vec<u16> = bytes.chunks_exact(2).map(|two| u16::from_le_bytes([two[0], two[1]])).take_while(|letter| *letter != 0).collect();
     Some(String::from_utf16_lossy(&letters))
+}
+
+/// Whether `picture` is likely to give one. Copies nothing, so it is quick enough for a menu.
+pub fn has_picture() -> bool {
+    // SAFETY: only asks, and the text lives as long as the call.
+    let has = |format| unsafe { IsClipboardFormatAvailable(format) } != 0;
+    // SAFETY: as above.
+    let png = unsafe { RegisterClipboardFormatW(crate::wide("PNG").as_ptr()) };
+    has(png) || has(CF_DIB) || (has(CF_HDROP) && Open::new(null_mut()).is_some_and(|clipboard| clipboard.picture_file().is_some()))
 }
 
 /// The copied picture, or picture file. The error is for the log.

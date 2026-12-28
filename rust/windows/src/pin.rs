@@ -1,6 +1,5 @@
 //! Captures that float above other windows. What they do and look like comes from `oddsnap_editor::pin`. The app keeps
 //! one [`Pins`].
-#![allow(dead_code)] // The app does not pin anything yet.
 
 use crate::editor_window::{print_from, Host};
 use crate::pane_window::{attach, held, on_message, show_cursor, Receiver, GONE};

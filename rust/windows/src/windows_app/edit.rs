@@ -1,0 +1,359 @@
+//! The windows where captures are changed: the editor, that of stickers, and pictures that stay on top.
+
+use super::*;
+use crate::dialogs;
+use crate::editor_window::{setup, Edited, EditedSticker, Editors, Host};
+use crate::pin::Pins;
+use crate::sticker_window::StickerEditors;
+use crate::{clipboard_read, drawings};
+use oddsnap_core::file_name;
+use oddsnap_drawing::Document;
+use oddsnap_editor::board::Words;
+use oddsnap_pictures::open;
+use oddsnap_stickers::Document as Sticker;
+
+pub(super) struct Windows {
+    editors: Rc<Editors>,
+    stickers: Rc<StickerEditors>,
+    pins: Rc<Pins>,
+}
+
+impl Windows {
+    pub fn new() -> Self {
+        let host: Rc<dyn Host> = Rc::new(Desk);
+        let pins = Pins::new(host.clone());
+        Self { editors: Editors::new(host.clone(), pins.clone()), stickers: StickerEditors::new(host), pins }
+    }
+
+    pub fn have_changes(&self) -> bool {
+        self.editors.have_changes() || self.stickers.have_changes()
+    }
+}
+
+/// Why a picture cannot be opened, on the next line.
+fn cannot_open(app: &App, title: &str, why: &str) {
+    app.tell_error(title, "OddSnap could not open this image.", why);
+}
+
+/// Something slow with a file, and then what it gave.
+fn with_file<T: Send + 'static>(read: impl FnOnce() -> T + Send + 'static, then: impl FnOnce(&Rc<App>, T) + Send + 'static) {
+    let window = TRAY_WINDOW.get() as isize;
+    std::thread::spawn(move || {
+        let read = read();
+        run_here(window, move |app| then(app, read));
+    });
+}
+
+fn is_sticker(app: &App, path: &Path) -> bool {
+    let name = oddsnap_history::path_key(&path.to_string_lossy());
+    let known = app.history.jobs().ask(move |history| history.entries_of(&[Captured::Sticker]).iter().any(|entry| oddsnap_history::path_key(&entry.path) == name));
+    known == Some(true) || oddsnap_stickers::has(&app.program.history().drawings, path)
+}
+
+/// In the editor for what it is.
+pub(super) fn open_file(app: &Rc<App>, path: PathBuf) {
+    if press::is_recording(&path) {
+        return open_recording(app, path);
+    }
+    if app.windows.editors.bring_forward(&path) || app.windows.stickers.bring_forward(&path) {
+        return;
+    }
+    if is_sticker(app, &path) { open_sticker(app, path) } else { open_picture(app, path) }
+}
+
+/// The recording editor is not moved yet.
+fn open_recording(app: &App, path: PathBuf) {
+    if !files::open(&path.to_string_lossy()) {
+        app.log.warning("recording-editor: the file could not be opened");
+    }
+}
+
+/// With the drawings that belong to it.
+pub(super) fn open_picture(app: &Rc<App>, path: PathBuf) {
+    let (folder, log, file) = (app.program.history().drawings, app.log.clone(), path.clone());
+    let read = move || match drawings::load(&folder, &file, &log) {
+        Some(document) => Ok(document),
+        None => open::file(&file).map(|picture| Document::new(picture, Vec::new())),
+    };
+    with_file(read, |app, read| match read {
+        Ok(document) => app.windows.editors.open(document, Some(path)),
+        Err(why) => cannot_open(app, "Edit failed", &why),
+    });
+}
+
+/// One that is no file yet.
+pub(super) fn open_new(app: &App, picture: Image, document: Option<Document>) {
+    app.windows.editors.open(document.unwrap_or_else(|| Document::new(picture, Vec::new())), None);
+}
+
+pub(super) fn open_sticker(app: &Rc<App>, path: PathBuf) {
+    if app.windows.stickers.bring_forward(&path) {
+        return;
+    }
+    let (folder, log, file) = (app.program.history().drawings, app.log.clone(), path.clone());
+    let read = move || match oddsnap_stickers::load(&folder, &file) {
+        Ok(Some(sticker)) => Ok(sticker),
+        // What it was cut from is not known, but the sticker itself can still be edited.
+        other => {
+            if let Err(why) = other {
+                log.warning(&format!("drawings.load: {why}"));
+            }
+            open::file(&file).map(Sticker::from_sticker)
+        }
+    };
+    with_file(read, |app, read| match read {
+        Ok(sticker) => app.windows.stickers.open(sticker, path),
+        Err(why) => cannot_open(app, "Edit failed", &why),
+    });
+}
+
+pub(super) fn pin(app: &App, picture: Image, path: Option<PathBuf>) {
+    app.windows.pins.open(picture, path);
+}
+
+/// `is_own`: a capture. Another file is only looked at, because editing the pin would write over it.
+pub(super) fn pin_file(path: PathBuf, is_own: bool) {
+    let file = path.clone();
+    with_file(move || open::file(&file), move |app, read| match read {
+        Ok(picture) => pin(app, picture, Some(path).filter(|_| is_own)),
+        Err(why) => cannot_open(app, "Pin failed", &why),
+    });
+}
+
+pub(super) fn pin_last(app: &App) {
+    let window = TRAY_WINDOW.get() as isize;
+    app.history.jobs().run(move |history| {
+        let last = history.entries_of(&[Captured::Image]).iter().map(|entry| PathBuf::from(&entry.path)).find(|path| path.is_file());
+        run_here(window, |app| match last {
+            Some(path) => pin_file(path, true),
+            None => {
+                let title = app.text("Nothing to pin yet");
+                let body = app.text("Take a screenshot first, then use this shortcut again.");
+                let message = Message { kind: Kind::Warning, title, body, action: Some(app.text("Start Region Capture")), ..Default::default() };
+                app.sounds.play(Heard::Capture);
+                preview::tell(&message, &app.settings.borrow().clone(), Some(Box::new(|| later(USUAL))));
+            }
+        });
+    });
+}
+
+/// A picture that OddSnap did not take. Saving it makes a new capture, so nobody's own file is written over.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum For {
+    Editing,
+    Pinning,
+}
+
+/// The file, or one that the user chooses.
+pub(super) fn open_any(app: &Rc<App>, path: Option<PathBuf>, what: For) {
+    let path = path.or_else(|| {
+        app.busy.set(true);
+        let path = files::ask_to_open(null_mut(), "", &format!("{}\0*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.gif\0", app.text("Images")));
+        app.busy.set(false);
+        path
+    });
+    let Some(path) = path else { return };
+    let (window, name) = (TRAY_WINDOW.get() as isize, oddsnap_history::path_key(&path.to_string_lossy()));
+    app.history.jobs().read(move |history| {
+        let is_own = history.is_some_and(|history| history.entries().iter().any(|entry| oddsnap_history::path_key(&entry.path) == name));
+        run_here(window, move |app| match (what, is_own) {
+            (For::Pinning, _) => pin_file(path, is_own),
+            (For::Editing, true) => open_file(app, path),
+            (For::Editing, false) => with_file(move || open::file(&path), |app, read| match read {
+                Ok(picture) => open_new(app, picture, None),
+                Err(why) => cannot_open(app, "Edit failed", &why),
+            }),
+        });
+    });
+}
+
+pub(super) fn open_copied(app: &App, what: For) {
+    let picture = clipboard_read::picture(TRAY_WINDOW.get()).unwrap_or_else(|why| {
+        app.log.warning(&format!("clipboard.read-picture: {why}"));
+        None
+    });
+    match picture {
+        None => app.tell("No image copied", "Copy an image first, then try again."),
+        Some(picture) if what == For::Pinning => pin(app, picture, None),
+        Some(picture) => open_new(app, picture, None),
+    }
+}
+
+pub(super) fn print_file(path: PathBuf) {
+    with_file(move || open::file(&path), |app, read| match read {
+        Ok(picture) => press::print_it(app, picture),
+        Err(why) => app.tell_error("Printing failed", "", &why),
+    });
+}
+
+/// The texts are in the language of the user. Something is lost by a yes. `then` is what follows it.
+pub(super) fn confirm(owner: HWND, [_, text, ..]: [String; 4], then: Box<dyn FnOnce()>) {
+    dialogs::confirm(setup(&Desk, owner), ("Delete capture?", &text, "Delete", "Cancel"), move |deletes| {
+        if deletes {
+            then();
+        }
+    });
+}
+
+/// Before the program ends: what is changed in a window and not saved is lost then. Without that, `answer` is true at once.
+pub(super) fn may_quit(app: &App, answer: impl FnOnce(bool) + 'static) {
+    if !app.windows.have_changes() {
+        return answer(true);
+    }
+    let texts = ("Discard changes?", "Your changes to this image have not been saved.", "Discard", "Cancel");
+    dialogs::confirm(setup(&Desk, null_mut()), texts, answer);
+}
+
+/// What the windows need of the app. It is looked up each time, so nothing holds on to it.
+struct Desk;
+
+fn app() -> Option<Rc<App>> {
+    APP.with(|app| app.try_borrow().ok()?.clone())
+}
+
+impl Host for Desk {
+    fn settings(&self) -> Value {
+        app().map_or(Value::Null, |app| app.values.borrow().to_json())
+    }
+
+    fn keep_settings(&self, changed: Vec<(&'static str, Value)>) {
+        let Some(app) = app() else { return };
+        let mut new = app.values.borrow().clone();
+        let mut any = false;
+        for (name, value) in changed {
+            any |= *new.get(name) != value && new.set(name, value);
+        }
+        if any {
+            settings::replace(&app, new);
+        }
+    }
+
+    fn words(&self) -> Words {
+        let texts = app().map(|app| app.texts.borrow().clone());
+        Rc::new(move |text: &str| texts.as_ref().map_or_else(|| text.to_owned(), |texts| texts.translate(text).into_owned()))
+    }
+
+    fn is_right_to_left(&self) -> bool {
+        app().is_some_and(|app| app.texts.borrow().language.right_to_left)
+    }
+
+    fn ui_scale(&self) -> f32 {
+        app().map_or(1.0, |app| app.settings.borrow().ui_scale)
+    }
+
+    fn tell(&self, title: &str, body: &str) {
+        if let Some(app) = app() {
+            app.tell(title, body);
+        }
+    }
+
+    fn tell_error(&self, title: &str, body: &str, details: &str) {
+        if let Some(app) = app() {
+            app.tell_error(title, body, details);
+        }
+    }
+
+    fn warn(&self, what: &str) {
+        if let Some(app) = app() {
+            app.log.warning(what);
+        }
+    }
+
+    fn save(&self, edited: Edited, done: keep::Done) {
+        let Some(app) = app() else { return done(false) };
+        let Edited { picture, document, replace, keeps_background, .. } = edited;
+        keep::keep(&app, picture, keep::With { document: Some(document), replace, keeps_background, done: Some(done), sticker: None });
+    }
+
+    fn name_for(&self, picture: &Image) -> PathBuf {
+        app().map_or_else(PathBuf::new, |app| files::name_for(picture, &app.settings.borrow(), "", ""))
+    }
+
+    fn save_pdf(&self, picture: Image, path: PathBuf) {
+        if let Some(app) = app() {
+            press::write(&app, picture, path);
+        }
+    }
+
+    fn restore(&self, path: &Path) {
+        let Some(app) = app() else { return };
+        let (folder, log, path) = (app.program.history().drawings, app.log.clone(), path.to_owned());
+        let jobs = app.settings.borrow().history.then(|| app.history.jobs());
+        with_file(
+            move || -> Result<PathBuf, String> {
+                let (original, _) = drawings::load(&folder, &path, &log).and_then(|document| document.original).ok_or("the original is gone")?;
+                // They are found by the content of the file, so before it changes.
+                let old = oddsnap_history::drawings::files_for(&folder, &path.to_string_lossy());
+                file_name::write(&path, &original).map_err(|why| why.to_string())?;
+                drawings::delete(&old, &log);
+                let picture = open::file(&path)?;
+                if let Some(jobs) = jobs {
+                    keep::track(&jobs, &log, &path, (picture.width, picture.height), Captured::Image, None);
+                }
+                Ok(path)
+            },
+            |app, done| match done {
+                Ok(path) => {
+                    app.sounds.play(Heard::Capture);
+                    let body = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                    app.show_quietly_with(Message { title: app.text("Original restored"), body, ..Default::default() }, &path);
+                }
+                Err(why) => app.tell_error("Restore failed", "", &why),
+            },
+        );
+    }
+
+    fn is_in_history(&self, path: &Path) -> bool {
+        let name = oddsnap_history::path_key(&path.to_string_lossy());
+        app().and_then(|app| app.history.jobs().ask(move |history| history.entries_of(&[Captured::Image]).iter().any(|entry| oddsnap_history::path_key(&entry.path) == name))) == Some(true)
+    }
+
+    fn delete(&self, path: &Path) -> bool {
+        let (name, file) = (oddsnap_history::path_key(&path.to_string_lossy()), path.to_owned());
+        let deleted = app().and_then(|app| {
+            app.history.jobs().ask(move |history| {
+                let picked: Vec<_> = history.entries().into_iter().filter(|entry| oddsnap_history::path_key(&entry.path) == name).collect();
+                history.delete(&picked);
+                history.clean_up();
+                !file.exists()
+            })
+        });
+        deleted == Some(true)
+    }
+
+    fn when_printing_fails(&self) -> Box<dyn FnOnce(String) + Send> {
+        let window = TRAY_WINDOW.get() as isize;
+        Box::new(move |why| run_here(window, move |app| app.tell_error("Printing failed", "", &why)))
+    }
+
+    fn edit(&self, picture: Image, path: Option<PathBuf>) {
+        let Some(app) = app() else { return };
+        match path {
+            Some(path) if !app.windows.editors.bring_forward(&path) => open_picture(&app, path),
+            Some(_) => {}
+            None => open_new(&app, picture, None),
+        }
+    }
+
+    fn save_sticker(&self, sticker: EditedSticker, done: Box<dyn FnOnce(bool)>) {
+        let Some(app) = app() else { return done(false) };
+        let EditedSticker { picture, document, from, replaces } = sticker;
+        let name = oddsnap_history::path_key(&from.to_string_lossy());
+        let find = move |history: &oddsnap_history::History| {
+            history.entries_of(&[Captured::Sticker]).iter().find(|entry| oddsnap_history::path_key(&entry.path) == name).and_then(|entry| entry.upload_provider.clone())
+        };
+        let provider = app.history.jobs().ask(find).flatten().unwrap_or_default();
+        let with = keep::With {
+            sticker: Some(sticker::Extra { document: Some(document), provider }),
+            replace: replaces.then_some(from),
+            done: Some(done),
+            ..Default::default()
+        };
+        keep::keep(&app, picture, with);
+    }
+}
+
+/// Before the program ends. What is not saved in them is lost: `have_changes` asks before.
+pub(super) fn close_all(app: &App) {
+    app.windows.pins.close_all();
+}

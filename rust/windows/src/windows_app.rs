@@ -1,7 +1,9 @@
 //! Waits for the shortcut or a click on the icon, and starts a capture.
 
+mod edit;
 mod extras;
 mod keep;
+mod past;
 mod press;
 mod record;
 mod scroll;
@@ -20,7 +22,7 @@ use crate::overlay::{Overlay, Start};
 use crate::screen::{self, Monitor};
 use crate::tray::{self, Tray};
 use crate::menu::{self, Item};
-use crate::{clipboard, files, ocr, preview, recording, scrolling, window_list};
+use crate::{clipboard, clipboard_read, files, ocr, preview, recent, recording, scrolling, window_list};
 use oddsnap_core::bar::Action;
 use oddsnap_core::capture::Outcome;
 use oddsnap_core::geometry::{Point, Rect};
@@ -46,6 +48,7 @@ use oddsnap_setup::{Asked, Command};
 use oddsnap_sounds::{Event as Heard, Held, Sounds};
 use oddsnap_uploads::Stop;
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::ptr::null_mut;
@@ -74,11 +77,13 @@ const COUNTDOWN: usize = 1;
 const SAVE_SETTINGS: usize = 2;
 
 /// What a shortcut or a menu can start. These have the names from the settings file.
-const COMMANDS: [&str; 16] =
-    [AI_REDIRECT, "rect", "free", "center", "ocr", "picker", "scan", "sticker", "_fullscreen", "_activeWindow", "_lastRegion", "_copyOnly", "_scrollCapture", RECORD, RECORD_GIF, USUAL];
+const COMMANDS: [&str; 18] =
+    [AI_REDIRECT, "rect", "free", "center", "ocr", "picker", "scan", "sticker", "_fullscreen", "_activeWindow", "_lastRegion", "_copyOnly", "_scrollCapture", RECORD, RECORD_GIF, PIN_LAST, RECENT, USUAL];
 /// Starts a recording, or ends the one that runs.
 const RECORD: &str = "_record";
 const RECORD_GIF: &str = "_recordGif";
+const PIN_LAST: &str = "_pinLast";
+const RECENT: &str = "_recent";
 /// The tool that captures start with.
 const USUAL: &str = "usual";
 /// What a click on the icon starts, and what it says about that. In the order of the settings file.
@@ -97,6 +102,11 @@ const ASKED: u32 = WM_APP + 11;
 const QUIT: usize = 100;
 const PAUSE: usize = 101;
 const SETTINGS: usize = 102;
+const OPEN_PICTURE: usize = 103;
+const EDIT_COPIED: usize = 104;
+const PIN_COPIED: usize = 105;
+const SHOW_RECENT: usize = 106;
+const SHOW_HISTORY: usize = 107;
 
 enum Read {
     Text(Result<String, String>),
@@ -117,6 +127,13 @@ struct App {
     /// The same, ready for use.
     settings: RefCell<Settings>,
     history: Worker,
+    /// Finds screenshots by the text in them. Not there until someone needs it.
+    indexer: RefCell<Option<Arc<oddsnap_gallery::Indexer>>>,
+    index_is_asked: Cell<bool>,
+    /// The editor, stickers and what is pinned.
+    windows: edit::Windows,
+    /// Editors that wait until their picture is saved.
+    finishing: RefCell<HashMap<u64, keep::Done>>,
     log: Arc<Log>,
     texts: RefCell<Rc<Texts>>,
     /// What starts when the countdown ends, and how many seconds that is.
@@ -195,6 +212,7 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
     let settings = Settings::from(&values.to_json(), &program.places.captures);
     let ffmpeg = Arc::new(Finder::new(vec![program.places.data.clone()]));
     let speaker = extras::Speaker::new(&settings.language);
+    let tray = window as isize;
     let app = App {
         overlay,
         extras: extras::new(&program, &ffmpeg, &speaker),
@@ -215,7 +233,11 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
         busy: Cell::default(),
         values: Rc::new(RefCell::new(values)),
         values_from: Cell::new(changed(&settings_file)),
-        history: Worker::new(program.history(), log.clone()),
+        history: Worker::new(program.history(), log.clone(), move || run_here(tray, |_| past::changed())),
+        indexer: RefCell::default(),
+        index_is_asked: Cell::default(),
+        windows: edit::Windows::new(),
+        finishing: RefCell::default(),
         updates: updates::Updates::new(&program),
         uploads: upload::Uploads::new(&speaker),
         speaker,
@@ -269,6 +291,8 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
         // It saves what was typed last.
         oddsnap_settings_window::close();
         small::close_all();
+        recent::close();
+        edit::close_all(&app);
         app.updates.stop();
         app.stop.cancel();
         scrolling::cancel();
@@ -304,7 +328,7 @@ fn take_shortcuts(app: &App) -> bool {
         unsafe { UnregisterHotKey(TRAY_WINDOW.get(), i as i32 + 1) };
         // SAFETY: as above.
         if key != 0 && unsafe { RegisterHotKey(TRAY_WINDOW.get(), i as i32 + 1, modifiers | MOD_NOREPEAT, key) } == 0 {
-            let name = oddsnap_core::tools::ALL.iter().find(|tool| tool.id == *command).map_or(if *command == AI_REDIRECT { "AI redirects" } else { "Capture" }, |tool| tool.label);
+            let name = oddsnap_core::tools::ALL.iter().chain(&oddsnap_pages::OTHER_SHORTCUTS).find(|tool| tool.id == *command).map_or(if *command == AI_REDIRECT { "AI redirects" } else { "Capture" }, |tool| tool.label);
             failed.push(format!("{} ({})", app.text(name), app.shortcut(command).unwrap_or_default()));
         }
     }
@@ -520,6 +544,11 @@ fn start(app: &App, command: &'static str) {
     if matches!(command, RECORD | RECORD_GIF) && recording::is_open() {
         return record::start(app, None);
     }
+    match command {
+        PIN_LAST => return edit::pin_last(app),
+        RECENT => return past::toggle_recent(app),
+        _ => {}
+    }
     if app.overlay.is_open() {
         // An area for something else is being chosen.
         if app.overlay.has_prompt() {
@@ -652,8 +681,8 @@ fn click(app: &Rc<App>) {
     match CLICKS.get(app.values.borrow().int("TrayLeftClickAction") as usize).unwrap_or(&CLICKS[0]).0 {
         "settings" => settings::open(app, None),
         "menu" => tray_menu(app),
-        // Not moved yet.
-        "" | "history" => {}
+        "history" => settings::open(app, Some("History")),
+        "" => {}
         command => start(app, command),
     }
 }
@@ -674,7 +703,16 @@ fn do_asked(app: &Rc<App>, asked: &Asked) {
         Command::Scroll => "_scrollCapture",
         Command::Record => RECORD,
         Command::RecordGif => RECORD_GIF,
-        other => return app.log.warning(&format!("commands: {other:?} is not moved yet")),
+        Command::History => return settings::open(app, Some("History")),
+        Command::RecentCaptures => return past::show_recent(),
+        Command::PinLast => return match &asked.picture {
+            Some(picture) => edit::open_any(app, Some(picture.clone()), edit::For::Pinning),
+            None => edit::pin_last(app),
+        },
+        Command::OpenPicture => return edit::open_any(app, asked.picture.clone(), edit::For::Editing),
+        Command::EditCopied => return edit::open_copied(app, edit::For::Editing),
+        Command::PinCopied => return edit::open_copied(app, edit::For::Pinning),
+        Command::Toolbar => return app.log.warning("commands: the toolbar is not moved yet"),
     };
     // The others are read when they start.
     start(app, command);
@@ -706,12 +744,27 @@ fn tray_menu(app: &Rc<App>) {
             Item::default(),
         ]);
     }
-    items.push(Item::default());
-    items.push(Item { id: SETTINGS, text: app.text("Settings"), icon: "gear", ..Default::default() });
+    let mut add = |id, text: &str, icon| items.push(Item { id, text: app.text(text), icon, ..Default::default() });
+    add(0, "", "");
+    add(OPEN_PICTURE, "Open image...", "addImage");
+    if clipboard_read::has_picture() {
+        add(EDIT_COPIED, "Edit copied image", "edit");
+        add(PIN_COPIED, "Pin copied image", "pin");
+    }
+    add(0, "", "");
+    add(SETTINGS, "Settings", "gear");
+    add(SHOW_RECENT, "Recent captures", "folder");
+    add(SHOW_HISTORY, "History", "folder");
+    add(0, "", "");
     items.push(Item { id: QUIT, text: app.text("Quit"), icon: "close", ..Default::default() });
     match menu::show(TRAY_WINDOW.get(), &items, menu::pointer(), false, &app.look()) {
         // SAFETY: takes only a number.
-        Some(QUIT) => unsafe { PostQuitMessage(0) },
+        Some(QUIT) => edit::may_quit(app, |quits| if quits { unsafe { PostQuitMessage(0) } }),
+        Some(OPEN_PICTURE) => edit::open_any(app, None, edit::For::Editing),
+        Some(EDIT_COPIED) => edit::open_copied(app, edit::For::Editing),
+        Some(PIN_COPIED) => edit::open_copied(app, edit::For::Pinning),
+        Some(SHOW_RECENT) => past::show_recent(),
+        Some(SHOW_HISTORY) => settings::open(app, Some("History")),
         Some(PAUSE) => recording::toggle_pause(),
         Some(SETTINGS) => settings::open(app, None),
         Some(id) => later(COMMANDS[id - 1]),
@@ -808,9 +861,13 @@ fn read_text(app: &App, image: Image) {
     in_background(READ, 0, move || Read::Text(ocr::read(&image, &settings.ocr_language, content_code(&settings.language, &system))));
 }
 
-/// Copies, saves and shows it, as the settings say.
+/// Copies, saves and shows it, as the settings say, or opens it in the editor first.
 fn keep(app: &App, image: Image) {
-    keep::keep(app, image, None);
+    // An AI gets it at once, and the editor would save one that is only copied.
+    if app.values.borrow().is_on("OpenEditorAfterCapture") && !app.copy_only.get() && !app.redirects.get() {
+        return edit::open_new(app, image, None);
+    }
+    keep::keep(app, image, keep::With::default());
 }
 
 /// Does something slow on another thread. `on_message` gets this message with what it gave.
@@ -893,6 +950,7 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
             // Also when only the taskbar changed between dark and light.
             (WM_THEMECHANGED | WM_SETTINGCHANGE, _) => app.show_state(),
             (tray::MESSAGE, WM_RBUTTONUP) => tray_menu(&app),
+            (tray::MESSAGE, WM_MBUTTONUP) => settings::open(&app, Some("History")),
             (START, _) if w < COMMANDS.len() => start(&app, COMMANDS[w]),
             (WM_TIMER, _) if w == SAVE_SETTINGS => app.save_settings(),
             (WM_TIMER, _) if w == sounds::RESTS => sounds::preview(&app),

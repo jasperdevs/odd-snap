@@ -106,6 +106,21 @@ impl Document {
         }
     }
 
+    /// The same on a background. `whole` is the picture with it, and `placement` is where the picture went.
+    pub fn on_backdrop(self, look: Value, whole: Image, placement: Rect) -> Self {
+        let scale = self.shown.w as f32 / self.picture.image.width.max(1) as f32;
+        let scaled = |size: i32| (size as f32 * scale).round_ties_even() as i32;
+        let shown = Rect::new(self.shown.x - scaled(placement.x), self.shown.y - scaled(placement.y), scaled(whole.width), scaled(whole.height));
+        let size = (whole.width, whole.height);
+        let per_meter = self.picture.per_meter;
+        Self {
+            backdrop: Some(Backdrop { picture: Arc::new(self.picture), look, placement, whole: size }),
+            picture: Picture { image: whole, per_meter },
+            shown,
+            ..self
+        }
+    }
+
     pub fn write(&self, to: impl Write + Seek) -> Result<(), Broken> {
         let mut file = ZipWriter::new(to);
         // Pictures are packed already.

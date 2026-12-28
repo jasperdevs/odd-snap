@@ -1,5 +1,4 @@
 //! The window with the recent captures. What is in it and what a click means comes from `oddsnap_gallery::Recent`.
-#![allow(dead_code)] // The app does not open it yet.
 
 use crate::{drag, menu};
 use crate::screen::{self, Monitor, Picture};
@@ -40,7 +39,8 @@ pub trait App {
     /// Does something with a capture. For one that cannot be edited `Action::Edit` opens it. The error is shown.
     fn run(&self, action: Action, entry: &Arc<Entry>) -> Result<(), String>;
     /// Asks before something is deleted. This window is its owner.
-    fn confirm(&self, owner: HWND, question: Question) -> bool;
+    /// `then` is called after a yes, which can be later.
+    fn confirm(&self, owner: HWND, question: Question, then: Box<dyn FnOnce()>);
 }
 
 /// History was read.
@@ -274,16 +274,19 @@ fn run(action: RecentAction) {
             }
         }
         RecentAction::Do(action, entry) => {
-            if action == Action::Delete && !app.confirm(window, Recent::ask_delete(&entry, &texts)) {
-                return;
-            }
-            let result = app.run(action, &entry);
-            with(|open| match result {
-                Ok(()) if matches!(action, Action::CopyCapture | Action::CopyPath) => open.recent.copied(),
-                Ok(()) => {}
-                Err(why) => open.recent.set_error(&why, ""),
-            });
-            draw_again();
+            let act = {
+                let (app, entry) = (app.clone(), entry.clone());
+                move || {
+                    let result = app.run(action, &entry);
+                    with(|open| match result {
+                        Ok(()) if matches!(action, Action::CopyCapture | Action::CopyPath) => open.recent.copied(),
+                        Ok(()) => {}
+                        Err(why) => open.recent.set_error(&why, ""),
+                    });
+                    draw_again();
+                }
+            };
+            if action == Action::Delete { app.confirm(window, Recent::ask_delete(&entry, &texts), Box::new(act)) } else { act() }
         }
         other => app.act(other),
     }

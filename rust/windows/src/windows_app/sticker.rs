@@ -20,8 +20,6 @@ pub(super) enum Made {
 pub(super) struct Extra {
     pub document: Option<oddsnap_stickers::Document>,
     pub provider: String,
-    /// The folder with the drawings of captures.
-    pub folder: PathBuf,
 }
 
 pub(super) fn places(program: &Program) -> Places {
@@ -62,8 +60,7 @@ pub(super) fn done(app: &App, made: Made) {
     match made {
         Made::Ready(sticker) => {
             let Sticker { image, document, provider } = *sticker;
-            let folder = app.program.history().drawings;
-            keep::keep(app, image, Some(Extra { document, provider, folder }));
+            keep::keep(app, image, keep::With { sticker: Some(Extra { document, provider }), ..Default::default() });
         }
         Made::Missing(what) => tell(app, Kind::Warning, "Sticker setup needed", what),
         Made::Failed(oddsnap_stickers::Error::Stopped) => {}

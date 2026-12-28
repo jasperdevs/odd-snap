@@ -31,7 +31,7 @@
 //! Nothing here starts threads or timers. After a change, call [`History::flush`] a moment later (C# waits 250 ms) and
 //! [`History::clean_up`] in the background. Dropping [`History`] does both.
 
-mod drawings;
+pub mod drawings;
 mod entry;
 mod files;
 mod history;

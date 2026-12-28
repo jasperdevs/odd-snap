@@ -26,7 +26,9 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 /// Those that work already. The others stay hidden, so no button does nothing.
-const WORKING: [Button; 15] = [
+const WORKING: [Button; 17] = [
+    Button::Edit,
+    Button::Float,
     Button::Close,
     Button::Pin,
     Button::Save,

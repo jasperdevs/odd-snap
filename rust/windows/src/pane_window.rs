@@ -1,6 +1,5 @@
 //! One window for everything that is drawn by `oddsnap_editor`: the editor itself, what it asks, and the editor for
 //! stickers. What is in it is a [`Pane`]. All windows are on the thread of the app and need its message loop.
-#![allow(dead_code)] // The app does not open an editor yet.
 
 use crate::popup::{self, Entry, Row};
 use crate::screen::{self, Monitor, Picture};
@@ -77,7 +76,6 @@ struct Inner<P: Pane + 'static> {
     /// Null once it is closed.
     window: Cell<HWND>,
     owner: HWND,
-    words: Words,
     right_to_left: bool,
     ui_scale: f32,
     pane: RefCell<P>,
@@ -267,7 +265,6 @@ impl<P: Pane + 'static> Window<P> {
             me: me.clone(),
             window: Cell::new(null_mut()),
             owner,
-            words,
             right_to_left,
             ui_scale,
             pane: RefCell::new(pane),

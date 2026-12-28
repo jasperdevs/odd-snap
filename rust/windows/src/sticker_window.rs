@@ -1,6 +1,5 @@
 //! Opens stickers in their editor. What is in the window comes from `oddsnap_editor::sticker`. The app keeps one
 //! [`StickerEditors`], and loads what belongs to a file: `oddsnap_stickers::load`, or `Document::from_sticker`.
-#![allow(dead_code)] // The app does not open an editor yet.
 
 use crate::dialogs::{self, skin};
 use crate::editor_window::{is_same, setup, EditedSticker, Host};

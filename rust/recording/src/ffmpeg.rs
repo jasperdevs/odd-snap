@@ -280,6 +280,11 @@ impl Outcome {
 }
 
 /// Without a limit it can take as long as it works.
+/// Runs it until it is done or the time is over.
+pub fn succeeds(ffmpeg: &Path, args: &[OsString], patience: Duration) -> bool {
+    run(ffmpeg, &Args(args.to_vec()), Some(patience)).is_ok_and(|ended| ended.is_good())
+}
+
 pub(crate) fn run(ffmpeg: &Path, args: &Args, limit: Option<Duration>) -> Result<Outcome> {
     let mut process = Running(command(ffmpeg).args(&args.0).stdout(Stdio::null()).stderr(Stdio::piped()).spawn()?);
     let mut said = process.0.stderr.take().map(Said::listen).unwrap_or_default();

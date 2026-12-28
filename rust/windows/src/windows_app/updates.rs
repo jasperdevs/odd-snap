@@ -156,7 +156,26 @@ pub(super) fn press(app: &App) {
     });
 }
 
-pub(super) fn news(app: &App, news: News) {
+fn install(app: &App, package: &Path) {
+    // It waits for this program to end, and ends it after a minute.
+    oddsnap_settings_window::close();
+    app.save_settings();
+    match apply(&app.program.copy, package, Some(&[])) {
+        // SAFETY: takes only a number.
+        Ok(()) => unsafe { PostQuitMessage(0) },
+        Err(why) => {
+            let opened = app.updates.found.borrow().as_ref().is_some_and(|found| files::open(&found.installer));
+            app.updates.state.replace(State::Failed(Problem::Failed(why.to_string()), opened));
+        }
+    }
+    let translate = translator(&app.settings.borrow().language);
+    let message = texts::news(app.updates.state.borrow().step(true), &version(&app.program), &translate);
+    if let Some(message) = message {
+        tell(app, message);
+    }
+}
+
+pub(super) fn news(app: &Rc<App>, news: News) {
     let translate = translator(&app.settings.borrow().language);
     let mut tells = false;
     match news {
@@ -184,19 +203,17 @@ pub(super) fn news(app: &App, news: News) {
             app.updates.state.replace(State::Failed(problem, opened));
         }
         News::Downloaded(Ok(package)) => {
-            tells = true;
+            // Nothing else starts while the user is asked.
             app.updates.state.replace(State::Leaving);
-            // It waits for this program to end, and ends it after a minute.
-            oddsnap_settings_window::close();
-            app.save_settings();
-            match apply(&app.program.copy, &package, Some(&[])) {
-                // SAFETY: takes only a number.
-                Ok(()) => unsafe { PostQuitMessage(0) },
-                Err(why) => {
-                    let opened = app.updates.found.borrow().as_ref().is_some_and(|found| files::open(&found.installer));
-                    app.updates.state.replace(State::Failed(Problem::Failed(why.to_string()), opened));
+            let app = app.clone();
+            return edit::may_quit(&app.clone(), move |quits| {
+                if quits {
+                    install(&app, &package);
+                } else {
+                    app.updates.state.replace(State::Available);
+                    oddsnap_settings_window::refresh();
                 }
-            }
+            });
         }
     }
     if tells {

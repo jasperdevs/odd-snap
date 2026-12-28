@@ -12,6 +12,8 @@ mod dialogs;
 #[cfg(windows)]
 mod drag;
 #[cfg(windows)]
+mod drawings;
+#[cfg(windows)]
 mod editor_window;
 #[cfg(windows)]
 mod files;

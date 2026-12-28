@@ -1,7 +1,6 @@
 //! What is asked in windows of its own: yes or no, a size, how large a file may be, and a background. What is in them
 //! comes from `oddsnap_editor`. None of them waits: the answer comes later, always once unless the window it belongs to
 //! is closed before.
-#![allow(dead_code)] // The app does not open an editor yet.
 
 use crate::files;
 use crate::pane_window::{fonts, Opening, Setup, Window};
@@ -10,12 +9,10 @@ use oddsnap_editor::background::{self, BackgroundWindow, Chosen};
 use oddsnap_editor::board::Words;
 use oddsnap_editor::form::Skin;
 use oddsnap_editor::pane::Dialog;
-use oddsnap_editor::questions::{Question, SizeQuestion, Smaller, SmallerQuestion};
+use oddsnap_editor::questions::{Question, SizeQuestion};
 use oddsnap_pictures::backdrop::Style;
 use oddsnap_pictures::open;
 use std::cell::Cell;
-use std::ptr::null;
-use windows_sys::Win32::Globalization::{GetLocaleInfoEx, LOCALE_SDECIMAL};
 
 /// What a window that is about to open is drawn with.
 pub fn skin(opening: &Opening, words: Words, right_to_left: bool) -> Skin {
@@ -46,42 +43,14 @@ pub fn discard(setup: Setup, answer: impl FnOnce(bool) + 'static) {
 }
 
 /// `texts` are in English: the question, what it means, yes and no. Something is lost by a yes.
-pub fn confirm(setup: Setup, texts: (&'static str, &'static str, &'static str, &'static str), answer: impl FnOnce(bool) + 'static) {
+pub fn confirm(setup: Setup, texts: (&'static str, &str, &'static str, &'static str), answer: impl FnOnce(bool) + 'static) {
     let (title, message, yes, no) = texts;
-    ask(setup, move |skin| Question::new(skin, title, message, yes, no, true), false, answer);
+    ask(setup, |skin| Question::new(skin, title, message, yes, no, true), false, answer);
 }
 
 /// None to leave a picture as large as it is.
 pub fn size(setup: Setup, original: (i32, i32), answer: impl FnOnce(Option<(i32, i32)>) + 'static) {
     ask(setup, move |skin| SizeQuestion::new(skin, original), None, answer);
-}
-
-/// Between the whole part of a number and the rest, as chosen in Windows.
-fn decimal() -> char {
-    let mut text = [0u16; 4];
-    // SAFETY: Windows gets the real length. Without a name it is the language of the user.
-    let length = unsafe { GetLocaleInfoEx(null(), LOCALE_SDECIMAL, text.as_mut_ptr(), text.len() as i32) };
-    if length < 2 { '.' } else { char::from_u32(text[0].into()).unwrap_or('.') }
-}
-
-/// Asks how large the file of a copy may be. `save` starts saving with that many bytes at most, on another thread. Then
-/// `progress` and `failed` of the window are for `Window::tell`, and it is closed when it went well. `stopped` when the
-/// user closed it, maybe while it was saving.
-pub fn smaller(
-    setup: Setup,
-    bytes: u64,
-    is_recording: bool,
-    save: impl Fn(&Window<SmallerQuestion>, u64) + 'static,
-    stopped: impl Fn() + 'static,
-) -> Option<Window<SmallerQuestion>> {
-    let (words, right_to_left) = (setup.words.clone(), setup.right_to_left);
-    Window::open(setup, |opening| SmallerQuestion::new(skin(opening, words, right_to_left), bytes, is_recording, decimal()), move |window, ask| match ask {
-        Smaller::Save(limit) => save(window, limit),
-        Smaller::Close => {
-            window.close();
-            stopped();
-        }
-    })
 }
 
 #[derive(Clone, Debug, PartialEq)]

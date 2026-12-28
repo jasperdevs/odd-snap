@@ -1,6 +1,6 @@
 //! History on a thread of its own, so nobody waits for the database. Things happen in the order they were asked for.
 
-use crate::files;
+use crate::{drawings, files};
 use oddsnap_core::log::Log;
 use oddsnap_history::{History, Host, Places, Retention};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -21,9 +21,10 @@ pub struct Worker {
 
 impl Worker {
     /// History is read when it is first used.
-    pub fn new(places: Places, log: Arc<Log>) -> Self {
+    /// `changed` hears from its thread that something in history is different.
+    pub fn new(places: Places, log: Arc<Log>, changed: impl Fn() + Send + 'static) -> Self {
         let (jobs, waiting) = channel();
-        let thread = std::thread::spawn(move || work(&waiting, || places.clone(), &log));
+        let thread = std::thread::spawn(move || work(&waiting, || places.clone(), &log, &changed));
         Self { jobs: Some(jobs), thread: Some(thread) }
     }
 
@@ -53,6 +54,11 @@ impl Jobs {
         }));
     }
 
+    /// It gets nothing when history could not be read.
+    pub fn read(&self, job: impl FnOnce(Option<&History>) + Send + 'static) {
+        self.send(Box::new(job));
+    }
+
     /// Waits for what it gives. None when history could not be read.
     pub fn ask<T: Send + 'static>(&self, job: impl FnOnce(&History) -> T + Send + 'static) -> Option<T> {
         let (answer, wait) = channel();
@@ -68,8 +74,9 @@ impl Jobs {
     }
 }
 
-fn work(jobs: &Receiver<Job>, places: impl Fn() -> Places, log: &Arc<Log>) {
+fn work(jobs: &Receiver<Job>, places: impl Fn() -> Places, log: &Arc<Log>, changed: &dyn Fn()) {
     let mut history: Option<History> = None;
+    let mut version = None;
     let mut looked: Option<Instant> = None;
     while let Ok(job) = jobs.recv() {
         let mut next = Some(job);
@@ -78,6 +85,10 @@ fn work(jobs: &Receiver<Job>, places: impl Fn() -> Places, log: &Arc<Log>) {
                 history = open(places(), log);
             }
             job(history.as_ref());
+            let now = history.as_ref().map(History::version);
+            if std::mem::replace(&mut version, now) != now {
+                changed();
+            }
             // A moment later, so many changes are written at once.
             next = jobs.recv_timeout(Duration::from_millis(250)).ok();
         }
@@ -88,6 +99,7 @@ fn work(jobs: &Receiver<Job>, places: impl Fn() -> Places, log: &Arc<Log>) {
         if looked.is_none_or(|time| time.elapsed() > LOOK_AGAIN) {
             looked = Some(Instant::now());
             history.prune_missing();
+            drawings::clean_up(&places().drawings, log);
         }
         history.clean_up();
     }

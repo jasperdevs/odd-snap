@@ -50,6 +50,17 @@ pub(super) fn pressed(window: HWND, button: Button, image: Rc<Image>, path: Opti
             small::make_smaller(&app, path);
             preview::close(window);
         }
+        (Button::Edit, path) => {
+            match path.filter(|path| path.exists()) {
+                Some(path) => edit::open_file(&app, path),
+                None => edit::open_new(&app, Image::clone(&image), None),
+            }
+            preview::close(window);
+        }
+        (Button::Float, path) => {
+            edit::pin(&app, Image::clone(&image), path.filter(|path| path.exists()));
+            preview::close(window);
+        }
         (Button::Share, path) => send_to_share(&app, window, image, path),
         (Button::Office, path) => office_menu(&app, window, image, path),
         (Button::Print, _) => print_it(&app, Image::clone(&image)),
@@ -190,7 +201,7 @@ fn office_menu(app: &Rc<App>, window: HWND, image: Rc<Image>, path: Option<PathB
     });
 }
 
-fn print_it(app: &Rc<App>, image: Image) {
+pub(super) fn print_it(app: &Rc<App>, image: Image) {
     if app.busy.replace(true) {
         return;
     }
@@ -207,7 +218,7 @@ fn name_of(path: &Path) -> String {
     path.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }
 
-fn is_recording(path: &Path) -> bool {
+pub(super) fn is_recording(path: &Path) -> bool {
     let ending = path.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
     matches!(ending.as_str(), "mp4" | "webm" | "mkv" | "gif")
 }
