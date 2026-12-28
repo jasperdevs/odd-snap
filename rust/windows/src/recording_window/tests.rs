@@ -212,13 +212,42 @@ fn a_copy_leaves_the_recording_as_it_is() {
     assert_eq!(std::fs::read(&rig.clip.path).unwrap(), before);
 }
 
+/// Until this is dropped, the file cannot be replaced: on Windows another program has it open, and elsewhere nothing can
+/// change in its folder.
+struct Locked {
+    #[cfg(windows)]
+    _open: std::fs::File,
+    #[cfg(unix)]
+    folder: PathBuf,
+}
+
+impl Locked {
+    #[cfg(windows)]
+    fn new(file: &Path) -> Self {
+        Self { _open: std::fs::OpenOptions::new().read(true).share_mode(1).open(file).unwrap() }
+    }
+
+    #[cfg(unix)]
+    fn new(file: &Path) -> Self {
+        let folder = file.parent().unwrap().to_owned();
+        std::fs::set_permissions(&folder, std::os::unix::fs::PermissionsExt::from_mode(0o555)).unwrap();
+        Self { folder }
+    }
+}
+
+#[cfg(unix)]
+impl Drop for Locked {
+    fn drop(&mut self) {
+        let _ = std::fs::set_permissions(&self.folder, std::os::unix::fs::PermissionsExt::from_mode(0o755));
+    }
+}
+
 #[test]
 fn a_save_that_fails_changes_nothing_and_reading_goes_on() {
     let Some(mut rig) = Rig::new("failed") else { return };
     let before = std::fs::read(&rig.clip.path).unwrap();
     rig.cut_first_second();
-    // Another program has it open.
-    let other = std::fs::OpenOptions::new().read(true).share_mode(1).open(&rig.clip.path).unwrap();
+    let other = Locked::new(&rig.clip.path);
     let why = rig.save(false).unwrap_err();
     assert!(matches!(why, Error::Other(_)), "{why:?}");
     drop(other);

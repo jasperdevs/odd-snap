@@ -24,7 +24,7 @@ pub(super) struct Extra {
 pub(super) fn places(program: &Program) -> Places {
     Places {
         data: program.places.data.clone(),
-        home: std::env::var_os("USERPROFILE").unwrap_or_default().into(),
+        home: std::env::home_dir().unwrap_or_default(),
         app: program.copy.program.with_file_name(""),
     }
 }

@@ -1,6 +1,9 @@
 //! Draws what the editor and the board look like into files, with the real letters of the system. It opens no window.
 //! `cargo run -p oddsnap-desktop --example editor_pictures -- <folder>`
 
+// The fonts are an empty type only on some systems, and some things have nothing to do when they go.
+#![allow(clippy::default_constructed_unit_structs, clippy::drop_non_drop)]
+
 fn main() {
     let folder = std::env::args().nth(1).expect("a folder for the pictures");
     pictures::all(std::path::Path::new(&folder));

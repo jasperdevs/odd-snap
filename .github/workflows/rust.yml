@@ -20,15 +20,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
+        # The tests and trying out the app run at the same time.
+        part: [tests, app]
+        system:
           - { os: windows-latest, rid: win-x64, name: Windows }
           # The oldest Linux and the two kinds of Mac that OddSnap has packages for.
           - { os: ubuntu-22.04, rid: linux-x64, name: Linux x64 }
           - { os: ubuntu-22.04-arm, rid: linux-arm64, name: Linux Arm }
           - { os: macos-15, rid: osx-arm64, name: Mac Apple silicon }
           - { os: macos-15-intel, rid: osx-x64, name: Mac Intel }
-    runs-on: ${{ matrix.os }}
-    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.system.os }}
+    name: ${{ matrix.system.name }}, ${{ matrix.part }}
     timeout-minutes: 90
     env:
       CARGO_TERM_COLOR: never
@@ -54,8 +56,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             rust/target
-          key: rust-1.95.0-${{ matrix.os }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: rust-1.95.0-${{ matrix.os }}-${{ hashFiles('rust/Cargo.lock') }}-
+          key: rust-1.95.0-${{ matrix.system.os }}-${{ matrix.part }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-1.95.0-${{ matrix.system.os }}-${{ matrix.part }}-${{ hashFiles('rust/Cargo.lock') }}-
       - name: Make a key for the tests of secure connections
         working-directory: rust/uploads/test-data
         run: MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout localhost-key.pem -out localhost.pem
@@ -63,22 +65,23 @@ jobs:
       # Packages for other systems have nothing in them here. "-D warnings" for the parts that are used in the app, too:
       # the tests take made-up ones.
       - name: Clippy
+        if: matrix.part == 'tests'
         run: |
           cargo clippy --locked --workspace --all-targets -- -D warnings
           cargo clippy --locked -p oddsnap-windows -- -D warnings
       - name: Tests
-        if: success() || failure()
+        if: (success() || failure()) && matrix.part == 'tests'
         run: |
           run=(cargo test --locked --workspace --no-fail-fast)
           if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a dbus-run-session -- "${run[@]}"); fi
           "${run[@]}"
       - name: Build the app
-        if: success() || failure()
+        if: (success() || failure()) && matrix.part == 'app'
         run: cargo build --locked --release -p oddsnap-windows
 
       # Everything after this uses the one that OddSnap got by itself.
       - name: OddSnap installs FFmpeg
-        if: success() || failure()
+        if: (success() || failure()) && matrix.part == 'app'
         run: |
           mkdir -p "$RUNNER_TEMP/ffmpeg"
           echo "ODDSNAP_FFMPEG=$RUNNER_TEMP/ffmpeg" >> "$GITHUB_ENV"
@@ -86,7 +89,7 @@ jobs:
 
       # On a screen that is only in memory, with a window manager and a sound card.
       - name: Pictures of the settings and the app on Linux
-        if: (success() || failure()) && runner.os == 'Linux'
+        if: (success() || failure()) && matrix.part == 'app' && runner.os == 'Linux'
         run: |
           mkdir -p "$GITHUB_WORKSPACE/pictures/settings"
           export ODDSNAP_PICTURES=$GITHUB_WORKSPACE/pictures/settings
@@ -106,7 +109,7 @@ jobs:
           TRY
           xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash "$RUNNER_TEMP/try.sh"
       - name: Pictures of the settings and the app on a Mac
-        if: (success() || failure()) && runner.os == 'macOS'
+        if: (success() || failure()) && matrix.part == 'app' && runner.os == 'macOS'
         run: |
           failed=0
           cargo run --locked -p oddsnap-desktop --example system_check -- "$GITHUB_WORKSPACE/pictures/system" || failed=1
@@ -115,7 +118,7 @@ jobs:
           pwsh scripts/try.ps1 -Program target/release/oddsnap-rust -Pictures "$GITHUB_WORKSPACE/pictures/app" || failed=1
           exit $failed
       - name: Pictures of the app on Windows
-        if: (success() || failure()) && runner.os == 'Windows'
+        if: (success() || failure()) && matrix.part == 'app' && runner.os == 'Windows'
         shell: pwsh
         run: |
           cargo run --locked -p oddsnap-desktop --example system_check -- "$env:GITHUB_WORKSPACE/pictures/system"
@@ -124,35 +127,35 @@ jobs:
           if ($failed) { exit $failed }
       # With its real name and version, as a release is.
       - name: Make the packages
-        if: success() || failure()
+        if: (success() || failure()) && matrix.part == 'app'
         run: |
           dotnet tool install -g vpk --version 0.0.1298
           export PATH="$PATH:$HOME/.dotnet/tools"
-          scripts/pack.sh ${{ matrix.rid }} 0.11.5 "$GITHUB_WORKSPACE/packages"
+          scripts/pack.sh ${{ matrix.system.rid }} 0.11.5 "$GITHUB_WORKSPACE/packages"
       - uses: actions/upload-artifact@v4
-        if: success() || failure()
+        if: (success() || failure()) && matrix.part == 'app'
         with:
-          name: Packages ${{ matrix.name }}
+          name: Packages ${{ matrix.system.name }}
           path: packages/
           if-no-files-found: ignore
       - name: From the real 0.11.4 to this one and back on Windows
-        if: (success() || failure()) && runner.os == 'Windows'
+        if: (success() || failure()) && matrix.part == 'app' && runner.os == 'Windows'
         shell: pwsh
         run: scripts/update.ps1 -Package "$env:GITHUB_WORKSPACE/packages/OddSnap-Update-0.11.5-win-x64-full.nupkg" -Version 0.11.5 -Pictures "$env:GITHUB_WORKSPACE/pictures/update"
       - name: Speed, memory and size next to 0.11.4
-        if: (success() || failure()) && runner.os == 'Windows'
+        if: (success() || failure()) && matrix.part == 'app' && runner.os == 'Windows'
         shell: pwsh
         run: scripts/measure.ps1 -New (Get-Item "$env:GITHUB_WORKSPACE/packages/*-Portable.zip").FullName -Result "$env:GITHUB_WORKSPACE/pictures/measured/result.md"
       - name: From the real 0.11.4 to this one and back on Linux
-        if: (success() || failure()) && runner.os == 'Linux'
+        if: (success() || failure()) && matrix.part == 'app' && runner.os == 'Linux'
         run: |
           cat > "$RUNNER_TEMP/update.sh" <<'TRY'
           openbox & sleep 1
-          scripts/update.sh "$GITHUB_WORKSPACE/packages" ${{ matrix.rid }} 0.11.5 "$GITHUB_WORKSPACE/pictures/update"
+          scripts/update.sh "$GITHUB_WORKSPACE/packages" ${{ matrix.system.rid }} 0.11.5 "$GITHUB_WORKSPACE/pictures/update"
           TRY
           xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash "$RUNNER_TEMP/update.sh"
       - name: On a Linux without GTK
-        if: (success() || failure()) && runner.os == 'Linux'
+        if: (success() || failure()) && matrix.part == 'app' && runner.os == 'Linux'
         run: |
           mkdir -p "$GITHUB_WORKSPACE/pictures/without-gtk"
           cat > "$RUNNER_TEMP/bare.sh" <<'TRY'
@@ -174,15 +177,15 @@ jobs:
           TRY
           docker run --rm -v "$GITHUB_WORKSPACE/packages:/packages" -v "$GITHUB_WORKSPACE/pictures/without-gtk:/out" -v "$RUNNER_TEMP/bare.sh:/bare.sh" ubuntu:24.04 bash /bare.sh
       - name: From the real 0.11.4 to this one and back on a Mac
-        if: (success() || failure()) && runner.os == 'macOS'
-        run: scripts/update.sh "$GITHUB_WORKSPACE/packages" ${{ matrix.rid }} 0.11.5 "$GITHUB_WORKSPACE/pictures/update"
+        if: (success() || failure()) && matrix.part == 'app' && runner.os == 'macOS'
+        run: scripts/update.sh "$GITHUB_WORKSPACE/packages" ${{ matrix.system.rid }} 0.11.5 "$GITHUB_WORKSPACE/pictures/update"
       - name: Pictures of the editor
-        if: success() || failure()
+        if: (success() || failure()) && matrix.part == 'app'
         run: cargo run --locked -p oddsnap-desktop --example editor_pictures -- "$GITHUB_WORKSPACE/pictures/editor"
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.part == 'app'
         with:
-          name: Pictures ${{ matrix.name }}
+          name: Pictures ${{ matrix.system.name }}
           path: pictures/
           if-no-files-found: ignore

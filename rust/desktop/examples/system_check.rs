@@ -3,6 +3,9 @@
 //!
 //! `cargo run -p oddsnap-desktop --example system_check -- <folder for pictures> [flash]`
 
+// The fonts are an empty type only on some systems, and some things have nothing to do when they go.
+#![allow(clippy::default_constructed_unit_structs, clippy::drop_non_drop)]
+
 use oddsnap_core::look::Color;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
