@@ -89,8 +89,10 @@ impl Thumbnails {
     /// The most important ones first. What was asked for before and is not in here is not needed any more.
     pub fn want(&self, entries: impl IntoIterator<Item = Arc<Entry>>) {
         let mut waiting: [VecDeque<Arc<Entry>>; 2] = Default::default();
+        // Choosing them can ask `get`, which needs the state too.
+        let entries: Vec<_> = entries.into_iter().take(MOST).collect();
         let mut state = self.0.state();
-        for entry in entries.into_iter().take(MOST) {
+        for entry in entries {
             let key = key(&entry);
             let is_known = state.working.contains(&key) || state.failed.contains(&key) || state.made.iter().any(|(one, _)| *one == key);
             if !is_known {
@@ -268,6 +270,23 @@ mod tests {
         let path = folder.0.join(name);
         std::fs::write(&path, content).unwrap();
         Entry { path: path.to_string_lossy().into_owned(), ..entry(name, kind, 0) }
+    }
+
+    #[test]
+    fn those_that_are_wanted_can_be_chosen_by_what_is_there() {
+        let folder = Folder::new();
+        let one = Arc::new(capture(&folder, "a.png", &picture(40, 20, 0x4080C0).png().unwrap(), Kind::Image));
+        let (tell, told) = channel();
+        // On another thread, so the test ends too when this waits for itself.
+        std::thread::spawn({
+            let here = Here::new(&folder, vec![]);
+            move || {
+                let all = Thumbnails::new(Arc::new(here), move |entry| tell.send(entry.file_name.clone()).unwrap());
+                all.want([one].into_iter().filter(|entry| all.get(entry).is_none()));
+                std::thread::sleep(Duration::from_secs(20));
+            }
+        });
+        assert_eq!(told.recv_timeout(Duration::from_secs(10)).as_deref(), Ok("a.png"));
     }
 
     #[test]

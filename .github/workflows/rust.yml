@@ -151,6 +151,9 @@ jobs:
         run: |
           dotnet tool install -g vpk --version 0.0.1298
           export PATH="$PATH:$HOME/.dotnet/tools"
+          # A Mac of GitHub has .NET in a place where tools do not look.
+          if [ "$RUNNER_OS" = macOS ]; then export DOTNET_ROOT=$(dirname "$(readlink -f "$(command -v dotnet)")"); fi
+          export DOTNET_ROLL_FORWARD=Major
           scripts/pack.sh ${{ matrix.system.rid }} 0.11.5 "$GITHUB_WORKSPACE/packages"
       - uses: actions/upload-artifact@v4
         if: (success() || failure()) && matrix.part == 'app'
