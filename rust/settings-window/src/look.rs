@@ -1,6 +1,14 @@
 //! The controls of Windows look like Windows 10 unless they are told their colours and corners. These are those of
 //! Windows 11. A high contrast theme keeps the colours of Windows.
 
+use crate::bindings::*;
+use std::cell::Cell;
+use windows_core::{Interface, Result, HSTRING};
+use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
+use windows_sys::Win32::Graphics::Gdi::{GetSysColor, COLOR_WINDOW};
+use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
+use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETHIGHCONTRAST};
+
 /// Dark, light, and the controls that have it. An accent colour has how much of it there is.
 const COLOURS: &[(&str, &str, &str)] = &[
     ("#1F1F1F", "#F3F3F3", "WindowFill"),
@@ -172,7 +180,7 @@ fn theme(name: &str, dark: bool) -> String {
     text + "</ResourceDictionary>"
 }
 
-/// For `Application.Resources`.
+/// The colours, for `Application.Resources`. The styles are in it as another dictionary.
 pub fn resources() -> String {
     let mut high_contrast = String::new();
     for (colour, keys) in HIGH_CONTRAST {
@@ -191,7 +199,170 @@ pub fn resources() -> String {
     )
 }
 
-/// The window around the controls, as Windows wants its colours: blue, green, red.
-pub fn window_colour(dark: bool) -> u32 {
-    if dark { 0x001F_1F1F } else { 0x00F3_F3F3 }
+/// The fonts after the first one, for the shapes that a language wants. Their names are those of the C# app.
+fn fonts(language: &str) -> &'static str {
+    match language.get(..2).unwrap_or_default().to_ascii_lowercase().as_str() {
+        // YaHei is easier to read than JhengHei when it is small.
+        "zh" => "Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI",
+        "ja" => "Segoe UI, Yu Gothic UI, Meiryo UI, Microsoft YaHei UI",
+        "ko" => "Segoe UI, Malgun Gothic, Microsoft YaHei UI",
+        // Windows finds letters of the others by itself.
+        _ => "Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Malgun Gothic, Yu Gothic UI",
+    }
+}
+
+/// The language of Windows, as far as it changes the fonts.
+fn language_here() -> &'static str {
+    // SAFETY: only asks. The lower ten bits are the language without the country.
+    match unsafe { GetUserDefaultUILanguage() } & 0x3FF {
+        0x04 => "zh",
+        0x11 => "ja",
+        0x12 => "ko",
+        _ => "",
+    }
+}
+
+thread_local! {
+    static FONTS: Cell<&'static str> = Cell::new(fonts(language_here()));
+}
+
+fn styles() -> String {
+    include_str!("styles.xaml").replace("FONTS", FONTS.get())
+}
+
+/// Puts the styles with the fonts of now where new controls look for them. The colours stay as they are, because controls
+/// that are there already still ask for them.
+pub fn use_styles() -> Result<()> {
+    let styles: ResourceDictionary = XamlReader::Load(&HSTRING::from(styles()))?.cast()?;
+    let all = Application::Current()?.Resources()?.MergedDictionaries()?;
+    all.Clear()?;
+    all.Append(&styles)
+}
+
+/// True when the fonts are others now. Only controls that are made after this have them.
+pub fn use_language(language: &str) -> Result<bool> {
+    let new = fonts(language);
+    if FONTS.replace(new) == new {
+        return Ok(false);
+    }
+    if crate::window::has_controls() {
+        use_styles()?;
+    }
+    Ok(true)
+}
+
+/// What a window looks like. A contrast theme has its own colours, and this is the one behind everything.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    pub is_dark: bool,
+    contrast: Option<u32>,
+}
+
+impl Look {
+    /// `None` follows Windows.
+    pub fn now(dark: Option<bool>) -> Self {
+        Self::of(contrast(), || dark.unwrap_or_else(crate::window::is_dark))
+    }
+
+    fn of(contrast: Option<u32>, is_dark: impl Fn() -> bool) -> Self {
+        Self { is_dark: contrast.map_or_else(is_dark, is_dark_colour), contrast }
+    }
+
+    /// The window behind the controls, as Windows wants its colours: blue, green, red.
+    pub fn back(self) -> u32 {
+        self.contrast.unwrap_or(if self.is_dark { 0x001F_1F1F } else { 0x00F3_F3F3 })
+    }
+
+    /// The bar at the top. In a contrast theme Windows knows best, also for the text in it.
+    pub fn bar(self) -> u32 {
+        const AS_WINDOWS: u32 = 0xFFFF_FFFF;
+        if self.contrast.is_some() { AS_WINDOWS } else { self.back() }
+    }
+}
+
+fn contrast() -> Option<u32> {
+    // SAFETY: the structure has its size, and lives until the call is done.
+    unsafe {
+        let mut theme = HIGHCONTRASTW { cbSize: size_of::<HIGHCONTRASTW>() as u32, ..std::mem::zeroed() };
+        let asked = SystemParametersInfoW(SPI_GETHIGHCONTRAST, theme.cbSize, (&raw mut theme).cast(), 0);
+        (asked != 0 && theme.dwFlags & HCF_HIGHCONTRASTON != 0).then(|| GetSysColor(COLOR_WINDOW))
+    }
+}
+
+/// White is easier to read on it than black.
+fn is_dark_colour(colour: u32) -> bool {
+    let part = |n: usize| {
+        let part = f64::from(colour.to_le_bytes()[n]) / 255.0;
+        if part <= 0.04045 { part / 12.92 } else { ((part + 0.055) / 1.055).powf(2.4) }
+    };
+    let light = 0.2126 * part(0) + 0.7152 * part(1) + 0.0722 * part(2);
+    1.05 / (light + 0.05) > (light + 0.05) / 0.05
+}
+
+/// The fonts that new controls have in a language, for tests.
+#[doc(hidden)]
+pub fn try_fonts(language: &str) -> Result<Vec<(&'static str, String)>> {
+    crate::window::start_controls()?;
+    use_language(language)?;
+    let controls = [
+        "<Button/>", "<Button Style=\"{StaticResource MainButton}\"/>", "<ToggleButton/>", "<HyperlinkButton/>", "<ComboBox/>",
+        "<ComboBoxItem/>", "<TextBox/>", "<PasswordBox/>", "<ToolTip/>", "<ToggleSwitch/>", "<AutoSuggestBox/>", "<ListViewItem/>", "<ContentDialog/>",
+        "<MenuFlyoutItem/>", "<ToggleMenuFlyoutItem/>", "<MenuFlyoutSubItem/>",
+    ];
+    let mut found = Vec::new();
+    for xaml in controls {
+        let control: Control = crate::xaml::load(xaml)?;
+        control.ApplyTemplate()?;
+        control.Measure(Size { Width: 300.0, Height: 300.0 })?;
+        found.push((xaml, control.FontFamily()?.Source()?.to_string()));
+    }
+    for xaml in ["<TextBlock Style=\"{StaticResource Text}\"/>", "<TextBlock Style=\"{StaticResource Title}\"/>"] {
+        found.push((xaml, crate::xaml::load::<TextBlock>(xaml)?.FontFamily()?.Source()?.to_string()));
+    }
+    Ok(found)
+}
+
+/// Takes the shadow off the list that is open in this control. Other lists and menus have a setting for it.
+pub fn flatten(control: &impl Interface) -> Result<()> {
+    if let Some(list) = crate::xaml::popup_in(&control.cast()?)? {
+        list.Child()?.SetShadow(None)?;
+    }
+    Ok(())
+}
+
+/// Each time the list opens, because Windows puts the shadow there then.
+pub fn stay_flat(list: &ComboBox) -> Result<()> {
+    list.DropDownOpened(&EventHandler::new(|list: windows_core::Ref<windows_core::IInspectable>, _| {
+        crate::xaml::reported(flatten(list.ok()?));
+        Ok(())
+    }))?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_language_has_its_fonts_before_those_of_others() {
+        let second = |language: &str| fonts(language).split(", ").nth(1).unwrap();
+        assert_eq!(["zh-Hans", "zh-Hant", "ja", "ko"].map(second), ["Microsoft YaHei UI", "Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic"]);
+        for language in &oddsnap_languages::LANGUAGES {
+            assert!(fonts(language.code).starts_with("Segoe UI, "), "{}", language.code);
+        }
+        assert_eq!(fonts(""), fonts("en"));
+    }
+
+    #[test]
+    fn a_contrast_theme_decides_what_is_dark() {
+        let dark = Look::of(Some(0x0000_0000), || false);
+        assert_eq!((dark.is_dark, dark.back(), dark.bar()), (true, 0, 0xFFFF_FFFF));
+        let light = Look::of(Some(0x00FF_FFFF), || true);
+        assert_eq!((light.is_dark, light.back()), (false, 0x00FF_FFFF));
+        // The desert theme of Windows is light, and blue is dark although one part of it is full.
+        assert!(!is_dark_colour(0x00EF_FAFF));
+        assert!(is_dark_colour(0x00FF_0000));
+        let usual = Look::of(None, || true);
+        assert_eq!((usual.back(), usual.bar()), (0x001F_1F1F, 0x001F_1F1F));
+    }
 }

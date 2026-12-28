@@ -8,7 +8,8 @@ use crate::page::{self, name, At, Writer};
 use crate::xaml::{boxed, find, focus, load, on_click, reported, routed, set_text, show, to_middle};
 use crate::dialogs::choose_folder;
 use crate::history::{self, Gallery, Mail};
-use crate::look;
+use crate::look::{self, Look};
+use crate::motion::{self, Held};
 use oddsnap_core::key_names::{self, HERE};
 use oddsnap_core::preview_buttons::Button;
 use oddsnap_languages::Texts;
@@ -26,6 +27,7 @@ use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Registry::*;
+use windows_sys::Win32::UI::Controls::{SetWindowThemeAttribute, WTA_NONCLIENT, WTA_OPTIONS, WTNCA_NODRAWICON};
 use windows_sys::Win32::UI::HiDpi::*;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetFocus, VK_ESCAPE};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
@@ -43,7 +45,13 @@ const TEXT_RESTS_MS: u32 = 450;
 const MARK: usize = 0x62;
 const MARK_MS: u32 = 1200;
 
-const COMES_UP: &str = "<TransitionCollection><EntranceThemeTransition FromVerticalOffset=\"28\"/></TransitionCollection>";
+/// The other pages are made one at a time while nothing else happens, so going to them is quick. These come first.
+const AHEAD: usize = 0x65;
+const AHEAD_STARTS_MS: u32 = 300;
+const AHEAD_MS: u32 = 15;
+const MOST_USED: [&str; 9] = ["Capture", "Recording", "Tools", "History", "Uploads", "Previews", "OCR", "Stickers", "About"];
+/// Nothing is closer to the edge of the monitor than this, unless the user puts it there.
+const EDGE: f64 = 12.0;
 
 /// `windows.ui.xaml.hosting.desktopwindowxamlsource.h`. It is in no metadata.
 #[interface("e3dcd8c7-3057-4692-99c3-7b7720afda31")]
@@ -85,7 +93,10 @@ pub struct Window {
     pub lists: RefCell<HashMap<(usize, String), String>>,
     pub page: Cell<usize>,
     language: Cell<&'static str>,
-    dark: Cell<bool>,
+    look: Cell<Look>,
+    is_still: Cell<bool>,
+    /// What Windows moves in the controls, while it should not.
+    pub held: Held,
     /// Controls change because of us and not because of the user.
     filling: Cell<bool>,
     pub hearing: RefCell<Option<Hearing>>,
@@ -140,14 +151,14 @@ pub fn open(start: Start) -> Result<()> {
         }
         return Ok(());
     }
-    let dark = start.dark.unwrap_or_else(is_dark);
+    let look = Look::now(start.dark);
     // SAFETY: the texts live until the calls are done, and the class is only made once.
     let handle = unsafe {
         // It fails when the thread was started in another way, and then the next line says so.
         CoInitializeEx(null(), COINIT_APARTMENTTHREADED as u32);
         let class = wide("OddSnapSettings");
         let instance = GetModuleHandleW(null());
-        let look = WNDCLASSW {
+        let kind = WNDCLASSW {
             lpfnWndProc: Some(on_message),
             hInstance: instance,
             // The first icon of the program.
@@ -156,8 +167,8 @@ pub fn open(start: Start) -> Result<()> {
             lpszClassName: class.as_ptr(),
             ..std::mem::zeroed()
         };
-        RegisterClassW(&look);
-        let title = wide(&start.app.texts().translate(words::WINDOW));
+        RegisterClassW(&kind);
+        let title = wide(&start.app.texts().translate(words::SETTINGS));
         let handle = CreateWindowExW(
             0, class.as_ptr(), title.as_ptr(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT, 0, 0,
             null_mut(), null_mut(), instance, null(),
@@ -165,10 +176,13 @@ pub fn open(start: Start) -> Result<()> {
         if handle.is_null() {
             return Err(windows_core::Error::from_thread());
         }
+        // Only the title is in the bar. The taskbar still shows the icon.
+        let no_icon = WTA_OPTIONS { dwFlags: WTNCA_NODRAWICON, dwMask: WTNCA_NODRAWICON };
+        SetWindowThemeAttribute(handle, WTA_NONCLIENT, (&raw const no_icon).cast(), size_of::<WTA_OPTIONS>() as u32);
         handle
     };
     let page = start.page.and_then(|title| pages().iter().position(|p| p.title == title)).unwrap_or(0);
-    let made = Window::new(start, handle, dark).and_then(|window| {
+    let made = Window::new(start, handle, look).and_then(|window| {
         OPEN.set(Some(window.clone()));
         window.fill(page)
     });
@@ -222,6 +236,23 @@ pub fn refresh() {
     reported(with(Window::refresh));
 }
 
+/// The language and "Disable animations", for all windows here. The small ones know neither, and open without the settings
+/// too, so the app says this at its start and when one of them changes.
+pub fn follow(language: &str, is_still: bool) {
+    use_language(language);
+    motion::turn_off(is_still);
+    reported(with(Window::hold_still));
+    crate::small::hold_still_all();
+}
+
+fn use_language(language: &str) {
+    match look::use_language(language) {
+        Ok(true) => crate::small::build_all(),
+        Ok(false) => {}
+        Err(error) => reported(Err(error)),
+    }
+}
+
 /// True when the message was for the controls. It is done then.
 pub fn takes(message: &MSG) -> bool {
     let mut taken = 0;
@@ -242,7 +273,7 @@ pub fn takes(message: &MSG) -> bool {
 }
 
 /// The room that the monitor of this window has, without the taskbar.
-fn free_area(handle: HWND) -> RECT {
+pub(crate) fn free_area(handle: HWND) -> RECT {
     // SAFETY: the window is open, and the structure has its size.
     unsafe {
         let mut monitor: MONITORINFO = std::mem::zeroed();
@@ -252,9 +283,22 @@ fn free_area(handle: HWND) -> RECT {
     }
 }
 
+/// The start and the size of a window in one direction, with some room to both edges of the monitor.
+pub(crate) fn kept_inside(start: i32, size: i32, (from, to): (i32, i32), dots: f64) -> (i32, i32) {
+    let edge = (EDGE * dots).round() as i32;
+    let size = size.min(to - from - 2 * edge).max(1);
+    (start.min(to - edge - size).max(from + edge), size)
+}
+
+/// The page to make next, while nothing else happens.
+fn next_ahead(titles: &[&str], is_made: impl Fn(usize) -> bool) -> Option<usize> {
+    let most_used = MOST_USED.iter().filter_map(|title| titles.iter().position(|other| other == title));
+    most_used.chain(0..titles.len()).find(|p| !is_made(*p))
+}
+
 /// How large the window is at first, and the least it can be. `free` is what the monitor has, and all are in its dots.
 fn sizes(free: (i32, i32), dots: f64, scale: f64) -> [(i32, i32); 2] {
-    let most = (f64::from(free.0) / dots - 24.0, f64::from(free.1) / dots - 24.0);
+    let most = (f64::from(free.0) / dots - 2.0 * EDGE, f64::from(free.1) / dots - 2.0 * EDGE);
     let height = (f64::from(free.1) / dots * 0.75).clamp(HEIGHTS.0, HEIGHTS.1);
     let fits = |(width, height): (f64, f64)| ((width.min(most.0) * dots).round() as i32, (height.min(most.1) * dots).round() as i32);
     let least = (f64::from(SMALLEST.0).max(320.0 / scale), f64::from(SMALLEST.1).max(240.0 / scale));
@@ -294,15 +338,13 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
             (WM_ERASEBKGND, Some(window)) => {
                 let mut area = RECT::default();
                 GetClientRect(handle, &mut area);
-                let brush = CreateSolidBrush(look::window_colour(window.dark.get()));
+                let brush = CreateSolidBrush(window.look.get().back());
                 FillRect(w as HDC, &area, brush);
                 DeleteObject(brush);
                 return 1;
             }
-            (WM_SETTINGCHANGE, Some(window)) if window.start.dark.is_none() && window.dark.get() != is_dark() => {
-                window.dark.set(is_dark());
-                // Some logos are other pictures now.
-                reported(window.keep_texts().and_then(|()| window.fill(window.page.get())));
+            (WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED, Some(window)) => {
+                reported(window.look_again().and_then(|()| window.hold_still()));
             }
             (history::MAIL, Some(window)) => {
                 window.mail.open(&window);
@@ -335,8 +377,13 @@ pub fn start_controls() -> Result<()> {
         CONTROLS.set(Some(WindowsXamlManager::InitializeForCurrentThread()?));
         let styles: ResourceDictionary = XamlReader::Load(&HSTRING::from(look::resources()))?.cast()?;
         Application::Current()?.SetResources(&styles)?;
+        look::use_styles()?;
     }
     Ok(())
+}
+
+pub fn has_controls() -> bool {
+    CONTROLS.with_borrow(Option::is_some)
 }
 
 /// Puts room for controls in a window: the window of Windows inside of it, and what belongs to that.
@@ -361,21 +408,21 @@ pub fn host(handle: HWND) -> Result<(HWND, DesktopWindowXamlSource, Hosted)> {
 }
 
 /// Dark or light, also for the bar at the top.
-pub fn colour(handle: HWND, root: &FrameworkElement, dark: bool) -> Result<()> {
-    root.SetRequestedTheme(if dark { ElementTheme::Dark } else { ElementTheme::Light })?;
+pub fn colour(handle: HWND, root: &FrameworkElement, look: Look) -> Result<()> {
+    root.SetRequestedTheme(if look.is_dark { ElementTheme::Dark } else { ElementTheme::Light })?;
     let set = |what: i32, value: u32| {
         // SAFETY: every value here is four bytes. Windows 10 knows no colours and says no.
         unsafe { DwmSetWindowAttribute(handle, what as u32, (&raw const value).cast(), 4) };
     };
-    set(DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(dark));
-    set(DWMWA_CAPTION_COLOR, look::window_colour(dark));
+    set(DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(look.is_dark));
+    set(DWMWA_CAPTION_COLOR, look.bar());
     // SAFETY: the window is open.
     unsafe { InvalidateRect(handle, null(), 1) };
     Ok(())
 }
 
 impl Window {
-    fn new(start: Start, handle: HWND, dark: bool) -> Result<Rc<Self>> {
+    fn new(start: Start, handle: HWND, look: Look) -> Result<Rc<Self>> {
         let (inside, source, hosted) = host(handle)?;
         let window = Self {
             root: RefCell::new(load("<Grid/>")?),
@@ -389,7 +436,9 @@ impl Window {
             lists: RefCell::default(),
             page: Cell::new(0),
             language: Cell::new(""),
-            dark: Cell::new(dark),
+            look: Cell::new(look),
+            is_still: Cell::new(false),
+            held: Held::default(),
             filling: Cell::new(false),
             hearing: RefCell::new(None),
             picked: Cell::new(None),
@@ -414,7 +463,37 @@ impl Window {
     }
 
     pub fn is_dark(&self) -> bool {
-        self.dark.get()
+        self.look.get().is_dark
+    }
+
+    /// Windows can have other colours now.
+    fn look_again(&self) -> Result<()> {
+        let (old, new) = (self.look.get(), Look::now(self.start.dark));
+        if old == new {
+            return Ok(());
+        }
+        self.look.set(new);
+        if old.is_dark == new.is_dark {
+            return colour(self.handle, &self.root.borrow(), new);
+        }
+        // Some logos are other pictures now.
+        self.keep_texts()?;
+        self.fill(self.page.get())
+    }
+
+    /// Whether things move can have changed, here or for all of Windows.
+    fn hold_still(&self) -> Result<()> {
+        let is_still = motion::is_off();
+        if self.is_still.replace(is_still) == is_still {
+            return Ok(());
+        }
+        if !is_still {
+            return self.held.let_go();
+        }
+        self.held.hold(&*self.root.borrow())?;
+        let shown = self.page.get();
+        let others: Vec<_> = self.built.borrow().iter().filter(|(p, _)| **p != shown).map(|(_, page)| page.clone()).collect();
+        others.iter().try_for_each(|page| self.held.hold(page))
     }
 
     fn wanted_scale(&self) -> f64 {
@@ -431,6 +510,7 @@ impl Window {
             TEXT => self.keep_written(false),
             MARK => self.remove_mark(),
             wave::FRAME => self.draw_wave(),
+            AHEAD => self.make_ahead(),
             drag::FRAME => self.drag_timer(),
             id => self.history_timer(id),
         }
@@ -441,6 +521,25 @@ impl Window {
         // SAFETY: the window is open.
         let dots = f64::from(unsafe { GetDpiForWindow(self.handle) }) / 96.0;
         sizes((free.right - free.left, free.bottom - free.top), dots, self.scale.get())
+    }
+
+    /// One page at a time, so the window hears what the user does in between. The clock of Windows only comes when
+    /// nothing else waits.
+    fn make_ahead(&self) -> Result<()> {
+        let titles: Vec<_> = pages().iter().map(|page| page.title).collect();
+        let next = next_ahead(&titles, |p| self.built.borrow().contains_key(&p));
+        let Some(p) = next else { return Ok(()) };
+        if self.drag.borrow().is_none() {
+            let page = self.build(p)?;
+            self.filling.set(true);
+            let done = self.fill_page(p, &page);
+            self.filling.set(false);
+            done?;
+            let room: FrameworkElement = find(&self.root.borrow(), "page")?;
+            page.Measure(Size { Width: room.ActualWidth()? as f32, Height: room.ActualHeight()? as f32 })?;
+        }
+        self.set_timer(AHEAD, AHEAD_MS);
+        Ok(())
     }
 
     /// In the middle of its monitor.
@@ -460,16 +559,19 @@ impl Window {
         self.scale.set(new);
         let (free, [_, least], mut now) = (free_area(self.handle), self.sizes(), RECT::default());
         // SAFETY: the window is open.
+        let dots = f64::from(unsafe { GetDpiForWindow(self.handle) }) / 96.0;
+        // SAFETY: the window is open.
         unsafe {
             if IsZoomed(self.handle) != 0 || IsIconic(self.handle) != 0 {
                 return;
             }
             GetWindowRect(self.handle, &mut now);
-            let other = |size: i32, least: i32, room: i32| ((f64::from(size) * new / old).round() as i32).max(least).min(room);
-            let width = other(now.right - now.left, least.0, free.right - free.left);
-            let height = other(now.bottom - now.top, least.1, free.bottom - free.top);
-            let left = ((now.left + now.right - width) / 2).clamp(free.left, free.right - width);
-            let top = ((now.top + now.bottom - height) / 2).clamp(free.top, free.bottom - height);
+            let other = |start: i32, end: i32, least: i32, room: (i32, i32)| {
+                let size = ((f64::from(end - start) * new / old).round() as i32).max(least);
+                kept_inside((start + end - size) / 2, size, room, dots)
+            };
+            let (left, width) = other(now.left, now.right, least.0, (free.left, free.right));
+            let (top, height) = other(now.top, now.bottom, least.1, (free.top, free.bottom));
             SetWindowPos(self.handle, null_mut(), left, top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
         }
     }
@@ -478,15 +580,20 @@ impl Window {
     fn fill(&self, page: usize) -> Result<()> {
         let texts = self.texts();
         self.language.set(texts.language.code);
+        use_language(texts.language.code);
+        motion::turn_off(self.values().is_on("DisableAnimations"));
+        self.is_still.set(motion::is_off());
         let root: FrameworkElement = load(&shell(&texts))?;
         root.SetFlowDirection(if texts.language.right_to_left { FlowDirection::RightToLeft } else { FlowDirection::LeftToRight })?;
         self.built.borrow_mut().clear();
         self.lists.borrow_mut().clear();
         self.history.replace(None);
+        self.held.forget();
+        self.held.hold(&root)?;
         self.root.replace(root.clone());
         self.source.SetContent(&root)?;
         // SAFETY: the window is open.
-        unsafe { SetWindowTextW(self.handle, wide(&texts.translate(words::WINDOW)).as_ptr()) };
+        unsafe { SetWindowTextW(self.handle, wide(&texts.translate(words::SETTINGS)).as_ptr()) };
 
         set_text(&find(&root, "version")?, &self.start.version)?;
         let menu: Selector = find(&root, "menu")?;
@@ -533,8 +640,9 @@ impl Window {
                 Ok(())
             },
         ))?;
-        colour(self.handle, &self.root.borrow(), self.dark.get())?;
+        colour(self.handle, &self.root.borrow(), self.look.get())?;
         menu.SetSelectedIndex(page as i32)?;
+        self.set_timer(AHEAD, AHEAD_STARTS_MS);
         self.fit()
     }
 
@@ -583,7 +691,7 @@ impl Window {
         self.keep_texts()?;
         self.say_problem("")?;
         self.picked.set(None);
-        self.page.set(p);
+        let old = self.page.replace(p);
         self.start.app.opened(Some(pages()[p].title));
         let root = self.root.borrow().clone();
         let built = self.built.borrow().get(&p).cloned();
@@ -593,10 +701,6 @@ impl Window {
         };
         let host: Panel = find(&root, "page")?;
         host.Children()?.Clear()?;
-        // The page comes up a little, unless that is turned off.
-        let moves = !self.values().is_on("DisableAnimations");
-        let moving = moves.then(|| load::<TransitionCollection>(COMES_UP)).transpose()?;
-        host.SetChildrenTransitions(moving.as_ref())?;
         host.Children()?.Append(&page)?;
         set_text(&find(&root, "title")?, &self.texts().translate(pages()[p].title))?;
         let split: SplitView = find(&root, "split")?;
@@ -604,7 +708,21 @@ impl Window {
             split.SetIsPaneOpen(false)?;
         }
         self.refresh()?;
-        self.history_shown(p)
+        self.history_shown(p)?;
+        // SAFETY: the window is open.
+        if old != p && unsafe { IsWindowVisible(self.handle) } != 0 {
+            self.move_to(&page, old, p)?;
+        }
+        Ok(())
+    }
+
+    /// The page comes from where it is in the menu, and the bar in the menu goes there too.
+    fn move_to(&self, page: &FrameworkElement, old: usize, new: usize) -> Result<()> {
+        motion::slide(page, if new > old { motion::From::Below } else { motion::From::Above })?;
+        let menu: ItemsControl = find(&self.root.borrow(), "menu")?;
+        // An item that is not there yet has no place to go from.
+        let (Ok(old), Ok(new)) = (menu.ContainerFromIndex(old as i32), menu.ContainerFromIndex(new as i32)) else { return Ok(()) };
+        motion::move_bar(&old, &new, 'Y')
     }
 
     fn build(&self, p: usize) -> Result<FrameworkElement> {
@@ -631,7 +749,8 @@ impl Window {
                 }));
             }
         }
-        reported(fill_logos(&page, &pages()[p], self.dark.get()));
+        reported(fill_logos(&page, &pages()[p], self.is_dark()));
+        reported(self.held.hold(&page));
         for (g, group) in pages()[p].groups.iter().enumerate() {
             let starts_fold = group.fold.is_some() && (g == 0 || pages()[p].groups[g - 1].fold != group.fold);
             if starts_fold {
@@ -669,6 +788,7 @@ impl Window {
                 )?;
             }
             Kind::Choice { .. } => {
+                look::stay_flat(&find(page, &name)?)?;
                 find::<Selector>(page, &name)?.SelectionChanged(&SelectionChangedEventHandler::new(move |_, _| {
                     reported(changed());
                     Ok(())
@@ -903,6 +1023,8 @@ impl Window {
         if self.texts().language.code != self.language.get() {
             return self.fill(self.page.get());
         }
+        motion::turn_off(self.values().is_on("DisableAnimations"));
+        self.hold_still()?;
         let p = self.page.get();
         let Some(page) = self.built.borrow().get(&p).cloned() else { return Ok(()) };
         self.filling.set(true);
@@ -1081,6 +1203,7 @@ impl Window {
         let is_open = !items.is_empty();
         search_box.SetItemsSource(&IVectorView::<IInspectable>::from(items))?;
         search_box.SetIsSuggestionListOpen(is_open)?;
+        look::flatten(&search_box)?;
         self.found.replace(lines);
         Ok(())
     }
@@ -1203,7 +1326,6 @@ fn shell(texts: &Texts) -> String {
 pub fn try_page(page: &'static Page, texts: &Texts, dark: bool) -> Result<usize> {
     start_controls()?;
     load::<FrameworkElement>(&shell(texts))?;
-    load::<TransitionCollection>(COMES_UP)?;
     let root: FrameworkElement = load(&Writer { texts, more: &|_| Vec::new() }.page(page))?;
     fill_logos(&root, page, dark)?;
     let mut found = 0;
@@ -1258,5 +1380,27 @@ mod tests {
         assert_eq!(sizes((3840, 2080), 2.0, 1.0), [(1600, 1268), (1000, 880)]);
         assert_eq!(sizes((1280, 680), 1.0, 1.0), [(800, 510), (500, 440)]);
         assert_eq!(sizes((1024, 600), 1.0, 1.4), [(1000, 576), (700, 576)]);
+    }
+
+    #[test]
+    fn a_window_that_grew_keeps_away_from_the_edges() {
+        assert_eq!(kept_inside(300, 800, (0, 1920), 1.0), (300, 800));
+        assert_eq!(kept_inside(1200, 800, (0, 1920), 1.0), (1108, 800));
+        assert_eq!(kept_inside(-1930, 800, (-1920, 0), 1.0), (-1908, 800));
+        assert_eq!(kept_inside(-50, 1200, (0, 1024), 1.0), (12, 1000));
+        assert_eq!(kept_inside(3000, 1600, (0, 3840), 2.0), (2216, 1600));
+    }
+
+    #[test]
+    fn capture_is_made_first_and_every_page_once() {
+        let titles: Vec<_> = pages().iter().map(|page| page.title).collect();
+        let mut made = vec![4];
+        while let Some(p) = next_ahead(&titles, |p| made.contains(&p)) {
+            made.push(p);
+        }
+        assert_eq!(titles[made[1]], "Capture");
+        assert_eq!(titles[*made.last().unwrap()], "General");
+        assert_eq!(made.len(), titles.len());
+        assert!(MOST_USED.iter().all(|title| titles.contains(title)));
     }
 }

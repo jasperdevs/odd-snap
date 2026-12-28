@@ -219,6 +219,7 @@ impl Window {
                     }
                 }
             }
+            self.held.hold(&made)?;
             place.Children()?.Clear()?;
             place.Children()?.Append(&made)?;
             self.lists.borrow_mut().insert(key, new);

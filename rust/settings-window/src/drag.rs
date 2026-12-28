@@ -87,7 +87,7 @@ impl Window {
     }
 
     fn slides(&self) -> bool {
-        !self.values().is_on("DisableAnimations")
+        !crate::motion::is_off()
     }
 
     /// Both lists of tools that a row can be in, and the name of the panel with their rows.

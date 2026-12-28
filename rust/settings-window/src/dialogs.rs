@@ -3,6 +3,7 @@
 use crate::bindings::*;
 use crate::page::quoted;
 use crate::window::{with, Window};
+use crate::motion::Held;
 use crate::xaml::{load, reported};
 use std::cell::RefCell;
 use windows_core::{Result, HSTRING};
@@ -47,6 +48,7 @@ fn ask_next(mut asked: Asked) -> Result<()> {
     dialog.SetXamlRoot(&asked.root.XamlRoot()?)?;
     dialog.SetRequestedTheme(asked.root.RequestedTheme()?)?;
     dialog.SetFlowDirection(asked.root.FlowDirection()?)?;
+    Held::default().hold(&dialog)?;
     let answer = dialog.ShowAsync()?;
     ASKED.set(Some(asked));
     answer.SetCompleted(&AsyncOperationCompletedHandler::new(|answer, _| {

@@ -66,3 +66,28 @@ pub fn to_middle(element: &UIElement) -> Result<()> {
     options.SetVerticalAlignmentRatio(0.5)?;
     element.StartBringIntoViewWithOptions(&options)
 }
+
+/// What a control is made of, as Windows draws it.
+pub fn children(of: &DependencyObject) -> Result<Vec<DependencyObject>> {
+    (0..VisualTreeHelper::GetChildrenCount(of)?).map(|n| VisualTreeHelper::GetChild(of, n)).collect()
+}
+
+/// The first that `is_it` knows, in what a control is made of.
+fn first<T>(of: &DependencyObject, is_it: &impl Fn(&DependencyObject) -> Option<T>) -> Result<Option<T>> {
+    for child in children(of)? {
+        let found = is_it(&child);
+        let found = if found.is_some() { found } else { first(&child, is_it)? };
+        if found.is_some() {
+            return Ok(found);
+        }
+    }
+    Ok(None)
+}
+
+pub fn part(of: &DependencyObject, name: &str) -> Result<Option<FrameworkElement>> {
+    first(of, &|child| child.cast::<FrameworkElement>().ok().filter(|element| element.Name().is_ok_and(|its| its == name)))
+}
+
+pub fn popup_in(control: &DependencyObject) -> Result<Option<Popup>> {
+    first(control, &|child| child.cast().ok())
+}

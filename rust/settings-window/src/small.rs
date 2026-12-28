@@ -4,9 +4,10 @@ use crate::bindings::*;
 use crate::dialogs;
 use crate::filter;
 use crate::keys::{is_modifier, modifiers, SHIFT};
-use crate::look;
+use crate::look::{stay_flat, Look};
+use crate::motion::{self, Held};
 use crate::page::{own_picture, quoted};
-use crate::window::{colour, host, is_dark, wide, Hosted};
+use crate::window::{colour, free_area, host, kept_inside, wide, Hosted};
 use crate::xaml::{boxed, find, focus, load, on_click, reported, set_text, show};
 use oddsnap_core::image::Image as Picture;
 use oddsnap_panels::{Control as Shown, Event, Field, Panel, Part, Press, View};
@@ -59,7 +60,10 @@ struct Window {
     /// What the controls show now. A control that says something else was changed by the user.
     shown: RefCell<View>,
     opened: Instant,
-    dark: Cell<bool>,
+    look: Cell<Look>,
+    is_still: Cell<bool>,
+    /// What Windows moves in the controls, while it should not.
+    held: Held,
     /// As it was asked for, or less when the monitor is too small for that.
     scale: Cell<f64>,
     is_right_to_left: Cell<bool>,
@@ -91,7 +95,7 @@ pub fn open(start: Small) -> Result<()> {
     }
     let view = start.panel.view();
     let (id, quiet) = (start.id, view.is_in_corner);
-    let dark = start.dark.unwrap_or_else(is_dark);
+    let look = Look::now(start.dark);
     // SAFETY: the texts live until the calls are done, and the class is only made once.
     let handle = unsafe {
         CoInitializeEx(null(), COINIT_APARTMENTTHREADED as u32);
@@ -117,7 +121,7 @@ pub fn open(start: Small) -> Result<()> {
         }
         handle
     };
-    let made = Window::new(start, handle, dark).and_then(|window| {
+    let made = Window::new(start, handle, look).and_then(|window| {
         OPEN.with_borrow_mut(|open| open.push(window.clone()));
         window.build(view)?;
         window.place()
@@ -176,6 +180,18 @@ pub fn restyle_all(is_right_to_left: bool, press_keys: &str, scale: f64) {
         let is_resized = window.wanted_scale.replace(scale) != scale;
         reported(window.build(view).and_then(|()| if is_resized { window.place() } else { window.fit() }));
     }
+}
+
+/// The fonts are others now.
+pub(crate) fn build_all() {
+    for window in OPEN.with_borrow(Clone::clone) {
+        reported(window.build(window.start.panel.view()).and_then(|()| window.fit()));
+    }
+}
+
+/// Whether things move can have changed.
+pub(crate) fn hold_still_all() {
+    OPEN.with_borrow(Clone::clone).iter().for_each(|window| reported(window.hold_still()));
 }
 
 /// Asks in this window. `then` comes after a yes to all. Each is a title, a text, yes and no.
@@ -242,14 +258,17 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
             (WM_ERASEBKGND, Some(window)) => {
                 let mut area = RECT::default();
                 GetClientRect(handle, &mut area);
-                let brush = CreateSolidBrush(look::window_colour(window.dark.get()));
+                let brush = CreateSolidBrush(window.look.get().back());
                 FillRect(w as HDC, &area, brush);
                 DeleteObject(brush);
                 return 1;
             }
-            (WM_SETTINGCHANGE, Some(window)) if window.start.dark.is_none() && window.dark.get() != is_dark() => {
-                window.dark.set(is_dark());
-                reported(colour(handle, window.root(), window.dark.get()));
+            (WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED, Some(window)) => {
+                let new = Look::now(window.start.dark);
+                if window.look.replace(new) != new {
+                    reported(colour(handle, window.root(), new));
+                }
+                reported(window.hold_still());
             }
             // The app decides, and then calls `close`.
             (WM_CLOSE, Some(window)) => {
@@ -267,7 +286,7 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
 }
 
 impl Window {
-    fn new(start: Small, handle: HWND, dark: bool) -> Result<Rc<Self>> {
+    fn new(start: Small, handle: HWND, look: Look) -> Result<Rc<Self>> {
         let (inside, source, hosted) = host(handle)?;
         let (scale, is_right_to_left, press_keys) = (start.scale, start.is_right_to_left, start.press_keys.clone());
         Ok(Rc::new(Self {
@@ -283,7 +302,9 @@ impl Window {
             is_right_to_left: Cell::new(is_right_to_left),
             press_keys: RefCell::new(press_keys),
             opened: Instant::now(),
-            dark: Cell::new(dark),
+            look: Cell::new(look),
+            is_still: Cell::new(false),
+            held: Held::default(),
             hearing: RefCell::new(None),
             picture: RefCell::new(None),
         }))
@@ -292,6 +313,14 @@ impl Window {
     /// What everything is in. It stays when the page changes.
     fn root(&self) -> &FrameworkElement {
         self.root.get().expect("it is made before the window is shown")
+    }
+
+    fn hold_still(&self) -> Result<()> {
+        let is_still = motion::is_off();
+        match self.root.get() {
+            Some(root) if self.is_still.replace(is_still) != is_still => if is_still { self.held.hold(root) } else { self.held.let_go() },
+            _ => Ok(()),
+        }
     }
 
     /// Tells the app, and shows what became of it. The app can close the window meanwhile.
@@ -323,13 +352,7 @@ impl Window {
             let view = self.shown.borrow();
             (view.width, view.height, view.is_in_corner)
         };
-        // SAFETY: the window is open, and the structure has its size.
-        let free = unsafe {
-            let mut monitor: MONITORINFO = std::mem::zeroed();
-            monitor.cbSize = size_of::<MONITORINFO>() as u32;
-            GetMonitorInfoW(MonitorFromWindow(self.handle, MONITOR_DEFAULTTOPRIMARY), &mut monitor);
-            monitor.rcWork
-        };
+        let free = free_area(self.handle);
         let height = match height {
             Some(height) => height,
             None => {
@@ -340,17 +363,19 @@ impl Window {
                 root.DesiredSize()?.Height.ceil() as i32
             }
         };
-        self.scale.set(scale_that_fits(self.wanted_scale.get(), self.dots() / self.scale.get(), height, free.bottom - free.top));
+        let dots = self.dots() / self.scale.get();
+        self.scale.set(scale_that_fits(self.wanted_scale.get(), dots, height, free.bottom - free.top));
         let (width, height) = self.outside(width, height);
-        let (width, height) = (width.min(free.right - free.left), height.min(free.bottom - free.top));
         let edge = (16.0 * self.dots()) as i32;
         let at = if in_corner {
             (free.right - width - edge, free.bottom - height - edge)
         } else {
             (free.left + (free.right - free.left - width) / 2, free.top + (free.bottom - free.top - height) / 2)
         };
+        let (left, width) = kept_inside(at.0, width, (free.left, free.right), dots);
+        let (top, height) = kept_inside(at.1, height, (free.top, free.bottom), dots);
         // SAFETY: the window is open.
-        unsafe { SetWindowPos(self.handle, null_mut(), at.0, at.1, width, height, SWP_NOZORDER | SWP_NOACTIVATE) };
+        unsafe { SetWindowPos(self.handle, null_mut(), left, top, width, height, SWP_NOZORDER | SWP_NOACTIVATE) };
         self.fit()
     }
 
@@ -375,10 +400,13 @@ impl Window {
         }
         self.picture.replace(None);
         let whole: FrameworkElement = load(&write_view(&view))?;
+        self.held.forget();
+        self.is_still.set(motion::is_off());
+        self.held.hold(&whole)?;
         if self.root.get().is_none() {
             let root: FrameworkElement = load("<Grid Background=\"{ThemeResource WindowFill}\"/>")?;
             let _ = self.root.set(root);
-            colour(self.handle, self.root(), self.dark.get())?;
+            colour(self.handle, self.root(), self.look.get())?;
             self.source.SetContent(&self.root().cast::<UIElement>()?)?;
             let id = self.start.id;
             if view.moves_anywhere {
@@ -569,6 +597,7 @@ impl Window {
                 },
             ),
             Shown::Choice { .. } => {
+                stay_flat(&find(root, id)?)?;
                 find::<Selector>(root, id)?.SelectionChanged(&SelectionChangedEventHandler::new(move |sender, _| {
                     let index = sender.ok()?.cast::<Selector>()?.SelectedIndex()?;
                     reported(with(window, |window| {
@@ -856,7 +885,7 @@ fn write_view(view: &View) -> String {
     }
     let mut buttons = String::new();
     for button in &view.buttons {
-        let style = if button.is_main { " Style=\"{StaticResource AccentButtonStyle}\"" } else { "" };
+        let style = if button.is_main { " Style=\"{StaticResource MainButton}\"" } else { "" };
         write!(buttons, "<Button x:Name=\"{}\" MinWidth=\"96\"{style}/>", button.id).unwrap();
     }
     format!(
@@ -891,7 +920,7 @@ fn write_control(id: &str, name: &str, control: &Shown) -> String {
             )
         }
         Shown::Button { is_main, .. } => {
-            let style = if *is_main { " Style=\"{StaticResource AccentButtonStyle}\"" } else { "" };
+            let style = if *is_main { " Style=\"{StaticResource MainButton}\"" } else { "" };
             format!("<Button x:Name=\"{id}\" MinWidth=\"96\"{style}/>")
         }
         Shown::Shortcut(_) => {

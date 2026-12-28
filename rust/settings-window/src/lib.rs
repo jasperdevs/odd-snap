@@ -22,6 +22,7 @@ mod keys;
 mod lists;
 mod logos;
 mod look;
+mod motion;
 mod page;
 mod small;
 mod tags;
@@ -37,8 +38,12 @@ pub use dialogs::choose_folder;
 pub use history::{history_changed, index_changed, set_history, Answer, Delete, Shelf};
 pub use keys::when_listening;
 #[doc(hidden)]
+pub use look::try_fonts;
+#[doc(hidden)]
+pub use motion::{try_slides, try_to_hold};
+#[doc(hidden)]
 pub use window::try_page;
-pub use window::{close, handle, keep_out, open, refresh, Start};
+pub use window::{close, follow, handle, keep_out, open, refresh, Start};
 
 /// True when the message was for the controls of one of the windows. It is done then.
 pub fn takes(message: &windows_sys::Win32::UI::WindowsAndMessaging::MSG) -> bool {

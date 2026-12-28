@@ -5,6 +5,8 @@ use crate::bindings::*;
 use crate::cards::{self, CARDS};
 use crate::dates::WindowsDates;
 use crate::logos;
+use crate::look::stay_flat;
+use crate::motion::{self, Held};
 use crate::window::{with, Window};
 use crate::xaml::{boxed, find, load, on_click, reported, routed, set_text, show};
 use oddsnap_core::image::Image;
@@ -210,10 +212,21 @@ fn with_history(run: impl FnOnce(&Window, &Gallery) -> Result<()>) -> Result<()>
 
 /// Between the captures and the settings.
 pub fn show_settings(page: &FrameworkElement, settings: bool) -> Result<()> {
-    let to: ToggleButton = find(page, if settings { "h_to_settings" } else { "h_to_captures" })?;
+    let mut tabs = [("h_to_captures", "h_captures"), ("h_to_settings", "h_settings")];
+    if !settings {
+        tabs.reverse();
+    }
+    let [(from, _), (to, view)] = tabs;
+    let (to, view): (ToggleButton, UIElement) = (find(page, to)?, find(page, view)?);
+    let is_new = view.Visibility()? == Visibility::Collapsed;
     to.SetIsChecked(&PropertyValue::CreateBoolean(true)?.cast::<IReference<bool>>()?)?;
     for (name, shown) in [("h_settings", settings), ("h_captures", !settings), ("h_buttons", !settings)] {
         show(&find::<UIElement>(page, name)?, shown)?;
+    }
+    // Pressing the tab comes here again, and by then the view is there.
+    if is_new {
+        motion::slide(&view, if settings { motion::From::End } else { motion::From::Start })?;
+        motion::move_bar(&find::<DependencyObject>(page, from)?, &to.cast()?, 'X')?;
     }
     Ok(())
 }
@@ -261,6 +274,11 @@ fn code_picture(note: &Note) -> Option<Image> {
 impl Window {
     pub fn history_timer(&self, id: usize) -> Result<()> {
         with_history(|window, history| match id {
+            // The page is only made ahead. It reads everything once someone looks at it.
+            CHANGED | INDEX if history.asked.get() == 0 => {
+                history.index_waits.set(false);
+                Ok(())
+            }
             TYPED => history.typed(window),
             FILES if is_there(window.page.get()) => {
                 history.shelf.look_at_files(false);
@@ -343,7 +361,9 @@ impl Gallery {
             })
         })?;
         let chosen = |name: &'static str, run: fn(&Gallery, &Window, usize) -> Result<()>| {
-            self.find::<Selector>(name)?.SelectionChanged(&SelectionChangedEventHandler::new(move |list, _| {
+            let list: Selector = self.find(name)?;
+            stay_flat(&list.cast()?)?;
+            list.SelectionChanged(&SelectionChangedEventHandler::new(move |list, _| {
                 let index = list.ok()?.cast::<Selector>()?.SelectedIndex()?;
                 reported(with_history(|window, history| match usize::try_from(index) {
                     Ok(index) if !history.filling.get() => run(history, window, index),
@@ -724,6 +744,7 @@ impl Gallery {
             Some(i) => old.swap_remove(i),
             None => {
                 let element: FrameworkElement = load(&xaml)?;
+                Held::default().hold(&element)?;
                 let waits = if let Some(Item::File(entry)) = &item { Some(entry.clone()) } else { None };
                 if let Some(item) = &item {
                     listen_to(&element, &key, item)?;
@@ -929,6 +950,7 @@ impl Gallery {
         let exists = std::path::Path::new(&entry.path).exists();
         let list = menu(&entry, exists, self.shelf.is_uploading(&entry), &window.texts());
         let made: MenuFlyout = load(&cards::menu(&list))?;
+        made.SetAreOpenCloseAnimationsEnabled(!motion::is_off())?;
         let listen = |item: MenuFlyoutItemBase, action: Action| -> Result<()> {
             let key = key.to_owned();
             item.cast::<MenuFlyoutItem>()?.Click(&routed(move |_| {

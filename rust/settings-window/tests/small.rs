@@ -4,13 +4,16 @@
 use oddsnap_languages::Texts;
 use oddsnap_pages::{Usual, Values};
 use oddsnap_panels::{how_it_works, Event, News, Note, Reading, Setup, Smaller, View};
-use oddsnap_settings_window::{try_page, try_view};
+use oddsnap_settings_window::{try_fonts, try_page, try_slides, try_to_hold, try_view};
 
 /// One test, because the controls only work on one thread at a time.
 #[test]
 fn windows_can_read_what_is_written() {
     read_small_windows();
     read_every_page();
+    try_slides().unwrap();
+    hold_what_windows_moves();
+    letters_follow_the_language();
 }
 
 fn read_small_windows() {
@@ -43,6 +46,21 @@ fn read_every_page() {
             for dark in [true, false] {
                 try_page(page, &texts, dark).unwrap_or_else(|error| panic!("{language} {}: {error}", page.title));
             }
+        }
+    }
+}
+
+/// Only what is in the styles of Windows can say whether it holds still, and that is there without a window.
+fn hold_what_windows_moves() {
+    let [held, after, again] = try_to_hold().unwrap();
+    assert_eq!((held, again), (0, 0));
+    assert!(after > 20, "{after}");
+}
+
+fn letters_follow_the_language() {
+    for (language, font) in [("ja", "Yu Gothic UI"), ("ko", "Malgun Gothic"), ("en", "Microsoft YaHei UI"), ("zh-Hant", "Microsoft YaHei UI")] {
+        for (control, fonts) in try_fonts(language).unwrap() {
+            assert_eq!(fonts.split(", ").nth(2), Some(font), "{language} {control}: {fonts}");
         }
     }
 }
