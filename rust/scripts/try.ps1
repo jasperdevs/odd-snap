@@ -1,0 +1,112 @@
+# Starts the real program as somebody new would, uses it and takes pictures of what it shows. Only for GitHub's machines,
+# on Windows, Linux and macOS: it opens windows and makes sounds.
+#
+#   scripts/try.ps1 -Program <file> -Pictures <folder>
+param(
+    [Parameter(Mandatory)] [string] $Program,
+    [Parameter(Mandatory)] [string] $Pictures
+)
+
+$ErrorActionPreference = 'Stop'
+if (-not $env:CI) { throw 'This is only for a machine of GitHub. It opens windows.' }
+$Program = Resolve-Path $Program
+New-Item -ItemType Directory -Force $Pictures | Out-Null
+$Pictures = Resolve-Path $Pictures
+$roaming = if ($IsWindows) { $env:APPDATA } elseif ($IsMacOS) { "$HOME/Library/Application Support" } elseif ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { "$HOME/.config" }
+# The name of the test version, see `program.rs`.
+$data = Join-Path $roaming 'OddSnap Rust test'
+if (Test-Path $data) { throw "It is already in use here: $data" }
+
+if ($IsWindows) { Add-Type -AssemblyName System.Windows.Forms, System.Drawing }
+
+function Save-Look([string] $name, [double] $seconds) {
+    Start-Sleep -Milliseconds ($seconds * 1000)
+    $file = Join-Path $Pictures "$name.png"
+    if ($IsMacOS) { screencapture -x $file; return }
+    if ($IsLinux) { import -window root $file; return }
+    $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $picture = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height)
+    $graphics = [System.Drawing.Graphics]::FromImage($picture)
+    $graphics.CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+    $picture.Save($file)
+    $graphics.Dispose()
+    $picture.Dispose()
+}
+
+$script:count = 0
+function Start-App([string[]] $arguments) {
+    $script:count++
+    $output = Join-Path $Pictures "output-$script:count"
+    $options = @{ FilePath = $Program; PassThru = $true; RedirectStandardError = "$output.txt" }
+    if ($arguments) { $options.ArgumentList = $arguments }
+    Start-Process @options
+}
+
+function Assert-Runs($app, [string] $when) {
+    if (-not $app.HasExited) { return }
+    Save-Look 'closed' 0
+    Get-ChildItem $Pictures -Filter output-*.txt | Get-Content | Write-Host
+    Get-ChildItem (Join-Path $data 'logs') -ErrorAction Ignore | Get-Content -Tail 60 | Write-Host
+    throw "It closed $when, with $($app.ExitCode)."
+}
+
+function Stop-App($app) {
+    if (-not $app.HasExited) { $app.Kill(); $app.WaitForExit() }
+    Start-Sleep 1
+}
+
+$app = Start-App
+Save-Look '1-first-start' 8
+Assert-Runs $app 'at the first start'
+Stop-App $app
+
+New-Item -ItemType Directory -Force $data | Out-Null
+'{"HasCompletedSetup":true,"WriteDiagnosticLogs":true}' | Set-Content (Join-Path $data 'settings.json')
+$app = Start-App
+Save-Look '2-started' 5
+Assert-Runs $app 'with settings'
+
+# Each of these goes to the one that runs.
+$steps = @(@('settings', 4), @('fullscreen', 1.5), @('history', 3), @('capture', 3))
+$number = 3
+foreach ($step in $steps) {
+    $other = Start-App $step[0]
+    Save-Look "$number-$($step[0])" $step[1]
+    if (-not $other.WaitForExit(10000)) { throw "A second one with '$($step[0])' did not end." }
+    Assert-Runs $app "after '$($step[0])'"
+    $number++
+}
+
+if ($IsLinux) {
+    xdotool mousemove 500 300 mousedown 1 mousemove 600 380 mousemove 900 600
+    Save-Look '7-selecting' 1
+    xdotool mouseup 1
+    Save-Look '8-captured' 2
+    Assert-Runs $app 'after a capture'
+}
+if ($IsWindows) {
+    Add-Type -Namespace Try -Name Mouse -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, nuint extra);
+'@
+    [Try.Mouse]::SetCursorPos(300, 250) | Out-Null
+    [Try.Mouse]::mouse_event(2, 0, 0, 0, 0)
+    foreach ($step in 1..10) { [Try.Mouse]::mouse_event(1, 30, 20, 0, 0); Start-Sleep -Milliseconds 30 }
+    Save-Look '7-selecting' 0.5
+    [Try.Mouse]::mouse_event(4, 0, 0, 0, 0)
+    Save-Look '8-captured' 2
+    Assert-Runs $app 'after a capture'
+}
+Stop-App $app
+
+$logs = Join-Path $data 'logs'
+if (Test-Path $logs) {
+    Copy-Item $logs (Join-Path $Pictures 'logs') -Recurse
+    Get-ChildItem $logs | Get-Content | Select-String 'perf\.|ERROR|WARN' | ForEach-Object { $_.Line }
+}
+$saved = @(Get-ChildItem $data -Filter *.png -Recurse -ErrorAction Ignore)
+"Saved: $($saved.FullName -join ', ')"
+# A Mac asks its user first, and on GitHub's machines nobody answers.
+if ($saved.Count -eq 0) {
+    if ($IsMacOS) { Write-Host '::warning::No picture was saved.' } else { throw 'No picture was saved.' }
+}

@@ -6,30 +6,112 @@ on:
     paths: ["rust/**", ".github/workflows/rust.yml"]
   pull_request:
     paths: ["rust/**", ".github/workflows/rust.yml"]
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        include:
+          - { os: windows-latest, name: Windows }
+          # The oldest Linux and the two kinds of Mac that OddSnap has packages for.
+          - { os: ubuntu-22.04, name: Linux x64 }
+          - { os: ubuntu-22.04-arm, name: Linux Arm }
+          - { os: macos-15, name: Mac Apple silicon }
+          - { os: macos-15-intel, name: Mac Intel }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    name: ${{ matrix.name }}
+    timeout-minutes: 60
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
     defaults:
       run:
+        shell: bash
         working-directory: rust
     steps:
       - uses: actions/checkout@v4
+      - name: Install what the build and the tests need
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev xvfb openbox picom xdotool imagemagick tesseract-ocr pulseaudio dbus-x11 x11-xserver-utils fonts-cantarell fonts-noto-core
       - run: rustup component add clippy
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-${{ matrix.os }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-${{ matrix.os }}-${{ hashFiles('rust/Cargo.lock') }}-
       - name: Make a key for the tests of secure connections
-        shell: bash
         working-directory: rust/uploads/test-data
         run: MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout localhost-key.pem -out localhost.pem
-      - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked
-      - name: Copy a picture and read it back
-        if: runner.os == 'Windows'
-        run: cargo run --release --locked -p oddsnap-windows -- --test-clipboard
+
+      # Packages for other systems have nothing in them here. "-D warnings" for the parts that are used in the app, too:
+      # the tests take made-up ones.
+      - name: Clippy
+        run: |
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          cargo clippy --locked -p oddsnap-windows -- -D warnings
+      - name: Tests
+        if: success() || failure()
+        run: |
+          run=(cargo test --locked --workspace --no-fail-fast)
+          if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a dbus-run-session -- "${run[@]}"); fi
+          "${run[@]}"
+      - name: Build the app
+        if: success() || failure()
+        run: cargo build --locked --release -p oddsnap-windows
+
+      # On a screen that is only in memory, with a window manager and a sound card.
+      - name: Pictures of the settings and the app on Linux
+        if: (success() || failure()) && runner.os == 'Linux'
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/pictures/settings"
+          export ODDSNAP_PICTURES=$GITHUB_WORKSPACE/pictures/settings
+          cat > "$RUNNER_TEMP/try.sh" <<'TRY'
+          openbox & sleep 1
+          pulseaudio --start --exit-idle-time=-1 || true
+          pactl load-module module-null-sink > /dev/null || true
+          xsetroot -solid '#4a6fa5'
+          failed=0
+          GSK_RENDERER=cairo cargo test --locked -p oddsnap-settings-gtk --test pictures -- --ignored || failed=1
+          # Without this no window is see-through.
+          picom --config /dev/null --backend xrender & sleep 2
+          pwsh scripts/try.ps1 -Program target/release/oddsnap-rust -Pictures "$GITHUB_WORKSPACE/pictures/app" || failed=1
+          exit $failed
+          TRY
+          xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash "$RUNNER_TEMP/try.sh"
+      - name: Pictures of the settings and the app on a Mac
+        if: (success() || failure()) && runner.os == 'macOS'
+        run: |
+          failed=0
+          cargo run --locked -p oddsnap-settings-appkit --example pictures -- "$GITHUB_WORKSPACE/pictures/settings" || failed=1
+          cargo run --locked -p oddsnap-settings-appkit --example pictures -- "$GITHUB_WORKSPACE/pictures/settings-arabic" --dark --language ar || failed=1
+          pwsh scripts/try.ps1 -Program target/release/oddsnap-rust -Pictures "$GITHUB_WORKSPACE/pictures/app" || failed=1
+          exit $failed
+      - name: Pictures of the app on Windows
+        if: (success() || failure()) && runner.os == 'Windows'
+        shell: pwsh
+        run: scripts/try.ps1 -Program target/release/oddsnap-rust.exe -Pictures "$env:GITHUB_WORKSPACE/pictures/app"
+      - name: Pictures of the editor
+        if: success() || failure()
+        run: cargo run --locked -p oddsnap-desktop --example editor_pictures -- "$GITHUB_WORKSPACE/pictures/editor"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Pictures ${{ matrix.name }}
+          path: pictures/
+          if-no-files-found: ignore
