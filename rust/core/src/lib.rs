@@ -24,6 +24,7 @@ pub mod prompt;
 pub mod preview;
 pub mod quick_bar;
 pub mod read_text;
+pub mod readable;
 pub mod preview_buttons;
 pub mod settings;
 pub mod shape;

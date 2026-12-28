@@ -61,7 +61,7 @@ pub fn tip(look: &Look, fonts: &mut dyn Fonts, text: &str) -> (i32, i32) {
 }
 
 pub fn draw_tip(to: &mut Canvas, look: &Look, fonts: &mut dyn Fonts, text: &str, at: Rect) {
-    to.fill_round(at, CONTROL_RADIUS as f32 * look.scale, look.surface);
+    to.surface(at, CONTROL_RADIUS as f32 * look.scale, look);
     let mask = fonts.draw(text, &tip_style(look));
     to.fill_mask(&mask.cover, Rect::new(at.x + look.px(8), at.y + look.px(4), mask.width, mask.height), look.text);
 }
@@ -84,10 +84,10 @@ pub fn size_label(look: &Look, fonts: &mut dyn Fonts, selection: Rect, detail: O
 }
 
 pub fn draw_size(to: &mut Canvas, look: &Look, fonts: &mut dyn Fonts, selection: Rect, detail: Option<&str>, at: Rect) {
-    to.fill_round(at, CONTROL_RADIUS as f32 * look.scale, look.surface);
+    to.surface(at, CONTROL_RADIUS as f32 * look.scale, look);
     let mut y = at.y + look.px(4);
     let size = size_text(selection);
-    for (text, color) in std::iter::once((size.as_str(), look.text)).chain(detail.map(|detail| (detail, look.muted))) {
+    for (text, color) in std::iter::once((size.as_str(), look.text)).chain(detail.map(|detail| (detail, look.quiet()))) {
         let text = fonts.draw(text, &size_style(look));
         to.fill_mask(&text.cover, Rect::new(at.x + look.px(8), y, text.width, text.height), color);
         y += text.height - 1;
@@ -112,7 +112,7 @@ pub fn draw_lens(
     let size = look.px(LENS);
     let lens = Rect::new(at.x + PAD, at.y + PAD, size, size);
     let radius = look.px(SURFACE_RADIUS) as f32;
-    to.fill_round(lens, radius, look.surface);
+    to.surface(lens, radius, look);
     let cell = 10;
     let middle = GRID / 2 * cell;
     to.fill_round_with(lens.grow(-2), radius - 2.0, |x, y| {
@@ -145,7 +145,7 @@ pub fn draw_lens(
     let pixel = picture(pointer).unwrap_or(0);
     let [b, g, r, _] = pixel.to_le_bytes();
     let info = Rect::new(lens.x, lens.bottom() + look.px(INFO_GAP), size, look.px(INFO));
-    to.fill_round(info, radius, look.surface);
+    to.surface(info, radius, look);
     let lines = [(format!("#{}", hex(pixel)), Style::bold(14.0 * look.scale), 5), (format!("{r}, {g}, {b}"), Style::plain(12.0 * look.scale), 25)];
     for (text, style, y) in lines {
         let text = fonts.draw(&text, &style);

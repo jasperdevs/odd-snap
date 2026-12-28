@@ -429,7 +429,7 @@ impl Recent {
         if self.rows.is_empty() {
             let text = fonts.draw(&self.texts.translate("No recent captures"), &style(look, 14.0));
             let at = Rect::new((w - text.width) / 2, list.y + (list.h - text.height) / 2, text.width, text.height);
-            to.fill_mask(&text.cover, at, quiet(look));
+            to.fill_mask(&text.cover, at, look.quiet());
         }
         self.draw_top(&mut to, icons, fonts);
         self.draw_bottom(&mut to, fonts);
@@ -449,9 +449,9 @@ impl Recent {
     fn draw_button(&self, to: &mut Canvas, icons: &mut IconCache, hit: Hit, icon: &str) {
         let (area, size) = (self.area_of(hit), self.look.px(16));
         if self.hovered == Some(hit) {
-            to.fill_round(area, self.radius(), self.look.hover);
+            to.hover(area, self.radius(), &self.look);
         }
-        let ink = if self.is_down(hit) { quiet(&self.look) } else { self.look.text };
+        let ink = if self.is_down(hit) { self.look.quiet() } else { self.look.text };
         to.fill_mask(icons.get(icon, false, size), in_middle(area, size, size), ink);
     }
 
@@ -496,7 +496,7 @@ impl Recent {
         let status = wrap(fonts, &self.status, &style, room.max(1), 1).remove(0);
         let status = fonts.draw(&status, &style);
         let at = self.turned(Rect::new(left, link.y + (link.h - status.height) / 2, status.width, status.height));
-        to.fill_mask(&status.cover, at, quiet(look));
+        to.fill_mask(&status.cover, at, look.quiet());
     }
 
     fn draw_row(&self, to: &mut Canvas, i: usize, icons: &mut IconCache, fonts: &mut dyn Fonts) {
@@ -505,7 +505,7 @@ impl Recent {
         let is_hovered = matches!(self.hovered, Some(Hit::Row(n) | Hit::Copy(n) | Hit::More(n)) if n == i);
         let is_selected = self.selected == Some(i);
         if is_hovered || is_selected {
-            to.fill_round(row, self.radius(), look.hover);
+            to.hover(row, self.radius(), look);
         }
         // From the start of the row, whichever side that is.
         let inside = |x: i32, y: i32, w: i32, h: i32| self.turned(Rect::new(px(EDGE) + x, row.y + y, w, h));
@@ -514,6 +514,7 @@ impl Recent {
         }
         let place = inside(px(12), px(8), px(SMALL.0), px(SMALL.1));
         to.fill_round(place, self.radius(), look.hover);
+        to.edge(place, self.radius(), look);
         match self.pictures.get(&picture_key(entry)) {
             Some(small) => to.fill_round_with(place, self.radius(), |x, y| {
                 let pixel = small.pixels[((y - place.y) * small.width + x - place.x) as usize];
@@ -527,7 +528,7 @@ impl Recent {
         }
         let start = px(12 + SMALL.0 + 12);
         let room = (row.w - start - px(8) - px(BUTTON) * 2 - px(8)).max(1);
-        let lines = [(&entry.file_name, 14.0, look.text, px(20)), (&self.when[i], 12.0, quiet(look), px(16))];
+        let lines = [(&entry.file_name, 14.0, look.text, px(20)), (&self.when[i], 12.0, look.quiet(), px(16))];
         let mut y = (row.h - px(20) - px(16)) / 2;
         for (text, size, ink, height) in lines {
             let style = style(look, size);
@@ -572,11 +573,6 @@ fn picture_key(entry: &Entry) -> String {
 
 fn in_middle(area: Rect, w: i32, h: i32) -> Rect {
     Rect::new(area.x + (area.w - w) / 2, area.y + (area.h - h) / 2, w, h)
-}
-
-/// For what is less important, but still has to be read.
-fn quiet(look: &Look) -> Color {
-    Color { a: if look.text.r > 128 { 197 } else { 158 }, ..look.text }
 }
 
 #[cfg(test)]

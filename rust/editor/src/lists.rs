@@ -134,7 +134,7 @@ impl Layout {
 
     fn draw_search(&self, ink: &mut Ink, search: &Line, hint: &str) {
         let (area, look, font) = (self.search(), ink.look, body(ink.look));
-        ink.control(area, look.hover);
+        ink.field(area);
         // A line in the accent color that follows the round corners below.
         let (line, radius) = (self.px(2), CONTROL_RADIUS as f32 * self.scale);
         let from = area.bottom() - line;
@@ -168,7 +168,7 @@ impl Layout {
         for (place, name) in list.found.iter().skip(list.first).take(ROWS_OF_FONTS).enumerate() {
             let (row, is_hovered, is_favorite) = (self.item(place), list.hovered == Some(list.first + place), (list.is_favorite)(name));
             if *name == list.chosen || is_hovered {
-                ink.control(Rect::new(row.x, row.y + 1, row.w, row.h - 2), look.hover);
+                ink.hover(Rect::new(row.x, row.y + 1, row.w, row.h - 2));
             }
             if *name == list.chosen {
                 let (wide, high) = (3.0 * self.scale, 16.0 * self.scale);
@@ -196,7 +196,7 @@ impl Layout {
         for (place, emoji) in found.iter().skip(first * COLUMNS).take(ROWS_OF_EMOJIS * COLUMNS).enumerate() {
             let area = self.item(place);
             if hovered == Some(first * COLUMNS + place) {
-                ink.control(area.grow(3), look.hover);
+                ink.hover(area.grow(3));
             }
             match pictures.get(ink.fonts, emoji, self.px(EMOJI)) {
                 Some(picture) => draw_picture(ink, picture, area),

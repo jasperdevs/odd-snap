@@ -178,7 +178,7 @@ impl Layout {
             }
         }
         let save = self.saved(saved.len());
-        ink.control(save, ink.look.hover);
+        ink.field(save);
         ink.icon("plus", false, self.px(16), save, ink.look.text);
 
         for i in 0..LINE_BUTTONS {

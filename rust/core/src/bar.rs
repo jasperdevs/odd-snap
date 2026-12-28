@@ -113,21 +113,12 @@ impl Bar {
     }
 
     pub fn draw(&self, to: &mut Canvas, icons: &mut IconCache, look: &Look, chosen: &str, hovered: Option<usize>, color: Color) {
-        to.fill_round(self.area, look.px(SURFACE_RADIUS) as f32, look.surface);
+        to.surface(self.area, look.px(SURFACE_RADIUS) as f32, look);
         let radius = CONTROL_RADIUS as f32 * look.scale;
         for (i, (action, place)) in self.buttons.iter().enumerate() {
             let is_chosen = matches!(action, Action::Tool(t) if t.id == chosen)
                 || (*action == Action::More && self.rest.iter().any(|t| t.id == chosen));
-            let is_hovered = hovered == Some(i);
-            let mut ink = look.text;
-            if is_chosen {
-                let alpha = if is_hovered { 230 } else { 255 };
-                to.fill_round(*place, radius, Color { a: alpha, ..look.accent });
-                ink = look.on_accent;
-            } else if is_hovered {
-                to.fill_round(*place, radius, look.hover);
-            }
-
+            let ink = to.choice(*place, radius, look, is_chosen, hovered == Some(i));
             let icon = match action {
                 Action::Tool(t) => icon_of(t.id),
                 Action::More => "more",

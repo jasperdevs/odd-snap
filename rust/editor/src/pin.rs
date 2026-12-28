@@ -7,7 +7,7 @@ use crate::show::sample;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::icons::IconCache;
 use oddsnap_core::image::Image;
-use oddsnap_core::look::{Look, CONTROL_RADIUS};
+use oddsnap_core::look::{Color, Look, CONTROL_RADIUS};
 use oddsnap_drawing::Modifiers;
 
 /// The English title of the window.
@@ -137,12 +137,12 @@ impl Pin {
         (self.at.0 + w / 2.0, self.at.1 + h / 2.0)
     }
 
-    /// It is on a monitor with another scale now, where it stays as large as it looked. `screens` may have changed too.
+    /// It is on a monitor with another scale now, where each pixel of it stays one. `screens` may have changed too.
     pub fn set_look(&mut self, look: Look, screens: Rect) -> Moved {
-        let factor = f64::from(look.scale / self.look.scale);
         (self.look, self.screens) = (look, screens);
         let held = if let (Some(Grab::All(..)), Some(p)) = (self.grab, self.pointer) { (f64::from(p.x), f64::from(p.y)) } else { self.at };
-        let moved = self.zoom_around(factor, held);
+        // Only the smallest and the largest size are others there.
+        let moved = self.zoom_around(1.0, held);
         if let Some(Grab::All(x, y)) = &mut self.grab {
             (*x, *y) = (held.0 - self.at.0, held.1 - self.at.1);
         }
@@ -327,25 +327,29 @@ impl Pin {
         let cross = self.icons.get("close", false, icon).to_vec();
         let (radius, middle) = (CONTROL_RADIUS as f32 * self.look.scale, button.w as f32 / 2.0);
         let start = (button.w - icon) / 2;
+        let (back, strength, ink) = match self.look.has_contrast {
+            true => (self.look.surface, 1.0, self.look.text),
+            false => (Color::rgb(32, 32, 32), 200.0 / 255.0, Color::rgb(255, 255, 255)),
+        };
         for y in 0..button.h {
             for x in 0..button.w {
                 let pixel = &mut to[((button.y + y) * place.w + button.x + x) as usize];
                 let from = |at: i32| ((at as f32 + 0.5 - middle).abs() - middle + radius).max(0.0);
                 let cover = (radius - from(x).hypot(from(y)) + 0.5).clamp(0.0, 1.0);
-                *pixel = over(*pixel, 32, cover * 200.0 / 255.0);
+                *pixel = over(*pixel, back, cover * strength);
                 let (cx, cy) = (x - start, y - start);
                 if (0..icon).contains(&cx) && (0..icon).contains(&cy) {
-                    *pixel = over(*pixel, 255, f32::from(cross[(cy * icon + cx) as usize]) / 255.0);
+                    *pixel = over(*pixel, ink, f32::from(cross[(cy * icon + cx) as usize]) / 255.0);
                 }
             }
         }
     }
 }
 
-/// A gray on a pixel that can be see-through.
-fn over(under: u32, gray: u8, cover: f32) -> u32 {
+/// A color on a pixel that can be see-through.
+fn over(under: u32, color: Color, cover: f32) -> u32 {
     let mix = |shift: u32, new: f32| (((under >> shift & 255) as f32 * (1.0 - cover) + new * cover).round() as u32) << shift;
-    mix(24, 255.0) | mix(16, gray.into()) | mix(8, gray.into()) | mix(0, gray.into())
+    mix(24, 255.0) | mix(16, color.r.into()) | mix(8, color.g.into()) | mix(0, color.b.into())
 }
 
 #[cfg(test)]
@@ -419,14 +423,26 @@ mod tests {
     }
 
     #[test]
-    fn another_monitor_shows_it_as_large_as_before() {
+    fn another_monitor_shows_the_same_pixels() {
+        let all = Rect::new(0, 0, 4000, 4000);
         let mut one = pin(200, 100);
         one.press(at(450, 400));
-        one.set_look(look(2.0), Rect::new(0, 0, 4000, 4000));
-        assert_eq!(one.place(), Rect::new(350, 300, 400, 200));
+        assert!(one.set_look(look(2.0), all).is_drawn);
+        assert_eq!(one.place(), Rect::new(400, 350, 200, 100));
         // It is still held at the same part of the picture.
         one.moved(at(460, 400));
-        assert_eq!(one.place(), Rect::new(360, 300, 400, 200));
+        assert_eq!(one.place(), Rect::new(410, 350, 200, 100));
+        // One that is too small to be used there grows, and is held at the same part.
+        let mut tiny = pin(200, 100);
+        (0..60).for_each(|_| {
+            tiny.key(keys::MINUS, NONE);
+        });
+        assert_eq!(tiny.place(), Rect::new(452, 376, 96, 48));
+        tiny.press(at(500, 400));
+        tiny.set_look(look(2.0), all);
+        assert_eq!(tiny.place(), Rect::new(404, 352, 192, 96));
+        tiny.moved(at(510, 400));
+        assert_eq!(tiny.place(), Rect::new(414, 352, 192, 96));
     }
 
     #[test]

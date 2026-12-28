@@ -5,6 +5,7 @@ use crate::geometry::{Point, Rect};
 use crate::icons::IconCache;
 use crate::image::Image;
 use crate::look::{Color, Look, CONTROL_RADIUS, SURFACE_RADIUS};
+use crate::readable::Readable;
 use crate::text::{Fonts, Style};
 use crate::tools::{icon_of, Tool};
 
@@ -89,6 +90,17 @@ impl QuickBar {
         self.buttons.iter().map(|button| (button.tool, button.label.as_str(), button.area))
     }
 
+    /// What a screen reader is told. One for each button.
+    pub fn readable(&self) -> Vec<Readable> {
+        let one = |(i, button): (usize, &Button)| Readable {
+            name: button.label.clone(),
+            place: button.area,
+            has_focus: self.focused == i,
+            ..Readable::default()
+        };
+        self.buttons.iter().enumerate().map(one).collect()
+    }
+
     fn at(&self, p: Point) -> Option<usize> {
         self.buttons.iter().position(|button| button.area.contains(p))
     }
@@ -155,6 +167,7 @@ impl QuickBar {
         let look = &self.look;
         let radius = CONTROL_RADIUS as f32 * look.scale;
         round_window((self.place.w, self.place.h), look.px(SURFACE_RADIUS), look.surface, |to| {
+            to.edge(Rect::new(0, 0, self.place.w, self.place.h), look.px(SURFACE_RADIUS) as f32, look);
             for (i, button) in self.buttons.iter().enumerate() {
                 let area = button.area;
                 if self.shows_focus && self.focused == i {
@@ -162,7 +175,7 @@ impl QuickBar {
                     to.fill_round(area.grow(-look.px(1)), radius, look.surface);
                 }
                 if self.hovered == Some(i) || self.pressed == Some(i) {
-                    to.fill_round(area, radius, look.hover);
+                    to.hover(area, radius, look);
                 }
                 let turned = |x: i32, w: i32| if self.right_to_left { area.x + area.right() - x - w } else { x };
                 let icon = look.px(ICON);

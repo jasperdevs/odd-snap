@@ -7,6 +7,7 @@ use crate::geometry::{Point, Rect};
 use crate::icons::IconCache;
 use crate::image::Image;
 use crate::labels;
+use crate::readable::Readable;
 use crate::look::{Color, Look, CONTROL_RADIUS, SURFACE_RADIUS};
 use crate::text::{Fonts, Style};
 
@@ -35,6 +36,8 @@ pub struct Controls {
     screen: Rect,
     hovered: Option<usize>,
     pressed: Option<usize>,
+    /// By the keyboard.
+    focused: Option<usize>,
     /// Where it was grabbed.
     drag: Option<Point>,
     was_dragged: bool,
@@ -57,7 +60,8 @@ impl Controls {
     pub fn new(look: Look, fonts: &mut dyn Fonts, status: String, dot: Option<Color>, buttons: Vec<Button>, region: Rect, screen: Rect) -> Self {
         let buttons = buttons.into_iter().map(|button| (button, Rect::EMPTY)).collect();
         let mut controls = Self {
-            area: Rect::EMPTY, look, status, dot, buttons, labels: true, region, screen, hovered: None, pressed: None, drag: None, was_dragged: false,
+            area: Rect::EMPTY, look, status, dot, buttons, labels: true, region, screen, hovered: None, pressed: None, focused: None, drag: None,
+            was_dragged: false,
         };
         controls.arrange(fonts);
         controls
@@ -77,7 +81,7 @@ impl Controls {
     pub fn set_buttons(&mut self, fonts: &mut dyn Fonts, dot: Option<Color>, buttons: Vec<Button>) {
         self.dot = dot;
         self.buttons = buttons.into_iter().map(|button| (button, Rect::EMPTY)).collect();
-        (self.hovered, self.pressed) = (None, None);
+        (self.hovered, self.pressed, self.focused) = (None, None, None);
         self.arrange(fonts);
     }
 
@@ -144,7 +148,7 @@ impl Controls {
         let here = |r: Rect| Rect::new(r.x - corner.x, r.y - corner.y, r.w, r.h);
         let area = here(self.area);
         let middle = |h: i32| area.y + (area.h - h) / 2;
-        to.fill_round(area, look.px(SURFACE_RADIUS) as f32, look.surface);
+        to.surface(area, look.px(SURFACE_RADIUS) as f32, look);
         if let Some(color) = self.dot {
             let size = look.px(8);
             to.fill_round(Rect::new(area.x + look.px(16), middle(size), size, size), size as f32 / 2.0, color);
@@ -161,7 +165,10 @@ impl Controls {
                 to.fill_round(place, radius, Color { a, ..look.accent });
                 ink = look.on_accent;
             } else if hovered || pressed {
-                to.fill_round(place, radius, look.hover);
+                to.hover(place, radius, look);
+            }
+            if self.focused == Some(i) {
+                to.focus(place, radius, look);
             }
             let (icon, labeled) = (look.px(ICON), self.labels && button.shows_label);
             let x = if labeled { place.x + look.px(8) } else { place.x + (place.w - icon) / 2 };
@@ -195,6 +202,38 @@ impl Controls {
     /// For the pointer: over a button, or where the bar can be dragged.
     pub fn is_over_button(&self) -> bool {
         self.hovered.is_some()
+    }
+
+    /// The keyboard goes to the next button, or to the one before.
+    pub fn step(&mut self, forwards: bool) {
+        let count = self.buttons.len();
+        self.focused = match self.focused {
+            _ if count == 0 => None,
+            None => Some(if forwards { 0 } else { count - 1 }),
+            Some(i) => Some((i + if forwards { 1 } else { count - 1 }) % count),
+        };
+    }
+
+    /// The button that the keyboard is on.
+    pub fn focused(&self) -> Option<&'static str> {
+        self.focused.map(|i| self.buttons[i].0.id)
+    }
+
+    /// True when it was on a button.
+    pub fn lose_keyboard(&mut self) -> bool {
+        self.focused.take().is_some()
+    }
+
+    /// `corner` is as in `draw`.
+    pub fn readable(&self, corner: Point) -> Vec<Readable> {
+        let one = |(i, (button, place)): (usize, &(Button, Rect))| Readable {
+            name: button.label.clone(),
+            shortcut: button.shortcut.to_owned(),
+            place: Rect::new(place.x - corner.x, place.y - corner.y, place.w, place.h),
+            is_on: false,
+            has_focus: self.focused == Some(i),
+        };
+        self.buttons.iter().enumerate().map(one).collect()
     }
 
     /// Where the user put it, if they did.
@@ -234,6 +273,7 @@ impl Controls {
     /// True when it was on this bar.
     pub fn pointer_pressed(&mut self, p: Point) -> bool {
         self.pressed = self.button_at(p);
+        self.focused = None;
         if self.pressed.is_none() && self.area.contains(p) {
             self.drag = Some(Point { x: p.x - self.area.x, y: p.y - self.area.y });
         }
@@ -316,6 +356,24 @@ mod tests {
         c.pointer_pressed(stop);
         assert_eq!(c.pointer_released(stop), Some("stop"));
         assert!(!c.pointer_pressed(Point { x: 600, y: 500 }));
+    }
+
+    #[test]
+    fn the_keyboard_goes_from_button_to_button() {
+        let mut c = controls(Rect::new(500, 300, 400, 300));
+        assert_eq!(c.focused(), None);
+        c.step(true);
+        assert_eq!(c.focused(), Some("take"));
+        c.step(false);
+        assert_eq!(c.focused(), Some("stop"));
+        c.step(true);
+        let buttons = c.readable(Point { x: c.area.x, y: c.area.y });
+        assert_eq!((buttons[0].name.as_str(), buttons[0].shortcut.as_str(), buttons[0].has_focus, buttons[1].has_focus), ("take", "Esc", true, false));
+        assert!(buttons.iter().all(|button| Rect::new(0, 0, c.area.w, c.area.h).contains(button.middle())));
+        c.pointer_pressed(Point { x: 0, y: 0 });
+        assert!(!c.lose_keyboard());
+        c.step(false);
+        assert_eq!(c.focused(), Some("stop"));
     }
 
     #[test]

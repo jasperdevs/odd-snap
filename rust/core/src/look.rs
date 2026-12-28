@@ -30,6 +30,8 @@ pub struct Look {
     pub muted: Color,
     pub accent: Color,
     pub on_accent: Color,
+    /// The user has a contrast theme. What is a different shade otherwise gets a line around it then.
+    pub has_contrast: bool,
     /// 1 at 96 dots per inch, 1.5 at 150%.
     pub scale: f32,
 }
@@ -47,8 +49,39 @@ impl Look {
             muted: Color::argb(if dark { 135 } else { 114 }, ink, ink, ink),
             accent: readable(accent, on_accent, if dark { 255 } else { 0 }),
             on_accent,
+            has_contrast: false,
             scale,
         }
+    }
+
+    /// Only the colors of a contrast theme: of windows, of what is chosen, and of what is on those.
+    pub fn of_contrast_theme(window: Color, text: Color, chosen: Color, on_chosen: Color, scale: f32) -> Self {
+        Self {
+            surface: window,
+            hover: window,
+            button: window,
+            button_hovered: window,
+            text,
+            muted: text,
+            accent: chosen,
+            on_accent: on_chosen,
+            has_contrast: true,
+            scale,
+        }
+    }
+
+    pub fn is_dark(&self) -> bool {
+        contrast(self.surface, Color::rgb(255, 255, 255)) > contrast(self.surface, Color::rgb(0, 0, 0))
+    }
+
+    /// For text that is less important, but still has to be read.
+    pub fn quiet(&self) -> Color {
+        if self.has_contrast { self.text } else { self.ink(197, 158) }
+    }
+
+    /// White on dark, or black on light, as strong as said for each.
+    pub fn ink(&self, on_dark: u8, on_light: u8) -> Color {
+        if self.is_dark() { Color::argb(on_dark, 255, 255, 255) } else { Color::argb(on_light, 0, 0, 0) }
     }
 
     pub fn px(&self, size: i32) -> i32 {
@@ -88,6 +121,17 @@ pub fn contrast(a: Color, b: Color) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_contrast_theme_uses_only_its_own_colors() {
+        let (window, text) = (Color::rgb(32, 32, 32), Color::rgb(0, 255, 0));
+        let look = Look::of_contrast_theme(window, text, Color::rgb(142, 227, 240), Color::rgb(38, 59, 80), 1.5);
+        assert!(look.is_dark() && look.has_contrast);
+        assert_eq!((look.quiet(), look.muted, look.hover, look.px(2)), (text, text, window, 3));
+        let ordinary = Look::new(false, Color::rgb(0, 95, 184), 1.0);
+        assert!(!ordinary.is_dark() && !ordinary.has_contrast);
+        assert_eq!(ordinary.quiet(), Color::argb(158, 0, 0, 0));
+    }
 
     #[test]
     fn icons_can_be_read_on_every_accent() {

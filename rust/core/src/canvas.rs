@@ -1,7 +1,7 @@
 //! Draws on the pixels of a picture: blue, green, red, alpha, from the top row down.
 
 use crate::geometry::{Point, Rect};
-use crate::look::Color;
+use crate::look::{Color, Look};
 
 pub struct Canvas<'a> {
     pixels: &'a mut [u32],
@@ -17,6 +17,18 @@ fn mix(under: u32, color: Color, cover: u32) -> u32 {
     }
     let part = |shift: u32, over: u8| ((under >> shift & 255) * (255 - alpha) + u32::from(over) * alpha + 127) / 255;
     0xFF00_0000 | part(16, color.r) << 16 | part(8, color.g) << 8 | part(0, color.b)
+}
+
+/// How much of a pixel a box with round corners covers.
+fn covered(area: Rect, radius: f32, x: i32, y: i32) -> f32 {
+    if !area.contains(Point { x, y }) {
+        return 0.0;
+    }
+    let (hw, hh) = (area.w as f32 / 2.0, area.h as f32 / 2.0);
+    let radius = radius.min(hw).min(hh);
+    let dx = ((x - area.x) as f32 + 0.5 - hw).abs() - (hw - radius);
+    let dy = ((y - area.y) as f32 + 0.5 - hh).abs() - (hh - radius);
+    if dx <= 0.0 || dy <= 0.0 { 1.0 } else { (radius - dx.hypot(dy) + 0.5).clamp(0.0, 1.0) }
 }
 
 impl<'a> Canvas<'a> {
@@ -68,6 +80,59 @@ impl<'a> Canvas<'a> {
                 }
             }
         }
+    }
+
+    /// A line just inside of a box with round corners.
+    pub fn ring(&mut self, area: Rect, radius: f32, width: i32, color: Color) {
+        let (shown, inner) = (area.intersect(self.clip), area.grow(-width));
+        for y in shown.y..shown.bottom() {
+            for (x, pixel) in (shown.x..).zip(self.row(y, shown.x, shown.right())) {
+                let cover = covered(area, radius, x, y) - covered(inner, (radius - width as f32).max(0.0), x, y);
+                if cover > 0.0 {
+                    *pixel = mix(*pixel, color, (cover * 255.0 + 0.5) as u32);
+                }
+            }
+        }
+    }
+
+    /// The back of a bar, a menu or a label.
+    pub fn surface(&mut self, area: Rect, radius: f32, look: &Look) {
+        self.fill_round(area, radius, look.surface);
+        self.edge(area, radius, look);
+    }
+
+    /// The line around a surface that a contrast theme has.
+    pub fn edge(&mut self, area: Rect, radius: f32, look: &Look) {
+        if look.has_contrast {
+            self.ring(area, radius, look.px(1), look.text);
+        }
+    }
+
+    /// The back of a button that the pointer is on.
+    pub fn hover(&mut self, area: Rect, radius: f32, look: &Look) {
+        match look.has_contrast {
+            true => self.ring(area, radius, look.px(2), look.accent),
+            false => self.fill_round(area, radius, look.hover),
+        }
+    }
+
+    /// Around the button that the keyboard is on.
+    pub fn focus(&mut self, area: Rect, radius: f32, look: &Look) {
+        self.ring(area.grow(1), radius + 1.0, look.px(2), look.text);
+        self.ring(area.grow(1 - look.px(2)), radius, look.px(1), look.surface);
+    }
+
+    /// The back of one of several choices. Gives the color for what is on it.
+    pub fn choice(&mut self, area: Rect, radius: f32, look: &Look, is_chosen: bool, is_hovered: bool) -> Color {
+        if is_chosen {
+            let a = if is_hovered && !look.has_contrast { 230 } else { 255 };
+            self.fill_round(area, radius, Color { a, ..look.accent });
+            return look.on_accent;
+        }
+        if is_hovered {
+            self.hover(area, radius, look);
+        }
+        look.text
     }
 
     /// `mask` says for each pixel of an area how much of it is covered.
@@ -153,6 +218,19 @@ mod tests {
             let p = Point { x: i as i32 % 40, y: i as i32 / 40 };
             assert_eq!(*pixel != 0xFF10_2030, clip.contains(p), "{p:?}");
         }
+    }
+
+    #[test]
+    fn in_a_contrast_theme_a_line_shows_where_things_are() {
+        let (black, white, blue) = (Color::rgb(0, 0, 0), Color::rgb(255, 255, 255), Color::rgb(0, 0, 255));
+        let look = Look::of_contrast_theme(black, white, blue, white, 1.0);
+        let mut pixels = vec![0xFF80_8080; 40 * 40];
+        let mut canvas = Canvas::new(&mut pixels, 40, 40, Rect::new(0, 0, 40, 40));
+        canvas.surface(Rect::new(5, 5, 30, 30), 8.0, &look);
+        assert_eq!(canvas.choice(Rect::new(10, 10, 20, 20), 4.0, &look, false, true), white);
+        let at = |x: usize, y: usize| pixels[y * 40 + x] & 0xFF_FFFF;
+        assert_eq!([at(4, 20), at(5, 20), at(6, 20), at(5, 5)], [0x80_8080, 0xFF_FFFF, 0, 0x80_8080]);
+        assert_eq!([at(9, 20), at(10, 20), at(11, 20), at(12, 20), at(20, 20)], [0, 0xFF, 0xFF, 0, 0]);
     }
 
     #[test]

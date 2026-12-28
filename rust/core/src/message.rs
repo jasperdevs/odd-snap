@@ -111,10 +111,8 @@ impl Text {
         let (w, h) = (picture.width, picture.height);
         let mut to = Canvas::new(&mut picture.pixels, w, h, Rect::new(0, 0, w, h));
         let (bold, plain) = (Style::bold(FONT * look.scale), Style::plain(FONT * look.scale));
-        let ink = look.text.r;
-        let quiet = Color::argb(if ink > 128 { 197 } else { 158 }, ink, ink, ink);
         let mut y = at.y;
-        let lines = self.title.iter().map(|l| (l, &bold, look.text)).chain(self.body.iter().map(|l| (l, &plain, quiet)));
+        let lines = self.title.iter().map(|l| (l, &bold, look.text)).chain(self.body.iter().map(|l| (l, &plain, look.quiet())));
         for (i, (line, style, color)) in lines.enumerate() {
             if i > 0 && i == self.title.len() {
                 y += look.px(2);
@@ -128,8 +126,6 @@ impl Text {
 }
 
 pub fn draw(message: &Message, look: &Look, fonts: &mut dyn Fonts, icons: &mut IconCache, can_close: bool) -> Card {
-    let is_dark = look.text.r > 128;
-    let ink = look.text.r;
     let px = |size: i32| look.px(size);
     let (bold, plain) = (Style::bold(FONT * look.scale), Style::plain(FONT * look.scale));
 
@@ -166,7 +162,8 @@ pub fn draw(message: &Message, look: &Look, fonts: &mut dyn Fonts, icons: &mut I
     let radius = CONTROL_RADIUS as f32 * look.scale;
     let mut x = px(16);
     if icon > 0 {
-        let color = match (message.kind, is_dark) {
+        let color = match (message.kind, look.is_dark()) {
+            _ if look.has_contrast => look.text,
             (Kind::Warning, true) => Color::rgb(0xFC, 0xE1, 0),
             (Kind::Warning, false) => Color::rgb(0x9D, 0x5D, 0),
             (_, true) => Color::rgb(0xFF, 0x99, 0xA4),
@@ -189,6 +186,7 @@ pub fn draw(message: &Message, look: &Look, fonts: &mut dyn Fonts, icons: &mut I
     if let Some(picture) = &message.picture {
         let place = turned(Rect::new(x, (h - px(inline.1)) / 2, px(inline.0), px(inline.1)));
         to.fill_round(place, radius, look.hover);
+        to.edge(place, radius, look);
         let room = place.grow(-px(inline.2));
         let share = (f64::from(room.w) / f64::from(picture.width.max(1))).min(f64::from(room.h) / f64::from(picture.height.max(1)));
         let fit = |size: i32, most: i32| ((f64::from(size) * share).round() as i32).clamp(1, most.max(1));
@@ -201,9 +199,8 @@ pub fn draw(message: &Message, look: &Look, fonts: &mut dyn Fonts, icons: &mut I
         x += px(inline.0 + 12);
     }
 
-    let quiet = Color::argb(if is_dark { 197 } else { 158 }, ink, ink, ink);
     let mut y = (h - text_h) / 2;
-    let lines = title.iter().map(|l| (l, &bold, look.text)).chain(body.iter().map(|l| (l, &plain, quiet)));
+    let lines = title.iter().map(|l| (l, &bold, look.text)).chain(body.iter().map(|l| (l, &plain, look.quiet())));
     for (i, (line, style, color)) in lines.enumerate() {
         if i == title.len() && gap > 0 {
             y += px(gap);
@@ -214,7 +211,8 @@ pub fn draw(message: &Message, look: &Look, fonts: &mut dyn Fonts, icons: &mut I
     }
     let action = action.map(|(text, (text_w, text_h))| {
         let place = turned(Rect::new(x, y + px(8), text_w + px(24), px(32)));
-        to.fill_round(place, radius, if is_dark { look.hover } else { look.button });
+        to.fill_round(place, radius, if look.is_dark() { look.hover } else { look.button });
+        to.edge(place, radius, look);
         let mask = fonts.draw(text, &plain);
         to.fill_mask(&mask.cover, Rect::new(place.x + px(12), place.y + (place.h - text_h) / 2, text_w, text_h), look.text);
         place

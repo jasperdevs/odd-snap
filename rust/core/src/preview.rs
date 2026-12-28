@@ -457,17 +457,18 @@ impl Preview {
         if let Some(action) = self.message {
             let radius = CONTROL_RADIUS as f32 * self.look.scale;
             if self.points_at_action {
-                canvas.fill_round(action, radius, self.look.hover);
+                canvas.hover(action, radius, &self.look);
             }
             // Always there, not only while someone points at it.
             for (button, place) in &self.buttons {
                 if self.hovered == Some(*button) {
-                    canvas.fill_round(*place, radius, self.look.hover);
+                    canvas.hover(*place, radius, &self.look);
                 }
                 let size = self.look.px(12);
                 let at = Rect::new(place.x + (place.w - size) / 2, place.y + (place.h - size) / 2, size, size);
                 canvas.fill_mask(icons.get(button.icon(), false, size), at, self.look.text);
             }
+            canvas.edge(Rect::new(0, 0, w, h), self.look.px(SURFACE_RADIUS) as f32, &self.look);
             return round_corners(to, w, self.look.px(SURFACE_RADIUS) as f32);
         }
         let visible = self.buttons_visible(now);
@@ -485,11 +486,17 @@ impl Preview {
             };
             let faded = |c: Color| Color { a: (f32::from(c.a) * opacity + 0.5) as u8, ..c };
             let surface = if active { self.look.button_hovered } else { self.look.button };
-            canvas.fill_round(*place, CONTROL_RADIUS as f32 * self.look.scale, faded(surface));
+            let radius = CONTROL_RADIUS as f32 * self.look.scale;
+            canvas.fill_round(*place, radius, faded(surface));
+            if self.look.has_contrast {
+                let (width, line) = if active { (2, self.look.accent) } else { (1, self.look.text) };
+                canvas.ring(*place, radius, self.look.px(width), faded(line));
+            }
             let size = self.look.px(BUTTON_ICON);
             let at = Rect::new(place.x + (place.w - size) / 2, place.y + (place.h - size) / 2, size, size);
             canvas.fill_mask(icons.get(icon, active, size), at, faded(self.look.text));
         }
+        canvas.edge(Rect::new(0, 0, w, h), self.look.px(SURFACE_RADIUS) as f32, &self.look);
         round_corners(to, w, self.look.px(SURFACE_RADIUS) as f32);
         let dragged = self.drag_visible(now);
         if dragged > 0.0 {

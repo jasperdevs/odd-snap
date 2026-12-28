@@ -77,7 +77,7 @@ impl PromptBar {
     }
 
     pub fn draw(&self, to: &mut Canvas, look: &Look, fonts: &mut dyn Fonts) {
-        to.fill_round(self.area, look.px(SURFACE_RADIUS) as f32, look.surface);
+        to.surface(self.area, look.px(SURFACE_RADIUS) as f32, look);
         let mut write = |to: &mut Canvas, text: &str, place: Rect, color: Color| {
             let mask = fonts.draw(text, &style(look));
             let at = Rect::new(place.x + (place.w - mask.width) / 2, place.y + (place.h - mask.height) / 2, mask.width, mask.height);
@@ -86,14 +86,7 @@ impl PromptBar {
         write(to, &self.prompt.text, self.text, look.text);
         let radius = CONTROL_RADIUS as f32 * look.scale;
         for (i, (place, (name, _))) in self.buttons.iter().zip(&self.prompt.formats).enumerate() {
-            let hovered = self.hovered == Some(i);
-            let mut ink = look.text;
-            if i == self.prompt.chosen {
-                to.fill_round(*place, radius, Color { a: if hovered { 230 } else { 255 }, ..look.accent });
-                ink = look.on_accent;
-            } else if hovered {
-                to.fill_round(*place, radius, look.hover);
-            }
+            let ink = to.choice(*place, radius, look, i == self.prompt.chosen, self.hovered == Some(i));
             write(to, name, *place, ink);
         }
     }

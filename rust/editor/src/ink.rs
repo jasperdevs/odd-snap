@@ -41,32 +41,19 @@ pub struct Ink<'a, 'b> {
 }
 
 pub fn is_dark(look: &Look) -> bool {
-    look.text.r > 127
-}
-
-fn themed(look: &Look, dark: u8, light: u8) -> Color {
-    let ink = if is_dark(look) { 255 } else { 0 };
-    Color::argb(if is_dark(look) { dark } else { light }, ink, ink, ink)
+    look.is_dark()
 }
 
 pub fn secondary(look: &Look) -> Color {
-    themed(look, 197, 158)
-}
-
-pub fn selected(look: &Look) -> Color {
-    themed(look, 21, 15)
-}
-
-pub fn pressed(look: &Look) -> Color {
-    themed(look, 10, 6)
+    look.quiet()
 }
 
 fn strong_border(look: &Look) -> Color {
-    themed(look, 34, 36)
+    if look.has_contrast { look.text } else { look.ink(34, 36) }
 }
 
 fn elevated(look: &Look) -> Color {
-    if is_dark(look) { Color::rgb(56, 56, 56) } else { Color::rgb(255, 255, 255) }
+    if look.has_contrast { look.surface } else if is_dark(look) { Color::rgb(56, 56, 56) } else { Color::rgb(255, 255, 255) }
 }
 
 /// Behind and around a picture in the editor.
@@ -195,7 +182,7 @@ impl Ink<'_, '_> {
     // Parts of bars and popups
 
     pub fn surface(&mut self, area: Rect) {
-        self.to.fill_round(area, self.look.px(SURFACE_RADIUS) as f32, self.look.surface);
+        self.to.surface(area, self.look.px(SURFACE_RADIUS) as f32, self.look);
     }
 
     fn radius(&self) -> f32 {
@@ -207,18 +194,38 @@ impl Ink<'_, '_> {
     }
 
     pub fn button(&mut self, area: Rect, is_on: bool, is_hovered: bool, is_pressed: bool) {
+        let look = self.look;
+        if look.has_contrast {
+            if is_hovered || is_pressed {
+                self.hover(area);
+            } else if is_on {
+                self.to.edge(area, self.radius(), look);
+            }
+            return;
+        }
         if is_on {
-            self.control(area, selected(self.look));
+            self.control(area, look.ink(21, 15));
         } else if is_pressed {
-            self.control(area, pressed(self.look));
+            self.control(area, look.ink(10, 6));
         }
         if is_hovered && (is_on || !is_pressed) {
-            self.control(area, self.look.hover);
+            self.hover(area);
         }
     }
 
+    /// The back of what the pointer is on.
+    pub fn hover(&mut self, area: Rect) {
+        self.to.hover(area, self.radius(), self.look);
+    }
+
+    /// The back of something that is always there, like a field.
+    pub fn field(&mut self, area: Rect) {
+        self.control(area, self.look.hover);
+        self.to.edge(area, self.radius(), self.look);
+    }
+
     pub fn accent_button(&mut self, area: Rect, is_hovered: bool, is_pressed: bool) {
-        let alpha = if is_pressed { 204 } else if is_hovered { 230 } else { 255 };
+        let alpha = if self.look.has_contrast { 255 } else if is_pressed { 204 } else if is_hovered { 230 } else { 255 };
         self.control(area, faded(self.look.accent, alpha));
     }
 
