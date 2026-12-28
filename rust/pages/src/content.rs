@@ -91,7 +91,7 @@ pub const TRANSLATES: [(&str, &str); 46] = [
     ("zh", "Chinese"),
 ];
 
-const FILE_NAME_TAGS: &[(&str, &str)] = &[
+pub(crate) const FILE_NAME_TAGS: &[(&str, &str)] = &[
     ("{year}", "Year"),
     ("{month}", "Month"),
     ("{day}", "Day"),
@@ -934,7 +934,7 @@ fn recording() -> Vec<Group> {
                     '\u{e720}',
                     "Speech model",
                     "The accurate one hears more but takes about three times as long.",
-                    counted("CaptionModel", &["Fast, 60 MB", "Accurate, 190 MB"]),
+                    counted("CaptionModel", &["Fast, 60 MB", "Accurate, 190 MB"]).enabled(not(Rule::Fact(Fact::LoadsSpeechModel))),
                 ),
             ],
         ),
@@ -1035,6 +1035,7 @@ fn ocr() -> Vec<Group> {
                         choices(&[("Auto (system language)", "auto")]),
                         Some(More::ReadingLanguages),
                     )
+                    .filter()
                     .hint("Choose the language used for text recognition."),
                 )
                 .live("reading-languages"),

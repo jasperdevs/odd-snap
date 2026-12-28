@@ -4,8 +4,9 @@ use crate::content::{button, choice, control, group, info, not};
 use crate::{Control, Group, Kind, Row, Rule, Setting};
 
 pub const HIDDEN: &str = "Hidden for safety. Paste a new value to replace it.";
-const SERVICE: &str = "ImageUploadDestination";
-const TOOL: &str = "ImageUploadSettings.AiChatProvider";
+pub const SERVICE: &str = "ImageUploadDestination";
+pub const LENS_SERVICE: &str = "ImageUploadSettings.AiChatUploadDestination";
+pub const TOOL: &str = "ImageUploadSettings.AiChatProvider";
 const SYNCED: &str = "ImageUploadSettings.AiChatUploadDestinationSynced";
 const FOLD: &str = "Capture straight into an AI tool with a shortcut";
 const PICTURES: &[&str] = &["PNG", "JPG", "GIF"];
@@ -170,7 +171,7 @@ fn ai_tools(hosts: &[(&str, i64)]) -> [Group; 4] {
                     '\u{e898}',
                     "Lens upload service",
                     "Pick the public host used before opening Google Lens.",
-                    choice("ImageUploadSettings.AiChatUploadDestination", hosts).enabled(not(Rule::On(SYNCED))),
+                    choice(LENS_SERVICE, hosts).enabled(not(Rule::On(SYNCED))),
                 ),
                 info(None, "", "Google Lens needs a public image URL, so OddSnap uploads first and then opens Lens."),
             ],

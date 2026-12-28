@@ -19,8 +19,10 @@ mod buttons;
 mod clean;
 mod content;
 mod keys;
+mod pictures;
 mod search;
 mod shortcuts;
+mod tags;
 #[cfg(test)]
 mod tests;
 mod tools;
@@ -32,11 +34,13 @@ pub use app::{ask, App, ButtonState, Concern};
 pub use buttons::{PreviewButton, BUTTONS, DRAG_HERE, DROP_HERE, SPOTS};
 pub use content::pages;
 pub use keys::is_secret;
-pub use search::{search, Found, Hit};
+pub use pictures::{logo, picture_of, Picture};
+pub use search::{matching, search, Found, Hit, NO_LANGUAGES, NOTHING_FOUND};
 pub use serde_json::Value;
 pub use shortcuts::{is_lone_function_key, needs_modifier, AI_REDIRECT, FUNCTION_KEY, NEEDS_MODIFIER, REPLACE};
+pub use tags::{name_example, put_tag, without_tag};
 pub use tools::{ToolRow, OTHER_SHORTCUTS};
-pub use values::{ImportError, Secrets, Usual, Values, ENTROPY, MAX_IMPORT_BYTES};
+pub use values::{copy_older, ImportError, Secrets, Usual, Values, ENTROPY, MAX_IMPORT_BYTES};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum System {
@@ -55,6 +59,7 @@ pub enum Fact {
     HasAudioOutput,
     HasCamera,
     NewVersion,
+    LoadsSpeechModel,
     StickerSetupFailed,
     HasStickerModels,
     HasStickerRuntime,

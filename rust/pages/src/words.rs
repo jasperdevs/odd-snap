@@ -32,4 +32,7 @@ words! {
     NOT_SHOWN = "{0}, not on the preview";
     /// For screen readers, about a button of a preview.
     CHOOSE_SPOT = "Press Enter or Space, then choose a spot.";
+    SELECTED = "Selected: {0}";
+    DRAG = "Drag to reorder";
+    NOT_SAVED = "{0} change was not saved. Previous setting restored.";
 }

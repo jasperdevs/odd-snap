@@ -83,6 +83,17 @@ impl Values {
         true
     }
 
+    /// Where it was dropped, counted among the others. Select keeps its place, and so does what would come before it.
+    pub fn place_tool(&mut self, id: &str, on_toolbar: bool, at: usize) {
+        let (mut toolbar, mut more) = self.toolbar();
+        let Some(id) = toolbar.iter().chain(&more).copied().find(|other| *other == id && id != "select") else { return };
+        toolbar.retain(|other| *other != id);
+        more.retain(|other| *other != id);
+        let (list, first) = if on_toolbar { (&mut toolbar, 1) } else { (&mut more, 0) };
+        list.insert(at.clamp(first, list.len()), id);
+        self.set_toolbar(&toolbar, &more);
+    }
+
     /// Puts a tool last on the toolbar, or last behind More.
     pub fn pin_tool(&mut self, id: &str, pin: bool) {
         let (mut toolbar, mut more) = self.toolbar();
@@ -140,6 +151,23 @@ mod tests {
         assert_eq!(*values.toolbar().0.last().unwrap(), "blur");
         values.reset_toolbar();
         assert_eq!(values.toolbar().0, PINNED);
+    }
+
+    #[test]
+    fn a_dropped_tool_lands_where_it_was_let_go() {
+        let mut values = from("{}");
+        values.place_tool("rect", true, 2);
+        assert_eq!(values.toolbar().0[..3], ["select", "free", "rect"]);
+        values.place_tool("rect", true, 0);
+        assert_eq!(values.toolbar().0[..2], ["select", "rect"]);
+        values.place_tool("rect", false, 0);
+        assert_eq!(values.toolbar().1[0], "rect");
+        values.place_tool("rect", true, 99);
+        assert_eq!(*values.toolbar().0.last().unwrap(), "rect");
+        let before = values.toolbar();
+        values.place_tool("select", false, 0);
+        values.place_tool("nothing", false, 0);
+        assert_eq!(values.toolbar(), before);
     }
 
     #[test]

@@ -1,10 +1,10 @@
 //! What the window with the settings asks of the app, on every system.
 
-use crate::{needs_modifier, tools, Choice, Here, More, Row, Secrets, Values, FUNCTION_KEY, NEEDS_MODIFIER};
+use crate::{needs_modifier, tools, Choice, Here, More, Row, Secrets, Setting, Values, FUNCTION_KEY, NEEDS_MODIFIER};
 use crate::{is_lone_function_key, REPLACE};
 use oddsnap_core::key_names::{self, HERE};
 use oddsnap_core::tools::Kind;
-use oddsnap_languages::Texts;
+use oddsnap_languages::{Texts, AUTO};
 use std::rc::Rc;
 
 /// Everything is asked again after a change and when the app says that something is different, so the window keeps nothing.
@@ -24,6 +24,11 @@ pub trait App {
     fn open_web(&self, address: &str);
     /// This page is shown now, or none when the window goes away.
     fn opened(&self, _page: Option<&'static str>) {}
+    /// The small picture of the sound for captures: how high each bar is, and how much of it was heard, from 0 to 1.
+    /// True while it moves.
+    fn wave(&self) -> Option<(Vec<(f64, f64)>, bool)> {
+        None
+    }
     /// In English, both are translated by the app.
     fn tell(&self, title: &str, text: &str);
 }
@@ -68,6 +73,20 @@ impl Values {
         }
         let lone = (anywhere && is_lone_function_key(modifiers, key)).then_some(Concern::LoneFunctionKey);
         lone.into_iter().chain(self.shortcut_owner(tool, modifiers, key).map(|(id, label)| Concern::UsedBy(id, label))).collect()
+    }
+
+    /// The setting that is wanted next, after this one was changed.
+    pub fn next_after(&self, setting: Setting) -> Option<Setting> {
+        const WORDS: &str = "PrivateInfoKeywords";
+        let needs_words = setting == Setting::Key("HidePrivateInfo") && self.is_on("HidePrivateInfo") && !self.has_secret(WORDS);
+        needs_words.then_some(Setting::Key(WORDS))
+    }
+
+    /// English on an English system is the same as following the system. False when nothing is different.
+    pub fn follow_language(&mut self, system: &str) -> bool {
+        const LANGUAGE: &str = "InterfaceLanguage";
+        let is_same = self.text(LANGUAGE).eq_ignore_ascii_case("en") && oddsnap_languages::resolve(AUTO, system).code == "en";
+        is_same && self.set(LANGUAGE, AUTO.into())
     }
 
     /// Does what needs nothing from the app. False for all else.
@@ -117,6 +136,23 @@ mod tests {
         let texts = Texts::new("en", "en");
         let [_, text, ..] = Concern::UsedBy("select", "Select").question(5, 'S' as u32, &texts).unwrap();
         assert!(text.starts_with("Alt+Shift+S is already used by \"Select\"."), "{text}");
+    }
+
+    #[test]
+    fn words_to_hide_are_asked_for() {
+        let hides = Setting::Key("HidePrivateInfo");
+        assert_eq!(from("{}").next_after(hides), None);
+        assert_eq!(from(r#"{"HidePrivateInfo":true}"#).next_after(hides), Some(Setting::Key("PrivateInfoKeywords")));
+        assert_eq!(from(r#"{"HidePrivateInfo":true,"PrivateInfoKeywords":"x"}"#).next_after(hides), None);
+        assert_eq!(from(r#"{"HidePrivateInfo":true}"#).next_after(Setting::Key("ShowCursor")), None);
+    }
+
+    #[test]
+    fn english_on_an_english_system_follows_it() {
+        let mut values = from(r#"{"InterfaceLanguage":"en"}"#);
+        assert!(!values.follow_language("de-DE") && values.text("InterfaceLanguage") == "en");
+        assert!(values.follow_language("en-GB") && values.text("InterfaceLanguage") == AUTO);
+        assert!(!values.follow_language("en-GB"));
     }
 
     #[test]

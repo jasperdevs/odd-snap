@@ -30,6 +30,16 @@ const SAME: [&[&str]; 21] = [
 
 const MOST: usize = 8;
 
+pub const NOTHING_FOUND: &str = "No matching settings";
+pub const NO_LANGUAGES: &str = "No languages match that filter.";
+
+/// The places of the choices that a long list keeps after this was typed. Each is its text and its code.
+pub fn matching<'a>(all: impl IntoIterator<Item = (&'a str, &'a str)>, typed: &str) -> Vec<usize> {
+    let typed = typed.trim().to_lowercase();
+    let has = |text: &str| text.to_lowercase().contains(&typed);
+    all.into_iter().enumerate().filter(|(_, (label, code))| has(label) || has(code)).map(|(place, _)| place).collect()
+}
+
 pub struct Found {
     pub page: &'static Page,
     /// Empty when there is nothing to say beside the page.
@@ -155,6 +165,15 @@ mod tests {
         for query in ["save banana", "xyz"] {
             assert_eq!(score_of(query, "Save folder", ""), 0, "{query}");
         }
+    }
+
+    #[test]
+    fn a_long_list_gets_shorter() {
+        let all = [("Auto-detect", "auto"), ("German", "de"), ("Danish", "da"), ("Русский", "ru")];
+        assert_eq!(matching(all, ""), [0, 1, 2, 3]);
+        assert_eq!(matching(all, " DE"), [0, 1]);
+        assert_eq!(matching(all, "рус"), [3]);
+        assert_eq!(matching(all, "xyz"), [0; 0]);
     }
 
     #[test]

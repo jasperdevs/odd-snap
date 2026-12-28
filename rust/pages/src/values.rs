@@ -109,13 +109,25 @@ impl Values {
             fs::create_dir_all(folder)?;
         }
         if self.unused_file && path.exists() {
-            let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis();
-            fs::copy(path, with_ending(path, &format!(".unused-{now}")))?;
+            fs::copy(path, with_ending(path, &format!(".unused-{}", name_of(SystemTime::now()))))?;
         }
         self.unused_file = false;
         let text = serde_json::to_vec_pretty(&self.all)?;
         // Some programs do not let anyone replace a file, but do let them write in it.
         write_whole(path, &text).or_else(|_| fs::write(path, &text))
+    }
+
+    /// Encrypts keys that an old version wrote as plain text. One that the system cannot encrypt stays as it was.
+    pub fn protect_old(&mut self, secrets: &dyn Secrets) {
+        for (key, ..) in KEYS.iter().filter(|(key, ..)| is_secret(key)) {
+            let old = self.text(key);
+            if old.trim().is_empty() || old.starts_with(KEPT_SECRET) {
+                continue;
+            }
+            if let Some(kept) = protect(old, secrets) {
+                put(&mut self.all, key, json!(kept));
+            }
+        }
     }
 
     pub fn to_json(&self) -> Value {
@@ -312,6 +324,31 @@ fn protect(plain: &str, secrets: &dyn Secrets) -> Option<String> {
         return Some(String::new());
     }
     Some(format!("{KEPT_SECRET}{}", base64::encode(&secrets.protect(plain.as_bytes())?)))
+}
+
+/// Copies the settings of an older version, the first there is, when there are none yet. True when it did.
+pub fn copy_older(path: &Path, older: &[PathBuf]) -> io::Result<bool> {
+    let Some(from) = older.iter().find(|older| *older != path && older.is_file()).filter(|_| !path.exists()) else { return Ok(false) };
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    fs::copy(from, path).map(|_| true)
+}
+
+/// For the name of a file: the date and the time in UTC, such as 20260405-143052-627.
+fn name_of(time: SystemTime) -> String {
+    let since = time.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();
+    let (days, second) = ((since.as_secs() / 86_400) as i64, since.as_secs() % 86_400);
+    // Howard Hinnant's civil_from_days. Years start in March, so the leap day is the last.
+    let days = days + 719_468;
+    let (era, day) = (days / 146_097, days % 146_097);
+    let year = (day - day / 1460 + day / 36_524 - day / 146_096) / 365;
+    let day = day - (365 * year + year / 4 - year / 100);
+    let month = (5 * day + 2) / 153;
+    let day = day - (153 * month + 2) / 5 + 1;
+    let month = if month < 10 { month + 3 } else { month - 9 };
+    let year = year + era * 400 + i64::from(month <= 2);
+    format!("{year:04}{month:02}{day:02}-{:02}{:02}{:02}-{:03}", second / 3600, second / 60 % 60, second % 60, since.subsec_millis())
 }
 
 fn with_ending(path: &Path, ending: &str) -> PathBuf {
@@ -527,6 +564,39 @@ pub mod tests {
         let folder = Path::new(&std::env::var(name).unwrap()).join("50% é%");
         let values = from(&json!({ "SaveDirectory": format!("%{name}%/50% é%") }).to_string());
         assert_eq!(Path::new(values.text("SaveDirectory")), folder);
+    }
+
+    #[test]
+    fn old_plain_keys_are_encrypted() {
+        let mut values = from(r#"{"GoogleTranslateApiKey":"abc","ImageUploadSettings":{"ImgBBApiKey":" "}}"#);
+        values.protect_old(&Broken);
+        assert_eq!(values.text("GoogleTranslateApiKey"), "abc");
+        values.protect_old(&Turned);
+        assert!(values.text("GoogleTranslateApiKey").starts_with(KEPT_SECRET));
+        assert_eq!(values.secret("GoogleTranslateApiKey", &Turned).unwrap(), "abc");
+        let before = values.to_json();
+        values.protect_old(&Turned);
+        assert_eq!(values.to_json(), before);
+    }
+
+    #[test]
+    fn settings_of_an_older_version_are_copied_once() {
+        let folder = Folder::new("older");
+        let place = |name: &str| folder.0.join(name).join("settings.json");
+        let (new, older) = (place("new"), [place("OddSnap"), place("Yoink")]);
+        assert!(!copy_older(&new, &older).unwrap());
+        fs::create_dir_all(older[1].parent().unwrap()).unwrap();
+        fs::write(&older[1], "1").unwrap();
+        assert!(copy_older(&new, &older).unwrap() && !copy_older(&new, &older).unwrap());
+        assert_eq!(fs::read_to_string(&new).unwrap(), "1");
+        assert!(!copy_older(&older[1], &older).unwrap());
+    }
+
+    #[test]
+    fn the_time_in_a_name() {
+        let name = |seconds, ms| name_of(SystemTime::UNIX_EPOCH + Duration::from_secs(seconds) + Duration::from_millis(ms));
+        assert_eq!(name(951_782_400, 5), "20000229-000000-005");
+        assert_eq!(name(1_775_399_452, 627), "20260405-143052-627");
     }
 
     #[test]
