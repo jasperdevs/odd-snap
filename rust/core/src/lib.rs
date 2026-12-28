@@ -19,6 +19,7 @@ pub mod log;
 pub mod look;
 pub mod message;
 pub mod parts;
+pub mod prompt;
 pub mod preview;
 pub mod read_text;
 pub mod preview_buttons;

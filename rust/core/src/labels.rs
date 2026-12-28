@@ -74,15 +74,24 @@ pub fn size_text(selection: Rect) -> String {
     format!("{} × {}", selection.w, selection.h)
 }
 
-pub fn size_label(look: &Look, fonts: &mut dyn Fonts, selection: Rect) -> (i32, i32) {
-    let (w, h) = fonts.measure(&size_text(selection), &size_style(look));
-    (w + look.px(8) * 2, h - 1 + look.px(4) * 2)
+/// How large the label with the size is. `detail` is a second line.
+pub fn size_label(look: &Look, fonts: &mut dyn Fonts, selection: Rect, detail: Option<&str>) -> (i32, i32) {
+    let (mut w, h) = fonts.measure(&size_text(selection), &size_style(look));
+    if let Some(detail) = detail {
+        w = w.max(fonts.measure(detail, &size_style(look)).0);
+    }
+    (w + look.px(8) * 2, (h - 1) * (1 + i32::from(detail.is_some())) + look.px(4) * 2)
 }
 
-pub fn draw_size(to: &mut Canvas, look: &Look, fonts: &mut dyn Fonts, selection: Rect, at: Rect) {
+pub fn draw_size(to: &mut Canvas, look: &Look, fonts: &mut dyn Fonts, selection: Rect, detail: Option<&str>, at: Rect) {
     to.fill_round(at, CONTROL_RADIUS as f32 * look.scale, look.surface);
-    let text = fonts.draw(&size_text(selection), &size_style(look));
-    to.fill_mask(&text.cover, Rect::new(at.x + look.px(8), at.y + look.px(4), text.width, text.height), look.text);
+    let mut y = at.y + look.px(4);
+    let size = size_text(selection);
+    for (text, color) in std::iter::once((size.as_str(), look.text)).chain(detail.map(|detail| (detail, look.muted))) {
+        let text = fonts.draw(text, &size_style(look));
+        to.fill_mask(&text.cover, Rect::new(at.x + look.px(8), y, text.width, text.height), color);
+        y += text.height - 1;
+    }
 }
 
 pub fn lens(look: &Look, with_color: bool) -> (i32, i32) {

@@ -179,6 +179,18 @@ impl Controls {
         self.hovered.is_some()
     }
 
+    /// Where the user put it, if they did.
+    pub fn put(&self) -> Option<Rect> {
+        self.was_dragged.then_some(self.area)
+    }
+
+    /// Goes where the user put the one before it.
+    pub fn stay_at(&mut self, place: Rect, screen: Rect) {
+        self.was_dragged = true;
+        self.screen = screen;
+        self.go_to(keep_inside(Rect::new(place.x + (place.w - self.area.w) / 2, place.y, self.area.w, self.area.h), screen));
+    }
+
     pub fn is_dragged(&self) -> bool {
         self.drag.is_some()
     }

@@ -8,6 +8,7 @@ use oddsnap_core::bar::{Action, Bar};
 use oddsnap_core::capture::{CaptureScreen, Change, Cursor, Key, Options, Outcome};
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::icons::IconCache;
+use oddsnap_core::prompt::Prompt;
 use oddsnap_core::settings::Settings;
 use oddsnap_core::tools::{arrange, Tool, PINNED};
 use std::cell::RefCell;
@@ -59,6 +60,8 @@ pub struct Start<'a> {
     pub tip: &'a dyn Fn(&Action) -> String,
     /// "Capture" and "Cancel", for changing an area before it is taken.
     pub adjust: Option<[String; 2]>,
+    /// For a recording or scrolling, in place of the tools.
+    pub prompt: Option<Prompt>,
 }
 
 pub struct Overlay {
@@ -122,6 +125,7 @@ impl Overlay {
             guides: settings.guides,
             center_shape: settings.center_shape,
             adjust: start.adjust,
+            prompt: start.prompt,
             monitors: Monitor::all().iter().map(|m| Rect::new(m.area.x - area.x, m.area.y - area.y, m.area.w, m.area.h)).collect(),
         };
         let fonts = STATE.with_borrow(|s| s.as_ref().unwrap().fonts.clone());
@@ -341,6 +345,7 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
                 VK_UP => Key::Up,
                 VK_RIGHT => Key::Right,
                 VK_DOWN => Key::Down,
+                VK_TAB => Key::Tab,
                 _ => return DefWindowProcW(window, message, w, l),
             };
             handle(window, |s| s.key(key));

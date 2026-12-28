@@ -63,7 +63,7 @@ impl Tray {
     pub fn tell(&self, title: &str, text: &str) {
         let mut data = self.0;
         data.uFlags = NIF_INFO;
-        data.dwInfoFlags = NIIF_WARNING;
+        data.dwInfoFlags = NIIF_WARNING | if crate::files::is_silent() { NIIF_NOSOUND } else { 0 };
         fill(&mut data.szInfoTitle, title);
         fill(&mut data.szInfo, text);
         // SAFETY: as in add.

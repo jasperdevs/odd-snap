@@ -47,6 +47,9 @@ fn wide(text: &str) -> Vec<u16> {
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     windows_app::use_real_pixels();
+    if args.iter().any(|a| a.starts_with("--test") || a == "--made-up-screen") {
+        files::be_silent();
+    }
     match args.first().map(String::as_str) {
         Some("--test") => selftest::run(args.get(1).and_then(|n| n.parse().ok()).unwrap_or(20), args.get(2).map(String::as_str)),
         Some("--test-preview") => selftest::preview(args.get(1).map(String::as_str)),

@@ -8,6 +8,7 @@ use crate::geometry::{Point, Rect};
 use crate::icons::IconCache;
 use crate::labels;
 use crate::parts;
+use crate::prompt::{Prompt, PromptBar};
 use crate::shape;
 use crate::text::Fonts;
 use std::cell::RefCell;
@@ -27,6 +28,8 @@ pub enum Outcome {
     Color(Point),
     /// Drawn by hand: a closed line in pixels of the picture.
     Shape(Vec<Point>),
+    /// For the prompt: the area, the place of the format, and where the user put the controls, if they did.
+    Prepared(Rect, usize, Option<Rect>),
     /// Starts something else, like a recording.
     Start(&'static str),
 }
@@ -77,6 +80,8 @@ pub struct Options {
     pub monitors: Vec<Rect>,
     /// An area can be changed before it is taken. The texts are for "Capture" and "Cancel".
     pub adjust: Option<[String; 2]>,
+    /// This is not for a screenshot. There is no bar with tools then.
+    pub prompt: Option<Prompt>,
 }
 
 /// An area that is not taken yet.
@@ -94,6 +99,8 @@ pub enum Key {
     Up,
     Right,
     Down,
+    /// To the next format of a recording, or with Shift to the one before.
+    Tab,
 }
 
 /// What the pointer should look like.
@@ -117,6 +124,7 @@ pub struct CaptureScreen {
     options: Options,
     fonts: Rc<RefCell<dyn Fonts>>,
     bar: Bar,
+    prompt: Option<PromptBar>,
     tool: &'static str,
     color: Color,
     hovered: Option<usize>,
@@ -152,13 +160,15 @@ const HANDLE: i32 = 9;
 const HANDLE_REACH: i32 = 22;
 
 impl CaptureScreen {
-    pub fn new(width: i32, height: i32, bar: Bar, look: Look, options: Options, fonts: Rc<RefCell<dyn Fonts>>) -> Self {
+    pub fn new(width: i32, height: i32, bar: Bar, look: Look, mut options: Options, fonts: Rc<RefCell<dyn Fonts>>) -> Self {
+        let prompt = options.prompt.take().map(|prompt| PromptBar::new(prompt, &look, &mut *fonts.borrow_mut()));
         Self {
             size: Rect::new(0, 0, width, height),
             look,
             options,
             fonts,
             bar,
+            prompt,
             tool: "rect",
             color: Color::rgb(255, 0, 0),
             hovered: None,
@@ -283,6 +293,9 @@ impl CaptureScreen {
         if let Some((at, text)) = self.tip() {
             labels::draw_tip(&mut canvas, &self.look, &mut *self.fonts.borrow_mut(), &text, at);
         }
+        if let Some(prompt) = self.prompt.as_ref().filter(|_| self.prompt_is_shown()) {
+            prompt.draw(&mut canvas, &self.look, &mut *self.fonts.borrow_mut());
+        }
         let Some(pointer) = self.pointer.filter(|_| self.adjust.is_none()) else { return };
         let (size, lens) = self.labels();
         let fonts = &mut *self.fonts.borrow_mut();
@@ -294,7 +307,7 @@ impl CaptureScreen {
             canvas.fill(Rect::edges(pointer.x, pointer.y + gap, pointer.x + 1, self.size.h), color);
         }
         if !size.is_empty() {
-            labels::draw_size(&mut canvas, &self.look, fonts, self.chosen, size);
+            labels::draw_size(&mut canvas, &self.look, fonts, lit, self.detail(), size);
         }
         if !lens.is_empty() {
             let pixel = |p: Point| self.size.contains(p).then(|| frozen[(p.y * self.size.w + p.x) as usize]);
@@ -320,11 +333,31 @@ impl CaptureScreen {
     }
 
     fn is_over_bar(&self, p: Point) -> bool {
-        !self.bar_is_hidden() && self.bar.area.contains(p)
+        match &self.prompt {
+            Some(prompt) => prompt.has_buttons() && self.prompt_is_shown() && prompt.area.contains(p),
+            None => !self.bar_is_hidden() && self.bar.area.contains(p),
+        }
+    }
+
+    /// With buttons it stays until something is dragged. Without them it goes as soon as anything is lit.
+    fn prompt_is_shown(&self) -> bool {
+        self.adjust.is_none() && self.prompt.as_ref().is_some_and(|prompt| match prompt.has_buttons() {
+            true => self.from.is_none(),
+            false => !is_shown(self.lit()),
+        })
+    }
+
+    fn detail(&self) -> Option<&str> {
+        self.prompt.as_ref()?.detail()
+    }
+
+    /// Where the bar or the prompt is.
+    fn top(&self) -> Rect {
+        self.prompt.as_ref().map_or(self.bar.area, |prompt| prompt.area)
     }
 
     fn guides_are_shown(&self) -> bool {
-        self.options.guides && self.tool != "picker" && self.adjust.is_none() && self.pointer.is_some_and(|p| !self.is_over_bar(p))
+        self.options.guides && self.prompt.is_none() && self.tool != "picker" && self.adjust.is_none() && self.pointer.is_some_and(|p| !self.is_over_bar(p))
     }
 
     /// Where the size of the selection and the lens are. Each can be empty.
@@ -332,8 +365,10 @@ impl CaptureScreen {
         let Some(pointer) = self.pointer.filter(|p| self.adjust.is_none() && !self.is_over_bar(*p)) else { return (Rect::EMPTY, Rect::EMPTY) };
         let selection = if self.dragged { self.chosen } else { Rect::EMPTY };
         let place = |size, margin, beyond| labels::place(&self.look, pointer, selection, size, self.size, margin, beyond);
-        let size = match is_shown(selection) && self.from.is_some() {
-            true => place(labels::size_label(&self.look, &mut *self.fonts.borrow_mut(), selection), 3, Rect::EMPTY),
+        // For a recording also the size of a window that a click takes.
+        let is_shown = is_shown(selection) && self.from.is_some() || self.detail().is_some() && self.from.is_none() && is_shown(self.lit());
+        let size = match is_shown {
+            true => place(labels::size_label(&self.look, &mut *self.fonts.borrow_mut(), self.lit(), self.detail()), 3, Rect::EMPTY),
             false => Rect::EMPTY,
         };
         let is_picker = self.tool == "picker";
@@ -371,12 +406,15 @@ impl CaptureScreen {
     }
 
     fn bar_is_hidden(&self) -> bool {
-        self.from.is_some() || self.adjust.is_some()
+        self.from.is_some() || self.adjust.is_some() || self.prompt.is_some()
     }
 
     pub fn cursor(&self) -> Cursor {
         let Some(p) = self.pointer else { return Cursor::Cross };
-        let Some(adjust) = &self.adjust else { return if self.is_over_bar(p) { Cursor::Arrow } else { Cursor::Cross } };
+        let Some(adjust) = &self.adjust else {
+            let over_format = self.prompt.as_ref().is_some_and(|prompt| prompt.hovered.is_some());
+            return if !self.is_over_bar(p) { Cursor::Cross } else if over_format { Cursor::Hand } else { Cursor::Arrow };
+        };
         if adjust.controls.is_over_button() {
             return Cursor::Hand;
         }
@@ -397,9 +435,15 @@ impl CaptureScreen {
     pub fn key(&mut self, key: Key) -> Change {
         let shift = self.shift;
         self.with_labels(|s| {
+            if key == Key::Tab {
+                let Some(prompt) = s.prompt.as_mut().filter(|_| s.adjust.is_none() && s.from.is_none()) else { return Change::default() };
+                prompt.step(!shift);
+                return Change { redraw: prompt.area, outcome: None };
+            }
             let Some(adjust) = &mut s.adjust else { return Change::default() };
             let (x, y) = match key {
-                Key::Enter => return Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Area(adjust.resizer.area)) },
+                Key::Enter => return s.take_adjusted(),
+                Key::Tab => return Change::default(),
                 Key::Left => (-1, 0),
                 Key::Up => (0, -1),
                 Key::Right => (1, 0),
@@ -421,7 +465,7 @@ impl CaptureScreen {
 
     /// The wheel over a window: away from the user goes to a part of it, and back out again.
     pub fn wheel(&mut self, inwards: bool, p: Point) -> Change {
-        if !self.takes_windows() || self.from.is_some() || self.adjust.is_some() || self.is_over_bar(p) {
+        if !self.takes_windows() || self.prompt.is_some() || self.from.is_some() || self.adjust.is_some() || self.is_over_bar(p) {
             return Change::default();
         }
         self.steps = if inwards { self.steps + 1 } else { self.steps.saturating_sub(1) };
@@ -451,21 +495,33 @@ impl CaptureScreen {
     }
 
     fn takes_windows(&self) -> bool {
-        !matches!(self.tool, "free" | "center" | "picker")
+        !matches!(self.tool, "free" | "center" | "picker") && self.prompt.as_ref().is_none_or(|prompt| prompt.prompt.takes_windows)
     }
 
     fn window_at(&self, p: Point) -> Option<Rect> {
         self.windows.iter().find(|w| w.area.contains(p)).filter(|w| w.can_be_taken).map(|w| w.area)
     }
 
+    fn take_adjusted(&mut self) -> Change {
+        let Some(adjust) = &self.adjust else { return Change::default() };
+        let (area, put) = (adjust.resizer.area, adjust.controls.put());
+        let outcome = self.prompt.as_ref().map_or(Outcome::Area(area), |prompt| Outcome::Prepared(area, prompt.prompt.chosen, put));
+        Change { redraw: Rect::EMPTY, outcome: Some(outcome) }
+    }
+
     /// The area was chosen: take it, or change it first.
     fn take(&mut self, area: Rect) -> Change {
         let is_window = !self.dragged && self.windows.iter().any(|w| w.can_be_taken && w.area == area);
         let Some([capture, cancel]) = self.options.adjust.clone() else {
-            return Change { redraw: Rect::EMPTY, outcome: Some(if is_window { Outcome::Window(area) } else { Outcome::Area(area) }) };
+            let outcome = match &self.prompt {
+                Some(prompt) => Outcome::Prepared(area, prompt.prompt.chosen, None),
+                None if is_window => Outcome::Window(area),
+                None => Outcome::Area(area),
+            };
+            return Change { redraw: Rect::EMPTY, outcome: Some(outcome) };
         };
         let button = |id, icon, label, shortcut, primary| Button { id, icon, label, shortcut, primary, shows_label: primary };
-        let buttons = vec![button("take", "check", capture, "Enter", true), button("cancel", "close", cancel, "Esc", false)];
+        let buttons = vec![button("take", self.prompt.as_ref().map_or("check", |prompt| prompt.prompt.icon), capture, "Enter", true), button("cancel", "close", cancel, "Esc", false)];
         let resizer = Resizer::new(area, self.size, self.look.px(HANDLE_REACH));
         let status = labels::size_text(resizer.area);
         let controls = Controls::new(self.look, &mut *self.fonts.borrow_mut(), status, None, buttons, area, self.monitor_of(area));
@@ -543,6 +599,12 @@ impl CaptureScreen {
                 _ => self.choose(self.reach_edges(Rect::between(from, p), p)),
             };
         }
+        if let Some(prompt) = &mut self.prompt {
+            let hovered = prompt.button_at(p);
+            let redraw = if std::mem::replace(&mut prompt.hovered, hovered) == hovered { Rect::EMPTY } else { prompt.area };
+            let outline = self.outline_at(p);
+            return Change { redraw: redraw.union(outline.redraw), outcome: None };
+        }
         let hovered = self.bar.button_at(p);
         let outline = self.outline_at(p);
         if hovered == self.hovered {
@@ -557,7 +619,7 @@ impl CaptureScreen {
 
     fn outline_at(&mut self, p: Point) -> Change {
         // It stays on the way to a button, so the screen does not get light and dark again.
-        if !self.takes_windows() || self.bar.area.contains(p) {
+        if !self.takes_windows() || self.is_over_bar(p) {
             return Change::default();
         }
         let window = self.window_at(p).unwrap_or(Rect::EMPTY);
@@ -584,7 +646,11 @@ impl CaptureScreen {
             self.from = Some(p);
             return Change { redraw: self.size, outcome: None };
         }
-        if self.bar.area.contains(p) {
+        if self.is_over_bar(p) {
+            if let Some(prompt) = &mut self.prompt {
+                prompt.prompt.chosen = prompt.button_at(p).unwrap_or(prompt.prompt.chosen);
+                return Change { redraw: prompt.area, outcome: None };
+            }
             self.pressed_button = self.bar.button_at(p);
         } else if self.tool == "picker" {
             return Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Color(self.on_picture(p))) };
@@ -601,7 +667,7 @@ impl CaptureScreen {
                 self.drawn = vec![p];
             }
             // Without the bar, which would be in the way.
-            let redraw = self.changed_from(before).redraw.union(self.bar.area);
+            let redraw = self.changed_from(before).redraw.union(self.top());
             return Change { redraw, outcome: None };
         }
         Change::default()
@@ -632,9 +698,11 @@ impl CaptureScreen {
                 // From the middle a click has no size.
                 false if self.tool == "center" => Rect::EMPTY,
                 false if self.outlined.contains(p) => self.outlined,
+                false if self.prompt.is_some() => Rect::EMPTY,
                 false => self.size,
             };
-            if is_shown(area) && self.drawn.len() < 2 {
+            let smallest = self.prompt.as_ref().map_or(0, |prompt| prompt.prompt.smallest);
+            if is_shown(area) && area.w.min(area.h) > smallest && self.drawn.len() < 2 {
                 return match self.tool {
                     "ocr" | "scan" | "sticker" => Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Use(self.tool, area)) },
                     _ => self.take(area),
@@ -777,7 +845,7 @@ mod tests {
 
     fn screen() -> CaptureScreen {
         let look = Look::new(true, Color::rgb(76, 194, 255), 1.0);
-        let options = Options { magnifier: true, guides: false, center_shape: CenterShape::Free, monitors: vec![Rect::new(0, 0, W, H)], adjust: None };
+        let options = Options { magnifier: true, guides: false, center_shape: CenterShape::Free, monitors: vec![Rect::new(0, 0, W, H)], adjust: None, prompt: None };
         let fonts = Rc::new(RefCell::new(crate::text::Boxes));
         CaptureScreen::new(W, H, Bar::new(&crate::tools::ALL, &PINNED, Rect::new(0, 0, W, H), &look), look, options, fonts)
     }
@@ -1004,5 +1072,71 @@ mod tests {
         let Some(Outcome::Shape(shape)) = s.pointer_released(p(0, 200)).outcome else { panic!("no shape") };
         assert_eq!(shape.len(), 6); // without the first small step, and inside of the screen
         assert_eq!(shape[5], p(0, 200));
+    }
+
+    fn prompt(formats: usize, adjust: bool) -> CaptureScreen {
+        let look = Look::new(true, Color::rgb(76, 194, 255), 1.0);
+        let screen = Rect::new(0, 0, W, H);
+        let formats = ["GIF", "MP4", "WebM"][..formats].iter().map(|name| (name.to_string(), format!("{name}  60 FPS"))).collect();
+        let prompt = Prompt { text: "Drag".into(), monitor: screen, formats, chosen: 0, icon: "record", takes_windows: true, smallest: 10 };
+        let options = Options {
+            magnifier: true, guides: true, center_shape: CenterShape::Free, monitors: vec![screen], prompt: Some(prompt),
+            adjust: adjust.then(|| ["Record".into(), "Cancel".into()]),
+        };
+        let mut s = CaptureScreen::new(W, H, Bar::new(&crate::tools::ALL, &PINNED, screen, &look), look, options, Rc::new(RefCell::new(crate::text::Boxes)));
+        s.set_windows(vec![Window { area: Rect::new(50, 200, 300, 150), can_be_taken: true }]);
+        s
+    }
+
+    #[test]
+    fn a_recording_needs_an_area_or_a_window() {
+        let click = |s: &mut CaptureScreen, from: Point, to: Point| {
+            s.pointer_moved(from);
+            s.pointer_pressed(from);
+            s.pointer_moved(to);
+            s.pointer_released(to).outcome
+        };
+        let mut s = prompt(3, false);
+        assert_eq!(click(&mut s, p(400, 100), p(400, 100)), None); // not the whole screen
+        assert_eq!(click(&mut s, p(400, 100), p(409, 120)), None);
+        assert_eq!(click(&mut s, p(60, 210), p(60, 210)), Some(Outcome::Prepared(Rect::new(50, 200, 300, 150), 0, None)));
+        assert_eq!(click(&mut s, p(400, 100), p(440, 120)), Some(Outcome::Prepared(Rect::new(400, 100, 40, 20), 0, None)));
+    }
+
+    #[test]
+    fn the_format_can_be_changed_before() {
+        let mut s = prompt(3, true);
+        let bar = s.prompt.as_ref().unwrap();
+        let (area, last) = (bar.area, p(bar.area.right() - 10, bar.area.y + 10));
+        s.pointer_moved(last);
+        assert_eq!(s.cursor(), Cursor::Hand);
+        s.pointer_pressed(last);
+        assert_eq!((s.pointer_released(last).outcome, s.detail()), (None, Some("WebM  60 FPS")));
+        assert!(s.key(Key::Tab).redraw.intersect(area) == area && s.detail() == Some("GIF  60 FPS"));
+        s.set_shift(true);
+        s.key(Key::Tab);
+        s.set_shift(false);
+        s.pointer_moved(p(400, 100));
+        s.pointer_pressed(p(400, 100));
+        assert!(!s.prompt_is_shown());
+        s.pointer_moved(p(460, 150));
+        assert_eq!(s.pointer_released(p(460, 150)).outcome, None);
+        s.key(Key::Tab); // too late
+        s.key(Key::Right);
+        assert_eq!(s.key(Key::Enter).outcome, Some(Outcome::Prepared(Rect::new(401, 100, 60, 50), 2, None)));
+    }
+
+    #[test]
+    fn a_prompt_without_formats_is_not_in_the_way() {
+        let mut s = prompt(1, false);
+        let middle = { let a = s.prompt.as_ref().unwrap().area; p(a.x + 5, a.y + 5) };
+        s.pointer_moved(middle);
+        assert!(s.prompt_is_shown() && s.cursor() == Cursor::Cross);
+        s.pointer_moved(p(60, 210));
+        assert!(!s.prompt_is_shown() && !s.labels().0.is_empty());
+        s.pointer_moved(middle);
+        s.pointer_pressed(middle);
+        s.pointer_moved(p(middle.x + 50, middle.y + 50));
+        assert!(matches!(s.pointer_released(p(middle.x + 50, middle.y + 50)).outcome, Some(Outcome::Prepared(..))));
     }
 }

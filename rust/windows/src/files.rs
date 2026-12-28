@@ -14,6 +14,7 @@ use windows_sys::Win32::Storage::FileSystem::FileTimeToLocalFileTime;
 use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::System::SystemInformation::{GetLocalTime, GetSystemTimeAsFileTime};
 use windows_sys::Win32::System::Threading::*;
+use std::sync::atomic::{AtomicBool, Ordering};
 use windows_sys::Win32::System::Diagnostics::Debug::MessageBeep;
 use windows_sys::Win32::UI::Controls::Dialogs::*;
 use windows_sys::Win32::UI::Shell::*;
@@ -165,8 +166,21 @@ pub fn recycle(path: &Path) -> bool {
     result == 0 && !path.exists()
 }
 
+static SILENT: AtomicBool = AtomicBool::new(false);
+
+/// For tests. A hidden desktop does not hide sounds.
+pub fn be_silent() {
+    SILENT.store(true, Ordering::Relaxed);
+}
+
+pub fn is_silent() -> bool {
+    SILENT.load(Ordering::Relaxed)
+}
+
 /// Until there are messages that say what went wrong.
 pub fn beep() {
-    // SAFETY: takes only a number.
-    unsafe { MessageBeep(MB_ICONERROR) };
+    if !is_silent() {
+        // SAFETY: takes only a number.
+        unsafe { MessageBeep(MB_ICONERROR) };
+    }
 }
