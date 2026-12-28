@@ -3,7 +3,6 @@
 
 use crate::graphics_card::GraphicsCard;
 use crate::overlay::{Overlay, Start};
-use crate::tray;
 use crate::screen::{self, Monitor};
 use oddsnap_core::image::{Format, Image};
 use oddsnap_core::settings::Settings;
@@ -104,7 +103,7 @@ pub fn clipboard() -> ExitCode {
         let desktop = CreateDesktopW(crate::wide("Clipboard").as_ptr(), null(), null(), 0, GENERIC_ALL, null());
         assert!(!desktop.is_null() && SetThreadDesktop(desktop) != 0, "no hidden desktop, so nothing was tested");
         let image = Image { pixels: (0..12).map(|n| if n == 5 { 0 } else { 0xFF00_0000 | (n * 99) }).collect(), width: 4, height: 3 };
-        assert!(crate::clipboard::copy(tray::make_window(Some(DefWindowProcW)), &image, None));
+        assert!(crate::clipboard::copy(crate::events::window(), &image, None));
         let read = |format: u32| {
             assert!(OpenClipboard(null_mut()) != 0);
             let memory = GetClipboardData(format);

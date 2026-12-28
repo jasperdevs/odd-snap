@@ -4,9 +4,6 @@ use super::*;
 use crate::scrolling;
 use oddsnap_core::prompt::Prompt;
 
-/// A page is ready, or there is none. It brings a `Result<Image, String>`.
-pub(super) const PAGE: u32 = WM_APP + 6;
-
 pub(super) fn start(app: &App) {
     let Some(monitor) = Monitor::under_pointer() else { return };
     let Some((picture, area)) = app.grab(&monitor, app.settings.borrow().all_monitors) else {
@@ -29,7 +26,6 @@ pub(super) fn start(app: &App) {
 /// `area` is on the screen.
 pub(super) fn chosen(app: &App, area: Rect) {
     let texts = app.texts.borrow().clone();
-    let window = TRAY_WINDOW.get() as isize;
     let sounds = app.sounds.clone();
     let is_open = scrolling::start(scrolling::Start {
         area,
@@ -38,15 +34,7 @@ pub(super) fn chosen(app: &App, area: Rect) {
         text: Box::new(move |text| texts.translate(text).into_owned()),
         frames: record::screen(app, area),
         stopped: Box::new(move || sounds.play(Heard::RecordStop)),
-        done: Box::new(move |page| {
-            let page = Box::into_raw(Box::new(page));
-            // SAFETY: as in `in_background`.
-            unsafe {
-                if PostMessageW(window as HWND, PAGE, 0, page as LPARAM) == 0 {
-                    drop(Box::from_raw(page));
-                }
-            }
-        }),
+        done: Box::new(|page| run_here(move |app| done(app, page))),
     });
     if is_open {
         app.sounds.play(Heard::RecordStart);
@@ -55,7 +43,7 @@ pub(super) fn chosen(app: &App, area: Rect) {
     }
 }
 
-pub(super) fn done(app: &App, page: Result<Image, String>) {
+fn done(app: &App, page: Result<Image, String>) {
     match page {
         Ok(page) => keep(app, page),
         Err(why) => {

@@ -10,9 +10,6 @@ use oddsnap_pictures::read::Reader;
 use oddsnap_pictures::{hide, open, save, smaller};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Changes that a picture needed are done. It brings a `Changed`.
-pub(super) const CHANGED: u32 = WM_APP + 15;
-
 /// Where it is, or why not and the picture, which is then nowhere else.
 type Result = std::result::Result<PathBuf, (std::io::Error, Image)>;
 
@@ -97,10 +94,14 @@ pub(super) fn keep(app: &App, image: Image, with: With) {
     let after = if sticker.is_some() { "_sticker" } else { "" };
     settings.save |= replace.is_some();
     let is_replaced = replace.is_some();
+    // One that was changed only takes the place of the old one, and is shown and copied so that this is seen.
+    let is_changed_sticker = is_replaced && sticker.is_some();
+    settings.copy |= is_changed_sticker;
+    settings.preview |= is_changed_sticker;
     let mut path = replace.or_else(|| settings.save.then(|| files::name_for(&image, &settings, &app.process.borrow(), after)));
     if settings.save && settings.ask_name && !is_replaced {
         app.busy.set(true);
-        path = files::ask_where_to_save(TRAY_WINDOW.get(), path.as_deref());
+        path = files::ask_where_to_save(events::window(), path.as_deref());
         app.busy.set(false);
         // The capture is not wanted after all.
         if path.is_none() {
@@ -113,6 +114,7 @@ pub(super) fn keep(app: &App, image: Image, with: With) {
     let values = app.values.borrow();
     let has_file = settings.save || settings.history;
     let then = match upload::destination(&values) {
+        _ if is_changed_sticker => Then::Nothing,
         _ if redirects && has_file => Then::Redirect,
         to if oddsnap_uploads::uploads_screenshot(to, values.is_on("AutoUploadScreenshots"), has_file, redirects) => Then::Upload,
         _ => Then::Nothing,
@@ -123,8 +125,8 @@ pub(super) fn keep(app: &App, image: Image, with: With) {
             .then(|| (values.text("PrivateInfoKeywords").to_owned(), values.is_on("FindPrivateInfo")))
             .filter(|(words, by_itself)| *by_itself || !words.trim().is_empty()),
         backdrop: (values.is_on("AddBackdrop") && sticker.is_none() && !redirects && !keeps_background).then(|| Style::from_json(&values.to_json()["Backdrop"])),
-        longest_side: values.int("CaptureMaxLongEdge") as i32,
-        languages: (settings.ocr_language.clone(), content_code(&settings.language, &system_language()).to_owned()),
+        longest_side: if is_changed_sticker { 0 } else { values.int("CaptureMaxLongEdge") as i32 },
+        languages: (settings.ocr_language.clone(), content_code(&settings.language, &this_pc::language()).to_owned()),
     };
     let drawings = (app.program.history().drawings, values.is_on("KeepDrawingsChangeable"));
     drop(values);
@@ -141,7 +143,7 @@ pub(super) fn keep(app: &App, image: Image, with: With) {
     }
     // Before it is copied, shown or saved, so nobody gets to see what has to be hidden.
     let log = app.log.clone();
-    in_background(CHANGED, 0, move || {
+    in_background(changed, move || {
         let (image, unchecked) = changes.make(image, &mut plan.document, &log);
         if unchecked.is_some() {
             // What is kept for later must not show it either.
@@ -195,7 +197,7 @@ impl Changes {
     }
 }
 
-pub(super) fn changed(app: &App, changed: Changed) {
+fn changed(app: &Rc<App>, changed: Changed) {
     let Changed { image, mut plan, unchecked } = changed;
     if unchecked.is_some() {
         // Not to the internet, as long as nobody looked at it.
@@ -228,9 +230,9 @@ fn finish(app: &App, done: Option<u64>, is_saved: bool) {
 }
 
 /// Copies it and shows its preview, as the settings say.
-fn show(app: &App, image: &Image, settings: &Settings, path: Option<&Path>, then: Then, is_sticker: bool) -> Option<HWND> {
+fn show(app: &App, image: &Image, settings: &Settings, path: Option<&Path>, then: Then, is_sticker: bool) -> Option<Handle> {
     // With its file, which is there by the time that someone pastes it. A smaller one can get another name.
-    let is_copied = settings.copy && clipboard::copy(TRAY_WINDOW.get(), image, path);
+    let is_copied = settings.copy && clipboard::copy(events::window(), image, path);
     if settings.copy && !is_copied {
         app.tell_error("Copy failed", "OddSnap could not copy the capture. The result flow will continue.", "");
     }
@@ -248,14 +250,15 @@ fn show(app: &App, image: &Image, settings: &Settings, path: Option<&Path>, then
     }
 }
 
-fn save_soon(app: &App, shown: Option<HWND>, image: Image, plan: Plan) {
+fn save_soon(app: &App, shown: Option<Handle>, image: Image, plan: Plan) {
+    let shown = events::sent(shown.unwrap_or(NO_WINDOW));
     let (jobs, log) = (app.history.jobs(), app.log.clone());
-    let (retention, recycle) = (app.values.borrow().int("HistoryRetention"), app.values.borrow().is_on("HistoryRetentionRecyclesFiles"));
-    in_background(SAVED, shown.unwrap_or(null_mut()) as usize, move || -> Saved {
+    let forget = past::forgetting(&app.values.borrow());
+    in_background(move |app, result| saved(app, shown.back(), result), move || -> Saved {
         let (then, is_copy_only) = (plan.then, plan.is_copy_only);
         let waits = plan.done.map(|done| Box::new((done, image.clone(), plan.settings.clone(), plan.sticker.is_some())));
         let result = store(&image, plan, &jobs, &log).map_err(|why| (why, image));
-        history::forget_old(&jobs, retention, recycle);
+        forget(&jobs);
         Saved { result, then, waits, is_copy_only }
     });
 }
@@ -336,12 +339,12 @@ impl Kept {
 }
 
 /// `window` is its preview, if it has one.
-pub(super) fn saved(app: &Rc<App>, mut window: HWND, saved: Saved) {
+fn saved(app: &Rc<App>, mut window: Handle, saved: Saved) {
     if let Some(waits) = saved.waits {
         let (done, image, settings, is_sticker) = *waits;
         finish(app, Some(done), saved.result.is_ok());
         match &saved.result {
-            Ok(path) => window = show(app, &image, &settings, Some(path), saved.then, is_sticker).unwrap_or(null_mut()),
+            Ok(path) => window = show(app, &image, &settings, Some(path), saved.then, is_sticker).unwrap_or(NO_WINDOW),
             // It is still open where it came from.
             Err((why, _)) => return not_saved(app, &why.to_string()),
         }

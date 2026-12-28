@@ -16,6 +16,8 @@ mod drawings;
 #[cfg(windows)]
 mod editor_window;
 #[cfg(windows)]
+mod events;
+#[cfg(windows)]
 mod files;
 #[cfg(windows)]
 mod flash;
@@ -61,17 +63,19 @@ mod selftest;
 #[cfg(windows)]
 mod share;
 #[cfg(windows)]
+mod shortcuts;
+#[cfg(windows)]
 mod sticker_window;
 #[cfg(windows)]
 mod text;
+#[cfg(windows)]
+mod this_pc;
 #[cfg(windows)]
 mod tray;
 #[cfg(windows)]
 mod unseen;
 #[cfg(windows)]
 mod white;
-#[cfg(windows)]
-mod win_keys;
 #[cfg(windows)]
 mod window_list;
 #[cfg(windows)]
@@ -90,7 +94,7 @@ use windows_sys::Win32::System::Diagnostics::Debug::{SetErrorMode, SEM_FAILCRITI
 #[cfg(windows)]
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    windows_app::use_real_pixels();
+    this_pc::use_real_pixels();
     if args.iter().any(|a| a.starts_with("--test") || a == "--made-up-screen") {
         files::be_silent();
     }

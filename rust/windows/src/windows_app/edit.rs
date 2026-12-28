@@ -37,10 +37,9 @@ fn cannot_open(app: &App, title: &str, why: &str) {
 
 /// Something slow with a file, and then what it gave.
 fn with_file<T: Send + 'static>(read: impl FnOnce() -> T + Send + 'static, then: impl FnOnce(&Rc<App>, T) + Send + 'static) {
-    let window = TRAY_WINDOW.get() as isize;
     std::thread::spawn(move || {
         let read = read();
-        run_here(window, move |app| then(app, read));
+        run_here(move |app| then(app, read));
     });
 }
 
@@ -121,10 +120,9 @@ pub(super) fn pin_file(path: PathBuf, is_own: bool) {
 }
 
 pub(super) fn pin_last(app: &App) {
-    let window = TRAY_WINDOW.get() as isize;
     app.history.jobs().run(move |history| {
         let last = history.entries_of(&[Captured::Image]).iter().map(|entry| PathBuf::from(&entry.path)).find(|path| path.is_file());
-        run_here(window, |app| match last {
+        run_here(|app| match last {
             Some(path) => pin_file(path, true),
             None => {
                 let title = app.text("Nothing to pin yet");
@@ -148,15 +146,15 @@ pub(super) enum For {
 pub(super) fn open_any(app: &Rc<App>, path: Option<PathBuf>, what: For) {
     let path = path.or_else(|| {
         app.busy.set(true);
-        let path = files::ask_to_open(null_mut(), "", &format!("{}\0*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.gif\0", app.text("Images")));
+        let path = files::ask_to_open(NO_WINDOW, "", &format!("{}\0*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.gif\0", app.text("Images")));
         app.busy.set(false);
         path
     });
     let Some(path) = path else { return };
-    let (window, name) = (TRAY_WINDOW.get() as isize, oddsnap_history::path_key(&path.to_string_lossy()));
+    let name = oddsnap_history::path_key(&path.to_string_lossy());
     app.history.jobs().read(move |history| {
         let is_own = history.is_some_and(|history| history.entries().iter().any(|entry| oddsnap_history::path_key(&entry.path) == name));
-        run_here(window, move |app| match (what, is_own) {
+        run_here(move |app| match (what, is_own) {
             (For::Pinning, _) => pin_file(path, is_own),
             (For::Editing, true) => open_file(app, path),
             (For::Editing, false) => with_file(move || open::file(&path), |app, read| match read {
@@ -168,7 +166,7 @@ pub(super) fn open_any(app: &Rc<App>, path: Option<PathBuf>, what: For) {
 }
 
 pub(super) fn open_copied(app: &App, what: For) {
-    let picture = clipboard_read::picture(TRAY_WINDOW.get()).unwrap_or_else(|why| {
+    let picture = clipboard_read::picture(events::window()).unwrap_or_else(|why| {
         app.log.warning(&format!("clipboard.read-picture: {why}"));
         None
     });
@@ -187,7 +185,7 @@ pub(super) fn print_file(path: PathBuf) {
 }
 
 /// The texts are in the language of the user. Something is lost by a yes. `then` is what follows it.
-pub(super) fn confirm(owner: HWND, [_, text, ..]: [String; 4], then: Box<dyn FnOnce()>) {
+pub(super) fn confirm(owner: Handle, [_, text, ..]: [String; 4], then: Box<dyn FnOnce()>) {
     dialogs::confirm(setup(&Desk, owner), ("Delete capture?", &text, "Delete", "Cancel"), move |deletes| {
         if deletes {
             then();
@@ -201,7 +199,7 @@ pub(super) fn may_quit(app: &App, answer: impl FnOnce(bool) + 'static) {
         return answer(true);
     }
     let texts = ("Discard changes?", "Your changes to this image have not been saved.", "Discard", "Cancel");
-    dialogs::confirm(setup(&Desk, null_mut()), texts, answer);
+    dialogs::confirm(setup(&Desk, NO_WINDOW), texts, answer);
 }
 
 /// What the windows need of the app. It is looked up each time, so nothing holds on to it.
@@ -316,8 +314,7 @@ impl Host for Desk {
     }
 
     fn when_printing_fails(&self) -> Box<dyn FnOnce(String) + Send> {
-        let window = TRAY_WINDOW.get() as isize;
-        Box::new(move |why| run_here(window, move |app| app.tell_error("Printing failed", "", &why)))
+        Box::new(move |why| run_here(move |app| app.tell_error("Printing failed", "", &why)))
     }
 
     fn edit(&self, picture: Image, path: Option<PathBuf>) {

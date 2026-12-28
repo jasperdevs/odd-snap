@@ -153,7 +153,7 @@ mod tests {
     #[test]
     #[ignore]
     fn corners_of_a_real_window() {
-        crate::windows_app::use_real_pixels();
+        crate::this_pc::use_real_pixels();
         let of = |window: &HWND| look_at(*window, Rect::EMPTY, "").filter(|w| w.can_be_taken && w.area.w > 300 && (300..1300).contains(&w.area.h)).map(|w| (*window, w.area));
         let (window, area) = handles().iter().find_map(of).expect("a window");
         let card = crate::graphics_card::GraphicsCard::new().unwrap();

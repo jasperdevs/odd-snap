@@ -8,12 +8,9 @@ use oddsnap_pictures::office::Target;
 use oddsnap_pictures::read::Reader;
 use oddsnap_pictures::{pdf, save};
 
-/// Something about a file is done on another thread. It brings a `Done`.
-pub(super) const DONE: u32 = WM_APP + 16;
-
 pub(super) type Done = std::result::Result<PathBuf, String>;
 
-pub(super) fn pressed(window: HWND, button: Button, image: Rc<Image>, path: Option<PathBuf>) {
+pub(super) fn pressed(window: Handle, button: Button, image: Rc<Image>, path: Option<PathBuf>) {
     let Some(app) = APP.with(|app| app.borrow().clone()) else { return };
     let missing = path.as_deref().filter(|path| !path.exists());
     if let Some(path) = missing.filter(|path| button.needs_file() || button == Button::Save && is_recording(path)) {
@@ -33,7 +30,7 @@ pub(super) fn pressed(window: HWND, button: Button, image: Rc<Image>, path: Opti
             }
         }
         (Button::Delete, Some(path)) => {
-            if files::recycle(&path) {
+            if files::delete(&path) {
                 preview::dismiss(window);
                 app.show(Message { title: app.text("Deleted"), body: name_of(&path), ..Default::default() });
             } else {
@@ -87,20 +84,20 @@ fn with_file(app: &Rc<App>, image: Rc<Image>, path: Option<PathBuf>, act: impl F
     if let Some(path) = path.filter(|path| path.exists()) {
         return act(app, Ok((path, false)));
     }
-    let (image, window) = (Image::clone(&image), TRAY_WINDOW.get() as isize);
+    let image = Image::clone(&image);
     std::thread::spawn(move || {
         let random: String = (0..4).map(|_| file_name::random()).collect();
         let path = std::env::temp_dir().join(format!("oddsnap_{random}.png"));
         let made = image.png().ok_or_else(|| "this picture cannot be saved in that format".to_owned());
         let made = made.and_then(|bytes| std::fs::write(&path, bytes).map_err(|why| why.to_string()));
-        run_here(window, move |app| act(app, made.map(|()| (path, true))));
+        run_here(move |app| act(app, made.map(|()| (path, true))));
     });
 }
 
-fn send_to_share(app: &Rc<App>, window: HWND, image: Rc<Image>, path: Option<PathBuf>) {
-    let (window, saved) = (window as isize, path.clone());
+fn send_to_share(app: &Rc<App>, window: Handle, image: Rc<Image>, path: Option<PathBuf>) {
+    let (window, saved) = (events::sent(window), path.clone());
     with_file(app, image, path, move |app, file| {
-        let is_open = preview::is_open(window as HWND);
+        let is_open = preview::is_open(window.back());
         let area = Monitor::under_pointer().map_or(Rect::EMPTY, |monitor| monitor.work);
         let shown = file.and_then(|(path, is_temporary)| {
             let shown = if is_open { share::show(&path, area, |text| app.text(text)) } else { Ok(()) };
@@ -137,7 +134,7 @@ pub(super) fn not_dragged(why: &str, path: Option<PathBuf>) {
 }
 
 /// Other apps that can get it.
-fn office_menu(app: &Rc<App>, window: HWND, image: Rc<Image>, path: Option<PathBuf>) {
+fn office_menu(app: &Rc<App>, window: Handle, image: Rc<Image>, path: Option<PathBuf>) {
     if app.busy.get() {
         return;
     }
@@ -151,14 +148,14 @@ fn office_menu(app: &Rc<App>, window: HWND, image: Rc<Image>, path: Option<PathB
     // It must not go away under its menu, or before it is known whether this worked.
     let Some(was_pinned) = preview::pin(window, true) else { return };
     let at = preview::under(window, Button::Office).unwrap_or_else(menu::pointer);
-    let chosen = menu::show(TRAY_WINDOW.get(), &items, at, TPM_LEFTALIGN, &app.look());
-    let (id, saved) = (window as isize, path.clone());
+    let chosen = menu::show(events::window(), &items, at, TPM_LEFTALIGN, &app.look());
+    let (id, saved) = (events::sent(window), path.clone());
     let end = move |app: &App, told: Option<(Kind, &str, String)>| {
         app.busy.set(false);
-        if let Some((kind, title, body)) = told.filter(|_| preview::is_open(id as HWND)) {
+        if let Some((kind, title, body)) = told.filter(|_| preview::is_open(id.back())) {
             tell_about(app, kind, title, body, saved.as_deref());
         }
-        preview::pin(id as HWND, was_pinned);
+        preview::pin(id.back(), was_pinned);
     };
     let Some(chosen) = chosen else { return end(app, None) };
     app.busy.set(true);
@@ -181,13 +178,13 @@ fn office_menu(app: &Rc<App>, window: HWND, image: Rc<Image>, path: Option<PathB
             });
         }
         (Ok((path, is_temporary)), _) => {
-            let (target, tray): (Target, _) = (targets[chosen - 2], TRAY_WINDOW.get() as isize);
+            let target: Target = targets[chosen - 2];
             std::thread::spawn(move || {
                 let sent = office::send(&path, target);
                 if is_temporary {
                     let _ = std::fs::remove_file(&path);
                 }
-                run_here(tray, move |app| {
+                run_here(move |app| {
                     end(app, Some(match sent {
                         Ok(()) => (Kind::default(), "Sent to Office", target.name().to_owned()),
                         Err(why) => {
@@ -205,9 +202,8 @@ pub(super) fn print_it(app: &Rc<App>, image: Image) {
     if app.busy.replace(true) {
         return;
     }
-    let tray = TRAY_WINDOW.get() as isize;
-    let failed = move |why: String| run_here(tray, move |app| app.show(Message { kind: Kind::Error, title: app.text("Printing failed"), body: why, ..Default::default() }));
-    let asked = print::print(null_mut(), image, failed);
+    let failed = move |why: String| run_here(move |app| app.show(Message { kind: Kind::Error, title: app.text("Printing failed"), body: why, ..Default::default() }));
+    let asked = print::print(NO_WINDOW, image, failed);
     app.busy.set(false);
     if let Err(why) = asked {
         failed(why);
@@ -223,7 +219,7 @@ pub(super) fn is_recording(path: &Path) -> bool {
     matches!(ending.as_str(), "mp4" | "webm" | "mkv" | "gif")
 }
 
-fn save_as(app: &App, window: HWND, image: Rc<Image>, path: Option<PathBuf>) {
+fn save_as(app: &App, window: Handle, image: Rc<Image>, path: Option<PathBuf>) {
     let recording = path.clone().filter(|path| is_recording(path));
     // It must not go away while its dialog is open.
     let Some(was_pinned) = preview::pin(window, true) else { return };
@@ -240,7 +236,7 @@ fn save_as(app: &App, window: HWND, image: Rc<Image>, path: Option<PathBuf>) {
     preview::pin(window, was_pinned);
     let Some(chosen) = chosen else { return };
     match recording {
-        Some(from) => in_background(DONE, 0, move || -> Done {
+        Some(from) => in_background(done, move || -> Done {
             // Windows has more than one way to write the same place, and copying a file to itself empties it.
             let is_same = from.canonicalize().ok().is_some_and(|from| chosen.canonicalize().ok() == Some(from));
             if !is_same {
@@ -255,8 +251,8 @@ fn save_as(app: &App, window: HWND, image: Rc<Image>, path: Option<PathBuf>) {
 /// In the format that the ending says.
 pub(super) fn write(app: &App, image: Image, path: PathBuf) {
     let (settings, log) = (app.settings.borrow().clone(), app.log.clone());
-    let own = content_code(&settings.language, &system_language()).to_owned();
-    in_background(DONE, 0, move || -> Done {
+    let own = content_code(&settings.language, &this_pc::language()).to_owned();
+    in_background(done, move || -> Done {
         let is_pdf = path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("pdf"));
         let bytes = if is_pdf {
             let mut read = |part: &Image| ocr::lines(part, &settings.ocr_language, &own);
@@ -276,7 +272,7 @@ pub(super) fn write(app: &App, image: Image, path: PathBuf) {
     });
 }
 
-pub(super) fn done(app: &App, done: Done) {
+pub(super) fn done(app: &Rc<App>, done: Done) {
     match done {
         Ok(path) => {
             app.sounds.play(Heard::Capture);

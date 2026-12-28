@@ -109,7 +109,7 @@ fn open(places: Places, log: &Arc<Log>) -> Option<History> {
     let to = log.clone();
     let host = Host {
         now: Box::new(files::moment),
-        recycle: Box::new(|path| Ok(files::recycle(path))),
+        recycle: Box::new(files::recycle),
         log: Box::new(move |what| to.warning(what)),
     };
     let history = History::new(places, host);

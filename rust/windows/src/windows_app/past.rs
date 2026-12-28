@@ -16,8 +16,30 @@ use std::time::Duration;
 /// What read the text of screenshots. What another version read is read again.
 const READER: &str = "winocr-v2";
 
+/// Lets history forget what is too old, as the settings say.
+pub(super) fn forgetting(values: &Values) -> impl FnOnce(&history::Jobs) + Send + 'static {
+    let (retention, recycle) = (values.int("HistoryRetention"), values.is_on("HistoryRetentionRecyclesFiles"));
+    move |jobs| history::forget_old(jobs, retention, recycle)
+}
+
+pub(super) fn forget_old(app: &App) {
+    forgetting(&app.values.borrow())(&app.history.jobs());
+}
+
+/// The search starts over.
+pub(super) fn read_again(app: &App) {
+    let language = app.values.borrow().text("OcrLanguageTag").to_owned();
+    with_index(app, move |app| {
+        let Some(indexer) = app.indexer.borrow().clone() else {
+            let body = "OddSnap could not reset the image search index. Existing search data was left in place. Try again from Settings.";
+            return app.tell_error("Reset index failed", body, "");
+        };
+        app.history.jobs().run(move |history| indexer.read_again(history.entries_of(&[Captured::Image]), &language));
+        app.tell("Image indexes reset", "Screenshot search will rebuild in the background.");
+    });
+}
+
 struct Reading {
-    window: isize,
     log: Arc<Log>,
     /// The language of the app, for when the one for text is "auto".
     own: String,
@@ -33,7 +55,7 @@ impl Reads for Reading {
     }
 
     fn changed(&self) {
-        run_here(self.window, |_| window::index_changed());
+        run_here(|_| window::index_changed());
     }
 
     fn failed(&self, why: &Error) {
@@ -43,11 +65,10 @@ impl Reads for Reading {
 
 /// Gets the search ready, once. `then` always runs, and then `App::indexer` is there unless it cannot be read.
 fn with_index(app: &App, then: impl FnOnce(&Rc<App>) + Send + 'static) {
-    let tray = TRAY_WINDOW.get() as isize;
     if app.indexer.borrow().is_some() || app.index_is_asked.replace(true) {
-        return run_here(tray, then);
+        return run_here(then);
     }
-    let own = content_code(&app.settings.borrow().language, &system_language()).to_owned();
+    let own = content_code(&app.settings.borrow().language, &this_pc::language()).to_owned();
     let (log, earlier) = (app.log.clone(), app.program.history().earlier.first().cloned());
     app.history.jobs().run(move |history| {
         let to = log.clone();
@@ -62,8 +83,8 @@ fn with_index(app: &App, then: impl FnOnce(&Rc<App>) + Send + 'static) {
         });
         match read {
             Ok(()) => {
-                let indexer = Indexer::new(Arc::new(index), Reading { window: tray, log, own });
-                run_here(tray, move |app| {
+                let indexer = Indexer::new(Arc::new(index), Reading { log, own });
+                run_here(move |app| {
                     app.indexer.replace(Some(Arc::new(indexer)));
                     window::history_changed();
                     then(app);
@@ -71,7 +92,7 @@ fn with_index(app: &App, then: impl FnOnce(&Rc<App>) + Send + 'static) {
             }
             Err(why) => {
                 log.error(&format!("image-search.load: {why}"));
-                run_here(tray, then);
+                run_here(then);
             }
         }
     });
@@ -213,7 +234,6 @@ impl Shelf for Past {
     fn delete(&self, what: Delete) {
         let Some(app) = app() else { return };
         let recycle = app.values.borrow().is_on("HistoryRetentionRecyclesFiles");
-        let tray = TRAY_WINDOW.get() as isize;
         app.history.jobs().run(move |history| {
             let (tab, count) = match what {
                 Delete::All(tab) => {
@@ -237,7 +257,7 @@ impl Shelf for Past {
             // What is not written is there again the next time.
             if let Err(why) = history.flush() {
                 let why = why.to_string();
-                run_here(tray, move |app| {
+                run_here(move |app| {
                     app.log.error(&format!("history.delete: {why}"));
                     say(app, delete_failed(tab, count, &why, &app.texts.borrow()), None);
                 });
@@ -264,13 +284,13 @@ fn is_moving(entry: &Entry) -> bool {
 
 /// Says how it went.
 fn copy_capture(app: &App, entry: &Arc<Entry>) {
-    let (entry, tray, path) = (entry.clone(), TRAY_WINDOW.get() as isize, PathBuf::from(&entry.path));
+    let (entry, path) = (entry.clone(), PathBuf::from(&entry.path));
     if !path.exists() {
         return say(app, missing(&entry, &app.texts.borrow()), None);
     }
     std::thread::spawn(move || {
         let picture = if is_moving(&entry) { Ok(None) } else { oddsnap_pictures::open::file(&path).map(Some) };
-        run_here(tray, move |app| {
+        run_here(move |app| {
             let texts = app.texts.borrow().clone();
             let said = match picture {
                 Ok(picture) if put(picture.as_ref(), &path) => copied(&entry, false, &texts),
@@ -284,8 +304,8 @@ fn copy_capture(app: &App, entry: &Arc<Entry>) {
 
 fn put(picture: Option<&Image>, path: &Path) -> bool {
     match picture {
-        Some(picture) => clipboard::copy(TRAY_WINDOW.get(), picture, Some(path)),
-        None => clipboard::copy_file(TRAY_WINDOW.get(), path),
+        Some(picture) => clipboard::copy(events::window(), picture, Some(path)),
+        None => clipboard::copy_file(events::window(), path),
     }
 }
 
@@ -404,7 +424,7 @@ impl recent::App for Past {
         }
     }
 
-    fn confirm(&self, owner: HWND, question: Question, then: Box<dyn FnOnce()>) {
+    fn confirm(&self, owner: Handle, question: Question, then: Box<dyn FnOnce()>) {
         edit::confirm(owner, question, then);
     }
 }

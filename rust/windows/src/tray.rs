@@ -3,9 +3,7 @@
 use oddsnap_core::image::Image;
 use oddsnap_pictures::open::read;
 use oddsnap_pictures::smaller::with_longest_side;
-use std::ptr::{null, null_mut};
-use windows_sys::Win32::Foundation::HWND;
-use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use std::ptr::null_mut;
 use windows_sys::Win32::UI::Shell::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
@@ -64,11 +62,11 @@ fn icon(dot: bool) -> HICON {
 }
 
 impl Tray {
-    pub fn new(window: HWND, tip: &str) -> Self {
+    pub fn new(tip: &str) -> Self {
         // SAFETY: a structure of numbers and texts that may all be zero.
         let mut data: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
         data.cbSize = size_of::<NOTIFYICONDATAW>() as u32;
-        data.hWnd = window;
+        data.hWnd = crate::events::window();
         data.uID = 1;
         data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         data.uCallbackMessage = MESSAGE;
@@ -101,7 +99,7 @@ impl Tray {
     pub fn tell(&self, title: &str, text: &str) {
         let mut data = self.0;
         data.uFlags = NIF_INFO;
-        data.dwInfoFlags = NIIF_WARNING | if crate::files::is_silent() { NIIF_NOSOUND } else { 0 };
+        data.dwInfoFlags = NIIF_USER | NIIF_NOSOUND;
         fill(&mut data.szInfoTitle, title);
         fill(&mut data.szInfo, text);
         // SAFETY: as in add.
@@ -113,16 +111,6 @@ impl Drop for Tray {
     fn drop(&mut self) {
         // SAFETY: as in add.
         unsafe { Shell_NotifyIconW(NIM_DELETE, &self.0) };
-    }
-}
-
-pub fn make_window(on_message: WNDPROC) -> HWND {
-    let class = crate::wide("OddSnapRustTray");
-    // SAFETY: the class name lives until the window is made.
-    unsafe {
-        let module = GetModuleHandleW(null());
-        RegisterClassW(&WNDCLASSW { lpfnWndProc: on_message, hInstance: module, lpszClassName: class.as_ptr(), ..std::mem::zeroed() });
-        CreateWindowExW(0, class.as_ptr(), class.as_ptr(), 0, 0, 0, 0, 0, null_mut(), null_mut(), module, null())
     }
 }
 

@@ -13,7 +13,6 @@ use windows_sys::Win32::Storage::FileSystem::FileTimeToLocalFileTime;
 use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::System::SystemInformation::{GetLocalTime, GetSystemTimeAsFileTime};
 use windows_sys::Win32::System::Threading::*;
-use std::sync::atomic::{AtomicBool, Ordering};
 use windows_sys::Win32::UI::Controls::Dialogs::*;
 use windows_sys::Win32::UI::Shell::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, SystemParametersInfoW, SPI_GETDESKWALLPAPER, SW_SHOWNORMAL};
@@ -170,8 +169,26 @@ pub fn show_in_folder(path: &Path) {
     let _ = std::process::Command::new("explorer.exe").raw_arg(format!("/select,\"{}\"", path.display())).spawn();
 }
 
-/// Into the recycle bin, or gone for good where there is none, as in Explorer. False if it is still there.
-pub fn recycle(path: &Path) -> bool {
+/// Only drives of this PC have a recycle bin. On others Windows would delete a file for good.
+fn has_recycle_bin(path: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    let Some(Component::Prefix(prefix)) = path.components().next() else { return false };
+    let (Prefix::Disk(letter) | Prefix::VerbatimDisk(letter)) = prefix.kind() else { return false };
+    let drive = format!("{}:\\", char::from(letter));
+    // SAFETY: the text lives as long as the call.
+    unsafe { windows_sys::Win32::Storage::FileSystem::GetDriveTypeW(crate::wide(&drive).as_ptr()) == windows_sys::Win32::System::WindowsProgramming::DRIVE_FIXED }
+}
+
+/// For what the user deletes. It is gone for good where there is no recycle bin. False if it is still there.
+pub fn delete(path: &Path) -> bool {
+    recycle(path).is_ok_and(|is_recycled| is_recycled || std::fs::remove_file(path).is_ok())
+}
+
+/// Into the recycle bin. False when its drive has none, and then nothing happens to the file.
+pub fn recycle(path: &Path) -> std::io::Result<bool> {
+    if !has_recycle_bin(path) {
+        return Ok(false);
+    }
     // A list of files, which ends with an empty one.
     let mut from = crate::wide(&path.to_string_lossy());
     from.push(0);
@@ -180,21 +197,18 @@ pub fn recycle(path: &Path) -> bool {
         SHFileOperationW(&mut SHFILEOPSTRUCTW {
             wFunc: FO_DELETE,
             pFrom: from.as_ptr(),
-            fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI) as u16,
+            fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING) as u16,
             ..std::mem::zeroed()
         })
     };
-    result == 0 && !path.exists()
+    // Windows can say that it worked after someone said no to deleting it for good.
+    if result != 0 || path.exists() {
+        return Err(std::io::Error::other(format!("Windows did not move it to the recycle bin (error 0x{result:X})")));
+    }
+    Ok(true)
 }
-
-static SILENT: AtomicBool = AtomicBool::new(false);
 
 /// For tests. A hidden desktop does not hide sounds.
 pub fn be_silent() {
-    SILENT.store(true, Ordering::Relaxed);
     oddsnap_sounds::be_silent();
-}
-
-pub fn is_silent() -> bool {
-    SILENT.load(Ordering::Relaxed)
 }

@@ -7,11 +7,9 @@ use oddsnap_setup::version::{channel, label};
 use oddsnap_uploads::client::Internet;
 use oddsnap_uploads::Stop;
 
-/// Something is known about an update. It brings a `News`.
-pub(super) const UPDATES: u32 = WM_APP + 10;
 const SOON: std::time::Duration = std::time::Duration::from_secs(3);
 
-pub(super) enum News {
+enum News {
     Checked { asked: bool, result: Result<Found, String> },
     /// Only told in the corner, once after the start.
     Ready(String),
@@ -59,7 +57,7 @@ impl State {
 
 /// Texts belong to one thread, so another one makes its own.
 pub(super) fn translator(setting: &str) -> impl Fn(&str) -> String + Send + Sync {
-    let texts = Texts::new(setting, &system_language());
+    let texts = Texts::new(setting, &this_pc::language());
     move |text: &str| texts.translate(text).into_owned()
 }
 
@@ -93,23 +91,17 @@ pub(super) fn look_soon(app: &App) {
         return;
     }
     let (updater, language) = (app.updates.updater.clone(), app.settings.borrow().language.clone());
-    let window = TRAY_WINDOW.get() as isize;
     std::thread::spawn(move || {
         std::thread::sleep(SOON);
         if let Some(found) = updater.check(false, &translator(&language)).ok().filter(|found| found.is_update) {
-            send(window, News::Ready(found.label));
+            send(News::Ready(found.label));
         }
     });
 }
 
-fn send(window: isize, news: News) {
-    let news = Box::into_raw(Box::new(news));
-    // SAFETY: as in `in_background`.
-    unsafe {
-        if PostMessageW(window as HWND, UPDATES, 0, news as LPARAM) == 0 {
-            drop(Box::from_raw(news));
-        }
-    }
+/// From any thread.
+fn send(news: News) {
+    run_here(move |app| self::news(app, news));
 }
 
 fn is_busy(app: &App) -> bool {
@@ -129,7 +121,7 @@ pub(super) fn check(app: &App, asked: bool) {
     }
     app.updates.state.replace(State::Checking);
     let (updater, language) = (app.updates.updater.clone(), app.settings.borrow().language.clone());
-    in_background(UPDATES, 0, move || News::Checked { asked, result: updater.check(asked, &translator(&language)) });
+    in_background(news, move || News::Checked { asked, result: updater.check(asked, &translator(&language)) });
 }
 
 /// The other button: update, open the page, or stop.
@@ -149,10 +141,9 @@ pub(super) fn press(app: &App) {
     let stop = Stop::default();
     app.updates.stop.replace(stop.clone());
     let (updater, copy) = (app.updates.updater.clone(), app.program.copy.clone());
-    let window = TRAY_WINDOW.get() as isize;
     std::thread::spawn(move || {
-        let result = updater.download(&copy, &found, &stop, &mut |percent| send(window, News::Percent(percent)));
-        send(window, News::Downloaded(result));
+        let result = updater.download(&copy, &found, &stop, &mut |percent| send(News::Percent(percent)));
+        send(News::Downloaded(result));
     });
 }
 
@@ -161,8 +152,7 @@ fn install(app: &App, package: &Path) {
     oddsnap_settings_window::close();
     app.save_settings();
     match apply(&app.program.copy, package, Some(&[])) {
-        // SAFETY: takes only a number.
-        Ok(()) => unsafe { PostQuitMessage(0) },
+        Ok(()) => events::quit(),
         Err(why) => {
             let opened = app.updates.found.borrow().as_ref().is_some_and(|found| files::open(&found.installer));
             app.updates.state.replace(State::Failed(Problem::Failed(why.to_string()), opened));
@@ -175,7 +165,7 @@ fn install(app: &App, package: &Path) {
     }
 }
 
-pub(super) fn news(app: &Rc<App>, news: News) {
+fn news(app: &Rc<App>, news: News) {
     let translate = translator(&app.settings.borrow().language);
     let mut tells = false;
     match news {

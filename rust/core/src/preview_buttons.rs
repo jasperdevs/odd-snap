@@ -95,7 +95,7 @@ impl Button {
 
     /// Not for a recording.
     pub fn needs_picture(self) -> bool {
-        matches!(self, Button::CopyText | Button::Print | Button::Pdf)
+        matches!(self, Button::CopyText | Button::Print | Button::Pdf | Button::Float)
     }
 
     pub fn needs_file(self) -> bool {

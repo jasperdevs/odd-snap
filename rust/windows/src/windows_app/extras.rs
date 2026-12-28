@@ -27,7 +27,7 @@ impl Speaker {
 }
 
 pub(super) fn new(program: &Program, ffmpeg: &Arc<Finder>, speaker: &Speaker) -> Extras {
-    let (window, ffmpeg, speaker) = (TRAY_WINDOW.get() as isize, ffmpeg.clone(), speaker.clone());
+    let (ffmpeg, speaker) = (ffmpeg.clone(), speaker.clone());
     Extras::new(Parts {
         data: program.places.data.clone(),
         temporary: std::env::temp_dir(),
@@ -36,7 +36,7 @@ pub(super) fn new(program: &Program, ffmpeg: &Arc<Finder>, speaker: &Speaker) ->
         computer: Arc::new(ThisComputer),
         client: Arc::new(Internet),
         translate: Arc::new(move |text: &str| speaker.say(text)),
-        tell: Arc::new(move |event| run_here(window, move |app| heard(app, event))),
+        tell: Arc::new(move |event| run_here(move |app| heard(app, event))),
     })
 }
 

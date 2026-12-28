@@ -10,13 +10,6 @@ use oddsnap_settings_window as window;
 use serde_json::json;
 use std::sync::OnceLock;
 
-/// Shortcuts have to be taken again. Not at once, because the window still uses the settings then.
-pub(super) const CHANGED: u32 = WM_APP + 7;
-/// A button was pressed. It brings its name, a `String`.
-pub(super) const ACT: u32 = WM_APP + 8;
-/// It is known now what this PC has.
-pub(super) const DEVICES: u32 = WM_APP + 9;
-
 /// Asking for these can take longer than the window should wait.
 #[derive(Default)]
 struct Devices {
@@ -37,7 +30,7 @@ pub(super) fn open(app: &Rc<App>, page: Option<&'static str>) {
     let devices = Arc::new(OnceLock::new());
     if window::handle().is_none() {
         let (to, data) = (devices.clone(), app.settings_file.with_file_name(""));
-        in_background(DEVICES, 0, move || {
+        in_background(|_, ()| window::refresh(), move || {
             let named = |device: sound::Device| Choice { label: device.name, value: json!(device.id), is_name: true };
             let list = |found: Vec<sound::Device>| found.into_iter().map(named).collect();
             let _ = to.set(Devices {
@@ -81,6 +74,7 @@ impl oddsnap_pages::App for Pages {
         }
         facts.extend((self.app.program.copy.kind == Installed::Store).then_some(Fact::StoreVersion));
         facts.extend(self.app.updates.is_new().then_some(Fact::NewVersion));
+        facts.extend(sticker::facts(&self.app));
         Here { system: System::Windows, facts }
     }
 
@@ -102,7 +96,13 @@ impl oddsnap_pages::App for Pages {
         let (old, new) = (captions(&self.app.values.borrow()), captions(values));
         let keeps = |values: &Values| values.is_on("KeepDrawingsChangeable");
         let forgets_drawings = keeps(&self.app.values.borrow()) && !keeps(values);
+        let forgetting = |values: &Values| (values.int("HistoryRetention"), values.is_on("HistoryRetentionRecyclesFiles"));
+        let forgets = forgetting(&self.app.values.borrow()) != forgetting(values);
         let is_saved = self.app.write_settings(values);
+        if is_saved && forgets {
+            // The setting is only read again after this.
+            run_here(|app| past::forget_old(app));
+        }
         if is_saved && forgets_drawings {
             let (folder, log) = (self.app.program.history().drawings, self.app.log.clone());
             std::thread::spawn(move || crate::drawings::clear(&folder, &log));
@@ -147,6 +147,7 @@ impl oddsnap_pages::App for Pages {
                 1 => self.app.text("1 language available from Windows"),
                 count => self.app.texts.borrow().format("{0} languages available from Windows", &[Arg::Text(&count.to_string())]),
             }),
+            "sticker-model" => Some(sticker::row(&self.app).0),
             _ => self.app.extras.live(name),
         }
     }
@@ -164,6 +165,14 @@ impl oddsnap_pages::App for Pages {
                 };
                 return ButtonState { label, enabled: row.can_press, ..Default::default() };
             }
+            "download-sticker-model" => return sticker::row(&self.app).1,
+            "open-sticker-engine" | "copy-sticker-error" => return ButtonState::default(),
+            "remove-sticker-models" | "uninstall-sticker-runtime" => return sticker::removal(&self.app),
+            "test-upload" | "test-ai-redirect" => {
+                let is_running = self.app.uploads.is_testing();
+                return ButtonState { label: is_running.into(), enabled: !is_running, ..Default::default() };
+            }
+            "reset-search-index" => return ButtonState::default(),
             _ => {}
         }
         if let Some(state) = self.app.extras.button(action) {
@@ -174,13 +183,9 @@ impl oddsnap_pages::App for Pages {
     }
 
     fn act(&self, action: &str) {
-        let action = Box::into_raw(Box::new(action.to_owned()));
-        // SAFETY: the window belongs to this thread. If it is gone, the text comes back here.
-        unsafe {
-            if PostMessageW(TRAY_WINDOW.get(), ACT, 0, action as LPARAM) == 0 {
-                drop(Box::from_raw(action));
-            }
-        }
+        // After the window is done with the button.
+        let action = action.to_owned();
+        run_here(move |app| act(app, &action));
     }
 
     fn opened(&self, page: Option<&'static str>) {
@@ -198,10 +203,14 @@ impl oddsnap_pages::App for Pages {
     }
 }
 
-pub(super) fn act(app: &Rc<App>, action: &str) {
+fn act(app: &Rc<App>, action: &str) {
     match action {
         _ if app.extras.act(action) => {}
         "how-it-works" => small::show_how(app),
+        "test-upload" => upload::test(app, false),
+        "test-ai-redirect" => upload::test(app, true),
+        "reset-search-index" => past::read_again(app),
+        _ if sticker::act(app, action) => {}
         "export-settings" => export(app),
         "import-settings" => import(app),
         "check-for-updates" => updates::check(app, true),
@@ -222,8 +231,8 @@ pub(super) fn act(app: &Rc<App>, action: &str) {
 
 const JSON: &str = "JSON\0*.json\0";
 
-pub(super) fn owner() -> HWND {
-    window::handle().unwrap_or(0) as HWND
+pub(super) fn owner() -> Handle {
+    window::handle().map_or(NO_WINDOW, |window| window as Handle)
 }
 
 fn export(app: &App) {

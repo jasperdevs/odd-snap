@@ -1,8 +1,7 @@
-//! Shortcuts with the Windows key that Windows keeps for itself, such as Win+Shift+S. They are heard before Windows
-//! hears them, but only while there is such a shortcut or someone chooses one. The thread for it does nothing else, so
+//! Shortcuts that work everywhere. Those with the Windows key that Windows keeps for itself, such as Win+Shift+S, are
+//! heard before Windows hears them, but only while there is such a shortcut or someone chooses one. The thread for it does nothing else, so
 //! typing never waits for the app.
 
-use oddsnap_core::log::Log;
 use std::ptr::null_mut;
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::{mpsc, Mutex, MutexGuard};
@@ -39,20 +38,33 @@ fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
     what.lock().unwrap_or_else(|broken| broken.into_inner())
 }
 
-/// Every shortcut with the Windows key is sent to `window` as `HEARD`, until this gets null.
-pub fn listen(window: HWND) {
-    HEARS.store(window as isize, Ordering::Relaxed);
-    LISTENS.store(!window.is_null(), Ordering::Relaxed);
+/// Every shortcut with the Windows key comes as `Event::Keys` from now on, until this gets false.
+pub fn listen(starts: bool) {
+    HEARS.store(crate::events::window() as isize, Ordering::Relaxed);
+    LISTENS.store(starts, Ordering::Relaxed);
     update();
 }
 
-/// Before the shortcuts are taken again.
-pub fn forget() {
+/// Before all are taken again. `most` is the largest `id`.
+pub fn release(most: i32) {
     lock(&TAKEN).clear();
+    for id in 1..=most {
+        // SAFETY: the window belongs to this thread. That there is none is fine.
+        unsafe { UnregisterHotKey(crate::events::window(), id) };
+    }
 }
 
-/// For a shortcut that Windows does not give away. False when that does not work either. `update` comes after it.
-pub fn take(window: HWND, id: i32, modifiers: u32, key: u32) -> bool {
+/// Its keys come as `Event::Shortcut` with this `id`. False when another app or Windows has them. `is_own` is when this
+/// app has them for something else already. `update` comes after the last one.
+pub fn take(id: i32, modifiers: u32, key: u32, is_own: bool) -> bool {
+    let window = crate::events::window();
+    // SAFETY: the window belongs to this thread.
+    let is_free = unsafe { RegisterHotKey(window, id, modifiers | MOD_NOREPEAT, key) } != 0;
+    is_free || !is_own && take_from_windows(window, id, modifiers, key)
+}
+
+/// For a shortcut that Windows does not give away. False when that does not work either.
+fn take_from_windows(window: HWND, id: i32, modifiers: u32, key: u32) -> bool {
     if modifiers & MOD_WIN == 0 {
         return false;
     }
@@ -68,7 +80,7 @@ fn is_needed() -> bool {
     LISTENS.load(Ordering::Relaxed) || !lock(&TAKEN).is_empty()
 }
 
-/// Starts or ends listening. False when it is needed and Windows does not allow it.
+/// Starts or ends hearing them before Windows. False when that is needed and Windows does not allow it.
 pub fn update() -> bool {
     let mut thread = lock(&THREAD);
     match (is_needed(), *thread) {
@@ -85,10 +97,6 @@ pub fn update() -> bool {
         }
         _ => true,
     }
-}
-
-pub fn warn(log: &Log) {
-    log.warning("shortcuts: Windows does not let OddSnap hear shortcuts with the Windows key");
 }
 
 fn run(ready: &mpsc::Sender<Option<u32>>) {

@@ -174,7 +174,7 @@ impl Control {
         Self { enabled, ..self }
     }
 
-    fn later(mut self, labels: &'static [&'static str]) -> Self {
+    pub(crate) fn later(mut self, labels: &'static [&'static str]) -> Self {
         if let Button { later, .. } = &mut self.kind {
             *later = labels;
         }
@@ -1179,7 +1179,7 @@ fn stickers() -> Vec<Group> {
                     button("Download model", "download-sticker-model")
                         .name("Download sticker model")
                         .hint("Download the selected local sticker model")
-                        .later(&["Set up model", "Remove model"])
+                        .later(&["Set up model", "Cancel", "Remove model"])
                         .danger(&[question(
                             "Remove sticker model",
                             "Remove the downloaded {0} sticker model?\n\nIt will need to be downloaded again before local sticker captures can use it.",

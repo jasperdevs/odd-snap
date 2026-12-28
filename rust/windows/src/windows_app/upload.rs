@@ -7,13 +7,13 @@ use oddsnap_history::{path_key, Entry, History};
 use oddsnap_uploads::client::Internet;
 use oddsnap_uploads::{clean_error, google_lens_url, AiChat, Destination, Outcome as Sent, Uploader};
 use std::collections::HashSet;
+use std::time::{Duration, Instant};
 
-/// An upload is done, or a capture is ready for a site. It brings a `News`.
-pub(super) const UPLOADED: u32 = WM_APP + 14;
-
+const LONGEST_LENS: Duration = Duration::from_secs(25);
+const LONGEST_TEST: Duration = Duration::from_secs(20);
 const NO_NEWS: &str = "Upload failed";
 
-pub(super) enum News {
+enum News {
     Sent(PathBuf, Destination, Sent),
     Lens(PathBuf, Sent),
     /// Once more, from History.
@@ -27,16 +27,22 @@ pub(super) struct Uploads {
     uploader: Arc<Uploader>,
     /// Those from History, by `path_key`.
     running: RefCell<HashSet<String>>,
+    /// Whether a test from the settings runs.
+    test: Cell<bool>,
 }
 
 impl Uploads {
     pub fn new(speaker: &extras::Speaker) -> Self {
         let speaker = speaker.clone();
-        Self { uploader: Arc::new(Uploader::new(Internet).with_translation(move |text: &str| speaker.say(text))), running: RefCell::default() }
+        Self { uploader: Arc::new(Uploader::new(Internet).with_translation(move |text: &str| speaker.say(text))), running: RefCell::default(), test: Cell::default() }
     }
 
     pub fn are_running(&self) -> bool {
-        !self.running.borrow().is_empty()
+        !self.running.borrow().is_empty() || self.test.get()
+    }
+
+    pub fn is_testing(&self) -> bool {
+        self.test.get()
     }
 
     pub fn is_running(&self, path: &Path) -> bool {
@@ -82,25 +88,26 @@ pub(super) fn send(app: &App, path: PathBuf) {
     }
     app.sounds.play(Heard::UploadStart);
     let (uploader, stop) = (app.uploads.uploader.clone(), app.stop.clone());
-    in_background(UPLOADED, 0, move || {
+    in_background(news, move || {
         let sent = uploader.upload(&path, to, &settings, &stop);
         News::Sent(path, to, sent)
     });
 }
 
 /// Opens it in the chosen site. `shown` is its preview, if it has one.
-pub(super) fn redirect(app: &App, path: PathBuf, shown: Option<HWND>) {
+pub(super) fn redirect(app: &App, path: PathBuf, shown: Option<Handle>) {
     let site = site(&app.values.borrow());
     open_in(app, path, shown, site);
 }
 
-pub(super) fn open_in(app: &App, path: PathBuf, shown: Option<HWND>, site: AiChat) {
+pub(super) fn open_in(app: &App, path: PathBuf, shown: Option<Handle>, site: AiChat) {
     app.sounds.play(Heard::UploadStart);
     if site == AiChat::GoogleLens {
         let settings = settings(&app.values.borrow());
         let (uploader, stop) = (app.uploads.uploader.clone(), app.stop.clone());
-        return in_background(UPLOADED, 0, move || {
-            let sent = uploader.upload_for_google_lens(&path, &settings, &stop);
+        return in_background(news, move || {
+            // The user waits for the page.
+            let sent = uploader.upload_for_google_lens(&path, &settings, &stop.until(Instant::now() + LONGEST_LENS));
             News::Lens(path, sent)
         });
     }
@@ -119,7 +126,7 @@ pub(super) fn open_in(app: &App, path: PathBuf, shown: Option<HWND>, site: AiCha
             return;
         }
     }
-    in_background(UPLOADED, 0, move || {
+    in_background(news, move || {
         let picture = oddsnap_pictures::open::file(&path).ok();
         News::Opened(path, site, picture)
     });
@@ -147,10 +154,75 @@ pub(super) fn send_again(app: &App, entry: &Arc<Entry>) {
     past::tell_upload(app, entry, Upload::Started);
     past::changed();
     let (uploader, stop, entry) = (app.uploads.uploader.clone(), app.stop.clone(), Box::new(Entry::clone(entry)));
-    in_background(UPLOADED, 0, move || {
+    in_background(news, move || {
         let sent = uploader.upload(&path, to, &settings, &stop);
         News::Again(entry, to, sent)
     });
+}
+
+/// Sends a tiny picture, or opens the site. `is_ai`: the button for "AI Redirect".
+pub(super) fn test(app: &App, is_ai: bool) {
+    if app.uploads.test.get() {
+        return;
+    }
+    let (to, site) = (destination(&app.values.borrow()), site(&app.values.borrow()));
+    let is_ai = is_ai || to == Destination::AiChat;
+    if is_ai && site != AiChat::GoogleLens {
+        if !site.start_url().is_empty() && open_site(app, site.start_url()) {
+            app.show(Message { title: app.text("AI redirect works"), body: site.name().into(), ..Default::default() });
+        }
+        return;
+    }
+    let settings = settings(&app.values.borrow());
+    let (uploader, stop) = (app.uploads.uploader.clone(), app.stop.until(Instant::now() + LONGEST_TEST));
+    app.uploads.test.set(true);
+    let over = stop.clone();
+    in_background(move |app, sent| tested(app, is_ai, to, sent, over.is_over()), move || {
+        let path = std::env::temp_dir().join(format!("oddsnap_test_{}.png", std::process::id()));
+        let picture = Image { pixels: vec![0], width: 1, height: 1 };
+        let written = picture.png().ok_or_else(|| "no memory".to_owned()).and_then(|png| std::fs::write(&path, png).map_err(|why| why.to_string()));
+        let sent = written.map(|()| if is_ai { uploader.upload_for_google_lens(&path, &settings, &stop) } else { uploader.upload(&path, to, &settings, &stop) });
+        let _ = std::fs::remove_file(&path);
+        sent
+    });
+}
+
+fn tested(app: &Rc<App>, is_ai: bool, to: Destination, sent: Result<Sent, String>, is_over: bool) {
+    app.uploads.test.set(false);
+    oddsnap_settings_window::refresh();
+    let sent = match sent {
+        Ok(sent) => sent,
+        Err(why) => return app.tell_error("Test upload failed", "OddSnap could not complete the test upload. Check Settings -> Uploads or try another destination.", &why),
+    };
+    if sent.success && !sent.url.trim().is_empty() {
+        let title = match google_lens_url(&sent.url) {
+            _ if !is_ai => "Upload works",
+            Ok(address) if open_site(app, &address) => "Google Lens works",
+            _ => "Google Lens upload works",
+        };
+        return app.show(Message { title: app.text(title), body: sent.url, ..Default::default() });
+    }
+    let texts = app.texts.borrow().clone();
+    let name = if sent.provider_name.trim().is_empty() { to.name().to_owned() } else { sent.provider_name };
+    let why = if is_over {
+        texts.format("Timed out after {0} seconds. Check your connection or try another upload destination.", &[Arg::Text(&LONGEST_TEST.as_secs().to_string())])
+    } else if sent.error.trim().is_empty() {
+        app.text("Upload returned no link.")
+    } else {
+        clean_error(&sent.error)
+    };
+    let advice = if sent.is_rate_limit {
+        "{0} may be rate-limiting requests. Try another upload destination or wait before retrying."
+    } else {
+        "Check Settings -> Uploads for {0}, then try another upload destination."
+    };
+    let title = match (is_over, is_ai) {
+        (true, _) => "Test upload timed out",
+        (_, true) => "Google Lens upload failed",
+        _ => "Upload failed",
+    };
+    let body = format!("{name}: {why}\n{}", texts.format(advice, &[Arg::Text(&name)]));
+    app.show(Message { kind: Kind::Error, title: app.text(title), body, ..Default::default() });
 }
 
 fn open_site(app: &App, address: &str) -> bool {
@@ -161,7 +233,7 @@ fn open_site(app: &App, address: &str) -> bool {
     is_open
 }
 
-pub(super) fn news(app: &App, news: News) {
+fn news(app: &Rc<App>, news: News) {
     match news {
         News::Sent(path, to, sent) if sent.success => {
             app.sounds.play(Heard::UploadDone);
@@ -218,7 +290,7 @@ pub(super) fn news(app: &App, news: News) {
             }
         }
         News::Opened(path, site, picture) => {
-            let is_copied = picture.as_ref().is_some_and(|picture| clipboard::copy(TRAY_WINDOW.get(), picture, Some(&path)));
+            let is_copied = picture.as_ref().is_some_and(|picture| clipboard::copy(events::window(), picture, Some(&path)));
             let says = match (&picture, is_copied) {
                 (None, _) => "Opened {0}. Use Ctrl+V in the chat box.",
                 (_, true) => "Opened {0}. This toast is pinned so you can drag the image in or press Ctrl+V.",

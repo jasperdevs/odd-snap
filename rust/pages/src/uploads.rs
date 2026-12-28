@@ -111,7 +111,7 @@ pub fn groups() -> Vec<Group> {
                 '\u{e9d5}',
                 "Test upload",
                 "Send a tiny image to check that uploads work.",
-                button("Test upload", "test-upload").hint("Sends a tiny 1x1 pixel image to test your configuration"),
+                button("Test upload", "test-upload").later(&["Uploading..."]).hint("Sends a tiny 1x1 pixel image to test your configuration"),
             )],
         )
         .shown(Rule::All(vec![
@@ -152,6 +152,7 @@ fn ai_tools(hosts: &[(&str, i64)]) -> [Group; 4] {
                 "Test AI redirect",
                 "Verify the selected AI tool opens with the current redirect setup.",
                 button("Test redirect", "test-ai-redirect")
+                    .later(&["Testing..."])
                     .hint("Opens the selected AI tool; Google Lens also tests the hosted image upload"),
             )],
         )

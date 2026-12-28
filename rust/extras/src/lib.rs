@@ -28,7 +28,7 @@ mod worker;
 pub use computer::{Computer, ThisComputer};
 pub use dependencies::{Installed, UpdateState};
 pub use extras::{Extras, FindFfmpeg, Page, Parts, Step, ToTranslate};
-pub use jobs::{failure, failure_details, Job, Jobs, News, Snapshot};
+pub use jobs::{failure, failure_details, Job, Jobs, Snapshot};
 pub use oddsnap_stickers::{Error, Programs, Ran, Result, System};
 pub use talk::{Heard, Talk, Talks};
 pub use translation::{busy_text, language_name, source_language, target_language, Engine, LANGUAGES};

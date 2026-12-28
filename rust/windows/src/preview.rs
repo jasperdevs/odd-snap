@@ -68,6 +68,8 @@ struct Open {
     monitor: Monitor,
     position: Position,
     settings: Settings,
+    /// Of a message.
+    kind: Option<message::Kind>,
 }
 
 thread_local! {
@@ -136,7 +138,7 @@ pub fn tell(message: &Message, settings: &Settings, act: Option<Box<dyn FnOnce()
     let (w, h) = made.size();
     // One message after another in the same window, so nothing moves while something counts down.
     let last = OPEN.with_borrow(|all| {
-        all.last().filter(|o| o.preview.is_message() && shares_stack(o, &monitor, settings.preview_position)).map(|o| o.window)
+        all.last().filter(|o| o.kind == Some(message.kind) && shares_stack(o, &monitor, settings.preview_position)).map(|o| o.window)
     });
     if let (Some(window), Some(shown)) = (last, Picture::new(w, h)) {
         made.skip_entry();
@@ -144,7 +146,9 @@ pub fn tell(message: &Message, settings: &Settings, act: Option<Box<dyn FnOnce()
         stack(&monitor, settings.preview_position);
         return Some(window);
     }
-    open(made, None, act, monitor, look, settings)
+    let window = open(made, None, act, monitor, look, settings)?;
+    with(window, |open| open.kind = Some(message.kind));
+    Some(window)
 }
 
 /// For a capture, so no message is in its way or in the picture.
@@ -188,6 +192,7 @@ fn open(
         return None;
     }
     let open = Open {
+        kind: None,
         window, preview, image, act, path: None, temporary: None, link: None, shown, home: Point::default(), monitor,
         position, settings: settings.clone(),
     };
@@ -307,7 +312,12 @@ fn press(window: HWND, what: Press) {
         Press::Picture if link.as_deref().is_some_and(files::open) => {}
         Press::Picture => match &path {
             Some(path) if path.exists() => files::show_in_folder(path),
-            Some(_) => {}
+            // Whoever listens says that it is gone.
+            Some(_) => {
+                if let (Some(pressed), Some(image)) = (PRESSED.get(), image) {
+                    pressed(window, Button::Folder, image, path);
+                }
+            }
             None => {
                 with(window, |open| open.preview.dismiss(now()));
             }

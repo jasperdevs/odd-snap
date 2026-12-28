@@ -17,8 +17,6 @@ use oddsnap_settings_window as window;
 use oddsnap_uploads::client::Internet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
-use windows_sys::Win32::Globalization::{GetLocaleInfoEx, LOCALE_SDECIMAL};
-use windows_sys::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_RUNNING_D3D_FULL_SCREEN};
 
 const READING: &str = "reading";
 const SETUP: &str = "setup";
@@ -70,7 +68,7 @@ struct ReadingWindow {
 
 pub(super) fn show_text(app: &Rc<App>, text: String) {
     let language = app.settings.borrow().language.clone();
-    let reading = Reading::new(text, &app.values.borrow(), content_code(&language, &system_language()));
+    let reading = Reading::new(text, &app.values.borrow(), content_code(&language, &this_pc::language()));
     let shown = Rc::new(ReadingWindow {
         app: app.clone(),
         number: next_number(),
@@ -116,9 +114,9 @@ impl ReadingWindow {
                 self.stop();
                 let google_key = app.values.borrow().secret("GoogleTranslateApiKey", &crate::secrets::ThisUser).unwrap_or_default();
                 let what = ToTranslate { text, from: from.into(), to: to.into(), reads: to.into(), engine, google_key };
-                let (tray, number) = (TRAY_WINDOW.get() as isize, self.number);
+                let number = self.number;
                 let started = app.extras.translate(what, move |step| {
-                    run_here(tray, move |_| {
+                    run_here(move |_| {
                         let shown = OPEN_READING.with_borrow(Clone::clone).filter(|shown| shown.number == number);
                         if let Some(shown) = shown {
                             shown.progress(run, step);
@@ -321,13 +319,6 @@ impl Panel for HowWindow {
     }
 }
 
-/// Whether a game has the screen to itself.
-fn has_game() -> bool {
-    let mut state = 0;
-    // SAFETY: Windows writes one number.
-    unsafe { SHQueryUserNotificationState(&mut state) == 0 && state == QUNS_RUNNING_D3D_FULL_SCREEN }
-}
-
 /// After the setup, or at once when that is done already.
 pub(super) fn started(app: &Rc<App>, is_new_here: bool) {
     let all_shortcuts_work = take_shortcuts(app);
@@ -335,16 +326,16 @@ pub(super) fn started(app: &Rc<App>, is_new_here: bool) {
     let due = {
         let values = app.values.borrow();
         match crate::program::IS_RELEASED {
-            true => is_due(values.text("LastNewsSeen"), &version, values.is_on("ShowNewsAfterUpdate"), is_new_here, has_game()),
+            true => is_due(values.text("LastNewsSeen"), &version, values.is_on("ShowNewsAfterUpdate"), is_new_here, this_pc::has_game()),
             false => Seen::Yes,
         }
     };
     match due {
         Seen::Remember => set(app, "LastNewsSeen", version.into()),
         Seen::No => {
-            let (names, tray, log) = (app.program.names.clone(), TRAY_WINDOW.get() as isize, app.log.clone());
+            let (names, log) = (app.program.names.clone(), app.log.clone());
             std::thread::spawn(move || match oddsnap_setup::load_notes(&Internet, &names, &version) {
-                Ok(notes) => run_here(tray, move |app| show_news(app, version, notes)),
+                Ok(notes) => run_here(move |app| show_news(app, version, notes)),
                 // No internet, or GitHub is busy. The next start tries again.
                 Err(why) => log.warning(&format!("whats-new.load: {why:?}")),
             });
@@ -365,7 +356,7 @@ struct NewsWindow {
 }
 
 fn show_news(app: &Rc<App>, version: String, notes: Vec<oddsnap_setup::Note>) {
-    if has_game() {
+    if this_pc::has_game() {
         return;
     }
     set(app, "LastNewsSeen", version.into());
@@ -408,14 +399,6 @@ struct SmallerWindow {
     cancel: Arc<AtomicBool>,
 }
 
-/// Between whole numbers and the rest, as the user chose in Windows.
-pub(super) fn decimal() -> char {
-    let mut sign = [0u16; 4];
-    // SAFETY: the length is that of the buffer.
-    unsafe { GetLocaleInfoEx(null_mut(), LOCALE_SDECIMAL, sign.as_mut_ptr(), sign.len() as i32) };
-    char::from_u32(u32::from(sign[0])).filter(|sign| *sign != '\0').unwrap_or('.')
-}
-
 /// Asks how large it may be, and saves a smaller copy.
 pub(super) fn make_smaller(app: &Rc<App>, path: PathBuf) {
     let is_recording = oddsnap_pictures::save::format_of(&path).is_none();
@@ -428,7 +411,7 @@ pub(super) fn make_smaller(app: &Rc<App>, path: PathBuf) {
         number: next_number(),
         path,
         is_recording,
-        smaller: RefCell::new(Smaller::new(file.len(), is_recording, decimal())),
+        smaller: RefCell::new(Smaller::new(file.len(), is_recording, this_pc::decimal())),
         cancel: Arc::default(),
     });
     if let Some(old) = OPEN_SMALLER.replace(Some(shown.clone())) {
@@ -442,15 +425,15 @@ pub(super) fn make_smaller(app: &Rc<App>, path: PathBuf) {
 impl SmallerWindow {
     fn save(&self, limit: u64) {
         let (path, is_recording, cancel, ffmpeg) = (self.path.clone(), self.is_recording, self.cancel.clone(), self.app.ffmpeg.clone());
-        let (tray, number) = (TRAY_WINDOW.get() as isize, self.number);
+        let number = self.number;
         let tell = move |news: Result<f64, Result<PathBuf, String>>| {
-            run_here(tray, move |_| {
+            run_here(move |_| {
                 if let Some(shown) = OPEN_SMALLER.with_borrow(Clone::clone).filter(|shown| shown.number == number) {
                     shown.news(news);
                 }
             });
         };
-        self.app.work(move |_| {
+        self.app.work(move || {
             let mut percent = 0;
             let made = if is_recording {
                 shrink_recording(&ffmpeg, &path, limit, &cancel, &mut |done| {
@@ -542,7 +525,7 @@ pub(super) fn added_recording(app: &App, path: &Path) {
         record::track(app, path);
     }
     let size = path.metadata().map_or(0, |file| file.len());
-    let body = format!("{} \u{b7} {}", path.file_name().unwrap_or_default().to_string_lossy(), oddsnap_panels::size_text(size, decimal()));
+    let body = format!("{} \u{b7} {}", path.file_name().unwrap_or_default().to_string_lossy(), oddsnap_panels::size_text(size, this_pc::decimal()));
     app.sounds.play(Heard::Capture);
     app.show_quietly_with(Message { title: app.text("Recording saved"), body, ..Default::default() }, path);
 }

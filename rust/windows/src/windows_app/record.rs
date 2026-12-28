@@ -19,10 +19,7 @@ use oddsnap_recording::windows::screen as recorded_screen;
 use oddsnap_recording::windows::sound::Listener;
 use oddsnap_uploads::Destination;
 use oddsnap_recording::{Event, Format as Recorded, Report, Size};
-use std::sync::atomic::AtomicBool;
 
-/// Something about a recording from another thread. It brings a `News`.
-pub(super) const NEWS: u32 = WM_APP + 5;
 /// A short recording is often done before there was time to say so.
 pub(super) const ENCODING: usize = 3;
 
@@ -39,7 +36,7 @@ pub(super) enum News {
 pub(super) struct Finished {
     done: Done,
     /// It is there, but not as small or with the captions that were wanted.
-    unchanged: Option<String>,
+    unchanged: Option<oddsnap_recording::Error>,
 }
 
 /// What the area is chosen for, from the settings when that began.
@@ -47,23 +44,18 @@ pub(super) struct Wanted {
     formats: Vec<Recorded>,
     settings: RecordingSettings,
     ffmpeg: Option<PathBuf>,
-    behind: HWND,
+    behind: Handle,
 }
 
-fn send_to(window: isize, news: News) {
-    let news = Box::into_raw(Box::new(news));
-    // SAFETY: as in `in_background`.
-    unsafe {
-        if PostMessageW(window as HWND, NEWS, 0, news as LPARAM) == 0 {
-            drop(Box::from_raw(news));
-        }
-    }
+/// From any thread.
+fn send(news: News) {
+    run_here(move |app| self::news(app, news));
 }
 
 fn report(app: &App) -> Report {
-    let (window, log) = (TRAY_WINDOW.get() as isize, app.log.clone());
+    let log = app.log.clone();
     Arc::new(move |event| match event {
-        Event::Lost(what) => send_to(window, News::Lost(what.into())),
+        Event::Lost(what) => send(News::Lost(what.into())),
         Event::Log(place, what) => log.warning(&format!("{place}: {what}")),
     })
 }
@@ -77,6 +69,9 @@ pub(super) fn start(app: &App, format: Option<Recorded>) {
     settings.format = format.unwrap_or(settings.format);
     let ffmpeg = app.ffmpeg.find();
     if settings.format != Recorded::Gif && ffmpeg.is_none() {
+        if app.extras.is_installing_ffmpeg() {
+            return app.tell("Installing FFmpeg", "Try again when it is ready.");
+        }
         let body = "It is free and only has to be installed once. GIF works without it.";
         return extras::tell_no_ffmpeg(app, "Video recording needs FFmpeg", body);
     }
@@ -98,8 +93,7 @@ pub(super) fn start(app: &App, format: Option<Recorded>) {
         smallest: SMALLEST,
     };
     let adjust = settings.adjust_area.then(|| [app.text("Record"), app.text("Cancel")]);
-    // SAFETY: only asks which window that is.
-    let behind = unsafe { GetForegroundWindow() };
+    let behind = this_pc::window_in_front();
     *app.wanted.borrow_mut() = Some(Wanted { formats, settings, ffmpeg, behind });
     app.area.set(area);
     app.sounds.prepare_record_start();
@@ -218,38 +212,36 @@ fn ended(end: End) {
         End::Failed(why) => {
             app.tell_error("Recording error", "OddSnap could not start recording. Try again, or check Settings -> Recording.", &why.to_string());
         }
-        End::Discarded(session) => app.work(move |_| session.discard()),
+        End::Discarded(session) => app.work(move || session.discard()),
         End::Stopped(session) => {
-            // SAFETY: the window belongs to this thread.
-            unsafe { SetTimer(TRAY_WINDOW.get(), ENCODING, 300, None) };
-            let leaving = app.leaving.get();
+            events::timer(ENCODING, 300);
+            let (leaving, hurry) = (app.leaving.get(), app.hurry.clone());
             let (sounds, log) = (app.sounds.clone(), app.log.clone());
             let (data, program) = (app.program.places.data.clone(), app.program.copy.program.with_file_name(""));
-            app.work(move |window| {
+            app.work(move || {
                 let result = session.finish();
                 drop(held);
                 sounds.play(Heard::RecordStop);
                 let result = result.map(|done| {
                     // Leaving has no time for more.
                     let unchanged = wanted.filter(|_| !leaving).and_then(|(settings, ffmpeg)| {
-                        let tell = &mut |step| send_to(window, News::Step(step));
+                        let tell = &mut |step| send(News::Step(step));
                         let mut speech = extras::listener(&settings, &data, &program, &log);
                         let speech = speech.as_mut().map(|(listener, folder)| (listener.as_mut() as &mut dyn oddsnap_recording::speech::Listener, folder.as_path()));
-                        let improved = improve(&ffmpeg?, &done.path, &settings, speech, &mut LettersOf(&mut WindowsFonts::default()), tell, &mut |_| (), &AtomicBool::new(false))
+                        let improved = improve(&ffmpeg?, &done.path, &settings, speech, &mut LettersOf(&mut WindowsFonts::default()), tell, &mut |_| (), &hurry)
                             .err();
-                        improved.map(|why| why.to_string())
+                        improved
                     });
                     Finished { done, unchanged }
                 });
-                send_to(window, News::Finished(result));
+                send(News::Finished(result));
             });
         }
     }
 }
 
 fn stop_waiting() {
-    // SAFETY: the window belongs to this thread.
-    unsafe { KillTimer(TRAY_WINDOW.get(), ENCODING) };
+    events::stop_timer(ENCODING);
 }
 
 pub(super) fn is_encoding(app: &App) {
@@ -257,7 +249,7 @@ pub(super) fn is_encoding(app: &App) {
     app.tell("Recording", "Encoding, please wait...");
 }
 
-pub(super) fn news(app: &App, news: News) {
+fn news(app: &App, news: News) {
     match news {
         News::Lost(what) => app.show(Message { kind: Kind::Error, title: app.text("Recording"), body: app.text(&what), ..Default::default() }),
         News::Step(step) => {
@@ -286,7 +278,7 @@ pub(super) fn track(app: &App, path: &Path) {
     });
 }
 
-fn finished(app: &App, done: Done, unchanged: Option<String>) {
+fn finished(app: &App, done: Done, unchanged: Option<oddsnap_recording::Error>) {
     let path = done.path;
     if app.settings.borrow().history {
         track(app, &path);
@@ -295,24 +287,41 @@ fn finished(app: &App, done: Done, unchanged: Option<String>) {
         return;
     }
     let is_gif = Recorded::of(&path) == Recorded::Gif;
-    let copied = clipboard::copy_file(TRAY_WINDOW.get(), &path);
-    if done.ended_early {
-        let body = "The recording stopped early, for example because the disk is full. What was recorded until then is saved.";
-        return app.tell_error("Recording error", body, "");
-    }
-    if let Some(why) = unchanged {
-        app.log.error(&format!("recording.finish: {why}"));
-        return app.show(Message { kind: Kind::Error, title: app.text("The recording was saved without changes"), body: why, ..Default::default() });
+    let copied = clipboard::copy_file(events::window(), &path);
+    // It goes on with the recording that there is.
+    let problem = match unchanged {
+        _ if done.ended_early => {
+            let body = "The recording stopped early, for example because the disk is full. What was recorded until then is saved.";
+            Some(("Recording error", app.text(body)))
+        }
+        Some(why @ oddsnap_recording::Error::TooLong) => Some(("The recording is larger than you wanted", app.text(&why.to_string()))),
+        Some(why) => Some(("The recording was saved without changes", app.text(&why.to_string()))),
+        None => None,
+    };
+    if let Some((title, why)) = &problem {
+        app.log.error(&format!("recording.finish: {title}: {why}"));
     }
     let values = app.values.borrow();
     let uploads = values.is_on(if is_gif { "AutoUploadGifs" } else { "AutoUploadVideos" }) && upload::destination(&values) != Destination::None;
     drop(values);
     if uploads {
+        if let Some((title, body)) = problem {
+            app.show(Message { kind: Kind::Error, title: app.text(title), body, ..Default::default() });
+        }
         return upload::send(app, path);
     }
-    let title = app.text(if is_gif { "GIF recorded" } else { "Video recorded" });
-    let body = app.text(if copied { "File copied to clipboard" } else { "Saved; clipboard copy failed" });
-    app.sounds.play(Heard::Capture);
+    let copied = app.text(if copied { "File copied to clipboard" } else { "Saved; clipboard copy failed" });
+    app.sounds.play(if problem.is_some() { Heard::Error } else { Heard::Capture });
+    let kind = if problem.is_some() { Kind::Error } else { Kind::default() };
+    let (title, body) = match problem {
+        Some((title, why)) => (app.text(title), why),
+        None if done.picture.is_some() => (app.text(if is_gif { "GIF recorded" } else { "Video recorded" }), copied),
+        None => {
+            let ending = path.extension().unwrap_or_default().to_string_lossy().to_uppercase();
+            let title = app.texts.borrow().format("{0} recorded", &[Arg::Text(&ending)]);
+            (title, format!("{} \u{b7} {} \u{b7} {copied}", path.file_name().unwrap_or_default().to_string_lossy(), size(&path)))
+        }
+    };
     match done.picture {
         Some(picture) => {
             let settings = app.settings.borrow().clone();
@@ -320,35 +329,38 @@ fn finished(app: &App, done: Done, unchanged: Option<String>) {
                 preview::saved(window, Some(path));
             }
         }
-        None => app.show_quietly_with(Message { title, body, ..Default::default() }, &path),
+        None => app.show_quietly_with(Message { kind, title, body, ..Default::default() }, &path),
     }
 }
 
+/// As people read it.
+fn size(path: &Path) -> String {
+    let bytes = path.metadata().map_or(0, |file| file.len());
+    if bytes > 1024 * 1024 {
+        return format!("{:.1} MB", bytes as f64 / 1024.0 / 1024.0).replace('.', &this_pc::decimal().to_string());
+    }
+    format!("{} KB", bytes / 1024)
+}
+
 impl App {
-    /// Something slow that has to be over before the program ends. It gets the window for its messages.
-    pub(super) fn work(&self, act: impl FnOnce(isize) + Send + 'static) {
-        let window = TRAY_WINDOW.get() as isize;
+    /// Something slow that has to be over before the program ends.
+    pub(super) fn work(&self, act: impl FnOnce() + Send + 'static) {
         let mut working = self.working.borrow_mut();
         working.retain(|thread| !thread.is_finished());
-        working.push(std::thread::spawn(move || act(window)));
+        working.push(std::thread::spawn(act));
     }
 }
 
 /// Before the program ends: saves what is recorded now, and waits until everything is written.
 pub(super) fn leave(app: &App) {
     app.leaving.set(true);
+    app.hurry.store(true, std::sync::atomic::Ordering::Relaxed);
     recording::stop();
     for thread in app.working.take() {
         let _ = thread.join();
     }
     // What they had to say, so it gets into history.
-    // SAFETY: an ordinary message loop.
-    unsafe {
-        let mut message: MSG = std::mem::zeroed();
-        while PeekMessageW(&mut message, TRAY_WINDOW.get(), NEWS, NEWS, PM_REMOVE) != 0 {
-            DispatchMessageW(&message);
-        }
-    }
+    events::do_waiting();
 }
 
 #[cfg(test)]
