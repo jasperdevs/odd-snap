@@ -14,4 +14,5 @@ pub mod preview;
 pub mod preview_buttons;
 pub mod settings;
 pub mod shape;
+pub mod text;
 pub mod tools;

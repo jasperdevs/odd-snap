@@ -1,0 +1,8 @@
+[package]
+name = "oddsnap-drawing"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+oddsnap-core = { path = "../core" }
