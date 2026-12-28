@@ -3,8 +3,9 @@
 use crate::board::{Cursor, Mouse, MouseButton, SharedFonts, What, Words};
 use crate::ink::{body, canvas_back, faded, floats, is_dark, secondary, shortened, Icons, Ink, Side};
 use crate::keys;
-use crate::line::{closest, parts, Did, Line};
+use crate::line::{carets, closest, is_of_text, parts, Did, Line};
 use crate::lists::cut;
+use crate::menu::Menu;
 use oddsnap_core::canvas::Canvas;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
@@ -97,7 +98,7 @@ pub enum Paint {
 pub enum Control {
     Button { paint: Paint, icon: Option<&'static str>, shows_name: bool },
     /// `always_left` is for what is written from the left in every language.
-    Field { line: Line, most: usize, always_left: bool },
+    Field { line: Line, always_left: bool },
     Check { is_on: bool },
     Switch { is_on: bool },
     Slider { value: f64, from: f64, to: f64 },
@@ -156,6 +157,8 @@ pub enum Event {
     Cancelled,
     Copy(String),
     Paste,
+    /// The menu of a field. What is chosen goes to `menu_chosen`.
+    TextMenu(Menu),
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -254,7 +257,7 @@ impl Form {
 
     pub fn set_field(&mut self, id: Id, text: &str) {
         if let Control::Field { line, .. } = &mut self.item_mut(id).control {
-            *line = Line::new(text);
+            line.set(text);
         }
     }
 
@@ -498,6 +501,7 @@ impl Form {
             }
             What::Move => self.moved(p),
             What::Press(MouseButton::Left, clicks) => self.press(p, clicks, mouse.held),
+            What::Press(MouseButton::Right, _) => self.press_right(p),
             What::Release(MouseButton::Left) => self.release(p),
             What::Wheel(away) if self.scroller.area.contains(p) => {
                 let by = self.skin.px(WHEEL);
@@ -579,6 +583,52 @@ impl Form {
         Some(step)
     }
 
+    /// A field has a menu. It gets the keyboard, because that is where what is chosen goes.
+    fn press_right(&mut self, p: Point) -> Option<Step> {
+        let index = self.at(p)?;
+        if !self.items[index].is_enabled || !matches!(self.items[index].control, Control::Field { .. }) {
+            return Some(Step::default());
+        }
+        let to = self.letter_at(index, p);
+        let before = self.around(self.focused).union(self.forget_tip());
+        (self.pressed, self.focused, self.shows_focus) = (None, Some(index), false);
+        if let Control::Field { line, .. } = &mut self.items[index].control {
+            line.point_at(to);
+        }
+        let step = self.text_menu(index, p);
+        Some(Step { redraw: step.redraw.union(before), ..step })
+    }
+
+    fn text_menu(&self, index: usize, at: Point) -> Step {
+        let Control::Field { line, .. } = &self.items[index].control else { return Step::default() };
+        Step { redraw: self.around(Some(index)), event: Some(Event::TextMenu(line.menu(at, &*self.skin.words))), taken: true }
+    }
+
+    /// From the menu of a field. None when it is from another one.
+    pub fn menu_chosen(&mut self, id: &str) -> Option<Step> {
+        if !is_of_text(id) {
+            return None;
+        }
+        let index = self.focused.filter(|index| self.can_have_focus(*index));
+        let did = index.and_then(|index| match &mut self.items[index].control {
+            Control::Field { line, .. } => line.menu_chosen(id).map(|did| self.after_field(index, did)),
+            _ => None,
+        });
+        Some(did.unwrap_or_default())
+    }
+
+    fn after_field(&self, index: usize, did: Did) -> Step {
+        let event = match did {
+            Did::Nothing => return Step::default(),
+            Did::Moved => None,
+            Did::Changed => Some(Event::Changed(self.items[index].id)),
+            // The caller asks for the text again whenever something was typed or copied.
+            Did::Copied(text) | Did::Cut(text) => Some(Event::Copy(text)),
+            Did::Paste => Some(Event::Paste),
+        };
+        Step { redraw: self.around(Some(index)), event, taken: true }
+    }
+
     fn opened(&self, index: usize) -> Event {
         let area = self.area_at(index);
         Event::Opened(self.items[index].id, Point { x: area.x, y: area.bottom() })
@@ -633,12 +683,12 @@ impl Form {
     fn field_shift(&self, index: usize, line: &Line, always_left: bool) -> i32 {
         let (inside, style) = (self.inside_field(index), body(&self.skin.look));
         let shown = line.shown();
+        let caret = carets(&self.edges(line)).get(line.caret()).copied().unwrap_or(0);
         self.skin.with_fonts(|fonts| {
             let wide = fonts.measure(&shown, &style).0;
             if wide < inside.w {
                 return if self.skin.right_to_left && !always_left { inside.w - wide - 1 } else { 0 };
             }
-            let caret = fonts.carets(&shown, &style).get(line.caret()).copied().unwrap_or(0);
             -(caret + 1 - inside.w).max(0)
         })
     }
@@ -646,15 +696,19 @@ impl Form {
     fn letter_at(&self, index: usize, p: Point) -> usize {
         let Control::Field { line, always_left, .. } = &self.items[index].control else { return 0 };
         let x = p.x - self.inside_field(index).x - self.field_shift(index, line, *always_left);
-        closest(&self.skin.with_fonts(|fonts| fonts.carets(&line.shown(), &body(&self.skin.look))), x)
+        closest(&self.edges(line), x)
+    }
+
+    /// Where the letters of a field are, from the start of its text.
+    fn edges(&self, line: &Line) -> Vec<(i32, i32)> {
+        self.skin.with_fonts(|fonts| fonts.edges(&line.shown(), &body(&self.skin.look)))
     }
 
     fn change_field(&mut self, change: impl FnOnce(&mut Line)) -> Step {
         let Some(index) = self.focused.filter(|index| self.items[*index].is_enabled) else { return Step::default() };
         let item = &mut self.items[index];
-        let Control::Field { line, most, .. } = &mut item.control else { return Step::default() };
+        let Control::Field { line, .. } = &mut item.control else { return Step::default() };
         change(line);
-        line.limit(*most);
         let id = item.id;
         Step { redraw: self.around(Some(index)), event: Some(Event::Changed(id)), taken: true }
     }
@@ -674,8 +728,7 @@ impl Form {
         let index = self.focused?;
         let Control::Field { line, always_left, .. } = &self.items[index].control else { return None };
         let inside = self.inside_field(index);
-        let carets = self.skin.with_fonts(|fonts| fonts.carets(&line.shown(), &body(&self.skin.look)));
-        let x = inside.x + self.field_shift(index, line, *always_left) + carets.get(line.caret()).copied().unwrap_or(0);
+        let x = inside.x + self.field_shift(index, line, *always_left) + carets(&self.edges(line)).get(line.caret()).copied().unwrap_or(0);
         Some(Rect::new(x, inside.y + self.skin.px(7), self.skin.px(1), inside.h - self.skin.px(7) * 2))
     }
 
@@ -762,22 +815,17 @@ impl Form {
             keys::RIGHT => 1,
             _ => 0,
         };
-        match &mut self.items[index].control {
-            Control::Field { line, most, .. } => {
-                let did = line.key(code, held);
-                line.limit(*most);
-                let redraw = self.around(Some(index));
-                let event = match did {
-                    Did::Nothing => return Step::default(),
-                    Did::Moved => None,
-                    Did::Changed => Some(Event::Changed(id)),
-                    Did::Copied(text) => Some(Event::Copy(text)),
-                    // The caller asks for the text again whenever something was typed or copied.
-                    Did::Cut(text) => Some(Event::Copy(text)),
-                    Did::Paste => Some(Event::Paste),
-                };
-                Step { redraw, event, taken: true }
+        if let Control::Field { line, always_left } = &self.items[index].control {
+            if keys::opens_menu(code, held) {
+                let at = self.caret_area().unwrap_or(self.area_at(index));
+                return self.text_menu(index, Point { x: at.x, y: at.bottom() });
             }
+            let row = line.row(&self.edges(line), self.skin.right_to_left && !always_left);
+            let Control::Field { line, .. } = &mut self.items[index].control else { return Step::default() };
+            let did = line.key(code, held, row);
+            return self.after_field(index, did);
+        }
+        match &mut self.items[index].control {
             Control::Slider { value, from, to } if !held.ctrl && !held.alt => {
                 let all = *to - *from;
                 let new = match code {
@@ -991,7 +1039,7 @@ impl Form {
                 let at = Rect::new(inside.x + start, area.y + (area.h - mask.height) / 2, (mask.width - hidden).min(inside.w - start).max(0), mask.height);
                 ink.to.fill_mask(&cut(&mask.cover, mask.width, hidden, at.w), at, text_color);
                 if is_focused {
-                    let caret = ink.fonts.carets(&shown, &style).get(typed.caret()).copied().unwrap_or(0);
+                    let caret = carets(&edges).get(typed.caret()).copied().unwrap_or(0);
                     ink.to.fill(Rect::new(inside.x + shift + caret, area.y + look.px(7), look.px(1), area.h - look.px(7) * 2), look.text);
                 }
             }

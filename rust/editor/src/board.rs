@@ -6,7 +6,7 @@
 
 use crate::choices::Choices;
 use crate::colors::{self, Lines, Shade};
-use crate::ink::Icons;
+use crate::ink::{body, Icons};
 use crate::keys;
 use crate::line::{self, Did, Line};
 use crate::lists::{self, EmojiPictures};
@@ -627,7 +627,7 @@ impl Board {
                 let index = self.letter_at(p);
                 if let Some(line) = &mut self.typing {
                     if clicks == 2 {
-                        line.select_word(index);
+                        line.select_between_spaces(index);
                     } else {
                         line.place(index, held.shift);
                         self.grab = Grab::Letters;
@@ -647,8 +647,7 @@ impl Board {
     /// The place between letters that is closest.
     fn letter_at(&self, p: Point) -> usize {
         let (Some(typed), Some(line)) = (self.typed(), &self.typing) else { return 0 };
-        let carets = self.with_fonts(|fonts| fonts.carets(&line.shown(), &typed.style));
-        line::closest(&carets, p.x - typed.start.x)
+        line::closest(&self.with_fonts(|fonts| fonts.edges(&line.shown(), &typed.style)), p.x - typed.start.x)
     }
 
     fn press_right(&mut self, p: Point) -> Change {
@@ -663,6 +662,9 @@ impl Board {
         if !self.options.in_editor {
             self.right_is_down = true;
             return self.settle(true, None);
+        }
+        if let Some(change) = self.press_right_in_text(p) {
+            return change;
         }
         let is_free = self.typing.is_none() && !self.places_emoji() && matches!(self.popup, Popup::None | Popup::Style);
         if !is_free {
@@ -679,6 +681,28 @@ impl Board {
         self.drawings.pick(index);
         let menu = Menu { at: p, is_above: false, entries: self.drawing_menu() };
         self.settle(true, Some(Wish::Menu(menu)))
+    }
+
+    /// Text has the menu of a text box. None beside it.
+    fn press_right_in_text(&mut self, p: Point) -> Option<Change> {
+        let area = self.popup_area();
+        if area.contains(p) {
+            let has_emojis = matches!(self.popup, Popup::Emojis { .. });
+            let is_search = has_emojis || matches!(self.popup, Popup::Fonts { .. });
+            return (is_search && lists::Layout::new(&self.look, area, has_emojis).search().contains(p)).then(|| self.text_menu(p));
+        }
+        self.typed().filter(|typed| self.typing.is_some() && typed.frame.contains(p))?;
+        self.close_popup();
+        let index = self.letter_at(p);
+        self.typing.as_mut()?.point_at(index);
+        self.show_typed();
+        Some(self.text_menu(p))
+    }
+
+    fn text_menu(&mut self, at: Point) -> Change {
+        let words = self.options.words.clone();
+        let menu = self.line().map(|line| line.menu(at, &*words));
+        self.settle(true, menu.map(Wish::Menu))
     }
 
     fn drawing_menu(&self) -> Vec<Entry> {
@@ -705,8 +729,12 @@ impl Board {
         entries
     }
 
-    /// From the menu of a drawing.
+    /// From the menu of a drawing or of a text.
     pub fn menu_chosen(&mut self, id: &str) -> Change {
+        if line::is_of_text(id) {
+            let did = self.line().and_then(|line| line.menu_chosen(id)).unwrap_or(Did::Nothing);
+            return self.after_line(did);
+        }
         let selected = self.drawings.selected().cloned();
         let number = selected.as_ref().and_then(|selected| if let Kind::Step { number, .. } = selected.kind { Some(number) } else { None });
         match (id, number) {
@@ -1036,12 +1064,14 @@ impl Board {
 
     pub fn key(&mut self, code: u32, held: Modifiers, now: u64) -> Change {
         (self.now, self.held) = (now, held);
-        let undoes = code == keys::Z && held.ctrl && !held.shift;
-        let redoes = held.ctrl && (code == keys::Y || code == keys::Z && held.shift);
+        let undoes = code == keys::Z && held.ctrl && !held.shift && !held.alt;
+        let redoes = held.ctrl && !held.alt && (code == keys::Y || code == keys::Z && held.shift);
         if code == keys::ESCAPE {
             return if self.options.in_editor { self.escape() } else { self.settle(true, Some(Wish::Cancel)) };
         }
-        if undoes && self.drawings.can_undo() || redoes && self.drawings.can_redo() {
+        // What is typed comes first, then what was drawn before it.
+        let is_for_text = keys::travels(code, held).is_some_and(|forward| self.line().is_some_and(|line| line.can_travel(forward)));
+        if !is_for_text && (undoes && self.drawings.can_undo() || redoes && self.drawings.can_redo()) {
             return self.undo(redoes);
         }
         let searches = matches!(self.popup, Popup::Fonts { .. } | Popup::Emojis { .. });
@@ -1082,8 +1112,39 @@ impl Board {
     }
 
     fn line_key(&mut self, code: u32, held: Modifiers) -> Change {
+        if self.options.in_editor && keys::opens_menu(code, held) {
+            return self.text_menu(self.menu_place());
+        }
+        let edges = self.line_edges();
         let Some(line) = self.line() else { return self.settle(false, None) };
-        let did = line.key(code, held);
+        let row = line.row(&edges, false);
+        let did = line.key(code, held, row);
+        self.after_line(did)
+    }
+
+    /// Where a menu opens with the keyboard.
+    fn menu_place(&self) -> Point {
+        let area = match self.popup {
+            Popup::Fonts { .. } | Popup::Emojis { .. } => lists::Layout::new(&self.look, self.popup_area(), matches!(self.popup, Popup::Emojis { .. })).search(),
+            _ => self.caret_area().unwrap_or(Rect::EMPTY),
+        };
+        Point { x: area.x, y: area.bottom() }
+    }
+
+    /// Where the letters are of what is typed in now.
+    fn line_edges(&self) -> Vec<(i32, i32)> {
+        let (line, style) = match (&self.popup, &self.typing) {
+            (Popup::Fonts { search, .. } | Popup::Emojis { search, .. }, _) => (search, body(&self.look)),
+            (_, Some(line)) => match self.typed() {
+                Some(typed) => (line, typed.style),
+                None => return Vec::new(),
+            },
+            _ => return Vec::new(),
+        };
+        self.with_fonts(|fonts| fonts.edges(&line.shown(), &style))
+    }
+
+    fn after_line(&mut self, did: Did) -> Change {
         if matches!(did, Did::Changed | Did::Cut(_)) {
             self.show_typed();
         }
@@ -1318,10 +1379,10 @@ impl Board {
     /// The caret, then what is selected, then a line below letters that are still being put together. Each with how much
     /// of it is seen.
     pub(crate) fn caret(&self, typed: &Typed, line: &Line) -> Vec<(Rect, u8)> {
-        let (carets, edges) = self.with_fonts(|fonts| (fonts.carets(&line.shown(), &typed.style), fonts.edges(&line.shown(), &typed.style)));
+        let edges = self.with_fonts(|fonts| fonts.edges(&line.shown(), &typed.style));
         let (top, bottom) = (typed.frame.y + 3, typed.frame.bottom() - 3);
         let place = |(left, right): (i32, i32), top: i32, bottom: i32| Rect::edges(typed.start.x + left, top, typed.start.x + right, bottom);
-        let at = typed.start.x + carets.get(line.caret()).copied().unwrap_or(0) - 1;
+        let at = typed.start.x + line::carets(&edges).get(line.caret()).copied().unwrap_or(0) - 1;
         let caret = (Rect::new(at, top, 2, (bottom - top).max(1)), self.caret_alpha());
         let selected = line::parts(&edges, line.selection()).into_iter().map(|part| (place(part, top, top + (bottom - top).max(16)), 90));
         let composed = line::parts(&edges, line.composed()).into_iter().map(|part| (place(part, bottom - 2, bottom), 255));

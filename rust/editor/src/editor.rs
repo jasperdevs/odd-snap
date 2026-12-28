@@ -712,7 +712,7 @@ impl Editor {
             let keys = letter.into_iter().chain(toolset::shortcut_of(tool, &self.board.options.shortcuts)).collect::<Vec<_>>().join(", ");
             let label = self.board.word(Button::Tool(*tool).name().0);
             let is_chosen = tool.id == self.board.tool();
-            Entry { id: tool.id, label, shortcut: keys, icon: Some(oddsnap_core::tools::icon_of(tool.id)), is_chosen, is_enabled: true }
+            Entry { id: tool.id, label, shortcut: keys, icon: Some(oddsnap_core::tools::icon_of(tool.id)), is_chosen, is_enabled: true, starts_group: false }
         };
         Menu { at: Point { x: place.x, y: self.tools.area.bottom() + self.look.px(8) }, is_above: false, entries: self.tools.rest.iter().map(entry).collect() }
     }

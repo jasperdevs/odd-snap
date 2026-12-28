@@ -14,6 +14,7 @@ use crate::board::{Cursor, Mouse, MouseButton, What};
 use crate::form::{Control, Event, Form, Id, Paint, Skin, Step, ABOVE, EDGE, HEIGHT};
 use crate::ink::{body, faded, floats, secondary, Icons, Ink, Side};
 use crate::keys;
+use crate::line;
 use crate::menu::{Entry, Menu};
 use crate::pane::{Pane, Reaction, Want};
 use crate::questions::file_size;
@@ -958,6 +959,12 @@ impl RecordingEditor {
                 self.failure = None;
             }
             Then::Paste => want = Some(Want::PasteText),
+            Then::Menu { menu, entered } => {
+                if let Some(index) = entered {
+                    self.after_list(Then::Entered(index));
+                }
+                want = Some(Want::Menu(menu));
+            }
             Then::Leave { back } => {
                 self.form.focus(LIST);
                 let step = self.form.key(keys::TAB, Modifiers { shift: back, ctrl: false, alt: false }, self.now);
@@ -1239,6 +1246,10 @@ impl Pane for RecordingEditor {
     fn menu_chosen(&mut self, id: &str) -> Reaction<RecordingAsk> {
         if self.saving.is_some() {
             return Reaction::default();
+        }
+        if line::is_of_text(id) {
+            let then = self.list.menu_chosen(id, &self.form.skin);
+            return self.after_list(then);
         }
         if let Some(index) = SPEED_IDS.iter().position(|speed| *speed == id) {
             let part = self.bar.selected;

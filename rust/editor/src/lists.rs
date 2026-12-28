@@ -1,7 +1,7 @@
 //! The popups with something to search in: all fonts, and all emojis. As in `RegionOverlayForm.Paint.Pickers.cs`.
 
 use crate::ink::{body, faded, secondary, Ink, ScrollBar, Side};
-use crate::line::Line;
+use crate::line::{carets, parts, Line};
 use oddsnap_core::bar;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
@@ -142,15 +142,15 @@ impl Layout {
 
         let inside = Rect::edges(area.x + self.px(12), area.y, area.right() - self.px(8), area.bottom());
         let shown = search.shown();
-        let carets = ink.fonts.carets(&shown, &font);
+        let edges = ink.fonts.edges(&shown, &font);
         // A long text moves to the left, so its end is seen.
-        let caret = carets.get(search.caret()).copied().unwrap_or(0);
+        let caret = carets(&edges).get(search.caret()).copied().unwrap_or(0);
         let shift = (caret - inside.w).max(0);
         if shown.is_empty() {
             let hint = ink.shortened(hint, &font, inside.w);
             ink.text(&hint, &font, inside, Side::Left, look.muted);
         } else {
-            for (left, right) in crate::line::parts(&ink.fonts.edges(&shown, &font), search.selection()) {
+            for (left, right) in parts(&edges, search.selection()) {
                 let part = Rect::edges(inside.x + left - shift, area.y + self.px(7), inside.x + right - shift, area.bottom() - self.px(7));
                 ink.to.fill(part.intersect(inside), faded(look.accent, 90));
             }

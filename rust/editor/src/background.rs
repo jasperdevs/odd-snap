@@ -126,7 +126,7 @@ impl BackgroundWindow {
         }
         let own = look.own_color_list.clone().unwrap_or_else(|| OWN_COLORS_AT_FIRST.to_owned());
         let tip = form.skin.word("One to five colors, separated by commas");
-        let item = form.add(OWN_COLORS, "Your own colors", Control::Field { line: Line::new(&own), most: 60, always_left: true });
+        let item = form.add(OWN_COLORS, "Your own colors", Control::Field { line: Line::limited(&own, 60), always_left: true });
         (item.scrolls, item.tip) = (true, Some(tip));
 
         // Plain, and small enough that a frame around it is still seen on a tile.

@@ -1,6 +1,7 @@
 //! What the window for recordings does, with boxes in place of letters and a film that is made up.
 
 use super::*;
+use oddsnap_core::key_names::Style as System;
 use oddsnap_core::text::Boxes;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -519,6 +520,78 @@ fn a_caption_is_corrected() {
         assert_eq!(rig.pane.list.captions()[2].text, "\u{4f60}");
         assert_eq!(rig.key(keys::ESCAPE, NONE), own(RecordingAsk::Close));
     }
+}
+
+#[test]
+fn a_caption_has_a_menu() {
+    for right_to_left in [false, true] {
+        let mut rig = Rig::with(right_to_left, |_| ());
+        rig.open_captions(three());
+        rig.press(rig.box_middle(0));
+        rig.text("x");
+        let at = rig.box_middle(1);
+        let Some(Want::Menu(menu)) = rig.mouse(What::Press(MouseButton::Right, 1), at) else { panic!("no menu") };
+        assert!(rig.is_at(4.05) && rig.pane.list.current() == Some(1));
+        assert_eq!(menu.entries.iter().map(|entry| entry.is_enabled).collect::<Vec<_>>(), [false, false, false, true, true]);
+        rig.choose("text-select-all");
+        // It stays selected when the button is pressed in the same box again, and the recording stays where it is.
+        rig.mouse(What::Press(MouseButton::Right, 1), at);
+        rig.choose("text-select-all");
+        assert_eq!(rig.act(|pane| pane.menu_chosen("text-cut")), Some(Want::CopyText("two".into())));
+        assert_eq!(rig.pane.list.captions()[1].text, "");
+        rig.choose("text-undo");
+        assert_eq!(rig.pane.list.captions()[1].text, "two");
+        assert_eq!(rig.act(|pane| pane.menu_chosen("text-paste")), Some(Want::PasteText));
+        // Each box has its own steps.
+        rig.press(rig.box_middle(0));
+        rig.key(keys::Z, CTRL);
+        assert_eq!(rig.pane.list.captions()[0].text, "one");
+    }
+}
+
+#[test]
+fn a_caption_of_several_lines_has_the_keys_of_each_system() {
+    let text = "one two three four five six seven eight nine ten eleven twelve";
+    for style in [System::Windows, System::Linux, System::Mac] {
+        let _keys = keys::pretend(style);
+        let mut rig = Rig::new();
+        rig.open_captions(vec![caption(1.0, 3.0, text)]);
+        rig.press(rig.box_middle(0));
+        let mut at = |code: u32, held: Modifiers| {
+            rig.key(code, held);
+            rig.pane.caret_area().unwrap()
+        };
+        let first = at(keys::HOME, NONE);
+        // In Windows it stays where it is.
+        assert_eq!(at(keys::RIGHT, NONE).x, first.x + 7);
+        assert_eq!(at(keys::UP, NONE).x, if style == System::Windows { first.x + 7 } else { first.x });
+        assert_eq!(at(keys::DOWN, NONE).y, first.y + 19);
+        let (start, all) = if style == System::Mac { ((keys::LEFT, CTRL), (keys::UP, CTRL)) } else { ((keys::HOME, NONE), (keys::HOME, CTRL)) };
+        assert_eq!(at(start.0, start.1), Rect { y: first.y + 19, ..first });
+        assert_eq!(at(all.0, all.1), first);
+        let end = at(if style == System::Mac { keys::DOWN } else { keys::END }, CTRL);
+        assert_eq!(at(keys::DOWN, NONE), end);
+        if style == System::Mac {
+            at(keys::BACKSPACE, CTRL);
+            assert!(text.starts_with(&rig.pane.list.captions()[0].text) && rig.pane.list.captions()[0].text.ends_with(' '));
+        }
+    }
+}
+
+#[test]
+fn a_caption_in_hebrew_is_read_from_the_right() {
+    let skin = Skin { fonts: Rc::new(RefCell::new(crate::tests::Hebrew)), ..skin(true) };
+    let mut rig = Rig::with(true, |_| ());
+    rig.pane.form.skin = skin;
+    rig.open_captions(vec![caption(1.0, 3.0, "אבגד")]);
+    let area = rig.pane.list_area;
+    let y = rig.box_middle(0).1;
+    // After the first letter, which is on the right.
+    rig.press((area.right() - 12 - 7, y));
+    let before = rig.pane.caret_area().unwrap().x;
+    rig.key(keys::LEFT, SHIFT);
+    assert_eq!(rig.pane.caret_area().unwrap().x, before - 7);
+    assert_eq!(rig.key(keys::C, CTRL), Some(Want::CopyText("ב".into())));
 }
 
 #[test]

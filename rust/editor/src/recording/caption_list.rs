@@ -7,9 +7,11 @@ use crate::board::{Cursor, Mouse, MouseButton, What};
 use crate::form::Skin;
 use crate::ink::{body, faded, floats, is_dark, secondary, Icons, Ink, Side};
 use crate::keys;
-use crate::line::{closest, joins, parts, Did, Line};
+use crate::line::{self, closest, joins, parts, reads_left_at, Did, Line, Row};
+use crate::menu::Menu;
 use oddsnap_core::canvas::Canvas;
 use oddsnap_core::geometry::{Point, Rect};
+use oddsnap_core::key_names::Style as System;
 use oddsnap_core::look::CONTROL_RADIUS;
 use oddsnap_core::text::{Fonts, Style};
 use oddsnap_drawing::Modifiers;
@@ -29,38 +31,6 @@ const WHEEL: i32 = 48;
 /// The bar is beside the boxes.
 const BAR: i32 = 12;
 
-/// A box that the user was in. It keeps its caret and what can be undone.
-struct Typed {
-    line: Line,
-    past: Vec<Line>,
-    future: Vec<Line>,
-    /// Letters that are typed after each other are one step.
-    is_typing: bool,
-}
-
-impl Typed {
-    fn change(&mut self, is_typing: bool, change: impl FnOnce(&mut Line)) {
-        let before = self.line.clone();
-        change(&mut self.line);
-        if self.line.text() == before.text() {
-            return;
-        }
-        if !(is_typing && self.is_typing) {
-            self.past.push(before);
-        }
-        self.future.clear();
-        self.is_typing = is_typing;
-    }
-
-    fn travel(&mut self, forward: bool) {
-        let (from, to) = if forward { (&mut self.future, &mut self.past) } else { (&mut self.past, &mut self.future) };
-        if let Some(line) = from.pop() {
-            to.push(std::mem::replace(&mut self.line, line));
-        }
-        self.is_typing = false;
-    }
-}
-
 /// What the window has to do then.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Then {
@@ -71,6 +41,8 @@ pub enum Then {
     Copy(String),
     CutOut(String),
     Paste,
+    /// Show it. What is chosen goes to `menu_chosen`. The user may have gone to that caption first.
+    Menu { menu: Menu, entered: Option<usize> },
     /// The keyboard goes on to what comes after the list, or before it.
     Leave { back: bool },
 }
@@ -85,7 +57,8 @@ pub struct CaptionList {
     top: usize,
     above: i32,
     current: Option<usize>,
-    typed: HashMap<usize, Typed>,
+    /// Those that the user was in. They keep their caret and what can be undone.
+    typed: HashMap<usize, Line>,
     lines: HashMap<usize, (String, Vec<Range<usize>>)>,
     is_selecting: bool,
     /// Where the bar was taken: the height of the pointer, and how far the list was scrolled.
@@ -191,7 +164,7 @@ impl CaptionList {
     }
 
     fn shown(&self, index: usize) -> String {
-        self.typed.get(&index).map_or_else(|| self.captions[index].text.clone(), |typed| typed.line.shown())
+        self.typed.get(&index).map_or_else(|| self.captions[index].text.clone(), Line::shown)
     }
 
     fn lines(&mut self, index: usize, skin: &Skin) -> &[Range<usize>] {
@@ -303,18 +276,18 @@ impl CaptionList {
 
     // Going into a box and out of it
 
-    fn typed(&mut self, index: usize) -> &mut Typed {
+    fn typed(&mut self, index: usize) -> &mut Line {
         let text = &self.captions[index].text;
         self.typed.entry(index).or_insert_with(|| {
-            let mut line = Line::new(text);
+            let mut line = Line::limited(text, MOST);
             line.place(0, false);
-            Typed { line, past: Vec::new(), future: Vec::new(), is_typing: false }
+            line
         })
     }
 
     pub fn leave(&mut self) {
         if let Some(index) = self.current.take() {
-            self.typed(index).line.finish_composing();
+            self.typed(index).finish_composing();
             self.keep(index);
         }
         self.is_selecting = false;
@@ -325,7 +298,7 @@ impl CaptionList {
             return Then::Nothing;
         }
         self.leave();
-        self.typed(index).is_typing = false;
+        self.typed(index).start_step();
         self.current = Some(index);
         self.bring_into_view(index, skin);
         Then::Entered(index)
@@ -352,7 +325,7 @@ impl CaptionList {
 
     /// Takes over what was typed. True when it is another text.
     fn keep(&mut self, index: usize) -> bool {
-        let text = self.typed[&index].line.text();
+        let text = self.typed[&index].text();
         let is_other = self.captions[index].text != text;
         if is_other {
             self.captions[index].text = text;
@@ -362,84 +335,91 @@ impl CaptionList {
 
     // Letters
 
-    fn change(&mut self, is_typing: bool, skin: &Skin, change: impl FnOnce(&mut Line)) -> Then {
-        let Some(index) = self.current else { return Then::Nothing };
-        self.typed(index).change(is_typing, change);
+    fn after(&mut self, index: usize, did: Did, skin: &Skin) -> Option<Then> {
+        if did == Did::Nothing {
+            return None;
+        }
         let is_other = self.keep(index);
         self.bring_into_view(index, skin);
-        if is_other { Then::Edited } else { Then::Nothing }
+        Some(match did {
+            Did::Copied(text) => Then::Copy(text),
+            Did::Cut(text) => Then::CutOut(text),
+            Did::Paste => Then::Paste,
+            _ if is_other => Then::Edited,
+            _ => Then::Nothing,
+        })
     }
 
     pub fn text(&mut self, text: &str, skin: &Skin) -> Then {
-        let is_typing = text.chars().count() == 1;
-        self.change(is_typing, skin, |line| {
-            // What is too much is not taken, so nothing at the end is lost.
-            let room = MOST.saturating_sub(line.text().chars().count() - line.selection().len());
-            let text: String = text.chars().take(room).collect();
-            if !text.is_empty() {
-                line.insert(&text);
-            }
-        })
+        let Some(index) = self.current else { return Then::Nothing };
+        self.typed(index).insert(text);
+        self.after(index, Did::Changed, skin).unwrap_or(Then::Nothing)
     }
 
     pub fn compose(&mut self, text: &str, caret: usize, skin: &Skin) {
         let Some(index) = self.current else { return };
-        self.typed(index).line.compose(text, caret);
+        self.typed(index).compose(text, caret);
         self.bring_into_view(index, skin);
     }
 
     pub fn key(&mut self, code: u32, held: Modifiers, skin: &Skin) -> Option<Then> {
         let index = self.current?;
         let plain = !held.ctrl && !held.alt;
-        // Together both write a letter on many keyboards.
-        let ctrl = held.ctrl && !held.alt;
+        let is_mac = keys::here() == System::Mac;
         match code {
             keys::TAB if plain => return Some(self.step(held.shift, skin)),
             keys::ENTER if !held.alt => return Some(self.step(false, skin)),
-            keys::Z | keys::Y if ctrl => {
-                self.typed(index).travel(code == keys::Y || held.shift);
-                let is_other = self.keep(index);
-                self.bring_into_view(index, skin);
-                return Some(if is_other { Then::Edited } else { Then::Nothing });
-            }
-            keys::UP | keys::DOWN | keys::HOME | keys::END if plain => {
-                self.move_in_lines(index, code, held.shift, skin);
+            keys::UP | keys::DOWN if plain || is_mac && !held.ctrl => {
+                self.move_in_lines(index, code == keys::UP, held.shift, skin);
                 return Some(Then::Nothing);
+            }
+            _ if keys::opens_menu(code, held) => {
+                let at = self.caret_area(skin)?;
+                return Some(self.menu(index, Point { x: at.x, y: at.bottom() }, None, skin));
             }
             _ => {}
         }
-        let mut did = Did::Nothing;
-        let then = self.change(false, skin, |line| did = line.key(code, held));
-        match did {
-            Did::Nothing => None,
-            Did::Copied(text) => Some(Then::Copy(text)),
-            Did::Cut(text) => Some(Then::CutOut(text)),
-            Did::Paste => Some(Then::Paste),
-            Did::Moved => {
-                self.typed(index).is_typing = false;
-                Some(then)
-            }
-            Did::Changed => Some(then),
-        }
+        let row = self.row(index, skin);
+        let did = self.typed(index).key(code, held, row);
+        self.after(index, did, skin)
     }
 
-    fn move_in_lines(&mut self, index: usize, code: u32, extends: bool, skin: &Skin) {
+    fn menu(&mut self, index: usize, at: Point, entered: Option<usize>, skin: &Skin) -> Then {
+        Then::Menu { menu: self.typed(index).menu(at, &*skin.words), entered }
+    }
+
+    pub fn menu_chosen(&mut self, id: &str, skin: &Skin) -> Then {
+        let Some(index) = self.current else { return Then::Nothing };
+        let did = self.typed(index).menu_chosen(id).unwrap_or(Did::Nothing);
+        self.after(index, did, skin).unwrap_or(Then::Nothing)
+    }
+
+    /// The one that the caret is in.
+    fn row(&mut self, index: usize, skin: &Skin) -> Row {
         let (text, lines) = (self.shown(index), self.lines(index, skin).to_vec());
-        let caret = self.typed(index).line.caret();
+        let caret = self.typed(index).caret();
         let line = line_of(&lines, caret);
-        let to = match code {
-            keys::HOME => lines[line].start,
-            keys::END => end_of(&lines, line),
-            _ => {
-                let next = if code == keys::UP { line.checked_sub(1) } else { Some(line + 1).filter(|line| *line < lines.len()) };
-                let Some(next) = next else { return };
+        let reads_left = reads_left_at(&edges(&text, &lines[line], skin), caret - lines[line].start, skin.right_to_left);
+        Row { start: lines[line].start, end: end_of(&lines, line), reads_left }
+    }
+
+    fn move_in_lines(&mut self, index: usize, up: bool, extends: bool, skin: &Skin) {
+        let (text, lines) = (self.shown(index), self.lines(index, skin).to_vec());
+        let caret = self.typed(index).caret();
+        let line = line_of(&lines, caret);
+        let next = if up { line.checked_sub(1) } else { Some(line + 1).filter(|line| *line < lines.len()) };
+        let to = match (next, keys::here()) {
+            (Some(next), _) => {
                 let from = self.start_of(&text, &lines[line], skin) + carets(&text, &lines[line], skin)[caret - lines[line].start];
                 self.place_in(&text, &lines, next, from, skin)
             }
+            // Beyond the first and the last line there is only the start and the end, but not in Windows.
+            (None, System::Windows) => return,
+            (None, System::Linux) if lines.len() == 1 => return,
+            _ if up => 0,
+            _ => text.chars().count(),
         };
-        let typed = self.typed(index);
-        typed.line.place(to, extends);
-        typed.is_typing = false;
+        self.typed(index).place(to, extends);
     }
 
     /// How far a line starts from the left of the inside.
@@ -458,12 +438,12 @@ impl CaptionList {
     /// The place between letters of a line that is closest to a place of the inside.
     fn place_in(&self, text: &str, lines: &[Range<usize>], line: usize, x: i32, skin: &Skin) -> usize {
         let x = x - self.start_of(text, &lines[line], skin);
-        (lines[line].start + closest(&carets(text, &lines[line], skin), x)).min(end_of(lines, line))
+        (lines[line].start + closest(&edges(text, &lines[line], skin), x)).min(end_of(lines, line))
     }
 
     pub fn caret_area(&self, skin: &Skin) -> Option<Rect> {
         let index = self.current?;
-        let caret = self.typed.get(&index)?.line.caret();
+        let caret = self.typed.get(&index)?.caret();
         let (text, lines) = self.lines.get(&index)?;
         let line = line_of(lines, caret);
         let y = self.area.y - self.above + self.heights.get(self.top..index)?.iter().sum::<i32>();
@@ -506,6 +486,7 @@ impl CaptionList {
         match mouse.what {
             What::Wheel(away) => self.scroll(if away { -skin.px(WHEEL) } else { skin.px(WHEEL) }, skin),
             What::Press(MouseButton::Left, clicks) => return self.press(p, clicks, mouse.held, skin),
+            What::Press(MouseButton::Right, _) => return self.press_right(p, skin),
             What::Move => self.moved(p, skin),
             What::Release(MouseButton::Left) => (self.is_selecting, self.bar_held) = (false, None),
             _ => {}
@@ -528,13 +509,22 @@ impl CaptionList {
         let then = self.enter(index, skin);
         let typed = self.typed(index);
         match clicks {
-            1 => typed.line.place(to, held.shift),
-            2 => typed.line.select_word(to),
-            _ => typed.line.select_all(),
+            1 => typed.place(to, held.shift),
+            2 => typed.select_word(to),
+            _ => typed.select_all(),
         }
-        typed.is_typing = false;
         self.is_selecting = clicks == 1;
         then
+    }
+
+    fn press_right(&mut self, p: Point, skin: &Skin) -> Then {
+        let Some((index, area)) = self.box_at(p, skin) else { return Then::Nothing };
+        let to = self.letter_at(index, area, p, skin);
+        let entered = (self.enter(index, skin) == Then::Entered(index)).then_some(index);
+        self.typed(index).point_at(to);
+        self.keep(index);
+        self.is_selecting = false;
+        self.menu(index, p, entered, skin)
     }
 
     fn moved(&mut self, p: Point, skin: &Skin) {
@@ -545,7 +535,7 @@ impl CaptionList {
             let row = self.rows(skin).into_iter().find(|row| row.0 == index);
             if let Some((_, y)) = row {
                 let to = self.letter_at(index, self.box_of(index, y, skin), p, skin);
-                self.typed(index).line.place(to, true);
+                self.typed(index).place(to, true);
             }
         }
     }
@@ -574,9 +564,15 @@ impl CaptionList {
         let area = self.box_of(index, y, skin);
         let time = Rect::new(area.x + skin.px(2), y + skin.px(GAP), area.w - skin.px(2) * 2, skin.px(16));
         let starts = lines.iter().map(|line| self.start_of(&text, line, skin)).collect();
-        let line = self.current.filter(|current| *current == index).map(|_| self.typed[&index].line.clone());
-        Drawn { area, time, when: format_time(self.captions[index].from), lines: lines.iter().map(|line| slice(&text, line)).collect(), places: lines, starts, line }
+        let marks = self.current.filter(|current| *current == index).map(|_| &self.typed[&index]).map(|line| Marks { caret: line.caret(), selection: line.selection(), composed: line.composed() });
+        Drawn { area, time, when: format_time(self.captions[index].from), lines: lines.iter().map(|line| slice(&text, line)).collect(), places: lines, starts, marks }
     }
+}
+
+struct Marks {
+    caret: usize,
+    selection: Range<usize>,
+    composed: Range<usize>,
 }
 
 struct Drawn {
@@ -587,7 +583,7 @@ struct Drawn {
     places: Vec<Range<usize>>,
     starts: Vec<i32>,
     /// In the box that has the keyboard.
-    line: Option<Line>,
+    marks: Option<Marks>,
 }
 
 impl Drawn {
@@ -600,7 +596,7 @@ impl Drawn {
         let (x, y, w, h) = floats(area);
         let edge = if skin.has_contrast { 255 } else if is_dark(look) { 24 } else { 36 };
         ink.ring((x + 0.5, y + 0.5, w - 1.0, h - 1.0), radius - 0.5, 1.0, faded(look.text, edge));
-        let current = self.line.filter(|_| is_enabled);
+        let current = self.marks.filter(|_| is_enabled);
         if current.is_some() {
             let below = area.bottom() - look.px(2);
             ink.to.fill_round_with(area, radius, |_, y| if y >= below { look.accent } else { faded(look.accent, 0) });
@@ -610,19 +606,19 @@ impl Drawn {
         for (i, text) in self.lines.iter().enumerate() {
             let at = Rect::new(area.x + look.px(INSIDE) + self.starts[i], area.y + look.px(ROOM) / 2 + high * i as i32, 0, high);
             let place = &self.places[i];
-            if let Some(line) = &current {
+            if let Some(marks) = &current {
                 let edges = ink.fonts.edges(text, &style);
-                let inside = |range: Range<usize>| range.start.max(place.start).min(place.end) - place.start..range.end.max(place.start).min(place.end) - place.start;
-                for (left, right) in parts(&edges, inside(line.selection())) {
+                let inside = |range: &Range<usize>| range.start.max(place.start).min(place.end) - place.start..range.end.max(place.start).min(place.end) - place.start;
+                for (left, right) in parts(&edges, inside(&marks.selection)) {
                     ink.to.fill(Rect::edges(at.x + left, at.y, at.x + right, at.bottom()), faded(look.accent, 90));
                 }
-                for (left, right) in parts(&edges, inside(line.composed())) {
+                for (left, right) in parts(&edges, inside(&marks.composed)) {
                     ink.to.fill(Rect::edges(at.x + left, at.bottom() - look.px(1), at.x + right, at.bottom()), look.text);
                 }
             }
             ink.text(text, &style, at, Side::Left, color);
-            if let Some(line) = current.as_ref().filter(|line| line_of(&self.places, line.caret()) == i) {
-                let x = ink.fonts.carets(text, &style).get(line.caret() - place.start).copied().unwrap_or(0);
+            if let Some(marks) = current.as_ref().filter(|marks| line_of(&self.places, marks.caret) == i) {
+                let x = line::carets(&ink.fonts.edges(text, &style)).get(marks.caret - place.start).copied().unwrap_or(0);
                 ink.to.fill(Rect::new(at.x + x, at.y, look.px(1), high), look.text);
             }
         }
@@ -633,10 +629,14 @@ fn row_height(skin: &Skin, lines: usize) -> i32 {
     skin.px(GAP) + skin.px(TIME) + skin.px(LINE) * lines as i32 + skin.px(ROOM)
 }
 
-fn carets(text: &str, line: &Range<usize>, skin: &Skin) -> Vec<i32> {
-    let mut all = skin.with_fonts(|fonts: &mut dyn Fonts| fonts.carets(&slice(text, line), &body(&skin.look)));
-    all.resize(line.len() + 1, all.last().copied().unwrap_or(0));
+fn edges(text: &str, line: &Range<usize>, skin: &Skin) -> Vec<(i32, i32)> {
+    let mut all = skin.with_fonts(|fonts: &mut dyn Fonts| fonts.edges(&slice(text, line), &body(&skin.look)));
+    all.resize(line.len(), all.last().map_or((0, 0), |last| (last.1, last.1)));
     all
+}
+
+fn carets(text: &str, line: &Range<usize>, skin: &Skin) -> Vec<i32> {
+    line::carets(&edges(text, line, skin))
 }
 
 #[cfg(test)]

@@ -7,6 +7,7 @@ use crate::keys;
 use crate::pane::{Dialog, Pane, Reaction, Want};
 use crate::questions::{Question, SizeQuestion, Smaller, SmallerQuestion};
 use crate::sticker::{StickerAsk, StickerWindow};
+use crate::tests::Hebrew;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
 use oddsnap_core::look::{Color, Look};
@@ -164,6 +165,69 @@ fn cut_text_goes_to_the_clipboard_and_changes_the_other_side() {
     assert_eq!(one.key(keys::V, CTRL), Some(Want::PasteText));
     one.text("40");
     assert_eq!(one.key(keys::ENTER, NONE), own(Some((40, 30))));
+}
+
+#[test]
+fn a_field_has_a_menu_and_undo() {
+    for rtl in [false, true] {
+        let mut one = Rig::new(SizeQuestion::new(skin(rtl), (400, 300)));
+        let height = |one: &Rig<SizeQuestion>| one.pane.form().field_text(("height", 0));
+        let enabled = |want: Option<Want<_>>| match want {
+            Some(Want::Menu(menu)) => menu.entries.into_iter().filter(|entry| entry.is_enabled).map(|entry| entry.id).collect::<Vec<_>>(),
+            other => panic!("{other:?}"),
+        };
+        one.text("2");
+        one.text("0");
+        assert_eq!(height(&one), "15");
+        let at = one.middle("Width");
+        assert_eq!(enabled(one.mouse(What::Press(RIGHT, 1), at, NONE)), ["text-undo", "text-paste", "text-select-all"]);
+        let choose = |one: &mut Rig<SizeQuestion>, id: &str| {
+            let reaction = one.pane.menu_chosen(id);
+            one.follow(reaction)
+        };
+        // The other side follows here too.
+        choose(&mut one, "text-undo");
+        assert_eq!((one.pane.form().field_text(("width", 0)).as_str(), height(&one).as_str()), ("400", "300"));
+        choose(&mut one, "text-select-all");
+        assert_eq!(enabled(one.key(keys::MENU, NONE)), ["text-cut", "text-copy", "text-paste", "text-select-all"]);
+        assert_eq!(choose(&mut one, "text-cut"), Some(Want::CopyText("400".into())));
+        assert_eq!(choose(&mut one, "text-paste"), Some(Want::PasteText));
+        one.key(keys::Z, CTRL);
+        assert_eq!(one.key(keys::ENTER, NONE), own(Some((400, 300))));
+        // The right button goes to the other field, and what the app put there cannot be undone.
+        let at = one.middle("Height");
+        assert_eq!(enabled(one.mouse(What::Press(RIGHT, 1), at, NONE)), ["text-paste", "text-select-all"]);
+        one.text("9");
+        assert_eq!(height(&one).len(), 4);
+    }
+}
+
+#[test]
+fn a_field_in_hebrew_is_read_from_the_right() {
+    let skin = Skin { fonts: Rc::new(RefCell::new(Hebrew)), ..skin(true) };
+    let mut one = Rig::new(SizeQuestion::new(skin, (400, 300)));
+    let width = ("width", 0);
+    one.text("אבגד");
+    let area = one.pane.form().area(width);
+    // Each letter is a box of seven, and the first one is on the right.
+    let click = |one: &mut Rig<SizeQuestion>, letters: i32| {
+        let at = Point { x: area.right() - 12 - letters * 7, y: area.y + 10 };
+        one.mouse(What::Press(LEFT, 1), at, NONE);
+        one.mouse(What::Release(LEFT), at, NONE);
+        one.pane.form().caret_area().unwrap().x
+    };
+    assert_eq!(click(&mut one, 1) - click(&mut one, 3), 14);
+    one.key(keys::LEFT, NONE);
+    one.key(keys::BACKSPACE, NONE);
+    assert_eq!(one.pane.form().field_text(width), "אבג");
+    click(&mut one, 1);
+    one.key(keys::LEFT, SHIFT);
+    assert_eq!(one.key(keys::C, CTRL), Some(Want::CopyText("ב".into())));
+    let start = Point { x: area.right() - 12, y: area.y + 10 };
+    one.mouse(What::Press(LEFT, 1), start, NONE);
+    one.mouse(What::Move, Point { x: start.x - 14, ..start }, NONE);
+    one.mouse(What::Release(LEFT), start, NONE);
+    assert_eq!(one.key(keys::C, CTRL), Some(Want::CopyText("אב".into())));
 }
 
 #[test]

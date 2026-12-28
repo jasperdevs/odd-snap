@@ -2,11 +2,12 @@
 
 use crate::board::{Board, Cursor, Mouse, MouseButton, Options, SharedFonts, What, Wish, Words};
 use crate::editor::{fit_zoom, opening_size, Ask, Background, Change, Editor, Settings};
-use crate::{keys, toolset, Button, Choices};
+use crate::{keys, line, toolset, Button, Choices};
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
 use oddsnap_core::look::{Color, Look};
-use oddsnap_core::text::Boxes;
+use oddsnap_core::key_names::Style as System;
+use oddsnap_core::text::{Boxes, Fonts, Mask, Style};
 use oddsnap_core::tools::ALL;
 use oddsnap_drawing::{Document, Kind, Modifiers, Tool};
 use serde_json::json;
@@ -27,6 +28,47 @@ pub(crate) fn options(in_editor: bool) -> Options {
     let fonts: SharedFonts = Rc::new(RefCell::new(Boxes));
     let words: Words = Rc::new(str::to_owned);
     Options { tools: ALL.to_vec(), shortcuts: toolset::shortcuts(&json!({})), choices: Choices::read(&json!({}), &["Segoe UI".into()]), in_editor, ui_scale: 1.0, fonts, words }
+}
+
+/// Boxes too, but those of Hebrew go from the right to the left.
+pub(crate) struct Hebrew;
+
+impl Fonts for Hebrew {
+    fn measure(&mut self, text: &str, style: &Style) -> (i32, i32) {
+        Boxes.measure(text, style)
+    }
+
+    fn draw(&mut self, text: &str, style: &Style) -> Mask {
+        Boxes.draw(text, style)
+    }
+
+    fn carets(&mut self, line: &str, style: &Style) -> Vec<i32> {
+        line::carets(&self.edges(line, style))
+    }
+
+    fn edges(&mut self, line: &str, style: &Style) -> Vec<(i32, i32)> {
+        let is_hebrew = |c: &char| ('\u{590}'..='\u{5FF}').contains(c);
+        let letters: Vec<char> = line.chars().collect();
+        let mut edges = Boxes.edges(line, style);
+        let mut at = 0;
+        for part in letters.chunk_by(|a, b| is_hebrew(a) == is_hebrew(b)) {
+            let range = at..at + part.len();
+            at = range.end;
+            if is_hebrew(&part[0]) {
+                edges[range.clone()].reverse();
+                edges[range].iter_mut().for_each(|edge| *edge = (edge.1, edge.0));
+            }
+        }
+        edges
+    }
+
+    fn emoji(&mut self, emoji: &str, size: i32) -> Option<Image> {
+        Boxes.emoji(emoji, size)
+    }
+
+    fn families(&mut self) -> Vec<String> {
+        Boxes.families()
+    }
 }
 
 fn picture(width: i32, height: i32) -> Image {
@@ -588,6 +630,75 @@ fn a_click_puts_the_caret_between_letters() {
     assert_eq!(on.editor.board.typing_line().unwrap().selection(), 7..10);
     let caret = on.editor.board().caret_area().unwrap();
     assert_eq!((caret.x, caret.w), (x + letter * 10 - 1, 2));
+}
+
+#[test]
+fn text_on_the_picture_has_undo_and_a_menu() {
+    let mut on = Rig::new(800, 500);
+    on.letter('N').drag((600, 300), (600, 300));
+    on.letter('T').drag((300, 300), (300, 300));
+    for letter in ["a", "b"] {
+        let change = on.editor.text(letter);
+        on.follow(change);
+    }
+    let text = |on: &Rig| on.editor.board().drawings().typing().map(|text| text.text.clone());
+    // What is typed first, then the drawing before it.
+    on.key(keys::Z, CTRL);
+    assert_eq!((text(&on).as_deref(), on.count()), (Some(""), 1));
+    on.key(keys::Y, CTRL);
+    assert_eq!(text(&on).as_deref(), Some("ab"));
+    let frame = on.editor.board.typed().unwrap().frame;
+    let inside = (frame.x + frame.w / 2, frame.y + frame.h / 2);
+    on.mouse(What::Press(MouseButton::Right, 1), inside.0, inside.1, NONE);
+    let Some(Ask::Menu(menu)) = on.asked.take() else { panic!() };
+    assert_eq!(menu.entries.iter().map(|entry| entry.label.as_str()).collect::<Vec<_>>(), ["Undo", "Cut", "Copy", "Paste", "Select all"]);
+    for id in ["text-select-all", "text-cut"] {
+        let change = on.editor.menu_chosen(id);
+        on.follow(change);
+    }
+    assert_eq!((on.asked.take(), text(&on).as_deref()), (Some(Ask::CopyText("ab".into())), Some("")));
+    let change = on.editor.menu_chosen("text-paste");
+    assert_eq!(on.follow(change).asked.take(), Some(Ask::PasteText));
+    let all = on.everything();
+    assert!(on.window == all);
+    on.key(keys::Z, CTRL).key(keys::Z, CTRL).key(keys::Z, CTRL);
+    assert_eq!((text(&on), on.count()), (None, 0));
+    // A field to search in has it as well, and beside the text it ends as before.
+    on.letter('T').drag((300, 300), (300, 300)).click_button("Font");
+    let change = on.editor.text("box");
+    on.follow(change);
+    let area = on.editor.board.popup_area();
+    on.mouse(What::Press(MouseButton::Right, 1), area.x + 30, area.y + 20, NONE);
+    assert!(matches!(on.asked.take(), Some(Ask::Menu(_))) && on.editor.board.is_open());
+    on.mouse(What::Press(MouseButton::Right, 1), 700, 500, NONE);
+    assert_eq!((on.asked.take(), on.editor.board.is_open(), on.editor.board().is_typing()), (None, false, false));
+}
+
+#[test]
+fn text_on_the_picture_has_the_keys_of_a_mac_and_goes_to_the_left() {
+    let _keys = keys::pretend(System::Mac);
+    let mut own = options(true);
+    own.fonts = Rc::new(RefCell::new(Hebrew));
+    let settings = Settings { options: own, look: look(true), has_contrast: false, can_save_as_new: true, can_restore: true };
+    let mut on = Rig::new(800, 500);
+    on.editor = Editor::new(Document::new(picture(800, 500), Vec::new()), on.size, settings, 3);
+    on.letter('T').drag((300, 300), (300, 300));
+    on.editor.text("one אבג");
+    let caret = |on: &Rig| on.editor.board.typing_line().unwrap().caret();
+    on.key(keys::RIGHT, NONE);
+    assert_eq!(caret(&on), 6);
+    on.key(keys::LEFT, NONE);
+    assert_eq!(caret(&on), 7);
+    let typed = on.editor.board.typed().unwrap();
+    let (letter, y) = (typed.style.size.round() as i32 / 2, typed.frame.y + typed.frame.h / 2);
+    // The right end of the row is the start of the Hebrew word.
+    let x = typed.start.x + letter * 6 + letter / 4;
+    on.drag((x, y), (x, y));
+    assert_eq!(caret(&on), 5);
+    on.key(keys::UP, NONE).key(keys::RIGHT, Modifiers { alt: true, ..NONE });
+    assert_eq!(caret(&on), 3);
+    on.key(keys::BACKSPACE, CTRL);
+    assert_eq!(on.editor.board().drawings().typing().unwrap().text, " אבג");
 }
 
 #[test]

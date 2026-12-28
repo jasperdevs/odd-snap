@@ -24,11 +24,13 @@ pub struct Entry {
     /// The one that is in use.
     pub is_chosen: bool,
     pub is_enabled: bool,
+    /// There is a line above it.
+    pub starts_group: bool,
 }
 
 impl Entry {
     /// `shortcut` is written as on Windows.
     pub fn new(id: &'static str, label: String, shortcut: &str) -> Self {
-        Self { id, label, shortcut: keys::shown(shortcut), icon: None, is_chosen: false, is_enabled: true }
+        Self { id, label, shortcut: keys::shown(shortcut), icon: None, is_chosen: false, is_enabled: true, starts_group: false }
     }
 }

@@ -227,6 +227,7 @@ fn after<D: Dialog>(dialog: &mut D, step: Step) -> Reaction<D::Ask> {
             let reaction = dialog.happened(Event::Changed(("", 0)));
             Reaction { want: Some(Want::CopyText(text)), ..reaction }
         }
+        Some(Event::TextMenu(menu)) => Reaction { want: Some(Want::Menu(menu)), ..Reaction::default() },
         Some(Event::Paste) => Reaction { want: Some(Want::PasteText), ..Reaction::default() },
         Some(event) => dialog.happened(event),
         None => Reaction::default(),
@@ -306,7 +307,10 @@ impl<D: Dialog> Pane for D {
     }
 
     fn menu_chosen(&mut self, id: &str) -> Reaction<D::Ask> {
-        self.own_menu_chosen(id)
+        match self.form_mut().menu_chosen(id) {
+            Some(step) => after(self, step),
+            None => self.own_menu_chosen(id),
+        }
     }
 
     fn tick(&mut self, now: u64) -> Reaction<D::Ask> {

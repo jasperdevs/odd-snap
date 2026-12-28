@@ -110,8 +110,8 @@ fn number(value: f64) -> String {
 impl SizeQuestion {
     pub fn new(skin: Skin, original: (i32, i32)) -> Self {
         let mut form = Form::new(skin);
-        form.add(ACROSS, "Width", Control::Field { line: Line::default(), most: 5, always_left: false });
-        form.add(DOWN, "Height", Control::Field { line: Line::default(), most: 5, always_left: false });
+        form.add(ACROSS, "Width", Control::Field { line: Line::limited("", 5), always_left: false });
+        form.add(DOWN, "Height", Control::Field { line: Line::limited("", 5), always_left: false });
         for (i, percent) in PERCENTS.iter().enumerate() {
             form.add_named((PRESET, i), format!("{percent}%"), Control::Button { paint: Paint::Plain, icon: None, shows_name: true });
         }
@@ -258,7 +258,7 @@ impl SmallerQuestion {
             form.add_named((PRESET, i), format!("{limit} MB"), Control::Button { paint: Paint::Plain, icon: None, shows_name: true });
         }
         let start = first_limit(bytes).to_string().replace('.', &decimal.to_string());
-        form.add(LIMIT, "Megabytes", Control::Field { line: Line::new(&start), most: 6, always_left: false });
+        form.add(LIMIT, "Megabytes", Control::Field { line: Line::limited(&start, 6), always_left: false });
         form.button(YES, "Save as new", Paint::Accent);
         form.button(NO, "Cancel", Paint::Plain);
         form.focus(LIMIT);
