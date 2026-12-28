@@ -407,24 +407,19 @@ mod tests {
 
     #[test]
     fn a_private_word_is_gone_before_anyone_gets_the_picture() {
-        use oddsnap_desktop::SystemFonts;
-        use oddsnap_core::text::{Fonts, Style as Letters};
-        if reading::languages().is_empty() {
-            eprintln!("NOT TESTED: this Windows has no language for reading text");
-            return;
-        }
-        let mask = SystemFonts::default().draw("The password is hunter2024", &Letters::plain(24.0));
-        let (width, height) = (mask.width + 40, mask.height + 40);
-        let mut image = Image { pixels: vec![0xFFFF_FFFF; (width * height) as usize], width, height };
-        for (i, cover) in mask.cover.iter().enumerate() {
-            let (x, y) = (i as i32 % mask.width + 20, i as i32 / mask.width + 20);
-            image.pixels[(y * width + x) as usize] = 0xFF00_0000 | (u32::from(255 - cover) * 0x01_0101);
-        }
+        use oddsnap_core::read_text::{Line, Word};
+        let (width, height) = (400, 100);
+        let pixels = (0..width * height).map(|i| if (i / 3 + i / width / 3) % 2 == 0 { 0xFFFF_FFFF } else { 0xFF00_0000 }).collect();
+        let image = Image { pixels, width, height };
+        let word = |text: &str, x: f64| Word { text: text.into(), x, y: 60.0, w: 200.0, h: 40.0 };
+        let words = vec![word("password", 50.0), word("hunter2024", 450.0)];
+        *oddsnap_desktop::system::reading::FOUND.lock().unwrap() = vec![Line { text: "password hunter2024".into(), words }];
         let log = Log::new(std::env::temp_dir(), files::now);
         let hides = Changes { private: Some(("hunter2024".into(), false)), ..changes() };
-        let (made, unchecked) = hides.make(image, &mut None, &log);
+        let (made, unchecked) = hides.make(image.clone(), &mut None, &log);
+        oddsnap_desktop::system::reading::FOUND.lock().unwrap().clear();
         assert_eq!(unchecked, None);
-        let left = reading::read(&made, "auto", "en-US").unwrap();
-        assert!(left.contains("password") && !left.contains("hunter"), "{left}");
+        let changed: Vec<i32> = (0..width * height).filter(|i| made.pixels[*i as usize] != image.pixels[*i as usize]).map(|i| i % width).collect();
+        assert!(changed.len() > 500 && changed.iter().all(|x| *x > 90), "{} {:?}", changed.len(), changed.iter().min());
     }
 }

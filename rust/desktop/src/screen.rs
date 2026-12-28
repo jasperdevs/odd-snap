@@ -123,3 +123,21 @@ pub fn reduces_motion() -> bool {
 pub fn wallpaper() -> Option<std::path::PathBuf> {
     system::wallpaper()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_pointer_goes_over_the_picture_and_not_out_of_it() {
+        let area = Rect::new(-10, 5, 3, 2);
+        let mut pixels = vec![0xFF00_00FF; 6];
+        let shape = Image { pixels: vec![0xFFFF_FFFF, 0x80FF_0000, 0, 0xFF12_3456], width: 2, height: 2 };
+        // Its left half is beside the picture.
+        put_pointer(&mut pixels, area, (shape.clone(), Point { x: -11, y: 5 }));
+        assert_eq!(pixels, [0xFF80_007F, 0xFF00_00FF, 0xFF00_00FF, 0xFF12_3456, 0xFF00_00FF, 0xFF00_00FF]);
+        let before = pixels.clone();
+        put_pointer(&mut pixels, area, (shape, Point { x: 50, y: 50 }));
+        assert_eq!(pixels, before);
+    }
+}

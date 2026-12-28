@@ -706,8 +706,11 @@ pub mod reading {
         Ok(String::new())
     }
 
+    /// What tests want to be found in pictures.
+    pub static FOUND: std::sync::Mutex<Vec<Line>> = std::sync::Mutex::new(Vec::new());
+
     pub fn lines(_image: &Image, _chosen: &str, _own: &str) -> Result<Vec<Line>, String> {
-        Ok(Vec::new())
+        Ok(FOUND.lock().unwrap().clone())
     }
 
     pub fn language(_chosen: &str, _own: &str) -> Option<(String, bool)> {

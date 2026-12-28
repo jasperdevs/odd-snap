@@ -2531,6 +2531,9 @@ dependencies = [
  "oddsnap-pictures",
  "oddsnap-recording",
  "oddsnap-sounds",
+ "oddsnap-stickers",
+ "png",
+ "serde_json",
  "windows",
  "windows-core",
  "windows-sys 0.61.2",
@@ -2557,10 +2560,7 @@ dependencies = [
  "oddsnap-pictures",
  "oddsnap-recording",
  "oddsnap-stickers",
- "png",
  "serde_json",
- "windows",
- "windows-sys 0.61.2",
 ]
 
 [[package]]

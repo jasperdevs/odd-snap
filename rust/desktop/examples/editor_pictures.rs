@@ -1,79 +1,11 @@
-//! Draws what the editor and the board look like into files, with the real letters of Windows. It opens no window.
-//! `cargo run -p oddsnap-editor --example pictures -- <folder>`
+//! Draws what the editor and the board look like into files, with the real letters of the system. It opens no window.
+//! `cargo run -p oddsnap-desktop --example editor_pictures -- <folder>`
 
-#[cfg(not(windows))]
-fn main() {}
-
-#[cfg(windows)]
-#[path = "../../windows/src/text.rs"]
-#[allow(dead_code)]
-mod text;
-
-/// The part of the Windows app that its letters need.
-#[cfg(windows)]
-mod screen {
-    use std::ptr::null_mut;
-    use windows_sys::Win32::Graphics::Gdi::*;
-
-    pub struct Picture {
-        pub dc: HDC,
-        bitmap: HBITMAP,
-        before: HGDIOBJ,
-        data: *const u32,
-        size: usize,
-    }
-
-    impl Picture {
-        pub fn new(width: i32, height: i32) -> Option<Self> {
-            if width <= 0 || height <= 0 {
-                return None;
-            }
-            // SAFETY: all of it is freed in drop.
-            unsafe {
-                let mut info: BITMAPINFO = std::mem::zeroed();
-                info.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
-                (info.bmiHeader.biWidth, info.bmiHeader.biHeight) = (width, -height);
-                (info.bmiHeader.biPlanes, info.bmiHeader.biBitCount) = (1, 32);
-                let (dc, mut data) = (CreateCompatibleDC(null_mut()), null_mut());
-                let bitmap = CreateDIBSection(null_mut(), &info, DIB_RGB_COLORS, &mut data, null_mut(), 0);
-                assert!(!dc.is_null() && !bitmap.is_null());
-                Some(Self { dc, bitmap, before: SelectObject(dc, bitmap), data: data as *const u32, size: width as usize * height as usize })
-            }
-        }
-
-        pub fn pixels(&self) -> &[u32] {
-            // SAFETY: Windows made this many pixels.
-            unsafe {
-                GdiFlush();
-                std::slice::from_raw_parts(self.data, self.size)
-            }
-        }
-    }
-
-    impl Drop for Picture {
-        fn drop(&mut self) {
-            // SAFETY: made in new.
-            unsafe {
-                SelectObject(self.dc, self.before);
-                DeleteObject(self.bitmap);
-                DeleteDC(self.dc);
-            }
-        }
-    }
-}
-
-#[cfg(windows)]
-fn wide(text: &str) -> Vec<u16> {
-    text.encode_utf16().chain([0]).collect()
-}
-
-#[cfg(windows)]
 fn main() {
     let folder = std::env::args().nth(1).expect("a folder for the pictures");
     pictures::all(std::path::Path::new(&folder));
 }
 
-#[cfg(windows)]
 mod pictures {
     use oddsnap_core::geometry::{Point, Rect};
     use oddsnap_core::image::Image;
@@ -122,7 +54,7 @@ mod pictures {
     impl Try {
         fn new(folder: &Path, dark: bool, scale: f32, picture: Image) -> Self {
             let look = Look::new(dark, if dark { Color::rgb(76, 194, 255) } else { Color::rgb(0, 103, 192) }, scale);
-            let fonts: oddsnap_editor::board::SharedFonts = Rc::new(RefCell::new(super::text::WindowsFonts::default()));
+            let fonts: oddsnap_editor::board::SharedFonts = Rc::new(RefCell::new(oddsnap_desktop::SystemFonts::default()));
             let words: oddsnap_editor::board::Words = Rc::new(str::to_owned);
             let families = fonts.borrow_mut().families();
             let choices = Choices::read(&json!({ "Annotation": { "FavoriteFonts": ["Georgia"], "SavedColors": [-65536, -16776961, -16711936] } }), &families);
@@ -187,7 +119,7 @@ mod pictures {
 
     fn skin(dark: bool, scale: f32, right_to_left: bool) -> Skin {
         let look = Look::new(dark, if dark { Color::rgb(76, 194, 255) } else { Color::rgb(0, 103, 192) }, scale);
-        let fonts = Rc::new(RefCell::new(super::text::WindowsFonts::default()));
+        let fonts = Rc::new(RefCell::new(oddsnap_desktop::SystemFonts::default()));
         Skin { look, has_contrast: false, fonts, words: Rc::new(str::to_owned), right_to_left }
     }
 
