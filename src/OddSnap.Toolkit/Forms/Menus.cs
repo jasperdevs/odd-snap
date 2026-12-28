@@ -237,6 +237,10 @@ public class ContextMenuStrip : ToolStrip
         if (Owner is not null)
             OddSnap.Toolkit.Desktop.Current.SetFree(Handle);
         base.Show(Owner);
+        // Some window managers put a window with an owner elsewhere while showing it: put it where the caller said.
+        var at = Location;
+        Location = new Point(at.X + 1, at.Y); // a move to the place it has is none
+        Location = at;
         Activate();
         Opened?.Invoke(this, EventArgs.Empty);
     }
