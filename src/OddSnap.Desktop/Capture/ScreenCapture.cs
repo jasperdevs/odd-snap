@@ -65,7 +65,10 @@ public static class ScreenCapture
     }
 
     internal static RecordingFrameCapturer CreateRecordingFrameCapturer(Rectangle region, bool includeCursor = false, RecordingInputOverlay? input = null, bool nv12 = false)
-        => new(region, includeCursor, input);
+    {
+        CaptureFlash.End();
+        return new(region, includeCursor, input);
+    }
 
     /// <summary>Only on Windows so far. Without it the three members below are never used.</summary>
     internal static bool CanConvertToNv12(Rectangle region) => false;

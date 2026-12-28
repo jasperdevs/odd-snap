@@ -164,6 +164,12 @@ internal sealed unsafe class MacDesktop : IDesktop
         return true;
     }
 
+    public IDisposable? Flash(Rectangle area, Point[]? outline, bool isWindow, TimeSpan length, Func<TimeSpan, double> level)
+    {
+        MacFlash.Show(area, outline, isWindow, length, level);
+        return null;
+    }
+
     public void SetAboveEverything(nint window, Rectangle bounds)
     {
         if (!IsOurs(window))

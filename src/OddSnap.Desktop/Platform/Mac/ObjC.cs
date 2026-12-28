@@ -46,6 +46,7 @@ internal static unsafe class ObjC
     public static void Send(nint target, string selector, double value) => SetDouble(target, Selector(selector), value);
     public static void Send(nint target, string selector, Area area) => SetArea(target, Selector(selector), area);
     public static void Send(nint target, string selector, Area area, nint a, nint b) => SetArea(target, Selector(selector), area, a, b);
+    public static nint GetObject(nint target, string selector, Area area, nint a, nint b, nint c) => GetWithArea(target, Selector(selector), area, a, b, c);
     public static void Send(nint target, string selector, Time time) => SetTime(target, Selector(selector), time);
     public static nint Send(nint target, string selector, Range range, nint* error) => GetRange(target, Selector(selector), range, error);
     public static bool Is(nint target, string selector) => GetBool(target, Selector(selector)) != 0;
@@ -280,6 +281,7 @@ internal static unsafe class ObjC
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void SetDouble(nint target, nint selector, double value);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void SetArea(nint target, nint selector, Area area);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void SetArea(nint target, nint selector, Area area, nint a, nint b);
+    [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern nint GetWithArea(nint target, nint selector, Area area, nint a, nint b, nint c);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern void SetTime(nint target, nint selector, Time time);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern byte GetBool(nint target, nint selector);
     [DllImport(Runtime, EntryPoint = "objc_msgSend")] private static extern byte GetBool(nint target, nint selector, nint a);

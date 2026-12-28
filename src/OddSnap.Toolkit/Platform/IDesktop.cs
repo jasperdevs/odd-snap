@@ -52,6 +52,15 @@ public interface IDesktop
     /// <summary>Out of sight until the result is disposed, for systems where <see cref="SetExcludedFromCapture"/> does nothing.</summary>
     IDisposable? MakeInvisible(IReadOnlyList<nint> windows) => null;
 
+    /// <summary>
+    /// White over a part of the screen for a moment, fading as <paramref name="level"/> says, from 0 to 1. Clicks go through
+    /// it, and nobody waits for it. Nothing happens where it could not be see-through.
+    /// </summary>
+    /// <param name="outline">The shape of it, from the corner of the area. Null for all of the area.</param>
+    /// <param name="isWindow">The area is exactly a window, which can have round corners.</param>
+    /// <returns>Ends it before a picture is taken. Null when pictures leave it out anyway.</returns>
+    IDisposable? Flash(Rectangle area, Point[]? outline, bool isWindow, TimeSpan length, Func<TimeSpan, double> level) => null;
+
     /// <summary>Above everything, also above panels and docks, without being asked to be the active one.</summary>
     void SetAboveEverything(nint window, Rectangle bounds);
     /// <summary>For small windows, before they are shown: exactly where they are put, also over a panel. They get the keyboard only with <see cref="Activate"/>.</summary>
