@@ -16,6 +16,88 @@ Copy-Item $New "$work\new.zip"
 Add-Type -AssemblyName System.Windows.Forms
 Get-ChildItem Env:DOTNET_ROOT* | Remove-Item
 
+# The logs of the two do not mean the same: 0.11.4 stops its clock before the window is shown. So this looks at the window.
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+public static class Watch
+{
+    [StructLayout(LayoutKind.Sequential)] struct Area { public int Left, Top, Right, Bottom; }
+    delegate bool Each(IntPtr window, IntPtr unused);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr unused);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Area area);
+    [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr window, IntPtr to, uint how);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr like);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateDIBSection(IntPtr like, int[] about, uint how, out IntPtr pixels, IntPtr file, uint start);
+    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr to, IntPtr it);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr it);
+    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr it);
+
+    static IntPtr Find(int process)
+    {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((window, _) =>
+        {
+            GetWindowThreadProcessId(window, out uint owner);
+            if (owner == process && IsWindowVisible(window) && GetWindowRect(window, out Area a) && a.Right - a.Left > 500 && a.Bottom - a.Top > 350)
+                found = window;
+            return found == IntPtr.Zero;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    static bool HasMany(int[] pixels, int wide, int high, double left, double top, double right, double bottom)
+    {
+        var colors = new HashSet<int>();
+        for (int y = (int)(top * high); y < bottom * high; y++)
+            for (int x = (int)(left * wide); x < right * wide; x++)
+                if (colors.Add(pixels[y * wide + x]) && colors.Count > 12)
+                    return true;
+        return false;
+    }
+
+    /// The names of the pages and what is on the page can both be read.
+    static bool IsDrawn(IntPtr window)
+    {
+        if (!GetWindowRect(window, out Area a)) return false;
+        int wide = a.Right - a.Left, high = a.Bottom - a.Top;
+        var pixels = new int[wide * high];
+        IntPtr to = CreateCompatibleDC(IntPtr.Zero);
+        // 40 bytes about the picture: from the top down, with 32 bits for each pixel.
+        IntPtr picture = CreateDIBSection(to, new[] { 40, wide, -high, 1 | 32 << 16, 0, 0, 0, 0, 0, 0 }, 0, out IntPtr at, IntPtr.Zero, 0);
+        IntPtr before = SelectObject(to, picture);
+        PrintWindow(window, to, 2);
+        Marshal.Copy(at, pixels, 0, pixels.Length);
+        SelectObject(to, before);
+        DeleteObject(picture);
+        DeleteDC(to);
+        return HasMany(pixels, wide, high, 0.03, 0.3, 0.2, 0.6) && HasMany(pixels, wide, high, 0.35, 0.2, 0.7, 0.6);
+    }
+
+    /// Until the command ended, and until its window is drawn, in milliseconds.
+    public static double[] Open(string program, int process)
+    {
+        var watch = Stopwatch.StartNew();
+        using var command = Process.Start(new ProcessStartInfo(program, "settings") { UseShellExecute = false });
+        double shown = double.NaN;
+        while (watch.Elapsed.TotalSeconds < 15)
+        {
+            IntPtr window = Find(process);
+            if (window != IntPtr.Zero && IsDrawn(window)) { shown = watch.Elapsed.TotalMilliseconds; break; }
+            Thread.Sleep(1);
+        }
+        command.WaitForExit();
+        return new[] { (command.ExitTime - command.StartTime).TotalMilliseconds, shown };
+    }
+}
+'@
+
 function Get-Middle([double[]] $all) { if ($all) { ($all | Sort-Object)[[int][math]::Floor($all.Count / 2)] } else { [double]::NaN } }
 function Stop-All { Get-Process OddSnap -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1 }
 
@@ -61,18 +143,21 @@ function Measure-One([string] $name) {
     Start-Sleep 30
     $app.Refresh()
     $captured = $app.PrivateMemorySize64 / 1MB
-    Start-Process $program -ArgumentList settings -Wait
+    $first = [Watch]::Open($program, $app.Id)[1]
     Start-Sleep 30
     $app.Refresh()
     $later = $app.PrivateMemorySize64 / 1MB
+    # What the command itself takes, with the window there already.
+    $alone = Get-Middle (1..5 | ForEach-Object { [Watch]::Open($program, $app.Id)[0] })
     # The first one also loads what they are made of.
-    foreach ($n in 1..4) {
+    $again = foreach ($n in 1..7) {
         $app.CloseMainWindow() | Out-Null
         Start-Sleep 2
-        Start-Process $program -ArgumentList settings -Wait
+        [Watch]::Open($program, $app.Id)[1]
         Start-Sleep 3
         $app.Refresh()
     }
+    Write-Host "$name settings: first $first, again $again, the command alone $alone"
     $app.CloseMainWindow() | Out-Null
     Start-Sleep 40
     $app.Refresh()
@@ -82,8 +167,8 @@ function Measure-One([string] $name) {
     $found = [ordered]@{
         'Start until the shortcuts work, ms' = Get-Middle (Read-Log 'perf.startup')
         'Shortcut until the bar is there, ms' = Get-Middle (Read-Log 'perf.capture.overlay-shown')
-        'Settings for the first time, ms' = @(Read-Log 'perf.settings.construct')[0]
-        'Settings, ms' = Get-Middle (Read-Log 'perf.settings.construct')
+        'Settings for the first time, ms' = $first - $alone
+        'Settings, ms' = (Get-Middle $again) - $alone
         'Memory of its own when idle, MB' = $idle[0]
         'In use when idle, MB' = $idle[1]
         'Memory of its own right after 12 captures, MB' = $rightAfter

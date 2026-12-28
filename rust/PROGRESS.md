@@ -103,15 +103,14 @@ The program itself is 22.9 MB. 0.11.4 also needs .NET.
 |---|---|---|
 | Start until the shortcuts work | 381 ms | 56 ms |
 | Shortcut until the bar is there | 46 ms | 13 ms |
-| Settings, the first time | 227 ms | 188 ms |
-| Settings, again | 54 ms | 134 ms |
 | Memory of its own when idle | 29.6 MB | 4.3 MB |
 | Right after 12 captures | 43.6 MB | 8.4 MB |
 | With the settings open | 93 MB | 162 MB |
 | 40 s after closing them | 72 MB | 55 MB |
 
-Two rows are worse, both because of the settings window. The controls of Windows (XAML) take that memory while it is open,
-with all pages built ahead like in 0.11.4, and each time it opens they are made again.
+One row is worse: the controls of Windows (XAML) take that memory while the settings are open, with all pages built ahead
+like in 0.11.4. How fast the settings open was measured wrong before: 0.11.4 stops its clock before the window is shown.
+`measure.ps1` now looks at the window itself.
 
 ## To do for the release files, at the switch
 - `release.yml` can use `scripts/pack.sh`, which already signs and names the files. For small updates give it the last package as `LAST`.
