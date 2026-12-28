@@ -387,6 +387,27 @@ pub fn start_controls() -> Result<()> {
     Ok(())
 }
 
+/// Different ways to end, to see which of them Windows takes.
+#[doc(hidden)]
+pub fn try_leaving(how: &str) {
+    let Some(controls) = CONTROLS.take() else { return };
+    match how {
+        "forget" => std::mem::forget(controls),
+        "close" => {
+            let _ = controls.Close();
+            drop(controls);
+            // SAFETY: an ordinary loop for the messages that are there.
+            unsafe {
+                let mut message: MSG = std::mem::zeroed();
+                while PeekMessageW(&mut message, null_mut(), 0, 0, PM_REMOVE) != 0 {
+                    DispatchMessageW(&message);
+                }
+            }
+        }
+        _ => CONTROLS.set(Some(controls)),
+    }
+}
+
 pub fn has_controls() -> bool {
     CONTROLS.with_borrow(Option::is_some)
 }

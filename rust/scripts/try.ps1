@@ -161,6 +161,14 @@ if ($IsWindows) {
     [Try.Mouse]::mouse_event(4, 0, 0, 0, 0)
     Save-Look '8-captured' 2
     Assert-Runs $app 'after a capture'
+    # As with Quit in the menu. The settings were open, and their controls have to let it end well.
+    Add-Type -Namespace Try -Name Loop -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool PostThreadMessageW(uint thread, uint message, nuint w, nint l);
+'@
+    $first = $app.Threads | Sort-Object StartTime | Select-Object -First 1
+    [Try.Loop]::PostThreadMessageW($first.Id, 0x12, 0, 0) | Out-Null
+    $hasEnded = $app.WaitForExit(15000)
+    Write-Host "leaving: OddSnap ended: $hasEnded, with $(if ($hasEnded) { $app.ExitCode })"
 }
 Stop-App $app
 

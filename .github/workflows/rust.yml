@@ -147,6 +147,13 @@ jobs:
           if ($LASTEXITCODE) { $failed = $LASTEXITCODE }
           # Whether the settings leave memory behind each time.
           cargo run --locked -p oddsnap-settings-window --example try -- "$env:RUNNER_TEMP/times/settings.json" --visible --times 16
+          foreach ($how in 'drop', 'forget', 'close') {
+            foreach ($times in 1, 3) {
+              target/debug/examples/try.exe "$env:RUNNER_TEMP/times/settings.json" --visible --seconds 3 --times $times --leave $how | Out-Null
+              Write-Host "leaving: $how after $times ended with $LASTEXITCODE"
+            }
+          }
+          $global:LASTEXITCODE = 0
           scripts/try.ps1 -Program target/release/oddsnap-rust.exe -Pictures "$env:GITHUB_WORKSPACE/pictures/app"
           if ($failed) { exit $failed }
       # With its real name and version, as a release is.
