@@ -144,6 +144,7 @@ pub fn start(happened: fn(Event)) -> Result<(), String> {
     let app = app();
     // In the menu bar only. No symbol in the Dock.
     app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+    super::main_menu::make(main, &app);
     let listener = AppListener::new(main);
     listener.listen();
     app.setDelegate(Some(ProtocolObject::from_ref(&*listener)));

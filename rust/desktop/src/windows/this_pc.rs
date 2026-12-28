@@ -24,6 +24,8 @@ pub fn language() -> String {
     String::from_utf16_lossy(&name[..(length - 1).max(0) as usize])
 }
 
+pub fn set_direction(_right_to_left: bool) {}
+
 /// Between whole numbers and the rest, as the user chose in Windows.
 pub fn decimal() -> char {
     let mut sign = [0u16; 4];

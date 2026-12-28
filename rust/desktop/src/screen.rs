@@ -107,9 +107,7 @@ pub fn has_contrast() -> bool {
 /// The colors of what OddSnap draws, on a monitor with this scale.
 pub fn look(scale: f32) -> Look {
     system::contrast_theme(scale).unwrap_or_else(|| {
-        let is_dark = is_dark();
-        let usual = if is_dark { Color::rgb(76, 194, 255) } else { Color::rgb(0, 95, 184) };
-        let look = Look::new(is_dark, accent().unwrap_or(usual), scale);
+        let look = Look::of(system::STYLE, is_dark(), accent(), scale);
         Look { has_contrast: has_contrast(), ..look }
     })
 }
@@ -122,6 +120,16 @@ pub fn reduces_motion() -> bool {
 /// A file with the picture behind the desktop. None for a plain color, or when reading it would ask the user something.
 pub fn wallpaper() -> Option<std::path::PathBuf> {
     system::wallpaper()
+}
+
+/// There is one, but the system would ask the user before it can be read. So it waits until the user wants it.
+pub fn asks_for_wallpaper() -> bool {
+    system::asks_for_wallpaper()
+}
+
+/// The same as `wallpaper`, for when the user chose it: this can ask, and waits for the answer.
+pub fn wallpaper_anyway() -> Option<std::path::PathBuf> {
+    system::wallpaper_anyway()
 }
 
 #[cfg(test)]

@@ -2,6 +2,7 @@
 
 mod capture;
 mod kit;
+mod main_menu;
 mod rules;
 mod symbols;
 

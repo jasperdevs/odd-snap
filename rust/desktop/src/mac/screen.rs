@@ -7,14 +7,14 @@ use crate::events::Handle;
 use crate::screen::Monitor;
 use objc2::rc::{autoreleasepool, Retained};
 use objc2::runtime::AnyClass;
-use objc2::{msg_send, ClassType};
+use objc2::{msg_send, ClassType, MainThreadMarker};
 use objc2_app_kit::*;
 use objc2_core_foundation::{CFRetained, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::*;
 use objc2_foundation::{ns_string, NSNumber, NSURL};
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
-use oddsnap_core::look::{Color, Look};
+use oddsnap_core::look::{Color, Look, Style};
 use std::path::PathBuf;
 use std::ptr::NonNull;
 use std::time::{Duration, Instant};
@@ -155,6 +155,8 @@ pub fn pointer_picture() -> Option<(Image, Point)> {
     })
 }
 
+pub const STYLE: Style = Style::Mac;
+
 pub fn is_dark() -> bool {
     defaults().stringForKey(ns_string!("AppleInterfaceStyle")).is_some_and(|style| style.to_string() == "Dark")
 }
@@ -180,10 +182,35 @@ pub fn reduces_motion() -> bool {
 
 const SIPS_PATIENCE: Duration = Duration::from_secs(5);
 
+/// It may not be there, or not be for OddSnap. From any thread, but the main one has to have time.
+fn wallpaper_file() -> Option<PathBuf> {
+    let find = |main| NSWorkspace::sharedWorkspace().desktopImageURLForScreen(&*NSScreen::mainScreen(main)?)?.to_file_path();
+    if let Some(main) = MainThreadMarker::new() {
+        return find(main);
+    }
+    let (tell, told) = std::sync::mpsc::channel();
+    super::events::post(Box::new(move || drop(tell.send(find(main_thread())))));
+    told.recv_timeout(Duration::from_secs(5)).ok()?
+}
+
 pub fn wallpaper() -> Option<PathBuf> {
-    let screen = NSScreen::mainScreen(main_thread())?;
-    let path = NSWorkspace::sharedWorkspace().desktopImageURLForScreen(&screen)?.to_file_path()?;
-    if !comes_with_the_system(&path) || !path.is_file() {
+    readable(wallpaper_file().filter(|path| comes_with_the_system(path))?)
+}
+
+pub fn asks_for_wallpaper() -> bool {
+    wallpaper_file().is_some_and(|path| !comes_with_the_system(&path))
+}
+
+pub fn wallpaper_anyway() -> Option<PathBuf> {
+    let path = wallpaper_file()?;
+    // This is what macOS asks for, and it waits for the answer. The other program below would not get so much time.
+    std::fs::File::open(&path).ok()?;
+    readable(path)
+}
+
+/// As a kind of picture that OddSnap can read.
+fn readable(path: PathBuf) -> Option<PathBuf> {
+    if !path.is_file() {
         return None;
     }
     if !needs_the_system(&path) {

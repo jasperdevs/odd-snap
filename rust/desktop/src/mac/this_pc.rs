@@ -4,7 +4,7 @@ use crate::events::{Handle, NO_WINDOW};
 use objc2::rc::Retained;
 use objc2_app_kit::NSWorkspace;
 use objc2_core_foundation::CFString;
-use objc2_foundation::{NSDate, NSDateFormatter, NSDateFormatterStyle, NSLocale, NSUserDefaults};
+use objc2_foundation::{ns_string, NSDate, NSDateFormatter, NSDateFormatterStyle, NSLocale, NSUserDefaults};
 use objc2_io_kit::{IOPMAssertionCreateWithName, IOPMAssertionRelease};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -14,6 +14,16 @@ pub fn defaults() -> Retained<NSUserDefaults> {
 
 pub fn language() -> String {
     NSLocale::preferredLanguages().firstObject().map_or_else(|| "en-US".into(), |language| language.to_string())
+}
+
+/// By itself it would go by the language of the Mac.
+pub fn set_direction(right_to_left: bool) {
+    let kept = defaults();
+    for key in [ns_string!("AppleTextDirection"), ns_string!("NSForceRightToLeftWritingDirection")] {
+        if kept.boolForKey(key) != right_to_left {
+            kept.setBool_forKey(right_to_left, key);
+        }
+    }
 }
 
 pub fn decimal() -> char {

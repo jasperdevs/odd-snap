@@ -43,7 +43,7 @@ pub fn show(_owner: Handle, rows: &[Row], at: Point, corner: Corner, right_to_le
     close_all();
     let monitors = screen::monitors();
     let room = monitors.iter().find(|monitor| monitor.area.contains(at)).or(monitors.first())?.area;
-    let menu = TOOLS.with_borrow_mut(|tools| DrawnMenu::new(rows, at, corner, right_to_left, look, room, &mut tools.fonts));
+    let menu = TOOLS.with_borrow_mut(|tools| DrawnMenu::new(rows, at, corner, right_to_left, &look.of_gnome_menu(), room, &mut tools.fonts));
     let end = Rc::new(Cell::new(None));
     OPEN.set(Some(Open { menu, windows: Vec::new(), end: end.clone(), waits: None, is_round: surface::can_blend() }));
     refresh();

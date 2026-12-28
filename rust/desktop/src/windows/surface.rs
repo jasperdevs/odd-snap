@@ -320,6 +320,8 @@ pub fn draw(window: Handle, pixels: &[u32], size: (i32, i32), part: Rect) {
 
 pub fn add_shadow(_window: Handle) {}
 
+pub fn set_glass(_window: Handle, _look: &oddsnap_core::look::Look, _area: Rect, _solid: &[Rect]) {}
+
 pub fn fill(window: Handle, color: Color) {
     let Some(surface) = get(window) else { return };
     surface.picture.take();

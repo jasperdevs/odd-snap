@@ -193,6 +193,8 @@ pub mod surface {
 
     pub fn add_shadow(_window: Handle) {}
 
+    pub fn set_glass(_window: Handle, _look: &oddsnap_core::look::Look, _area: Rect, _solid: &[Rect]) {}
+
     pub fn keep_out(_keeps: bool) {}
 
     pub fn set_opacity(window: Handle, opacity: f32) {
@@ -313,6 +315,8 @@ pub mod screen {
         }
     }
 
+    pub const STYLE: oddsnap_core::look::Style = oddsnap_core::look::Style::Windows;
+
     pub fn is_dark() -> bool {
         true
     }
@@ -339,6 +343,14 @@ pub mod screen {
 
     pub fn wallpaper() -> Option<std::path::PathBuf> {
         None
+    }
+
+    pub fn asks_for_wallpaper() -> bool {
+        false
+    }
+
+    pub fn wallpaper_anyway() -> Option<std::path::PathBuf> {
+        wallpaper()
     }
 }
 
@@ -509,6 +521,8 @@ pub mod this_pc {
     pub fn language() -> String {
         "en-US".into()
     }
+
+    pub fn set_direction(_right_to_left: bool) {}
 
     pub fn decimal() -> char {
         '.'

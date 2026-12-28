@@ -24,11 +24,13 @@ use std::time::Instant;
 mod cursor;
 mod dragging;
 mod flash;
+mod glass;
 mod readable;
 mod view;
 
 pub use dragging::{drag, files_in, take_files};
 pub use flash::flash;
+pub use glass::set_glass;
 pub use readable::set_readable;
 use view::{Panel, View};
 
@@ -44,6 +46,7 @@ struct Own {
     panel: Option<Retained<Panel>>,
     view: Retained<View>,
     listener: Rc<Listener>,
+    glass: glass::Behind,
     picture: Retained<CALayer>,
     tiles: RefCell<Vec<Option<Retained<CALayer>>>>,
     /// Of the inside, in pixels.
@@ -176,6 +179,7 @@ impl Own {
         let size = CGSize::new(space.length(w), space.length(h));
         let place = if (w, h) == (0, 0) { bounds } else { CGRect::new(CGPoint::new(0.0, bounds.size.height - size.height), size) };
         without_movement(|| self.picture.setFrame(place));
+        self.glass.lay_out(self);
     }
 
     /// The user or the system changed it.
@@ -219,11 +223,15 @@ impl Own {
                 kept.drain(..).flatten().for_each(|tile| tile.removeFromSuperlayer());
                 kept.resize_with(tile_count(size), || None);
             }
-            let part = if is_new { Rect::new(0, 0, size.0, size.1) } else { part };
+            let part = if self.glass.is_new() || is_new { Rect::new(0, 0, size.0, size.1) } else { part };
             // Before this it could have been one color.
             self.picture.setBackgroundColor(None);
             for (number, area) in tiles(size, part) {
-                let Some(picture) = part_of(pixels, size.0, area, alpha, colors.as_deref()) else { continue };
+                let picture = match self.glass.seen_through(pixels, size.0, area) {
+                    Some(seen) => part_of(&seen, area.w, Rect::new(0, 0, area.w, area.h), alpha, colors.as_deref()),
+                    None => part_of(pixels, size.0, area, alpha, colors.as_deref()),
+                };
+                let Some(picture) = picture else { continue };
                 let tile = kept[number].get_or_insert_with(|| {
                     let tile = CALayer::new();
                     let place = Area { x: space.length(area.x), y: space.length(size.1 - area.bottom()), w: space.length(area.w), h: space.length(area.h) };
@@ -413,6 +421,7 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
         panel,
         view,
         listener,
+        glass: glass::Behind::default(),
         picture,
         tiles: RefCell::default(),
         area: Cell::new(area),

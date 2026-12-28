@@ -10,7 +10,7 @@ use gtk4::glib::{self, SourceId};
 use gtk4::prelude::*;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
-use oddsnap_core::look::{Color, Look};
+use oddsnap_core::look::{Color, Look, Style};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -381,6 +381,8 @@ fn read_motion() -> bool {
     portal::setting("org.gnome.desktop.interface", "enable-animations").and_then(|moves| moves.downcast_ref::<bool>().ok()) == Some(false)
 }
 
+pub const STYLE: Style = Style::Gnome;
+
 pub fn is_dark() -> bool {
     looks().is_dark
 }
@@ -416,6 +418,14 @@ pub fn wallpaper() -> Option<PathBuf> {
     use std::os::unix::ffi::OsStringExt;
     let path = uris::path(found.trim().trim_matches('\''))?;
     Some(PathBuf::from(std::ffi::OsString::from_vec(path))).filter(|path| path.is_file())
+}
+
+pub fn asks_for_wallpaper() -> bool {
+    false
+}
+
+pub fn wallpaper_anyway() -> Option<PathBuf> {
+    wallpaper()
 }
 
 pub fn give_memory_back() {

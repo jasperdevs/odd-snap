@@ -20,6 +20,8 @@ pub fn language() -> String {
     name.split(['.', '@']).next().unwrap_or("en").replace('_', "-")
 }
 
+pub fn set_direction(_right_to_left: bool) {}
+
 pub fn decimal() -> char {
     // SAFETY: the C library keeps this text until the locale is set again, which only GTK does, at the start.
     let text = unsafe { CStr::from_ptr(libc::nl_langinfo(libc::RADIXCHAR)) };

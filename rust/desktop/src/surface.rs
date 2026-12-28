@@ -3,7 +3,7 @@
 use crate::{caught, Handle};
 use crate::system::surface as system;
 use oddsnap_core::geometry::{Point, Rect};
-use oddsnap_core::look::Color;
+use oddsnap_core::look::{Color, Look};
 use oddsnap_core::readable::Readable;
 use oddsnap_drawing::Modifiers;
 use oddsnap_editor::{Cursor, MouseButton};
@@ -141,6 +141,13 @@ pub fn fill(window: Handle, color: Color) {
 /// The shadow that the system gives its windows, for a pinned capture. Windows has none for these.
 pub fn add_shadow(window: Handle) {
     system::add_shadow(window);
+}
+
+/// On a Mac the surface of `look` becomes glass in this part of the window, with the round corners of a surface. What is
+/// drawn does not change: `draw` takes the color of the surface out. `solid`: parts that stay as they are, such as pictures.
+/// For windows with `blends`. Before `draw`, and again when a place or the look changed. No glass for an empty area.
+pub fn set_glass(window: Handle, look: &Look, area: Rect, solid: &[Rect]) {
+    system::set_glass(window, look, area, solid);
 }
 
 /// How solid all of it is, from 0 to 1.

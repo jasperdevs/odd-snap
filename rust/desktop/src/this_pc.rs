@@ -8,6 +8,12 @@ pub fn language() -> String {
     system::language()
 }
 
+/// The language of OddSnap is written from right to left. A Mac puts the buttons of windows on the other side then, from
+/// the next start on: it only reads this once.
+pub fn set_direction(right_to_left: bool) {
+    system::set_direction(right_to_left);
+}
+
 /// Between whole numbers and the rest.
 pub fn decimal() -> char {
     system::decimal()

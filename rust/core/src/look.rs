@@ -19,6 +19,15 @@ impl Color {
     }
 }
 
+/// Whose colors they are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Style {
+    Windows,
+    Mac,
+    /// Of GNOME, for everything on Linux.
+    Gnome,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
     pub surface: Color,
@@ -52,6 +61,29 @@ impl Look {
             has_contrast: false,
             scale,
         }
+    }
+
+    /// `accent`: None when the user chose none.
+    pub fn of(style: Style, dark: bool, accent: Option<Color>, scale: f32) -> Self {
+        let (surface, button, button_hovered, usual) = match (style, dark) {
+            (Style::Windows, _) => {
+                let usual = if dark { Color::rgb(76, 194, 255) } else { Color::rgb(0, 95, 184) };
+                return Self::new(dark, accent.unwrap_or(usual), scale);
+            }
+            (Style::Mac, true) => (Color::rgb(42, 42, 44), Color::rgb(46, 46, 46), Color::rgb(50, 50, 50), Color::rgb(0, 122, 255)),
+            (Style::Mac, false) => (Color::rgb(246, 246, 246), Color::rgb(246, 246, 246), Color::rgb(255, 255, 255), Color::rgb(0, 122, 255)),
+            (Style::Gnome, true) => (Color::rgb(48, 48, 52), Color::rgb(54, 54, 58), Color::rgb(46, 46, 50), Color::rgb(53, 132, 228)),
+            (Style::Gnome, false) => (Color::rgb(250, 250, 251), Color::rgb(255, 255, 255), Color::rgb(255, 255, 255), Color::rgb(53, 132, 228)),
+        };
+        // As these systems do it: the accent stays as it was chosen, and what is on it changes.
+        let accent = accent.unwrap_or(usual);
+        Self { surface, button, button_hovered, accent, on_accent: on(accent), ..Self::new(dark, accent, scale) }
+    }
+
+    /// For a menu on GNOME, which is lighter than other surfaces.
+    pub fn of_gnome_menu(&self) -> Self {
+        let surface = if self.is_dark() { Color::rgb(54, 54, 58) } else { Color::rgb(255, 255, 255) };
+        Self { surface, hover: self.ink(26, 26), ..*self }
     }
 
     /// Only the colors of a contrast theme: of windows, of what is chosen, and of what is on those.
@@ -96,6 +128,13 @@ pub const DIM: Color = Color::argb(110, 0, 0, 0);
 pub const FRAME_LINE: Color = Color::rgb(255, 255, 255);
 pub const FRAME_EDGE: Color = Color::argb(120, 0, 0, 0);
 
+/// White, or black that lets some of the color through, whichever can be read better on it.
+fn on(color: Color) -> Color {
+    let light = f64::from(color.r) * 0.299 + f64::from(color.g) * 0.587 + f64::from(color.b) * 0.114;
+    let part = |channel: u8| (f64::from(channel) * 0.15).round() as u8;
+    if light > 165.0 { Color::rgb(part(color.r), part(color.g), part(color.b)) } else { Color::rgb(255, 255, 255) }
+}
+
 /// What is on a very dark or very pale accent could not be read, so such a one gets moved towards white or black just
 /// far enough. Ordinary accents stay as they are.
 fn readable(accent: Color, on: Color, towards: u8) -> Color {
@@ -131,6 +170,24 @@ mod tests {
         let ordinary = Look::new(false, Color::rgb(0, 95, 184), 1.0);
         assert!(!ordinary.is_dark() && !ordinary.has_contrast);
         assert_eq!(ordinary.quiet(), Color::argb(158, 0, 0, 0));
+    }
+
+    #[test]
+    fn every_system_has_its_own_colors() {
+        for dark in [true, false] {
+            let usual = if dark { Color::rgb(76, 194, 255) } else { Color::rgb(0, 95, 184) };
+            assert_eq!(Look::of(Style::Windows, dark, None, 1.5), Look::new(dark, usual, 1.5));
+            for style in [Style::Mac, Style::Gnome] {
+                let look = Look::of(style, dark, None, 1.0);
+                assert_eq!(look.is_dark(), dark);
+                assert_eq!(look.of_gnome_menu().is_dark(), dark);
+                assert_ne!(look.surface, Look::new(dark, usual, 1.0).surface);
+                assert_eq!(look.on_accent, Color::rgb(255, 255, 255));
+            }
+        }
+        let yellow = Color::rgb(255, 204, 0);
+        let look = Look::of(Style::Mac, false, Some(yellow), 1.0);
+        assert_eq!((look.accent, look.on_accent), (yellow, Color::rgb(38, 31, 0)));
     }
 
     #[test]

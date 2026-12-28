@@ -13,7 +13,7 @@ use crate::views::{ns, on_tool, put, Room, Watcher, WindowParts};
 use crate::visits::Visits;
 use crate::wave::Bars;
 use objc2::rc::Retained;
-use objc2::{available, sel, MainThreadMarker, MainThreadOnly};
+use objc2::{available, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::*;
 use objc2_foundation::{ns_string, NSArray, NSPoint, NSRect, NSSize, NSString};
 use oddsnap_core::preview_buttons::Button;
@@ -104,33 +104,8 @@ pub fn to_front(here: MainThreadMarker) {
     }
 }
 
-/// Without this menu, which only programs with a menu bar show, nothing hears the shortcuts to copy and paste.
-pub fn need_menu(here: MainThreadMarker, texts: &Texts) {
-    let app = NSApplication::sharedApplication(here);
-    if app.mainMenu().is_some() {
-        return;
-    }
-    let item = |title: &str, action, key: &str| {
-        // SAFETY: the first responder has the method, or the item does nothing.
-        unsafe {
-            NSMenuItem::initWithTitle_action_keyEquivalent(
-                NSMenuItem::alloc(here), &NSString::from_str(&texts.translate(title)), Some(action), &NSString::from_str(key),
-            )
-        }
-    };
-    let (main, top, edit) = (NSMenu::new(here), NSMenuItem::new(here), NSMenu::new(here));
-    for (title, action, key) in [
-        ("Undo", sel!(undo:), "z"), ("Redo", sel!(redo:), "Z"), ("Cut", sel!(cut:), "x"), ("Copy", sel!(copy:), "c"), ("Paste", sel!(paste:), "v"),
-        ("Select all", sel!(selectAll:), "a"), ("Close", sel!(performClose:), "w"), ("Minimize", sel!(performMiniaturize:), "m"),
-    ] {
-        edit.addItem(&item(title, action, key));
-    }
-    top.setSubmenu(Some(&edit));
-    main.addItem(&top);
-    app.setMainMenu(Some(&main));
-}
-
-/// Shows the window, or the page in the window that is open already.
+/// Shows the window, or the page in the window that is open already. The program needs a main menu, or nothing hears the
+/// shortcuts to copy and paste.
 pub fn open(start: Start) -> Result<(), Error> {
     let here = main_thread()?;
     if let Some(window) = current() {
@@ -143,7 +118,6 @@ pub fn open(start: Start) -> Result<(), Error> {
         return Ok(());
     }
     let page = start.page.and_then(|title| pages().iter().position(|page| page.title == title)).unwrap_or(0);
-    need_menu(here, &start.app.texts());
     let window = Window::new(start, here);
     OPEN.set(Some(window.clone()));
     window.fill(page);

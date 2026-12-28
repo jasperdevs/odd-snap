@@ -11,7 +11,7 @@ use oddsnap_core::canvas::make_opaque;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
 use oddsnap_core::light::is_black;
-use oddsnap_core::look::{Color, Look};
+use oddsnap_core::look::{Color, Look, Style};
 use oddsnap_recording::windows::screen::{can_read_windows, read_monitor};
 use std::ptr::{null, null_mut};
 use std::sync::{Mutex, PoisonError};
@@ -177,6 +177,8 @@ pub fn draw_pointer(pixels: &mut [u32], area: Rect) {
     pointer::draw(pixels, area);
 }
 
+pub const STYLE: Style = Style::Windows;
+
 pub fn is_dark() -> bool {
     setting::<4>(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme").is_none_or(|light| light == [0; 4])
 }
@@ -219,6 +221,14 @@ pub fn wallpaper() -> Option<std::path::PathBuf> {
     unsafe { SystemParametersInfoW(SPI_GETDESKWALLPAPER, path.len() as u32, path.as_mut_ptr() as _, 0) };
     let end = path.iter().position(|c| *c == 0)?;
     Some(String::from_utf16_lossy(&path[..end]).into()).filter(|path: &std::path::PathBuf| path.is_file())
+}
+
+pub fn asks_for_wallpaper() -> bool {
+    false
+}
+
+pub fn wallpaper_anyway() -> Option<std::path::PathBuf> {
+    wallpaper()
 }
 
 #[cfg(test)]

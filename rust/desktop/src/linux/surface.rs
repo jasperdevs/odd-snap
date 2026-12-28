@@ -75,6 +75,8 @@ thread_local! {
     static MEMORY: RefCell<Option<Memory>> = const { RefCell::new(None) };
     static FRAMES: RefCell<HashMap<bool, [i32; 4]>> = RefCell::default();
     static RAISES: Cell<bool> = const { Cell::new(false) };
+    /// The window that has the pointer, although one that lets it through took it.
+    static COVERED: Cell<Handle> = const { Cell::new(NO_WINDOW) };
 }
 
 /// The windows that pictures of the screen should not have, for any thread.
@@ -490,6 +492,8 @@ fn cut(x: &X, window: Window, pixels: &[u32], width: i32) {
 
 /// The window manager decides about shadows, and gives none to these.
 pub fn add_shadow(_window: Handle) {}
+
+pub fn set_glass(_window: Handle, _look: &oddsnap_core::look::Look, _area: Rect, _solid: &[Rect]) {}
 
 pub fn fill(window: Handle, color: Color) {
     let Some(x) = x::main() else { return };
@@ -953,10 +957,12 @@ pub fn handle(event: Happened) {
         Happened::ConfigureNotify(event) => moved(x, &event),
         Happened::MotionNotify(event) => {
             let (at, on_screen) = (point(event.event_x, event.event_y), point(event.root_x, event.root_y));
+            leave_covered(handle_of(event.event), on_screen);
             send_free(handle_of(event.event), Input::Move { at, on_screen });
         }
         Happened::EnterNotify(event) if event.mode == NotifyMode::NORMAL && event.detail != NotifyDetail::INFERIOR => {
             let (at, on_screen) = (point(event.event_x, event.event_y), point(event.root_x, event.root_y));
+            leave_covered(handle_of(event.event), on_screen);
             send_free(handle_of(event.event), Input::Move { at, on_screen });
         }
         Happened::LeaveNotify(event) => left(&event),
@@ -1027,6 +1033,29 @@ fn moved(x: &X, event: &ConfigureNotifyEvent) {
     }
 }
 
+/// COSMIC gives the pointer to a tip, although that lets it through. The tip would close, give it back and open again,
+/// without an end. So the window below keeps the pointer as long as it is over both.
+fn is_only_covered(window: Handle, at: Point) -> bool {
+    if !is_desktop("COSMIC") || !area(window).contains(at) {
+        return false;
+    }
+    OPEN.with_borrow(|open| open.values().any(|own| own.is_shown && own.start.is_click_through && own.start.kind == Kind::Float && own.area.contains(at)))
+}
+
+/// The pointer is over `on` now, at this place of the screen.
+fn leave_covered(on: Handle, at: Point) {
+    let covered = COVERED.get();
+    if covered.is_null() {
+        return;
+    }
+    if on == covered {
+        COVERED.set(NO_WINDOW);
+    } else if !is_only_covered(covered, at) {
+        COVERED.set(NO_WINDOW);
+        send_free(covered, Input::Leave);
+    }
+}
+
 fn left(event: &LeaveNotifyEvent) {
     let window = handle_of(event.event);
     let is_held = MOUSE.with_borrow(|mouse| !mouse.held.is_empty() && mouse.on == event.event);
@@ -1035,6 +1064,15 @@ fn left(event: &LeaveNotifyEvent) {
         send(window, Input::LostMouse);
     }
     if event.detail != NotifyDetail::INFERIOR && (!is_held || event.mode == NotifyMode::GRAB) {
+        let at = point(event.root_x, event.root_y);
+        if !is_held && event.mode == NotifyMode::NORMAL && is_only_covered(window, at) {
+            COVERED.set(window);
+            return;
+        }
+        // Out of the tip, and not back into the window.
+        if !area(COVERED.get()).contains(at) {
+            leave_covered(window, at);
+        }
         send_free(window, Input::Leave);
     }
 }
