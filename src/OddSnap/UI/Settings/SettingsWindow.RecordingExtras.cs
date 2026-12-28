@@ -237,7 +237,7 @@ public partial class SettingsWindow
             var progress = new Progress<double>(done =>
             {
                 if (_downloadingCaptionModel)
-                    CaptionStatusText.Text = string.Format(LocalizationService.Translate("Downloading the speech model, {0}%"), (int)(done * 100));
+                    CaptionStatusText.Text = string.Format(LocalizationService.Translate("Downloading the speech model, {0}%"), Percent.Of(done));
             });
             await Task.Run(() => CaptionService.DownloadAsync(model, progress, CancellationToken.None));
             _downloadingCaptionModel = false;

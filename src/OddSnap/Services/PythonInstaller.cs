@@ -72,7 +72,7 @@ internal static class PythonInstaller
     /// <summary>The same words for every download.</summary>
     internal static string Describe(InstallProgress progress) => progress switch
     {
-        { Downloaded: { } done } => string.Format(LocalizationService.Translate("Downloading... {0}%"), (int)(done * 100)),
+        { Downloaded: { } done } => string.Format(LocalizationService.Translate("Downloading... {0}%"), Percent.Of(done)),
         { Replacing: true } => LocalizationService.Translate("Installing..."),
         _ => LocalizationService.Translate("This can take a minute. You can keep working.")
     };

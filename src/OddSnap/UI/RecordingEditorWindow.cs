@@ -620,7 +620,7 @@ internal sealed class RecordingEditorWindow : Window
         var progress = new Progress<double>(done =>
         {
             if (_busy)
-                _status.Text = string.Format(T("Saving, {0}%"), (int)(done * 100));
+                _status.Text = string.Format(T("Saving, {0}%"), Percent.Of(done));
         });
         bool makePictures = false;
         try
