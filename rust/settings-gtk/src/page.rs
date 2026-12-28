@@ -1,12 +1,12 @@
 //! Makes the widgets of a page. `window.rs` fills them, shows and hides them later.
 
-use crate::look::{describe, glyph, heading, icon, label, leave_wheel, quoted, tip, Scale};
+use crate::look::{describe, glyph, heading, icon, label, leave_wheel, logo, picture, quoted, tip, Scale};
 use crate::{glyphs, sizes};
 use gtk4::prelude::*;
 use libadwaita as adw;
 use libadwaita::prelude::*;
 use oddsnap_languages::Texts;
-use oddsnap_pages::{matching, Choice, Control, Group, Kind, List, More, Page, Row, NO_LANGUAGES};
+use oddsnap_pages::{matching, picture_of, words, Choice, Control, Group, Kind, List, More, Page, Picture, Row, NO_LANGUAGES, PLAY_SOUND, VERSION};
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -58,9 +58,10 @@ pub enum Made {
     Text(gtk4::Entry, Option<gtk4::Label>),
     Lines(gtk4::Widget, gtk4::TextView),
     Secret(gtk4::PasswordEntry),
-    Shortcut(gtk4::Button),
-    /// It has a picture and no label.
-    PlayButton(gtk4::Button),
+    /// Both buttons: the second clears it.
+    Shortcut(gtk4::Box, gtk4::Button, gtk4::Button),
+    /// It has a picture and no label. The place is for the picture of a sound.
+    PlayButton(gtk4::Button, Option<gtk4::DrawingArea>),
     Button(gtk4::Button),
     /// The whole row is one button.
     Row(adw::ActionRow),
@@ -78,7 +79,8 @@ impl Made {
             Self::Slider(one, ..) => one.upcast_ref(),
             Self::Text(one, _) => one.upcast_ref(),
             Self::Secret(one) => one.upcast_ref(),
-            Self::Shortcut(one) | Self::PlayButton(one) | Self::Button(one) => one.upcast_ref(),
+            Self::Shortcut(both, ..) => both.upcast_ref(),
+            Self::PlayButton(one, _) | Self::Button(one) => one.upcast_ref(),
             Self::Row(one) => one.upcast_ref(),
             Self::Color(one) => one.upcast_ref(),
         }
@@ -89,6 +91,7 @@ impl Made {
         match self {
             Self::Slider(_, scale, _) => scale.upcast_ref(),
             Self::Lines(_, text) => text.upcast_ref(),
+            Self::Shortcut(_, button, _) => button.upcast_ref(),
             _ => self.whole(),
         }
     }
@@ -106,6 +109,9 @@ impl Fold {
     }
 }
 
+/// How tall the picture of a sound can be.
+const TALLEST: i32 = 20;
+
 type Labels = Vec<(String, String)>;
 
 /// A list of many, with a search.
@@ -119,7 +125,7 @@ pub struct LongList {
 
 impl LongList {
     /// Each of `all` is its text and its code.
-    fn new(all: Labels, search: &str, nothing: &str, scale: Scale) -> Self {
+    pub fn new(all: Labels, search: &str, nothing: &str, scale: Scale) -> Self {
         let button = gtk4::MenuButton::builder().valign(gtk4::Align::Center).build();
         let field = gtk4::SearchEntry::builder().placeholder_text(search).build();
         let list = gtk4::ListBox::builder().selection_mode(gtk4::SelectionMode::Browse).build();
@@ -186,6 +192,11 @@ impl LongList {
             }
             run();
         });
+    }
+
+    /// Which one is chosen, for what must not keep the list.
+    pub fn place(&self) -> Rc<Cell<usize>> {
+        self.chosen.clone()
     }
 
     pub fn chosen(&self) -> usize {
@@ -306,6 +317,9 @@ impl Writer<'_> {
         let whole = gtk4::Box::new(gtk4::Orientation::Vertical, self.scale.of(6));
         if !group.title.is_empty() {
             let line = gtk4::Box::new(gtk4::Orientation::Horizontal, self.scale.of(8));
+            if let Some(logo) = group.logo().and_then(|logo| picture(Picture::Logo(logo), self.scale.of(20))) {
+                line.append(&logo);
+            }
             line.append(&heading(&self.text(group.title), "heading"));
             for badge in group.badges {
                 let badge = label(&self.text(badge), &["oddsnap-badge"]);
@@ -345,6 +359,8 @@ impl Writer<'_> {
         line.set_title(&quoted(&title));
         if let Some(one) = row.icon {
             line.add_prefix(&icon(one, self.scale.of(20)));
+        } else if row.live == Some(VERSION) {
+            line.add_prefix(&logo(self.scale.of(28)));
         }
         if let Some(button) = self.web(row, &title) {
             line.add_suffix(&button);
@@ -486,14 +502,21 @@ impl Writer<'_> {
             }
             Kind::Choice { choices, more, .. } => {
                 let all = self.choices(choices, *more);
+                let of_control = |choice: &Choice| picture_of(control.setting, &choice.value);
+                let pictures: Rc<Vec<_>> = Rc::new(choices.iter().map(of_control).collect());
                 let labels = gtk4::StringList::new(&all.iter().map(|(label, _)| label.as_str()).collect::<Vec<_>>());
-                match line.and_downcast::<adw::ComboRow>() {
+                let list: gtk4::Widget = match line.and_downcast::<adw::ComboRow>() {
                     Some(row) => {
                         row.set_model(Some(&labels));
-                        Made::Choice(row.upcast())
+                        row.upcast()
                     }
-                    None => Made::Choice(gtk4::DropDown::builder().model(&labels).valign(middle).build().upcast()),
+                    None => gtk4::DropDown::builder().model(&labels).valign(middle).build().upcast(),
+                };
+                if pictures.iter().any(Option::is_some) {
+                    list.set_property("factory", with_pictures(pictures.clone(), self.scale, false));
+                    list.set_property("list-factory", with_pictures(pictures, self.scale, true));
                 }
+                Made::Choice(list)
             }
             Kind::Number { min, max } => {
                 let number = gtk4::SpinButton::with_range(*min as f64, *max as f64, 1.0);
@@ -514,18 +537,18 @@ impl Writer<'_> {
                 Made::Slider(both, scale, says)
             }
             Kind::Text { placeholder, lines: true, code, .. } => self.lines(&self.text(placeholder), *code),
-            Kind::Text { placeholder, code, tags, .. } => {
+            Kind::Text { placeholder, tags, .. } => {
                 let text = gtk4::Entry::builder().placeholder_text(self.text(placeholder)).valign(middle).build();
                 if !is_below(row, control) {
                     text.set_width_request(width(240));
                 }
-                if *code {
-                    text.set_direction(gtk4::TextDirection::Ltr);
-                }
+                // In one line there are paths, names and codes.
+                text.set_direction(gtk4::TextDirection::Ltr);
                 Made::Text(text, (!tags.is_empty()).then(|| label("", &["dim-label", "caption"])))
             }
             Kind::Secret => {
                 let secret = gtk4::PasswordEntry::builder().valign(middle).build();
+                secret.set_direction(gtk4::TextDirection::Ltr);
                 if !is_below(row, control) {
                     secret.set_width_request(width(240));
                 }
@@ -534,14 +557,32 @@ impl Writer<'_> {
             Kind::Shortcut => {
                 let button = gtk4::Button::builder().valign(middle).width_request(width(140)).build();
                 button.set_direction(gtk4::TextDirection::Ltr);
-                Made::Shortcut(button)
+                let clear = gtk4::Button::builder().valign(middle).child(&glyph(glyphs::CLEAR, width(12))).build();
+                clear.add_css_class("flat");
+                let says = self.text(words::CLEAR_SHORTCUT);
+                tip(&clear, &says);
+                describe(&clear, &says, "");
+                let both = gtk4::Box::builder().spacing(width(4)).valign(middle).build();
+                both.append(&button);
+                both.append(&clear);
+                Made::Shortcut(both, button, clear)
             }
             Kind::Folder(label) => Made::Button(gtk4::Button::builder().label(self.text(label)).valign(middle).build()),
+            Kind::Button { action: PLAY_SOUND, .. } => {
+                let wave = gtk4::DrawingArea::builder().content_height(TALLEST).valign(middle).build();
+                wave.set_direction(gtk4::TextDirection::Ltr);
+                let line = gtk4::Box::builder().spacing(width(8)).build();
+                line.append(&glyph(glyphs::PLAY, width(16)));
+                line.append(&wave);
+                let button = gtk4::Button::builder().child(&line).valign(middle).build();
+                button.add_css_class("flat");
+                Made::PlayButton(button, Some(wave))
+            }
             Kind::Button { label, danger, .. } => {
                 let button = gtk4::Button::builder().valign(middle).build();
                 if label.is_empty() {
                     button.set_child(Some(&glyph(glyphs::PLAY, width(16))));
-                    return Some(Made::PlayButton(button));
+                    return Some(Made::PlayButton(button, None));
                 }
                 if *danger {
                     button.add_css_class("destructive-action");
@@ -583,6 +624,38 @@ impl Writer<'_> {
         text.buffer().connect_changed(move |buffer| hint.set_visible(buffer.char_count() == 0));
         Made::Lines(over.upcast(), text)
     }
+}
+
+/// Lines of a list with the picture of each before it. In the open list, the one that is chosen has a sign.
+fn with_pictures(pictures: Rc<Vec<Option<Picture>>>, scale: Scale, is_open: bool) -> gtk4::SignalListItemFactory {
+    let lines = gtk4::SignalListItemFactory::new();
+    lines.connect_setup(move |_, item| {
+        let Some(item) = item.downcast_ref::<gtk4::ListItem>() else { return };
+        let line = gtk4::Box::builder().spacing(scale.of(8)).build();
+        line.append(&adw::Bin::new());
+        let text = label("", &[]);
+        text.set_wrap(false);
+        line.append(&text);
+        if is_open {
+            let sign = glyph(glyphs::ACCEPTED, scale.of(14));
+            text.set_hexpand(true);
+            line.append(&sign);
+            item.bind_property("selected", &sign, "visible").sync_create().build();
+        } else {
+            text.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        }
+        item.set_child(Some(&line));
+    });
+    lines.connect_bind(move |_, item| {
+        let Some(item) = item.downcast_ref::<gtk4::ListItem>() else { return };
+        let place = item.child().and_then(|line| line.first_child()).and_downcast::<adw::Bin>();
+        let text = place.as_ref().and_then(|place| place.next_sibling()).and_downcast::<gtk4::Label>();
+        let (Some(place), Some(text)) = (place, text) else { return };
+        let shown = pictures.get(item.position() as usize).copied().flatten().and_then(|one| picture(one, scale.of(16)));
+        place.set_child(shown.as_ref());
+        text.set_text(&item.item().and_downcast::<gtk4::StringObject>().map(|text| text.string()).unwrap_or_default());
+    });
+    lines
 }
 
 /// The text of all lines.

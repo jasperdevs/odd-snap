@@ -1,9 +1,9 @@
 //! The small windows: `oddsnap-panels` says what is in them, and this draws it.
 
 use crate::keys::{self, Heard};
-use crate::look::{describe, heading, is_in, label, logo, own_icon, soon, start as start_gtk, texture, Result, Scale};
-use crate::page::text_in;
-use crate::{dialogs, x11};
+use crate::look::{describe, heading, is_in, label, logo, own_icon, soon, start as start_gtk, texture, turn_left_to_right, Result, Scale};
+use crate::page::{text_in, LongList};
+use crate::{dialogs, sizes, x11};
 use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 use libadwaita as adw;
@@ -48,13 +48,17 @@ enum Made {
 enum MadeControl {
     Switch(gtk4::Switch),
     Choice(gtk4::DropDown),
+    Languages(LongList),
     Button(gtk4::Button),
     Shortcut(gtk4::Button),
 }
 
 struct Window {
     start: Small,
-    scale: Scale,
+    /// As it was asked for, or less when the monitor is too small for that.
+    scale: Cell<Scale>,
+    wanted: Cell<Scale>,
+    press_keys: RefCell<String>,
     window: adw::Window,
     host: adw::Bin,
     /// What the controls show now.
@@ -94,14 +98,9 @@ pub fn open(start: Small) -> Result<()> {
     }
     start_gtk(start.dark, start.is_right_to_left)?;
     let view = start.panel.view();
-    let scale = Scale::new(start.scale);
+    let (scale, press_keys) = (Scale::new(start.scale), start.press_keys.clone());
     let window = adw::Window::builder().title(&view.title).resizable(view.smallest.is_some()).build();
     window.set_icon_name(Some("oddsnap"));
-    scale.put_on(&window);
-    if let Some((width, height)) = view.smallest {
-        window.set_size_request(scale.of(width), scale.of(height));
-        window.set_default_size(scale.of(view.width), view.height.map_or(-1, |height| scale.of(height)));
-    }
     let host = adw::Bin::builder().vexpand(true).build();
     let whole = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
     // The one in the corner is a round panel without a bar.
@@ -114,7 +113,9 @@ pub fn open(start: Small) -> Result<()> {
     window.set_content(Some(&whole));
     let made = Rc::new(Window {
         start,
-        scale,
+        scale: Cell::new(scale),
+        wanted: Cell::new(scale),
+        press_keys: RefCell::new(press_keys),
         window: window.clone(),
         host,
         shown: RefCell::default(),
@@ -129,16 +130,17 @@ pub fn open(start: Small) -> Result<()> {
     OPEN.with_borrow_mut(|open| open.push(made.clone()));
     made.listen();
     let (is_quiet, stays) = (view.is_in_corner, view.stays_on_top);
-    made.build(view);
+    let id = made.start.id;
+    made.build_to_fit(view, true);
     window.connect_map(move |window| {
-        let (window, edge) = (window.clone(), scale.of(16));
+        let window = window.clone();
         // The system has to know the window first.
         soon(move || {
             if stays {
                 x11::keep_above(window.upcast_ref());
             }
             if is_quiet {
-                x11::to_corner(window.upcast_ref(), edge);
+                with(id, Window::go_to_corner);
             }
         });
     });
@@ -175,6 +177,27 @@ pub fn refresh(id: &'static str) {
         window.fill();
         window.tick();
     });
+}
+
+/// The language or the size for everything of OddSnap is another one. Everything that is open is made again.
+pub fn restyle_all(is_right_to_left: bool, press_keys: &str, scale: f64) {
+    let way = if is_right_to_left { gtk4::TextDirection::Rtl } else { gtk4::TextDirection::Ltr };
+    if OPEN.with_borrow(Vec::is_empty) {
+        return;
+    }
+    gtk4::Widget::set_default_direction(way);
+    for window in OPEN.with_borrow(Clone::clone) {
+        let view = window.start.panel.view();
+        window.window.set_title(Some(&view.title));
+        window.press_keys.replace(press_keys.to_owned());
+        let scale = Scale::new(scale);
+        let (is_resized, is_in_corner) = (window.wanted.replace(scale) != scale, view.is_in_corner);
+        window.build_to_fit(view, is_resized);
+        if is_in_corner {
+            let id = window.start.id;
+            soon(move || with(id, Window::go_to_corner));
+        }
+    }
 }
 
 /// Asks in this window. `then` comes after a yes to all. Each is a title, a text, yes and no.
@@ -254,6 +277,41 @@ impl Window {
         self.filling.set(before);
     }
 
+    fn scale(&self) -> Scale {
+        self.scale.get()
+    }
+
+    fn go_to_corner(&self) {
+        x11::to_corner(self.window.upcast_ref(), self.scale().of(16));
+    }
+
+    fn set_scale(&self, scale: Scale) {
+        self.scale.set(scale);
+        scale.put_on(&self.window);
+    }
+
+    /// In the size that was asked for, or in a smaller one when the window would be higher than the monitor.
+    fn build_to_fit(&self, view: View, is_resized: bool) {
+        let wanted = self.wanted.get();
+        self.set_scale(wanted);
+        if let Some(free) = x11::free_height().filter(|_| wanted.0 > 100) {
+            let height = view.height.unwrap_or_else(|| {
+                self.build(view.clone());
+                let (_, high, ..) = self.host.measure(gtk4::Orientation::Vertical, wanted.of(view.width));
+                (f64::from(high) / wanted.times()).ceil() as i32
+            });
+            self.set_scale(Scale(sizes::percent_that_fits(wanted.0, height, free)));
+        }
+        let scale = self.scale();
+        if let Some((width, height)) = view.smallest {
+            self.window.set_size_request(scale.of(width), scale.of(height));
+            if is_resized {
+                self.window.set_default_size(scale.of(view.width), view.height.map_or(-1, |height| scale.of(height)));
+            }
+        }
+        self.build(view);
+    }
+
     /// Everything of a page.
     fn build(&self, view: View) {
         if self.hearing.take().is_some() {
@@ -266,10 +324,10 @@ impl Window {
         for part in &view.body {
             body.append(&self.make(part, false, &mut made));
         }
-        let edge = self.scale.of(EDGE);
+        let edge = self.scale().of(EDGE);
         body.set_margin_start(edge);
         body.set_margin_end(edge);
-        body.set_margin_top(self.scale.of(if view.is_in_corner { EDGE } else { 8 }));
+        body.set_margin_top(self.scale().of(if view.is_in_corner { EDGE } else { 8 }));
         let inner: gtk4::Widget = if in_middle {
             body.set_valign(gtk4::Align::Center);
             body.set_vexpand(true);
@@ -278,19 +336,27 @@ impl Window {
             body.set_vexpand(true);
             body.upcast()
         } else {
-            body.set_margin_bottom(self.scale.of(16));
+            body.set_margin_bottom(self.scale().of(16));
             gtk4::ScrolledWindow::builder().hscrollbar_policy(gtk4::PolicyType::Never).vexpand(true).child(&body).build().upcast()
         };
         let whole = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         whole.append(&inner);
         whole.append(&self.footer(&view));
-        whole.set_size_request(if view.smallest.is_none() { self.scale.of(view.width) } else { -1 }, -1);
+        whole.set_size_request(if view.smallest.is_none() { self.scale().of(view.width) } else { -1 }, -1);
         if let (Some(height), None) = (view.height, view.smallest) {
-            whole.set_height_request(self.scale.of(height));
+            whole.set_height_request(self.scale().of(height));
         }
         // A long text would make the window as wide as it is.
-        let widest = if view.smallest.is_none() { self.scale.of(view.width) } else { i32::MAX };
-        self.host.set_child(Some(&adw::Clamp::builder().maximum_size(widest).tightening_threshold(widest).child(&whole).build()));
+        let widest = if view.smallest.is_none() { self.scale().of(view.width) } else { i32::MAX };
+        let clamp = adw::Clamp::builder().maximum_size(widest).tightening_threshold(widest).child(&whole).build();
+        if view.moves_anywhere {
+            self.host.set_child(Some(&gtk4::WindowHandle::builder().child(&clamp).build()));
+        } else {
+            self.host.set_child(Some(&clamp));
+        }
+        if view.is_left_to_right {
+            turn_left_to_right(self.host.upcast_ref());
+        }
 
         self.filled(|| {
             for (part, one) in parts(&view).into_iter().zip(&made) {
@@ -303,7 +369,7 @@ impl Window {
     }
 
     fn footer(&self, view: &View) -> gtk4::Box {
-        let gap = self.scale.of(8);
+        let gap = self.scale().of(8);
         let footer = gtk4::Box::builder().spacing(gap).build();
         for (set, room) in [
             (gtk4::Box::set_margin_start as fn(&gtk4::Box, i32), EDGE),
@@ -311,7 +377,7 @@ impl Window {
             (gtk4::Box::set_margin_top, 16),
             (gtk4::Box::set_margin_bottom, 20),
         ] {
-            set(&footer, self.scale.of(room));
+            set(&footer, self.scale().of(room));
         }
         if let Some((page, all)) = view.dots {
             for i in 0..all {
@@ -335,7 +401,7 @@ impl Window {
         let mut made = Vec::new();
         for button in &view.buttons {
             let one = self.press_button(button);
-            one.set_width_request(self.scale.of(96));
+            one.set_width_request(self.scale().of(96));
             footer.append(&one);
             made.push(one);
         }
@@ -427,7 +493,7 @@ impl Window {
     fn show_picture(&self) {
         let made = self.made.borrow();
         let Some(place) = made.iter().find_map(|made| if let Made::Picture(place) = made { Some(place) } else { None }) else { return };
-        let width = self.scale.of(self.shown.borrow().width - 2 * EDGE);
+        let width = self.scale().of(self.shown.borrow().width - 2 * EDGE);
         let Some(picture) = self.start.panel.picture(width * self.window.scale_factor(), self.opened.elapsed().as_secs_f64()) else { return };
         if picture.width > 0 {
             place.set_size_request(width, (width * picture.height + picture.width / 2) / picture.width);
@@ -436,7 +502,7 @@ impl Window {
     }
 
     fn make(&self, part: &Part, in_middle: bool, all: &mut Vec<Made>) -> gtk4::Widget {
-        let scale = self.scale;
+        let scale = self.scale();
         let place = all.len();
         // The parts inside of this one come after it.
         all.push(Made::Still);
@@ -591,7 +657,7 @@ impl Window {
     }
 
     fn field(&self, field: &Field) -> (gtk4::Widget, Made) {
-        let scale = self.scale;
+        let scale = self.scale();
         let text = gtk4::TextView::builder()
             .accepts_tab(false)
             .editable(!field.is_read_only)
@@ -636,8 +702,8 @@ impl Window {
 
     /// They are only there in English, so they are read from left to right.
     fn notes(&self, notes: &[Note], most: i32) -> gtk4::Widget {
-        let lines = gtk4::Box::new(gtk4::Orientation::Vertical, self.scale.of(8));
-        lines.set_margin_end(self.scale.of(12));
+        let lines = gtk4::Box::new(gtk4::Orientation::Vertical, self.scale().of(8));
+        lines.set_margin_end(self.scale().of(12));
         for note in notes {
             let one = if note.is_heading { heading(&note.text, "heading") } else { label("", &[]) };
             one.set_direction(gtk4::TextDirection::Ltr);
@@ -650,7 +716,7 @@ impl Window {
         let scroll = gtk4::ScrolledWindow::builder()
             .hscrollbar_policy(gtk4::PolicyType::Never)
             .propagate_natural_height(true)
-            .max_content_height(self.scale.of(most))
+            .max_content_height(self.scale().of(most))
             .child(&lines)
             .build();
         scroll.set_direction(gtk4::TextDirection::Ltr);
@@ -673,7 +739,7 @@ impl Window {
             Control::Choice { items, .. } => {
                 let list = gtk4::DropDown::from_strings(&items.iter().map(String::as_str).collect::<Vec<_>>());
                 list.set_valign(middle);
-                list.set_width_request(self.scale.of(160));
+                list.set_width_request(self.scale().of(160));
                 describe(&list, name, "");
                 list.connect_selected_notify(move |list| {
                     let chosen = list.selected();
@@ -683,8 +749,17 @@ impl Window {
                 });
                 (list.clone().upcast(), MadeControl::Choice(list))
             }
+            Control::Languages { items, codes, none, .. } => {
+                let all = items.iter().zip(codes).map(|(item, code)| (item.clone(), (*code).to_owned())).collect();
+                let list = LongList::new(all, name, none, self.scale());
+                list.button.set_width_request(self.scale().of(160));
+                describe(&list.button, name, "");
+                let chosen = list.place();
+                list.when_chosen(move || with(window, |window| window.tell(id, Event::Chosen(chosen.get()))));
+                (list.button.clone().upcast(), MadeControl::Languages(list))
+            }
             Control::Button { is_main, .. } => {
-                let button = gtk4::Button::builder().valign(middle).width_request(self.scale.of(96)).build();
+                let button = gtk4::Button::builder().valign(middle).width_request(self.scale().of(96)).build();
                 if *is_main {
                     button.add_css_class("suggested-action");
                 }
@@ -692,13 +767,13 @@ impl Window {
                 (button.clone().upcast(), MadeControl::Button(button))
             }
             Control::Shortcut(_) => {
-                let button = gtk4::Button::builder().valign(middle).width_request(self.scale.of(160)).build();
+                let button = gtk4::Button::builder().valign(middle).width_request(self.scale().of(160)).build();
                 button.set_direction(gtk4::TextDirection::Ltr);
                 describe(&button, name, "");
                 button.connect_clicked(move |button| {
                     with(window, |window| {
                         window.stop_hearing();
-                        button.set_label(&window.start.press_keys);
+                        button.set_label(&window.press_keys.borrow());
                         window.hearing.replace(Some((id, button.clone())));
                         keys::listens(true);
                     });
@@ -809,6 +884,7 @@ impl MadeControl {
         match self {
             Self::Switch(one) => one.upcast_ref(),
             Self::Choice(one) => one.upcast_ref(),
+            Self::Languages(one) => one.button.upcast_ref(),
             Self::Button(one) | Self::Shortcut(one) => one.upcast_ref(),
         }
     }
@@ -839,6 +915,7 @@ fn show_control(is_hearing: bool, control: &Control, made: &MadeControl) {
     match (control, made) {
         (Control::Switch(on), MadeControl::Switch(switch)) => switch.set_active(*on),
         (Control::Choice { chosen, .. }, MadeControl::Choice(list)) => list.set_selected(*chosen as u32),
+        (Control::Languages { chosen, .. }, MadeControl::Languages(list)) => list.choose(*chosen),
         (Control::Button { label, .. }, MadeControl::Button(button)) => button.set_label(label),
         (Control::Shortcut(keys), MadeControl::Shortcut(button)) if !is_hearing => {
             button.set_label(keys);

@@ -10,7 +10,7 @@ use oddsnap_core::image::Image;
 use oddsnap_gallery::{Action, Data, Indexer, Source, Tab};
 use oddsnap_history::{Entry, Kind, Moment, Note, NoteKind};
 use oddsnap_languages::Texts;
-use oddsnap_pages::{pages, App, ButtonState, Choice, Fact, Here, More, Secrets, System, Usual, Values};
+use oddsnap_pages::{pages, App, ButtonState, Choice, Fact, Here, More, Saving, Secrets, System, Usual, Values};
 use oddsnap_panels::{how_it_works, Event, News, Note as Line, Panel, Reading, Setup, Smaller, View};
 use oddsnap_settings_gtk as window;
 use serde_json::json;
@@ -45,8 +45,11 @@ impl App for Pretend {
     fn secrets(&self) -> &dyn Secrets {
         &Turned
     }
-    fn save(&self, _: &mut Values) -> bool {
-        true
+    fn save(&self, _: &mut Values) -> Saving {
+        Saving::Done
+    }
+    fn wave(&self) -> Option<(Vec<(f64, f64)>, bool)> {
+        Some(((0..24).map(|n| (f64::from(n % 9) * 2.0 + 2.0, f64::from(u8::from(n < 12)))).collect(), false))
     }
     fn more(&self, more: More) -> Vec<Choice> {
         let names: &[&str] = match more {
@@ -118,8 +121,8 @@ impl window::Shelf for Shelf {
                         height: 400,
                         size: 123_456,
                         kind: if tab == Tab::Stickers { Kind::Sticker } else { Kind::Image },
-                        upload_url: None,
-                        upload_provider: None,
+                        upload_url: n.is_multiple_of(3).then(|| "https://example.com/a".to_owned()),
+                        upload_provider: n.is_multiple_of(3).then(|| if n.is_multiple_of(2) { "Catbox" } else { "Somewhere" }.to_owned()),
                         upload_error: None,
                     })
                 };
@@ -127,6 +130,10 @@ impl window::Shelf for Shelf {
             }
         };
         std::thread::spawn(move || answer(Some(data)));
+    }
+    fn look_at_files(&self, _: bool) {}
+    fn look_again_after(&self, _: usize) -> Duration {
+        Duration::from_secs(60)
     }
     fn indexer(&self) -> Option<Arc<Indexer>> {
         None

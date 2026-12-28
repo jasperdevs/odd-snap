@@ -5,7 +5,7 @@ use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 use libadwaita as adw;
 use oddsnap_core::image::Image;
-use oddsnap_pages::Icon;
+use oddsnap_pages::{Icon, Picture};
 use std::cell::Cell;
 use std::fmt;
 
@@ -207,6 +207,22 @@ pub fn logo(width: i32) -> Drawing {
     logo
 }
 
+/// The logo of a service, or one of our icons. The logo is the one for dark or light now.
+pub fn picture(one: Picture, size: i32) -> Option<gtk4::Widget> {
+    /// Sharp enough for every screen.
+    const LONGEST: i32 = 64;
+    let name = match one {
+        Picture::Icon(id) => return Some(own_icon(id, size).upcast()),
+        Picture::Logo(name) => name,
+    };
+    let image = oddsnap_pictures::open::read(oddsnap_pages::logo(name, adw::StyleManager::default().is_dark())?).ok()?;
+    let small = oddsnap_pictures::smaller::with_longest_side(&image, LONGEST).unwrap_or(image);
+    let shown = gtk4::Image::from_paintable(Some(&texture(&small)));
+    shown.set_pixel_size(size);
+    shown.set_valign(gtk4::Align::Center);
+    Some(shown.upcast())
+}
+
 pub fn texture(image: &Image) -> gdk::Texture {
     let bytes: Vec<u8> = image.pixels.iter().flat_map(|pixel| pixel.to_le_bytes()).collect();
     let line = image.width as usize * 4;
@@ -262,6 +278,16 @@ pub fn leave_wheel(widget: &impl IsA<gtk4::Widget>) {
 pub fn empty(of: &gtk4::Box) {
     while let Some(child) = of.first_child() {
         of.remove(&child);
+    }
+}
+
+/// Everything in it goes from left to right, also when the language does not.
+pub fn turn_left_to_right(widget: &gtk4::Widget) {
+    widget.set_direction(gtk4::TextDirection::Ltr);
+    let mut next = widget.first_child();
+    while let Some(child) = next {
+        turn_left_to_right(&child);
+        next = child.next_sibling();
     }
 }
 

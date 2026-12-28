@@ -4,11 +4,13 @@
 const DATA: &str = include_str!("../data/glyphs.tsv");
 
 pub const ACCEPTED: char = '\u{e73e}';
+pub const CLEAR: char = '\u{e711}';
 pub const GRIP: char = '\u{e76f}';
 pub const MORE: char = '\u{e712}';
 pub const OPENS_PAGE: char = '\u{e8a7}';
 pub const PICTURE: char = '\u{e8b9}';
 pub const PLAY: char = '\u{e768}';
+pub const SEARCH: char = '\u{e721}';
 pub const VIDEO: char = '\u{e714}';
 
 pub fn outline(glyph: char) -> Option<&'static str> {
@@ -31,7 +33,7 @@ mod tests {
             Icon::Glyph(glyph) => Some(glyph),
             Icon::Drawing(_) => None,
         });
-        for glyph in glyphs.chain([ACCEPTED, GRIP, MORE, OPENS_PAGE, PICTURE, PLAY, VIDEO]) {
+        for glyph in glyphs.chain([ACCEPTED, CLEAR, GRIP, MORE, OPENS_PAGE, PICTURE, PLAY, SEARCH, VIDEO]) {
             let path = outline(glyph).unwrap_or_else(|| panic!("no icon {:x}: add it to Icons.ttf", u32::from(glyph)));
             let ink: u32 = render_on(path, 20.0, 20).into_iter().map(u32::from).sum();
             assert!((255 * 5..255 * 300).contains(&ink), "{:x}: {ink}", u32::from(glyph));

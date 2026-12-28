@@ -1,9 +1,9 @@
 //! The window itself, its menu and its pages. There is one at a time, on the thread that opened it.
 
 use crate::history::{is_there, Gallery};
-use crate::look::{describe, icon, is_in, label, logo, quoted, soon, start as start_gtk, tip, to_middle, Result, Scale};
+use crate::look::{describe, glyph, icon, is_in, label, logo, quoted, soon, start as start_gtk, tip, to_middle, Result, Scale};
 use crate::page::{is_button, list_of, put_tag, take_tag, text_in, At, Built, Made, Says, Writer};
-use crate::{dialogs, keys, sizes, x11};
+use crate::{dialogs, glyphs, keys, sizes, x11};
 use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 use libadwaita as adw;
@@ -11,16 +11,21 @@ use libadwaita::prelude::*;
 use oddsnap_core::key_names::{self, HERE};
 use oddsnap_core::preview_buttons::Button;
 use oddsnap_languages::Texts;
-use oddsnap_pages::{name_example, pages, search, words, App, Choice, Control, Here, Hit, Kind, Page, Row, Setting, Value, Values, NOTHING_FOUND};
+use oddsnap_pages::{name_example, pages, search, words, App, Choice, Control, Here, Hit, Kind, Page, Row, Saving, Setting, Value, Values, NOTHING_FOUND};
 use serde_json::json;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::time::Duration;
 
 /// The sizes of the C# window.
 const SIZE: (i32, i32) = (800, 640);
 const SMALLEST: (i32, i32) = (500, 440);
 const MENU: i32 = 220;
+
+/// Text is saved a moment after someone wrote it.
+const TEXT_RESTS: Duration = Duration::from_millis(450);
+const WAVE_FRAME: Duration = Duration::from_millis(15);
 
 pub struct Start {
     pub app: Rc<dyn App>,
@@ -42,6 +47,8 @@ struct Shell {
     /// The menu, or what was found.
     left: gtk4::Stack,
     title: adw::WindowTitle,
+    /// What could not be saved, above the page.
+    problem: gtk4::Label,
     host: adw::Bin,
 }
 
@@ -64,6 +71,13 @@ pub struct Window {
     /// How high a tool is on the page while it is dragged.
     pub dragged_at: Cell<Option<f64>>,
     found: RefCell<Vec<(usize, Hit)>>,
+    /// Only the last timer after someone wrote counts.
+    writes: Cell<u32>,
+    /// The bars of the sound: how high each is, and how much of it was heard.
+    wave: RefCell<Vec<(f64, f64)>>,
+    wave_waits: Cell<bool>,
+    /// Some logos are other pictures in the dark.
+    follows_theme: RefCell<Option<glib::SignalHandlerId>>,
     pub history: RefCell<Option<Rc<Gallery>>>,
 }
 
@@ -100,6 +114,9 @@ pub fn open(start: Start) -> Result<()> {
         if let Some(window) = current() {
             window.stop_hearing();
             window.keep_texts();
+            if let Some(follows) = window.follows_theme.take() {
+                adw::StyleManager::default().disconnect(follows);
+            }
             OPEN.set(None);
             window.start.app.opened(None);
         }
@@ -120,10 +137,16 @@ pub fn open(start: Start) -> Result<()> {
         picked: Cell::new(None),
         dragged_at: Cell::new(None),
         found: RefCell::default(),
+        writes: Cell::new(0),
+        wave: RefCell::default(),
+        wave_waits: Cell::new(false),
+        follows_theme: RefCell::new(None),
         history: RefCell::new(None),
     });
     OPEN.set(Some(made.clone()));
     made.fill(page);
+    let follows = adw::StyleManager::default().connect_dark_notify(|_| with(|window| window.fill_later(window.scale())));
+    made.follows_theme.replace(Some(follows));
     window.present();
     Ok(())
 }
@@ -288,10 +311,31 @@ impl Window {
             });
         });
         page_bar.pack_start(&back);
+        let find = gtk4::Button::builder().child(&glyph(glyphs::SEARCH, scale.of(16))).visible(false).build();
+        tip(&find, &texts.translate(words::SEARCH));
+        describe(&find, &texts.translate(words::SEARCH), "");
+        find.connect_clicked(|_| {
+            with(|window| {
+                window.shell().both.navigate(adw::NavigationDirection::Back);
+                window.shell().search.grab_focus();
+            });
+        });
+        page_bar.pack_start(&find);
         let host = adw::Bin::builder().vexpand(true).build();
         // With less room than this beside the menu, the menu goes behind the page.
         let right = gtk4::Box::builder().orientation(gtk4::Orientation::Vertical).hexpand(true).width_request(scale.of(480)).build();
         right.append(&page_bar);
+        let problem = gtk4::Label::builder()
+            .xalign(0.0)
+            .wrap(true)
+            .visible(false)
+            .margin_start(scale.of(24))
+            .margin_end(scale.of(24))
+            .margin_bottom(scale.of(8))
+            .accessible_role(gtk4::AccessibleRole::Alert)
+            .build();
+        problem.add_css_class("error");
+        right.append(&problem);
         right.append(&host);
 
         let both = adw::Leaflet::builder().can_navigate_back(true).build();
@@ -304,10 +348,11 @@ impl Window {
             menu_bar.set_show_end_title_buttons(both.is_folded());
             page_bar.set_show_start_title_buttons(both.is_folded());
             back.set_visible(both.is_folded());
+            find.set_visible(both.is_folded());
         };
         folded(&both);
         both.connect_folded_notify(folded);
-        Shell { both, menu, search, found, left, title, host }
+        Shell { both, menu, search, found, left, title, problem, host }
     }
 
     fn shell(&self) -> Rc<Shell> {
@@ -319,11 +364,15 @@ impl Window {
         let shell = self.shell();
         shell.menu.select_row(shell.menu.row_at_index(index as i32).as_ref());
         shell.both.set_visible_child(&shell.right());
+        if let Some(page) = self.page(index) {
+            page.whole.vadjustment().set_value(0.0);
+        }
     }
 
     fn show_page(&self, p: usize) {
         self.stop_hearing();
         self.keep_texts();
+        self.say_problem("");
         self.picked.set(None);
         self.page.set(p);
         self.start.app.opened(Some(pages()[p].title));
@@ -397,6 +446,7 @@ impl Window {
             Made::Text(text, example) => {
                 when_left(text.upcast_ref());
                 text.connect_activate(move |_| changed());
+                text.connect_changed(|_| with(Self::written));
                 if let Some(example) = example {
                     let example = example.downgrade();
                     text.connect_changed(move |text| {
@@ -406,17 +456,28 @@ impl Window {
                     self.take_tags(text);
                 }
             }
-            Made::Lines(_, text) => when_left(text.upcast_ref()),
+            Made::Lines(_, text) => {
+                when_left(text.upcast_ref());
+                text.buffer().connect_changed(|_| with(Self::written));
+            }
             Made::Secret(secret) => {
                 when_left(secret.upcast_ref());
                 secret.connect_activate(move |_| changed());
+                secret.connect_changed(|_| with(Self::written));
             }
-            Made::Shortcut(button) => {
+            Made::Shortcut(_, button, clear) => {
                 if let Setting::Shortcut(tool) = control.setting {
                     self.listen_for_shortcut(button, tool);
+                    clear.connect_clicked(move |_| with(|window| window.clear_shortcut(tool)));
                 }
             }
-            Made::PlayButton(button) | Made::Button(button) => {
+            Made::PlayButton(button, wave) => {
+                button.connect_clicked(move |_| with(|window| window.pressed(control)));
+                if let Some(wave) = wave {
+                    wave.set_draw_func(|place, to, _, height| with(|window| draw_bars(&window.wave.borrow(), place, to, height.into())));
+                }
+            }
+            Made::Button(button) => {
                 button.connect_clicked(move |_| with(|window| window.pressed(control)));
             }
             Made::Row(row) => {
@@ -426,6 +487,22 @@ impl Window {
                 button.connect_color_set(move |_| changed());
             }
         }
+    }
+
+    /// Someone writes. Not when we filled the field.
+    fn written(&self) {
+        if self.is_filling() {
+            return;
+        }
+        let this = self.writes.get().wrapping_add(1);
+        self.writes.set(this);
+        glib::timeout_add_local_once(TEXT_RESTS, move || {
+            with(|window| {
+                if window.writes.get() == this {
+                    window.keep_written(false);
+                }
+            });
+        });
     }
 
     /// Backspace and Delete take a tag as a whole.
@@ -497,11 +574,12 @@ impl Window {
         if self.is_filling() {
             return;
         }
-        let mut new = Vec::new();
+        let (mut new, mut changed) = (Vec::new(), None);
         for (at, control) in controls {
             let Some(value) = self.made(p, *at, |made| self.value_in(p, *at, control, made)).flatten() else { return self.refresh() };
             if self.shown(control) != Some(value.clone()) {
                 new.push((control.setting, value));
+                changed.get_or_insert(title(p, *at));
             }
         }
         if new.is_empty() {
@@ -509,15 +587,23 @@ impl Window {
         }
         let app = self.start.app.clone();
         let settings: Vec<_> = new.iter().map(|(setting, _)| *setting).collect();
-        self.change(|values| {
+        let (what, mut is_kept) = (changed.unwrap_or(words::SETTINGS), true);
+        self.change_of(what, |values| {
             // One that cannot be saved does not stop the others.
             new.into_iter().fold(false, |any, (setting, value)| {
                 any | match setting {
-                    Setting::Key(key) if setting.is_secret() => values.set_secret(key, value.as_str().unwrap_or(""), app.secrets()),
+                    Setting::Key(key) if setting.is_secret() => {
+                        let is_new = values.set_secret(key, value.as_str().unwrap_or(""), app.secrets());
+                        is_kept &= is_new;
+                        is_new
+                    }
                     setting => values.write(setting, value),
                 }
             })
         });
+        if !is_kept {
+            self.not_saved(what);
+        }
         let next = settings.into_iter().find_map(|setting| self.values().next_after(setting));
         if let Some(next) = next {
             let at = crate::window::controls(&pages()[p]).find(|(.., control)| control.setting == next).map(|(at, ..)| at);
@@ -553,7 +639,7 @@ impl Window {
                 let part = |share: f32| (share * 255.0).round() as u32;
                 Some(json!(part(color.alpha()) << 24 | part(color.red()) << 16 | part(color.green()) << 8 | part(color.blue())))
             }
-            Made::Shortcut(_) | Made::PlayButton(_) | Made::Button(_) | Made::Row(_) => None,
+            Made::Shortcut(..) | Made::PlayButton(..) | Made::Button(_) | Made::Row(_) => None,
         }
     }
 
@@ -570,22 +656,52 @@ impl Window {
 
     /// Saves what `edit` does, or takes it back.
     pub fn change(&self, edit: impl FnOnce(&mut Values) -> bool) {
+        self.change_of(words::SETTINGS, edit);
+    }
+
+    /// `what` is changed, in English.
+    fn change_of(&self, what: &str, edit: impl FnOnce(&mut Values) -> bool) {
         let mut new = self.values().clone();
-        if edit(&mut new) && self.start.app.save(&mut new) {
-            self.start.values.replace(new);
+        if edit(&mut new) {
+            match self.start.app.save(&mut new) {
+                Saving::Done => {
+                    self.start.values.replace(new);
+                    self.say_problem("");
+                }
+                Saving::Failed => self.not_saved(what),
+                Saving::Asks => {}
+            }
         }
         self.refresh();
     }
 
+    fn not_saved(&self, what: &str) {
+        let texts = self.texts();
+        self.say_problem(&texts.format(words::NOT_SAVED, &[(&*texts.translate(what)).into()]));
+    }
+
+    fn say_problem(&self, text: &str) {
+        let problem = &self.shell().problem;
+        problem.set_text(text);
+        problem.set_visible(!text.is_empty());
+    }
+
     /// Text is written when the keyboard leaves it, which does not happen when the window or the page goes away.
     fn keep_texts(&self) {
+        self.keep_written(true);
+    }
+
+    /// Not the numbers while someone still writes: half of one is another number.
+    fn keep_written(&self, with_numbers: bool) {
         let p = self.page.get();
         if !self.built.borrow().contains_key(&p) {
             return;
         }
-        let is_text = |control: &Control| matches!(control.kind, Kind::Text { .. } | Kind::Secret | Kind::Number { .. });
+        let is_text = |control: &Control| {
+            matches!(control.kind, Kind::Text { .. } | Kind::Secret) || with_numbers && matches!(control.kind, Kind::Number { .. })
+        };
         // A number that is still being typed only counts now.
-        for (at, ..) in controls(&pages()[p]) {
+        for (at, ..) in controls(&pages()[p]).filter(|_| with_numbers) {
             self.made(p, at, |made| {
                 if let Made::Number(number) = made {
                     self.filled(|| number.update());
@@ -601,16 +717,52 @@ impl Window {
     /// Fills, shows and hides everything on the page that is open. It is quick enough to do after every change.
     pub fn refresh(&self) {
         if self.texts().language.code != self.language.get() || scale_of(&self.values()) != self.scale() {
-            // Not now: this can come from a control that would be gone.
+            let old = self.scale();
             self.language.set(self.texts().language.code);
             self.scale.set(scale_of(&self.values()));
-            glib::idle_add_local_once(|| with(|window| window.fill(window.page.get())));
-            return;
+            return self.fill_later(old);
         }
         let p = self.page.get();
         let Some(page) = self.page(p) else { return };
         self.filled(|| self.fill_page(p, &page));
+        self.show_wave();
         self.history_follows();
+    }
+
+    /// Not now: this can come from a control that would be gone. The window gets as much larger as everything in it.
+    fn fill_later(&self, old: Scale) {
+        glib::idle_add_local_once(move || {
+            with(|window| {
+                window.keep_texts();
+                window.fill(window.page.get());
+                let (new, (width, height)) = (window.scale(), window.window.default_size());
+                if new != old && width > 0 && height > 0 {
+                    let other = |size: i32| (f64::from(size) * new.times() / old.times()).round() as i32;
+                    window.window.set_default_size(other(width), other(height));
+                }
+            });
+        });
+    }
+
+    /// The picture of the sound, again and again while it moves.
+    fn show_wave(&self) {
+        let Some(page) = self.page(self.page.get()) else { return };
+        let mut all = page.groups.iter().flat_map(|group| &group.rows).flat_map(|row| &row.controls).flatten();
+        let Some(place) = all.find_map(|made| if let Made::PlayButton(_, Some(wave)) = made { Some(wave) } else { None }) else { return };
+        let Some((bars, moves)) = self.start.app.wave() else { return };
+        if *self.wave.borrow() != bars || place.content_width() == 0 {
+            place.set_content_width((bars.len() as i32 * BAR * 2 - BAR).max(0));
+            self.wave.replace(bars);
+            place.queue_draw();
+        }
+        if moves && !self.wave_waits.replace(true) {
+            glib::timeout_add_local_once(WAVE_FRAME, || {
+                with(|window| {
+                    window.wave_waits.set(false);
+                    window.show_wave();
+                });
+            });
+        }
     }
 
     fn fill_page(&self, p: usize, page: &Built) {
@@ -720,8 +872,9 @@ impl Window {
                     secret.set_text(&text);
                 }
             }
-            Made::Shortcut(button) => {
+            Made::Shortcut(_, button, clear) => {
                 if let Setting::Shortcut(tool) = control.setting {
+                    clear.set_visible(self.values().shortcut(tool).1 != 0);
                     self.show_shortcut(button, tool, texts);
                 }
             }
@@ -730,7 +883,7 @@ impl Window {
                 let part = |shift: u32| (color >> shift & 255) as f32 / 255.0;
                 button.set_rgba(&gdk::RGBA::new(part(16), part(8), part(0), part(24)));
             }
-            Made::Button(_) | Made::PlayButton(_) | Made::Row(_) => {}
+            Made::Button(_) | Made::PlayButton(..) | Made::Row(_) => {}
         }
         if let Kind::Button { label, action, later, .. } = &control.kind {
             let state = self.start.app.button(action);
@@ -824,6 +977,30 @@ impl Window {
             }
         }
     }
+}
+
+/// How wide a bar of the sound is, and the room after it.
+const BAR: i32 = 2;
+
+/// Quiet bars, and over them what was heard of each.
+fn draw_bars(bars: &[(f64, f64)], place: &gtk4::DrawingArea, to: &gtk4::cairo::Context, height: f64) {
+    let style = place.style_context();
+    let quiet = style.color();
+    let accent = style.lookup_color("accent_bg_color").unwrap_or(quiet);
+    for (n, (tall, heard)) in bars.iter().enumerate() {
+        for (color, share) in [(quiet, 0.6), (accent, *heard)] {
+            to.set_source_rgba(color.red().into(), color.green().into(), color.blue().into(), share);
+            to.rectangle((n as i32 * BAR * 2).into(), (height - tall) / 2.0, BAR.into(), *tall);
+            // What cannot be drawn is left out.
+            let _ = to.fill();
+        }
+    }
+}
+
+/// What the control is called in a sentence, in English.
+fn title(p: usize, (g, r, c): At) -> &'static str {
+    let row = &pages()[p].groups[g].rows[r];
+    if row.title.is_empty() { row.controls[c].name } else { row.title }
 }
 
 /// So the eye finds it.

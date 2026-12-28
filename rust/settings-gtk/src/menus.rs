@@ -4,7 +4,7 @@ use gtk4::prelude::*;
 use gtk4::{gdk, gio, glib};
 
 pub enum Line {
-    Item { label: String, is_enabled: bool, run: Box<dyn Fn()> },
+    Item { label: String, keys: Option<&'static str>, is_enabled: bool, run: Box<dyn Fn()> },
     Under(String, Vec<Line>),
     /// A thin line in between.
     Gap,
@@ -12,7 +12,15 @@ pub enum Line {
 
 impl Line {
     pub fn new(label: impl Into<String>, is_enabled: bool, run: impl Fn() + 'static) -> Self {
-        Self::Item { label: label.into(), is_enabled, run: Box::new(run) }
+        Self::Item { label: label.into(), keys: None, is_enabled, run: Box::new(run) }
+    }
+
+    /// Shows the keys that do the same, in the way of GTK: `<Alt>Up`.
+    pub fn with_keys(mut self, shown: &'static str) -> Self {
+        if let Self::Item { keys, .. } = &mut self {
+            *keys = Some(shown);
+        }
+        self
     }
 }
 
@@ -21,14 +29,16 @@ fn write(lines: Vec<Line>, actions: &gio::SimpleActionGroup) -> gio::Menu {
     let mut section = gio::Menu::new();
     for line in lines {
         match line {
-            Line::Item { label, is_enabled, run } => {
+            Line::Item { label, keys, is_enabled, run } => {
                 let name = format!("n{}", actions.list_actions().len());
                 let action = gio::SimpleAction::new(&name, None);
                 action.set_enabled(is_enabled);
                 action.connect_activate(move |_, _| run());
                 actions.add_action(&action);
                 // A line under a letter would need it to be in the text, and none has one.
-                section.append(Some(&label.replace('_', "__")), Some(&format!("menu.{name}")));
+                let item = gio::MenuItem::new(Some(&label.replace('_', "__")), Some(&format!("menu.{name}")));
+                item.set_attribute_value("accel", keys.map(|keys| keys.to_variant()).as_ref());
+                section.append_item(&item);
             }
             Line::Under(label, lines) => section.append_submenu(Some(&label.replace('_', "__")), &write(lines, actions)),
             Line::Gap => {

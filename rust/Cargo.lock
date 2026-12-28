@@ -2696,6 +2696,7 @@ dependencies = [
  "oddsnap-languages",
  "oddsnap-pages",
  "oddsnap-panels",
+ "oddsnap-pictures",
  "oddsnap-reading",
  "serde_json",
  "x11rb",

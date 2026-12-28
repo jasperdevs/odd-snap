@@ -37,6 +37,10 @@ pub enum Delete {
 pub trait Shelf {
     /// Reads all of a tab, newest first, without making the window wait. An error is only for the log of the app.
     fn load(&self, tab: Tab, answer: Answer<Option<Data>>);
+    /// Calls `history_changed` when files were changed or deleted since the last time. Nothing is told the first time.
+    fn look_at_files(&self, is_first: bool);
+    /// When to do that the next time, with this many captures on the page.
+    fn look_again_after(&self, count: usize) -> Duration;
     /// None: screenshots cannot be searched.
     fn indexer(&self) -> Option<Arc<Indexer>>;
     fn pictures(&self) -> Arc<dyn Source>;
@@ -187,6 +191,7 @@ pub struct Gallery {
     changes: Timer,
     index: Timer,
     scrolled: Timer,
+    files: Timer,
     /// The place for the cards has another size.
     resized: Timer,
 }
@@ -220,7 +225,11 @@ impl Window {
     /// Someone looks at the page now, and what is on it can be old.
     pub fn history_shown(&self, p: usize) {
         if is_there(p) {
-            with_history(|window, history| history.load(window));
+            with_history(|window, history| {
+                history.shelf.look_at_files(true);
+                history.look_again();
+                history.load(window);
+            });
         }
     }
 
@@ -264,6 +273,7 @@ impl Window {
             changes: Timer::default(),
             index: Timer::default(),
             scrolled: Timer::default(),
+            files: Timer::default(),
             resized: Timer::default(),
         });
         history.listen();
@@ -545,6 +555,17 @@ impl Gallery {
             self.count_unread(window);
         }
         self.changed(window);
+    }
+
+    /// Files can be changed by others while someone looks at them here.
+    fn look_again(&self) {
+        let wait = self.shelf.look_again_after(self.page.borrow().all().len());
+        self.files.start(wait.as_millis() as u32, |window, history| {
+            if is_there(window.page.get()) {
+                history.shelf.look_at_files(false);
+                history.look_again();
+            }
+        });
     }
 
     fn read_screenshots(&self, window: &Window) {

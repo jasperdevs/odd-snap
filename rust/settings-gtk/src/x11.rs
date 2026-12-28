@@ -1,6 +1,6 @@
 //! What GTK 4 cannot do: put a window somewhere, and keep it above the others. OddSnap runs with X11, also in Wayland.
 
-use gdk4_x11::X11Surface;
+use gdk4_x11::{X11Monitor, X11Surface};
 use gtk4::prelude::*;
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::*;
@@ -19,6 +19,18 @@ pub fn stay_quiet(window: &gtk4::Window) {
         surface.set_skip_pager_hint(true);
         surface.set_user_time(0);
     }
+}
+
+/// How high a window can be on the smallest monitor, without the panels of the desktop. Before a window is shown nobody
+/// knows on which monitor it will be.
+pub fn free_height() -> Option<i32> {
+    let all = gtk4::gdk::Display::default()?.monitors();
+    let high = |n: u32| {
+        let monitor = all.item(n)?.downcast::<gtk4::gdk::Monitor>().ok()?;
+        let area = monitor.downcast_ref::<X11Monitor>().map_or_else(|| monitor.geometry(), |monitor| monitor.workarea());
+        Some(area.height()).filter(|height| *height > 0)
+    };
+    (0..all.n_items()).filter_map(high).min()
 }
 
 fn atom(server: &impl Connection, name: &str) -> Option<u32> {

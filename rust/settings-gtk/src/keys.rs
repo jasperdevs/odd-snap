@@ -140,6 +140,13 @@ impl Window {
         true
     }
 
+    pub fn clear_shortcut(&self, tool: &str) {
+        self.change(|values| {
+            values.set_shortcut(tool, 0, 0);
+            true
+        });
+    }
+
     fn set_shortcut(&self, tool: &'static str, modifiers: u32, key: u32) {
         let concerns = self.values().concerns(tool, modifiers, key);
         let questions: std::result::Result<Vec<_>, _> =

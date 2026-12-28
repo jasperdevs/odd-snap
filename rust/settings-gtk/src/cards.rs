@@ -8,6 +8,7 @@ use oddsnap_core::image::Image;
 use oddsnap_gallery::{ago, code_name, code_shape, color_of, color_text, link_in, long_text, Code, Dates, Info};
 use oddsnap_history::{Entry, Kind, Note};
 use oddsnap_languages::Texts;
+use oddsnap_pages::Picture;
 
 /// A card with the parts that change.
 pub struct Card {
@@ -218,10 +219,19 @@ pub fn file(entry: &Entry, info: &Info, details: &str, size: (f64, f64), texts: 
     }
     for (sign, side) in [(info.mark.as_ref().map(|(text, says)| (*text, says)), gtk4::Align::Start), (info.provider.as_ref().map(|(text, says)| (text.as_str(), says)), gtk4::Align::End)] {
         let Some((text, says)) = sign else { continue };
-        let sign = maker.line(text, &["oddsnap-sign", "oddsnap-line"]);
+        let logo = info.logo.filter(|_| side == gtk4::Align::End).and_then(|logo| crate::look::picture(Picture::Logo(logo), scale.of(16)));
+        let sign: gtk4::Widget = match logo {
+            Some(logo) => {
+                let around = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+                around.add_css_class("oddsnap-sign");
+                around.append(&logo);
+                around.upcast()
+            }
+            None => maker.line(text, &["oddsnap-sign", "oddsnap-line"]).upcast(),
+        };
         sign.set_halign(side);
         sign.set_valign(gtk4::Align::End);
-        for set in [gtk4::Label::set_margin_start, gtk4::Label::set_margin_end, gtk4::Label::set_margin_bottom] {
+        for set in [gtk4::Widget::set_margin_start, gtk4::Widget::set_margin_end, gtk4::Widget::set_margin_bottom] {
             set(&sign, scale.of(8));
         }
         tip(&sign, says);

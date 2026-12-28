@@ -7,7 +7,7 @@ use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 use oddsnap_core::preview_buttons::{Button, Slot};
 use oddsnap_languages::Texts;
-use oddsnap_pages::{words, Values, BUTTONS, DRAG_HERE, DROP_HERE, SPOTS};
+use oddsnap_pages::{words, PreviewButton, Values, BUTTONS, DRAG_HERE, DROP_HERE, SPOTS};
 
 /// In the same proportions as a real one.
 const PREVIEW: (i32, i32) = (320, 180);
@@ -23,6 +23,15 @@ struct Dragged(u32);
 pub fn key(values: &Values, picked: Option<Button>) -> String {
     let places = BUTTONS.iter().map(|b| values.button_place(b.button)).collect::<Vec<_>>();
     format!("{places:?} {picked:?}")
+}
+
+/// What a screen reader says about a button. It gets the keyboard again when it is picked, so that is heard at once.
+fn help(button: &PreviewButton, picked: Option<Button>, texts: &Texts) -> String {
+    if picked == Some(button.button) {
+        texts.format(words::SELECTED, &[(&*texts.translate(button.label)).into()])
+    } else {
+        texts.translate(words::CHOOSE_SPOT).into_owned()
+    }
 }
 
 fn number_of(button: Button) -> usize {
@@ -86,13 +95,13 @@ impl Window {
                     }
                     listen(&element, b.button);
                     made.push((number_of(b.button), element.clone()));
-                    (texts.format(words::BUTTON, &[(&*texts.translate(b.label)).into()]), texts.translate(words::CHOOSE_SPOT))
+                    (texts.format(words::BUTTON, &[(&*texts.translate(b.label)).into()]), help(b, picked, texts))
                 }
                 None if picked.is_some() => {
                     element.set_opacity(0.6);
                     let slot = *slot;
                     element.connect_clicked(move |_| with(|window| window.put_picked(Some(slot))));
-                    (texts.format(words::SPOT, &[(&*texts.translate(place)).into()]), "".into())
+                    (texts.format(words::SPOT, &[(&*texts.translate(place)).into()]), String::new())
                 }
                 None => continue,
             };
@@ -129,7 +138,7 @@ impl Window {
             if picked == Some(b.button) {
                 element.add_css_class("oddsnap-picked");
             }
-            describe(&element, &texts.format(words::NOT_SHOWN, &[(&*name).into()]), &texts.translate(words::CHOOSE_SPOT));
+            describe(&element, &texts.format(words::NOT_SHOWN, &[(&*name).into()]), &help(b, picked, texts));
             listen(&element, b.button);
             all.insert(&element, -1);
             if let Some(cell) = element.parent() {

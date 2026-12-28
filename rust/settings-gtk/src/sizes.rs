@@ -10,6 +10,13 @@ pub fn percent(scale: f64) -> i32 {
     (scale.clamp(0.8, 1.4) * 100.0).round() as i32
 }
 
+/// Less than the size that the user wants when a window of this height would not fit, but never less than normal.
+pub fn percent_that_fits(wanted: i32, height: i32, free: i32) -> i32 {
+    /// The bar at the top, and some room.
+    const AROUND: i32 = 56;
+    if wanted > 100 { ((free - AROUND) * 100 / height.max(1)).clamp(100, wanted) } else { wanted }
+}
+
 /// The place that is closest to where a button was let go, on a preview of this size.
 pub fn nearest(x: f64, y: f64, preview: (i32, i32)) -> Slot {
     let far = |slot: Slot| {
@@ -17,22 +24,6 @@ pub fn nearest(x: f64, y: f64, preview: (i32, i32)) -> Slot {
         (x - f64::from(left) - 16.0).powi(2) + (y - f64::from(top) - 16.0).powi(2)
     };
     SPOTS.iter().map(|(slot, _)| *slot).min_by(|a, b| far(*a).total_cmp(&far(*b))).unwrap_or(Slot::TopLeft)
-}
-
-/// The place among the other rows for one that is dragged, with the pointer here. Each row is where it starts and its height.
-pub fn drop_place(others: impl IntoIterator<Item = (f64, f64)>, y: f64) -> usize {
-    others.into_iter().filter(|(top, height)| top + height / 2.0 < y).count()
-}
-
-/// How far a page scrolls in a second while a row is dragged. Faster close to an edge, and not at all away from it.
-pub fn drag_scroll(y: f64, height: f64) -> f64 {
-    const EDGE: f64 = 56.0;
-    const FASTEST: f64 = 900.0;
-    if y < EDGE {
-        -FASTEST * ((EDGE - y) / EDGE).min(1.0)
-    } else {
-        FASTEST * ((y - height + EDGE) / EDGE).clamp(0.0, 1.0)
-    }
 }
 
 /// The step that is closest to a value of a slider.
@@ -92,10 +83,11 @@ mod tests {
     }
 
     #[test]
-    fn a_dragged_tool_finds_its_place_and_scrolls_at_the_edges() {
-        let rows = [(0.0, 40.0), (40.0, 40.0), (120.0, 40.0)];
-        assert_eq!([-5.0, 21.0, 100.0, 141.0].map(|y| drop_place(rows, y)), [0, 1, 2, 3]);
-        assert_eq!([0.0, 28.0, 56.0, 200.0, 372.0, 999.0].map(|y| drag_scroll(y, 400.0)), [-900.0, -450.0, 0.0, 0.0, 450.0, 900.0]);
+    fn a_large_size_gives_way_to_a_small_monitor() {
+        assert_eq!(percent_that_fits(140, 400, 1040), 140);
+        assert_eq!(percent_that_fits(140, 600, 776), 120);
+        assert_eq!(percent_that_fits(140, 600, 500), 100);
+        assert_eq!(percent_that_fits(80, 2000, 700), 80);
     }
 
     #[test]

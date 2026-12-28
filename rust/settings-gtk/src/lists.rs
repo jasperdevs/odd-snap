@@ -3,14 +3,13 @@
 use crate::look::{describe, empty, glyph, label, own_icon, soon, tip, to_middle};
 use crate::menus::{self, Line};
 use crate::page::At;
-use crate::sizes::{drag_scroll, drop_place};
 use crate::window::{mark, with, Window};
 use crate::{buttons, glyphs};
 use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 use oddsnap_core::tools::icon_of;
 use oddsnap_languages::Texts;
-use oddsnap_pages::{words, List, ToolRow, Values};
+use oddsnap_pages::{drag_scroll, drop_place, words, List, ToolRow, Values};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -25,6 +24,7 @@ pub struct Shown {
 struct Tool {
     id: &'static str,
     row: gtk4::ListBoxRow,
+    title: gtk4::Label,
     keys: gtk4::Button,
     switch: Option<gtk4::Switch>,
     more: gtk4::Button,
@@ -72,6 +72,11 @@ impl Window {
         for (row, tool) in rows.iter().zip(&shown.tools) {
             if let (Some(on), Some(switch)) = (row.on, &tool.switch) {
                 switch.set_active(on);
+                if on {
+                    tool.title.remove_css_class("dim-label");
+                } else {
+                    tool.title.add_css_class("dim-label");
+                }
             }
             self.show_shortcut(&tool.keys, tool.id, &texts);
         }
@@ -152,7 +157,7 @@ impl Window {
         if can_move {
             drag_from(&row, id);
         }
-        Tool { id, row, keys, switch, more }
+        Tool { id, row, title, keys, switch, more }
     }
 
     fn tool_menu(&self, id: &'static str, list: List) -> Vec<Line> {
@@ -164,8 +169,8 @@ impl Window {
             let all = if list == List::ToolbarTools { toolbar } else { more };
             let n = all.iter().position(|other| *other == id).unwrap_or(0);
             let (first, is_free) = (usize::from(list == List::ToolbarTools), id != "select");
-            lines.push(Line::new(text(words::MOVE_UP), is_free && n > first, move || with(|window| window.move_tool(id, -1))));
-            lines.push(Line::new(text(words::MOVE_DOWN), is_free && n + 1 < all.len(), move || with(|window| window.move_tool(id, 1))));
+            lines.push(Line::new(text(words::MOVE_UP), is_free && n > first, move || with(|window| window.move_tool(id, -1))).with_keys("<Alt>Up"));
+            lines.push(Line::new(text(words::MOVE_DOWN), is_free && n + 1 < all.len(), move || with(|window| window.move_tool(id, 1))).with_keys("<Alt>Down"));
             let (label, pin) = if list == List::ToolbarTools { (words::MOVE_TO_MORE, false) } else { (words::PIN, true) };
             lines.push(Line::new(text(label), is_free, move || {
                 with(|window| {
@@ -191,12 +196,7 @@ impl Window {
             });
         }));
         lines.push(Line::new(text(words::CLEAR_SHORTCUT), has_keys, move || {
-            with(|window| {
-                window.change(|values| {
-                    values.set_shortcut(id, 0, 0);
-                    true
-                });
-            });
+            with(|window| window.clear_shortcut(id));
         }));
         lines
     }
