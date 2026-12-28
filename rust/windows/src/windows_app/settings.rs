@@ -57,6 +57,7 @@ pub(super) fn open(app: &Rc<App>, page: Option<&'static str>) {
     past::prepare(app);
     if is_new {
         past::forget_old(app);
+        past::read_pictures(app, false);
     }
     sounds::show(app);
     read_store_start(app);

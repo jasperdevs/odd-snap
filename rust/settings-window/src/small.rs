@@ -470,7 +470,11 @@ impl Window {
     fn fill(&self) -> Result<()> {
         let view = self.start.panel.view();
         if view.page != self.shown.borrow().page || parts(&view).len() != parts(&self.shown.borrow()).len() {
+            let (old, new) = (self.shown.borrow().page, view.page);
             self.build(view)?;
+            if new != old {
+                motion::slide(&find::<FrameworkElement>(self.root(), "page")?, if new > old { motion::From::End } else { motion::From::Start })?;
+            }
             return self.focus_first();
         }
         let old = self.shown.replace(view.clone());
@@ -889,7 +893,7 @@ fn write_view(view: &View) -> String {
         write!(buttons, "<Button x:Name=\"{}\" MinWidth=\"96\"{style}/>", button.id).unwrap();
     }
     format!(
-        "<Grid><Grid.RowDefinitions><RowDefinition/><RowDefinition Height=\"Auto\"/></Grid.RowDefinitions>{inner}\
+        "<Grid><Grid.RowDefinitions><RowDefinition/><RowDefinition Height=\"Auto\"/></Grid.RowDefinitions><Grid x:Name=\"page\">{inner}</Grid>\
          <Grid Grid.Row=\"1\" Margin=\"{EDGE},16,{EDGE},20\"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width=\"Auto\"/>\
          </Grid.ColumnDefinitions><StackPanel Orientation=\"Horizontal\" Spacing=\"8\" VerticalAlignment=\"Center\">{dots}\
          <TextBlock x:Name=\"note\" Style=\"{{StaticResource Small}}\" TextWrapping=\"NoWrap\"/></StackPanel>\

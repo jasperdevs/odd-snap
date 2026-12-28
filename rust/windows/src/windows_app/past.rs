@@ -123,7 +123,7 @@ pub(super) fn after_capture(app: &App) {
 }
 
 /// `only_changed` is as in `Indexer::request`.
-fn read_pictures(app: &App, only_changed: bool) {
+pub(super) fn read_pictures(app: &App, only_changed: bool) {
     with_index(app, move |app| {
         let Some(indexer) = app.indexer.borrow().clone() else { return };
         let language = app.values.borrow().text("OcrLanguageTag").to_owned();
