@@ -43,12 +43,17 @@ impl IconCache {
 }
 
 pub fn render(path: &str, size: usize) -> Vec<u8> {
+    render_on(path, GRID, size)
+}
+
+/// For an outline on a square of another size.
+pub fn render_on(path: &str, grid: f32, size: usize) -> Vec<u8> {
     let (even_odd, path) = match path.strip_prefix("F1") {
         Some(rest) => (false, rest),
         None => (true, path.strip_prefix("F0").unwrap_or(path)),
     };
     let detail = size * POINTS;
-    let figures = flatten(path, detail as f32 / GRID);
+    let figures = flatten(path, detail as f32 / grid);
     let mut inside = vec![0u16; size * size];
     let mut spans = Vec::new();
     for line in 0..detail {
