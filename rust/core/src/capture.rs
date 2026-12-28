@@ -135,6 +135,8 @@ pub struct CaptureScreen {
     /// Whether Shift is down.
     shift: bool,
     pressed_button: Option<usize>,
+    /// A tool or the colors, until someone asks.
+    pressed: Option<Action>,
     wants_menu: Option<Rect>,
     from: Option<Point>,
     /// It moved far enough from there to be no click.
@@ -177,6 +179,7 @@ impl CaptureScreen {
             pointer: None,
             shift: false,
             pressed_button: None,
+            pressed: None,
             wants_menu: None,
             from: None,
             dragged: false,
@@ -332,7 +335,7 @@ impl CaptureScreen {
         Point { x: p.x.clamp(0, self.size.w - 1), y: p.y.clamp(0, self.size.h - 1) }
     }
 
-    fn is_over_bar(&self, p: Point) -> bool {
+    pub fn is_over_bar(&self, p: Point) -> bool {
         match &self.prompt {
             Some(prompt) => prompt.has_buttons() && self.prompt_is_shown() && prompt.area.contains(p),
             None => !self.bar_is_hidden() && self.bar.area.contains(p),
@@ -345,6 +348,27 @@ impl CaptureScreen {
             true => self.from.is_none(),
             false => !is_shown(self.lit()),
         })
+    }
+
+    /// An area is being dragged, or changed before it is taken.
+    pub fn is_choosing(&self) -> bool {
+        self.from.is_some() || self.adjust.is_some()
+    }
+
+    /// What was clicked on the bar last, once.
+    pub fn take_pressed(&mut self) -> Option<Action> {
+        self.pressed.take()
+    }
+
+    /// On the button for colors.
+    pub fn set_color(&mut self, color: Color) -> Change {
+        let is_same = std::mem::replace(&mut self.color, color) == color;
+        Change { redraw: if is_same || self.bar_is_hidden() { Rect::EMPTY } else { self.bar.area }, outcome: None }
+    }
+
+    /// The tool draws on the picture. That is done by someone else.
+    fn draws(&self) -> bool {
+        crate::tools::ALL.iter().any(|tool| tool.id == self.tool && tool.kind == crate::tools::Kind::Drawing)
     }
 
     pub fn has_prompt(&self) -> bool {
@@ -381,8 +405,8 @@ impl CaptureScreen {
     }
 
     fn shows_lens(&self) -> bool {
-        const NOT: [&str; 7] = ["select", "curvedArrow", "draw", "text", "step", "emoji", "magnifier"];
-        !NOT.contains(&self.tool)
+        // Whoever draws has one of its own.
+        !self.draws()
     }
 
     /// Does something and adds what changes because the labels follow the pointer.
@@ -499,7 +523,7 @@ impl CaptureScreen {
     }
 
     fn takes_windows(&self) -> bool {
-        !matches!(self.tool, "free" | "center" | "picker") && self.prompt.as_ref().is_none_or(|prompt| prompt.prompt.takes_windows)
+        !matches!(self.tool, "free" | "center" | "picker") && !self.draws() && self.prompt.as_ref().is_none_or(|prompt| prompt.prompt.takes_windows)
     }
 
     fn window_at(&self, p: Point) -> Option<Rect> {
@@ -656,6 +680,8 @@ impl CaptureScreen {
                 return Change { redraw: prompt.area, outcome: None };
             }
             self.pressed_button = self.bar.button_at(p);
+        } else if self.draws() {
+            return Change::default();
         } else if self.tool == "picker" {
             return Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Color(self.on_picture(p))) };
         } else {
@@ -721,6 +747,7 @@ impl CaptureScreen {
         let Some(i) = self.pressed_button.take().filter(|i| self.bar.button_at(p) == Some(*i)) else {
             return Change::default();
         };
+        self.pressed = Some(self.bar.buttons[i].0);
         match self.bar.buttons[i].0 {
             Action::Close => self.cancel(),
             Action::Tool(tool) if tool.kind == crate::tools::Kind::Action => {

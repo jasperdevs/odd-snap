@@ -1,0 +1,485 @@
+//! The capture screen with drawing on it. The board is only made once something is drawn, so a capture without
+//! drawings starts as fast as before.
+
+use crate::board::{Board, Change as Drawn, Cursor, Mouse, MouseButton, Options, What, Wish};
+use crate::{keys, toolset};
+use oddsnap_core::bar::{Action, Bar};
+use oddsnap_core::capture::{self, CaptureScreen, Key, Outcome};
+use oddsnap_core::geometry::{Point, Rect};
+use oddsnap_core::icons::IconCache;
+use oddsnap_core::image::Image;
+use oddsnap_core::look::Look;
+use oddsnap_core::tools::{Kind, ALL};
+use oddsnap_drawing::{Document, Modifiers};
+use serde_json::Value;
+use std::sync::Arc;
+
+/// What is needed for drawing, once it starts.
+pub type Make = Box<dyn Fn() -> Options>;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Step {
+    pub redraw: Rect,
+    /// The capture is over.
+    pub outcome: Option<Outcome>,
+    pub want: Option<Want>,
+    /// False for a key that means nothing here. After one that does, its letter is not typed.
+    pub taken: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Want {
+    CopyText(String),
+    /// Give the text of the clipboard to `text`.
+    PasteText,
+}
+
+impl From<capture::Change> for Step {
+    fn from(change: capture::Change) -> Self {
+        Self { redraw: change.redraw, outcome: change.outcome, want: None, taken: true }
+    }
+}
+
+impl Step {
+    fn and(mut self, other: Self) -> Self {
+        self.redraw = self.redraw.union(other.redraw);
+        self.outcome = self.outcome.or(other.outcome);
+        self.want = self.want.or(other.want);
+        self.taken |= other.taken;
+        self
+    }
+}
+
+pub struct CaptureBoard {
+    screen: CaptureScreen,
+    /// The screen as it was, without drawings.
+    frozen: Arc<Image>,
+    board: Option<Board>,
+    make: Make,
+    look: Look,
+    /// Where popups may be: the monitor with the bar, without its taskbar.
+    area: Rect,
+    seed: i32,
+    right_is_down: bool,
+}
+
+impl CaptureBoard {
+    pub fn new(screen: CaptureScreen, frozen: Image, look: Look, area: Rect, seed: i32, make: Make) -> Self {
+        Self { screen, frozen: Arc::new(frozen), board: None, make, look, area, seed, right_is_down: false }
+    }
+
+    pub fn screen(&self) -> &CaptureScreen {
+        &self.screen
+    }
+
+    /// For what has nothing to do with drawing.
+    pub fn with_screen(&mut self, act: impl FnOnce(&mut CaptureScreen) -> capture::Change) -> Step {
+        act(&mut self.screen).into()
+    }
+
+    pub fn bar(&self) -> &Bar {
+        self.screen.bar()
+    }
+
+    /// The screen with everything that is drawn on it.
+    pub fn picture(&self) -> &Image {
+        self.board.as_ref().map_or(&self.frozen, Board::picture)
+    }
+
+    /// Without drawings.
+    pub fn frozen(&self) -> &Image {
+        &self.frozen
+    }
+
+    /// The part with its drawings apart. None when nothing was drawn there.
+    pub fn document(&self, part: Rect) -> Option<Document> {
+        let board = self.board.as_ref()?;
+        board.with_fonts(|fonts| board.drawings.document_of(part, &board.view, fonts))
+    }
+
+    /// The settings to write when it is over.
+    pub fn settings(&self) -> Vec<(&'static str, Value)> {
+        self.board.as_ref().map(Board::settings).unwrap_or_default()
+    }
+
+    /// Before the picture is used. What is still typed belongs to it.
+    pub fn finish(&mut self) {
+        if let Some(board) = &mut self.board {
+            board.finish();
+        }
+    }
+
+    pub fn draw(&mut self, to: &mut [u32], icons: &mut IconCache, clip: Rect) {
+        let picture = self.board.as_ref().map_or(&*self.frozen, Board::picture);
+        self.screen.draw(&picture.pixels, to, icons, clip);
+        if let Some(board) = &mut self.board {
+            board.draw(to, self.frozen.width, self.frozen.height, clip);
+        }
+    }
+
+    pub fn cursor(&self) -> Cursor {
+        let drawn = self.board.as_ref().filter(|_| !self.screen.is_choosing()).and_then(Board::cursor);
+        drawn.unwrap_or(match self.screen.cursor() {
+            capture::Cursor::Cross => Cursor::Cross,
+            capture::Cursor::Arrow => Cursor::Arrow,
+            capture::Cursor::Hand => Cursor::Hand,
+            capture::Cursor::Move => Cursor::Move,
+            capture::Cursor::Sideways => Cursor::Sideways,
+            capture::Cursor::UpAndDown => Cursor::UpAndDown,
+            capture::Cursor::Falling => Cursor::Falling,
+            capture::Cursor::Rising => Cursor::Rising,
+        })
+    }
+
+    // Drawing
+
+    fn board(&mut self) -> &mut Board {
+        let (frozen, look, seed) = (&self.frozen, self.look, self.seed);
+        let (bar, area, tool) = (self.screen.bar(), self.area, self.screen.tool());
+        let make = &self.make;
+        self.board.get_or_insert_with(|| {
+            let mut board = Board::new(frozen.clone(), Rect::new(0, 0, frozen.width, frozen.height), look, make(), seed);
+            let color = bar.buttons.iter().find(|(action, _)| *action == Action::Color).map_or(Rect::EMPTY, |(_, place)| *place);
+            board.set_bar(bar.area, color, area);
+            board.choose_tool(tool);
+            board
+        })
+    }
+
+    /// The bar shows the tool and the color of the board.
+    fn follow(&mut self, change: Drawn) -> Step {
+        let mut step = Step { redraw: change.redraw, taken: change.taken, ..Step::default() };
+        match change.wish {
+            Some(Wish::Cancel) => return step.and(self.cancel()),
+            Some(Wish::CopyText(text)) => step.want = Some(Want::CopyText(text)),
+            Some(Wish::PasteText) => step.want = Some(Want::PasteText),
+            // The tool is shown below, and there are only menus in the editor.
+            Some(Wish::Tool(_) | Wish::Menu(_) | Wish::PictureMenu(_)) | None => {}
+        }
+        let Some((tool, color)) = self.board.as_ref().map(|board| (board.tool(), board.color())) else { return step };
+        if tool != self.screen.tool() {
+            step = step.and(self.screen.choose_tool(tool).into());
+        }
+        let colored = self.screen.set_color(color);
+        step.redraw = step.redraw.union(colored.redraw);
+        step
+    }
+
+    fn on_board(&mut self, act: impl FnOnce(&mut Board) -> Drawn) -> Step {
+        match self.board.as_mut().map(act) {
+            Some(change) => self.follow(change),
+            None => Step::default(),
+        }
+    }
+
+    /// From a menu or a shortcut.
+    pub fn choose_tool(&mut self, id: &str) -> Step {
+        let step = Step::from(self.screen.choose_tool(id));
+        // It stays while something is dragged.
+        if step.outcome.is_some() || self.screen.tool() != id {
+            return step;
+        }
+        step.and(self.show_tool(id))
+    }
+
+    fn show_tool(&mut self, id: &str) -> Step {
+        let draws = ALL.iter().any(|tool| tool.id == id && tool.kind == Kind::Drawing);
+        if draws {
+            // The first time it is chosen by being made.
+            if self.board.is_none() {
+                let change = self.board().tick(0);
+                let all = Rect::new(0, 0, self.frozen.width, self.frozen.height);
+                return self.follow(Drawn { redraw: all, ..change });
+            }
+        }
+        self.on_board(|board| board.choose_tool(id))
+    }
+
+    pub fn cancel(&mut self) -> Step {
+        self.screen.cancel().into()
+    }
+
+    // The mouse
+
+    pub fn mouse(&mut self, mouse: Mouse) -> Step {
+        let p = mouse.at;
+        let draws = self.board.is_some() && !self.screen.is_choosing();
+        match mouse.what {
+            What::Move => {
+                let step = Step::from(self.screen.pointer_moved(p));
+                if draws { step.and(self.on_board(|board| board.mouse(mouse))) } else { step }
+            }
+            What::Press(MouseButton::Left, clicks) => {
+                if draws && !self.screen.is_over_bar(p) {
+                    let step = self.on_board(|board| board.mouse(mouse));
+                    if step.taken {
+                        return step;
+                    }
+                    return step.and(self.press(p, clicks));
+                }
+                self.press(p, clicks)
+            }
+            What::Release(MouseButton::Left) => {
+                let step = if draws { self.on_board(|board| board.mouse(mouse)) } else { Step::default() };
+                let step = step.and(self.screen.pointer_released(p).into());
+                if step.outcome.is_some() {
+                    return step;
+                }
+                match self.screen.take_pressed() {
+                    Some(Action::Tool(tool)) => step.and(self.show_tool(tool.id)),
+                    Some(Action::Color) => {
+                        self.board();
+                        step.and(self.on_board(Board::toggle_colors))
+                    }
+                    _ => step,
+                }
+            }
+            What::Press(MouseButton::Right, _) if draws => self.on_board(|board| board.mouse(mouse)),
+            What::Press(MouseButton::Right, _) => {
+                self.right_is_down = true;
+                Step::default()
+            }
+            What::Release(MouseButton::Right) if std::mem::take(&mut self.right_is_down) => self.cancel(),
+            What::Release(MouseButton::Right) if draws => self.on_board(|board| board.mouse(mouse)),
+            What::Wheel(away) => {
+                let step = if draws { self.on_board(|board| board.mouse(mouse)) } else { Step::default() };
+                if step.taken { step } else { step.and(self.screen.wheel(away, p).into()) }
+            }
+            What::Leave if draws => self.on_board(|board| board.mouse(mouse)),
+            _ => Step::default(),
+        }
+    }
+
+    fn press(&mut self, p: Point, clicks: u32) -> Step {
+        if clicks == 2 { self.screen.pointer_pressed_twice(p) } else { self.screen.pointer_pressed(p) }.into()
+    }
+
+    // Keys and letters
+
+    pub fn key(&mut self, code: u32, held: Modifiers, now: u64) -> Step {
+        if code == keys::ESCAPE {
+            return self.cancel();
+        }
+        if !self.screen.is_choosing() && !self.screen.has_prompt() {
+            let step = match &self.board {
+                Some(_) => self.on_board(|board| board.key(code, held, now)),
+                None => {
+                    let options = (self.make)();
+                    match toolset::find(&options.tools, &options.shortcuts, code, held, false) {
+                        Some(tool) => self.choose_tool(tool.id),
+                        None => Step::default(),
+                    }
+                }
+            };
+            if step.taken || self.wants_text() {
+                return step;
+            }
+        }
+        let key = match code {
+            keys::ENTER => Key::Enter,
+            keys::LEFT => Key::Left,
+            keys::UP => Key::Up,
+            keys::RIGHT => Key::Right,
+            keys::DOWN => Key::Down,
+            keys::TAB => Key::Tab,
+            _ => return Step::default(),
+        };
+        self.screen.key(key).into()
+    }
+
+    /// Letters go somewhere now.
+    pub fn wants_text(&self) -> bool {
+        self.board.as_ref().is_some_and(Board::wants_text)
+    }
+
+    pub fn caret_area(&self) -> Option<Rect> {
+        self.board.as_ref()?.caret_area()
+    }
+
+    pub fn text(&mut self, text: &str) -> Step {
+        self.on_board(|board| board.text(text))
+    }
+
+    pub fn compose(&mut self, text: &str, caret: usize) -> Step {
+        self.on_board(|board| board.compose(text, caret))
+    }
+
+    pub fn tick(&mut self, now: u64) -> Step {
+        self.on_board(|board| board.tick(now))
+    }
+
+    pub fn next_tick(&self) -> Option<u64> {
+        self.board.as_ref()?.next_tick()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::{look, options};
+    use oddsnap_core::capture::CenterShape;
+    use oddsnap_core::tools::PINNED;
+    use oddsnap_drawing::Kind as Drawing;
+
+    const NONE: Modifiers = Modifiers { shift: false, ctrl: false, alt: false };
+    const CTRL: Modifiers = Modifiers { ctrl: true, ..NONE };
+
+    struct Rig {
+        capture: CaptureBoard,
+        shown: Vec<u32>,
+        icons: IconCache,
+        now: u64,
+    }
+
+    impl Rig {
+        fn new() -> Self {
+            let (width, height) = (1200, 700);
+            let pixels = (0..width * height).map(|i| 0xFF00_0000 | (i % width) as u32 | ((i / width) as u32) << 8).collect();
+            let all = Rect::new(0, 0, width, height);
+            let own = options(false);
+            let bar = Bar::new(&ALL, &PINNED, all, &look(true));
+            let how = capture::Options { magnifier: false, guides: false, center_shape: CenterShape::Free, monitors: vec![all], adjust: None, prompt: None };
+            let screen = CaptureScreen::new(width, height, bar, look(true), how, own.fonts.clone());
+            let make = Box::new(|| options(false));
+            let mut on = Self {
+                capture: CaptureBoard::new(screen, Image { pixels, width, height }, look(true), all, 1, make),
+                shown: vec![0; (width * height) as usize],
+                icons: IconCache::default(),
+                now: 0,
+            };
+            on.show(Step { redraw: all, ..Step::default() });
+            on
+        }
+
+        /// What a window would do, and that nothing was forgotten.
+        fn show(&mut self, step: Step) -> Step {
+            if step.outcome.is_some() {
+                return step;
+            }
+            if !step.redraw.is_empty() {
+                self.capture.draw(&mut self.shown, &mut self.icons, step.redraw);
+            }
+            let mut all = vec![0; self.shown.len()];
+            self.capture.draw(&mut all, &mut self.icons, Rect::new(0, 0, 1200, 700));
+            assert!(all == self.shown, "something was not drawn again");
+            step
+        }
+
+        fn mouse(&mut self, what: What, x: i32, y: i32) -> Step {
+            self.now += 1000;
+            let step = self.capture.mouse(Mouse { what, at: Point { x, y }, held: NONE, pen: false, now: self.now });
+            self.show(step)
+        }
+
+        fn drag(&mut self, from: (i32, i32), to: (i32, i32)) -> Step {
+            self.mouse(What::Move, from.0, from.1);
+            self.mouse(What::Press(MouseButton::Left, 1), from.0, from.1);
+            self.mouse(What::Move, (from.0 + to.0) / 2, (from.1 + to.1) / 2);
+            self.mouse(What::Move, to.0, to.1);
+            self.mouse(What::Release(MouseButton::Left), to.0, to.1)
+        }
+
+        fn click(&mut self, action: impl Fn(&Action) -> bool) -> Step {
+            let button = self.capture.bar().buttons.iter().find(|(one, _)| action(one)).unwrap().1;
+            self.drag((button.x + 5, button.y + 5), (button.x + 6, button.y + 6))
+        }
+
+        fn key(&mut self, code: u32, held: Modifiers) -> Step {
+            self.now += 1000;
+            let step = self.capture.key(code, held, self.now);
+            self.show(step)
+        }
+
+        fn count(&self) -> usize {
+            self.capture.board.as_ref().map_or(0, |board| board.drawings().list().len())
+        }
+    }
+
+    #[test]
+    fn a_plain_capture_needs_no_board() {
+        let mut on = Rig::new();
+        let step = on.drag((100, 200), (400, 500));
+        assert_eq!(step.outcome, Some(Outcome::Area(Rect::new(100, 200, 300, 300))));
+        assert!(on.capture.board.is_none() && on.capture.settings().is_empty());
+        assert_eq!(on.capture.document(Rect::new(0, 0, 1200, 700)), None);
+    }
+
+    #[test]
+    fn what_is_drawn_is_in_the_capture_and_can_be_changed_later() {
+        let mut on = Rig::new();
+        on.click(|action| matches!(action, Action::Tool(tool) if tool.id == "rectShape"));
+        assert_eq!(on.capture.screen().tool(), "rectShape");
+        assert_eq!(on.drag((200, 200), (300, 300)).outcome, None);
+        assert_eq!(on.count(), 1);
+        // Enter goes back to choosing an area.
+        assert!(on.key(keys::ENTER, NONE).taken);
+        assert_eq!(on.capture.screen().tool(), "rect");
+        let step = on.drag((150, 150), (500, 450));
+        let area = Rect::new(150, 150, 350, 300);
+        assert_eq!(step.outcome, Some(Outcome::Area(area)));
+        on.capture.finish();
+        assert!(on.capture.picture() != on.capture.frozen());
+        let document = on.capture.document(area).unwrap();
+        assert_eq!((document.picture.image.width, document.drawings.len()), (350, 1));
+        assert!(matches!(document.drawings[0].kind, Drawing::Rectangle { .. }), "{:?}", document.drawings[0].kind);
+        assert_eq!(on.capture.document(Rect::new(700, 500, 100, 100)), None);
+        assert!(!on.capture.settings().is_empty());
+    }
+
+    #[test]
+    fn letters_choose_tools_and_are_typed_in_a_text() {
+        let mut on = Rig::new();
+        assert!(!on.key(u32::from('C'), NONE).taken);
+        assert!(on.capture.board.is_none());
+        assert!(on.key(u32::from('T'), NONE).taken);
+        assert_eq!(on.capture.screen().tool(), "text");
+        on.mouse(What::Move, 400, 300);
+        on.mouse(What::Press(MouseButton::Left, 1), 400, 300);
+        on.mouse(What::Release(MouseButton::Left), 400, 300);
+        assert!(on.capture.wants_text() && on.capture.caret_area().is_some());
+        // Now it is a letter.
+        assert!(!on.key(u32::from('A'), NONE).taken);
+        let step = on.capture.text("A");
+        on.show(step);
+        assert_eq!(on.capture.screen().tool(), "text");
+        on.key(keys::ENTER, NONE);
+        assert_eq!(on.count(), 1);
+        assert!(on.key(keys::Z, CTRL).taken);
+        assert_eq!(on.count(), 0);
+        assert_eq!(on.key(keys::ESCAPE, NONE).outcome, Some(Outcome::Cancelled));
+    }
+
+    #[test]
+    fn the_color_button_opens_the_colors_and_the_right_button_cancels() {
+        let mut on = Rig::new();
+        on.click(|action| *action == Action::Color);
+        let popup = on.capture.board.as_ref().unwrap().popup_area();
+        assert!(!popup.is_empty());
+        // Beside it, it only closes, and an area can be chosen right away.
+        let step = on.drag((100, 600), (300, 690));
+        assert_eq!(step.outcome, Some(Outcome::Area(Rect::new(100, 600, 200, 90))));
+
+        for draws in [false, true] {
+            let mut on = Rig::new();
+            if draws {
+                on.key(u32::from('A'), NONE);
+            }
+            assert_eq!(on.mouse(What::Press(MouseButton::Right, 1), 600, 600).outcome, None);
+            assert_eq!(on.mouse(What::Release(MouseButton::Right), 600, 600).outcome, Some(Outcome::Cancelled));
+        }
+    }
+
+    #[test]
+    fn a_text_can_be_changed_while_an_area_is_chosen() {
+        let mut on = Rig::new();
+        on.key(u32::from('T'), NONE);
+        on.drag((400, 300), (401, 300));
+        on.capture.text("some words");
+        on.key(keys::ENTER, NONE);
+        on.key(keys::ENTER, NONE);
+        assert_eq!((on.capture.screen().tool(), on.count()), ("rect", 1));
+        on.mouse(What::Press(MouseButton::Left, 2), 410, 310);
+        on.mouse(What::Release(MouseButton::Left), 410, 310);
+        assert_eq!((on.capture.screen().tool(), on.capture.wants_text()), ("text", true));
+    }
+}

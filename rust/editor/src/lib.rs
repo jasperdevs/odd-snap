@@ -5,6 +5,7 @@ pub mod background;
 mod bars;
 pub mod board;
 mod board_draw;
+pub mod capture_board;
 pub mod choices;
 mod colors;
 mod crop;
@@ -30,6 +31,7 @@ mod window_tests;
 
 pub use bars::Button;
 pub use board::{Board, Change, Cursor, Mouse, MouseButton, Options, What, Wish};
+pub use capture_board::CaptureBoard;
 pub use choices::Choices;
 pub use editor::{Ask, Background, BackgroundQuestion, Editor, Saved};
 pub use ink::title_back;

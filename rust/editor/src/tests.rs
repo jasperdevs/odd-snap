@@ -19,11 +19,11 @@ const CTRL: Modifiers = Modifiers { ctrl: true, ..NONE };
 const SHIFT: Modifiers = Modifiers { shift: true, ..NONE };
 const LEFT: MouseButton = MouseButton::Left;
 
-fn look(dark: bool) -> Look {
+pub(crate) fn look(dark: bool) -> Look {
     Look::new(dark, Color::rgb(76, 194, 255), 1.0)
 }
 
-fn options(in_editor: bool) -> Options {
+pub(crate) fn options(in_editor: bool) -> Options {
     let fonts: SharedFonts = Rc::new(RefCell::new(Boxes));
     let words: Words = Rc::new(str::to_owned);
     Options { tools: ALL.to_vec(), shortcuts: toolset::shortcuts(&json!({})), choices: Choices::read(&json!({}), &["Segoe UI".into()]), in_editor, ui_scale: 1.0, fonts, words }
