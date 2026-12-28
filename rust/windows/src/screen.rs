@@ -1,11 +1,14 @@
 //! The monitor under the pointer, and a picture of it.
 
 use crate::graphics_card::GraphicsCard;
+use crate::pointer;
 use oddsnap_core::canvas::make_opaque;
 use oddsnap_core::geometry::Rect;
 use oddsnap_core::look::{Color, Look};
+use oddsnap_core::settings::Settings;
 use std::ptr::{null, null_mut};
-use windows_sys::Win32::Foundation::{POINT, RECT};
+use windows_sys::core::BOOL;
+use windows_sys::Win32::Foundation::{LPARAM, POINT, RECT};
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::Registry::*;
 use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
@@ -33,7 +36,24 @@ impl Monitor {
         unsafe {
             let mut p = POINT { x: 0, y: 0 };
             GetCursorPos(&mut p); // stays 0, 0 on a hidden desktop, which is on the main monitor
-            let handle = MonitorFromPoint(p, MONITOR_DEFAULTTOPRIMARY);
+            Self::of(MonitorFromPoint(p, MONITOR_DEFAULTTOPRIMARY))
+        }
+    }
+
+    pub fn all() -> Vec<Self> {
+        unsafe extern "system" fn add(monitor: HMONITOR, _: HDC, _: *mut RECT, list: LPARAM) -> BOOL {
+            (*(list as *mut Vec<HMONITOR>)).push(monitor);
+            1
+        }
+        let mut list: Vec<HMONITOR> = Vec::new();
+        // SAFETY: the list lives until EnumDisplayMonitors is done.
+        unsafe { EnumDisplayMonitors(null_mut(), null(), Some(add), &mut list as *mut Vec<HMONITOR> as LPARAM) };
+        list.into_iter().filter_map(Self::of).collect()
+    }
+
+    fn of(handle: HMONITOR) -> Option<Self> {
+        // SAFETY: plain calls that fill in what they are given.
+        unsafe {
             let mut info: MONITORINFO = std::mem::zeroed();
             info.cbSize = size_of::<MONITORINFO>() as u32;
             if GetMonitorInfoW(handle, &mut info) == 0 {
@@ -44,6 +64,35 @@ impl Monitor {
             Some(Self { handle, area: rect(info.rcMonitor), work: rect(info.rcWork), scale: dpi as f32 / 96.0 })
         }
     }
+}
+
+/// What the capture screen shows, and which part of all monitors that is.
+pub fn grab_for(card: &mut Option<GraphicsCard>, monitor: &Monitor, settings: &Settings) -> Option<(Vec<u32>, Rect)> {
+    let mut monitors = if settings.all_monitors { Monitor::all() } else { Vec::new() };
+    if monitors.len() < 2 {
+        monitors = vec![*monitor];
+    }
+    let area = monitors.iter().fold(Rect::EMPTY, |all, m| all.union(m.area));
+    let mut pixels = match &monitors[..] {
+        _ if settings.compatible => copy_from_screen(area)?,
+        [one] => grab(card, one)?.0,
+        _ => {
+            // Between monitors of different sizes there is nothing.
+            let mut all = vec![0xFF00_0000; area.w as usize * area.h as usize];
+            for monitor in &monitors {
+                let (part, place) = (grab(card, monitor)?.0, monitor.area);
+                for (y, row) in part.chunks_exact(place.w as usize).enumerate() {
+                    let start = (place.y - area.y) as usize + y;
+                    all[start * area.w as usize + (place.x - area.x) as usize..][..row.len()].copy_from_slice(row);
+                }
+            }
+            all
+        }
+    };
+    if settings.show_pointer {
+        pointer::draw(&mut pixels, area);
+    }
+    Some((pixels, area))
 }
 
 /// Also says whether it came from the graphics card.
@@ -152,7 +201,7 @@ fn header(width: i32, height: i32) -> BITMAPINFOHEADER {
     }
 }
 
-fn setting<const N: usize>(key: &str, name: &str) -> Option<[u8; N]> {
+pub fn setting<const N: usize>(key: &str, name: &str) -> Option<[u8; N]> {
     let (key, name) = (crate::wide(key), crate::wide(name));
     let (mut value, mut size) = ([0u8; N], N as u32);
     // SAFETY: Windows writes at most `size` bytes.

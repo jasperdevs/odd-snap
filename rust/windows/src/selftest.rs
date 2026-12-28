@@ -63,6 +63,35 @@ fn compare(card: &mut Option<GraphicsCard>) {
     let took = t.elapsed();
     let same = first.iter().zip(&second).filter(|(a, b)| a == b).count() * 100 / first.len();
     println!("copying the screen took {took:.1?}; {same}% of it is the same as the other picture (from the card: {from_card})");
+    // The same monitor as light instead of colors, which is how one with HDR is read.
+    let Some(card) = card else { return };
+    card.treat_as_hdr = true;
+    let (w, h) = (monitor.area.w as u32, monitor.area.h as u32);
+    let _ = card.read(monitor.handle, w, h);
+    card.treat_as_hdr = false;
+    let before = card.read(monitor.handle, w, h);
+    card.treat_as_hdr = true;
+    let t = Instant::now();
+    let light = card.read(monitor.handle, w, h);
+    let took = t.elapsed();
+    card.treat_as_hdr = false;
+    let after = card.read(monitor.handle, w, h);
+    let (Some(light), Some(before), Some(after)) = (light, before, after) else {
+        return println!("this monitor cannot be read as light");
+    };
+    // Only what did not move in between can be compared.
+    let near = |a: u32, b: u32| [0, 8, 16].iter().all(|s| (a >> s & 255).abs_diff(b >> s & 255) <= 1);
+    let still: Vec<usize> = (0..before.len()).filter(|i| before[*i] == after[*i]).collect();
+    let same = still.iter().filter(|i| near(before[**i], light[**i])).count() as f64 * 100.0 / still.len().max(1) as f64;
+    println!("reading it as HDR took {took:.1?}; {same:.2}% of the {} pixels that did not move have the same color", still.len());
+    let mut colors: Vec<u32> = still.iter().map(|i| before[*i]).collect();
+    colors.sort_unstable();
+    colors.dedup();
+    let right = still.iter().filter(|i| near(before[**i], light[**i])).map(|i| before[*i]).collect::<std::collections::HashSet<_>>();
+    println!("those have {} different colors, {} of them came out right", colors.len(), right.len());
+    let t = Instant::now();
+    let windows = crate::window_list::all(monitor.area, null_mut());
+    println!("finding {} windows took {:.1?}; {} can be taken", windows.len(), t.elapsed(), windows.iter().filter(|w| w.can_be_taken).count());
 }
 
 /// `--test-clipboard` copies a picture and reads it back. It does so on a window station of its own, which has its own
@@ -216,7 +245,7 @@ fn captures(times: usize, folder: Option<&str>, mut take: impl FnMut(&Monitor) -
         let monitor = Monitor::under_pointer().expect("there is a monitor");
         let (picture, took) = take(&monitor);
         let show = Instant::now();
-        assert!(overlay.open(&monitor, picture, &usual));
+        assert!(overlay.open(&monitor, monitor.area, picture, &usual));
         let (shown, total) = (show.elapsed(), t.elapsed());
         for (list, time) in result.iter_mut().zip([took, shown, total]) {
             list.1.push(ms(time));
@@ -250,7 +279,7 @@ fn captures(times: usize, folder: Option<&str>, mut take: impl FnMut(&Monitor) -
             };
             let (w, h) = (monitor.area.w as u32, monitor.area.h as u32);
             let made_up = (0..w * h).map(|p| 0xFF00_0000 | (p % w * 160 / w + 60) << 16 | (p / w * 160 / h + 60) << 8 | 150).collect();
-            overlay.open(&monitor, made_up, &usual);
+            overlay.open(&monitor, monitor.area, made_up, &usual);
             send(WM_MOUSEMOVE, 0, button.x + 5, button.y + 5);
             save("bar");
             send(WM_LBUTTONDOWN, 1, 300, 200);

@@ -8,6 +8,7 @@ pub mod file_name;
 pub mod geometry;
 pub mod icons;
 pub mod image;
+pub mod light;
 pub mod look;
 pub mod preview;
 pub mod preview_buttons;

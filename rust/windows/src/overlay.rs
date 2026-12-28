@@ -2,6 +2,7 @@
 //! takes longer than showing one.
 
 use crate::screen::{self, Monitor, Picture};
+use crate::window_list;
 use oddsnap_core::bar::Bar;
 use oddsnap_core::capture::{CaptureScreen, Change, Outcome};
 use oddsnap_core::geometry::{Point, Rect};
@@ -77,9 +78,8 @@ impl Overlay {
         STATE.with_borrow(|s| s.as_ref().is_some_and(|s| s.open.is_some()))
     }
 
-    /// Shows the frozen picture with the bar on it, both at once.
-    pub fn open(&self, monitor: &Monitor, frozen: Vec<u32>, settings: &Settings) -> bool {
-        let area = monitor.area;
+    /// Shows the frozen picture with the bar on it, both at once. The bar is on the monitor with the pointer.
+    pub fn open(&self, monitor: &Monitor, area: Rect, frozen: Vec<u32>, settings: &Settings) -> bool {
         let Some(mut shown) = Picture::new(area.w, area.h).filter(|p| p.pixels().len() == frozen.len()) else {
             return false;
         };
@@ -109,6 +109,15 @@ impl Overlay {
         unsafe {
             SetForegroundWindow(self.window);
             SetFocus(self.window);
+        }
+        // Not earlier, so nobody waits for it. No message can come in between.
+        if settings.detect_windows {
+            let windows = window_list::all(area, self.window);
+            STATE.with_borrow_mut(|s| {
+                if let Some(open) = s.as_mut().and_then(|s| s.open.as_mut()) {
+                    open.screen.set_windows(windows);
+                }
+            });
         }
         true
     }

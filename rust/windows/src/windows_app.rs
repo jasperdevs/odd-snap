@@ -89,15 +89,15 @@ fn capture(app: &App) {
     }
     *app.process.borrow_mut() = files::process_in_front();
     let Some(monitor) = Monitor::under_pointer() else { return };
+    // Read each time, so what changes in the settings of the app counts at once.
+    app.settings.replace(Settings::read(&app.settings_file, &files::pictures()));
     let picture = if app.made_up {
-        Some((vec![0xFF46_82B4; monitor.area.w as usize * monitor.area.h as usize], false))
+        Some((vec![0xFF46_82B4; monitor.area.w as usize * monitor.area.h as usize], monitor.area))
     } else {
-        screen::grab(&mut app.card.borrow_mut(), &monitor)
+        screen::grab_for(&mut app.card.borrow_mut(), &monitor, &app.settings.borrow())
     };
-    if let Some((picture, _)) = picture {
-        // Read each time, so what changes in the settings of the app counts at once.
-        app.settings.replace(Settings::read(&app.settings_file, &files::pictures()));
-        app.overlay.open(&monitor, picture, &app.settings.borrow());
+    if let Some((picture, area)) = picture {
+        app.overlay.open(&monitor, area, picture, &app.settings.borrow());
     }
 }
 

@@ -19,7 +19,7 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
 ## Parts
 | Part | State | Checked how |
 |---|---|---|
-| Capture screen, bar, rectangle, freeform (Windows) | one monitor, no HDR | `--test`, whole program on a hidden desktop |
+| Capture screen, bar, rectangle, freeform, picking a window, all monitors, turned and HDR monitors, pointer in the picture (Windows) | works on one ordinary monitor. Not tried on a real second, turned or HDR monitor. Left: other tools, magnifier, size label, guides, delay, resizing first, parts of windows, round corners of windows | `--test`, whole program on a hidden desktop |
 | Copy and save (PNG, JPEG, BMP) | works | tests from C#, `--test-clipboard`, hidden desktop |
 | Languages | all texts and rules moved, not used by the screens yet. Adds 9 MB: pack them. Mac and Linux wording left | 8 tests |
 | History files | started | |

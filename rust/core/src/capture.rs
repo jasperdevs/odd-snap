@@ -25,6 +25,14 @@ pub struct Change {
     pub outcome: Option<Outcome>,
 }
 
+/// A window below the capture screen, in pixels of the picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Window {
+    pub area: Rect,
+    /// Not for menus and the like. They only cover what is below them.
+    pub can_be_taken: bool,
+}
+
 pub struct CaptureScreen {
     size: Rect,
     look: Look,
@@ -34,7 +42,13 @@ pub struct CaptureScreen {
     hovered: Option<usize>,
     pressed_button: Option<usize>,
     from: Option<Point>,
+    /// It moved far enough from there to be no click.
+    dragged: bool,
     chosen: Rect,
+    /// From the top one down.
+    windows: Vec<Window>,
+    /// The window that a click takes.
+    outlined: Rect,
     /// What is drawn with the freeform tool.
     drawn: Vec<Point>,
 }
@@ -53,9 +67,24 @@ impl CaptureScreen {
             hovered: None,
             pressed_button: None,
             from: None,
+            dragged: false,
             chosen: Rect::EMPTY,
+            windows: Vec::new(),
+            outlined: Rect::EMPTY,
             drawn: Vec::new(),
         }
+    }
+
+    pub fn set_windows(&mut self, windows: Vec<Window>) {
+        self.windows = windows;
+        for window in &mut self.windows {
+            window.area = window.area.intersect(self.size);
+        }
+    }
+
+    /// What stays light: what is dragged, or else the window that a click takes.
+    fn lit(&self) -> Rect {
+        if self.dragged { self.chosen } else { self.outlined }
     }
 
     pub fn bar(&self) -> &Bar {
@@ -71,11 +100,12 @@ impl CaptureScreen {
         let mut canvas = Canvas::new(to, self.size.w, self.size.h, clip);
         canvas.copy(frozen);
         // With nothing chosen a click takes the whole screen, so none of it is dark.
-        if is_shown(self.chosen) {
-            for part in self.size.around(self.chosen) {
+        let lit = self.lit();
+        if is_shown(lit) {
+            for part in self.size.around(lit) {
                 canvas.fill(part, DIM);
             }
-            let (outer, middle, inner) = self.frame(self.chosen);
+            let (outer, middle, inner) = self.frame(lit);
             for part in outer.around(middle) {
                 canvas.fill(part, FRAME_EDGE);
             }
@@ -104,7 +134,7 @@ impl CaptureScreen {
     }
 
     fn bar_is_hidden(&self) -> bool {
-        is_shown(self.chosen) || encloses(&self.drawn)
+        self.from.is_some()
     }
 
     pub fn pointer_moved(&mut self, p: Point) -> Change {
@@ -113,22 +143,44 @@ impl CaptureScreen {
             return if self.tool == "free" { self.draw_on(p) } else { self.choose(Rect::between(from, p)) };
         }
         let hovered = self.bar.button_at(p);
+        let outline = self.outline_at(p);
         if hovered == self.hovered {
-            return Change::default();
+            return outline;
         }
         let redraw = [self.hovered, hovered].iter().flatten().fold(Rect::EMPTY, |all, i| all.union(self.bar.buttons[*i].1));
         self.hovered = hovered;
-        Change { redraw, outcome: None }
+        Change { redraw: redraw.union(outline.redraw), outcome: None }
+    }
+
+    fn outline_at(&mut self, p: Point) -> Change {
+        // It stays on the way to a button, so the screen does not get light and dark again.
+        if self.tool == "free" || self.bar.area.contains(p) {
+            return Change::default();
+        }
+        let window = self.windows.iter().find(|w| w.area.contains(p)).filter(|w| w.can_be_taken).map_or(Rect::EMPTY, |w| w.area);
+        let before = self.lit();
+        self.outlined = window;
+        self.changed_from(before)
     }
 
     pub fn pointer_pressed(&mut self, p: Point) -> Change {
         if self.bar.area.contains(p) {
             self.pressed_button = self.bar.button_at(p);
         } else {
+            // Only what was outlined can be taken, never something that nobody saw.
+            let before = self.lit();
+            if !self.outlined.contains(p) {
+                self.outlined = Rect::EMPTY;
+            }
             self.from = Some(p);
+            self.dragged = false;
+            self.chosen = Rect::EMPTY;
             if self.tool == "free" {
                 self.drawn = vec![p];
             }
+            // Without the bar, which would be in the way.
+            let redraw = self.changed_from(before).redraw.union(self.bar.area);
+            return Change { redraw, outcome: None };
         }
         Change::default()
     }
@@ -141,8 +193,19 @@ impl CaptureScreen {
                 let shape = std::mem::take(&mut self.drawn);
                 return Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Shape(shape)) };
             }
-            let area = if is_shown(self.chosen) { self.chosen } else { self.size };
-            return Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Area(area)) };
+            let area = match self.dragged {
+                true => self.chosen,
+                false if self.outlined.contains(p) => self.outlined,
+                false => self.size,
+            };
+            if is_shown(area) && self.drawn.len() < 2 {
+                return Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Area(area)) };
+            }
+            // Too small to be meant.
+            self.dragged = false;
+            self.outlined = Rect::EMPTY;
+            self.drawn.clear();
+            return Change { redraw: self.size, outcome: None };
         }
         let Some(i) = self.pressed_button.take().filter(|i| self.bar.button_at(p) == Some(*i)) else {
             return Change::default();
@@ -154,7 +217,9 @@ impl CaptureScreen {
             }
             Action::Tool(tool) => {
                 self.tool = tool.id;
-                Change { redraw: self.bar.area, outcome: None }
+                let before = self.lit();
+                self.outlined = Rect::EMPTY;
+                Change { redraw: self.changed_from(before).redraw.union(self.bar.area), outcome: None }
             }
             Action::More | Action::Color => Change::default(),
         }
@@ -181,11 +246,19 @@ impl CaptureScreen {
     }
 
     fn choose(&mut self, chosen: Rect) -> Change {
-        let before = std::mem::replace(&mut self.chosen, chosen);
-        let redraw = match (is_shown(before), is_shown(chosen)) {
+        let before = self.lit();
+        self.chosen = chosen;
+        self.dragged |= chosen.w > SMALLEST || chosen.h > SMALLEST;
+        self.changed_from(before)
+    }
+
+    fn changed_from(&self, before: Rect) -> Change {
+        let now = self.lit();
+        let redraw = match (is_shown(before), is_shown(now)) {
+            _ if before == now => Rect::EMPTY,
             (false, false) => Rect::EMPTY,
             // Between two selections only what one of them and its frame cover looks different.
-            (true, true) => self.frame(before).0.union(self.frame(chosen).0),
+            (true, true) => self.frame(before).0.union(self.frame(now).0),
             // The whole screen gets dark around it, or light again.
             _ => self.size,
         };
@@ -232,9 +305,34 @@ mod tests {
     }
 
     #[test]
+    fn a_click_takes_the_window_that_is_outlined() {
+        let window = |x, w, can_be_taken| Window { area: Rect::new(x, 200, w, 150), can_be_taken };
+        let all = vec![window(100, 50, false), window(50, 300, true), window(-200, 700, true)];
+        let click = |at: Point, to: Point| {
+            let mut s = screen();
+            s.set_windows(all.clone());
+            s.pointer_moved(at);
+            s.pointer_pressed(at);
+            s.pointer_released(to).outcome
+        };
+        let area = |x, y, w, h| Some(Outcome::Area(Rect::new(x, y, w, h)));
+        assert_eq!(click(p(60, 210), p(61, 211)), area(50, 200, 300, 150));
+        assert_eq!(click(p(400, 210), p(400, 210)), area(0, 200, 500, 150)); // only what is on the screen
+        assert_eq!(click(p(120, 210), p(120, 210)), area(0, 0, W, H)); // a menu covers the window
+        assert_eq!(click(p(60, 210), p(90, 260)), area(60, 210, 30, 50));
+        assert_eq!(click(p(60, 210), p(90, 211)), None); // a line, not an area
+        // One that was not shown before the click is not taken.
+        let mut s = screen();
+        s.set_windows(all.clone());
+        s.pointer_pressed(p(60, 210));
+        assert_eq!(s.pointer_released(p(60, 210)).outcome, area(0, 0, W, H));
+    }
+
+    #[test]
     fn drawing_only_what_changed_gives_the_same_picture_as_drawing_all() {
         let frozen: Vec<u32> = (0..W * H).map(|i| 0xFF00_0000 | (i as u32).wrapping_mul(2654435761) >> 8).collect();
         let (mut s, mut icons) = (screen(), IconCache::default());
+        s.set_windows(vec![Window { area: Rect::new(450, 150, 120, 200), can_be_taken: true }]);
         let all = Rect::new(0, 0, W, H);
         let mut shown = vec![0; frozen.len()];
         s.draw(&frozen, &mut shown, &mut icons, all);
@@ -242,7 +340,8 @@ mod tests {
         let moves = [p(button.x + 3, button.y + 3), p(5, 200), p(500, 200), p(501, 201), p(700, 390), p(650, 10), p(499, 199), p(501, 200), p(90, 350)];
         for (i, at) in moves.into_iter().enumerate() {
             if i == 3 {
-                s.pointer_pressed(p(500, 200));
+                let change = s.pointer_pressed(p(500, 200));
+                s.draw(&frozen, &mut shown, &mut icons, change.redraw);
             }
             let change = s.pointer_moved(at);
             if !change.redraw.is_empty() {
@@ -282,7 +381,8 @@ mod tests {
         let all = Rect::new(0, 0, W, H);
         let mut shown = vec![0; frozen.len()];
         s.draw(&frozen, &mut shown, &mut icons, all);
-        s.pointer_pressed(p(100, 100));
+        let change = s.pointer_pressed(p(100, 100));
+        s.draw(&frozen, &mut shown, &mut icons, change.redraw);
         let corners = [p(101, 100), p(300, 110), p(310, 300), p(150, 250), p(90, 320), p(-20, 200)];
         for at in corners {
             let change = s.pointer_moved(at);

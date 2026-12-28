@@ -10,6 +10,12 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub copy: bool,
+    /// The capture screen covers all monitors, not only the one with the pointer.
+    pub all_monitors: bool,
+    pub detect_windows: bool,
+    pub show_pointer: bool,
+    /// Leaves HDR and the graphics card alone, for PCs where that goes wrong.
+    pub compatible: bool,
     pub preview: bool,
     pub save: bool,
     pub file_name: String,
@@ -61,6 +67,10 @@ impl Settings {
         }
         Self {
             copy: matches!(number("AfterCapture", 1), 0 | 1),
+            all_monitors: on("OverlayCaptureAllMonitors", true),
+            detect_windows: number("WindowDetection", 1) != 0,
+            show_pointer: on("ShowCursor", false),
+            compatible: on("HdrCaptureCompatibleMode", false),
             preview: matches!(number("AfterCapture", 1), 1 | 2),
             save: on("SaveToFile", true),
             file_name: text("FileNameTemplate").unwrap_or(file_name::DEFAULT).to_owned(),
