@@ -1,0 +1,33 @@
+[package]
+name = "oddsnap-desktop"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+oddsnap-core = { path = "../core" }
+oddsnap-drawing = { path = "../drawing" }
+oddsnap-editor = { path = "../editor" }
+oddsnap-pages = { path = "../pages" }
+oddsnap-pictures = { path = "../pictures" }
+oddsnap-recording = { path = "../recording" }
+oddsnap-sounds = { path = "../sounds" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk4 = "0.10"
+gdk4-x11 = "0.10"
+libadwaita = "0.8"
+libloading = "0.8"
+x11rb = { version = "0.13", features = ["allow-unsafe-code", "composite", "cursor", "damage", "randr", "render", "resource_manager", "shape", "shm", "xfixes", "xinput", "xkb", "xtest"] }
+zbus = "5"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-core-text = "0.3"
+objc2-foundation = "0.3"
+objc2-quartz-core = "0.3"

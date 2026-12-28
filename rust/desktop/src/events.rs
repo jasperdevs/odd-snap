@@ -1,0 +1,86 @@
+//! The loop of the program: what happens outside its windows, what other threads want done here, and timers.
+
+use crate::system::events as system;
+
+/// A window of OddSnap, or of another program where that is said. Only a number, so it can go to other threads.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Handle(pub u64);
+pub const NO_WINDOW: Handle = Handle(0);
+
+impl Handle {
+    pub fn is_null(self) -> bool {
+        self == NO_WINDOW
+    }
+}
+
+/// What happens outside the windows.
+pub enum Event {
+    /// The keys of `shortcuts::take`, with its `id`.
+    Shortcut { id: i32, modifiers: u32, key: u32 },
+    /// Someone chooses a shortcut and pressed this one.
+    Keys(u32, u32),
+    /// On the icon.
+    Click(Mouse),
+    /// The menu of the icon is about to open, for systems that show it themselves. `tray::Tray::set_menu` fills it.
+    MenuOpens,
+    /// The entry of that menu with this `id`.
+    Chosen(usize),
+    /// The icon has to be made again, because what showed it started again.
+    IconGone,
+    /// Light and dark changed, or something else about how the system looks.
+    LooksChanged,
+    /// Other monitors, or other places or scales of them.
+    ScreensChanged,
+    Timer(usize),
+    /// The system ends the program after this, whatever it is doing.
+    Ends,
+    /// The system wants these files opened, for example because they were dropped on the icon of the program.
+    Open(Vec<std::path::PathBuf>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mouse {
+    Left,
+    Middle,
+    Right,
+}
+
+/// Before everything else. This thread is the main one from now on. An error, in English, when there is no screen.
+pub fn start(happened: fn(Event)) -> Result<(), String> {
+    system::start(happened)
+}
+
+/// Until `quit`.
+pub fn run() {
+    system::run();
+}
+
+/// The program ends after what happens now.
+pub fn quit() {
+    system::quit();
+}
+
+/// From any thread: does it on the main one, after what happens there now. Also while a menu or a question is open.
+pub fn post(act: impl FnOnce() + Send + 'static) {
+    system::post(Box::new(act));
+}
+
+/// What other threads wanted until now, for when the loop has ended.
+pub fn do_waiting() {
+    system::do_waiting();
+}
+
+/// `Event::Timer` comes again and again until it is stopped. One that runs already starts anew.
+pub fn timer(which: usize, milliseconds: u32) {
+    system::timer(which, milliseconds);
+}
+
+/// False when it was not running.
+pub fn stop_timer(which: usize) -> bool {
+    system::stop_timer(which)
+}
+
+/// Lets everything else happen until `is_done` says yes. For questions that are asked in the middle of something.
+pub fn wait_until(is_done: &dyn Fn() -> bool) {
+    system::wait_until(is_done);
+}

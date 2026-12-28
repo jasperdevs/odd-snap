@@ -1,0 +1,74 @@
+//! The monitors, pictures of them, and how the system looks.
+
+use crate::events::Handle;
+use crate::system::screen as system;
+use oddsnap_core::geometry::{Point, Rect};
+use oddsnap_core::image::Image;
+use oddsnap_core::look::Color;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Monitor {
+    /// The number that the system has for it.
+    pub id: u64,
+    pub area: Rect,
+    /// Without panels, docks and the menu bar.
+    pub work: Rect,
+    pub scale: f32,
+    pub is_main: bool,
+    /// Pictures in a second.
+    pub refresh_rate: u32,
+}
+
+/// The main one is first. Only empty without a screen.
+pub fn monitors() -> Vec<Monitor> {
+    system::monitors()
+}
+
+/// False when the user first has to allow it in the settings of the system.
+pub fn can_capture() -> bool {
+    system::can_capture()
+}
+
+/// Asks the user to allow it.
+pub fn ask_to_capture() {
+    system::ask_to_capture();
+}
+
+/// What is on the screen now, without the windows of OddSnap that are not in captures. What is outside of the monitors is
+/// black. `pointer`: with it. From any thread.
+pub fn grab(area: Rect, pointer: bool) -> Result<Image, String> {
+    system::grab(area, pointer)
+}
+
+/// One window without anything in front of or behind it, with its see-through corners. For any program.
+pub fn grab_window(window: Handle) -> Result<Image, String> {
+    system::grab_window(window)
+}
+
+/// What the pointer looks like, not multiplied, and where its corner is on the screen.
+pub fn pointer_picture() -> Option<(Image, Point)> {
+    system::pointer_picture()
+}
+
+pub fn is_dark() -> bool {
+    system::is_dark()
+}
+
+/// The color that the user chose for the system.
+pub fn accent() -> Option<Color> {
+    system::accent()
+}
+
+pub fn has_contrast() -> bool {
+    system::has_contrast()
+}
+
+/// The user turned movement off for the whole system.
+pub fn reduces_motion() -> bool {
+    system::reduces_motion()
+}
+
+/// A file with the picture behind the desktop. None for a plain color, or when reading it would ask the user something.
+pub fn wallpaper() -> Option<std::path::PathBuf> {
+    system::wallpaper()
+}

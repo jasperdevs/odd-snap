@@ -1,0 +1,48 @@
+//! Small questions to the system.
+
+use crate::events::Handle;
+use crate::system::this_pc as system;
+
+/// The language that the system shows its texts in, such as "fr-FR".
+pub fn language() -> String {
+    system::language()
+}
+
+/// Between whole numbers and the rest.
+pub fn decimal() -> char {
+    system::decimal()
+}
+
+/// A date and a time as the user wants them, short.
+pub fn date(moment: std::time::SystemTime) -> String {
+    system::date(moment)
+}
+
+pub fn time(moment: std::time::SystemTime) -> String {
+    system::time(moment)
+}
+
+/// Whether a game has the screen to itself.
+pub fn has_game() -> bool {
+    system::has_game()
+}
+
+/// The user is in a window of this program.
+pub fn is_in_front() -> bool {
+    system::is_in_front()
+}
+
+/// The window that has the keyboard, of any program.
+pub fn window_in_front() -> Handle {
+    system::window_in_front()
+}
+
+/// Memory that is free but still counts as that of this program.
+pub fn give_memory_back() {
+    system::give_memory_back();
+}
+
+/// The screen stays on until this is dropped.
+pub fn keep_awake(why: &str) -> impl Send + 'static {
+    system::keep_awake(why)
+}
