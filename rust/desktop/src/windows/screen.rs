@@ -1,0 +1,230 @@
+//! The monitors, and pictures of them.
+
+use super::graphics_card::GraphicsCard;
+use super::picture::Picture;
+use super::registry::setting;
+use super::surface::dpi_of;
+use super::{pointer, white};
+use crate::handle::Handle;
+use crate::screen::{is_compatible, Monitor};
+use oddsnap_core::canvas::make_opaque;
+use oddsnap_core::geometry::{Point, Rect};
+use oddsnap_core::image::Image;
+use oddsnap_core::light::is_black;
+use oddsnap_core::look::{Color, Look};
+use oddsnap_recording::windows::screen::{can_read_windows, read_monitor};
+use std::ptr::{null, null_mut};
+use std::sync::{Mutex, PoisonError};
+use windows_sys::core::BOOL;
+use windows_sys::Win32::Foundation::{LPARAM, RECT};
+use windows_sys::Win32::Graphics::Gdi::*;
+use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
+use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+/// Kept, because opening it takes longer than a picture.
+static CARD: Mutex<Option<GraphicsCard>> = Mutex::new(None);
+
+fn rect(r: RECT) -> Rect {
+    Rect::edges(r.left, r.top, r.right, r.bottom)
+}
+
+fn info_of(monitor: HMONITOR) -> Option<MONITORINFOEXW> {
+    // SAFETY: Windows gets the real size.
+    unsafe {
+        let mut info: MONITORINFOEXW = std::mem::zeroed();
+        info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+        (GetMonitorInfoW(monitor, &mut info.monitorInfo) != 0).then_some(info)
+    }
+}
+
+/// How often it shows a new picture. 0 and 1 stand for what the monitor does by itself.
+fn refresh_rate(name: &[u16; 32]) -> u32 {
+    // SAFETY: Windows gets the real size, and the name ends with a zero.
+    unsafe {
+        let mut mode: DEVMODEW = std::mem::zeroed();
+        mode.dmSize = size_of::<DEVMODEW>() as u16;
+        let found = EnumDisplaySettingsW(name.as_ptr(), ENUM_CURRENT_SETTINGS, &mut mode) != 0;
+        Some(mode.dmDisplayFrequency).filter(|rate| found && *rate > 1).unwrap_or(60)
+    }
+}
+
+pub fn monitors() -> Vec<Monitor> {
+    unsafe extern "system" fn add(monitor: HMONITOR, _: HDC, _: *mut RECT, list: LPARAM) -> BOOL {
+        (*(list as *mut Vec<HMONITOR>)).push(monitor);
+        1
+    }
+    let mut list: Vec<HMONITOR> = Vec::new();
+    // SAFETY: the list lives until EnumDisplayMonitors is done.
+    unsafe { EnumDisplayMonitors(null_mut(), null(), Some(add), &mut list as *mut Vec<HMONITOR> as LPARAM) };
+    let one = |monitor: HMONITOR| {
+        let info = info_of(monitor)?;
+        Some(Monitor {
+            id: monitor as usize as u64,
+            area: rect(info.monitorInfo.rcMonitor),
+            work: rect(info.monitorInfo.rcWork),
+            // SAFETY: a monitor that is gone gives the usual number.
+            scale: unsafe { dpi_of(monitor) } as f32 / 96.0,
+            is_main: info.monitorInfo.dwFlags & MONITORINFOF_PRIMARY != 0,
+            refresh_rate: refresh_rate(&info.szDevice),
+        })
+    };
+    let mut all: Vec<Monitor> = list.into_iter().filter_map(one).collect();
+    all.sort_by_key(|monitor| !monitor.is_main);
+    all
+}
+
+pub fn can_span() -> bool {
+    true
+}
+
+pub fn can_capture() -> bool {
+    true
+}
+
+pub fn ask_to_capture() {}
+
+pub fn grab(area: Rect, pointer: bool) -> Result<Image, String> {
+    let mut pixels = grab_all(area).ok_or("Windows gave no picture of the screen.")?;
+    if pointer {
+        pointer::draw(&mut pixels, area);
+    }
+    Ok(Image { pixels, width: area.w, height: area.h })
+}
+
+fn grab_all(area: Rect) -> Option<Vec<u32>> {
+    if is_compatible() {
+        return copy_from_screen(area);
+    }
+    let monitors: Vec<Monitor> = monitors().into_iter().filter(|monitor| !monitor.area.intersect(area).is_empty()).collect();
+    let mut card = CARD.lock().unwrap_or_else(PoisonError::into_inner);
+    if let [one] = &monitors[..] {
+        if one.area == area {
+            return grab_monitor(&mut card, one);
+        }
+    }
+    // Between monitors of different sizes there is nothing.
+    let mut all = vec![0xFF00_0000; usize::try_from(area.w).ok()? * usize::try_from(area.h).ok()?];
+    for monitor in &monitors {
+        let (picture, place) = (grab_monitor(&mut card, monitor)?, monitor.area);
+        let part = place.intersect(area);
+        for y in part.y..part.bottom() {
+            let from = (y - place.y) as usize * place.w as usize + (part.x - place.x) as usize;
+            let to = (y - area.y) as usize * area.w as usize + (part.x - area.x) as usize;
+            all[to..][..part.w as usize].copy_from_slice(&picture[from..][..part.w as usize]);
+        }
+    }
+    Some(all)
+}
+
+fn grab_monitor(card: &mut Option<GraphicsCard>, monitor: &Monitor) -> Option<Vec<u32>> {
+    if card.as_ref().is_none_or(GraphicsCard::is_gone) {
+        *card = GraphicsCard::new();
+    }
+    let (w, h) = (monitor.area.w as u32, monitor.area.h as u32);
+    let read = card.as_mut().and_then(|card| card.read(monitor.id as usize as HMONITOR, w, h));
+    let shows_something = |pixels: &Vec<u32>| !is_black(pixels, w as usize);
+    if read.as_ref().is_some_and(shows_something) {
+        return read;
+    }
+    let other = |only_hdr| read_monitor(monitor.area, only_hdr, white::level).ok().filter(shows_something);
+    // With HDR a copy of the screen has wrong colors, so it comes last.
+    if let Some(pixels) = other(true) {
+        return Some(pixels);
+    }
+    let copied = copy_from_screen(monitor.area);
+    if copied.as_ref().is_some_and(shows_something) {
+        return copied;
+    }
+    // Each way misses some games and videos. When all of them are black, the screen is.
+    other(false).or(read).or(copied)
+}
+
+fn copy_from_screen(area: Rect) -> Option<Vec<u32>> {
+    let picture = Picture::new(area.w, area.h)?;
+    // SAFETY: the DC is given back, and the picture is as large as what is copied.
+    let copied = unsafe {
+        let screen = GetDC(null_mut());
+        let copied = BitBlt(picture.dc, 0, 0, area.w, area.h, screen, area.x, area.y, SRCCOPY);
+        ReleaseDC(null_mut(), screen);
+        copied != 0
+    };
+    let mut pixels = picture.pixels().to_vec();
+    make_opaque(&mut pixels);
+    copied.then_some(pixels)
+}
+
+pub fn grab_window(window: Handle) -> Result<Image, String> {
+    if !can_read_windows() {
+        return Err("This Windows cannot give a window alone.".into());
+    }
+    let mut card = CARD.lock().unwrap_or_else(PoisonError::into_inner);
+    if card.as_ref().is_none_or(GraphicsCard::is_gone) {
+        *card = GraphicsCard::new();
+    }
+    card.as_ref().ok_or("There is no graphics card.")?.read_window(window.0 as usize as _)
+}
+
+pub fn pointer_picture() -> Option<(Image, Point)> {
+    pointer::picture()
+}
+
+pub fn is_dark() -> bool {
+    setting::<4>(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme") == Some([0; 4])
+}
+
+pub fn accent() -> Option<Color> {
+    let all = setting::<32>(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent", "AccentPalette")?;
+    // From light to dark. Windows itself uses the second one on dark and the fifth one on light.
+    let from = if is_dark() { 4 } else { 16 };
+    Some(Color::rgb(all[from], all[from + 1], all[from + 2]))
+}
+
+pub fn has_contrast() -> bool {
+    // SAFETY: the struct says its own size, and Windows fills it in.
+    unsafe {
+        let mut contrast: HIGHCONTRASTW = std::mem::zeroed();
+        contrast.cbSize = size_of::<HIGHCONTRASTW>() as u32;
+        SystemParametersInfoW(SPI_GETHIGHCONTRAST, contrast.cbSize, &mut contrast as *mut _ as _, 0) != 0 && contrast.dwFlags & HCF_HIGHCONTRASTON != 0
+    }
+}
+
+pub fn contrast_theme(scale: f32) -> Option<Look> {
+    let [window, text, chosen, on_chosen] = [COLOR_WINDOW, COLOR_WINDOWTEXT, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT].map(|which| {
+        // SAFETY: only asks for a number.
+        let [r, g, b, _] = unsafe { GetSysColor(which) }.to_le_bytes();
+        Color::rgb(r, g, b)
+    });
+    has_contrast().then(|| Look::of_contrast_theme(window, text, chosen, on_chosen, scale))
+}
+
+pub fn reduces_motion() -> bool {
+    let mut moves = 1i32;
+    // SAFETY: Windows writes one BOOL.
+    unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &mut moves as *mut i32 as _, 0) };
+    moves == 0
+}
+
+pub fn wallpaper() -> Option<std::path::PathBuf> {
+    let mut path = [0u16; 1024];
+    // SAFETY: Windows gets the real length.
+    unsafe { SystemParametersInfoW(SPI_GETDESKWALLPAPER, path.len() as u32, path.as_mut_ptr() as _, 0) };
+    let end = path.iter().position(|c| *c == 0)?;
+    Some(String::from_utf16_lossy(&path[..end]).into()).filter(|path: &std::path::PathBuf| path.is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_main_monitor_is_first() {
+        let all = monitors();
+        assert!(all.first().is_none_or(|monitor| monitor.is_main && monitor.refresh_rate > 1 && monitor.scale >= 1.0));
+        assert!(all.iter().all(|monitor| monitor.area.intersect(monitor.work) == monitor.work));
+    }
+
+    #[test]
+    fn a_window_that_is_not_there_gives_no_picture() {
+        assert!(grab_window(Handle(0)).is_err());
+    }
+}

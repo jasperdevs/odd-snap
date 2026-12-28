@@ -2,6 +2,7 @@
 
 pub mod beside;
 pub mod flash;
+pub mod overlay;
 pub mod pane_window;
 pub mod pin;
 pub mod preview;

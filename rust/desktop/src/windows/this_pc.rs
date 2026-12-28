@@ -3,13 +3,13 @@
 use super::surface::handle;
 use crate::handle::Handle;
 use std::ptr::{null, null_mut};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use windows_sys::Win32::Foundation::{FILETIME, SYSTEMTIME};
 use windows_sys::Win32::Globalization::{GetDateFormatEx, GetLocaleInfoEx, GetTimeFormatEx, GetUserDefaultUILanguage, LCIDToLocaleName, DATE_SHORTDATE, LOCALE_SDECIMAL, TIME_NOSECONDS};
 use windows_sys::Win32::System::Memory::{GetProcessHeap, HeapCompact};
 use windows_sys::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED};
 use windows_sys::Win32::System::ProcessStatus::K32EmptyWorkingSet;
-use windows_sys::Win32::System::Threading::GetCurrentProcess;
+use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
 use windows_sys::Win32::System::Time::FileTimeToSystemTime;
 use windows_sys::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow;
@@ -103,6 +103,18 @@ pub fn give_memory_back() {
     }
 }
 
+/// Since Windows started this program.
+pub fn running_for() -> Duration {
+    /// From 1601, where Windows starts counting, to 1970.
+    const EARLIER: Duration = Duration::from_secs(11_644_473_600);
+    let [mut start, mut end, mut system, mut user] = [FILETIME::default(); 4];
+    // SAFETY: Windows writes four times. If not, the start is 0.
+    unsafe { GetProcessTimes(GetCurrentProcess(), &mut start, &mut end, &mut system, &mut user) };
+    let start = u64::from(start.dwHighDateTime) << 32 | u64::from(start.dwLowDateTime);
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default() + EARLIER;
+    now.saturating_sub(Duration::from_nanos(start.saturating_mul(100)))
+}
+
 /// Before there are any windows, so that Windows does not make them larger by itself.
 pub fn use_real_pixels() {
     // The user can have told Windows to scale this program, which only a thread can refuse.
@@ -116,6 +128,14 @@ pub fn use_real_pixels() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_is_known_when_this_program_started() {
+        let before = running_for();
+        std::thread::sleep(Duration::from_millis(30));
+        let later = running_for() - before;
+        assert!(before < Duration::from_secs(3600) && later >= Duration::from_millis(20), "{before:?} {later:?}");
+    }
 
     #[test]
     fn dates_and_times_have_numbers() {

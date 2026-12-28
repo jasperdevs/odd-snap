@@ -71,6 +71,8 @@ pub struct Bar {
     pub buttons: Vec<(Action, Rect)>,
     /// What did not fit or is not pinned, for the menu behind "more".
     pub rest: Vec<Tool>,
+    tools: Vec<Tool>,
+    pinned: Vec<String>,
 }
 
 impl Bar {
@@ -105,7 +107,20 @@ impl Bar {
                 (action, place)
             })
             .collect();
-        Self { area, side, buttons, rest }
+        Self { area, side, buttons, rest, tools: tools.to_vec(), pinned: pinned.iter().map(|id| (*id).to_owned()).collect() }
+    }
+
+    /// The same one on another screen.
+    pub fn on(&self, screen: Rect, look: &Look) -> Self {
+        let pinned: Vec<&str> = self.pinned.iter().map(String::as_str).collect();
+        Self::new(&self.tools, &pinned, screen, self.side, look)
+    }
+
+    /// Where the pointer means the bar, which is a little more than what is seen of it.
+    pub fn reach(&self, look: &Look) -> Rect {
+        let mut reach = self.area.grow(look.px(8));
+        if self.side.is_upright() { reach.w += look.px(10) } else { reach.h += look.px(10) }
+        reach
     }
 
     pub fn button_at(&self, p: Point) -> Option<usize> {

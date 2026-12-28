@@ -28,6 +28,8 @@ pub enum Event {
     Ends,
     /// The system wants these files opened, for example because they were dropped on the icon of the program.
     Open(Vec<std::path::PathBuf>),
+    /// The user started the program again, and the system told this one instead of starting another. Only on macOS.
+    StartedAgain,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

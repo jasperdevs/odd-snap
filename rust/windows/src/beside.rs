@@ -1,6 +1,8 @@
 //! The small windows beside an area that is recorded or scrolled. None of them is in a picture of the screen, and only
 //! the bar takes the mouse.
 
+use crate::pane_window::held;
+use crate::readable;
 use crate::screen::{self, Monitor, Picture};
 use crate::text::WindowsFonts;
 use oddsnap_core::beside;
@@ -9,7 +11,10 @@ use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::icons::IconCache;
 use oddsnap_core::image::Image;
 use oddsnap_core::look::{Color, DIM};
+use oddsnap_core::readable::Readable;
+use std::cell::RefCell;
 use std::ptr::{null, null_mut};
+use std::rc::Rc;
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -102,6 +107,8 @@ pub struct Beside {
     pub controls: Controls,
     pub fonts: WindowsFonts,
     icons: IconCache,
+    /// What the bar shows now, for a screen reader.
+    readable: Rc<RefCell<Vec<Readable>>>,
 }
 
 impl Beside {
@@ -126,7 +133,7 @@ impl Beside {
         let sides = beside::sides(area, (2.0 * scale).round().max(1.0) as i32, line);
         let sides = sides.iter().filter_map(|side| Float::picture(Point { x: side.area.x, y: side.area.y }, &side.picture)).collect();
         let bar = Float::new(controls.area, on_message)?;
-        Some(Self { tip: None, bar, over: None, sides, dark, area, scale, controls, fonts, icons: IconCache::default() })
+        Some(Self { tip: None, bar, over: None, sides, dark, area, scale, controls, fonts, icons: IconCache::default(), readable: Rc::default() })
     }
 
     pub fn show(&mut self) {
@@ -140,7 +147,24 @@ impl Beside {
 
     pub fn draw(&mut self) {
         let picture = self.controls.picture(&mut self.icons, &mut self.fonts);
-        self.bar.show(Point { x: self.controls.area.x, y: self.controls.area.y }, &picture);
+        let corner = Point { x: self.controls.area.x, y: self.controls.area.y };
+        self.bar.show(corner, &picture);
+        *self.readable.borrow_mut() = self.controls.readable(corner);
+    }
+
+    /// For a bar that has the keyboard. None when the key means nothing here, else the button that was pressed with it.
+    pub fn key(&mut self, key: VIRTUAL_KEY) -> Option<Option<&'static str>> {
+        let forwards = match key {
+            VK_TAB => !held().shift,
+            VK_RIGHT => true,
+            VK_LEFT => false,
+            VK_RETURN | VK_SPACE => return self.controls.focused().map(Some),
+            _ => return None,
+        };
+        self.controls.step(forwards);
+        self.draw();
+        readable::tell_focus(self.bar.0, &self.readable.borrow());
+        Some(None)
     }
 
     pub fn set_status(&mut self, status: String) {
@@ -166,9 +190,9 @@ impl Beside {
         }
     }
 
-    /// Handles the mouse on the bar. None when the message is for someone else, else the answer for Windows and the
-    /// button that was clicked.
-    pub fn takes(&mut self, message: u32, w: WPARAM) -> Option<(LRESULT, Option<&'static str>)> {
+    /// Handles the mouse on the bar, and what a screen reader does with it. None when the message is for someone else,
+    /// else the answer for Windows and the button that was clicked.
+    pub fn takes(&mut self, message: u32, w: WPARAM, l: LPARAM) -> Option<(LRESULT, Option<&'static str>)> {
         let window = self.bar.0;
         let mut clicked = None;
         match message {
@@ -220,6 +244,16 @@ impl Beside {
                 unsafe { SetCursor(LoadCursorW(null_mut(), shape)) };
                 return Some((1, None));
             }
+            WM_KILLFOCUS => {
+                if self.controls.lose_keyboard() {
+                    self.draw();
+                }
+            }
+            WM_GETOBJECT => {
+                let buttons = self.readable.clone();
+                return readable::answer(window, w, l, "OddSnap", move || buttons.borrow().clone()).map(|answer| (answer, None));
+            }
+            readable::PRESS => clicked = self.controls.id_of(w),
             WM_MOUSEACTIVATE => return Some((MA_NOACTIVATE as LRESULT, None)),
             _ => return None,
         }

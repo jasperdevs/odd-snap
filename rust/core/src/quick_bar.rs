@@ -160,7 +160,12 @@ impl QuickBar {
 
     /// Enter or the space bar.
     pub fn choose(&self) -> Change {
-        Change { is_drawn: false, chosen: self.buttons.get(self.focused).map(|button| button.tool.id) }
+        self.choose_at(self.focused)
+    }
+
+    /// By its number in `readable`.
+    pub fn choose_at(&self, number: usize) -> Change {
+        Change { is_drawn: false, chosen: self.buttons.get(number).map(|button| button.tool.id) }
     }
 
     pub fn picture(&self, icons: &mut IconCache, fonts: &mut dyn Fonts) -> Image {

@@ -41,11 +41,11 @@ fn follow_the_look_of_windows() {
 fn picture_of(icon: &str, look: &Look, icons: &mut IconCache) -> Option<Picture> {
     let size = look.px(16);
     let mut picture = Picture::new(size, size)?;
-    let (ink, mask) = (u32::from(look.text.r), icons.get(icon, false, size));
+    let (ink, mask) = (look.text, icons.get(icon, false, size));
     for (pixel, cover) in picture.pixels_mut().iter_mut().zip(mask) {
         // Menus want colors that are multiplied by how solid they are.
-        let color = ink * u32::from(*cover) / 255;
-        *pixel = (u32::from(*cover) << 24) | (color * 0x01_0101);
+        let part = |color: u8| u32::from(color) * u32::from(*cover) / 255;
+        *pixel = u32::from(*cover) << 24 | part(ink.r) << 16 | part(ink.g) << 8 | part(ink.b);
     }
     Some(picture)
 }

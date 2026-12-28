@@ -11,7 +11,9 @@ use std::path::PathBuf;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
-    /// Covers its place above everything, also panels, docks and full screen programs, and takes the keyboard.
+    /// Covers its place above everything, also panels, docks and full screen programs, and takes the keyboard. Escape
+    /// comes also when the system does not give it that. Not in captures of others where the system can leave it out. Made
+    /// once: it is shown and hidden again and again.
     Cover,
     /// Small, without a frame, above everything and in no list of windows. It only takes the keyboard with `activate`.
     Float,
@@ -134,6 +136,11 @@ pub fn want_draw(window: Handle) {
 /// One color all over instead of a picture, for large windows. It can be see-through with `blends`.
 pub fn fill(window: Handle, color: Color) {
     system::fill(window, color);
+}
+
+/// The shadow that the system gives its windows, for a pinned capture. Windows has none for these.
+pub fn add_shadow(window: Handle) {
+    system::add_shadow(window);
 }
 
 /// How solid all of it is, from 0 to 1.

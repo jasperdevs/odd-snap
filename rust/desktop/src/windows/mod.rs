@@ -1,28 +1,34 @@
 //! Windows itself.
 
-pub mod clipboard;
+pub(crate) mod clipboard;
+mod cover;
 mod drag;
 pub mod events;
-pub mod files;
+pub(crate) mod files;
 mod flash;
 mod frames;
-pub mod input;
+mod graphics_card;
+pub(crate) mod input;
 pub mod letters;
-pub mod letters_typed;
-pub mod menu;
-pub mod open_with;
-pub mod picture;
+pub(crate) mod letters_typed;
+pub(crate) mod menu;
+pub(crate) mod open_with;
+pub(crate) mod picture;
+mod pointer;
 mod print;
-pub mod recorded;
-pub mod registry;
+mod readable;
+pub mod reading;
+pub(crate) mod recorded;
+pub(crate) mod registry;
+pub(crate) mod screen;
 pub mod secrets;
-pub mod shortcuts;
+pub(crate) mod shortcuts;
 pub mod sounds;
-pub mod surface;
-pub mod this_pc;
-pub mod tray;
-pub mod white;
-pub mod window_list;
+pub(crate) mod surface;
+pub(crate) mod this_pc;
+pub(crate) mod tray;
+pub(crate) mod white;
+pub(crate) mod window_list;
 mod window_parts;
 
 pub(crate) fn wide(text: &str) -> Vec<u16> {

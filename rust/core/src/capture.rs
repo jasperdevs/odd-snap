@@ -9,8 +9,11 @@ use crate::icons::IconCache;
 use crate::labels;
 use crate::parts;
 use crate::prompt::{Prompt, PromptBar};
+use crate::readable::{name_and_key, Readable};
 use crate::shape;
 use crate::text::Fonts;
+use crate::tool_menu::{Item, ToolMenu};
+use crate::tools::{Kind, ALL};
 use std::cell::RefCell;
 use std::rc::Rc;
 use crate::look::{Color, Look, DIM, FRAME_EDGE, FRAME_LINE};
@@ -78,10 +81,26 @@ pub struct Options {
     pub center_shape: CenterShape,
     /// In pixels of the picture.
     pub monitors: Vec<Rect>,
+    /// The same without taskbars. The bar goes to the one with the pointer.
+    pub works: Vec<Rect>,
+    /// Where the picture is on the screens.
+    pub origin: Point,
+    /// The language of the user is written that way.
+    pub right_to_left: bool,
     /// An area can be changed before it is taken. The texts are for "Capture" and "Cancel".
     pub adjust: Option<[String; 2]>,
     /// This is not for a screenshot. There is no bar with tools then.
     pub prompt: Option<Prompt>,
+}
+
+/// What a button of the bar or its menu says, in the language of the user.
+#[derive(Clone, Debug)]
+pub struct Named {
+    pub action: Action,
+    /// The name and the keys, like "Text  (T)".
+    pub tip: String,
+    /// Only the shortcut, for the menu.
+    pub key: String,
 }
 
 /// An area that is not taken yet.
@@ -128,8 +147,7 @@ pub struct CaptureScreen {
     tool: &'static str,
     color: Color,
     hovered: Option<usize>,
-    /// What each button of the bar does, in the language of the user.
-    tips: Vec<String>,
+    names: Vec<Named>,
     tip_is_shown: bool,
     pointer: Option<Point>,
     /// Whether Shift is down.
@@ -137,7 +155,10 @@ pub struct CaptureScreen {
     pressed_button: Option<usize>,
     /// A tool or the colors, until someone asks.
     pressed: Option<Action>,
-    wants_menu: Option<Rect>,
+    /// The tools that are not on the bar.
+    menu: Option<ToolMenu>,
+    /// The part of the screen that has the bar.
+    work: Rect,
     from: Option<Point>,
     /// It moved far enough from there to be no click.
     dragged: bool,
@@ -164,8 +185,11 @@ const HANDLE_REACH: i32 = 22;
 impl CaptureScreen {
     pub fn new(width: i32, height: i32, bar: Bar, look: Look, mut options: Options, fonts: Rc<RefCell<dyn Fonts>>) -> Self {
         let prompt = options.prompt.take().map(|prompt| PromptBar::new(prompt, &look, &mut *fonts.borrow_mut()));
+        let size = Rect::new(0, 0, width, height);
+        let middle = Point { x: bar.area.x + bar.area.w / 2, y: bar.area.y + bar.area.h / 2 };
+        let work = options.works.iter().find(|work| work.contains(middle)).copied().unwrap_or(size);
         Self {
-            size: Rect::new(0, 0, width, height),
+            size,
             look,
             options,
             fonts,
@@ -174,13 +198,14 @@ impl CaptureScreen {
             tool: "rect",
             color: Color::rgb(255, 0, 0),
             hovered: None,
-            tips: Vec::new(),
+            names: Vec::new(),
             tip_is_shown: false,
             pointer: None,
             shift: false,
             pressed_button: None,
             pressed: None,
-            wants_menu: None,
+            menu: None,
+            work,
             from: None,
             dragged: false,
             chosen: Rect::EMPTY,
@@ -209,14 +234,18 @@ impl CaptureScreen {
         self.shift = shift;
     }
 
-    /// One for each button of the bar.
-    pub fn set_tips(&mut self, tips: Vec<String>) {
-        self.tips = tips;
+    /// One for each tool and each other button.
+    pub fn set_names(&mut self, names: Vec<Named>) {
+        self.names = names;
+    }
+
+    fn name_of(&self, action: Action) -> Option<&Named> {
+        self.names.iter().find(|named| named.action == action)
     }
 
     /// Whether `show_tip` should be called a moment later, if the pointer is still there.
     pub fn waits_for_tip(&self) -> bool {
-        !self.tip_is_shown && self.is_over_button()
+        !self.tip_is_shown && self.menu.is_none() && self.is_over_button()
     }
 
     fn is_over_button(&self) -> bool {
@@ -225,7 +254,7 @@ impl CaptureScreen {
 
     pub fn show_tip(&mut self) -> Change {
         self.with_labels(|s| {
-            s.tip_is_shown = s.is_over_button();
+            s.tip_is_shown = s.menu.is_none() && s.is_over_button();
             Change::default()
         })
     }
@@ -242,7 +271,8 @@ impl CaptureScreen {
             }
             None if self.bar_is_hidden() => return None,
             None => {
-                let (text, button) = (self.tips.get(self.hovered?)?.clone(), self.bar.buttons[self.hovered?].1);
+                let (action, button) = self.bar.buttons[self.hovered?];
+                let text = self.name_of(action)?.tip.clone();
                 let size = labels::tip(&self.look, &mut *self.fonts.borrow_mut(), &text);
                 let anchor = self.bar.side.across(button, self.bar.area);
                 return Some((self.bar.side.place(anchor, size, self.look.px(8), self.look.px(4), self.size), text));
@@ -315,12 +345,42 @@ impl CaptureScreen {
             canvas.fill(Rect::edges(pointer.x, pointer.y + gap, pointer.x + 1, self.size.h), color);
         }
         if !size.is_empty() {
-            labels::draw_size(&mut canvas, &self.look, fonts, lit, self.detail(), size);
+            labels::draw_size(&mut canvas, &self.look, fonts, lit, self.detail().as_deref(), size);
         }
         if !lens.is_empty() {
             let pixel = |p: Point| self.size.contains(p).then(|| frozen[(p.y * self.size.w + p.x) as usize]);
             labels::draw_lens(&mut canvas, &self.look, fonts, lens, self.on_picture(pointer), self.tool == "picker", pixel);
         }
+    }
+
+    /// Over everything else, so after what is drawn by others.
+    pub fn draw_menu(&self, to: &mut [u32], icons: &mut IconCache, clip: Rect) {
+        if let Some(menu) = &self.menu {
+            menu.draw(&mut Canvas::new(to, self.size.w, self.size.h, clip), icons, &mut *self.fonts.borrow_mut());
+        }
+    }
+
+    /// The buttons that can be used now, for a screen reader.
+    pub fn readable(&self) -> Vec<Readable> {
+        if let Some(adjust) = &self.adjust {
+            return adjust.controls.readable(Point::default());
+        }
+        if let Some(prompt) = &self.prompt {
+            return if self.prompt_is_shown() { prompt.readable() } else { Vec::new() };
+        }
+        if self.bar_is_hidden() {
+            return Vec::new();
+        }
+        let button = |(action, place): &(Action, Rect)| {
+            let (name, shortcut) = self.name_of(*action).map_or(("", ""), |named| name_and_key(&named.tip));
+            let is_on = match action {
+                Action::Tool(tool) => tool.id == self.tool,
+                Action::More => self.menu.is_some(),
+                _ => false,
+            };
+            Readable { name: name.to_owned(), shortcut: shortcut.to_owned(), place: *place, is_on, ..Readable::default() }
+        };
+        self.bar.buttons.iter().map(button).chain(self.menu.iter().flat_map(ToolMenu::readable)).collect()
     }
 
     fn handles(&self, area: Rect) -> Vec<Point> {
@@ -343,7 +403,7 @@ impl CaptureScreen {
     pub fn is_over_bar(&self, p: Point) -> bool {
         match &self.prompt {
             Some(prompt) => prompt.has_buttons() && self.prompt_is_shown() && prompt.area.contains(p),
-            None => !self.bar_is_hidden() && self.bar.area.contains(p),
+            None => !self.bar_is_hidden() && self.bar.reach(&self.look).contains(p),
         }
     }
 
@@ -373,15 +433,30 @@ impl CaptureScreen {
 
     /// The tool draws on the picture. That is done by someone else.
     fn draws(&self) -> bool {
-        crate::tools::ALL.iter().any(|tool| tool.id == self.tool && tool.kind == crate::tools::Kind::Drawing)
+        ALL.iter().any(|tool| tool.id == self.tool && tool.kind == Kind::Drawing)
     }
 
     pub fn has_prompt(&self) -> bool {
         self.prompt.is_some()
     }
 
-    fn detail(&self) -> Option<&str> {
-        self.prompt.as_ref()?.detail()
+    /// Whether the right button ends it.
+    pub fn right_button_cancels(&self) -> bool {
+        self.prompt.as_ref().is_none_or(|prompt| prompt.prompt.right_button_cancels)
+    }
+
+    /// The menu with more tools is open. It gets the mouse and the keyboard first.
+    pub fn has_menu(&self) -> bool {
+        self.menu.is_some()
+    }
+
+    /// What is below the size: what a recording would be, or else where the pointer is on the screens.
+    fn detail(&self) -> Option<String> {
+        if let Some(prompt) = &self.prompt {
+            return prompt.detail().map(str::to_owned);
+        }
+        let p = self.pointer.map(|p| self.on_picture(p))?;
+        Some(format!("X {}  Y {}", self.options.origin.x + p.x, self.options.origin.y + p.y))
     }
 
     /// Where the bar or the prompt is.
@@ -399,9 +474,9 @@ impl CaptureScreen {
         let selection = if self.dragged { self.chosen } else { Rect::EMPTY };
         let place = |size, margin, beyond| labels::place(&self.look, pointer, selection, size, self.size, margin, beyond);
         // For a recording also the size of a window that a click takes.
-        let is_shown = is_shown(selection) && self.from.is_some() || self.detail().is_some() && self.from.is_none() && is_shown(self.lit());
+        let is_shown = is_shown(selection) && self.from.is_some() || self.prompt.as_ref().is_some_and(|prompt| prompt.detail().is_some()) && self.from.is_none() && is_shown(self.lit());
         let size = match is_shown {
-            true => place(labels::size_label(&self.look, &mut *self.fonts.borrow_mut(), self.lit(), self.detail()), 3, Rect::EMPTY),
+            true => place(labels::size_label(&self.look, &mut *self.fonts.borrow_mut(), self.lit(), self.detail().as_deref()), 3, Rect::EMPTY),
             false => Rect::EMPTY,
         };
         let is_picker = self.tool == "picker";
@@ -417,9 +492,13 @@ impl CaptureScreen {
     /// Does something and adds what changes because the labels follow the pointer.
     fn with_labels(&mut self, act: impl FnOnce(&mut Self) -> Change) -> Change {
         let state = |s: &Self| (s.labels(), s.guides_are_shown().then_some(s.pointer), s.tip().map_or(Rect::EMPTY, |(at, _)| at));
-        let before = state(self);
+        let menu = |s: &Self| s.menu.as_ref().map_or(Rect::EMPTY, |menu| menu.area);
+        let (before, menu_before) = (state(self), menu(self));
         let mut change = act(self);
         let after = state(self);
+        if menu_before != menu(self) {
+            change.redraw = change.redraw.union(menu_before).union(menu(self));
+        }
         if before != after || change.redraw != Rect::EMPTY {
             for part in [before.0 .0, before.0 .1, before.2, after.0 .0, after.0 .1, after.2] {
                 change.redraw = change.redraw.union(part);
@@ -444,6 +523,9 @@ impl CaptureScreen {
 
     pub fn cursor(&self) -> Cursor {
         let Some(p) = self.pointer else { return Cursor::Cross };
+        if self.menu.is_some() {
+            return Cursor::Arrow;
+        }
         let Some(adjust) = &self.adjust else {
             let over_format = self.prompt.as_ref().is_some_and(|prompt| prompt.hovered.is_some());
             return if !self.is_over_bar(p) { Cursor::Cross } else if over_format { Cursor::Hand } else { Cursor::Arrow };
@@ -468,6 +550,17 @@ impl CaptureScreen {
     pub fn key(&mut self, key: Key) -> Change {
         let shift = self.shift;
         self.with_labels(|s| {
+            if let Some(menu) = &mut s.menu {
+                let hovered = menu.hovered();
+                return match key {
+                    Key::Up | Key::Down => {
+                        menu.step(key == Key::Down);
+                        Change { redraw: menu.area, outcome: None }
+                    }
+                    Key::Enter => hovered.map_or_else(Change::default, |tool| s.use_action(Action::Tool(tool))),
+                    _ => Change::default(),
+                };
+            }
             if key == Key::Tab {
                 let Some(prompt) = s.prompt.as_mut().filter(|_| s.adjust.is_none() && s.from.is_none()) else { return Change::default() };
                 prompt.step(!shift);
@@ -498,6 +591,9 @@ impl CaptureScreen {
 
     /// The wheel over a window: away from the user goes to a part of it, and back out again.
     pub fn wheel(&mut self, inwards: bool, p: Point) -> Change {
+        if let Some(menu) = &mut self.menu {
+            return Change { redraw: if menu.wheel(inwards, p) { menu.area } else { Rect::EMPTY }, outcome: None };
+        }
         if !self.takes_windows() || self.prompt.is_some() || self.from.is_some() || self.adjust.is_some() || self.is_over_bar(p) {
             return Change::default();
         }
@@ -593,10 +689,58 @@ impl CaptureScreen {
     }
 
     pub fn pointer_moved(&mut self, p: Point) -> Change {
+        if let Some(menu) = &mut self.menu {
+            return Change { redraw: if menu.moved(p) { menu.area } else { Rect::EMPTY }, outcome: None };
+        }
         self.with_labels(|s| {
             s.pointer = Some(p);
-            s.moved(p)
+            let followed = s.bring_bar(p);
+            let moved = s.moved(p);
+            Change { redraw: moved.redraw.union(followed), ..moved }
         })
+    }
+
+    /// The bar goes to the monitor with the pointer. Gives what has to be drawn again.
+    fn bring_bar(&mut self, p: Point) -> Rect {
+        if self.bar_is_hidden() {
+            return Rect::EMPTY;
+        }
+        let Some(work) = self.options.works.iter().find(|work| work.contains(p)).filter(|work| **work != self.work) else { return Rect::EMPTY };
+        let before = self.bar.area;
+        self.work = *work;
+        self.bar = self.bar.on(self.work, &self.look);
+        (self.hovered, self.pressed_button, self.tip_is_shown) = (None, None, false);
+        before.union(self.bar.area)
+    }
+
+    /// The part of the screen that has the bar, without the taskbar.
+    pub fn work(&self) -> Rect {
+        self.work
+    }
+
+    /// The pointer went to something else than the capture screen, so nothing is under it.
+    pub fn pointer_left(&mut self) -> Change {
+        if self.is_choosing() || self.menu.is_some() {
+            return Change::default();
+        }
+        self.with_labels(|s| {
+            let before = s.lit();
+            (s.pointer, s.outlined, s.steps, s.tip_is_shown) = (None, Rect::EMPTY, 0, false);
+            let mut redraw = s.changed_from(before).redraw;
+            if let Some(i) = s.hovered.take() {
+                redraw = redraw.union(s.bar.buttons[i].1);
+            }
+            if let Some(prompt) = s.prompt.as_mut().filter(|prompt| prompt.hovered.is_some()) {
+                prompt.hovered = None;
+                redraw = redraw.union(prompt.area);
+            }
+            Change { redraw, outcome: None }
+        })
+    }
+
+    pub fn close_menu(&mut self) -> Change {
+        let menu = self.menu.take();
+        Change { redraw: menu.map_or(Rect::EMPTY, |menu| menu.area), outcome: None }
     }
 
     pub fn pointer_pressed(&mut self, p: Point) -> Change {
@@ -666,6 +810,14 @@ impl CaptureScreen {
     }
 
     fn pressed(&mut self, p: Point) -> Change {
+        if self.menu.as_ref().is_some_and(|menu| menu.area.contains(p)) {
+            return Change::default();
+        }
+        if self.menu.take().is_some() {
+            // Beside the menu a click only closes it, but another button of the bar works right away.
+            self.pressed_button = self.bar.button_at(p).filter(|i| self.bar.buttons[*i].0 != Action::More);
+            return Change::default();
+        }
         if let Some(adjust) = &mut self.adjust {
             if adjust.controls.pointer_pressed(p) {
                 return Change { redraw: adjust.controls.area, outcome: None };
@@ -709,6 +861,9 @@ impl CaptureScreen {
     }
 
     fn released(&mut self, p: Point) -> Change {
+        if let Some(menu) = &self.menu {
+            return menu.tool_at(p).map_or_else(Change::default, |tool| self.use_action(Action::Tool(tool)));
+        }
         if let Some(adjust) = &mut self.adjust {
             match adjust.controls.pointer_released(p) {
                 Some("take") => return self.key(Key::Enter),
@@ -752,19 +907,33 @@ impl CaptureScreen {
         let Some(i) = self.pressed_button.take().filter(|i| self.bar.button_at(p) == Some(*i)) else {
             return Change::default();
         };
-        self.pressed = Some(self.bar.buttons[i].0);
-        match self.bar.buttons[i].0 {
-            Action::Close => self.cancel(),
-            Action::Tool(tool) if tool.kind == crate::tools::Kind::Action => {
-                Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Start(tool.id)) }
-            }
-            Action::Tool(tool) => self.use_tool(tool.id),
-            Action::More => {
-                self.wants_menu = Some(self.bar.buttons[i].1);
-                Change::default()
-            }
-            Action::Color => Change::default(),
+        self.use_action(self.bar.buttons[i].0)
+    }
+
+    /// A button of the bar or a row of its menu.
+    fn use_action(&mut self, action: Action) -> Change {
+        self.pressed = Some(action);
+        self.menu = None;
+        match action {
+            Action::Close => return self.cancel(),
+            Action::Tool(tool) if tool.kind == Kind::Action => return Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Start(tool.id)) },
+            Action::Tool(tool) => return self.use_tool(tool.id),
+            Action::More => self.open_menu(),
+            Action::Color => {}
         }
+        Change::default()
+    }
+
+    fn open_menu(&mut self) {
+        let item = |tool: &crate::tools::Tool| {
+            let named = self.name_of(Action::Tool(*tool));
+            let name = named.map_or(tool.label, |named| name_and_key(&named.tip).0);
+            Item { tool: *tool, name: name.to_owned(), key: named.map_or_else(String::new, |named| named.key.clone()) }
+        };
+        let items = self.bar.rest.iter().map(item).collect();
+        let fonts = &mut *self.fonts.borrow_mut();
+        self.menu = Some(ToolMenu::new(items, self.tool, &self.bar, self.work, self.look, self.options.right_to_left, fonts));
+        self.tip_is_shown = false;
     }
 
     fn use_tool(&mut self, tool: &'static str) -> Change {
@@ -774,18 +943,20 @@ impl CaptureScreen {
         Change { redraw: self.changed_from(before).redraw.union(self.bar.area), outcome: None }
     }
 
-    /// From a menu or a shortcut. While something is dragged nothing changes.
+    /// From a shortcut. What was being dragged or changed is given up.
     pub fn choose_tool(&mut self, id: &str) -> Change {
-        match crate::tools::ALL.iter().find(|tool| tool.id == id) {
-            Some(tool) if tool.kind == crate::tools::Kind::Action => Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Start(tool.id)) },
-            Some(tool) if self.from.is_none() && self.adjust.is_none() => self.with_labels(|s| s.use_tool(tool.id)),
-            _ => Change::default(),
+        match ALL.iter().find(|tool| tool.id == id) {
+            Some(tool) if tool.kind == Kind::Action => Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Start(tool.id)) },
+            Some(tool) => self.with_labels(|s| {
+                let was_choosing = s.is_choosing();
+                (s.from, s.adjust, s.dragged, s.chosen) = (None, None, false, Rect::EMPTY);
+                (s.menu, s.pressed_button) = (None, None);
+                s.drawn.clear();
+                let change = s.use_tool(tool.id);
+                if was_choosing { Change { redraw: s.size, ..change } } else { change }
+            }),
+            None => Change::default(),
         }
-    }
-
-    /// Once after a click on "more": the button, for the menu with `bar().rest` below it.
-    pub fn take_menu(&mut self) -> Option<Rect> {
-        self.wants_menu.take()
     }
 
     pub fn cancel(&mut self) -> Change {
@@ -881,7 +1052,7 @@ mod tests {
 
     fn screen() -> CaptureScreen {
         let look = Look::new(true, Color::rgb(76, 194, 255), 1.0);
-        let options = Options { magnifier: true, guides: false, center_shape: CenterShape::Free, monitors: vec![Rect::new(0, 0, W, H)], adjust: None, prompt: None };
+        let options = Options { magnifier: true, guides: false, center_shape: CenterShape::Free, monitors: vec![Rect::new(0, 0, W, H)], works: vec![], origin: Point { x: 0, y: 0 }, right_to_left: false, adjust: None, prompt: None };
         let fonts = Rc::new(RefCell::new(crate::text::Boxes));
         CaptureScreen::new(W, H, Bar::new(&crate::tools::ALL, &PINNED, Rect::new(0, 0, W, H), crate::bar::Side::Top, &look), look, options, fonts)
     }
@@ -952,7 +1123,7 @@ mod tests {
     #[test]
     fn a_tip_comes_with_the_pointer_and_goes_away() {
         let mut s = screen();
-        s.set_tips((0..s.bar().buttons.len()).map(|i| format!("Tool {i}")).collect());
+        s.set_names(s.bar().buttons.iter().enumerate().map(|(i, (action, _))| Named { action: *action, tip: format!("Tool {i}"), key: String::new() }).collect());
         let middle = |s: &CaptureScreen, i: usize| {
             let b = s.bar().buttons[i].1;
             p(b.x + b.w / 2, b.y + b.h / 2)
@@ -1083,6 +1254,128 @@ mod tests {
         assert_eq!(s.pointer_released(p(close.x, close.y)).outcome, Some(Outcome::Cancelled));
     }
 
+    /// The middle of a button.
+    fn on(s: &CaptureScreen, wanted: Action) -> Point {
+        let b = s.bar().buttons.iter().find(|(action, _)| *action == wanted).unwrap().1;
+        p(b.x + b.w / 2, b.y + b.h / 2)
+    }
+
+    fn click(s: &mut CaptureScreen, at: Point) -> Change {
+        s.pointer_moved(at);
+        s.pointer_pressed(at);
+        s.pointer_released(at)
+    }
+
+    #[test]
+    fn the_menu_has_the_other_tools() {
+        let mut s = screen();
+        let more = on(&s, Action::More);
+        let opened = click(&mut s, more);
+        let menu = s.menu.as_ref().unwrap().area;
+        assert_eq!(opened.redraw.intersect(menu), menu);
+        assert_eq!((s.cursor(), s.waits_for_tip()), (Cursor::Arrow, false));
+        // "more" and any other place only close it, and nothing is chosen there.
+        assert_eq!(click(&mut s, more).outcome, None);
+        assert!(!s.has_menu());
+        click(&mut s, more);
+        assert_eq!((click(&mut s, p(20, 390)).outcome, s.has_menu()), (None, false));
+        // Another button works right away.
+        click(&mut s, more);
+        let free = s.bar().buttons.iter().map(|(action, _)| *action).find(|action| matches!(action, Action::Tool(tool) if tool.id == "free")).unwrap();
+        let free = on(&s, free);
+        click(&mut s, free);
+        assert_eq!((s.tool(), s.has_menu()), ("free", false));
+        // One of the menu, with the mouse and with the keyboard.
+        click(&mut s, more);
+        let rows = s.menu.as_ref().unwrap().readable();
+        let buttons = s.bar().buttons.len();
+        assert_eq!(s.readable().len(), buttons + rows.len());
+        let first = s.bar().rest[0];
+        click(&mut s, rows[0].middle());
+        assert_eq!((s.take_pressed(), s.has_menu()), (Some(Action::Tool(first)), false));
+        click(&mut s, more);
+        s.key(Key::Down);
+        s.key(Key::Down);
+        s.key(Key::Enter);
+        assert_eq!((s.take_pressed(), s.has_menu()), (Some(Action::Tool(s.bar().rest[1])), false));
+        click(&mut s, more);
+        s.choose_tool("rect");
+        assert_eq!((s.tool(), s.has_menu()), ("rect", false));
+    }
+
+    #[test]
+    fn the_bar_goes_to_the_monitor_with_the_pointer() {
+        let mut s = screen();
+        s.options.works = vec![Rect::new(0, 0, 500, 380), Rect::new(500, 0, 500, 400)];
+        s.work = s.options.works[0];
+        s.bar = s.bar.on(s.work, &s.look);
+        let before = s.bar().area;
+        assert!(before.right() <= 500);
+        s.pointer_moved(p(400, 300));
+        assert_eq!(s.bar().area, before);
+        s.pointer_pressed(p(400, 300));
+        s.pointer_moved(p(600, 350));
+        assert_eq!(s.bar().area, before); // not while an area is dragged
+        s.choose_tool("rect");
+        let change = s.pointer_moved(p(601, 350));
+        let after = s.bar().area;
+        assert_eq!((after.x, after.y), (before.x + 500, before.y));
+        assert_eq!(change.redraw.intersect(before.union(after)), before.union(after));
+        assert_eq!(s.work(), s.options.works[1]);
+        s.pointer_moved(p(550, -5)); // no monitor is there
+        assert_eq!(s.bar().area, after);
+    }
+
+    #[test]
+    fn nothing_is_shown_for_a_pointer_that_is_elsewhere() {
+        let mut s = screen();
+        let window = Rect::new(100, 100, 600, 250);
+        s.set_windows(vec![Window { area: window, can_be_taken: true }]);
+        s.pointer_moved(p(200, 200));
+        assert_eq!(s.lit(), window);
+        assert!(!s.labels().1.is_empty());
+        assert_eq!(s.pointer_left().redraw, s.size);
+        assert_eq!((s.lit(), s.labels()), (Rect::EMPTY, (Rect::EMPTY, Rect::EMPTY)));
+        s.pointer_moved(p(200, 200));
+        s.pointer_pressed(p(200, 200));
+        assert_eq!(s.pointer_left(), Change::default()); // the button is still down
+    }
+
+    #[test]
+    fn another_tool_gives_up_what_was_dragged() {
+        for adjust in [false, true] {
+            let mut s = screen();
+            s.options.adjust = adjust.then(|| ["Capture".into(), "Cancel".into()]);
+            s.pointer_pressed(p(100, 200));
+            s.pointer_moved(p(300, 300));
+            if adjust {
+                s.pointer_released(p(300, 300));
+            }
+            assert!(s.is_choosing());
+            assert_eq!(s.choose_tool("center").redraw, s.size);
+            assert_eq!((s.tool(), s.is_choosing(), s.lit()), ("center", false, Rect::EMPTY));
+            assert_eq!(s.pointer_released(p(300, 300)).outcome, None);
+        }
+    }
+
+    #[test]
+    fn the_label_also_says_where_the_pointer_is() {
+        let mut s = screen();
+        s.options.origin = p(-1920, 40);
+        s.pointer_pressed(p(100, 200));
+        s.pointer_moved(p(300, 300));
+        assert_eq!(s.detail().as_deref(), Some("X -1620  Y 340"));
+        assert!(!s.labels().0.is_empty());
+    }
+
+    #[test]
+    fn close_to_the_bar_is_on_the_bar() {
+        let s = screen();
+        let bar = s.bar().area;
+        assert!(s.is_over_bar(p(bar.x - 8, bar.y - 8)) && s.is_over_bar(p(bar.x, bar.bottom() + 17)));
+        assert!(!s.is_over_bar(p(bar.x - 9, bar.y)) && !s.is_over_bar(p(bar.x, bar.bottom() + 18)));
+    }
+
     #[test]
     fn freeform_draws_the_same_in_parts_and_gives_its_shape() {
         let frozen = vec![0xFF80_8080; (W * H) as usize];
@@ -1114,9 +1407,10 @@ mod tests {
         let look = Look::new(true, Color::rgb(76, 194, 255), 1.0);
         let screen = Rect::new(0, 0, W, H);
         let formats = ["GIF", "MP4", "WebM"][..formats].iter().map(|name| (name.to_string(), format!("{name}  60 FPS"))).collect();
-        let prompt = Prompt { text: "Drag".into(), monitor: screen, formats, chosen: 0, icon: "record", takes_windows: true, smallest: 10 };
+        let prompt = Prompt { text: "Drag".into(), monitor: screen, formats, chosen: 0, icon: "record", takes_windows: true, smallest: 10, right_button_cancels: true };
         let options = Options {
-            magnifier: true, guides: true, center_shape: CenterShape::Free, monitors: vec![screen], prompt: Some(prompt),
+            magnifier: true, guides: true, center_shape: CenterShape::Free, monitors: vec![screen], works: vec![],
+            origin: Point { x: 0, y: 0 }, right_to_left: false, prompt: Some(prompt),
             adjust: adjust.then(|| ["Record".into(), "Cancel".into()]),
         };
         let mut s = CaptureScreen::new(W, H, Bar::new(&crate::tools::ALL, &PINNED, screen, crate::bar::Side::Top, &look), look, options, Rc::new(RefCell::new(crate::text::Boxes)));
@@ -1147,8 +1441,8 @@ mod tests {
         s.pointer_moved(last);
         assert_eq!(s.cursor(), Cursor::Hand);
         s.pointer_pressed(last);
-        assert_eq!((s.pointer_released(last).outcome, s.detail()), (None, Some("WebM  60 FPS")));
-        assert!(s.key(Key::Tab).redraw.intersect(area) == area && s.detail() == Some("GIF  60 FPS"));
+        assert_eq!((s.pointer_released(last).outcome, s.detail()), (None, Some("WebM  60 FPS".into())));
+        assert!(s.key(Key::Tab).redraw.intersect(area) == area && s.detail().as_deref() == Some("GIF  60 FPS"));
         s.set_shift(true);
         s.key(Key::Tab);
         s.set_shift(false);

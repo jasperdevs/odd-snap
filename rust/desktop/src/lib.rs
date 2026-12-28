@@ -26,15 +26,17 @@ pub mod turn_cursor;
 
 pub use handle::{Handle, NO_WINDOW};
 
-/// Not there yet for Windows, where it is still part of the program.
-macro_rules! not_yet_for_windows {
-    ($($item:item)*) => { $(#[cfg(any(not(windows), feature = "made-up"))] $item)* };
-}
-
-not_yet_for_windows! {
-    pub mod screen;
-    pub use system::reading::SystemReader;
-}
+// The half that only thinks is tested on every system.
+#[cfg(any(test, all(target_os = "linux", not(feature = "made-up"))))]
+mod drawn_menu;
+#[cfg(any(test, all(unix, not(feature = "made-up"))))]
+mod key_file;
+#[cfg(all(test, not(target_os = "macos")))]
+#[path = "mac/rules/mod.rs"]
+mod mac_rules;
+#[cfg(any(test, all(target_os = "linux", not(feature = "made-up"))))]
+#[path = "linux/plain/mod.rs"]
+mod plain;
 
 pub mod clipboard;
 pub mod events;
@@ -42,7 +44,9 @@ pub mod files;
 pub mod input;
 pub mod menu;
 pub mod open_with;
+pub mod reading;
 pub mod recorded;
+pub mod screen;
 pub mod shortcuts;
 pub mod this_pc;
 pub mod tray;

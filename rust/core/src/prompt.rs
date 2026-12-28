@@ -3,6 +3,7 @@
 
 use crate::canvas::Canvas;
 use crate::geometry::{Point, Rect};
+use crate::readable::Readable;
 use crate::look::{Color, Look, CONTROL_RADIUS, SURFACE_RADIUS};
 use crate::text::{Fonts, Style};
 
@@ -19,6 +20,7 @@ pub struct Prompt {
     pub takes_windows: bool,
     /// An area has to be larger than this.
     pub smallest: i32,
+    pub right_button_cancels: bool,
 }
 
 pub struct PromptBar {
@@ -74,6 +76,17 @@ impl PromptBar {
 
     pub fn detail(&self) -> Option<&str> {
         self.prompt.formats.get(self.prompt.chosen).map(|(_, detail)| detail.as_str())
+    }
+
+    /// The formats, for a screen reader.
+    pub fn readable(&self) -> Vec<Readable> {
+        let one = |(i, (place, (name, _))): (usize, (&Rect, &(String, String)))| Readable {
+            name: name.clone(),
+            place: *place,
+            is_on: i == self.prompt.chosen,
+            ..Readable::default()
+        };
+        self.buttons.iter().zip(&self.prompt.formats).enumerate().map(one).collect()
     }
 
     pub fn draw(&self, to: &mut Canvas, look: &Look, fonts: &mut dyn Fonts) {

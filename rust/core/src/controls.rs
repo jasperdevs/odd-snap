@@ -219,6 +219,11 @@ impl Controls {
         self.focused.map(|i| self.buttons[i].0.id)
     }
 
+    /// By its number in `readable`.
+    pub fn id_of(&self, number: usize) -> Option<&'static str> {
+        self.buttons.get(number).map(|(button, _)| button.id)
+    }
+
     /// True when it was on a button.
     pub fn lose_keyboard(&mut self) -> bool {
         self.focused.take().is_some()

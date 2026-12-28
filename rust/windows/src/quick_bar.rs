@@ -1,6 +1,7 @@
 //! The window of the quick toolbar. What is in it comes from `oddsnap_core::quick_bar`.
 
 use crate::pane_window::{attach, held, on_message, show_cursor, Receiver, GONE};
+use crate::readable;
 use crate::screen::Picture;
 use crate::text::WindowsFonts;
 use oddsnap_core::geometry::Point;
@@ -9,7 +10,7 @@ use oddsnap_core::quick_bar::{Change, Move, QuickBar};
 use oddsnap_editor::Cursor;
 use std::cell::{Cell, RefCell};
 use std::ptr::{null, null_mut};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::{AC_SRC_ALPHA, AC_SRC_OVER, BLENDFUNCTION};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -22,6 +23,8 @@ type Done = Box<dyn FnOnce(Option<&'static str>)>;
 struct Open {
     window: Cell<HWND>,
     bar: RefCell<QuickBar>,
+    title: String,
+    me: Weak<Open>,
     icons: RefCell<IconCache>,
     fonts: RefCell<WindowsFonts>,
     chosen: Cell<Option<&'static str>>,
@@ -45,11 +48,13 @@ pub fn close() -> bool {
 pub fn open(bar: impl FnOnce(&mut WindowsFonts) -> QuickBar, title: &str, tips: &[String], done: impl FnOnce(Option<&'static str>) + 'static) -> bool {
     let mut fonts = WindowsFonts::default();
     let bar = bar(&mut fonts);
-    let (place, class, title) = (bar.place, crate::wide("OddSnapRustQuickBar"), crate::wide(title));
+    let (place, class, wide_title) = (bar.place, crate::wide("OddSnapRustQuickBar"), crate::wide(title));
     let areas: Vec<_> = bar.buttons().map(|(_, _, area)| area).collect();
-    let open = Rc::new(Open {
+    let open = Rc::new_cyclic(|me| Open {
         window: Cell::new(null_mut()),
         bar: RefCell::new(bar),
+        title: title.to_owned(),
+        me: me.clone(),
         icons: RefCell::default(),
         fonts: RefCell::new(fonts),
         chosen: Cell::new(None),
@@ -62,7 +67,7 @@ pub fn open(bar: impl FnOnce(&mut WindowsFonts) -> QuickBar, title: &str, tips: 
         let module = GetModuleHandleW(null());
         RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(on_message), hInstance: module, lpszClassName: class.as_ptr(), ..std::mem::zeroed() });
         let style = WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW;
-        let window = CreateWindowExW(style, class.as_ptr(), title.as_ptr(), WS_POPUP, place.x, place.y, place.w, place.h, null_mut(), null_mut(), module, null());
+        let window = CreateWindowExW(style, class.as_ptr(), wide_title.as_ptr(), WS_POPUP, place.x, place.y, place.w, place.h, null_mut(), null_mut(), module, null());
         if window.is_null() {
             return false;
         }
@@ -130,6 +135,12 @@ impl Receiver for Open {
                     done(self.chosen.get());
                 }
             }
+            WM_GETOBJECT => {
+                let me = self.me.clone();
+                let buttons = move || me.upgrade().and_then(|open| Some(open.bar.try_borrow().ok()?.readable())).unwrap_or_default();
+                return readable::answer(self.window.get(), w, l, &self.title, buttons);
+            }
+            readable::PRESS => self.act(|bar| bar.choose_at(w)),
             WM_SETCURSOR if l as u16 == HTCLIENT as u16 => {
                 let is_over = self.bar.try_borrow().is_ok_and(|bar| bar.is_over_button());
                 show_cursor(Some(if is_over { Cursor::Hand } else { Cursor::Arrow }));
@@ -174,6 +185,8 @@ impl Receiver for Open {
                     _ => return None,
                 };
                 self.act(|bar| bar.go(to));
+                let buttons = self.bar.borrow().readable();
+                readable::tell_focus(self.window.get(), &buttons);
             }
             _ => return None,
         }

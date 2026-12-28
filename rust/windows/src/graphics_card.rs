@@ -39,6 +39,9 @@ const LIGHT: u32 = 10;
 const ORDINARY_COLORS: u32 = 0;
 /// After this it is faster to copy the screen.
 const PATIENCE: Duration = Duration::from_millis(60);
+/// A copy of the screen has wrong colors with HDR, so that is worth more time.
+const PATIENCE_WITH_HDR: Duration = Duration::from_millis(180);
+const TIMED_OUT: HRESULT = 0x887A_0027_u32 as HRESULT;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -163,20 +166,29 @@ impl GraphicsCard {
     pub fn read(&mut self, monitor: HMONITOR, width: u32, height: u32) -> Option<Vec<u32>> {
         // SAFETY: the slots and types are those of dxgi.h, dxgi1_2.h, dxgi1_6.h and d3d11.h.
         unsafe {
-            let output = self.output(monitor)?;
-            let duplication = &output.duplication;
             let start = Instant::now();
+            let mut output = self.output(monitor)?;
+            let patience = if output.white.is_some() { PATIENCE_WITH_HDR } else { PATIENCE };
             // The first one can be only the pointer that moved, without a picture. That is common while a video or a
             // game draws straight to the screen: Windows first has to go back to composing the desktop.
-            while let Some(left) = PATIENCE.checked_sub(start.elapsed()).filter(|left| left.as_millis() > 0) {
+            while let Some(left) = patience.checked_sub(start.elapsed()).filter(|left| left.as_millis() > 0) {
                 let (mut frame, mut resource): (FrameInfo, _) = (std::mem::zeroed(), null_mut());
-                let result = call!(duplication, 8, fn(wait: u32, info: *mut FrameInfo, to: *mut *mut c_void) -> HRESULT)(
+                let result = call!(output.duplication, 8, fn(wait: u32, info: *mut FrameInfo, to: *mut *mut c_void) -> HRESULT)(
                     left.as_millis() as u32, &mut frame, &mut resource,
                 );
-                let resource = made(result, resource)?;
+                let Some(resource) = made(result, resource) else {
+                    if result == TIMED_OUT {
+                        return None;
+                    }
+                    // Lost, as when a game goes to another mode. A new one works, once the old one is gone.
+                    drop(output);
+                    std::thread::sleep(Duration::from_millis(5));
+                    output = self.output(monitor)?;
+                    continue;
+                };
                 let pixels = (frame.last_present != 0).then(|| self.copy(&resource, width, height, &output));
                 drop(resource);
-                call!(duplication, 14, fn() -> HRESULT)();
+                call!(output.duplication, 14, fn() -> HRESULT)();
                 if let Some(pixels) = pixels {
                     return pixels;
                 }

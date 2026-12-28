@@ -30,4 +30,5 @@ pub mod settings;
 pub mod shape;
 pub mod sheets;
 pub mod text;
+pub mod tool_menu;
 pub mod tools;

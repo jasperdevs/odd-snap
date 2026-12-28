@@ -58,7 +58,7 @@ pub fn release(most: i32) {
 }
 
 /// Windows shows no list of them, so it wants no name.
-pub fn take(id: i32, modifiers: u32, key: u32, _is_own: bool, _name: &str) -> bool {
+pub fn take(id: i32, _word: &'static str, modifiers: u32, key: u32, _is_own: bool, _name: &str) -> bool {
     let (window, keys) = (super::events::window(), (modifiers, key));
     // SAFETY: the window belongs to this thread.
     let is_free = unsafe { RegisterHotKey(window, id, modifiers | MOD_NOREPEAT, key) } != 0;

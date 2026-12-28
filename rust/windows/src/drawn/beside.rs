@@ -149,7 +149,9 @@ impl Inside {
     fn draw(&self) {
         let parts = &mut *self.parts.borrow_mut();
         let picture = parts.controls.picture(&mut parts.icons, &mut *fonts().borrow_mut());
-        put(self.bar.get(), corner(parts.controls.area), &picture);
+        let bar = corner(parts.controls.area);
+        put(self.bar.get(), bar, &picture);
+        surface::set_readable(self.bar.get(), parts.controls.readable(bar));
     }
 
     /// Something can come above the windows that stay on top, also one of the program that is captured.
@@ -209,8 +211,24 @@ impl Inside {
                     (self.hears)(Heard::Clicked(button));
                 }
             }
-            Input::Key { code, .. } => {
-                (self.hears)(Heard::Key(code));
+            Input::Focus(false) => {
+                let had_it = self.parts.borrow_mut().controls.lose_keyboard();
+                if had_it {
+                    self.draw();
+                }
+            }
+            Input::Key { code, held, .. } => {
+                if let Some(forwards) = match code {
+                    0x09 => Some(!held.shift),
+                    0x25 | 0x27 => Some(code == 0x27),
+                    _ => None,
+                } {
+                    self.parts.borrow_mut().controls.step(forwards);
+                    self.draw();
+                    return true;
+                }
+                let focused = self.parts.borrow().controls.focused().filter(|_| matches!(code, 0x0D | 0x20));
+                (self.hears)(focused.map_or(Heard::Key(code), Heard::Clicked));
                 return true;
             }
             _ => {}

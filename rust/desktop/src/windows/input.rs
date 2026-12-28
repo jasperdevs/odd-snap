@@ -24,6 +24,12 @@ pub fn is_key_down(key: u32) -> bool {
     unsafe { GetAsyncKeyState(key as i32) < 0 }
 }
 
+/// Down now, or pressed since this was asked last.
+pub fn was_pressed(key: u32) -> bool {
+    // SAFETY: only a number.
+    unsafe { GetAsyncKeyState(key as i32) != 0 }
+}
+
 /// As they were at the message that is handled now.
 pub fn held() -> Modifiers {
     // SAFETY: only a number.

@@ -181,7 +181,7 @@ fn inside(window: HWND) -> (i32, i32) {
 
 /// The bar with the title looks like the rest.
 fn colour(window: HWND, look: &Look) {
-    let (dark, s) = (u32::from(look.text.r > 128), look.surface);
+    let (dark, s) = (u32::from(look.is_dark()), look.surface);
     let title = u32::from(s.b) << 16 | u32::from(s.g) << 8 | u32::from(s.r);
     for (what, value) in [(DWMWA_USE_IMMERSIVE_DARK_MODE, dark), (DWMWA_CAPTION_COLOR, title)] {
         // SAFETY: both values are four bytes. Windows 10 knows no colours and says no.
@@ -382,7 +382,7 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
             SetWindowPos(window, null_mut(), to.left, to.top, to.right - to.left, to.bottom - to.top, SWP_NOZORDER | SWP_NOACTIVATE);
             follow();
         }
-        WM_SETTINGCHANGE | WM_DWMCOLORIZATIONCOLORCHANGED => follow(),
+        WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED | WM_DWMCOLORIZATIONCOLORCHANGED => follow(),
         // It is not in the taskbar, so it goes away and comes back from the tray.
         WM_SYSCOMMAND if w & 0xFFF0 == SC_MINIMIZE as usize => {
             ShowWindow(window, SW_HIDE);

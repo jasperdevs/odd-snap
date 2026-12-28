@@ -37,6 +37,22 @@ impl Turn {
     }
 }
 
+/// Whether nearly nothing is in a picture, which is what Windows gives for a game or a video that it cannot copy.
+/// Looks only at a few pixels.
+pub fn is_black(pixels: &[u32], width: usize) -> bool {
+    let height = pixels.len() / width.max(1);
+    let (across, down) = ((width / 12).max(1), (height / 12).max(1));
+    let (mut all, mut black) = (0, 0);
+    for y in (0..height).step_by(down) {
+        for pixel in pixels[y * width..][..width].iter().step_by(across) {
+            let [b, g, r, a] = pixel.to_le_bytes();
+            all += 1;
+            black += usize::from(a <= 4 || r <= 6 && g <= 6 && b <= 6);
+        }
+    }
+    black * 10 >= all * 9
+}
+
 /// The value of a number with 16 bits.
 fn half(bits: u16) -> f32 {
     let (exponent, part) = (i32::from(bits >> 10 & 31), f32::from(bits & 1023) / 1024.0);
@@ -91,6 +107,17 @@ impl Mapper {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_of_nothing_is_black() {
+        let mut pixels = vec![0xFF00_0000; 240 * 120];
+        assert!(is_black(&pixels, 240) && is_black(&[], 0));
+        pixels[..240 * 8].fill(0xFFFF_FFFF);
+        assert!(is_black(&pixels, 240)); // a bar at the top is not enough
+        pixels[..240 * 40].fill(0xFF20_2020);
+        assert!(!is_black(&pixels, 240));
+        assert!(is_black(&[0x00FF_FFFF; 100], 10)); // nothing is seen of it
+    }
 
     #[test]
     fn numbers_with_16_bits() {

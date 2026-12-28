@@ -267,7 +267,7 @@ impl Receiver for Pinned {
                 let look = look(w as u16 as f32 / 96.0, &*self.host);
                 self.act(|pin| pin.set_look(look, screens()));
             }
-            WM_DISPLAYCHANGE => {
+            WM_DISPLAYCHANGE | WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED => {
                 let look = look(self.scale(), &*self.host);
                 self.act(|pin| pin.set_look(look, screens()));
             }

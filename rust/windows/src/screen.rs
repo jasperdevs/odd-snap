@@ -1,11 +1,13 @@
 //! The monitor under the pointer, and a picture of it.
 
 use crate::graphics_card::GraphicsCard;
-use crate::pointer;
+use crate::{pane_window, pointer, white};
 use oddsnap_core::canvas::make_opaque;
 use oddsnap_core::geometry::Rect;
+use oddsnap_core::light::is_black;
 use oddsnap_core::look::{Color, Look};
 use oddsnap_core::settings::Settings;
+use oddsnap_recording::windows::screen::read_monitor;
 use std::ptr::{null, null_mut};
 use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{LPARAM, POINT, RECT};
@@ -112,10 +114,22 @@ pub fn grab(card: &mut Option<GraphicsCard>, monitor: &Monitor) -> Option<(Vec<u
         *card = GraphicsCard::new();
     }
     let (w, h) = (monitor.area.w as u32, monitor.area.h as u32);
-    if let Some(pixels) = card.as_mut().and_then(|card| card.read(monitor.handle, w, h)) {
+    let read = card.as_mut().and_then(|card| card.read(monitor.handle, w, h));
+    let shows_something = |pixels: &Vec<u32>| !is_black(pixels, w as usize);
+    if read.as_ref().is_some_and(shows_something) {
+        return read.map(|pixels| (pixels, true));
+    }
+    let other = |only_hdr| read_monitor(monitor.area, only_hdr, white::level).ok().filter(shows_something);
+    // With HDR a copy of the screen has wrong colors, so it comes last.
+    if let Some(pixels) = other(true) {
         return Some((pixels, true));
     }
-    copy_from_screen(monitor.area).map(|pixels| (pixels, false))
+    let copied = copy_from_screen(monitor.area);
+    if copied.as_ref().is_some_and(shows_something) {
+        return copied.map(|pixels| (pixels, false));
+    }
+    // Each way misses some games and videos. When all of them are black, the screen is.
+    other(false).or(read).map(|pixels| (pixels, true)).or(copied.map(|pixels| (pixels, false)))
 }
 
 pub fn copy_from_screen(area: Rect) -> Option<Vec<u32>> {
@@ -234,8 +248,16 @@ pub fn is_taskbar_dark() -> bool {
     setting::<4>(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme") != Some([1, 0, 0, 0])
 }
 
-/// Dark or light and the accent color, as chosen in the settings of Windows.
+/// Dark or light and the accent color, or a contrast theme, as chosen in the settings of Windows.
 pub fn look(scale: f32) -> Look {
+    if pane_window::has_contrast() {
+        let [window, text, chosen, on_chosen] = [COLOR_WINDOW, COLOR_WINDOWTEXT, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT].map(|which| {
+            // SAFETY: only asks for a number.
+            let [r, g, b, _] = unsafe { GetSysColor(which) }.to_le_bytes();
+            Color::rgb(r, g, b)
+        });
+        return Look::of_contrast_theme(window, text, chosen, on_chosen, scale);
+    }
     let dark = setting::<4>(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme") == Some([0; 4]);
     // From light to dark. Windows itself uses the second one on dark and the fifth one on light.
     let accent = setting::<32>(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent", "AccentPalette")

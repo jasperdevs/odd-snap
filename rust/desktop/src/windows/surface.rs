@@ -1,7 +1,7 @@
 use super::frames::FRAME;
 use super::letters_typed::{self, letter};
 use super::picture::Picture;
-use super::wide;
+use super::{cover, readable, wide};
 pub use super::flash::flash;
 use crate::surface::{InCaptures, Input, Kind, Listener, Start};
 use crate::Handle;
@@ -27,7 +27,9 @@ use windows_sys::Win32::UI::Shell::{DragAcceptFiles, DragFinish, DragQueryFileW}
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 /// The numbers of the timers of a window start here, so 0 can be one.
-const TIMERS: usize = 1;
+const TIMERS: usize = 1000;
+/// Looks whether something came above a window that covers the screen.
+const ON_TOP: usize = 1;
 
 pub fn of(window: Handle) -> HWND {
     window.0 as usize as HWND
@@ -48,6 +50,7 @@ struct Surface {
     wants_draw: Cell<bool>,
     cursor: Cell<Option<Cursor>>,
     caret: Cell<Option<Rect>>,
+    readable: Rc<RefCell<Vec<Readable>>>,
     typed: RefCell<Typed>,
     mouse: RefCell<Mouse>,
 }
@@ -165,6 +168,7 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
     };
     let (class, title) = (wide("OddSnapSurface"), wide(&title));
     let in_captures = start.in_captures;
+    let is_cover = start.kind == Kind::Cover;
     // SAFETY: the texts live until the window is made. It owns the box, which is freed when it is gone.
     let window = unsafe {
         let module = GetModuleHandleW(null());
@@ -199,6 +203,7 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
             wants_draw: Cell::default(),
             cursor: Cell::new(Some(Cursor::Arrow)),
             caret: Cell::default(),
+            readable: Rc::default(),
             typed: RefCell::default(),
             mouse: RefCell::default(),
         });
@@ -207,7 +212,8 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
         window
     };
     letters_typed::allow(window, false);
-    let stays_out = in_captures == InCaptures::Never || in_captures == InCaptures::Usually && KEEPS_OUT.get();
+    // Whoever shares the screen or records it never shows one that covers everything.
+    let stays_out = is_cover || in_captures == InCaptures::Never || in_captures == InCaptures::Usually && KEEPS_OUT.get();
     // SAFETY: the windows belong to this thread.
     unsafe {
         if stays_out && SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE) == 0 && in_captures == InCaptures::Never {
@@ -216,6 +222,9 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
         }
         if !owner.is_null() {
             EnableWindow(owner, 0);
+        }
+        if is_cover {
+            cover::no_transitions(window);
         }
     }
     Some(handle(window))
@@ -244,6 +253,9 @@ pub fn show(window: Handle, activates: bool) {
     let Some(surface) = get(window) else { return };
     surface.is_shown.set(true);
     let to = of(window);
+    if surface.start.kind == Kind::Cover {
+        return surface.cover();
+    }
     // SAFETY: the window belongs to this thread.
     unsafe {
         ShowWindow(to, if activates && surface.is_titled() { SW_SHOWNORMAL } else { SW_SHOWNOACTIVATE });
@@ -259,6 +271,12 @@ pub fn show(window: Handle, activates: bool) {
 pub fn hide(window: Handle) {
     let Some(surface) = get(window) else { return };
     surface.is_shown.set(false);
+    if surface.start.kind == Kind::Cover {
+        cover::end();
+        // SAFETY: as below. What it showed is not needed again.
+        unsafe { KillTimer(of(window), ON_TOP) };
+        surface.picture.take();
+    }
     // SAFETY: the window belongs to this thread.
     unsafe { ShowWindow(of(window), SW_HIDE) };
 }
@@ -299,6 +317,8 @@ pub fn draw(window: Handle, pixels: &[u32], size: (i32, i32), part: Rect) {
         }
     }
 }
+
+pub fn add_shadow(_window: Handle) {}
 
 pub fn fill(window: Handle, color: Color) {
     let Some(surface) = get(window) else { return };
@@ -443,12 +463,20 @@ pub fn stop_timer(window: Handle, which: usize) {
     unsafe { KillTimer(of(window), which + TIMERS) };
 }
 
-pub fn set_readable(_window: Handle, _parts: Vec<Readable>) {}
+pub fn set_readable(window: Handle, parts: Vec<Readable>) {
+    let Some(surface) = get(window) else { return };
+    let focused = |parts: &[Readable]| parts.iter().find(|part| part.has_focus).map(|part| (part.name.clone(), part.place));
+    let before = surface.readable.replace(parts);
+    let now = surface.readable.borrow();
+    if focused(&before) != focused(&now) {
+        readable::tell_focus(of(window), &now);
+    }
+}
 
 pub fn keep_out(keeps: bool) {
     KEEPS_OUT.set(keeps);
     let all = OPEN.with_borrow(Clone::clone);
-    for surface in all.iter().filter(|surface| surface.start.in_captures == InCaptures::Usually) {
+    for surface in all.iter().filter(|surface| surface.start.in_captures == InCaptures::Usually && surface.start.kind != Kind::Cover) {
         // SAFETY: the window belongs to this thread.
         unsafe { SetWindowDisplayAffinity(surface.window.get(), if keeps { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE }) };
     }
@@ -468,6 +496,27 @@ pub fn can_blend() -> bool {
 impl Surface {
     fn is_titled(&self) -> bool {
         matches!(self.start.kind, Kind::Titled { .. })
+    }
+
+    /// Shows one that covers the screen: drawn before anyone can see it, so it never flashes empty.
+    fn cover(&self) {
+        let window = self.window.get();
+        // SAFETY: the window belongs to this thread. Nothing is borrowed while Windows sends messages to it.
+        unsafe {
+            cover::begin(window);
+            cover::cloak(window, true);
+            SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_NOACTIVATE);
+            if let Some(picture) = &*self.picture.borrow() {
+                let dc = GetDC(window);
+                picture.show(dc, Rect::new(0, 0, picture.width, picture.height));
+                ReleaseDC(window, dc);
+            }
+            ValidateRect(window, null());
+            cover::cloak(window, false);
+            SetForegroundWindow(window);
+            SetFocus(window);
+            SetTimer(window, ON_TOP, cover::EVERY, None);
+        }
     }
 
     fn owner(&self) -> HWND {
@@ -729,9 +778,42 @@ impl Surface {
             WM_IME_ENDCOMPOSITION => {
                 self.tell(Input::Composing(String::new(), 0));
             }
+            WM_TIMER if w == ON_TOP => cover::stay_above(window),
+            // Clicks and letters would go to another program that the user cannot see.
+            WM_ACTIVATE if w as u16 == WA_INACTIVE as u16 && self.start.kind == Kind::Cover && self.is_shown.get() => {
+                PostMessageW(window, cover::TAKE_BACK, 0, 0);
+                return None;
+            }
+            cover::TAKE_BACK if self.is_shown.get() => {
+                SetForegroundWindow(window);
+                SetFocus(window);
+            }
+            cover::ESCAPE if self.is_shown.get() => {
+                self.tell(Input::Key { code: u32::from(VK_ESCAPE), held: held(), repeats: false });
+            }
             WM_TIMER => {
                 KillTimer(window, w);
                 self.tell(Input::Timer(w - TIMERS));
+            }
+            WM_GETOBJECT => {
+                let mut title = [0u16; 256];
+                let length = GetWindowTextW(window, title.as_mut_ptr(), title.len() as i32).max(0) as usize;
+                let title = if length == 0 { "OddSnap".to_owned() } else { String::from_utf16_lossy(&title[..length]) };
+                let parts = self.readable.clone();
+                // Windows that say nothing about themselves have what every window has.
+                if parts.borrow().is_empty() {
+                    return None;
+                }
+                return readable::answer(window, w, l, &title, move || parts.borrow().clone());
+            }
+            readable::PRESS => {
+                let place = self.readable.borrow().get(w).map(Readable::middle);
+                if let Some(at) = place {
+                    let on_screen = self.on_screen(at);
+                    self.tell(Input::Move { at, on_screen });
+                    self.tell(Input::Press { button: MouseButton::Left, at, on_screen, clicks: 1, is_pen: false });
+                    self.tell(Input::Release { button: MouseButton::Left, at, on_screen });
+                }
             }
             FRAME => {
                 self.tell(Input::Timer(w));
@@ -798,7 +880,7 @@ fn is_pen() -> bool {
     extra & 0xFFFF_FF00 == 0xFF51_5700 && extra & 0x80 == 0
 }
 
-fn files_of(list: *mut std::ffi::c_void) -> Vec<PathBuf> {
+pub fn files_of(list: *mut std::ffi::c_void) -> Vec<PathBuf> {
     // SAFETY: Windows gets the real length of the text.
     unsafe {
         let count = DragQueryFileW(list, u32::MAX, null_mut(), 0);

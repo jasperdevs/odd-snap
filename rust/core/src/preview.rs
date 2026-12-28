@@ -116,6 +116,7 @@ pub struct Preview {
     /// What it is or says, besides its buttons. The names are English.
     named: Vec<Readable>,
     points_at_action: bool,
+    action_name: String,
     has_file: bool,
     /// Its picture is only the first one, so there is nothing to print or read.
     is_recording: bool,
@@ -226,7 +227,8 @@ impl Preview {
             behavior.seconds = behavior.seconds.max(10.0);
         }
         let buttons = card.close.map(|place| (Button::Close, place)).into_iter().collect();
-        Self::made(card.picture, buttons, Some(card.action.unwrap_or(Rect::EMPTY)), card.named, look, behavior, false, now)
+        let made = Self::made(card.picture, buttons, Some(card.action.unwrap_or(Rect::EMPTY)), card.named, look, behavior, false, now);
+        Self { action_name: card.action_name, ..made }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -239,6 +241,7 @@ impl Preview {
             message,
             named,
             points_at_action: false,
+            action_name: String::new(),
             look,
             behavior,
             has_file: false,
@@ -276,7 +279,7 @@ impl Preview {
     pub fn take_over(&mut self, before: Self) {
         let new = std::mem::replace(self, before);
         (self.picture, self.look, self.buttons, self.behavior) = (new.picture, new.look, new.buttons, new.behavior);
-        (self.message, self.named) = (new.message, new.named);
+        (self.message, self.action_name, self.named) = (new.message, new.action_name, new.named);
         // Something else can be under the pointer now.
         (self.pressed, self.hovered, self.points_at_action) = (None, None, false);
     }
@@ -339,6 +342,10 @@ impl Preview {
         for part in &mut all {
             (part.name, part.help) = (translate(&part.name), translate(&part.help));
         }
+        if let Some(place) = self.message.filter(|action| !action.is_empty()) {
+            let action = Readable { has_focus: self.focused == Some(Press::Action), ..Readable::new(Role::Button, &self.action_name, "", place) };
+            all.insert(self.named.len(), action);
+        }
         all
     }
 
@@ -348,7 +355,7 @@ impl Preview {
         let all = self.readable(translate);
         // Buttons are on top of the rest.
         let part = all.into_iter().rev().find(|part| self.pointed_at && part.place.contains(self.pointer))?;
-        (!on_picture(&part)).then_some((part.place, part.help))
+        (!on_picture(&part) && !part.help.is_empty()).then_some((part.place, part.help))
     }
 
     /// What the keyboard can go to.

@@ -334,7 +334,7 @@ fn update(window: Handle) {
     if frame.gone {
         return close(window);
     }
-    surface::set_opacity(window, frame.opacity as f32);
+    surface::set_opacity(window, frame.opacity);
     put(window, at, &picture);
     match frame.again_in {
         Some(wait) if wait > 0.0 => surface::set_timer(window, CHANGE, (wait.ceil() as u32).max(10)),

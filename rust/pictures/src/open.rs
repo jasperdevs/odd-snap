@@ -11,7 +11,7 @@ pub const ENDINGS: [&str; 6] = ["png", "jpg", "jpeg", "bmp", "webp", "gif"];
 /// What a file can be written again as. A GIF would lose colors.
 pub const WRITABLE: [&str; 5] = ["png", "jpg", "jpeg", "bmp", "webp"];
 
-const NOT_READ: &str = "The file is not a picture OddSnap can read.";
+pub const NOT_READ: &str = "The file is not a picture OddSnap can read.";
 
 pub fn is_picture(path: &Path) -> bool {
     has_ending(path, &ENDINGS)

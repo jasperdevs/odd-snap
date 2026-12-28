@@ -19,6 +19,18 @@ pub fn is_key_down(key: u32) -> bool {
     system::is_key_down(key)
 }
 
+/// Whether it was pressed since this was asked last, where the system knows that. Else whether it is down now.
+#[cfg(all(windows, not(feature = "made-up")))]
+pub fn was_pressed(key: u32) -> bool {
+    system::was_pressed(key)
+}
+
+/// Whether it is down now.
+#[cfg(any(not(windows), feature = "made-up"))]
+pub fn was_pressed(key: u32) -> bool {
+    is_key_down(key)
+}
+
 pub fn held() -> Modifiers {
     system::held()
 }

@@ -123,8 +123,8 @@ pub fn start(start: Start) {
     }
     with(|run| run.windows.set_timer(TICK, SECOND));
     // Only until it records. From then on these keys belong to what is recorded.
-    shortcuts::take(START_NOW, 0, ENTER, false, "Start now");
-    shortcuts::take(CANCEL, 0, ESCAPE, false, "Cancel");
+    shortcuts::take(START_NOW, "_startNow", 0, ENTER, false, "Start now");
+    shortcuts::take(CANCEL, "_cancelStart", 0, ESCAPE, false, "Cancel");
 }
 
 impl Run {

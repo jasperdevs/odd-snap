@@ -390,6 +390,15 @@ fn find_output(card: &Card, monitor: HMONITOR) -> Result<IDXGIOutput1> {
     Err(Error::new("The monitor is not on the graphics card used for recording."))
 }
 
+/// One picture of a whole monitor, for one that cannot be read in a faster way. `area` is all of it.
+pub fn read_monitor(area: Rect, only_hdr: bool, white: White) -> Result<Vec<u32>> {
+    let _pixels = super::RealPixels::new();
+    let monitor = find_monitors(area)?.into_iter().find(|monitor| monitor.place == area && (monitor.is_hdr || !only_hdr));
+    let monitor = monitor.ok_or_else(|| Error::new("There is no such monitor."))?;
+    let reader = Reader::new(&Card::new()?, monitor, area, white(&monitor.name))?;
+    if reader.has_picture { Ok(reader.pixels) } else { Err(Error::new("The monitor gave no picture.")) }
+}
+
 enum Of {
     Monitor(HMONITOR),
     Window(HWND),

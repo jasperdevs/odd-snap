@@ -261,16 +261,20 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
         }
         FAILED => cancel(),
         WM_TIMER if w == FINISH => finish(),
-        WM_KEYDOWN => match w as u16 {
-            VK_RETURN => act("finish"),
-            VK_ESCAPE => act("cancel"),
-            VK_DOWN => hold(),
-            VK_SPACE if with(|run| run.manual) == Some(true) => act("take"),
-            _ => {}
+        WM_KEYDOWN => match (with(|run| run.windows.key(w as u16)).flatten(), w as u16) {
+            (Some(Some(button)), _) => act(button),
+            (Some(None), _) => {}
+            (None, key) => match key {
+                VK_RETURN => act("finish"),
+                VK_ESCAPE => act("cancel"),
+                VK_DOWN => hold(),
+                VK_SPACE if with(|run| run.manual) == Some(true) => act("take"),
+                _ => {}
+            },
         },
         // Nothing to type into here, so nothing for Windows to beep about.
         WM_CHAR => {}
-        _ => match with(|run| run.windows.takes(message, w)).flatten() {
+        _ => match with(|run| run.windows.takes(message, w, l)).flatten() {
             Some((answer, clicked)) => {
                 if let Some(button) = clicked {
                     act(button);

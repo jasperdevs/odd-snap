@@ -25,6 +25,7 @@ thread_local! {
 
 /// Before everything else. This thread is the main one from now on. An error when Windows does not allow it.
 pub fn start(happened: fn(Event)) -> Result<(), String> {
+    super::this_pc::use_real_pixels();
     let class = super::wide("OddSnapRustTray");
     // SAFETY: the texts live until the window is made.
     let window = unsafe {

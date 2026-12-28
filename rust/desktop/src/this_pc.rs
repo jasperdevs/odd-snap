@@ -37,6 +37,19 @@ pub fn window_in_front() -> Handle {
     system::window_in_front()
 }
 
+/// Since this program was started.
+#[cfg(all(windows, not(feature = "made-up")))]
+pub fn running_for() -> std::time::Duration {
+    system::running_for()
+}
+
+/// Since the first time that this was asked, which `main` does.
+#[cfg(any(not(windows), feature = "made-up"))]
+pub fn running_for() -> std::time::Duration {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed()
+}
+
 /// Memory that is free but still counts as that of this program.
 pub fn give_memory_back() {
     system::give_memory_back();

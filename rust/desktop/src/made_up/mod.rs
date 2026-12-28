@@ -188,6 +188,8 @@ pub mod surface {
         with(window, |made| made.color = Some(color));
     }
 
+    pub fn add_shadow(_window: Handle) {}
+
     pub fn keep_out(_keeps: bool) {}
 
     pub fn set_opacity(window: Handle, opacity: f32) {
@@ -322,6 +324,10 @@ pub mod screen {
         false
     }
 
+    pub fn can_span() -> bool {
+        true
+    }
+
     pub fn wallpaper() -> Option<std::path::PathBuf> {
         None
     }
@@ -381,7 +387,7 @@ pub mod shortcuts {
 
     pub fn release(_most: i32) {}
 
-    pub fn take(_id: i32, _modifiers: u32, _key: u32, _is_own: bool, _name: &str) -> bool {
+    pub fn take(_id: i32, _word: &'static str, _modifiers: u32, _key: u32, _is_own: bool, _name: &str) -> bool {
         true
     }
 
@@ -668,7 +674,24 @@ pub mod letters {
 }
 
 pub mod reading {
-    pub struct SystemReader;
+    use oddsnap_core::image::Image;
+    use oddsnap_core::read_text::Line;
+
+    pub fn read(_image: &Image, _chosen: &str, _own: &str) -> Result<String, String> {
+        Ok(String::new())
+    }
+
+    pub fn lines(_image: &Image, _chosen: &str, _own: &str) -> Result<Vec<Line>, String> {
+        Ok(Vec::new())
+    }
+
+    pub fn longest_side() -> i32 {
+        16384
+    }
+
+    pub fn languages() -> Vec<(String, String)> {
+        vec![("en-US".into(), "English".into())]
+    }
 }
 
 pub mod secrets {

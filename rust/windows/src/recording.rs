@@ -256,7 +256,7 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: L
         WM_TIMER if w == TICK => tick(),
         WM_HOTKEY if w == START_NOW as usize => begin(),
         WM_HOTKEY => press("cancel"),
-        _ => match with(|run| run.windows.takes(message, w)).flatten() {
+        _ => match with(|run| run.windows.takes(message, w, l)).flatten() {
             Some((answer, clicked)) => {
                 if let Some(button) = clicked {
                     press(button);

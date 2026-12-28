@@ -99,9 +99,9 @@ pub(super) fn start(app: &App, format: Option<Recorded>) {
         return extras::tell_no_ffmpeg(app, "Video recording needs FFmpeg", body);
     }
     let Some(monitor) = Monitor::under_pointer() else { return };
-    let Some((picture, area)) = app.grab(&monitor, true) else {
-        return app.tell_error("Recording error", "OddSnap could not start recording. Try again, or check Settings -> Recording.", "");
-    };
+    let failed = || app.tell_error("Recording error", "OddSnap could not start recording. Try again, or check Settings -> Recording.", "");
+    overlay::was_escape_pressed();
+    let Some((picture, area)) = app.grab(&monitor, true) else { return failed() };
     // Without FFmpeg there is nothing to switch to.
     let formats = if ffmpeg.is_some() { Recorded::ALL.to_vec() } else { vec![Recorded::Gif] };
     let takes_windows = app.settings.borrow().detect_windows;
@@ -114,14 +114,18 @@ pub(super) fn start(app: &App, format: Option<Recorded>) {
         icon: "record",
         takes_windows,
         smallest: SMALLEST,
+        right_button_cancels: true,
     };
     let adjust = settings.adjust_area.then(|| [app.text("Record"), app.text("Cancel")]);
     let behind = this_pc::window_in_front();
     *app.wanted.borrow_mut() = Some(Wanted { formats, settings, ffmpeg, behind });
     app.area.set(area);
     app.sounds.prepare_record_start();
-    let start = Start { tool: "rect", tip: &|_| String::new(), adjust, prompt: Some(prompt), settings: edit::settings_of_app(), words: edit::words() };
-    app.overlay.open(&monitor, area, picture, &app.settings.borrow(), start);
+    let start = Start { tool: "rect", names: Vec::new(), right_to_left: false, adjust, prompt: Some(prompt), settings: edit::settings_of_app(), words: edit::words() };
+    let is_open = app.overlay.open(&monitor, area, picture, &app.settings.borrow(), start);
+    if !is_open {
+        failed();
+    }
 }
 
 /// `area` is on the screen.

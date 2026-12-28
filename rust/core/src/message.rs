@@ -34,6 +34,8 @@ pub struct Card {
     pub picture: Image,
     pub close: Option<Rect>,
     pub action: Option<Rect>,
+    /// What it says, in the language of the user.
+    pub action_name: String,
     /// What is on it besides these two. Its names are English.
     pub named: Vec<Readable>,
 }
@@ -256,7 +258,7 @@ pub fn draw(message: &Message, look: &Look, fonts: &mut dyn Fonts, icons: &mut I
         place
     });
     let close = can_close.then(|| turned(Rect::new(w - px(12) - px(32) + px(4), px(8), px(32), px(32))));
-    Card { picture: Image { pixels, width: w, height: h }, close, action, named }
+    Card { picture: Image { pixels, width: w, height: h }, close, action, action_name: message.action.clone().unwrap_or_default(), named }
 }
 
 #[cfg(test)]

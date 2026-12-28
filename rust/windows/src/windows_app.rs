@@ -20,7 +20,7 @@ use crate::graphics_card::GraphicsCard;
 use crate::history::{self, Worker};
 use crate::program::Program;
 use crate::flash::{self, Shape};
-use crate::overlay::{Overlay, Start};
+use crate::overlay::{self, Overlay, Start};
 use crate::screen::{self, Monitor};
 use crate::tray::Tray;
 use crate::menu::{self, Item};
@@ -28,7 +28,7 @@ use crate::events::{self, Event, Handle, Mouse, NO_WINDOW};
 use oddsnap_desktop::caught;
 use crate::{clipboard, clipboard_read, files, ocr, preview, recent, recording, scrolling, shortcuts, this_pc, unseen, window_list};
 use oddsnap_core::bar::Action;
-use oddsnap_core::capture::Outcome;
+use oddsnap_core::capture::{Named, Outcome};
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::corners;
 use oddsnap_core::image::{Format, Image};
@@ -40,8 +40,8 @@ use oddsnap_core::message::{Kind, Message};
 use oddsnap_core::read_text::short;
 use oddsnap_core::settings::Settings;
 use oddsnap_drawing::Document;
-use oddsnap_editor::CaptureBoard;
-use oddsnap_core::tools::{arrange, icon_of, Kind as ToolKind, Tool};
+use oddsnap_editor::{toolset, CaptureBoard};
+use oddsnap_core::tools::{arrange, icon_of, Kind as ToolKind, Tool, ALL};
 use oddsnap_history::{Kind as Captured, NoteKind};
 use oddsnap_languages::{content_code, Arg, Texts};
 use oddsnap_pages::AI_REDIRECT;
@@ -186,7 +186,7 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
             app.log.warning("clipboard.set: Windows did not let OddSnap write to the clipboard");
         }
     });
-    let Some(overlay) = Overlay::new(finish, more_tools) else { return ExitCode::FAILURE };
+    let Some(overlay) = Overlay::new(finish) else { return ExitCode::FAILURE };
     let log = Arc::new(Log::new(program.places.logs(), files::now));
     let to = log.clone();
     caught::listen(move |mistake| to.error(mistake), |why| {
@@ -449,19 +449,20 @@ impl App {
         }
     }
 
-    fn tip(&self, action: &Action) -> String {
-        match action {
-            Action::Tool(tool) if tool.kind == ToolKind::Drawing => {
-                oddsnap_editor::toolset::tip(tool, &self.text(tool.label), &oddsnap_editor::toolset::shortcuts(&self.values.borrow().to_json()), false)
+    /// What the buttons of the capture bar and its menu say.
+    fn names(&self) -> Vec<Named> {
+        let of_drawing = toolset::shortcuts(&self.values.borrow().to_json());
+        let named = |action, tip: String, key: Option<String>| Named { action, tip, key: key.unwrap_or_default() };
+        let of_tool = |tool: &Tool| {
+            let (action, name) = (Action::Tool(*tool), self.text(tool.label));
+            if tool.kind == ToolKind::Drawing {
+                return named(action, toolset::tip(tool, &name, &of_drawing, false), toolset::shortcut_of(tool, &of_drawing));
             }
-            Action::Tool(tool) => match self.shortcut(tool.id) {
-                Some(shortcut) => format!("{}  ({shortcut})", self.text(tool.label)),
-                None => self.text(tool.label),
-            },
-            Action::More => self.text("More tools"),
-            Action::Color => self.text("Color"),
-            Action::Close => self.text("Close (Esc)"),
-        }
+            let key = self.shortcut(tool.id);
+            named(action, key.as_ref().map_or_else(|| name.clone(), |key| format!("{name}  ({key})")), key.clone())
+        };
+        let others = [(Action::More, "More tools"), (Action::Color, "Color"), (Action::Close, "Close (Esc)")];
+        ALL.iter().map(of_tool).chain(others.map(|(action, tip)| named(action, self.text(tip), None))).collect()
     }
 
     /// What was chosen while drawing, like the color. By the names in the settings file.
@@ -530,7 +531,7 @@ impl App {
 
     /// Only for files that can be see-through.
     fn round_corners(&self, image: &mut Image, window: Handle) {
-        if !matches!(self.settings.borrow().format, Format::Png) || !can_read_windows() {
+        if !matches!(self.settings.borrow().format, Format::Png | Format::Webp) || !can_read_windows() {
             return;
         }
         let card = self.card.borrow();
@@ -671,15 +672,20 @@ fn later(command: &str) {
 fn choose_area(app: &App, command: &str) {
     let began = Instant::now();
     let Some(monitor) = Monitor::under_pointer() else { return };
-    let Some((picture, area)) = app.grab(&monitor, app.settings.borrow().all_monitors) else {
-        return app.tell_error("Capture error", "OddSnap could not start the capture overlay. Try again, or check capture settings.", "");
-    };
+    let failed = || app.tell_error("Capture error", "OddSnap could not start the capture overlay. Try again, or check capture settings.", "");
+    overlay::was_escape_pressed();
+    let Some((picture, area)) = app.grab(&monitor, app.settings.borrow().all_monitors) else { return failed() };
     let tool = if command.starts_with('_') || command == USUAL { app.settings.borrow().first_tool } else { command };
     let adjust = app.settings.borrow().adjust.then(|| [app.text("Capture"), app.text("Cancel")]);
     let detail = format!("{}x{} mode={tool}", area.w, area.h);
     app.log.took("perf.capture.overlay-screenshot", began.elapsed(), 80, &detail);
     app.area.set(area);
-    app.overlay.open(&monitor, area, picture, &app.settings.borrow(), Start { tool, tip: &|action| app.tip(action), adjust, prompt: None, settings: edit::settings_of_app(), words: edit::words() });
+    let right_to_left = app.texts.borrow().language.right_to_left;
+    let start = Start { tool, names: app.names(), right_to_left, adjust, prompt: None, settings: edit::settings_of_app(), words: edit::words() };
+    let is_open = app.overlay.open(&monitor, area, picture, &app.settings.borrow(), start);
+    if !is_open {
+        return failed();
+    }
     app.log.took("perf.capture.overlay-shown", began.elapsed(), 0, &detail);
 }
 
@@ -762,15 +768,6 @@ fn do_asked(app: &Rc<App>, asked: &Asked) {
     };
     // The others are read when they start.
     start(app, command);
-}
-
-/// The menu with what is not on the bar.
-fn more_tools(tools: &[Tool], chosen: &str, at: Point, align: u32) -> Option<&'static str> {
-    let app = APP.with(|a| a.borrow().clone())?;
-    let item = |(i, tool): (usize, &Tool)| Item { id: i + 1, text: app.text(tool.label), shortcut: app.shortcut(tool.id).unwrap_or_default(), icon: icon_of(tool.id), chosen: tool.id == chosen };
-    let items: Vec<Item> = tools.iter().enumerate().map(item).collect();
-    let look = app.look();
-    menu::show(app.overlay.window, &items, at, align, &look).map(|id| tools[id - 1].id)
 }
 
 /// What starts a capture, in the order of the user.

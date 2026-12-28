@@ -540,7 +540,7 @@ impl<P: Pane + 'static> Inner<P> {
 
     /// The bar with the title looks like the rest.
     fn color_title(&self, look: &Look) {
-        let (dark, back) = (u32::from(look.text.r > 127), title_back(look));
+        let (dark, back) = (u32::from(look.is_dark()), title_back(look));
         let title = u32::from(back.b) << 16 | u32::from(back.g) << 8 | u32::from(back.r);
         for (what, value) in [(DWMWA_USE_IMMERSIVE_DARK_MODE, dark), (DWMWA_CAPTION_COLOR, title)] {
             // SAFETY: both values are four bytes. Windows 10 knows no colors there and says no.

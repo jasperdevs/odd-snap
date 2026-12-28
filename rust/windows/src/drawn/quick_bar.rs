@@ -71,6 +71,7 @@ impl Open {
         let bar = self.bar.borrow();
         let image = bar.picture(&mut self.icons.borrow_mut(), &mut *fonts().borrow_mut());
         put(self.window.get(), corner(bar.place), &image);
+        surface::set_readable(self.window.get(), bar.readable());
     }
 
     fn act(&self, act: impl FnOnce(&mut QuickBar) -> Change) {

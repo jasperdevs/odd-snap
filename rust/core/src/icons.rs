@@ -1,6 +1,7 @@
 //! Fluent icons from their outlines, smoothed like WPF does it: eight by eight points in every pixel.
 
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 const DATA: &str = include_str!("../data/icons.tsv");
 const GRID: f32 = 20.0;
@@ -15,6 +16,17 @@ pub fn outline(id: &str, filled: bool) -> Option<&'static str> {
     })
 }
 
+/// How much of each pixel an icon of the system covers, from its name, whether it is filled, and its size. None when the
+/// system has nothing like it.
+pub type SystemIcon = fn(&str, bool, i32) -> Option<Vec<u8>>;
+
+static SYSTEM: OnceLock<SystemIcon> = OnceLock::new();
+
+/// From now on icons are those of the system where it has them. A Mac wants that.
+pub fn use_system(icon: SystemIcon) {
+    SYSTEM.get_or_init(|| icon);
+}
+
 #[derive(Default)]
 pub struct IconCache(HashMap<(String, bool, i32), Vec<u8>>);
 
@@ -23,7 +35,10 @@ impl IconCache {
     pub fn get(&mut self, id: &str, filled: bool, size: i32) -> &[u8] {
         self.0
             .entry((id.to_owned(), filled, size))
-            .or_insert_with(|| render(outline(id, filled).unwrap_or(""), size.max(1) as usize))
+            .or_insert_with(|| {
+                let of_system = SYSTEM.get().and_then(|icon| icon(id, filled, size.max(1)));
+                of_system.unwrap_or_else(|| render(outline(id, filled).unwrap_or(""), size.max(1) as usize))
+            })
     }
 }
 
