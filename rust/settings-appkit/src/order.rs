@@ -18,27 +18,14 @@ pub fn nearest(x: f64, y: f64) -> Slot {
 /// `before` is the place in the list it was let go over, as the list was before. False when nothing is different.
 pub fn drop_tool(values: &mut Values, id: &str, list: List, before: usize) -> bool {
     let old = values.toolbar();
-    let (mut toolbar, mut more) = old.clone();
-    let Some(tool) = toolbar.iter().chain(&more).copied().find(|other| *other == id) else { return false };
-    // Select is always the first on the toolbar.
-    if tool == "select" {
-        return false;
-    }
-    let (into, first) = match list {
-        List::ToolbarTools => (&toolbar, 1),
-        List::MoreTools => (&more, 0),
+    let into = match list {
+        List::ToolbarTools => &old.0,
+        List::MoreTools => &old.1,
         _ => return false,
     };
-    // Those before it that stay: its own old place is gone.
-    let at = into.iter().take(before).filter(|other| **other != id).count().max(first);
-    toolbar.retain(|other| *other != id);
-    more.retain(|other| *other != id);
-    if list == List::ToolbarTools { &mut toolbar } else { &mut more }.insert(at, tool);
-    if (&toolbar, &more) == (&old.0, &old.1) {
-        return false;
-    }
-    values.set_toolbar(&toolbar, &more);
-    true
+    let at = into.iter().take(before).filter(|other| **other != id).count();
+    values.place_tool(id, list == List::ToolbarTools, at);
+    values.toolbar() != old
 }
 
 #[cfg(test)]

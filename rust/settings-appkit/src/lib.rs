@@ -6,7 +6,6 @@
 #![cfg(any(target_os = "macos", test))]
 
 mod cards;
-mod filter;
 mod key_codes;
 mod order;
 mod outline;
@@ -43,6 +42,8 @@ mod small;
 #[cfg(target_os = "macos")]
 mod views;
 #[cfg(target_os = "macos")]
+mod wave;
+#[cfg(target_os = "macos")]
 mod window;
 
 #[cfg(target_os = "macos")]
@@ -51,7 +52,7 @@ pub use {
     dialogs::choose_folder,
     history::{history_changed, index_changed, set_history, Answer, Delete, Shelf},
     keys::{takes_shortcut, when_listening},
-    small::{ask as ask_in, close as close_small, handle as handle_of_small, open as open_small, refresh as refresh_small, Small},
+    small::{ask as ask_in, close as close_small, handle as handle_of_small, open as open_small, refresh as refresh_small, restyle_all, Small},
     window::{close, handle, open, refresh, Error, Start},
 };
 

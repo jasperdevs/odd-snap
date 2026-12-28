@@ -7,13 +7,13 @@ use crate::views::{on_item, size_of};
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool, NSObjectProtocol};
-use objc2::{msg_send, sel, MainThreadMarker};
+use objc2::{msg_send, sel, AnyThread, MainThreadMarker};
 use objc2_app_kit::*;
 use objc2_core_foundation::{CFData, CFRetained};
 use objc2_core_graphics::{CGBitmapInfo, CGColorRenderingIntent, CGColorSpace, CGDataProvider, CGImage, CGImageAlphaInfo, CGImageByteOrderInfo};
-use objc2_foundation::{ns_string, NSInteger, NSPoint, NSRect, NSSize, NSString};
+use objc2_foundation::{ns_string, NSData, NSInteger, NSPoint, NSRect, NSSize, NSString};
 use oddsnap_core::image::Image;
-use oddsnap_pages::{Icon, LOGO};
+use oddsnap_pages::{Icon, Picture, LOGO};
 
 /// The size for everything of OddSnap, and whether the language is written from right to left.
 #[derive(Clone, Copy)]
@@ -166,6 +166,32 @@ impl Look {
         // SAFETY: the block gives back a color.
         let color = unsafe { NSColor::colorWithName_dynamicProvider(None, &color) };
         self.image(Some(&drawn(vec![(Some(color), LOGO)], (40.0, 35.0), width)))
+    }
+
+    /// The logo of a service.
+    pub fn service(self, name: &str, width: f64) -> Option<Retained<NSImage>> {
+        let read = |dark: bool| NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(oddsnap_pages::logo(name, dark)?));
+        let (light, dark) = (read(false)?, read(true)?);
+        let draw = RcBlock::new(move |area: NSRect| {
+            let logo = if is_dark(&NSAppearance::currentDrawingAppearance()) { &dark } else { &light };
+            let size = logo.size();
+            let scale = (area.size.width / size.width.max(1.0)).min(area.size.height / size.height.max(1.0));
+            let (w, h) = (size.width * scale, size.height * scale);
+            logo.drawInRect(NSRect::new(NSPoint::new((area.size.width - w) / 2.0, (area.size.height - h) / 2.0), NSSize::new(w, h)));
+            Bool::YES
+        });
+        let image = NSImage::imageWithSize_flipped_drawingHandler(NSSize::new(width, width), false, &draw);
+        // Some are other ones in the dark.
+        image.setCacheMode(NSImageCacheMode::Never);
+        Some(image)
+    }
+
+    /// Before a choice in a list.
+    pub fn before_choice(self, picture: Picture) -> Option<Retained<NSImage>> {
+        match picture {
+            Picture::Logo(name) => self.service(name, 16.0 * self.scale),
+            Picture::Icon(id) => self.symbol(symbols::of_id(id), 13.0),
+        }
     }
 
     pub fn menu_item(self, title: &str, symbol: Option<&str>, is_enabled: bool, run: impl Fn() + 'static) -> Retained<NSMenuItem> {

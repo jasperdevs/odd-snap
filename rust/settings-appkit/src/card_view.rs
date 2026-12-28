@@ -28,6 +28,9 @@ pub fn kind_of(card: &Card) -> &'static str {
     }
 }
 
+/// The logo of a provider.
+const LOGO: f64 = 16.0;
+
 /// White on a dark ground, over a picture.
 struct Sign {
     ground: Retained<NSBox>,
@@ -44,6 +47,8 @@ struct Parts {
     plays: Option<Retained<NSImageView>>,
     mark: Option<Sign>,
     provider: Option<Sign>,
+    /// Of the provider, in place of its letters.
+    logo: Option<Retained<NSImageView>>,
     swatch: Option<Retained<NSBox>>,
     title: Retained<NSTextField>,
     lines: Vec<Retained<NSTextField>>,
@@ -254,6 +259,7 @@ impl CardView {
             plays: is_file.then(|| white("play.circle.fill", 30.0)),
             mark: is_file.then(|| sign(look)),
             provider: is_file.then(|| sign(look)),
+            logo: is_file.then(|| look.image(None)),
             swatch: matches!(card.look, Shows::Color { .. }).then(|| {
                 let swatch = rounded(look, 18.0 * look.scale);
                 swatch.setBorderWidth(1.0);
@@ -293,6 +299,7 @@ impl CardView {
             parts.mark.as_ref().map(|sign| (*sign.label).as_ref()),
             parts.provider.as_ref().map(|sign| (*sign.ground).as_ref()),
             parts.provider.as_ref().map(|sign| (*sign.label).as_ref()),
+            parts.logo.as_deref().map(AsRef::as_ref),
             parts.swatch.as_deref().map(AsRef::as_ref),
             Some((*parts.title).as_ref()),
         ];
@@ -353,6 +360,12 @@ impl CardView {
                         sign.ground.setHidden(text.is_none());
                         sign.label.setHidden(text.is_none());
                     }
+                }
+                if let (Some(sign), Some(view)) = (&parts.provider, &parts.logo) {
+                    let logo = info.logo.filter(|_| info.provider.is_some()).and_then(|name| look.service(name, LOGO * look.scale));
+                    view.setHidden(logo.is_none());
+                    sign.label.setHidden(info.provider.is_none() || logo.is_some());
+                    view.setImage(logo.as_deref());
                 }
                 if let Some(button) = &parts.more {
                     say(button, more);
@@ -501,10 +514,14 @@ impl CardView {
                 }
                 for (sign, is_first) in [(&parts.mark, true), (&parts.provider, false)] {
                     let Some(sign) = sign else { continue };
-                    let (w, h) = size_of(&sign.label);
+                    let logo = parts.logo.as_ref().filter(|logo| !is_first && !logo.isHidden());
+                    let (w, h) = if logo.is_some() { (LOGO * scale, LOGO * scale) } else { size_of(&sign.label) };
                     let (w, h) = (w + 8.0 * scale, h + 3.0);
                     let x = if is_first { 8.0 * scale } else { size.width - 8.0 * scale - w };
                     at(&sign.ground, x, tall - h - 6.0 * scale, w, h);
+                    if let Some(logo) = logo {
+                        at(logo, x + 4.0 * scale, tall - h - 6.0 * scale + 1.5, LOGO * scale, LOGO * scale);
+                    }
                     at(&sign.label, x + 4.0 * scale, tall - h - 6.0 * scale + 1.5, w - 8.0 * scale, h - 3.0);
                 }
                 let mut wide = size.width - 2.0 * side;

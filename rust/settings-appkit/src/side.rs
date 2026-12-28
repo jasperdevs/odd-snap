@@ -11,7 +11,7 @@ use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadOnly};
 use objc2_app_kit::*;
 use objc2_foundation::{NSObject, NSRect, NSString};
 use oddsnap_languages::Texts;
-use oddsnap_pages::{pages, words, Icon, Found};
+use oddsnap_pages::{pages, words, Found, Icon, NOTHING_FOUND};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -184,7 +184,7 @@ impl Side {
     fn listen(&self) {
         // The button that empties it does not count as typing.
         on_act(&self.search, || with(|window| window.look_for()));
-        let list = Weak::from(&*self.list);
+        let (list, of) = (Weak::from(&*self.list), Weak::from(&*self.search));
         on_typing(
             &self.search,
             Typing {
@@ -197,6 +197,10 @@ impl Side {
                         choose(&list, (list.selectedRow() - 1).max(0));
                     } else if command == sel!(insertNewline:) {
                         crate::later::later(|| with(|window| window.go_to_found()));
+                    } else if command == sel!(cancelOperation:) {
+                        let Some(search) = of.load().filter(|search| search.stringValue().length() > 0) else { return false };
+                        search.setStringValue(&NSString::new());
+                        crate::later::later(|| with(|window| window.look_for()));
                     } else {
                         return false;
                     }
@@ -233,7 +237,7 @@ impl Side {
         });
         let mut lines: Vec<_> = lines.collect();
         if lines.is_empty() {
-            lines.push(Line { title: self.texts.translate("No matching settings").into_owned(), place: String::new(), symbol: None, space: false });
+            lines.push(Line { title: self.texts.translate(NOTHING_FOUND).into_owned(), place: String::new(), symbol: None, space: false });
         }
         self.lines.lines.replace(lines);
         self.lines.is_found.set(true);

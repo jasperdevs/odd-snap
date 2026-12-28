@@ -134,9 +134,53 @@ pub fn column(heights: &[f64], gaps: &[f64], grows: Option<usize>, room: f64) ->
     (places.collect(), y)
 }
 
+/// Less than the scale of the user when a window would be higher than its screen, but never less than normal. `height` is
+/// that of a window with the normal scale.
+pub fn scale_that_fits(wanted: f64, height: f64, free: f64) -> f64 {
+    const AROUND: f64 = 56.0;
+    if wanted > 1.0 { ((free - AROUND) / height.max(1.0)).clamp(1.0, wanted) } else { wanted }
+}
+
+/// The window with another size for everything in it: around the same middle, and not outside of the screen.
+pub fn grown(now: Area, by: f64, least: (f64, f64), free: Area) -> Area {
+    let side = |start: f64, size: f64, least: f64, from: f64, room: f64| {
+        let new = (size * by).round().max(least).min(room);
+        ((start + (size - new) / 2.0).round().clamp(from, from + room - new), new)
+    };
+    let ((x, w), (y, h)) = (side(now.x, now.w, least.0, free.x, free.w), side(now.y, now.h, least.1, free.y, free.h));
+    Area { x, y, w, h }
+}
+
+/// How large the settings are at first on a screen with this much room.
+pub fn first_size(free: (f64, f64), scale: f64) -> (f64, f64) {
+    const WIDTH: f64 = 820.0;
+    let height = (free.1 * 0.75).clamp(480.0, 634.0);
+    ((WIDTH * scale).min(free.0 - 24.0), (height * scale).min(free.1 - 24.0))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_fit_on_the_screen() {
+        assert_eq!(scale_that_fits(1.4, 400.0, 1040.0), 1.4);
+        assert_eq!(scale_that_fits(1.4, 600.0, 776.0), 1.2);
+        assert_eq!(scale_that_fits(1.4, 600.0, 500.0), 1.0);
+        assert_eq!(scale_that_fits(0.8, 2000.0, 700.0), 0.8);
+        assert_eq!(first_size((1920.0, 1040.0), 1.0), (820.0, 634.0));
+        assert_eq!(first_size((1280.0, 680.0), 1.0), (820.0, 510.0));
+        assert_eq!(first_size((1024.0, 600.0), 1.4), (1000.0, 576.0));
+    }
+
+    #[test]
+    fn a_window_grows_around_its_middle() {
+        let free = Area::new(0.0, 50.0, 1000.0, 700.0);
+        assert_eq!(grown(Area::new(200.0, 200.0, 400.0, 300.0), 1.5, (0.0, 0.0), free), Area::new(100.0, 125.0, 600.0, 450.0));
+        assert_eq!(grown(Area::new(600.0, 50.0, 400.0, 300.0), 1.5, (0.0, 0.0), free), Area::new(400.0, 50.0, 600.0, 450.0));
+        assert_eq!(grown(Area::new(100.0, 100.0, 800.0, 600.0), 2.0, (0.0, 0.0), free), free);
+        assert_eq!(grown(Area::new(300.0, 300.0, 400.0, 200.0), 0.5, (300.0, 150.0), free), Area::new(350.0, 325.0, 300.0, 150.0));
+    }
 
     fn text(letters: f64) -> Option<Height<'static>> {
         Some(Box::new(move |width| (letters * 7.0 / width).ceil() * 16.0))

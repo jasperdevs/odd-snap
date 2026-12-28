@@ -9,9 +9,9 @@ use crate::views::{as_view, ns, on_act, put, size_of, Room};
 use crate::window::with;
 use objc2::rc::Retained;
 use objc2_app_kit::*;
-use objc2_foundation::{NSSize, NSString};
+use objc2_foundation::{NSPoint, NSSize, NSString};
 use oddsnap_languages::Texts;
-use oddsnap_pages::{Choice, Control, Group, Kind, List, More, Page, Row};
+use oddsnap_pages::{Choice, Control, Group, Kind, List, More, Page, Row, VERSION};
 use std::cell::{Cell, RefCell};
 
 /// Where a control is: its group, its row and its own number.
@@ -21,6 +21,10 @@ pub type At = (usize, usize, usize);
 const EDGE: f64 = 20.0;
 /// Wider rows are hard to read.
 const WIDEST: f64 = 760.0;
+/// Before the title of a row.
+const ICON: f64 = 20.0;
+/// Before the title of a group.
+const LOGO: f64 = 20.0;
 
 /// A list that `lists.rs` fills.
 fn list_of(row: &Row) -> Option<List> {
@@ -71,6 +75,8 @@ pub struct RowView {
 
 pub struct GroupView {
     pub group: &'static Group,
+    /// Of the service that the group is about.
+    logo: Option<Retained<NSImageView>>,
     title: Option<Retained<NSTextField>>,
     badges: Vec<Retained<NSTextField>>,
     description: Option<Retained<NSTextField>>,
@@ -159,6 +165,10 @@ impl Maker<'_> {
         for text in title.iter().chain(&badges).chain(&description) {
             sheet.addSubview(text);
         }
+        let logo = group.logo().and_then(|name| look.service(name, LOGO * look.scale)).map(|logo| look.image(Some(&logo)));
+        if let Some(logo) = &logo {
+            sheet.addSubview(logo);
+        }
         let back = back(look);
         sheet.addSubview(&back);
         let rows: Vec<_> = group.rows.iter().enumerate().map(|(r, row)| self.row(g, r, row)).collect();
@@ -166,13 +176,13 @@ impl Maker<'_> {
             sheet.addSubview(&row.room);
             sheet.addSubview(&row.line);
         }
-        GroupView { group, title, badges, description, back, rows, is_shown: Cell::new(true) }
+        GroupView { group, logo, title, badges, description, back, rows, is_shown: Cell::new(true) }
     }
 
     fn row(&self, g: usize, r: usize, row: &'static Row) -> RowView {
         let look = self.look;
         let room = Room::new(look.here);
-        let icon = row.icon.map(|icon| look.picture(icon));
+        let icon = if row.live == Some(VERSION) { Some(look.logo(ICON * look.scale)) } else { row.icon.map(|icon| look.picture(icon)) };
         let mut title_text = None;
         let title = (!row.title.is_empty()).then(|| {
             let title = self.text(row.title);
@@ -240,7 +250,7 @@ impl RowView {
             return height;
         }
         let shown = || self.controls.iter().filter(|view| view.is_shown.get() && !matches!(view.piece, Piece::Whole(_) | Piece::Nothing));
-        let mut asked = places::Row { icon: self.icon.as_ref().map(|_| 20.0 * look.scale), ..places::Row::default() };
+        let mut asked = places::Row { icon: self.icon.as_ref().map(|_| ICON * look.scale), ..places::Row::default() };
         if let Some(title) = &self.title {
             asked.title = Some(match &self.title_text {
                 Some(text) => Box::new(|width| high(text, width)),
@@ -377,6 +387,9 @@ impl Built {
             for text in group.title.iter().chain(&group.badges).chain(&group.description) {
                 text.setHidden(!shown);
             }
+            if let Some(logo) = &group.logo {
+                logo.setHidden(!shown);
+            }
             group.back.setHidden(!shown);
             for row in &group.rows {
                 row.room.setHidden(!(shown && row.is_shown.get()));
@@ -386,11 +399,16 @@ impl Built {
                 continue;
             }
             if let Some(title) = &group.title {
-                let room = width - 2.0 * inset;
+                let start = inset + if group.logo.is_some() { (LOGO + 8.0) * look.scale } else { 0.0 };
+                let room = width - start - inset;
                 let wide = if group.badges.is_empty() { room } else { size_of(title).0.min(room) };
-                let height = high(title, wide);
-                put(title, moved(at(inset, y, wide, height)));
-                let mut x = inset + wide + 8.0 * look.scale;
+                let text = high(title, wide);
+                let height = if group.logo.is_some() { text.max(LOGO * look.scale) } else { text };
+                if let Some(logo) = &group.logo {
+                    put(logo, moved(at(inset, y + (height - LOGO * look.scale) / 2.0, LOGO * look.scale, LOGO * look.scale)));
+                }
+                put(title, moved(at(start, y + ((height - text) / 2.0).round(), wide, text)));
+                let mut x = start + wide + 8.0 * look.scale;
                 for badge in &group.badges {
                     let (w, h) = size_of(badge);
                     put(badge, moved(at(x, y + (height - h), w, h)));
@@ -424,6 +442,12 @@ impl Built {
         if self.sheet.frame().size != size {
             self.sheet.setFrameSize(size);
         }
+    }
+
+    pub fn to_top(&self) {
+        let seen = self.scroll.contentView();
+        seen.scrollToPoint(NSPoint::new(0.0, -self.scroll.contentInsets().top));
+        self.scroll.reflectScrolledClipView(&seen);
     }
 
     /// Into the middle of what can be seen.

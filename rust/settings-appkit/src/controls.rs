@@ -5,12 +5,14 @@ use crate::finder::LongList;
 use crate::look::{list_size, say, set_text, set_title, solid, Ink, Look};
 use crate::page::{At, Maker};
 use crate::places::{grid, Area};
-use crate::views::{on_act, on_use, on_writing, put, size_of, Typing};
+use crate::views::{on_act, on_typing, on_use, on_writing, put, size_of, Typing};
 use crate::window::with;
-use objc2::rc::Retained;
+use objc2::rc::{Retained, Weak};
+use objc2::sel;
 use objc2_app_kit::*;
-use objc2_foundation::{NSSize, NSString};
-use oddsnap_pages::{Choice, Control, Kind, Setting, Value};
+use objc2_foundation::{NSRange, NSSize, NSString};
+use oddsnap_languages::Texts;
+use oddsnap_pages::{name_example, picture_of, put_tag, without_tag, words, Choice, Control, Kind, Setting, Value, NO_LANGUAGES};
 use serde_json::json;
 use std::rc::Rc;
 
@@ -22,10 +24,11 @@ pub enum Piece {
     Number { field: Retained<NSTextField>, steps: Retained<NSStepper>, least: i64, most: i64 },
     /// `wide` is the room for the longest text next to it.
     Slider { slider: Retained<NSSlider>, text: Retained<NSTextField>, wide: f64, least: i64, step: i64, unit: &'static str },
-    Text { field: Retained<NSTextField>, tags: Vec<(Retained<NSButton>, &'static str)> },
+    /// The example is under the tags.
+    Text { field: Retained<NSTextField>, tags: Vec<(Retained<NSButton>, &'static str)>, example: Option<Retained<NSTextField>> },
     Lines { scroll: Retained<NSScrollView>, text: Retained<NSTextView> },
     Secret(Retained<NSSecureTextField>),
-    Shortcut(Retained<NSButton>),
+    Shortcut { keys: Retained<NSButton>, clear: Retained<NSButton> },
     Button(Retained<NSButton>),
     Colour(Retained<NSColorWell>),
     /// The row itself is the button. It lies over it, and cannot be seen.
@@ -124,10 +127,16 @@ impl Piece {
             Kind::Choice { choices, more, filter, .. } => {
                 let more = more.map(|more| (maker.more)(more)).unwrap_or_default();
                 let choices: Vec<&Choice> = choices.iter().chain(&more).collect();
-                let long = filter.then(|| LongList::new(look.here));
+                let codes = || choices.iter().map(|choice| choice.value.as_str().unwrap_or("").to_owned()).collect();
+                let long = filter.then(|| LongList::new(look.here, codes(), texts.translate(NO_LANGUAGES).into_owned()));
                 let list = long.clone().map_or_else(|| NSPopUpButton::new(look.here), Retained::into_super);
                 let titles: Vec<_> = choices.iter().map(|choice| if choice.is_name { (&*choice.label).into() } else { texts.translate(&choice.label) }).collect();
                 look.choices(&list, titles.iter().map(|title| &**title));
+                for (item, choice) in list.itemArray().iter().zip(&choices) {
+                    if let Some(picture) = picture_of(control.setting, &choice.value) {
+                        item.setImage(look.before_choice(picture).as_deref());
+                    }
+                }
                 quiet_list(look, &list);
                 Self::Choice { list, long, values: choices.iter().map(|choice| choice.value.clone()).collect(), look }
             }
@@ -162,9 +171,10 @@ impl Piece {
                 let (scroll, text) = text_view(look, *code);
                 Self::Lines { scroll, text }
             }
-            Kind::Text { placeholder, code, tags, .. } => {
+            // In one line there are paths, names and codes.
+            Kind::Text { placeholder, tags, .. } => {
                 let field = NSTextField::new(look.here);
-                text_field(look, &field, *code);
+                text_field(look, &field, true);
                 if !placeholder.is_empty() {
                     field.setPlaceholderString(Some(&translated(placeholder)));
                 }
@@ -175,14 +185,16 @@ impl Piece {
                     button.setToolTip(Some(&NSString::from_str(tag)));
                     (button, *tag)
                 });
-                Self::Text { field, tags: tags.collect() }
+                let tags: Vec<_> = tags.collect();
+                let example = (!tags.is_empty()).then(|| look.line("", 11.0, false, Ink::Second));
+                Self::Text { field, tags, example }
             }
             Kind::Secret => {
                 let field = NSSecureTextField::new(look.here);
                 text_field(look, &field, true);
                 Self::Secret(field)
             }
-            Kind::Shortcut => Self::Shortcut(look.button("")),
+            Kind::Shortcut => Self::Shortcut { keys: look.button(""), clear: look.icon_button("xmark.circle.fill", 12.0, &texts.translate(words::CLEAR_SHORTCUT)) },
             Kind::Folder(label) => Self::Button(look.button(&texts.translate(label))),
             Kind::Button { label, danger, .. } => {
                 let button = if label.is_empty() { look.icon_button("play", 13.0, "") } else { look.button(&texts.translate(label)) };
@@ -208,10 +220,16 @@ impl Piece {
             Self::Choice { list, .. } => vec![list],
             Self::Number { field, steps, .. } => vec![field, steps],
             Self::Slider { slider, text, .. } => vec![slider, text],
-            Self::Text { field, tags } => std::iter::once(&***field as &NSView).chain(tags.iter().map(|(tag, _)| &***tag as &NSView)).collect(),
+            Self::Text { field, tags, example } => {
+                let mut all: Vec<&NSView> = vec![field];
+                all.extend(tags.iter().map(|(tag, _)| -> &NSView { tag }));
+                all.extend(example.iter().map(|example| -> &NSView { example }));
+                all
+            }
             Self::Lines { scroll, .. } => vec![scroll],
             Self::Secret(view) => vec![view],
-            Self::Shortcut(view) | Self::Button(view) | Self::Whole(view) => vec![view],
+            Self::Shortcut { keys, clear } => vec![keys, clear],
+            Self::Button(view) | Self::Whole(view) => vec![view],
             Self::Colour(view) => vec![view],
             Self::Nothing => Vec::new(),
         }
@@ -237,12 +255,16 @@ impl Piece {
     /// `p` is the number of the page.
     pub fn listen(&self, p: usize, at: At) {
         let changed = move || with(|window| window.changed(p, at));
+        let written = || -> Option<Rc<dyn Fn()>> { Some(Rc::new(move || with(|window| window.written(p, at)))) };
         match self {
             Self::Switch(control) => on_act(control, changed),
             Self::Choice { long: Some(long), look, .. } => long.listen(*look, changed),
             Self::Choice { list, .. } => on_act(list, changed),
             Self::Slider { slider, .. } => on_act(slider, changed),
-            Self::Secret(field) => on_act(field, changed),
+            Self::Secret(field) => {
+                on_act(field, changed);
+                on_typing(field, Typing { changed: written(), ..Typing::default() });
+            }
             Self::Colour(well) => on_act(well, changed),
             Self::Number { field, steps, .. } => {
                 on_act(field, changed);
@@ -252,18 +274,28 @@ impl Piece {
                     changed();
                 });
             }
-            Self::Text { field, tags } => {
+            Self::Text { field, tags, .. } => {
                 on_act(field, changed);
+                let (of, has_tags) = (Weak::from(&**field), !tags.is_empty());
+                let command = move |command| {
+                    let is_before = command == sel!(deleteBackward:);
+                    let deletes = has_tags && (is_before || command == sel!(deleteForward:));
+                    deletes && of.load().is_some_and(|field| delete_tag(&field, is_before))
+                };
+                on_typing(field, Typing { changed: written(), command: Some(Box::new(command)), ..Typing::default() });
                 for (button, tag) in tags {
                     let tag = *tag;
                     on_act(button, move || with(|window| window.add_tag(p, at, tag)));
                 }
             }
             Self::Lines { text, .. } => {
-                on_writing(text, Typing { ended: Some(Rc::new(changed)), tab_leaves: true, ..Typing::default() });
+                on_writing(text, Typing { changed: written(), ended: Some(Rc::new(changed)), tab_leaves: true, ..Typing::default() });
             }
-            Self::Shortcut(button) | Self::Button(button) | Self::Whole(button) => {
+            Self::Shortcut { keys: button, .. } | Self::Button(button) | Self::Whole(button) => {
                 on_act(button, move || with(|window| window.pressed(p, at)));
+                if let Self::Shortcut { clear, .. } = self {
+                    on_act(clear, move || with(|window| window.cleared(p, at)));
+                }
             }
             Self::Nothing => {}
         }
@@ -281,9 +313,9 @@ impl Piece {
             Self::Slider { slider, wide, .. } => (160.0 * scale + GAP + wide, size_of(slider).1.max(18.0 * scale)),
             Self::Text { field, .. } => (240.0 * scale, size_of(field).1),
             Self::Secret(field) => (240.0 * scale, size_of(field).1),
-            Self::Shortcut(button) => {
-                let (w, h) = size_of(button);
-                (w.max(120.0 * scale), h)
+            Self::Shortcut { keys, clear } => {
+                let (w, h) = size_of(keys);
+                (w.max(120.0 * scale) + if clear.isHidden() { 0.0 } else { size_of(clear).0 + 4.0 }, h)
             }
             Self::Colour(_) => (44.0 * scale, 24.0 * scale),
             _ => self.first().map_or((0.0, 0.0), size_of),
@@ -300,7 +332,9 @@ impl Piece {
     pub fn height(&self, look: Look, width: f64) -> f64 {
         match self {
             Self::Lines { .. } => 96.0 * look.scale,
-            Self::Text { field, tags } if !tags.is_empty() => size_of(field).1 + GAP + self.tags(look, width).1,
+            Self::Text { field, tags, example } if !tags.is_empty() => {
+                size_of(field).1 + GAP + self.tags(look, width).1 + example.as_ref().map_or(0.0, |example| GAP + size_of(example).1)
+            }
             _ => self.size(look).1,
         }
     }
@@ -321,10 +355,19 @@ impl Piece {
                 put(slider, within(0.0, area.w - wide - GAP, size_of(slider).1));
                 put(text, within(area.w - wide, *wide, size_of(text).1));
             }
-            Self::Text { field, tags } => {
+            Self::Shortcut { keys, clear } => {
+                let (w, h) = if clear.isHidden() { (0.0, 0.0) } else { size_of(clear) };
+                put(clear, within(area.w - w, w, h));
+                put(keys, within(0.0, area.w - if w > 0.0 { w + 4.0 } else { 0.0 }, area.h));
+            }
+            Self::Text { field, tags, example } => {
                 let high = size_of(field).1;
                 put(field, Area { h: high, ..area });
-                for ((tag, _), place) in tags.iter().zip(self.tags(look, area.w).0) {
+                let (places, all) = self.tags(look, area.w);
+                if let Some(example) = example {
+                    put(example, Area { y: area.y + high + 2.0 * GAP + all, h: size_of(example).1, ..area });
+                }
+                for ((tag, _), place) in tags.iter().zip(places) {
                     put(tag, Area { x: area.x + place.x, y: area.y + high + GAP + place.y, ..place });
                 }
             }
@@ -369,7 +412,7 @@ impl Piece {
             Self::Lines { text, .. } => json!(text.string().to_string()),
             Self::Secret(field) => json!(field.stringValue().to_string()),
             Self::Colour(well) => json!(number_of(&well.color())?),
-            Self::Shortcut(_) | Self::Button(_) | Self::Whole(_) | Self::Nothing => return None,
+            Self::Shortcut { .. } | Self::Button(_) | Self::Whole(_) | Self::Nothing => return None,
         })
     }
 
@@ -410,12 +453,12 @@ impl Piece {
                     view.setString(&new);
                 }
             }
-            Self::Shortcut(_) | Self::Button(_) | Self::Whole(_) | Self::Nothing => {}
+            Self::Shortcut { .. } | Self::Button(_) | Self::Whole(_) | Self::Nothing => {}
         }
     }
 
     pub fn set_title(&self, title: &str) {
-        if let Self::Button(button) | Self::Shortcut(button) = self {
+        if let Self::Button(button) = self {
             set_title(button, title);
         }
     }
@@ -443,16 +486,50 @@ impl Piece {
         }
     }
 
-    /// Where the cursor is, or at the end.
-    pub fn insert(&self, text: &str) {
-        let Self::Text { field, .. } = self else { return };
-        let text = NSString::from_str(text);
-        match field.currentEditor().and_then(|editor| editor.downcast::<NSTextView>().ok()) {
-            // SAFETY: it takes a string.
-            Some(editor) => unsafe { editor.insertText_replacementRange(&text, NSText::selectedRange(&editor)) },
-            None => field.setStringValue(&field.stringValue().stringByAppendingString(&text)),
+    /// Under the text, as it would be with what is in it now.
+    pub fn show_example(&self, texts: &Texts) {
+        if let Self::Text { field, example: Some(example), .. } = self {
+            set_text(example, &name_example(&field.stringValue().to_string(), texts));
         }
     }
+
+    /// In the place of what is selected, or at the end when nobody writes there. The keyboard goes there too.
+    pub fn put_tag(&self, tag: &str) {
+        let Self::Text { field, .. } = self else { return };
+        let text = field.stringValue().to_string();
+        if let Some(editor) = editor_of(field) {
+            let selected = NSText::selectedRange(&editor);
+            let (new, cursor) = put_tag(&text, selected.location..selected.location + selected.length, tag);
+            let added: Vec<u16> = new.encode_utf16().take(cursor).skip(selected.location).collect();
+            // SAFETY: it takes a string, and the range is what is selected.
+            unsafe { editor.insertText_replacementRange(&NSString::from_str(&String::from_utf16_lossy(&added)), selected) };
+            return;
+        }
+        let end = text.encode_utf16().count();
+        let (new, cursor) = put_tag(&text, end..end, tag);
+        field.setStringValue(&NSString::from_str(&new));
+        if let Some(window) = field.window() {
+            window.makeFirstResponder(Some(field));
+        }
+        if let Some(editor) = editor_of(field) {
+            NSText::setSelectedRange(&editor, NSRange::new(cursor, 0));
+        }
+    }
+}
+
+fn editor_of(field: &NSTextField) -> Option<Retained<NSTextView>> {
+    field.currentEditor()?.downcast().ok()
+}
+
+/// A tag goes as a whole. False when there is none next to the cursor.
+fn delete_tag(field: &NSTextField, is_before: bool) -> bool {
+    let Some(editor) = editor_of(field) else { return false };
+    let (selected, text) = (NSText::selectedRange(&editor), editor.string().to_string());
+    let Some((new, start)) = without_tag(&text, selected.location, is_before).filter(|_| selected.length == 0) else { return false };
+    let gone = NSRange::new(start, text.encode_utf16().count() - new.encode_utf16().count());
+    // SAFETY: it takes a string, and the range is in the text.
+    unsafe { editor.insertText_replacementRange(&NSString::new(), gone) };
+    true
 }
 
 /// A setting without a control for its value has nothing to compare.

@@ -24,6 +24,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 /// Can be called from every thread. After the window closed it does nothing.
 pub type Answer<T> = Box<dyn FnOnce(T) + Send>;
@@ -41,6 +42,10 @@ pub enum Delete {
 pub trait Shelf {
     /// Reads all of a tab, newest first, without making the window wait. An error is only for the log of the app.
     fn load(&self, tab: Tab, answer: Answer<Option<Data>>);
+    /// Calls `history_changed` when files were changed or deleted since the last time. Nothing is told the first time.
+    fn look_at_files(&self, is_first: bool);
+    /// When to do that the next time, with this many captures on the page.
+    fn look_again_after(&self, count: usize) -> Duration;
     /// None: screenshots cannot be searched.
     fn indexer(&self) -> Option<Arc<Indexer>>;
     fn pictures(&self) -> Arc<dyn Source>;
@@ -99,6 +104,8 @@ enum Waits {
     Typed,
     Changed,
     Index,
+    /// Until the files are looked at again.
+    Files,
 }
 
 /// What can be done with a card.
@@ -158,7 +165,7 @@ pub struct Gallery {
     shows_details: Cell<bool>,
     shows_settings: Cell<bool>,
     wants_pictures: Cell<bool>,
-    timers: RefCell<[Option<Timer>; 3]>,
+    timers: RefCell<[Option<Timer>; 4]>,
     /// The card that the keys are for.
     current: RefCell<Option<String>>,
 }
@@ -442,7 +449,11 @@ impl Controls {
 impl Window {
     /// Someone looks at the page now, and what is on it can be old.
     pub fn history_shown(&self) {
-        with_history(|window, history| history.load(window));
+        with_history(|window, history| {
+            history.shelf.look_at_files(true);
+            history.look_again();
+            history.load(window);
+        });
     }
 
     /// A setting can be different.
@@ -520,6 +531,11 @@ impl Gallery {
                 match what {
                     Waits::Typed => history.typed(window),
                     Waits::Changed => history.load(window),
+                    Waits::Files if window.is_history() => {
+                        history.shelf.look_at_files(false);
+                        history.look_again();
+                    }
+                    Waits::Files => {}
                     Waits::Index => {
                         history.page.borrow_mut().index_changed();
                         history.search(window);
@@ -530,6 +546,12 @@ impl Gallery {
             });
         });
         self.timers.borrow_mut()[what as usize] = Some(timer);
+    }
+
+    /// Files can be changed by others while someone looks at them here.
+    fn look_again(&self) {
+        let count = self.page.borrow().all().len();
+        self.wait_for(Waits::Files, self.shelf.look_again_after(count).as_millis() as u32);
     }
 
     fn to_top(&self) {
@@ -776,7 +798,7 @@ impl Gallery {
         }
         let (edge, gap) = (EDGE * scale, 8.0 * scale);
         let at = |view: &NSView, x: f64, y: f64, w: f64, h: f64| put(view, Area::new(x, y.round(), w.max(1.0), h).turned(self.look.turn, all.width));
-        let mut y = parent.safeAreaInsets().top + 4.0 * scale;
+        let mut y = window.top() + 4.0 * scale;
         let (w, h) = size_of(&controls.ways);
         at(&controls.ways, edge, y, w, h);
         let mut end = all.width - edge;

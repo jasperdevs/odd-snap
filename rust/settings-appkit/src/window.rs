@@ -1,23 +1,24 @@
 //! The window itself, its side and its pages. There is one at a time.
 
-use crate::controls::has_value;
+use crate::controls::{has_value, Piece};
 use crate::dialogs::{ask, choose_folder};
 use crate::history::{self, Gallery};
 use crate::keys;
-use crate::later::later;
-use crate::look::{set_dark, Look};
-use crate::page::{At, Built, Maker};
-use crate::places::Area;
+use crate::later::{later, Timer};
+use crate::look::{announce, high, set_dark, set_text, Ink, Look};
+use crate::page::{At, Built, ControlView, Maker};
+use crate::places::{first_size, grown, Area};
 use crate::side::{Side, WIDTH};
-use crate::views::{ns, on_tool, Room, Watcher, WindowParts};
+use crate::views::{ns, on_tool, put, Room, Watcher, WindowParts};
 use crate::visits::Visits;
+use crate::wave::Bars;
 use objc2::rc::Retained;
 use objc2::{available, sel, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::*;
-use objc2_foundation::{ns_string, NSArray, NSSize, NSString};
+use objc2_foundation::{ns_string, NSArray, NSPoint, NSRect, NSSize, NSString};
 use oddsnap_core::preview_buttons::Button;
 use oddsnap_languages::Texts;
-use oddsnap_pages::{ask as question, pages, search, words, App, Concern, Control, Found, Hit, Kind, Row, Setting, Value, Values};
+use oddsnap_pages::{ask as question, pages, search, words, App, Concern, Control, Found, Hit, Kind, Row, Saving, Setting, Value, Values};
 use serde_json::json;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -26,10 +27,13 @@ use std::rc::Rc;
 /// What went wrong, for the log of the app.
 pub type Error = String;
 
-const SIZE: (f64, f64) = (820.0, 640.0);
 /// The narrowest page.
 const PAGE: f64 = 484.0;
 const LOWEST: f64 = 440.0;
+/// How long someone has to stop typing before it is saved.
+const TYPED: f64 = 0.45;
+/// How long the frame around what was looked for is there.
+const MARKED: f64 = 1.2;
 
 pub struct Start {
     pub app: Rc<dyn App>,
@@ -60,6 +64,14 @@ pub struct Window {
     found: RefCell<Vec<Found>>,
     /// The captures, once someone looked at them.
     pub history: RefCell<Option<Rc<Gallery>>>,
+    /// What could not be saved, above the page. Hidden when there is nothing.
+    problem: RefCell<Option<Retained<NSTextField>>>,
+    /// Runs while someone types.
+    typing: RefCell<Option<Timer>>,
+    mark: RefCell<Option<(Retained<NSBox>, Timer)>>,
+    /// What the button that plays the sound shows.
+    pub wave: RefCell<Option<Bars>>,
+    pub wave_timer: RefCell<Option<Timer>>,
 }
 
 thread_local! {
@@ -201,7 +213,9 @@ impl Window {
             | NSWindowStyleMask::Miniaturizable
             | NSWindowStyleMask::Resizable
             | NSWindowStyleMask::FullSizeContentView;
-        let area = ns(Area::new(0.0, 0.0, SIZE.0 * look.scale, SIZE.1 * look.scale));
+        let free = NSScreen::mainScreen(here).map_or(NSSize::new(1280.0, 720.0), |screen| screen.visibleFrame().size);
+        let (width, height) = first_size((free.width, free.height), look.scale);
+        let area = ns(Area::new(0.0, 0.0, width, height));
         // SAFETY: the window is not released when it closes, because we have it.
         let window = unsafe {
             let window = NSWindow::initWithContentRect_styleMask_backing_defer(NSWindow::alloc(here), area, style, NSBackingStoreType::Buffered, false);
@@ -246,6 +260,11 @@ impl Window {
             picked: Cell::new(None),
             found: RefCell::default(),
             history: RefCell::new(None),
+            problem: RefCell::new(None),
+            typing: RefCell::new(None),
+            mark: RefCell::new(None),
+            wave: RefCell::new(None),
+            wave_timer: RefCell::new(None),
         })
     }
 
@@ -263,16 +282,22 @@ impl Window {
         let texts = self.texts();
         let here = self.window.mtm();
         let look = look_of(&self.values(), &texts, here);
-        self.look.set(look);
+        let by = look.scale / self.look.replace(look).scale;
         self.language.set(texts.language.code);
         self.found.take();
         self.history.replace(None);
+        self.wave.take();
+        self.mark.take();
         for (_, built) in self.built.take() {
             built.scroll.removeFromSuperview();
         }
         for view in self.room.subviews() {
             view.removeFromSuperview();
         }
+        let problem = look.label("", 11.0, false, Ink::Danger);
+        problem.setHidden(true);
+        self.room.addSubview(&problem);
+        self.problem.replace(Some(problem));
 
         let side = Side::new(look, &texts, &self.start.version);
         let split = NSSplitViewController::new(here);
@@ -290,15 +315,33 @@ impl Window {
         second.setMinimumThickness(PAGE * look.scale);
         split.addSplitViewItem(&first);
         split.addSplitViewItem(&second);
-        let size = self.window.contentView().map(|view| view.frame().size);
+        let (before, is_zoomed) = (self.window.frame(), self.window.isZoomed());
         self.window.setContentViewController(Some(&split));
-        self.window.setContentMinSize(NSSize::new(wide + PAGE * look.scale, LOWEST * look.scale));
-        if let Some(size) = size.filter(|size| size.width > 100.0) {
-            // It takes the size of what is in it otherwise.
-            self.window.setContentSize(size);
-        }
+        let least = NSSize::new(wide + PAGE * look.scale, LOWEST * look.scale);
+        self.window.setContentMinSize(least);
+        // It takes the size of what is in it otherwise.
+        self.window.setFrame_display(if by == 1.0 || is_zoomed { before } else { self.grown(before, by, least) }, true);
         self.side.replace(Some(side));
         self.show_page(page);
+    }
+
+    fn grown(&self, now: NSRect, by: f64, least: NSSize) -> NSRect {
+        let Some(free) = self.window.screen().map(|screen| screen.visibleFrame()) else { return now };
+        let area = |of: NSRect| Area::new(of.origin.x, of.origin.y, of.size.width, of.size.height);
+        let new = grown(area(now), by, (least.width, least.height), area(free));
+        NSRect::new(NSPoint::new(new.x, new.y), NSSize::new(new.w, new.h))
+    }
+
+    /// Under the bar of the window, and under the problem when there is one.
+    pub fn top(&self) -> f64 {
+        let bar = self.room.safeAreaInsets().top;
+        let problem = self.problem.borrow();
+        let Some(problem) = problem.as_ref().filter(|problem| !problem.isHidden()) else { return bar };
+        let (edge, gap) = (24.0 * self.look.get().scale, 8.0 * self.look.get().scale);
+        let width = (self.room.bounds().size.width - 2.0 * edge).max(1.0);
+        let height = high(problem, width);
+        put(problem, Area::new(edge, bar + gap / 2.0, width, height));
+        bar + gap / 2.0 + height + gap
     }
 
     fn place(&self) {
@@ -307,7 +350,12 @@ impl Window {
         let history = self.history.borrow().clone().filter(|_| self.is_history());
         match history {
             Some(history) => history.place(self),
-            None => built.scroll.setFrame(bounds),
+            None => {
+                // The page goes on under the bar of the window, but not under the problem.
+                let has_problem = self.problem.borrow().as_ref().is_some_and(|problem| !problem.isHidden());
+                let top = if has_problem { self.top() } else { 0.0 };
+                built.scroll.setFrame(ns(Area::new(0.0, top, bounds.size.width, (bounds.size.height - top).max(1.0))));
+            }
         }
         built.place();
         if let Some(side) = &*self.side.borrow() {
@@ -331,6 +379,9 @@ impl Window {
         let chosen = self.side.borrow().as_ref().filter(|side| !side.is_found()).map(|side| side.list.selectedRow());
         if let Some(p) = chosen.and_then(|row| usize::try_from(row).ok()).filter(|p| *p != self.page.get()) {
             self.show_page(p);
+            if let Some(built) = self.shown_page() {
+                built.to_top();
+            }
         }
     }
 
@@ -348,6 +399,8 @@ impl Window {
 
     fn show_page(&self, p: usize) {
         keys::stop();
+        // What cannot be saved now is said above the next page.
+        self.say_problem("");
         self.keep_texts();
         self.picked.set(None);
         self.page.set(p);
@@ -401,8 +454,26 @@ impl Window {
     pub fn add_tag(&self, p: usize, at: At, tag: &str) {
         let built = self.built.borrow().get(&p).cloned();
         if let Some(view) = built.as_ref().and_then(|built| built.control(at)) {
-            view.piece.insert(tag);
+            view.piece.put_tag(tag);
             self.changed(p, at);
+        }
+    }
+
+    /// Someone types in it. It is saved a little later.
+    pub fn written(&self, p: usize, at: At) {
+        let built = self.built.borrow().get(&p).cloned();
+        if let Some(view) = built.as_ref().and_then(|built| built.control(at)) {
+            view.piece.show_example(&self.texts());
+        }
+        self.typing.replace(Some(Timer::after(TYPED, || with(|window| window.keep_written(false)))));
+    }
+
+    /// The button that takes a shortcut away.
+    pub fn cleared(&self, p: usize, at: At) {
+        let setting = self.built.borrow().get(&p).and_then(|built| built.control(at)).map(|view| view.control.setting);
+        if let Some(Setting::Shortcut(tool)) = setting {
+            keys::stop();
+            self.clear_shortcut(tool);
         }
     }
 
@@ -449,17 +520,29 @@ impl Window {
 
     /// Writes what the control shows. Nothing when that is what is set already.
     pub fn changed(&self, p: usize, at: At) {
-        self.keep(p, |view, _| view == at);
+        let built = self.built.borrow().get(&p).cloned();
+        let Some(setting) = built.as_ref().and_then(|built| built.control(at)).map(|view| view.control.setting) else { return };
+        let before = self.values().read(setting);
+        self.keep(p, |view| view.at == at);
+        let next = self.values().next_after(setting).filter(|_| self.values().read(setting) != before);
+        let Some(built) = self.shown_page().filter(|_| next.is_some()) else { return };
+        // It can be there only since now.
+        built.place();
+        let view = built.controls().find(|view| Some(view.control.setting) == next && view.is_shown.get());
+        if let Some(first) = view.and_then(|view| view.piece.first()) {
+            self.focus(first);
+        }
     }
 
     /// Reads all of them before it saves one: after that, every control shows what is saved.
-    fn keep(&self, p: usize, wanted: impl Fn(At, bool) -> bool) {
+    fn keep(&self, p: usize, wanted: impl Fn(&ControlView) -> bool) {
         let Some(built) = self.built.borrow().get(&p).cloned() else { return };
-        let mut new = Vec::new();
-        for view in built.controls().filter(|view| has_value(view.control) && wanted(view.at, view.piece.is_text())) {
+        let (mut new, mut changed) = (Vec::new(), None);
+        for view in built.controls().filter(|view| has_value(view.control) && wanted(view)) {
             let old = self.shown(view.control);
             if let Some(value) = view.piece.value(&old).filter(|value| *value != old) {
                 new.push((view.control.setting, value));
+                changed.get_or_insert(title(p, view));
             }
         }
         if new.is_empty() {
@@ -467,15 +550,23 @@ impl Window {
             return self.refresh();
         }
         let app = self.start.app.clone();
-        self.change(|values| {
+        let (what, mut is_kept) = (changed.unwrap_or(words::SETTINGS), true);
+        self.change_of(what, |values| {
             // One that cannot be saved does not stop the others.
             new.into_iter().fold(false, |any, (setting, value)| {
                 any | match setting {
-                    Setting::Key(key) if setting.is_secret() => values.set_secret(key, value.as_str().unwrap_or(""), app.secrets()),
+                    Setting::Key(key) if setting.is_secret() => {
+                        let is_new = values.set_secret(key, value.as_str().unwrap_or(""), app.secrets());
+                        is_kept &= is_new;
+                        is_new
+                    }
                     setting => values.write(setting, value),
                 }
             })
         });
+        if !is_kept {
+            self.not_saved(what);
+        }
     }
 
     /// The value of a setting. A secret that cannot be read is empty, and stays until there is a new one.
@@ -489,16 +580,51 @@ impl Window {
 
     /// Saves what `edit` does, or takes it back.
     pub fn change(&self, edit: impl FnOnce(&mut Values) -> bool) {
+        self.change_of(words::SETTINGS, edit);
+    }
+
+    /// `what` is changed, in English.
+    fn change_of(&self, what: &str, edit: impl FnOnce(&mut Values) -> bool) {
         let mut new = self.values().clone();
-        if edit(&mut new) && self.start.app.save(&mut new) {
-            self.start.values.replace(new);
+        if edit(&mut new) {
+            match self.start.app.save(&mut new) {
+                Saving::Done => {
+                    self.start.values.replace(new);
+                    self.say_problem("");
+                }
+                Saving::Failed => self.not_saved(what),
+                Saving::Asks => {}
+            }
         }
         self.refresh();
     }
 
+    fn not_saved(&self, what: &str) {
+        let texts = self.texts();
+        self.say_problem(&texts.format(words::NOT_SAVED, &[(&*texts.translate(what)).into()]));
+    }
+
+    /// Above the page. Nothing takes it away.
+    fn say_problem(&self, text: &str) {
+        let Some(problem) = self.problem.borrow().clone() else { return };
+        if problem.stringValue().to_string() == text {
+            return;
+        }
+        set_text(&problem, text);
+        problem.setHidden(text.is_empty());
+        announce(&self.window, text);
+        self.place();
+    }
+
     /// Text is written when the keyboard leaves it, which does not happen when the window or the page goes away.
     fn keep_texts(&self) {
-        self.keep(self.page.get(), |_, is_text| is_text);
+        self.keep_written(true);
+    }
+
+    /// Not the numbers while someone still writes: half of one is another number.
+    fn keep_written(&self, with_numbers: bool) {
+        self.typing.take();
+        self.keep(self.page.get(), |view| view.piece.is_text() && (with_numbers || !matches!(view.piece, Piece::Number { .. })));
     }
 
     /// Fills, shows and hides everything on the page that is open. It is quick enough to do after every change.
@@ -510,6 +636,7 @@ impl Window {
         }
         if let Some(built) = self.shown_page() {
             self.fill_page(&built, &texts);
+            self.draw_wave();
             built.changed();
         }
         self.history_follows();
@@ -552,12 +679,13 @@ impl Window {
         texts.translate(row.says(&self.values(), here)).into_owned()
     }
 
-    fn fill_control(&self, view: &crate::page::ControlView, mut is_enabled: bool, texts: &Texts) {
+    fn fill_control(&self, view: &ControlView, mut is_enabled: bool, texts: &Texts) {
         let control = view.control;
         match &control.kind {
             Kind::Shortcut => {
-                if let (Setting::Shortcut(tool), crate::controls::Piece::Shortcut(button)) = (control.setting, &view.piece) {
-                    self.show_shortcut(button, tool);
+                if let (Setting::Shortcut(tool), Piece::Shortcut { keys, clear }) = (control.setting, &view.piece) {
+                    self.show_shortcut(keys, tool);
+                    clear.setHidden(!view.is_shown.get() || self.values().shortcut(tool).1 == 0);
                 }
             }
             Kind::Button { label, action, later, .. } => {
@@ -568,7 +696,10 @@ impl Window {
                     view.piece.set_title(&texts.translate(label));
                 }
             }
-            _ if has_value(control) => view.piece.show(&control.kind, &self.shown(control)),
+            _ if has_value(control) => {
+                view.piece.show(&control.kind, &self.shown(control));
+                view.piece.show_example(texts);
+            }
             _ => {}
         }
         view.piece.set_enabled(is_enabled);
@@ -580,7 +711,7 @@ impl Window {
     pub fn hear(&self, tool: &'static str) {
         let Some(built) = self.shown_page() else { return };
         let of_row = built.controls().find_map(|view| match (&view.piece, view.control.setting) {
-            (crate::controls::Piece::Shortcut(button), Setting::Shortcut(of)) if of == tool => Some(button.clone()),
+            (Piece::Shortcut { keys: button, .. }, Setting::Shortcut(of)) if of == tool => Some(button.clone()),
             _ => None,
         });
         let Some(button) = of_row.or_else(|| built.lists().find_map(|list| list.keys_of(tool))) else { return };
@@ -676,8 +807,34 @@ impl Window {
                 if let Some(first) = usable.and_then(|view| view.piece.first()) {
                     self.focus(first);
                 }
+                self.put_mark(&row.room);
             }
         }
+    }
+
+    /// A frame around it for a moment. It is behind the controls, so they can be used at once.
+    pub fn put_mark(&self, view: &NSView) {
+        if let Some((old, _)) = self.mark.take() {
+            old.removeFromSuperview();
+        }
+        let frame = NSBox::new(self.window.mtm());
+        frame.setBoxType(NSBoxType::Custom);
+        frame.setTitlePosition(NSTitlePosition::NoTitle);
+        frame.setFillColor(&NSColor::clearColor());
+        frame.setBorderColor(&NSColor::controlAccentColor());
+        frame.setBorderWidth(2.0);
+        frame.setCornerRadius(6.0);
+        frame.setFrame(view.bounds());
+        frame.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable);
+        view.addSubview_positioned_relativeTo(&frame, NSWindowOrderingMode::Below, None);
+        let gone = Timer::after(MARKED, || {
+            with(|window| {
+                if let Some((frame, _)) = window.mark.take() {
+                    frame.removeFromSuperview();
+                }
+            });
+        });
+        self.mark.replace(Some((frame, gone)));
     }
 
     pub fn focus(&self, view: &NSView) {
@@ -686,6 +843,13 @@ impl Window {
             self.window.makeFirstResponder(Some(view));
         }
     }
+}
+
+/// What a control is called when it could not be saved.
+fn title(p: usize, view: &ControlView) -> &'static str {
+    let (g, r, _) = view.at;
+    let row = &pages()[p].groups[g].rows[r];
+    if row.title.is_empty() { view.control.name } else { row.title }
 }
 
 fn closed() {

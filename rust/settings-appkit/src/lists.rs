@@ -1,7 +1,7 @@
 //! The tools with their shortcuts, and where the buttons of a preview are.
 
 use crate::controls::{set_on, switch};
-use crate::look::{say, set_title, Ink, Look};
+use crate::look::{announce, say, set_title, Ink, Look};
 use crate::cards::Said;
 use crate::order::{drop_tool, nearest, PREVIEW};
 use crate::places::{grid, Area, SIDE};
@@ -20,10 +20,16 @@ use std::rc::Rc;
 
 struct ToolView {
     id: &'static str,
+    title: Retained<NSTextField>,
     room: Retained<Room>,
     keys: Retained<NSButton>,
     on: Option<Retained<NSSwitch>>,
     more: Retained<NSButton>,
+}
+
+/// Everything but Select can have another place.
+fn can_move(id: &str, list: List) -> bool {
+    list != List::OtherShortcuts && id != "select"
 }
 
 /// The rows of the tools, for the list that shows them.
@@ -57,7 +63,7 @@ impl Rows for Tools {
 
     fn dragged(&self, n: usize) -> Option<String> {
         let id = self.views.borrow().get(n)?.id;
-        (self.list != List::OtherShortcuts && id != "select").then(|| id.to_owned())
+        can_move(id, self.list).then(|| id.to_owned())
     }
 
     fn takes(&self, id: &str, before: usize) -> bool {
@@ -68,6 +74,14 @@ impl Rows for Tools {
 
     fn dropped(&self, id: &str, before: usize) {
         with(|window| window.change(|values| drop_tool(values, id, self.list, before)));
+    }
+
+    fn moved(&self, n: usize, way: isize) -> bool {
+        let id = self.views.borrow().get(n).map(|view| view.id).filter(|id| can_move(id, self.list));
+        if let Some(id) = id {
+            crate::later::later(move || with(|window| window.move_tool(id, |values| values.move_tool(id, way as _))));
+        }
+        id.is_some()
     }
 }
 
@@ -228,6 +242,7 @@ impl ListView {
                 for (view, row) in tools.views.borrow().iter().zip(&rows) {
                     if let (Some(control), Some(on)) = (&view.on, row.on) {
                         set_on(control, on);
+                        view.title.setTextColor(Some(&if on { Ink::First } else { Ink::Second }.color()));
                     }
                     window.show_shortcut(&view.keys, view.id);
                     let label = spoken(&texts, words::SHORTCUTS, &texts.translate(row.tool.label));
@@ -269,6 +284,11 @@ fn tool_view(look: Look, row: &ToolRow, list: List, texts: &Texts) -> ToolView {
     let room = Room::new(look.here);
     let icon = look.image(look.symbol(symbols::of_id(id), 15.0).as_deref());
     let title = look.line(&label, 13.0, false, Ink::First);
+    if can_move(id, list) {
+        let hint = NSString::from_str(&texts.translate(words::DRAG));
+        icon.setToolTip(Some(&hint));
+        title.setToolTip(Some(&hint));
+    }
     let keys = look.button("");
     on_act(&keys, move || with(|window| window.hear(id)));
     let on = row.on.map(|_| {
@@ -289,7 +309,7 @@ fn tool_view(look: Look, row: &ToolRow, list: List, texts: &Texts) -> ToolView {
         room.addSubview(view);
     }
     {
-        let (keys, on, more) = (keys.clone(), on.clone(), more.clone());
+        let (title, keys, on, more) = (title.clone(), keys.clone(), on.clone(), more.clone());
         room.set_place(move |size| {
             let (scale, side) = (look.scale, SIDE * look.scale);
             let at = |view: &NSView, x: f64, w: f64, h: f64| put(view, Area::new(x, ((size.height - h) / 2.0).round(), w, h).turned(look.turn, size.width));
@@ -311,7 +331,7 @@ fn tool_view(look: Look, row: &ToolRow, list: List, texts: &Texts) -> ToolView {
             at(&title, start, (end - start - 8.0 * scale).max(1.0), size_of(&title).1);
         });
     }
-    ToolView { id, room, keys, on, more }
+    ToolView { id, title, room, keys, on, more }
 }
 
 /// Right under a button.
@@ -337,12 +357,20 @@ fn drag_button(look: Look, button: Button, is_picked: bool, said: &Said) -> Reta
     made
 }
 
+/// What a screen reader says about a button.
+fn help(button: Button, picked: Option<Button>, texts: &Texts) -> String {
+    if picked == Some(button) { selected(button, texts) } else { texts.translate(words::CHOOSE_SPOT).into_owned() }
+}
+
+fn selected(button: Button, texts: &Texts) -> String {
+    texts.format(words::SELECTED, &[(&*texts.translate(label_of(button))).into()])
+}
+
 fn preview(look: Look, shown: &Buttons, texts: &Texts) -> Vec<Retained<NSView>> {
-    let help = texts.translate(words::CHOOSE_SPOT).into_owned();
     let mut views: Vec<Retained<NSView>> = Vec::new();
     for (_, button) in &shown.placed {
         let label = texts.format(words::BUTTON, &[(&*texts.translate(label_of(*button))).into()]);
-        let said = Said { tip: label.clone(), name: label, help: help.clone() };
+        let said = Said { tip: label.clone(), name: label, help: help(*button, shown.picked, texts) };
         views.push(as_view(&*drag_button(look, *button, shown.picked == Some(*button), &said)));
     }
     if shown.picked.is_some() {
@@ -373,7 +401,7 @@ fn unused(look: Look, shown: &Buttons, texts: &Texts) -> Vec<Retained<NSView>> {
     for button in &shown.free {
         let label = texts.translate(label_of(*button));
         let name = texts.format(words::NOT_SHOWN, &[(&*label).into()]);
-        let said = Said { tip: String::new(), name, help: texts.translate(words::CHOOSE_SPOT).into_owned() };
+        let said = Said { tip: String::new(), name, help: help(*button, shown.picked, texts) };
         let made = drag_button(look, *button, shown.picked == Some(*button), &said);
         set_title(&made, &label);
         made.setImagePosition(NSCellImagePosition::ImageLeading);
@@ -397,14 +425,23 @@ impl Window {
         let rows = self.values().tool_rows(list);
         let Some(n) = rows.iter().position(|row| row.tool.id == id) else { return };
         let add = |title: &str, enabled: bool, run: fn(&Window, &'static str, List)| {
-            menu.addItem(&look.menu_item(&texts.translate(title), None, enabled, move || with(|window| run(window, id, list))));
+            let item = look.menu_item(&texts.translate(title), None, enabled, move || with(|window| run(window, id, list)));
+            menu.addItem(&item);
+            item
+        };
+        // Only says it: the menu is not open when these keys are pressed.
+        let with_key = |item: &NSMenuItem, key: &str| {
+            item.setKeyEquivalent(&NSString::from_str(key));
+            item.setKeyEquivalentModifierMask(NSEventModifierFlags::Option);
         };
         if list != List::OtherShortcuts {
             // Select is always the first on the toolbar.
             let first = usize::from(list == List::ToolbarTools);
-            let is_free = id != "select";
-            add(words::MOVE_UP, is_free && n > first, |window, id, _| window.move_tool(id, |values| values.move_tool(id, -1)));
-            add(words::MOVE_DOWN, is_free && n + 1 < rows.len(), |window, id, _| window.move_tool(id, |values| values.move_tool(id, 1)));
+            let is_free = can_move(id, list);
+            let up = add(words::MOVE_UP, is_free && n > first, |window, id, _| window.move_tool(id, |values| values.move_tool(id, -1)));
+            with_key(&up, "\u{f700}");
+            let down = add(words::MOVE_DOWN, is_free && n + 1 < rows.len(), |window, id, _| window.move_tool(id, |values| values.move_tool(id, 1)));
+            with_key(&down, "\u{f701}");
             add(if list == List::ToolbarTools { words::MOVE_TO_MORE } else { words::PIN }, is_free, |window, id, list| {
                 window.move_tool(id, |values| {
                     values.pin_tool(id, list == List::MoreTools);
@@ -415,11 +452,13 @@ impl Window {
         }
         let has_keys = rows[n].shortcut.1 != 0;
         add(if has_keys { words::CHANGE_SHORTCUT } else { words::ADD_SHORTCUT }, true, |window, id, _| window.hear(id));
-        add(words::CLEAR_SHORTCUT, has_keys, |window, id, _| {
-            window.change(|values| {
-                values.set_shortcut(id, 0, 0);
-                true
-            });
+        add(words::CLEAR_SHORTCUT, has_keys, |window, id, _| window.clear_shortcut(id));
+    }
+
+    pub fn clear_shortcut(&self, tool: &str) {
+        self.change(|values| {
+            values.set_shortcut(tool, 0, 0);
+            true
         });
     }
 
@@ -458,6 +497,10 @@ impl Window {
         if let Some(keys) = found {
             built.show(&keys);
             self.focus(&keys);
+            // SAFETY: this is the main thread.
+            if let Some(row) = unsafe { keys.superview() } {
+                self.put_mark(&row);
+            }
         }
     }
 
@@ -475,6 +518,9 @@ impl Window {
             None => self.picked.set(Some(button)),
         }
         self.refresh();
+        if let Some(picked) = self.picked.get() {
+            announce(&self.window, &selected(picked, &self.texts()));
+        }
     }
 
     /// `None` takes it off the preview.

@@ -7,13 +7,13 @@ use crate::keys;
 use crate::later::{later, Timer};
 use crate::look::{announce, bits, high, list_size, set_dark, set_text, set_title, Ink, Look};
 use crate::page::{back, scrolling, separator};
-use crate::places::{column, grid, row, Area, Row};
+use crate::places::{column, grid, row, scale_that_fits, Area, Row};
 use crate::symbols;
 use crate::views::{ns, on_act, on_typing, on_use, on_writing, put, size_of, Room, Typing, Watcher, WindowParts};
 use crate::window::{main_thread, to_front, Error};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
-use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadOnly};
+use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::*;
 use objc2_foundation::{NSMutableAttributedString, NSObject, NSPoint, NSRange, NSRect, NSSize, NSString};
 use objc2_quartz_core::kCAGravityResizeAspect;
@@ -24,8 +24,6 @@ use std::time::Instant;
 
 /// Around all that is in it.
 const EDGE: f64 = 24.0;
-/// Lists with more than this have a field to search in.
-const LONG: usize = 15;
 
 pub struct Small {
     /// The name of the window. There is only one of each.
@@ -42,7 +40,11 @@ pub struct Small {
 
 struct Window {
     start: Small,
-    look: Look,
+    look: Cell<Look>,
+    /// What a shortcut says while it waits.
+    press_keys: RefCell<String>,
+    /// Of the user. The window can have less, to fit on the screen.
+    wanted_scale: Cell<f64>,
     window: Retained<Pane>,
     /// What everything is in. It stays when the page changes.
     room: Retained<Room>,
@@ -68,6 +70,10 @@ fn with(id: &str, run: impl FnOnce(&Window)) {
     if let Some(window) = get(id) {
         run(&window);
     }
+}
+
+fn look_of(here: MainThreadMarker, is_right_to_left: bool, scale: f64, view: &View) -> Look {
+    Look { here, scale, turn: is_right_to_left && !view.is_left_to_right }
 }
 
 fn tell(id: &'static str, part: &'static str, event: Event) {
@@ -134,6 +140,24 @@ pub fn refresh(id: &'static str) {
     });
 }
 
+/// The language or the size for everything of OddSnap is another one. Everything that is open is made again.
+pub fn restyle_all(is_right_to_left: bool, press_keys: &str, scale: f64) {
+    for window in OPEN.with_borrow(Clone::clone) {
+        let view = window.start.panel.view();
+        window.window.setTitle(&NSString::from_str(&view.title));
+        window.press_keys.replace(press_keys.to_owned());
+        let new = look_of(window.look.get().here, is_right_to_left, scale, &view);
+        let is_resized = window.wanted_scale.replace(scale) != scale;
+        // It can be smaller than wanted already, to fit on the screen.
+        let old = window.look.get().scale;
+        window.look.set(if is_resized { new } else { Look { scale: old, ..new } });
+        window.build(view);
+        if is_resized {
+            window.settle();
+        }
+    }
+}
+
 /// Asks in this window. `then` comes after a yes to all. Each is a title, a text, yes and no.
 pub fn ask(id: &'static str, questions: Vec<[String; 4]>, danger: bool, then: impl FnOnce() + 'static) {
     with(id, |window| {
@@ -175,8 +199,12 @@ impl Knob {
                 on_use(&made, move |of| tell(window, id, Event::Switched(of.state() == NSControlStateValueOn)));
                 Self::Switch(made)
             }
-            Control::Choice { items, .. } => {
-                let long = (items.len() > LONG).then(|| LongList::new(look.here));
+            Control::Choice { items, .. } | Control::Languages { items, .. } => {
+                let long = if let Control::Languages { codes, none, .. } = control {
+                    Some(LongList::new(look.here, codes.iter().map(|code| (*code).to_owned()).collect(), none.clone()))
+                } else {
+                    None
+                };
                 let list = long.clone().map_or_else(|| NSPopUpButton::new(look.here), Retained::into_super);
                 look.choices(&list, items.iter().map(String::as_str));
                 look.fit(&list);
@@ -232,7 +260,7 @@ impl Knob {
     fn show(&self, control: &Control) {
         match (self, control) {
             (Self::Switch(switch), Control::Switch(on)) => set_on(switch, *on),
-            (Self::Choice(list), Control::Choice { chosen, .. }) => list.selectItemAtIndex(*chosen as isize),
+            (Self::Choice(list), Control::Choice { chosen, .. } | Control::Languages { chosen, .. }) => list.selectItemAtIndex(*chosen as isize),
             (Self::Button(button), Control::Button { label, .. }) => set_title(button, label),
             (Self::Shortcut(button), Control::Shortcut(keys)) if !keys::is_hearing(button) => set_title(button, keys),
             _ => {}
@@ -779,9 +807,9 @@ impl Body {
 }
 
 impl Window {
-    fn new(start: Small, here: objc2::MainThreadMarker, view: &View) -> Self {
-        let look = Look { here, scale: start.scale, turn: start.is_right_to_left };
-        let id = start.id;
+    fn new(start: Small, here: MainThreadMarker, view: &View) -> Self {
+        let look = look_of(here, start.is_right_to_left, start.scale, view);
+        let (id, press_keys, wanted_scale) = (start.id, RefCell::new(start.press_keys.clone()), Cell::new(start.scale));
         let mut style = NSWindowStyleMask::Titled | NSWindowStyleMask::Closable;
         if view.smallest.is_some() {
             style |= NSWindowStyleMask::Resizable | NSWindowStyleMask::Miniaturizable;
@@ -806,9 +834,7 @@ impl Window {
         }
         window.setTitle(&NSString::from_str(&view.title));
         set_dark(&window, start.dark);
-        if let Some((width, height)) = view.smallest {
-            window.setContentMinSize(NSSize::new(f64::from(width) * look.scale, f64::from(height) * look.scale));
-        }
+        window.setMovableByWindowBackground(view.moves_anywhere);
         let parts = WindowParts {
             // The app decides, and then calls `close`.
             closes: Some(Box::new(move || {
@@ -825,7 +851,7 @@ impl Window {
         window.setContentView(Some(&room));
         room.set_place(move |_| with(id, Window::place));
         Self {
-            start, look, window, room, body: RefCell::new(None), shown: RefCell::default(), opened: Instant::now(), timer: RefCell::new(None),
+            start, look: Cell::new(look), press_keys, wanted_scale, window, room, body: RefCell::new(None), shown: RefCell::default(), opened: Instant::now(), timer: RefCell::new(None),
             picture: Cell::new(0.0),
         }
     }
@@ -839,7 +865,7 @@ impl Window {
     fn left(&self) {
         let window = &self.window;
         // A question or a list of this window is still this window.
-        let own = NSApplication::sharedApplication(self.look.here).keyWindow().and_then(|key| key.parentWindow());
+        let own = NSApplication::sharedApplication(self.look.get().here).keyWindow().and_then(|key| key.parentWindow());
         let is_own = own.is_some_and(|parent| std::ptr::addr_eq(&*parent, &**window));
         if !window.isKeyWindow() && !window.isMiniaturized() && window.attachedSheet().is_none() && !is_own {
             self.tell("", Event::Left);
@@ -849,10 +875,14 @@ impl Window {
     /// Everything of a page.
     fn build(&self, view: View) {
         keys::stop();
+        let scale = self.look.get().scale;
+        if let Some((width, height)) = view.smallest {
+            self.window.setContentMinSize(NSSize::new(f64::from(width) * scale, f64::from(height) * scale));
+        }
         for old in self.room.subviews() {
             old.removeFromSuperview();
         }
-        let body = Body::new(self.look, self.start.id, &view);
+        let body = Body::new(self.look.get(), self.start.id, &view);
         self.room.addSubview(&body.scroll);
         self.room.addSubview(&body.note);
         for dot in &body.dots {
@@ -862,7 +892,7 @@ impl Window {
             self.room.addSubview(button);
         }
         for (made, (part, _)) in body.made.iter().zip(parts(&view)) {
-            made.show(self.look, &self.window, part);
+            made.show(self.look.get(), &self.window, part);
         }
         for (button, press) in body.buttons.iter().zip(&view.buttons) {
             show_button(button, press);
@@ -889,7 +919,7 @@ impl Window {
             if let Some(body) = &*self.body.borrow() {
                 for ((made, (part, _)), (was, _)) in body.made.iter().zip(parts(&view)).zip(parts(&old)) {
                     if part != was {
-                        made.show(self.look, &self.window, part);
+                        made.show(self.look.get(), &self.window, part);
                     }
                 }
                 for (button, press) in body.buttons.iter().zip(&view.buttons) {
@@ -910,7 +940,7 @@ impl Window {
     }
 
     fn width(&self) -> f64 {
-        f64::from(self.shown.borrow().width) * self.look.scale
+        f64::from(self.shown.borrow().width) * self.look.get().scale
     }
 
     fn show_picture(&self) {
@@ -918,7 +948,7 @@ impl Window {
         let Some(view) = body.iter().flat_map(|body| &body.made).find_map(|made| if let Made::Picture(view) = made { Some(view) } else { None }) else {
             return;
         };
-        let dots = (self.width() - 2.0 * EDGE * self.look.scale) * self.window.backingScaleFactor();
+        let dots = (self.width() - 2.0 * EDGE * self.look.get().scale) * self.window.backingScaleFactor();
         let Some(picture) = self.start.panel.picture(dots as i32, self.opened.elapsed().as_secs_f64()) else { return };
         self.picture.set(f64::from(picture.height) / f64::from(picture.width.max(1)));
         if let (Some(layer), Some(image)) = (view.layer(), bits(&picture)) {
@@ -927,22 +957,29 @@ impl Window {
         }
     }
 
+    /// The height it wants to have.
+    fn height(&self) -> f64 {
+        let (look, view) = (self.look.get(), self.shown.borrow());
+        view.height.map(|height| f64::from(height) * look.scale).unwrap_or_else(|| {
+            self.body.borrow().as_ref().map_or(0.0, |body| {
+                let (heights, gaps) = body.heights(look, &view, self.width() - 2.0 * EDGE * look.scale, self.picture.get());
+                (heights.iter().chain(&gaps).sum::<f64>() + 16.0 * look.scale + body.footer(look.scale)).ceil()
+            })
+        })
+    }
+
     /// As large as it wants to be, in the middle of the screen or in its corner.
     fn settle(&self) {
-        let scale = self.look.scale;
-        let (height, in_corner) = {
-            let view = self.shown.borrow();
-            (view.height.map(|height| f64::from(height) * scale), view.is_in_corner)
-        };
-        let width = self.width();
-        let height = height.unwrap_or_else(|| {
-            let (body, view) = (self.body.borrow(), self.shown.borrow());
-            body.as_ref().map_or(0.0, |body| {
-                let (heights, gaps) = body.heights(self.look, &view, width - 2.0 * EDGE * scale, self.picture.get());
-                (heights.iter().chain(&gaps).sum::<f64>() + 16.0 * scale + body.footer(scale)).ceil()
-            })
-        });
-        let Some(free) = NSScreen::mainScreen(self.look.here).map(|screen| screen.visibleFrame()) else { return };
+        let screen = self.window.screen().or_else(|| NSScreen::mainScreen(self.look.get().here));
+        let Some(free) = screen.map(|screen| screen.visibleFrame()) else { return };
+        let look = self.look.get();
+        let fits = scale_that_fits(look.scale, self.height() / look.scale, free.size.height);
+        if fits < look.scale {
+            self.look.set(Look { scale: fits, ..look });
+            let view = self.shown.borrow().clone();
+            self.build(view);
+        }
+        let (width, height, in_corner) = (self.width(), self.height(), self.shown.borrow().is_in_corner);
         let whole = self.window.frameRectForContentRect(ns(Area::new(0.0, 0.0, width, height))).size;
         let size = NSSize::new(whole.width.min(free.size.width), whole.height.min(free.size.height));
         // The bottom of the screen is 0.
@@ -956,7 +993,8 @@ impl Window {
     }
 
     fn place(&self) {
-        let (look, scale) = (self.look, self.look.scale);
+        let look = self.look.get();
+        let scale = look.scale;
         let all = self.room.bounds().size;
         let (body, view) = (self.body.borrow(), self.shown.borrow());
         let Some(body) = body.as_ref().filter(|_| all.width > 1.0) else { return };
@@ -1048,7 +1086,7 @@ impl Window {
                 }
             });
         };
-        keys::hear(&button, &self.start.press_keys, back, move |modifiers, key| {
+        keys::hear(&button, &self.press_keys.borrow(), back, move |modifiers, key| {
             later(move || tell(window, id, Event::Keys(modifiers, key)));
         });
     }

@@ -311,6 +311,10 @@ pub trait Rows {
         false
     }
     fn dropped(&self, _id: &str, _before: usize) {}
+    /// Up is -1. False when it cannot move at all.
+    fn moved(&self, _n: usize, _way: isize) -> bool {
+        false
+    }
 }
 
 define_class!(
@@ -399,6 +403,29 @@ define_class!(
                 (menu.numberOfItems() > 0).then_some(menu)
             })
         }
+
+        /// Comes here from the control in the row that has the keyboard.
+        #[unsafe(method(keyDown:))]
+        fn key_down(&self, event: &NSEvent) {
+            const UP: u16 = 126;
+            const DOWN: u16 = 125;
+            let way = match event.keyCode() {
+                UP => -1,
+                DOWN => 1,
+                _ => 0,
+            };
+            let all = NSEventModifierFlags::Option | NSEventModifierFlags::Command | NSEventModifierFlags::Control | NSEventModifierFlags::Shift;
+            let is_mine = way != 0 && event.modifierFlags() & all == NSEventModifierFlags::Option;
+            let is_moved = is_mine && guarded(|| {
+                let first = self.window().and_then(|window| window.firstResponder()).and_then(|first| first.downcast::<NSView>().ok());
+                let row = first.and_then(|first| usize::try_from(self.rowForView(&first)).ok());
+                row.is_some_and(|n| self.ivars().moved(n, way))
+            });
+            if !is_moved {
+                // SAFETY: the same method of the list.
+                let _: () = unsafe { msg_send![super(self), keyDown: event] };
+            }
+        }
     }
 );
 
@@ -428,6 +455,8 @@ impl List {
         }
         if drags {
             list.registerForDraggedTypes(&NSArray::from_slice(&[&*kind_of_drag()]));
+            // The others make room where it will land, and the page scrolls at its edges by itself.
+            list.setDraggingDestinationFeedbackStyle(NSTableViewDraggingDestinationFeedbackStyle::Gap);
             list.setDraggingSourceOperationMask_forLocal(NSDragOperation::Move, true);
             list.setDraggingSourceOperationMask_forLocal(NSDragOperation::None, false);
         }

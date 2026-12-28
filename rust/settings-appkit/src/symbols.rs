@@ -135,6 +135,9 @@ pub fn of_id(id: &str) -> &'static str {
         "smaller" => "arrow.down.right.and.arrow.up.left",
         "copyPath" => "link",
         "pdf" => "doc.richtext",
+        "cpu" => "cpu",
+        "filter" => "line.3.horizontal.decrease.circle",
+        "gear" => "gearshape",
         _ => UNKNOWN,
     }
 }
@@ -142,7 +145,7 @@ pub fn of_id(id: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oddsnap_pages::{pages, Icon, List, Usual, Values, BUTTONS};
+    use oddsnap_pages::{pages, picture_of, Icon, Kind, List, Picture, Usual, Values, BUTTONS};
 
     #[test]
     fn every_icon_of_the_pages_has_one() {
@@ -153,6 +156,19 @@ mod tests {
         for icon in icons {
             if let Icon::Glyph(glyph) = icon {
                 assert_ne!(of_glyph(glyph), UNKNOWN, "{:x}", glyph as u32);
+            }
+        }
+    }
+
+    #[test]
+    fn every_choice_with_an_icon_has_one() {
+        let rows = pages().iter().flat_map(|page| &page.groups).flat_map(|group| &group.rows);
+        for control in rows.flat_map(|row| &row.controls) {
+            let Kind::Choice { choices, .. } = &control.kind else { continue };
+            for choice in choices {
+                if let Some(Picture::Icon(id)) = picture_of(control.setting, &choice.value) {
+                    assert_ne!(of_id(id), UNKNOWN, "{id}");
+                }
             }
         }
     }

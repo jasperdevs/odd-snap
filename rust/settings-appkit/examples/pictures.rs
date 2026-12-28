@@ -14,7 +14,7 @@ mod program {
     use oddsnap_gallery::{Data, Indexer, Source, Tab};
     use oddsnap_history::{Entry, Kind, Moment, Note, NoteKind};
     use oddsnap_languages::Texts;
-    use oddsnap_pages::{App, ButtonState, Choice, Fact, Here, More, Secrets, System, Usual, Values};
+    use oddsnap_pages::{App, ButtonState, Choice, Fact, Here, More, Saving, Secrets, System, Usual, Values};
     use oddsnap_panels::{how_it_works, Event, News, Panel, Reading, Setup, Smaller, View};
     use oddsnap_settings_appkit as window;
     use serde_json::json;
@@ -53,8 +53,11 @@ mod program {
         fn secrets(&self) -> &dyn Secrets {
             &Turned
         }
-        fn save(&self, values: &mut Values) -> bool {
-            values.save(&self.path).is_ok()
+        fn save(&self, values: &mut Values) -> Saving {
+            if values.save(&self.path).is_ok() { Saving::Done } else { Saving::Failed }
+        }
+        fn wave(&self) -> Option<(Vec<(f64, f64)>, bool)> {
+            Some(((0..24).map(|n| (4.0 + f64::from(n * 7 % 17), if n < 8 { 1.0 } else { 0.0 })).collect(), false))
         }
         fn more(&self, more: More) -> Vec<Choice> {
             let names: &[&str] = match more {
@@ -135,6 +138,10 @@ mod program {
                 Tab::Colors => notes(&[("FF8800", ""), ("0B2FB8", ""), ("FFFFFF", "")]),
                 Tab::Codes => notes(&[("https://example.com", "QR_CODE"), ("4006381333931", "EAN_13")]),
             }));
+        }
+        fn look_at_files(&self, _: bool) {}
+        fn look_again_after(&self, _: usize) -> Duration {
+            Duration::from_secs(60)
         }
         fn indexer(&self) -> Option<Arc<Indexer>> {
             None

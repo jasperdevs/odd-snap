@@ -1,24 +1,32 @@
 //! A list of choices that is so long that it has a field to search in it.
 
-use crate::filter::filtered;
 use crate::later::{guarded, later};
-use crate::look::{Ink, Look};
+use crate::look::{announce, high as high_of, Ink, Look};
 use crate::places::{Area, SIDE};
 use crate::views::{as_view, on_typing, put, size_of, List, Room, Rows, Typing};
 use objc2::rc::{Retained, Weak};
 use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::*;
 use objc2_foundation::{ns_string, NSIndexSet, NSObject, NSRect, NSRectEdge, NSSize, NSString};
+use oddsnap_pages::matching;
 use std::cell::RefCell;
 use std::rc::Rc;
 
 type Open = Rc<dyn Fn()>;
 
+pub struct LongParts {
+    /// What can be typed instead of the name of each.
+    codes: Vec<String>,
+    /// Is there when nothing fits.
+    none: String,
+    open: RefCell<Option<Open>>,
+}
+
 define_class!(
     /// Looks like every other list of choices, and opens something else.
     #[unsafe(super(NSPopUpButton, NSButton, NSControl, NSView, NSResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
-    #[ivars = RefCell<Option<Open>>]
+    #[ivars = LongParts]
     pub struct LongList;
 
     impl LongList {
@@ -53,8 +61,8 @@ define_class!(
 );
 
 impl LongList {
-    pub fn new(here: MainThreadMarker) -> Retained<Self> {
-        let this = Self::alloc(here).set_ivars(RefCell::new(None));
+    pub fn new(here: MainThreadMarker, codes: Vec<String>, none: String) -> Retained<Self> {
+        let this = Self::alloc(here).set_ivars(LongParts { codes, none, open: RefCell::new(None) });
         // SAFETY: the usual start of this kind of button.
         unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO, pullsDown: false] }
     }
@@ -62,7 +70,7 @@ impl LongList {
     /// `chosen` runs after another one was chosen.
     pub fn listen(&self, look: Look, chosen: impl Fn() + 'static) {
         let (chosen, list) = (Rc::new(chosen), Weak::from(self));
-        self.ivars().replace(Some(Rc::new(move || {
+        self.ivars().open.replace(Some(Rc::new(move || {
             if let Some(list) = list.load() {
                 open(&list, look, chosen.clone());
             }
@@ -70,7 +78,7 @@ impl LongList {
     }
 
     fn open(&self) {
-        let open = self.ivars().borrow().clone();
+        let open = self.ivars().open.borrow().clone();
         if let Some(open) = open.filter(|_| self.isEnabled()) {
             guarded(|| open());
         }
@@ -116,13 +124,18 @@ fn open(button: &Retained<LongList>, look: Look, chosen: Rc<impl Fn() + 'static>
     let room = Room::new(look.here);
     room.addSubview(&field);
     room.addSubview(&scroll);
+    let none = look.label(&button.ivars().none, 11.0, false, Ink::Second);
+    none.setHidden(true);
+    room.addSubview(&none);
     {
-        let (field, scroll) = (field.clone(), scroll.clone());
+        let (field, scroll, none) = (field.clone(), scroll.clone(), none.clone());
         room.set_place(move |size| {
             let high = size_of(&field).1;
             put(&field, Area::new(SIDE, SIDE, size.width - 2.0 * SIDE, high));
             let top = high + 2.0 * SIDE;
             put(&scroll, Area::new(0.0, top, size.width, size.height - top));
+            let wide = size.width - 2.0 * SIDE;
+            put(&none, Area::new(SIDE, top, wide, high_of(&none, wide)));
         });
     }
     let holder = NSViewController::new(look.here);
@@ -149,13 +162,22 @@ fn open(button: &Retained<LongList>, look: Look, chosen: Rc<impl Fn() + 'static>
         crate::views::on_act(&list, move || take());
     }
     let (of_changed, of_keys) = (Weak::from(&*list), Weak::from(&*list));
-    let (text, shown) = (Weak::from(&*field), found.clone());
+    let (text, shown, codes) = (Weak::from(&*field), found.clone(), button.ivars().codes.clone());
+    let of_escape = Weak::from(&*popover);
     on_typing(
         &field,
         Typing {
             changed: Some(Rc::new(move || {
                 let (Some(text), Some(list)) = (text.load(), of_changed.load()) else { return };
-                shown.shown.replace(filtered(&shown.titles, &text.stringValue().to_string()));
+                let all = shown.titles.iter().zip(&codes).map(|(title, code)| (&**title, &**code));
+                let left = matching(all, &text.stringValue().to_string());
+                if none.isHidden() == left.is_empty() {
+                    none.setHidden(!left.is_empty());
+                    if let Some(window) = none.window().filter(|_| left.is_empty()) {
+                        announce(&window, &none.stringValue().to_string());
+                    }
+                }
+                shown.shown.replace(left);
                 list.reloadData();
                 choose(&list, 0);
             })),
@@ -168,6 +190,10 @@ fn open(button: &Retained<LongList>, look: Look, chosen: Rc<impl Fn() + 'static>
                 } else if command == sel!(insertNewline:) {
                     let take = take.clone();
                     later(move || take());
+                } else if command == sel!(cancelOperation:) {
+                    if let Some(popover) = of_escape.load() {
+                        popover.close();
+                    }
                 } else {
                     return false;
                 }
