@@ -1,6 +1,6 @@
 use crate::document::{bake, Backdrop, Document, Picture};
 use crate::drawing::{close_gap, Drawing, Kind, Text, TextBox};
-use crate::drawings::{Drawings, Modifiers, Pressed, Style, Tool, WEIGHTS};
+use crate::drawings::{Drawings, Modifiers, Pressed, Sight, Style, Tool, WEIGHTS};
 use crate::paint::describe_ruler;
 use crate::painter::Painter;
 use crate::random::Random;
@@ -813,4 +813,67 @@ fn a_long_stroke_stays_as_fast_as_a_short_one() {
     let average = |sizes: &[i64]| sizes.iter().sum::<i64>() / sizes.len() as i64;
     let (early, late) = (average(&sizes[100..400]), average(&sizes[1200..]));
     assert!(late < early * 2 && late < 60_000, "{early} {late}");
+}
+
+#[test]
+fn the_real_picture_shows_the_same_changes() {
+    for seed in 41..=43 {
+        let mut edits = Edits::new(seed, (280, 210));
+        let mut on = Drawings::new(Arc::new(noise(280, 210)), 1);
+        let real = Arc::new(noise(560, 420));
+        let (mut view, mut painter) = (View { picture_scale: 2.0, ..view() }, Painter::default());
+        for step in 0..50 {
+            let what = edits.step(&mut on, &mut view);
+            let before = painter.picture().clone();
+            let dirty = painter.paint_real(&on, &real, &view, &mut Boxes);
+            let mut all = Painter::default();
+            all.paint_real(&on, &real, &view, &mut Boxes);
+            assert_eq!(difference(all.picture(), painter.picture()), None, "seed {seed}, step {step}, {what}");
+            for (i, _) in before.pixels.iter().zip(&painter.picture().pixels).enumerate().filter(|(_, (a, b))| a != b) {
+                assert!(dirty.contains(p(i as i32 % 560, i as i32 / 560)), "seed {seed}, step {step}, {what}");
+            }
+        }
+        // What is saved looks like what was shown.
+        on.finish_text();
+        on.cancel();
+        on.set_tool(Tool::Select);
+        painter.paint_real(&on, &real, &view, &mut Boxes);
+        let saved = on.rendered_on(real.clone(), Point::default(), &view, &mut Boxes);
+        assert_eq!(difference(&saved, painter.picture()), None, "seed {seed}");
+    }
+}
+
+#[test]
+fn frames_and_typed_text_are_drawn_over_the_window() {
+    let (mut on, view) = (open(200, 150), view());
+    let sight = Sight { zoom: 2.0, at: (30.0, -10.0) };
+    let mut window = Image { pixels: vec![0xFF00_0000; 500 * 300], width: 500, height: 300 };
+    let empty = window.clone();
+    on.set_tool(Tool::Text);
+    on.press(p(50, 40), NONE, 1, &view, &mut Boxes);
+    on.typing_mut().unwrap().text = "Hi".into();
+    let typed = on.typed(sight, &view, &mut Boxes).unwrap();
+    // Twice as large as on the canvas, which is 32 pixels for 24 points.
+    assert_eq!(typed.style.size, 64.0);
+    assert!(typed.frame.contains(Point { x: typed.start.x + 5, y: typed.start.y + 5 }));
+    on.paint_over(&mut window, (0, 0), sight, &view, &mut Boxes);
+    let areas = on.over(sight, &view, &mut Boxes);
+    assert_eq!(areas.len(), 1);
+    for (i, _) in window.pixels.iter().zip(&empty.pixels).enumerate().filter(|(_, (a, b))| a != b) {
+        assert!(areas[0].0.contains(p(i as i32 % 500, i as i32 / 500)));
+    }
+    // A part of the window gets the same pixels as all of it.
+    let mut part = Image { pixels: vec![0xFF00_0000; 100 * 80], width: 100, height: 80 };
+    on.paint_over(&mut part, (100, 60), sight, &view, &mut Boxes);
+    for y in 0..80 {
+        for x in 0..100 {
+            assert_eq!(part.pixels[(y * 100 + x) as usize], window.pixels[((y + 60) * 500 + x + 100) as usize]);
+        }
+    }
+    // It is no part of the picture until it is finished.
+    let mut painter = Painter::default();
+    let picture = on.picture().clone();
+    painter.paint_real(&on, &picture, &view, &mut Boxes);
+    assert_eq!(painter.picture(), &*picture);
+    assert_eq!(sight.to_canvas(crate::path::whole(sight.to_window((12.0, 34.0)))), p(12, 34));
 }

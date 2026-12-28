@@ -1,0 +1,18 @@
+[package]
+name = "oddsnap-editor"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+oddsnap-core = { path = "../core" }
+oddsnap-drawing = { path = "../drawing" }
+serde_json = "1.0.157"
+
+[dev-dependencies]
+png = "0.18.1"
+
+# Real letters for `examples/pictures.rs`. It opens no window.
+[target.'cfg(windows)'.dev-dependencies.windows-sys]
+version = "0.61.2"
+features = ["Win32_Foundation", "Win32_Graphics_Gdi"]

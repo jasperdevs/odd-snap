@@ -5,6 +5,7 @@ use crate::document::{bake, Backdrop, Document, Picture};
 use crate::drawing::{box_between, close_gap, level, straighten, Drawing, Kind, Text, TextBox};
 use crate::hit::{glass, holds, meets, TURN_HANDLE};
 use crate::paint::{Canvas, Kept, Paint};
+use crate::painter::turn_into;
 use crate::path::P;
 use crate::random::Random;
 use crate::surface::Surface;
@@ -159,6 +160,52 @@ pub(crate) enum Layer {
     Guides(bool, bool),
 }
 
+impl Layer {
+    /// Belongs to the window, and not to the picture.
+    pub(crate) fn is_over(&self) -> bool {
+        matches!(self, Self::Typing(_) | Self::Chrome(_) | Self::Guides(..))
+    }
+}
+
+/// How a canvas is shown in a window: how much larger, and where its corner is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sight {
+    pub zoom: f32,
+    pub at: P,
+}
+
+impl Sight {
+    pub const PLAIN: Self = Self { zoom: 1.0, at: (0.0, 0.0) };
+
+    pub fn to_window(&self, p: P) -> P {
+        (p.0 * self.zoom + self.at.0, p.1 * self.zoom + self.at.1)
+    }
+
+    pub fn to_canvas(&self, p: Point) -> Point {
+        crate::path::whole(((p.x as f32 - self.at.0) / self.zoom, (p.y as f32 - self.at.1) / self.zoom))
+    }
+
+    /// Of an area, in whole pixels.
+    pub fn area(&self, area: Rect) -> Rect {
+        turn_into(area, &|p| self.to_window(p))
+    }
+
+    fn view(&self, view: &View) -> View {
+        let mut look = view.look;
+        look.scale *= self.zoom;
+        View { look, picture_scale: view.picture_scale / self.zoom, ..*view }
+    }
+}
+
+/// Where the text that is typed is in the window.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Typed {
+    pub frame: Rect,
+    /// Where the first letter begins, and the top of the line.
+    pub start: Point,
+    pub style: oddsnap_core::text::Style,
+}
+
 pub struct Drawings {
     state: State,
     past: Vec<State>,
@@ -255,13 +302,17 @@ impl Drawings {
         !matches!(self.action, Action::None)
     }
 
-    fn with<T>(&self, view: &View, fonts: &mut dyn Fonts, act: impl FnOnce(&mut Paint, &Canvas) -> T) -> T {
-        let mut kept = self.kept.borrow_mut();
-        let picture = match &self.state.backdrop {
+    /// The picture on the canvas, without a background around it.
+    pub fn picture_area(&self) -> Rect {
+        match &self.state.backdrop {
             Some(backdrop) => backdrop.shown_in(self.state.area),
             None => self.state.area,
-        };
-        let canvas = Canvas { picture: &self.state.picture, area: picture, list: &self.state.list };
+        }
+    }
+
+    fn with<T>(&self, view: &View, fonts: &mut dyn Fonts, act: impl FnOnce(&mut Paint, &Canvas) -> T) -> T {
+        let mut kept = self.kept.borrow_mut();
+        let canvas = Canvas { picture: &self.state.picture, area: self.picture_area(), list: &self.state.list };
         act(&mut Paint { view, fonts, kept: &mut kept }, &canvas)
     }
 
@@ -785,7 +836,8 @@ impl Drawings {
         }
     }
 
-    fn takes_text_color(&self) -> bool {
+    /// Whether the color that is chosen now is the one of text.
+    pub fn takes_text_color(&self) -> bool {
         self.typing.is_some() || self.picked().map_or(self.tool == Tool::Text, |picked| matches!(picked.kind, Kind::Text(_)))
     }
 
@@ -1099,6 +1151,99 @@ impl Drawings {
         drawings
     }
 
+    /// What a crop to this part keeps. Magnifiers that look outside of it become a picture of what they show.
+    pub fn within(&self, part: Rect, view: &View, fonts: &mut dyn Fonts) -> Vec<Arc<Drawing>> {
+        self.with(view, fonts, |paint, canvas| {
+            let there: Vec<_> = canvas.list.iter().filter(|drawing| matches!(drawing.kind, Kind::Unknown(_)) || meets(paint.bounds(drawing), part)).cloned().collect();
+            there.into_iter().map(|drawing| freeze(paint, canvas, drawing, |source| !holds(part, source))).collect()
+        })
+    }
+
+    /// Puts other drawings in place of all, as a part of the last change.
+    pub fn amend(&mut self, change: impl FnOnce(&mut Vec<Arc<Drawing>>)) {
+        change(&mut self.state.list);
+    }
+
+    /// Whether something was blacked out in what is here now, or in what undo brings back.
+    pub fn has_blackout(&self) -> bool {
+        let black = |state: &State| state.list.iter().any(|drawing| matches!(drawing.kind, Kind::Blackout(_)));
+        black(&self.state) || self.past.iter().any(black)
+    }
+
+    // Over the picture
+
+    /// Draws what is over the picture in a window: the frame and handles of what is selected, the text that is typed,
+    /// and the lines something snaps to. `to` is a part of the window that begins at `start`.
+    pub fn paint_over(&self, to: &mut Image, start: (i32, i32), sight: Sight, view: &View, fonts: &mut dyn Fonts) {
+        let (large, map) = (sight.view(view), |p: P| sight.to_window(p));
+        let area = Rect::new(start.0, start.1, to.width, to.height);
+        let mut to = Surface::part(to, start, area);
+        for layer in self.layers().into_iter().filter(Layer::is_over) {
+            let Some(layer) = self.mapped_layer(layer, &map, sight.zoom, view, fonts) else { continue };
+            let (whole, middle) = (sight.area(self.whole()), crate::path::whole(map(crate::path::point(self.middle(view)))));
+            self.with(&large, fonts, |paint, _| match &layer {
+                Layer::Typing(text) => paint.typing(&mut to, text),
+                Layer::Chrome(drawing) => paint.chrome(&mut to, drawing),
+                Layer::Guides(x, y) => paint.guides(&mut to, middle, whole, (*x, *y)),
+                _ => {}
+            });
+        }
+    }
+
+    /// Where `paint_over` draws, and a text that changes with everything it draws there.
+    pub fn over(&self, sight: Sight, view: &View, fonts: &mut dyn Fonts) -> Vec<(Rect, String)> {
+        let (large, map) = (sight.view(view), |p: P| sight.to_window(p));
+        self.layers()
+            .into_iter()
+            .filter(Layer::is_over)
+            .filter_map(|layer| {
+                let layer = self.mapped_layer(layer, &map, sight.zoom, view, fonts)?;
+                let whole = sight.area(self.whole());
+                let area = self.with(&large, fonts, |paint, _| crate::painter::bounds(paint, &layer, whole));
+                // The pixels of a picture would make this long, and where it is says enough.
+                let what = match &layer {
+                    Layer::Chrome(drawing) => format!("{:?} {}", paint_place(drawing), drawing.rotation),
+                    other => format!("{other:?}"),
+                };
+                Some((area, what))
+            })
+            .collect()
+    }
+
+    /// Where the text that is typed is in the window. For the caret, and for what floats next to it.
+    pub fn typed(&self, sight: Sight, view: &View, fonts: &mut dyn Fonts) -> Option<Typed> {
+        let layer = Layer::Typing(Box::new(self.typing()?.clone()));
+        let Some(Layer::Typing(text)) = self.mapped_layer(layer, &|p| sight.to_window(p), sight.zoom, view, fonts) else { return None };
+        self.with(&sight.view(view), fonts, |paint, _| {
+            let (frame, start, style) = paint.typed(&text);
+            Some(Typed { frame, start, style })
+        })
+    }
+
+    pub(crate) fn mapped(&self, drawing: &Drawing, map: &dyn Fn(P) -> P, scale: f32, view: &View, fonts: &mut dyn Fonts) -> Drawing {
+        let bounds = self.bounds(drawing, view, fonts);
+        drawing.taken_along(map, scale, bounds).unwrap_or_else(|| drawing.clone())
+    }
+
+    /// None when nothing of it is left.
+    pub(crate) fn mapped_layer(&self, layer: Layer, map: &dyn Fn(P) -> P, scale: f32, view: &View, fonts: &mut dyn Fonts) -> Option<Layer> {
+        let area = |area: Rect| turn_into(area, map);
+        Some(match layer {
+            Layer::Drawing(drawing) => Layer::Drawing(Arc::new(self.mapped(&drawing, map, scale, view, fonts))),
+            Layer::Chrome(drawing) => Layer::Chrome(Arc::new(self.mapped(&drawing, map, scale, view, fonts))),
+            Layer::Spotlights(holes) => Layer::Spotlights(holes.into_iter().map(area).collect()),
+            Layer::Eraser(rect, color) => Layer::Eraser(area(rect), color),
+            Layer::Dashed(rect) => Layer::Dashed(area(rect)),
+            Layer::Band(rect, level) => Layer::Band(area(rect), level),
+            Layer::Emoji(at, emoji, size) => Layer::Emoji(crate::path::whole(map(crate::path::point(at))), emoji, size * scale),
+            Layer::Typing(text) => match self.mapped(&Kind::Text(*text).into(), map, scale, view, fonts).kind {
+                Kind::Text(text) => Layer::Typing(Box::new(text)),
+                _ => return None,
+            },
+            Layer::Guides(x, y) => Layer::Guides(x, y),
+        })
+    }
+
     // For the painter
 
     pub(crate) fn skipped(&self) -> Option<usize> {
@@ -1165,6 +1310,15 @@ impl Drawings {
 
     pub(crate) fn guides_at(&self, view: &View) -> Point {
         self.middle(view)
+    }
+}
+
+/// Enough to tell where a drawing is and what its frame looks like.
+fn paint_place(drawing: &Drawing) -> String {
+    match &drawing.kind {
+        Kind::Image { rect, .. } => format!("{rect:?}"),
+        Kind::Pen { points, .. } => format!("{points:?}"),
+        other => format!("{other:?} {} {}", drawing.weight, drawing.scale),
     }
 }
 

@@ -3,7 +3,7 @@
 use crate::drawing::{Drawing, Kind};
 use crate::drawings::{Drawings, Layer};
 use crate::hit::{glass, TURN_HANDLE_REACH};
-use crate::paint::{Canvas, Paint};
+use crate::paint::{Canvas, Kept, Paint};
 use crate::path::{difference, freehand, P};
 use crate::surface::Surface;
 use crate::view::View;
@@ -19,6 +19,10 @@ pub struct Painter {
     /// What is on the screen, with everything that moves.
     shown: Image,
     before: Option<Painted>,
+    /// For a real picture: its drawings, next to the ones on the canvas they were made from.
+    mapped: Vec<(Arc<Drawing>, Arc<Drawing>)>,
+    mapped_for: Option<(Arc<Image>, f32)>,
+    kept: Kept,
 }
 
 /// What it looked like last time.
@@ -36,7 +40,7 @@ struct Painted {
 impl Default for Painter {
     fn default() -> Self {
         let empty = Image { pixels: Vec::new(), width: 0, height: 0 };
-        Self { finished: empty.clone(), shown: empty, before: None }
+        Self { finished: empty.clone(), shown: empty, before: None, mapped: Vec::new(), mapped_for: None, kept: Kept::default() }
     }
 }
 
@@ -49,52 +53,106 @@ impl Painter {
     pub fn paint(&mut self, drawings: &Drawings, view: &View, fonts: &mut dyn Fonts) -> Rect {
         let layers = drawings.layers();
         let skipped = drawings.skipped();
-        drawings.paint(view, fonts, |paint, canvas| {
-            let whole = Rect::new(0, 0, canvas.picture.width, canvas.picture.height);
-            let stroke = match stroke_in(&layers) {
-                Some((points, exact)) if skipped.is_none() => freehand(points, exact),
-                _ => Vec::new(),
-            };
-            let now = Painted {
-                picture: canvas.picture.clone(),
-                area: canvas.area,
-                list: canvas.list.to_vec(),
-                skipped,
-                view: *view,
-                layers,
-                stroke,
-            };
-            if (self.shown.width, self.shown.height) != (whole.w, whole.h) {
-                self.finished = Image { pixels: vec![0; whole.w as usize * whole.h as usize], width: whole.w, height: whole.h };
-                self.shown = self.finished.clone();
-                self.before = None;
-            }
-
-            let (stale, dirty) = match &self.before {
-                Some(before) => {
-                    let stale = changed_part(paint, before, &now, whole);
-                    let everything = before.view.middle != now.view.middle || stale == whole;
-                    (stale, if everything { whole } else { stale.union(moved_part(paint, before, &now, whole)) }.intersect(whole))
-                }
-                None => (whole, whole),
-            };
-            if !stale.is_empty() {
-                paint.all(&mut Surface::new(&mut self.finished, stale), canvas, skipped);
-            }
-            if !dirty.is_empty() {
-                for y in dirty.y..dirty.bottom() {
-                    let row = (y * whole.w + dirty.x) as usize..(y * whole.w + dirty.right()) as usize;
-                    self.shown.pixels[row.clone()].copy_from_slice(&self.finished.pixels[row]);
-                }
-                let mut to = Surface::new(&mut self.shown, dirty);
-                for layer in &now.layers {
-                    draw(paint, &mut to, canvas, layer, drawings.guides_at(view));
-                }
-            }
-            self.before = Some(now);
-            dirty
-        })
+        let guides_at = drawings.guides_at(view);
+        drawings.paint(view, fonts, |paint, canvas| self.bring_up_to_date(paint, canvas, layers, skipped, guides_at))
     }
+
+    /// The same on the real picture, when a large one is shown smaller on the canvas. It leaves out what belongs to the
+    /// window and not to the picture: `Drawings::paint_over` draws that. The area is one of the real picture.
+    pub fn paint_real(&mut self, drawings: &Drawings, real: &Arc<Image>, view: &View, fonts: &mut dyn Fonts) -> Rect {
+        let (canvas, area) = (drawings.picture().clone(), drawings.picture_area());
+        let mut layers = drawings.layers();
+        layers.retain(|layer| !layer.is_over());
+        if Arc::ptr_eq(&canvas, real) {
+            let skipped = drawings.skipped();
+            return drawings.paint(view, fonts, |paint, canvas| self.bring_up_to_date(paint, canvas, layers, skipped, Point::default()));
+        }
+
+        let scale = real.width as f32 / canvas.width.max(1) as f32;
+        let mut look = view.look;
+        look.scale *= scale;
+        let large = View { look, picture_scale: 1.0, ..*view };
+        let map = |p: P| (p.0 * scale, p.1 * scale);
+        let list = self.map_all(drawings, real, scale, view, fonts);
+        let layers = layers.into_iter().filter_map(|layer| drawings.mapped_layer(layer, &map, scale, view, fonts)).collect();
+        // Moved out, because the painter changes itself while it uses this.
+        let mut kept = std::mem::take(&mut self.kept);
+        let on = Canvas { picture: real, area: turn_into(area, &map), list: &list };
+        let dirty = self.bring_up_to_date(&mut Paint { view: &large, fonts, kept: &mut kept }, &on, layers, drawings.skipped(), Point::default());
+        self.kept = kept;
+        dirty
+    }
+
+    /// A drawing that is still the same gets the same one again, so only what changed is painted.
+    fn map_all(&mut self, drawings: &Drawings, real: &Arc<Image>, scale: f32, view: &View, fonts: &mut dyn Fonts) -> Vec<Arc<Drawing>> {
+        if !self.mapped_for.as_ref().is_some_and(|(picture, by)| Arc::ptr_eq(picture, real) && *by == scale) {
+            self.mapped.clear();
+            self.mapped_for = Some((real.clone(), scale));
+        }
+        let old = std::mem::take(&mut self.mapped);
+        let map = |p: P| (p.0 * scale, p.1 * scale);
+        self.mapped = drawings
+            .list()
+            .iter()
+            .map(|drawing| {
+                let known = old.iter().find(|(from, _)| Arc::ptr_eq(from, drawing));
+                let mapped = known.map_or_else(|| Arc::new(drawings.mapped(drawing, &map, scale, view, fonts)), |(_, mapped)| mapped.clone());
+                (drawing.clone(), mapped)
+            })
+            .collect();
+        self.mapped.iter().map(|(_, mapped)| mapped.clone()).collect()
+    }
+
+    fn bring_up_to_date(&mut self, paint: &mut Paint, canvas: &Canvas, layers: Vec<Layer>, skipped: Option<usize>, guides_at: Point) -> Rect {
+        let whole = Rect::new(0, 0, canvas.picture.width, canvas.picture.height);
+        let stroke = match stroke_in(&layers) {
+            Some((points, exact)) if skipped.is_none() => freehand(points, exact),
+            _ => Vec::new(),
+        };
+        let now = Painted {
+            picture: canvas.picture.clone(),
+            area: canvas.area,
+            list: canvas.list.to_vec(),
+            skipped,
+            view: *paint.view,
+            layers,
+            stroke,
+        };
+        if (self.shown.width, self.shown.height) != (whole.w, whole.h) {
+            self.finished = Image { pixels: vec![0; whole.w as usize * whole.h as usize], width: whole.w, height: whole.h };
+            self.shown = self.finished.clone();
+            self.before = None;
+        }
+
+        let (stale, dirty) = match &self.before {
+            Some(before) => {
+                let stale = changed_part(paint, before, &now, whole);
+                let everything = before.view.middle != now.view.middle || stale == whole;
+                (stale, if everything { whole } else { stale.union(moved_part(paint, before, &now, whole)) }.intersect(whole))
+            }
+            None => (whole, whole),
+        };
+        if !stale.is_empty() {
+            paint.all(&mut Surface::new(&mut self.finished, stale), canvas, skipped);
+        }
+        if !dirty.is_empty() {
+            for y in dirty.y..dirty.bottom() {
+                let row = (y * whole.w + dirty.x) as usize..(y * whole.w + dirty.right()) as usize;
+                self.shown.pixels[row.clone()].copy_from_slice(&self.finished.pixels[row]);
+            }
+            let mut to = Surface::new(&mut self.shown, dirty);
+            for layer in &now.layers {
+                draw(paint, &mut to, canvas, layer, guides_at);
+            }
+        }
+        self.before = Some(now);
+        dirty
+    }
+}
+
+pub(crate) fn turn_into(area: Rect, map: &dyn Fn(P) -> P) -> Rect {
+    let whole = |p: (i32, i32)| crate::path::whole(map((p.0 as f32, p.1 as f32)));
+    Rect::between(whole((area.x, area.y)), whole((area.right(), area.bottom())))
 }
 
 fn stroke_in(layers: &[Layer]) -> Option<(&[Point], bool)> {
@@ -125,7 +183,7 @@ fn draw(paint: &mut Paint, to: &mut Surface, canvas: &Canvas, layer: &Layer, mid
     }
 }
 
-fn bounds(paint: &mut Paint, layer: &Layer, whole: Rect) -> Rect {
+pub(crate) fn bounds(paint: &mut Paint, layer: &Layer, whole: Rect) -> Rect {
     match layer {
         Layer::Drawing(drawing) => paint.paint_bounds_in(drawing, whole),
         Layer::Chrome(drawing) => {

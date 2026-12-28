@@ -601,6 +601,12 @@ impl Paint<'_> {
         }
     }
 
+    /// The frame around a text, where its letters begin, and their font.
+    pub fn typed(&mut self, text: &Text) -> (Rect, Point, Style) {
+        let style = self.text_style(text);
+        (self.text_bounds(text), Point { x: near(text.at.x as f32 + side(style.size)), y: text.at.y }, style)
+    }
+
     pub fn dashed(&mut self, to: &mut Surface, area: Rect) {
         let color = self.view.look.text;
         let mut at = 0;
