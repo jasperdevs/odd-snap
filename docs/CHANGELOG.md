@@ -1,6 +1,6 @@
 ### New
 - **A quick white flash when you take a screenshot.** It shows only inside the area you selected, and never in the picture. "Disable animations" turns it off.
-- **New sounds.** Every sound is shorter, softer and equally loud, so it stays pleasant when you take a lot of captures.
+- **New sounds.** Every sound is short and clear, and the capture sound is a little quieter than the rest, so it stays pleasant when you take a lot of captures.
 
 ### Performance
 - **The capture bar opens faster the first time.** Down from 0.47 to 0.15 seconds on a busy Windows PC.
