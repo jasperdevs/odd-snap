@@ -1,10 +1,13 @@
 //! The windows of the previews. What they show and when comes from `oddsnap_core::preview`.
 
 use crate::screen::{Monitor, Picture};
+use crate::text::WindowsFonts;
 use crate::{clipboard, files, screen};
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::icons::IconCache;
 use oddsnap_core::image::Image;
+use oddsnap_core::look::Look;
+use oddsnap_core::message::{self, Message};
 use oddsnap_core::preview::{self, Behavior, Position, Press, Preview, EDGE, STACK_GAP};
 use oddsnap_core::preview_buttons::{Button, Buttons};
 use oddsnap_core::settings::Settings;
@@ -27,7 +30,9 @@ const WORKING: [Button; 7] = [Button::Close, Button::Pin, Button::Save, Button::
 struct Open {
     window: HWND,
     preview: Preview,
-    image: Rc<Image>,
+    /// None for a message.
+    image: Option<Rc<Image>>,
+    act: Option<Box<dyn FnOnce()>>,
     path: Option<PathBuf>,
     shown: Picture,
     /// Where it stays, in pixels of the screen.
@@ -41,6 +46,7 @@ thread_local! {
     /// From the oldest to the newest. All but the last are pinned.
     static OPEN: RefCell<Vec<Open>> = const { RefCell::new(Vec::new()) };
     static ICONS: RefCell<IconCache> = RefCell::default();
+    static FONTS: RefCell<WindowsFonts> = RefCell::default();
 }
 
 fn now() -> f64 {
@@ -58,15 +64,35 @@ fn animations_are_on() -> bool {
 /// Shows a capture. The result is for `saved`, once its file is there.
 pub fn show(image: Rc<Image>, settings: &Settings, pinned: bool) -> Option<HWND> {
     let monitor = Monitor::under_pointer()?;
-    let look = screen::look(monitor.scale * settings.ui_scale);
+    let (look, behavior) = usual(&monitor, settings);
+    let buttons = Buttons(settings.buttons.0.iter().copied().filter(|(b, _)| WORKING.contains(b)).collect());
+    let preview = Preview::new(&image, &buttons, look, behavior, pinned, now());
+    open(preview, Some(image), None, monitor, look, settings)
+}
+
+fn usual(monitor: &Monitor, settings: &Settings) -> (Look, Behavior) {
     let behavior = Behavior {
         position: settings.preview_position,
         seconds: settings.preview_seconds,
         fade: settings.preview_fade,
         animations: settings.animations && animations_are_on(),
     };
-    let buttons = Buttons(settings.buttons.0.iter().copied().filter(|(b, _)| WORKING.contains(b)).collect());
-    let preview = Preview::new(&image, &buttons, look, behavior, pinned, now());
+    (screen::look(monitor.scale * settings.ui_scale), behavior)
+}
+
+/// Shows text in the same place. `act` runs when someone clicks its button.
+pub fn tell(message: &Message, settings: &Settings, act: Option<Box<dyn FnOnce()>>) -> Option<HWND> {
+    let monitor = Monitor::under_pointer()?;
+    let (look, behavior) = usual(&monitor, settings);
+    let can_close = settings.buttons.0.iter().any(|(button, _)| *button == Button::Close);
+    let card = FONTS.with_borrow_mut(|fonts| ICONS.with_borrow_mut(|icons| message::draw(message, &look, fonts, icons, can_close)));
+    open(Preview::message(card, look, behavior, now()), None, act, monitor, look, settings)
+}
+
+fn open(
+    preview: Preview, image: Option<Rc<Image>>, act: Option<Box<dyn FnOnce()>>, monitor: Monitor, look: Look, settings: &Settings,
+) -> Option<HWND> {
+    let position = settings.preview_position;
     let (w, h) = preview.size();
     let shown = Picture::new(w, h)?;
 
@@ -74,7 +100,7 @@ pub fn show(image: Rc<Image>, settings: &Settings, pinned: bool) -> Option<HWND>
     close_where(|open| !open.preview.is_pinned());
     let edge = look.px(EDGE);
     let same: Vec<(HWND, i32)> = OPEN.with_borrow(|all| {
-        all.iter().filter(|o| shares_stack(o, &monitor, behavior.position)).map(|o| (o.window, o.preview.size().1)).collect()
+        all.iter().filter(|o| shares_stack(o, &monitor, position)).map(|o| (o.window, o.preview.size().1)).collect()
     });
     let heights: Vec<i32> = same.iter().map(|(_, h)| *h).collect();
     let old = preview::too_many(&heights, h, monitor.work.h - edge * 2, look.px(STACK_GAP));
@@ -99,11 +125,11 @@ pub fn show(image: Rc<Image>, settings: &Settings, pinned: bool) -> Option<HWND>
         return None;
     }
     let open = Open {
-        window, preview, image, path: None, shown, home: Point::default(), monitor,
-        position: behavior.position, settings: settings.clone(),
+        window, preview, image, act, path: None, shown, home: Point::default(), monitor,
+        position, settings: settings.clone(),
     };
     OPEN.with_borrow_mut(|all| all.push(open));
-    stack(&monitor, behavior.position);
+    stack(&monitor, position);
     // SAFETY: the window belongs to this thread.
     unsafe { ShowWindow(window, SW_SHOWNOACTIVATE) };
     Some(window)
@@ -202,6 +228,14 @@ fn update(window: HWND) {
 }
 
 fn press(window: HWND, what: Press) {
+    if what == Press::Action {
+        let act = with(window, |open| open.act.take()).flatten();
+        close_where(|open| open.window == window);
+        if let Some(act) = act {
+            act();
+        }
+        return;
+    }
     let Some((image, path)) = with(window, |open| (open.image.clone(), open.path.clone())) else { return };
     let close = || close_where(|open| open.window == window);
     match what {
@@ -217,13 +251,17 @@ fn press(window: HWND, what: Press) {
             with(window, |open| open.preview.toggle_pin(now()));
         }
         Press::Button(Button::Copy) => {
-            let worked = clipboard::copy(window, &image);
+            let worked = image.is_some_and(|image| clipboard::copy(window, &image));
             if worked && with(window, |open| open.settings.close_after_copy) == Some(true) {
                 return close();
             }
             with(window, |open| open.preview.show_copied(worked, now()));
         }
-        Press::Button(Button::Save) => save_as(window, &image, path.as_deref()),
+        Press::Button(Button::Save) => {
+            if let Some(image) = &image {
+                save_as(window, image, path.as_deref());
+            }
+        }
         Press::Button(Button::Folder) => {
             if let Some(path) = &path {
                 files::show_in_folder(path);
@@ -241,7 +279,7 @@ fn press(window: HWND, what: Press) {
                 files::beep();
             }
         }
-        Press::Button(_) => {}
+        Press::Button(_) | Press::Action => {}
     }
     update(window);
 }

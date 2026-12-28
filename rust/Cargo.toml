@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["core", "history", "languages", "uploads", "windows", "drawing", "recording", "pages"]
+members = ["core", "history", "languages", "uploads", "windows", "drawing", "recording", "pages", "reading"]
 
 [profile.release]
 opt-level = 3
@@ -8,3 +8,11 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# For trying the program out: builds several times faster than release and is nearly as fast.
+[profile.trial]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+strip = false

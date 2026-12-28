@@ -2,6 +2,7 @@
 
 use crate::screen::Picture;
 use oddsnap_core::image::Image;
+use oddsnap_core::read_text::direction;
 use oddsnap_core::text::{Fonts, Mask, Style};
 use std::collections::BTreeSet;
 use std::ptr::null_mut;
@@ -91,7 +92,8 @@ impl Fonts for WindowsFonts {
             SetBkMode(picture.dc, TRANSPARENT as i32);
             SetTextColor(picture.dc, 0xFF_FFFF);
             let mut place = RECT { left: 0, top: 0, right: width, bottom: height };
-            DrawTextW(picture.dc, wide.as_ptr(), wide.len() as i32, &mut place, PLAIN);
+            let order = if direction(text) == Some(true) { DT_RTLREADING } else { 0 };
+            DrawTextW(picture.dc, wide.as_ptr(), wide.len() as i32, &mut place, PLAIN | order);
             SelectObject(picture.dc, before);
         }
         Mask { cover: picture.pixels().iter().map(|pixel| (pixel >> 8) as u8).collect(), width, height }

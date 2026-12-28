@@ -146,7 +146,7 @@ pub fn preview(folder: Option<&str>) -> ExitCode {
     };
     // SAFETY: a message with only numbers in it, to a window of this thread.
     let send = |window, message, x: i32, y: i32| unsafe { SendMessageW(window, message, 0, (y << 16 | x & 0xFFFF) as isize) };
-    let keep = |name: &str, (_, area, pixels): &(_, Rect, Vec<u32>)| {
+    let keep = |name: &str, (_, area, pixels): &Shown| {
         if let Some(folder) = folder {
             let image = Image { pixels: pixels.clone(), width: area.w, height: area.h };
             std::fs::write(format!("{folder}/{name}.png"), image.png().unwrap()).unwrap();
@@ -197,8 +197,47 @@ pub fn preview(folder: Option<&str>) -> ExitCode {
     pump(50);
     assert_eq!(windows().len(), 1, "the button closes it");
     assert_eq!(windows()[0].1, area, "the other one takes its place");
+    message_cards(&settings, &keep);
     println!("previews come, stay, stack, close and go as they should");
     ExitCode::SUCCESS
+}
+
+/// A window, where it is, and what it shows.
+type Shown = (windows_sys::Win32::Foundation::HWND, Rect, Vec<u32>);
+
+fn message_cards(settings: &Settings, keep: &dyn Fn(&str, &Shown)) {
+    use crate::preview::{tell, windows};
+    use oddsnap_core::look::Color;
+    use oddsnap_core::message::{Kind, Message};
+    let code = oddsnap_reading::Code { text: "https://example.com".into(), format: "QR_CODE" };
+    let text = |title: &str, body: &str| Message { title: title.into(), body: body.into(), ..Default::default() };
+    let all = [
+        ("color", Message { color: Some(Color::rgb(230, 60, 120)), ..text("Color copied", "E63C78") }),
+        ("error", Message { kind: Kind::Error, ..text("Save failed", "OddSnap could not save the preview. Choose another folder or check write permissions.\nD:\\Shots: access denied") }),
+        ("warning", Message { kind: Kind::Warning, action: Some("Start Region Capture".into()), ..text("Nothing to pin yet", "Take a screenshot first, then use this shortcut again.") }),
+        ("code", Message { picture: oddsnap_reading::draw(&code), ..text("QR Code copied", &code.text) }),
+        ("arabic", Message { kind: Kind::Error, ..text("فشل الحفظ", "تعذر حفظ المعاينة في OddSnap. اختر مجلدًا آخر.") }),
+    ];
+    for (name, message) in all {
+        let clicked = Rc::new(std::cell::Cell::new(false));
+        let told = clicked.clone();
+        let act = message.action.is_some().then(|| Box::new(move || told.set(true)) as Box<dyn FnOnce()>);
+        let has_action = act.is_some();
+        let window = tell(&message, settings, act).expect("the message can be shown");
+        std::thread::sleep(Duration::from_millis(150));
+        // SAFETY: messages with only numbers in them, to a window of this thread.
+        let send = |message, x: i32, y: i32| unsafe { SendMessageW(window, message, 0, (y << 16 | x) as isize) };
+        send(WM_TIMER, 0, 0);
+        let shown = windows().into_iter().find(|w| w.0 == window).unwrap();
+        keep(name, &shown);
+        if has_action {
+            // The button is in the last row.
+            let (x, y) = (shown.1.w / 3, shown.1.h - shown.1.h / 5);
+            send(WM_LBUTTONDOWN, x, y);
+            send(WM_LBUTTONUP, x, y);
+            assert!(clicked.get() && windows().iter().all(|w| w.0 != window), "the button of a message does what it says");
+        }
+    }
 }
 
 fn hide() {

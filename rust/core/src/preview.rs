@@ -6,6 +6,7 @@ use crate::geometry::{Point, Rect};
 use crate::icons::IconCache;
 use crate::image::Image;
 use crate::look::{Color, Look, CONTROL_RADIUS, SURFACE_RADIUS};
+use crate::message::Card;
 use crate::preview_buttons::{Button, Buttons, Slot};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,8 +88,10 @@ pub struct Frame {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Press {
     Button(Button),
-    /// The picture itself.
+    /// The picture itself, or a message.
     Picture,
+    /// The button with text in a message.
+    Action,
 }
 
 struct Leaving {
@@ -104,6 +107,9 @@ pub struct Preview {
     look: Look,
     buttons: Vec<(Button, Rect)>,
     behavior: Behavior,
+    /// Where the button with text of a message is. None in a preview, which has other buttons.
+    message: Option<Rect>,
+    points_at_action: bool,
     has_file: bool,
     pinned: bool,
     /// Set by the caller: nothing else is where it slides to.
@@ -162,9 +168,26 @@ impl Preview {
             let (x, y) = slot.place(w, h);
             Rect::new(look_px(&look, x), look_px(&look, y), size, size)
         };
+        let buttons = buttons.0.iter().map(|(button, slot)| (*button, place(*slot))).collect();
+        Self::made(picture, buttons, None, look, behavior, pinned, now)
+    }
+
+    pub fn message(card: Card, look: Look, mut behavior: Behavior, now: f64) -> Self {
+        if card.action.is_some() {
+            behavior.seconds = behavior.seconds.max(10.0);
+        }
+        let buttons = card.close.map(|place| (Button::Close, place)).into_iter().collect();
+        Self::made(card.picture, buttons, Some(card.action.unwrap_or(Rect::EMPTY)), look, behavior, false, now)
+    }
+
+    fn made(
+        picture: Image, buttons: Vec<(Button, Rect)>, message: Option<Rect>, look: Look, behavior: Behavior, pinned: bool, now: f64,
+    ) -> Self {
         Self {
             picture,
-            buttons: buttons.0.iter().map(|(button, slot)| (*button, place(*slot))).collect(),
+            buttons,
+            message,
+            points_at_action: false,
             look,
             behavior,
             has_file: false,
@@ -205,6 +228,9 @@ impl Preview {
     }
 
     fn at(&self, p: Point) -> Press {
+        if self.message.is_some_and(|action| action.contains(p)) {
+            return Press::Action;
+        }
         let button = self.buttons.iter().find(|(button, place)| self.is_there(*button) && place.contains(p));
         button.map_or(Press::Picture, |(button, _)| Press::Button(*button))
     }
@@ -220,15 +246,17 @@ impl Preview {
             }
             self.show_buttons(1.0, now);
         }
+        self.points_at_action = self.at(p) == Press::Action;
         self.hovered = match self.at(p) {
             Press::Button(button) => Some(button),
-            Press::Picture => None,
+            _ => None,
         };
     }
 
     pub fn pointer_left(&mut self, now: f64) {
         self.pointed_at = false;
         self.hovered = None;
+        self.points_at_action = false;
         self.pressed = None;
         self.show_buttons(0.0, now);
         if self.pinned {
@@ -343,6 +371,22 @@ impl Preview {
         let (w, h) = self.size();
         let mut canvas = Canvas::new(to, w, h, Rect::new(0, 0, w, h));
         canvas.copy(&self.picture.pixels);
+        if let Some(action) = self.message {
+            let radius = CONTROL_RADIUS as f32 * self.look.scale;
+            if self.points_at_action {
+                canvas.fill_round(action, radius, self.look.hover);
+            }
+            // Always there, not only while someone points at it.
+            for (button, place) in &self.buttons {
+                if self.hovered == Some(*button) {
+                    canvas.fill_round(*place, radius, self.look.hover);
+                }
+                let size = self.look.px(12);
+                let at = Rect::new(place.x + (place.w - size) / 2, place.y + (place.h - size) / 2, size, size);
+                canvas.fill_mask(icons.get(button.icon(), false, size), at, self.look.text);
+            }
+            return round_corners(to, w, self.look.px(SURFACE_RADIUS) as f32);
+        }
         let visible = self.buttons_visible(now);
         for (button, place) in &self.buttons {
             // What is pinned shows that it is.
