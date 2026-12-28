@@ -114,7 +114,7 @@ Two rows are worse, both because of the settings window. The controls of Windows
 with all pages built ahead like in 0.11.4, and each time it opens they are made again.
 
 ## To do for the release files, at the switch
-- `release.yml` can use `scripts/pack.sh`, which already signs and names the files. It does not make small updates (delta) yet.
+- `release.yml` can use `scripts/pack.sh`, which already signs and names the files. For small updates give it the last package as `LAST`.
 - Take the version from somewhere else than `OddSnap.csproj`.
 - `scripts/windows/try.ps1` waits for "perf.startup" in the log. The winget script asks for .NET. `Build-Msix.ps1` runs
   `dotnet publish`.

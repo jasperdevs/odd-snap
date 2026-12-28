@@ -157,6 +157,10 @@ jobs:
           # A Mac of GitHub has .NET in a place where tools do not look.
           if [ "$RUNNER_OS" = macOS ]; then export DOTNET_ROOT=$(dirname "$(readlink -f "$(command -v dotnet)")"); fi
           export DOTNET_ROLL_FORWARD=Major
+          if [ "$RUNNER_OS" = Windows ]; then
+            export LAST=$RUNNER_TEMP/OddSnap-Update-0.11.4-win-x64-full.nupkg
+            curl -fsSL --retry 3 "https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/$(basename "$LAST")" -o "$LAST"
+          fi
           scripts/pack.sh ${{ matrix.system.rid }} 0.11.5 "$GITHUB_WORKSPACE/packages"
       - uses: actions/upload-artifact@v4
         if: (success() || failure()) && matrix.part == 'app'
@@ -173,7 +177,7 @@ jobs:
         timeout-minutes: 15
         if: (success() || failure()) && matrix.part == 'app' && runner.os == 'Windows'
         shell: pwsh
-        run: scripts/measure.ps1 -New (Get-Item "$env:GITHUB_WORKSPACE/packages/*-Portable.zip").FullName -Result "$env:GITHUB_WORKSPACE/pictures/measured/result.md"
+        run: scripts/measure.ps1 -New (Get-Item "$env:GITHUB_WORKSPACE/packages/*-Portable-*.zip").FullName -Result "$env:GITHUB_WORKSPACE/pictures/measured/result.md"
       - name: From the real 0.11.4 to this one and back on Linux
         timeout-minutes: 15
         if: (success() || failure()) && matrix.part == 'app' && runner.os == 'Linux'

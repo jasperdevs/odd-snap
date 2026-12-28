@@ -6,6 +6,9 @@
 # Each system makes its own packages. Needs Rust and "dotnet tool install -g vpk --version 0.0.1298", which is only a tool
 # for the packages: nothing of .NET is in them.
 #
+# On Windows LAST can be the -full.nupkg of the last release. Then there is also a small package of what changed since, which
+# is all that apps of that version download.
+#
 # Without a certificate a Mac asks people to allow OddSnap in System Settings. To sign, set MAC_SIGN_APP to the name of
 # the "Developer ID Application" certificate and MAC_NOTARY_PROFILE to a notarytool profile, and MAC_KEYCHAIN when they
 # are not in the usual keychain. On Windows, WINDOWS_SIGN is what signtool gets.
@@ -81,7 +84,28 @@ case $rid in
 win-*)
     options+=(--icon src/OddSnap/Assets/oddsnap.ico --framework "vcredist143-$processor")
     [ -z "${WINDOWS_SIGN:-}" ] || options+=(--signParams "$WINDOWS_SIGN")
+    # Velopack compares with what is in the folder.
+    [ -z "${LAST:-}" ] || cp "$LAST" "$out/"
     vpk pack "${options[@]}" --packDir "$work/publish"
+    if [ -n "${LAST:-}" ]; then
+        rm "$out/$(basename "$LAST")"
+        small=OddSnap-Update-$version-$rid-delta.nupkg
+        made=$(basename "$(ls "$out"/*-delta.nupkg)")
+        [ "$made" = "$small" ] || mv "$out/$made" "$out/$small"
+        # The last release is not part of this one.
+        python - "$out/releases.$rid.json" "$version" "$made" "$small" <<'PY'
+import json, sys
+file, version, made, small = sys.argv[1:]
+about = json.load(open(file, encoding="utf-8-sig"))
+about["Assets"] = [asset for asset in about["Assets"] if asset["Version"] == version]
+for asset in about["Assets"]:
+    if asset["FileName"] == made:
+        asset["FileName"] = small
+assert sorted(asset["Type"] for asset in about["Assets"]) == ["Delta", "Full"], about
+json.dump(about, open(file, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+PY
+    fi
+    mv "$out"/*-Portable.zip "$out/App-OddSnap-Portable-$processor.zip"
     mv "$out"/*-Setup.exe "$out/App-OddSnap-Setup-$processor.exe"
     ;;
 linux-*)

@@ -23,6 +23,7 @@ if ((Test-Path $data) -or (Test-Path $app)) { throw "OddSnap is already in use h
 $work = Join-Path $env:RUNNER_TEMP 'update'
 New-Item -ItemType Directory -Force $work, $Pictures, $data | Out-Null
 $new = (Resolve-Path $Package).Path
+$small = (Resolve-Path ($Package -replace '-full\.nupkg$', '-delta.nupkg')).Path
 $Pictures = Resolve-Path $Pictures
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
@@ -146,9 +147,19 @@ Start-Process $installed -ArgumentList 'history'
 Save-Look 'update-4-history-back' 6
 Add-Capture 'update-5-back'
 
-Write-Host '--- Removing the new version'
-Set-Version $new
+Write-Host "--- To $Version again, with the small update"
+# As the app does it: the package that is there and the small one make the new one.
+$made = Join-Path $work 'made-full.nupkg'
+Stop-App
+$step = Start-Process (Join-Path $app 'Update.exe') -ArgumentList 'patch', '--old', "`"$work\old-full.nupkg`"", '--delta', "`"$small`"", '--output', "`"$made`"" -Wait -PassThru
+if ($step.ExitCode -ne 0 -or -not (Test-Path $made)) { throw "The small update did not work: $($step.ExitCode)." }
+Write-Host ('{0:0.0} MB instead of {1:0.0} MB' -f ((Get-Item $small).Length / 1MB), ((Get-Item $new).Length / 1MB))
+Set-Version $made
+Assert-Version $Version
 Start-App "as $Version again"
+Assert-Settings 'after the small update'
+
+Write-Host '--- Removing the new version'
 Assert-Entries 'the second time'
 Stop-App
 $captures = Get-Captures
