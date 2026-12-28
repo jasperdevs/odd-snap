@@ -45,14 +45,15 @@ try {
     Install-Part $folder 'Root\MttVDD'
 } catch { Write-Host "::warning::No second monitor: $_" }
 
-try {
+# There is none for Arm.
+if (-not $isArm) { try {
     $folder = Get-Part 'sound' 'https://github.com/VirtualDrivers/Virtual-Audio-Driver/releases/download/25.7.14/Virtual.Audio.Driver.Signed.-.25.7.14.zip' 'dd10560994de65a7e587fb8b93c0d7e9838292d9c3566a0976c2786d727292bd'
     Install-Part $folder 'ROOT\VirtualAudioDriver'
     foreach ($service in 'AudioEndpointBuilder', 'Audiosrv') {
         Set-Service $service -StartupType Automatic
         Restart-Service $service -Force
     }
-} catch { Write-Host "::warning::No sound card: $_" }
+} catch { Write-Host "::warning::No sound card: $_" } }
 
 # On these machines Windows says no to every program that wants to hear or see something.
 foreach ($what in 'microphone', 'webcam') {

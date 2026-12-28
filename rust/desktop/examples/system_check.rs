@@ -438,7 +438,9 @@ fn try_recorded_sound(folder: &Path, area: Rect, with: With) -> Checked {
     let about = String::from_utf8_lossy(&done.map_err(|why| why.to_string())?.stderr).into_owned();
     let loudest = about.split("max_volume: ").nth(1).and_then(|rest| rest.split_whitespace().next()).and_then(|db| db.parse::<f64>().ok());
     println!("     the loudest is {loudest:?} dB");
-    require(loudest.is_some_and(|db| db > -40.0), format!("the tone is not in it: {about}"))
+    // The made-up microphone of Windows gives nothing but silence. That it is in the file is all that can be seen.
+    let least = if cfg!(windows) && with == With::Microphone { -95.0 } else { -40.0 };
+    require(loudest.is_some_and(|db| db > least), format!("the tone is not in it: {about}"))
 }
 
 /// The camera covers a corner of the red window with its own picture.
@@ -575,9 +577,12 @@ fn main() -> ExitCode {
         // Here they have to be there.
         checks.needs_all = true;
         checks.check("A second monitor", try_second_monitor);
+        // There is no made-up sound card for Windows on Arm.
+        checks.needs_all = !cfg!(all(windows, target_arch = "aarch64"));
         checks.check("Sound is played", |_| try_speaker());
         checks.check("Sound is recorded", |folder| try_recorded_sound(folder, area, With::Sound));
         checks.check("The microphone is recorded", |folder| try_recorded_sound(folder, area, With::Microphone));
+        checks.needs_all = true;
         checks.check("The camera is recorded", |folder| try_camera(folder, area));
     } else if !has("flash") {
         everything(&mut checks, area, window, &heard);

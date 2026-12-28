@@ -783,7 +783,7 @@ impl Window {
                 any = true;
                 let says = self.says(row, &here, &texts);
                 match &made.says {
-                    Says::Row(line) => line.set_subtitle(&quoted(&says)),
+                    Says::Row(line) => line.set_subtitle(&quoted(line, &says)),
                     Says::Label(label) => {
                         label.set_visible(!says.is_empty());
                         label.set_text(&says);

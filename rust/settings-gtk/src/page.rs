@@ -293,7 +293,8 @@ impl Writer<'_> {
 
     fn fold(&self, title: &str) -> Fold {
         let title = self.text(title);
-        let row = adw::ActionRow::builder().title(quoted(&title)).activatable(true).build();
+        let row = adw::ActionRow::builder().activatable(true).build();
+        row.set_title(&quoted(&row, &title));
         let arrow = gtk4::Image::new();
         row.add_suffix(&arrow);
         let button = adw::PreferencesGroup::new();
@@ -356,7 +357,7 @@ impl Writer<'_> {
         // A list alone is the whole row, as in the settings of GNOME.
         let is_list = matches!(&row.controls[..], [Control { kind: Kind::Choice { filter: false, .. }, .. }]);
         let line = if is_list { adw::ComboRow::new().upcast() } else { adw::ActionRow::new() };
-        line.set_title(&quoted(&title));
+        line.set_title(&quoted(&line, &title));
         if let Some(one) = row.icon {
             line.add_prefix(&icon(one, self.scale.of(20)));
         } else if row.live == Some(VERSION) {
@@ -434,7 +435,7 @@ impl Writer<'_> {
             controls.push(made);
         }
         let row = adw::PreferencesRow::builder().activatable(false).focusable(false).child(&whole).build();
-        row.set_title(&quoted(title));
+        row.set_title(&quoted(&row, title));
         BuiltRow { whole: row.upcast(), says: Says::Label(says), controls, list }
     }
 

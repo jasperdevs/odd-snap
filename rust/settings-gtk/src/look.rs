@@ -244,9 +244,14 @@ pub fn heading(text: &str, class: &str) -> gtk4::Label {
     heading
 }
 
-/// Texts of rows are markup in libadwaita.
-pub fn quoted(text: &str) -> glib::GString {
-    glib::markup_escape_text(text)
+/// What a row shows as its title or below it. libadwaita before 1.2 always takes it for markup. Newer ones can leave it
+/// alone, and have to: some show the quotes of a text that is set while the row is made.
+pub fn quoted(row: &impl IsA<adw::PreferencesRow>, text: &str) -> glib::GString {
+    if row.find_property("use-markup").is_none() {
+        return glib::markup_escape_text(text);
+    }
+    row.set_property("use-markup", false);
+    text.into()
 }
 
 /// What a screen reader says. An empty help is left out.

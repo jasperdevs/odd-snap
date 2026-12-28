@@ -21,13 +21,13 @@ Add-Type -Namespace Looks -Name Native -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool PrintWindow(nint window, nint to, uint how);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(nint window, int[] area);
 '@
-[Looks.Native]::SetProcessDpiAwarenessContext(-4) | Out-Null
+[Looks.Native]::SetProcessDpiAwarenessContext([IntPtr] -4) | Out-Null
 $automation = [System.Windows.Automation.AutomationElement]
 $scope = [System.Windows.Automation.TreeScope]
 
 function Stop-All { Get-Process OddSnap -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1 }
 
-function Save-Window([nint] $window, [string] $file) {
+function Save-Window([IntPtr] $window, [string] $file) {
     $area = [int[]]::new(4)
     [Looks.Native]::GetWindowRect($window, $area) | Out-Null
     $picture = [System.Drawing.Bitmap]::new($area[2] - $area[0], $area[3] - $area[1])

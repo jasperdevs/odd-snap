@@ -12,6 +12,7 @@ XDG_RUNTIME_DIR=$(mktemp -d)
 chmod 700 "$XDG_RUNTIME_DIR"
 export XDG_RUNTIME_DIR XDG_SESSION_TYPE=wayland LIBGL_ALWAYS_SOFTWARE=1 XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/config" XDG_DATA_HOME="$XDG_RUNTIME_DIR/data"
 unset DISPLAY
+# Whoever asks for the portal starts it, and before there is a desktop it finds nothing. It is asked again later.
 pipewire > "$pictures/pipewire.txt" 2>&1 &
 wireplumber > "$pictures/wireplumber.txt" 2>&1 &
 pipewire-pulse > /dev/null 2>&1 &
@@ -23,6 +24,8 @@ if [ "$desktop" = gnome ]; then
     gnome-shell --headless --unsafe-mode --virtual-monitor 1600x1000 > "$pictures/desktop.txt" 2>&1 &
 else
     export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 QT_QPA_PLATFORM=wayland
+    # Otherwise only programs from the list of apps may take pictures. The test version is in no list.
+    export KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1
     kwin_wayland --virtual --width 1600 --height 1000 --xwayland --socket wayland-0 > "$pictures/desktop.txt" 2>&1 &
 fi
 for _ in $(seq 60); do
@@ -42,6 +45,7 @@ xauthority=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 \( -name '.mutter-Xwaylandauth*
 echo "$desktop is there: $WAYLAND_DISPLAY and $DISPLAY"
 if [ "$desktop" = kde ]; then plasmashell > "$pictures/panel.txt" 2>&1 & fi
 dbus-update-activation-environment --all
+pkill -f 'libexec/xdg-desktop-portal|xdg-permission-store|xdg-document-portal'
 sleep 6
 
 look() {
@@ -59,7 +63,11 @@ allow() {
         --method org.freedesktop.impl.portal.PermissionStore.SetPermission screenshot true screenshot "$1" "['yes']" > /dev/null || true
 }
 
-look 0-desktop 1
+if [ "$desktop" = gnome ]; then
+    # At the start it shows all windows small.
+    gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval 'Main.overview.hide()' > /dev/null
+fi
+look 0-desktop 2
 data="$XDG_CONFIG_HOME/OddSnap Rust test"
 mkdir -p "$data"
 echo '{"HasCompletedSetup":true,"WriteDiagnosticLogs":true}' > "$data/settings.json"

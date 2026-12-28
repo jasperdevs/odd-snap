@@ -59,6 +59,7 @@ jobs:
         run: |
           git clone -q --depth 1 --branch v0.15.3 https://github.com/v4l2loopback/v4l2loopback "$RUNNER_TEMP/camera" || git clone -q https://github.com/v4l2loopback/v4l2loopback "$RUNNER_TEMP/camera"
           (cd "$RUNNER_TEMP/camera" && make > make.txt 2>&1 || tail -20 make.txt; sudo modprobe videodev; sudo insmod v4l2loopback.ko devices=1 exclusive_caps=1 card_label="Made-up camera")
+          sleep 2
           sudo chmod a+rw /dev/video* || echo "::warning::There is no camera."
           ffmpeg -loglevel error -re -f lavfi -i testsrc=size=1280x720:rate=30 -pix_fmt yuyv422 -f v4l2 /dev/video0 & sleep 2
           cat > "$RUNNER_TEMP/devices.sh" <<'TRY'
