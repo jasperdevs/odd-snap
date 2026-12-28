@@ -1,5 +1,6 @@
 //! The settings file of the C# app. It is only read, so nothing in it can get lost.
 
+use crate::bar::Side;
 use crate::capture::CenterShape;
 use crate::file_name;
 use crate::geometry::Rect;
@@ -23,6 +24,8 @@ pub struct Settings {
     /// An area can be changed before it is taken.
     pub adjust: bool,
     pub center_shape: CenterShape,
+    /// Where the bar is.
+    pub side: Side,
     pub language: String,
     pub ocr_language: String,
     pub ocr_copies: bool,
@@ -93,6 +96,7 @@ impl Settings {
             guides: on("ShowCrosshairGuides", false),
             adjust: on("AdjustScreenshotArea", false),
             center_shape: CenterShape::from(number("CenterSelectionAspectRatio", 0)),
+            side: Side::from(number("CaptureDockSide", 0)),
             language: text("InterfaceLanguage").unwrap_or("auto").to_owned(),
             ocr_language: text("OcrLanguageTag").unwrap_or("auto").to_owned(),
             ocr_copies: on("OcrAutoCopyToClipboard", false),

@@ -14,6 +14,7 @@ use crate::menu::{Entry, Menu};
 use crate::pictures;
 use crate::text_bar::{self, Bar as TextBar, Button, StylePart, StylePopup};
 use crate::toolset;
+use oddsnap_core::bar::Side;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
 use oddsnap_core::labels;
@@ -181,6 +182,7 @@ pub struct Board {
     /// The part of it where popups may be.
     area: Rect,
     bar: Rect,
+    side: Side,
     color_button: Rect,
     /// What the caller drags open over the picture, and a label next to it, in the window. The lens stays off both.
     pub(crate) chosen: Option<(Rect, Rect)>,
@@ -229,6 +231,7 @@ impl Board {
             window,
             area: window,
             bar: Rect::EMPTY,
+            side: Side::Top,
             color_button: Rect::EMPTY,
             chosen: None,
             hides_lens: false,
@@ -328,8 +331,8 @@ impl Board {
     // What the caller tells
 
     /// Where the bar and its button for colors are, and where popups may be.
-    pub fn set_bar(&mut self, bar: Rect, color_button: Rect, area: Rect) -> Change {
-        (self.bar, self.color_button, self.area) = (bar, color_button, area);
+    pub fn set_bar(&mut self, bar: Rect, side: Side, color_button: Rect, area: Rect) -> Change {
+        (self.bar, self.side, self.color_button, self.area) = (bar, side, color_button, area);
         self.settle(false, None)
     }
 
@@ -521,8 +524,8 @@ impl Board {
             return lists::beside_text(look, bar.place_of(button), bar.area, size, self.window);
         }
         let is_colors = matches!(self.popup, Popup::Colors(_)) && !self.color_button.is_empty();
-        let anchor = if is_colors { Rect { x: self.color_button.x, w: self.color_button.w, ..self.bar } } else { self.bar };
-        lists::below(look, anchor, size, self.area)
+        let anchor = if is_colors { self.side.across(self.color_button, self.bar) } else { self.bar };
+        lists::beside_bar(look, self.side, anchor, size, self.area)
     }
 
     /// Text has its own settings for these.

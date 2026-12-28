@@ -314,7 +314,7 @@ fn ask(window: HWND, list: &[menu::Item], area: Rect, look: &Look) -> Option<usi
     let mut at = POINT { x: if area.is_empty() { area.x } else { area.right() }, y: area.bottom() };
     // SAFETY: changes the point.
     unsafe { ClientToScreen(window, &mut at) };
-    menu::show(window, list, Point { x: at.x, y: at.y }, !area.is_empty(), look)
+    menu::show(window, list, Point { x: at.x, y: at.y }, if area.is_empty() { TPM_LEFTALIGN } else { TPM_RIGHTALIGN }, look)
 }
 
 fn scale_of(window: HWND, app: &dyn App) -> f32 {

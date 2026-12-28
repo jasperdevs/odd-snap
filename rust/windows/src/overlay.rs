@@ -5,7 +5,7 @@ use crate::pane_window::{self, held, is_pen, now, Clicks};
 use crate::screen::{self, Monitor, Picture};
 use crate::text::WindowsFonts;
 use crate::{clipboard, clipboard_read, window_list, window_parts};
-use oddsnap_core::bar::{Action, Bar};
+use oddsnap_core::bar::{Action, Bar, Side};
 use oddsnap_core::capture::{CaptureScreen, Options, Outcome};
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::icons::IconCache;
@@ -63,7 +63,7 @@ struct Input {
 
 type Done = Box<dyn FnMut(Outcome, &CaptureBoard)>;
 /// Shows a menu with the tools that are not on the bar, at a place on the screen. Gives the one that was chosen.
-type Menu = Rc<dyn Fn(&[Tool], &str, Point) -> Option<&'static str>>;
+type Menu = Rc<dyn Fn(&[Tool], &str, Point, u32) -> Option<&'static str>>;
 
 struct State {
     open: Option<Open>,
@@ -102,7 +102,7 @@ fn cloak(window: HWND, on: bool) {
 
 impl Overlay {
     /// `done` gets what was chosen, and what was drawn.
-    pub fn new(done: impl FnMut(Outcome, &CaptureBoard) + 'static, menu: impl Fn(&[Tool], &str, Point) -> Option<&'static str> + 'static) -> Option<Self> {
+    pub fn new(done: impl FnMut(Outcome, &CaptureBoard) + 'static, menu: impl Fn(&[Tool], &str, Point, u32) -> Option<&'static str> + 'static) -> Option<Self> {
         let class = crate::wide("OddSnapRustCapture");
         // SAFETY: the class name lives until the window is made.
         let window = unsafe {
@@ -161,7 +161,7 @@ impl Overlay {
             monitors: Monitor::all().iter().map(|m| Rect::new(m.area.x - area.x, m.area.y - area.y, m.area.w, m.area.h)).collect(),
         };
         let fonts = STATE.with_borrow(|s| s.as_ref().unwrap().fonts.clone());
-        let mut capture = CaptureScreen::new(area.w, area.h, Bar::new(&tools, &pinned, work, &look), look, options, fonts.clone());
+        let mut capture = CaptureScreen::new(area.w, area.h, Bar::new(&tools, &pinned, work, settings.side, &look), look, options, fonts.clone());
         let tips = capture.bar().buttons.iter().map(|(action, _)| (start.tip)(action)).collect();
         capture.set_tips(tips);
         let (all_settings, words, ui_scale) = (start.settings, start.words, settings.ui_scale);
@@ -346,19 +346,30 @@ fn look_for_parts(window: HWND) {
 }
 
 /// Nothing is borrowed while the menu is open, because messages go on.
+/// Away from the edge where the bar is, and which side of the menu is there.
+fn place_menu(bar: &Bar, button: Rect) -> (Point, u32) {
+    let (area, middle) = (bar.area, button.y + button.h / 2);
+    match bar.side {
+        Side::Top => (Point { x: button.right(), y: area.bottom() + 8 }, TPM_RIGHTALIGN),
+        Side::Bottom => (Point { x: button.right(), y: area.y - 8 }, TPM_RIGHTALIGN | TPM_BOTTOMALIGN),
+        Side::Left => (Point { x: area.right() + 8, y: middle }, TPM_VCENTERALIGN),
+        Side::Right => (Point { x: area.x - 8, y: middle }, TPM_RIGHTALIGN | TPM_VCENTERALIGN),
+    }
+}
+
 fn show_menu(window: HWND) {
     let wanted = STATE.with_borrow_mut(|s| {
         let s = s.as_mut()?;
         let capture = &mut s.open.as_mut()?.capture;
         let button = capture.take_menu()?;
         let screen = capture.screen();
-        Some((s.menu.clone(), screen.bar().rest.clone(), screen.tool(), Point { x: button.right(), y: screen.bar().area.bottom() + 8 }))
+        Some((s.menu.clone(), screen.bar().rest.clone(), screen.tool(), place_menu(screen.bar(), button)))
     });
-    let Some((menu, tools, chosen, at)) = wanted else { return };
+    let Some((menu, tools, chosen, (at, align))) = wanted else { return };
     let mut p = POINT { x: at.x, y: at.y };
     // SAFETY: the window belongs to this thread.
     unsafe { ClientToScreen(window, &mut p) };
-    if let Some(tool) = menu(&tools, chosen, Point { x: p.x, y: p.y }) {
+    if let Some(tool) = menu(&tools, chosen, Point { x: p.x, y: p.y }, align) {
         handle(window, |s| s.choose_tool(tool));
     }
 }

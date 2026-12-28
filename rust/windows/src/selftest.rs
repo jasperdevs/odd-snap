@@ -265,7 +265,7 @@ fn captures(times: usize, folder: Option<&str>, mut take: impl FnMut(&Monitor) -
             }
         };
         *saved.borrow_mut() = Some((outcome, size, t.elapsed()));
-    }, |_, _, _| None)
+    }, |_, _, _, _| None)
     .expect("the window can be made");
     let send = |message, w, x: i32, y: i32| unsafe {
         SendMessageW(overlay.window, message, w, (y << 16 | x & 0xFFFF) as isize);

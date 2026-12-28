@@ -51,8 +51,9 @@ fn picture_of(icon: &str, look: &Look, icons: &mut IconCache) -> Option<Picture>
 }
 
 /// Waits until something is chosen or the menu is closed, while other messages are still handled. So nothing may be
-/// borrowed. `at` is in pixels of the screen; with `ends_there` that is the right edge.
-pub fn show(owner: HWND, items: &[Item], at: Point, ends_there: bool, look: &Look) -> Option<usize> {
+/// borrowed. `at` is in pixels of the screen, and `align` says
+/// which corner or side of the menu is there, as in `TrackPopupMenu`.
+pub fn show(owner: HWND, items: &[Item], at: Point, align: u32, look: &Look) -> Option<usize> {
     follow_the_look_of_windows();
     let mut icons = IconCache::default();
     let pictures: Vec<Option<Picture>> =
@@ -81,7 +82,6 @@ pub fn show(owner: HWND, items: &[Item], at: Point, ends_there: bool, look: &Loo
             }
         }
         SetForegroundWindow(owner); // or a click next to the menu does not close it
-        let align = if ends_there { TPM_RIGHTALIGN } else { TPM_LEFTALIGN };
         let chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | align, at.x, at.y, 0, owner, null());
         PostMessageW(owner, WM_NULL, 0, 0);
         DestroyMenu(menu);

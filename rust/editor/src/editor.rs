@@ -307,7 +307,7 @@ impl Editor {
         let words = self.board.options.words.clone();
         self.below = self.board.with_fonts(|fonts| Below::new(&look, fonts, &*words, self.can_save_as_new, size));
         self.board.set_window(self.room);
-        self.board.set_bar(self.tools.area, self.tools.place_of(Button::Color), self.room);
+        self.board.set_bar(self.tools.area, oddsnap_core::bar::Side::Top, self.tools.place_of(Button::Color), self.room);
         self.shown = Image { pixels: vec![0; self.room.w.max(0) as usize * self.room.h as usize], width: self.room.w.max(0), height: self.room.h };
     }
 

@@ -151,7 +151,7 @@ fn office_menu(app: &Rc<App>, window: HWND, image: Rc<Image>, path: Option<PathB
     // It must not go away under its menu, or before it is known whether this worked.
     let Some(was_pinned) = preview::pin(window, true) else { return };
     let at = preview::under(window, Button::Office).unwrap_or_else(menu::pointer);
-    let chosen = menu::show(TRAY_WINDOW.get(), &items, at, false, &app.look());
+    let chosen = menu::show(TRAY_WINDOW.get(), &items, at, TPM_LEFTALIGN, &app.look());
     let (id, saved) = (window as isize, path.clone());
     let end = move |app: &App, told: Option<(Kind, &str, String)>| {
         app.busy.set(false);

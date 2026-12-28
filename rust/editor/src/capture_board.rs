@@ -150,7 +150,7 @@ impl CaptureBoard {
         self.board.get_or_insert_with(|| {
             let mut board = Board::new(frozen.clone(), Rect::new(0, 0, frozen.width, frozen.height), look, make(), seed);
             let color = bar.buttons.iter().find(|(action, _)| *action == Action::Color).map_or(Rect::EMPTY, |(_, place)| *place);
-            board.set_bar(bar.area, color, area);
+            board.set_bar(bar.area, bar.side, color, area);
             board.choose_tool(tool);
             board
         })
@@ -349,7 +349,7 @@ mod tests {
             let pixels = (0..width * height).map(|i| 0xFF00_0000 | (i % width) as u32 | ((i / width) as u32) << 8).collect();
             let all = Rect::new(0, 0, width, height);
             let own = options(false);
-            let bar = Bar::new(&ALL, &PINNED, all, &look(true));
+            let bar = Bar::new(&ALL, &PINNED, all, oddsnap_core::bar::Side::Top, &look(true));
             let how = capture::Options { magnifier: false, guides: false, center_shape: CenterShape::Free, monitors: vec![all], adjust: None, prompt: None };
             let screen = CaptureScreen::new(width, height, bar, look(true), how, own.fonts.clone());
             let make = Box::new(|| options(false));

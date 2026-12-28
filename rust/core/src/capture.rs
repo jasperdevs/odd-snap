@@ -241,7 +241,12 @@ impl CaptureScreen {
                 (text, button, adjust.controls.area)
             }
             None if self.bar_is_hidden() => return None,
-            None => (self.tips.get(self.hovered?)?.clone(), self.bar.buttons[self.hovered?].1, self.bar.area),
+            None => {
+                let (text, button) = (self.tips.get(self.hovered?)?.clone(), self.bar.buttons[self.hovered?].1);
+                let size = labels::tip(&self.look, &mut *self.fonts.borrow_mut(), &text);
+                let anchor = self.bar.side.across(button, self.bar.area);
+                return Some((self.bar.side.place(anchor, size, self.look.px(8), self.look.px(4), self.size), text));
+            }
         };
         let size = labels::tip(&self.look, &mut *self.fonts.borrow_mut(), &text);
         Some((labels::place_tip(&self.look, size, button, bar, self.size), text))
@@ -878,7 +883,7 @@ mod tests {
         let look = Look::new(true, Color::rgb(76, 194, 255), 1.0);
         let options = Options { magnifier: true, guides: false, center_shape: CenterShape::Free, monitors: vec![Rect::new(0, 0, W, H)], adjust: None, prompt: None };
         let fonts = Rc::new(RefCell::new(crate::text::Boxes));
-        CaptureScreen::new(W, H, Bar::new(&crate::tools::ALL, &PINNED, Rect::new(0, 0, W, H), &look), look, options, fonts)
+        CaptureScreen::new(W, H, Bar::new(&crate::tools::ALL, &PINNED, Rect::new(0, 0, W, H), crate::bar::Side::Top, &look), look, options, fonts)
     }
 
     fn p(x: i32, y: i32) -> Point {
@@ -1114,7 +1119,7 @@ mod tests {
             magnifier: true, guides: true, center_shape: CenterShape::Free, monitors: vec![screen], prompt: Some(prompt),
             adjust: adjust.then(|| ["Record".into(), "Cancel".into()]),
         };
-        let mut s = CaptureScreen::new(W, H, Bar::new(&crate::tools::ALL, &PINNED, screen, &look), look, options, Rc::new(RefCell::new(crate::text::Boxes)));
+        let mut s = CaptureScreen::new(W, H, Bar::new(&crate::tools::ALL, &PINNED, screen, crate::bar::Side::Top, &look), look, options, Rc::new(RefCell::new(crate::text::Boxes)));
         s.set_windows(vec![Window { area: Rect::new(50, 200, 300, 150), can_be_taken: true }]);
         s
     }

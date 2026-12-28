@@ -22,6 +22,7 @@ pub mod message;
 pub mod parts;
 pub mod prompt;
 pub mod preview;
+pub mod quick_bar;
 pub mod read_text;
 pub mod preview_buttons;
 pub mod settings;

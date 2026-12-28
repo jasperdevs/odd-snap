@@ -2,6 +2,7 @@
 
 use crate::ink::{body, faded, secondary, Ink, ScrollBar, Side};
 use crate::line::Line;
+use oddsnap_core::bar;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
 use oddsnap_core::look::{Color, Look, CONTROL_RADIUS};
@@ -250,11 +251,9 @@ impl EmojiPictures {
     }
 }
 
-/// Under a button of a bar, in its middle.
-pub fn below(look: &Look, anchor: Rect, (w, h): (i32, i32), area: Rect) -> Rect {
-    let margin = look.px(8);
-    let keep = |v: i32, from: i32, to: i32| v.clamp(from + margin, (from + margin).max(to - margin));
-    Rect::new(keep(anchor.x + anchor.w / 2 - w / 2, area.x, area.right() - w), keep(anchor.bottom() + look.px(8), area.y, area.bottom() - h), w, h)
+/// Next to a button of a bar, in its middle.
+pub fn beside_bar(look: &Look, side: bar::Side, anchor: Rect, size: (i32, i32), area: Rect) -> Rect {
+    side.place(anchor, size, look.px(8), look.px(8), area)
 }
 
 /// Under a button of the bar for text, or above the bar when there is no room.
@@ -321,7 +320,7 @@ mod tests {
     #[test]
     fn popups_stay_in_their_area() {
         let area = Rect::new(0, 0, 800, 600);
-        assert_eq!(below(&look(), Rect::new(780, 16, 36, 44), (200, 100), area), Rect::new(592, 68, 200, 100));
+        assert_eq!(beside_bar(&look(), bar::Side::Top, Rect::new(780, 16, 36, 44), (200, 100), area), Rect::new(592, 68, 200, 100));
         assert_eq!(beside_text(&look(), Rect::new(300, 540, 32, 32), Rect::new(200, 532, 300, 48), (200, 100), area), Rect::new(300, 424, 200, 100));
     }
 }

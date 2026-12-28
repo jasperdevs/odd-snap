@@ -46,6 +46,7 @@ mod print;
 #[cfg(windows)]
 mod program;
 #[cfg(windows)]
+mod quick_bar;
 mod recent;
 #[cfg(windows)]
 mod recording;

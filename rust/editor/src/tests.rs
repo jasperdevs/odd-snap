@@ -611,7 +611,7 @@ fn an_emoji_is_searched_chosen_and_put_down() {
 
 fn board() -> Board {
     let mut board = Board::new(Arc::new(picture(600, 400)), Rect::new(0, 0, 600, 400), look(false), options(false), 3);
-    board.set_bar(Rect::new(100, 16, 400, 44), Rect::new(460, 20, 36, 36), Rect::new(0, 0, 600, 360));
+    board.set_bar(Rect::new(100, 16, 400, 44), oddsnap_core::bar::Side::Top, Rect::new(460, 20, 36, 36), Rect::new(0, 0, 600, 360));
     board
 }
 

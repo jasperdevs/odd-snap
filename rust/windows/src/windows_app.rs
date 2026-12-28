@@ -5,6 +5,7 @@ mod extras;
 mod keep;
 mod past;
 mod press;
+mod quick;
 mod record;
 mod scroll;
 mod settings;
@@ -79,13 +80,14 @@ const COUNTDOWN: usize = 1;
 const SAVE_SETTINGS: usize = 2;
 
 /// What a shortcut or a menu can start. These have the names from the settings file.
-const COMMANDS: [&str; 18] =
-    [AI_REDIRECT, "rect", "free", "center", "ocr", "picker", "scan", "sticker", "_fullscreen", "_activeWindow", "_lastRegion", "_copyOnly", "_scrollCapture", RECORD, RECORD_GIF, PIN_LAST, RECENT, USUAL];
+const COMMANDS: [&str; 20] =
+    [AI_REDIRECT, "rect", "free", "center", "ocr", "picker", "scan", "sticker", "_fullscreen", "_activeWindow", "_lastRegion", "_copyOnly", "_scrollCapture", RECORD, RECORD_GIF, PIN_LAST, RECENT, USUAL, TOOLBAR, "ruler"];
 /// Starts a recording, or ends the one that runs.
 const RECORD: &str = "_record";
 const RECORD_GIF: &str = "_recordGif";
 const PIN_LAST: &str = "_pinLast";
 const RECENT: &str = "_recent";
+const TOOLBAR: &str = "_toolbar";
 /// The tool that captures start with.
 const USUAL: &str = "usual";
 /// What a click on the icon starts, and what it says about that. In the order of the settings file.
@@ -294,6 +296,7 @@ pub fn run(program: Program, asked: Option<Asked>, made_up: bool, listen: impl F
         oddsnap_settings_window::close();
         small::close_all();
         recent::close();
+        crate::quick_bar::close();
         edit::close_all(&app);
         app.updates.stop();
         app.stop.cancel();
@@ -564,6 +567,7 @@ fn start(app: &App, command: &'static str) {
     match command {
         PIN_LAST => return edit::pin_last(app),
         RECENT => return past::toggle_recent(app),
+        TOOLBAR => return quick::toggle(app),
         _ => {}
     }
     if app.overlay.is_open() {
@@ -578,7 +582,7 @@ fn start(app: &App, command: &'static str) {
         }
         return;
     }
-    if app.is_new.get() || app.waiting.get().is_some() || app.busy.get() || scrolling::is_open() {
+    if !is_idle(app) {
         return;
     }
     menu::close();
@@ -591,6 +595,11 @@ fn start(app: &App, command: &'static str) {
     app.tell_seconds(delay);
     // SAFETY: the window belongs to this thread.
     unsafe { SetTimer(TRAY_WINDOW.get(), COUNTDOWN, 1000, None) };
+}
+
+/// Whether something can start.
+fn is_idle(app: &App) -> bool {
+    !(app.is_new.get() || app.waiting.get().is_some() || app.busy.get() || scrolling::is_open())
 }
 
 fn count_down(app: &App) {
@@ -607,12 +616,16 @@ fn count_down(app: &App) {
     }
 }
 
-fn begin(app: &App, command: &'static str) {
+fn begin_with(app: &App, command: &str, act: impl FnOnce(&App)) {
     preview::close_messages();
     *app.process.borrow_mut() = files::process_in_front();
     app.copy_only.set(command == "_copyOnly");
     app.redirects.set(command == AI_REDIRECT);
-    match command {
+    act(app);
+}
+
+fn begin(app: &App, command: &'static str) {
+    begin_with(app, command, |app| match command {
         "_scrollCapture" => scroll::start(app),
         RECORD => record::start(app, None),
         RECORD_GIF => record::start(app, Some(oddsnap_recording::Format::Gif)),
@@ -632,7 +645,7 @@ fn begin(app: &App, command: &'static str) {
             }
         },
         _ => choose_area(app, command),
-    }
+    });
 }
 
 /// Starts it after what happens now, such as a menu or the capture screen going away.
@@ -729,26 +742,30 @@ fn do_asked(app: &Rc<App>, asked: &Asked) {
         Command::OpenPicture => return edit::open_any(app, asked.picture.clone(), edit::For::Editing),
         Command::EditCopied => return edit::open_copied(app, edit::For::Editing),
         Command::PinCopied => return edit::open_copied(app, edit::For::Pinning),
-        Command::Toolbar => return app.log.warning("commands: the toolbar is not moved yet"),
+        Command::Toolbar => TOOLBAR,
     };
     // The others are read when they start.
     start(app, command);
 }
 
 /// The menu with what is not on the bar.
-fn more_tools(tools: &[Tool], chosen: &str, at: Point) -> Option<&'static str> {
+fn more_tools(tools: &[Tool], chosen: &str, at: Point, align: u32) -> Option<&'static str> {
     let app = APP.with(|a| a.borrow().clone())?;
     let item = |(i, tool): (usize, &Tool)| Item { id: i + 1, text: app.text(tool.label), shortcut: app.shortcut(tool.id).unwrap_or_default(), icon: icon_of(tool.id), chosen: tool.id == chosen };
     let items: Vec<Item> = tools.iter().enumerate().map(item).collect();
     let look = app.look();
-    menu::show(app.overlay.window, &items, at, true, &look).map(|id| tools[id - 1].id)
+    menu::show(app.overlay.window, &items, at, align, &look).map(|id| tools[id - 1].id)
+}
+
+/// What starts a capture, in the order of the user.
+fn capture_tools(app: &App) -> Vec<Tool> {
+    let settings = app.settings.borrow();
+    let tools = arrange(settings.tool_order.as_deref(), settings.enabled_tools.as_deref());
+    tools.into_iter().filter(|tool| tool.kind != ToolKind::Drawing && COMMANDS.contains(&tool.id)).collect()
 }
 
 fn tray_menu(app: &Rc<App>) {
-    let settings = app.settings.borrow().clone();
-    let tools = arrange(settings.tool_order.as_deref(), settings.enabled_tools.as_deref());
-    let works = |tool: &&Tool| tool.kind != ToolKind::Drawing && COMMANDS.contains(&tool.id);
-    let mut items: Vec<Item> = tools.iter().filter(works).map(|tool| Item {
+    let mut items: Vec<Item> = capture_tools(app).iter().map(|tool| Item {
         id: COMMANDS.iter().position(|c| *c == tool.id).unwrap_or(0) + 1, text: app.text(tool.label), shortcut: app.shortcut(tool.id).unwrap_or_default(), icon: icon_of(tool.id), ..Default::default()
     }).collect();
     if let Some(paused) = recording::is_paused() {
@@ -774,7 +791,7 @@ fn tray_menu(app: &Rc<App>) {
     add(SHOW_HISTORY, "History", "folder");
     add(0, "", "");
     items.push(Item { id: QUIT, text: app.text("Quit"), icon: "close", ..Default::default() });
-    match menu::show(TRAY_WINDOW.get(), &items, menu::pointer(), false, &app.look()) {
+    match menu::show(TRAY_WINDOW.get(), &items, menu::pointer(), TPM_LEFTALIGN, &app.look()) {
         // SAFETY: takes only a number.
         Some(QUIT) => edit::may_quit(app, |quits| if quits { unsafe { PostQuitMessage(0) } }),
         Some(OPEN_PICTURE) => edit::open_any(app, None, edit::For::Editing),
