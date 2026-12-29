@@ -150,6 +150,8 @@ struct App {
     speaker: extras::Speaker,
     /// The first start is not over, so nothing works yet.
     is_new: Cell<bool>,
+    /// From the command line while the setup is open. It is done after that.
+    asked_first: RefCell<Option<Asked>>,
     /// While the area for a recording is chosen.
     wanted: RefCell<Option<record::Wanted>>,
     /// What has to be done with the recording that runs when it is over.
@@ -227,6 +229,7 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
         extras: extras::new(&program, &ffmpeg, &speaker),
         ffmpeg,
         is_new: Cell::default(),
+        asked_first: RefCell::default(),
         wanted: RefCell::default(),
         improving: RefCell::default(),
         working: RefCell::default(),
@@ -285,7 +288,6 @@ pub fn run(program: Program, asked: Option<Asked>, is_installed_now: bool, made_
     past::get_ready(&app);
     starting::follow(&app, is_new);
     if !made_up {
-        updates::look_soon(&app);
         listen(Box::new(|message| {
             if let Some(asked) = Asked::from_message(message) {
                 run_here(move |app| do_asked(app, &asked));
@@ -794,6 +796,10 @@ fn click(app: &Rc<App>) {
 
 /// From the command line, of this start or a later one.
 fn do_asked(app: &Rc<App>, asked: &Asked) {
+    if app.is_new.get() {
+        app.asked_first.replace(Some(asked.clone()));
+        return;
+    }
     let command = match asked.command {
         Command::OpenSettings => return settings::open(app, None),
         Command::Capture => USUAL,
@@ -809,7 +815,7 @@ fn do_asked(app: &Rc<App>, asked: &Asked) {
         Command::Record => RECORD,
         Command::RecordGif => RECORD_GIF,
         Command::History => return settings::open(app, Some("History")),
-        Command::RecentCaptures => return past::show_recent(),
+        Command::RecentCaptures => return past::toggle_recent(app),
         Command::PinLast => return match &asked.picture {
             Some(picture) => edit::open_any(app, Some(picture.clone()), edit::For::Pinning),
             None => edit::pin_last(app),
@@ -852,11 +858,16 @@ fn tray_rows(app: &App) -> Vec<Row> {
     rows
 }
 
+/// In the settings file, once the user was told that the desktop shows no icons.
+const NO_ICONS: &str = "ToldAboutIcons";
+
 /// For systems that do not open the menu of the icon themselves.
 fn tray_menu(app: &Rc<App>) {
     let right_to_left = app.texts.borrow().language.right_to_left;
     if let Some(id) = menu::show(NO_WINDOW, &tray_rows(app), input::pointer(), Corner::Top, right_to_left, &app.look()) {
         chosen(app, id);
+    } else if let Some(why) = menu::why_not() {
+        app.log.warning(&format!("tray.menu: {why}"));
     }
 }
 
@@ -1116,6 +1127,15 @@ fn happened(event: Event) {
         Event::ShortcutsRefused => {
             let body = "The system did not let OddSnap use its shortcuts. Allow them in the settings of the system, or use the menu of the icon.";
             app.tell_error("Shortcuts are off", body, "");
+        }
+        Event::NoIcons => {
+            app.log.warning("tray: nothing on this desktop shows icons");
+            // Once, and not at every start.
+            let was_told = app.values.borrow().to_json().get(NO_ICONS).is_some();
+            if !was_told {
+                app.set(&[(NO_ICONS, 1)]);
+                app.tell("No place for the icon", "This desktop does not show icons of apps. Use the shortcuts, or start OddSnap again to open its settings.");
+            }
         }
         Event::StartedAgain => settings::open(&app, None),
         Event::Timer(idle::REST) => {

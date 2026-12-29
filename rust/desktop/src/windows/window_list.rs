@@ -90,7 +90,8 @@ fn look_at(window: HWND, area: Rect, no_title: &str) -> Option<Window> {
         let length = GetClassNameW(window, text.as_mut_ptr(), 256).max(0) as usize;
         let class = String::from_utf16_lossy(&text[..length]);
         let length = GetWindowTextW(window, text.as_mut_ptr(), 256).max(0) as usize;
-        let title = if length == 0 { no_title.to_owned() } else { String::from_utf16_lossy(&text[..length]) };
+        let title = String::from_utf16_lossy(&text[..length]);
+        let title = if title.trim().is_empty() { no_title.to_owned() } else { title };
         let (style, more) = (GetWindowLongW(window, GWL_STYLE) as u32, GetWindowLongW(window, GWL_EXSTYLE) as u32);
         // It can close while it is being looked at. Then it has no title and no styles, and would seem to cover others.
         if IsWindow(window) == 0 {

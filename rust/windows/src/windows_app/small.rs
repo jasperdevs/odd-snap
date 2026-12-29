@@ -205,11 +205,13 @@ struct SetupWindow {
     setup: RefCell<Setup>,
     moving: Moving,
     began: Instant,
+    /// That the end of it could not be saved.
+    was_told: Cell<bool>,
 }
 
 /// Before anything else works, so the shortcuts are the ones that the user wants. False when it cannot be shown.
 pub(super) fn set_up(app: &Rc<App>) -> bool {
-    let shown = SetupWindow { app: app.clone(), setup: RefCell::default(), moving: Moving::new(app), began: Instant::now() };
+    let shown = SetupWindow { app: app.clone(), setup: RefCell::default(), moving: Moving::new(app), began: Instant::now(), was_told: Cell::new(false) };
     app.is_new.set(open(app, SETUP, Rc::new(shown)));
     app.is_new.get()
 }
@@ -237,12 +239,18 @@ impl SetupWindow {
                 }
             }
             SetupWish::Finish(opens_settings) => {
-                set(app, "HasCompletedSetup", true.into());
+                // Without that it would come back at the next start. The user was told why, and can still close it.
+                if !set(app, "HasCompletedSetup", true.into()) && !self.was_told.replace(true) {
+                    return;
+                }
                 window::close_small(SETUP);
                 app.is_new.set(false);
                 started(app, true);
+                let asked = app.asked_first.take();
                 if opens_settings {
                     settings::open(app, None);
+                } else if let Some(asked) = asked {
+                    super::do_asked(app, &asked);
                 }
             }
         }
@@ -336,6 +344,9 @@ impl Panel for HowWindow {
 
 /// After the setup, or at once when that is done already.
 pub(super) fn started(app: &Rc<App>, is_new_here: bool) {
+    if !app.made_up {
+        updates::look_soon(app);
+    }
     app.tray.borrow().add();
     let all_shortcuts_work = take_shortcuts(app);
     let version = updates::version(&app.program);

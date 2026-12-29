@@ -169,7 +169,8 @@ pub fn clean_error(error: &str) -> String {
         return "Unknown error".to_owned();
     }
     if !(error.contains('<') && error.contains('>')) {
-        return shorten(error, 150);
+        // As much as what a service answers is cut to.
+        return shorten(error, 180);
     }
     let title = error.split("<title>").skip(1).find_map(|rest| rest.split_once("</title>").map(|(title, _)| title));
     if let Some(title) = title.filter(|title| !title.is_empty() && !title.contains('<')) {
@@ -259,7 +260,7 @@ mod tests {
         assert_eq!(clean_error("<html><title> Too big </title><p>x</p>"), "Too big");
         assert_eq!(clean_error("<p>Not</p>\n <b>now</b>"), "Not now");
         assert_eq!(clean_error("<p></p>"), "Server returned an error");
-        assert_eq!(clean_error(&"a".repeat(151)), "a".repeat(150) + "...");
+        assert_eq!(clean_error(&"a".repeat(181)), "a".repeat(180) + "...");
         assert_eq!(size(1 << 20), "1 MB");
         assert_eq!((size(1536), size(5)), ("1.5 KB".to_owned(), "5 bytes".to_owned()));
     }

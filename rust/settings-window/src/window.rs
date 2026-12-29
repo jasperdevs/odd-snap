@@ -30,7 +30,7 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Registry::*;
 use windows_sys::Win32::UI::Controls::{SetWindowThemeAttribute, WTA_NONCLIENT, WTA_OPTIONS, WTNCA_NODRAWICON};
 use windows_sys::Win32::UI::HiDpi::*;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetFocus, VK_ESCAPE};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetFocus, VK_DOWN, VK_ESCAPE, VK_UP};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 /// The sizes of the C# window. In a window narrower than this the menu opens over the page.
@@ -108,6 +108,8 @@ pub struct Window {
     pub pointed: Cell<Option<&'static str>>,
     /// What is under the search field: the line that shows it, its page and where it is there.
     found: RefCell<Vec<(IInspectable, usize, Hit)>>,
+    /// The arrow keys went into them.
+    in_results: Cell<bool>,
     /// The captures, once someone looked at them.
     pub history: RefCell<Option<Rc<Gallery>>>,
     pub mail: Mail,
@@ -356,6 +358,10 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
             (WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED, Some(window)) => {
                 reported(window.look_again().and_then(|()| window.hold_still()));
             }
+            // Windows does not always tell that light and dark changed.
+            (WM_ACTIVATE, Some(window)) if w & 0xFFFF != 0 => {
+                reported(window.look_again().and_then(|()| window.hold_still()));
+            }
             (history::MAIL, Some(window)) => {
                 window.mail.open(&window);
                 return 0;
@@ -455,6 +461,7 @@ impl Window {
             picked: Cell::new(None),
             pointed: Cell::new(None),
             found: RefCell::default(),
+            in_results: Cell::new(false),
             history: RefCell::new(None),
             mail: Mail::new(handle),
             drag: RefCell::new(None),
@@ -632,9 +639,15 @@ impl Window {
         let search: AutoSuggestBox = find(&root, "search")?;
         search.PreviewKeyDown(&KeyEventHandler::new(|_, key: windows_core::Ref<KeyRoutedEventArgs>| {
             let key = key.ok()?;
-            if key.Key()?.0 as u16 == VK_ESCAPE {
+            let key_code = key.Key()?.0 as u16;
+            if key_code == VK_ESCAPE {
                 key.SetHandled(true)?;
-                reported(with(Self::empty_search));
+                reported(with(Self::leave_search));
+            } else {
+                reported(with(|window| {
+                    window.in_results.set(matches!(key_code, VK_UP | VK_DOWN) && !window.found.borrow().is_empty());
+                    Ok(())
+                }));
             }
             Ok(())
         }))?;
@@ -1234,7 +1247,7 @@ impl Window {
             lines.push((line, p, one.hit));
         }
         let mut items: Vec<_> = lines.iter().map(|(line, ..)| Some(line.clone())).collect();
-        if items.is_empty() && !typed.trim().is_empty() {
+        if items.is_empty() && typed.trim().chars().count() > 1 {
             // It leads nowhere, because it is not in `found`.
             let none = page::quoted(&texts.translate(NOTHING_FOUND));
             items.push(Some(load(&format!("<TextBlock Style=\"{{StaticResource Small}}\" Margin=\"0,8\" Text=\"{none}\"/>"))?));
@@ -1247,7 +1260,20 @@ impl Window {
         Ok(())
     }
 
+    /// From the results it goes back to what was typed, and from there it empties the field.
+    fn leave_search(&self) -> Result<()> {
+        if !self.in_results.take() {
+            return self.empty_search();
+        }
+        self.found.take();
+        let root = self.root.borrow().clone();
+        let search_box: AutoSuggestBox = find(&root, "search")?;
+        search_box.SetIsSuggestionListOpen(false)?;
+        search_box.SetItemsSource(None)
+    }
+
     fn empty_search(&self) -> Result<()> {
+        self.in_results.set(false);
         let root = self.root.borrow().clone();
         let search_box: AutoSuggestBox = find(&root, "search")?;
         self.found.take();

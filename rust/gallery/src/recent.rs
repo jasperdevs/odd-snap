@@ -11,6 +11,7 @@ use oddsnap_core::icons::IconCache;
 use oddsnap_core::image::Image;
 use oddsnap_core::look::{Color, Look, CONTROL_RADIUS};
 use oddsnap_core::message::wrap;
+use oddsnap_core::readable::{Readable, Role};
 use oddsnap_core::text::{Fonts, Style};
 use oddsnap_history::{path_key, Entry, Kind};
 use oddsnap_languages::{Arg, Texts};
@@ -387,6 +388,34 @@ impl Recent {
         self.texts.translate(text).into_owned()
     }
 
+    /// What a screen reader finds: the buttons, the captures that are seen, and what is said at the bottom.
+    pub fn readable(&self) -> Vec<Readable> {
+        let one = |hit: Hit, place: Rect, is_on: bool| {
+            let name = self.tip(hit);
+            Readable { is_on, has_focus: self.focus == hit, ..Readable::new(Role::Button, &name, "", place) }
+        };
+        let mut all: Vec<_> = [Hit::New, Hit::Options, Hit::Folder, Hit::Settings].into_iter().map(|hit| one(hit, self.area_of(hit), false)).collect();
+        let list = self.list();
+        for i in 0..self.rows.len() {
+            for hit in [Hit::Row(i), Hit::Copy(i), Hit::More(i)] {
+                let place = self.area_of(hit).intersect(list);
+                if !place.is_empty() {
+                    all.push(one(hit, place, hit == Hit::Row(i) && self.selected == Some(i)));
+                }
+            }
+        }
+        if self.rows.is_empty() {
+            all.push(Readable::new(Role::Text, &self.texts.translate("No recent captures"), "", list));
+        }
+        let history = self.area_of(Hit::History);
+        all.push(one(Hit::History, history, false));
+        if !self.status.is_empty() {
+            let place = self.turned(Rect::new(self.look.px(16), history.y, (self.size.0 - self.history_width - self.look.px(EDGE + 32)).max(1), history.h));
+            all.push(Readable::new(Role::Text, &self.status, "", place));
+        }
+        all
+    }
+
     pub fn hovered(&self) -> Option<Hit> {
         self.hovered
     }
@@ -615,6 +644,20 @@ mod tests {
         assert_eq!((recent.status.as_str(), recent.when[0].as_str()), ("24 captures", "7/30/2026 6:45 PM"));
         recent.set_entries(&all[1..2], &dates());
         assert_eq!(recent.status, "1 capture");
+    }
+
+    #[test]
+    fn a_screen_reader_finds_what_is_seen() {
+        let mut recent = recent(24);
+        recent.key(Key::Down);
+        let all = recent.readable();
+        let names: Vec<&str> = all.iter().map(|part| part.name.as_str()).collect();
+        assert_eq!(names[..5], ["New capture", "Capture options", "Open capture folder", "Settings", &*recent.tip(Hit::Row(0))]);
+        assert_eq!(names[names.len() - 2..], ["Open full history", "24 captures"]);
+        // Only the rows that fit, and the keyboard is on the second one.
+        assert!(!names.contains(&&*recent.tip(Hit::Row(23))));
+        let focused: Vec<_> = all.iter().filter(|part| part.has_focus).collect();
+        assert!(matches!(focused[..], [one] if one.is_on && one.name == recent.tip(Hit::Row(1))));
     }
 
     #[test]

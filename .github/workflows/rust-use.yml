@@ -33,11 +33,22 @@ jobs:
         working-directory: rust
     steps:
       - uses: actions/checkout@v4
-      - id: parts
-        run: echo "parts=$(ls scripts/use | sed -n 's/^part_\(.*\)\.py$/\1/p' | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
       - run: python -m pip install -q pillow numpy pywin32 && python scripts/use/run.py --look
-      - run: rustup toolchain install 1.95.0 --profile minimal
+      - id: parts
+        run: |
+          parts=$(python scripts/use/run.py --shares)
+          echo "$parts"
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
+      # Only the checks changed: the app is the same as last time.
       - uses: actions/cache@v4
+        id: built
+        with:
+          path: built
+          key: use-built-${{ hashFiles('rust/**/*.rs', 'rust/**/*.xaml', 'rust/**/*.rc', 'rust/**/*.toml', 'rust/**/*.tsv', 'rust/**/*.txt', 'rust/**/*.manifest', 'rust/**/*.bin', 'rust/Cargo.lock', 'src/OddSnap/Assets/**', 'src/**/Localization/*.json', '.github/workflows/rust-use.yml') }}
+      - if: steps.built.outputs.cache-hit != 'true'
+        run: rustup toolchain install 1.95.0 --profile minimal
+      - uses: actions/cache@v4
+        if: steps.built.outputs.cache-hit != 'true'
         with:
           path: |
             ~/.cargo/registry
@@ -46,6 +57,7 @@ jobs:
           key: rust-1.95.0-use-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}
           restore-keys: rust-1.95.0-use-${{ hashFiles('rust/Cargo.lock') }}-
       - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
         timeout-minutes: 45
         env:
           # As people get it. With the lines a debugger can say where it hangs.
@@ -60,6 +72,7 @@ jobs:
           cp target/release/oddsnap-rust.exe "$GITHUB_WORKSPACE/built/OddSnap.exe"
           cp target/release/oddsnap_rust.pdb target/release/examples/names.exe "$GITHUB_WORKSPACE/built/"
       - name: FFmpeg
+        if: steps.built.outputs.cache-hit != 'true'
         run: |
           choco install ffmpeg -y --no-progress | tail -2
           cp "$(find /c/ProgramData/chocolatey/lib/ffmpeg -name ffmpeg.exe | head -1)" "$(find /c/ProgramData/chocolatey/lib/ffmpeg -name ffprobe.exe | head -1)" "$GITHUB_WORKSPACE/built/"
@@ -98,7 +111,7 @@ jobs:
           Copy-Item C:/built/OddSnap.exe C:/use/program
           Move-Item C:/built/ff*.exe C:/use/ffmpeg
           $env:PATH += ';C:\use\ffmpeg'
-          python -u rust/scripts/use/run.py ${{ matrix.part }} --program C:/use/program/OddSnap.exe --names C:/built/names.exe --pictures pictures
+          python -u rust/scripts/use/run.py "${{ matrix.part }}" --program C:/use/program/OddSnap.exe --names C:/built/names.exe --pictures pictures
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         if: always()

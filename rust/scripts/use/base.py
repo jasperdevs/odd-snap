@@ -429,9 +429,9 @@ class App:
                 shutil.rmtree(folder, ignore_errors=True)
         DATA.mkdir(parents=True, exist_ok=True)
         file = DATA / "settings.json"
-        now = json.loads(file.read_text(encoding="utf-8-sig")) if file.exists() else {}
+        # Nothing stays of the check before this one.
         self.wanted = settings or {}
-        file.write_text(json.dumps(now | USUAL | self.wanted), encoding="utf-8")
+        file.write_text(json.dumps(USUAL | self.wanted), encoding="utf-8")
         self.launch(*arguments)
 
     def launch(self, *arguments):
@@ -506,7 +506,9 @@ class App:
 
     def windows(self, title=None):
         found = windows_of(self.process.pid) if self.process else []
-        return [window for window in found if title is None or window.title == title]
+        # What is drawn by hand has no title, only a name for screen readers.
+        name = lambda window: window.title or ("OddSnap" if window.kind == "OddSnapSurface" else "")
+        return [window for window in found if title is None or name(window) == title]
 
     def window(self, title, seconds=6.0):
         return wait(f"a window {title!r}", lambda: self.windows(title), seconds)[0]
@@ -566,8 +568,14 @@ class App:
 
     def messages(self):
         """Title and text of each."""
-        parts = self.parts("OddSnap")
-        return [(part.value or part.name, next((below.value for below in parts[i:] if below.name == "Toast message"), "")) for i, part in enumerate(parts) if part.name == "Toast title"]
+        cards = []
+        for part in self.parts("OddSnap"):
+            if part.kind == "tool bar":
+                cards.append([])
+            elif cards:
+                cards[-1].append(part)
+        said = [[part.name for part in card if part.kind == "text"] for card in cards if any(part.name == "Close notification" for part in card)]
+        return [(texts[0], texts[1] if len(texts) > 1 else "") for texts in said if texts]
 
     def message(self, title, seconds=8.0):
         """The text below this title."""
@@ -666,6 +674,10 @@ class App:
 class Tools(SimpleNamespace):
     """What a check gets: `app`, `page`, and what happened since it began."""
 
+    def snap(self, name):
+        """One more picture of the screen, to look at later."""
+        screen().convert("RGB").save(self.out / f"{self.number:03}-{name}.jpg", quality=80)
+
     def files(self, ending="*"):
         """New files in the folder for captures, from the oldest."""
         found = [file for file in CAPTURES.rglob(f"*.{ending}") if file.is_file()] if CAPTURES.exists() else []
@@ -737,7 +749,7 @@ def run_all(program, names, out, only=None):
         if only and only.lower() not in one.name.lower():
             continue
         began, why = time.time(), None
-        tools = Tools(app=app, page=page, log_start=0, began=began)
+        tools = Tools(app=app, page=page, log_start=0, began=began, out=out, number=n)
         try:
             if one.fresh or one.settings != app.wanted or not app.is_running():
                 app.start(one.settings, is_new=one.fresh)

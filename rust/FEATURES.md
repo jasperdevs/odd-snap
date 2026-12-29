@@ -184,7 +184,7 @@ Not counted above. Copy them only on purpose.
 - [~] Page 3: Save directory with Browse; saved at once, put back if that fails (UI/SetupWizard.xaml.cs:249; W/M/L)
 - [x] Page 4: "You're all set!" with a button to open Settings (UI/SetupWizard.xaml:178; W/M/L) seen: M/L
 - [x] Next, Back and Skip setup; the last page has "Get started" and no Skip (UI/SetupWizard.xaml.cs:316; W/M/L) seen: M/L
-- [~] Each page is saved when leaving it; if that fails it stays on the page (UI/SetupWizard.xaml.cs:290; W/M/L)
+- [~] Each page is saved as it is changed; what cannot be saved goes back, with a message (0.11.4: when leaving the page) (UI/SetupWizard.xaml.cs:290; W/M/L)
 - [~] Skipping or closing also saves the page and counts as finished (UI/SetupWizard.xaml.cs:437; W/M/L)
 - [~] Shortcuts do not work until setup is closed (App/App.Startup.cs:130; W/M/L)
 
@@ -1069,7 +1069,7 @@ Not counted above. Copy them only on purpose.
 - [~] Clicking the star adds or removes a favourite (Capture/RegionOverlayForm.Input.TextEdit.cs:314; W/M/L)
 - [~] A saved font that is missing is replaced by the standard one (Capture/RegionOverlayForm.Paint.Annotations.cs:517; W/M/L)
 - [~] Editing a text is one undo step and keeps its order and turn (Capture/RegionOverlayForm.Input.TextEdit.cs:42; W/M/L)
-- [~] Ctrl+Z while typing finishes the text, then undoes it (Capture/RegionOverlayForm.History.cs:58; W/M/L)
+- [~] Ctrl+Z while typing takes back the typed text first, then the drawings (0.11.4: finishes the text, then undoes it) (Capture/RegionOverlayForm.History.cs:58; W/M/L)
 
 ### Picking and changing drawings
 - [~] Select picks the top drawing within 8 pixels (Capture/RegionOverlayForm.HitTest.cs:10; W/M/L)
@@ -1755,9 +1755,9 @@ Not counted above. Copy them only on purpose.
 - [~] The share window opens in the middle of the screen with file and picture (Services/ShareService.cs:26; W)
 - [~] Sharing a file that is gone shows a message (Services/ShareService.cs:65; W)
 - [~] Printing shows the print window of Windows (Services/PrintService.cs:24; W)
-- [~] Wide pictures print sideways (Services/PrintService.cs:55; W)
+- [~] A wide preview or pin prints sideways (Services/PrintService.cs:55; W)
 - [~] Pictures are fitted on the page and never enlarged (Services/PrintService.cs:74; W)
-- [~] Very long pictures go on several sheets (Services/PrintService.cs:77; W)
+- [~] A very long preview or pin goes on several sheets (Services/PrintService.cs:77; W)
 - [-] Printing makes a PDF and opens it in the PDF viewer, which prints (OddSnap.Desktop/Services/SystemParts.cs:175; M/L)
 - [-] Those PDFs are deleted after a day, at the next print (OddSnap.Desktop/Services/SystemParts.cs:168; M/L)
 - [~] A failed print shows "Printing failed" (App/App.Editor.cs:277; W/M/L)

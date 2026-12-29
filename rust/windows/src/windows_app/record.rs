@@ -299,6 +299,9 @@ fn was_finished(app: &App, result: oddsnap_recording::Result<Finished>) {
             if app.leaving.get() {
                 return finished(app, done, None);
             }
+            if std::mem::take(&mut done.ended_early) {
+                app.tell_error("Recording error", ENDED_EARLY, "");
+            }
             edit::edit_new_recording(app, done.path.clone(), move |app, edited| {
                 let Some((path, is_changed)) = edited else { return };
                 done.path = path;
@@ -321,6 +324,8 @@ pub(super) fn track(app: &App, path: &Path) {
     });
 }
 
+const ENDED_EARLY: &str = "The recording stopped early, for example because the disk is full. What was recorded until then is saved.";
+
 fn finished(app: &App, done: Done, unchanged: Option<oddsnap_recording::Error>) {
     let path = done.path;
     if app.settings.borrow().history {
@@ -334,8 +339,7 @@ fn finished(app: &App, done: Done, unchanged: Option<oddsnap_recording::Error>) 
     // It goes on with the recording that there is.
     let problem = match unchanged {
         _ if done.ended_early => {
-            let body = "The recording stopped early, for example because the disk is full. What was recorded until then is saved.";
-            Some(("Recording error", app.text(body)))
+            Some(("Recording error", app.text(ENDED_EARLY)))
         }
         Some(why @ oddsnap_recording::Error::TooLong) => Some(("The recording is larger than you wanted", app.text(&why.to_string()))),
         Some(why) => Some(("The recording was saved without changes", app.text(&why.to_string()))),

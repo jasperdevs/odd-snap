@@ -48,8 +48,8 @@ impl Message {
 }
 
 fn named_texts(title: (&str, Rect), body: (&str, Rect)) -> impl Iterator<Item = Readable> {
-    let all = [("Toast title", title), ("Toast message", body)];
-    all.map(|(name, (text, place))| Readable::new(Role::Text, name, text.trim(), place)).into_iter().filter(|text| !text.help.is_empty())
+    // The name is what a screen reader says, so it is the text itself.
+    [title, body].map(|(text, place)| Readable::new(Role::Text, text.trim(), "", place)).into_iter().filter(|text| !text.name.is_empty())
 }
 
 const LINE: i32 = 20;
@@ -290,9 +290,8 @@ mod tests {
         let message = Message { title: "Saved".into(), body: "word ".repeat(300), color: Some(Color::rgb(1, 2, 3)), ..Default::default() };
         let named = draw(&message, &look, &mut Boxes, &mut IconCache::default(), true).named;
         let names: Vec<&str> = named.iter().map(|part| part.name.as_str()).collect();
-        assert_eq!(names, ["Toast color swatch", "Toast title", "Toast message"]);
         // Also what did not fit.
-        assert_eq!((named[1].help.as_str(), named[2].help.as_str()), ("Saved", message.body.trim()));
+        assert_eq!(names, ["Toast color swatch", "Saved", message.body.trim()]);
         assert!(named[1].place.bottom() <= named[2].place.y && named[0].place.right() <= named[1].place.x);
     }
 

@@ -129,7 +129,7 @@ pub(super) fn keep(app: &App, image: Image, with: With) {
     let most_bytes = u64::try_from(values.int("MaxScreenshotMegabytes")).ok().filter(|most| *most > 0 && sticker.is_none() && !is_replaced);
     let changes = Changes {
         private: (values.is_on("HidePrivateInfo") && sticker.is_none())
-            .then(|| (values.text("PrivateInfoKeywords").to_owned(), values.is_on("FindPrivateInfo")))
+            .then(|| (values.secret("PrivateInfoKeywords", &ThisUser).unwrap_or_default(), values.is_on("FindPrivateInfo")))
             .filter(|(words, by_itself)| *by_itself || !words.trim().is_empty()),
         backdrop: (values.is_on("AddBackdrop") && sticker.is_none() && !redirects && !keeps_background).then(|| Style::from_json(&values.to_json()["Backdrop"])),
         longest_side: if is_changed_sticker { 0 } else { values.int("CaptureMaxLongEdge") as i32 },
@@ -244,7 +244,8 @@ fn show(app: &App, image: &Image, settings: &Settings, path: Option<&Path>, then
         app.tell_error("Copy failed", "OddSnap could not copy the capture. The result flow will continue.", &app.text(why));
     }
     let is_copied = copied == Some(Ok(()));
-    if then != Then::Nothing {
+    // A sticker is shown too, because it is worth a look.
+    if then != Then::Nothing && !(is_sticker && then == Then::Upload) {
         // Uploading tells how it went.
         None
     } else if settings.preview || !(is_copied || settings.save || settings.history) {

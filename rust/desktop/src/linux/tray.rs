@@ -285,7 +285,9 @@ impl Tray {
                     let _ = bus.set(made.clone());
                     // Waits first, so no start in between is missed.
                     let starts = starts_of_panel(&made);
-                    register(&made);
+                    if !register(&made) {
+                        tell_if_nobody_shows_it(made.clone());
+                    }
                     drop((made, bus));
                     follow(starts);
                 }
@@ -349,12 +351,21 @@ impl Drop for Tray {
     }
 }
 
-fn register(bus: &Connection) {
+/// The panel can start after OddSnap when the user signs in, so this waits before it says anything.
+fn tell_if_nobody_shows_it(bus: Connection) {
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(30));
+        if !register(&bus) && bus.unique_name().is_some() {
+            post(|| super::events::happen(Event::NoIcons));
+        }
+    });
+}
+
+/// False when nothing shows icons.
+fn register(bus: &Connection) -> bool {
     let place = Place { service: WATCHER, path: "/StatusNotifierWatcher", interface: WATCHER };
     // Without a panel that has icons there is nobody to tell. It is told once one starts.
-    if let Some(name) = bus.unique_name() {
-        let _ = bus::ask::<()>(bus, place, "RegisterStatusNotifierItem", &(name.as_str(),));
-    }
+    bus.unique_name().is_some_and(|name| bus::ask::<()>(bus, place, "RegisterStatusNotifierItem", &(name.as_str(),)).is_ok())
 }
 
 fn starts_of_panel(bus: &Connection) -> Option<MessageIterator> {

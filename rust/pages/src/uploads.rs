@@ -196,7 +196,7 @@ fn services() -> Vec<Group> {
                     "Client ID",
                     "ImageUploadSettings.ImgurClientId",
                     "Imgur client ID",
-                    "Optional. Leave it empty to upload without an account.",
+                    "",
                 ),
                 field(
                     "Access token",

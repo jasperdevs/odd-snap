@@ -433,6 +433,8 @@ def _(t):
     t.app.press("Rectangle", window="Edit picture")
     x, y = window.middle
     drag(x - 80, y - 60, x + 80, y + 40)
+    time.sleep(0.4)
+    t.snap("drawn")
     t.app.tray("Quit")
     wait("the question", lambda: "Discard changes?" in t.app.text())
     keys("esc")

@@ -240,7 +240,7 @@ pub fn text(one: &Note, is_opened: bool, dates: &dyn Dates, texts: &Texts) -> St
     }
     buttons += &small_button(&t, "copy", "Copy all", "Copy all text", "Copy text history item", "Copy all text from this history item.");
     let help = "Press Enter or Space to copy this text item. In select mode, press Enter or Space to select it.";
-    note(&t.all("Copy this text history item", "Text history item", help), &inside, &buttons, true, texts)
+    note(&said(&long.tip, &texts.translate("Text history item"), &texts.translate(help)), &inside, &buttons, true, texts)
 }
 
 pub fn color(one: &Note, dates: &dyn Dates, texts: &Texts) -> String {

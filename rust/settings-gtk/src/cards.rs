@@ -307,7 +307,8 @@ pub fn text(one: &Note, is_opened: bool, dates: &dyn Dates, texts: &Texts, scale
     });
     let copy = maker.button("Copy all", &maker.said("Copy all text", "Copy text history item", "Copy all text from this history item."));
     let help = "Press Enter or Space to copy this text item. In select mode, press Enter or Space to select it.";
-    maker.note(inside, &maker.said("Copy this text history item", "Text history item", help), open, copy, gtk4::Align::End)
+    let about = Said { tip: long.tip, ..maker.said("", "Text history item", help) };
+    maker.note(inside, &about, open, copy, gtk4::Align::End)
 }
 
 /// Two lines beside a picture.

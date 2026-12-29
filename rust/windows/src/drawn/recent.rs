@@ -154,6 +154,7 @@ fn draw() {
         ICONS.with_borrow_mut(|icons| open.recent.draw(&mut shown.pixels, icons, &mut *fonts().borrow_mut()));
         let size = (shown.width, shown.height);
         surface::draw(open.window, &shown.pixels, size, Rect::new(0, 0, size.0, size.1));
+        surface::set_readable(open.window, open.recent.readable());
     });
 }
 

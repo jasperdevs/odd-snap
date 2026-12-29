@@ -12,7 +12,7 @@ use oddsnap_core::look::{Color, Look, CONTROL_RADIUS};
 use oddsnap_core::text::{Fonts, Style};
 use std::cell::{Cell, RefCell};
 use std::ptr::{null, null_mut};
-use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows_sys::Win32::Foundation::{GetLastError, SetLastError, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE};
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
@@ -365,6 +365,15 @@ unsafe fn fill(rows: impl Iterator<Item = Row>, items: &mut Items) -> HMENU {
     menu
 }
 
+thread_local! {
+    static FAILED: Cell<u32> = const { Cell::new(0) };
+}
+
+/// What Windows said when it did not show the last one. It is asked once.
+pub fn why_not() -> Option<String> {
+    Some(FAILED.take()).filter(|number| *number != 0).map(|number| std::io::Error::from_raw_os_error(number as i32).to_string())
+}
+
 /// Waits until something is chosen or the menu is closed, while other messages are still handled. So nothing may be
 /// borrowed. The menu of the icon has no window, but Windows shows none without one.
 pub fn show(owner: Handle, rows: &[Row], at: Point, corner: Corner, right_to_left: bool, look: &Look) -> Option<usize> {
@@ -393,7 +402,9 @@ pub fn show(owner: Handle, rows: &[Row], at: Point, corner: Corner, right_to_lef
         let side = side(corner, right_to_left);
         EnumThreadWindows(GetCurrentThreadId(), Some(find_menu), 0);
         let hook = SetWindowsHookExW(WH_CBT, Some(made), null_mut(), GetCurrentThreadId());
+        SetLastError(0);
         let chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON | side, at.x, at.y, 0, owner, null());
+        FAILED.set(if chosen == 0 { GetLastError() } else { 0 });
         UnhookWindowsHookEx(hook);
         if IsWindow(owner) != 0 {
             SetWindowLongPtrW(owner, GWLP_WNDPROC, before.map_or(0, |before| before as *const () as isize));

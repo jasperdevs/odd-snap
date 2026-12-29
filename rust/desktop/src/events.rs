@@ -11,6 +11,8 @@ pub enum Event {
     Shortcut { id: i32, modifiers: u32, key: u32 },
     /// The desktop or the user said no to all of them. Only on Linux, where it takes a while.
     ShortcutsRefused,
+    /// Nothing on the desktop shows icons of programs, so the menu cannot be reached. Only on Linux.
+    NoIcons,
     /// Someone chooses a shortcut and pressed this one.
     Keys(u32, u32),
     /// On the icon.

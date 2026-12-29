@@ -103,7 +103,7 @@ fn text(one: &Note, is_opened: bool, dates: &dyn Dates, texts: &Texts) -> Card {
         button(texts, label, says, says, "")
     });
     let help = "Press Enter or Space to copy this text item. In select mode, press Enter or Space to select it.";
-    let mut said = Said::of(texts, "Copy this text history item", "Text history item", help);
+    let mut said = Said { tip: long.tip, ..Said::of(texts, "", "Text history item", help) };
     // The start of the text tells one card from the other.
     said.name = format!("{}, {}", said.name, long.start.chars().take(80).collect::<String>());
     Card {

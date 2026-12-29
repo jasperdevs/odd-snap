@@ -43,6 +43,14 @@ pub fn show(owner: Handle, rows: &[Row], at: Point, corner: Corner, right_to_lef
     system::show(owner, rows, at, corner, right_to_left, look)
 }
 
+/// Why the last one was not shown, once. Only Windows says that.
+pub fn why_not() -> Option<String> {
+    #[cfg(all(windows, not(feature = "made-up")))]
+    return system::why_not();
+    #[cfg(any(not(windows), feature = "made-up"))]
+    None
+}
+
 /// Closes the menu that is open.
 pub fn close() {
     system::close();
