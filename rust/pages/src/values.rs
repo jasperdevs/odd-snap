@@ -114,8 +114,12 @@ impl Values {
         }
         self.unused_file = false;
         let text = serde_json::to_vec_pretty(&self.all)?;
-        // Some programs do not let anyone replace a file, but do let them write in it.
-        write_whole(path, &text).or_else(|_| fs::write(path, &text))
+        write_whole(path, &text).or_else(|error| match error.kind() {
+            // Writing in the file empties it first, and then there may be no room for the new one.
+            ErrorKind::StorageFull | ErrorKind::QuotaExceeded => Err(error),
+            // Some programs do not let anyone replace a file, but do let them write in it.
+            _ => fs::write(path, &text),
+        })
     }
 
     /// Encrypts keys that an old version wrote as plain text. One that the system cannot encrypt stays as it was.
@@ -349,7 +353,8 @@ pub fn copy_older(path: &Path, older: &[PathBuf]) -> io::Result<bool> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
-    fs::copy(from, path).map(|_| true)
+    // Half a copy would count as the settings from then on.
+    write_whole(path, &fs::read(from)?).map(|()| true)
 }
 
 /// For the name of a file: the date and the time in UTC, such as 20260405-143052-627.

@@ -185,12 +185,20 @@ pub fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     }
     let mut temporary = path.as_os_str().to_owned();
     temporary.push(".tmp");
-    let result = std::fs::write(&temporary, bytes).and_then(|()| std::fs::rename(&temporary, path));
-    if result.is_ok() {
+    let written = std::fs::write(&temporary, bytes);
+    let is_written = written.is_ok();
+    let result = written.and_then(|()| std::fs::rename(&temporary, path));
+    if result.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    // On a full disk there would be only half of it here too.
+    if result.is_ok() || !is_written || path.exists() {
         return result;
     }
-    let is_written = std::fs::remove_file(&temporary).is_ok();
-    if is_written && !path.exists() { std::fs::write(path, bytes) } else { result }
+    let mut file = std::fs::File::create_new(path)?;
+    let result = std::io::Write::write_all(&mut file, bytes);
+    drop(file);
+    result.inspect_err(|_| drop(std::fs::remove_file(path)))
 }
 
 #[cfg(test)]

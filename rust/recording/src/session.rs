@@ -109,7 +109,7 @@ impl Session {
     /// Takes a while, so not for the thread of a window.
     pub fn finish(self) -> Result<Done> {
         let result = match self.kind {
-            Kind::Gif(gif) => gif.finish(&self.path).map(|picture| Done { path: self.path.clone(), picture, ended_early: false }),
+            Kind::Gif(gif) => gif.finish(&self.path).map(|(picture, ended_early)| Done { path: self.path.clone(), picture, ended_early }),
             Kind::Video(video) => video.finish().map(|video| Done { path: video.path, picture: video.first, ended_early: video.ended_early }),
         };
         let mut done = result.inspect_err(|_| {

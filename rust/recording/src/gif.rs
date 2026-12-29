@@ -37,6 +37,7 @@ struct Shared {
     pause: Pause,
     created: Duration,
     stop: AtomicBool,
+    ended_early: AtomicBool,
     recorded: Mutex<Duration>,
     first: Mutex<Option<Image>>,
     failure: Mutex<Option<Error>>,
@@ -66,6 +67,7 @@ impl GifRecorder {
             pause: Pause::new(clock.clone()),
             created: clock.now(),
             stop: AtomicBool::new(false),
+            ended_early: AtomicBool::new(false),
             recorded: Mutex::new(Duration::ZERO),
             first: Mutex::new(None),
             failure: Mutex::new(None),
@@ -85,6 +87,7 @@ impl GifRecorder {
             if let Err(error) = result {
                 // Usually a full disk. The recording stops, and what was written so far becomes the GIF.
                 (shared.report)(Event::Log("gif.frame-write", &error.to_string()));
+                shared.ended_early.store(true, Ordering::Relaxed);
                 shared.stop.store(true, Ordering::Relaxed);
             }
         })?);
@@ -114,8 +117,8 @@ impl GifRecorder {
         }
     }
 
-    /// The first picture is small, and only there when it is still in the GIF.
-    pub fn finish(mut self, path: &Path) -> Result<Option<Image>> {
+    /// The first picture is small, and only there when it is still in the GIF. Also whether it ended early.
+    pub fn finish(mut self, path: &Path) -> Result<(Option<Image>, bool)> {
         self.stop();
         let written = self.shared.written.load(Ordering::Relaxed);
         if written == 0 {
@@ -142,7 +145,8 @@ impl GifRecorder {
             delete(path, "failed GIF", &self.shared.report);
             return Err(Error::new(format!("GIF encoding failed. {error}")));
         }
-        Ok(self.shared.first.lock().unwrap().take().filter(|_| from == 0))
+        let first = self.shared.first.lock().unwrap().take().filter(|_| from == 0);
+        Ok((first, self.shared.ended_early.load(Ordering::Relaxed)))
     }
 
     /// Two passes: the colors that fit this recording best, then the GIF with them.
