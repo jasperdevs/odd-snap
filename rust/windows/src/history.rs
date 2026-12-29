@@ -109,6 +109,10 @@ fn work(jobs: &Receiver<Next>, places: impl Fn() -> Places, log: &Arc<Log>, chan
             next = jobs.recv_timeout(Duration::from_millis(250)).ok();
         }
         let Some(history) = &history else { continue };
+        if has_ended {
+            // The end of history itself writes and cleans up, and does not wait for ever.
+            break;
+        }
         if let Err(error) = history.flush() {
             log.error(&format!("history.save: {error}"));
         }

@@ -218,7 +218,8 @@ def _(t):
     t.app.no_overlay()
     nothing_is_left(t)
     choose(t)
-    drag(*AREA)
+    # The colors of the page jump at 512, to the right and down. Both are in this area.
+    drag(400, 420, 640, 580)
     t.app.part("Record", seconds=8)
     keys("right", "right", "down", "shift+right", "shift+right", "shift+down", "shift+down", "enter")
     t.app.part("Stop", seconds=12)
@@ -226,7 +227,12 @@ def _(t):
     stop(t)
     file = saved(t)
     same("the size", about(file).size, (242, 162))
-    is_from(frame_at(file), 402, 301, 1.5)
+    picture = frame_at(file)
+    is_from(picture, 402, 421)
+    # A video changes colors by more than a pixel of the page does. The jumps stay where they are.
+    light = picture @ (0.299, 0.587, 0.114)
+    jumps = [int(abs(numpy.diff(light.mean(axis=side))).argmax()) + 1 for side in (0, 1)]
+    same("where the page jumps", jumps, [512 - 402, 512 - 421])
 
 
 @check("the countdown", "Enter starts now", "Number is never in the recording", settings=PLAIN | {"RecordingCountdownSeconds": 3})
@@ -257,8 +263,7 @@ def _(t):
     t.app.press("Discard")
 
 
-@check("keys and clicks go to the page while recording", "Mouse and keyboard go back to the app below when recording starts", "Esc does nothing once recording runs", "Clicks go through the darkness (Capture/RecordingSurroundings.cs:69",
-       "Rest of the monitor is darkened", settings=PLAIN)
+@check("keys and clicks go to the page while recording", "Mouse and keyboard go back to the app below when recording starts", "Esc does nothing once recording runs", "Clicks go through the darkness (Capture/RecordingSurroundings.cs:69", settings=PLAIN)
 def _(t):
     began = record(t)
     keys("j", "esc")
@@ -266,9 +271,13 @@ def _(t):
     wait("the page gets both keys and the click", lambda: len(t.page.heard(began, "key")) >= 2 and t.page.heard(began, "press"))
     same("the keys", [event["key"] for event in t.page.heard(began, "key")], ["j", "Escape"])
     true("it still records", t.app.find("Stop"))
+    # macOS leaves the dark windows out of every picture, so also out of those of this script. Only where they are can be seen.
+    (w, h), (left, top, right, bottom) = monitor(), AREA
+    dark = {(0, 0, w, top), (0, bottom, w, h), (0, top, left, bottom), (right, top, w, bottom)}
+    there = [window.area for window in t.app.windows()]
+    true(f"windows on all sides of the area: {there}", dark <= set(there))
     beside = (700, 560, 780, 620)
-    light = pixels(screen(beside)).mean() / pattern(beside).mean()
-    true(f"{light:.2f} of the light beside it", light < 0.85)
+    same("the darkness in a picture", differs(screen(beside), page_at(beside)), 0.0)
     same("the inside", differs(screen((410, 310, 630, 450)), page_at((410, 310, 630, 450))), 0.0)
     t.app.press("Discard")
 
@@ -445,12 +454,12 @@ def _(t):
     keys("cmd+w")
     t.app.no_window(EDITOR)
     search(t, "")
-    keys("tab")
-    for _ in range(6):
-        focus = ask(t.app.element, "AXFocusedUIElement")
-        if focus is not None and ask(focus, "AXRole") in ("AXList", "AXGrid", "AXCollection", "AXGroup"):
-            break
+    went = []
+    while not went or went[-1][0] not in ("AXList", "AXGrid", "AXCollection"):
+        true(f"Tab goes to the captures, not only to {went}", len(went) < 8)
         keys("tab")
+        focus = ask(t.app.element, "AXFocusedUIElement")
+        went.append((None, None) if focus is None else (ask(focus, "AXRole"), ask(focus, "AXDescription")))
     keys("delete")
     wait("the question", lambda: "Delete capture?" in t.app.text())
     true("which one", "banana.png" in t.app.text())
@@ -526,7 +535,7 @@ def _(t):
     card(t, "shot.mp4", "Video")
     t.app.pick("History category", "Colors")
     copy()
-    t.app.press(f"Color history item {wanted}")
+    t.app.press(f"Color history item #{wanted}")
     wait("the code is copied", lambda: (copied_text() or "").strip("#").upper() == wanted)
     same("editors", t.app.windows(EDITOR), [])
 

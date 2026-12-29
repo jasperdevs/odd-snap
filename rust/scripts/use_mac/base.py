@@ -881,8 +881,15 @@ class Tools(SimpleNamespace):
 
     def files(self, ending="*"):
         """New files in the folder for captures, from the oldest."""
-        found = [file for file in CAPTURES.rglob(f"*.{ending}") if file.is_file()] if CAPTURES.is_dir() else []
-        return sorted(found, key=lambda file: file.stat().st_mtime_ns)
+        found = []
+        for file in CAPTURES.rglob(f"*.{ending}") if CAPTURES.is_dir() else ():
+            # One that is still being written has another name, and is gone a moment later.
+            try:
+                if file.suffix != ".tmp" and file.is_file():
+                    found.append((file.stat().st_mtime_ns, file))
+            except FileNotFoundError:
+                pass
+        return [file for _, file in sorted(found)]
 
     def file(self, ending="*", count=1, seconds=8.0):
         """The newest of this many new files, once it is complete."""

@@ -58,7 +58,11 @@ pub(super) fn open(app: &Rc<App>, page: Option<&'static str>) {
     past::prepare(app);
     if is_new {
         past::forget_old(app);
-        past::read_pictures(app, false);
+        // A capture can be deleted from its preview or in a folder, and must not stay in the list then.
+        app.history.jobs().run(|history| history.prune_missing());
+        if app.values.borrow().is_on("AutoIndexImages") {
+            past::read_pictures(app, false);
+        }
     }
     sounds::show(app);
     read_store_start(app);
@@ -316,7 +320,7 @@ fn write(app: &App, values: &mut Values) -> bool {
     let forgetting = |values: &Values| (values.int("HistoryRetention"), values.is_on("HistoryRetentionRecyclesFiles"));
     let look = |values: &Values| (values.text("InterfaceLanguage").to_owned(), values.number("UiScale"));
     values.follow_language(&this_pc::language());
-    let (new_captions, is_other, forgets, forgets_drawings, looks_different) = {
+    let (new_captions, is_other, forgets, forgets_drawings, looks_different, starts_reading) = {
         let old = app.values.borrow();
         let new = captions(values);
         (
@@ -325,6 +329,7 @@ fn write(app: &App, values: &mut Values) -> bool {
             forgetting(&old) != forgetting(values),
             old.is_on("KeepDrawingsChangeable") && !values.is_on("KeepDrawingsChangeable"),
             look(&old) != look(values),
+            !old.is_on("AutoIndexImages") && values.is_on("AutoIndexImages"),
         )
     };
     if !app.write_settings(values) {
@@ -333,6 +338,9 @@ fn write(app: &App, values: &mut Values) -> bool {
     if forgets {
         // The setting is only read again after this.
         run_here(|app| past::forget_old(app));
+    }
+    if starts_reading {
+        run_here(|app| past::read_pictures(app, false));
     }
     if forgets_drawings {
         let (folder, log) = (app.program.history().drawings, app.log.clone());

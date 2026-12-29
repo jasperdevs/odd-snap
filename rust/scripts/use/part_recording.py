@@ -231,6 +231,14 @@ def saved(t, seconds=60):
     return file
 
 
+def on_preview(t, title, seconds=8):
+    """The text below this title on a preview. `message` only knows cards without a picture."""
+    def look():
+        texts = [part.name for part in t.app.parts("OddSnap") if part.kind == "text"]
+        return next(((texts[n + 1:] or [" "])[0] for n, text in enumerate(texts) if text == title), None)
+    return wait(f"a preview that says {title!r}", look, seconds)
+
+
 def short(t, area=AREA, seconds=1.0, how=None):
     record(t, area, how)
     time.sleep(seconds)
@@ -317,7 +325,7 @@ def _(t):
     wait("the bar", lambda: bar(t.app), 10)
     stop(t)
     # Nothing is recorded in the first 0.26 seconds, so there may be no picture at all. Then it has to say so.
-    wait("a file, or a message", lambda: copied_files() or any(title == "Recording error" for title, _ in t.app.messages()), 20)
+    wait("a file, or a message", lambda: copied_files() or t.app.find("Recording error", window="OddSnap"), 20)
     print("     ", "stopped at once:", copied_files(), t.app.messages())
     t.app.calm()
     copy()
@@ -631,7 +639,7 @@ def _(t):
     wait("it stops by itself", lambda: not bar(t.app), 10)
     file = saved(t)
     true(f"{len(pictures(file))} pictures can be played", len(pictures(file)) > 60)
-    same("the message", t.app.message("Recording error"), "The recording stopped early, for example because the disk is full. What was recorded until then is saved.")
+    same("the message", on_preview(t, "Recording error"), "The recording stopped early, for example because the disk is full. What was recorded until then is saved.")
 
 
 def kill_ffmpeg(t):
@@ -960,7 +968,7 @@ def _(t):
     time.sleep(1)
     true("no line and no darkness in a picture", is_page((300, 250, 1500, 900)))
     t.app.run("capture")
-    wait("the capture screen", lambda: t.app.overlay() and t.app.overlay().title == "OddSnap")
+    wait("the capture screen", t.app.overlay)
     time.sleep(0.5)
     drag(350, 280, 900, 700)
     same("another capture", place_of(t.picture()), (350, 280, 900, 700))
@@ -1006,6 +1014,8 @@ def _(t):
     drag(*AREA)
     t.app.no_overlay(3)
     t.app.part("Stop")
+    # In the first 0.26 seconds nothing is recorded.
+    time.sleep(1)
     stop(t)
     saved(t)
 
@@ -1035,7 +1045,7 @@ def _(t):
         stop(t)
         file = saved(t)
     same("where", file, CAPTURES / "shot.gif")
-    t.app.message("GIF recorded")
+    on_preview(t, "GIF recorded")
     data = file.read_bytes()
     where = data.find(b"NETSCAPE2.0")
     true("it repeats", where > 0)
@@ -1047,7 +1057,7 @@ def _(t):
     true(f"{len(shown)} pictures, the shortest {min(steps):.3f} s", min(steps) >= 0.029 and numpy.median(steps) < 0.06)
     t.app.start(PLAIN)
     short(t)
-    t.app.message("Video recorded")
+    on_preview(t, "Video recorded")
 
 
 @check("pictures a second", "Video frame rate is kept between 5 and 60", "Video and GIF each remember their own frame rate", settings=PLAIN | {"RecordingFps": 500, "GifFps": 10})
@@ -1396,8 +1406,12 @@ def _(t):
     same("Save", (is_on(t, "Save"), is_on(t, "Save as new"), is_on(t, "Undo"), is_on(t, "Remove part")), (False, False, False, False))
     before = sum_of(file)
     t.page.to_front()
-    # The preview went away with its button Edit.
-    t.app.run("open", str(file))
+    # The preview went away with its button Edit, and "open" on the command line is only for pictures.
+    t.app.run("history")
+    t.app.press("History category", window="Settings", kind="combo box", seconds=15)
+    t.app.press("Video and GIF history", kind="list item")
+    is_it = lambda part: part.is_shown and part.name.startswith("video history item, ") and part.name.endswith(f", {file.name}")
+    wait("the card of the recording", lambda: next((part for part in t.app.parts("Settings") if is_it(part)), None), 10).click()
     wait("it is in front again", lambda: front() == window.handle)
     same("windows", len(t.app.windows(EDITING)), 1)
     keys("end", "shift+left", "o")
@@ -1858,7 +1872,7 @@ def _(t):
     same("what is copied", saved(t), file)
     same("the file", sum_of(file), before)
     wait("history has it", lambda: rows() != old)
-    t.app.message("Video recorded")
+    on_preview(t, "Video recorded")
 
 
 @check("a new recording is cut, and that is what is copied", settings=EDITOR)
@@ -2103,11 +2117,12 @@ def _(t):
 
 @check("the longest picture", "Longest result is 50,000 px", settings=PLAIN)
 def _(t):
-    with Scroller(t, tall=51_500, wide=300, pace=1.6) as page:
+    # 120 pixels for a turn of the wheel, about as in browsers. Much faster, and a computer that stops for 0.3 seconds loses the page, also in C#.
+    with Scroller(t, tall=51_500, wide=300) as page:
         scrolling(t, (300, 200, 600, 700))
         key_down("down")
         try:
-            wait("it ends by itself", lambda: not bar(t.app), 80)
+            wait("it ends by itself", lambda: not bar(t.app), 120)
         finally:
             key_up("down")
         picture = t.picture(seconds=40)

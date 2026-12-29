@@ -156,6 +156,22 @@ impl Camera for Red {
 }
 
 #[test]
+fn a_video_that_is_stopped_at_once_still_has_a_picture() {
+    let Some(ffmpeg) = installed() else { return };
+    let (folder, _keep) = place();
+    for sound in [false, true] {
+        for format in [Format::Mp4, Format::WebM, Format::Mkv] {
+            let path = folder.join(format!("at once {sound}.{}", format.ending()));
+            let what = What { path: path.clone(), format, size: SIZE };
+            let session = Session::start(Some(ffmpeg.clone()), what, &settings(json!({})), made_up(sound), SystemClock::shared(), no_report()).unwrap();
+            let done = session.finish().unwrap();
+            assert!(done.picture.is_some() && path.exists(), "{format:?} {sound}");
+            assert_eq!(export::read(&ffmpeg, &path).unwrap().size, SIZE, "{format:?} {sound}");
+        }
+    }
+}
+
+#[test]
 fn a_pause_is_left_out_and_the_camera_is_in_its_corner() {
     let Some(ffmpeg) = installed() else { return };
     let folder = Folder::new("oddsnap_test_").unwrap();

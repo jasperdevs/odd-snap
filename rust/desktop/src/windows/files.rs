@@ -106,9 +106,23 @@ pub fn open(what: &str) -> bool {
 }
 
 pub fn show_in_folder(path: &Path) {
-    use std::os::windows::process::CommandExt;
-    // Explorer wants the quotes exactly there.
-    let _ = std::process::Command::new("explorer.exe").raw_arg(format!("/select,\"{}\"", path.display())).spawn();
+    let path = path.to_owned();
+    // Explorer can take seconds to open.
+    std::thread::spawn(move || {
+        let _ole = super::drag::Ole::open();
+        // SAFETY: the list lives as long as the call, and is freed after it.
+        let is_shown = unsafe {
+            let place = ILCreateFromPathW(super::wide(&path.to_string_lossy()).as_ptr());
+            let is_shown = !place.is_null() && SHOpenFolderAndSelectItems(place, 0, null(), 0) >= 0;
+            ILFree(place);
+            is_shown
+        };
+        if !is_shown {
+            use std::os::windows::process::CommandExt;
+            // Explorer wants the quotes exactly there.
+            let _ = std::process::Command::new("explorer.exe").raw_arg(format!("/select,\"{}\"", path.display())).spawn();
+        }
+    });
 }
 
 /// Only drives of this PC have a recycle bin. On others Windows would delete a file for good.

@@ -511,13 +511,19 @@ impl History {
     /// Does what is left to do with the files of deleted captures. The recycle bin takes a while for each, so this
     /// belongs in the background, and must not be called from the callback for the recycle bin.
     pub fn clean_up(&self) {
+        self.clean_up_for(Duration::MAX);
+    }
+
+    pub(crate) fn clean_up_for(&self, patience: Duration) {
+        let began = Instant::now();
+        let has_time = || began.elapsed() < patience;
         let _cleaning = lock(&self.cleaning);
         loop {
             // Not in the condition: the lock would be held until the end of the job.
-            let Some(job) = lock(&self.state).jobs.pop_front() else { return };
+            let Some(job) = lock(&self.state).jobs.pop_front().filter(|_| has_time()) else { return };
             match job {
                 Job::Recycle(paths) => {
-                    for path in paths.iter().filter(|path| paths::exists(path) && !self.has(path)) {
+                    for path in paths.iter().take_while(|_| has_time()).filter(|path| paths::exists(path) && !self.has(path)) {
                         if let Err(error) = self.recycle_or_delete(path) {
                             (self.log())(&format!("history.file-delete: {}: {error}", paths::file_name(path)));
                         }
@@ -526,12 +532,12 @@ impl History {
                 }
                 Job::Clear { paths, recycle } => {
                     let (own, others): (Vec<_>, Vec<_>) = paths.iter().partition(|path| self.is_own(path));
-                    own.into_iter().filter(|path| !self.has(path)).for_each(|path| self.delete_file(path));
+                    own.into_iter().take_while(|_| has_time()).filter(|path| !self.has(path)).for_each(|path| self.delete_file(path));
                     self.delete_thumbnails(&paths);
                     if !recycle {
                         continue;
                     }
-                    for path in others.into_iter().filter(|path| !self.has(path) && paths::exists(path)) {
+                    for path in others.into_iter().take_while(|_| has_time()).filter(|path| !self.has(path) && paths::exists(path)) {
                         if let Err(error) = (self.host.recycle)(Path::new(path)) {
                             (self.log())(&format!("history.recycle: {}: {error}", paths::file_name(path)));
                         }
@@ -616,6 +622,8 @@ impl History {
     }
 }
 
+const PATIENCE_AT_THE_END: Duration = Duration::from_secs(10);
+
 impl Drop for History {
     fn drop(&mut self) {
         if self.abandoned {
@@ -624,8 +632,9 @@ impl Drop for History {
         if let Err(error) = self.flush() {
             (self.log())(&format!("history.close: {error}"));
         }
-        // What is not deleted now is not in history any more, so nothing would delete it later.
-        self.clean_up();
+        // What is not deleted now is not in history any more, so nothing would delete it later. But a recycle bin that
+        // takes very long must not keep the app from ending.
+        self.clean_up_for(PATIENCE_AT_THE_END);
     }
 }
 

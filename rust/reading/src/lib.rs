@@ -3,6 +3,8 @@
 use oddsnap_core::image::Image;
 use rxing::{BarcodeFormat, DecodeHints, EncodeHints, MultiFormatWriter, Writer};
 use std::collections::HashSet;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 /// With their names in history.
 const FORMATS: [(BarcodeFormat, &str); 13] = [
@@ -72,23 +74,38 @@ impl Gray {
     }
 }
 
+/// No other way is tried after this, and nobody waits longer than twice as long. What looks like noise can take minutes, and
+/// nearly every code is found in the first second.
+const LONGEST: Duration = Duration::from_secs(15);
+
 /// Slow for a large picture without a code, so not on the thread of the windows.
 pub fn find(image: &Image) -> Option<Code> {
+    let (send, found) = mpsc::channel();
+    let gray = gray(image);
+    std::thread::spawn(move || send.send(find_in(gray, Instant::now() + LONGEST)));
+    found.recv_timeout(LONGEST * 2).ok().flatten()
+}
+
+fn gray(image: &Image) -> Gray {
     let light = |p: &u32| {
         let [b, g, r, _] = p.to_le_bytes().map(u32::from);
         ((r * 299 + g * 587 + b * 114) / 1000) as u8
     };
-    let all = Gray { pixels: image.pixels.iter().map(light).collect(), w: image.width as usize, h: image.height as usize };
+    Gray { pixels: image.pixels.iter().map(light).collect(), w: image.width as usize, h: image.height as usize }
+}
+
+fn find_in(all: Gray, until: Instant) -> Option<Code> {
+    let find = |gray: Gray| if Instant::now() < until { gray.find() } else { None };
     let turned = all.turned();
     // Barcodes are often found better without what is around them, turned, or with only black and white.
-    if let Some(code) = [all.clone(), all.middle_third(), turned.clone(), turned.middle_third(), all.black_and_white()].into_iter().find_map(Gray::find) {
+    if let Some(code) = [all.clone(), all.middle_third(), turned.clone(), turned.middle_third(), all.black_and_white()].into_iter().find_map(find) {
         return Some(code);
     }
     if all.w * all.h > 2_500_000 {
         return None;
     }
     let large = all.doubled();
-    large.clone().find().or_else(|| large.black_and_white().find())
+    find(large.clone()).or_else(|| find(large.black_and_white()))
 }
 
 /// A clean picture of a code, for its message.
@@ -131,6 +148,13 @@ mod tests {
             let picture = draw(&code).unwrap_or_else(|| panic!("{format} was not drawn"));
             assert_eq!(find(&on_a_picture(&picture, 0xFF10_1020, 0xFFF0_F0E8)), Some(code), "{format}");
         }
+    }
+
+    #[test]
+    fn it_does_not_go_on_for_ever() {
+        let code = draw(&Code { text: "late".into(), format: "QR_CODE" }).unwrap();
+        assert_eq!(find_in(gray(&code), Instant::now()), None);
+        assert!(find_in(gray(&code), Instant::now() + LONGEST).is_some());
     }
 
     #[test]

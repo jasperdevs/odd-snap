@@ -835,6 +835,8 @@ impl Window {
         // A panel goes away with its program otherwise.
         window.setHidesOnDeactivate(false);
         window.setTabbingMode(NSWindowTabbingMode::Disallowed);
+        // Once a window has a first place for the keyboard, macOS no longer finds the order for Tab by itself.
+        window.setAutorecalculatesKeyViewLoop(true);
         window.setCollectionBehavior(NSWindowCollectionBehavior::FullScreenAuxiliary | NSWindowCollectionBehavior::MoveToActiveSpace);
         if view.stays_on_top || view.is_in_corner {
             window.setLevel(NSFloatingWindowLevel);

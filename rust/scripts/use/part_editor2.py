@@ -153,14 +153,18 @@ def _(t):
 @check("where the window opens", "Opens on the screen with the mouse, in the middle", "Opens at most 92% wide and 94% high of the free screen")
 def _(t):
     left, top, right, bottom = work_area()
-    for size in ((600, 400), (4000, 3000)):
+    for size in ((600, 400), (4000, 3000), (6000, 2000)):
         e = opened(t, flat(*size))
         area = win32gui.GetWindowRect(e.handle)
         close(f"the middle for {size}", ((area[0] + area[2]) / 2, (area[1] + area[3]) / 2), ((left + right) / 2, (top + bottom) / 2), 24)
         _, _, w, h = e.client
         true(f"not larger than allowed: {w}, {h}", w <= (right - left) * 0.92 + 2 and h <= (bottom - top) * 0.94 + 2)
+        # As large as the picture needs: a high one fills the height, a wide one the width.
         if size[0] == 4000:
-            true(f"but large: {w}, {h}", w > (right - left) * 0.8 and h > (bottom - top) * 0.8)
+            true(f"but high: {w}, {h}", h > (bottom - top) * 0.8)
+            true(f"and as wide as the picture: {w}, {h}, shown at {e.zoom:.3f}", w <= 942 or abs(w - 48 - 4000 * e.zoom) < 6)
+        if size[0] == 6000:
+            true(f"but wide: {w}, {h}", w > (right - left) * 0.8)
         e.close()
 
 
@@ -492,8 +496,20 @@ def _(t):
     result = e.save(count=2).convert("RGB")
     same("one background, not two", result.size, (684, 484))
     same("the chosen one", at(result, 5, 5), BACK_BLUE)
-    now = t.app.settings()
-    same("the automatic one", (now["AddBackdrop"], now["Backdrop"]["Background"]), (True, "gray"))
+    # "For every screenshot" was on in that window and stayed on, so blue is for all of them now.
+    automatic = lambda: (lambda now: (now["AddBackdrop"], now["Backdrop"]["Background"]))(t.app.settings())
+    same("the automatic one", automatic(), (True, "blue"))
+    # A picture with another look than the automatic one: there it is off, and the new look is only for this one.
+    ready(t, look=LOOK)
+    same("the automatic one is gray again", automatic(), (True, "gray"))
+    e = opened_file(t, e.file)
+    e.press("Background")
+    t.app.press("White", kind="button")
+    t.app.press("Apply", kind="button")
+    time.sleep(0.4)
+    result = e.save(count=2).convert("RGB")
+    same("the new one", at(result, 5, 5), (255, 255, 255))
+    same("the automatic one stays", automatic(), (True, "gray"))
 
 
 # Zoom

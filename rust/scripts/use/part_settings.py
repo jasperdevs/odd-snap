@@ -15,6 +15,21 @@ FEW = {
 base.KEYS |= {"scroll": 0x91, "\\": 0xDC, "=": 0xBB}
 
 
+def move(x, y):
+    """As a mouse that says itself where it is. The controls of Windows do not hear of a place set with SetCursorPos, so nothing
+    could be dragged, no tip came, and the rows of their menus took no click."""
+    # The whole desktop is 65536 wide and high.
+    left, top, width, height = (user32.GetSystemMetrics(n) for n in (76, 77, 78, 79))
+    to = lambda at, start, size: -(-(int(at) - start) * 65536 // size)
+    for by in (3, 0):
+        user32.mouse_event(0x1 | 0x4000 | 0x8000, to(max(x - by, left), left, width), to(y, top, height), 0, 0)
+        time.sleep(0.012)
+
+
+# Its clicks and drags move this way too. Each file of checks runs in a program of its own.
+base.move = move
+
+
 def beside(app):
     """Where a copy that is not installed keeps its files."""
     return Path(app.program).parent / "OddSnap"
@@ -412,8 +427,9 @@ def _(t):
     pane = Pane(t, large=False)
     left, top, right, bottom = free_area()
     height = min(max((bottom - top) * 0.75, 480), 634)
-    sizes = [size_of(client(pane.handle)), size_of(frame(pane.handle))]
-    true(f"one of {sizes} is 800 x {height}", any(abs(w - 800) <= 2 and abs(h - height) <= 2 for w, h in sizes))
+    # With the edges that nobody sees, as C# counts it too.
+    w, h = size_of(win32gui.GetWindowRect(pane.handle))
+    true(f"{w} x {h} is 800 x {height}", abs(w - 800) <= 2 and abs(h - height) <= 2)
     area = frame(pane.handle)
     middle = (area[0] + area[2]) / 2, (area[1] + area[3]) / 2
     true(f"{middle} is the middle of the screen", abs(middle[0] - (left + right) / 2) < 6 and abs(middle[1] - (top + bottom) / 2) < 6)
@@ -424,8 +440,8 @@ def _(t):
     x, y = area[2] - 1, area[3] - 1
     drag(x, y, area[0] + 60, area[1] + 60)
     time.sleep(0.5)
-    sizes = [size_of(client(pane.handle)), size_of(frame(pane.handle))]
-    true(f"one of {sizes} is 500 x 440", any(abs(w - 500) <= 2 and abs(h - 440) <= 2 for w, h in sizes))
+    w, h = size_of(win32gui.GetWindowRect(pane.handle))
+    true(f"{w} x {h} is 500 x 440", abs(w - 500) <= 2 and abs(h - 440) <= 2)
     user32.ShowWindow(pane.handle, 3)
     time.sleep(0.5)
     pane.go("About")
@@ -773,11 +789,16 @@ def look_at_page(t, name, rows):
             order = [one for one in placed if one[0] != last] + [one for one in placed if one[0] == last]
             pane.choose(title, key, order, first)
             left[title] = (key, next(value for label, value in choices if label == last), last)
+    # What another choice hid after it was set is only in the file.
+    hidden = [title for title in left if [len(row) for row in rows if row[0] == title][-1] == 1]
     t.app.restart()
     for title, (key, value, _) in left.items():
         found = saved(t, key)
         true(f"{key} after a restart: {found!r}, not {value!r}", equal(found, value))
     pane = Pane(t, page, tab=tab)
+    for title in hidden:
+        true(f"{title} is hidden after a restart", not pane.is_there(title))
+        del left[title]
 
     def compare():
         for title in list(left):
@@ -790,7 +811,8 @@ def look_at_page(t, name, rows):
                     pane.shows(part, shown)
                 del left[title]
         return not left
-    true(f"{list(left)} are on the page after a restart", pane.look(compare))
+    is_all = pane.look(compare)
+    true(f"{list(left)} are on the page after a restart", is_all)
 
 
 for _name, (_rows, _covers) in PAGES.items():
@@ -863,10 +885,16 @@ def _(t):
 def _(t):
     pane = Pane(t, "Capture")
     part = pane.see("Fast capture", SWITCH)
-    part.click(times=2)
-    time.sleep(1)
-    shown = pane.see("Fast capture", SWITCH).has("on")
-    same("after two clicks, in the file and on the page", (saved(t, "FastCapture") or False, shown), (False, False))
+    found = {}
+    # Slow ones first: each counts. Then two that Windows takes for a double click.
+    for gap in (0.9, 0.25, 0.0):
+        before = saved(t, "FastCapture") or False
+        part.click()
+        time.sleep(gap)
+        part.click()
+        time.sleep(1)
+        found[gap] = before, saved(t, "FastCapture") or False, pane.see("Fast capture", SWITCH).has("on")
+    true(f"two clicks leave it as it was. Seconds between them: before, in the file, on the page: {found}", all(before == file == page for before, file, page in found.values()))
     part.click(times=3)
     is_saved(t, "FastCapture", True)
 
@@ -1202,8 +1230,7 @@ def _(t):
         true(f"{name} is at {part.middle}, not {wanted}", abs(part.middle[0] - wanted[0]) <= 3 and abs(part.middle[1] - wanted[1]) <= 3)
     # The same button again lets it go. Then another setting, so that everything is in the file.
     layout.button("Close").click()
-    time.sleep(0.4)
-    same("free places after that", layout.spots(), {})
+    wait("no free places after that", lambda: not layout.spots(), 4)
     layout.pane.flip("Auto-pin screenshot previews", "AutoPinPreviews", True)
     same("the layout in the file", saved(t, "ToastButtons"), USUAL_LAYOUT)
 
@@ -1469,7 +1496,7 @@ def _(t):
     hover(*sticker.middle)
     found = steps(handle_of(text)), steps(handle_of(sticker))
     true(f"no handle on another row ({found[0]})", found[0] < 12)
-    true(f"a handle on this one ({found[1]}), the pointer is at {win32gui.GetCursorPos()} and that is {win32gui.GetClassName(win32gui.WindowFromPoint(sticker.middle))}", found[1] > 25)
+    true(f"a handle on this one ({found[1]}), the pointer is at {win32gui.GetCursorPos()}, there is a mouse: {user32.GetSystemMetrics(19)}, and that is {win32gui.GetClassName(win32gui.WindowFromPoint(sticker.middle))}", found[1] > 25)
     x = text.left + 6
     drag(x, text.middle[1], x, sticker.middle[1], release=False, steps=20)
     keys("esc")
@@ -1604,18 +1631,16 @@ def _(t):
 def _(t):
     begin(t)
     rows = Keys(t)
-    # Print Screen is the last: Windows has a program of its own for it, which can come in front.
     for key, code in (("scroll", 0x91), ("pause", 0x13), ("print", 0x2C)):
         rows.pane.see(SHORTCUT + FULL).click()
         time.sleep(0.4)
         waits = rows.keys_of(FULL)
         true(f"the box waits for {key}: {waits}", "Press keys..." in waits)
-        keys(key)
+        # Windows opens its own program when Print Screen goes down, and only tells others when it is let go.
+        key_up(key) if key == "print" else keys(key)
         time.sleep(0.3)
         is_saved(t, "FullscreenHotkeyKey", code)
         same("with nothing else", saved(t, "FullscreenHotkeyModifiers"), 0)
-    time.sleep(1.5)
-    to_front(rows.pane.handle)
     for button, code in (("Cancel", 0x2C), ("Use hotkey", 0x77), ("Use hotkey", 0x87)):
         rows.press(FULL, "f8" if code != 0x87 else "f24")
         wait("the question", lambda: any(part.name == "Use a function key by itself?" for part in t.app.parts()))

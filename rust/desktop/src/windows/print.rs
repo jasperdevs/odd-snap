@@ -69,7 +69,8 @@ fn ask(owner: HWND, is_wide: bool) -> Result<Option<Printer>, String> {
         ask.hwndOwner = owner;
         ask.nStartPage = START_PAGE_GENERAL;
         // Without showing anything this gives the usual printer. When there is none, the dialog says so.
-        ask.Flags = PD_RETURNDEFAULT;
+        // It refuses without a list for page numbers, unless there are none.
+        ask.Flags = PD_RETURNDEFAULT | PD_NOPAGENUMS;
         if PrintDlgExW(&mut ask) >= 0 {
             lay(ask.hDevMode, is_wide);
             understood(ask.hDevMode, ask.hDevNames);

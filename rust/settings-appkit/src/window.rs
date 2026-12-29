@@ -197,6 +197,8 @@ impl Window {
             window
         };
         window.setTabbingMode(NSWindowTabbingMode::Disallowed);
+        // Once a window has a first place for the keyboard, macOS no longer finds the order for Tab by itself.
+        window.setAutorecalculatesKeyViewLoop(true);
         window.setCollectionBehavior(NSWindowCollectionBehavior::FullScreenAuxiliary | NSWindowCollectionBehavior::MoveToActiveSpace);
         set_dark(&window, start.dark);
         let ways = ways(here, &texts);

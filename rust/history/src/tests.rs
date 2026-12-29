@@ -454,6 +454,24 @@ fn picked_captures_are_recycled_or_deleted_where_there_is_no_bin() {
 }
 
 #[test]
+fn a_slow_recycle_bin_does_not_keep_the_end_waiting() {
+    let folder = Folder::new();
+    let count = Arc::new(AtomicU32::new(0));
+    let counted = count.clone();
+    let recycle = move |_: &Path| {
+        counted.fetch_add(1, Ordering::Relaxed);
+        std::thread::sleep(Duration::from_millis(60));
+        Ok(true)
+    };
+    let history = folder.history_with(recycle, vec![]);
+    (0..30).for_each(|n| _ = track(&history, &folder.file(&format!("{n}.png"), "")));
+    history.delete(&history.entries());
+    history.clean_up_for(Duration::from_millis(100));
+    let done = count.load(Ordering::Relaxed);
+    assert!((1..=3).contains(&done), "{done}");
+}
+
+#[test]
 fn an_upload_that_ends_after_its_capture_was_deleted_does_not_bring_it_back() {
     let folder = Folder::new();
     let history = folder.history();

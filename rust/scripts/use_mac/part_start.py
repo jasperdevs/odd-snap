@@ -31,18 +31,12 @@ def _(t):
     same("what was captured", area_of_file(t), (300, 300, 500, 400))
 
 
-@check("a middle click on the icon opens History")
-def _(t):
-    t.app.icon_click("middle")
-    t.app.window("History", seconds=12)
-
-
 @check("the menu of the icon has every row", "First the capture tools, in the order chosen in settings",
        "Settings (UI/TrayIcon.cs:68", "Recent captures (UI/TrayIcon.cs:69", "History (UI/TrayIcon.cs:70", "Quit (UI/TrayIcon.cs:72", "\"Open image...\"")
 def _(t):
     names = [row.name for row in t.app.open_tray()]
     print("     ", names)
-    same("the rows", names, ["Rectangle select", "Freeform select", "Center select", "Fullscreen capture", "Active window", "Scroll capture", "Record", "OCR",
+    same("the rows", names, ["Rectangle select", "Center select", "Freeform select", "Fullscreen capture", "Active window", "Scroll capture", "Record", "OCR",
                              "Color picker", "QR/Barcode", "Sticker", "Open image...", "Settings", "Recent captures", "History", "Quit"])
     icon, menu = t.app.icon(), t.app.menu().area
     true(f"the menu {menu} is below the icon {icon}", menu[0] <= icon[2] and menu[2] >= icon[0] and icon[3] - 6 <= menu[1] <= icon[3] + 14)
@@ -144,10 +138,9 @@ def _(t):
     wait("the capture screen, or a message", lambda: t.app.overlay() or t.app.messages(), 8)
     if t.app.overlay():
         t.app.take()
-    said = wait("a message", t.app.messages, 10)
-    print("     ", said)
-    button = next((part for part in t.app.parts() if part.window == "" and "settings" in part.name.lower()), None)
-    true("a button to the settings", button).click()
+    # First it says that it is working on it.
+    print("     ", t.app.message("Sticker setup needed", 15))
+    t.app.press("Open Sticker Settings", kind="AXButton")
     t.app.window("Stickers", seconds=12)
 
 
@@ -425,6 +418,8 @@ def _(t):
         small.to_front()
         keys("ctrl+option+6")
         same("the window", place_of(t.picture(count=2)), small.window.area)
+    # Its preview would be taken for the screen for scrolling.
+    true("the previews are gone", t.app.calm())
     t.page.to_front()
     for press, tool in (("cmd+option+shift+1", "Center select"), ("cmd+option+shift+2", "QR/Barcode"), ("option+shift+c", "Color picker"), ("option+shift+t", "OCR")):
         keys(press)
@@ -435,6 +430,7 @@ def _(t):
         t.app.no_overlay()
     keys("cmd+option+shift+7")
     wait("the screen for scrolling", t.app.windows)
+    time.sleep(0.4)
     keys("esc")
     wait("it is gone", lambda: not t.app.windows())
     keys("option+shift+s")

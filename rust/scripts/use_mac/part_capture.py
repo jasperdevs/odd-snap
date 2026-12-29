@@ -561,6 +561,7 @@ def _(t):
     wait("4 files", lambda: len(t.files()) >= 4, 15)
     time.sleep(1)
     same("files", len(t.files()), 4)
+    same("half written files", list(CAPTURES.rglob("*.tmp")), [])
     for file in t.files():
         same(f"the size of {file.name}", opened(file).size, monitor())
 

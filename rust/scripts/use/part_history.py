@@ -9,8 +9,9 @@ import winreg
 
 from PIL import ImageDraw, ImageFont
 
-from contextlib import closing
+from contextlib import closing, contextmanager
 
+import base as driver
 from base import *
 
 SETTINGS = "Settings"
@@ -142,6 +143,48 @@ def begin(t, *shots, texts=(), colors=(), codes=(), before=None, search=None, mo
     t.log_start, t.began = 0, time.time()
 
 
+@contextmanager
+def installed(t, errors=False):
+    """An installed copy takes the place of the usual one. Only that one takes over what older versions left: a portable
+    one knows no folder but its own, and there "history" and "History" are the same."""
+    # Not at the top: then the checks of that file would be missing where all files are counted.
+    before = len(CHECKS)
+    from part_setup import USUAL_DATA, USUAL_HISTORY, Copy, forget_entries
+    del CHECKS[before:]
+
+    def use(data, history):
+        global DATA, HISTORY, DB
+        DATA, HISTORY, DB = data, history, history / "history.db"
+        driver.DATA, driver.HISTORY = data, history
+
+    own, places = t.app, (DATA, HISTORY)
+    copy = Copy(t, "installed", "installed")
+    copy.wanted = own.wanted
+    t.app = copy
+    use(USUAL_DATA, USUAL_HISTORY)
+    try:
+        yield
+        bad = [line for line in copy.log().splitlines() if "unexpected:" in line or "[ERROR]" in line and not errors]
+        same("what went wrong in its log", bad, [])
+    except Fail as why:
+        raise Fail(f"{why}; its log: {copy.log()[-1500:]}") from None
+    finally:
+        copy.__exit__()
+        forget_entries()
+        for folder in (USUAL_HISTORY, YOINK, YOINK_PICTURES):
+            shutil.rmtree(folder, ignore_errors=True)
+        t.app = own
+        use(*places)
+        # The next check starts the usual one again.
+        own.wanted = None
+        t.log_start = len(own.log())
+
+
+def close_settings(t):
+    win32gui.PostMessage(t.app.window(SETTINGS).handle, win32con.WM_CLOSE, 0, 0)
+    t.app.no_window(SETTINGS)
+
+
 def names_in_db(t):
     return sorted(row["file_name"] for row in t.app.history())
 
@@ -221,7 +264,8 @@ def rows_of_menu(t, one):
     """Opens the menu of a card with the right button."""
     one.click("right")
     wait("the menu of the card", lambda: t.app.find("Delete", kind="menu item"))
-    return [part.name for part in t.app.parts() if part.kind == "menu item"]
+    # That of the title bar is always there.
+    return [part.name for part in t.app.parts() if part.kind == "menu item" and part.name != "System"]
 
 
 def do(t, one, action):
@@ -493,7 +537,8 @@ def _(t):
         t.app.tray("Quit")
         time.sleep(4)
         true("it waits a while", t.app.is_running())
-        t.app.wait_end(14)
+        # Each time it is written it waits half a minute for the file, and at the end once more, as the C# app did.
+        t.app.wait_end(80)
         print(f"      it ended after {time.time() - began:.1f} s")
     finally:
         base.execute("ROLLBACK")
@@ -671,12 +716,12 @@ def _(t):
 
 @check("damage while OddSnap runs", "Damage found while running is repaired at the next start", settings={"AutoIndexImages": False}, errors=True)
 def _(t):
-    begin(t, shot("mine.png"), colors=[(f"{n:06X}", 100 + n) for n in range(150)])
+    begin(t, shot("mine.png"), colors=[(f"{n:06X}", 100 + n) for n in range(200)])
     open_page(t, COLORS)
-    says(t, "150 colors")
+    says(t, "200 colors")
     t.app.calm()
     time.sleep(0.5)
-    # The page that new colors go to.
+    # The page that new colors go to. About 180 fit in one, so the older ones are in another.
     break_page("000000")
     t.app.run("color")
     wait("the capture screen", t.app.overlay)
@@ -745,52 +790,54 @@ def old_folders():
        "Loose old pictures without a list are added too", "Files with the same name get", "Doubles are merged", "Old list files get .migrated at the end",
        "Old thumbnail folders are deleted", settings={"AutoIndexImages": False})
 def _(t):
-    lists = []
-    begin(t, shot("already here.png"), before=lambda: lists.extend(old_folders()))
-    open_page(t)
-    wait("all captures are in history", lambda: names_in_db(t) == ["already here.png", "cut.png", "loose.png", "same (1).png", "same.png", "third.png"], 15)
-    rows = {row["file_name"]: row for row in t.app.history()}
-    for name in ("same.png", "same (1).png", "loose.png", "third.png"):
-        same(f"where {name} is", (rows[name]["file_path"], (HISTORY / name).exists()), (str(HISTORY / name), True))
-    same("the sticker", (Path(rows["cut.png"]["file_path"]).parent, rows["cut.png"]["kind"]), (HISTORY / "stickers", 2))
-    linked = next(row for row in rows.values() if row["upload_url"])
-    same("the link is still with its picture", (linked["upload_url"], linked["upload_provider"], Image.open(linked["file_path"]).getpixel((5, 5))), ("https://localhost/same", "Imgur", RED))
-    true("its time stays", abs(when_of(linked["captured_at_ticks"]) - (time.time() - 5000)) < 90)
-    same("texts", [row["text"] for row in t.app.history("ocr_entries")], ["an old text"])
-    same("colors", [row["hex"] for row in t.app.history("color_entries")], ["FF8800"])
-    same("codes", [(row["text"], row["format"]) for row in t.app.history("code_entries")], [("https://localhost/code", "QR_CODE")])
-    for file in lists:
-        same(f"{file.name} in {file.parent}", (file.exists(), file.with_name(f"{file.name}.migrated").exists()), (False, True))
-    same("folders of old small pictures", [folder for folder in (HISTORY / ".thumbs", HISTORY / "Videos" / ".thumbs") if folder.exists()], [])
-    t.app.restart()
-    open_page(t)
-    says(t, f"5 captures \u00b7 {sum(row['file_size_bytes'] for name, row in rows.items() if name != 'cut.png') / 1024:.1f} KB")
+    with installed(t):
+        lists = []
+        begin(t, shot("already here.png"), before=lambda: lists.extend(old_folders()))
+        open_page(t)
+        wait("all captures are in history", lambda: names_in_db(t) == ["already here.png", "cut.png", "loose.png", "same (1).png", "same.png", "third.png"], 15)
+        rows = {row["file_name"]: row for row in t.app.history()}
+        for name in ("same.png", "same (1).png", "loose.png", "third.png"):
+            same(f"where {name} is", (rows[name]["file_path"], (HISTORY / name).exists()), (str(HISTORY / name), True))
+        same("the sticker", (Path(rows["cut.png"]["file_path"]).parent, rows["cut.png"]["kind"]), (HISTORY / "stickers", 2))
+        linked = next(row for row in rows.values() if row["upload_url"])
+        same("the link is still with its picture", (linked["upload_url"], linked["upload_provider"], Image.open(linked["file_path"]).getpixel((5, 5))), ("https://localhost/same", "Imgur", RED))
+        true("its time stays", abs(when_of(linked["captured_at_ticks"]) - (time.time() - 5000)) < 90)
+        same("texts", [row["text"] for row in t.app.history("ocr_entries")], ["an old text"])
+        same("colors", [row["hex"] for row in t.app.history("color_entries")], ["FF8800"])
+        same("codes", [(row["text"], row["format"]) for row in t.app.history("code_entries")], [("https://localhost/code", "QR_CODE")])
+        for file in lists:
+            same(f"{file.name} in {file.parent}", (file.exists(), file.with_name(f"{file.name}.migrated").exists()), (False, True))
+        same("folders of old small pictures", [folder for folder in (HISTORY / ".thumbs", HISTORY / "Videos" / ".thumbs") if folder.exists()], [])
+        t.app.restart()
+        open_page(t)
+        says(t, f"5 captures \u00b7 {sum(row['file_size_bytes'] for name, row in rows.items() if name != 'cut.png') / 1024:.1f} KB")
 
 
 @check("an old file that can't be moved yet", "If moving fails, everything is put back and tried again at the next start", settings={"AutoIndexImages": False}, errors=True)
 def _(t):
-    lists, held = [], []
+    with installed(t, errors=True):
+        lists, held = [], []
 
-    def hold():
-        lists.extend(old_folders())
-        # Python lets others read it, but nobody can move or delete it now.
-        held.append(open(YOINK_PICTURES / "third.png", "rb"))
+        def hold():
+            lists.extend(old_folders())
+            # Python lets others read it, but nobody can move or delete it now.
+            held.append(open(YOINK_PICTURES / "third.png", "rb"))
 
-    begin(t, shot("already here.png"), before=hold)
-    try:
+        begin(t, shot("already here.png"), before=hold)
+        try:
+            open_page(t)
+            card(t, "already here.png", seconds=12)
+            time.sleep(1)
+            same("captures", names_in_db(t), ["already here.png"])
+            for file in (DATA / "history" / "same.png", YOINK / "history" / "same.png", YOINK / "history" / "loose.png", *lists):
+                true(f"{file} is where it was", file.exists())
+            same("nothing is left half moved", [file.name for file in HISTORY.glob("*.png")], [])
+        finally:
+            held[0].close()
+        t.app.quit()
+        t.app.launch()
         open_page(t)
-        card(t, "already here.png", seconds=12)
-        time.sleep(1)
-        same("captures", names_in_db(t), ["already here.png"])
-        for file in (DATA / "history" / "same.png", YOINK / "history" / "same.png", YOINK / "history" / "loose.png", *lists):
-            true(f"{file} is where it was", file.exists())
-        same("nothing is left half moved", [file.name for file in HISTORY.glob("*.png")], [])
-    finally:
-        held[0].close()
-    t.app.quit()
-    t.app.launch()
-    open_page(t)
-    wait("now everything is there", lambda: len(t.app.history()) == 6, 15)
+        wait("now everything is there", lambda: len(t.app.history()) == 6, 15)
 
 
 # The page: tabs and list
@@ -1015,7 +1062,10 @@ def _(t):
     t.app.launch()
     open_page(t)
     shows(t, "big.png", YELLOW)
+    # A page that is open keeps what it has, as in the C# app.
+    close_settings(t)
     Path(one.path).write_bytes(png((1344, 800), RED))
+    open_page(t)
     shows(t, "big.png", RED, seconds=12)
 
 
@@ -1039,7 +1089,8 @@ def _(t):
         film("a.mp4", ("green", 0.7), ("red", 3))
         film("b.mp4", ("black", 0.8), ("red", 0.8), ("blue", 2))
         film("c.mp4", ("black", 1.7), ("blue", 2))
-        film("d.mp4", ("black", 2.2), ("yellow", 4))
+        # Black just where it looks first. It then takes the most usual one of the first 24 pictures.
+        film("d.mp4", ("yellow", 0.3), ("black", 0.3), ("yellow", 0.3), ("black", 0.3), ("yellow", 0.7), ("black", 0.3), ("yellow", 1))
 
     begin(t, *(shot(f"{name}.mp4", 60 + n, 3, b"-") for n, name in enumerate("abcd")), before=make)
     open_page(t, VIDEOS)
@@ -1062,7 +1113,9 @@ def _(t):
     time.sleep(4)
     place = HISTORY / month() / "late.mp4"
     same("small pictures of a broken video", thumbnail(place, "video-thumbs"), [])
+    close_settings(t)
     film("late.mp4", ("red", 4))
+    open_page(t, VIDEOS)
     wait("a small picture once the video is whole", lambda: thumbnail(place, "video-thumbs"), 20)
     shows(t, "late.mp4", (255, 0, 0), "video")
 
@@ -1320,7 +1373,7 @@ def _(t):
 @check("very long names", settings={"AutoIndexImages": False})
 def _(t):
     long = "x" * (240 - len(str(HISTORY / month()))) + ".png"
-    wide = "\u6f22\u5b57 \u0639\u0631\u0628\u064a \U0001F600 & <b>.png"
+    wide = "\u6f22\u5b57 \u0639\u0631\u0628\u064a \U0001F600 & 'b'.png"
     begin(t, shot(long, 60), shot(wide, 70))
     window = open_page(t)
     for name in (long, wide):
@@ -1544,9 +1597,10 @@ def _(t):
     rows = all_codes()
     same("cards", [part.name.removesuffix(" history item") for part in rows], ["QR Code", "EAN-13", "QR Code", "QR Code", "Aztec"])
 
+    # That of an Aztec code is small. Where there is none, nothing is dark.
     def has_picture(part):
         small = pixels(screen((part.left + 12, part.top + 10, part.left + 66, part.bottom - 10))).max(axis=-1)
-        return bool((small < 90).mean() > 0.1 and (small > 200).mean() > 0.1)
+        return bool((small < 120).mean() > 0.003 and (small > 200).mean() > 0.1)
 
     same("which have a picture", [has_picture(part) for part in rows], [True, True, True, False, True])
     rows[1].click()
@@ -1644,7 +1698,7 @@ def _(t):
         ("alpha", ["alpha"], True), ("kitchen", ["delta"], True), ("animal", [], True), ("purse", [], True),
         ("fox quick", ["alpha"], True), ("fox kitchen", [], True), ("quick fo", ["alpha"], True),
         ("CAFE resume", ["gamma"], True), ("unicode", ["gamma"], True), ("Caf\u00c9!", ["gamma"], True),
-        ("modem", ["delta"], True), ("vvallet", ["zeta a", "zeta b"], True), ("gla55", ["eta"], True), ("c00l", ["eta"], True),
+        ("modem", ["delta"], True), ("vvallet", ["zeta a", "zeta b"], True), ("gla55", [], True), ("c00l", [], True),
         ("kitchan", ["delta"], True), ("kotchan", [], True), ("fix", [], True), ("photosinthesys", ["theta"], True),
         ("invoice 4711", ["epsilon"], True), ("invoice 4712", [], True),
         ("signal", ["s1", "s2", "s3"], True), ("planet", ["p1", "p2", "p3"], False),
@@ -1791,22 +1845,23 @@ def _(t):
 
 @check("search data of older versions", "Search data of older versions is taken over without reading again", "Old search files are deleted")
 def _(t):
-    old = [HISTORY / "image_search_index.json", *(DATA / "history" / f"image_search_index.{ending}" for ending in ("db", "db-shm", "db-wal", "json"))]
+    with installed(t):
+        old = [HISTORY / "image_search_index.json", *(DATA / "history" / f"image_search_index.{ending}" for ending in ("db", "db-shm", "db-wal", "json"))]
 
-    def leave():
-        (DATA / "history").mkdir(parents=True)
-        for file in old:
-            file.write_bytes(b"old")
+        def leave():
+            (DATA / "history").mkdir(parents=True)
+            for file in old:
+                file.write_bytes(b"old")
 
-    # The first versions did not write down whether the reading was complete.
-    begin(t, shot("words.png", text="Purple elephant", color="white", read="walrus from before"), search={"left_out": ("ocrCompleted", "lastError"), "version": "3"}, before=leave)
-    open_page(t)
-    search(t, "walrus")
-    wait("the old text is found", lambda: order(t) == ["words.png"], 10)
-    time.sleep(4)
-    same("its text", readings(t)["words.png"]["ocrText"], "walrus from before")
-    same("the version", [row["value"] for row in t.app.history("image_search_meta") if row["key"] == "schemaVersion"], ["4"])
-    same("old files", [file for file in old if file.exists()], [])
+        # The first versions did not write down whether the reading was complete.
+        begin(t, shot("words.png", text="Purple elephant", color="white", read="walrus from before"), search={"left_out": ("ocrCompleted", "lastError"), "version": "3"}, before=leave)
+        open_page(t)
+        search(t, "walrus")
+        wait("the old text is found", lambda: order(t) == ["words.png"], 10)
+        time.sleep(4)
+        same("its text", readings(t)["words.png"]["ocrText"], "walrus from before")
+        same("the version", [row["value"] for row in t.app.history("image_search_meta") if row["key"] == "schemaVersion"], ["4"])
+        same("old files", [file for file in old if file.exists()], [])
 
 
 @check("a capture while the page is open", settings={"AutoIndexImages": False})

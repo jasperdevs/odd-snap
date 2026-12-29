@@ -254,7 +254,13 @@ def _(t):
         pane = Pane(t, "Uploads")
         answers.append((200, json.dumps({"data": {"link": link}}).encode()))
         pane.see("Test upload", BUTTON).click()
-        true("the link is in the message", link in t.app.message("Upload works"))
+        began, says = time.time(), []
+        while time.time() - began < 60 and not any(title == "Upload works" for title, _ in says):
+            time.sleep(0.3)
+            says += [one for one in t.app.messages() if one not in says]
+        took = f"after {time.time() - began:.0f} seconds it says {says}, and {len(got)} came to the server; {t.app.log()[-500:]}"
+        true(f"the link is in the message; {took}", any(title == "Upload works" and link in text for title, text in says))
+        true(f"it does not take long; {took}", time.time() - began < 20)
         header, body = got[0]
         same("the header", header, "yes")
         true("the name of the field", b'name="photo"' in body or b"name=photo" in body)
@@ -866,11 +872,13 @@ def _(t):
     is_it = lambda part: part.kind == "list item" and part.is_shown and part.left > pane.area[0] + 240 and (part.name, part.area) not in others
     button.click()
     time.sleep(0.5)
-    found = []
-    for _ in range(25):
+    found, still = [], 0
+    for _ in range(40):
         items = [part for part in t.app.parts() if is_it(part)]
         new = [part.name for part in items if part.name not in found]
-        if not new and found:
+        # One turn of the wheel can be too little for a new row.
+        still = 0 if new else still + 1
+        if still == 4:
             break
         found += new
         move(*items[len(items) // 2].middle)
@@ -1156,8 +1164,8 @@ def _(t):
         same(f"pages in the menu at {width}", len(items), wanted)
     user32.SetWindowPos(pane.handle, 0, 0, 0, 200, 200, 0x16)
     time.sleep(0.4)
-    sizes = [size_of(client(pane.handle)), size_of(frame(pane.handle))]
-    true(f"one of {sizes} is 700 x 616", any(abs(w - 700) <= 3 and abs(h - 616) <= 3 for w, h in sizes))
+    w, h = size_of(win32gui.GetWindowRect(pane.handle))
+    true(f"{w} x {h} is 700 x 616", abs(w - 700) <= 3 and abs(h - 616) <= 3)
 
 
 @mine("a window that gets bigger stays on the screen", "A scaled window is kept 12 inside the screen", "Window stays 12 inside the edges of the free screen area")

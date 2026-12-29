@@ -629,7 +629,13 @@ impl Window {
             with(|window| {
                 let root = window.root.borrow().clone();
                 find::<SplitView>(&root, "split")?.SetIsPaneOpen(true)?;
-                focus(&find(&root, "menu")?)
+                // Windows would take the one that had the keyboard last, which can be another page.
+                root.UpdateLayout()?;
+                let menu: Selector = find(&root, "menu")?;
+                match menu.ContainerFromIndex(menu.SelectedIndex()?).and_then(|row| row.cast::<Control>()) {
+                    Ok(row) => focus(&row),
+                    Err(_) => focus(&menu.cast()?),
+                }
             })
         })?;
         on_click(&find(&root, "find")?, |_| {

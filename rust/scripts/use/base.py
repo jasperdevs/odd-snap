@@ -141,13 +141,18 @@ def write(text, pause=0.015):
 
 
 def move(x, y):
-    user32.SetCursorPos(int(x), int(y))
-    # Windows only tells programs about a move that comes from the mouse.
-    user32.mouse_event(1, 1, 0, 0, 0)
-    user32.mouse_event(1, -1 & 0xFFFFFFFF, 0, 0, 0)
-    time.sleep(0.03)
-    user32.SetCursorPos(int(x), int(y))
-    time.sleep(0.01)
+    """As a mouse that says itself where it is. The controls of Windows do not hear of a place set with SetCursorPos."""
+    # The whole desktop is 65536 wide and high.
+    left, top, width, height = (user32.GetSystemMetrics(n) for n in (76, 77, 78, 79))
+    to = lambda at, start, size: -(-(int(at) - start) * 65536 // size)
+    for by in (3, 0):
+        user32.mouse_event(0x1 | 0x4000 | 0x8000, to(max(x - by, left), left, width), to(y, top, height), 0, 0)
+        time.sleep(0.015)
+    at = wintypes.POINT()
+    user32.GetCursorPos(ctypes.byref(at))
+    if (at.x, at.y) != (int(x), int(y)):
+        user32.SetCursorPos(int(x), int(y))
+        time.sleep(0.01)
 
 
 BUTTONS = {"left": (2, 4), "right": (8, 16), "middle": (32, 64)}
@@ -586,14 +591,14 @@ class App:
     # Messages and previews
 
     def messages(self):
-        """Title and text of each."""
+        """Title and text of each, also of a preview that has them, like that of a recording."""
         cards = []
         for part in self.parts("OddSnap"):
             if part.kind == "tool bar":
                 cards.append([])
             elif cards:
                 cards[-1].append(part)
-        said = [[part.name for part in card if part.kind == "text"] for card in cards if any(part.name == "Close notification" for part in card)]
+        said = [[part.name for part in card if part.kind == "text"] for card in cards if any(part.name in ("Close notification", "Close preview") for part in card)]
         return [(texts[0], texts[1] if len(texts) > 1 else "") for texts in said if texts]
 
     def message(self, title, seconds=8.0):

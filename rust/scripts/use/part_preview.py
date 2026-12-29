@@ -966,7 +966,9 @@ def _(t):
     gone(window)
     same("the file is there", file.exists(), False)
     wait("it is in the recycle bin", lambda: len(deleted_from(file.parent)) == before + 1)
-    wait("it is out of the history", lambda: all(row["file_path"] != str(file) for row in t.app.history()))
+    # Only the file is deleted. History forgets it when someone opens it.
+    t.app.run("history")
+    wait("it is out of the history", lambda: all(row["file_path"] != str(file) for row in t.app.history()), 10)
 
 
 @seen("the menu for other apps", "The Open with menu starts with \"Open with...\"", "The menu closes with Escape", "The menu closes with a click outside", "The preview stays open while the menu is open",
@@ -1067,7 +1069,7 @@ def _(t):
         finally:
             if is_there(asks):
                 win32gui.PostMessage(asks.handle, win32con.WM_CLOSE, 0, 0)
-        same("messages", t.app.messages(), [])
+        same("messages", t.app.messages(), [("Open with", "Choose an app from Windows.")])
         t.app.calm()
 
 
@@ -1278,9 +1280,15 @@ def _(t):
     before = len(t.app.history())
     t.app.capture()
     drag(*FREE)
-    question = dialog()
+    question = dialog("Save As")
     t.snap("the-question-for-a-name")
-    true(f"the name {name_in(question)!r}; the folder is there: {CAPTURES.exists()}", name_in(question).lower() in ("shot.png", "shot"))
+    # The field can be filled a moment later than the window is there.
+    try:
+        wait("a name", lambda: name_in(question), 4)
+    except Fail:
+        pass
+    others = [(one.title, one.area) for one in windows_of() if one.kind == "#32770"]
+    true(f"the name {name_in(question)!r}; the folder is there: {CAPTURES.exists()}; windows that ask: {others}", name_in(question).lower() in ("shot.png", "shot"))
     keys("esc")
     time.sleep(1.2)
     same("after Esc: files, previews, history, clipboard", (t.files(), cards(t), len(t.app.history()), clipboard_kinds()), ([], [], before, []))
@@ -2407,7 +2415,7 @@ def make_smaller(t, content):
 
 def limit(t, text):
     t.app.part("Megabytes", window=SMALLER, kind="edit").click()
-    keys("ctrl+a")
+    keys("ctrl+a", "delete")
     write(text)
     time.sleep(0.4)
 

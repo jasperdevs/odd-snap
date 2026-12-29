@@ -216,7 +216,8 @@ def _(t):
     same("the message", t.app.message("Copied"), FOX + " and 😀")
     true("the window stays", t.app.windows(WINDOW))
     left, top, right, bottom = window.area
-    drag(right - 10, bottom - 10, left + 150, top + 150)
+    # The edge that can be dragged is outside of what is seen, 8 pixels wide.
+    drag(right - 4, bottom - 4, left + 150, top + 150)
     time.sleep(0.4)
     w, h = win32gui.GetClientRect(window.handle)[2:]
     true(f"the smallest is {w} × {h}", 420 <= w <= 440 and 400 <= h <= 440)
@@ -721,7 +722,7 @@ def _(t):
     scan(t, picture)
     t.app.message("QR Code copied")
     time.sleep(0.5)
-    part = t.app.part("Inline toast preview image", window="OddSnap")
+    part = t.app.part("Inline toast preview", "Inline toast preview image", window="OddSnap")
     # Without its round corners. It is small, so thin lines are gray.
     seen = pixels(screen((part.left + 4, part.top + 4, part.right - 4, part.bottom - 4)))
     colorful = int((seen.max(axis=-1) - seen.min(axis=-1)).max())
@@ -741,20 +742,21 @@ def _(t):
 def _(t):
     before = len(t.app.history("code_entries"))
     noise = numpy.random.default_rng(3).integers(0, 256, (70, 110, 3), numpy.uint8).repeat(12, axis=0).repeat(12, axis=1)
-    with Shown(t, Image.fromarray(noise), (200, 100)) as shown:
-        take(t, "scan", shown.place)
-        same("while it works", t.app.message("Scan"), "Reading code...")
-        # Squares of noise look like parts of codes everywhere, so this is the slowest that there is.
-        began = time.time()
-        wait("the message that there is no code in noise", lambda: ("Scan", "No QR/barcode found") in t.app.messages(), 150)
-        print("     ", f"noise took {time.time() - began:.1f} seconds")
-    t.app.calm()
     # What people have: a text. Nobody waits long for that.
     with Shown(t, text_picture([FOX] * 14), (200, 100)) as shown:
         take(t, "scan", shown.place)
         began = time.time()
         wait("the message that there is no code in a text", lambda: ("Scan", "No QR/barcode found") in t.app.messages(), 20)
         print("     ", f"a text took {time.time() - began:.1f} seconds")
+    t.app.calm()
+    with Shown(t, Image.fromarray(noise), (200, 100)) as shown:
+        take(t, "scan", shown.place)
+        same("while it works", t.app.message("Scan"), "Reading code...")
+        # Squares of noise look like parts of codes everywhere, so this is the slowest that there is.
+        began = time.time()
+        true("OddSnap answers meanwhile", t.app.answers())
+        wait("the message that there is no code in noise", lambda: ("Scan", "No QR/barcode found") in t.app.messages(), 150)
+        print("     ", f"noise took {time.time() - began:.1f} seconds")
     same("the clipboard", clipboard_kinds(), [])
     same("history", len(t.app.history("code_entries")), before)
 

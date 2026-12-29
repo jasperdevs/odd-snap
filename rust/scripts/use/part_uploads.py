@@ -478,7 +478,7 @@ def record(t, ending):
     return wait(f"the recording *.{ending}", whole, 25)
 
 
-RECORDS = {"AdjustRecordingArea": False, "RecordingCountdownSeconds": 0, "RecordDesktopAudio": False}
+RECORDS = {"AdjustRecordingArea": False, "RecordingCountdownSeconds": 0, "RecordDesktopAudio": False, "OpenEditorAfterRecording": False}
 
 
 @check("recordings stay here by default", "GIFs do not upload by themselves by default", "Videos do not upload by themselves by default", settings=AUTO | RECORDS)
@@ -1143,7 +1143,8 @@ def _(t):
                 wrong.append(f"{field} is {shown[field].value!r}, not {usual!r}")
         text = "\n".join(part.name for part in parts)
         wrong += [f"{name} does not say {word}" for word in words if word not in text]
-        if any(part.name == "Test upload" and part.kind == "button" for part in parts) != bool(number):
+        # With many fields it is below what can be seen, and has no place then.
+        if any(part.name == "Test upload" and part.kind == "button" and (number or part.is_shown) for part in t.app.parts(SETTINGS)) != bool(number):
             wrong.append(f"the test for {name}")
     same("what is wrong", wrong, [])
     keys("down")
@@ -1264,7 +1265,7 @@ def _(t):
         move(20, 20)
         time.sleep(0.4)
         picture = screen(part.area)
-        true("a screen reader does not get it", text not in "\n".join(f"{one.name} {one.state}" for one in t.app.parts(SETTINGS)))
+        true("a screen reader does not get it", not text or text not in "\n".join(f"{one.name} {one.state}" for one in t.app.parts(SETTINGS)))
         return picture
 
     empty, narrow, wide = looks(""), looks("iiiiii"), looks("WWWWWW")
