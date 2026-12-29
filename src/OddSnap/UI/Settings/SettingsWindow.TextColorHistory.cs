@@ -445,7 +445,7 @@ public partial class SettingsWindow
             ToolTip = "Copy this color value",
             DataContext = entry
         };
-        AutomationProperties.SetName(card, $"Color history item {displayHex}");
+        AutomationProperties.SetName(card, LocalizationService.Format("{0} history item", displayHex));
         AutomationProperties.SetHelpText(card, "Press Enter or Space to copy this color. In select mode, press Enter or Space to select it.");
         WireHistoryCardChrome(card);
 
@@ -463,13 +463,13 @@ public partial class SettingsWindow
             BorderThickness = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 12, 0),
-            ToolTip = hasValidColor ? $"Color preview {displayHex}" : "Invalid color preview"
+            ToolTip = hasValidColor ? LocalizationService.Format("{0} preview", displayHex) : "Invalid color preview"
         };
         swatch.SetResourceReference(Border.BorderBrushProperty, "ControlStrongStrokeColorDisabledBrush");
         var swatchHelpText = hasValidColor
             ? LocalizationService.Format("Preview of saved color {0}.", displayHex)
             : LocalizationService.Format("Saved color value {0} could not be parsed.", entry.Hex);
-        AutomationProperties.SetName(swatch, $"Color swatch {displayHex}");
+        AutomationProperties.SetName(swatch, LocalizationService.Format("{0} preview", displayHex));
         AutomationProperties.SetHelpText(swatch, swatchHelpText);
         Grid.SetColumn(swatch, 0);
         grid.Children.Add(swatch);
@@ -491,7 +491,7 @@ public partial class SettingsWindow
         infoStack.Children.Add(hexBlock);
         var colorMetadataText = hasValidColor
             ? $"{LocalizationService.AsCode($"RGB({r}, {g}, {b})")} · {FormatTimeAgo(entry.CapturedAt)}"
-            : $"Invalid color · {FormatTimeAgo(entry.CapturedAt)}";
+            : $"{LocalizationService.Translate("Invalid color")} · {FormatTimeAgo(entry.CapturedAt)}";
         var metadataBlock = new TextBlock
         {
             Text = colorMetadataText,

@@ -33,6 +33,8 @@ internal sealed class RecordingEditorWindow : Window
     private readonly RecordingInfo _info;
     private readonly long _fileSize;
     private readonly string _folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"oddsnap_edit_{Guid.NewGuid():N}");
+    /// <summary>Where the small pictures are, in <see cref="_folder"/>.</summary>
+    private string _pictures;
     private readonly double _perSecond;
     private readonly int _expected;
     private readonly Image _picture = new() { Stretch = Stretch.Uniform };
@@ -57,7 +59,6 @@ internal sealed class RecordingEditorWindow : Window
     private readonly CancellationTokenSource _closing = new();
     private readonly List<RecordingTimeline> _past = new(), _future = new();
     private string? _lastChange;
-    private long _lastChangeAt;
     private Process? _process;
     private int? _maxMegabytes;
     private int _ready;
@@ -84,6 +85,7 @@ internal sealed class RecordingEditorWindow : Window
         _maxMegabytes = settings.MaxRecordingMegabytes > 0 ? settings.MaxRecordingMegabytes : null;
         _perSecond = Math.Min(PicturesPerSecond, MaxPictures / Math.Max(1, info.Duration.TotalSeconds));
         _expected = Math.Max(1, (int)Math.Round(info.Duration.TotalSeconds * _perSecond));
+        _pictures = _folder;
         _sound = new RecordingSound(path, _folder, info.HasSound);
         _player = new RecordingPlayer(path, info.Fps);
         Title = T("Edit recording");
@@ -161,7 +163,13 @@ internal sealed class RecordingEditorWindow : Window
         stage.SizeChanged += (_, _) => { if (!_isPlaying && _shown >= 0) SharpenSoon(); };
         PreviewKeyDown += OnKey;
         Loaded += (_, _) => Start();
-        Closing += (_, _) => _closing.Cancel(); // also while a file is being written, which keeps the original
+        Closing += (_, e) =>
+        {
+            // While a file is being written this keeps the original, unless that has just been replaced. Only
+            // SaveAsync knows, so it closes the window.
+            _closing.Cancel();
+            e.Cancel = _busy;
+        };
         Closed += (_, _) => Cleanup();
         LocalizationService.ApplyTo(this);
         WindowReveal.ShowWhenDrawn(this);
@@ -192,11 +200,7 @@ internal sealed class RecordingEditorWindow : Window
     {
         try
         {
-            Directory.CreateDirectory(_folder);
-            _process = RecordingTrimmer.StartMakingPictures(_path, _folder, _perSecond, width: 960);
-            _process.ErrorDataReceived += (_, _) => { };
-            _process.BeginErrorReadLine();
-            _loading.Start();
+            StartMakingPictures();
             _sound.Prepare(_closing.Token);
         }
         catch (Exception ex)
@@ -206,10 +210,63 @@ internal sealed class RecordingEditorWindow : Window
         }
     }
 
+    private void StartMakingPictures()
+    {
+        Directory.CreateDirectory(_pictures);
+        _process = RecordingTrimmer.StartMakingPictures(_path, _pictures, _perSecond, width: 960);
+        _process.ErrorDataReceived += (_, _) => { };
+        _process.BeginErrorReadLine();
+        _loading.Start();
+    }
+
+    /// <summary>Nothing else may have the recording open while it is replaced.</summary>
+    /// <returns>Whether the small pictures were not finished yet.</returns>
+    private async Task<bool> LetGoOfRecordingAsync()
+    {
+        bool unfinished = _process is { HasExited: false };
+        if (unfinished)
+        {
+            _loading.Stop();
+            Stop(_process!);
+            await _process!.WaitForExitAsync();
+        }
+
+        await _sound.StopPreparing();
+        return unfinished;
+    }
+
+    /// <summary>After saving failed, the window goes on.</summary>
+    private void ReadRecordingAgain(bool makePictures)
+    {
+        try
+        {
+            if (makePictures)
+            {
+                // In a new folder, as the last one of the old ones may be half a picture.
+                _pictures = System.IO.Path.Combine(_folder, "again" + Guid.NewGuid().ToString("N"));
+                _ready = 0;
+                _process?.Dispose();
+                StartMakingPictures();
+            }
+
+            _sound.Prepare(_closing.Token);
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("recording-editor.pictures", ex.Message, ex);
+        }
+    }
+
+    private static void Stop(Process process)
+    {
+        try { process.Kill(); }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { } // it already ended
+    }
+
     private void LoadPictures()
     {
         bool finished = _process is null || _process.HasExited;
-        int written = Directory.Exists(_folder) ? Directory.GetFiles(_folder, "*.jpg").Length : 0;
+        int written = Directory.Exists(_pictures) ? Directory.GetFiles(_pictures, "*.jpg").Length : 0;
         // The newest one may still be incomplete.
         int ready = finished ? written : Math.Max(0, written - 1);
         for (; _ready < ready; _ready++)
@@ -233,7 +290,7 @@ internal sealed class RecordingEditorWindow : Window
             image.CacheOption = BitmapCacheOption.OnLoad;
             if (width > 0)
                 image.DecodePixelWidth = width;
-            image.UriSource = new Uri(System.IO.Path.Combine(_folder, $"{index + 1:D5}.jpg"));
+            image.UriSource = new Uri(System.IO.Path.Combine(_pictures, $"{index + 1:D5}.jpg"));
             image.EndInit();
             image.Freeze();
             return image;
@@ -314,10 +371,9 @@ internal sealed class RecordingEditorWindow : Window
         if (_busy || timeline == _bar.Timeline)
             return;
 
-        long now = Environment.TickCount64;
-        if (change is null || change != _lastChange || now - _lastChangeAt > 1000)
+        if (change is null || change != _lastChange)
             _past.Add(_bar.Timeline);
-        (_lastChange, _lastChangeAt) = (change, now);
+        _lastChange = change;
         _future.Clear();
         _bar.Timeline = timeline;
         UpdateButtons();
@@ -496,6 +552,10 @@ internal sealed class RecordingEditorWindow : Window
 
     private void OnKey(object sender, System.Windows.Input.KeyEventArgs e)
     {
+        // With Ctrl this is AltGr, which types letters: ś in Polish is AltGr+S.
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
+            return;
+
         bool control = Keyboard.Modifiers.HasFlag(ModifierKeys.Control), shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
         if (control && e.Key == Key.S)
         {
@@ -544,7 +604,7 @@ internal sealed class RecordingEditorWindow : Window
         Close();
     }
 
-    private async Task SaveAsync(bool copy)
+    internal async Task SaveAsync(bool copy)
     {
         if (_busy)
             return;
@@ -560,10 +620,13 @@ internal sealed class RecordingEditorWindow : Window
         var progress = new Progress<double>(done =>
         {
             if (_busy)
-                _status.Text = string.Format(T("Saving, {0}%"), (int)(done * 100));
+                _status.Text = string.Format(T("Saving, {0}%"), Percent.Of(done));
         });
+        bool makePictures = false;
         try
         {
+            if (!copy)
+                makePictures = await LetGoOfRecordingAsync();
             await Task.Run(() =>
             {
                 // Cutting only the ends is much faster without encoding everything again.
@@ -580,18 +643,41 @@ internal sealed class RecordingEditorWindow : Window
         catch (OperationCanceledException)
         {
             _busy = false;
+            Close();
         }
         catch (Exception ex)
         {
             if (ex is not RecordingTooLongException)
                 AppDiagnostics.LogError("recording-editor.save", ex);
             _busy = false;
+            if (_closing.IsCancellationRequested)
+            {
+                Close();
+                return;
+            }
+
+            ReadRecordingAgain(makePictures);
             _bar.IsEnabled = _captions.IsEnabled = _play.IsEnabled = true;
             _captionButton.IsEnabled = _info.HasSound;
             UpdateButtons();
             _status.Text = ex is RecordingTooLongException ? ex.Message : T("Saving failed. The recording is unchanged.");
         }
     }
+
+    private static readonly List<Task> CleanUps = [];
+
+    /// <summary>When the files that closed windows made for themselves are deleted.</summary>
+    internal static Task CleanedUp
+    {
+        get
+        {
+            lock (CleanUps)
+                return Task.WhenAll(CleanUps);
+        }
+    }
+
+    internal string Folder => _folder;
+    internal bool HasReadRecording => _process is { HasExited: true } && _sound.Making.IsCompleted;
 
     private void Cleanup()
     {
@@ -603,24 +689,39 @@ internal sealed class RecordingEditorWindow : Window
         var process = _process;
         _process = null;
         string folder = _folder;
-        _ = Task.Run(() =>
+        var sound = _sound.StopPreparing();
+        var cleanUp = Task.Run(async () =>
         {
-            try
+            if (process is not null)
             {
-                if (process is { HasExited: false })
-                {
-                    process.Kill();
-                    process.WaitForExit(2000);
-                }
-
-                process?.Dispose();
-                if (Directory.Exists(folder))
-                    Directory.Delete(folder, recursive: true);
+                Stop(process);
+                await process.WaitForExitAsync().ConfigureAwait(false);
+                process.Dispose();
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+
+            await sound.ConfigureAwait(false);
+            for (int attempt = 1; Directory.Exists(folder); attempt++)
             {
-                AppDiagnostics.LogWarning("recording-editor.cleanup", ex.Message, ex);
+                try
+                {
+                    Directory.Delete(folder, recursive: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    if (attempt == 20)
+                    {
+                        AppDiagnostics.LogWarning("recording-editor.cleanup", ex.Message, ex);
+                        return;
+                    }
+
+                    await Task.Delay(100).ConfigureAwait(false);
+                }
             }
         });
+        lock (CleanUps)
+        {
+            CleanUps.RemoveAll(done => done.IsCompleted);
+            CleanUps.Add(cleanUp);
+        }
     }
 }

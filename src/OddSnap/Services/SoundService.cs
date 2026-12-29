@@ -8,7 +8,7 @@ namespace OddSnap.Services;
 public static partial class SoundService
 {
     private const int SampleRate = 44_100;
-    private static readonly SoundQueue Queue = new((wav, nextIsWaiting) => Play(AtVolume(wav, Volume), nextIsWaiting));
+    private static readonly SoundQueue Queue = new((wav, nextIsWaiting) => Play(AtVolume(wav, Volume), nextIsWaiting), () => Volatile.Read(ref _suppressionDepth) > 0);
     private static int _suppressionDepth;
 
     public static bool Muted { get; set; }
@@ -43,26 +43,42 @@ public static partial class SoundService
     /// <summary>Longest custom sound that is played; longer files are cut off.</summary>
     public static readonly TimeSpan MaxCustomSoundLength = TimeSpan.FromSeconds(5);
     private static byte[]? _customCaptureWav;
+    private static int _customCaptureLoads;
+    private static readonly object CustomCaptureGate = new();
+    internal static byte[]? CustomCaptureSound => Volatile.Read(ref _customCaptureWav);
 
     /// <summary>Loads the audio file the Custom pack plays for captures.</summary>
-    public static void SetCustomCaptureSound(string? path)
+    public static void SetCustomCaptureSound(string? path) => _ = SetCustomCaptureSound(path, LoadSoundFile);
+
+    internal static Task SetCustomCaptureSound(string? path, Func<string, byte[]> load)
     {
+        int number = Interlocked.Increment(ref _customCaptureLoads);
         if (string.IsNullOrWhiteSpace(path))
         {
-            Volatile.Write(ref _customCaptureWav, null);
-            return;
+            Set(null);
+            return Task.CompletedTask;
         }
 
         // Decode off the UI thread; the pack's sound plays until the file is ready.
-        _ = Task.Run(() =>
+        return Task.Run(() =>
         {
-            try { Volatile.Write(ref _customCaptureWav, LoadSoundFile(path)); }
+            try { Set(load(path)); }
             catch (Exception ex)
             {
-                Volatile.Write(ref _customCaptureWav, null);
+                Set(null);
                 AppDiagnostics.LogWarning("sound.custom-capture", $"Could not load the custom capture sound {path}.", ex);
             }
         });
+
+        // Another file may have been chosen while this one was read.
+        void Set(byte[]? wav)
+        {
+            lock (CustomCaptureGate)
+            {
+                if (number == Volatile.Read(ref _customCaptureLoads))
+                    Volatile.Write(ref _customCaptureWav, wav);
+            }
+        }
     }
 
     public static void PlayCaptureSound()
@@ -92,7 +108,7 @@ public static partial class SoundService
         return _sounds[SoundEvent.Capture].Value;
     }
 
-    /// <summary>For the settings. Also when captures are silent.</summary>
+    /// <summary>For the settings. Also when captures are silent, but not into a recording of the desktop sound.</summary>
     public static void Preview(byte[] wav) => Queue.Add(new(wav), toTheEnd: CurrentPack == SoundPack.Custom);
 
     /// <summary>How loud the sound is in each of so many parts, from 0 to 1 for the loudest.</summary>
@@ -167,9 +183,11 @@ public static partial class SoundService
     /// <summary>Every event sound for the current pack (used by tests).</summary>
     internal static IReadOnlyList<byte[]> GenerateAllEventSounds() => [.. Enum.GetValues<SoundEvent>().Select(sound => _sounds[sound].Value)];
 
+    /// <summary>Also ends what is playing and forgets what waits: a recording of the desktop sound would hear it.</summary>
     public static IDisposable SuppressPlayback()
     {
         Interlocked.Increment(ref _suppressionDepth);
+        Queue.Silence(TimeSpan.FromMilliseconds(150));
         return new PlaybackSuppressionHandle();
     }
 

@@ -2616,5 +2616,8 @@
   "Allow screenshots": "스크린샷 허용",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "OddSnap이 화면을 캡처해도 되는지 GNOME이 한 번 묻습니다.",
   "Sound volume": "소리 크기",
-  "How loud all sounds of OddSnap are.": "OddSnap의 모든 소리 크기입니다."
+  "How loud all sounds of OddSnap are.": "OddSnap의 모든 소리 크기입니다.",
+  "Audio files": "오디오 파일",
+  "All files": "모든 파일",
+  "Invalid color": "잘못된 색상"
 }

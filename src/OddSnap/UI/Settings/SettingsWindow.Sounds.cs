@@ -9,8 +9,8 @@ namespace OddSnap.UI;
 /// <summary>General page: sound pack, including the Custom pack (the user's own capture sound).</summary>
 public partial class SettingsWindow
 {
-    private const string AudioFileFilter =
-        "Audio files (*.wav;*.mp3;*.m4a;*.wma;*.flac;*.aac)|*.wav;*.mp3;*.m4a;*.wma;*.flac;*.aac|All files (*.*)|*.*";
+    internal static string AudioFileFilter =>
+        $"{LocalizationService.Translate("Audio files")} (*.wav;*.mp3;*.m4a;*.wma;*.flac;*.aac)|*.wav;*.mp3;*.m4a;*.wma;*.flac;*.aac|{LocalizationService.Translate("All files")} (*.*)|*.*";
 
     private void FastCaptureCheck_Changed(object sender, RoutedEventArgs e)
     {

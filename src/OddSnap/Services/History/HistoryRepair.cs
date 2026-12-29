@@ -33,15 +33,32 @@ internal static class HistoryRepair
         catch (Exception ex) { AppDiagnostics.LogWarning("history.repair-later", "Could not note that history needs a repair.", ex); }
     }
 
-    public static bool IsNeeded(string databasePath) => File.Exists(MarkerPath(databasePath));
+    public static bool IsNeeded(string databasePath) => File.Exists(MarkerPath(databasePath)) || WasInterrupted(databasePath);
 
-    /// <summary>The damaged database is only kept, as history.damaged.db, when not everything could be read.</summary>
+    /// <summary>The damaged database was already moved away, which is only done once the new one has everything.</summary>
+    private static bool WasInterrupted(string databasePath) => !File.Exists(databasePath) && File.Exists(RepairedPath(databasePath));
+
+    /// <summary>
+    /// The damaged database is only kept, as history.damaged.db, when not everything could be read. This can be
+    /// interrupted at any point, and goes on the next time history is loaded.
+    /// </summary>
     /// <returns>Whether all of it could be read.</returns>
     public static bool Run(string databasePath)
     {
-        var repaired = databasePath + ".repaired";
+        var repaired = RepairedPath(databasePath);
         SqliteConnection.ClearAllPools(); // they keep the files open
+        if (WasInterrupted(databasePath))
+        {
+            // What was left out is not known any more, so the damaged one stays.
+            File.Move(repaired, databasePath);
+            File.Delete(MarkerPath(databasePath));
+            AppDiagnostics.LogWarning("history.repair", "An interrupted repair of the history database was finished.");
+            return false;
+        }
+
+        File.WriteAllText(MarkerPath(databasePath), "");
         DeleteDatabase(repaired);
+        var damaged = FindPlaceForDamaged(databasePath);
 
         bool complete = true;
         int kept = 0;
@@ -62,15 +79,23 @@ internal static class HistoryRepair
         }
 
         SqliteConnection.ClearAllPools();
-        var damaged = Path.Combine(Path.GetDirectoryName(databasePath)!, "history.damaged.db");
-        DeleteDatabase(damaged);
-        foreach (var end in new[] { "-wal", "-shm", "" })
+        // The new one must not be read together with the changes that belong to the damaged one.
+        try
         {
-            if (File.Exists(databasePath + end))
-                File.Move(databasePath + end, damaged + end);
+            MoveIfThere(databasePath + "-wal", damaged + "-wal");
+            MoveIfThere(databasePath + "-shm", damaged + "-shm");
+            if (File.Exists(databasePath))
+                File.Replace(repaired, databasePath, damaged);
+            else
+                File.Move(repaired, databasePath);
+        }
+        catch when (File.Exists(databasePath) && !File.Exists(damaged))
+        {
+            MoveIfThere(damaged + "-wal", databasePath + "-wal");
+            File.Delete(damaged + "-shm");
+            throw;
         }
 
-        File.Move(repaired, databasePath);
         DeleteDatabase(repaired);
         if (complete)
             DeleteDatabase(damaged);
@@ -79,10 +104,40 @@ internal static class HistoryRepair
         return complete;
     }
 
+    /// <summary>
+    /// The first name that is free, as what an earlier repair could not read must stay. When that name only has the
+    /// changes of the database, a repair was interrupted before it moved the database itself, and they are put back.
+    /// </summary>
+    private static string FindPlaceForDamaged(string databasePath)
+    {
+        for (int number = 1; ; number++)
+        {
+            var name = number == 1 ? "history.damaged.db" : $"history.damaged-{number}.db";
+            var path = Path.Combine(Path.GetDirectoryName(databasePath)!, name);
+            if (File.Exists(path))
+                continue;
+
+            if (!File.Exists(databasePath + "-wal"))
+                MoveIfThere(path + "-wal", databasePath + "-wal");
+            if (File.Exists(path + "-wal"))
+                continue;
+
+            File.Delete(path + "-shm");
+            return path;
+        }
+    }
+
+    private static void MoveIfThere(string from, string to)
+    {
+        if (File.Exists(from))
+            File.Move(from, to);
+    }
+
     /// <summary>From the first row until the damage, from the last row back to it, and then what is left in between.</summary>
     private static bool CopyTable(string databasePath, SqliteConnection target, SqliteTransaction transaction, string table, string columns, out int kept)
     {
         int rows = 0;
+        bool leftOut = false;
         kept = 0;
         try
         {
@@ -98,7 +153,7 @@ internal static class HistoryRepair
             var (readAll, last) = Copy("ORDER BY rowid", null);
             kept = rows;
             if (readAll)
-                return true;
+                return !leftOut;
 
             var (_, first) = Copy("ORDER BY rowid DESC", null);
             if (last is { } from && first is { } to && to - from <= MaxRowsToTryOneByOne)
@@ -126,8 +181,11 @@ internal static class HistoryRepair
                             insert.Parameters[i].Value = reader.GetValue(i);
                         lastRow = reader.GetInt64(0);
                         // A damaged row can miss what every row has.
-                        try { rows += insert.ExecuteNonQuery(); }
+                        int added = 0;
+                        try { added = insert.ExecuteNonQuery(); }
                         catch (SqliteException ex) when (!IsDamage(ex)) { }
+                        rows += added;
+                        leftOut |= added == 0;
                     }
 
                     return (true, lastRow);
@@ -158,6 +216,8 @@ internal static class HistoryRepair
         foreach (var end in new[] { "", "-wal", "-shm" })
             File.Delete(path + end);
     }
+
+    private static string RepairedPath(string databasePath) => databasePath + ".repaired";
 
     private static string MarkerPath(string databasePath) => databasePath + ".damaged";
 }

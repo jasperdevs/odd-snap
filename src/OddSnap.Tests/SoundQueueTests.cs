@@ -54,6 +54,40 @@ public sealed class SoundQueueTests
         Assert.True(queue.Close(Patience)); // the thread ended by itself: nothing was thrown outside of a sound
     }
 
+    /// <summary>As when a recording of the desktop sound starts right after a capture.</summary>
+    [Fact]
+    public void SilencingStopsWhatPlaysAndForgetsWhatWaits()
+    {
+        using var started = new ManualResetEventSlim();
+        using var last = new ManualResetEventSlim();
+        bool silenced = false;
+        var played = new List<byte>();
+        SoundQueue? queue = null;
+        queue = new SoundQueue((wav, stop) =>
+        {
+            played.Add(wav[0]);
+            if (wav[0] == 5)
+            {
+                last.Set();
+                return;
+            }
+            started.Set();
+            Assert.True(SpinWait.SpinUntil(() => queue!.MustStop && stop(), Patience));
+        }, () => Volatile.Read(ref silenced));
+        queue.Add(Sound(1), toTheEnd: true);
+        Assert.True(started.Wait(Patience, TestContext.Current.CancellationToken));
+        queue.Add(Sound(2));
+        Volatile.Write(ref silenced, true);
+        Assert.True(queue.Silence(Patience));
+        queue.Add(Sound(3));
+
+        Volatile.Write(ref silenced, false);
+        queue.Add(Sound(5));
+        Assert.True(last.Wait(Patience, TestContext.Current.CancellationToken));
+        Assert.True(queue.Close(Patience));
+        Assert.Equal([1, 5], played);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

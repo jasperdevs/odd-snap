@@ -66,9 +66,9 @@ public sealed partial class HistoryService
                 _entriesByPath.Remove(e.FilePath);
                 expired.Add(e.FilePath);
             }) > 0;
-            bool texts = _ocrEntries.RemoveAll(e => e.CapturedAt < cutoff) > 0;
-            bool colors = _colorEntries.RemoveAll(e => e.CapturedAt < cutoff) > 0;
-            bool codes = _codeEntries.RemoveAll(e => e.CapturedAt < cutoff) > 0;
+            bool texts = RemoveFromList(_ocrEntries, _ocrChanges, e => e.CapturedAt < cutoff);
+            bool colors = RemoveFromList(_colorEntries, _colorChanges, e => e.CapturedAt < cutoff);
+            bool codes = RemoveFromList(_codeEntries, _codeChanges, e => e.CapturedAt < cutoff);
             if (!pictures && !texts && !colors && !codes)
                 return;
 
@@ -79,9 +79,6 @@ public sealed partial class HistoryService
                 ClearFilesInBackground_NoLock(expired);
             }
 
-            _ocrDirty |= texts;
-            _colorDirty |= colors;
-            _codeDirty |= codes;
             ScheduleFlush_NoLock();
         }
 
@@ -105,30 +102,23 @@ public sealed partial class HistoryService
         return entries.RemoveAll(entry => entry.CapturedAt < cutoff);
     }
 
-    private void SaveOcrIndex()
+    private static bool RemoveFromList<T>(List<T> entries, ListChanges<T> changes, Predicate<T> which) where T : class
     {
-        lock (_gate)
-        {
-            _ocrDirty = true;
-            ScheduleFlush_NoLock();
-        }
+        var removed = entries.FindAll(which);
+        entries.RemoveAll(which);
+        removed.ForEach(changes.Remove);
+        return removed.Count > 0;
     }
 
-    private void SaveColorIndex()
+    /// <summary>Puts it first, and forgets the oldest when there are too many.</summary>
+    private static void AddToList<T>(List<T> entries, ListChanges<T> changes, T entry) where T : class
     {
-        lock (_gate)
+        entries.Insert(0, entry);
+        changes.Add(entry);
+        while (entries.Count > HistoryStore.MaxListEntries)
         {
-            _colorDirty = true;
-            ScheduleFlush_NoLock();
-        }
-    }
-
-    private void SaveCodeIndex()
-    {
-        lock (_gate)
-        {
-            _codeDirty = true;
-            ScheduleFlush_NoLock();
+            changes.Remove(entries[^1]);
+            entries.RemoveAt(entries.Count - 1);
         }
     }
 
@@ -168,6 +158,9 @@ public sealed partial class HistoryService
             !_ocrDirty &&
             !_colorDirty &&
             !_codeDirty &&
+            !_ocrChanges.Any &&
+            !_colorChanges.Any &&
+            !_codeChanges.Any &&
             _pendingEntryUpserts.Count == 0 &&
             _pendingEntryDeletes.Count == 0)
         {
@@ -184,7 +177,13 @@ public sealed partial class HistoryService
             _pendingEntryDeletes,
             _ocrDirty,
             _colorDirty,
-            _codeDirty);
+            _codeDirty)
+        {
+            OcrChanges = _ocrChanges,
+            ColorChanges = _colorChanges,
+            CodeChanges = _codeChanges
+        };
+        (_ocrChanges, _colorChanges, _codeChanges) = (new(), new(), new());
         _pendingEntryUpserts = new(StringComparer.OrdinalIgnoreCase);
         _pendingEntryDeletes = new(StringComparer.OrdinalIgnoreCase);
         _entriesRewritePending = _ocrDirty = _colorDirty = _codeDirty = false;
@@ -197,6 +196,9 @@ public sealed partial class HistoryService
         _ocrDirty |= request.OcrDirty;
         _colorDirty |= request.ColorDirty;
         _codeDirty |= request.CodeDirty;
+        _ocrChanges.Return(request.OcrChanges);
+        _colorChanges.Return(request.ColorChanges);
+        _codeChanges.Return(request.CodeChanges);
         if (request.EntriesRewritePending)
             MarkEntriesRewrite_NoLock();
         if (_entriesRewritePending)

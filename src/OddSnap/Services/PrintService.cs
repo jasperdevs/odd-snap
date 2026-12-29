@@ -12,6 +12,13 @@ internal static class PrintService
     private const float PixelSize = 100f / 96f;
     private const int Margin = 40;
 
+    /// <summary>The part of the sheet to print on. Labels and receipts get a smaller margin, or nothing would be left of them.</summary>
+    internal static RectangleF Inside(SizeF sheet)
+    {
+        float x = Math.Min(Margin, sheet.Width / 10), y = Math.Min(Margin, sheet.Height / 10);
+        return new RectangleF(x, y, sheet.Width - 2 * x, sheet.Height - 2 * y);
+    }
+
     /// <summary>What goes on one sheet: a part of the picture, and where.</summary>
     internal readonly record struct Sheet(RectangleF Part, RectangleF Place);
 
@@ -53,19 +60,24 @@ internal static class PrintService
     {
         var document = new PrintDocument { DocumentName = "OddSnap", PrintController = new StandardPrintController() };
         document.DefaultPageSettings.Landscape = picture.Width > picture.Height;
-        document.DefaultPageSettings.Margins = new Margins(Margin, Margin, Margin, Margin);
         int page = 0;
         document.BeginPrint += (_, _) => page = 0;
         document.PrintPage += (_, e) =>
         {
-            var sheets = Arrange(picture.Size, e.MarginBounds);
-            var g = e.Graphics!;
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.DrawImage(picture, sheets[page].Place, sheets[page].Part, GraphicsUnit.Pixel);
+            var sheets = Arrange(picture.Size, Inside(e.PageBounds.Size));
+            Draw(e.Graphics!, picture, sheets[page], new PointF(e.PageSettings.HardMarginX, e.PageSettings.HardMarginY));
             e.HasMorePages = ++page < sheets.Count;
         };
         return document;
+    }
+
+    /// <param name="start">Where on the paper the printer starts: it cannot reach the edge, and measures from there.</param>
+    internal static void Draw(Graphics g, Bitmap picture, Sheet sheet, PointF start)
+    {
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        g.TranslateTransform(-start.X, -start.Y);
+        g.DrawImage(picture, sheet.Place, sheet.Part, GraphicsUnit.Pixel);
     }
 
     /// <summary>Fits the picture on the paper without enlarging it. Very long ones, like scrolling captures, go on several sheets.</summary>

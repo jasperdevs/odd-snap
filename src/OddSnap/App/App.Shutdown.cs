@@ -70,6 +70,7 @@ public partial class App
         BackgroundRuntimeJobService.NotificationRequested -= BackgroundRuntimeJobService_NotificationRequested;
         try { BackgroundRuntimeJobService.CancelAllRunningJobs(); } catch (Exception ex) { AppDiagnostics.LogError("shutdown.cancel-runtime-jobs", ex); }
         try { SoundService.Shutdown(); } catch (Exception ex) { AppDiagnostics.LogError("shutdown.sound-service", ex); }
+        try { UI.RecordingEditorWindow.CleanedUp.Wait(TimeSpan.FromSeconds(3)); } catch (Exception ex) { AppDiagnostics.LogError("shutdown.recording-editor-files", ex); }
         try { _hotkeyService?.Dispose(); } catch (Exception ex) { AppDiagnostics.LogError("shutdown.dispose-hotkeys", ex); }
         try { _settingsService?.Dispose(); } catch (Exception ex) { AppDiagnostics.LogError("shutdown.dispose-settings", ex); }
         try { _historyService?.Dispose(); } catch (Exception ex) { AppDiagnostics.LogError("shutdown.dispose-history", ex); }

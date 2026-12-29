@@ -18,7 +18,6 @@ public static class OpenSourceTranslationRuntimeService
     ];
     internal static IReadOnlyList<string> RequiredRuntimePackages => RuntimePackages;
 
-    private static readonly TimeSpan ProbeCacheTtl = TimeSpan.FromMinutes(10);
     private static readonly string RootDir = AppStoragePaths.RuntimeDirectory("translate-local");
     private static readonly string ModelDir = Path.Combine(RootDir, "m2m100_ct2");
     private static readonly string TokenizerDir = Path.Combine(RootDir, "tokenizer");
@@ -27,10 +26,7 @@ public static class OpenSourceTranslationRuntimeService
     private static readonly PrivatePythonEnvironment Python = new(Path.Combine(RootDir, "env"), "translation.local.python-start");
     private static readonly TranslationWorker Worker = new(() => PythonCommand(["-c", TranslationWorker.BuildScript(TranslatorScript), ModelDir, TokenizerDir]));
 
-    private static readonly object ProbeGate = new();
-    private static bool? _cachedReady;
-    private static string _cachedStatus = "Checking install state...";
-    private static DateTime _cachedCheckedUtc;
+    private static readonly InstallProbe Probe = new(HasRuntimeFiles, PackagesWorkAsync);
 
     public static string RootDirectory => RootDir;
 
@@ -42,12 +38,13 @@ public static class OpenSourceTranslationRuntimeService
         await Worker.WhileStoppedAsync(async () =>
         {
             progress?.Report("Installing local translation dependencies...");
-            await Python.InstallAsync(RuntimePackages, cancellationToken).ConfigureAwait(false);
+            bool broken = Python.IsInstalled(RuntimePackages) && !await PackagesWorkAsync(cancellationToken).ConfigureAwait(false);
+            await Python.InstallAsync(RuntimePackages, cancellationToken, again: broken).ConfigureAwait(false);
 
             progress?.Report("Preparing local translation model...");
             await PrepareRuntimeAsync(progress, cancellationToken).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
-        UpdateProbeCache(true, "Installed");
+        Probe.Set(true);
     }
 
     internal static void StopWorker() => Worker.Stop();
@@ -70,68 +67,46 @@ public static class OpenSourceTranslationRuntimeService
             throw new InvalidOperationException($"Couldn't remove the local translation runtime: {ex.Message}", ex);
         }
 
-        UpdateProbeCache(false, "Not installed");
+        Probe.Set(false);
     }
 
-    public static async Task<bool> IsRuntimeReadyAsync(CancellationToken cancellationToken = default)
+    public static Task<bool> IsRuntimeReadyAsync(CancellationToken cancellationToken = default) => Probe.CheckAsync(cancellationToken);
+
+    /// <summary>False when it surely does not work. The translation itself finds out the rest, without waiting for the packages twice.</summary>
+    internal static bool LooksReady => Probe.LooksReady;
+
+    private static async Task<bool> PackagesWorkAsync(CancellationToken cancellationToken)
     {
-        if (TryGetCachedStatus(out var cachedReady, out _))
-            return cachedReady;
-
-        if (!HasRuntimeFiles())
-        {
-            UpdateProbeCache(false, "Not installed");
-            return false;
-        }
-
-        var result = await RunPythonAsync(new[]
-        {
-            "-c",
-            "import ctranslate2, transformers, sentencepiece, langid; print('ok')"
-        }, cancellationToken).ConfigureAwait(false);
-
-        var ready = result.ExitCode == 0;
-        UpdateProbeCache(ready, ready ? "Installed" : "Not installed");
-        return ready;
+        var result = await RunPythonAsync(["-c", "import ctranslate2, transformers, sentencepiece, langid"], cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode != 0)
+            AppDiagnostics.LogWarning("translation.local.probe", GetPythonFailureMessage(result, "The local translation Python packages are missing or incomplete."));
+        return result.ExitCode == 0;
     }
 
     public static bool TryGetCachedStatus(out bool isReady, out string status)
     {
-        if (HasRuntimeFiles())
-        {
-            UpdateProbeCache(true, "Installed");
-            isReady = true;
-            status = "Installed";
-            return true;
-        }
-
-        lock (ProbeGate)
-        {
-            if (_cachedReady.HasValue && DateTime.UtcNow - _cachedCheckedUtc <= ProbeCacheTtl)
-            {
-                isReady = _cachedReady.Value;
-                status = _cachedStatus;
-                return true;
-            }
-        }
-
-        isReady = false;
-        status = "Checking install state...";
-        return false;
+        var known = Probe.Known;
+        isReady = known == true;
+        status = known switch { true => "Installed", false => "Not installed", _ => "Checking install state..." };
+        return known is not null;
     }
 
     public static async Task<string> TranslateAsync(string text, string fromCode, string toCode, CancellationToken cancellationToken = default)
     {
-        await EnsureInstalledAsync(null, cancellationToken).ConfigureAwait(false);
+        if (!Probe.LooksReady)
+            await EnsureInstalledAsync(null, cancellationToken).ConfigureAwait(false);
 
         var result = await Worker.TranslateAsync(text, fromCode, toCode, cancellationToken).ConfigureAwait(false);
 
         if (result.ExitCode != 0)
         {
+            if (result.StdErr.Contains("ImportError", StringComparison.Ordinal) || result.StdErr.Contains("No module named", StringComparison.Ordinal))
+                Probe.Set(false);
             AppDiagnostics.LogWarning("translation.local.translate", GetPythonFailureMessage(result, "Local translation failed."));
             throw new InvalidOperationException(GetPythonFailureMessage(result, "Local translation failed."));
         }
 
+        Probe.Set(true);
         return result.StdOut.TrimEnd();
     }
 
@@ -261,16 +236,6 @@ public static class OpenSourceTranslationRuntimeService
                 $"Failed to inspect local translation runtime files: {ex.Message}",
                 ex);
             return false;
-        }
-    }
-
-    private static void UpdateProbeCache(bool ready, string status)
-    {
-        lock (ProbeGate)
-        {
-            _cachedReady = ready;
-            _cachedStatus = status;
-            _cachedCheckedUtc = DateTime.UtcNow;
         }
     }
 

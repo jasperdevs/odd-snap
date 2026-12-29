@@ -2616,5 +2616,8 @@
   "Allow screenshots": "Ekran görüntülerine izin ver",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME, OddSnap’in ekranın görüntüsünü alıp alamayacağını bir kez sorar.",
   "Sound volume": "Ses düzeyi",
-  "How loud all sounds of OddSnap are.": "Tüm OddSnap seslerinin yüksekliği."
+  "How loud all sounds of OddSnap are.": "Tüm OddSnap seslerinin yüksekliği.",
+  "Audio files": "Ses dosyaları",
+  "All files": "Tüm dosyalar",
+  "Invalid color": "Geçersiz renk"
 }

@@ -2616,5 +2616,8 @@
   "Allow screenshots": "Benarkan tangkapan skrin",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME bertanya sekali sama ada OddSnap boleh mengambil gambar skrin.",
   "Sound volume": "Kelantangan bunyi",
-  "How loud all sounds of OddSnap are.": "Sekuat mana semua bunyi OddSnap."
+  "How loud all sounds of OddSnap are.": "Sekuat mana semua bunyi OddSnap.",
+  "Audio files": "Fail audio",
+  "All files": "Semua fail",
+  "Invalid color": "Warna tidak sah"
 }

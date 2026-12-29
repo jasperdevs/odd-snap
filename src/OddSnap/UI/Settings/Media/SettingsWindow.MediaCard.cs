@@ -102,7 +102,7 @@ public partial class SettingsWindow
         actionMenuBtn.SetResourceReference(Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
         actionMenuBtn.MouseEnter += (_, _) => actionMenuBtn.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorTertiaryBrush");
         actionMenuBtn.MouseLeave += (_, _) => actionMenuBtn.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorQuarternaryBrush");
-        AutomationProperties.SetName(actionMenuBtn, $"{kindLabel} actions");
+        AutomationProperties.SetName(actionMenuBtn, $"{LocalizationService.Translate("Open history item actions")}: {kindLabel}");
         AutomationProperties.SetHelpText(actionMenuBtn, "Press Enter or Space to open this history item's actions.");
 
         // A menu with a dozen entries for every card is most of what drawing a card costs, and nearly all of

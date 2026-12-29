@@ -2616,5 +2616,8 @@
   "Allow screenshots": "Leisti ekrano kopijas",
   "GNOME asks once whether OddSnap may take pictures of the screen.": "GNOME vieną kartą paklausia, ar OddSnap gali fotografuoti ekraną.",
   "Sound volume": "Garsumas",
-  "How loud all sounds of OddSnap are.": "Kokie garsūs visi „OddSnap“ garsai."
+  "How loud all sounds of OddSnap are.": "Kokie garsūs visi „OddSnap“ garsai.",
+  "Audio files": "Garso failai",
+  "All files": "Visi failai",
+  "Invalid color": "Netinkama spalva"
 }

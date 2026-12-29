@@ -28,9 +28,10 @@ internal sealed class PrivatePythonEnvironment(string directory, string diagnost
         }
     }
 
-    public async Task InstallAsync(IReadOnlyList<string> packages, CancellationToken cancellationToken)
+    /// <param name="again">Also when it was finished before, because it does not work any more.</param>
+    public async Task InstallAsync(IReadOnlyList<string> packages, CancellationToken cancellationToken, bool again = false)
     {
-        if (IsInstalled(packages))
+        if (!again && IsInstalled(packages))
             return;
 
         // Start clean: a half-finished install is not worth repairing.

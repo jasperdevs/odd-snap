@@ -90,9 +90,13 @@ public sealed partial class HistoryService : IDisposable
     private readonly System.Threading.Timer _flushTimer;
     private bool _disposed;
     private bool _entriesRewritePending;
+    // The whole list is written, and not only what changed.
     private bool _ocrDirty;
     private bool _colorDirty;
     private bool _codeDirty;
+    private ListChanges<OcrHistoryEntry> _ocrChanges = new();
+    private ListChanges<ColorHistoryEntry> _colorChanges = new();
+    private ListChanges<CodeHistoryEntry> _codeChanges = new();
     private Dictionary<string, HistoryEntry> _pendingEntryUpserts = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> _pendingEntryDeletes = new(StringComparer.OrdinalIgnoreCase);
 
@@ -491,10 +495,8 @@ public sealed partial class HistoryService : IDisposable
     {
         lock (_gate)
         {
-            _ocrEntries.Insert(0, new OcrHistoryEntry { Text = text, CapturedAt = DateTime.Now });
-            if (_ocrEntries.Count > 200)
-                _ocrEntries.RemoveRange(200, _ocrEntries.Count - 200);
-            SaveOcrIndex();
+            AddToList(_ocrEntries, _ocrChanges, new OcrHistoryEntry { Text = text, CapturedAt = DateTime.Now });
+            ScheduleFlush_NoLock();
         }
         NotifyChanged();
     }
@@ -561,8 +563,8 @@ public sealed partial class HistoryService : IDisposable
 
         lock (_gate)
         {
-            _ocrEntries.RemoveAll(set.Contains);
-            SaveOcrIndex();
+            RemoveFromList(_ocrEntries, _ocrChanges, set.Contains);
+            ScheduleFlush_NoLock();
         }
         NotifyChanged();
     }
@@ -571,10 +573,8 @@ public sealed partial class HistoryService : IDisposable
     {
         lock (_gate)
         {
-            _colorEntries.Insert(0, new ColorHistoryEntry { Hex = hex, CapturedAt = DateTime.Now });
-            if (_colorEntries.Count > 200)
-                _colorEntries.RemoveRange(200, _colorEntries.Count - 200);
-            SaveColorIndex();
+            AddToList(_colorEntries, _colorChanges, new ColorHistoryEntry { Hex = hex, CapturedAt = DateTime.Now });
+            ScheduleFlush_NoLock();
         }
         NotifyChanged();
     }
@@ -587,8 +587,8 @@ public sealed partial class HistoryService : IDisposable
 
         lock (_gate)
         {
-            _colorEntries.RemoveAll(set.Contains);
-            SaveColorIndex();
+            RemoveFromList(_colorEntries, _colorChanges, set.Contains);
+            ScheduleFlush_NoLock();
         }
         NotifyChanged();
     }
@@ -601,14 +601,12 @@ public sealed partial class HistoryService : IDisposable
         var normalizedFormat = format ?? "";
         lock (_gate)
         {
-            _codeEntries.RemoveAll(e =>
+            RemoveFromList(_codeEntries, _codeChanges, e =>
                 string.Equals(e.Text, text, StringComparison.Ordinal) &&
                 string.Equals(e.Format, normalizedFormat, StringComparison.OrdinalIgnoreCase));
 
-            _codeEntries.Insert(0, new CodeHistoryEntry { Text = text, Format = normalizedFormat, CapturedAt = DateTime.Now });
-            if (_codeEntries.Count > 200)
-                _codeEntries.RemoveRange(200, _codeEntries.Count - 200);
-            SaveCodeIndex();
+            AddToList(_codeEntries, _codeChanges, new CodeHistoryEntry { Text = text, Format = normalizedFormat, CapturedAt = DateTime.Now });
+            ScheduleFlush_NoLock();
         }
         NotifyChanged();
     }
@@ -621,8 +619,8 @@ public sealed partial class HistoryService : IDisposable
 
         lock (_gate)
         {
-            _codeEntries.RemoveAll(set.Contains);
-            SaveCodeIndex();
+            RemoveFromList(_codeEntries, _codeChanges, set.Contains);
+            ScheduleFlush_NoLock();
         }
         NotifyChanged();
     }
@@ -650,7 +648,8 @@ public sealed partial class HistoryService : IDisposable
         lock (_gate)
         {
             _ocrEntries.Clear();
-            SaveOcrIndex();
+            _ocrDirty = true; // also what another copy added
+            ScheduleFlush_NoLock();
         }
         NotifyChanged();
     }
@@ -660,7 +659,8 @@ public sealed partial class HistoryService : IDisposable
         lock (_gate)
         {
             _colorEntries.Clear();
-            SaveColorIndex();
+            _colorDirty = true; // also what another copy added
+            ScheduleFlush_NoLock();
         }
         NotifyChanged();
     }
@@ -670,7 +670,8 @@ public sealed partial class HistoryService : IDisposable
         lock (_gate)
         {
             _codeEntries.Clear();
-            SaveCodeIndex();
+            _codeDirty = true; // also what another copy added
+            ScheduleFlush_NoLock();
         }
         NotifyChanged();
     }

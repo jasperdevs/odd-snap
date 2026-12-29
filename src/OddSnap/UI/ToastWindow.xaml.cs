@@ -66,6 +66,15 @@ public partial class ToastWindow : Window
     private Bitmap? _previewBitmap;
     private Task<string>? _dragTempFileTask;
     private string? _dragTempFilePath;
+    private bool _dragTempFileWasDropped;
+
+    /// <summary>Starts the drag and opens sharing. Tests put their own here.</summary>
+    internal static Func<DependencyObject, object, System.Windows.DragDropEffects> StartDrag { get; set; } = StartDragWithSystem;
+    internal static Action<string, System.Drawing.Rectangle> ShareFile { get; set; } = ShareService.Show;
+
+    private static System.Windows.DragDropEffects StartDragWithSystem(DependencyObject source, object data)
+        => System.Windows.DragDrop.DoDragDrop(source, data, System.Windows.DragDropEffects.Copy);
+
     private bool _isDragging;
     private System.Windows.Point _mouseDownPos;
     private System.Windows.Media.Brush? _dragBorderBrush;
@@ -1057,21 +1066,30 @@ public partial class ToastWindow : Window
         SharePreview();
     }
 
-    private async void SharePreview()
+    internal async void SharePreview()
     {
+        string? path = null;
+        bool isTemporary = false;
         ShareBtn.IsEnabled = false;
         try
         {
             RegionOverlayForm.CloseTransientUi();
-            var (path, _) = await EnsurePreviewActionFileAsync("oddsnap_share");
+            (path, isTemporary) = await EnsurePreviewActionFileAsync("oddsnap_share");
             if (_isClosed)
+            {
+                CleanupTemporaryOfficeActionFile(path, isTemporary, "toast.share-closed-delete");
                 return;
+            }
 
-            ShareService.Show(path, WindowPlacement.AreaUnderMouse());
+            ShareFile(path, WindowPlacement.AreaUnderMouse());
+            // The app it is shared with reads it after this.
+            if (isTemporary)
+                Services.OfficeExportService.ScheduleTemporaryOpenWithCleanup(path);
         }
         catch (Exception ex)
         {
             AppDiagnostics.LogWarning("toast.share", ex.Message, ex);
+            CleanupTemporaryOfficeActionFile(path, isTemporary, "toast.share-temp-delete");
             if (!_isClosed)
                 Show(ToastSpec.Error("Share failed", "Windows could not open sharing. Save or copy the capture instead.", GetExistingSavedFilePathOrNull()));
         }
@@ -1248,7 +1266,12 @@ public partial class ToastWindow : Window
                 return;
             }
 
-            Services.OfficeExportService.ShowOpenWithDialog(openPath);
+            if (!Services.OfficeExportService.ShowOpenWithDialog(openPath))
+            {
+                CleanupTemporaryOfficeActionFile(openPath, isTemporary, "toast.open-with-cancelled-delete");
+                return;
+            }
+
             if (isTemporary)
                 Services.OfficeExportService.ScheduleTemporaryOpenWithCleanup(openPath);
             Show(ToastSpec.Standard("Open with", "Choose an app from Windows.", GetExistingSavedFilePathOrNull()) with { SuppressSound = true });
@@ -1754,6 +1777,7 @@ public partial class ToastWindow : Window
         }
 
         string? dragFile = null;
+        bool wasDropped = false;
         System.Windows.GiveFeedbackEventHandler? feedback = null;
         try
         {
@@ -1778,12 +1802,17 @@ public partial class ToastWindow : Window
                 args.Handled = true;
             };
             GiveFeedback += feedback;
-            var result = System.Windows.DragDrop.DoDragDrop(this, data, System.Windows.DragDropEffects.Copy);
+            var result = StartDrag(this, data);
             if (result == System.Windows.DragDropEffects.None)
             {
                 EndDragFeedback(cancelled: true);
                 return;
             }
+
+            // The app it was dropped on may read it later, and only got its name.
+            wasDropped = true;
+            if (string.Equals(dragFile, _dragTempFilePath, StringComparison.OrdinalIgnoreCase))
+                _dragTempFileWasDropped = true;
 
             // One that should stay open can be dragged into several apps.
             if (_isPinned)
@@ -1806,14 +1835,10 @@ public partial class ToastWindow : Window
                 !string.Equals(dragFile, _dragTempFilePath, StringComparison.OrdinalIgnoreCase) &&
                 File.Exists(dragFile))
             {
-                try
-                {
-                    File.Delete(dragFile);
-                }
-                catch (Exception ex)
-                {
-                    AppDiagnostics.LogWarning("toast.drag-temp-delete", $"Failed to delete temporary drag file {Path.GetFileName(dragFile)}: {ex.Message}", ex);
-                }
+                if (wasDropped)
+                    Services.OfficeExportService.ScheduleTemporaryOpenWithCleanup(dragFile);
+                else
+                    TryDeleteToastDragTempFile(dragFile, "toast.drag-temp-delete");
             }
 
             _isDragging = false;
@@ -2567,7 +2592,9 @@ public partial class ToastWindow : Window
         OnToastClosed(this);
         RunOnClosedCleanup("toast.closed.delete-drag-temp", () =>
         {
-            if (!string.IsNullOrWhiteSpace(_dragTempFilePath))
+            if (_dragTempFileWasDropped)
+                Services.OfficeExportService.ScheduleTemporaryOpenWithCleanup(_dragTempFilePath);
+            else if (!string.IsNullOrWhiteSpace(_dragTempFilePath))
                 TryDeleteToastDragTempFile(_dragTempFilePath, "toast.closed.delete-drag-temp");
         });
         RunOnClosedCleanup("toast.closed.dispose-preview", () => _previewBitmap?.Dispose());
