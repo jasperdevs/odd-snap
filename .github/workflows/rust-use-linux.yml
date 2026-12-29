@@ -109,7 +109,8 @@ jobs:
           mkdir -p /tmp/use/program /tmp/use/home
           cp built/oddsnap /tmp/use/program/oddsnap
           chmod +x /tmp/use/program/oddsnap
-          unset WAYLAND_DISPLAY
+          # The machine has folders of its own for settings and data.
+          unset WAYLAND_DISPLAY XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME
           # The desktop of the machine itself has nothing to do with this.
           export HOME=/tmp/use/home XDG_SESSION_TYPE=x11 XDG_RUNTIME_DIR=/tmp/use/runtime
           mkdir -m 700 -p "$XDG_RUNTIME_DIR"
