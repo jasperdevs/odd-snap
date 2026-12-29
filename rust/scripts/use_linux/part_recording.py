@@ -97,7 +97,7 @@ def save_edit(t, how="ctrl+s", seconds=90):
 
 
 NAMES = [
-    "what moves is recorded, at the right time", "a page that stands still", "a very short one, and a double press", "Stop with a double click",
+    "what moves is recorded, at the right time", "a page that stands still", "a very short one, and one stopped at once", "Stop with a double click",
     "two recordings, and the first is not touched", "history has it, or not", "in a folder of the month", "Pause leaves no gap", "Discard deletes it",
     "the bar can be dragged", "Stop takes everything away at once", "another one starts while the last is saved",
     "quitting saves what is recorded", "a program that is killed loses little", "Tab and Shift+Tab change the format", "a very small area is ignored", "the whole screen",
