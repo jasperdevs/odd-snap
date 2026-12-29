@@ -64,14 +64,8 @@ look() {
     sleep "$2"
     timeout 20 "$here/desktop.py" picture "$pictures/$1.png" || echo "no picture of $1"
 }
-drag() {
-    # OddSnap's own windows are those of X on every desktop.
-    if [ "$desktop" = gnome ]; then timeout 20 "$here/desktop.py" drag "$@"; else xdotool mousemove "$1" "$2" sleep 0.3 mousedown 1 sleep 0.2 mousemove $((($1 + $3) / 2)) $((($2 + $4) / 2)) sleep 0.2 mousemove "$3" "$4" sleep 0.3 mouseup 1; fi
-}
-escape() {
-    if [ "$desktop" = gnome ]; then timeout 20 "$here/desktop.py" keys 1; else xdotool key Escape; fi
-    sleep 1
-}
+drag() { timeout 20 "$here/desktop.py" drag "$@"; }
+escape() { timeout 20 "$here/desktop.py" keys 1; sleep 1; }
 # Alt+Shift+S, as the desktop itself passes it on.
 shortcut() {
     if [ "$desktop" = gnome ]; then
@@ -129,6 +123,12 @@ cat "$pictures/output.txt"
 echo "The portal said:"; grep -A45 'member=Response' "$pictures/portal.txt" | tail -120
 for kind in png mp4; do find "$HOME" "$data" -name "*.$kind" -newer "$XDG_DATA_HOME/applications/com.jasperdevs.oddsnap.desktop" -size +0 2> /dev/null | grep -v "/work/" | grep . || { echo "FAIL no $kind was saved"; failed=1; }; done
 kill $app 2> /dev/null
+for _ in $(seq 40); do kill -0 $app 2> /dev/null || break; sleep 0.25; done
+if kill -0 $app 2> /dev/null; then
+    echo "FAIL the app does not end"; failed=1
+    sudo gdb -p $app -batch -ex 'thread apply all backtrace 30' 2> /dev/null | grep -v '^\[New' | head -120
+    kill -9 $app
+fi
 [ "$desktop" = gnome ] && gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval 'Main.overview.hide()' > /dev/null
 sleep 1
 timeout 250 "$here/desktop.py" answer 240 > "$pictures/answers.txt" 2>&1 &

@@ -9,7 +9,6 @@ desktop.py names                    everything that can be read on the screen
 desktop.py answer <seconds>         shares the first monitor whenever the desktop asks
 """
 import os
-import subprocess
 import sys
 import time
 
@@ -82,6 +81,34 @@ class Pointer:
         time.sleep(0.15)
 
 
+class PointerOfKde(Pointer):
+    """The same through the portal, which wayland.sh allows to everyone here. It answers later, so this waits a little."""
+
+    SERVICE, PATH = "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop"
+
+    def __init__(self):
+        token = f"steps{os.getpid()}_{time.monotonic_ns()}"
+        self.ask("CreateSession", "(a{sv})", {"session_handle_token": GLib.Variant("s", token)})
+        self.path = f"{self.PATH}/session/{bus.get_unique_name()[1:].replace('.', '_')}/{token}"
+        self.ask("SelectDevices", "(oa{sv})", self.path, {"types": GLib.Variant("u", 3)})
+        self.ask("Start", "(osa{sv})", self.path, "", {})
+        time.sleep(0.5)
+
+    def ask(self, method, kind, *what):
+        call(self.SERVICE, self.PATH, "org.freedesktop.portal.RemoteDesktop", method, GLib.Variant(kind, what))
+        time.sleep(0.3)
+
+    def do(self, method, kind=None, *what):
+        method = {"NotifyPointerMotionRelative": "NotifyPointerMotion"}.get(method, method)
+        code = "(oa{sv}dd)" if "Motion" in method else "(oa{sv}iu)"
+        what = [int(one) for one in what] if code.endswith("iu)") else what
+        call(self.SERVICE, self.PATH, "org.freedesktop.portal.RemoteDesktop", method, GLib.Variant(code, (self.path, {}, *what)))
+
+
+def new_pointer():
+    return PointerOfKde() if KDE else Pointer()
+
+
 def everything():
     Atspi.init()
     # One that is busy must not hold up the others.
@@ -148,7 +175,10 @@ def answer(seconds):
                     if not is_chosen and one.get_action_iface() and one.get_n_actions():
                         if KDE:
                             # Its window only believes a real click, and does not say where it is. It is in the middle.
-                            subprocess.run(["xdotool", "mousemove", "622", "332", "sleep", "0.3", "click", "1"])
+                            pointer = new_pointer()
+                            pointer.move(622, 332)
+                            pointer.button(True)
+                            pointer.button(False)
                         else:
                             one.do_action(0)
                         print(f"chose {name} ({role})")
@@ -169,14 +199,14 @@ elif what == "push":
 elif what == "answer":
     answer(float(rest[0]))
 elif what == "keys":
-    pointer = Pointer()
+    pointer = new_pointer()
     for is_down in (True, False):
         for code in rest if is_down else reversed(rest):
             pointer.do("NotifyKeyboardKeycode", "(ub)", int(code), is_down)
             time.sleep(0.05)
     time.sleep(0.3)
 elif what in ("click", "drag"):
-    pointer, at = Pointer(), [int(n) for n in rest]
+    pointer, at = new_pointer(), [int(n) for n in rest]
     pointer.move(at[0], at[1])
     pointer.button(True)
     if what == "drag":
