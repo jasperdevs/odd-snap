@@ -214,7 +214,9 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
     };
     letters_typed::allow(window, false);
     // Whoever shares the screen or records it never shows one that covers everything.
-    let stays_out = is_cover || in_captures == InCaptures::Never || in_captures == InCaptures::Usually && KEEPS_OUT.get();
+    let stays_out = (is_cover || in_captures == InCaptures::Never || in_captures == InCaptures::Usually && KEEPS_OUT.get())
+        // For scripts/steps.ps1, which takes pictures of the capture screen itself.
+        && std::env::var_os("ODDSNAP_IN_PICTURES").is_none();
     // SAFETY: the windows belong to this thread.
     unsafe {
         if stays_out && SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE) == 0 && in_captures == InCaptures::Never {

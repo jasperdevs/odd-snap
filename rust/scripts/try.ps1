@@ -209,7 +209,10 @@ if (-not $IsMacOS) {
         Get-ChildItem (Join-Path $data 'logs') | Get-Content -Tail 60 | Write-Host
         throw 'There is no recording.'
     }
-    $ffmpeg = if ($IsLinux) { "$data/ffmpeg" } else { (Get-ChildItem "$env:LOCALAPPDATA/Microsoft/WinGet/Packages" -Filter ffmpeg.exe -Recurse | Select-Object -First 1).FullName }
+    $ffmpeg = if ($IsLinux) { "$data/ffmpeg" } else { 
+        $winget = Get-ChildItem "$env:LOCALAPPDATA/Microsoft/WinGet/Packages" -Filter ffmpeg.exe -Recurse -ErrorAction Ignore | Select-Object -First 1
+        if ($winget) { $winget.FullName } else { 'ffmpeg' }
+    }
     $about = (& $ffmpeg -hide_banner -i $film.FullName 2>&1 | Out-String)
     $global:LASTEXITCODE = 0
     $seconds = if ($about -match 'Duration: 00:00:(\d+\.\d+)') { [double] $Matches[1] } else { 0 }

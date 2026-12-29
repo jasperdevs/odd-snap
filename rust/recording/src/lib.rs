@@ -195,7 +195,17 @@ impl Drop for Folder {
 }
 
 fn delete(path: &Path, what: &str, report: &Report) {
-    match std::fs::remove_file(path) {
+    let is_in_use = |done: &std::io::Result<()>| done.as_ref().is_err_and(|error| error.kind() != std::io::ErrorKind::NotFound);
+    let mut done = std::fs::remove_file(path);
+    // The FFmpeg of Chocolatey only starts another one, which is there for a moment after the first one ended.
+    for _ in 0..20 {
+        if !is_in_use(&done) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        done = std::fs::remove_file(path);
+    }
+    match done {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
             report(Event::Log("recording.temp-cleanup", &format!("Could not delete {what}: {error}")));
         }

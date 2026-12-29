@@ -1056,6 +1056,9 @@ impl Window {
                 }
                 fold_shown |= shown;
                 show(&find::<UIElement>(page, &format!("f{fold_start}"))?, fold_shown)?;
+                if let Ok(title) = find::<UIElement>(page, &format!("f{fold_start}title")) {
+                    show(&title, fold_shown)?;
+                }
             }
             if !shown {
                 continue;
@@ -1069,7 +1072,18 @@ impl Window {
                 }
                 if let Ok(description) = find::<TextBlock>(page, &format!("d{g}_{r}")) {
                     let says = self.says(row, &here, &texts);
-                    show(&description, !says.is_empty())?;
+                    let parts = row.web.and_then(|_| page::around_version(&says));
+                    show(&description, !says.is_empty() && parts.is_none())?;
+                    if row.web.is_some() {
+                        show(&find::<UIElement>(page, &format!("v{g}_{r}"))?, parts.is_some())?;
+                    }
+                    if let Some(parts) = parts {
+                        for (end, part) in ["before", "version", "after"].iter().zip(&parts) {
+                            set_text(&find::<TextBlock>(page, &format!("d{g}_{r}{end}"))?, part)?;
+                        }
+                        let link: DependencyObject = find(page, &format!("w{g}_{r}"))?;
+                        AutomationProperties::SetName(&link, &HSTRING::from(format!("{} {}", texts.translate(row.title), parts[1])))?;
+                    }
                     set_text(&description, &says)?;
                 }
                 for (c, control) in row.controls.iter().enumerate() {

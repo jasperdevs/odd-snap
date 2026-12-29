@@ -2,10 +2,12 @@
 # screen, its bar and menus, the preview, the editor, a color, text, a recording and a long page. Only for GitHub's
 # machines: it opens windows and uses the mouse and the keys.
 #
-#   scripts/steps.ps1 -New <-Portable.zip of scripts/pack.sh> -Pictures <folder> [-Dark]
+#   scripts/steps.ps1 -New <-Portable.zip of scripts/pack.sh> -Pictures <folder> -Names <names.exe> [-Dark]
 param(
     [Parameter(Mandatory)] [string] $New,
     [Parameter(Mandatory)] [string] $Pictures,
+    # examples/names.rs
+    [Parameter(Mandatory)] [string] $Names,
     [switch] $Dark
 )
 
@@ -17,16 +19,56 @@ $processor = if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitec
 Invoke-WebRequest "https://github.com/jasperdevs/odd-snap/releases/download/v0.11.4/App-OddSnap-Portable-$processor.zip" -OutFile "$work\old.zip"
 Copy-Item $New "$work\new.zip"
 Get-ChildItem Env:DOTNET_ROOT* | Remove-Item
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace Steps -Name Native -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(nint how);
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, nuint extra);
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte code, uint flags, nuint extra);
+delegate bool Each(nint window, nint extra);
+[DllImport("user32.dll")] static extern bool EnumWindows(Each each, nint extra);
+[DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint window, out uint process);
+[DllImport("user32.dll")] static extern nint SendMessageTimeoutW(nint window, uint message, nint w, nint l, uint how, uint milliseconds, out nint answer);
+public static bool Answers(uint process) {
+    var answers = true;
+    EnumWindows((window, _) => {
+        GetWindowThreadProcessId(window, out var its);
+        if (its == process && SendMessageTimeoutW(window, 0, 0, 0, 2, 3000, out nint said) == 0) answers = false;
+        return answers;
+    }, 0);
+    return answers;
+}
 '@
 [Steps.Native]::SetProcessDpiAwarenessContext([IntPtr] -4) | Out-Null
-$automation = [System.Windows.Automation.AutomationElement]
-$scope = [System.Windows.Automation.TreeScope]
+# So that windows do not cover each other.
+try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "The screen stays as it is: $_" }
+Start-Sleep 2
+$env:PATH += ";$env:ODDSNAP_FFMPEG"
+# The capture screen stays out of pictures, but here it has to be in them. This runs inside of 0.11.4.
+$hook = Join-Path $work 'hook.dll'
+Add-Type -OutputType Library -OutputAssembly $hook -TypeDefinition @'
+using System.Runtime.InteropServices;
+using System.Threading;
+internal class StartupHook {
+    delegate bool Each(nint window, nint extra);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, nint extra);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint window, out uint process);
+    [DllImport("user32.dll")] static extern bool GetWindowDisplayAffinity(nint window, out uint how);
+    [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(nint window, uint how);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentProcessId();
+    static bool Show(nint window, nint extra) {
+        GetWindowThreadProcessId(window, out var process);
+        if (process == GetCurrentProcessId() && GetWindowDisplayAffinity(window, out var how) && how != 0) SetWindowDisplayAffinity(window, 0);
+        return true;
+    }
+    public static void Initialize() {
+        Each show = Show;
+        new Thread(() => { while (true) { EnumWindows(show, 0); Thread.Sleep(100); } }) { IsBackground = true }.Start();
+    }
+}
+'@
+$env:DOTNET_STARTUP_HOOKS = $hook
+$env:ODDSNAP_IN_PICTURES = '1'
 $folder = Join-Path $env:APPDATA 'OddSnap'
 $light = if ($Dark) { 0 } else { 1 }
 foreach ($which in 'AppsUseLightTheme', 'SystemUsesLightTheme') { Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize $which $light }
@@ -73,23 +115,13 @@ function Press([byte[]] $keys) {
     foreach ($key in $keys) { [Steps.Native]::keybd_event($key, 0, 2, 0) }
 }
 # What a screen reader finds in the windows of the app.
-function Get-Parts {
-    $mine = [System.Windows.Automation.PropertyCondition]::new($automation::ProcessIdProperty, $app.Id)
-    foreach ($window in $automation::RootElement.FindAll($scope::Children, $mine)) {
-        $window
-        $window.FindAll($scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
-    }
-}
-function Write-Parts([string] $where) {
-    $names = @(Get-Parts | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName -replace 'ControlType\.'): $($_.Current.Name)" })
-    $names | Set-Content (Join-Path $Pictures "$where-$version.txt")
-}
+function Write-Parts([string] $where) { & $Names $app.Id | Set-Content (Join-Path $Pictures "$where-$version.txt") }
 function Find-Part([string[]] $names) {
-    foreach ($part in Get-Parts) {
-        $name = $part.Current.Name
+    foreach ($part in & $script:Names $app.Id) {
+        $place, $kind, $name = $part -split "`t"
         if ($names | Where-Object { $name -eq $_ -or $name -like "$_ (*" -or $name -like "$_,*" }) {
-            $place = $part.Current.BoundingRectangle
-            if ($place.Width -gt 0) { return @([int] ($place.X + $place.Width / 2), [int] ($place.Y + $place.Height / 2)) }
+            [int] $x, [int] $y, [int] $right, [int] $bottom = $place -split ' '
+            if ($right -gt $x) { return @([int] (($x + $right) / 2), [int] (($y + $bottom) / 2)) }
         }
     }
     Write-Host "::warning::$version has no $($names -join ' or ')."
@@ -98,15 +130,27 @@ function Find-Part([string[]] $names) {
 function Step([string] $what, [scriptblock] $do) {
     try { & $do } catch { Write-Host "::warning::$version, ${what}: $_" }
     foreach ($n in 1..3) { Press 0x1B; Start-Sleep -Milliseconds 250 }
+    if ($version -eq 'new' -and -not $script:hangs -and -not [Steps.Native]::Answers($app.Id)) {
+        $script:hangs = $true
+        Write-Host "::error::It hangs after $what."
+        $debugger = Get-ChildItem "${env:ProgramFiles(x86)}/Windows Kits/10/Debuggers/x64/cdb.exe" -ErrorAction Ignore
+        if ($debugger) { & $debugger -p $app.Id -y "$env:GITHUB_WORKSPACE/rust/target/released/x86_64-pc-windows-msvc/release" -c '~*kn 60; qd' | Select-Object -First 500 | Write-Host }
+    }
 }
 
 foreach ($version in 'old', 'new') {
     Expand-Archive "$work\$version.zip" "$work\$version"
     $program = (Get-ChildItem "$work\$version" -Filter OddSnap.exe -Recurse | Sort-Object Length -Descending | Select-Object -First 1).FullName
+    foreach ($about in Get-ChildItem "$work\$version" -Filter *.runtimeconfig.json -Recurse) {
+        $all = Get-Content $about -Raw | ConvertFrom-Json -AsHashtable
+        $all.runtimeOptions.configProperties ??= @{}
+        $all.runtimeOptions.configProperties['System.StartupHookProvider.IsSupported'] = $true
+        $all | ConvertTo-Json -Depth 20 | Set-Content $about
+    }
     if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
     New-Item -ItemType Directory -Force $folder | Out-Null
     # Alt+Shift+L is for a long page.
-    @{ HasCompletedSetup = $true; MuteSounds = $true; WriteDiagnosticLogs = $true; DisableAnimations = $true; InterfaceLanguage = 'en'
+    @{ HasCompletedSetup = $true; MuteSounds = $true; WriteDiagnosticLogs = $true; DisableAnimations = $true; InterfaceLanguage = 'en'; ShowNewsAfterUpdate = $false
         ScrollCaptureHotkeyModifiers = 5; ScrollCaptureHotkeyKey = 0x4C; AdjustRecordingArea = $true } | ConvertTo-Json | Set-Content "$folder\settings.json"
     Move-To 500 700
     $app = Start-Process $program -PassThru
@@ -156,17 +200,44 @@ foreach ($version in 'old', 'new') {
     Step 'the quick toolbar' { Start-Process $program -ArgumentList toolbar -Wait; Save-Look '16-toolbar' 2; Write-Parts '16-toolbar' }
     Step 'a color' { Press 0x12, 0x10, 0x43; Start-Sleep 1; Move-To 330 300; Save-Look '17-picker'; Click-At 330 300; Save-Look '18-picked' 1.5 }
     Step 'text' { Press 0x12, 0x10, 0x54; Start-Sleep 1; Drag 60 100 700 400; Save-Look '19-text' 5; Write-Parts '19-text'; $done = Find-Part 'Close'; if ($done) { Click-At @done } }
-    Step 'a recording' { Press 0x12, 0x10, 0x52; Start-Sleep 1.5; Drag 200 250 640 560; Save-Look '20-area-of-recording' 1.5; Write-Parts '20-area-of-recording' }
-    Step 'a long page' { Press 0x12, 0x10, 0x4C; Start-Sleep 1.5; Drag 100 150 800 600; Save-Look '21-long-page' 2.5; Write-Parts '21-long-page' }
+    Step 'a recording' { Press 0x12, 0x10, 0x52; Start-Sleep 1.5; Drag 200 250 640 560; Save-Look '20-area-of-recording' 1.5; Write-Parts '20-area-of-recording'
+        $start = Find-Part 'Start', 'Start recording', 'Record'
+        if ($start) { Click-At @start } else { Press 0x0D }
+        Save-Look '22-recording' 5
+        Write-Parts '22-recording'
+        Press 0x12, 0x10, 0x52
+        Save-Look '23-recorded' 4
+        $edit = Find-Part 'Edit', 'Edit recording', 'Open in editor'
+        if ($edit) { Click-At @edit; Save-Look '24-recording-editor' 4; Write-Parts '24-recording-editor' }
+    }
+    Step 'a long page' { Press 0x12, 0x10, 0x4C; Start-Sleep 1.5; Drag 100 150 800 600; Save-Look '21-long-page' 2.5; Write-Parts '21-long-page'
+        $done = Find-Part 'Done', 'Finish', 'Stop'
+        if ($done) { Click-At @done } else { Press 0x0D }
+        Save-Look '25-long-page-done' 3
+        $pin = Find-Part 'Pin on top'
+        if ($pin) { Click-At @pin; Save-Look '26-pinned' 1.5; Click-At 500 400 -Right; Save-Look '27-menu-of-pin' }
+    }
     Stop-All
-    Get-ChildItem $folder -Filter *.log -Recurse | Get-Content | Select-String 'WARN|ERROR' | ForEach-Object { "$version $($_.Line)" }
+    Get-ChildItem $folder -Filter *.log -Recurse | Get-Content | Select-String 'WARN|ERROR|perf' | ForEach-Object { "$version $($_.Line)" }
     Remove-Item $folder -Recurse -Force
 }
 Stop-Process $behind
+# Next to each other. The old one is on the left.
+Add-Type -AssemblyName System.Drawing
+function Join-Pictures([string] $left, [string] $right, [string] $to) {
+    $both = [System.Drawing.Image]::FromFile($left), [System.Drawing.Image]::FromFile($right)
+    $all = [System.Drawing.Bitmap]::new($both[0].Width + $both[1].Width + 6, [Math]::Max($both[0].Height, $both[1].Height))
+    $graphics = [System.Drawing.Graphics]::FromImage($all)
+    $graphics.Clear([System.Drawing.Color]::Magenta)
+    $graphics.DrawImage($both[0], 0, 0, $both[0].Width, $both[0].Height)
+    $graphics.DrawImage($both[1], $both[0].Width + 6, 0, $both[1].Width, $both[1].Height)
+    $graphics.Dispose(); $both.Dispose()
+    $all.Save($to); $all.Dispose()
+}
 foreach ($old in Get-ChildItem $Pictures -Filter *-old.png) {
     $now = $old.FullName -replace '-old\.png$', '-new.png'
     if (Test-Path $now) {
-        magick $old.FullName $now -bordercolor '#ff00ff' -border 2 +append ($old.FullName -replace '-old\.png$', '.png')
+        Join-Pictures $old.FullName $now ($old.FullName -replace '-old\.png$', '.png')
         Remove-Item $old.FullName, $now
     }
 }

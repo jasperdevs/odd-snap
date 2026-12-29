@@ -5,7 +5,7 @@ name: Rust devices
 on:
   push:
     branches: ["claude/rust-**"]
-    paths: ["rust/**", ".github/workflows/rust-devices.yml"]
+    paths: ["rust/**", "!rust/scripts/wayland.sh", "!rust/scripts/desktop.py", ".github/workflows/rust-devices.yml"]
   workflow_dispatch:
 
 permissions:
@@ -52,7 +52,7 @@ jobs:
         run: |
           cargo build --locked --release -p oddsnap-windows
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cargo build --locked -p oddsnap-desktop --example system_check
+          cargo build --locked -p oddsnap-desktop --example system_check --example names
       - name: OddSnap installs FFmpeg
         timeout-minutes: 12
         if: success() || failure()
@@ -74,6 +74,10 @@ jobs:
           Get-Process WWAHost, CloudExperienceHost*, UserOOBEBroker -ErrorAction Ignore | Stop-Process -Force
           Start-Sleep 5
           if (-not (Get-Process explorer -ErrorAction Ignore)) { Start-Process explorer.exe; Start-Sleep 15 }
+          # The first time, the start menu and a few windows are open.
+          (New-Object -ComObject WScript.Shell).SendKeys('{ESC}')
+          Get-Process wsl, SystemSettings -ErrorAction Ignore | Stop-Process -Force
+          Start-Sleep 2
           Get-Process | Where-Object MainWindowTitle | Format-Table Id, ProcessName, MainWindowTitle
           exit 0
       # Before there is a second monitor.
@@ -99,6 +103,8 @@ jobs:
         run: |
           dotnet tool install -g vpk --version 0.0.1298
           export PATH="$PATH:$HOME/.dotnet/tools" DOTNET_ROLL_FORWARD=Major
+          # With them a hang can be found.
+          export CARGO_PROFILE_RELEASE_DEBUG=line-tables-only CARGO_PROFILE_RELEASE_STRIP=none
           scripts/pack.sh ${{ matrix.system.rid }} 0.11.5 "$GITHUB_WORKSPACE/packages"
       - name: The settings next to 0.11.4
         timeout-minutes: 15
@@ -109,8 +115,8 @@ jobs:
         if: success() || failure()
         run: |
           $new = (Get-Item "$env:GITHUB_WORKSPACE/packages/*-Portable-*.zip").FullName
-          scripts/steps.ps1 -New $new -Pictures "$env:GITHUB_WORKSPACE/pictures/steps"
-          scripts/steps.ps1 -New $new -Pictures "$env:GITHUB_WORKSPACE/pictures/steps-dark" -Dark
+          scripts/steps.ps1 -New $new -Pictures "$env:GITHUB_WORKSPACE/pictures/steps" -Names target/debug/examples/names.exe
+          scripts/steps.ps1 -New $new -Pictures "$env:GITHUB_WORKSPACE/pictures/steps-dark" -Names target/debug/examples/names.exe -Dark
       - name: A second monitor, a microphone and a camera
         timeout-minutes: 15
         if: success() || failure()

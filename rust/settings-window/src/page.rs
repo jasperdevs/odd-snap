@@ -75,9 +75,19 @@ impl Writer<'_> {
                 }
                 if let Some(title) = group.fold {
                     let title = self.text(title);
+                    // With a heading it is a part of its own. Without, it goes on with what is above.
+                    if !group.title.is_empty() {
+                        let heading = self.text(group.title);
+                        write!(
+                            groups,
+                            "<TextBlock x:Name=\"f{g}title\" Style=\"{{StaticResource Section}}\" Margin=\"0,20,0,8\" \
+                             AutomationProperties.HeadingLevel=\"Level2\" Text=\"{heading}\"/>"
+                        )
+                        .unwrap();
+                    }
                     write!(
                         groups,
-                        "<ToggleButton x:Name=\"f{g}\" Style=\"{{StaticResource CardButton}}\" Margin=\"0,20,0,4\" \
+                        "<ToggleButton x:Name=\"f{g}\" Style=\"{{StaticResource CardButton}}\" MinHeight=\"40\" Margin=\"0,0,0,4\" \
                          AutomationProperties.Name=\"{title}\"><Grid><Grid.ColumnDefinitions><ColumnDefinition/>\
                          <ColumnDefinition Width=\"Auto\"/></Grid.ColumnDefinitions>\
                          <TextBlock Style=\"{{StaticResource Text}}\" Text=\"{title}\" VerticalAlignment=\"Center\"/>\
@@ -88,7 +98,8 @@ impl Writer<'_> {
                 }
                 fold = group.fold;
             }
-            groups += &self.group(g, group);
+            let starts_fold = group.fold.is_some() && (g == 0 || page.groups[g - 1].fold != group.fold);
+            groups += &self.group(g, group, starts_fold);
         }
         if fold.is_some() {
             groups += "</StackPanel>";
@@ -100,9 +111,10 @@ impl Writer<'_> {
         )
     }
 
-    fn group(&self, g: usize, group: &Group) -> String {
-        let mut text = format!("<StackPanel x:Name=\"g{g}\" Margin=\"0,{},0,0\">", if g == 0 { 4 } else { 20 });
-        if !group.title.is_empty() {
+    fn group(&self, g: usize, group: &Group, starts_fold: bool) -> String {
+        let mut text = format!("<StackPanel x:Name=\"g{g}\" Margin=\"0,{},0,0\">", if starts_fold { 0 } else if g == 0 { 4 } else { 20 });
+        // That of a fold is above it.
+        if !group.title.is_empty() && !starts_fold {
             write!(
                 text,
                 "<StackPanel Orientation=\"Horizontal\" Spacing=\"8\" Margin=\"0,0,0,8\">{}<TextBlock \
@@ -157,14 +169,20 @@ impl Writer<'_> {
         }
         inside += "<StackPanel Grid.Column=\"1\" VerticalAlignment=\"Center\" Margin=\"0,0,16,0\">";
         if !row.title.is_empty() {
-            let title = self.text(row.title);
-            let title_block = format!("<TextBlock Style=\"{{StaticResource Text}}\" Text=\"{title}\"/>");
-            inside += &match row.web {
-                Some(_) => format!(
-                    "<HyperlinkButton x:Name=\"w{g}_{r}\" AutomationProperties.Name=\"{title}\">{title_block}</HyperlinkButton>"
-                ),
-                None => title_block,
-            };
+            write!(inside, "<TextBlock Style=\"{{StaticResource Text}}\" Text=\"{}\"/>", self.text(row.title)).unwrap();
+        }
+        if row.web.is_some() {
+            // The version is a link. See `around_version`.
+            let part = |end: &str, more: &str| format!("<TextBlock x:Name=\"d{g}_{r}{end}\" Style=\"{{StaticResource Small}}\"{more}/>");
+            write!(
+                inside,
+                "<StackPanel x:Name=\"v{g}_{r}\" Orientation=\"Horizontal\" Margin=\"0,2,0,0\">{}\
+                 <HyperlinkButton x:Name=\"w{g}_{r}\">{}</HyperlinkButton>{}</StackPanel>",
+                part("before", ""),
+                part("version", " TextDecorations=\"Underline\""),
+                part("after", ""),
+            )
+            .unwrap();
         }
         write!(inside, "<TextBlock x:Name=\"d{g}_{r}\" Style=\"{{StaticResource Small}}\" Margin=\"0,2,0,0\"/></StackPanel>").unwrap();
 
@@ -287,8 +305,9 @@ impl Writer<'_> {
                  <TextBlock Style=\"{{StaticResource Icon}}\" FontSize=\"16\" Text=\"{PLAY}\"/>{}</StackPanel></Button>",
                 wave::write()
             ),
-            Kind::Button { label, danger, .. } => {
-                let look = match (label.is_empty(), danger) {
+            Kind::Button { label, danger, later, .. } => {
+                // One that also installs is not red.
+                let look = match (label.is_empty(), *danger && later.is_empty()) {
                     (true, _) => format!(" FontFamily=\"{{StaticResource Icons}}\" Content=\"{PLAY}\""),
                     (_, true) => " Foreground=\"{ThemeResource DangerText}\"".to_owned(),
                     _ => String::new(),
@@ -299,6 +318,14 @@ impl Writer<'_> {
             Kind::Link(_) | Kind::List(_) | Kind::Colour => String::new(),
         }
     }
+}
+
+/// "Version 1.2 · Up to date" in three parts, with the version in the middle. Spaces at an end would not be shown.
+pub fn around_version(says: &str) -> Option<[String; 3]> {
+    let is_version = |word: &&str| word.starts_with(|c: char| c.is_ascii_digit()) && word.contains('.');
+    let version = says.split_whitespace().find(is_version)?;
+    let (before, after) = says.split_once(version)?;
+    Some([before, version, after].map(|part| part.replace(' ', "\u{a0}")))
 }
 
 /// As the user sees it.
@@ -357,6 +384,13 @@ pub fn menu(pages: &[Page], texts: &Texts) -> String {
 pub mod tests {
     use super::*;
     use oddsnap_pages::pages;
+
+    #[test]
+    fn the_version_is_the_link() {
+        assert_eq!(around_version("Version 0.11.4 · Up to date").unwrap(), ["Version\u{a0}", "0.11.4", "\u{a0}·\u{a0}Up\u{a0}to\u{a0}date"]);
+        assert_eq!(around_version("Checking..."), None);
+        assert_eq!(around_version("Not installed"), None);
+    }
 
     /// Good enough for what is written here: every element ends, and no attribute is there twice.
     pub fn check(xaml: &str) {

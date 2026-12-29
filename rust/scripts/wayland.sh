@@ -12,6 +12,8 @@ XDG_RUNTIME_DIR=$(mktemp -d)
 chmod 700 "$XDG_RUNTIME_DIR"
 export XDG_RUNTIME_DIR XDG_SESSION_TYPE=wayland LIBGL_ALWAYS_SOFTWARE=1 XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/config" XDG_DATA_HOME="$XDG_RUNTIME_DIR/data"
 unset DISPLAY
+# Otherwise the desktop goes on, and GitHub waits for it.
+trap 'kill $(jobs -p) 2> /dev/null' EXIT
 # Whoever asks for the portal starts it, and before there is a desktop it finds nothing. It is asked again later.
 pipewire > "$pictures/pipewire.txt" 2>&1 &
 wireplumber > "$pictures/wireplumber.txt" 2>&1 &
@@ -48,46 +50,57 @@ dbus-update-activation-environment --all
 pkill -f 'libexec/xdg-desktop-portal|xdg-permission-store|xdg-document-portal'
 sleep 6
 
+here=$(dirname "$(realpath "$0")")
 look() {
     sleep "$2"
-    if [ "$desktop" = gnome ]; then
-        gdbus call --session --dest org.gnome.Shell.Screenshot --object-path /org/gnome/Shell/Screenshot \
-            --method org.gnome.Shell.Screenshot.Screenshot true false "$pictures/$1.png" > /dev/null || echo "no picture of $1"
-    else
-        spectacle --background --fullscreen --nonotify --output "$pictures/$1.png" > /dev/null 2>&1 || echo "no picture of $1"
-    fi
+    timeout 20 "$here/desktop.py" picture "$pictures/$1.png" || echo "no picture of $1"
 }
-# What somebody answers once when GNOME asks.
-allow() {
-    gdbus call --session --dest org.freedesktop.impl.portal.PermissionStore --object-path /org/freedesktop/impl/portal/PermissionStore \
-        --method org.freedesktop.impl.portal.PermissionStore.SetPermission screenshot true screenshot "$1" "['yes']" > /dev/null || true
+drag() {
+    # OddSnap's own windows are those of X on every desktop.
+    if [ "$desktop" = gnome ]; then timeout 20 "$here/desktop.py" drag "$@"; else xdotool mousemove "$1" "$2" mousedown 1 mousemove $((($1 + $3) / 2)) $((($2 + $4) / 2)) mousemove "$3" "$4" mouseup 1; fi
 }
 
+gsettings set org.gnome.desktop.interface toolkit-accessibility true || true
 if [ "$desktop" = gnome ]; then
     # At the start it shows all windows small.
     gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval 'Main.overview.hide()' > /dev/null
 fi
 look 0-desktop 2
+# The desktop only knows a program that is in its list, and outside of the build folder it is like an installed one.
+mkdir -p "$XDG_DATA_HOME/applications" "$XDG_RUNTIME_DIR/app"
+cp "$program" "$XDG_RUNTIME_DIR/app/oddsnap"
+program="$XDG_RUNTIME_DIR/app/oddsnap"
+printf '[Desktop Entry]\nType=Application\nName=OddSnap\nExec="%s"\n' "$program" > "$XDG_DATA_HOME/applications/com.jasperdevs.oddsnap.desktop"
 data="$XDG_CONFIG_HOME/OddSnap Rust test"
 mkdir -p "$data"
-echo '{"HasCompletedSetup":true,"WriteDiagnosticLogs":true}' > "$data/settings.json"
+echo '{"HasCompletedSetup":true,"WriteDiagnosticLogs":true,"AdjustRecordingArea":false,"RecordingCountdownSeconds":0}' > "$data/settings.json"
 failed=0
 "$program" > "$pictures/output.txt" 2>&1 &
 app=$!
 look 1-started 6
 "$program" settings; look 2-settings 5
 "$program" capture; look 3-question 4
-allow ''
-allow com.jasperdevs.oddsnap
-allow com.jasperdevs.OddSnap
-"$program" fullscreen; look 4-whole-screen 4
-"$program" capture; look 5-capture 4
+timeout 20 "$here/desktop.py" names > "$pictures/3-question.txt" 2>&1
+# Its own window comes first, and then the question of GNOME.
+timeout 30 "$here/desktop.py" push Next; sleep 3
+timeout 30 "$here/desktop.py" push Allow; look 4-allowed 4
+"$program" fullscreen; look 5-whole-screen 4
+sleep 5
+"$program" capture; look 6-capture 4
+drag 300 250 900 650; look 7-captured 3
+sleep 6
+"$program" record; sleep 4
+drag 300 250 900 650; look 8-share 5
+timeout 20 "$here/desktop.py" names > "$pictures/8-share.txt" 2>&1
+timeout 15 "$here/desktop.py" answer 10
+look 9-recording 4
+"$program" record; look 10-recorded 6
 kill -0 $app 2> /dev/null || { echo "FAIL the app ended"; failed=1; }
 grep -h 'perf\.\|WARN\|ERROR' "$data"/logs/*.log
 cat "$pictures/output.txt"
-find "$data" -name '*.png' | grep . || { echo "FAIL no picture was saved"; failed=1; }
+for kind in png mp4; do find "$HOME" "$data" -name "*.$kind" -newer "$XDG_DATA_HOME/applications/com.jasperdevs.oddsnap.desktop" -size +0 2> /dev/null | grep -v "/work/" | grep . || { echo "FAIL no $kind was saved"; failed=1; }; done
 kill $app 2> /dev/null
 sleep 1
-scripts=$(dirname "$0")
-"$scripts/within.sh" 300 cargo run --locked -p oddsnap-desktop --example system_check -- "$pictures/system" || failed=1
+timeout 250 "$here/desktop.py" answer 240 > "$pictures/answers.txt" 2>&1 &
+"$here/within.sh" 230 cargo run --locked -p oddsnap-desktop --example system_check -- "$pictures/system" || failed=1
 exit $failed

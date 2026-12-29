@@ -4,6 +4,7 @@ use super::picture::Picture;
 use oddsnap_core::image::Image;
 use oddsnap_core::read_text::direction;
 use oddsnap_core::text::{Fonts, Mask, Style};
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::ffi::c_void;
 use std::ptr::{null, null_mut};
@@ -18,6 +19,41 @@ use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
 
 const OWN: &str = "Segoe UI";
+/// What Windows itself has for titles. Real bold is heavier.
+const OWN_BOLD: &str = "Segoe UI Semibold";
+
+/// Up to this size the other way makes thin lines twice as thick, which looks bold. Above it this one has steps in curves.
+const SMALL: f32 = 26.0;
+
+fn quality(style: &Style) -> u32 {
+    u32::from(if style.size < SMALL { CLEARTYPE_QUALITY } else { ANTIALIASED_QUALITY })
+}
+
+/// Windows would take old fonts made of dots for these scripts. The same ones as in the settings.
+fn font_of_script(text: &str, is_japanese: bool) -> Option<&'static str> {
+    let has = |script: fn(char) -> bool| text.chars().any(script);
+    if has(|c| matches!(c, '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}' | '\u{AC00}'..='\u{D7AF}')) {
+        Some("Malgun Gothic")
+    } else if has(|c| matches!(c, '\u{3040}'..='\u{30FF}')) {
+        Some("Yu Gothic UI")
+    } else if has(|c| matches!(c, '\u{3000}'..='\u{303F}' | '\u{3400}'..='\u{4DBF}' | '\u{4E00}'..='\u{9FFF}' | '\u{FF00}'..='\u{FFEF}')) {
+        Some(if is_japanese { "Yu Gothic UI" } else { "Microsoft YaHei UI" })
+    } else {
+        None
+    }
+}
+
+/// With the font for its script, unless the user chose one.
+fn fitting<'a>(text: &str, style: &'a Style) -> Cow<'a, Style> {
+    // Nearly every text.
+    if style.family.is_some() || text.is_ascii() {
+        return Cow::Borrowed(style);
+    }
+    match font_of_script(text, super::this_pc::language().starts_with("ja")) {
+        Some(family) => Cow::Owned(Style { family: Some(family.into()), ..style.clone() }),
+        None => Cow::Borrowed(style),
+    }
+}
 
 #[derive(Default)]
 pub struct SystemFonts {
@@ -43,12 +79,17 @@ impl SystemFonts {
         if let Some((_, font)) = self.made.iter().find(|(made, _)| made == style) {
             return *font;
         }
-        let name = super::wide(style.family.as_deref().unwrap_or(OWN));
+        let (name, bold) = match &style.family {
+            Some(family) => (family.as_str(), 700),
+            None if style.bold => (OWN_BOLD, 600),
+            None => (OWN, 700),
+        };
+        let name = super::wide(name);
         // SAFETY: the name lives as long as the call.
         let font = unsafe {
             CreateFontW(
-                -(style.size.round() as i32).max(1), 0, 0, 0, if style.bold { 700 } else { 400 }, u32::from(style.italic), 0, 0,
-                u32::from(DEFAULT_CHARSET), u32::from(OUT_TT_PRECIS), u32::from(CLIP_DEFAULT_PRECIS), u32::from(ANTIALIASED_QUALITY), 0,
+                -(style.size.round() as i32).max(1), 0, 0, 0, if style.bold { bold } else { 400 }, u32::from(style.italic), 0, 0,
+                u32::from(DEFAULT_CHARSET), u32::from(OUT_TT_PRECIS), u32::from(CLIP_DEFAULT_PRECIS), quality(style), 0,
                 name.as_ptr(),
             )
         };
@@ -74,7 +115,7 @@ impl SystemFonts {
 impl Fonts for SystemFonts {
     fn measure(&mut self, text: &str, style: &Style) -> (i32, i32) {
         let wide: Vec<u16> = text.encode_utf16().collect();
-        self.with(style, |dc| {
+        self.with(&fitting(text, style), |dc| {
             // SAFETY: the length is that of the text.
             unsafe {
                 let mut size = RECT { left: 0, top: 0, right: 0, bottom: 0 };
@@ -95,7 +136,7 @@ impl Fonts for SystemFonts {
         let (width, height) = self.measure(text, style);
         let Some(picture) = Picture::new(width, height) else { return Mask { cover: Vec::new(), width: 0, height } };
         let wide: Vec<u16> = text.encode_utf16().collect();
-        let font = self.font(style);
+        let font = self.font(&fitting(text, style));
         // SAFETY: the picture is as large as the text, and gets its own font back.
         unsafe {
             let before = SelectObject(picture.dc, font);
@@ -106,7 +147,9 @@ impl Fonts for SystemFonts {
             DrawTextW(picture.dc, wide.as_ptr(), wide.len() as i32, &mut place, PLAIN | order);
             SelectObject(picture.dc, before);
         }
-        Mask { cover: picture.pixels().iter().map(|pixel| (pixel >> 8) as u8).collect(), width, height }
+        // Small letters have a share for each of the three colors of a pixel, and are grey here.
+        let grey = |pixel: &u32| (pixel.to_le_bytes()[..3].iter().map(|part| u32::from(*part)).sum::<u32>() / 3) as u8;
+        Mask { cover: picture.pixels().iter().map(grey).collect(), width, height }
     }
 
     fn carets(&mut self, line: &str, style: &Style) -> Vec<i32> {
@@ -122,7 +165,7 @@ impl Fonts for SystemFonts {
         let length = wide.len() as i32;
         // The same as what draws text does with both directions, and with letters that other fonts have.
         let order = if direction(line) == Some(true) { SSA_RTL } else { 0 };
-        self.with(style, |dc| {
+        self.with(&fitting(line, style), |dc| {
             let mut placed = null_mut();
             // SAFETY: the text is as long as said, and what Windows makes for it is freed.
             unsafe {
@@ -241,6 +284,28 @@ impl Emojis {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_script_has_a_font_that_is_not_made_of_dots() {
+        let font = |text, is_japanese| font_of_script(text, is_japanese);
+        assert_eq!(font("Größe مرحبا", false), None);
+        assert_eq!([font("截图", false), font("画面", true), font("スクリーン", false), font("캡처", false)], ["Microsoft YaHei UI", "Yu Gothic UI", "Yu Gothic UI", "Malgun Gothic"].map(Some));
+        let own = Style { family: Some("Consolas".into()), ..Style::plain(14.0) };
+        assert_eq!(*fitting("截图", &own), own);
+    }
+
+    /// Thin lines that are twice as thick look bold.
+    #[test]
+    fn small_letters_are_as_light_as_those_of_windows() {
+        let ink = |style| {
+            let mask = SystemFonts::default().draw("Rectangle select", &style);
+            mask.cover.iter().map(|cover| u32::from(*cover)).sum::<u32>() as f32
+        };
+        for size in [12.0, 14.0, 17.0, 21.0] {
+            let share = ink(Style::plain(size)) / ink(Style::bold(size));
+            assert!(share < 0.9, "{size}: {share}");
+        }
+    }
 
     #[test]
     fn measures_and_draws_the_same_size() {

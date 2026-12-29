@@ -22,6 +22,9 @@ Add-Type -Namespace Looks -Name Native -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool GetWindowRect(nint window, int[] area);
 '@
 [Looks.Native]::SetProcessDpiAwarenessContext([IntPtr] -4) | Out-Null
+# Otherwise the menu of the settings does not fit when everything is larger.
+try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "The screen stays as it is: $_" }
+Start-Sleep 2
 $automation = [System.Windows.Automation.AutomationElement]
 $scope = [System.Windows.Automation.TreeScope]
 
@@ -40,17 +43,18 @@ function Save-Window([IntPtr] $window, [string] $file) {
     $picture.Dispose()
 }
 
-# The list of pages is the one with the most lines that can be chosen, at the start of the window.
+# The list of pages is the one with the most lines that can be chosen, at the start of the window. There are ten.
 function Get-Pages($window) {
     $kind = [System.Windows.Automation.PropertyCondition]::new($automation::IsSelectionItemPatternAvailableProperty, $true)
     $all = @($window.FindAll($scope::Descendants, $kind))
-    $all | Group-Object { ($_.GetRuntimeId() | Select-Object -SkipLast 1) -join '.' } | Sort-Object Count -Descending | Select-Object -First 1 | ForEach-Object Group
+    $all | Group-Object { ($_.GetRuntimeId() | Select-Object -SkipLast 1) -join '.' } | Sort-Object Count -Descending | Select-Object -First 1 | ForEach-Object Group | Select-Object -First 10
 }
 
 $looks = @(
     @{ Name = 'light'; Light = 1; Scale = 1.0; Language = 'en' }
     @{ Name = 'dark'; Light = 0; Scale = 1.0; Language = 'en' }
-    @{ Name = 'large'; Light = 1; Scale = 1.4; Language = 'en' }
+    @{ Name = '120'; Light = 0; Scale = 1.2; Language = 'en' }
+    @{ Name = '140'; Light = 1; Scale = 1.4; Language = 'en' }
     @{ Name = 'arabic'; Light = 0; Scale = 1.0; Language = 'ar' }
 )
 $folder = Join-Path $env:APPDATA 'OddSnap'
@@ -85,10 +89,21 @@ foreach ($version in 'old', 'new') {
     }
 }
 # Next to each other, which is easier to look at. The old one is on the left.
+Add-Type -AssemblyName System.Drawing
+function Join-Pictures([string] $left, [string] $right, [string] $to) {
+    $both = [System.Drawing.Image]::FromFile($left), [System.Drawing.Image]::FromFile($right)
+    $all = [System.Drawing.Bitmap]::new($both[0].Width + $both[1].Width + 6, [Math]::Max($both[0].Height, $both[1].Height))
+    $graphics = [System.Drawing.Graphics]::FromImage($all)
+    $graphics.Clear([System.Drawing.Color]::Magenta)
+    $graphics.DrawImage($both[0], 0, 0, $both[0].Width, $both[0].Height)
+    $graphics.DrawImage($both[1], $both[0].Width + 6, 0, $both[1].Width, $both[1].Height)
+    $graphics.Dispose(); $both.Dispose()
+    $all.Save($to); $all.Dispose()
+}
 foreach ($old in Get-ChildItem $Pictures -Filter *-old.png -Recurse) {
     $now = $old.FullName -replace '-old\.png$', '-new.png'
     if (Test-Path $now) {
-        magick $old.FullName $now -background '#ff00ff' -gravity north +append -quality 90 ($old.FullName -replace '-old\.png$', '.png')
+        Join-Pictures $old.FullName $now ($old.FullName -replace '-old\.png$', '.png')
         Remove-Item $old.FullName, $now
     }
 }
