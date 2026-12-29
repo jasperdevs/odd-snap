@@ -33,7 +33,7 @@ jobs:
         working-directory: rust
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/use_linux/run.py --look
+      - run: python3 -m pip install -q --break-system-packages pillow numpy && python3 scripts/use_linux/run.py --look
       - id: parts
         run: |
           parts=$(python3 scripts/use_linux/run.py --shares)

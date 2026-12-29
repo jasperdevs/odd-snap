@@ -24,7 +24,8 @@ import types
 from pathlib import Path
 from types import SimpleNamespace
 
-IS_HERE = sys.platform.startswith("linux")
+# To count the checks nothing of the desktop is needed.
+IS_HERE = sys.platform.startswith("linux") and not {"--look", "--shares"} & set(sys.argv)
 if IS_HERE:
     import gi
     import numpy

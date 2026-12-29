@@ -21,9 +21,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 HERE = Path(__file__).parent
-IS_MAC = sys.platform == "darwin"
+# To count the checks nothing of the desktop is needed.
+IS_MAC = sys.platform == "darwin" and "--look" not in sys.argv
 if IS_MAC:
-    # Elsewhere the checks can only be counted.
     import ApplicationServices as AX
     import numpy
     import Quartz
