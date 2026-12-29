@@ -1137,7 +1137,7 @@ Not counted above. Copy them only on purpose.
 - [x] Editing does not stop new captures (App/App.Editor.cs:48; W/M/L) seen: W
 - [~] A picture that can't be opened shows "Edit failed" with the reason (App/App.Editor.cs:37; W/M/L)
 - [~] Any picture file can be opened, asked for with a file window (App/App.OpenPicture.cs:18; W/M/L)
-- [~] A picture file that is not in the history is never written over: saving makes a new capture (App/App.OpenPicture.cs:24; W/M/L)
+- [x] A picture file that is not in the history is never written over: saving makes a new capture (App/App.OpenPicture.cs:24; W/M/L) seen: W
 - [~] A picture copied in another app can be opened in the editor (App/App.OpenPicture.cs:36; W/M/L)
 - [~] With nothing copied it says "No image copied" (App/App.OpenPicture.cs:55; W/M/L)
 
@@ -1175,7 +1175,7 @@ Not counted above. Copy them only on purpose.
 - [~] Copy (Ctrl+C) (Capture/EditorBar.cs:37; W/M/L)
 - [~] Print (Ctrl+P) (Capture/EditorBar.cs:38; W/M/L)
 - [~] Save as PDF (Capture/EditorBar.cs:39; W/M/L)
-- [~] Save as new (Ctrl+Shift+S), only for a saved capture (Capture/EditorBar.cs:40; W/M/L)
+- [x] Save as new (Ctrl+Shift+S), only for a saved capture (Capture/EditorBar.cs:40; W/M/L) seen: W
 - [~] Save (Ctrl+S) (Capture/EditorBar.cs:41; W/M/L)
 - [x] Buttons are grey when they can't do anything (Capture/EditorBar.cs:58; W/M/L) seen: W
 - [~] Buttons have tool tips with their shortcut (Capture/EditorBar.cs:169; W/M/L)
@@ -1184,7 +1184,7 @@ Not counted above. Copy them only on purpose.
 ### Saving from the editor
 - [~] Save writes over the capture it came from (App/App.Editor.cs:130; W/M/L)
 - [~] Save as new keeps the old file and makes a new one (App/App.Editor.cs:130; W/M/L)
-- [~] A picture from another app or a copy is always saved as a new capture (App/App.OpenPicture.cs:25; W/M/L)
+- [x] A picture from another app or a copy is always saved as a new capture (App/App.OpenPicture.cs:25; W/M/L) seen: W
 - [~] The window waits while saving (Capture/RegionOverlayForm.Editor.cs:206; W/M/L)
 - [~] When saving fails the window stays usable with all changes (Capture/RegionOverlayForm.Editor.cs:227; W/M/L)
 - [x] After saving, the editor closes (Capture/RegionOverlayForm.Editor.cs:223; W/M/L) seen: W
@@ -1218,7 +1218,7 @@ Not counted above. Copy them only on purpose.
 ### Crop, turn, resize
 - [x] Crop: drag a box with the Crop tool, more than 3 pixels (Capture/RegionOverlayForm.Editor.cs:322; W/M/L) seen: W
 - [x] Crop keeps drawings that touch the box (Capture/RegionOverlayForm.Editor.cs:322; W/M/L) seen: W
-- [~] Position and size of the crop are shown in the picture's own pixels (Capture/RegionOverlayForm.State.cs:102; W/M/L)
+- [x] Position and size of the crop are shown in the picture's own pixels (Capture/RegionOverlayForm.State.cs:102; W/M/L) seen: W
 - [~] Rotate right (Ctrl+R) (Capture/RegionOverlayForm.EditorImage.cs:301; W/M/L)
 - [~] Rotate left (Ctrl+Shift+R) (Capture/RegionOverlayForm.EditorImage.cs:302; W/M/L)
 - [~] Flip sideways (Capture/RegionOverlayForm.EditorImage.cs:303; W/M/L)

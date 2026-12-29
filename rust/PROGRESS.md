@@ -61,7 +61,7 @@ opened and no sound played, since the user heard earlier tests. So **nobody has 
 | Capture screen and bar | area, freeform, windows, center, colors, text and codes, stickers, drawing, whole screen, active window, last region, copy only, delay, tips, lens, guides, menus, changing the area first | tests. Used on GitHub next to 0.11.4 on Windows: selecting, bar, lens, menus, tips, arrow, colors, text, whole screen, a second monitor. On Linux in X11, GNOME and KDE. Not tried: a turned or HDR monitor |
 | Copy and save | PNG, JPEG, BMP, WebP, largest side and file size, PDF, print, share, Office, open with, dragging out | tests from C#. Not tried: printing, sharing, Office, dragging |
 | Preview, messages, pins, recent captures, quick toolbar, bar at every edge | all in the app | tests, pictures. Used on GitHub next to 0.11.4: preview, pin and its menu, recent captures, quick toolbar |
-| Editor and drawing | all tools, text, stickers, backdrops, drawings kept with a capture | tests, 22 pictures; 18,000 random steps against a full redraw. Every tool, undo, copies, menus and questions were used on GitHub next to 0.11.4. Not tried: pen, typing Chinese or Japanese |
+| Editor and drawing | all tools, text, stickers, backdrops, drawings kept with a capture | tests, 22 pictures; 18,000 random steps against a full redraw. Every tool, undo, copies, menus, crop, zoom, a background, saving and opening again were used on GitHub next to 0.11.4. Not tried: pen, typing Chinese or Japanese |
 | Recording and its editor | area or window, countdown, border, bar, pointer, clicks, keys, sound, camera, GIF; cuts, speed, crop, captions | tests with FFmpeg and made-up pictures. On GitHub with real screens: an area, sound of the PC and a made-up camera on Windows, a made-up microphone on Linux, no frame dropped; the recording editor next to 0.11.4. Not tried: a real camera and microphone, HDR, long recordings |
 | Scrolling captures | automatic and by hand | tests with a made-up page. A long page was captured on GitHub next to 0.11.4 |
 | History | files as in 0.11.4, search, the page in the settings, reading text for the search | tests both ways with the C# code. Seen on GitHub on all three, and it keeps its captures from 0.11.4 and back |
@@ -82,6 +82,7 @@ GitHub's machines cannot do these, so nobody knows yet whether they work:
 - HDR and turned monitors, and a graphics card: those machines have none
 - the shortcuts while a game fills the screen, a pen, and typing Chinese or Japanese
 - real uploads, sticker models and translations: they need accounts or large downloads
+- changing a drawing after its picture was saved and opened again (only in tests)
 - printing, sharing, Office, and dragging a capture into another program
 - sound in a recording on a Mac: those have no speakers (video and GIF work)
 - clicking through `Setup.exe` by hand, and the Store version
