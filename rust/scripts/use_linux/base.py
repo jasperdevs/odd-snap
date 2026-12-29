@@ -901,6 +901,8 @@ class App:
         try:
             wait("the icon in the panel", lambda: not self.is_running() or self.tray_item(), 25)
         except Fail as why:
+            # Where it hangs.
+            subprocess.run(["sudo", "gdb", "-p", str(self.process.pid), "-batch", "-ex", "thread apply all bt 40"], timeout=120)
             raise Fail(f"{why}; process {self.process.pid}, icons {self.desktop.items}, asked for {self.desktop.told}\n{self.log()[-3000:]}\n{self.output.read_text(errors='replace')[-2000:]}") from None
         if not self.is_running():
             raise Fail(f"it ended with {self.process.returncode}: {self.output.read_text(errors='replace')[-800:]}")
