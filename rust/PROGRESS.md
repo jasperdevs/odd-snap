@@ -151,6 +151,8 @@ ahead like in 0.11.4. Opened and closed 16 times, what stays stops growing at ab
 - Needs the user: signing, releases, winget and Store.
 
 ## Found in the C# app, not fixed there
+- A pasted picture or text that is only partly blacked out is whole again when the file is opened later. In Rust the hidden
+  part is gone for good.
 - Saving a video with a silence never ends with some new FFmpegs (seen with a build of October 2026). Fixed in Rust.
 - History: a repair that is interrupted loses everything, and one that skips a row deletes the damaged original.
 - Two copies that are open at once write over each other's lists of texts, colors and codes.

@@ -2,7 +2,6 @@
 //! as the C# app makes. What was blacked out is never in it: that becomes part of the picture first.
 
 use crate::drawing::{Drawing, Kind, Text, TextBox};
-use crate::hit::holds;
 use crate::surface::Surface;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::image::Image;
@@ -286,10 +285,11 @@ fn larger(picture: &Image, shown: Rect, scale: Option<f32>) -> (f32, f32) {
     scale.map_or_else(|| (side(picture.width, shown.w), side(picture.height, shown.h)), |scale| (scale, scale))
 }
 
-/// Makes blacked out areas part of the picture, and drops what is completely behind one.
+/// Makes blacked out areas part of the picture.
 ///
-/// `shown` is where the picture was when the drawings were made on it, and `scale` as in a `Document`. Returns the picture and the other drawings.
-pub fn bake(picture: &Image, shown: Rect, scale: Option<f32>, drawings: &[Arc<Drawing>], mut bounds: impl FnMut(&Drawing) -> Rect) -> (Image, Vec<Arc<Drawing>>) {
+/// `shown` is where the picture was when the drawings were made on it, and `scale` as in a `Document`. `left` says what is
+/// left of a drawing that these areas were put on. Returns the picture and the other drawings.
+pub(crate) fn bake(picture: &Image, shown: Rect, scale: Option<f32>, drawings: &[Arc<Drawing>], mut left: impl FnMut(&Arc<Drawing>, &[Rect]) -> Option<Arc<Drawing>>) -> (Image, Vec<Arc<Drawing>>) {
     let mut picture = picture.clone();
     let all = Rect::new(0, 0, picture.width, picture.height);
     let (x, y) = larger(&picture, shown, scale);
@@ -302,16 +302,17 @@ pub fn bake(picture: &Image, shown: Rect, scale: Option<f32>, drawings: &[Arc<Dr
         let area = Rect::edges(start(area.x, shown.x, x), start(area.y, shown.y, y), end(area.right(), shown.x, x), end(area.bottom(), shown.y, y));
         to.set(area, |_, _| Some(0xFF00_0000));
     }
-    let behind = |i: usize, bounds: Rect| drawings[i + 1..].iter().filter_map(black).any(|area| holds(area, bounds));
     let others = drawings
         .iter()
         .enumerate()
-        .filter(|(i, drawing)| match drawing.kind {
-            Kind::Blackout(_) => false,
-            Kind::Unknown(_) => true,
-            _ => !behind(*i, bounds(drawing)),
+        .filter_map(|(i, drawing)| match drawing.kind {
+            Kind::Blackout(_) => None,
+            Kind::Unknown(_) => Some(drawing.clone()),
+            _ => {
+                let over: Vec<Rect> = drawings[i + 1..].iter().filter_map(black).collect();
+                if over.is_empty() { Some(drawing.clone()) } else { left(drawing, &over) }
+            }
         })
-        .map(|(_, drawing)| drawing.clone())
         .collect();
     (picture, others)
 }

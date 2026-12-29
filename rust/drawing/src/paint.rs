@@ -642,11 +642,11 @@ impl Paint<'_> {
         let (shadow, line) = (Color::argb(28, 0, 0, 0), Color { a: 150, ..self.view.look.text });
         if shown.0 {
             to.fill_rect(Rect::new(middle.x, picture.y, 3, picture.h), shadow);
-            (picture.y..picture.bottom()).step_by(10).for_each(|y| to.fill_rect(Rect::new(middle.x, y, 1, 6), line));
+            (picture.y..picture.bottom()).step_by(10).for_each(|y| to.fill_rect(Rect::new(middle.x, y, 1, 6.min(picture.bottom() - y)), line));
         }
         if shown.1 {
             to.fill_rect(Rect::new(picture.x, middle.y, picture.w, 3), shadow);
-            (picture.x..picture.right()).step_by(10).for_each(|x| to.fill_rect(Rect::new(x, middle.y, 6, 1), line));
+            (picture.x..picture.right()).step_by(10).for_each(|x| to.fill_rect(Rect::new(x, middle.y, 6.min(picture.right() - x), 1), line));
         }
     }
 }

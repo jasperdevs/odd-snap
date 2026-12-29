@@ -17,7 +17,6 @@ use oddsnap_core::image::Image;
 use oddsnap_core::labels;
 use oddsnap_core::look::{Color, Look, DIM, FRAME_EDGE, FRAME_LINE};
 use oddsnap_core::tools::{Kind as ItemKind, Tool as Item, ALL};
-use oddsnap_drawing::document::bake;
 use oddsnap_drawing::{shown_scale, Backdrop, Document, Drawing, Drawings, Kind, Modifiers, Picture, Sight, Tool, View};
 use serde_json::Value;
 use std::sync::Arc;
@@ -534,7 +533,7 @@ impl Editor {
     fn baked(&self) -> (Image, Vec<Arc<Drawing>>) {
         let (drawings, view, real) = (&self.board.drawings, &self.board.view, self.board.real());
         let picture = drawings.backdrop().map_or(&*real, |backdrop| &backdrop.picture.image);
-        self.board.with_fonts(|fonts| bake(picture, drawings.picture_area(), Some(view.picture_scale), drawings.list(), |drawing| drawings.bounds(drawing, view, fonts)))
+        self.board.with_fonts(|fonts| drawings.baked(picture, view, fonts))
     }
 
     /// `map` says where a pixel of the picture ends up on the next one, and `scale` how much larger things get.
@@ -1130,7 +1129,7 @@ impl Editor {
         }
         if let (Some(area), Some((label, detail))) = (self.cropped(), self.crop_label()) {
             // It gets dark around it everywhere.
-            pieces.push(Piece { area: self.room, sign: format!("{area:?} {label:?} {detail}") });
+            pieces.push(Piece { area: self.room, sign: format!("{area:?} {label:?} {detail} {}", self.crop.is_adjusted()) });
         }
         pieces
     }

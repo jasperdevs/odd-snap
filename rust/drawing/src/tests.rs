@@ -162,7 +162,7 @@ fn blacked_out_pixels_are_not_kept() {
     let step = |number| Arc::new(Drawing::from(Kind::Step { at: p(15, 15), number, color: RED }));
     let list = [step(1), Arc::new(Kind::Blackout(Rect::new(5, 5, 20, 20)).into()), step(2)];
     // Shown at half size, like large pictures are.
-    let (picture, others) = bake(&secret, Rect::new(0, 0, 50, 40), None, &list, |_| Rect::new(10, 10, 10, 10));
+    let (picture, others) = bake(&secret, Rect::new(0, 0, 50, 40), None, &list, |_, _| None);
     for y in 0..80 {
         for x in 0..100 {
             let black = (10..50).contains(&x) && (10..50).contains(&y);
@@ -186,15 +186,12 @@ fn a_document_of_a_part_looks_like_that_part() {
     let expected = on.rendered(part, &view(), &mut Boxes).unwrap();
     let document = on.document_of(part, &view(), &mut Boxes).unwrap();
     assert_eq!(document.drawings.len(), 4);
-    // The arrow is under the black, which becomes part of the picture, so there it shows.
     let again = Drawings::open(&document, None, 1, &view(), &mut Boxes).rendered(Rect::new(0, 0, 220, 140), &view(), &mut Boxes).unwrap();
     // Soft edges are rounded differently from another corner.
     let differs = |a: u32, b: u32| (0..32).step_by(8).any(|shift| (a >> shift & 255).abs_diff(b >> shift & 255) > 2);
-    let different = expected.pixels.iter().zip(&again.pixels).enumerate().filter(|(_, (a, b))| differs(**a, **b));
-    for (i, _) in different {
-        let at = p(i as i32 % 220 + 50, i as i32 / 220 + 50);
-        assert!(Rect::new(90, 90, 30, 30).contains(at), "{at:?}");
-    }
+    // The arrow is under the black, and does not come back there.
+    let different = expected.pixels.iter().zip(&again.pixels).position(|(a, b)| differs(*a, *b));
+    assert_eq!(different.map(|i| (i % 220 + 50, i / 220 + 50)), None);
     assert!(on.document_of(Rect::new(250, 10, 40, 30), &view(), &mut Boxes).is_none());
 }
 
@@ -562,6 +559,33 @@ fn nothing_that_is_blacked_out_can_be_seen() {
     on.add(Kind::Magnifier { at: p(60, 10), source: Rect::new(60, 50, 41, 41) });
     let image = on.rendered(Rect::new(0, 0, 200, 150), &view(), &mut Boxes).unwrap();
     assert!(!image.pixels.contains(&0xFFFF_00FF));
+}
+
+/// With the picture as large as it is shown, and twice as large.
+#[test]
+fn what_is_partly_blacked_out_does_not_come_back() {
+    let secret = picture(Image { pixels: vec![0xFFFF_00FF; 60 * 40], width: 60, height: 40 });
+    let white = |scale: i32| Image { pixels: vec![0xFFFF_FFFF; (200 * 150 * scale * scale) as usize], width: 200 * scale, height: 150 * scale };
+    let black = Rect::new(70, 20, 40, 100);
+    for (scale, turned) in [(1, 0.0), (1, 30.0), (2, 0.0), (2, 30.0)] {
+        let view = View { picture_scale: scale as f32, ..view() };
+        let image = Kind::Image { rect: Rect::new(40, 40, 60, 40), picture: secret.clone(), opacity: 1.0 };
+        let list = [Drawing { rotation: turned, ..image.into() }, Kind::Rectangle { rect: Rect::new(120, 20, 30, 30), color: RED, filled: false }.into(), Kind::Blackout(black).into()];
+        let (real, whole) = (white(scale), Rect::new(0, 0, 200, 150));
+        let made = Document { shown: whole, ..Document::new(real.clone(), list.map(Arc::new).to_vec()) };
+        let on = Drawings::open(&made, Some((Arc::new(white(1)), whole)), 1, &view, &mut Boxes);
+        let document = on.document(Some(&real), &view, &mut Boxes);
+        assert_eq!(document.drawings.len(), 2);
+        // Only its shadow was under the black.
+        assert!(matches!(document.drawings[1].kind, Kind::Rectangle { .. }));
+        let Kind::Image { rect, picture, .. } = &document.drawings[0].kind else { panic!("{:?}", document.drawings[0]) };
+        assert_eq!(picture.image.width, rect.w * scale);
+        assert!(picture.image.pixels.contains(&0xFFFF_00FF), "the rest is still there");
+        for (i, pixel) in picture.image.pixels.iter().enumerate() {
+            let at = p(i as i32 % picture.image.width / scale + rect.x, i as i32 / picture.image.width / scale + rect.y);
+            assert!(*pixel == 0 || !black.contains(at), "{scale} {turned} {at:?}");
+        }
+    }
 }
 
 // Only what changed is drawn again

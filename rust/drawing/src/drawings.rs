@@ -1120,8 +1120,9 @@ impl Drawings {
                     Arc::new(moved)
                 })
                 .collect();
-            let shown = Rect::new(0, 0, part.w, part.h);
-            let (picture, list) = bake(&cut(canvas.picture, part), shown, None, &moved, |drawing| paint.bounds(drawing));
+            let (shown, under) = (Rect::new(0, 0, part.w, part.h), Arc::new(cut(canvas.picture, part)));
+            let on = Canvas { picture: &under, area: shown, list: &moved };
+            let (picture, list) = bake(&under, shown, None, &moved, |drawing, black| left_of(paint, &on, drawing, black, 1.0));
             Some(Document { next_step: self.state.next_step, ..Document::new(picture, list) })
         })
     }
@@ -1139,14 +1140,21 @@ impl Drawings {
                     &own
                 }
             };
-            let (baked, list) = bake(picture, area, scale, canvas.list, |drawing| paint.bounds(drawing));
+            let (baked, list) = bake(picture, area, scale, canvas.list, |drawing, black| left_of(paint, canvas, drawing, black, scale.unwrap_or(1.0)));
             // The picture below the background must not show it either.
             let backdrop = self.state.backdrop.as_ref().map(|backdrop| {
-                let (image, _) = bake(&backdrop.picture.image, canvas.area, scale, canvas.list, |_| Rect::EMPTY);
+                let (image, _) = bake(&backdrop.picture.image, canvas.area, scale, canvas.list, |_, _| None);
                 Backdrop { picture: Arc::new(Picture { image, ..Picture::clone(&backdrop.picture) }), ..backdrop.clone() }
             });
             Document { shown: area, scale, next_step: self.state.next_step, backdrop, ..Document::new(baked, list) }
         })
+    }
+
+    /// The picture without its background, with what was blacked out as a part of it, and the other drawings. `real` is
+    /// that picture as large as it really is.
+    pub fn baked(&self, real: &Image, view: &View, fonts: &mut dyn Fonts) -> (Image, Vec<Arc<Drawing>>) {
+        let scale = view.picture_scale;
+        self.with(view, fonts, |paint, canvas| bake(real, canvas.area, Some(scale), canvas.list, |drawing, black| left_of(paint, canvas, drawing, black, scale)))
     }
 
     /// Goes on with a saved one. `canvas` is a smaller version of its picture if that is too large to show, and where on
@@ -1352,6 +1360,57 @@ pub(crate) fn cut(picture: &Image, part: Rect) -> Image {
     let part = part.intersect(Rect::new(0, 0, picture.width, picture.height));
     let row = |y: i32| &picture.pixels[(y * picture.width + part.x) as usize..(y * picture.width + part.right()) as usize];
     Image { pixels: (part.y..part.bottom()).flat_map(|y| row(y).iter().copied()).collect(), width: part.w, height: part.h }
+}
+
+/// What is left of a drawing after `black` was put on it: nothing, or a picture of the rest when a part of it is hidden.
+/// It would come back otherwise, because the black is a part of the picture below then. `scale` is how large the real
+/// picture is.
+fn left_of(paint: &mut Paint, canvas: &Canvas, drawing: &Arc<Drawing>, black: &[Rect], scale: f32) -> Option<Arc<Drawing>> {
+    let bounds = paint.bounds(drawing);
+    if black.iter().any(|area| holds(*area, bounds)) {
+        return None;
+    }
+    let whole = Rect::new(0, 0, canvas.picture.width, canvas.picture.height);
+    let area = paint.paint_bounds_in(drawing, whole).intersect(whole);
+    // These change what is below them, and that is black then.
+    let only_changes = matches!(drawing.kind, Kind::Blur(_) | Kind::Highlight { .. } | Kind::Spotlight(_));
+    if only_changes || !black.iter().any(|black| meets(*black, area)) {
+        return Some(drawing.clone());
+    }
+
+    // A magnifier shows what is on the canvas, so it does not get sharper.
+    let scale = if matches!(drawing.kind, Kind::Magnifier { .. }) { 1.0 } else { scale };
+    let on = |at: i32| (at as f32 * scale).round_ties_even() as i32;
+    let place = Rect::edges(on(area.x), on(area.y), on(area.right()), on(area.bottom()));
+    let mut image = Image { pixels: vec![0; place.w as usize * place.h as usize], width: place.w, height: place.h };
+    let mut to = Surface::part(&mut image, (place.x, place.y), place);
+    if scale == 1.0 {
+        paint.one(&mut to, canvas, drawing);
+    } else {
+        let mut look = paint.view.look;
+        look.scale *= scale;
+        let large = View { look, picture_scale: 1.0, ..*paint.view };
+        let drawing = drawing.taken_along(&|p| (p.0 * scale, p.1 * scale), scale, bounds)?;
+        Paint { view: &large, fonts: &mut *paint.fonts, kept: &mut *paint.kept }.one(&mut to, canvas, &drawing);
+    }
+    // A shadow alone hides nothing, and nobody sees it on black.
+    let is_seen = |pixel: u32| pixel >> 24 > 0 && (pixel & 0xFF_FFFF != 0 || pixel >> 24 > 128);
+    let mut hides = false;
+    for black in black {
+        let (start, end) = (|at: i32| (at as f32 * scale + 0.001).floor() as i32, |at: i32| (at as f32 * scale - 0.001).ceil() as i32);
+        let black = Rect::edges(start(black.x), start(black.y), end(black.right()), end(black.bottom())).intersect(place);
+        for y in black.y..black.bottom() {
+            let row = ((y - place.y) * place.w + black.x - place.x) as usize;
+            let row = &mut image.pixels[row..row + black.w.max(0) as usize];
+            hides |= row.iter().any(|pixel| is_seen(*pixel));
+            row.fill(0);
+        }
+    }
+    if !hides {
+        return Some(drawing.clone());
+    }
+    let picture = Arc::new(Picture { image, per_meter: None });
+    Some(Arc::new(Kind::Image { rect: area, picture, opacity: 1.0 }.into()))
 }
 
 /// Turns a magnifier into a picture of itself when what it shows will not be there any more.
