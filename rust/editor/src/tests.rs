@@ -778,21 +778,22 @@ fn a_board_draws_only_what_changed() {
 }
 
 #[test]
-fn a_window_behind_another_one_shows_no_lens() {
+fn the_tools_are_out_of_the_way_while_a_crop_is_dragged() {
     let mut rig = Rig::new(600, 300);
-    rig.key(u32::from(b'2'), NONE).mouse(What::Move, 500, 350, NONE);
-    assert!(rig.editor.board.lens_at().is_some());
-    let shown = rig.window.clone();
-    let change = rig.editor.set_focused(false);
-    assert_eq!(rig.follow(change).editor.board.lens_at(), None);
+    rig.letter('C').mouse(What::Move, 500, 350, NONE);
+    // The zoom of the editor is enough: only captures have a lens.
+    assert_eq!(rig.editor.board.lens_at(), None);
+    // A row of pixels through the buttons.
+    let place = rig.editor.readable().iter().find(|(name, ..)| name == "Arrow").unwrap().1;
+    let start = ((place.y + place.h / 2) * rig.editor.size().0) as usize;
+    let row = start..start + rig.editor.size().0 as usize;
+    let shown = rig.window[row.clone()].to_vec();
+    rig.mouse(What::Press(MouseButton::Left, 1), 300, 200, NONE).mouse(What::Move, 420, 300, NONE);
+    assert!(rig.window[row.clone()] != shown);
     let all = rig.everything();
-    assert!(rig.window != shown && rig.window == all);
-    // The pointer still goes over it.
-    assert_eq!(rig.mouse(What::Move, 505, 350, NONE).editor.board.lens_at(), None);
-    let change = rig.editor.set_focused(true);
-    assert!(rig.follow(change).editor.board.lens_at().is_some());
-    // And none below a menu.
-    assert_eq!(rig.mouse(What::Leave, 505, 350, NONE).editor.board.lens_at(), None);
+    assert!(rig.window == all);
+    rig.mouse(What::Release(MouseButton::Left), 420, 300, NONE);
+    assert!(rig.window[row] == shown);
 }
 
 #[test]

@@ -184,9 +184,6 @@ pub struct Board {
     bar: Rect,
     side: Side,
     color_button: Rect,
-    /// What the caller drags open over the picture, and a label next to it, in the window. The lens stays off both.
-    pub(crate) chosen: Option<(Rect, Rect)>,
-    pub(crate) hides_lens: bool,
     /// A press beside a popup draws too, unless this is set.
     pub(crate) press_only_closes: bool,
     tool: &'static str,
@@ -233,8 +230,6 @@ impl Board {
             bar: Rect::EMPTY,
             side: Side::Top,
             color_button: Rect::EMPTY,
-            chosen: None,
-            hides_lens: false,
             press_only_closes: false,
             tool: "select",
             options,
@@ -1266,14 +1261,14 @@ impl Board {
 
     // The lens
 
-    /// Where the pixels that matter are, in the window. None when they are not shown.
+    /// Where the pixels that matter are, in the window. None when they are not shown. In the editor they never
+    /// are: there is a zoom for that.
     pub(crate) fn lens_at(&self) -> Option<Point> {
-        let p = self.pointer.filter(|_| self.options.choices.lens && !self.hides_lens)?;
+        let p = self.pointer.filter(|_| self.options.choices.lens && !self.options.in_editor)?;
         let is_drawing = self.grab == Grab::Drawing;
         let tool = self.drawings.tool();
-        let crops = self.options.in_editor && self.tool == "rect";
         let drags_end = is_drawing && self.drags_end();
-        if self.typing.is_some() || !(crops || drags_end || toolset::shows_lens(tool)) || !is_drawing && self.chosen.is_none() && self.is_over_ui(p) {
+        if self.typing.is_some() || !(drags_end || toolset::shows_lens(tool)) || !is_drawing && self.is_over_ui(p) {
             return None;
         }
         if !is_drawing || drags_end {
@@ -1291,8 +1286,8 @@ impl Board {
         self.drawings.is_busy() && self.drawings.selected().is_some_and(|selected| selected.has_ends())
     }
 
-    pub(crate) fn lens_area(&self, at: Point, selection: Rect, beyond: Rect) -> Rect {
-        labels::place(&self.look, at, selection, labels::lens(&self.look, false), self.window, 12, beyond)
+    pub(crate) fn lens_area(&self, at: Point, selection: Rect) -> Rect {
+        labels::place(&self.look, at, selection, labels::lens(&self.look, false), self.window, 12, Rect::EMPTY)
     }
 
     /// The pixel of the real picture here.
@@ -1346,8 +1341,7 @@ impl Board {
         };
         if let Some(at) = self.lens_at() {
             let from = if self.grab == Grab::Drawing && !self.drags_end() { Rect::between(self.grabbed_at, at) } else { Rect::EMPTY };
-            let (from, beyond) = self.chosen.unwrap_or((from, Rect::EMPTY));
-            add(Part::Lens, self.lens_area(at, from, beyond), format!("{at:?} {:p}", Arc::as_ptr(&self.real())));
+            add(Part::Lens, self.lens_area(at, from), format!("{at:?} {:p}", Arc::as_ptr(&self.real())));
         }
         for (area, what) in self.with_fonts(|fonts| self.drawings.over(self.sight, &self.view, fonts)) {
             add(Part::Over, area, what);

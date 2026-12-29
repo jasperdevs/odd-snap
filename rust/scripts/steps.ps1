@@ -303,6 +303,8 @@ foreach ($version in 'old', 'new') {
             Copy-Item $made.FullName (Join-Path $Pictures "46-file-$version.png")
             Start-Process $program -ArgumentList 'edit', "`"$($made.FullName)`"" -Wait
             Start-Sleep 2.5
+            # It opens behind the page, because the page was used last. Alt lets this script bring it forward.
+            Press 0x12; (New-Object -ComObject WScript.Shell).AppActivate('Edit picture') | Out-Null; Start-Sleep -Milliseconds 700
             # The drawings are still there: this takes the text away.
             Click-At 900 124; Press ([byte][char] 'V'); Click-At 950 570; Start-Sleep -Milliseconds 300; Save-Look '47-opened-again'
             Press 0x2E; Save-Look '48-one-less'

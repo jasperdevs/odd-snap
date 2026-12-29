@@ -151,8 +151,6 @@ pub struct Editor {
     pressed: Option<Button>,
     focused: Option<Button>,
     waits: bool,
-    /// Another window has the keyboard.
-    is_behind: bool,
     now: u64,
     pieces: Vec<Piece>,
 }
@@ -220,7 +218,6 @@ impl Editor {
             pressed: None,
             focused: None,
             waits: false,
-            is_behind: false,
             now: 0,
             pieces: Vec::new(),
         };
@@ -937,12 +934,6 @@ impl Editor {
 
     // Keys
 
-    /// In a window behind another one the lens would only be in the way, and in the next capture.
-    pub fn set_focused(&mut self, is_focused: bool) -> Change {
-        self.is_behind = !is_focused;
-        self.ask(None)
-    }
-
     pub fn key_up(&mut self, code: u32) {
         if code == keys::SPACE {
             self.space_is_down = false;
@@ -1093,14 +1084,7 @@ impl Editor {
             return Change { redraw: Rect::new(0, 0, self.size.0, self.size.1), ask, taken: change.taken };
         }
 
-        let mut redraw = change.redraw;
-        let chosen = self.cropped().map(|area| (area, self.crop_label().map_or(Rect::EMPTY, |(label, _)| label)));
-        // Beside a crop that waits there is nothing to aim at.
-        let hides_lens = self.is_behind || self.crop.is_adjusted() && !self.crop.is_dragging();
-        if (chosen, hides_lens) != (self.board.chosen, self.board.hides_lens) {
-            (self.board.chosen, self.board.hides_lens) = (chosen, hides_lens);
-            redraw = redraw.union(self.board.settle(true, None).redraw);
-        }
+        let redraw = change.redraw;
         let stale = self.board.take_stale();
         if !stale.is_empty() {
             self.renew(stale);
@@ -1119,7 +1103,7 @@ impl Editor {
     fn own_pieces(&self) -> Vec<Piece> {
         let at = |button: Option<Button>, buttons: &[(Button, Rect)]| button.filter(|button| buttons.iter().any(|(other, _)| other == button));
         let mut pieces = vec![
-            Piece { area: self.tools.area, sign: format!("{} {:?} {:?}", self.board.tool(), at(self.hovered, &self.tools.buttons), self.board.color()) },
+            Piece { area: self.tools.area, sign: format!("{} {:?} {:?} {}", self.board.tool(), at(self.hovered, &self.tools.buttons), self.board.color(), self.crop.is_dragging()) },
             Piece { area: self.below.area, sign: format!("{:?} {:?} {:?} {:?}", self.state(), at(self.hovered, &self.below.buttons), self.pressed, self.focused) },
         ];
         if let Some((text, area)) = self.tip() {
@@ -1166,7 +1150,8 @@ impl Editor {
 
         let (look, color, chosen, hovered) = (self.look, self.board.color(), self.board.tool(), self.hovered);
         let fonts = self.board.options.fonts.clone();
-        {
+        // They are out of the way while an area is dragged.
+        if !self.crop.is_dragging() {
             let mut canvas = Canvas::new(to, width, height, clip);
             let mut ink = Ink { to: &mut canvas, look: &look, fonts: &mut *fonts.borrow_mut(), icons: &mut self.board.icons };
             self.tools.draw(&mut ink, chosen, hovered, color);

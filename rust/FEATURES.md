@@ -826,28 +826,28 @@ Not counted above. Copy them only on purpose.
 ## 3. Drawing tools, editor, stickers, pins
 
 ### Picking a tool
-- [~] V picks Select while drawing (Models/ToolDef.cs:17; W/M/L)
-- [~] C crops, only in the editor (Models/ToolDef.cs:18; W/M/L)
-- [~] A picks Arrow (Models/ToolDef.cs:19; W/M/L)
-- [~] J picks Curved arrow (Models/ToolDef.cs:20; W/M/L)
-- [~] L picks Line (Models/ToolDef.cs:21; W/M/L)
-- [~] R picks Rectangle (Models/ToolDef.cs:22; W/M/L)
-- [~] O picks Circle (Models/ToolDef.cs:23; W/M/L)
-- [~] D picks Draw (Models/ToolDef.cs:24; W/M/L)
-- [~] T picks Text (Models/ToolDef.cs:25; W/M/L)
-- [~] N picks Step number (Models/ToolDef.cs:26; W/M/L)
-- [~] M picks Emoji (Models/ToolDef.cs:27; W/M/L)
-- [~] H picks Highlight (Models/ToolDef.cs:28; W/M/L)
-- [~] X picks Black out (Models/ToolDef.cs:29; W/M/L)
-- [~] B picks Blur (Models/ToolDef.cs:30; W/M/L)
-- [~] S picks Spotlight (Models/ToolDef.cs:31; W/M/L)
-- [~] G picks Magnifier (Models/ToolDef.cs:32; W/M/L)
-- [~] E picks Eraser (Models/ToolDef.cs:33; W/M/L)
+- [x] V picks Select while drawing (Models/ToolDef.cs:17; W/M/L) seen: W
+- [x] C crops, only in the editor (Models/ToolDef.cs:18; W/M/L) seen: W
+- [x] A picks Arrow (Models/ToolDef.cs:19; W/M/L) seen: W
+- [x] J picks Curved arrow (Models/ToolDef.cs:20; W/M/L) seen: W
+- [x] L picks Line (Models/ToolDef.cs:21; W/M/L) seen: W
+- [x] R picks Rectangle (Models/ToolDef.cs:22; W/M/L) seen: W
+- [x] O picks Circle (Models/ToolDef.cs:23; W/M/L) seen: W
+- [x] D picks Draw (Models/ToolDef.cs:24; W/M/L) seen: W
+- [x] T picks Text (Models/ToolDef.cs:25; W/M/L) seen: W
+- [x] N picks Step number (Models/ToolDef.cs:26; W/M/L) seen: W
+- [x] M picks Emoji (Models/ToolDef.cs:27; W/M/L) seen: W
+- [x] H picks Highlight (Models/ToolDef.cs:28; W/M/L) seen: W
+- [x] X picks Black out (Models/ToolDef.cs:29; W/M/L) seen: W
+- [x] B picks Blur (Models/ToolDef.cs:30; W/M/L) seen: W
+- [x] S picks Spotlight (Models/ToolDef.cs:31; W/M/L) seen: W
+- [x] G picks Magnifier (Models/ToolDef.cs:32; W/M/L) seen: W
+- [x] E picks Eraser (Models/ToolDef.cs:33; W/M/L) seen: W
 - [~] K picks Cut out (Models/ToolDef.cs:34; W/M/L)
-- [~] U picks Ruler (Models/ToolDef.cs:35; W/M/L)
+- [x] U picks Ruler (Models/ToolDef.cs:35; W/M/L) seen: W
 - [~] Tool letters only work without Ctrl, Alt or Shift (Capture/RegionOverlayForm.Input.Keyboard.cs:105; W/M/L)
 - [~] Shortcuts the user set for a tool work before the letters (Capture/RegionOverlayForm.Input.Keyboard.cs:104; W/M/L)
-- [~] Tool letters do nothing while typing text (Capture/RegionOverlayForm.Input.Keyboard.cs:72; W/M/L)
+- [x] Tool letters do nothing while typing text (Capture/RegionOverlayForm.Input.Keyboard.cs:72; W/M/L) seen: W
 - [~] Tools the user turned off have no letter and no button (Capture/RegionOverlayForm.Input.Keyboard.cs:94; W/M/L)
 - [x] Order of drawing tools: select, arrow, curved arrow, line, rectangle, circle, draw, text, step, emoji, highlight, black out, blur, spotlight, magnifier, eraser, cut out, ruler (Models/ToolDef.cs:60; W/M/L) seen: W
 - [x] In the editor, lines split the tools into groups: select; lines, shapes and draw; text, step, emoji, highlight; hiding and showing; eraser, cut out, ruler (Models/ToolDef.cs:40; W/M/L) seen: W
@@ -870,7 +870,7 @@ Not counted above. Copy them only on purpose.
 - [~] The lens for drawing tools only shows when the lens setting is on (Capture/RegionOverlayForm.State.cs:254; W/M/L)
 
 ### Colour
-- [~] Red is the first colour for drawings and for text (Capture/RegionOverlayForm.cs:358; W/M/L)
+- [x] Red is the first colour for drawings and for text (Capture/RegionOverlayForm.cs:358; W/M/L) seen: W
 - [~] Text has its own colour, separate from other drawings (Capture/RegionOverlayForm.Selection.cs:25; W/M/L)
 - [x] The colour button shows the colour in use (Capture/RegionOverlayForm.Paint.Toolbar.cs:44; W/M/L) seen: W
 - [~] The colour dot gets a ring only when it is nearly the bar's own colour (Capture/RegionOverlayForm.Paint.Toolbar.cs:83; W/M/L)
@@ -915,22 +915,22 @@ Not counted above. Copy them only on purpose.
 - [~] Shift makes arrows go in steps of 45 degrees (Capture/RegionOverlayForm.Input.Tools.cs:615; W/M/L)
 - [~] Arrow line is 6 pixels thick at normal width (Capture/SketchRenderer.cs:13; W/M/L)
 - [~] Arrow head is 12 to 28 pixels and grows with the length, at most 40% of it (Capture/SketchRenderer.cs:236; W/M/L)
-- [~] Line: drag from end to end (Capture/RegionOverlayForm.Input.cs:286; W/M/L)
+- [x] Line: drag from end to end (Capture/RegionOverlayForm.Input.cs:286; W/M/L) seen: W
 - [~] Lines of 5 pixels or shorter are not kept (Capture/RegionOverlayForm.Input.Tools.cs:599; W/M/L)
 - [~] Shift makes lines go in steps of 45 degrees (Capture/RegionOverlayForm.Input.Tools.cs:596; W/M/L)
 - [~] Line is 3.2 pixels thick at normal width (Capture/SketchRenderer.cs:114; W/M/L)
-- [~] Curved arrow follows the path of the mouse, smoothed (Capture/SketchRenderer.cs:145; W/M/L)
+- [x] Curved arrow follows the path of the mouse, smoothed (Capture/SketchRenderer.cs:145; W/M/L) seen: W
 - [~] Curved arrows with a path of 5 pixels or shorter are not kept (Capture/RegionOverlayForm.Input.Tools.cs:624; W/M/L)
 - [~] The curved arrow's head points along the last 20 pixels of the path (Capture/SketchRenderer.cs:168; W/M/L)
 
 ### Rectangle, circle, draw
-- [~] Rectangle and circle: drag a box (Capture/RegionOverlayForm.Input.cs:259; W/M/L)
+- [x] Rectangle and circle: drag a box (Capture/RegionOverlayForm.Input.cs:259; W/M/L) seen: W
 - [~] Shapes of 2 pixels or less wide or high are not kept (Capture/RegionOverlayForm.Input.Tools.cs:555; W/M/L)
 - [~] Shift makes a square or a round circle (Capture/RegionOverlayForm.Input.Helpers.cs:306; W/M/L)
 - [~] Outline of shapes is 3 pixels at normal width (Capture/SketchRenderer.Shapes.cs:100; W/M/L)
 - [~] Rectangle corners are slightly round (3 pixels) (Capture/SketchRenderer.Shapes.cs:70; W/M/L)
 - [~] Fill makes the shape solid in its colour (Capture/SketchRenderer.Shapes.cs:98; W/M/L)
-- [~] Shapes get a soft shadow and a dark edge (Capture/SketchRenderer.Shapes.cs:73; W/M/L)
+- [x] Shapes get a soft shadow and a dark edge (Capture/SketchRenderer.Shapes.cs:73; W/M/L) seen: W
 - [~] Hand-drawn lines are drawn twice and wobble (Capture/SketchRenderer.HandDrawn.cs:9; W/M/L)
 - [~] A hand-drawn shape keeps the same wobble when moved, saved or reopened (Models/Annotation.cs:35; W/M/L)
 - [~] Hand-drawn lines wobble less when they are long (Capture/SketchRenderer.HandDrawn.cs:157; W/M/L)
@@ -942,25 +942,25 @@ Not counted above. Copy them only on purpose.
 - [~] Shift makes a free line straight, sideways or up and down (Capture/RegionOverlayForm.Input.Helpers.cs:293; W/M/L)
 
 ### Highlight, blur, black out
-- [~] Highlight: drag a yellow see-through box (Capture/RegionOverlayForm.cs:146; W/M/L)
+- [x] Highlight: drag a yellow see-through box (Capture/RegionOverlayForm.cs:146; W/M/L) seen: W
 - [~] Highlight is about one third solid (92 of 255) with round corners of 5 pixels (Capture/SketchRenderer.Shapes.cs:56; W/M/L)
 - [~] Highlights of 2 pixels or less are not kept (Capture/RegionOverlayForm.Input.Tools.cs:548; W/M/L)
 - [~] Highlights of the same colour do not get darker where they overlap (Capture/RegionOverlayForm.Tools.cs:138; W/M/L)
 - [~] A picked highlight can get another colour (Capture/RegionOverlayForm.Selection.cs:86; W/M/L)
-- [~] Blur: drag a box that turns into large blocks (Capture/RegionOverlayForm.Paint.cs:436; W/M/L)
+- [x] Blur: drag a box that turns into large blocks (Capture/RegionOverlayForm.Paint.cs:436; W/M/L) seen: W
 - [~] Blur blocks are 6 to 18 pixels, a twelfth of the shorter side (Capture/RegionOverlayForm.Paint.cs:441; W/M/L)
 - [~] Blur, black out and spotlight need more than 3 pixels each way (Capture/RegionOverlayForm.Input.Tools.cs:634; W/M/L)
 - [~] Overlapping blurs are not blurred twice (Capture/RegionOverlayForm.Tools.cs:305; W/M/L)
 - [~] Blur is just as strong in a large picture that is shown smaller (Capture/RegionOverlayForm.Paint.cs:435; W/M/L)
-- [~] Black out: drag a solid black box with hard edges (Capture/RegionOverlayForm.Blackout.cs:45; W/M/L)
+- [x] Black out: drag a solid black box with hard edges (Capture/RegionOverlayForm.Blackout.cs:45; W/M/L) seen: W
 - [~] Black out covers every pixel it touches, even partly (Capture/RegionOverlayForm.Blackout.cs:45; W/M/L)
 - [~] Blur and magnifier never show what is blacked out (Capture/RegionOverlayForm.Blackout.cs:19; W/M/L)
 - [~] Saving puts black out into the picture for good: it can't be moved or removed later (Capture/RegionOverlayForm.Document.cs:99; W/M/L)
 - [~] Drawings fully behind a black out are left out of the saved drawing (Capture/RegionOverlayForm.Document.cs:103; W/M/L)
-- [~] Blacked-out boxes only ever round to a larger size (Models/DrawingTransform.cs:24; W/M/L)
+- [x] Blacked-out boxes only ever round to a larger size (Models/DrawingTransform.cs:24; W/M/L) seen: W
 
 ### Spotlight, eraser, cut out, ruler
-- [~] Spotlight: drag a box that stays bright while the rest gets dark (150 of 255) (Capture/RegionOverlayForm.DrawingStyle.cs:14; W/M/L)
+- [x] Spotlight: drag a box that stays bright while the rest gets dark (150 of 255) (Capture/RegionOverlayForm.DrawingStyle.cs:14; W/M/L) seen: W
 - [~] Spotlight corners are round (6 pixels) (Capture/RegionOverlayForm.DrawingStyle.cs:204; W/M/L)
 - [~] Several spotlights share one dark layer (Capture/RegionOverlayForm.DrawingStyle.cs:187; W/M/L)
 - [~] Spotlight darkness lies under the other drawings (Capture/RegionOverlayForm.Tools.cs:119; W/M/L)
@@ -979,23 +979,23 @@ Not counted above. Copy them only on purpose.
 - [~] Drawings move along with a cut (Capture/RegionOverlayForm.CutOut.cs:136; W/M/L)
 - [~] Drawings wholly inside the cut band disappear (Capture/RegionOverlayForm.CutOut.cs:146; W/M/L)
 - [~] A magnifier that looked at a cut part keeps showing what it showed (Capture/RegionOverlayForm.CutOut.cs:150; W/M/L)
-- [~] Ruler: drag to measure; needs more than 3 pixels (Capture/RegionOverlayForm.Input.Tools.cs:608; W/M/L)
+- [x] Ruler: drag to measure; needs more than 3 pixels (Capture/RegionOverlayForm.Input.Tools.cs:608; W/M/L) seen: W
 - [~] Shift makes the ruler level or upright (Capture/RegionOverlayForm.Input.Helpers.cs:282; W/M/L)
-- [~] Ruler shows the length in pixels (Capture/RegionOverlayForm.Paint.cs:331; W/M/L)
-- [~] A slanted ruler also shows width × height and the angle to 0.1 degree (Capture/RegionOverlayForm.Paint.cs:337; W/M/L)
-- [~] Ruler has a mark every 10 pixels, longer at 50 and 100 (Capture/RegionOverlayForm.Paint.cs:385; W/M/L)
+- [x] Ruler shows the length in pixels (Capture/RegionOverlayForm.Paint.cs:331; W/M/L) seen: W
+- [x] A slanted ruler also shows width × height and the angle to 0.1 degree (Capture/RegionOverlayForm.Paint.cs:337; W/M/L) seen: W
+- [x] Ruler has a mark every 10 pixels, longer at 50 and 100 (Capture/RegionOverlayForm.Paint.cs:385; W/M/L) seen: W
 - [~] Ruler only marks every 50 pixels when marks would be too close (Capture/RegionOverlayForm.Paint.cs:387; W/M/L)
-- [~] Ruler is white with a dark edge, so it shows on anything (Capture/RegionOverlayForm.Paint.cs:396; W/M/L)
+- [x] Ruler is white with a dark edge, so it shows on anything (Capture/RegionOverlayForm.Paint.cs:396; W/M/L) seen: W
 - [~] Ruler measures the real picture, also when it is shown smaller (Capture/RegionOverlayForm.Paint.cs:325; W/M/L)
 - [~] Ruler label sits beside the middle of the line, on the other side when there is no room (Capture/CursorLabelPlacement.cs:43; W/M/L)
 
 ### Magnifier and step number
-- [~] Magnifier: a round glass shows a 41 × 41 pixel area 3 times larger (Capture/RegionOverlayForm.Input.Helpers.cs:319; W/M/L)
-- [~] Magnifier has a crosshair in the middle (Capture/RegionOverlayForm.Paint.Annotations.cs:475; W/M/L)
+- [x] Magnifier: a round glass shows a 41 × 41 pixel area 3 times larger (Capture/RegionOverlayForm.Input.Helpers.cs:319; W/M/L) seen: W
+- [x] Magnifier has a crosshair in the middle (Capture/RegionOverlayForm.Paint.Annotations.cs:475; W/M/L) seen: W
 - [~] The glass follows the mouse and is placed on release (Capture/RegionOverlayForm.Input.Tools.cs:566; W/M/L)
 - [~] The glass sits 20 pixels beside the pointer and changes side at edges (Capture/RegionOverlayForm.Paint.Annotations.cs:427; W/M/L)
-- [~] Step number: click places 1, 2, 3 and so on (Capture/RegionOverlayForm.Input.cs:271; W/M/L)
-- [~] Step number is a pill with a bold number (Capture/RegionOverlayForm.Paint.Annotations.cs:396; W/M/L)
+- [x] Step number: click places 1, 2, 3 and so on (Capture/RegionOverlayForm.Input.cs:271; W/M/L) seen: W
+- [x] Step number is a pill with a bold number (Capture/RegionOverlayForm.Paint.Annotations.cs:396; W/M/L) seen: W
 - [~] Number is dark on light colours and white on dark ones (Capture/RegionOverlayForm.Paint.Annotations.cs:415; W/M/L)
 - [~] Step size follows the line width: 0.75 thin, 1 normal, 1.6 thick (Capture/RegionOverlayForm.Paint.Annotations.cs:375; W/M/L)
 - [~] Undo also puts back the next number (Capture/RegionOverlayForm.History.cs:73; W/M/L)
@@ -1006,11 +1006,11 @@ Not counted above. Copy them only on purpose.
 - [~] The next number is saved with the drawing (Capture/RegionOverlayForm.Document.cs:42; W/M/L)
 
 ### Emoji
-- [~] Choosing Emoji opens a list with a search box (Capture/RegionOverlayForm.Input.Helpers.cs:232; W/M/L)
+- [x] Choosing Emoji opens a list with a search box (Capture/RegionOverlayForm.Input.Helpers.cs:232; W/M/L) seen: W
 - [~] Choosing Emoji again closes the list (Capture/RegionOverlayForm.Input.Helpers.cs:234; W/M/L)
-- [~] List shows 8 across and 4 rows (Capture/RegionOverlayForm.cs:260; W/M/L)
+- [x] List shows 8 across and 4 rows (Capture/RegionOverlayForm.cs:260; W/M/L) seen: W
 - [~] Search finds other words too, like "love" for hearts (Capture/RegionOverlayForm.cs:269; W/M/L)
-- [~] Emoji search box shows "Search emoji..." when empty (Capture/RegionOverlayForm.Paint.Pickers.cs:103; W/M/L)
+- [x] Emoji search box shows "Search emoji..." when empty (Capture/RegionOverlayForm.Paint.Pickers.cs:103; W/M/L) seen: W
 - [~] Wheel scrolls the list by one row (Capture/RegionOverlayForm.Input.Tools.cs:755; W/M/L)
 - [~] Emoji that are not drawn yet show a grey dot (Capture/RegionOverlayForm.Paint.Pickers.cs:143; W/M/L)
 - [~] Click stamps the emoji in the middle of the pointer, again and again (Capture/RegionOverlayForm.Input.cs:116; W/M/L)
@@ -1018,11 +1018,11 @@ Not counted above. Copy them only on purpose.
 - [~] Emoji starts at 32 pixels (Capture/RegionOverlayForm.cs:256; W/M/L)
 - [~] Wheel changes emoji size by 4, from 16 to 128 (Capture/RegionOverlayForm.Input.Tools.cs:764; W/M/L)
 - [~] Tab opens the list again (Capture/RegionOverlayForm.Input.Keyboard.cs:67; W/M/L)
-- [~] Colour emoji of Windows are used (Capture/EmojiRenderer.cs:72; W)
+- [x] Colour emoji of Windows are used (Capture/EmojiRenderer.cs:72; W) seen: W
 - [-] Colour emoji of the system are used, scaled to fit (OddSnap.Desktop/Capture/EmojiRenderer.cs:28; M/L)
 
 ### Text
-- [~] Click to start typing (Capture/RegionOverlayForm.Input.cs:240; W/M/L)
+- [x] Click to start typing (Capture/RegionOverlayForm.Input.cs:240; W/M/L) seen: W
 - [~] Empty text shows "Type here..." (Capture/RegionOverlayForm.Input.TextEdit.cs:80; W/M/L)
 - [~] Empty text is not kept (Capture/RegionOverlayForm.Input.TextEdit.cs:21; W/M/L)
 - [~] Enter finishes the text; there is one line only (Capture/RegionOverlayForm.Lifecycle.cs:320; W/M/L)
@@ -1037,11 +1037,11 @@ Not counted above. Copy them only on purpose.
 - [~] Moved text snaps to the middle of the window within 8 pixels, with guide lines (Capture/RegionOverlayForm.Input.Helpers.cs:370; W/M/L)
 - [~] Drag a corner to change text size, 10 to 120 (Capture/RegionOverlayForm.Input.Tools.cs:133; W/M/L)
 - [~] Text starts at size 24 (Capture/RegionOverlayForm.cs:189; W/M/L)
-- [~] Text starts bold (Capture/RegionOverlayForm.cs:190; W/M/L)
-- [~] Text starts with an outline (Capture/RegionOverlayForm.cs:192; W/M/L)
+- [x] Text starts bold (Capture/RegionOverlayForm.cs:190; W/M/L) seen: W
+- [x] Text starts with an outline (Capture/RegionOverlayForm.cs:192; W/M/L) seen: W
 - [~] Text starts with a shadow (Capture/RegionOverlayForm.cs:193; W/M/L)
 - [~] Text starts without a background (Capture/RegionOverlayForm.cs:194; W/M/L)
-- [~] A small bar above the text has Bold, Italic, Outline, Shadow, Background, more, Colour, size and Font (Capture/RegionOverlayForm.TextToolbar.cs:55; W/M/L)
+- [x] A small bar above the text has Bold, Italic, Outline, Shadow, Background, more, Colour, size and Font (Capture/RegionOverlayForm.TextToolbar.cs:55; W/M/L) seen: W
 - [~] The text bar goes below the text when there is no room above (Capture/RegionOverlayForm.TextToolbar.cs:333; W/M/L)
 - [~] Text bar buttons have tool tips (Capture/RegionOverlayForm.TextToolbar.cs:213; W/M/L)
 - [~] − and + step through sizes 10 12 14 16 18 20 24 28 32 36 40 48 56 64 72 80 96 120 (Capture/RegionOverlayForm.TextToolbar.cs:29; W/M/L)
@@ -1105,21 +1105,21 @@ Not counted above. Copy them only on purpose.
 - [~] The pointer shows a turn sign over the turn handle (Capture/RegionOverlayForm.Selection.cs:177; W/M/L)
 - [~] Corner arrows point the right way on turned drawings (Capture/RegionOverlayForm.Selection.cs:201; W/M/L)
 - [~] The pointer is a hand over something that can be picked (Capture/RegionOverlayForm.Selection.cs:234; W/M/L)
-- [~] Arrow keys move the picked drawing 1 pixel, with Shift 10 (Capture/RegionOverlayForm.Selection.cs:550; W/M/L)
+- [x] Arrow keys move the picked drawing 1 pixel, with Shift 10 (Capture/RegionOverlayForm.Selection.cs:550; W/M/L) seen: W
 - [~] Delete or Backspace removes the picked drawing (Capture/RegionOverlayForm.Selection.cs:558; W/M/L)
-- [~] Ctrl+D makes a copy 16 pixels right and down, and picks it (Capture/RegionOverlayForm.Selection.cs:518; W/M/L)
+- [x] Ctrl+D makes a copy 16 pixels right and down, and picks it (Capture/RegionOverlayForm.Selection.cs:518; W/M/L) seen: W
 - [~] A hand-drawn copy gets its own wobble (Capture/RegionOverlayForm.Selection.cs:518; W/M/L)
-- [~] Right click a drawing (editor only) opens its menu and picks it (Capture/RegionOverlayForm.Selection.cs:570; W/M/L)
+- [x] Right click a drawing (editor only) opens its menu and picks it (Capture/RegionOverlayForm.Selection.cs:570; W/M/L) seen: W
 - [~] Menu: Edit text, for text (Capture/RegionOverlayForm.Selection.cs:589; W/M/L)
 - [~] Menu: See-through, for added pictures (Capture/RegionOverlayForm.Selection.cs:598; W/M/L)
 - [~] Menu: Bring to front, when there is more than one drawing (Capture/RegionOverlayForm.Selection.cs:601; W/M/L)
 - [~] Menu: Send to back, when there is more than one drawing (Capture/RegionOverlayForm.Selection.cs:602; W/M/L)
-- [~] Menu: Duplicate (Ctrl+D) (Capture/RegionOverlayForm.Selection.cs:605; W/M/L)
-- [~] Menu: Delete (Del) (Capture/RegionOverlayForm.Selection.cs:606; W/M/L)
+- [x] Menu: Duplicate (Ctrl+D) (Capture/RegionOverlayForm.Selection.cs:605; W/M/L) seen: W
+- [x] Menu: Delete (Del) (Capture/RegionOverlayForm.Selection.cs:606; W/M/L) seen: W
 
 ### Undo and redo
-- [~] Ctrl+Z undoes, also while placing emoji (Capture/RegionOverlayForm.Input.Keyboard.cs:49; W/M/L)
-- [~] Ctrl+Y or Ctrl+Shift+Z redoes (Capture/RegionOverlayForm.Input.Keyboard.cs:55; W/M/L)
+- [x] Ctrl+Z undoes, also while placing emoji (Capture/RegionOverlayForm.Input.Keyboard.cs:49; W/M/L) seen: W
+- [x] Ctrl+Y or Ctrl+Shift+Z redoes (Capture/RegionOverlayForm.Input.Keyboard.cs:55; W/M/L) seen: W
 - [~] 200 steps are kept (Capture/RegionOverlayForm.History.cs:13; W/M/L)
 - [~] Colour changes or arrow key moves within 1 second of each other are one undo step (Capture/RegionOverlayForm.History.cs:14; W/M/L)
 - [~] A new change clears redo (Capture/RegionOverlayForm.History.cs:38; W/M/L)
@@ -1147,7 +1147,7 @@ Not counted above. Copy them only on purpose.
 - [x] Starts with Arrow (Capture/RegionOverlayForm.Editor.cs:96; W/M/L) seen: W
 - [~] Starts with Select when the picture has drawings from before (Capture/RegionOverlayForm.Document.cs:84; W/M/L)
 - [~] Large pictures are shown smaller but saved at full size (Capture/RegionOverlayForm.Editor.cs:291; W/M/L)
-- [~] Window is called "Edit picture" and has its own taskbar button (Capture/RegionOverlayForm.Editor.cs:128; W/M/L)
+- [x] Window is called "Edit picture" and has its own taskbar button (Capture/RegionOverlayForm.Editor.cs:128; W/M/L) seen: W
 - [~] Window can be resized, minimised and maximised (Capture/RegionOverlayForm.Editor.cs:128; W/M/L)
 - [~] Window can't be made so small that buttons are lost; the picture keeps 240 pixels (Capture/RegionOverlayForm.EditorWindow.cs:61; W/M/L)
 - [~] Windows 10 gets an own title bar with minimise, maximise and close (Capture/EditorTitleBar.cs:15; W)
@@ -1158,20 +1158,20 @@ Not counted above. Copy them only on purpose.
 - [x] The first tool after Select is Crop (Capture/RegionOverlayForm.cs:647; W/M/L) seen: W
 - [~] Tool order set by the user is not used in the editor (Capture/RegionOverlayForm.cs:682; W/M/L)
 - [~] Esc backs out of what is open or picked, but never closes the editor (Capture/RegionOverlayForm.Editor.cs:275; W/M/L)
-- [~] Closing with changes asks "Discard changes?" (App/App.Editor.cs:79; W/M/L)
+- [x] Closing with changes asks "Discard changes?" (App/App.Editor.cs:79; W/M/L) seen: W
 - [~] Changes also count drawings, crop, turn and background (Capture/RegionOverlayForm.Editor.cs:259; W/M/L)
 
 ### Editor buttons along the bottom
-- [~] Undo (Ctrl+Z) (Capture/EditorBar.cs:27; W/M/L)
-- [~] Redo (Ctrl+Y) (Capture/EditorBar.cs:28; W/M/L)
-- [~] Rotate or flip, opens a menu (Capture/EditorBar.cs:29; W/M/L)
-- [~] Resize (Capture/EditorBar.cs:30; W/M/L)
-- [~] Add a picture, opens a menu (Capture/EditorBar.cs:31; W/M/L)
-- [~] Background (Ctrl+B) (Capture/EditorBar.cs:32; W/M/L)
+- [x] Undo (Ctrl+Z) (Capture/EditorBar.cs:27; W/M/L) seen: W
+- [x] Redo (Ctrl+Y) (Capture/EditorBar.cs:28; W/M/L) seen: W
+- [x] Rotate or flip, opens a menu (Capture/EditorBar.cs:29; W/M/L) seen: W
+- [x] Resize (Capture/EditorBar.cs:30; W/M/L) seen: W
+- [x] Add a picture, opens a menu (Capture/EditorBar.cs:31; W/M/L) seen: W
+- [x] Background (Ctrl+B) (Capture/EditorBar.cs:32; W/M/L) seen: W
 - [~] Pin on top (Capture/EditorBar.cs:33; W/M/L)
 - [~] Zoom out (Ctrl+-) (Capture/EditorBar.cs:34; W/M/L)
-- [~] Zoom percent; click fits the picture to the window (Ctrl+0) (Capture/EditorBar.cs:35; W/M/L)
-- [~] Zoom in (Ctrl++) (Capture/EditorBar.cs:36; W/M/L)
+- [x] Zoom percent; click fits the picture to the window (Ctrl+0) (Capture/EditorBar.cs:35; W/M/L) seen: W
+- [x] Zoom in (Ctrl++) (Capture/EditorBar.cs:36; W/M/L) seen: W
 - [~] Copy (Ctrl+C) (Capture/EditorBar.cs:37; W/M/L)
 - [~] Print (Ctrl+P) (Capture/EditorBar.cs:38; W/M/L)
 - [~] Save as PDF (Capture/EditorBar.cs:39; W/M/L)
@@ -1187,7 +1187,7 @@ Not counted above. Copy them only on purpose.
 - [~] A picture from another app or a copy is always saved as a new capture (App/App.OpenPicture.cs:25; W/M/L)
 - [~] The window waits while saving (Capture/RegionOverlayForm.Editor.cs:206; W/M/L)
 - [~] When saving fails the window stays usable with all changes (Capture/RegionOverlayForm.Editor.cs:227; W/M/L)
-- [~] After saving, the editor closes (Capture/RegionOverlayForm.Editor.cs:223; W/M/L)
+- [x] After saving, the editor closes (Capture/RegionOverlayForm.Editor.cs:223; W/M/L) seen: W
 - [~] After saving as new with something blacked out it asks "Delete the original too?" with Delete and Keep (App/App.Editor.cs:360; W/M/L)
 - [~] That question only comes when the original is in the history (App/App.Editor.cs:358; W/M/L)
 - [~] If the original can't be deleted it says "Delete failed" (App/App.Editor.cs:373; W/M/L)
@@ -1216,8 +1216,8 @@ Not counted above. Copy them only on purpose.
 - [~] Drawing works at any zoom, at the right place (Capture/RegionOverlayForm.EditorView.cs:41; W/M/L)
 
 ### Crop, turn, resize
-- [~] Crop: drag a box with the Crop tool, more than 3 pixels (Capture/RegionOverlayForm.Editor.cs:322; W/M/L)
-- [~] Crop keeps drawings that touch the box (Capture/RegionOverlayForm.Editor.cs:322; W/M/L)
+- [x] Crop: drag a box with the Crop tool, more than 3 pixels (Capture/RegionOverlayForm.Editor.cs:322; W/M/L) seen: W
+- [x] Crop keeps drawings that touch the box (Capture/RegionOverlayForm.Editor.cs:322; W/M/L) seen: W
 - [~] Position and size of the crop are shown in the picture's own pixels (Capture/RegionOverlayForm.State.cs:102; W/M/L)
 - [~] Rotate right (Ctrl+R) (Capture/RegionOverlayForm.EditorImage.cs:301; W/M/L)
 - [~] Rotate left (Ctrl+Shift+R) (Capture/RegionOverlayForm.EditorImage.cs:302; W/M/L)
@@ -1226,11 +1226,11 @@ Not counted above. Copy them only on purpose.
 - [~] Text stays readable when the picture is turned or flipped, and stays inside (Capture/RegionOverlayForm.EditorImage.cs:41; W/M/L)
 - [~] Added pictures turn along with the picture (Capture/RegionOverlayForm.EditorImage.cs:40; W/M/L)
 - [~] Resize asks for width or height; the other follows in proportion (UI/ResizeWindow.cs:61; W/M/L)
-- [~] Resize has buttons for 25, 50, 75, 100 and 200% (UI/ResizeWindow.cs:53; W/M/L)
+- [x] Resize has buttons for 25, 50, 75, 100 and 200% (UI/ResizeWindow.cs:53; W/M/L) seen: W
 - [~] The editor waits while Resize, Background or another question is open (Capture/RegionOverlayForm.EditorImage.cs:152; W/M/L)
 - [~] Resize allows 1 to 16000 pixels a side (UI/ResizeWindow.cs:105; W/M/L)
 - [~] Resize button is grey for sizes that are not allowed (UI/ResizeWindow.cs:101; W/M/L)
-- [~] Resize starts with the width selected; Enter resizes (UI/ResizeWindow.cs:64; W/M/L)
+- [x] Resize starts with the width selected; Enter resizes (UI/ResizeWindow.cs:64; W/M/L) seen: W
 - [~] Drawings grow or shrink along with the picture (Capture/RegionOverlayForm.EditorImage.cs:81; W/M/L)
 
 ### Adding a picture
@@ -1239,7 +1239,7 @@ Not counted above. Copy them only on purpose.
 - [~] Paste beside (Capture/RegionOverlayForm.EditorImage.cs:264; W/M/L)
 - [~] File beside, asks for a file (Capture/RegionOverlayForm.EditorImage.cs:265; W/M/L)
 - [~] See-through makes the picked added picture 50% solid, and back (Capture/RegionOverlayForm.EditorImage.cs:272; W/M/L)
-- [~] See-through is grey when no added picture is picked (Capture/RegionOverlayForm.EditorImage.cs:316; W/M/L)
+- [x] See-through is grey when no added picture is picked (Capture/RegionOverlayForm.EditorImage.cs:316; W/M/L) seen: W
 - [~] Takes png, jpg, jpeg, bmp, webp and gif (Capture/RegionOverlayForm.EditorImage.cs:251; W/M/L)
 - [~] On top: real size, but at most 60% of the picture, in the middle (Capture/RegionOverlayForm.EditorImage.cs:204; W/M/L)
 - [~] A picture put on top is picked and Select is chosen (Capture/RegionOverlayForm.EditorImage.cs:209; W/M/L)
@@ -1252,20 +1252,20 @@ Not counted above. Copy them only on purpose.
 - [~] Right click also has "Go back to original" when that is kept (Capture/RegionOverlayForm.EditorImage.cs:295; W/M/L)
 
 ### Background window
-- [~] Background window shows a live preview, on a checkerboard (UI/BackdropWindow.cs:110; W/M/L)
+- [x] Background window shows a live preview, on a checkerboard (UI/BackdropWindow.cs:110; W/M/L) seen: W
 - [~] Preview follows changes after 25 ms (UI/BackdropWindow.cs:32; W/M/L)
 - [~] Background: Match the screenshot, colours taken from the picture (UI/BackdropWindow.cs:169; W/M/L)
 - [~] Match uses a quiet blue grey for a picture without colour (Services/BackdropPainter.cs:127; W/M/L)
 - [~] Match is deep behind dark pictures and light behind light ones (Services/BackdropPainter.cs:125; W/M/L)
 - [~] Background: Blurred screenshot, so blurred that no text can be read (UI/BackdropWindow.cs:170; W/M/L)
-- [~] Background: OddSnap blue, the default (UI/BackdropWindow.cs:171; W/M/L)
+- [x] Background: OddSnap blue, the default (UI/BackdropWindow.cs:171; W/M/L) seen: W
 - [~] Background: OddSnap sunset (UI/BackdropWindow.cs:172; W/M/L)
 - [~] Background: OddSnap night (UI/BackdropWindow.cs:173; W/M/L)
-- [~] OddSnap backgrounds look like a selected area with a white line and four dots (Services/BackdropRenderer.cs:319; W/M/L)
+- [x] OddSnap backgrounds look like a selected area with a white line and four dots (Services/BackdropRenderer.cs:319; W/M/L) seen: W
 - [~] That white line is left out when the shorter side is under 200 pixels (Services/BackdropRenderer.cs:317; W/M/L)
-- [~] Background: six wave pictures (Services/BackdropWaves.cs:18; W/M/L)
+- [x] Background: six wave pictures (Services/BackdropWaves.cs:18; W/M/L) seen: W
 - [~] Background: 14 soft colour blends, sunset to graphite (Services/BackdropRenderer.cs:16; W/M/L)
-- [~] Background: five plain colours, white, cream, gray, blue, black (Services/BackdropRenderer.cs:32; W/M/L)
+- [x] Background: five plain colours, white, cream, gray, blue, black (Services/BackdropRenderer.cs:32; W/M/L) seen: W
 - [~] Background: Desktop wallpaper, when it can be read (UI/BackdropWindow.cs:182; W/M/L)
 - [-] On a Mac the wallpaper is only asked for when it is chosen (UI/BackdropWindow.cs:183; M)
 - [~] Background: No background, see-through (UI/BackdropWindow.cs:185; W/M/L)
@@ -1276,7 +1276,7 @@ Not counted above. Copy them only on purpose.
 - [~] Cancelling that file window keeps the old background (UI/BackdropWindow.cs:210; W/M/L)
 - [~] A picture that is gone is replaced by the first blend (Services/BackdropRenderer.cs:203; W/M/L)
 - [~] Blends have a little noise, so no stripes show (Services/BackdropPainter.cs:105; W/M/L)
-- [~] Frame: None, the default (UI/BackdropWindow.cs:227; W/M/L)
+- [x] Frame: None, the default (UI/BackdropWindow.cs:227; W/M/L) seen: W
 - [~] Frame: Glass edge (Services/BackdropFrames.cs:172; W/M/L)
 - [~] Frame: White edge (Services/BackdropFrames.cs:183; W/M/L)
 - [~] Frame: Stack, two more cards peek out above (Services/BackdropFrames.cs:190; W/M/L)
@@ -1286,7 +1286,7 @@ Not counted above. Copy them only on purpose.
 - [~] Frame: Browser, with a tab, buttons and an address field (Services/BackdropFrames.cs:108; W/M/L)
 - [~] Frame: Instant photo, with a wide edge below (Services/BackdropFrames.cs:29; W/M/L)
 - [~] Window frames are dark on a dark picture and light on a light one (Services/BackdropFrames.cs:58; W/M/L)
-- [~] Frame choices are shown as small pictures (UI/BackdropWindow.cs:230; W/M/L)
+- [x] Frame choices are shown as small pictures (UI/BackdropWindow.cs:230; W/M/L) seen: W
 - [~] Shape: same as the screenshot (default), square, 16:9, 4:3, 4:5, 9:16 (UI/BackdropWindow.cs:80; W/M/L)
 - [~] The background grows to the shape; the screenshot never shrinks (Services/BackdropRenderer.cs:55; W/M/L)
 - [~] Placement: Center (default), Top, Bottom, Left, Right (UI/BackdropWindow.cs:84; W/M/L)

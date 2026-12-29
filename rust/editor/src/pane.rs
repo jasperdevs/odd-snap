@@ -148,10 +148,6 @@ impl Pane for Editor {
         Reaction::default()
     }
 
-    fn focused(&mut self, is_focused: bool) -> Reaction<Ask> {
-        Editor::set_focused(self, is_focused).into()
-    }
-
     fn readable(&self) -> Vec<Readable> {
         let focused = self.focused_place();
         let one = |(name, place, is_on, is_enabled): (String, Rect, bool, bool)| {
