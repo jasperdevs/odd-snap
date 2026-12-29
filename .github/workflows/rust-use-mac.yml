@@ -87,7 +87,7 @@ jobs:
       # So that parts wait for each other, and not for a machine.
       max-parallel: 3
       matrix:
-        part: [start, capture, editor, recording, settings, more_capture, more_drawing, more_pages, devices]
+        part: [start, capture, editor, recording, settings, more_capture, more_drawing, more_pages, more_controls, devices]
     runs-on: macos-15
     name: Use ${{ matrix.part }}
     timeout-minutes: 50

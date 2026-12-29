@@ -76,6 +76,8 @@ fn text_field(look: Look, field: &NSTextField, code: bool) {
     if let Some(cell) = field.cell() {
         cell.setScrollable(true);
         cell.setWraps(false);
+        // Line breaks that are pasted become spaces.
+        cell.setUsesSingleLineMode(true);
     }
     write_at_end(field);
 }

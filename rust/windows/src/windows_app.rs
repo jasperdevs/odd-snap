@@ -597,6 +597,19 @@ impl App {
         }
     }
 
+    /// Takes what lies over the window out of the picture.
+    fn uncover(&self, image: &mut Image, window: Handle) {
+        match screen::grab_window(window) {
+            Ok(alone) if (alone.width, alone.height) == (image.width, image.height) => {
+                for (to, from) in image.pixels.iter_mut().zip(alone.pixels).filter(|(_, from)| from >> 24 == 255) {
+                    *to = from;
+                }
+            }
+            Ok(_) => {}
+            Err(why) => self.log.warning(&format!("capture.window-alone: {why}")),
+        }
+    }
+
     fn look(&self) -> Look {
         screen::look(monitor_under_pointer().map_or(1.0, |monitor| monitor.scale))
     }
@@ -791,6 +804,9 @@ fn region(app: &App, area: Rect, window: Option<Handle>) {
         Some(mut image) if image.width > 1 && image.height > 1 => {
             // Only a window that is on the screen completely has all of its corners in the picture.
             if let Some(window) = window.filter(|_| (image.width, image.height) == (area.w, area.h)) {
+                if cfg!(target_os = "macos") {
+                    app.uncover(&mut image, window);
+                }
                 app.round_corners(&mut image, window);
             }
             keep(app, image)

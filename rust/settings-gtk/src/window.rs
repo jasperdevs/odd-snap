@@ -735,9 +735,9 @@ impl Window {
                 let Kind::Slider { min, max, step, .. } = control.kind else { return None };
                 Some(json!(sizes::stepped(scale.value(), min, max, step)))
             }
-            Made::Text(text, _) => Some(json!(text.text().as_str())),
+            Made::Text(text, _) => Some(json!(in_one_line(&text.text()))),
             Made::Lines(_, text) => Some(json!(text_in(text))),
-            Made::Secret(secret) => Some(json!(secret.text().as_str())),
+            Made::Secret(secret) => Some(json!(in_one_line(&secret.text()))),
             Made::Color(button) => {
                 let color = button.rgba();
                 let part = |share: f32| (share * 255.0).round() as u32;
@@ -966,7 +966,7 @@ impl Window {
             Made::Text(entry, example) => {
                 let text = text();
                 if !is_writing() && entry.text() != text {
-                    entry.set_text(&text);
+                    fill(entry, &text);
                 }
                 if let Some(example) = example {
                     example.set_text(&name_example(&entry.text(), texts));
@@ -981,7 +981,7 @@ impl Window {
             Made::Secret(secret) => {
                 let text = text();
                 if !is_writing() && secret.text() != text {
-                    secret.set_text(&text);
+                    fill(secret, &text);
                 }
             }
             Made::Shortcut(_, button, clear) => {
@@ -1140,4 +1140,16 @@ pub fn controls(page: &'static Page) -> impl Iterator<Item = (At, &'static Row, 
             row.controls.iter().enumerate().map(move |(c, control)| ((g, r, c), row, control))
         })
     })
+}
+
+/// What was pasted can have line breaks, and a key often has one at its end.
+fn in_one_line(text: &str) -> String {
+    text.trim_end_matches(['\r', '\n']).replace("\r\n", " ").replace(['\r', '\n'], " ")
+}
+
+/// Ctrl+Z only takes back what someone typed, and not that the value was put there.
+fn fill(field: &impl IsA<gtk4::Editable>, text: &str) {
+    field.set_enable_undo(false);
+    field.set_text(text);
+    field.set_enable_undo(true);
 }
