@@ -145,6 +145,8 @@ impl Overlay {
         let pinned: Vec<&str> = settings.pinned_tools.as_ref().map_or(PINNED.to_vec(), |ids| ids.iter().map(String::as_str).collect());
         let here = |r: Rect| Rect::new(r.x - area.x, r.y - area.y, r.w, r.h).intersect(Rect::new(0, 0, area.w, area.h));
         let monitors = screen::monitors();
+        let works = monitors.iter().map(|m| (here(m.work), screen::look(m.scale * settings.ui_scale)));
+        let (works, looks) = works.filter(|(work, _)| !work.is_empty()).unzip();
         let options = Options {
             magnifier: settings.magnifier,
             guides: settings.guides,
@@ -152,7 +154,8 @@ impl Overlay {
             adjust: start.adjust,
             prompt: start.prompt,
             monitors: monitors.iter().map(|m| Rect::new(m.area.x - area.x, m.area.y - area.y, m.area.w, m.area.h)).collect(),
-            works: monitors.iter().map(|m| here(m.work)).filter(|work| !work.is_empty()).collect(),
+            works,
+            looks,
             origin: Point { x: area.x, y: area.y },
             right_to_left: start.right_to_left,
         };

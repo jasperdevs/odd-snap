@@ -487,7 +487,8 @@ def _(t):
 def _(t):
     with Clock(t):
         record(t, (300, 200, 1700, 950))
-        time.sleep(6)
+        # Long enough that it takes longer to save than to choose an area.
+        time.sleep(18)
         stop(t)
         same("the message", t.app.message("Recording"), "Encoding, please wait...")
         chooser(t, "record")
@@ -2039,7 +2040,7 @@ def _(t):
             key_up("down")
         same("the pointer", win32api.GetCursorPos(), (650, 450))
         turns = page.turns()
-        same("the parts of a turn", {one["by"] for one in turns}, {-14})
+        true("Windows joins the turns when it is late, so each is some times 14", all(one["by"] % 14 == 0 and one["by"] < 0 for one in turns))
         moving = [one for one in turns if one["moved"]]
         a_second = (len(moving) - 1) / (moving[-1]["time"] - moving[0]["time"])
         true(f"{a_second:.0f} times a second", 42 < a_second < 70)
@@ -2132,14 +2133,47 @@ def _(t):
         same_page(t.picture(seconds=20), page.expected(0, 900), slice(20, 400))
 
 
+@check("Esc after a click in the page", "Escape or Cancel throws it away", settings=PLAIN)
+def _(t):
+    """The page has the keyboard then."""
+    with Scroller(t):
+        scrolling(t)
+        click(650, 450)
+        time.sleep(0.3)
+        turn(-120)
+        time.sleep(0.5)
+        keys("esc")
+        wait("it ends", lambda: not bar(t.app), 5)
+        time.sleep(1.5)
+        same("files", t.files(), [])
+
+
 @check("the longest picture", "Longest result is 50,000 px", settings=PLAIN)
 def _(t):
+    for again in range(3):
+        try:
+            return longest(t)
+        except Fail as why:
+            # A computer that stops for a moment loses the page, which the bar says. Then it can only be done again.
+            if again == 2 or not is_lost(t.app):
+                raise
+            print("     ", why)
+            t.app.press("Cancel", window="OddSnap")
+            t.app.no_overlay(3)
+
+
+def is_lost(app):
+    return bar(app) and "Lost track" in app.text()
+
+
+def longest(t):
     # 120 pixels for a turn of the wheel, about as in browsers. Much faster, and a computer that stops for 0.3 seconds loses the page, also in C#.
     with Scroller(t, tall=51_500, wide=300) as page:
         scrolling(t, (300, 200, 600, 700))
         key_down("down")
         try:
-            wait("it ends by itself", lambda: not bar(t.app), 120)
+            wait("it ends by itself", lambda: not bar(t.app) or is_lost(t.app), 120)
+            true("the page is not lost", not is_lost(t.app))
         finally:
             key_up("down")
         picture = t.picture(seconds=40)

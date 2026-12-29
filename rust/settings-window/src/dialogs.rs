@@ -63,6 +63,7 @@ fn ask_next(mut asked: Asked) -> Result<()> {
     let usual = if asked.danger { "Close" } else { "Primary" };
     let dialog: ContentDialog = load(&format!(
         "<ContentDialog Title=\"{title}\" PrimaryButtonText=\"{yes}\" CloseButtonText=\"{no}\" DefaultButton=\"{usual}\">\
+         <ContentDialog.Resources><x:Double x:Key=\"ContentDialogMinWidth\">448</x:Double><x:Double x:Key=\"ContentDialogMaxWidth\">448</x:Double></ContentDialog.Resources>\
          <TextBlock Style=\"{{StaticResource Text}}\" Text=\"{text}\"/></ContentDialog>"
     ))?;
     dialog.SetXamlRoot(&asked.root.XamlRoot()?)?;

@@ -1,6 +1,6 @@
 //! Makes the widgets of a page. `window.rs` fills them, shows and hides them later.
 
-use crate::look::{describe, glyph, heading, icon, label, leave_wheel, logo, picture, quoted, relabel, tip, Scale};
+use crate::look::{describe, glyph, heading, icon, label, leave_wheel, logo, picture, quoted, tip, Scale};
 use crate::{glyphs, sizes};
 use gtk4::prelude::*;
 use libadwaita as adw;
@@ -205,7 +205,9 @@ impl LongList {
 
     pub fn choose(&self, n: usize) {
         self.chosen.set(n);
-        relabel(&self.button, self.all.get(n).map_or("", |(text, _)| text));
+        self.button.set_label(self.all.get(n).map_or("", |(text, _)| text));
+        // As in `relabel`, which is for the other kind of button.
+        self.button.reset_relation(gtk4::AccessibleRelation::LabelledBy);
     }
 }
 

@@ -150,6 +150,11 @@ pub fn open(start: Start) -> Result<()> {
     made.fill(page);
     let follows = adw::StyleManager::default().connect_dark_notify(|_| with(|window| window.fill_later(window.scale())));
     made.follows_theme.replace(Some(follows));
+    window.connect_map(|window| {
+        let window = window.clone();
+        // The system has to know the window first.
+        soon(move || x11::to_middle(window.upcast_ref()));
+    });
     window.present();
     Ok(())
 }

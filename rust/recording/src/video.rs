@@ -180,7 +180,9 @@ impl VideoRecorder {
                 }
                 Err(error) => {
                     (shared.report)(Event::Log("recording.webcam-start", &error.to_string()));
-                    (shared.report)(Event::Lost(CAMERA_LOST));
+                    if !shared.stop.load(Ordering::Relaxed) {
+                        (shared.report)(Event::Lost(CAMERA_LOST));
+                    }
                 }
             });
             options
@@ -263,11 +265,13 @@ impl VideoRecorder {
         if ended_early {
             // What was written until then can still be played.
             if !self.is_playable(&self.path) {
+                self.delete_if_empty();
                 return Err(Error::new(format!("Video encoding failed (exit code {code}). {said}")));
             }
             self.log("recording.ended-early", &format!("FFmpeg exit={code}. {said}"));
         }
         if !is_filled(&self.path) {
+            self.delete_if_empty();
             return Err(Error::new(format!("Video encoding failed — no output file produced. {said}")));
         }
 
@@ -286,6 +290,14 @@ impl VideoRecorder {
         );
         let first = self.shared.first.lock().unwrap().take();
         Ok(Video { path: self.path.clone(), first, ended_early })
+    }
+
+    /// After a failure. One that has more than its beginning is left, for another program may be able to repair it.
+    fn delete_if_empty(&self) {
+        const BEGINNING: u64 = 4096;
+        if std::fs::metadata(&self.path).is_ok_and(|file| file.len() <= BEGINNING) {
+            delete(&self.path, "empty video", &self.shared.report);
+        }
     }
 
     /// Stops without a file.

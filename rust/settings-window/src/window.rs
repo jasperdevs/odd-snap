@@ -360,10 +360,12 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
                 return 1;
             }
             (WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED, Some(window)) => {
+                reported(look::fix_accent());
                 reported(window.look_again().and_then(|()| window.hold_still()));
             }
             // Windows does not always tell that light and dark changed.
             (WM_ACTIVATE, Some(window)) if w & 0xFFFF != 0 => {
+                reported(look::fix_accent());
                 reported(window.look_again().and_then(|()| window.hold_still()));
             }
             (history::MAIL, Some(window)) => {
@@ -398,6 +400,7 @@ pub fn start_controls() -> Result<()> {
         let styles: ResourceDictionary = XamlReader::Load(&HSTRING::from(look::resources()))?.cast()?;
         Application::Current()?.SetResources(&styles)?;
         look::use_styles()?;
+        reported(look::fix_accent());
     }
     Ok(())
 }

@@ -102,6 +102,16 @@ pub fn to_front(here: MainThreadMarker) {
 
 /// Shows the window, or the page in the window that is open already. The program needs a main menu, or nothing hears the
 /// shortcuts to copy and paste.
+/// The screen with the pointer. A new window opens there.
+pub fn pointed_screen(here: MainThreadMarker) -> Option<Retained<NSScreen>> {
+    let at = NSEvent::mouseLocation();
+    let has_it = |screen: &Retained<NSScreen>| {
+        let (from, size) = (screen.frame().origin, screen.frame().size);
+        (from.x..=from.x + size.width).contains(&at.x) && (from.y..=from.y + size.height).contains(&at.y)
+    };
+    NSScreen::screens(here).to_vec().into_iter().find(has_it).or_else(|| NSScreen::mainScreen(here))
+}
+
 pub fn open(start: Start) -> Result<(), Error> {
     let here = main_thread()?;
     if let Some(window) = current() {
@@ -117,6 +127,10 @@ pub fn open(start: Start) -> Result<(), Error> {
     let window = Window::new(start, here);
     OPEN.set(Some(window.clone()));
     window.fill(page);
+    if let Some(screen) = pointed_screen(here) {
+        window.window.setFrameOrigin(screen.visibleFrame().origin);
+    }
+    // Of the screen where it is.
     window.window.center();
     // Not the field to search in, which would be the first.
     if let Some(side) = &*window.side.borrow() {
@@ -187,7 +201,7 @@ impl Window {
             | NSWindowStyleMask::Miniaturizable
             | NSWindowStyleMask::Resizable
             | NSWindowStyleMask::FullSizeContentView;
-        let free = NSScreen::mainScreen(here).map_or(NSSize::new(1280.0, 720.0), |screen| screen.visibleFrame().size);
+        let free = pointed_screen(here).map_or(NSSize::new(1280.0, 720.0), |screen| screen.visibleFrame().size);
         let (width, height) = first_size((free.width, free.height), look.scale);
         let area = ns(Area::new(0.0, 0.0, width, height));
         // SAFETY: the window is not released when it closes, because we have it.

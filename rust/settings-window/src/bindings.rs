@@ -1531,6 +1531,17 @@ windows_core::imp::required_hierarchy!(
     DependencyObject
 );
 impl Button {
+    pub fn IsPressed(&self) -> windows_core::Result<bool> {
+        let this = &windows_core::Interface::cast::<IButtonBase>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).IsPressed)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn Click<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<RoutedEventHandler>,
@@ -2311,6 +2322,17 @@ windows_core::imp::required_hierarchy!(
     DependencyObject
 );
 impl ButtonBase {
+    pub fn IsPressed(&self) -> windows_core::Result<bool> {
+        let this = self;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).IsPressed)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn Click<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<RoutedEventHandler>,
@@ -3768,6 +3790,21 @@ impl windows_core::RuntimeName for Canvas {
 }
 unsafe impl Send for Canvas {}
 unsafe impl Sync for Canvas {}
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Color {
+    pub A: u8,
+    pub R: u8,
+    pub G: u8,
+    pub B: u8,
+}
+impl windows_core::TypeKind for Color {
+    type TypeKind = windows_core::CopyType;
+}
+impl windows_core::RuntimeType for Color {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"struct(Windows.UI.Color;u1;u1;u1;u1)");
+}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ComboBox(windows_core::IUnknown);
@@ -14552,8 +14589,14 @@ pub struct IPasswordBox2_Vtbl {
         *mut core::ffi::c_void,
         *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
-    SelectionHighlightColor: usize,
-    SetSelectionHighlightColor: usize,
+    pub SelectionHighlightColor: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub SetSelectionHighlightColor: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
     pub PreventKeyboardDisplayOnProgrammaticFocus:
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
     pub SetPreventKeyboardDisplayOnProgrammaticFocus:
@@ -17639,6 +17682,57 @@ pub struct ISizeChangedEventArgs_Vtbl {
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut Size) -> windows_core::HRESULT,
 }
 windows_core::imp::define_interface!(
+    ISolidColorBrush,
+    ISolidColorBrush_Vtbl,
+    0x9d850850_66f3_48df_9a8f_824bd5e070af
+);
+impl windows_core::RuntimeType for ISolidColorBrush {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+#[doc(hidden)]
+pub struct ISolidColorBrush_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Color:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut Color) -> windows_core::HRESULT,
+    pub SetColor: unsafe extern "system" fn(*mut core::ffi::c_void, Color) -> windows_core::HRESULT,
+}
+windows_core::imp::define_interface!(
+    ISolidColorBrushFactory,
+    ISolidColorBrushFactory_Vtbl,
+    0xd935ce0c_86f5_4da6_8a27_b1619ef7f92b
+);
+impl windows_core::RuntimeType for ISolidColorBrushFactory {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+#[doc(hidden)]
+pub struct ISolidColorBrushFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstanceWithColor: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        Color,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_interface!(
+    ISolidColorBrushStatics,
+    ISolidColorBrushStatics_Vtbl,
+    0xe1a65efa_2b23_41ba_b9ba_7094ec8e4e9f
+);
+impl windows_core::RuntimeType for ISolidColorBrushStatics {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+#[doc(hidden)]
+pub struct ISolidColorBrushStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    ColorProperty: usize,
+}
+windows_core::imp::define_interface!(
     ISplitView,
     ISplitView_Vtbl,
     0x97222f31_3844_429e_939c_1673155322a1
@@ -17994,8 +18088,14 @@ impl windows_core::RuntimeType for ITextBlock2 {
 #[doc(hidden)]
 pub struct ITextBlock2_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
-    SelectionHighlightColor: usize,
-    SetSelectionHighlightColor: usize,
+    pub SelectionHighlightColor: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub SetSelectionHighlightColor: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
     pub MaxLines:
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut i32) -> windows_core::HRESULT,
     pub SetMaxLines:
@@ -18333,8 +18433,14 @@ pub struct ITextBox2_Vtbl {
         *mut core::ffi::c_void,
         *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
-    SelectionHighlightColor: usize,
-    SetSelectionHighlightColor: usize,
+    pub SelectionHighlightColor: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub SetSelectionHighlightColor: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
     pub PreventKeyboardDisplayOnProgrammaticFocus:
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
     pub SetPreventKeyboardDisplayOnProgrammaticFocus:
@@ -18411,8 +18517,16 @@ impl windows_core::RuntimeType for ITextBox5 {
 #[doc(hidden)]
 pub struct ITextBox5_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
-    SelectionHighlightColorWhenNotFocused: usize,
-    SetSelectionHighlightColorWhenNotFocused: usize,
+    pub SelectionHighlightColorWhenNotFocused: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    )
+        -> windows_core::HRESULT,
+    pub SetSelectionHighlightColorWhenNotFocused:
+        unsafe extern "system" fn(
+            *mut core::ffi::c_void,
+            *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT,
 }
 windows_core::imp::define_interface!(
     ITextBox6,
@@ -30205,6 +30319,23 @@ impl ResourceDictionary {
             .and_then(|| windows_core::Type::from_abi(result__))
         }
     }
+    pub fn Lookup<P0>(&self, key: P0) -> windows_core::Result<windows_core::IInspectable>
+    where
+        P0: windows_core::Param<windows_core::IInspectable>,
+    {
+        let this = &windows_core::Interface::cast::<
+            windows_collections::IMap<windows_core::IInspectable, windows_core::IInspectable>,
+        >(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Lookup)(
+                windows_core::Interface::as_raw(this),
+                key.param().abi(),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
     pub fn Size(&self) -> windows_core::Result<u32> {
         let this = &windows_core::Interface::cast::<
             windows_collections::IMap<windows_core::IInspectable, windows_core::IInspectable>,
@@ -30234,6 +30365,21 @@ impl ResourceDictionary {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).MergedDictionaries)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::Type::from_abi(result__))
+        }
+    }
+    pub fn ThemeDictionaries(
+        &self,
+    ) -> windows_core::Result<
+        windows_collections::IMap<windows_core::IInspectable, windows_core::IInspectable>,
+    > {
+        let this = self;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ThemeDictionaries)(
                 windows_core::Interface::as_raw(this),
                 &mut result__,
             )
@@ -32485,6 +32631,96 @@ impl<
         }
     }
 }
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SolidColorBrush(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    SolidColorBrush,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+windows_core::imp::required_hierarchy!(SolidColorBrush, IAnimationObject, Brush, DependencyObject);
+impl SolidColorBrush {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IActivationFactory(|f| f.ActivateInstance::<Self>())
+    }
+    fn IActivationFactory<
+        R,
+        F: FnOnce(&windows_core::imp::IGenericFactory) -> windows_core::Result<R>,
+    >(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<
+            SolidColorBrush,
+            windows_core::imp::IGenericFactory,
+        > = windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+    pub fn SetOpacity(&self, value: f64) -> windows_core::Result<()> {
+        let this = &windows_core::Interface::cast::<IBrush>(self)?;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetOpacity)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
+    pub fn Color(&self) -> windows_core::Result<Color> {
+        let this = self;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Color)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetColor(&self, value: Color) -> windows_core::Result<()> {
+        let this = self;
+        unsafe {
+            (windows_core::Interface::vtable(this).SetColor)(
+                windows_core::Interface::as_raw(this),
+                value,
+            )
+            .ok()
+        }
+    }
+    fn ISolidColorBrushFactory<
+        R,
+        F: FnOnce(&ISolidColorBrushFactory) -> windows_core::Result<R>,
+    >(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<SolidColorBrush, ISolidColorBrushFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+    fn ISolidColorBrushStatics<
+        R,
+        F: FnOnce(&ISolidColorBrushStatics) -> windows_core::Result<R>,
+    >(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<SolidColorBrush, ISolidColorBrushStatics> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for SolidColorBrush {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, ISolidColorBrush>();
+}
+unsafe impl windows_core::Interface for SolidColorBrush {
+    type Vtable = <ISolidColorBrush as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <ISolidColorBrush as windows_core::Interface>::IID;
+}
+impl windows_core::RuntimeName for SolidColorBrush {
+    const NAME: &'static str = "Windows.UI.Xaml.Media.SolidColorBrush";
+}
+unsafe impl Send for SolidColorBrush {}
+unsafe impl Sync for SolidColorBrush {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SplitView(windows_core::IUnknown);
@@ -35463,6 +35699,17 @@ windows_core::imp::required_hierarchy!(
     DependencyObject
 );
 impl ToggleButton {
+    pub fn IsPressed(&self) -> windows_core::Result<bool> {
+        let this = &windows_core::Interface::cast::<IButtonBase>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).IsPressed)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn Click<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<RoutedEventHandler>,

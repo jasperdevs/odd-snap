@@ -62,10 +62,12 @@ struct Open {
     tip: Tip,
     /// The left button is held.
     is_pressed: bool,
+    /// The next one comes above it, and not in its place.
+    outlasts_next: bool,
 }
 
 thread_local! {
-    /// From the oldest to the newest. All but the last are pinned.
+    /// From the oldest to the newest. Nearly always all but the last are pinned.
     static OPEN: RefCell<Vec<Open>> = const { RefCell::new(Vec::new()) };
     static PRESSED: Cell<Option<Pressed>> = const { Cell::new(None) };
     static NOT_DRAGGED: Cell<Option<NotDragged>> = const { Cell::new(None) };
@@ -153,6 +155,15 @@ pub fn tell(message: &Message, settings: &Settings, act: Option<Box<dyn FnOnce()
     Some(window)
 }
 
+/// The newest message says something else than what comes right after it, so both have to be seen.
+pub fn keep_for_next() {
+    OPEN.with_borrow_mut(|all| {
+        if let Some(open) = all.last_mut() {
+            open.outlasts_next = true;
+        }
+    });
+}
+
 /// For a capture, so no message is in its way or in the picture.
 pub fn close_messages() {
     close_where(|open| open.preview.is_message());
@@ -167,7 +178,8 @@ fn open(made: Made, image: Option<Rc<Image>>, act: Option<Box<dyn FnOnce()>>, se
     let (w, h) = preview.size();
 
     // Only one that is pinned stays when the next one comes.
-    close_where(|open| !open.preview.is_pinned());
+    close_where(|open| !open.preview.is_pinned() && !open.outlasts_next);
+    OPEN.with_borrow_mut(|all| all.iter_mut().for_each(|open| open.outlasts_next = false));
     let edge = look.px(EDGE);
     let same: Vec<(Handle, i32)> = OPEN.with_borrow(|all| {
         all.iter().filter(|o| shares_stack(o, &monitor, position)).map(|o| (o.window, o.preview.size().1)).collect()
@@ -181,7 +193,7 @@ fn open(made: Made, image: Option<Rc<Image>>, act: Option<Box<dyn FnOnce()>>, se
     surface::set_cursor(window, Some(Cursor::Hand));
     let open = Open {
         window, preview, made, look, buttons, image, act, path: None, temporary: None, link: None, home: Point::default(),
-        monitor, position, settings: settings.clone(), tip: Tip::default(), is_pressed: false,
+        monitor, position, settings: settings.clone(), tip: Tip::default(), is_pressed: false, outlasts_next: false,
     };
     OPEN.with_borrow_mut(|all| all.push(open));
     stack(&monitor, position);

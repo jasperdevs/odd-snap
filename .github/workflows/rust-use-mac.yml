@@ -34,6 +34,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      - run: python3 -m pip install -q --break-system-packages pillow numpy
       - run: PYTHONUTF8=1 python3 rust/scripts/use_mac/run.py --look
       # Only the checks changed: the app is the same as last time.
       - uses: actions/cache@v4
@@ -84,7 +85,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [start, capture, editor, recording, settings, more_capture, more_drawing, more_pages]
+        part: [start, capture, editor, recording, settings, more_capture, more_drawing, more_pages, devices]
     runs-on: macos-15
     name: Use ${{ matrix.part }}
     timeout-minutes: 50
@@ -110,7 +111,7 @@ jobs:
           killall Dock || true
           system_profiler SPDisplaysDataType | grep -E "Resolution|UI Looks" || true
       - name: FFmpeg
-        if: matrix.part == 'recording'
+        if: contains(matrix.part, 'recording') || matrix.part == 'devices'
         run: |
           brew install --quiet ffmpeg
           ffmpeg -hide_banner -encoders | grep libx264
@@ -130,6 +131,41 @@ jobs:
             done
           done
           sudo sqlite3 "$db" "SELECT service, client, auth_value FROM access WHERE service IN ('kTCCServiceAccessibility', 'kTCCServiceScreenCapture', 'kTCCServicePostEvent', 'kTCCServiceListenEvent');" || true
+          sudo killall tccd || true
+      - name: Sound cards that do not exist
+        if: matrix.part == 'devices'
+        run: |
+          set -euo pipefail
+          # BlackHole 0.7.1 by Existential Audio, GPL-3.0. The sums are those of Homebrew's blackhole-2ch and blackhole-16ch.
+          mkdir -p "$RUNNER_TEMP/blackhole"
+          cd "$RUNNER_TEMP/blackhole"
+          for one in 2ch 16ch; do
+            curl -fsSL --retry 3 -o "$one.pkg" "https://existential.audio/downloads/BlackHole$one-0.7.1.pkg"
+          done
+          printf '%s  %s\n' \
+            57b540f27a3e29c37e310e01bee0fdfab76733087e47f997ef9dccf851400dcf 2ch.pkg \
+            57254e2f76cd40db7f3f715238b1a2cb2bd08819d38abf4087f2944f71a3641a 16ch.pkg | shasum -a 256 -c -
+          for one in 2ch 16ch; do sudo installer -pkg "$one.pkg" -target /; done
+          # macOS starts it again by itself, and then it knows them.
+          sudo killall coreaudiod || true
+          for _ in $(seq 30); do
+            found=$(system_profiler SPAudioDataType)
+            if grep -q "BlackHole 2ch" <<< "$found" && grep -q "BlackHole 16ch" <<< "$found"; then echo "$found"; exit 0; fi
+            sleep 1
+          done
+          echo "::warning::macOS does not list both sound cards"
+      - name: What may hear
+        if: matrix.part == 'devices'
+        run: |
+          python=$(python -c "import os, sys; print(os.path.realpath(sys.executable))")
+          app="$HOME/OddSnap.app/Contents/MacOS/OddSnap"
+          ffmpeg=$(python -c "import os, shutil; print(os.path.realpath(shutil.which('ffmpeg')))")
+          for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
+            for client in "'$python',1" "'$app',1" "'$ffmpeg',1" "'com.jasperdevs.oddsnap',0"; do
+              sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('kTCCServiceMicrophone', $client, 2, 4, 1, 0, 'UNUSED', 0);" ||
+                echo "::warning::kTCCServiceMicrophone stays as it is for $client in $db"
+            done
+          done
           sudo killall tccd || true
       - name: Use it
         timeout-minutes: 40

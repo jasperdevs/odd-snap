@@ -57,15 +57,23 @@ fn devices(flow: EDataFlow) -> Result<Vec<Device>> {
     unsafe {
         let all: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
         let list = all.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE)?;
-        let mut found = Vec::new();
-        for i in 0..list.GetCount()? {
-            let device = list.Item(i)?;
+        let id_of = |device: &IMMDevice| {
             let text = device.GetId()?;
             let id = text.to_string();
             CoTaskMemFree(Some(text.0.cast()));
+            Ok::<_, windows::core::Error>(id.ok())
+        };
+        let role = if flow == eRender { eMultimedia } else { eConsole };
+        let usual = all.GetDefaultAudioEndpoint(flow, role).ok().and_then(|device| id_of(&device).ok().flatten());
+        let mut found = Vec::new();
+        for i in 0..list.GetCount()? {
+            let device = list.Item(i)?;
+            let id = id_of(&device)?;
             let name = device.OpenPropertyStore(STGM_READ)?.GetValue(&PKEY_Device_FriendlyName)?.to_string();
-            found.extend(id.ok().map(|id| Device { id, name }));
+            found.extend(id.map(|id| Device { id, name }));
         }
+        // It is the one that is recorded when none is chosen, or when the chosen one is gone. The settings show the first then.
+        found.sort_by_key(|device| Some(&device.id) != usual.as_ref());
         Ok(found)
     }
 }

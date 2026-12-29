@@ -119,7 +119,8 @@ pub fn start(start: Start) -> bool {
     let keys: Vec<_> = keys.into_iter().zip(["_finishScroll", "_cancelScroll", "_scrollDown", "_takeFrame"]).enumerate()
         .map(|(i, ((key, name), word))| (FIRST_KEY + i as i32, word, key, name)).take(if manual { 4 } else { 3 }).collect();
     if !cfg!(target_os = "linux") || !shortcuts::take_for_now(&keys) {
-        // It gets the keys, until the user clicks into the page.
+        // It gets the keys, until the user clicks into the page. Escape always cancels.
+        shortcuts::take_for_now(&keys[1..2]);
         windows.take_keyboard();
     }
     let (ask, asked) = mpsc::channel();

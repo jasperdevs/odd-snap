@@ -113,7 +113,8 @@ impl oddsnap_pages::App for Pages {
             let has_ffmpeg = self.app.extras.has_ffmpeg().unwrap_or(devices.ffmpeg);
             facts.extend((!has_ffmpeg).then_some(Fact::NoFfmpeg));
             facts.extend((!devices.microphones.is_empty()).then_some(Fact::HasMicrophone));
-            facts.extend((!devices.outputs.is_empty()).then_some(Fact::HasAudioOutput));
+            // A Mac gives all of its sound together, and lists nothing to choose from.
+            facts.extend((cfg!(target_os = "macos") || !devices.outputs.is_empty()).then_some(Fact::HasAudioOutput));
             facts.extend((!devices.cameras.is_empty()).then_some(Fact::HasCamera));
         }
         facts.extend((self.app.program.copy.kind == Installed::Store).then_some(Fact::StoreVersion));
@@ -162,7 +163,8 @@ impl oddsnap_pages::App for Pages {
                 let values = self.app.values.borrow();
                 oddsnap_sounds::own::shown_name(sounds::pack(&values), values.text(sounds::OWN)).map(str::to_owned)
             }
-            "version" => Some(format!("OddSnap {}", updates::version(&self.app.program))),
+            // The title of the row says OddSnap.
+            "version" => Some(format!("{} \u{b7} {}", updates::version(&self.app.program), self.app.text("Free and open source screenshot tool"))),
             "update" => {
                 let row = updates::row(&self.app);
                 // The title of the row always says OddSnap.

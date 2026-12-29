@@ -264,8 +264,9 @@ fn save_as(app: &App, window: Handle, image: Rc<Image>, path: Option<PathBuf>) {
 pub(super) fn write(app: &App, image: Image, path: PathBuf) {
     let (settings, log) = (app.settings.borrow().clone(), app.log.clone());
     let own = content_code(&settings.language, &this_pc::language()).to_owned();
-    in_background(done, move || -> Done {
-        let is_pdf = path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("pdf"));
+    let is_pdf = path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("pdf"));
+    let tell: fn(&Rc<App>, Done) = if is_pdf { pdf_done } else { done };
+    in_background(tell, move || -> Done {
         let bytes = if is_pdf {
             let mut read = |part: &Image| reading::lines(part, &settings.ocr_language, &own);
             let words = Reader { longest_side: reading::longest_side(), read: &mut read }.words(&image, 2.0, false);
@@ -282,6 +283,14 @@ pub(super) fn write(app: &App, image: Image, path: PathBuf) {
         file_name::write(&path, &bytes).map_err(|why| why.to_string())?;
         Ok(path)
     });
+}
+
+/// It may come from the editor, so nothing is said about a preview.
+fn pdf_done(app: &Rc<App>, result: Done) {
+    match result {
+        Err(why) => app.tell_error("Save failed", "", &why),
+        saved => done(app, saved),
+    }
 }
 
 pub(super) fn done(app: &Rc<App>, done: Done) {

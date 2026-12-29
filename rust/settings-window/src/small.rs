@@ -300,6 +300,7 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
                 return 1;
             }
             (WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED, Some(window)) => {
+                reported(crate::look::fix_accent());
                 let new = Look::now(window.start.dark);
                 if window.look.replace(new) != new {
                     reported(colour(handle, window.root(), new));

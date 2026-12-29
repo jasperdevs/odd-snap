@@ -6,7 +6,7 @@
 //!   names <number of the process> --press <name>   as a screen reader presses it
 
 #[cfg(windows)]
-fn state(part: &windows::Win32::UI::Accessibility::IUIAutomationElement) -> String {
+fn state(part: &windows::Win32::UI::Accessibility::IUIAutomationElement, letters: Option<String>) -> String {
     use windows::Win32::UI::Accessibility::*;
     let mut state = Vec::new();
     // SAFETY: plain calls to Windows with what it gave before.
@@ -35,6 +35,9 @@ fn state(part: &windows::Win32::UI::Accessibility::IUIAutomationElement) -> Stri
         }
         if let Ok(now) = part.GetCurrentPatternAs::<IUIAutomationRangeValuePattern>(UIA_RangeValuePatternId).and_then(|p| p.CurrentValue()) {
             state.push(format!("number={now}"));
+        }
+        if let Some(letters) = letters {
+            state.push(format!("text={}", letters.replace(';', ",")));
         }
         // Last, because it can have anything in it.
         if let Ok(value) = part.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId).and_then(|p| p.CurrentValue()) {
@@ -88,6 +91,21 @@ fn main() -> windows::core::Result<()> {
         let windows = automation.GetRootElement()?.FindAll(TreeScope_Children, &mine)?;
         // Step by step, as Narrator goes. Asking for all at once leaves out what is in a window of the new kind.
         let walker = automation.ControlViewWalker()?;
+        // Narrator says the name of a button. What is written on it can be something else, and is only told this way.
+        let whole = automation.RawViewWalker()?;
+        let letters = |part: &IUIAutomationElement| {
+            if part.CurrentControlType().ok()? != UIA_ButtonControlTypeId {
+                return None;
+            }
+            let mut next = whole.GetFirstChildElement(part);
+            while let Ok(child) = next {
+                if child.CurrentControlType().ok()? == UIA_TextControlTypeId {
+                    return Some(child.CurrentName().ok()?.to_string());
+                }
+                next = whole.GetNextSiblingElement(&child);
+            }
+            None
+        };
         let end = std::time::Instant::now() + std::time::Duration::from_secs(15);
         if let Ok(focused) = automation.GetFocusedElement() {
             println!("keyboard: {} {}", focused.CurrentLocalizedControlType().unwrap_or_default(), focused.CurrentName().unwrap_or_default());
@@ -120,7 +138,7 @@ fn main() -> windows::core::Result<()> {
                 }
                 if has_state {
                     let name = plain(&part.CurrentName().unwrap_or_default().to_string());
-                    println!("{} {} {} {}\t{kind}\t{name}\t{}", place.left, place.top, place.right, place.bottom, state(&part));
+                    println!("{} {} {} {}\t{kind}\t{name}\t{}", place.left, place.top, place.right, place.bottom, state(&part, letters(&part)));
                     continue;
                 }
                 println!("{} {} {} {}\t{kind}\t{}", place.left, place.top, place.right, place.bottom, part.CurrentName().unwrap_or_default());

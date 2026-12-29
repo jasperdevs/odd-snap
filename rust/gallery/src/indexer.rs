@@ -58,7 +58,6 @@ struct Request {
     entries: Vec<Arc<Entry>>,
     language: String,
     only_changed: bool,
-    forget: bool,
 }
 
 #[derive(Default)]
@@ -108,20 +107,23 @@ impl Indexer {
     /// `entries` is all of history. With `only_changed` just the newest files are looked at, and those that the index
     /// does not know: for after a capture. The language is that of the setting.
     pub fn request(&self, entries: Vec<Arc<Entry>>, language: &str, only_changed: bool) {
-        self.add(Request { entries, language: language.into(), only_changed, forget: false });
+        self.add(Request { entries, language: language.into(), only_changed });
     }
 
-    /// Everything is read again from the beginning.
-    pub fn read_again(&self, entries: Vec<Arc<Entry>>, language: &str) {
-        self.add(Request { entries, language: language.into(), only_changed: false, forget: true });
+    /// Everything is read again from the beginning. When that fails, everything is as it was.
+    pub fn read_again(&self, entries: Vec<Arc<Entry>>, language: &str) -> Result<(), Error> {
+        let images: Vec<_> = entries.iter().filter(|e| e.kind == Kind::Image).cloned().collect();
+        self.0.index.forget(&images)?;
+        self.add(Request { entries, language: language.into(), only_changed: false });
+        Ok(())
     }
 
     fn add(&self, new: Request) {
         let mut state = self.0.state();
         let before = state.waiting.take();
-        let (all, forget) = before.map_or((false, false), |b| (!b.only_changed, b.forget));
+        let all = before.is_some_and(|before| !before.only_changed);
         // A check of everything that still waits is not lost.
-        state.waiting = Some(Request { only_changed: new.only_changed && !all, forget: new.forget || forget, ..new });
+        state.waiting = Some(Request { only_changed: new.only_changed && !all, ..new });
         drop(state);
         self.0.news.notify_all();
     }
@@ -180,9 +182,6 @@ fn work(shared: &Shared) {
 
 fn run(shared: &Shared, request: &Request) -> Result<(), Error> {
     let images: Vec<_> = request.entries.iter().filter(|e| e.kind == Kind::Image).cloned().collect();
-    if request.forget {
-        shared.index.forget(&images)?;
-    }
     let pending = shared.index.to_read(&images, &request.language, request.only_changed, shared.reads.now());
     if pending.is_empty() {
         shared.say(Status::Ready);
@@ -353,7 +352,7 @@ mod tests {
         indexer.request(entries.clone(), "de", true);
         assert!(indexer.wait(LONG));
         assert_eq!(seen.lock().unwrap().paths.len(), 60);
-        indexer.read_again(entries, "de");
+        indexer.read_again(entries, "de").unwrap();
         assert!(indexer.wait(LONG));
         assert_eq!(seen.lock().unwrap().paths.len(), 90);
     }

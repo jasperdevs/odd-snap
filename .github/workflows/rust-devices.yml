@@ -5,7 +5,7 @@ name: Rust devices
 on:
   push:
     branches: ["claude/rust-**"]
-    paths: ["rust/**", "!rust/scripts/wayland.sh", "!rust/scripts/desktop.py", "!rust/scripts/use/**", "!rust/scripts/use_linux/**", "!rust/scripts/use_mac/**", ".github/workflows/rust-devices.yml"]
+    paths: ["rust/**", "!rust/scripts/wayland.sh", "!rust/scripts/desktop.py", "!rust/scripts/use/**", "!rust/scripts/use_linux/**", "!rust/scripts/use_mac/**", "rust/scripts/use/devices.py", "rust/scripts/use/run.py", "rust/scripts/use/base.py", ".github/workflows/rust-devices.yml"]
   workflow_dispatch:
 
 permissions:
@@ -127,5 +127,98 @@ jobs:
         if: always()
         with:
           name: Devices ${{ matrix.system.name }}
+          path: pictures/
+          if-no-files-found: ignore
+
+  # The app that people get, used with the mouse and the keys. See rust/scripts/use/devices.py.
+  app:
+    runs-on: windows-latest
+    name: The app to use
+    timeout-minutes: 60
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install -q pillow numpy pywin32
+      - id: parts
+        run: |
+          parts=$(python scripts/use/run.py --shares devices)
+          echo "$parts"
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-1.95.0-use-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}-devices
+          restore-keys: rust-1.95.0-use-${{ hashFiles('rust/Cargo.lock') }}-
+      - name: Build
+        timeout-minutes: 45
+        env:
+          ODDSNAP_RELEASED: 1
+          ODDSNAP_VERSION: 0.11.5
+          CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+          CARGO_PROFILE_RELEASE_STRIP: none
+        run: |
+          cargo build --locked --release -p oddsnap-windows
+          cargo build --locked --release -p oddsnap-desktop --example names
+          mkdir -p "$GITHUB_WORKSPACE/built"
+          cp target/release/oddsnap-rust.exe "$GITHUB_WORKSPACE/built/OddSnap.exe"
+          cp target/release/oddsnap_rust.pdb target/release/examples/names.exe "$GITHUB_WORKSPACE/built/"
+      - name: FFmpeg
+        run: |
+          choco install ffmpeg -y --no-progress | tail -2
+          cp "$(find /c/ProgramData/chocolatey/lib/ffmpeg -name ffmpeg.exe | head -1)" "$(find /c/ProgramData/chocolatey/lib/ffmpeg -name ffprobe.exe | head -1)" "$GITHUB_WORKSPACE/built/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Built
+          path: built/
+          compression-level: 1
+
+  use:
+    needs: app
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJson(needs.app.outputs.parts) }}
+    runs-on: windows-latest
+    name: Use ${{ matrix.part }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Built
+          path: C:/built
+      - run: python -m pip install -q pillow numpy pywin32
+      - name: A second monitor, a microphone and a camera
+        timeout-minutes: 12
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "::warning::The screen stays as it is: $_" }
+          rust/scripts/devices.ps1
+      - name: Use it
+        timeout-minutes: 42
+        env:
+          PYTHONUTF8: 1
+        run: |
+          New-Item -ItemType Directory -Force C:/use/program, C:/use/ffmpeg | Out-Null
+          Copy-Item C:/built/OddSnap.exe C:/use/program
+          Move-Item C:/built/ff*.exe C:/use/ffmpeg
+          $env:PATH += ';C:\use\ffmpeg'
+          python -u rust/scripts/use/run.py "${{ matrix.part }}" --program C:/use/program/OddSnap.exe --names C:/built/names.exe --pictures pictures
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Use ${{ matrix.part }}
           path: pictures/
           if-no-files-found: ignore

@@ -246,13 +246,13 @@ def _(t):
 
 
 class Above:
-    """A window that wants to be on top of the capture screen, again and again, as a game does it."""
+    """The window that was in front wants to be on top of the capture screen, again and again, as a game does it."""
 
     def __enter__(self):
-        return self.windows
+        return self.window
 
     def __exit__(self, *_):
-        self.windows.__exit__(None, None, None)
+        win32gui.SetWindowPos(self.window, win32con.HWND_NOTOPMOST, 0, 0, 0, 0, win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | win32con.SWP_NOACTIVATE)
 
 
 def is_above_again(t):
@@ -260,11 +260,10 @@ def is_above_again(t):
     overlay = t.app.overlay().handle
     same("what is on top", top(), overlay)
     above = Above()
-    above.windows = Windows({})
-    above.windows.__enter__()
+    above.window = t.page.window
     try:
         for _ in range(3):
-            win32gui.SetWindowPos(above.windows.handles[0], win32con.HWND_TOPMOST, 0, 0, 0, 0, win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | win32con.SWP_NOACTIVATE)
+            win32gui.SetWindowPos(above.window, win32con.HWND_TOPMOST, 0, 0, 0, 0, win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | win32con.SWP_NOACTIVATE)
             wait("the capture screen is above it", lambda: top() == overlay, 1, 0.03)
     except BaseException:
         above.__exit__()
@@ -1341,15 +1340,15 @@ CODE_128 = next(one for one in CODES if one[1] == "CODE_128")
 def _(t):
     rows = lambda: [(row["text"], row["format"]) for row in t.app.history("code_entries")]
     for keeps in (True, False):
-        t.app.start(PLAIN | {"SaveHistory": keeps})
-        before = len(rows())
+        t.app.start(PLAIN | {"SaveHistory": keeps}, is_new=keeps)
+        before = sorted(rows())
         same("all of the QR code is copied", scan(t, code_picture(*LONG_QR, size=5)), LONG_TEXT)
         same("what the message says", t.app.message("QR Code copied"), LONG_TEXT[:100] + "...")
         true("with a picture", t.app.part("Inline toast preview", "Inline toast preview image", window="OddSnap"))
         t.app.calm()
         same("the barcode is copied", scan(t, code_picture(*CODE_128[3:])), CODE_128[2])
         time.sleep(1)
-        same("new in history", rows()[before:], [(LONG_TEXT, "QR_CODE"), (CODE_128[2], "CODE_128")] if keeps else [])
+        same("in history", sorted(rows()), sorted([(LONG_TEXT, "QR_CODE"), (CODE_128[2], "CODE_128")]) if keeps else before)
 
 
 @check("the title for a code", "Scan: the title says QR Code or Barcode, and copied or found", errors=True, settings=PLAIN)

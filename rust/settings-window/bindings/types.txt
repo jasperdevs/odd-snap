@@ -123,3 +123,5 @@ Windows.Win32.UI.Shell.FOS_FORCEFILESYSTEM
 Windows.Win32.UI.Shell.FOS_PICKFOLDERS
 Windows.Win32.UI.Shell.IFileOpenDialog
 !Windows.Foundation.Numerics
+Windows.UI.Color
+Windows.UI.Xaml.Media.SolidColorBrush

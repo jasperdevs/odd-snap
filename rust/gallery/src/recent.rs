@@ -123,7 +123,7 @@ impl Recent {
     pub fn place(work: Rect, scale: f32) -> Shown {
         let px = |n: i32| (n as f32 * scale).round() as i32;
         let (w, h) = (px(400).min(work.w - px(24)), px(640).min(work.h - px(24)));
-        Shown { place: Rect::new(work.right() - w - px(12), work.y + px(12), w, h), least: (px(340).min(w), px(320).min(h)), widest: px(520) }
+        Shown { place: Rect::new(work.right() - w - px(12), work.y + px(12), w, h), least: (px(340).max(320).min(w), px(320).max(240).min(h)), widest: px(520) }
     }
 
     /// For another monitor, theme or language.

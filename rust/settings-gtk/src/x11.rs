@@ -55,6 +55,30 @@ pub fn keep_above(window: &gtk4::Window) {
     let _ = send();
 }
 
+/// In the middle of the monitor with the mouse, as far as the panels of the desktop leave it free.
+pub fn to_middle(window: &gtk4::Window) {
+    let number = number(window) as u32;
+    if number == 0 {
+        return;
+    }
+    let (all, dots) = (RootExt::display(window).monitors(), window.scale_factor());
+    let monitors = (0..all.n_items()).filter_map(|n| all.item(n)?.downcast::<gtk4::gdk::Monitor>().ok());
+    let send = || {
+        let (server, screen) = x11rb::connect(None).ok()?;
+        let mouse = server.query_pointer(server.setup().roots[screen].root).ok()?.reply().ok()?;
+        let (x, y) = (i32::from(mouse.root_x) / dots, i32::from(mouse.root_y) / dots);
+        let monitor = monitors.into_iter().find(|monitor| monitor.geometry().contains_point(x, y))?;
+        let area = monitor.downcast_ref::<X11Monitor>().map_or_else(|| monitor.geometry(), |monitor| monitor.workarea());
+        let size = server.get_geometry(number).ok()?.reply().ok()?;
+        let middle = |from: i32, room: i32, size: u16| from * dots + ((room * dots - i32::from(size)) / 2).max(0);
+        let at = (middle(area.x(), area.width(), size.width), middle(area.y(), area.height(), size.height));
+        server.configure_window(number, &ConfigureWindowAux::new().x(at.0).y(at.1)).ok()?;
+        server.sync().ok()
+    };
+    // The window then is where the system puts it.
+    let _ = send();
+}
+
 /// Into the corner at the bottom right of what the panels of the desktop leave free. `edge` is how far from it.
 pub fn to_corner(window: &gtk4::Window, edge: i32) {
     let number = number(window) as u32;

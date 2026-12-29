@@ -468,11 +468,12 @@ def drop_files(window, files):
 
 @check("files dropped on the editor", "Drop a file on the window to add it on top; only the first of several", settings={"AutoPinPreviews": True})
 def _(t):
+    e = opened(t)
+    before = len(t.files())
     t.app.capture()
     drag(300, 300, 420, 380)
     t.app.no_overlay()
-    t.file()
-    e = opened(t)
+    t.file(count=before + 1)
     # By hand: the preview of the capture gives its file.
     card = wait("the preview", lambda: t.app.find("Toast preview image"))
     true("the preview is beside the editor", card.left > e.client[0] + e.client[2])
@@ -496,10 +497,10 @@ def _(t):
 def _(t):
     white = lambda found: int((found == 255).all(axis=-1).sum())
     e = opened(t, look=LOOK)
-    true("a white line on a large one", white(look_of(e, "Blue")) > 500)
+    true("a white line on a large one", white(look_of(e, "OddSnap blue")) > 500)
     e.close()
     e = opened(t, flat(200, 120), look=LOOK)
-    found = look_of(e, "Blue")
+    found = look_of(e, "OddSnap blue")
     true(f"it is small: {found.shape}", 120 < found.shape[0] < 200)
     same("white on a small one", white(found), 0)
     true("and it is blue", found[1, 1][2] > found[1, 1][0] + 60)
@@ -640,6 +641,16 @@ def _(t):
     same("the line could be taken away", at(Image.open(new).convert("RGB"), 130, 60), GRAY)
 
 
+def looks_after_them(t):
+    """It does that when history is used for the first time."""
+    t.app.start(t.app.settings())
+    before = len(t.files())
+    t.app.capture()
+    drag(300, 300, 420, 380)
+    t.app.no_overlay()
+    t.file(count=before + 1)
+
+
 @check("drawings of pictures that are gone", "Drawings of missing pictures are deleted after 30 days")
 def _(t):
     file, drawing = with_a_line(t)
@@ -658,7 +669,7 @@ def _(t):
 
     old, newer = another("A" * 64, CAPTURES / "gone.png"), another("B" * 64, CAPTURES / "gone.png")
     days(old, 31), days(newer, 29), days(drawing, 90)
-    t.app.start(t.app.settings())
+    looks_after_them(t)
     wait("the old one is gone", lambda: not old.exists(), 15)
     time.sleep(1)
     same("the one that is newer, and one with its picture", (newer.exists(), drawing.exists()), (True, True))
@@ -676,7 +687,7 @@ def _(t):
                 # Windows does not write what is empty.
                 file.truncate(400_000_000)
             os.utime(name, (time.time() - (3 - n) * 3600,) * 2)
-        t.app.start(t.app.settings())
+        looks_after_them(t)
         wait("the oldest is gone", lambda: not names[0].exists(), 15)
         time.sleep(1)
         same("the other two", [name.exists() for name in names[1:]], [True, True])

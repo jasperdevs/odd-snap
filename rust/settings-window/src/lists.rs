@@ -442,6 +442,10 @@ impl Window {
         let at = now.Position()?;
         let is_held = now.Properties()?.IsLeftButtonPressed()?;
         let Some(mut moving) = self.moving.get().filter(|moving| is_held && moving.button == button) else {
+            // The mouse was pressed somewhere else, and only comes by.
+            if is_held && !element.cast::<ButtonBase>()?.IsPressed()? {
+                return Ok(());
+            }
             self.moving.set(Some(Moving { button, from: at, to: at, step: Step::Waits }));
             return Ok(());
         };

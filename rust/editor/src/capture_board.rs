@@ -237,6 +237,12 @@ impl CaptureBoard {
                 let mut step = Step::from(self.screen.pointer_moved(p));
                 if self.screen.bar().area != before {
                     let screen = &self.screen;
+                    let is_other = screen.look().scale != self.look.scale;
+                    self.look = screen.look();
+                    if let Some(change) = self.board.as_mut().filter(|_| is_other).map(|board| board.set_look(screen.look())) {
+                        step = step.and(self.follow(change));
+                    }
+                    let screen = &self.screen;
                     if let Some(change) = self.board.as_mut().map(|board| place_bar(board, screen)) {
                         step = step.and(self.follow(change));
                     }
@@ -307,7 +313,8 @@ impl CaptureBoard {
         }
         self.screen.set_shift(held.shift);
         let has_menu = self.screen.has_menu();
-        if !self.screen.has_prompt() {
+        // An area that is being changed is taken or not, and no letter is a tool then.
+        if !self.screen.has_prompt() && !self.screen.is_adjusting() {
             let step = match &self.board {
                 Some(_) if !self.screen.is_choosing() && !has_menu => self.on_board(|board| board.key(code, held, now)),
                 _ => {
@@ -393,7 +400,7 @@ mod tests {
             let all = Rect::new(0, 0, width, height);
             let own = options(false);
             let bar = Bar::new(&ALL, &PINNED, all, oddsnap_core::bar::Side::Top, &look(true));
-            let how = capture::Options { magnifier: false, guides: false, center_shape: CenterShape::Free, monitors: vec![all], works: vec![], origin: Point { x: 0, y: 0 }, right_to_left: false, adjust: None, prompt: None };
+            let how = capture::Options { magnifier: false, guides: false, center_shape: CenterShape::Free, monitors: vec![all], works: vec![], looks: vec![], origin: Point { x: 0, y: 0 }, right_to_left: false, adjust: None, prompt: None };
             let screen = CaptureScreen::new(width, height, bar, look(true), how, own.fonts.clone());
             let make = Box::new(|| options(false));
             let mut on = Self {

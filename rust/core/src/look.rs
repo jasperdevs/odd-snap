@@ -135,6 +135,12 @@ fn on(color: Color) -> Color {
     if light > 165.0 { Color::rgb(part(color.r), part(color.g), part(color.b)) } else { Color::rgb(255, 255, 255) }
 }
 
+/// The accent color of Windows as OddSnap uses it, with black on it when it is dark, and else white.
+pub fn readable_accent(accent: Color, dark: bool) -> Color {
+    let ink = if dark { 0 } else { 255 };
+    readable(accent, Color::rgb(ink, ink, ink), 255 - ink)
+}
+
 /// What is on a very dark or very pale accent could not be read, so such a one gets moved towards white or black just
 /// far enough. Ordinary accents stay as they are.
 fn readable(accent: Color, on: Color, towards: u8) -> Color {
@@ -160,6 +166,14 @@ pub fn contrast(a: Color, b: Color) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn text_on_the_accent_can_be_read() {
+        let (blue, light_blue) = (Color::rgb(0, 95, 184), Color::rgb(76, 194, 255));
+        assert_eq!((readable_accent(blue, false), readable_accent(light_blue, true)), (blue, light_blue));
+        assert!(contrast(readable_accent(Color::rgb(250, 245, 200), false), Color::rgb(255, 255, 255)) >= 5.0);
+        assert!(contrast(readable_accent(Color::rgb(12, 10, 40), true), Color::rgb(0, 0, 0)) >= 5.0);
+    }
 
     #[test]
     fn a_contrast_theme_uses_only_its_own_colors() {

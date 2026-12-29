@@ -91,8 +91,12 @@ def thick(picture, x, top, bottom, wide=20):
 
 def kept(file, seconds=6.0):
     """What was kept so that the drawings can be changed: as the file has it, with places counted from the corner of the picture."""
-    place = DATA / "drawings" / f"{hashlib.sha256(Path(file).read_bytes()).hexdigest().upper()}.drawing"
-    wait("the kept drawings", place.exists, seconds)
+    place = lambda: DATA / "drawings" / f"{hashlib.sha256(Path(file).read_bytes()).hexdigest().upper()}.drawing"
+    try:
+        wait("the kept drawings", lambda: place().exists(), seconds)
+    except Fail as why:
+        raise Fail(f"{why} of {file}: {place().name[:12]}, but there are {[one.name[:12] for one in (DATA / 'drawings').glob('*')]}") from None
+    place = place()
     time.sleep(0.1)
     with zipfile.ZipFile(place) as parts:
         all_of_it = json.loads(parts.read("drawing.json").decode("utf-8-sig"))

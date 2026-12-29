@@ -83,8 +83,8 @@ def label(t, name):
     """What is written on the button with this name."""
     parts = t.app.parts(SETTINGS)
     one = next((part for part in parts if part.name == name and part.is_shown and BUTTON(part)), None)
-    if one is None:
-        return None
+    if one is None or one.letters:
+        return one and one.letters
     inner = [part.name for part in parts if part is not one and part.is_shown and part.name != name and settings_page.is_in(part, one.area)]
     return inner[0] if inner else name
 
@@ -431,7 +431,11 @@ def _(t):
         true("it goes on", copy.is_running() and copy.windows("Edit picture"))
         user32.ShowWindow(editor.handle, 9)
         setup.bring(editor.handle)
+        # The first one lets go of the rectangle.
         keys("esc")
+        time.sleep(0.4)
+        if not copy.windows(title):
+            keys("esc")
         copy.window(title)
         setup.press(tools, "Discard", title)
         copy.no_window("Edit picture")
@@ -568,12 +572,11 @@ def _(t):
     with World(t):
         t.app.start(QUIET_START)
         pane = Pane(t, "About")
-        text = pane.see("Free and open source screenshot tool", TEXT)
         pane.scroll(-60)
-        pane.read()
-        text = pane.visible("Free and open source screenshot tool", TEXT)
-        name = next((part for part in pane.all if part.is_shown and TEXT(part) and re.fullmatch(r"OddSnap v\d+\.\d+\.\d+", part.name) and abs(part.top - text.top) < 60), None)
-        true("the version", name)
+        says_all = lambda part: part.is_shown and TEXT(part) and re.fullmatch(r"v\d+\.\d+\.\d+ \u00b7 Free and open source screenshot tool", part.name)
+        text = wait("the version and what it is", lambda: next((part for part in pane.read() if says_all(part)), None))
+        name = next((part for part in pane.all if part.is_shown and TEXT(part) and part.name == "OddSnap" and 0 < text.top - part.top < 60), None)
+        true("the name over it", name)
         below = [part.name for part in pane.all if part.is_shown and part.left > pane.area[0] + 240 and part.top > text.bottom and part.bottom < pane.area[3]]
         same("what is below", below, [])
         left, top = min(name.left, text.left), min(name.top, text.top)
@@ -582,19 +585,16 @@ def _(t):
         true("there is a picture beside or over it", any(len(numpy.unique(pixels(logo).reshape(-1, 3), axis=0)) > 12 for logo in logos))
 
 
-@check("the demo from the About page", "How it works opens a moving demo with 4 steps", "Clicking a step in the demo jumps to it", "The demo shows your real capture shortcut", "The demo loops every 12.8 seconds", settings={"DisableAnimations": False})
+@check("the demo from the About page", "How it works opens a moving demo with 4 steps", "Clicking a step in the demo jumps to it", "The demo loops every 12.8 seconds", settings={"DisableAnimations": False})
 def _(t):
     user32.SystemParametersInfoW(0x1043, 0, ctypes.c_void_p(1), 0)
-    keys_of = {"HotkeyModifiers": 3, "HotkeyKey": 0x4B}
     with World(t):
-        t.app.start(QUIET_START | {"DisableAnimations": False} | keys_of)
+        t.app.start(QUIET_START | {"DisableAnimations": False})
         setup.open_about(t)
         t.app.press("How it works", window=SETTINGS)
         window = t.app.window(setup.HOW)
         setup.bring(window.handle)
         found = setup.steps(t, setup.HOW)
-        text = t.app.text(setup.HOW)
-        true(f"the own shortcut: {text[:300]}", all(key in text for key in ("Ctrl", "Alt", "K")))
         move(5, 500)
         # Each time the first step gets the mark.
         starts, last, end = [], setup.marked(found), time.time() + 30
@@ -613,10 +613,10 @@ def _(t):
             same(f"the mark after a click on step {n + 1}", setup.marked(found), n)
 
 
-@check("the demo without animations from the About page", "With animations off each demo step is a still picture")
+@check("the demo without animations from the About page", "With animations off each demo step is a still picture", "The demo shows your real capture shortcut")
 def _(t):
     with World(t):
-        t.app.start(QUIET_START)
+        t.app.start(QUIET_START | editor.READS | {"HotkeyModifiers": 3, "HotkeyKey": 0x4B})
         setup.open_about(t)
         t.app.press("How it works", window=SETTINGS)
         setup.bring(t.app.window(setup.HOW).handle)
@@ -628,6 +628,10 @@ def _(t):
             pictures.append(screen(area))
         for n in range(3):
             true(f"steps {n + 1} and {n + 2} are not the same", differs(pictures[n], pictures[n + 1]) > 0.002)
+        for window in t.app.windows(setup.HOW) + t.app.windows(SETTINGS):
+            win32gui.PostMessage(window.handle, win32con.WM_CLOSE, 0, 0)
+        text = editor.says(t, pictures[0])
+        true(f"the own shortcut: {text}", all(key in text for key in ("Ctrl", "Alt", "K")))
 
 
 @check("looking for updates by itself is a choice", "Automatically check for updates: on or off, default on")
@@ -693,8 +697,14 @@ class Programs:
         self.stopped = []
         self.starts_with = ffmpeg
 
+    def end_stands(self):
+        """One that has to take too long is still there."""
+        for name in ("winget", "py"):
+            subprocess.run(["taskkill", "/F", "/T", "/IM", f"{name}.exe"], capture_output=True)
+
     def __enter__(self):
         self.t.app.stop()
+        self.end_stands()
         self.folder = Path(self.t.app.program).parent
         shutil.rmtree(STANDS, ignore_errors=True)
         (STANDS / "temp").mkdir(parents=True)
@@ -721,6 +731,7 @@ class Programs:
         os.environ.update(self.before)
         self.t.app.stop()
         self.line.close()
+        self.end_stands()
         for name in ("winget", "py"):
             for _ in range(20):
                 try:
@@ -852,13 +863,13 @@ def row_button(t, title):
     """The button in the row of FFmpeg or Python."""
     parts = [part for part in t.app.parts(SETTINGS) if part.is_shown]
     rows = [part for part in parts if part.name == title and part.kind != "list item"]
-    buttons = [part for part in parts if BUTTON(part) and part.name in ROW_LABELS]
+    buttons = [part for part in parts if BUTTON(part) and (part.letters or part.name) in ROW_LABELS]
     return next((button for row in rows for button in buttons if -20 < button.middle[1] - row.middle[1] < 40 and button.left > row.left), None)
 
 
 def row_label(t, title, wanted, seconds=10):
     try:
-        return wait(f"the button of {title} says {wanted}", lambda: (button := row_button(t, title)) and button.name == wanted and button, seconds, 0.15)
+        return wait(f"the button of {title} says {wanted}", lambda: (button := row_button(t, title)) and (button.letters or button.name) == wanted and button, seconds, 0.15)
     except Fail as why:
         raise Fail(f"{why}: {row_button(t, title)}; {t.app.text(SETTINGS)[-600:]}") from None
 
@@ -1453,12 +1464,13 @@ def _(t):
         with reading.Shown(t, reading.text_picture([reading.FOX])) as shown:
             reading.take(t, "text", shown.place)
             t.app.window("Textaufnahme", 15)
+        time.sleep(1)
         t.app.press("\u00dcbersetzen", window="Textaufnahme", kind="button")
         wait("Google is asked", lambda: world.asked, 10)
         true(f"into German: {world.asked[0].body}", b"target=de" in world.asked[0].body)
 
 
-@check("Google Translate does not answer", "Google gives up after 30 seconds")
+@check("Google Translate does not answer", "Google gives up after 30 seconds", errors=True)
 def _(t):
     left = threading.Event()
     with World(t, {"translation.googleapis.com": lambda one: left.wait(80) and None}) as world:
@@ -1484,7 +1496,8 @@ def _(t):
     t.app.press("Translate from", window=reading.WINDOW, kind="button")
     seen = []
     for _ in range(30):
-        now = [part.name for part in t.app.parts() if part.kind == "list item" and part.is_shown]
+        # A list that is closed tells its own choice too.
+        now = [part.name for part in t.app.parts() if part.kind == "list item" and part.is_shown and part.name != "Local model"]
         new = [name for name in now if name not in seen]
         seen += new
         if not new and seen:
@@ -1672,7 +1685,8 @@ def _(t):
 def _(t):
     t.app.capture()
     first = t.app.overlay()
-    for command in ("capture", "text", "color"):
+    # Another tool is chosen in the one that is open.
+    for command in ("text", "color", "capture"):
         t.app.run(command)
     time.sleep(1)
     w, h = monitor()

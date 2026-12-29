@@ -141,6 +141,8 @@ pub fn open(start: Small) -> Result<()> {
             }
             if is_quiet {
                 with(id, Window::go_to_corner);
+            } else {
+                x11::to_middle(window.upcast_ref());
             }
         });
     });
@@ -867,7 +869,7 @@ impl Window {
             _ => None,
         });
         if let Some(keys) = shown {
-            relabel(button, keys);
+            relabel(&button, keys);
         }
     }
 

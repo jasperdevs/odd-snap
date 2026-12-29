@@ -2087,6 +2087,8 @@ def buttons_are(t, **wanted):
         wait("the setting", lambda: all(buttons_now(t)[key] == value for key, value in wanted.items()))
     except Fail:
         raise Fail(f"the buttons are {({key: buttons_now(t)[key] for key in wanted})}, not {wanted}") from None
+    # It is saved before the page shows it.
+    time.sleep(0.4)
 
 
 def spots(t):

@@ -154,6 +154,8 @@ fn not_too_long(name: &str) -> &str {
     name[..end].trim_end()
 }
 
+const FEW: u32 = 20;
+
 /// `is_taken`: something else is about to get this name.
 pub fn available_beside(folder: &Path, name: &str, ending: &str, is_taken: &dyn Fn(&Path) -> bool) -> PathBuf {
     let is_free = |path: &Path| !path.exists() && !is_taken(path);
@@ -162,9 +164,16 @@ pub fn available_beside(folder: &Path, name: &str, ending: &str, is_taken: &dyn 
     if is_free(&first) {
         return first;
     }
-    (2..10_000)
-        .map(|i| folder.join(format!("{name} ({i}).{ending}")))
-        .find(|path| is_free(path))
+    let numbered = |i: u32| format!("{name} ({i}).{ending}");
+    let first = (2..FEW).map(|i| folder.join(numbered(i))).find(|path| is_free(path));
+    // Asking for thousands of files one by one takes seconds. The whole list comes at once.
+    let list = || std::fs::read_dir(folder).into_iter().flatten().flatten().map(|file| file.file_name().to_string_lossy().to_lowercase());
+    let from_list = || {
+        let there: std::collections::HashSet<String> = list().collect();
+        (FEW..10_000).map(numbered).filter(|name| !there.contains(&name.to_lowercase())).map(|name| folder.join(name)).find(|path| is_free(path))
+    };
+    first
+        .or_else(from_list)
         .unwrap_or_else(|| folder.join(format!("{name} ({}{}).{ending}", random(), random())))
 }
 
@@ -236,6 +245,23 @@ mod tests {
         assert_eq!(format("shot_{w}{h}{aspect}", &nothing), "shot");
         assert_eq!(format("shot_{process}", &nothing), "shot_unknown");
         assert!((0..20).map(|_| random()).collect::<std::collections::HashSet<_>>().len() > 15);
+    }
+
+    #[test]
+    fn a_folder_full_of_the_same_name_is_no_problem() {
+        let root = std::env::temp_dir().join(format!("oddsnap-rust-{}-{}", std::process::id(), random()));
+        std::fs::create_dir_all(&root).unwrap();
+        let there = std::iter::once("a.png".to_owned()).chain((2..60).map(|i| format!("A ({i}).PNG")));
+        there.for_each(|name| std::fs::write(root.join(name), b"1").unwrap());
+        // Where large and small letters are the same, 60 is the first that is free. Elsewhere 2 would be too.
+        let next = available_beside(&root, "a", "png", &|path| cfg!(not(windows)) && path.ends_with("a (2).png"));
+        assert_eq!(next, root.join(if cfg!(windows) { "a (60).png" } else { "a (3).png" }));
+        (60..10_000).for_each(|i| std::fs::write(root.join(format!("a ({i}).png")), b"1").unwrap());
+        if cfg!(windows) {
+            let name = available(&root, "a", "png").file_name().unwrap().to_string_lossy().into_owned();
+            assert!(name.len() > "a (9999).png".len(), "{name}");
+        }
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

@@ -268,6 +268,8 @@ pub fn microphone(device: Option<String>) -> Box<dyn SoundSource> {
 const DEVICES: u32 = 0x6465_7623;
 const STREAMS: u32 = 0x7374_6D23;
 const NAME: u32 = 0x6C6E_616D;
+/// `dIn `
+const USUAL_INPUT: u32 = 0x6449_6E20;
 const ID: u32 = 0x7569_6420;
 const GLOBAL: u32 = 0x676C_6F62;
 const INPUT: u32 = 0x696E_7074;
@@ -306,6 +308,11 @@ pub fn microphones() -> Vec<Device> {
         return Vec::new();
     }
     devices.truncate(size as usize / size_of::<u32>());
+    // The settings show the first one when none is chosen.
+    let (mut usual, mut size) = (0u32, size_of::<u32>() as u32);
+    // SAFETY: there is room for the number of a device.
+    unsafe { AudioObjectGetPropertyData(SYSTEM, NonNull::from(&address(USUAL_INPUT, GLOBAL)), 0, null(), NonNull::from(&mut size), NonNull::from(&mut usual).cast()) };
+    devices.sort_by_key(|device| *device != usual);
     let hears = |device: &u32| size_of_property(*device, &address(STREAMS, INPUT)) > 0;
     devices.into_iter().filter(hears).filter_map(|device| {
         let id = text_of(device, ID)?;

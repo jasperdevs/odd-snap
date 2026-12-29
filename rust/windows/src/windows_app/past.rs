@@ -34,12 +34,18 @@ pub(super) fn forget_old(app: &App) {
 pub(super) fn read_again(app: &App) {
     let language = app.values.borrow().text("OcrLanguageTag").to_owned();
     with_index(app, move |app| {
-        let Some(indexer) = app.indexer.borrow().clone() else {
-            let body = "OddSnap could not reset the image search index. Existing search data was left in place. Try again from Settings.";
-            return app.tell_error("Reset index failed", body, "");
+        let told = |app: &App, result: Result<(), String>| match result {
+            Ok(()) => app.tell("Image indexes reset", "Screenshot search will rebuild in the background."),
+            Err(why) => {
+                let body = "OddSnap could not reset the image search index. Existing search data was left in place. Try again from Settings.";
+                app.tell_error("Reset index failed", body, &why);
+            }
         };
-        app.history.jobs().run(move |history| indexer.read_again(history.entries_of(&[Captured::Image]), &language));
-        app.tell("Image indexes reset", "Screenshot search will rebuild in the background.");
+        let Some(indexer) = app.indexer.borrow().clone() else { return told(app, Err(String::new())) };
+        app.history.jobs().run(move |history| {
+            let result = indexer.read_again(history.entries_of(&[Captured::Image]), &language).map_err(|why| why.to_string());
+            run_here(move |app| told(app, result));
+        });
     });
 }
 

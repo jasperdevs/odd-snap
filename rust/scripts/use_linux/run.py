@@ -27,6 +27,13 @@ asked = options.parse_args()
 AT_ONCE = 25
 sys.path.insert(0, str(HERE))
 
+# Needs the monitors, the microphone and the camera that rust-desktops.yml makes, so it only runs where they are.
+WITH_DEVICES = ["devices"] if (HERE / "devices.py").exists() else []
+
+
+def file_of(part):
+    return part if part in WITH_DEVICES else f"part_{part}"
+
 
 def tick(line, seen):
     """The line with its new mark. Marks of other systems stay."""
@@ -52,9 +59,9 @@ if asked.tick is not None:
 elif asked.shares or asked.look:
     import base
     all_shares = []
-    for part in PARTS:
+    for part in [asked.part] if asked.part else PARTS + WITH_DEVICES * asked.look:
         before = len(base.CHECKS)
-        importlib.import_module(f"part_{part}")
+        importlib.import_module(file_of(part))
         count = -(-(len(base.CHECKS) - before) // AT_ONCE)
         all_shares += [f"{part} {i + 1} of {count}" for i in range(count)] if count > 1 else [part]
     if asked.shares:
@@ -81,7 +88,7 @@ else:
         sys.exit("This uses the mouse and the keys. It is only for a machine of GitHub.")
     import base
     part, *share = asked.part.split()
-    importlib.import_module(f"part_{part}")
+    importlib.import_module(file_of(part))
     if share:
         i, count, whole = int(share[0]) - 1, int(share[2]), len(base.CHECKS)
         base.CHECKS[:] = base.CHECKS[whole * i // count:whole * (i + 1) // count]

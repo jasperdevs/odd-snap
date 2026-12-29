@@ -159,8 +159,11 @@ fn explain(calls: &Calls, error: c_int) -> String {
 
 /// The library has no simple way to ask for these. The tool that comes with it has.
 pub fn devices(inputs: bool) -> Vec<Device> {
-    let list = programs::find("pactl").and_then(|pactl| programs::run(&pactl, &["-f", "json", "list", if inputs { "sources" } else { "sinks" }], Duration::from_secs(3)));
-    crate::plain::pulse_devices::read(&list.filter(|said| said.is_good).map(|said| said.text).unwrap_or_default(), inputs)
+    let Some(pactl) = programs::find("pactl") else { return Vec::new() };
+    let ask = |what: &[&str]| programs::run(&pactl, what, Duration::from_secs(3)).filter(|said| said.is_good).map(|said| said.text).unwrap_or_default();
+    let list = ask(&["-f", "json", "list", if inputs { "sources" } else { "sinks" }]);
+    let usual = ask(&[if inputs { "get-default-source" } else { "get-default-sink" }]);
+    crate::plain::pulse_devices::read(&list, usual.trim(), inputs)
         .into_iter()
         .map(|(id, name)| Device { id, name })
         .collect()

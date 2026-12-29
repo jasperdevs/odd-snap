@@ -2,10 +2,14 @@
 //! Windows 11. A high contrast theme keeps the colours of Windows.
 
 use crate::bindings::*;
+use crate::xaml::boxed;
+use oddsnap_core::look::{readable_accent, Color as Rgb};
 use std::cell::Cell;
-use windows_core::{Interface, Result, HSTRING};
+use std::ptr::null_mut;
+use windows_core::{h, w, Interface, Result, HSTRING};
 use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
 use windows_sys::Win32::Graphics::Gdi::{GetSysColor, COLOR_WINDOW};
+use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_BINARY};
 use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
 use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETHIGHCONTRAST};
 
@@ -205,6 +209,37 @@ pub fn resources() -> String {
             theme("Light", false)
         ),
     )
+}
+
+/// The accent on dark and on light. Windows has eight, from light to dark, and nothing when nobody chose one.
+fn accents() -> Option<[Rgb; 2]> {
+    let (mut all, mut size) = ([0u8; 32], 32u32);
+    let key = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent");
+    // SAFETY: both texts end with a zero, and nothing longer than `all` is written.
+    let failed = unsafe {
+        let name = w!("AccentPalette");
+        RegGetValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(), RRF_RT_REG_BINARY, null_mut(), all.as_mut_ptr().cast(), &mut size)
+    };
+    (failed == 0 && size == 32).then(|| [4, 16].map(|from| Rgb::rgb(all[from], all[from + 1], all[from + 2])))
+}
+
+/// Text on a very dark or very pale accent could not be read. Everything that has the accent changes at once, as they all
+/// have the same few brushes. An ordinary accent needs nothing: Windows changes those itself.
+pub fn fix_accent() -> Result<()> {
+    let Some(accents) = accents() else { return Ok(()) };
+    let themes = Application::Current()?.Resources()?.ThemeDictionaries()?;
+    for (name, dark, accent) in [(h!("Default"), true, accents[0]), (h!("Light"), false, accents[1])] {
+        let wanted = readable_accent(accent, dark);
+        let theme: ResourceDictionary = themes.Lookup(&boxed(&name.to_string())?)?.cast()?;
+        for key in COLOURS.iter().filter(|(colour, ..)| colour.starts_with("accent")).flat_map(|(.., keys)| keys.split_whitespace()) {
+            let brush: SolidColorBrush = theme.Lookup(&boxed(key)?)?.cast()?;
+            let now = brush.Color()?;
+            if (now.R, now.G, now.B) != (wanted.r, wanted.g, wanted.b) {
+                brush.SetColor(Color { A: 255, R: wanted.r, G: wanted.g, B: wanted.b })?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The fonts after the first one, for the shapes that a language wants. Their names are those of the C# app.

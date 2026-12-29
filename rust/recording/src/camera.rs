@@ -1,12 +1,13 @@
 //! The camera in a corner of the video.
 
 use crate::ffmpeg::{command, Args, Running};
-use crate::{Result, Size};
+use crate::{Error, Result, Size};
 use oddsnap_core::geometry::Rect;
 use std::io::Read;
 use std::path::Path;
 use std::process::Stdio;
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::Duration;
 
 /// In the order of the settings file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -134,7 +135,11 @@ pub fn device_input(device: &str, mac: bool) -> Args {
     Args::new(input).one(device)
 }
 
+/// Some cameras need a few seconds to wake up.
+const FIRST_PICTURE: Duration = Duration::from_secs(15);
+
 impl FfmpegCamera {
+    /// Waits for the first picture, for FFmpeg also starts when it cannot open the camera.
     pub fn start(ffmpeg: &Path, input: Args) -> Result<Self> {
         let Size { w, h } = READ;
         let args = Args::new("-hide_banner -loglevel error -nostdin -fflags nobuffer")
@@ -144,6 +149,7 @@ impl FfmpegCamera {
             .words("-r 30 -f rawvideo -pix_fmt bgra pipe:1");
         let mut process = Running(command(ffmpeg).args(args.0).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?);
         let newest = Arc::new(Mutex::new(None));
+        let (tell, first) = mpsc::sync_channel(1);
         if let Some(mut output) = process.0.stdout.take() {
             let newest = newest.clone();
             std::thread::spawn(move || {
@@ -151,10 +157,15 @@ impl FfmpegCamera {
                 while output.read_exact(crate::bytes_mut(&mut next)).is_ok() {
                     let old = newest.lock().unwrap().replace(next);
                     next = old.unwrap_or_else(|| vec![0; READ.pixels()]);
+                    let _ = tell.try_send(());
                 }
             });
         }
-        Ok(Self { newest, _process: process })
+        match first.recv_timeout(FIRST_PICTURE) {
+            Ok(()) => Ok(Self { newest, _process: process }),
+            Err(mpsc::RecvTimeoutError::Disconnected) => Err(Error::new("FFmpeg could not open the camera.")),
+            Err(mpsc::RecvTimeoutError::Timeout) => Err(Error::new("The camera gave no picture.")),
+        }
     }
 }
 
@@ -212,6 +223,14 @@ mod tests {
     #[test]
     fn corners_are_round_and_the_middle_is_solid() {
         assert_eq!([cover(0.5, 0.5, 100, 60, 10.0), cover(50.0, 30.0, 100, 60, 10.0), cover(50.0, 0.5, 100, 60, 10.0)], [0.0, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn a_camera_that_cannot_start_is_an_error() {
+        let Some(ffmpeg) = crate::ffmpeg::tests::installed() else { return };
+        let began = std::time::Instant::now();
+        assert!(FfmpegCamera::start(&ffmpeg, Args::new("-f lavfi -i nothing_like_this")).is_err());
+        assert!(began.elapsed() < FIRST_PICTURE);
     }
 
     #[test]

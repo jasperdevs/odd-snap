@@ -376,7 +376,9 @@ fn prepare_cover(x: &X, window: Window, area: Rect) -> Option<[u32; 4]> {
     };
     x.set_atoms(window, "_NET_WM_WINDOW_TYPE", &[kind]);
     let mut state = vec!["_NET_WM_STATE_ABOVE", "_NET_WM_STATE_SKIP_TASKBAR", "_NET_WM_STATE_SKIP_PAGER"];
-    let edges = places::edges(&monitors, area).filter(|_| !stretches);
+    // Without this a full screen window gets one monitor, however large it was. Openbox does not know it.
+    let is_known = covered < 2 || x.has(x.root, "_NET_SUPPORTED", "_NET_WM_FULLSCREEN_MONITORS");
+    let edges = places::edges(&monitors, area).filter(|_| !stretches && is_known);
     if let Some(edges) = edges {
         x.set_numbers(window, "_NET_WM_FULLSCREEN_MONITORS", "CARDINAL", &edges);
         state.push("_NET_WM_STATE_FULLSCREEN");

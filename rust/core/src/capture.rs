@@ -83,6 +83,8 @@ pub struct Options {
     pub monitors: Vec<Rect>,
     /// The same without taskbars. The bar goes to the one with the pointer.
     pub works: Vec<Rect>,
+    /// How everything looks on each of these, as monitors can have different scaling. Empty when it is the same everywhere.
+    pub looks: Vec<Look>,
     /// Where the picture is on the screens.
     pub origin: Point,
     /// The language of the user is written that way.
@@ -423,6 +425,11 @@ impl CaptureScreen {
         self.from.is_some() || self.adjust.is_some()
     }
 
+    /// The area is there, and is changed before it is taken.
+    pub fn is_adjusting(&self) -> bool {
+        self.adjust.is_some()
+    }
+
     /// What was clicked on the bar last, once.
     pub fn take_pressed(&mut self) -> Option<Action> {
         self.pressed.take()
@@ -708,12 +715,20 @@ impl CaptureScreen {
         if self.bar_is_hidden() {
             return Rect::EMPTY;
         }
-        let Some(work) = self.options.works.iter().find(|work| work.contains(p)).filter(|work| **work != self.work) else { return Rect::EMPTY };
+        let Some(n) = self.options.works.iter().position(|work| work.contains(p)).filter(|n| self.options.works[*n] != self.work) else { return Rect::EMPTY };
         let before = self.bar.area;
-        self.work = *work;
+        self.work = self.options.works[n];
+        let look = self.options.looks.get(n).copied().unwrap_or(self.look);
+        let is_other = look.scale != self.look.scale;
+        self.look = look;
         self.bar = self.bar.on(self.work, &self.look);
         (self.hovered, self.pressed_button, self.tip_is_shown) = (None, None, false);
-        before.union(self.bar.area)
+        // Frames and labels are thicker or thinner then too.
+        if is_other { self.size } else { before.union(self.bar.area) }
+    }
+
+    pub fn look(&self) -> Look {
+        self.look
     }
 
     /// The part of the screen that has the bar, without the taskbar.
@@ -1066,7 +1081,7 @@ mod tests {
 
     fn screen() -> CaptureScreen {
         let look = Look::new(true, Color::rgb(76, 194, 255), 1.0);
-        let options = Options { magnifier: true, guides: false, center_shape: CenterShape::Free, monitors: vec![Rect::new(0, 0, W, H)], works: vec![], origin: Point { x: 0, y: 0 }, right_to_left: false, adjust: None, prompt: None };
+        let options = Options { magnifier: true, guides: false, center_shape: CenterShape::Free, monitors: vec![Rect::new(0, 0, W, H)], works: vec![], looks: vec![], origin: Point { x: 0, y: 0 }, right_to_left: false, adjust: None, prompt: None };
         let fonts = Rc::new(RefCell::new(crate::text::Boxes));
         CaptureScreen::new(W, H, Bar::new(&crate::tools::ALL, &PINNED, Rect::new(0, 0, W, H), crate::bar::Side::Top, &look), look, options, fonts)
     }
@@ -1338,6 +1353,14 @@ mod tests {
         assert_eq!(s.work(), s.options.works[1]);
         s.pointer_moved(p(550, -5)); // no monitor is there
         assert_eq!(s.bar().area, after);
+
+        // The first one has larger scaling.
+        s.options.looks = [1.5, 1.0].map(|scale| Look::new(true, Color::rgb(76, 194, 255), scale)).to_vec();
+        let change = s.pointer_moved(p(400, 300));
+        assert_eq!((s.look().scale, change.redraw, s.work()), (1.5, s.size, s.options.works[0]));
+        assert_eq!(s.bar().area.h, (before.h as f32 * 1.5) as i32);
+        s.pointer_moved(p(601, 350));
+        assert_eq!((s.look().scale, s.bar().area), (1.0, after));
     }
 
     #[test]
@@ -1423,7 +1446,7 @@ mod tests {
         let formats = ["GIF", "MP4", "WebM"][..formats].iter().map(|name| (name.to_string(), format!("{name}  60 FPS"))).collect();
         let prompt = Prompt { text: "Drag".into(), monitor: screen, formats, chosen: 0, icon: "record", takes_windows: true, smallest: 10, right_button_cancels: true };
         let options = Options {
-            magnifier: true, guides: true, center_shape: CenterShape::Free, monitors: vec![screen], works: vec![],
+            magnifier: true, guides: true, center_shape: CenterShape::Free, monitors: vec![screen], works: vec![], looks: vec![],
             origin: Point { x: 0, y: 0 }, right_to_left: false, prompt: Some(prompt),
             adjust: adjust.then(|| ["Record".into(), "Cancel".into()]),
         };

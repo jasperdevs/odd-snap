@@ -612,6 +612,7 @@ impl App {
         if let Err(why) = &copied {
             let body = "OddSnap could not copy this capture result. The result will still be shown and saved when history is enabled.";
             self.tell_error("Copy failed", body, why);
+            preview::keep_for_next();
         }
         copied.is_ok()
     }

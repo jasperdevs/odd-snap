@@ -246,6 +246,7 @@ fn show(app: &App, image: &Image, settings: &Settings, path: Option<&Path>, then
     let copied = settings.copy.then(|| clipboard::copy(image, path));
     if let Some(Err(why)) = copied {
         app.tell_error("Copy failed", "OddSnap could not copy the capture. The result flow will continue.", &app.text(why));
+        preview::keep_for_next();
     }
     let is_copied = copied == Some(Ok(()));
     // A sticker is shown too, because it is worth a look.

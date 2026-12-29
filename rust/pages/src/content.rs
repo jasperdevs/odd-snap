@@ -1371,7 +1371,7 @@ fn about() -> Vec<Group> {
                 )]),
             )],
         ),
-        // The logo is before it, and the version is after the name.
+        // The logo is before it, and the version is before this text.
         group("", vec![info(None, "OddSnap", "Free and open source screenshot tool").live(crate::VERSION)]),
     ]
 }

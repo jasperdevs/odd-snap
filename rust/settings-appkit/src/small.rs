@@ -10,7 +10,7 @@ use crate::page::{back, scrolling, separator};
 use crate::places::{column, grid, row, scale_that_fits, Area, Row};
 use crate::symbols;
 use crate::views::{ns, on_act, on_typing, on_use, on_writing, put, size_of, Room, Typing, Watcher, WindowParts};
-use crate::window::{main_thread, to_front, Error};
+use crate::window::{main_thread, pointed_screen, to_front, Error};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
 use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly};
@@ -980,7 +980,8 @@ impl Window {
 
     /// As large as it wants to be, in the middle of the screen or in its corner.
     fn settle(&self) {
-        let screen = self.window.screen().or_else(|| NSScreen::mainScreen(self.look.get().here));
+        // It stays where it is when what it shows changes.
+        let screen = self.window.screen().filter(|_| self.window.isVisible()).or_else(|| pointed_screen(self.look.get().here));
         let Some(free) = screen.map(|screen| screen.visibleFrame()) else { return };
         let look = self.look.get();
         let fits = scale_that_fits(look.scale, self.height() / look.scale, free.size.height);

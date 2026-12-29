@@ -17,8 +17,16 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 PARTS = sorted(file.stem[5:] for file in HERE.glob("part_*.py"))
+# Only where the job put a sound card that does not exist.
+WITH_DEVICES = ["devices"] if (HERE / "devices.py").exists() else []
+
+
+def file_of(part):
+    return part if part in WITH_DEVICES else f"part_{part}"
+
+
 options = argparse.ArgumentParser()
-options.add_argument("part", nargs="?", choices=PARTS)
+options.add_argument("part", nargs="?", choices=PARTS + WITH_DEVICES)
 options.add_argument("--program", type=Path)
 options.add_argument("--pictures", type=Path)
 options.add_argument("--only")
@@ -57,9 +65,9 @@ def tick(folders):
 def look():
     known = "".join((HERE.parents[1] / "pages/src" / name).read_text(encoding="utf-8") for name in ("keys.rs", "buttons.rs", "values.rs"))
     lines, all_lines, names = base.features(), set(), set()
-    for part in PARTS:
+    for part in PARTS + WITH_DEVICES:
         before = len(base.CHECKS)
-        importlib.import_module(f"part_{part}")
+        importlib.import_module(file_of(part))
         print(f"{part}: {len(base.CHECKS) - before} checks")
     for one in base.CHECKS:
         for name in one.settings:
@@ -81,5 +89,5 @@ elif not base.IS_MAC or os.environ.get("GITHUB_ACTIONS") != "true":
 elif not (asked.part and asked.program and asked.pictures):
     options.error("a part, --program and --pictures are needed")
 else:
-    importlib.import_module(f"part_{asked.part}")
+    importlib.import_module(file_of(asked.part))
     sys.exit(0 if base.run_all(asked.program.absolute(), asked.pictures.absolute(), asked.only) else 1)

@@ -344,6 +344,12 @@ class Part:
         return word in self.state.split("value=")[0].split(";")
 
     @property
+    def letters(self):
+        """What is written on a button. None when it does not tell."""
+        found = re.search(r"(?:^|;)text=([^;]*)", self.state.split("value=")[0])
+        return found[1] if found else None
+
+    @property
     def value(self):
         return self.state.split("value=", 1)[1] if "value=" in self.state else None
 

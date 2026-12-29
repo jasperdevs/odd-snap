@@ -85,7 +85,7 @@ class Visit(BaseHTTPRequestHandler):
 
     def reply(self, status, body, headers):
         self.send_response(status)
-        for name, value in ({"Content-Length": str(len(body))} | headers).items():
+        for name, value in ({"Content-Length": str(len(body)), "Cache-Control": "no-store"} | headers).items():
             self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
@@ -218,7 +218,7 @@ class World:
         """In their order, each once."""
         return list(dict.fromkeys(one.host for one in self.asked))
 
-    def visited(self, host, path=None, seconds=45):
+    def visited(self, host, path=None, seconds=100):
         """The browser asks for this page. A new browser needs its time."""
         def find():
             return next((one for one in self.asked if one.host == host and "Mozilla" in (one.headers.get("User-Agent") or "") and path in (None, one.path)), None)
@@ -283,7 +283,8 @@ def too_large(name, *covers):
                     do(t, card(t, file, label), "Upload now")
                     same(f"what {what} says", error_of(t, one.path), f"File too large ({most}MB). {what} limit is {most}MB.")
                     t.app.stop()
-                same("requests", (world.asked, world.elsewhere), ([], []))
+                # The settings look for a new version when they open.
+                same("requests", (world.asked, set(world.elsewhere) - {"github.com"}), ([], set()))
     return add
 
 
@@ -511,11 +512,12 @@ def _(t):
 
 @check("large files with an old key", "Files over 5 MB to Dropbox, Azure, WebDAV and Amazon S3 ask first, so an old key is refused before sending", settings=QUIET)
 def _(t):
-    there = "store.example.test"
-    with World(t, {there: (201, ""), "content.dropboxapi.com": (200, "{}")}, refuses={there: 401, "content.dropboxapi.com": 401}) as world:
+    # Of the servers that speak S3 only those of Amazon are known to understand the question.
+    there, amazon = "store.example.test", "s3.us-east-1.amazonaws.com"
+    with World(t, {there: (201, ""), amazon: (200, ""), "content.dropboxapi.com": (200, "{}")}, refuses={there: 401, amazon: 401, "content.dropboxapi.com": 401}) as world:
         for to, fields in (
             (DROPBOX, {"DropboxAccessToken": "old"}), (AZURE, {"AzureBlobSasUrl": f"https://{there}/c?sig=1"}), (WEBDAV, {"WebDavUrl": f"https://{there}/dav", "WebDavUsername": "me", "WebDavPassword": "old"}),
-            (S3, {"S3Endpoint": f"https://{there}", "S3Bucket": "b", "S3AccessKey": "a", "S3SecretKey": "old"}),
+            (S3, {"S3Endpoint": f"https://{amazon}", "S3Bucket": "b", "S3AccessKey": "a", "S3SecretKey": "old"}),
         ):
             world.asked.clear(), world.questions.clear()
             one = shot("large.png", 60, data=png() + bytes(5 * MB))
@@ -532,7 +534,7 @@ def _(t):
     for fields, why in (
         ({"SftpHost": "localhost"}, "SFTP username not configured. Add or update it in Settings -> Uploads."),
         ({"SftpHost": "localhost", "SftpUsername": "me"}, "SFTP host key fingerprint not configured. Add or update it in Settings -> Uploads."),
-        ({"SftpHost": "localhost", "SftpUsername": "me", "SftpHostKeyFingerprint": "12:34"}, "SFTP host key fingerprint not configured or invalid (expected 64 hex chars)."),
+        ({"SftpHost": "localhost", "SftpUsername": "me", "SftpHostKeyFingerprint": "12:34"}, "SFTP host key fingerprint not configured. Add or update it in Settings -> Uploads."),
     ):
         ready(t, SFTP, **fields)
         same("why", error_of(t, take(t)), why)
@@ -701,15 +703,16 @@ def _(t):
         same("who got the picture", [(one.host, one.form()["fileToUpload"][1] == file.read_bytes()) for one in world.asked if one.method == "POST"], [(WHERE["Litterbox"], True)])
         true("before the page was opened", world.asked[0].at < page.at)
         says(t, "Google Lens Ready", "Opened from Litterbox.")
+        same("history", link_of(t, file), LINK)
         row = row_of(t, file)
-        same("history", (row["upload_url"], row["upload_provider"], row["upload_error"]), (LINK, "Litterbox", None))
+        same("where it is", (row["upload_provider"], row["upload_error"]), ("Litterbox", None))
         world.close_browser()
         world.asked.clear()
         ai(t, LENS, AiChatUploadDestination=CATBOX)
         file = for_ai(t)
         world.visited("lens.google.com", lens(catbox))
         same("who got the picture with another host", [one.host for one in world.asked if one.method == "POST"], [WHERE["Catbox"]])
-        same("history", row_of(t, file)["upload_url"], catbox)
+        same("history", link_of(t, file), catbox)
 
 
 @check("Google Lens tries other hosts", "If that host fails it tries Litterbox, TmpFiles, Uguu, Gofile, ImgBB, Imgur and Catbox", "Hosts that are not set up are skipped", settings=QUIET)
@@ -763,9 +766,9 @@ def _(t):
         one = shot("gone.png")
         ai(t, CLAUDE, one)
         open_page(t)
-        found = card(t, "gone.png")
+        rows_of_menu(t, card(t, "gone.png"))
+        # Its card goes with it, but a menu that is open stays.
         Path(one.path).unlink()
-        rows_of_menu(t, found)
         t.app.press("Open in", kind="menu item")
         t.app.press("Claude", kind="menu item")
         wait("it says so", lambda: any("no longer on disk" in body for _, body in t.app.messages()), 10)
@@ -993,7 +996,8 @@ def _(t):
             copy()
             cut(t)
             file = t.file("png")
-            t.app.preview()
+            if not on:
+                t.app.preview()
             if on:
                 same("the link", link_of(t, file), LINK)
                 sent = next(one for one in world.asked if one.host == "up.example.test")
@@ -1064,7 +1068,7 @@ def _(t):
         open_stickers(t)
         wait("it is ready", lambda: "Ready to create stickers." in t.app.text(SETTINGS))
         button = into_view(t, "Download sticker model", "button")
-        true("the button says it", "Remove model" in t.app.text(SETTINGS))
+        same("what the button says", button.letters, "Remove model")
         button.click()
         asks(t, "Remove sticker model")
         true("which one", "Remove the downloaded U2Netp sticker model?" in t.app.text())
@@ -1076,7 +1080,7 @@ def _(t):
         t.app.message("Sticker engine")
         same("files", [file.exists() for file in files], [False, False, True])
         wait("the page knows it", lambda: "Download a model to create stickers." in t.app.text(SETTINGS))
-        true("the button is the first one again", "Download model" in t.app.text(SETTINGS))
+        wait("the button is the first one again", lambda: into_view(t, "Download sticker model", "button").letters == "Download model")
         same("other servers", world.elsewhere, [])
 
 

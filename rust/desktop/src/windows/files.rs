@@ -12,7 +12,7 @@ use windows_sys::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToFileTim
 use windows_sys::Win32::UI::Controls::Dialogs::*;
 use windows_sys::Win32::UI::Shell::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    DispatchMessageW, GetForegroundWindow, GetWindowThreadProcessId, PeekMessageW, PM_REMOVE, SW_SHOWNORMAL,
+    GetForegroundWindow, GetWindowThreadProcessId, SW_SHOWNORMAL,
 };
 
 /// For the name of the file. Empty if Windows does not tell.
@@ -107,33 +107,12 @@ pub fn open(what: &str) -> bool {
     }
 }
 
+/// Explorer itself is asked, because the call that Windows has for this sometimes opens the folder and chooses nothing in it.
 pub fn show_in_folder(path: &Path) {
-    let path = path.to_owned();
-    // Explorer can take seconds to open.
-    std::thread::spawn(move || {
-        let _ole = super::drag::Ole::open();
-        // SAFETY: the list lives as long as the call, and is freed after it.
-        let is_shown = unsafe {
-            let place = ILCreateFromPathW(super::wide(&path.to_string_lossy()).as_ptr());
-            let is_shown = !place.is_null() && SHOpenFolderAndSelectItems(place, 0, null(), 0) >= 0;
-            ILFree(place);
-            // Explorer chooses the file after its window is there, and this thread has to be there for that.
-            let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
-            while is_shown && std::time::Instant::now() < end {
-                let mut message = std::mem::zeroed();
-                while PeekMessageW(&mut message, null_mut(), 0, 0, PM_REMOVE) != 0 {
-                    DispatchMessageW(&message);
-                }
-                std::thread::sleep(std::time::Duration::from_millis(50));
-            }
-            is_shown
-        };
-        if !is_shown {
-            use std::os::windows::process::CommandExt;
-            // Explorer wants the quotes exactly there.
-            let _ = std::process::Command::new("explorer.exe").raw_arg(format!("/select,\"{}\"", path.display())).spawn();
-        }
-    });
+    use std::os::windows::process::CommandExt;
+    let path = path.to_string_lossy().replace('/', "\\");
+    // It wants the quotes exactly there.
+    let _ = std::process::Command::new("explorer.exe").raw_arg(format!("/select,\"{path}\"")).spawn();
 }
 
 /// Only drives of this PC have a recycle bin. On others Windows would delete a file for good.

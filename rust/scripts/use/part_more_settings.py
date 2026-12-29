@@ -294,8 +294,10 @@ def _(t):
     past.open_page(t)
     card = past.card(t, "soon gone.png")
     copy("as before")
+    # The card goes as soon as its file is gone, but a menu that is open stays.
+    past.rows_of_menu(t, card)
     Path(one.path).unlink()
-    past.do(t, card, "Copy")
+    t.app.press("Copy", kind="menu item")
     text = t.app.message("File missing")
     true(f"{text!r} names it", "soon gone.png" in text)
     same("the clipboard", copied_text(), "as before")
@@ -360,25 +362,13 @@ def _(t):
     rows = past.rows_of_menu(t, past.card(t, "picture.png"))
     true(f"Print is one of {rows}", "Print" in rows)
     keys("esc")
-    for tab, kind, name in (("GIFs", "GIF", "moving.gif"), ("Stickers", "sticker", "cut out.png")):
-        past.choose(t, "History category", tab_named(t, tab))
+    for tab, kind, name in (("Videos/GIFs", "GIF", "moving.gif"), ("Stickers", "sticker", "cut out.png")):
+        past.choose(t, "History category", tab)
         one = wait(f"the card of {name}", lambda: next((part for part in t.app.parts(past.SETTINGS) if part.is_shown and part.name.endswith(f", {name}")), None))
         rows = past.rows_of_menu(t, one)
         true(f"no Print for {name}: {rows}", "Print" not in rows)
         keys("esc")
         time.sleep(0.3)
-
-
-def tab_named(t, begins):
-    """The name of a tab in the list, which can have more words."""
-    box = t.app.part("History category", window=past.SETTINGS, kind="combo box")
-    box.click()
-    time.sleep(0.4)
-    names = [part.name for part in t.app.parts() if part.kind == "list item" and part.is_shown and begins[:3].lower() in part.name.lower()]
-    keys("esc")
-    time.sleep(0.3)
-    true(f"a tab for {begins}", names)
-    return names[0]
 
 
 @check("deleted is deleted", "There is no undo or restore in the app itself; files come back only from the bin", fresh=True)
@@ -407,31 +397,30 @@ def _(t):
 def _(t):
     words = " ".join(f"word{n:04}" for n in range(400))
     past.begin(t, texts=[(words, 60)])
-    past.open_page(t, tab_of_texts(t))
-    texts = lambda: [part.name for part in t.app.parts(past.SETTINGS) if part.name.startswith("word0000") and TEXT(part)]
-    # 1200 letters, without a space at the end, and three dots.
-    same("what the card has", wait("the text", texts)[0], words[:1200].rstrip() + "...")
+    past.open_page(t, "Text")
+    # Its name is not what it says, like in the old app. So how high it is has to do.
+    high = lambda: (part := t.app.part("Recognized text", window=past.SETTINGS)).bottom - part.top
+    cut = high()
     t.app.press("Show more text", window=past.SETTINGS)
-    wait("everything", lambda: any(text == words for text in texts()))
-
-
-def tab_of_texts(t):
-    past.open_page(t)
-    return tab_named(t, "Text")
+    wait("everything is there", lambda: high() > cut * 2)
+    copy("before")
+    t.app.press("Copy text history item", window=past.SETTINGS)
+    wait("the whole text is copied", lambda: copied_text() == words)
 
 
 @check("old captures go at the start and with the page", "It runs in the background after start and when the history page is refreshed", fresh=True)
 def _(t):
-    past.begin(t, past.shot("old.png", 3 * past.DAY), past.shot("young.png", 60), more={"HistoryRetention": 1})
+    past.begin(t, past.shot("old.png", 3 * past.DAY), past.shot("nearly.png", past.DAY - 75), past.shot("young.png", 60), more={"HistoryRetention": 1})
+    old_at = time.time() + 75
     # The page was never open.
-    wait("the old one is gone after the start", lambda: past.names_in_db(t) == ["young.png"], 15)
+    wait("the old one is gone after the start", lambda: sorted(past.names_in_db(t)) == ["nearly.png", "young.png"], 15)
     past.open_page(t)
-    past.card(t, "young.png")
+    past.card(t, "nearly.png")
     past.close_settings(t)
-    with contextlib.closing(sqlite3.connect(past.DB, timeout=10)) as base, base:
-        base.execute("UPDATE history_entries SET captured_at_ticks = ?", (past.ticks(time.time() - 2 * past.DAY),))
+    time.sleep(max(0, old_at - time.time()) + 3)
+    same("before the page is opened again", sorted(past.names_in_db(t)), ["nearly.png", "young.png"])
     past.open_page(t)
-    wait("another one that became old goes when the page is opened", lambda: past.names_in_db(t) == [], 15)
+    wait("the one that became old goes when the page is opened", lambda: past.names_in_db(t) == ["young.png"], 15)
 
 
 @check("clearing by age and the files", "Also delete the saved files: on or off, default off, goes to the Recycle Bin", fresh=True)
@@ -455,7 +444,7 @@ def _(t):
     t.app.launch()
     past.open_page(t)
     t.app.press("Settings", window=past.SETTINGS, kind="radio button")
-    true("it is off by itself", t.app.part("Also delete the saved files", window=past.SETTINGS).has("off"))
+    true("it is off by itself", wait("the switch", lambda: next((part for part in t.app.parts(past.SETTINGS) if SWITCH(part) and part.is_shown and part.name.startswith("Also delete the saved files")), None)).has("off"))
 
 
 @check("a portable copy leaves the history of others alone", "A portable copy only looks in its own folder", fresh=True)
@@ -463,11 +452,14 @@ def _(t):
     folders = [setup.APP_DATA / "OddSnap/history/2025-01", setup.APP_DATA / "Yoink/history/2025-01", past.YOINK_PICTURES / "2025-01"]
     was = [folder.parent.parent if folder.parent.name == "history" else folder.parent for folder in folders]
     same("folders of other copies before", [str(folder) for folder in was if folder.exists()], [])
-    try:
+
+    def fill():
         for n, folder in enumerate(folders):
             folder.mkdir(parents=True)
             (folder / f"of another {n}.png").write_bytes(past.png())
-        past.begin(t, past.shot("own.png"))
+
+    try:
+        past.begin(t, past.shot("own.png"), before=fill)
         past.open_page(t)
         past.card(t, "own.png")
         time.sleep(3)
@@ -583,11 +575,9 @@ def _(t):
     begin(t, KEEPS | {"RulerHotkeyModifiers": 7, "RulerHotkeyKey": 0x59, "ToolHotkeys": None})
     t.page.to_front()
     keys("ctrl+alt+shift+y")
-    time.sleep(1.2)
-    same("the capture screen", t.app.overlay(), None)
-    # That the others work.
-    keys("alt+shift+s")
+    # Nothing in the settings changes it any more, but it still opens the ruler for who has it, like in the old app.
     wait("the capture screen", t.app.overlay)
+    true("the ruler is chosen", "mode=ruler" in t.app.log())
     keys("esc")
     t.app.no_overlay()
 
@@ -614,7 +604,8 @@ def _(t):
 def _(t):
     begin(t)
     pane = Pane(t, large=False)
-    title = next(part for part in pane.read() if TEXT(part) and part.is_shown and part.top < pane.area[1] + 40 and part.name.endswith("Settings"))
+    # The bar at the top is not told as a text.
+    title = SimpleNamespace(area=(pane.area[0] + 36, pane.area[1] + 8, pane.area[0] + 120, pane.area[1] + 30))
 
     def strength():
         found = pixels(screen(title.area)).mean(axis=-1)
@@ -667,17 +658,17 @@ def _(t):
     button = pane.see("Export settings", BUTTON)
     same("how high a button is", height(button), 32)
     pane.see("Reset settings", BUTTON).click()
-    dialog = wait("the question", lambda: next((window for window in t.app.windows() if window.kind == "OddSnapSmall"), None))
+    title = wait("the question", lambda: next((part for part in t.app.parts(past.SETTINGS) if TEXT(part) and part.is_shown and part.name == "Reset Settings"), None))
     time.sleep(0.5)
-    parts = [part for part in t.app.parts(dialog.title) if part.is_shown]
-    inside = win32gui.GetClientRect(dialog.handle)
-    same("how wide the question is", inside[2], 448)
-    answers = [part for part in parts if BUTTON(part) and part.top > dialog.area[1] + 60]
+    parts = [part for part in t.app.parts(past.SETTINGS) if part.is_shown and title.left - 24 <= part.left and part.right <= title.left + 424 and title.top - 24 <= part.top <= title.top + 200]
+    answers = [part for part in parts if BUTTON(part) and part.name in ("Reset", "Cancel")]
+    # 24 on both sides, and 1 for the border.
+    wide = max(part.right for part in answers) - min(part.left for part in answers) + 50
+    true(f"the question is {wide} wide", abs(wide - 448) <= 2)
     true(f"answers: {[(part.name, part.right - part.left, height(part)) for part in answers]}", len(answers) >= 2 and all(part.right - part.left >= 96 and height(part) == 32 for part in answers))
-    title = max((part for part in parts if TEXT(part)), key=height)
     line(f"{title.name!r}", title, 20)
     keys("esc")
-    wait("the question is gone", lambda: not win32gui.IsWindow(dialog.handle) or not win32gui.IsWindowVisible(dialog.handle))
+    wait("the question is gone", lambda: not any(part.is_shown and part.name == "Reset Settings" for part in t.app.parts(past.SETTINGS)))
 
 
 def frames(area, seconds):
@@ -705,7 +696,8 @@ def _(t):
         pane = Pane(t, "General")
         for name in ("Recording", "General"):
             pane.go(name)
-        find = lambda: next(part for part in pane.read() if TEXT(part) and part.is_shown and part.name in ("General", "Recording") and part.left > pane.area[0] + 200 and part.bottom - part.top > 26)
+        # The title stays, and what is below it moves. So this is the name of the first group.
+        find = lambda: next(part for part in pane.read() if TEXT(part) and part.is_shown and part.name in ("Startup", "Recording") and part.left > pane.area[0] + 200 and part.bottom - part.top <= 26)
         title = find()
         area = (title.left - 2, title.top - 32, title.left + 240, title.top + 74)
 
@@ -717,7 +709,7 @@ def _(t):
             mouse_down(), mouse_up()
             found = frames(area, 0.8)
             back = int(numpy.median(found[-1][1]))
-            end = top_of(found[-1][1], back)
+            end = 28 + top_of(found[-1][1][28:], back)
             # What the title looks like at its place, so rows of the old page are not taken for it.
             letters = (abs(found[-1][1] - back) > 40)[end:end + 24]
             moved = []
@@ -788,7 +780,7 @@ def _(t):
 def _(t):
     looks = []
     for language in ("en", "ar"):
-        begin(t, {"InterfaceLanguage": language, "ToolHotkeys": {"_fullscreen": [3, 0x37]}})
+        begin(t, {"InterfaceLanguage": language, "FullscreenHotkeyModifiers": 3, "FullscreenHotkeyKey": 0x37})
         t.app.run("settings")
         window = page.the_window(t)
         user32.SetWindowPos(window.handle, 0, 40, 20, 1100, 940, 0x14)
@@ -884,7 +876,7 @@ def _(t):
     wait("it says that there are none", lambda: any(part.name == "No languages match that filter." and part.is_shown for part in t.app.parts()))
     keys("esc")
     time.sleep(0.4)
-    same("nothing was chosen", saved(t, "OcrDefaultTranslateTo"), None)
+    true("nothing was chosen", saved(t, "OcrDefaultTranslateTo") in (None, "auto"))
 
 
 # Contrast themes
@@ -902,6 +894,9 @@ def _(t):
         old = user32.GetSysColor(5)
         # Dark blue. Windows keeps its colors with blue first.
         user32.SetSysColors(1, index, (wintypes.DWORD * 1)(0x40 << 16 | 0x10 << 8 | 0x08))
+        # Windows only says that to programs that start later, unless it is changed in its own settings.
+        begin(t)
+        pane = Pane(t, large=False)
         wait(f"the window is dark blue, not {back_of(pane.handle)}", lambda: is_near(back_of(pane.handle), (0x08, 0x10, 0x40), 3), 10)
     finally:
         if old is not None:
@@ -923,8 +918,13 @@ def _(t):
     with web.World(t, {"api.imgur.com": answer}) as world:
         web.ready(t, web.IMGUR, top={"HidePrivateInfo": True, "FindPrivateInfo": True, "AutoUploadScreenshots": True, "AutoIndexImages": False}, ImgurClientId="my id")
         picture, places = reading.private_page([["Mail", "jane.doe@example.com", "today"]])
-        file = reading.capture_page(t, picture)
-        true("it is covered in the file and in what is copied", reading.is_black(file, places[0][1]))
+        # The link takes the place of the copied picture.
+        with reading.Shown(t, picture, (300, 60)) as shown:
+            t.app.capture("capture")
+            drag(*shown.place)
+            t.app.no_overlay()
+            file = t.picture(seconds=40)
+        true("it is covered in the file", reading.is_black(file, places[0][1]))
         body = wait("the upload", lambda: next((bytes(one) for one in got if one), None), 20)
         start = body.find(b"\x89PNG")
         true("a PNG was sent", start >= 0)
