@@ -15,6 +15,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
+mod anything;
+
 const NONE: Modifiers = Modifiers { shift: false, ctrl: false, alt: false };
 const CTRL: Modifiers = Modifiers { ctrl: true, ..NONE };
 const SHIFT: Modifiers = Modifiers { shift: true, ..NONE };
@@ -160,7 +162,7 @@ impl Rig {
 #[test]
 fn the_whole_picture_is_shown_but_never_larger_than_it_is() {
     for (room, zoom) in [((400.0, 300.0), 2.0), ((100.0, 300.0), 0.5), ((4000.0, 3000.0), 4.0), ((201.0, 150.0), 1.0)] {
-        assert_eq!(fit_zoom((200, 150), 800, room), zoom, "{room:?}");
+        assert_eq!(fit_zoom((200, 150), 4.0, room), zoom, "{room:?}");
     }
 }
 
@@ -498,6 +500,38 @@ fn a_saved_drawing_opens_as_it_was() {
         let (a, b) = (again.editor.rendered(), &saved.picture);
         let off = a.pixels.iter().zip(&b.pixels).filter(|(a, b)| a != b).count();
         assert!(size.0 == 900 && off < 60_000 || off == 0, "{off}");
+    }
+}
+
+/// Its width on the screen is only a few pixels, and rounding those must not say where things are from top to bottom.
+#[test]
+fn drawings_on_a_long_capture_are_where_they_were_when_it_opens_again() {
+    let mut on = Rig::open(Document::new(Image { pixels: vec![0xFFFF_FFFF; 460 * 9000], width: 460, height: 9000 }, Vec::new()), (1000, 700));
+    let (x, y) = on.start();
+    let zoom = on.editor.board.sight.zoom / on.editor.board.view.picture_scale;
+    let bottom = y + (9000.0 * zoom) as i32;
+    on.letter('X').drag((x + 2, bottom - 40), (x + 12, bottom - 20));
+    // It is right where the mouse was.
+    let seen: Vec<i32> = (0..700).filter(|row| on.window[(row * 1000 + x + 7) as usize] == 0xFF00_0000).collect();
+    assert!((seen[0] - (bottom - 40)).abs() <= 2 && (seen[seen.len() - 1] - (bottom - 20)).abs() <= 2, "{seen:?} {bottom}");
+    on.letter('R').drag((x + 2, bottom - 80), (x + 14, bottom - 60));
+    let Some(Ask::Save(saved)) = on.editor.save(false).ask else { panic!() };
+    let rows = |image: &Image, what: &dyn Fn(u32) -> bool| {
+        let rows: Vec<i32> = (0..9000).filter(|y| (0..460).any(|x| what(image.pixels[(y * 460 + x) as usize]))).collect();
+        (*rows.first().unwrap(), *rows.last().unwrap())
+    };
+    let black = |pixel: u32| pixel == 0xFF00_0000;
+    let hidden = rows(&saved.picture, &black);
+    assert!(hidden.0 > 8000, "{hidden:?}");
+    let kept = rows(&saved.document.picture.image, &black);
+    assert!((0..=1).contains(&(hidden.0 - kept.0)) && (0..=1).contains(&(kept.1 - hidden.1)), "all that was seen black is black in the file for editing: {hidden:?} {kept:?}");
+    for size in [(1000, 700), (900, 500), (1500, 1300)] {
+        let again = Rig::open(saved.document.clone(), size).editor.rendered();
+        let drawn = |pixel: u32| pixel != 0xFFFF_FFFF;
+        let (before, after) = (rows(&saved.picture, &drawn), rows(&again, &drawn));
+        let far = (before.0 - after.0).abs().max((before.1 - after.1).abs());
+        // One pixel of the window is many of the picture.
+        assert!(far <= if size.0 == 1000 { 0 } else { 20 }, "{size:?}: {before:?} {after:?}");
     }
 }
 

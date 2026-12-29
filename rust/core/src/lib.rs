@@ -1,5 +1,6 @@
 //! What OddSnap does on every system. Nothing in here calls a system: a small part per system gives it pictures,
 //! the pointer and the keyboard, and shows what it draws.
+#![cfg_attr(test, allow(unused_must_use))]
 
 pub mod area;
 pub mod bar;

@@ -19,6 +19,7 @@ use std::sync::Arc;
 pub type Make = Box<dyn Fn() -> Options>;
 
 #[derive(Clone, Debug, Default, PartialEq)]
+#[must_use = "something would not be drawn again"]
 pub struct Step {
     pub redraw: Rect,
     /// The capture is over.
@@ -65,7 +66,7 @@ pub struct CaptureBoard {
 impl CaptureBoard {
     /// `color` is the one that was chosen last. The bar shows it before anything is drawn.
     pub fn new(mut screen: CaptureScreen, frozen: Image, look: Look, seed: i32, color: Color, make: Make) -> Self {
-        screen.set_color(color);
+        let _ = screen.set_color(color);
         Self { screen, frozen: Arc::new(frozen), board: None, make, look, seed, right_is_down: false }
     }
 
@@ -111,7 +112,7 @@ impl CaptureBoard {
     /// Before the picture is used. What is still typed belongs to it.
     pub fn finish(&mut self) {
         if let Some(board) = &mut self.board {
-            board.finish();
+            let _ = board.finish();
         }
     }
 
@@ -156,8 +157,9 @@ impl CaptureBoard {
         let make = &self.make;
         self.board.get_or_insert_with(|| {
             let mut board = Board::new(frozen.clone(), Rect::new(0, 0, frozen.width, frozen.height), look, make(), seed);
-            place_bar(&mut board, screen);
-            board.choose_tool(tool);
+            // Nothing is drawn on it yet.
+            let _ = place_bar(&mut board, screen);
+            let _ = board.choose_tool(tool);
             board
         })
     }
@@ -222,14 +224,22 @@ impl CaptureBoard {
         self.right_is_down = false;
         let draws = self.board.is_some() && !self.screen.is_choosing() && !self.screen.has_menu();
         match self.screen.pointer().filter(|_| draws) {
-            Some(at) => self.on_board(|board| board.mouse(Mouse { what: What::Release(MouseButton::Left), at, held: Modifiers::default(), pen: false, now: 0 })),
+            Some(at) => {
+                let step = self.on_board(|board| board.mouse(Mouse { what: What::Release(MouseButton::Left), at, held: Modifiers::default(), pen: false, now: 0 }));
+                // It can have been a button of the bar.
+                step.and(self.screen.let_go().into())
+            }
             None => self.screen.let_go().into(),
         }
     }
 
     pub fn mouse(&mut self, mouse: Mouse) -> Step {
+        let shifted = Step { taken: false, ..self.screen.set_shift(mouse.held.shift).into() };
+        shifted.and(self.pointed(mouse))
+    }
+
+    fn pointed(&mut self, mouse: Mouse) -> Step {
         let p = mouse.at;
-        self.screen.set_shift(mouse.held.shift);
         // While the menu is open, nothing else gets the mouse.
         let has_menu = self.screen.has_menu();
         let draws = self.board.is_some() && !self.screen.is_choosing() && !has_menu;
@@ -319,8 +329,14 @@ impl CaptureBoard {
         if code == keys::ESCAPE {
             return self.cancel();
         }
-        self.screen.set_shift(held.shift);
+        let shifted = Step { taken: false, ..self.screen.set_shift(held.shift).into() };
+        shifted.and(self.pressed_key(code, held, now))
+    }
+
+    fn pressed_key(&mut self, code: u32, held: Modifiers, now: u64) -> Step {
         let has_menu = self.screen.has_menu();
+        // The board can look different after a key that it does not take.
+        let mut before = Step::default();
         // An area that is being changed is taken or not, and no letter is a tool then.
         if !self.screen.has_prompt() && !self.screen.is_adjusting() {
             let step = match &self.board {
@@ -336,6 +352,7 @@ impl CaptureBoard {
             if step.taken || self.wants_text() && !has_menu {
                 return step;
             }
+            before = step;
         }
         let key = match code {
             keys::ENTER => Key::Enter,
@@ -347,9 +364,9 @@ impl CaptureBoard {
             keys::HOME if has_menu => Key::Home,
             keys::END if has_menu => Key::End,
             keys::SPACE if has_menu => Key::Space,
-            _ => return Step { taken: has_menu, ..Step::default() },
+            _ => return Step { taken: has_menu, ..before },
         };
-        let step = self.screen.key(key).into();
+        let step = before.and(self.screen.key(key).into());
         if has_menu { self.act_on_button(step) } else { step }
     }
 
@@ -389,7 +406,9 @@ fn place_bar(board: &mut Board, screen: &CaptureScreen) -> Drawn {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::anything::{tries, Dice, SOME_KEYS, WORDS};
     use crate::tests::{look, options};
+    use oddsnap_core::bar::Side;
     use oddsnap_core::capture::CenterShape;
     use oddsnap_core::tools::PINNED;
     use oddsnap_drawing::Kind as Drawing;
@@ -434,7 +453,13 @@ mod tests {
             }
             let mut all = vec![0; self.shown.len()];
             self.capture.draw(&mut all, &mut self.icons, Rect::new(0, 0, 1200, 700));
-            assert!(all == self.shown, "something was not drawn again");
+            let mut wrong = Rect::EMPTY;
+            // The caret of a text gets lighter and darker in small steps.
+            let differs = |a: u32, b: u32| a != b && a.to_le_bytes().iter().zip(b.to_le_bytes()).any(|(a, b)| a.abs_diff(b) > 9);
+            for i in (0..all.len()).filter(|i| differs(all[*i], self.shown[*i])) {
+                wrong = wrong.union(Rect::new(i as i32 % 1200, i as i32 / 1200, 1, 1));
+            }
+            assert!(wrong.is_empty(), "{wrong:?} was not drawn again, only {:?}. {}, {:?}, choosing {}", step.redraw, self.capture.screen.tool(), self.capture.board.is_some(), self.capture.screen.is_choosing());
             step
         }
 
@@ -612,5 +637,187 @@ mod tests {
         on.mouse(What::Press(MouseButton::Left, 2), 410, 310);
         on.mouse(What::Release(MouseButton::Left), 410, 310);
         assert_eq!((on.capture.screen().tool(), on.capture.wants_text()), ("text", true));
+    }
+
+    /// Somebody who does anything on the capture screen, one capture after the other.
+    struct Person {
+        on: Rig,
+        dice: Dice,
+        did: Vec<String>,
+        at: Point,
+        captures: usize,
+    }
+
+    impl Person {
+        fn new(seed: u64) -> Self {
+            let mut dice = Dice::new(seed);
+            Self { on: Self::screen(&mut dice), dice, did: Vec::new(), at: Point::default(), captures: 0 }
+        }
+
+        fn screen(dice: &mut Dice) -> Rig {
+            let mut on = Rig::new();
+            let all = Rect::new(0, 0, 1200, 700);
+            let bar = Bar::new(&ALL, &PINNED, all, *dice.one_of(&[Side::Top, Side::Bottom, Side::Left, Side::Right]), &look(true));
+            let halves = vec![Rect::new(0, 0, 700, 700), Rect::new(700, 0, 500, 700)];
+            let how = capture::Options {
+                magnifier: dice.one_in(2),
+                guides: dice.one_in(2),
+                center_shape: CenterShape::Free,
+                works: if dice.one_in(2) { halves.clone() } else { vec![] },
+                monitors: if dice.one_in(2) { halves } else { vec![all] },
+                looks: vec![],
+                origin: Point { x: dice.between(-900, 900), y: 0 },
+                right_to_left: dice.one_in(4),
+                adjust: dice.one_in(3).then(|| ["Capture".into(), "Cancel".into()]),
+                prompt: None,
+            };
+            let screen = CaptureScreen::new(1200, 700, bar, look(true), how, options(false).fonts.clone());
+            let frozen = on.capture.frozen().clone();
+            on.capture = CaptureBoard::new(screen, frozen, look(true), 1, Color::rgb(0, 0, 255), Box::new(|| options(false)));
+            on.show(Step { redraw: all, ..Step::default() });
+            on
+        }
+
+        fn follow(&mut self, step: Step) {
+            // The caret of a text is lighter and darker all the time.
+            let step = if self.on.capture.wants_text() && step.outcome.is_none() { step.and(Step { want: None, ..self.on.capture.tick(self.on.now) }) } else { step };
+            let step = self.on.show(step);
+            if let Some(outcome) = step.outcome {
+                self.did.push(format!("{outcome:?}"));
+                self.is_right(&outcome);
+                self.on.capture.finish();
+                assert_eq!(self.on.capture.picture().pixels.len(), 1200 * 700);
+                self.captures += 1;
+                self.on = Self::screen(&mut self.dice);
+                self.did.push("another capture".into());
+            } else if step.want == Some(Want::PasteText) {
+                let text = *self.dice.one_of(&WORDS);
+                let step = self.on.capture.text(text);
+                self.follow(step);
+            }
+        }
+
+        fn is_right(&self, outcome: &Outcome) {
+            let all = Rect::new(0, 0, 1200, 700);
+            let is_inside = |part: &Rect| !part.is_empty() && part.intersect(all) == *part;
+            match outcome {
+                Outcome::Area(part) | Outcome::Window(part) | Outcome::Use(_, part) | Outcome::Prepared(part, ..) => assert!(is_inside(part), "{outcome:?}"),
+                Outcome::Color(at) => assert!(all.contains(*at), "{outcome:?}"),
+                Outcome::Shape(line) => assert!(line.len() > 2, "{outcome:?}"),
+                Outcome::Cancelled | Outcome::Start(_) => {}
+            }
+        }
+
+        fn window(dice: &mut Dice) -> capture::Window {
+            let area = Rect::new(dice.between(-100, 1100), dice.between(-100, 650), dice.between(1, 900), dice.between(1, 700));
+            capture::Window { area: area.intersect(Rect::new(0, 0, 1200, 700)), can_be_taken: !dice.one_in(4) }
+        }
+
+        fn held(&mut self) -> Modifiers {
+            Modifiers { shift: self.dice.one_in(4), ctrl: self.dice.one_in(6), alt: self.dice.one_in(20) }
+        }
+
+        fn somewhere(&mut self) -> Point {
+            let all: Vec<Rect> = self.on.capture.readable().into_iter().map(|part| part.place).filter(|place| !place.is_empty()).collect();
+            match self.dice.below(6) {
+                0 | 1 if !all.is_empty() => {
+                    let place = *self.dice.one_of(&all);
+                    Point { x: self.dice.between(place.x, place.right()), y: self.dice.between(place.y, place.bottom()) }
+                }
+                2 => Point { x: self.at.x + self.dice.between(-9, 10), y: self.at.y + self.dice.between(-9, 10) },
+                3 => Point { x: *self.dice.one_of(&[0, 1199, 600, -1, 1200]), y: *self.dice.one_of(&[0, 699, 350, -1, 700]) },
+                _ => Point { x: self.dice.between(0, 1200), y: self.dice.between(0, 700) },
+            }
+        }
+
+        fn mouse(&mut self, what: What, at: Point) {
+            // The screen only gets a press that is on it, but the rest of a drag from anywhere.
+            let at = if let What::Press(..) = what { Point { x: at.x.clamp(0, 1199), y: at.y.clamp(0, 699) } } else { at };
+            self.on.now += self.dice.below(60) as u64;
+            self.at = at;
+            let mouse = Mouse { what, at, held: self.held(), pen: self.dice.one_in(15), now: self.on.now };
+            self.did.push(format!("{mouse:?}"));
+            let step = self.on.capture.mouse(mouse);
+            self.follow(step);
+        }
+
+        fn key(&mut self) {
+            // Esc ends it at once, so not too often.
+            let code = *self.dice.one_of(&SOME_KEYS);
+            if code == keys::ESCAPE && !self.dice.one_in(5) {
+                return;
+            }
+            let held = self.held();
+            self.on.now += 30;
+            self.did.push(format!("key {code:#x} {held:?}"));
+            let step = self.on.capture.key(code, held, self.on.now);
+            self.follow(step);
+        }
+
+        fn does_something(&mut self) {
+            match self.dice.below(20) {
+                0..=6 => {
+                    let (from, to) = (self.somewhere(), self.somewhere());
+                    let button = if self.dice.one_in(8) { MouseButton::Right } else { MouseButton::Left };
+                    self.mouse(What::Move, from);
+                    self.mouse(What::Press(button, 1), from);
+                    for step in 1..=self.dice.below(6) as i32 {
+                        self.mouse(What::Move, Point { x: from.x + (to.x - from.x) * step / 5, y: from.y + (to.y - from.y) * step / 5 });
+                        if self.dice.one_in(12) {
+                            self.key();
+                        }
+                    }
+                    if self.dice.one_in(25) {
+                        self.did.push("let go".into());
+                        let step = self.on.capture.let_go();
+                        self.follow(step);
+                    } else {
+                        self.mouse(What::Release(button), to);
+                    }
+                }
+                7..=9 => {
+                    let at = self.somewhere();
+                    self.mouse(What::Move, at);
+                    for time in 1..=*self.dice.one_of(&[1, 1, 2, 3]) {
+                        self.mouse(What::Press(MouseButton::Left, time), at);
+                        self.mouse(What::Release(MouseButton::Left), at);
+                    }
+                }
+                10..=13 => self.key(),
+                14 => {
+                    let text = *self.dice.one_of(&WORDS);
+                    self.did.push(format!("text {text:?}"));
+                    let step = if self.dice.one_in(5) { self.on.capture.compose(text, 1) } else { self.on.capture.text(text) };
+                    self.follow(step);
+                }
+                15 => {
+                    let (at, away) = (self.somewhere(), self.dice.one_in(2));
+                    self.mouse(What::Wheel(away), at);
+                }
+                16 => {
+                    self.on.now += self.dice.below(1500) as u64;
+                    self.did.push(format!("tick {}", self.on.now));
+                    let step = self.on.capture.tick(self.on.now);
+                    self.follow(step);
+                }
+                17 => self.mouse(What::Leave, self.at),
+                18 => {
+                    let tool = self.dice.one_of(&ALL).id;
+                    self.did.push(format!("tool {tool}"));
+                    let step = self.on.capture.choose_tool(tool);
+                    self.follow(step);
+                }
+                _ => {
+                    self.did.push("windows".into());
+                    let windows = (0..self.dice.below(5)).map(|_| Self::window(&mut self.dice)).collect();
+                    self.on.capture.set_windows(windows);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_capture_in_any_order() {
+        tries(3, Person::new, |person| &person.did, |person| (0..150).for_each(|_| person.does_something()));
     }
 }

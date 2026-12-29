@@ -83,7 +83,7 @@ jobs:
           package=/tmp/whisper.nupkg
           curl -fsSL --retry 3 -o "$package" https://api.nuget.org/v3-flatcontainer/whisper.net.runtime/1.9.1/whisper.net.runtime.1.9.1.nupkg
           echo "b5224f0dad44d5eb8233e5d83f4333a8a3fccadc77095f50f361f06d65e0736b *$package" | sha256sum -c -
-          unzip -q -j "$package" 'build/win-x64/*.dll' -d "$GITHUB_WORKSPACE/built"
+          7z e -y -bso0 -o"$GITHUB_WORKSPACE/built" "$package" 'build/win-x64/*.dll'
           ls "$GITHUB_WORKSPACE/built/whisper.dll" "$GITHUB_WORKSPACE"/built/ggml-{,base-,cpu-}whisper.dll
       - uses: actions/upload-artifact@v4
         with:

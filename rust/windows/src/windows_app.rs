@@ -659,6 +659,13 @@ fn start(app: &App, command: &'static str) {
 }
 
 /// Whether something can start.
+/// A window that used much is closed.
+pub fn memory_is_free() {
+    if APP.with(|app| app.borrow().is_some()) {
+        idle::wait();
+    }
+}
+
 fn is_idle(app: &App) -> bool {
     !(app.is_new.get() || app.leaving.get() || app.waiting.get().is_some() || app.busy.get() || scrolling::is_open())
 }

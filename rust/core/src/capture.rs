@@ -39,6 +39,7 @@ pub enum Outcome {
 
 /// What has to be drawn again after something happened, and whether it is over.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[must_use = "something would not be drawn again"]
 pub struct Change {
     pub redraw: Rect,
     pub outcome: Option<Outcome>,
@@ -236,8 +237,16 @@ impl CaptureScreen {
         if self.dragged { self.chosen } else { self.outlined }
     }
 
-    pub fn set_shift(&mut self, shift: bool) {
-        self.shift = shift;
+    /// It makes an area square, also when the mouse stands still.
+    pub fn set_shift(&mut self, shift: bool) -> Change {
+        if std::mem::replace(&mut self.shift, shift) == shift || !self.is_choosing() || self.tool == "free" {
+            return Change::default();
+        }
+        // Before the first move it is still a click.
+        match self.pointer.filter(|_| self.dragged) {
+            Some(p) => self.with_labels(|s| s.moved(p)),
+            None => Change::default(),
+        }
     }
 
     /// One for each tool and each other button.
@@ -912,13 +921,14 @@ impl CaptureScreen {
             return Change { redraw: change.redraw.union(controls), outcome: None };
         }
         if self.from.is_some() {
-            self.moved(p);
+            // It is over, or all of the screen is drawn again below.
+            let _ = self.moved(p);
             self.from = None;
-            if shape::bounds(&self.drawn).is_some_and(is_shown) {
+            if shape::bounds(&self.drawn).is_some_and(is_shown) && goes_around(&self.drawn) {
                 let shape = std::mem::take(&mut self.drawn);
                 return Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Shape(shape)) };
             }
-            if self.tool == "free" && !self.dragged {
+            if self.tool == "free" && !self.dragged && self.drawn.len() < 2 {
                 // There is no box to change for this tool, so a click takes everything right away.
                 return Change { redraw: Rect::EMPTY, outcome: Some(Outcome::Area(self.size)) };
             }
@@ -1004,7 +1014,10 @@ impl CaptureScreen {
         if let Some(adjust) = &mut self.adjust {
             adjust.resizer.end();
             adjust.controls.let_go();
-            return self.adjusted(true);
+            // The button that was held is not pressed any more.
+            let controls = adjust.controls.area;
+            let change = self.adjusted(true);
+            return Change { redraw: change.redraw.union(controls), outcome: None };
         }
         if self.is_choosing() { self.choose_tool(self.tool) } else { Change::default() }
     }
@@ -1087,7 +1100,14 @@ fn is_shown(chosen: Rect) -> bool {
     chosen.w >= SMALLEST && chosen.h >= SMALLEST
 }
 
-/// Whether a line drawn by hand goes around something.
+/// A straight line has nothing in it, like one from a click where the mouse slipped.
+fn goes_around(drawn: &[Point]) -> bool {
+    let next = drawn.iter().cycle().skip(1);
+    let twice: i64 = drawn.iter().zip(next).map(|(a, b)| i64::from(a.x) * i64::from(b.y) - i64::from(b.x) * i64::from(a.y)).sum();
+    drawn.len() > 2 && twice.abs() >= i64::from(2 * SMALLEST * SMALLEST)
+}
+
+/// Whether a line drawn by hand is large enough to make it dark around it.
 fn encloses(drawn: &[Point]) -> bool {
     drawn.len() >= 4 && shape::bounds(drawn).is_some_and(|b| b.w >= 14 && b.h >= 14)
 }
@@ -1487,6 +1507,35 @@ mod tests {
         let Some(Outcome::Shape(shape)) = s.pointer_released(p(0, 200)).outcome else { panic!("no shape") };
         assert_eq!(shape.len(), 6); // without the first small step, and inside of the screen
         assert_eq!(shape[5], p(0, 200));
+    }
+
+    #[test]
+    fn a_free_line_around_nothing_is_no_picture() {
+        for line in [vec![p(104, 103)], vec![p(120, 120), p(140, 140), p(160, 160)]] {
+            let mut s = screen();
+            s.tool = "free";
+            s.pointer_pressed(p(100, 100));
+            line.iter().for_each(|at| drop(s.pointer_moved(*at)));
+            assert_eq!(s.pointer_released(line[line.len() - 1]).outcome, None, "{line:?}");
+            assert_eq!(s.drawn, []);
+        }
+        let mut s = screen();
+        s.tool = "free";
+        s.pointer_pressed(p(100, 100));
+        assert_eq!(s.pointer_released(p(101, 100)).outcome, Some(Outcome::Area(Rect::new(0, 0, W, H))));
+    }
+
+    #[test]
+    fn shift_makes_a_square_while_the_mouse_stands_still() {
+        let mut s = screen();
+        s.pointer_pressed(p(100, 100));
+        s.pointer_moved(p(300, 180));
+        assert_eq!(s.chosen, Rect::new(100, 100, 200, 80));
+        let change = s.set_shift(true);
+        assert_eq!(s.chosen.w, s.chosen.h);
+        assert!(!change.redraw.is_empty());
+        s.set_shift(false);
+        assert_eq!(s.chosen, Rect::new(100, 100, 200, 80));
     }
 
     fn prompt(formats: usize, adjust: bool) -> CaptureScreen {

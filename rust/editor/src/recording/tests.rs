@@ -774,3 +774,46 @@ fn a_screen_reader_finds_the_buttons_and_the_captions() {
         assert!(parts.iter().any(|part| part.name == name), "no {name}");
     }
 }
+
+// Anything, in any order
+
+#[test]
+fn a_recording_in_any_order() {
+    use crate::anything::{tries, User};
+    let make = |seed| {
+        User::new(seed, |dice| {
+            let info = RecordingInfo { duration: s(*dice.one_of(&[0.04, 0.6, 20.0, 9000.0])), size: *dice.one_of(&[Size::new(640, 360), Size::new(16, 900)]), fps: 30.0, has_sound: dice.one_in(2) };
+            let film = Box::new(Fake(Rc::new(RefCell::new(Tape::default()))));
+            let max_bytes = dice.one_in(2).then_some(1_000_000);
+            let setup = RecordingSetup { info, bytes: 2_500_000, is_new: dice.one_in(2), max_bytes, model_megabytes: 60, decimal: '.', screen_width: 1920, film };
+            RecordingEditor::new(skin(dice.one_in(3)), setup)
+        })
+    };
+    let play = |on: &mut User<RecordingEditor>| {
+        for _ in 0..150 {
+            on.does_something(&mut |pane, ask, dice| match ask {
+                RecordingAsk::Captions { are_open: true } => pane.start_captions(dice.one_in(2)),
+                RecordingAsk::WriteCaptions => match dice.below(3) {
+                    0 => pane.captions_failed("no"),
+                    1 => pane.captions_progress(true, 0.3),
+                    _ => pane.captions_written((0..dice.below(40)).map(|n| Caption { from: s(n as f64 * 0.5), to: s(n as f64 * 0.5 + 0.4), text: format!("words {n}") }).collect()),
+                },
+                RecordingAsk::Save { .. } => {
+                    let plan = pane.plan();
+                    let mut last = Duration::ZERO;
+                    for part in plan.timeline.kept() {
+                        assert!(part.from >= last && part.length() > Duration::ZERO, "parts in order, and none is empty: {:?}", plan.timeline);
+                        last = part.from + part.length();
+                    }
+                    assert!(!plan.timeline.kept().is_empty(), "something is left");
+                    if dice.one_in(2) { pane.progress(0.5) } else { pane.failed(&Error::TooLong) }
+                }
+                _ => Reaction::default(),
+            });
+            if on.pane.is_saving() && on.dice.one_in(4) {
+                on.hears(|pane| pane.failed(&Error::Cancelled));
+            }
+        }
+    };
+    tries(3, make, |on| &on.did, play);
+}

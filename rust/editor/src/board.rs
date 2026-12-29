@@ -21,7 +21,7 @@ use oddsnap_core::labels;
 use oddsnap_core::look::{Color, Look};
 use oddsnap_core::text::Fonts;
 use oddsnap_core::tools::Tool as Item;
-use oddsnap_drawing::{Drawing, Drawings, Kind, Modifiers, Painter, Pressed, Sight, Text, Tool, Typed, View};
+use oddsnap_drawing::{shown_scale, Drawing, Drawings, Kind, Modifiers, Painter, Pressed, Sight, Text, Tool, Typed, View};
 use serde_json::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -111,6 +111,7 @@ pub enum Wish {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
+#[must_use = "something would not be drawn again"]
 pub struct Change {
     /// The part of the window that looks different.
     pub redraw: Rect,
@@ -251,7 +252,7 @@ impl Board {
             emojis: EmojiPictures::default(),
             families,
         };
-        board.settle(false, None);
+        let _ = board.settle(false, None);
         board
     }
 
@@ -372,7 +373,7 @@ impl Board {
     }
 
     fn update_view(&mut self) {
-        self.view.picture_scale = self.real().width as f32 / self.drawings.picture().width.max(1) as f32;
+        self.view.picture_scale = shown_scale(&self.real(), self.drawings.picture());
     }
 
     pub(crate) fn take_stale(&mut self) -> Rect {
@@ -670,12 +671,11 @@ impl Board {
             self.drawings.deselect();
             return self.settle(true, Some(Wish::PictureMenu(p)));
         };
-        if self.drawings.tool() == Tool::Capture {
-            self.choose_tool("select");
-        }
+        let before = if self.drawings.tool() == Tool::Capture { self.choose_tool("select").redraw } else { Rect::EMPTY };
         self.drawings.pick(index);
         let menu = Menu { at: p, is_above: false, entries: self.drawing_menu() };
-        self.settle(true, Some(Wish::Menu(menu)))
+        let change = self.settle(true, Some(Wish::Menu(menu)));
+        Change { redraw: change.redraw.union(before), ..change }
     }
 
     /// Text has the menu of a text box. None beside it.
@@ -1058,7 +1058,13 @@ impl Board {
     // Keys
 
     pub fn key(&mut self, code: u32, held: Modifiers, now: u64) -> Change {
+        let is_shifted = held.shift != self.held.shift;
         (self.now, self.held) = (now, held);
+        // Shift makes what is being drawn straight or square, also when the mouse stands still.
+        if let Some(p) = self.pointer.filter(|_| is_shifted && self.grab == Grab::Drawing) {
+            let (at, view, fonts) = (self.sight.to_canvas(p), self.view, self.options.fonts.clone());
+            self.drawings.drag(at, held, &view, &mut *fonts.borrow_mut());
+        }
         let undoes = code == keys::Z && held.ctrl && !held.shift && !held.alt;
         let redoes = held.ctrl && !held.alt && (code == keys::Y || code == keys::Z && held.shift);
         if code == keys::ESCAPE {
@@ -1341,7 +1347,7 @@ impl Board {
         };
         if let Some(at) = self.lens_at() {
             let from = if self.grab == Grab::Drawing && !self.drags_end() { Rect::between(self.grabbed_at, at) } else { Rect::EMPTY };
-            add(Part::Lens, self.lens_area(at, from), format!("{at:?} {:p}", Arc::as_ptr(&self.real())));
+            add(Part::Lens, self.lens_area(at, from), format!("{at:?} {} {:p}", self.held.shift, Arc::as_ptr(&self.real())));
         }
         for (area, what) in self.with_fonts(|fonts| self.drawings.over(self.sight, &self.view, fonts)) {
             add(Part::Over, area, what);

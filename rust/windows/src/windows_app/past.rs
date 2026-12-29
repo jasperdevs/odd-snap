@@ -303,6 +303,11 @@ impl Shelf for Past {
         }
     }
 
+    fn open(&self, entry: &Arc<Entry>) {
+        let action = app().map_or(Do::Edit, |app| opens_with(&app, entry));
+        Shelf::act(self, action, entry);
+    }
+
     fn copy_note(&self, kind: NoteKind, text: &str) {
         let Some(app) = app() else { return };
         let done = app.copy_text(text);
@@ -402,6 +407,11 @@ fn put(app: &App, picture: Option<&Image>, path: &Path) -> Result<(), String> {
         None => clipboard::copy_file(path),
     };
     copied.map_err(|why| app.text(why))
+}
+
+/// What a click on a capture does. A recording cannot be edited without FFmpeg, but another program can show it.
+fn opens_with(app: &App, entry: &Entry) -> Do {
+    if is_moving(entry) && app.ffmpeg.find().is_none() { Do::OpenFile } else { Do::Edit }
 }
 
 /// Everything that can be done with a capture but copying and deleting it.
@@ -519,6 +529,7 @@ impl recent::App for Past {
                 let picture = if is_moving(entry) { None } else { Some(oddsnap_pictures::open::file(path)?) };
                 put(&app, picture.as_ref(), path)
             }
+            Do::Edit => run(&app, opens_with(&app, entry), entry).map_err(|said| said.title),
             _ => run(&app, action, entry).map_err(|said| said.title),
         }
     }

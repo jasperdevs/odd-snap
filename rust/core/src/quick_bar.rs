@@ -31,6 +31,7 @@ pub enum Move {
 
 /// What was pressed, and whether it looks different now.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[must_use = "something would not be drawn again"]
 pub struct Change {
     pub is_drawn: bool,
     pub chosen: Option<&'static str>,

@@ -831,12 +831,23 @@ def _(t):
 
 @on("one", "other speakers and another microphone become the usual ones", "Default device follows the system", "Without a chosen device it uses the default", settings=HEARS | {"RecordMicrophone": True})
 def _(t):
-    with with_sounds(), Play("speaker", 440), Play("headset", 900), Play("voice", 1700), Play("whisper", 2600):
-        tones_are(sound_of(film.short(t, seconds=2)), [440, 1700], [900, 2600])
+    # The tones begin anew, because one that plays into the usual speakers goes along to the next ones.
+    playing = lambda: [Play("speaker", 440), Play("headset", 900), Play("voice", 1700), Play("whisper", 2600)]
+
+    def heard():
+        tones = playing()
+        try:
+            return sound_of(film.short(t, seconds=2))
+        finally:
+            for tone in tones:
+                tone.__exit__()
+
+    with with_sounds():
+        tones_are(heard(), [440, 1700], [900, 2600])
         pactl("set-default-sink", "headset")
         pactl("set-default-source", "second")
         time.sleep(0.5)
-        tones_are(sound_of(film.short(t, seconds=2)), [900, 2600], [440, 1700])
+        tones_are(heard(), [900, 2600], [440, 1700])
 
 
 for _name, _sink, _settings, _covers in (("desktop sound", "speaker", HEARS, ("Sound stays in step within 150 ms",)), ("the microphone", "voice", SPEAKS, ())):

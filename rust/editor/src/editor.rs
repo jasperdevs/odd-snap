@@ -18,7 +18,7 @@ use oddsnap_core::labels;
 use oddsnap_core::look::{Color, Look, DIM, FRAME_EDGE, FRAME_LINE};
 use oddsnap_core::tools::{Kind as ItemKind, Tool as Item, ALL};
 use oddsnap_drawing::document::bake;
-use oddsnap_drawing::{Backdrop, Document, Drawing, Drawings, Kind, Modifiers, Picture, Sight, Tool, View};
+use oddsnap_drawing::{shown_scale, Backdrop, Document, Drawing, Drawings, Kind, Modifiers, Picture, Sight, Tool, View};
 use serde_json::Value;
 use std::sync::Arc;
 
@@ -94,6 +94,7 @@ pub enum Ask {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
+#[must_use = "something would not be drawn again"]
 pub struct Change {
     /// The part of the window that looks different.
     pub redraw: Rect,
@@ -153,6 +154,8 @@ pub struct Editor {
     waits: bool,
     now: u64,
     pieces: Vec<Piece>,
+    /// What `finish` changed and nobody has drawn yet.
+    owed: Rect,
 }
 
 /// How large the inside of the window should be when it opens, in a screen without its taskbar.
@@ -173,10 +176,11 @@ fn space_above(look: &Look) -> i32 {
     look.px(bars::TOP_MARGIN) + look.px(bars::TOOLS_HEIGHT) + look.px(PADDING)
 }
 
-/// Shows the whole picture, but never larger than it is. `shown` is the size of the canvas.
-pub fn fit_zoom(shown: (i32, i32), picture: i32, room: (f32, f32)) -> f32 {
+/// Shows the whole picture, but never larger than it is. `shown` is the size of the canvas, and `scale` how
+/// many pixels of the picture one of it is.
+pub fn fit_zoom(shown: (i32, i32), scale: f32, room: (f32, f32)) -> f32 {
     let (w, h) = (shown.0 as f32, shown.1 as f32);
-    let zoom = (room.0 / w).min(room.1 / h).min(picture as f32 / w);
+    let zoom = (room.0 / w).min(room.1 / h).min(scale);
     // The size on the canvas is in whole pixels, so it can be just off.
     if (zoom - 1.0).abs() * w.max(h) < 1.5 { 1.0 } else { zoom.clamp(0.02, CLOSEST) }
 }
@@ -219,16 +223,16 @@ impl Editor {
             focused: None,
             waits: false,
             now: 0,
-            pieces: Vec::new(),
+            pieces: Vec::new(), owed: Rect::EMPTY,
         };
         editor.place_bars();
         let canvas = editor.canvas_for(&real);
         let area = Rect::new(0, 0, canvas.width, canvas.height);
-        let view = View { picture_scale: real.width as f32 / canvas.width.max(1) as f32, ..editor.board.view };
+        let view = View { picture_scale: shown_scale(&real, &canvas), ..editor.board.view };
         let drawings = editor.board.with_fonts(|fonts| Drawings::open(&document, Some((canvas, area)), seed, &view, fonts));
         editor.board.set_drawings(drawings, real);
-        editor.board.choose_tool(if document.drawings.is_empty() { "arrow" } else { "select" });
-        editor.fit_window();
+        let _ = editor.board.choose_tool(if document.drawings.is_empty() { "arrow" } else { "select" });
+        let _ = editor.fit_window();
         editor
     }
 
@@ -312,7 +316,8 @@ impl Editor {
         let words = self.board.options.words.clone();
         self.below = self.board.with_fonts(|fonts| Below::new(&look, fonts, &*words, self.can_save_as_new, size));
         self.board.set_window(self.room);
-        self.board.set_bar(self.tools.area, oddsnap_core::bar::Side::Top, self.tools.place_of(Button::Color), self.room);
+        // All of the window is drawn again after this.
+        let _ = self.board.set_bar(self.tools.area, oddsnap_core::bar::Side::Top, self.tools.place_of(Button::Color), self.room);
         self.shown = Image { pixels: vec![0; self.room.w.max(0) as usize * self.room.h as usize], width: self.room.w.max(0), height: self.room.h };
     }
 
@@ -336,16 +341,22 @@ impl Editor {
 
     /// Where the picture is in the window.
     fn place(&self) -> Rect {
-        let (canvas, sight) = (self.board.drawings.picture(), self.board.sight);
+        let (sight, (w, h)) = (self.board.sight, self.size_at(self.board.sight.zoom));
         let round = |v: f32| v.round_ties_even() as i32;
-        Rect::new(round(sight.at.0), round(sight.at.1), round(canvas.width as f32 * sight.zoom).max(1), round(canvas.height as f32 * sight.zoom).max(1))
+        Rect::new(round(sight.at.0), round(sight.at.1), round(w).max(1), round(h).max(1))
+    }
+
+    /// How large the picture is in the window. The canvas is in whole pixels, so its size is not exact enough for this.
+    fn size_at(&self, zoom: f32) -> P {
+        let (real, scale) = (self.board.real(), zoom / self.board.view.picture_scale);
+        (real.width as f32 * scale, real.height as f32 * scale)
     }
 
     // Zooming and moving around
 
     fn fit_now(&self) -> f32 {
         let (canvas, (_, _, w, h)) = (self.board.drawings.picture(), self.picture_room());
-        fit_zoom((canvas.width, canvas.height), self.board.real().width, (w, h))
+        fit_zoom((canvas.width, canvas.height), self.board.view.picture_scale, (w, h))
     }
 
     /// Shows the whole picture.
@@ -373,8 +384,7 @@ impl Editor {
     }
 
     fn look_at(&mut self, zoom: f32, at: P) {
-        let (canvas, middle) = (self.board.drawings.picture(), self.middle());
-        let (w, h) = (canvas.width as f32 * zoom, canvas.height as f32 * zoom);
+        let (middle, (w, h)) = (self.middle(), self.size_at(zoom));
         let at = if zoom <= self.fit {
             ((middle.0 - w / 2.0).round_ties_even(), (middle.1 - h / 2.0).round_ties_even())
         } else {
@@ -382,7 +392,8 @@ impl Editor {
             (at.0.clamp(middle.0 - w, middle.0), at.1.clamp(middle.1 - h, middle.1))
         };
         self.board.press_only_closes = zoom != 1.0;
-        self.board.set_sight(Sight { zoom, at });
+        // Whoever looks somewhere else draws everything again.
+        let _ = self.board.set_sight(Sight { zoom, at });
     }
 
     fn is_zoomed_in(&self) -> bool {
@@ -406,7 +417,7 @@ impl Editor {
     /// The colors of the system changed, or the window is on another monitor.
     pub fn set_look(&mut self, look: Look, has_contrast: bool) -> Change {
         (self.look, self.has_contrast) = (look, has_contrast);
-        self.board.set_look(look);
+        let _ = self.board.set_look(look);
         self.resize(self.size.0, self.size.1)
     }
 
@@ -466,7 +477,7 @@ impl Editor {
         let Some(size) = size.map(|(w, h)| (w.clamp(1, pictures::LARGEST), h.clamp(1, pictures::LARGEST))).filter(|size| *size != (real.width, real.height)) else {
             return self.ask(None);
         };
-        self.board.finish();
+        self.finish();
         let (x, y) = (size.0 as f32 / real.width as f32, size.1 as f32 / real.height as f32);
         self.set_picture(pictures::resized(&real, size.0, size.1), &|p| (p.0 * x, p.1 * y), x, None, None);
         self.everything(None)
@@ -508,7 +519,7 @@ impl Editor {
         if self.waits {
             return Change::default();
         }
-        self.board.finish();
+        self.finish();
         self.waits = self.has_changes();
         self.ask(Some(if self.waits { Ask::Discard } else { Ask::Close }))
     }
@@ -530,7 +541,7 @@ impl Editor {
     fn set_picture(&mut self, next: Image, map: &dyn Fn(P) -> P, scale: f32, list: Option<Vec<Arc<Drawing>>>, backdrop: Option<Backdrop>) {
         let next = Arc::new(next);
         let canvas = self.canvas_for(&next);
-        let (from, to) = (self.board.view.picture_scale, canvas.width as f32 / next.width.max(1) as f32);
+        let (from, to) = (self.board.view.picture_scale, 1.0 / shown_scale(&next, &canvas));
         let on_canvas = |p: P| {
             let p = map((p.0 * from, p.1 * from));
             (p.0 * to, p.1 * to)
@@ -542,7 +553,7 @@ impl Editor {
 
     /// Everything on the picture turns too.
     pub fn turn(&mut self, turn: Turn) -> Change {
-        self.board.finish();
+        self.finish();
         let real = self.board.real();
         let size = (real.width as f32, real.height as f32);
         let turned = |drawing: &Arc<Drawing>| match &drawing.kind {
@@ -590,9 +601,10 @@ impl Editor {
         if self.waits || picture.width < 1 || picture.height < 1 {
             return Change::default();
         }
-        self.board.finish();
+        self.finish();
         let view = self.board.view;
-        self.board.choose_tool("select");
+        let change = self.board.choose_tool("select");
+        self.owed = self.owed.union(change.redraw);
         self.board.drawings.add_picture(Picture { image: picture, per_meter: None }, &view);
         self.ask(None)
     }
@@ -602,7 +614,7 @@ impl Editor {
         if self.waits || picture.width < 1 || picture.height < 1 {
             return Change::default();
         }
-        self.board.finish();
+        self.finish();
         self.set_picture(pictures::beside(&self.board.real(), &picture), &|p| p, 1.0, None, None);
         self.everything(None)
     }
@@ -635,7 +647,7 @@ impl Editor {
             Button::Turn => self.ask(Some(self.button_menu(button, &TURNS))),
             Button::AddPicture => self.ask(Some(self.button_menu(button, &ADDS))),
             Button::Resize => {
-                self.board.finish();
+                self.finish();
                 self.waits = true;
                 let real = self.board.real();
                 self.ask(Some(Ask::Size(real.width, real.height)))
@@ -659,13 +671,13 @@ impl Editor {
     }
 
     fn hand_over(&mut self, how: fn(Image) -> Ask) -> Change {
-        self.board.finish();
+        self.finish();
         let picture = self.rendered();
         self.ask(Some(how(picture)))
     }
 
     fn ask_background(&mut self) -> Change {
-        self.board.finish();
+        self.finish();
         let backdrop = self.board.drawings.backdrop();
         let look = backdrop.map(|backdrop| backdrop.look.clone());
         let preview = match backdrop {
@@ -684,7 +696,7 @@ impl Editor {
         if self.waits {
             return Change::default();
         }
-        self.board.finish();
+        self.finish();
         let as_new = as_new && self.can_save_as_new;
         let blacked_out = self.board.drawings.has_blackout();
         let made = self.board.with_fonts(|fonts| self.board.drawings.document(Some(&self.board.real()), &self.board.view, fonts));
@@ -793,7 +805,8 @@ impl Editor {
             What::Press(MouseButton::Left, clicks) => self.press_picture(mouse, clicks),
             What::Move if self.crop.is_dragging() => self.drag_crop(mouse),
             What::Release(MouseButton::Left) if self.crop.is_dragging() => {
-                self.drag_crop(mouse);
+                let change = self.drag_crop(mouse);
+                self.owed = self.owed.union(change.redraw);
                 if let Some(area) = self.crop.release(self.whole(), self.crop_reach()) {
                     self.crop_to(area);
                 }
@@ -1048,6 +1061,11 @@ impl Editor {
 
     // What changed
 
+    /// Before the picture is used for something: what is half drawn goes, and what is typed belongs to it.
+    pub(crate) fn finish(&mut self) {
+        self.owed = self.owed.union(self.board.finish().redraw);
+    }
+
     fn ask(&mut self, ask: Option<Ask>) -> Change {
         let change = self.board.settle(true, None);
         self.settle(change, ask)
@@ -1068,7 +1086,7 @@ impl Editor {
         renew(&mut self.shown, area, self.board.picture(), place, &self.look, &Colors::new(&self.look, self.has_contrast));
     }
 
-    fn settle(&mut self, change: board::Change, ask: Option<Ask>) -> Change {
+    pub(crate) fn settle(&mut self, change: board::Change, ask: Option<Ask>) -> Change {
         let ask = ask.or(match change.wish {
             Some(board::Wish::CopyText(text)) => Some(Ask::CopyText(text)),
             Some(board::Wish::PasteText) => Some(Ask::PasteText),
@@ -1076,15 +1094,16 @@ impl Editor {
             Some(board::Wish::PictureMenu(at)) => Some(Ask::Menu(self.picture_menu(at))),
             Some(board::Wish::Tool(_) | board::Wish::Cancel) | None => None,
         });
+        let owed = std::mem::replace(&mut self.owed, Rect::EMPTY);
         // A cut, or a step back to a picture with another size.
         if !Arc::ptr_eq(&self.canvas, self.board.drawings.picture()) {
             self.canvas = self.board.drawings.picture().clone();
             self.crop.forget();
-            self.fit_window();
+            let _ = self.fit_window();
             return Change { redraw: Rect::new(0, 0, self.size.0, self.size.1), ask, taken: change.taken };
         }
 
-        let redraw = change.redraw;
+        let redraw = change.redraw.union(owed);
         let stale = self.board.take_stale();
         if !stale.is_empty() {
             self.renew(stale);

@@ -595,7 +595,7 @@ impl RecordingEditor {
             return Reaction { taken: true, ..Reaction::default() };
         }
         self.pause();
-        self.change(self.bar.timeline.split_at(position));
+        let _ = self.change(self.bar.timeline.split_at(position));
         self.bar.selected = self.bar.timeline.index_at(position);
         self.everything()
     }
@@ -962,7 +962,7 @@ impl RecordingEditor {
             Then::Paste => want = Some(Want::PasteText),
             Then::Menu { menu, entered } => {
                 if let Some(index) = entered {
-                    self.after_list(Then::Entered(index));
+                    let _ = self.after_list(Then::Entered(index)); // everything is drawn again below
                 }
                 want = Some(Want::Menu(menu));
             }

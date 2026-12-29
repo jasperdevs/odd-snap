@@ -1,4 +1,5 @@
 use oddsnap_core::geometry::Point;
+use oddsnap_core::image::Image;
 use oddsnap_core::look::Look;
 
 /// What drawings need to know about the settings and the screen.
@@ -20,6 +21,13 @@ pub struct View {
     pub smooth: bool,
     /// In the editor a cut makes the picture smaller. While capturing, what gets free turns black.
     pub cuts_shrink: bool,
+}
+
+/// How many pixels of the real picture one of its canvas stands for. The longer side says it: the other one can be only a
+/// few pixels, and what rounding does to those would put drawings somewhere else at the end of a long picture.
+pub fn shown_scale(real: &Image, canvas: &Image) -> f32 {
+    let (real, canvas) = if real.width >= real.height { (real.width, canvas.width) } else { (real.height, canvas.height) };
+    real.max(1) as f32 / canvas.max(1) as f32
 }
 
 impl View {

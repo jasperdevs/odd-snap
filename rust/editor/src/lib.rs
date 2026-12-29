@@ -1,6 +1,9 @@
 //! Drawing on a capture and the editor, without windows: what they show, and what the mouse and the keyboard do. Every
 //! system shares it.
+#![cfg_attr(test, allow(unused_must_use))]
 
+#[cfg(test)]
+mod anything;
 pub mod background;
 mod bars;
 pub mod board;

@@ -60,7 +60,7 @@ impl Painter {
     /// The same on the real picture, when a large one is shown smaller on the canvas. It leaves out what belongs to the
     /// window and not to the picture: `Drawings::paint_over` draws that. The area is one of the real picture.
     pub fn paint_real(&mut self, drawings: &Drawings, real: &Arc<Image>, view: &View, fonts: &mut dyn Fonts) -> Rect {
-        let (canvas, area) = (drawings.picture().clone(), drawings.picture_area());
+        let canvas = drawings.picture().clone();
         let mut layers = drawings.layers();
         layers.retain(|layer| !layer.is_over());
         if Arc::ptr_eq(&canvas, real) {
@@ -68,7 +68,7 @@ impl Painter {
             return drawings.paint(view, fonts, |paint, canvas| self.bring_up_to_date(paint, canvas, layers, skipped, Point::default()));
         }
 
-        let scale = real.width as f32 / canvas.width.max(1) as f32;
+        let scale = crate::view::shown_scale(real, &canvas);
         let mut look = view.look;
         look.scale *= scale;
         let large = View { look, picture_scale: 1.0, ..*view };
@@ -77,7 +77,7 @@ impl Painter {
         let layers = layers.into_iter().filter_map(|layer| drawings.mapped_layer(layer, &map, scale, view, fonts)).collect();
         // Moved out, because the painter changes itself while it uses this.
         let mut kept = std::mem::take(&mut self.kept);
-        let on = Canvas { picture: real, area: turn_into(area, &map), list: &list };
+        let on = Canvas { picture: real, area: drawings.picture_area_on(real), list: &list };
         let dirty = self.bring_up_to_date(&mut Paint { view: &large, fonts, kept: &mut kept }, &on, layers, drawings.skipped(), Point::default());
         self.kept = kept;
         dirty

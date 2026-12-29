@@ -5,7 +5,7 @@ use crate::board::{Cursor, Mouse, MouseButton, What};
 use crate::form::{Control, Event, Form, Id, Paint, Skin, EDGE, HEIGHT};
 use crate::ink::{body, is_dark, secondary, Icons, Ink};
 use crate::keys;
-use crate::pane::{Dialog, Reaction};
+use crate::pane::{after, Dialog, Reaction};
 use crate::show::{checkerboard, put};
 use oddsnap_core::canvas::Canvas;
 use oddsnap_core::geometry::{Point, Rect};
@@ -274,10 +274,10 @@ impl StickerWindow {
     }
 
     fn press(&mut self, button: MouseButton) -> Reaction<StickerAsk> {
-        self.form.forget_focus();
         if self.panning.is_some() || self.painting.is_some() {
             return Reaction { taken: true, ..Reaction::default() };
         }
+        self.form.forget_focus();
         if button == MouseButton::Middle || self.space_is_down && button == MouseButton::Left {
             self.panning = Some(button);
             self.last = self.mouse;
@@ -341,6 +341,48 @@ impl StickerWindow {
         let (form, skin) = (&self.form, &self.form.skin);
         let switches = if self.sticker.has_source() { form.needed(OUTLINE) + form.needed(SHADOW) + skin.px(20) } else { skin.px(NOTE) };
         switches + skin.px(16) + form.answers_width(&[SAVE, SAVE_AS_NEW, CANCEL]) + skin.px(EDGE) * 2
+    }
+}
+
+impl StickerWindow {
+    fn pointed(&mut self, mouse: Mouse) -> Option<Reaction<StickerAsk>> {
+        let is_held = self.painting.is_some() || self.panning.is_some();
+        let before = if self.is_over { self.brush_area() } else { Rect::EMPTY };
+        if let What::Leave = mouse.what {
+            self.is_over = false;
+            let form = self.form.mouse(mouse).map_or(Rect::EMPTY, |step| step.redraw);
+            return Some(Reaction::redraw(before.intersect(self.canvas).union(form)));
+        }
+        self.mouse = point(mouse.at);
+        let is_inside = self.canvas.contains(mouse.at);
+        match mouse.what {
+            // Another button, while the first one drags the size of the brush.
+            What::Press(..) if self.form.is_held() => Some(Reaction { taken: true, ..Reaction::default() }),
+            What::Press(button, _) if is_inside || is_held => Some(self.press(button)),
+            What::Release(button) => self.release(button),
+            What::Wheel(away) if is_inside => {
+                if mouse.held.ctrl {
+                    return Some(self.resize_brush(if away { 1.15 } else { 1.0 / 1.15 }));
+                }
+                self.zoom_around(if away { 1.2 } else { 1.0 / 1.2 }, self.mouse);
+                Some(Reaction { taken: true, ..Reaction::redraw(self.canvas) })
+            }
+            What::Move => {
+                let was_over = std::mem::replace(&mut self.is_over, is_inside || is_held);
+                if !was_over && !self.is_over {
+                    return None;
+                }
+                let painted = self.moved();
+                let size = self.radius();
+                let after = if self.is_over { self.brush_area() } else { Rect::EMPTY };
+                // A button that the pointer was on before does not stay lit.
+                let form = if is_held { Rect::EMPTY } else { self.form.mouse(mouse).map_or(Rect::EMPTY, |step| step.redraw) };
+                // Its size is dragged, and the pointer went off the slider.
+                let painted = if self.radius() == size { painted } else { self.canvas };
+                Some(Reaction { taken: true, ..Reaction::redraw(before.union(after).union(painted).intersect(self.canvas).union(form)) })
+            }
+            _ => None,
+        }
     }
 }
 
@@ -449,40 +491,17 @@ impl Dialog for StickerWindow {
         if self.waits {
             return Some(Reaction::default());
         }
-        let is_held = self.painting.is_some() || self.panning.is_some();
-        let before = if self.is_over { self.brush_area() } else { Rect::EMPTY };
-        if let What::Leave = mouse.what {
-            self.is_over = false;
-            let form = self.form.mouse(mouse).map_or(Rect::EMPTY, |step| step.redraw);
-            return Some(Reaction::redraw(before.intersect(self.canvas).union(form)));
+        // A button can go up, or the wheel turn, where the pointer never was before. The brush goes there first.
+        if matches!(mouse.what, What::Move | What::Leave) || point(mouse.at) == self.mouse {
+            return self.pointed(mouse);
         }
-        self.mouse = point(mouse.at);
-        let is_inside = self.canvas.contains(mouse.at);
-        match mouse.what {
-            What::Press(button, _) if is_inside || is_held => Some(self.press(button)),
-            What::Release(button) => self.release(button),
-            What::Wheel(away) if is_inside => {
-                if mouse.held.ctrl {
-                    return Some(self.resize_brush(if away { 1.15 } else { 1.0 / 1.15 }));
-                }
-                self.zoom_around(if away { 1.2 } else { 1.0 / 1.2 }, self.mouse);
-                Some(Reaction { taken: true, ..Reaction::redraw(self.canvas) })
-            }
-            What::Move => {
-                let was_over = std::mem::replace(&mut self.is_over, is_inside || is_held);
-                if !was_over && !self.is_over {
-                    return None;
-                }
-                let painted = self.moved();
-                let after = if self.is_over { self.brush_area() } else { Rect::EMPTY };
-                // A button that the pointer was on before does not stay lit.
-                let form = if is_held { Rect::EMPTY } else { self.form.mouse(mouse).map_or(Rect::EMPTY, |step| step.redraw) };
-                Some(Reaction { taken: true, ..Reaction::redraw(before.union(after).union(painted).intersect(self.canvas).union(form)) })
-            }
-            _ => None,
-        }
+        let way = self.pointed(Mouse { what: What::Move, ..mouse }).map_or(Rect::EMPTY, |reaction| reaction.redraw);
+        let there = self.pointed(mouse).unwrap_or_else(|| {
+            let step = self.form.mouse(mouse).unwrap_or_default();
+            after(self, step)
+        });
+        Some(Reaction { redraw: there.redraw.union(way), ..there })
     }
-
     fn key_first(&mut self, code: u32, held: Modifiers) -> Option<Reaction<StickerAsk>> {
         const OPENING: u32 = 0xDB;
         const CLOSING: u32 = 0xDD;
@@ -525,7 +544,8 @@ impl Dialog for StickerWindow {
             Event::Clicked(FIT) => (self.zoom, self.offset) = (1.0, (0.0, 0.0)),
             Event::Clicked(UNDO) => return self.undo(false),
             Event::Clicked(REDO) => return self.undo(true),
-            Event::Changed(BRUSH) => return Reaction::default(),
+            // It can be over the sticker, where the keys change it.
+            Event::Changed(BRUSH) => return Reaction::redraw(self.canvas),
             Event::Changed(_) => {
                 (self.sticker.outline, self.sticker.shadow) = (self.form.is_on(OUTLINE), self.form.is_on(SHADOW));
                 self.refresh_finished();

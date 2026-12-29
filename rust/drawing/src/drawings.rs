@@ -310,6 +310,12 @@ impl Drawings {
         }
     }
 
+    /// The same on the real picture, which may be shown smaller.
+    pub(crate) fn picture_area_on(&self, real: &Image) -> Rect {
+        let whole = Rect::new(0, 0, real.width, real.height);
+        self.state.backdrop.as_ref().map_or(whole, |backdrop| backdrop.shown_in(whole))
+    }
+
     fn with<T>(&self, view: &View, fonts: &mut dyn Fonts, act: impl FnOnce(&mut Paint, &Canvas) -> T) -> T {
         let mut kept = self.kept.borrow_mut();
         let canvas = Canvas { picture: &self.state.picture, area: self.picture_area(), list: &self.state.list };
@@ -1071,20 +1077,25 @@ impl Drawings {
     /// The drawings on the real picture, when a large one is shown smaller. `placement` is where the picture shown now
     /// begins on that one, for one without its background.
     pub fn rendered_on(&self, picture: Arc<Image>, placement: Point, view: &View, fonts: &mut dyn Fonts) -> Image {
-        let (scale, from) = (view.picture_scale, self.state.area);
-        let map = |p: P| ((p.0 - from.x as f32) * scale - placement.x as f32, (p.1 - from.y as f32) * scale - placement.y as f32);
-        let list = self.taken_along(&self.state.list, &map, scale, view, fonts);
-        let mut look = view.look;
-        look.scale *= scale;
-        let large = View { look, picture_scale: 1.0, ..*view };
         let area = Rect::new(0, 0, picture.width, picture.height);
-        let mut on = Self::new(picture, 0);
-        on.state.list = list;
         // Not the background around it: a spotlight only makes the picture dark.
-        on.state.area = crate::painter::turn_into(self.picture_area(), &map).intersect(area);
+        let light = if placement == Point::default() { self.picture_area_on(&picture) } else { area };
+        let (mut on, large) = self.on_real(picture, placement, view, fonts);
+        on.state.area = light.intersect(area);
         let mut image = Image { pixels: vec![0; area.w as usize * area.h as usize], width: area.w, height: area.h };
         on.render(&mut image, area, &large, fonts);
         image
+    }
+
+    /// The same drawings on the real picture, and how to look at them there.
+    fn on_real(&self, picture: Arc<Image>, placement: Point, view: &View, fonts: &mut dyn Fonts) -> (Self, View) {
+        let (scale, from) = (view.picture_scale, self.state.area);
+        let map = |p: P| ((p.0 - from.x as f32) * scale - placement.x as f32, (p.1 - from.y as f32) * scale - placement.y as f32);
+        let mut look = view.look;
+        look.scale *= scale;
+        let mut on = Self::new(picture, 0);
+        on.state.list = self.taken_along(&self.state.list, &map, scale, view, fonts);
+        (on, View { look, picture_scale: 1.0, ..*view })
     }
 
     /// A part of the screen with its drawings, or None when nothing was drawn there.
@@ -1143,7 +1154,10 @@ impl Drawings {
         let image = &document.picture.image;
         let (picture, to) = canvas.unwrap_or_else(|| (Arc::new(image.clone()), Rect::new(0, 0, image.width, image.height)));
         let from = document.shown;
-        let (x, y) = (to.w as f32 / from.w.max(1) as f32, to.h as f32 / from.h.max(1) as f32);
+        // Onto the real picture, and from there onto the canvas.
+        let scale = crate::view::shown_scale(image, &picture);
+        let (x, y) = crate::document::larger(image, from);
+        let (x, y) = (x / scale, y / scale);
         let map = |p: P| (to.x as f32 + (p.0 - from.x as f32) * x, to.y as f32 + (p.1 - from.y as f32) * y);
         let mut drawings = Self::new(picture, seed);
         drawings.state.area = to;

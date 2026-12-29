@@ -289,6 +289,7 @@ fn news(app: &Rc<App>, news: News) {
         }
         News::Again(entry, to, sent) => {
             app.uploads.running.borrow_mut().remove(&path_key(&entry.path));
+            idle::wait();
             let provider = if sent.provider_name.trim().is_empty() { to.name() } else { sent.provider_name.as_str() };
             if sent.success {
                 app.sounds.play(Heard::UploadDone);

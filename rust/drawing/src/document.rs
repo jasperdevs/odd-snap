@@ -245,13 +245,23 @@ impl Picture {
     }
 }
 
+/// How much larger the picture is than where it was shown, sideways and down. The same both ways, unless it was
+/// stretched: a side of only a few pixels says it wrong when it was rounded.
+pub(crate) fn larger(picture: &Image, shown: Rect) -> (f32, f32) {
+    let side = |real: i32, shown: i32| real as f32 / shown.max(1) as f32;
+    let (x, y) = (side(picture.width, shown.w), side(picture.height, shown.h));
+    let both = if picture.width >= picture.height { x } else { y };
+    let is_rounded = |real: i32, shown: i32| (real as f32 / both - shown as f32).abs() <= 1.0;
+    if is_rounded(picture.width, shown.w) && is_rounded(picture.height, shown.h) { (both, both) } else { (x, y) }
+}
+
 /// Makes blacked out areas part of the picture, and drops what is completely behind one.
 ///
 /// `shown` is where the picture was when the drawings were made on it. Returns the picture and the other drawings.
 pub fn bake(picture: &Image, shown: Rect, drawings: &[Arc<Drawing>], mut bounds: impl FnMut(&Drawing) -> Rect) -> (Image, Vec<Arc<Drawing>>) {
     let mut picture = picture.clone();
     let all = Rect::new(0, 0, picture.width, picture.height);
-    let (x, y) = (picture.width as f32 / shown.w.max(1) as f32, picture.height as f32 / shown.h.max(1) as f32);
+    let (x, y) = larger(&picture, shown);
     let mut to = Surface::new(&mut picture, all);
     let black = |drawing: &Arc<Drawing>| if let Kind::Blackout(area) = drawing.kind { Some(area) } else { None };
     for area in drawings.iter().filter_map(black).filter(|area| !area.is_empty()) {

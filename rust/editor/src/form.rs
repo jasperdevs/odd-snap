@@ -163,6 +163,7 @@ pub enum Event {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
+#[must_use = "something would not be drawn again"]
 pub struct Step {
     pub redraw: Rect,
     pub event: Option<Event>,
@@ -293,6 +294,11 @@ impl Form {
         let before = self.around(self.focused);
         self.focused = None;
         before
+    }
+
+    /// The mouse holds something, wherever it goes.
+    pub fn is_held(&self) -> bool {
+        self.pressed.is_some() || self.scroller.held.is_some()
     }
 
     pub fn has_focus(&self) -> bool {
@@ -555,7 +561,7 @@ impl Form {
             return Some(Step { redraw: self.scroller.area, taken: true, event: None });
         }
         let index = self.at(p).filter(|index| self.items[*index].is_enabled)?;
-        let before = self.around(self.focused).union(self.forget_tip());
+        let before = self.around(self.focused).union(self.around(self.pressed)).union(self.forget_tip());
         (self.pressed, self.focused, self.shows_focus) = (Some(index), Some(index), false);
         let mut step = Step { taken: true, ..Step::default() };
         match self.items[index].control {

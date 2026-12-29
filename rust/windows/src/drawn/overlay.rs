@@ -181,7 +181,8 @@ impl Overlay {
         };
         // Lines drawn by hand look different each time.
         let mut capture = CaptureBoard::new(capture, frozen, look, now() as i32, color, Box::new(make));
-        capture.choose_tool(start.tool);
+        // It is not on the screen yet.
+        let _ = capture.choose_tool(start.tool);
         let all = Rect::new(0, 0, area.w, area.h);
         let mut shown = STATE.with_borrow_mut(|s| std::mem::take(&mut s.as_mut().unwrap().spare));
         shown.resize(area.w as usize * area.h as usize, 0);

@@ -465,6 +465,7 @@ impl<P: Pane + 'static> Inner<P> {
         if let Some(closed) = closed {
             closed();
         }
+        crate::windows_app::memory_is_free();
     }
 }
 

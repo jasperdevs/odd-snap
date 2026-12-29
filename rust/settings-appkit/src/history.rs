@@ -52,6 +52,10 @@ pub trait Shelf {
     fn is_uploading(&self, entry: &Entry) -> bool;
     /// Everything in the menu of a capture but `Delete`. The app tells the user how it went.
     fn act(&self, action: Action, entry: &Arc<Entry>);
+    /// The card itself was clicked: its editor, or the default app for what cannot be edited here.
+    fn open(&self, entry: &Arc<Entry>) {
+        self.act(Action::Edit, entry);
+    }
     fn copy_note(&self, kind: NoteKind, text: &str);
     /// The link in a code: http or https.
     fn open_link(&self, link: &str);
@@ -1090,7 +1094,7 @@ impl Gallery {
                 self.mark_all();
                 match &item {
                     _ if is_selecting => self.show_status(window),
-                    Item::File(entry) => self.shelf.act(Action::Edit, entry),
+                    Item::File(entry) => self.shelf.open(entry),
                     Item::Note(note) => self.shelf.copy_note(self.note_kind(), &note.text),
                 }
             }

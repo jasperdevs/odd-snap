@@ -7786,6 +7786,21 @@ impl Flyout {
             .map(|| result__)
         }
     }
+    pub fn Closed<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<EventHandler<windows_core::IInspectable>>,
+    {
+        let this = &windows_core::Interface::cast::<IFlyoutBase>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Closed)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn Opening<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<EventHandler<windows_core::IInspectable>>,
@@ -7923,6 +7938,21 @@ impl FlyoutBase {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).Opened)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn Closed<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<EventHandler<windows_core::IInspectable>>,
+    {
+        let this = self;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Closed)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,
@@ -23944,6 +23974,21 @@ impl MenuFlyout {
             .map(|| result__)
         }
     }
+    pub fn Closed<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<EventHandler<windows_core::IInspectable>>,
+    {
+        let this = &windows_core::Interface::cast::<IFlyoutBase>(self)?;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Closed)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
     pub fn Opening<P0>(&self, handler: P0) -> windows_core::Result<i64>
     where
         P0: windows_core::Param<EventHandler<windows_core::IInspectable>>,
@@ -28485,6 +28530,21 @@ impl Popup {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).Opened)(
+                windows_core::Interface::as_raw(this),
+                handler.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn Closed<P0>(&self, handler: P0) -> windows_core::Result<i64>
+    where
+        P0: windows_core::Param<EventHandler<windows_core::IInspectable>>,
+    {
+        let this = self;
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Closed)(
                 windows_core::Interface::as_raw(this),
                 handler.param().abi(),
                 &mut result__,

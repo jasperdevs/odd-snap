@@ -951,4 +951,63 @@ mod tests {
         assert_eq!(pointed[(10 * w + 20) as usize], pack(p.look.button));
         assert_ne!(plain, pointed);
     }
+
+    #[test]
+    fn it_always_goes_in_the_end_whatever_was_done_with_it() {
+        for seed in 1..=400_u64 {
+            let mut state = seed << 20;
+            let mut below = |n: u64| {
+                state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+                let mixed = (state ^ state >> 30).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+                ((mixed ^ mixed >> 27).wrapping_mul(0x94D0_49BB_1331_11EB) >> 33) % n
+            };
+            let mut p = preview(json!({}), (seed % 3 == 0).then_some(1.0));
+            p.behavior.animations = seed % 5 != 0;
+            let (mut now, mut did) = (0.0, Vec::new());
+            let (w, h) = p.size();
+            for _ in 0..40 {
+                now += (below(4) * below(900)) as f64;
+                let at = Point { x: below(w as u64) as i32, y: below(h as u64) as i32 };
+                let what = below(12);
+                did.push((what, at, now));
+                match what {
+                    0..=2 => p.pointer_moved(at, now),
+                    3 => p.pointer_left(now),
+                    4 => p.pointer_pressed(at),
+                    5 => drop(p.pointer_released(at)),
+                    6 => p.move_focus(at.x % 2 == 0, now),
+                    7 => p.focus_left(now),
+                    8 => p.toggle_pin(now),
+                    9 if p.is_dragged() => p.drag_ended(at.x % 2 == 0, at.y % 2 == 0, now),
+                    9 => drop(p.starts_drag(at, now)),
+                    10 => p.show_copied(at.x % 2 == 0, now),
+                    _ => p.dismiss(now),
+                }
+                let frame = p.frame(now);
+                assert!((0.0..=1.0).contains(&frame.opacity) && frame.again_in.is_none_or(|wait| wait >= 0.0), "{seed}: {frame:?} {did:?}");
+                if frame.gone {
+                    break;
+                }
+            }
+            // Everybody goes away, and nobody asks for a picture but the preview itself.
+            if p.is_dragged() {
+                p.drag_ended(false, false, now);
+            }
+            p.pointer_left(now);
+            p.focus_left(now);
+            if p.is_pinned() {
+                p.toggle_pin(now);
+            }
+            let end = now + 20_000.0;
+            loop {
+                let frame = p.frame(now);
+                if frame.gone {
+                    break;
+                }
+                let Some(wait) = frame.again_in else { panic!("{seed}: it stays for ever: {did:?}") };
+                now += wait.max(8.0);
+                assert!(now < end, "{seed}: it stays too long: {did:?}");
+            }
+        }
+    }
 }

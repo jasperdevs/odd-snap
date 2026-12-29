@@ -1,5 +1,6 @@
 //! Draws what the editor and the board look like into files, with the real letters of the system. It opens no window.
 //! `cargo run -p oddsnap-desktop --example editor_pictures -- <folder>`
+#![allow(unused_must_use)] // each picture is drawn whole
 
 // The fonts are an empty type only on some systems, and some things have nothing to do when they go.
 #![allow(clippy::default_constructed_unit_structs, clippy::drop_non_drop)]

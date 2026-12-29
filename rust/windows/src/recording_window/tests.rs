@@ -80,7 +80,7 @@ impl Rig {
         let setup = RecordingSetup { info, bytes, is_new: false, max_bytes: None, model_megabytes: 60, decimal: '.', screen_width: 1920, film };
         let mut pane = RecordingEditor::new(skin, setup);
         let (w, h) = pane.opening_size();
-        pane.resize(w, h);
+        let _ = pane.resize(w, h);
         let threads = reading.jobs().into_iter().map(std::thread::spawn).collect();
         Some(Self { clip, pane, reading, news, start: Instant::now(), seen: Vec::new(), saved: None, threads })
     }
@@ -111,7 +111,7 @@ impl Rig {
                 self.seen.push(name);
             }
             let now = self.now();
-            self.pane.tick(now);
+            let _ = self.pane.tick(now);
             std::thread::sleep(Duration::from_millis(5));
         }
     }
@@ -173,7 +173,7 @@ fn a_recording_is_shown_and_played() {
         while rig.drawn() == last {
             assert!(start.elapsed() < LONG);
             let now = rig.now();
-            rig.pane.tick(now);
+            let _ = rig.pane.tick(now);
             std::thread::sleep(Duration::from_millis(5));
         }
         last = rig.drawn();
@@ -203,7 +203,7 @@ fn a_copy_leaves_the_recording_as_it_is() {
     let Some(mut rig) = Rig::new("copy") else { return };
     let before = std::fs::read(&rig.clip.path).unwrap();
     rig.cut_first_second();
-    rig.pane.menu_chosen("speed 4");
+    let _ = rig.pane.menu_chosen("speed 4");
     let made = rig.save(true).unwrap();
     assert_eq!(made, rig.clip.folder.join("clip-edited.mp4"));
     let length = rig.length(&made);
@@ -251,7 +251,7 @@ fn a_save_that_fails_changes_nothing_and_reading_goes_on() {
     let why = rig.save(false).unwrap_err();
     assert!(matches!(why, Error::Other(_)), "{why:?}");
     drop(other);
-    rig.pane.failed(&why);
+    let _ = rig.pane.failed(&why);
     assert!(rig.pane.has_changes() && !rig.pane.is_saving() && !rig.reading.is_closed());
     rig.sees_another("sharp");
     rig.run_until("strip", |rig| rig.seen.contains(&"strip"));
@@ -264,7 +264,7 @@ fn closing_while_it_is_saved_keeps_the_recording() {
     let Some(mut rig) = Rig::new("closed") else { return };
     let before = std::fs::read(&rig.clip.path).unwrap();
     rig.cut_first_second();
-    rig.pane.menu_chosen("speed 0");
+    let _ = rig.pane.menu_chosen("speed 0");
     let (reading, plan) = (rig.reading.clone(), rig.pane.plan());
     let saving = std::thread::spawn(move || reading.save(&plan, false));
     std::thread::sleep(Duration::from_millis(100));

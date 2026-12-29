@@ -22,6 +22,7 @@ pub enum Want<A> {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+#[must_use = "something would not be drawn again"]
 pub struct Reaction<A> {
     /// The part of the window that looks different.
     pub redraw: Rect,
@@ -236,7 +237,7 @@ pub trait Dialog {
     fn closed(&mut self) -> Reaction<Self::Ask>;
 }
 
-fn after<D: Dialog>(dialog: &mut D, step: Step) -> Reaction<D::Ask> {
+pub(crate) fn after<D: Dialog>(dialog: &mut D, step: Step) -> Reaction<D::Ask> {
     let mut reaction = match step.event {
         Some(Event::Copy(text)) => {
             // It may have been cut.

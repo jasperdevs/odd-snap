@@ -412,6 +412,11 @@ def _(t):
     time.sleep(0.6)
     true("still open after a flat line", t.app.overlay())
     same("files", t.files(), [])
+    # A click where the mouse slips goes around nothing, so it is no picture of nothing.
+    drag(600, 500, 606, 504)
+    time.sleep(0.6)
+    true("still open after a click that slipped", t.app.overlay())
+    same("files", t.files(), [])
     click(700, 600)
     t.app.no_overlay()
     takes_all(t)

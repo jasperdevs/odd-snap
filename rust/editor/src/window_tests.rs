@@ -463,3 +463,82 @@ fn a_screen_reader_finds_what_is_in_a_window() {
     // A click there is what a screen reader does to press it.
     assert_eq!((button.is_off, button.middle()), (false, one.middle("Resize")));
 }
+
+// Anything, in any order
+
+#[test]
+fn questions_in_any_order() {
+    use crate::anything::{tries, User};
+    let play = |on: &mut User<Question>| (0..60).for_each(|_| on.does_something(&mut |_, _, _| Reaction::default()));
+    tries(6, |seed| User::new(seed, |dice| Question::discard(skin(dice.one_in(2)))), |on| &on.did, play);
+    let play = |on: &mut User<SizeQuestion>| {
+        for _ in 0..150 {
+            on.does_something(&mut |_, size, _| {
+                assert!(size.is_none_or(|(w, h)| w > 0 && h > 0), "{size:?}");
+                Reaction::default()
+            });
+        }
+    };
+    tries(6, |seed| User::new(seed, |dice| SizeQuestion::new(skin(dice.one_in(2)), *dice.one_of(&[(400, 300), (1, 1), (1, 30000), (3000, 7)]))), |on| &on.did, play);
+    let play = |on: &mut User<SmallerQuestion>| {
+        for _ in 0..150 {
+            on.does_something(&mut |pane, ask, dice| match ask {
+                Smaller::Save(bytes) => {
+                    assert!(bytes > 0);
+                    if dice.one_in(2) { pane.progress(0.4) } else { pane.failed("no space") }
+                }
+                Smaller::Close => Reaction::default(),
+            });
+        }
+    };
+    tries(6, |seed| User::new(seed, |dice| SmallerQuestion::new(skin(dice.one_in(2)), *dice.one_of(&[12_300_000, 1, 900, 5_000_000_000]), dice.one_in(2), ',')), |on| &on.did, play);
+}
+
+#[test]
+fn a_background_in_any_order() {
+    use crate::anything::{tries, User};
+    let make = |seed| {
+        User::new(seed, |dice| {
+            let screenshot = picture(dice.between(1, 500), dice.between(1, 400));
+            let setup = Setup { screenshot, look: Style::default(), action: "Apply", can_remove: dice.one_in(2), for_every: dice.one_in(2).then_some(false), wallpaper: None, asks_for_wallpaper: dice.one_in(2), own_picture: None };
+            BackgroundWindow::new(skin(dice.one_in(2)), setup)
+        })
+    };
+    let play = |on: &mut User<BackgroundWindow>| {
+        for _ in 0..100 {
+            on.does_something(&mut |pane, ask, dice| match ask {
+                Chosen::PickPicture => pane.picture_chosen((!dice.one_in(3)).then(|| ("some.png".into(), picture(30, 20)))),
+                Chosen::AskWallpaper => pane.wallpaper_chosen((!dice.one_in(3)).then(|| picture(90, 20))),
+                Chosen::Look { look, .. } => {
+                    assert!(around(&picture(50, 40), &look, pane.picture()).is_some() || pane.picture().is_none(), "{look:?}");
+                    Reaction::default()
+                }
+                Chosen::Remove | Chosen::Cancel => Reaction::default(),
+            });
+        }
+    };
+    tries(2, make, |on| &on.did, play);
+}
+
+#[test]
+fn a_sticker_in_any_order() {
+    use crate::anything::{tries, User};
+    let make = |seed| {
+        User::new(seed, |dice| {
+            let all = picture(dice.between(20, 400), dice.between(20, 300));
+            let cut = Image { pixels: all.pixels.iter().enumerate().map(|(i, pixel)| if (i as i32 % all.width) < all.width / 2 { *pixel } else { 0 }).collect(), ..all };
+            let document = if dice.one_in(2) { Document::new(&all, &cut, true, true).unwrap() } else { Document::from_sticker(cut) };
+            StickerWindow::new(skin(dice.one_in(2)), document)
+        })
+    };
+    let play = |on: &mut User<StickerWindow>| {
+        for _ in 0..100 {
+            on.does_something(&mut |pane, ask, _| match ask {
+                StickerAsk::Save { .. } => pane.saved(false),
+                StickerAsk::Discard => pane.discard_chosen(false),
+                StickerAsk::Close => Reaction::default(),
+            });
+        }
+    };
+    tries(2, make, |on| &on.did, play);
+}

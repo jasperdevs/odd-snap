@@ -52,6 +52,10 @@ pub trait Shelf {
     fn is_uploading(&self, entry: &Entry) -> bool;
     /// Everything in the menu of a capture but `Delete`. The app tells the user how it went.
     fn act(&self, action: Action, entry: &Arc<Entry>);
+    /// The card itself was clicked: its editor, or the default app for what cannot be edited here.
+    fn open(&self, entry: &Arc<Entry>) {
+        self.act(Action::Edit, entry);
+    }
     fn copy_note(&self, kind: NoteKind, text: &str);
     /// The link in a code: http or https.
     fn open_link(&self, link: &str);
@@ -161,7 +165,14 @@ struct Card {
     element: FrameworkElement,
     /// It still has none.
     waits: Option<Arc<Entry>>,
+    /// `OVER`, `FOCUSED` and `MENU`.
+    used: Cell<u8>,
 }
+
+/// Why the "..." of a card is shown.
+const OVER: u8 = 1;
+const FOCUSED: u8 = 2;
+const MENU: u8 = 4;
 
 /// Where the keyboard was before the cards were made again.
 struct Focused {
@@ -749,7 +760,7 @@ impl Gallery {
                 if let Some(item) = &item {
                     listen_to(&element, &key, item)?;
                 }
-                Card { key: key.clone(), xaml, element, waits }
+                Card { key: key.clone(), xaml, element, waits, used: Cell::new(0) }
             }
         };
         let element = card.element.clone();
@@ -874,7 +885,7 @@ impl Gallery {
             return self.show_status(window);
         }
         match &item {
-            Item::File(entry) => self.shelf.act(Action::Edit, entry),
+            Item::File(entry) => self.shelf.open(entry),
             Item::Note(note) => self.shelf.copy_note(self.note_kind(), &note.text),
         }
         Ok(())
@@ -979,10 +990,30 @@ impl Gallery {
                 Menu::Line => {}
             }
         }
+        self.used(key, MENU, true)?;
+        let of = key.to_owned();
+        made.Closed(&EventHandler::new(move |_, _| {
+            reported(with_history(|_, history| history.used(&of, MENU, false)));
+            Ok(())
+        }))?;
         match at {
             Some(at) => made.ShowAt2(over, at),
             None => made.ShowAt(over),
         }
+    }
+
+    /// The "..." of a card is there while something is done with it.
+    fn used(&self, key: &str, reason: u8, is_on: bool) -> Result<()> {
+        // The cards can just be made again, which takes the mouse away from one.
+        let Ok(made) = self.made.try_borrow() else { return Ok(()) };
+        let Some(card) = made.values().find(|card| card.key == key) else { return Ok(()) };
+        let before = card.used.get();
+        let now = if is_on { before | reason } else { before & !reason };
+        card.used.set(now);
+        if let (true, Ok(more)) = ((before == 0) != (now == 0), find::<UIElement>(&card.element, "more")) {
+            more.SetOpacity(if now == 0 { 0.0 } else { 1.0 })?;
+        }
+        Ok(())
     }
 
     fn delete_one(&self, window: &Window, entry: &Arc<Entry>) -> Result<()> {
@@ -1110,6 +1141,28 @@ fn listen_to(element: &FrameworkElement, key: &str, item: &Item) -> Result<()> {
     on_click(&find(element, "more")?, move |button| {
         with_history(|window, history| history.open_menu(window, &of, &button.cast()?, None))
     })?;
+    let used = |reason: u8, is_on: bool| {
+        let of = key.to_owned();
+        move || reported(with_history(|_, history| history.used(&of, reason, is_on)))
+    };
+    let (over, off) = (used(OVER, true), used(OVER, false));
+    element.PointerEntered(&PointerEventHandler::new(move |_, _| {
+        over();
+        Ok(())
+    }))?;
+    element.PointerExited(&PointerEventHandler::new(move |_, _| {
+        off();
+        Ok(())
+    }))?;
+    let (got, lost) = (used(FOCUSED, true), used(FOCUSED, false));
+    element.GotFocus(&routed(move |_| {
+        got();
+        Ok(())
+    }))?;
+    element.LostFocus(&routed(move |_| {
+        lost();
+        Ok(())
+    }))?;
     let of = key.to_owned();
     element.ContextRequested(&TypedEventHandler::new(move |over: Ref<UIElement>, asked: Ref<ContextRequestedEventArgs>| {
         let (over, asked) = (over.ok()?, asked.ok()?);

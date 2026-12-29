@@ -261,6 +261,7 @@ fn act(app: &Rc<App>, action: &str) {
         _ => {}
     }
     window::refresh();
+    idle::wait();
 }
 
 const JSON: files::Types = &[("JSON", &["json"])];

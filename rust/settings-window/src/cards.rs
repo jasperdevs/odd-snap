@@ -187,7 +187,7 @@ pub fn file(entry: &Entry, info: &Info, details: &str, picture: f64, texts: &Tex
          <ImageBrush x:Name=\"picture\" {fills}/></Border.Background></Border>{signs}\
          <StackPanel Grid.Row=\"1\" Margin=\"12,8,36,0\"><TextBlock Style=\"{{StaticResource Text}}\" Height=\"20\" TextWrapping=\"NoWrap\" \
          TextTrimming=\"CharacterEllipsis\" Text=\"{}\"/>{lines}</StackPanel></Grid></Button>\
-         <Button x:Name=\"more\" Style=\"{{StaticResource Quiet}}\" Width=\"28\" Height=\"28\" MinHeight=\"0\" HorizontalAlignment=\"Right\" \
+         <Button x:Name=\"more\" Opacity=\"0\" Style=\"{{StaticResource Quiet}}\" Width=\"28\" Height=\"28\" MinHeight=\"0\" HorizontalAlignment=\"Right\" \
          VerticalAlignment=\"Top\" Margin=\"0,{},4,0\" Content=\"&#xE712;\"{}/>{}</Grid>",
         said(&tip, &name, &info.help),
         quoted(&info.title),
