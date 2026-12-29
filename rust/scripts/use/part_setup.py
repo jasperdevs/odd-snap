@@ -1457,29 +1457,35 @@ def _(t):
         same("the settings of the other one", (DATA / "settings.json").stat().st_mtime_ns, written)
 
 
-@check("a second start when the first hangs", "The second start gives up after 800 ms without an answer, silently")
+@check("a second start when the first hangs", "The second start waits up to 30 s until the first one listens, so nothing that was asked during a slow start is lost")
 def _(t):
     handle = kernel32.OpenProcess(0x800, False, t.app.process.pid)
     ctypes.windll.ntdll.NtSuspendProcess(handle)
-    first = None
     try:
         # Windows itself takes one call for a program that hangs, so the first one ends at once. The next finds nobody.
-        first = subprocess.Popen([t.app.program])
-        first.wait(10)
-        began = time.time()
+        subprocess.Popen([t.app.program, "settings"]).wait(10)
         second = subprocess.Popen([t.app.program, "fullscreen"])
-        seen = []
-        while second.poll() is None and time.time() - began < 10:
-            seen += windows_of(second.pid)
-            time.sleep(0.02)
-        took = time.time() - began
-        same("how it ended", second.poll(), 0)
-        true(f"it ended after {took:.1f} seconds", 0.8 <= took < 4)
-        same("its windows", seen, [])
+        time.sleep(3)
+        same("it still waits", second.poll(), None)
+        same("its windows", windows_of(second.pid), [])
     finally:
         ctypes.windll.ntdll.NtResumeProcess(handle)
         kernel32.CloseHandle(handle)
-    time.sleep(1)
+    same("how it ended", second.wait(10), 0)
+    t.picture()
+
+
+@check("asked while the first one is starting", "The second start waits up to 30 s until the first one listens, so nothing that was asked during a slow start is lost")
+def _(t):
+    for asked in ("history", "settings", "history"):
+        t.app.stop()
+        first = t.app.process = subprocess.Popen([t.app.program])
+        time.sleep(0.05)
+        second = subprocess.Popen([t.app.program, asked])
+        # Either of them can be the one that stays.
+        gone = wait("one of them ends", lambda: next((one for one in (first, second) if one.poll() is not None), None), 20)
+        t.app.process = second if gone is first else first
+        t.app.window(SETTINGS, 15)
 
 
 # Removing it

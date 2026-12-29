@@ -598,8 +598,9 @@ def in_language(t, language, number, **settings):
     user32.SetWindowPos(window.handle, 0, 40, 20, 1100, 940, 0x14)
     page.to_front(window.handle)
     time.sleep(1)
-    items = sorted((part for part in t.app.parts() if part.kind == "list item" and part.is_shown and 150 < part.right - part.left < 230), key=lambda part: part.top)
-    same("pages", len(items), 10)
+    menu = lambda: sorted((part for part in t.app.parts() if part.kind == "list item" and part.is_shown and 150 < part.right - part.left < 230), key=lambda part: part.top)
+    wait("the menu with ten pages", lambda: len(menu()) == 10)
+    items = menu()
     items[number].click()
     time.sleep(0.8)
     # Where it is now.

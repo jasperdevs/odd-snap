@@ -265,7 +265,7 @@ def _(t):
 
 # One at a time
 
-@check("a second start when the first does not answer", "The second start gives up after 800 ms without an answer, silently")
+@check("a second start when the first does not answer", "The second start waits up to 30 s until the first one listens, so nothing that was asked during a slow start is lost")
 def _(t):
     folder = Path(os.environ.get("TMPDIR") or "/tmp")
     sockets = list(folder.glob("*OddSnapScreenshotTool_Activation_*"))
@@ -274,23 +274,17 @@ def _(t):
     away = sockets[0].with_name("oddsnap not listening")
     sockets[0].rename(away)
     try:
-        began = time.time()
         second = subprocess.Popen([t.app.program, "fullscreen"], env=t.app.environment(), cwd=WORK, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        seen = []
-        while second.poll() is None and time.time() - began < 10:
-            seen += windows_of(second.pid)
-            time.sleep(0.02)
-        took = time.time() - began
-        same("how it ended", second.poll(), 0)
-        true(f"it ended after {took:.1f} seconds", 0.8 <= took < 3)
-        same("its windows", seen, [])
-        same("what it wrote", second.stdout.read().decode(errors="replace").strip(), "")
+        time.sleep(3)
+        same("it still waits", second.poll(), None)
+        same("its windows", windows_of(second.pid), [])
     finally:
         away.rename(sockets[0])
-    time.sleep(1)
-    same("files", t.files(), [])
+    same("how it ended", second.wait(10), 0)
+    same("what it wrote", second.stdout.read().decode(errors="replace").strip(), "")
+    same("what it asked for", t.picture().size, (W, H))
     t.app.run("fullscreen")
-    same("the first one still hears others", t.picture().size, (W, H))
+    same("the first one still hears others", t.picture(count=2).size, (W, H))
 
 
 # The page About

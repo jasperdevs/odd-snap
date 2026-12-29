@@ -664,8 +664,7 @@ def _(t):
         # Each on a new screen: the tool of the key before could open something.
         t.app.capture()
         keys(key)
-        time.sleep(0.2)
-        if chosen(t) != [name]:
+        if not wait_or_not(lambda: chosen(t) == [name], 2):
             wrong.append((key, name, chosen(t)))
         t.app.calm()
         t.app.no_overlay()

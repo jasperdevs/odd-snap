@@ -859,6 +859,7 @@ def _(t):
     press(t, "Save preview")
     question = dialog()
     away()
+    wait("the window has a name for the file", lambda: name_in(question))
     true(f"the name {name_in(question)!r}", name_in(question).lower() in ("shot.jpg", "shot"))
     same("the types", types_in(question), (["PNG", "JPEG", "WebP", "BMP", "PDF"], 1))
     time.sleep(3)
@@ -2289,6 +2290,7 @@ def _(t):
     time.sleep(0.5)
     editor_button(t, "Save as PDF")
     question = dialog()
+    wait("the window has a name for the file", lambda: name_in(question))
     true(f"the name {name_in(question)!r}", name_in(question).lower() in ("tall one.pdf", "tall one"))
     # With the folder of the capture, so Enter alone is enough.
     keys("enter")

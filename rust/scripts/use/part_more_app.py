@@ -59,13 +59,6 @@ def focus_of(window):
     return window, facts.active, facts.focus
 
 
-def wait_or_not(find, seconds=6):
-    try:
-        return wait("it", find, seconds)
-    except Fail:
-        return None
-
-
 def bare(text):
     return re.sub(r"\s", "", text)
 
@@ -452,7 +445,7 @@ def _(t):
         # Esc never closes it, so this is its button.
         win32gui.PostMessage(editor.handle, win32con.WM_CLOSE, 0, 0)
         true(f"it asks: in front is {win32gui.GetWindowText(front())!r}, the keyboard is at {focus_of(editor.handle)}", wait_or_not(lambda: copy.windows(title)))
-        setup.press(tools, "Discard", title)
+        tools.app.press("Discard")
         copy.no_window("Edit picture")
         # The recording is in a corner, away from the button.
         setup.start_recording(tools)
@@ -643,12 +636,17 @@ def _(t):
             pictures.append(screen(area))
         for n in range(3):
             true(f"steps {n + 1} and {n + 2} are not the same", differs(pictures[n], pictures[n + 1]) > 0.002)
-        for window in t.app.windows(setup.HOW) + t.app.windows(SETTINGS):
-            win32gui.PostMessage(window.handle, win32con.WM_CLOSE, 0, 0)
-        # Three times as large, or it cannot read them.
-        large = pictures[0].convert("RGB").resize((pictures[0].width * 3, pictures[0].height * 3), Image.Resampling.LANCZOS)
-        text = reading.read(t, large, (60, 60))
-        true(f"the own shortcut: {text}", all(key in text for key in ("Ctrl", "Alt", "K")))
+        # The same step with another shortcut differs where the keys are, and with the same one it does not.
+        def first_step(key):
+            t.app.start(QUIET_START | {"HotkeyModifiers": 3, "HotkeyKey": key})
+            setup.open_about(t)
+            t.app.press("How it works", window=SETTINGS)
+            setup.bring(t.app.window(setup.HOW).handle)
+            setup.click_step(t, 0, setup.HOW)
+            return screen(setup.demo_area(t, setup.HOW))
+
+        same_key, other_key = first_step(0x4B), first_step(0x57)
+        true(f"it shows the own shortcut: {differs(pictures[0], same_key):.4f}, {differs(pictures[0], other_key):.4f}", differs(pictures[0], same_key) < 0.0002 < differs(pictures[0], other_key))
 
 
 @check("looking for updates by itself is a choice", "Automatically check for updates: on or off, default on")

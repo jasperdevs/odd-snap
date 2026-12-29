@@ -98,6 +98,8 @@ impl Program {
 }
 
 /// `settings` is only for tests, which run beside everything else.
+const LONGEST_START: std::time::Duration = std::time::Duration::from_secs(30);
+
 pub fn run(arguments: &[String], settings: Option<PathBuf>, made_up: bool) -> ExitCode {
     let is_apart = settings.is_some() || made_up;
     let Ok(program) = Program::find(settings) else { return ExitCode::FAILURE };
@@ -123,16 +125,23 @@ pub fn run(arguments: &[String], settings: Option<PathBuf>, made_up: bool) -> Ex
         Start::Normal(normal) => normal,
     };
     let pipe = pipe_name(&program.names);
-    let lock = OnlyOne::take(&program.names);
-    if let Ok(None) = lock {
+    let began = std::time::Instant::now();
+    let lock = loop {
+        let lock = OnlyOne::take(&program.names);
+        if !matches!(lock, Ok(None)) {
+            break lock;
+        }
         // Started by Windows at sign-in, when another copy was there first. Nobody asked for the settings then.
         if program.copy.kind == Kind::Store && StoreStart::was_it() {
             return ExitCode::SUCCESS;
         }
         let settings = || Asked { command: oddsnap_setup::Command::OpenSettings, picture: None };
-        let _ = pass_on(&pipe, &normal.asked.unwrap_or_else(settings).message());
-        return ExitCode::SUCCESS;
-    }
+        // Nobody hears it while the other copy is still starting, which takes long on a busy computer, or is just ending.
+        // In the end one of them does it.
+        if pass_on(&pipe, &normal.asked.clone().unwrap_or_else(settings).message()).is_ok() || began.elapsed() > LONGEST_START {
+            return ExitCode::SUCCESS;
+        }
+    };
     use_app_id(&program.copy);
     program.places.rescue_old_data(&program.copy, &program.names);
     let mut listener = None;

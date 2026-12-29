@@ -86,6 +86,13 @@ def wait(what, find, seconds=6.0, every=0.1):
         time.sleep(every)
 
 
+def wait_or_not(find, seconds=6):
+    try:
+        return wait("it", find, seconds)
+    except Fail:
+        return None
+
+
 # The mouse and the keys
 
 KEYS = {

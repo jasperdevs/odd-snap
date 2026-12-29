@@ -244,6 +244,12 @@ class Pane:
     def go(self, page):
         # Read again, because the window can be somewhere else by now.
         item = next((part for part in self.menu(True) if part.name == page), None)
+        if not item and self.menu():
+            # Those far below the edge of a low window are not told.
+            move(self.menu()[0].middle[0], self.area[3] - 60)
+            wheel(-10)
+            time.sleep(0.6)
+            item = next((part for part in self.menu(True) if part.name == page), None)
         true(f"the page {page} in {[part.name for part in self.menu()]}", item)
         if item.bottom > self.area[3] - 4:
             # In a low window it is below the edge.

@@ -86,6 +86,7 @@ for _name, _of in (("Rectangle select", "rect"), ("Freeform select", "free"), ("
     def _(t, name=_name):
         t.app.tray(name)
         wait("the capture screen", t.app.overlay)
+        time.sleep(0.3)
         drag(600, 300, 700, 380)
         t.app.no_overlay()
         picture = t.picture()

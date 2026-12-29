@@ -119,9 +119,16 @@ impl Person {
             // Shown in another size, everything may be a pixel further.
             return;
         }
+        // A square of a blur that is half black before is laid over the black after.
+        let list = self.on.editor.board.drawings().list();
+        let black = |drawing: &std::sync::Arc<oddsnap_drawing::Drawing>| matches!(drawing.kind, Kind::Blackout(_));
+        if list.iter().position(|drawing| matches!(drawing.kind, Kind::Blur(_))).is_some_and(|i| list[i..].iter().any(black)) {
+            return;
+        }
         let far = |a: u32, b: u32| a.to_le_bytes().iter().zip(b.to_le_bytes()).map(|(a, b)| a.abs_diff(b)).max().unwrap_or(0);
         let (mut off, mut most) = (Rect::EMPTY, 0);
-        for (i, (a, b)) in found.pixels.iter().zip(&picture.pixels).enumerate().filter(|(_, (a, b))| a != b) {
+        for (i, (a, b)) in found.pixels.iter().zip(&picture.pixels).enumerate().filter(|(_, (a, b))| far(**a, **b) > 3) {
+            // A drawing that was partly blacked out is a picture then, and its soft edges are rounded once more.
             off = off.union(Rect::new(i as i32 % found.width, i as i32 / found.width, 1, 1));
             most = most.max(far(*a, *b));
         }
@@ -239,6 +246,7 @@ impl Person {
     fn goes_back(&mut self, first: &Image) {
         self.did.push("all undone".into());
         self.on.editor.finish();
+        self.on.follow_board(crate::board::Change::default());
         let last = self.on.editor.rendered();
         let mut count = 0;
         while self.on.editor.board.drawings.can_undo() {

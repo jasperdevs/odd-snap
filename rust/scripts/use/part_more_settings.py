@@ -300,7 +300,7 @@ def _(t):
     copy("as before")
     # The card and its menu go soon after its file, so this has to be fast.
     past.rows_of_menu(t, card)
-    row = t.app.part("Copy", kind="menu item")
+    row = t.app.part("Copy image", kind="menu item")
     Path(one.path).unlink()
     row.click()
     text = t.app.message("File missing")
