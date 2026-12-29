@@ -53,6 +53,11 @@ if [ "$desktop" = kde ]; then plasmashell > "$pictures/panel.txt" 2>&1 & fi
 dbus-update-activation-environment --all
 pkill -f 'libexec/xdg-desktop-portal|xdg-permission-store|xdg-document-portal'
 sleep 6
+if [ "$desktop" = kde ]; then
+    # The clicks and keys of this script. KDE has this for machines that nobody sits at.
+    gdbus call --session --dest org.freedesktop.impl.portal.PermissionStore --object-path /org/freedesktop/impl/portal/PermissionStore \
+        --method org.freedesktop.impl.portal.PermissionStore.Set kde-authorized true remote-desktop "{'': ['yes']}" "<''>"
+fi
 
 here=$(dirname "$(realpath "$0")")
 look() {
@@ -108,13 +113,15 @@ sleep 5
 shortcut; look 6-capture 4
 drag 300 250 900 650; look 7-captured 3
 sleep 6
-"$program" record; sleep 4
-drag 300 250 900 650; look 8-share 5
+"$program" record; look 8-share 6
 timeout 20 "$here/desktop.py" names > "$pictures/8-share.txt" 2>&1
 timeout 15 "$here/desktop.py" answer 10
-look 9-recording 4
+look 9-choosing 1
+drag 300 250 900 650; look 9-recording 5
 "$program" record; look 10-recorded 6
 kill -0 $app 2> /dev/null || { echo "FAIL the app ended"; failed=1; }
+echo "PipeWire has:"; pw-cli ls Node 2>&1 | grep 'node.name\|media.class' | head -20
+gst-inspect-1.0 --exists pipewiresrc || echo "GStreamer has no part for PipeWire"
 grep -h -A3 'perf\.\|WARN\|ERROR' "$data"/logs/*.log
 cat "$pictures/output.txt"
 for kind in png mp4; do find "$HOME" "$data" -name "*.$kind" -newer "$XDG_DATA_HOME/applications/com.jasperdevs.oddsnap.desktop" -size +0 2> /dev/null | grep -v "/work/" | grep . || { echo "FAIL no $kind was saved"; failed=1; }; done

@@ -21,6 +21,8 @@ pub enum Action {
     Install,
     Update,
     Cancel,
+    /// Nothing can be done until it is known.
+    Checking,
 }
 
 /// The text and the button of one of those rows. The button can be off.
@@ -46,7 +48,7 @@ fn row(text: String, action: Action, enabled: bool) -> Row {
 
 fn version_row(looked: &Looked, is_checking: bool, translate: &Translate) -> Row {
     match looked {
-        Looked::NotYet => row(translate("Checking..."), Action::Check, false),
+        Looked::NotYet => row(translate("Checking..."), Action::Checking, false),
         Looked::Failed => row(translate("Update check failed"), Action::Check, true),
         Looked::Found(None, _) => row(translate("Not installed"), Action::Install, true),
         Looked::Found(Some(installed), state) => {
@@ -59,7 +61,11 @@ fn version_row(looked: &Looked, is_checking: bool, translate: &Translate) -> Row
                 UpdateState::Failed => Some("Update check failed"),
             };
             let text = about.map_or(version.clone(), |about| format!("{version} · {}", translate(about)));
-            let action = if state == UpdateState::Available { Action::Update } else { Action::Check };
+            let action = match state {
+                _ if is_checking => Action::Checking,
+                UpdateState::Available => Action::Update,
+                _ => Action::Check,
+            };
             row(text, action, !is_checking)
         }
     }

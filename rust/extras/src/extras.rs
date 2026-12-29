@@ -262,6 +262,7 @@ impl Extras {
                 let looked = lock(&self.0.state).about.ffmpeg.clone();
                 match (row.action, looked) {
                     _ if !row.enabled => {}
+                    (Action::Checking, _) => {}
                     (Action::Update, Looked::Found(Some(Installed { package: Some(package), .. }), _)) => self.change_ffmpeg(Some(package)),
                     // A copy that was put there by hand can only be replaced by hand.
                     (Action::Update, _) => self.tell(Event::OpenWeb(DOWNLOAD_PAGE)),
@@ -277,6 +278,7 @@ impl Extras {
                 let looked = lock(&self.0.state).about.python.clone();
                 match (row.action, looked) {
                     _ if !row.enabled => {}
+                    (Action::Checking, _) => {}
                     (Action::Update, Looked::Found(Some(python), _)) if python.package.is_some() => self.change_python(Some(python)),
                     (Action::Update, looked) => self.tell(Event::OpenWeb(python_page(&looked))),
                     (Action::Install, _) => self.change_python(None),

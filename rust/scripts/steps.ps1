@@ -202,8 +202,8 @@ foreach ($version in 'old', 'new') {
             Save-Look '11-editor' 2.5
             Write-Parts '11-editor'
             $arrow = Find-Part 'Rectangle', 'Arrow'
-            if ($arrow) { Click-At @arrow; Drag 400 330 620 430; Save-Look '12-editor-drawn' }
-            Click-At 520 380 -Right
+            if ($arrow) { Click-At @arrow; Drag 800 440 1000 560; Save-Look '12-editor-drawn' }
+            Click-At 900 500 -Right
             Save-Look '13-editor-menu'
             Press 0x1B
             Press 0x1B

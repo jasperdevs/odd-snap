@@ -43,14 +43,14 @@ Done means: works, has tests, and was checked against the C# app. Compiled only 
   translated yet)" (every language has texts), and language files that somebody puts into the folder of the program.
 
 - `FEATURES.md` is filled in by a script from a line by line comparison with the C# code. Only what was seen in the running
-  app gets an `x`, so there is none yet.
+  app gets an `x`: in pictures or logs of GitHub's machines, next to 0.11.4 where that runs.
 - The settings on Windows keep the title bar of Windows, with "Settings" and without an icon.
 - Short lists in the settings on Linux work like in other programs of GNOME: typing a letter does not jump.
 - While typing on a picture, undo takes back the typed text first and then drawings. In C# it was drawings first.
 - Keys that only count for a while (Escape, Enter while something is chosen or recorded) are not taken on Wayland outside
   KDE, because the desktop would ask the user for each.
-- GitHub's machines use the same version of Rust as this PC (1.95.0). The first run there stopped early: a newer version had
-  a new style rule, and Linux had no GTK. So nothing was tested there yet.
+- GitHub's machines use the same version of Rust as this PC (1.95.0), because a newer one has other
+  style rules.
 
 ## Parts
 "Seen on GitHub" means that the app ran on a machine there and pictures of it were looked at. On this PC no window is
@@ -76,13 +76,24 @@ opened and no sound played, since the user heard earlier tests. So **nobody has 
 | Setup and updates (Linux, Mac) | finding the copy, one at a time, entries, updating and removing an AppImage or .app | tests with made-up folders. On GitHub: from the real 0.11.4 to this one and back on both; the AppImage also starts on an Ubuntu without GTK |
 | Everything else | see `FEATURES.md` | |
 
+### Not tried
+GitHub's machines cannot do these, so nobody knows yet whether they work:
+- a real camera and a real microphone (made-up ones work)
+- HDR and turned monitors, and a graphics card: those machines have none
+- the shortcuts while a game fills the screen, a pen, and typing Chinese or Japanese
+- real uploads, sticker models and translations: they need accounts or large downloads
+- printing, sharing, Office, and dragging a capture into another program
+- sound in a recording on a Mac: those have no speakers (video and GIF work)
+- clicking through `Setup.exe` by hand, and the Store version
+
 ### Left on Linux
 Trying it on real desktops: GNOME, KDE, Wayland.
 
 ### Left on the Mac
 Trying it by hand, with the permissions that macOS asks for.
 
-Screen readers find nothing in what OddSnap draws itself on Linux and the Mac. That is the same in the C# app.
+Screen readers find nothing in what OddSnap draws itself on Linux and the Mac. That is the same in the C# app. On Windows
+they find the buttons, fields and texts of every window.
 
 ## How GitHub's machines try it
 `.github/workflows/rust.yml`: clippy and tests; `desktop/examples/system_check.rs` tries every function of the system;
@@ -101,16 +112,22 @@ The program itself is 22.9 MB. 0.11.4 also needs .NET.
 `scripts/measure.ps1`, both one after the other on the same machine of GitHub (Windows, no graphics card, 28 December 2026).
 | | 0.11.4 | Rust |
 |---|---|---|
-| Start until the shortcuts work | 321 ms | 41 ms |
-| Shortcut until the bar is there | 41 ms | 12 ms |
-| Settings, the first time | 354 ms | 293 ms |
-| Settings, again | 166 ms | 199 ms |
-| Memory of its own when idle | 29.0 MB | 5.7 MB |
-| Right after 12 captures | 43.7 MB | 9.5 MB |
-| With the settings open | 84 MB | 164 MB |
-| 40 s after closing them | 62 MB | 74 MB |
+| Start until the shortcuts work, ms | 484.4 | 66.7 |
+| Shortcut until the bar is there, ms | 52.4 | 16.3 |
+| Settings for the first time, ms | 668.0 | 397.5 |
+| Settings, ms | 232.8 | 299.2 |
+| Memory of its own when idle, MB | 29.2 | 5.9 |
+| In use when idle, MB | 31.2 | 3.0 |
+| Memory of its own right after 12 captures, MB | 43.6 | 9.6 |
+| And 30 s later, MB | 39.1 | 6.2 |
+| With the settings open, MB | 93.5 | 164.8 |
+| And 40 s after closing them, MB | 62.9 | 70.1 |
+| Processor when idle, ms per second | 2.3 | 0.0 |
+| Download, MB | 15.7 | 13.3 |
+| Installed, MB | 37.5 | 23.9 |
 
-The settings are what is worse: the controls of Windows (XAML) take that memory while they are open, with all pages built
+Opened and closed eight times in a row with the word "settings", they take 572 ms here and 860 ms in 0.11.4, and 65 MB
+stay instead of 151 MB. The settings are what is worse: the controls of Windows (XAML) take that memory while they are open, with all pages built
 ahead like in 0.11.4. Opened and closed 16 times, what stays stops growing at about 63 MB after ten times.
 `measure.ps1` looks at the window itself, because the logs of the two stop their clocks at different moments.
 

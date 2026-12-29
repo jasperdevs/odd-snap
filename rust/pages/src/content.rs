@@ -1269,7 +1269,7 @@ fn about() -> Vec<Group> {
     };
     let needed = |icon, title, action, page, why, live| Row {
         web: Some(page),
-        ..row(icon, title, "Checking...", button("Check now", action).hint(why).later(&["Install", "Update", "Cancel"]))
+        ..row(icon, title, "Checking...", button("Check now", action).hint(why).later(&["Install", "Update", "Cancel", "Checking..."]))
             .live(live)
     };
     vec![

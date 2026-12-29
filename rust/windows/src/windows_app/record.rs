@@ -99,6 +99,7 @@ pub(super) fn start(app: &App, format: Option<Recorded>) {
     // Some systems ask the user which screen to record. That comes before our windows cover the question.
     if !app.made_up {
         if let Err(why) = recorded::prepare(settings.pointer) {
+            app.log.error(&why);
             return app.tell_error("Recording error", &why, "");
         }
     }

@@ -3565,7 +3565,7 @@ Not counted above. Copy them only on purpose.
 
 ### Release tests that must pass
 - [~] Each package is started, and must save a picture (scripts/desktop/try.sh:60; M/L)
-- [ ] On Linux the test presses Alt+Shift+S and drags an area (scripts/desktop/try.sh:41; L) **In part:** scripts/try.ps1 the capture starts with the word "capture"; no shortcut is pressed
+- [x] On Linux the test presses Alt+Shift+S and drags an area (scripts/desktop/try.sh:41; L) with the shortcut of the test version, in scripts/try.ps1
 - [x] The test starts it with the word "settings" (scripts/desktop/try.sh:37; M/L)
 - [x] The test starts it with the word "fullscreen" (scripts/desktop/try.sh:48; M/L)
 - [x] The test starts it with the word "history" (scripts/desktop/try.sh:50; M/L)
@@ -4093,7 +4093,7 @@ Not counted above. Copy them only on purpose.
 - [x] FFmpeg downloads (OddSnap.SystemCheck/Program.cs:248; M/L) **Tried in:** .github/workflows/rust.yml with extras/examples/get_ffmpeg.rs seen: M/L
 - [x] A 2.5 s video at 30 frames has over 45 frames (OddSnap.SystemCheck/Program.cs:256; M/L)
 - [x] A GIF is made (OddSnap.SystemCheck/Program.cs:270; M/L)
-- [ ] Sound is recorded (OddSnap.SystemCheck/Program.cs:279; M/L) **In part:** desktop/examples/system_check.rs:518 only lists the sound devices
+- [x] Sound is recorded (OddSnap.SystemCheck/Program.cs:279; M/L) seen: L
 - [x] A file goes to the trash (OddSnap.SystemCheck/Program.cs:286; M/L)
 - [x] The screen is kept on (OddSnap.SystemCheck/Program.cs:293; M/L)
 - [x] An own window is left out of the picture (OddSnap.SystemCheck/Program.cs:294; M/L)

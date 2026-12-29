@@ -8,7 +8,8 @@ use std::fmt::Write;
 
 const NAMESPACES: &str = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" \
                           xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"";
-const OPENS_PAGE: char = '\u{e8a7}';
+/// At the end of a row that is one button. The other one is for languages that are read from the right.
+const GOES_ON: [char; 2] = ['\u{e76c}', '\u{e76b}'];
 const PLAY: char = '\u{e768}';
 
 /// Where a control is: its group, its row and its own number.
@@ -188,21 +189,25 @@ impl Writer<'_> {
         write!(inside, "<TextBlock x:Name=\"d{g}_{r}\" Style=\"{{StaticResource Small}}\" Margin=\"0,2,0,0\"/></StackPanel>").unwrap();
 
         if is_button(row) {
-            let (control, glyph) = match row.controls[0].kind {
-                Kind::Link(_) => (&row.controls[0], OPENS_PAGE),
-                _ => (&row.controls[0], PLAY),
-            };
+            let (control, glyph) = (&row.controls[0], GOES_ON[usize::from(self.texts.language.right_to_left)]);
             return format!(
                 "<Button x:Name=\"{}\" Style=\"{{StaticResource CardButton}}\" {}>{inside}<TextBlock Grid.Column=\"2\" \
-                 Style=\"{{StaticResource Icon}}\" FontSize=\"16\" Text=\"{glyph}\"/></Grid></Button>",
+                 Style=\"{{StaticResource Icon}}\" FontSize=\"12\" Text=\"{glyph}\"/></Grid></Button>",
                 name((g, r, 0)),
                 self.spoken(row, control)
             );
         }
         let (mut right, mut below) = (String::new(), String::new());
+        // A panel also leaves room beside one that is hidden, so there each has its own.
+        let have_own = row.controls.len() > 1 && row.controls.iter().all(|control| matches!(control.kind, Kind::Button { .. } | Kind::Choice { filter: false, .. }));
         for (c, control) in row.controls.iter().enumerate() {
             let side = if is_below(row, control) { &mut below } else { &mut right };
-            *side += &self.control((g, r, c), row, control);
+            let mut text = self.control((g, r, c), row, control);
+            if have_own && c > 0 {
+                let name = format!("x:Name=\"{}\"", name((g, r, c)));
+                text = text.replacen(&name, &format!("{name} Margin=\"8,0,0,0\""), 1);
+            }
+            *side += &text;
         }
         if let Some(list) = list_of(row) {
             let side = if list == List::PreviewButtons || list == List::UnusedButtons { &mut below } else { &mut right };
@@ -210,8 +215,9 @@ impl Writer<'_> {
         }
         write!(
             inside,
-            "<StackPanel Grid.Column=\"2\" Orientation=\"Horizontal\" Spacing=\"8\" VerticalAlignment=\"Center\">{right}</StackPanel>\
-             <StackPanel Grid.Row=\"1\" Grid.ColumnSpan=\"3\">{below}</StackPanel></Grid>"
+            "<StackPanel Grid.Column=\"2\" Orientation=\"Horizontal\" Spacing=\"{}\" VerticalAlignment=\"Center\">{right}</StackPanel>\
+             <StackPanel Grid.Row=\"1\" Grid.ColumnSpan=\"3\">{below}</StackPanel></Grid>",
+            if have_own { 0 } else { 8 }
         )
         .unwrap();
         // A row that only says something needs less room.

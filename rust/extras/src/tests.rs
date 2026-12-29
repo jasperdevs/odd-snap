@@ -38,7 +38,7 @@ fn versions_are_looked_up_and_checked() {
     let folder = Folder::new();
     folder.write("ffmpeg.exe", b"");
     let set = set(folder, |line, _| usual(line, true));
-    assert_eq!(set.row("ffmpeg", "ffmpeg"), (Some("Checking...".into()), 0, false));
+    assert_eq!(set.row("ffmpeg", "ffmpeg"), (Some("Checking...".into()), 4, false));
     set.extras.opened(Page::About);
     set.wait_for_row("ffmpeg", "ffmpeg", ("Version 8.0 · Update available", 2, true));
     set.wait_for_row("python", "python", ("Version 3.13.5 · Up to date", 0, true));

@@ -132,7 +132,8 @@ pub fn open_screencast(pointer: bool, permission: Option<String>) -> Option<(Scr
             }
             request(bus, options, |options| ask(bus, at(CAST), "SelectSources", &(&session, options)).map(|_: OwnedObjectPath| ()))?;
             let started = request(bus, Options::new(), |options| ask(bus, at(CAST), "Start", &(&session, "", options)).map(|_: OwnedObjectPath| ()))?;
-            let streams: Vec<(u32, HashMap<String, OwnedValue>)> = started.get("streams")?.try_clone().ok()?.try_into().ok()?;
+            let streams = started.get("streams").and_then(|streams| streams.try_clone().ok()?.try_into().ok());
+            let streams: Vec<(u32, HashMap<String, OwnedValue>)> = streams.unwrap_or_default();
             let pair = |about: &HashMap<String, OwnedValue>, name| about.get(name).and_then(|value| <(i32, i32)>::try_from(value.try_clone().ok()?).ok()).unwrap_or((0, 0));
             let shared = |(node, about): &(u32, HashMap<String, OwnedValue>)| {
                 let (x, y) = pair(about, "position");
@@ -140,9 +141,10 @@ pub fn open_screencast(pointer: bool, permission: Option<String>) -> Option<(Scr
             };
             let monitors: Vec<Shared> = streams.iter().map(shared).collect();
             if monitors.is_empty() {
+                super::log("portal", "It shares no monitor.");
                 return None;
             }
-            let remote: OwnedFd = ask(bus, at(CAST), "OpenPipeWireRemote", &(&session, Options::new())).ok()?;
+            let remote: OwnedFd = ask(bus, at(CAST), "OpenPipeWireRemote", &(&session, Options::new())).inspect_err(|error| super::log("portal", error)).ok()?;
             let next = started.get("restore_token").and_then(|token| token.downcast_ref::<&str>().ok()).map(str::to_owned);
             Some((remote, monitors, next))
         };
