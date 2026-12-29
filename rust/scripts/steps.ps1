@@ -233,7 +233,7 @@ foreach ($version in 'old', 'new') {
         if ($done) { Click-At @done } else { Press 0x0D }
         Save-Look '25-long-page-done' 3
         $pin = Find-Part 'Pin on top'
-        if ($pin) { Click-At @pin; Save-Look '26-pinned' 1.5; Click-At 500 400 -Right; Save-Look '27-menu-of-pin' }
+        if ($pin) { Click-At @pin; Save-Look '26-pinned' 1.5; Click-At 750 420 -Right; Save-Look '27-menu-of-pin' }
     }
     Stop-All
     Get-ChildItem $folder -Filter *.log -Recurse | Get-Content | Select-String 'WARN|ERROR|perf' | ForEach-Object { "$version $($_.Line)" }

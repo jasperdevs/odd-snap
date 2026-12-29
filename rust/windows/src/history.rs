@@ -11,11 +11,16 @@ use std::time::{Duration, Instant};
 /// It gets nothing when history could not be read.
 type Job = Box<dyn FnOnce(Option<&History>) + Send>;
 
+enum Next {
+    Do(Job),
+    End,
+}
+
 /// Looking for captures whose file is gone takes a while.
 const LOOK_AGAIN: Duration = Duration::from_secs(600);
 
 pub struct Worker {
-    jobs: Option<Sender<Job>>,
+    jobs: Sender<Next>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -25,19 +30,20 @@ impl Worker {
     pub fn new(places: Places, log: Arc<Log>, changed: impl Fn() + Send + 'static) -> Self {
         let (jobs, waiting) = channel();
         let thread = std::thread::spawn(move || work(&waiting, || places.clone(), &log, &changed));
-        Self { jobs: Some(jobs), thread: Some(thread) }
+        Self { jobs, thread: Some(thread) }
     }
 
     /// The jobs can come from every thread.
     pub fn jobs(&self) -> Jobs {
-        Jobs(self.jobs.clone().expect("only gone in drop"))
+        Jobs(self.jobs.clone())
     }
 }
 
 impl Drop for Worker {
-    /// Waits until everything is written.
+    /// Waits until everything is written that was asked for by now. A window that is still there can have a [`Jobs`],
+    /// so the end does not wait for those to be gone.
     fn drop(&mut self) {
-        self.jobs = None;
+        let _ = self.jobs.send(Next::End);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -45,7 +51,7 @@ impl Drop for Worker {
 }
 
 #[derive(Clone)]
-pub struct Jobs(Sender<Job>);
+pub struct Jobs(Sender<Next>);
 
 impl Jobs {
     pub fn run(&self, job: impl FnOnce(&History) + Send + 'static) {
@@ -69,18 +75,24 @@ impl Jobs {
     }
 
     fn send(&self, job: Job) {
-        // The thread only ends after the last sender is gone.
-        let _ = self.0.send(job);
+        // After the end nobody does it any more.
+        let _ = self.0.send(Next::Do(job));
     }
 }
 
-fn work(jobs: &Receiver<Job>, places: impl Fn() -> Places, log: &Arc<Log>, changed: &dyn Fn()) {
+fn work(jobs: &Receiver<Next>, places: impl Fn() -> Places, log: &Arc<Log>, changed: &dyn Fn()) {
     let mut history: Option<History> = None;
     let mut version = None;
     let mut looked: Option<Instant> = None;
-    while let Ok(job) = jobs.recv() {
-        let mut next = Some(job);
-        while let Some(job) = next {
+    let mut has_ended = false;
+    while !has_ended {
+        let mut next = jobs.recv().ok();
+        has_ended = next.is_none();
+        while let Some(now) = next {
+            let Next::Do(job) = now else {
+                has_ended = true;
+                break;
+            };
             if history.is_none() {
                 history = open(places(), log);
             }
@@ -129,5 +141,30 @@ pub fn forget_old(jobs: &Jobs, retention: i64, recycle: bool) {
     let retention = Retention::from_number(retention as u64);
     if retention != Retention::Always {
         jobs.run(move |history| history.prune(retention, recycle));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_ends_after_what_was_asked_also_when_somebody_still_has_its_jobs() {
+        let folder = std::env::temp_dir().join(format!("oddsnap_history_end_{}", std::process::id()));
+        let places = Places { folder: folder.join("history"), drawings: folder.join("drawings"), earlier: Vec::new() };
+        let log = Arc::new(Log::new(folder.join("logs"), files::now));
+        let worker = Worker::new(places, log, || {});
+        let kept = worker.jobs();
+        let (did, wait) = channel();
+        kept.read(move |_| did.send(()).unwrap());
+        let (ended, end) = channel();
+        std::thread::spawn(move || {
+            drop(worker);
+            ended.send(()).unwrap();
+        });
+        end.recv_timeout(Duration::from_secs(20)).expect("it waits for the jobs that are kept");
+        assert_eq!(wait.try_recv(), Ok(()));
+        assert_eq!(kept.ask(|_| ()), None);
+        let _ = std::fs::remove_dir_all(folder);
     }
 }

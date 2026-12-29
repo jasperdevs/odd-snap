@@ -70,9 +70,9 @@ opened and no sound played, since the user heard earlier tests. So **nobody has 
 | Stickers, installs, translation, captions | in the app | tests with made-up programs; a tiny speech model gave the same as Whisper.net. No real install, model or translation |
 | Sounds | all packs and events, own files, the picture of a sound | tests; all 117 made sounds are the same as in C#. Played and heard through a made-up speaker on GitHub |
 | Languages | all texts, packed to 2 MB | tests |
-| Setup and updates (Windows) | what 0.11.4 needs is at the top of `setup/src/lib.rs`. Starting with Windows, the Start menu and uninstalling work in a build with `ODDSNAP_RELEASED` | with the real `Update.exe` and a made-up program: C# to Rust, Rust to Rust, Rust to C#, a damaged package. On GitHub: from the real 0.11.4 to this one and back. Not tried: Setup.exe, the Store, ARM64 |
-| Linux and Mac | `desktop` has all system functions | on GitHub: all tests, `system_check` and the app on Linux (x64, ARM64) and on a Mac (Intel, Apple silicon). Linux only with X11 and openbox: no GNOME, KDE or Wayland |
-| The parts of 0.11.4 that were missing | since the last run: settings on Windows move and hold still like before, colours of recordings are changed on the graphics card, sound in the recording editor, FFmpeg and Python on Linux and Mac, glass and the main menu of a Mac, colours of GNOME and macOS, undo and the menu in text fields | 1,010 tests on Windows. Never seen in the app |
+| Setup and updates (Windows) | what 0.11.4 needs is at the top of `setup/src/lib.rs`. Starting with Windows, the Start menu and uninstalling work in a build with `ODDSNAP_RELEASED` | with the real `Update.exe` and a made-up program: C# to Rust, Rust to Rust, Rust to C#, a damaged package. On GitHub: from the real 0.11.4 to this one and back; the app was also used on Windows for ARM64. Not tried: clicking through Setup.exe, the Store |
+| Linux and Mac | `desktop` has all system functions | on GitHub: all tests, `system_check` and the app on Linux (x64, ARM64) and on a Mac (Intel, Apple silicon). Linux with X11, and with GNOME and KDE on Wayland. On GNOME: shortcut, capture, recording (no frame dropped) and the recording editor |
+| The parts of 0.11.4 that were missing | since the last run: settings on Windows move and hold still like before, colours of recordings are changed on the graphics card, sound in the recording editor, FFmpeg and Python on Linux and Mac, glass and the main menu of a Mac, colours of GNOME and macOS, undo and the menu in text fields | 1,020 tests on Windows. Settings, colors and the recording editor were seen on GitHub |
 | Setup and updates (Linux, Mac) | finding the copy, one at a time, entries, updating and removing an AppImage or .app | tests with made-up folders. On GitHub: from the real 0.11.4 to this one and back on both; the AppImage also starts on an Ubuntu without GTK |
 | Everything else | see `FEATURES.md` | |
 
@@ -87,7 +87,7 @@ GitHub's machines cannot do these, so nobody knows yet whether they work:
 - clicking through `Setup.exe` by hand, and the Store version
 
 ### Left on Linux
-Trying it on real desktops: GNOME, KDE, Wayland.
+Trying it by hand. `scripts/wayland.sh` uses it on GNOME and KDE, without a screen or a graphics card.
 
 ### Left on the Mac
 Trying it by hand, with the permissions that macOS asks for.

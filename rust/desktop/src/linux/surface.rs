@@ -221,9 +221,8 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
         }
     }
     write_title(x, window, title);
-    if !start.blends && x.blended.is_some() {
-        // It can have see-through parts, but has none, so what is behind it does not have to be drawn.
-        x.set_numbers(window, "_NET_WM_OPAQUE_REGION", "CARDINAL", &[0, 0, 1 << 15, 1 << 15]);
+    if !start.blends {
+        say_solid(x, window, area);
     }
     if start.is_click_through {
         set_shape(x, window, SK::INPUT, Some(&[]));
@@ -239,6 +238,14 @@ pub fn open(start: Start, listener: Rc<Listener>) -> Option<Handle> {
     OPEN.with_borrow_mut(|open| open.insert(window, own));
     apply_cursor(x, window, Some(Cursor::Arrow));
     Some(handle_of(window))
+}
+
+/// It can have see-through parts, but has none, so what is behind it does not have to be drawn. It has to be the true size:
+/// what is said to be solid next to it is black on GNOME, where the shadow of the frame would be.
+fn say_solid(x: &X, window: Window, area: Rect) {
+    if x.blended.is_some() {
+        x.set_numbers(window, "_NET_WM_OPAQUE_REGION", "CARDINAL", &[0, 0, area.w as u32, area.h as u32]);
+    }
 }
 
 /// All of it again with None.
@@ -585,7 +592,11 @@ pub fn set_opacity(window: Handle, opacity: f32) {
 /// Remembers it for everyone who asks. Whether something changed.
 fn resized(window: Handle, area: Rect) -> bool {
     kept(|all| all.get_mut(&id(window)).map(|kept| kept.area = area));
-    with(window, |own| std::mem::replace(&mut own.area, area) != area) == Some(true)
+    let Some((before, is_solid)) = with(window, |own| (std::mem::replace(&mut own.area, area), !own.start.blends)) else { return false };
+    if let Some(x) = x::main().filter(|_| is_solid && (before.w, before.h) != (area.w, area.h)) {
+        say_solid(x, id(window), area);
+    }
+    before != area
 }
 
 pub fn place(window: Handle, area: Rect) {

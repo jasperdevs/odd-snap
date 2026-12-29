@@ -15,7 +15,7 @@ use std::io::Read;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::sync::{mpsc, Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 /// What the user allowed before the recording starts, or why not.
@@ -258,6 +258,8 @@ pub fn desktop_sound(device: Option<String>) -> Box<dyn SoundSource> {
 
 type Hear = Box<dyn FnMut(Heard) + Send>;
 
+const SOUND_OPENS: Duration = Duration::from_secs(4);
+
 struct Listener {
     device: Option<String>,
     /// Empty once it stopped.
@@ -268,11 +270,20 @@ impl SoundSource for Listener {
     fn start(&mut self, format: SoundFormat, hear: Hear) -> Result<()> {
         self.stop();
         let about = Format { rate: format.rate, channels: format.channels };
-        let mut stream = Stream::open(Direction::Record, about, self.device.as_deref()).map_err(Error::new)?;
+        let device = self.device.clone();
         self.hears = Arc::new(Mutex::new(Some(hear)));
         let hears = self.hears.clone();
+        let (opened, is_open) = mpsc::sync_channel(1);
         // Nobody waits for it at the end: a speaker that plays nothing can have nothing to read for a long time.
         std::thread::Builder::new().name("sound".into()).spawn(move || {
+            let mut stream = match Stream::open(Direction::Record, about, device.as_deref()) {
+                Ok(stream) => stream,
+                Err(why) => {
+                    let _ = opened.send(Err(why));
+                    return;
+                }
+            };
+            let _ = opened.send(Ok(()));
             let mut piece = vec![0; (format.bytes_per_second() / 50 / format.block() * format.block()) as usize];
             loop {
                 let read = stream.read(&mut piece);
@@ -287,7 +298,12 @@ impl SoundSource for Listener {
                 }
             }
         })?;
-        Ok(())
+        // A sound server that hangs answers after half a minute, and a recording that is stopped would wait for it.
+        let result = is_open.recv_timeout(SOUND_OPENS).unwrap_or_else(|_| Err("The sound server does not answer.".into()));
+        if result.is_err() {
+            self.stop();
+        }
+        result.map_err(Error::new)
     }
 
     fn stop(&mut self) {

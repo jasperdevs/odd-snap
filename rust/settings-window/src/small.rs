@@ -28,8 +28,11 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 const TICK: usize = 1;
 /// Another window came to the front. By now it is known whether it stays there.
 const LEFT: u32 = WM_APP;
-/// It has the keyboard for the first time.
-const READY: u32 = WM_APP + 1;
+/// Another timer, from when it has the keyboard for the first time.
+const SETTLE: usize = 2;
+const SETTLES: u32 = 60;
+/// So often it is looked whether the first text box really got the keyboard. Now and then XAML takes it away again.
+const LOOKS: u8 = 10;
 /// Around all that is in it.
 const EDGE: i32 = 24;
 
@@ -77,6 +80,7 @@ struct Window {
     hearing: RefCell<Option<(&'static str, ContentControl)>>,
     /// The first text box gets the keyboard as soon as the window has it.
     is_new: Cell<bool>,
+    looks: Cell<u8>,
     picture: RefCell<Option<(WriteableBitmap, i32, i32)>>,
 }
 
@@ -258,11 +262,20 @@ unsafe extern "system" fn on_message(handle: HWND, message: u32, w: WPARAM, l: L
             (WM_SETFOCUS, Some(window)) => {
                 SetFocus(window.inside);
                 if window.is_new.take() {
-                    PostMessageW(handle, READY, 0, 0);
+                    window.looks.set(LOOKS);
+                    SetTimer(handle, SETTLE, 1, None);
                 }
             }
-            (READY, Some(window)) => {
-                reported(window.focus_first());
+            (WM_TIMER, Some(window)) if w == SETTLE => {
+                let left = window.looks.get().saturating_sub(1);
+                window.looks.set(left);
+                match left {
+                    0 => KillTimer(handle, SETTLE),
+                    _ => SetTimer(handle, SETTLE, SETTLES, None) as i32,
+                };
+                if GetForegroundWindow() == handle {
+                    reported(window.focus_first());
+                }
                 return 0;
             }
             (WM_ACTIVATE, Some(_)) if w & 0xFFFF == WA_INACTIVE as usize => {
@@ -332,6 +345,7 @@ impl Window {
             held: Held::default(),
             hearing: RefCell::new(None),
             is_new: Cell::new(false),
+            looks: Cell::new(0),
             picture: RefCell::new(None),
         }))
     }
@@ -551,6 +565,9 @@ impl Window {
         self.root().UpdateLayout()?;
         let Some(name) = first else { return Ok(()) };
         let control: Control = find(&self.whole(), &name)?;
+        if control.FocusState()? != FocusState::Unfocused {
+            return Ok(());
+        }
         focus(&control)?;
         // Below a long text one goes on writing at its end.
         if let Some((text, true)) = control.cast::<TextBox>().ok().map(|text| (text.clone(), text.AcceptsReturn().unwrap_or(false))) {

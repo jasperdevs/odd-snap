@@ -50,6 +50,8 @@ jobs:
       - name: Build
         id: build
         timeout-minutes: 40
+        # With names, so it can be read where it hangs.
+        env: { CARGO_PROFILE_RELEASE_STRIP: debuginfo }
         run: |
           cargo build --locked --release -p oddsnap-windows
           cargo build --locked -p oddsnap-desktop --example system_check

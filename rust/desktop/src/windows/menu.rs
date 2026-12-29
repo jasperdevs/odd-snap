@@ -8,11 +8,11 @@ use crate::menu::{Corner, Entry, Row};
 use oddsnap_core::canvas::Canvas;
 use oddsnap_core::geometry::{Point, Rect};
 use oddsnap_core::icons::{render, IconCache, TO_LEFT, TO_RIGHT};
-use oddsnap_core::look::{Look, CONTROL_RADIUS};
+use oddsnap_core::look::{Color, Look, CONTROL_RADIUS};
 use oddsnap_core::text::{Fonts, Style};
-use std::cell::RefCell;
-use std::ptr::null;
-use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use std::cell::{Cell, RefCell};
+use std::ptr::{null, null_mut};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE};
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
@@ -44,6 +44,8 @@ const ICON: i32 = 20;
 const NARROWEST: i32 = 240;
 /// Windows itself leaves this much around the rows.
 const EDGE: i32 = 3;
+/// And it adds this for a check mark that is not there.
+const CHECK: i32 = 13;
 
 /// What Windows keeps for each row. It begins as `MSAAMENUINFO`, where screen readers find the text of a row that is not
 /// drawn by Windows.
@@ -85,6 +87,8 @@ struct Open {
 
 thread_local! {
     static OPEN: RefCell<Option<Open>> = const { RefCell::new(None) };
+    /// The window procedure of Windows for menus.
+    static OF_MENUS: Cell<isize> = const { Cell::new(0) };
 }
 
 fn label(entry: &Entry) -> String {
@@ -106,14 +110,14 @@ impl Open {
         let style = self.style();
         let px = |size| self.look.px(size);
         let (text, shortcut) = match &item.row {
-            Row::Line => return (px(NARROWEST), px(LINE)),
+            Row::Line => return (0, px(LINE)),
             Row::Entry(entry) => (&entry.text, entry.shortcut.as_str()),
             Row::Group(name, _) => (name, ""),
         };
         let (around, narrowest, lowest) = (px(if item.has_icons { 124 } else { 76 }), px(NARROWEST), px(ROW));
         let (wide, high) = self.fonts.measure(text, &style);
         let beside = if shortcut.is_empty() { 0 } else { self.fonts.measure(shortcut, &style).0 };
-        ((wide + beside + around).max(narrowest) - 2 * EDGE, lowest.max(high + self.look.px(12)))
+        ((wide + beside + around).max(narrowest) - 2 * EDGE - px(CHECK), lowest.max(high + self.look.px(12)))
     }
 
     /// As in `drawn_menu`, with the measures of the menus on Windows. `size` is that of the row.
@@ -197,18 +201,76 @@ unsafe fn draw(asked: &DRAWITEMSTRUCT) {
     ExcludeClipRect(asked.hDC, place.left, place.top, place.right, place.bottom);
 }
 
-/// No shadow and no line around it, like everything else of OddSnap.
-unsafe extern "system" fn make_flat(window: HWND, _: LPARAM) -> i32 {
+unsafe fn is_menu(window: HWND) -> bool {
     let mut name = [0u16; 8];
     let length = GetClassNameW(window, name.as_mut_ptr(), name.len() as i32);
-    if String::from_utf16_lossy(&name[..length.max(0) as usize]) == "#32768" {
-        let style = GetClassLongPtrW(window, GCL_STYLE);
-        if style & CS_DROPSHADOW as usize != 0 {
-            SetClassLongPtrW(window, GCL_STYLE, (style & !(CS_DROPSHADOW as usize)) as isize);
-        }
-        DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR as u32, (&DWMWA_COLOR_NONE as *const u32).cast(), 4);
+    String::from_utf16_lossy(&name[..length.max(0) as usize]) == "#32768"
+}
+
+/// No shadow and no line around it, like everything else of OddSnap. Windows keeps the window of a menu for the next one.
+unsafe fn make_flat(window: HWND) {
+    let own = listen_to_menu as *const () as isize;
+    let before = GetWindowLongPtrW(window, GWLP_WNDPROC);
+    if before == own {
+        return;
+    }
+    let style = GetClassLongPtrW(window, GCL_STYLE);
+    if style & CS_DROPSHADOW as usize != 0 {
+        SetClassLongPtrW(window, GCL_STYLE, (style & !(CS_DROPSHADOW as usize)) as isize);
+    }
+    OF_MENUS.set(before);
+    SetWindowLongPtrW(window, GWLP_WNDPROC, own);
+}
+
+/// Menus that were made before anybody looked.
+unsafe extern "system" fn find_menu(window: HWND, _: LPARAM) -> i32 {
+    if is_menu(window) {
+        make_flat(window);
     }
     1
+}
+
+/// Menus are made while this is asked.
+unsafe extern "system" fn made(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
+    if code == HCBT_CREATEWND as i32 && is_menu(w as HWND) {
+        make_flat(w as HWND);
+    }
+    CallNextHookEx(null_mut(), code, w, l)
+}
+
+/// The line that Windows draws around a menu gets the color of the menu.
+unsafe fn cover_line(window: HWND, dc: HDC) {
+    let Some(look) = OPEN.with_borrow(|open| open.as_ref().map(|open| open.look)).filter(|look| !look.has_contrast) else { return };
+    let mut area: RECT = std::mem::zeroed();
+    GetWindowRect(window, &mut area);
+    let brush = CreateSolidBrush(number(look.surface));
+    FrameRect(dc, &RECT { left: 0, top: 0, right: area.right - area.left, bottom: area.bottom - area.top }, brush);
+    DeleteObject(brush);
+}
+
+/// Stands before the window of a menu, which Windows draws.
+unsafe extern "system" fn listen_to_menu(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    let before = std::mem::transmute::<isize, WNDPROC>(OF_MENUS.get());
+    let answer = CallWindowProcW(before, window, message, w, l);
+    match message {
+        WM_WINDOWPOSCHANGING => {
+            DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR as u32, (&DWMWA_COLOR_NONE as *const u32).cast(), 4);
+        }
+        WM_NCPAINT => {
+            let dc = GetWindowDC(window);
+            cover_line(window, dc);
+            ReleaseDC(window, dc);
+        }
+        // For the moment in which it fades in.
+        WM_PRINT => cover_line(window, w as HDC),
+        _ => {}
+    }
+    answer
+}
+
+/// A color as GDI wants it.
+fn number(color: Color) -> u32 {
+    u32::from(color.b) << 16 | u32::from(color.g) << 8 | u32::from(color.r)
 }
 
 /// Which row a letter means: the next one that begins with it. What Windows does with the answer is in the upper half.
@@ -253,7 +315,6 @@ unsafe extern "system" fn listen(window: HWND, message: u32, w: WPARAM, l: LPARA
         WM_DRAWITEM => {
             let asked = &*(l as *const DRAWITEMSTRUCT);
             if asked.CtlType == ODT_MENU {
-                EnumThreadWindows(GetCurrentThreadId(), Some(make_flat), 0);
                 draw(asked);
                 return 1;
             }
@@ -318,8 +379,7 @@ pub fn show(owner: Handle, rows: &[Row], at: Point, corner: Corner, right_to_lef
     // to this thread and gets its own procedure back.
     unsafe {
         let menu = fill(rows.iter().cloned(), &mut items);
-        let surface = look.surface;
-        let back = CreateSolidBrush(u32::from(surface.b) << 16 | u32::from(surface.g) << 8 | u32::from(surface.r));
+        let back = CreateSolidBrush(number(look.surface));
         let mut info: MENUINFO = std::mem::zeroed();
         info.cbSize = size_of::<MENUINFO>() as u32;
         info.fMask = MIM_BACKGROUND | MIM_STYLE | MIM_APPLYTOSUBMENUS;
@@ -331,7 +391,10 @@ pub fn show(owner: Handle, rows: &[Row], at: Point, corner: Corner, right_to_lef
         OPEN.set(Some(Open { before, look: *look, right_to_left, fonts: SystemFonts::default(), icons: IconCache::default() }));
         SetWindowLongPtrW(owner, GWLP_WNDPROC, listen as *const () as isize);
         let side = side(corner, right_to_left);
+        EnumThreadWindows(GetCurrentThreadId(), Some(find_menu), 0);
+        let hook = SetWindowsHookExW(WH_CBT, Some(made), null_mut(), GetCurrentThreadId());
         let chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON | side, at.x, at.y, 0, owner, null());
+        UnhookWindowsHookEx(hook);
         if IsWindow(owner) != 0 {
             SetWindowLongPtrW(owner, GWLP_WNDPROC, before.map_or(0, |before| before as *const () as isize));
         }
@@ -377,10 +440,10 @@ mod tests {
     fn rows_are_as_large_as_in_the_other_menus_and_mirrored_for_arabic() {
         let mut drawn = Vec::new();
         for right_to_left in [false, true] {
-            let look = Look::new(false, oddsnap_core::look::Color::rgb(0, 95, 184), 1.0);
+            let look = Look::new(false, Color::rgb(0, 95, 184), 1.0);
             let mut open = Open { before: None, look, right_to_left, fonts: SystemFonts::default(), icons: IconCache::default() };
             let entry = |text: &str, icon| Row::Entry(Entry { id: 1, text: text.into(), icon, ..Default::default() });
-            assert_eq!(open.size(&Item::new(&entry("Copy", None), false)), (234, 32));
+            assert_eq!(open.size(&Item::new(&entry("Copy", None), false)), (221, 32));
             assert_eq!(open.size(&Item::new(&Row::Line, false)).1, 9);
             assert!(open.size(&Item::new(&entry(&"long ".repeat(20), None), false)).0 > 400);
             let size = (240, 32);

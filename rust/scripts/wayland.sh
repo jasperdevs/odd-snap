@@ -16,6 +16,7 @@ unset DISPLAY
 trap 'kill $(jobs -p) 2> /dev/null' EXIT
 # Whoever asks for the portal starts it, and before there is a desktop it finds nothing. It is asked again later.
 pipewire > "$pictures/pipewire.txt" 2>&1 &
+for _ in $(seq 50); do [ -S "$XDG_RUNTIME_DIR/pipewire-0" ] && break; sleep 0.1; done
 wireplumber > "$pictures/wireplumber.txt" 2>&1 &
 pipewire-pulse > /dev/null 2>&1 &
 sleep 1
@@ -126,7 +127,8 @@ kill $app 2> /dev/null
 for _ in $(seq 40); do kill -0 $app 2> /dev/null || break; sleep 0.25; done
 if kill -0 $app 2> /dev/null; then
     echo "FAIL the app does not end"; failed=1
-    sudo gdb -p $app -batch -ex 'thread apply all backtrace 30' 2> /dev/null | grep -v '^\[New' | head -120
+    sudo gdb -p $app -batch -ex 'thread apply 1 backtrace 60' -ex 'thread apply all backtrace 12' > "$pictures/hangs.txt" 2>&1
+    grep -A60 '^Thread 1 ' "$pictures/hangs.txt" | head -70
     kill -9 $app
 fi
 [ "$desktop" = gnome ] && gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval 'Main.overview.hide()' > /dev/null
