@@ -656,7 +656,7 @@ Not counted above. Copy them only on purpose.
 - [~] It does not open during a capture (App/App.CaptureToolbar.cs:19; W/M/L)
 - [~] Actions follow the user's order (Helpers/ToolbarLayout.cs:8; W/M/L)
 - [x] It opens at the top middle of the monitor with the mouse, 12 px down (UI/CaptureToolbarWindow.cs:56; W/M/L) seen: W
-- [~] Buttons are in even columns, at most 760 px wide in all (UI/CaptureToolbarWindow.cs:36; W/M/L)
+- [x] Buttons are in even columns, at most 760 px wide in all (UI/CaptureToolbarWindow.cs:36; W/M/L) seen: W
 - [~] The last row is as full as it can be (UI/CaptureToolbarWindow.cs:141; W/M/L)
 - [~] The first button has the keyboard (UI/CaptureToolbarWindow.cs:58; W/M/L)
 - [~] Arrows and Tab go round the buttons (UI/CaptureToolbarWindow.cs:37; W/M/L)
@@ -1379,10 +1379,10 @@ Not counted above. Copy them only on purpose.
 - [~] Temporary files are deleted after 10 minutes, with 3 tries (Services/OfficeExportService.cs:17; W)
 
 ### Pinned captures
-- [~] A capture can float above all other windows (UI/PinnedCaptureWindow.cs:42; W/M/L)
+- [x] A capture can float above all other windows (UI/PinnedCaptureWindow.cs:42; W/M/L) seen: W
 - [~] A pin has no taskbar button (UI/PinnedCaptureWindow.cs:43; W/M/L)
 - [~] Opens in the middle of the screen with the mouse (UI/PinnedCaptureWindow.cs:110; W/M/L)
-- [~] Opens at real size, or at most 90% of the screen (UI/PinnedCaptureWindow.cs:109; W/M/L)
+- [x] Opens at real size, or at most 90% of the screen (UI/PinnedCaptureWindow.cs:109; W/M/L) seen: W
 - [~] Drag a pin to move it (UI/PinnedCaptureWindow.cs:151; W/M/L)
 - [~] Drag an edge or corner (10 pixels) to resize; proportions stay (UI/PinnedCaptureWindow.cs:139; W/M/L)
 - [~] Wheel resizes by 10% at the pointer (UI/PinnedCaptureWindow.cs:204; W/M/L)
@@ -1530,7 +1530,7 @@ Not counted above. Copy them only on purpose.
 - [-] Large pictures are shown from a reduced copy of at most 996 x 660, to save memory (UI/ToastWindow.Static.cs:275; W/M/L) **Not taken over:** the preview shares the one picture with its buttons, so there is no second copy
 - [~] A preview with title text has a picture 200 to 340 wide and 80 to 200 high (UI/ToastWindow.xaml.cs:433; W/M/L)
 - [~] A message can have a small picture beside the text: 44 x 44, or 72 to 112 x 40 for wide ones (UI/ToastWindow.xaml.cs:481; W/M/L)
-- [~] A picked color shows as a 28 x 28 swatch in the message (UI/ToastWindow.xaml:188; W/M/L)
+- [x] A picked color shows as a 28 x 28 swatch in the message (UI/ToastWindow.xaml:188; W/M/L) seen: W
 - [~] Errors and warnings have their own icon (UI/ToastWindow.xaml.cs:244; W/M/L)
 - [~] Titles are cut at 140 characters (UI/ToastSpec.cs:11; W/M/L)
 - [~] Texts are cut at 900 characters, with "Details shortened." (UI/ToastSpec.cs:12; W/M/L)
@@ -1543,7 +1543,7 @@ Not counted above. Copy them only on purpose.
 - [~] Upload and AI messages are silent (App/App.Upload.cs:133; W/M/L)
 
 ### Preview: buttons
-- [~] Buttons are 32 x 32 and show while the mouse is on the preview, with a 150 ms fade (UI/ToastWindow.xaml.cs:1705; W/M/L)
+- [x] Buttons are 32 x 32 and show while the mouse is on the preview, with a 150 ms fade (UI/ToastWindow.xaml.cs:1705; W/M/L) seen: W
 - [~] On a kept-open preview the Keep open button stays visible at 70% when the mouse is away (UI/ToastWindow.xaml.cs:180; W/M/L)
 - [~] There are 10 spots: 5 at the top and 5 at the bottom (Helpers/ToastButtonLayout.cs:59; W/M/L)
 - [~] The outer spots are 8 px in, the inner ones 48 px in (Helpers/ToastButtonLayout.cs:57; W/M/L)
@@ -1788,7 +1788,7 @@ Not counted above. Copy them only on purpose.
 - [~] Its shortcut opens it, and closes it again (App/App.RecentCaptures.cs:17; W/M/L)
 - [~] It does not open while a capture is running (App/App.RecentCaptures.cs:21; W/M/L)
 - [~] It shows the newest 24 captures (Helpers/RecentCaptureSelection.cs:7; W/M/L)
-- [~] It opens at the top right, 12 px in, on the screen with the mouse (UI/RecentCapturesWindow.cs:127; W/M/L)
+- [x] It opens at the top right, 12 px in, on the screen with the mouse (UI/RecentCapturesWindow.cs:127; W/M/L) seen: W
 - [~] It is 400 x 640, at least 340 x 320, at most 520 wide (UI/RecentCapturesWindow.cs:45; W/M/L)
 - [~] It stays on top and is not in the taskbar (UI/RecentCapturesWindow.cs:50; W/M/L)
 - [~] Escape closes it (UI/RecentCapturesWindow.cs:151; W/M/L)
@@ -1800,7 +1800,7 @@ Not counted above. Copy them only on purpose.
 - [~] A link opens the full history (UI/RecentCapturesWindow.cs:112; W/M/L)
 - [x] It shows how many captures there are (UI/RecentCapturesWindow.cs:272; W/M/L) seen: W
 - [~] With no captures it says so (UI/RecentCapturesWindow.cs:31; W/M/L)
-- [~] Each row has a 64 x 44 picture, the file name and the date (UI/RecentCapturesWindow.cs:276; W/M/L)
+- [x] Each row has a 64 x 44 picture, the file name and the date (UI/RecentCapturesWindow.cs:276; W/M/L) seen: W
 - [x] The first row is selected when it opens (UI/RecentCapturesWindow.cs:330; W/M/L) seen: W
 - [x] Each row has a copy button (UI/RecentCapturesWindow.cs:302; W/M/L) seen: W
 - [~] Menu (right-click or ...): Edit, Pin on top, Copy, Copy file path, Show in folder, Open in default app, Open in AI, Delete (UI/RecentCapturesWindow.cs:305; W/M/L)
@@ -2978,7 +2978,7 @@ Not counted above. Copy them only on purpose.
 - [~] Shift+arrow keys resize it 1 pixel at the bottom right (Capture/RecordingForm.Area.cs:107; W/M/L)
 - [~] Dragging outside the area starts a new one (Capture/RecordingForm.cs:282; W/M/L)
 - [~] Enter starts recording (Capture/RecordingForm.Area.cs:98; W/M/L)
-- [~] Record button starts recording (Capture/RecordingForm.Area.cs:42; W/M/L)
+- [x] Record button starts recording (Capture/RecordingForm.Area.cs:42; W/M/L) seen: W
 - [~] Double-click inside the area starts recording (Capture/RecordingForm.cs:350; W/M/L)
 - [~] Cancel button closes without recording (Capture/RecordingForm.Area.cs:51; W/M/L)
 - [~] Bar shows width × height live (Capture/RecordingForm.Area.cs:53; W/M/L)
@@ -2987,7 +2987,7 @@ Not counted above. Copy them only on purpose.
 ### Countdown
 - [~] Countdown choices: none, 3, 5 or 10 seconds (UI/SettingsWindow.xaml:1686; W/M/L)
 - [~] Countdown is 3 seconds by default (Models/AppSettings.cs:354; W/M/L)
-- [~] With none, recording starts at once (Capture/RecordingForm.Area.cs:131; W/M/L)
+- [x] With none, recording starts at once (Capture/RecordingForm.Area.cs:131; W/M/L) seen: L
 - [~] Big number in the middle of the area, in a 48 to 128 pixel circle (Capture/RecordingCountdownForm.cs:21; W/M/L)
 - [~] Number circle is always dark (Capture/RecordingCountdownForm.cs:69; W/M/L)
 - [~] Clicks go through the number (Capture/RecordingCountdownForm.cs:32; W/M/L)
@@ -3622,7 +3622,7 @@ Not counted above. Copy them only on purpose.
 - [~] X11: they also work with Caps Lock or Num Lock on (OddSnap.Desktop/Platform/Linux/LinuxDesktop.cs:903; L)
 - [~] X11: a held shortcut counts once (OddSnap.Desktop/Platform/Linux/LinuxDesktop.cs:994; L)
 - [~] Wayland without a portal: no shortcuts at all (OddSnap.Desktop/Platform/Linux/LinuxDesktop.cs:1043; L)
-- [~] KDE: shortcuts are listed in KDE's own settings (OddSnap.Desktop/Platform/Linux/KdeShortcuts.cs:21; L)
+- [x] KDE: shortcuts are listed in KDE's own settings (OddSnap.Desktop/Platform/Linux/KdeShortcuts.cs:21; L) seen: L
 - [~] KDE: a shortcut that is taken is refused (OddSnap.Desktop/Platform/Linux/KdeShortcuts.cs:50; L)
 - [~] KDE: F1 to F24 and number pad keys work (OddSnap.Desktop/Platform/Linux/KdeShortcuts.cs:104; L)
 - [~] Other Wayland desktops: they are told all shortcuts at once, 0.5 s after the last change (OddSnap.Desktop/Platform/Linux/LinuxDesktop.cs:1066; L)
@@ -3748,7 +3748,7 @@ Not counted above. Copy them only on purpose.
 
 ### Recording on Linux
 - [~] X11: records directly, with no question (OddSnap.Desktop/Platform/Linux/LinuxDesktop.cs:283; L)
-- [~] Wayland: the desktop asks which monitors to share before the recording bar shows (OddSnap.Desktop/Platform/Linux/LinuxDesktop.cs:266; L)
+- [x] Wayland: the desktop asks which monitors to share before the recording bar shows (OddSnap.Desktop/Platform/Linux/LinuxDesktop.cs:266; L) seen: L
 - [~] Wayland: that choice is remembered (OddSnap.Desktop/Platform/Linux/PipeWireStream.cs:43; L)
 - [~] Wayland: the question may stay open for 2 minutes (OddSnap.Desktop/Platform/Linux/Portal.cs:232; L)
 - [~] Wayland: needs GStreamer, and names the two packages to install (OddSnap.Desktop/Platform/Linux/PipeWireStream.cs:39; L)

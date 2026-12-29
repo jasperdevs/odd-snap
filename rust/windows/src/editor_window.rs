@@ -330,6 +330,9 @@ pub fn print_from(host: &dyn Host, owner: Handle, picture: Image) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use oddsnap_desktop::surface::Input;
+    use oddsnap_desktop::system::surface;
+    use oddsnap_drawing::Modifiers;
 
     fn saved(blacked_out: bool, as_new: bool) -> Saved {
         let picture = Image { pixels: vec![0xFF00_0000], width: 1, height: 1 };
@@ -379,5 +382,83 @@ mod tests {
     #[test]
     fn the_same_file_has_large_and_small_letters() {
         assert!(is_same(Path::new("C:\\A\\\u{c4}.PNG"), Path::new("c:\\a\\\u{e4}.png")));
+    }
+
+    #[derive(Default)]
+    struct Desk {
+        settings: RefCell<Vec<(&'static str, Value)>>,
+        saved: RefCell<Vec<(i32, i32)>>,
+    }
+
+    impl Host for Desk {
+        fn settings(&self) -> Value {
+            json!({})
+        }
+        fn keep_settings(&self, changed: Vec<(&'static str, Value)>) {
+            self.settings.borrow_mut().extend(changed);
+        }
+        fn words(&self) -> Words {
+            Rc::new(str::to_owned)
+        }
+        fn is_right_to_left(&self) -> bool {
+            false
+        }
+        fn ui_scale(&self) -> f32 {
+            1.0
+        }
+        fn tell(&self, _title: &str, _body: &str) {}
+        fn tell_error(&self, title: &str, body: &str, details: &str) {
+            panic!("{title} {body} {details}");
+        }
+        fn warn(&self, what: &str) {
+            panic!("{what}");
+        }
+        fn save(&self, edited: Edited, done: Box<dyn FnOnce(bool)>) {
+            self.saved.borrow_mut().push((edited.picture.width, edited.picture.height));
+            done(true);
+        }
+        fn name_for(&self, _picture: &Image) -> PathBuf {
+            PathBuf::new()
+        }
+        fn save_pdf(&self, _picture: Image, _path: PathBuf) {}
+        fn restore(&self, _path: &Path) {}
+        fn is_in_history(&self, _path: &Path) -> bool {
+            false
+        }
+        fn delete(&self, _path: &Path) -> bool {
+            false
+        }
+        fn when_printing_fails(&self) -> Box<dyn FnOnce(String) + Send> {
+            Box::new(|_| {})
+        }
+        fn edit(&self, _picture: Image, _path: Option<PathBuf>) {}
+        fn save_sticker(&self, _sticker: EditedSticker, _done: Box<dyn FnOnce(bool)>) {}
+    }
+
+    /// Every question leaves the editor as it was, and then it takes keys again.
+    #[test]
+    fn the_editor_goes_on_after_a_question_was_closed() {
+        let desk = Rc::new(Desk::default());
+        let editors = Editors::new(desk.clone(), Pins::new(desk.clone()));
+        let picture = Image { pixels: vec![0xFFFF_FFFF; 600 * 400], width: 600, height: 400 };
+        editors.open(Document::new(picture, Vec::new()), None);
+        let editor = editors.open.borrow()[0].window.clone();
+        let ctrl = Modifiers { ctrl: true, ..Modifiers::default() };
+        let press = |code: u8, held| surface::send(surface::active(), Input::Key { code: code.into(), held, repeats: false });
+        surface::activate(editor.handle());
+        // Escape leaves the picture as it is, and Enter puts the background around it.
+        for (answer, is_larger) in [(0x1B, false), (0x0D, true)] {
+            assert!(press(b'B', ctrl));
+            let question = surface::active();
+            assert_eq!((surface::look_at(question).unwrap().title.as_str(), editor.with(Editor::waits)), ("Background", Some(true)));
+            press(answer, Modifiers::default());
+            assert!(surface::look_at(question).is_none());
+            assert_eq!((editor.with(Editor::waits), editor.with(Editor::has_changes)), (Some(false), Some(is_larger)));
+            surface::activate(editor.handle());
+        }
+        press(b'S', ctrl);
+        let saved = desk.saved.borrow();
+        assert!(saved.len() == 1 && saved[0].0 > 600 && saved[0].1 > 400, "{saved:?}");
+        assert_eq!(editor.handle(), NO_WINDOW);
     }
 }

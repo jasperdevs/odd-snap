@@ -248,6 +248,8 @@ foreach ($version in 'old', 'new') {
         $began = Get-Date
         Start-Process $program -ArgumentList 'edit', "`"$work\$version-picture.png`"" -Wait
         Start-Sleep 2.5
+        # Its title, so that the first key goes to it.
+        Click-At 900 124; Start-Sleep -Milliseconds 500
         $at = 540
         # Rectangle, circle, line, arrow, curved arrow, draw.
         foreach ($tool in 'R', 'O', 'L', 'A', 'J', 'D') { Press ([byte][char] $tool); Start-Sleep -Milliseconds 150; Drag $at 300 ($at + 100) 370; $at += 145; Start-Sleep -Milliseconds 150 }
@@ -281,21 +283,29 @@ foreach ($version in 'old', 'new') {
             if ($button) { Click-At @button; Save-Look $what[0] 1.5; Write-Parts $what[0]; Press 0x1B; Start-Sleep -Milliseconds 400 }
         }
         Press 0x11, 0x42; Save-Look '40-background' 2; Write-Parts '40-background'; Press 0x1B; Start-Sleep -Milliseconds 500
-        Press ([byte][char] 'C'); Start-Sleep -Milliseconds 300; Drag 560 280 1300 700; Save-Look '41-crop'; Press 0x0D; Save-Look '42-cropped'
-        Press 0x11, 0x5A
+        Click-At 900 124; Start-Sleep -Milliseconds 500
+        Press ([byte][char] 'C'); Start-Sleep -Milliseconds 300; Drag 560 280 1300 700 -Hold; Save-Look '41-crop'
+        [Steps.Native]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds 300; Press 0x0D; Save-Look '42-cropped'
         foreach ($n in 1..3) { Press 0x11, 0xBB; Start-Sleep -Milliseconds 100 }
         Save-Look '43-larger'
         Press 0x11, 0x30
+        # Now with an answer: the background goes around the picture.
+        Press 0x11, 0x42; Start-Sleep 2
+        $apply = Find-Part 'Apply'
+        if ($apply) { Click-At @apply } else { Press 0x0D }
+        Start-Sleep 1; Click-At 900 124; Save-Look '44-with-background'
         Press 0x11, 0x53
-        Save-Look '44-saved' 2.5
+        Save-Look '45-saved' 3
         $made = Get-ChildItem $HOME -Filter *.png -Recurse -ErrorAction Ignore | Where-Object LastWriteTime -gt $began | Where-Object FullName -notmatch 'AppData|thumb' | Sort-Object LastWriteTime | Select-Object -Last 1
         Write-Host "$version saved the edited picture as a new file: $([bool] $made). The picture itself is the same: $($before -eq (Get-FileHash "$work\$version-picture.png").Hash)."
+        if (-not $made -and $before -ne (Get-FileHash "$work\$version-picture.png").Hash) { $made = Get-Item "$work\$version-picture.png" }
         if ($made) {
-            Copy-Item $made.FullName (Join-Path $Pictures "45-file-$version.png")
+            Copy-Item $made.FullName (Join-Path $Pictures "46-file-$version.png")
             Start-Process $program -ArgumentList 'edit', "`"$($made.FullName)`"" -Wait
             Start-Sleep 2.5
-            Press ([byte][char] 'V'); Click-At 700 300
-            Save-Look '46-opened-again'
+            # The drawings are still there: this takes the text away.
+            Click-At 900 124; Press ([byte][char] 'V'); Click-At 950 570; Start-Sleep -Milliseconds 300; Save-Look '47-opened-again'
+            Press 0x2E; Save-Look '48-one-less'
         }
     }
     Stop-All

@@ -125,7 +125,10 @@ pub fn background(setup: Setup, about: About, failed: impl Fn(String) + 'static,
             answer(given);
         }
     });
-    if let (None, Some(answer)) = (window, answer.take()) {
-        answer(Background::Same);
+    // Only then: taken from a window that did open, its answer would never come.
+    if window.is_none() {
+        if let Some(answer) = answer.take() {
+            answer(Background::Same);
+        }
     }
 }
