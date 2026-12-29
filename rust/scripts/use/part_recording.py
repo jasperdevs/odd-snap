@@ -1175,6 +1175,24 @@ def _(t):
     same("what is left at the end", box(found[-1][1][:220]), None)
 
 
+@check("many recordings one after another are in time", "Videos go to a \"Videos\" folder inside the save folder", settings=PLAIN)
+def _(t):
+    """The start is where it can stand still, so it starts often."""
+    facts = []
+    with Clock(t):
+        for n in range(8):
+            record(t, CLOCK)
+            time.sleep(2)
+            stop(t)
+            late = [when(number) - at for at, number in clocks(saved(t))]
+            still = max(late[0:20]) - min(late[0:20])
+            facts.append((round(max(late) - min(late), 2), round(still, 2)))
+            t.app.calm()
+            time.sleep(0.3)
+    print("     ", "spread in all, and at the start:", facts)
+    true(f"spread in all, and at the start: {facts}", all(whole < 0.45 for whole, _ in facts))
+
+
 @check("the ring of a click", "A ring grows and fades in 0.45 seconds", settings=CLICKS | {"RecordingFps": 60})
 def _(t):
     record(t, WIDE)
@@ -1185,7 +1203,7 @@ def _(t):
     stop(t)
     found = [(at, box(mask[50:250, 200:400])) for at, mask, _ in changes(saved(t), 14)]
     found = [(at, right - left) for at, one in found if one for left, _, right, _ in [one]]
-    true(f"it is there for {found[-1][0] - found[0][0]:.2f} seconds", 0.2 < found[-1][0] - found[0][0] < 0.65)
+    true(f"it is there for {found[-1][0] - found[0][0]:.2f} seconds, with these widths: {found}", 0.2 < found[-1][0] - found[0][0] < 0.65)
     true(f"it grows from {found[0][1]} to {max(wide for _, wide in found)}", max(wide for _, wide in found) > found[0][1] + 8)
 
 
@@ -2044,7 +2062,7 @@ def _(t):
         moving = [one for one in turns if one["moved"]]
         a_second = (len(moving) - 1) / (moving[-1]["time"] - moving[0]["time"])
         true(f"{a_second:.0f} times a second", 30 < a_second < 70)
-        true("it waited at the end", turns[-1]["time"] - moving[-1]["time"] > 0.9)
+        true(f"it waited at the end: {turns[-1]['time'] - moving[-1]['time']:.2f} s", turns[-1]["time"] - moving[-1]["time"] > 0.9)
         same_page(t.picture(seconds=20), page.expected(0, 3000))
         same("the page behind", [event for event in t.page.heard(began, "key")], [])
     # The other way is chosen, and then nothing is taken by itself.

@@ -520,7 +520,8 @@ def _(t):
         same("Select is scrolled away", pane.visible("Keyboard shortcuts: Select"), None)
         pane.go("General")
         t.app.press("Open Keyboard Shortcuts")
-        wait("the first tool", lambda: pane.read() and pane.visible("Keyboard shortcuts: Select"))
+        if not wait_or_not(lambda: pane.read() and pane.visible("Keyboard shortcuts: Select")):
+            raise Fail(f"the first tool is not there. The page is {pane.heading()!r}, with {[part.name for part in pane.all if part.is_shown][:40]}")
         same("the page", pane.heading(), "Tools")
     finally:
         user32.UnregisterHotKey(None, 1)
@@ -1266,6 +1267,21 @@ def _(t):
     wait("no free places after that", lambda: not layout.spots(), 4)
     layout.pane.flip("Auto-pin screenshot previews", "AutoPinPreviews", True)
     same("the layout in the file", saved(t, "ToastButtons"), USUAL_LAYOUT)
+
+
+@mine("a button of a preview is picked up and let go many times", "Free spots only show while a button is being moved")
+def _(t):
+    begin(t)
+    layout, wrong = Layout(t), []
+    for n in range(12):
+        for wanted in (True, False):
+            layout.button("Close").click()
+            if not wait_or_not(lambda: bool(layout.spots()) == wanted, 4):
+                wrong.append((n, wanted))
+                # So that the next turn begins as it should.
+                keys("esc")
+                time.sleep(0.5)
+    true(f"turns that did nothing: {wrong}", not wrong)
 
 
 @mine("moving the buttons of a preview", "Clicking a button and then a place also moves it", "A click picks a button up, and a click on a spot puts it there", "Dropping a button on another one makes them trade places",

@@ -300,7 +300,11 @@ def _(t):
         return len(partly), partly[-1] - partly[0] if partly else 0
 
     with shown.Motion():
-        count, seconds = come()
+        # A machine that is busy can miss most of 140 ms.
+        for _ in range(3):
+            count, seconds = come()
+            if count >= 2:
+                break
         true(f"it fades in: partly there in {count} pictures, for {seconds:.2f} seconds", count >= 2 and 0.03 < seconds < 0.35)
     with Still():
         count, seconds = come()

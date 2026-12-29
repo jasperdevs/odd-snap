@@ -443,11 +443,16 @@ impl Reader {
                         Err(error) if error.code() == DXGI_ERROR_WAIT_TIMEOUT => return Ok(()), // nothing changed
                         result => result?,
                     }
-                    // Without this, only the pointer moved, or it is the very first one, which can be all black. Until
-                    // something changes the screen is copied.
+                    // Without this, only the pointer moved, or it is the very first one.
+                    let is_new = info.LastPresentTime != 0;
                     let result = match picture {
-                        Some(picture) if info.LastPresentTime != 0 => {
-                            picture.cast::<ID3D11Texture2D>().map_err(Error::from).and_then(|texture| self.read(card, &texture))
+                        Some(picture) if is_new || !self.has_picture => {
+                            let result = picture.cast::<ID3D11Texture2D>().map_err(Error::from).and_then(|texture| self.read(card, &texture));
+                            // The very first one can be empty. Until something changes the screen is copied then.
+                            if !is_new && self.kept.is_none() && is_black(&self.pixels) {
+                                self.has_picture = false;
+                            }
+                            result
                         }
                         _ => Ok(()),
                     };
@@ -545,6 +550,10 @@ pub fn read_monitor(area: Rect, only_hdr: bool, white: White) -> Result<Vec<u32>
     let monitor = monitor.ok_or_else(|| Error::new("There is no such monitor."))?;
     let reader = Reader::new(&Card::new(D3D_DRIVER_TYPE_HARDWARE)?, monitor, area, white(&monitor.name))?;
     if reader.has_picture { Ok(reader.pixels) } else { Err(Error::new("The monitor gave no picture.")) }
+}
+
+fn is_black(pixels: &[u32]) -> bool {
+    pixels.iter().all(|pixel| pixel & 0xFF_FFFF == 0)
 }
 
 enum Of {

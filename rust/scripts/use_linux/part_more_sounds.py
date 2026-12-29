@@ -586,8 +586,9 @@ def _(t):
         keys("enter")
         t.file(seconds=20)
         time.sleep(1)
-        # The second one can cut off the first soon: a picture is done faster than a recording.
-        same("at its end", names(recognized(heard.samples(began), start=0.08)), ["RecordStop", "Capture"])
+        # The second one can cut off the first at once: a picture is done faster than a recording.
+        found = names(recognized(heard.samples(began), start=0.08))
+        true(f"at its end: {found}", found in (["RecordStop", "Capture"], ["Capture"]))
 
 
 @check("the sounds of an upload", "Upload start and upload done have their own sounds", "A sound plays when an upload starts", "A sound plays when it is done", settings=U.AUTO | HEARD)

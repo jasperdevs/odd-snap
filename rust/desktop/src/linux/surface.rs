@@ -711,14 +711,19 @@ pub fn activate(window: Handle) {
     }
     // When a window of ours closed right before, the window manager can give the keyboard to another program after this one
     // got it. A pin closes when its picture opens in the editor, and the capture screen before the bar beside an area comes.
-    glib::timeout_add_local_once(Duration::from_millis(300), move || {
-        if WANTS_KEYS.get() == window {
-            WANTS_KEYS.set(NO_WINDOW);
-            if FOCUS.get() != window && child_of(window).is_none() {
-                ask_for_keys(x, window);
+    // Some window managers take longer than others.
+    for (n, after) in [300, 700, 1200].into_iter().enumerate() {
+        glib::timeout_add_local_once(Duration::from_millis(after), move || {
+            if WANTS_KEYS.get() == window {
+                if n == 2 {
+                    WANTS_KEYS.set(NO_WINDOW);
+                }
+                if FOCUS.get() != window && child_of(window).is_none() {
+                    ask_for_keys(x, window);
+                }
             }
-        }
-    });
+        });
+    }
 }
 
 /// False when it is not shown.

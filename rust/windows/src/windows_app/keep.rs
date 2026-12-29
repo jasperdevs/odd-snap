@@ -326,9 +326,15 @@ pub(super) fn track(jobs: &history::Jobs, log: &Arc<Log>, path: &Path, (width, h
     let (name, log) = (path.to_string_lossy().into_owned(), log.clone());
     jobs.run(move |history| {
         if let Err(why) = history.track(&name, width, height, kind, provider.as_deref()) {
-            log.error(&format!("history.track: {why}"));
+            not_tracked(&log, "history.track", &name, &why.to_string());
         }
     });
+}
+
+/// A file that was deleted right after it was saved is no mistake.
+pub(super) fn not_tracked(log: &Log, what: &str, path: &str, why: &str) {
+    let text = format!("{what}: {why}");
+    if Path::new(path).exists() { log.error(&text) } else { log.warning(&text) }
 }
 
 /// So it can be changed later. Without this that is only less good.

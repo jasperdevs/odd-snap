@@ -319,7 +319,7 @@ pub(super) fn track(app: &App, path: &Path) {
     let (name, log) = (path.to_string_lossy().into_owned(), app.log.clone());
     app.history.jobs().run(move |history| {
         if let Err(why) = history.track_recording(&name) {
-            log.error(&format!("history.track-recording: {why}"));
+            super::keep::not_tracked(&log, "history.track-recording", &name, &why.to_string());
         }
     });
 }

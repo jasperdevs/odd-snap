@@ -1203,7 +1203,7 @@ def _(t):
         ask_window(page, "_NET_WM_STATE", 0, *states, 2)
         time.sleep(0.5)
         # The page is drawn again with each new size.
-        for high in (base.H - 60, base.H - 24):
+        for high in (base.H - 60, base.H - 22):
             # The frame of such a window is one pixel wide, and stays outside.
             resize(page, -1, -1, W, high)
         time.sleep(0.5)
@@ -1629,10 +1629,10 @@ def _(t):
         y = part.middle[1]
         left, _, right, _ = part.area
         # Without the ring around it. The cursor stands right behind the words.
-        seen = pixels(screen((left + 5, part.top + 6, right - 5, part.bottom - 6))).astype(int)
+        seen = pixels(screen((left + 6, y - 5, right - 6, y + 5))).astype(int)
         inked = numpy.flatnonzero((abs(seen - numpy.median(seen, axis=(0, 1))).max(axis=-1) > 90).any(axis=0))
         true("there are words", len(inked) > 30)
-        begins, end = left + 5 + int(inked[0]), left + 5 + int(inked[-1])
+        begins, end = left + 6 + int(inked[0]), left + 6 + int(inked[-1])
         middle = (begins + end) // 2
         click(middle, y, times=2)
         same("two clicks", (chosen() or "").strip(), "second")
@@ -1713,7 +1713,8 @@ def _(t):
     time.sleep(0.5)
     left, top, right, bottom = part.area
     # Without the ring around it.
-    seen = pixels(screen((left + 5, top + 6, right - 5, bottom - 6))).astype(int)
+    middle = (top + bottom) // 2
+    seen = pixels(screen((left + 6, middle - 5, right - 6, middle + 5))).astype(int)
     dark = (abs(seen - numpy.median(seen, axis=(0, 1))).max(axis=-1) > 90).any(axis=0)
     ends = numpy.flatnonzero(numpy.diff(numpy.concatenate([[0], dark.astype(int), [0]])))
     long = [int(b - a) for a, b in zip(ends[::2], ends[1::2])]
